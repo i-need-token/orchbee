@@ -1,8 +1,7 @@
-//! Failed Worktree removals through a real local Session: the CLI, Server, Worker and Zig Host
-//! under test, a real Git repository, a directory held open the way another program's working
-//! directory holds it, another Workspace where a terminal prints and tabs open and close, and
-//! real elapsed time beyond the Server's 30-second Close attempt budget before the user resumes,
-//! reads or closes.
+//! Worktree removals through a real local Session: the CLI, Server, Worker and Zig Host under test,
+//! a real Git repository, and a program that keeps a file or the folder of a checkout open. A
+//! refused removal leaves the checkout and its Workspace as they were, so that the person can repeat
+//! it or close the Workspace alone.
 #![cfg(windows)]
 
 #[path = "support/inherited_environment.rs"]
@@ -17,45 +16,27 @@ use std::{
     fmt, fs,
     os::windows::fs::OpenOptionsExt,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Command, Output, Stdio},
     thread,
     time::{Duration, Instant},
 };
 
-/// Longer than the Server's 30-second Close attempt budget, with margin for its maintenance turn.
-const HOLD: Duration = Duration::from_secs(35);
-/// Bounds a resume or close that must not wait on a parked Close; waiting on one takes 30 seconds
-/// for an explicit close and 120 seconds for a resume.
+/// Bounds a resume or close that must not wait for a program to let go of the checkout.
 const PROMPT_MS: &str = "20000";
 
 #[test]
-fn removals_held_past_the_close_budget_resume_and_close_without_close_resume() {
+fn a_removal_refused_for_something_in_use_can_be_repeated_or_given_up() {
     let fixture = Fixture::new();
-    let repository = fixture.repository();
-    let elsewhere = fixture.background_output();
-    let mut locked = fixture.failed_removal(&repository, "verify-locked");
-    let mut unlocked = fixture.failed_removal(&repository, "verify-unlocked");
-    let mut kept = fixture.failed_removal(&repository, "verify-kept");
-    unlocked.lock = None;
-    // Content in the residue makes the removal unprovable: the Workspace stays held until the
-    // explicit close that the failure names.
-    fs::write(kept.path.join("keep.txt"), b"keep\n").unwrap();
-    kept.lock = None;
-    let refused = fixture.resume(&kept);
-    let status = operation_status(&refused);
-    assert!(
-        refused.code == Some(3)
-            && status["reason"]["error"] == "checkout-not-found"
-            && status["resumable"] == false,
-        "{refused}"
-    );
+    fixture.repository();
+    let mut file = fixture.refused_removal("verify-file", Some("seed.txt"));
+    let folder = fixture.refused_removal("verify-folder", None);
     // The request ID the removal printed alone finds the Worktree operation; an ID that no store
     // keeps is a miss.
-    let found = fixture.run(&["operation", "status", &kept.request]);
+    let found = fixture.run(&["operation", "status", &file.request]);
     assert!(
         found.document["schema"] == "orchbee.worktree.operation"
-            && found.document["result"]["observation"]["reply"]["operationId"] == kept.operation
-            && operation_status(&found)["reason"]["error"] == "checkout-not-found",
+            && found.document["result"]["observation"]["reply"]["operationId"] == file.operation
+            && operation_status(&found)["reason"]["kind"] == "file-in-use",
         "{found}"
     );
     let missing = fixture.run(&["operation", "status", "0123456789abcdef0123456789abcdef"]);
@@ -68,85 +49,36 @@ fn removals_held_past_the_close_budget_resume_and_close_without_close_resume() {
         "{missing}"
     );
 
-    // Each failed removal holds its Workspace Close past the attempt budget while the user keeps
-    // working in another Workspace: its terminal prints, and each tab closed there runs Session
-    // close maintenance over every retained Close.
-    let held_until = Instant::now() + HOLD;
-    while Instant::now() < held_until {
-        fixture.open_and_close_tab(&elsewhere);
-        thread::sleep(Duration::from_secs(3));
-    }
-
-    let busy = fixture.resume(&locked);
-    let status = operation_status(&busy);
-    assert!(
-        busy.code == Some(3)
-            && status["kind"] == "failed"
-            && status["reason"]["error"] == "io"
-            && status["resumable"] == true,
-        "{busy}"
-    );
-    let removed = fixture.resume(&unlocked);
+    file.attempt = refused(&fixture.resume(&file), Some("seed.txt"));
+    file.hold = None;
+    let removed = fixture.resume(&file);
     assert!(
         removed.code == Some(0) && operation_status(&removed)["kind"] == "removed",
         "{removed}"
     );
-    assert!(!unlocked.path.exists());
-    fixture.git(&[
-        "show-ref",
-        "--verify",
-        "--quiet",
-        "refs/heads/verify-unlocked",
-    ]);
-    // A held Close waits for the Worktree decision rather than parking, and `operation
-    // resume` cannot end the hold, so it is refused instead of renewing a budget.
-    let close_request = kept
-        .close
-        .as_deref()
-        .expect("the held removal names its Close");
-    let held = fixture.run(&["operation", "status", close_request]);
-    let close = &held.document["result"]["observation"]["outcome"];
-    assert!(
-        held.code == Some(0) && close["status"]["resumable"] == false,
-        "{held}"
-    );
-    let renewed = fixture.run(&[
-        "operation",
-        "resume",
-        close_request,
-        "--generation",
-        close["generation"].as_str().unwrap(),
+    assert!(!file.path.exists());
+    assert!(fixture.has_branch("verify-file"));
+
+    let closed = fixture.run(&[
+        "workspace",
+        "close",
+        &folder.workspace,
         "--confirm",
+        "--timeout",
+        PROMPT_MS,
     ]);
-    assert_eq!(
-        renewed.document["result"]["resume"]["submission"]["outcome"]["reason"], "not-resumable",
-        "{renewed}"
+    // Exit 0 reports that the Workspace disappeared within the wait; expiry exits 7.
+    assert!(
+        closed.code == Some(0) && closed.document["result"]["action"] == "workspace.close",
+        "{closed}"
     );
-    // Explicit close also finishes a resumable failure whose directory was released, without Git.
-    locked.lock = None;
-    for removal in [&kept, &locked] {
-        let closed = fixture.run(&[
-            "workspace",
-            "close",
-            &removal.workspace,
-            "--confirm",
-            "--timeout",
-            PROMPT_MS,
-        ]);
-        // Exit 0 reports that the Workspace disappeared within the wait; expiry exits 7.
-        assert!(
-            closed.code == Some(0) && closed.document["result"]["action"] == "workspace.close",
-            "{closed}"
-        );
-    }
-    // Closing never runs Git: the emptied checkout directory and the residue's content remain.
-    assert!(locked.path.is_dir());
-    assert!(kept.path.join("keep.txt").is_file());
+    // Closing never runs Git: the checkout stays whole.
+    assert!(folder.path.join(".git").is_file() && folder.path.join("seed.txt").is_file());
     let listed = fixture.run(&["workspace", "list"]);
     let remaining = listed.document["result"]["workspaces"]
         .as_array()
         .unwrap_or_else(|| panic!("{listed}"));
-    for removal in [&locked, &unlocked, &kept] {
+    for removal in [&file, &folder] {
         assert!(
             remaining
                 .iter()
@@ -156,20 +88,45 @@ fn removals_held_past_the_close_budget_resume_and_close_without_close_resume() {
     }
 }
 
+#[test]
+fn what_a_removal_left_when_it_was_cut_off_is_removed_with_its_branch() {
+    let fixture = Fixture::new();
+    fixture.repository();
+    let (workspace, path) = fixture.worktree("verify-leftover");
+    fs::remove_file(path.join(".git")).unwrap();
+    let removed = fixture.run(&[
+        "worktree",
+        "remove",
+        "--workspace",
+        &workspace,
+        "--delete-branch",
+        "--confirm",
+        "--timeout",
+        "60000",
+    ]);
+    let status = operation_status(&removed);
+    assert!(
+        removed.code == Some(0)
+            && status["kind"] == "removed"
+            && status["branch"]["kind"] == "deleted",
+        "{removed}"
+    );
+    assert!(!path.exists());
+    assert!(!fixture.has_branch("verify-leftover"));
+}
+
 /// The fixture root holding the private cohort, isolated profile, runtime base and repository.
 struct Fixture(PathBuf);
 
-/// A Worktree whose removal failed on its held directory.
+/// A Worktree whose removal was refused for something a program keeps open in it.
 struct Removal {
     operation: String,
     /// The request ID the removal printed.
     request: String,
     attempt: u64,
     workspace: String,
-    /// The Workspace Close the failed removal holds, when it names one.
-    close: Option<String>,
     path: PathBuf,
-    lock: Option<fs::File>,
+    hold: Option<fs::File>,
 }
 
 /// One CLI invocation's observed exit, duration and machine output.
@@ -189,9 +146,7 @@ impl Fixture {
             "orchbee-worktree-removal-{:032x}",
             u128::from_le_bytes(nonce)
         ));
-        for path in [
-            "cohort", "runtime", "home", "local", "roaming", "noise", "repo",
-        ] {
+        for path in ["cohort", "runtime", "home", "local", "roaming", "repo"] {
             fs::create_dir_all(root.join(path)).unwrap();
         }
         let fixture = Self(root);
@@ -277,15 +232,7 @@ impl Fixture {
     }
 
     fn git(&self, words: &[&str]) {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(self.0.join("repo"))
-            .args(words)
-            .env("HOME", self.0.join("home"))
-            .env("USERPROFILE", self.0.join("home"))
-            .stdin(Stdio::null())
-            .output()
-            .unwrap();
+        let output = self.git_output(words);
         assert!(
             output.status.success(),
             "git {words:?}: {}",
@@ -293,7 +240,26 @@ impl Fixture {
         );
     }
 
-    fn repository(&self) -> String {
+    fn git_output(&self, words: &[&str]) -> Output {
+        Command::new("git")
+            .arg("-C")
+            .arg(self.0.join("repo"))
+            .args(words)
+            .env("HOME", self.0.join("home"))
+            .env("USERPROFILE", self.0.join("home"))
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    }
+
+    fn has_branch(&self, branch: &str) -> bool {
+        let reference = format!("refs/heads/{branch}");
+        self.git_output(&["show-ref", "--verify", "--quiet", &reference])
+            .status
+            .success()
+    }
+
+    fn repository(&self) {
         self.git(&["init", "--quiet", "--initial-branch=main"]);
         self.git(&["config", "user.name", "Orchbee Fixture"]);
         self.git(&["config", "user.email", "fixture@example.invalid"]);
@@ -301,66 +267,15 @@ impl Fixture {
         fs::write(self.0.join("repo/seed.txt"), b"seed\n").unwrap();
         self.git(&["add", "seed.txt"]);
         self.git(&["commit", "--quiet", "-m", "seed"]);
-        self.0.join("repo").to_str().unwrap().to_owned()
     }
 
-    /// Starts a terminal in another Workspace that prints every second until the Session stops,
-    /// and returns that Workspace.
-    fn background_output(&self) -> String {
-        let created = self.run(&[
-            "workspace",
-            "create",
-            "--cwd",
-            self.0.join("noise").to_str().unwrap(),
-            "--label",
-            "noise",
-        ]);
-        let workspace = created.document["result"]["workspace"]["result"]["workspaceId"]
-            .as_str()
-            .unwrap_or_else(|| panic!("{created}"))
-            .to_owned();
-        let printing = self.run(&[
-            "tab",
-            "create",
-            "--workspace",
-            &workspace,
-            "--label",
-            "ping",
-            "--exec",
-            "ping",
-            "--arg",
-            "-t",
-            "--arg",
-            "127.0.0.1",
-        ]);
-        assert_eq!(printing.code, Some(0), "{printing}");
-        workspace
-    }
-
-    /// Opens a default-shell tab in `workspace` and closes it again.
-    fn open_and_close_tab(&self, workspace: &str) {
-        let opened = self.run(&[
-            "tab",
-            "create",
-            "--workspace",
-            workspace,
-            "--label",
-            "scratch",
-        ]);
-        let tab = opened.document["result"]["tabId"]
-            .as_str()
-            .unwrap_or_else(|| panic!("{opened}"));
-        let closed = self.run(&["tab", "close", tab, "--confirm", "--timeout", PROMPT_MS]);
-        assert_eq!(closed.code, Some(0), "{closed}");
-    }
-
-    /// Creates a Worktree with its first terminal, holds its directory, and removes it.
-    fn failed_removal(&self, repository: &str, branch: &str) -> Removal {
+    /// Creates a Worktree with its first terminal, and returns its Workspace and folder.
+    fn worktree(&self, branch: &str) -> (String, PathBuf) {
         let created = self.run(&[
             "worktree",
             "create",
             "--cwd",
-            repository,
+            self.0.join("repo").to_str().unwrap(),
             "--branch",
             branch,
             "--timeout",
@@ -373,9 +288,17 @@ impl Fixture {
                 && status["terminalOutcome"]["kind"] == "started",
             "{created}"
         );
-        let workspace = status["workspaceId"].as_str().unwrap().to_owned();
-        let path = PathBuf::from(status["checkout"]["path"].as_str().unwrap());
-        let lock = Some(hold(&path));
+        (
+            status["workspaceId"].as_str().unwrap().to_owned(),
+            PathBuf::from(status["checkout"]["path"].as_str().unwrap()),
+        )
+    }
+
+    /// Creates a Worktree, holds `entry` of it, or its folder, and asks to remove it.
+    fn refused_removal(&self, branch: &str, entry: Option<&str>) -> Removal {
+        let (workspace, path) = self.worktree(branch);
+        let held = entry.map_or_else(|| path.clone(), |entry| path.join(entry));
+        let hold = Some(hold(&held));
         let removed = self.run(&[
             "worktree",
             "remove",
@@ -385,27 +308,16 @@ impl Fixture {
             "--timeout",
             "60000",
         ]);
-        let status = operation_status(&removed);
-        // Git deletes the registration and contents, then fails on the held directory itself.
-        assert!(
-            removed.code == Some(3)
-                && status["kind"] == "failed"
-                && status["reason"]["error"] == "git-failed"
-                && status["resumable"] == true,
-            "{removed}"
-        );
-        let close = status["progress"]["workspace"]["closeRequestId"]
-            .as_str()
-            .map(str::to_owned);
+        let attempt = refused(&removed, entry);
+        assert!(path.join(".git").is_file() && path.join("seed.txt").is_file());
         let reply = &removed.document["result"]["observation"]["reply"];
         Removal {
             operation: reply["operationId"].as_str().unwrap().to_owned(),
             request: reply["requestId"].as_str().unwrap().to_owned(),
-            attempt: reply["outcome"]["attempt"].as_u64().unwrap(),
+            attempt,
             workspace,
-            close,
             path,
-            lock,
+            hold,
         }
     }
 
@@ -465,8 +377,30 @@ fn operation_status(run: &Run) -> &Value {
     &run.document["result"]["observation"]["reply"]["outcome"]["status"]
 }
 
-/// Opens a directory without delete sharing, as another program's working directory does.
-fn hold(directory: &Path) -> fs::File {
+/// Checks that a removal deleted nothing because this program keeps `entry` open, or the checkout's
+/// folder, and that its Workspace is open again. Returns the attempt a resume names.
+fn refused(run: &Run, entry: Option<&str>) -> u64 {
+    let status = operation_status(run);
+    let program = std::env::current_exe().unwrap();
+    // Windows names the programs that keep a file open, but not those that keep a folder open.
+    let program = entry.and(program.file_name().unwrap().to_str());
+    assert!(
+        run.code == Some(3)
+            && status["kind"] == "failed"
+            && status["reason"]
+                == json!({"kind": "file-in-use", "path": entry, "program": program})
+            && status["resumable"] == true
+            && status["progress"]["gitEffect"] == "none"
+            && status["progress"]["workspace"]["kind"] == "open",
+        "{run}"
+    );
+    run.document["result"]["observation"]["reply"]["outcome"]["attempt"]
+        .as_u64()
+        .unwrap()
+}
+
+/// Opens a file or folder without delete sharing, as a program's working directory is opened.
+fn hold(path: &Path) -> fs::File {
     const FILE_SHARE_READ: u32 = 0x1;
     const FILE_SHARE_WRITE: u32 = 0x2;
     const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
@@ -474,7 +408,7 @@ fn hold(directory: &Path) -> fs::File {
         .read(true)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(directory)
+        .open(path)
         .unwrap()
 }
 

@@ -210,6 +210,53 @@ fn partial_git_failure_keeps_closed_truth_escapes_diagnostics_and_matches_schema
     );
 }
 
+/// The schema is kept by hand beside the protocol's types.
+#[test]
+fn counted_files_and_a_file_in_use_match_the_schema() {
+    let schema: Value =
+        serde_json::from_str(include_str!("../schemas/orchbee.worktree.operation.json")).unwrap();
+    let schema = jsonschema::draft202012::new(&schema).unwrap();
+    let progress = |files| WorktreeProgress {
+        path: Some(WorkbenchDirectoryPath::parse("C:/trees/work").unwrap()),
+        checkout: None,
+        git_effect: WorktreeGitEffect::MayHaveChanged,
+        files,
+        restoration: None,
+        workspace: WorktreeWorkspaceDisposition::Open {
+            workspace_id: WorkbenchWorkspaceId::parse(&id(4)).unwrap(),
+        },
+    };
+    let held = |path: Option<&str>, program: Option<&str>| WorktreeOperationStatus::Failed {
+        reason: WorktreeOperationFailure::FileInUse {
+            path: path.map(str::to_owned),
+            program: program.map(str::to_owned),
+        },
+        progress: progress(None),
+        resumable: true,
+    };
+    let counting = WorktreeOperationStatus::Pending {
+        phase: WorktreeOperationPhase::Removing,
+        progress: progress(Some(WorktreeFileCount { done: 3, total: 9 })),
+    };
+    for (status, exit, words) in [
+        (counting, 0, &["3 of 9"][..]),
+        (
+            held(Some("target/app.exe"), Some("app.exe")),
+            3,
+            &["target/app.exe", "app.exe is using", "workspace close"],
+        ),
+        (held(None, None), 3, &["workspace close"]),
+    ] {
+        let answer = answer(status);
+        assert_eq!(answer.exit_code(), exit);
+        let text = CliText::new(Locale::EnUs).cli_worktree_result(&answer.document());
+        assert!(words.iter().all(|word| text.contains(word)), "{text}");
+        let output = emit(None, answer, OutputFormat::Json, Locale::EnUs);
+        let document = serde_json::from_slice(&output.stdout).unwrap();
+        schema.validate(&document).unwrap();
+    }
+}
+
 #[test]
 fn opening_a_workspace_does_not_turn_a_failed_terminal_launch_into_success() {
     for (terminal_outcome, expected) in [

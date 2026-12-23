@@ -66,6 +66,9 @@ fn request(command: WorkspaceGroupCloseCommand, options: &Options) -> Request {
         format: options.format.unwrap_or(OutputFormat::Text),
     }
 }
+/// How long a Project close waits unless `--timeout` says otherwise.
+pub(crate) const PROJECT_CLOSE_WAIT_MS: u32 = 120_000;
+
 fn timeout(
     options: &Options,
     context: UsageContext,
@@ -74,6 +77,6 @@ fn timeout(
     if options.timeout.is_some() {
         wait_timeout_option(options, context, envelope)
     } else {
-        Ok(120_000)
+        Ok(PROJECT_CLOSE_WAIT_MS)
     }
 }

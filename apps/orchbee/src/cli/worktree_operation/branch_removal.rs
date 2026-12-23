@@ -78,6 +78,7 @@ pub(super) fn deletion(
             WorktreeRemovalFactsFailure::NotFound => Failure::new(FailureKind::NotFound),
             WorktreeRemovalFactsFailure::Unavailable => {
                 Failure::new(FailureKind::ServiceUnavailable)
+                    .details(stage_reason_details("branch-removal", "unavailable"))
             }
             WorktreeRemovalFactsFailure::Timeout => Failure::new(FailureKind::Timeout),
             WorktreeRemovalFactsFailure::SourceChanged => refused("source-changed"),

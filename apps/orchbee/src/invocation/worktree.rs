@@ -224,6 +224,10 @@ fn operation_id(
     WorkbenchRequestId::parse(value)
         .map_err(|_| invalid(context, option, value, ExpectedValue::OperationId, envelope))
 }
+/// How long a Worktree command waits unless `--timeout` says otherwise: a checkout with many files
+/// takes minutes to write or delete on a busy disk.
+pub(crate) const WORKTREE_WAIT_MS: u32 = 30 * 60 * 1000;
+
 fn timeout(
     options: &Options,
     context: UsageContext,
@@ -232,7 +236,7 @@ fn timeout(
     if options.timeout.is_some() {
         wait_timeout_option(options, context, envelope)
     } else {
-        Ok(120_000)
+        Ok(WORKTREE_WAIT_MS)
     }
 }
 fn invalid(

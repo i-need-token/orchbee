@@ -13,7 +13,8 @@ use orchbee_workbench_protocol::{WorkbenchRequestId, WorkbenchTabCloseAttemptGen
 pub(crate) struct Resume {
     pub(crate) generation: WorkbenchTabCloseAttemptGeneration,
     pub(crate) detach: bool,
-    pub(crate) timeout_ms: u32,
+    /// None for the default of the command that began the operation.
+    pub(crate) timeout_ms: Option<u32>,
 }
 
 pub(super) fn parse(
@@ -54,11 +55,11 @@ pub(super) fn parse(
         Some(Resume {
             generation: close_generation_option(options, context, envelope)?,
             detach: options.detach,
-            timeout_ms: if options.timeout.is_some() {
-                wait_timeout_option(options, context, envelope)?
-            } else {
-                120_000
-            },
+            timeout_ms: options
+                .timeout
+                .is_some()
+                .then(|| wait_timeout_option(options, context, envelope))
+                .transpose()?,
         })
     } else {
         None

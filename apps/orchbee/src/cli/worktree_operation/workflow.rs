@@ -3,6 +3,7 @@
 //! replay a mutation after unknown delivery.
 
 use super::{Answer, Observation, Wait, emit};
+use crate::cli_text::CliText;
 use crate::{
     cli::{
         Failure, FailureKind,
@@ -16,13 +17,17 @@ use crate::{
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
-    SessionId, WorkbenchRequestId, WorkbenchWorktreeAction, WorkbenchWorktreeRequest,
-    WorktreeIntent,
+    SessionId, WorkbenchRequestId, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome,
+    WorkbenchWorktreeRequest, WorktreeIntent, WorktreeOperationPhase, WorktreeOperationStatus,
 };
 use std::{
+    io::Write as _,
     thread,
     time::{Duration, Instant},
 };
+
+/// How long a wait for a checkout's files lasts before standard error says what it waits for.
+const LONG_WAIT: Duration = Duration::from_secs(3);
 
 pub(super) fn run(
     command: &WorktreeCommand,
@@ -51,7 +56,7 @@ pub(super) fn run(
             .then(super::post_open::Receipt::new),
     };
     let mut session_id = None;
-    let result = observe(command, &mut answer, &mut session_id, &mut signals);
+    let result = observe(command, &mut answer, &mut session_id, &mut signals, locale);
     let mut finalization = None;
     let result = match signals.finish() {
         Ok(Finish::Clear) => result,
@@ -102,6 +107,7 @@ fn observe(
     answer: &mut Answer,
     session_id: &mut Option<SessionId>,
     signals: &mut ArmedSignals,
+    locale: Locale,
 ) -> Result<(), Failure> {
     let (detached, timeout, read) = match command {
         WorktreeCommand::Start(start) => (start.detach, start.timeout_ms, false),
@@ -249,9 +255,14 @@ fn observe(
         answer.wait = Some(Wait::Detached);
         return Ok(());
     }
+    let accepted = Instant::now();
+    let mut announced = false;
     while answer.pending() {
         if interrupted(answer, signals, deadline)? {
             return Ok(());
+        }
+        if !announced && accepted.elapsed() >= LONG_WAIT {
+            announced = announce(answer, locale);
         }
         thread::sleep(
             Duration::from_millis(50).min(deadline.saturating_duration_since(Instant::now())),
@@ -303,6 +314,34 @@ fn observe(
         }
     }
     Ok(())
+}
+
+/// Says once on standard error what a long wait waits for and how to find the operation again,
+/// where the Server counts the checkout's files; answers whether it did.
+fn announce(answer: &Answer, locale: Locale) -> bool {
+    let Observation::Server { reply } = &answer.observation else {
+        return false;
+    };
+    let WorkbenchWorktreeOutcome::Available { status, .. } = &reply.outcome else {
+        return false;
+    };
+    let WorktreeOperationStatus::Pending { phase, progress } = status.as_ref() else {
+        return false;
+    };
+    let Some(files) = progress.files else {
+        return false;
+    };
+    let line = CliText::new(locale).cli_worktree_waiting(
+        answer.operation_id.as_str(),
+        *phase == WorktreeOperationPhase::Removing,
+        files.total,
+    );
+    let mut stderr = std::io::stderr().lock();
+    // A failed write changes nothing.
+    let _ = stderr
+        .write_all(line.as_bytes())
+        .and_then(|()| stderr.flush());
+    true
 }
 
 fn same_attempt(

@@ -146,7 +146,9 @@ pub(crate) fn run(
                     operation_id: id.clone(),
                     expected_attempt,
                     detach: resume.detach,
-                    timeout_ms: resume.timeout_ms,
+                    timeout_ms: resume
+                        .timeout_ms
+                        .unwrap_or(crate::invocation::PROJECT_CLOSE_WAIT_MS),
                 },
                 format,
                 locale,
@@ -157,7 +159,9 @@ pub(crate) fn run(
                     operation_id: id.clone(),
                     expected_attempt,
                     detach: resume.detach,
-                    timeout_ms: resume.timeout_ms,
+                    timeout_ms: resume
+                        .timeout_ms
+                        .unwrap_or(crate::invocation::WORKTREE_WAIT_MS),
                 },
                 format,
                 locale,

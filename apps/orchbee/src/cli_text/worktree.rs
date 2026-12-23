@@ -48,9 +48,25 @@ impl super::CliText {
             .as_str()
             .or_else(|| status["progress"]["workspace"]["workspaceId"].as_str())
             .map(crate::invocation::handles::workspace);
+        let count = &status["progress"]["files"];
+        let files =
+            count["done"]
+                .as_u64()
+                .zip(count["total"].as_u64())
+                .map(|(done, total)| match (self.locale, &status["phase"]) {
+                    (Locale::EnUs, phase) if phase == "removing" => {
+                        format!("{done} of {total} deleted")
+                    }
+                    (Locale::ZhCn, phase) if phase == "removing" => {
+                        format!("已删除 {done}/{total}")
+                    }
+                    (Locale::EnUs, _) => format!("{done} of {total} checked out"),
+                    (Locale::ZhCn, _) => format!("已检出 {done}/{total}"),
+                });
         let fields = [
             ("Operation", "操作", Some(id)),
             ("Phase", "阶段", status["phase"].as_str()),
+            ("Files", "文件", files.as_deref()),
             ("Workspace", "Workspace", workspace.as_deref()),
             (
                 "Workspace state",
@@ -175,6 +191,11 @@ impl super::CliText {
         if state == "pending" || state == "unknown" || result["wait"].is_string() {
             text.push_str(&format!("orchbee operation status {id}\n"));
         }
+        let in_use = status["reason"]["kind"] == "file-in-use";
+        if in_use {
+            // A create or open that failed has no Workspace yet.
+            text.push_str(&self.worktree_file_in_use(&status["reason"], workspace.is_some()));
+        }
         if status["resumable"] == true
             && let Some(attempt) = outcome["attempt"].as_u64()
         {
@@ -182,25 +203,29 @@ impl super::CliText {
                 "orchbee operation resume {id} --generation {attempt} --confirm\n"
             ));
         }
-        if status["resumable"] == false
-            && status["reason"]["error"] == "checkout-not-found"
-            && status["progress"]["workspace"]["kind"] == "unassociated"
-        {
-            text.push_str(match self.locale {
-                Locale::EnUs => "The original checkout is absent; this operation cannot resume. Inspect `git worktree list` and the retained branch, fix the Git error, then issue a new `orchbee worktree create` request.\n",
-                Locale::ZhCn => "原 checkout 已不存在，此操作无法恢复。请检查 `git worktree list` 和保留的分支，解决 Git 错误后重新运行 `orchbee worktree create`。\n",
+        if in_use && let Some(workspace) = &workspace {
+            text.push_str(&match self.locale {
+                Locale::EnUs => format!("To keep the folder, close only the Workspace:\norchbee workspace close {workspace} --confirm\n"),
+                Locale::ZhCn => format!("若要保留目录，只关闭工作区：\norchbee workspace close {workspace} --confirm\n"),
             });
         }
-        // A Remove that can no longer find its checkout keeps the Workspace close held.
-        if status["resumable"] == false
-            && status["reason"]["error"] == "checkout-not-found"
-            && status["progress"]["workspace"]["kind"] == "closing"
-            && let Some(workspace) = status["progress"]["workspace"]["workspaceId"].as_str()
+        // Only a Remove has a Workspace when it fails for changes. Resuming it would refuse them
+        // again, and a checkout that lost its `.git` has no Git to commit them with.
+        if status["reason"]["error"] == "dirty"
+            && let Some(workspace) = &workspace
         {
-            let workspace = escape(&crate::invocation::handles::workspace(workspace));
             text.push_str(&match self.locale {
-                Locale::EnUs => format!("Git no longer lists this checkout as a worktree; this removal cannot resume. Inspect the directory and `git worktree list`, then close the held Workspace:\norchbee workspace close {workspace} --confirm\n"),
-                Locale::ZhCn => format!("Git 已不再将此 checkout 登记为工作树，此移除无法恢复。请检查该目录和 `git worktree list`，然后关闭仍保持关闭中的工作区：\norchbee workspace close {workspace} --confirm\n"),
+                Locale::EnUs => format!("To delete the uncommitted changes too:\norchbee worktree remove --workspace {workspace} --confirm --force\n"),
+                Locale::ZhCn => format!("要连同未提交的改动一起删除：\norchbee worktree remove --workspace {workspace} --confirm --force\n"),
+            });
+        }
+        // Every further Remove would refuse the folder too.
+        if status["reason"]["error"] == "checkout-not-found"
+            && let Some(workspace) = &workspace
+        {
+            text.push_str(&match self.locale {
+                Locale::EnUs => format!("Git does not recognize the folder at this path as the worktree, so it was kept. To close only the Workspace:\norchbee workspace close {workspace} --confirm\n"),
+                Locale::ZhCn => format!("Git 不认得这个路径上的目录是该工作树，因此保留了它。只关闭工作区：\norchbee workspace close {workspace} --confirm\n"),
             });
         }
         // `postOpen` is null unless the invocation asked to focus a Client.
@@ -231,15 +256,59 @@ impl super::CliText {
         text
     }
 
+    /// What keeps a checkout from being deleted, or an unfinished one from being finished, and what
+    /// to do about it.
+    fn worktree_file_in_use(self, reason: &Value, removing: bool) -> String {
+        let path = reason["path"].as_str().map(escape);
+        let program = reason["program"].as_str().map(escape);
+        let used = match (self.locale, path, program) {
+            (Locale::EnUs, Some(path), Some(program)) => format!("{program} is using {path}."),
+            (Locale::EnUs, None, Some(program)) => {
+                format!("{program} is using the worktree's folder.")
+            }
+            (Locale::EnUs, Some(path), None) => format!("Another program is using {path}."),
+            (Locale::EnUs, None, None) => "The worktree's folder is in use, for example by a terminal or an editor opened there.".to_owned(),
+            (Locale::ZhCn, Some(path), Some(program)) => format!("{program} 正在使用 {path}。"),
+            (Locale::ZhCn, None, Some(program)) => format!("{program} 正在使用工作树的目录。"),
+            (Locale::ZhCn, Some(path), None) => format!("其他程序正在使用 {path}。"),
+            (Locale::ZhCn, None, None) => "工作树的目录正在被使用，例如有终端或编辑器在其中打开。".to_owned(),
+        };
+        let next = match (self.locale, removing) {
+            (Locale::EnUs, true) => " Close it, then remove the worktree again.",
+            (Locale::EnUs, false) => " Wait until it is done, then try again.",
+            (Locale::ZhCn, true) => "请先关闭它，再重新移除工作树。",
+            (Locale::ZhCn, false) => "请等它结束后再试。",
+        };
+        format!("{used}{next}\n")
+    }
+
+    /// The one line for standard error once a wait for a checkout's files proves long.
+    pub(crate) fn cli_worktree_waiting(self, id: &str, removing: bool, files: u32) -> String {
+        match (self.locale, removing) {
+            (Locale::EnUs, false) => format!(
+                "Checking out {files} files. This goes on if you stop waiting; to see how far it is: orchbee operation status {id}\n"
+            ),
+            (Locale::EnUs, true) => format!(
+                "Deleting {files} files. This goes on if you stop waiting; to see how far it is: orchbee operation status {id}\n"
+            ),
+            (Locale::ZhCn, false) => format!(
+                "正在检出 {files} 个文件。停止等待也会继续；查看进度：orchbee operation status {id}\n"
+            ),
+            (Locale::ZhCn, true) => format!(
+                "正在删除 {files} 个文件。停止等待也会继续；查看进度：orchbee operation status {id}\n"
+            ),
+        }
+    }
+
     pub(super) fn cli_worktree_help(self, path: CommandPath) -> crate::cli_text::HelpDetails {
         match (self.locale, path) {
             (Locale::EnUs, CommandPath::WorktreeCreate) => crate::cli_text::HelpDetails::new(
                 "orchbee worktree create [--project <target>] [--workspace <target>|--cwd <path>] [--branch <name>] [--base <ref>] [--path <path>] [--label <label>] [--trust-repository] [--request-id <id>] [--detach] [--timeout <ms>] [--format text|json] [--client <id>] [--focus|--no-focus]",
-                "Create a Git worktree, associate a Workspace, and launch its terminal. Starts the Session first if it is not running.\nSource: explicit --client overrides caller; otherwise caller, unique current ready Client, then CLI cwd only with no caller/Clients. A Workspace source keeps its exact identity; the Server validates its primary directory.\nWorkspace sources may be ungrouped: the server atomically groups source and new Workspace, reusing an existing group. Only Directory sources accept --project; without it the new Workspace is ungrouped. JSON v1 has no Project setup stage.\nPaths: absolute, relative or ~ (Windows: USERPROFILE, HOMEDRIVE+HOMEPATH, HOME; macOS and Linux: HOME). The final executing CLI resolves its own cwd/home after routing; sender and relay preserve raw operands. No shell expansion.\nDefault branch: worktree/<operation-id>. An omitted --base uses the repository's own configured base, else worktrees.base where the repository has it, else HEAD. Configured after_create commands run in a separate Tab after creation.\nDefault path: sibling <repository>-worktrees/<branch-slug>. Existing branches ignore --base.\n--trust-repository grants Git trust only to this operation. It does not change Git configuration.\n--focus switches an existing Client after opening; default --no-focus. Focus rejects --detach; a focus failure retains the Worktree result (JSON v1).\nTimeout: 1–3600000 ms, default 120000. --detach returns the retained operation immediately.\nCtrl+C stops waiting; orchbee operation status reads the continuing operation. Do not replay an uncertain mutation.\nOptional terminal geometry: --cols <n> --rows <n> --cell-width <n> --cell-height <n> (all four).",
+                "Create a Git worktree, associate a Workspace, and launch its terminal. Starts the Session first if it is not running.\nSource: explicit --client overrides caller; otherwise caller, unique current ready Client, then CLI cwd only with no caller/Clients. A Workspace source keeps its exact identity; the Server validates its primary directory.\nWorkspace sources may be ungrouped: the server atomically groups source and new Workspace, reusing an existing group. Only Directory sources accept --project; without it the new Workspace is ungrouped. JSON v1 has no Project setup stage.\nPaths: absolute, relative or ~ (Windows: USERPROFILE, HOMEDRIVE+HOMEPATH, HOME; macOS and Linux: HOME). The final executing CLI resolves its own cwd/home after routing; sender and relay preserve raw operands. No shell expansion.\nDefault branch: worktree/<operation-id>. An omitted --base uses the repository's own configured base, else worktrees.base where the repository has it, else HEAD. Configured after_create commands run in a separate Tab after creation.\nDefault path: sibling <repository>-worktrees/<branch-slug>. Existing branches ignore --base.\n--trust-repository grants Git trust only to this operation. It does not change Git configuration.\n--focus switches an existing Client after opening; default --no-focus. Focus rejects --detach; a focus failure retains the Worktree result (JSON v1).\nTimeout: 1–3600000 ms, default 1800000. --detach returns the retained operation immediately.\nCtrl+C stops waiting; orchbee operation status reads the continuing operation. Do not replay an uncertain mutation.\nOptional terminal geometry: --cols <n> --rows <n> --cell-width <n> --cell-height <n> (all four).",
             ),
             (Locale::ZhCn, CommandPath::WorktreeCreate) => crate::cli_text::HelpDetails::new(
                 "orchbee worktree create [--project <target>] [--workspace <target>|--cwd <路径>] [--branch <名称>] [--base <引用>] [--path <路径>] [--label <标签>] [--trust-repository] [--request-id <id>] [--detach] [--timeout <毫秒>] [--format text|json] [--client <id>] [--focus|--no-focus]",
-                "创建 Git worktree，关联工作区并启动其终端。会话未运行时会先启动会话。\n来源：显式 --client 优先于调用者；否则依次为调用者、唯一当前就绪客户端、无调用者和客户端时的 CLI cwd。工作区来源始终保留其稳定标识；主目录由服务端验证。\nWorkspace 来源可以未分组；服务端原子创建项目并将来源和新工作区分组，或复用已有分组。仅目录来源可用 --project 指定已有项目；默认创建未分组工作区。JSON v1 无项目准备阶段。\n路径支持绝对路径、相对路径或 ~（Windows：USERPROFILE、HOMEDRIVE+HOMEPATH、HOME；macOS 与 Linux：HOME）。路由后由最终执行的 CLI 使用自身 cwd／主目录解析，发送端与中继保留原始操作数。不做 shell 展开。\n默认分支为 worktree/<操作标识>。省略 --base 时先用该仓库自己配置的起点，再用 worktrees.base（仓库中存在时），否则使用 HEAD。创建后在独立标签页中执行配置的 after_create 命令。\n默认路径：同级 <仓库名>-worktrees/<分支路径名>。已有分支忽略 --base。\n--trust-repository 仅对此操作授予 Git 信任，不修改 Git 配置。\n--focus 在打开后切换已有客户端，默认 --no-focus。聚焦不可与 --detach 混用；聚焦失败保留工作树结果（JSON v1）。\n超时：1–3600000 毫秒，默认 120000。--detach 立即返回保留的操作。\nCtrl+C 停止等待；orchbee operation status 可查询继续执行的操作。不要重放结果不确定的变更。\n可选终端尺寸：--cols <n> --rows <n> --cell-width <n> --cell-height <n>（四项全填）。",
+                "创建 Git worktree，关联工作区并启动其终端。会话未运行时会先启动会话。\n来源：显式 --client 优先于调用者；否则依次为调用者、唯一当前就绪客户端、无调用者和客户端时的 CLI cwd。工作区来源始终保留其稳定标识；主目录由服务端验证。\nWorkspace 来源可以未分组；服务端原子创建项目并将来源和新工作区分组，或复用已有分组。仅目录来源可用 --project 指定已有项目；默认创建未分组工作区。JSON v1 无项目准备阶段。\n路径支持绝对路径、相对路径或 ~（Windows：USERPROFILE、HOMEDRIVE+HOMEPATH、HOME；macOS 与 Linux：HOME）。路由后由最终执行的 CLI 使用自身 cwd／主目录解析，发送端与中继保留原始操作数。不做 shell 展开。\n默认分支为 worktree/<操作标识>。省略 --base 时先用该仓库自己配置的起点，再用 worktrees.base（仓库中存在时），否则使用 HEAD。创建后在独立标签页中执行配置的 after_create 命令。\n默认路径：同级 <仓库名>-worktrees/<分支路径名>。已有分支忽略 --base。\n--trust-repository 仅对此操作授予 Git 信任，不修改 Git 配置。\n--focus 在打开后切换已有客户端，默认 --no-focus。聚焦不可与 --detach 混用；聚焦失败保留工作树结果（JSON v1）。\n超时：1–3600000 毫秒，默认 1800000。--detach 立即返回保留的操作。\nCtrl+C 停止等待；orchbee operation status 可查询继续执行的操作。不要重放结果不确定的变更。\n可选终端尺寸：--cols <n> --rows <n> --cell-width <n> --cell-height <n>（四项全填）。",
             ),
             (Locale::EnUs, CommandPath::WorktreeOpen) => crate::cli_text::HelpDetails::new(
                 "orchbee worktree open (--path <path>|--branch <name>) [--project <target>] [--workspace <target>|--cwd <path>] [--label <label>] [--trust-repository] [--request-id <id>] [--detach] [--timeout <ms>] [--format text|json] [--client <id>] [--focus|--no-focus]",
@@ -251,11 +320,11 @@ impl super::CliText {
             ),
             (Locale::EnUs, _) => crate::cli_text::HelpDetails::new(
                 "orchbee worktree remove --workspace <target> --confirm [--delete-branch] [--force] [--trust-repository] [--request-id <id>] [--detach] [--timeout <ms>] [--format text|json]",
-                "Inspect the linked checkout, dispose its terminals, remove it through Git, then close the Workspace.\nDirty worktrees are refused before closing unless --force explicitly permits discarding changes.\nMain/bare checkouts and checkouts used by another Workspace are refused.\nThe branch is kept unless --delete-branch asks to delete it. Orchbee reads the branch first and refuses before any effect when the checkout has none, when it is the base or default branch or another checkout has it, or when it has unmerged commits and --force is absent. Only the local branch is deleted, and only while it still names the commit that was read; the result reports what became of it.\nKnown Git failure verifies the checkout and restores default shells in the original panels. Unknown deletion starts no shells. JSON v1 retains separate restoration counts and failures; unknown launches cannot be replayed.\nTimeout defaults to 120000 ms. Ctrl+C stops waiting; it does not undo accepted work.",
+                "Inspect the linked checkout, dispose its terminals, delete it, then close the Workspace.\nDirty worktrees are refused before closing unless --force explicitly permits discarding changes.\nMain/bare checkouts and checkouts used by another Workspace are refused.\nThe branch is kept unless --delete-branch asks to delete it. Orchbee reads the branch first and refuses before any effect when the checkout has none, when it is the base or default branch or another checkout has it, or when it has unmerged commits and --force is absent. Only the local branch is deleted, and only while it still names the commit that was read; the result reports what became of it.\nA removal that stopped partway finishes when it is resumed or repeated, also where the folder already lost its .git. A folder that is not this worktree's is never deleted.\nKnown failure verifies the checkout and restores default shells in the original panels. Unknown deletion starts no shells. JSON v1 retains separate restoration counts and failures; unknown launches cannot be replayed.\nTimeout defaults to 1800000 ms. Ctrl+C stops waiting; it does not undo accepted work.",
             ),
             (Locale::ZhCn, _) => crate::cli_text::HelpDetails::new(
                 "orchbee worktree remove --workspace <target> --confirm [--delete-branch] [--force] [--trust-repository] [--request-id <id>] [--detach] [--timeout <毫秒>] [--format text|json]",
-                "检查关联检出目录，释放终端，通过 Git 移除目录，最后关闭工作区。脏目录会在关闭前拒绝；--force 明确允许丢弃改动。拒绝主检出、裸仓库及其他工作区占用的目录。默认保留分支；加 --delete-branch 时先读取分支，若检出目录没有分支、分支是基准或默认分支、另一个检出目录正在使用它，或有未合入的提交且未加 --force，则在任何操作之前拒绝。只删除本地分支，且仅当它仍指向读取时的提交；结果会说明分支删除的结果。已知 Git 失败会验证 checkout，并在原面板恢复默认 shell。删除结果未知时不启动 shell。JSON v1 独立保留恢复计数和失败，未知启动不可重放。默认超时 120000 毫秒。Ctrl+C 停止等待，不撤销已接受的操作。",
+                "检查关联检出目录，释放终端，删除目录，最后关闭工作区。脏目录会在关闭前拒绝；--force 明确允许丢弃改动。拒绝主检出、裸仓库及其他工作区占用的目录。默认保留分支；加 --delete-branch 时先读取分支，若检出目录没有分支、分支是基准或默认分支、另一个检出目录正在使用它，或有未合入的提交且未加 --force，则在任何操作之前拒绝。只删除本地分支，且仅当它仍指向读取时的提交；结果会说明分支删除的结果。中途停止的移除在恢复或重新执行后会完成，目录已丢失 .git 时也一样；不属于该工作树的目录绝不删除。已知失败会验证 checkout，并在原面板恢复默认 shell。删除结果未知时不启动 shell。JSON v1 独立保留恢复计数和失败，未知启动不可重放。默认超时 1800000 毫秒。Ctrl+C 停止等待，不撤销已接受的操作。",
             ),
         }
     }

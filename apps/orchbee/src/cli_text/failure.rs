@@ -782,6 +782,16 @@ impl super::CliText {
             (Locale::ZhCn, "command") if reason == Some("directory-unavailable") => {
                 "工作目录不可用：目录可能不存在或无法访问。请检查路径；未应用任何修改。\n".to_owned()
             }
+            // A checkout that is gone and that Git forgot has no branch to read, however often the
+            // command runs again.
+            (Locale::EnUs, "branch-removal") => {
+                "Couldn't read which branch the checkout has, so nothing was removed. Run the command again, or without --delete-branch to keep the branch.\n"
+                    .to_owned()
+            }
+            (Locale::ZhCn, "branch-removal") => {
+                "没能读取检出目录的分支，因此未移除任何内容。请重新运行；若要保留分支，请去掉 --delete-branch。\n"
+                    .to_owned()
+            }
             // The Session's terminal bound frees only as terminals close, so retrying alone waits.
             (Locale::EnUs, "command") if reason == Some("terminal-limit-reached") => {
                 "This session reached its 1,024-terminal limit. Close some terminals, then try again; nothing was applied.\n"

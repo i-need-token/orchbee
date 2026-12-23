@@ -62,7 +62,8 @@ ID and the caller's generation fence; read and resume share one five-second budg
 returns once the resume is submitted. Returned, definitely not submitted and unknown submission are
 distinct; unknown is exit 8 and must be inspected before another attempt. A Project or Worktree
 resume keeps that owner's wait: `--detach` returns after admission and `--timeout` (1 to 3600000
-ms, default 120000) bounds the wait; neither changes a close resume. Generation is a positive
+ms, default 120000 for a Project and 1800000 for a Worktree) bounds the wait; neither changes a
+close resume. Generation is a positive
 decimal integer passed to the owner unchanged; a Project or Worktree request refuses an attempt
 above 64 before anything is submitted.
 

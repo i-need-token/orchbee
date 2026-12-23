@@ -79,7 +79,7 @@ pub(crate) use terminal_stream::{
     TerminalAttachCommand, TerminalControlCommand, TerminalObserveCommand,
 };
 mod workspace_group_close;
-pub(crate) use workspace_group_close::WorkspaceGroupCloseCommand;
+pub(crate) use workspace_group_close::{PROJECT_CLOSE_WAIT_MS, WorkspaceGroupCloseCommand};
 mod workspace_layout;
 pub(crate) use workspace_layout::WorkspaceLayoutCommand;
 mod agent_options;
@@ -134,6 +134,7 @@ use workbench_options::{
     close_generation_option, directory_option, geometry_option, label_option, panel_direction,
     panel_move_destination, path_option, project_id_option, tab_move_command,
 };
+pub(crate) use worktree::WORKTREE_WAIT_MS;
 pub(crate) use worktree::WorktreeCommand;
 pub(crate) use worktree::WorktreeQueryCommand;
 pub(crate) use worktree::{ParsedWorktreeCommand, ParsedWorktreeQueryCommand};

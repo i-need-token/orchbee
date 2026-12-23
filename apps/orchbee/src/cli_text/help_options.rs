@@ -195,8 +195,8 @@ impl super::CliText {
             ),
             (CommandPath::OperationResume, "--timeout") => (
                 "<ms>",
-                "Deadline: 1..3600000 ms; default: 120000.",
-                "时限：1..3600000 毫秒；默认 120000。",
+                "Deadline: 1..3600000 ms; default: 120000 for a Project, 1800000 for a Worktree.",
+                "时限：1..3600000 毫秒；项目默认 120000，工作树默认 1800000。",
             ),
             (
                 CommandPath::CommandInvoke
