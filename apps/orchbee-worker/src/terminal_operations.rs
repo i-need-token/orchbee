@@ -149,9 +149,7 @@ pub(crate) fn run_admitted(
 }
 
 /// Serves the admitted connection and attaches the classified cause to the error that ends it,
-/// named for the Host whose failure ended it. A Host that left an exchange unanswered
-/// for its whole bound is checked for a hang before the Worker exits, so a hang a request met first
-/// is recovered as one the care found.
+/// named for the Host whose failure ended it.
 fn run_admitted_with_handoff(
     server: UnixStream,
     mut hosts: host_set::HostSet<'_>,
@@ -171,13 +169,7 @@ fn run_admitted_with_handoff(
         #[cfg(windows)]
         handoff,
     );
-    let failed = hosts.failed();
-    if let Err(error) = &outcome
-        && exit_cause::host_unanswered(error.as_ref(), hosts.connection(failed))
-    {
-        hosts.after_unanswered(failed, &kernel);
-    }
-    outcome.map_err(|error| exit_cause::attach(error, hosts.connection(failed)))
+    outcome.map_err(|error| exit_cause::attach(error, hosts.connection(hosts.failed())))
 }
 
 /// Each Server request bounds its Host exchanges from when its bytes first became readable

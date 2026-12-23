@@ -17,8 +17,10 @@ use orchbee_capability_node_protocol::HostTerminalIdentity;
 use super::{Cared, END_BOUND};
 use crate::{diagnostic_events, host_connection::PROBE_BOUND, session_keeper::SessionKeeper};
 
-/// How long a count that has not grown, or a Host that has not answered, counts as hung.
-pub(in crate::terminal_operations) const HANG_BOUND: Duration = Duration::from_secs(10);
+/// How long a count that has not grown, or a Host that has not answered, counts as hung. Ending a
+/// Host costs its terminals their screens and history, and one that only is slow comes back, so
+/// this is longer than a busy computer has been seen to hold one up.
+const HANG_BOUND: Duration = Duration::from_secs(20);
 /// How long after the last look a Host's silence no longer tells that it hung: this Worker did not
 /// run either, as while the computer slept, so the Host gets the whole [`HANG_BOUND`] again.
 const LOOK_GAP: Duration = Duration::from_secs(6);
@@ -41,20 +43,6 @@ pub(super) fn probe(host: &mut Cared<'_>, keeper: &mut Option<SessionKeeper>) {
     if stalled < HANG_BOUND {
         return;
     }
-    end_hung(host, keeper, stalled);
-}
-
-/// Checks a Host once more as the Worker exits because the Host left one of its exchanges
-/// unanswered for the whole exchange bound, which counts as hung unless its dispatch still turns; a
-/// hung Host is then ended as the care ends one, and recovery follows the Worker's exit.
-pub(in crate::terminal_operations) fn after_unanswered(
-    host: &mut Cared<'_>,
-    keeper: &mut Option<SessionKeeper>,
-) {
-    if keeper.is_none() || host.connection.turns() {
-        return;
-    }
-    let stalled = host.watch.turned.elapsed();
     end_hung(host, keeper, stalled);
 }
 

@@ -309,22 +309,28 @@ fn adopt_slot(
                 process: recorded.as_ref().ok().copied().flatten(),
                 gone: recorded.is_err(),
             };
-            // One that hangs leaves the first try unanswered for its bound, which still leaves the
-            // time to end and recover it, or to adopt it after all.
-            let first = deadline
-                .checked_sub(ADOPTION_BUDGET.saturating_sub(super::keeper_care::HANG_BOUND))
-                .map_or(deadline, |hung| {
-                    hung.max(Instant::now() + FIRST_TRY).min(deadline)
-                });
-            let mut adopted = recorded
-                .and_then(|process| adopt_host(runtime, host_slot, process, epoch, until(first)));
+            let asked = Instant::now();
+            let patience = patience(bound_in(epoch, bindings));
+            let mut adopted = recorded.and_then(|process| {
+                let patient = (asked + patience).min(deadline);
+                adopt_host(runtime, host_slot, process, epoch, until(patient))
+            });
             if let Err(silent) = &adopted
                 && left_unanswered(silent)
                 && let Some(process) = named.process
             {
-                if host::turns(runtime, host_slot) {
+                // One asked too late for its whole patience stays, and the Server tries again.
+                if asked.elapsed() < patience || host::turns(runtime, host_slot) {
                     adopted = adopt_host(runtime, host_slot, Some(process), epoch, until(deadline));
-                } else if end_hung(runtime, host_slot, process, epoch, keeper, bindings) {
+                } else if end_hung(
+                    runtime,
+                    host_slot,
+                    process,
+                    epoch,
+                    keeper,
+                    bindings,
+                    asked.elapsed(),
+                ) {
                     adopted = Err(no_host_runs());
                 }
             }
@@ -412,8 +418,15 @@ fn adopt_slot(
     Ok(Taken::Host(Box::new(found)))
 }
 
-/// How long the first try to adopt a Host may take at least, whatever the Hosts before it took.
-const FIRST_TRY: Duration = Duration::from_secs(2);
+/// How long a Host may leave this Worker unanswered before it is checked for a hang and ended.
+/// Ending one costs the terminals `bound` to it their screens and history, and one that only is
+/// slow comes back, so it gets about twenty seconds in all, with those of the exchange that ended
+/// the Worker before this one. One no binding names costs nobody anything.
+fn patience(bound: bool) -> Duration {
+    Duration::from_secs(if bound { 10 } else { 2 })
+}
+/// How long after a Host could not be reached it is asked again.
+const ASK_AGAIN: Duration = Duration::from_millis(100);
 
 /// Whether the adoption failed because its Host runs but did not answer in time, or not whole.
 fn left_unanswered(failed: &host::Failed) -> bool {
@@ -423,10 +436,10 @@ fn left_unanswered(failed: &host::Failed) -> bool {
     )
 }
 
-/// Ends the Host `process` in `slot`, whose dispatch does not turn, once the Session's Keeper holds
-/// every program it runs, so that they are recovered in its place; whether it ended. A bound
-/// terminal the Keeper does not hold may have ended or may run unheld, which only that Host could
-/// tell, so it stays and the Server tries again.
+/// Ends the Host `process` in `slot`, whose dispatch does not turn after `silent`, once the Session's
+/// Keeper holds every program it runs, so that they are recovered in its place; whether it ended. A
+/// bound terminal the Keeper does not hold may have ended or may run unheld, which only that Host
+/// could tell, so it stays and the Server tries again.
 fn end_hung(
     runtime: &Path,
     slot: HostSlot,
@@ -434,6 +447,7 @@ fn end_hung(
     epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
     keeper: &mut KeeperAdoption<'_>,
     bindings: &[orchbee_capability_node_protocol::AdoptBinding],
+    silent: Duration,
 ) -> bool {
     use orchbee_capability_node_protocol::AdoptBindingState;
     let Some(Ok(status)) = keeper
@@ -452,15 +466,16 @@ fn end_hung(
     let identity = (process.process_id.get(), process.creation_time.get());
     let ended = super::keeper_care::holds_every_program(identity, running, &status)
         && host::end(runtime, slot, process, Instant::now() + ENDED_BOUND);
-    crate::diagnostic_events::host_hung(ended, super::keeper_care::HANG_BOUND);
+    crate::diagnostic_events::host_hung(ended, silent);
     ended
 }
 
 /// Adopts the Host in `slot`, the process `named`: the one the target names, or the one this
-/// Worker's runtime record registers there when the target names none. Elsewhere than on Windows
-/// the Host lock proves the Host, and the process only says which program it runs, which process a
-/// hang check ends, and which Host the Keeper admits. `None` names a Host that refused this Worker
-/// as `stopping` and then ended on its own.
+/// Worker's runtime record registers there when the target names none. One that runs but cannot be
+/// reached is asked again until `channel`'s deadline. Elsewhere than on Windows the Host lock
+/// proves the Host, and the process only says which program it runs, which process a hang check
+/// ends, and which Host the Keeper admits. `None` names a Host that refused this Worker as
+/// `stopping` and then ended on its own.
 fn adopt_host(
     runtime: &Path,
     slot: HostSlot,
@@ -469,14 +484,23 @@ fn adopt_host(
     channel: host::Channel<'_>,
 ) -> Result<Option<host::Found>, host::Failed> {
     let deadline = channel.deadline;
-    match host::adopt(runtime, slot, named, epoch, channel) {
-        Err(failed)
-            if failed.error.is::<crate::host_connection::HostStopping>()
-                && ended_on_its_own(runtime, slot, named, deadline) =>
-        {
-            Ok(None)
+    loop {
+        let adopted = host::adopt(runtime, slot, named, epoch, channel.clone());
+        let left = deadline.saturating_duration_since(Instant::now());
+        match adopted {
+            Err(failed)
+                if failed.error.is::<crate::host_connection::HostStopping>()
+                    && ended_on_its_own(runtime, slot, named, deadline) =>
+            {
+                return Ok(None);
+            }
+            Err(failed)
+                if failed.failure == AdoptHostFailure::HostUnreachable && !left.is_zero() =>
+            {
+                std::thread::sleep(left.min(ASK_AGAIN));
+            }
+            adopted => return adopted.map(Some),
         }
-        adopted => adopted.map(Some),
     }
 }
 

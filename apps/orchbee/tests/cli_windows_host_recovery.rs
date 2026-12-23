@@ -1,7 +1,8 @@
 //! Host recovery across a real managed Session (`proposals/platform/host-handover.md`, H2 and B1
 //! acceptance): the CLI, Server, Worker and Zig Host under test, and a terminal that counts once a
 //! second. A Host ended by its process ID, or whose dispatch thread stops, is replaced by a recovery
-//! Host that takes the terminal back from the Session's Keeper with its program still running.
+//! Host that takes the terminal back from the Session's Keeper with its program still running. One
+//! whose dispatch thread only stands still for a while is not: its terminal keeps its history.
 //! A loss past the cap only waits longer for its replacement; the confirmed stop then ends the
 //! program. A configured `shell` command the Host runs keeps running through a Server and Worker
 //! restart and through its Host's end, and completes. A restart from a second installation
@@ -46,9 +47,12 @@ const NOT_DRAINED: Duration = Duration::from_secs(3);
 /// 7 s proving it gone, 20 s admission and one 20 s response window, though a healthy one takes a
 /// few seconds.
 const RECOVERED: Duration = Duration::from_secs(45);
-/// Bounds a hung Host's recovery: 10 s without dispatch progress, the next two-second probe, its
+/// Bounds a hung Host's recovery: 20 s without dispatch progress, the next two-second probe, its
 /// end, and then a recovery.
 const HANG_RECOVERED: Duration = Duration::from_secs(70);
+/// How long a slow Host stands still: longer than a request waits for its Host, which ends the
+/// Worker, and short of the 20 s after which a silent Host counts as hung.
+const SLOW: Duration = Duration::from_secs(14);
 /// Bounds the count's return in the recovered terminal.
 const RETURNED: Duration = Duration::from_secs(20);
 /// Bounds the confirmed stop's end of the program the Keeper kept.
@@ -126,7 +130,7 @@ fn a_host_whose_dispatch_stops_is_ended_and_recovered() {
     let host = host_of(lost);
     let program = program_of(&host);
     let stopped = Instant::now();
-    suspend_dispatch_thread(&host);
+    stop_dispatch_thread(&host, None);
     // Nothing here asks the Host anything until the Worker has replaced it; the attached TUI's
     // viewer requests may meet the hung Host before the Worker's own check does.
     until("a new Worker serves", HANG_RECOVERED, || {
@@ -144,6 +148,32 @@ fn a_host_whose_dispatch_stops_is_ended_and_recovered() {
         last_tick(&read_terminal(&fixture, &terminal)).filter(|tick| *tick > shown)
     });
     eprintln!("hang: recovered in {:?}", stopped.elapsed());
+}
+
+#[test]
+#[ignore = "needs the product's ConPTY in ORCHBEE_TEST_CONPTY_DIR and a slow Host; run explicitly"]
+fn a_host_whose_dispatch_stands_still_for_a_while_keeps_its_terminals_history() {
+    require_product_conpty();
+    let fixture = Fixture::new("orchbee-host-slow-", &[]);
+    let (terminal, shown) = ticker(&fixture);
+    let host = host_of(worker(&fixture).expect("a Worker serves"));
+    stop_dispatch_thread(&host, Some(SLOW));
+    // The program counted on meanwhile, and the Host shows all of it once it goes on.
+    until("the count goes on", RECOVERED, || {
+        last_tick(&read_terminal(&fixture, &terminal))
+            .filter(|tick| *tick > shown + SLOW.as_secs() / 2)
+    });
+    assert!(
+        !signaled(&host, Duration::ZERO),
+        "a Host that only was slow was ended"
+    );
+    let text = recent(&fixture, &terminal);
+    assert_eq!(
+        text.lines().find_map(tick),
+        Some(1),
+        "the history before the stop is gone: {text}"
+    );
+    expect_counts_once(&text);
 }
 
 #[test]
@@ -846,20 +876,29 @@ fn creation(process: &HPROCESS) -> u64 {
     (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime)
 }
 
-/// Suspends the first thread of `host`, which runs its dispatch loop, through Windows PowerShell:
-/// the open handle pins the process, so its ID names no other.
-fn suspend_dispatch_thread(host: &HPROCESS) {
+/// Suspends the first thread of `host`, which runs its dispatch loop, for good or for `pause`,
+/// through Windows PowerShell: the open handle pins the process, so its ID names no other.
+fn stop_dispatch_thread(host: &HPROCESS, pause: Option<Duration>) {
     let pid = host.GetProcessId().unwrap();
+    let resume = pause.map_or_else(String::new, |pause| {
+        format!(
+            "Start-Sleep -Seconds {}\n\
+             if ([DispatchThread]::ResumeThread($handle) -lt 0) {{ exit 4 }}\n",
+            pause.as_secs()
+        )
+    });
     let script = format!(
         "$ErrorActionPreference = 'Stop'\n\
          Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; \
          public static class DispatchThread {{ \
          [DllImport(\"kernel32.dll\", SetLastError = true)] public static extern IntPtr OpenThread(int access, bool inherit, int id); \
-         [DllImport(\"kernel32.dll\", SetLastError = true)] public static extern int SuspendThread(IntPtr thread); }}'\n\
+         [DllImport(\"kernel32.dll\", SetLastError = true)] public static extern int SuspendThread(IntPtr thread); \
+         [DllImport(\"kernel32.dll\", SetLastError = true)] public static extern int ResumeThread(IntPtr thread); }}'\n\
          $thread = (Get-Process -Id {pid}).Threads | Sort-Object StartTime | Select-Object -First 1\n\
          $handle = [DispatchThread]::OpenThread(2, $false, $thread.Id)\n\
          if ($handle -eq [IntPtr]::Zero) {{ exit 2 }}\n\
-         if ([DispatchThread]::SuspendThread($handle) -lt 0) {{ exit 3 }}\n"
+         if ([DispatchThread]::SuspendThread($handle) -lt 0) {{ exit 3 }}\n\
+         {resume}"
     );
     let shell = system_program("WindowsPowerShell\\v1.0\\powershell.exe");
     let output = Command::new(shell)
@@ -868,7 +907,7 @@ fn suspend_dispatch_thread(host: &HPROCESS) {
         .unwrap();
     assert!(
         output.status.success(),
-        "suspend the Host's dispatch thread: {}\n{}",
+        "stop the Host's dispatch thread: {}\n{}",
         output.status,
         String::from_utf8_lossy(&output.stderr)
     );

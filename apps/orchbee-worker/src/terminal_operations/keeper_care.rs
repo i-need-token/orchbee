@@ -1,4 +1,4 @@
-//! The Worker's care of the Session's Keeper, and on Windows of its Hosts' dispatch
+//! The Worker's care of the Session's Keeper and of its Hosts' dispatch
 //! (`proposals/platform/host-handover.md`, the hang check and the Keeper's life from H2). It runs
 //! between Server requests: it starts the Session's Keeper when none runs and a Host holds
 //! terminals there, has each Host the Worker holds attach that Keeper, and starts another once the
@@ -18,8 +18,8 @@
 //!
 //! A Server request that arrives while the care runs waits for it, so the care answers when it
 //! began, and that request's bound runs from then. A request that meets a hung Host first keeps the
-//! care from running until its exchange passes its bound and ends the Worker, so the Worker checks
-//! that Host once more before it exits.
+//! care from running until its exchange passes its bound and ends the Worker; the next Worker's
+//! adoption then waits for that Host once more and ends one that stays silent.
 
 use std::{
     error::Error,
@@ -47,10 +47,10 @@ mod hang;
 mod stale;
 mod update;
 
-pub(super) use hang::{HANG_BOUND, after_unanswered, end_held, holds_every_program};
+pub(super) use hang::{end_held, holds_every_program};
 pub(super) use stale::runs_nothing;
 
-/// How often the Worker cares for the Keeper and, on Windows, reads each Host's `dispatch-progress`.
+/// How often the Worker cares for the Keeper and reads each Host's `dispatch-progress`.
 const PERIOD: Duration = Duration::from_secs(2);
 /// How long ending a hung Host or an ended Keeper waits for it to exit.
 const END_BOUND: Duration = Duration::from_secs(2);

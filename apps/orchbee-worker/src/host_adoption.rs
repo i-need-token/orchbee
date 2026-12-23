@@ -33,8 +33,6 @@ use crate::{
     terminal_authorization::InventoryTerminal,
 };
 
-/// How long a Host that still serves the lost Worker's session is dialed again.
-const BUSY_RETRY: Duration = Duration::from_secs(5);
 /// How many times the inventory is read again from its start after it changed under the read.
 const MAXIMUM_INVENTORY_RESTARTS: u32 = 8;
 /// The most Host terminals an adoption reads.
@@ -178,6 +176,7 @@ pub(crate) struct Failed {
 }
 
 /// What an adoption reads its Host through.
+#[derive(Clone)]
 pub(crate) struct Channel<'a> {
     pub(crate) server: &'a LocalStream,
     pub(crate) correlation: CorrelationId,
@@ -401,7 +400,6 @@ pub(crate) fn adopt_endpoint(
     let bounds = DialBounds {
         #[cfg(windows)]
         server_process: process.map(|process| process.process_id),
-        busy_until: Instant::now() + BUSY_RETRY,
         deadline,
     };
     let host = HostBrokerConnection::dial(endpoint, bounds, drain).map_err(|failure| {

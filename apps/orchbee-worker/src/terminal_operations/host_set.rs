@@ -658,18 +658,6 @@ impl HostSet<'_> {
 }
 
 impl HostSet<'_> {
-    /// Checks the Host that left one of its exchanges unanswered once more as the Worker exits, as
-    /// the Keeper's care does.
-    pub(super) fn after_unanswered(
-        &mut self,
-        index: usize,
-        kernel: &AuthorizedHostOperationKernel,
-    ) {
-        self.with_held(index, kernel, |cared, keeper| {
-            super::keeper_care::after_unanswered(cared, keeper);
-        });
-    }
-
     /// Ends the Host at `index` for `reason`, if the Keeper holds every program it runs, so the
     /// Worker's replacement recovers them into a Host of its own version. Returns whether it ended.
     pub(super) fn take_over(

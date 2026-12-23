@@ -91,15 +91,13 @@ pub(super) fn drain(endpoint: &Path, deadline: Instant) -> Result<(), Box<dyn Er
 
 /// How long one `dispatch-progress` read may take.
 pub(crate) const PROBE_BOUND: Duration = Duration::from_secs(1);
-/// How far apart the two reads lie that check a Host which left an exchange unanswered: a dispatch
-/// loop that still turns does so every 20 milliseconds while idle.
+/// How far apart the two reads lie that check a Host which left the tries to adopt it unanswered: a
+/// dispatch loop that still turns does so every 20 milliseconds while idle.
 const RECHECK_GAP: Duration = Duration::from_secs(1);
 
-/// Whether the dispatch of the Host at `endpoint`, which left an exchange unanswered for its whole
-/// bound, still turns: two `dispatch-progress` reads [`RECHECK_GAP`] apart differ. A Host that
-/// leaves the first unanswered too shows nothing turning, so it gets no second one: the Server ends
-/// a lost Worker that has not exited within two seconds. One that answers without a count is not
-/// known to hang.
+/// Whether the dispatch of the Host at `endpoint`, which left the tries to adopt it unanswered,
+/// turns: two `dispatch-progress` reads [`RECHECK_GAP`] apart differ. A Host that leaves the first
+/// unanswered too shows nothing turning, and one that answers without a count is not known to hang.
 pub(crate) fn dispatch_turns(endpoint: &Path) -> bool {
     let read = || query_with_progress(endpoint, Instant::now() + PROBE_BOUND);
     match read() {

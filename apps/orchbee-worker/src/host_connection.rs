@@ -158,14 +158,12 @@ pub(crate) enum DialFailure {
 }
 
 /// The bounds of one Host dial: on Windows the process that must serve the endpoint, when one is
-/// known, the deadline past which a busy Host is no longer dialed again, and the deadline of the
-/// whole dial.
+/// known, and the deadline of the whole dial, until which a busy Host is dialed again.
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct DialBounds {
     #[cfg(windows)]
     pub(crate) server_process: Option<std::num::NonZeroU32>,
-    pub(crate) busy_until: Instant,
     pub(crate) deadline: Instant,
 }
 
@@ -196,7 +194,6 @@ impl HostBrokerConnection {
             DialBounds {
                 #[cfg(windows)]
                 server_process: None,
-                busy_until: deadline,
                 deadline,
             },
             drain,
@@ -237,7 +234,7 @@ impl HostBrokerConnection {
                 transport.set_deadline(deadline);
                 break (transport, answer);
             }
-            if Instant::now() + offer::RETRY_INTERVAL >= bounds.busy_until.min(deadline) {
+            if Instant::now() + offer::RETRY_INTERVAL >= deadline {
                 return Err(DialFailure::Busy(offer::still_busy()));
             }
             thread::sleep(offer::RETRY_INTERVAL);
@@ -359,11 +356,6 @@ impl HostBrokerConnection {
         process_query::query_with_progress(&self.endpoint, deadline)
             .ok()?
             .1
-    }
-
-    /// Whether this Host's dispatch still turns, as [`dispatch_turns`] tells.
-    pub(crate) fn turns(&self) -> bool {
-        dispatch_turns(&self.endpoint)
     }
 
     /// Notes that the program of `terminal` ended, or never ran and cannot start any more, which

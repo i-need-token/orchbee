@@ -309,13 +309,14 @@ The last page is answered within 18 seconds of its arrival, inside the Server's 
   macOS and Linux require the Host lock held, the endpoint to be a socket of this user with mode
   0600, and the peer's effective user to be this user; a recorded process ID never proves the Host
   there.
-- The dial offers `worker-host` and dials again for up to five seconds while the Host still serves
+- The dial offers `worker-host`, and dials again while the Host cannot be reached or still serves
   the lost Worker's session, then performs the `Hello`. A recorded epoch must be the Host's.
-- A Host that leaves its first try unanswered, which takes up to ten seconds from the last page and
-  at least two, is asked for its `dispatch-progress`. One whose count still grows gets the rest of
-  the 18 seconds. One whose count stands is ended if the Session's Keeper holds every program it
-  runs, recorded as `host-hung`, and recovered as a Host that ended; otherwise it is left running
-  and fails the adoption, so the Server tries again.
+- A Host that has left the Worker unanswered for ten seconds is asked for its `dispatch-progress`,
+  twice, a second apart. One whose count grew gets the rest of the 18 seconds. One whose count
+  stands, or that stays silent, is ended if the Session's Keeper holds every program it runs,
+  recorded as `host-hung`, and recovered as a Host that ended. Otherwise it is left running and
+  fails the adoption, so the Server tries again, as does one that the Hosts before it left fewer
+  than ten seconds. A Host no binding names has no screen to lose and gets two seconds.
 - `ListTerminals` is read page by page; a changed inventory or a stale cursor restarts the read, at
   most eight times, and at most 4,096 Host terminals are read.
 - One kernel import of every adopted Host's inventory together then gives the new kernel the
@@ -557,18 +558,16 @@ detaches what is left of its link and attaches the Keeper anew. Once a minute th
 what the Keeper still holds of a program that ended with no Host left to release it, unless a binding
 names it.
 
-The same care reads the Host's `dispatch-progress` with a `query` on a
-control lane, within one second. A count that has not
-changed for 10 seconds, or a Host that has not answered for as long, counts as hung; the 10 seconds
-begin again when the care itself did not run for six, as while the computer slept. The Worker ends
-the Host only when the Keeper holds, for that Host, at least as many terminals as the Host's last
-answer counted and every live child process of the Host is the program or OpenConsole of one of
-those holdings, on macOS and Linux its leader, and recovery then follows as for a crash. Otherwise the Host is left running and the
-stall recorded once. A request that meets a hung Host first holds the care off until its exchange
-passes the 10-second bound, which ends the Worker; before it exits, the Worker reads
-`dispatch-progress`, and once more a second later when the Host answered. A count that did not
-change, or a Host that left the first read unanswered, counts as hung and is ended under the same
-conditions, within the two seconds the Server gives a lost Worker to exit.
+The same care reads each Host's `dispatch-progress` with a `query` on a control lane, within one
+second. A count that has not changed for 20 seconds, or a Host that has not answered for as long,
+counts as hung; the 20 seconds begin again when the care itself did not run for six, as while the
+computer slept. Ending a Host costs its terminals their screens and history, so one that only is
+slow gets that long to come back. The Worker ends it only when the Keeper holds every terminal that
+still runs there, wherever a move left it, and every live child process of the Host is one the Keeper
+holds; recovery then follows as for a crash. Otherwise the Host is left running and the stall
+recorded once. A request that meets a hung Host first holds the care off until its exchange passes
+the 10-second bound, which ends the Worker and leaves the Host to the next Worker's
+[adoption](#replacement-adoption), which waits for it once more.
 
 ## Worktree discovery job
 
