@@ -17,4 +17,5 @@ comptime {
     _ = @import("session_member_retry_test.zig");
     _ = @import("program_windows_test.zig");
     _ = @import("shared_memory_test.zig");
+    _ = @import("thread_sync_test.zig");
 }
