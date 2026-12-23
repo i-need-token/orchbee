@@ -19,9 +19,16 @@ use orchbee_agent_observation_protocol::{AgentNameTarget, AgentSessionId};
 use orchbee_machine_protocol::hub::MachineStateName;
 use orchbee_workbench_protocol::{Snapshot, WorkbenchClientId, WorkbenchPlacement};
 use serde_json::{Value, json};
-use std::time::Instant;
+use std::{
+    cell::OnceCell,
+    time::{Duration, Instant},
+};
 mod present;
 pub(super) const FAILURE_SCHEMA: &str = "orchbee.cli.failure.agent-projection";
+/// How long a read looks again for the Agents of a machine whose terminals nothing serves although
+/// the Session reaches it, as for a moment after it came back or during an update.
+const RETURNS: Duration = Duration::from_secs(2);
+const RETURNS_PAUSE: Duration = Duration::from_millis(250);
 
 #[derive(Debug)]
 pub(crate) struct Item {
@@ -173,13 +180,30 @@ pub(super) fn read(
     deadline: Instant,
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<Checkpoint, Failure> {
-    let away = |row: &model::Row| {
-        (row.placement.as_ref())
-            .and_then(|placement| session_machines::holding(snapshot, &placement.presentation))
-            .is_some()
-    };
-    let cancel = Cancellation::new(wake);
-    model::read::read(client, snapshot, ended, away, deadline, cancel).map_err(classify)
+    let start = Instant::now();
+    let returns = start + RETURNS.min(deadline.saturating_duration_since(start) / 2);
+    loop {
+        // Asked after the read whose rows it explains.
+        let machines = OnceCell::new();
+        let away = |row: &model::Row| {
+            let machine = (row.placement.as_ref())
+                .and_then(|placement| session_machines::of(snapshot, &placement.presentation));
+            machine.is_some_and(|machine| {
+                let machines =
+                    machines.get_or_init(|| session_machines::elsewhere().unwrap_or_default());
+                machines.holding(&machine).is_some()
+            })
+        };
+        let cancel = Cancellation::new(wake);
+        let read =
+            model::read::read(client, snapshot, ended, away, deadline, cancel).map_err(classify)?;
+        if read.unserved.is_empty() || Instant::now() >= returns {
+            return Ok(read);
+        }
+        if crate::agent_runtime::wait_backoff(wake, RETURNS_PAUSE) {
+            return Err(classify(Error::Cancelled));
+        }
+    }
 }
 pub(super) fn confirm(
     client: &mut LocalClient,

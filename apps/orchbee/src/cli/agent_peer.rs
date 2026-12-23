@@ -93,12 +93,12 @@ impl Agents {
             .ok_or_else(|| agent_projection::failure(FailureKind::NotFound, "target-not-found"))
     }
 
-    /// The Agent `failure` could not resolve because its machine does not answer now, as it was
-    /// last heard of. It goes on there.
+    /// The Agent `failure` could not resolve because its machine does not answer now, as this read
+    /// shows it: last heard of, or running where the machine was lost since. It goes on there.
     pub(super) fn last_heard(&self, failure: &Failure) -> Option<Peer> {
         let terminal = failure.silent_terminal()?;
         (self.checkpoint.rows.iter())
-            .find(|row| row.last_heard() && row.in_presentation(terminal))
+            .find(|row| row.in_presentation(terminal))
             .and_then(|row| self.peer(row))
     }
 

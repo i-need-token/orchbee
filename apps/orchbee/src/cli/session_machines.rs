@@ -7,6 +7,7 @@ use super::{Failure, FailureKind, agent_name, server_query};
 use crate::{
     local_activation,
     machines::{Error, Store, named},
+    session_control,
 };
 use orchbee_connection_handshake::QueryResult;
 use orchbee_machine_protocol::hub::MachineStateName;
@@ -43,6 +44,10 @@ pub(super) struct SessionMachine {
     pub(super) label: String,
     state: Option<String>,
     home: Option<String>,
+    /// Whether the Session reaches none of its terminals there now. A machine that has just come
+    /// back is online a moment before they are reached again.
+    #[serde(skip)]
+    apart: bool,
 }
 
 /// Where a machine's home folder is, as far as the Server knows.
@@ -82,6 +87,7 @@ pub(super) fn saved() -> Result<SessionMachines, Unread> {
             label: profile.draft.label,
             state: unusable.map(|state| state.as_str().to_owned()),
             home: None,
+            apart: false,
         })
     });
     Ok(SessionMachines {
@@ -120,9 +126,14 @@ fn said(machine: &WorkbenchMachineId) -> Option<SessionMachine> {
         .cloned()
 }
 
-/// The state of `machine`, where the Session's Server says one.
+/// The state of `machine`, where the Session's Server says one: also while it is online, it is
+/// still reconnecting for as long as the Session reaches none of its terminals there.
 pub(super) fn state(machine: &WorkbenchMachineId) -> Option<MachineStateName> {
-    said(machine)?.state()
+    let saved = said(machine)?;
+    match saved.state() {
+        Some(MachineStateName::Online) if saved.apart => Some(MachineStateName::Reconnecting),
+        state => state,
+    }
 }
 
 /// Whether nothing reaches a machine in `state` now. Its terminals go on there.
@@ -134,16 +145,19 @@ pub(super) fn is_away(state: MachineStateName) -> bool {
 /// The name of `machine`, where nothing reaches it now.
 pub(super) fn away(machine: &WorkbenchPlacement) -> Option<String> {
     let saved = said(machine.machine()?)?;
-    is_away(saved.state()?).then_some(saved.label)
+    (saved.apart || is_away(saved.state()?)).then_some(saved.label)
 }
 
-/// The name of the machine of `presentation`, a terminal that nothing serves now, where that is
-/// because the Session does not reach the machine: the terminal goes on there. On a machine the
-/// Session reaches, or saves no more, it has ended or will be served again in a moment.
+/// [`SessionMachines::holding`] of the terminal `presentation`, as the Session's Server says now.
 pub(super) fn holding(snapshot: &Snapshot, presentation: &str) -> Option<String> {
-    let machine = agent_name::machine(snapshot, presentation)?;
-    let saved = said(machine.machine()?)?;
-    (saved.state() != Some(MachineStateName::Online)).then_some(saved.label)
+    said(&of(snapshot, presentation)?)?.holds()
+}
+
+/// The machine the terminal `presentation` runs on, unless that is the Session's own computer.
+pub(super) fn of(snapshot: &Snapshot, presentation: &str) -> Option<WorkbenchMachineId> {
+    agent_name::machine(snapshot, presentation)?
+        .machine()
+        .cloned()
 }
 
 /// `failure` of a request to the terminal `presentation`, with the name of its machine where that
@@ -167,11 +181,26 @@ pub(super) fn blame(failure: Failure, snapshot: &Snapshot, presentation: &str) -
 impl SessionMachines {
     /// What `answer` says of them; none from a Server that does not name them.
     pub(super) fn of(answer: &QueryResult) -> Self {
-        answer
+        let mut named = answer
             .extensions()
             .get(SAVED_MACHINES)
             .and_then(|member| Self::deserialize(member).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        for counted in session_control::machines(answer).unwrap_or_default() {
+            let mut saved = named.machines.iter_mut();
+            if let Some(saved) = saved.find(|saved| saved.machine.as_str() == counted.machine) {
+                saved.apart = !counted.reachable;
+            }
+        }
+        named
+    }
+
+    /// The name of `machine`, where nothing serves its terminals because the Session does not reach
+    /// it: they go on there. On a machine the Session reaches, or saves no more, they are served
+    /// again in a moment or have ended.
+    pub(super) fn holding(&self, machine: &WorkbenchMachineId) -> Option<String> {
+        let saved = self.machines.iter().find(|saved| saved.machine == *machine);
+        saved?.holds()
     }
 
     /// In the catalog's order.
@@ -207,5 +236,11 @@ impl SessionMachine {
     /// release does not know.
     pub(super) fn state(&self) -> Option<MachineStateName> {
         self.state.as_deref().and_then(MachineStateName::from_name)
+    }
+
+    /// Its name, where a terminal there that nothing serves goes on.
+    fn holds(&self) -> Option<String> {
+        let reached = !self.apart && self.state() == Some(MachineStateName::Online);
+        (!reached).then(|| self.label.clone())
     }
 }
