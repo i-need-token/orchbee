@@ -1878,9 +1878,9 @@ fn paint_companions(
                 .filter_map(|leaf| {
                     let panel = tab.panel(leaf.panel_index)?;
                     let name = || match native.companion_content(&area.location, panel) {
-                        Some(ShownContent::Terminal { terminal, .. }) => {
-                            terminal.primary().display_label().to_owned()
-                        }
+                        Some(ShownContent::Terminal { terminal, .. }) => native
+                            .presentation_label(panel, terminal.primary(), locale)
+                            .into_owned(),
                         Some(shown) => shown
                             .label()
                             .unwrap_or_else(|| locale.processes_page_name())
