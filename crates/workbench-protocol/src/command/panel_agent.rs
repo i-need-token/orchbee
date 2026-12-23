@@ -8,6 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeSet;
 mod confirmation;
 mod conversation;
+mod directories;
 mod explanation;
 mod interface;
 mod last_answer;
@@ -23,6 +24,7 @@ pub use conversation::{
     AgentConversation, AgentConversationAbsence, AgentConversationProvider,
     MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
+pub use directories::PresentationDirectoryRow;
 pub use interface::{
     AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode, AgentInterfaceResult,
     AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_COMMAND_NAME_BYTES,
@@ -260,6 +262,11 @@ pub enum PanelAgentAction {
     MessageArrived {
         presentation_id: TerminalPresentationId,
     },
+    /// The folder of each Presentation's terminal, as the Server knows it: a read that waits on no
+    /// machine. Sent only to a Server whose handshake answer lists `agent-orchestration`.
+    Directories {
+        presentation_ids: Vec<TerminalPresentationId>,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -296,7 +303,8 @@ impl PanelAgentRequest {
                 }
                 Ok(())
             }
-            PanelAgentAction::States { presentation_ids } => {
+            PanelAgentAction::States { presentation_ids }
+            | PanelAgentAction::Directories { presentation_ids } => {
                 if presentation_ids.len() <= MAXIMUM_TERMINAL_AGENT_STATE_ROWS
                     && presentation_ids.iter().collect::<BTreeSet<_>>().len()
                         == presentation_ids.len()
@@ -587,6 +595,10 @@ pub enum PanelAgentOutcome {
         presentation_id: TerminalPresentationId,
         arrived: bool,
     },
+    /// The folder of each requested Presentation's terminal, in the order asked.
+    Directories {
+        presentations: Vec<PresentationDirectoryRow>,
+    },
     Failed {
         reason: PanelAgentFailure,
     },
@@ -699,6 +711,15 @@ impl PanelAgentResult {
                     && start.as_ref().is_none_or(AgentInterfaceStart::valid)
             }
             PanelAgentOutcome::LastAnswer { answer, .. } => answer.valid(),
+            PanelAgentOutcome::Directories { presentations } => {
+                presentations.len() <= MAXIMUM_TERMINAL_AGENT_STATE_ROWS
+                    && presentations
+                        .iter()
+                        .map(|r| &r.presentation_id)
+                        .collect::<BTreeSet<_>>()
+                        .len()
+                        == presentations.len()
+            }
             PanelAgentOutcome::CompletionAcknowledged { .. }
             | PanelAgentOutcome::StartRecorded { .. }
             | PanelAgentOutcome::MessageArrived { .. }
@@ -872,6 +893,11 @@ impl PanelAgentResult {
                             presentation_id: actual,
                             ..
                         } if presentation_id == actual)
+                        || shared_failure
+                }
+                PanelAgentAction::Directories { presentation_ids } => {
+                    matches!(&self.outcome, PanelAgentOutcome::Directories { presentations }
+                        if presentation_ids.iter().eq(presentations.iter().map(|r| &r.presentation_id)))
                         || shared_failure
                 }
             }

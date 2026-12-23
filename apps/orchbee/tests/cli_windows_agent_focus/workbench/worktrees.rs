@@ -146,11 +146,12 @@ fn workspace_queries_join_git_without_trust_and_fail_closed_on_changed_or_lost_s
                     assert!(row["worktree"].is_null());
                 }
             }
+        } else if case == "changed-revision" {
+            assert_read_again(&output);
         } else {
             assert_eq!(
                 output.status.code(),
                 Some(match case {
-                    "changed-revision" => 3,
                     "total-deadline" => 7,
                     _ => 5,
                 }),

@@ -1483,7 +1483,12 @@ submitted while the Agent worked. One that comes to an Agent at rest begins its 
 Claude Code and Oh My Pi read one while their command goes on, so neither is told. The Server keeps
 the time of the last one alone.
 
-A Client sends any of the three only after the Server's handshake answer lists the `client-server`
+`directories` takes up to 64 unique Presentation IDs. Its outcome of the same name has one row for
+each, in that order, with the folder of the Presentation's terminal on that terminal's machine, or
+null while the Server knows none. The folder is the one the Server last sampled, so no machine is
+asked for it.
+
+A Client sends any of these only after the Server's handshake answer lists the `client-server`
 capability `agent-orchestration`. Rust and TypeScript enforce the byte bound in addition to JSON
 Schema. Shared conformance cases in `workbench-panel-agent-orchestration-conformance-v1.json` cover
 the actions, their outcomes, each reason, the bound and the rejected shapes.

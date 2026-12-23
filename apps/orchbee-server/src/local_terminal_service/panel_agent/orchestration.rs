@@ -1,8 +1,8 @@
 //! What Agents that work with each other ask: who started an Agent, its last answer for the Agent
-//! that did, and whether a message came to one that waits. The Session's record of starts decides
-//! who is given an answer; the `orchbee-files` process of the Agent's machine reads it there while
-//! the request waits, with no lock held here, and the answer passes through this Server without
-//! being kept or logged.
+//! that did, whether a message came to one that waits, and the folders Agents work in. The
+//! Session's record of starts decides who is given an answer; the `orchbee-files` process of the
+//! Agent's machine reads it there while the request waits, with no lock held here, and the answer
+//! passes through this Server without being kept or logged.
 
 use super::LocalTerminalService;
 use orchbee_files_protocol::{RunAnswer, WorkspaceId};
@@ -71,6 +71,13 @@ impl LocalTerminalService {
                     .lock()
                     .map_err(|_| Failure::Unavailable)?
                     .agent_message_arrived(presentation_id, Instant::now())?,
+            }),
+            Action::Directories { presentation_ids } => Ok(Outcome::Directories {
+                presentations: self
+                    .coordinator
+                    .lock()
+                    .map_err(|_| Failure::Unavailable)?
+                    .presentation_directories(presentation_ids),
             }),
             _ => Err(Failure::InvalidRequest),
         }

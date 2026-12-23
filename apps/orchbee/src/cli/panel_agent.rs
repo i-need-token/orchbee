@@ -67,6 +67,7 @@ impl Answer {
                 | PanelAgentOutcome::StartRecorded { .. }
                 | PanelAgentOutcome::LastAnswer { .. }
                 | PanelAgentOutcome::MessageArrived { .. }
+                | PanelAgentOutcome::Directories { .. }
                 | PanelAgentOutcome::CompletionAcknowledged { .. } => 5,
                 PanelAgentOutcome::Failed { reason } => match reason {
                     PanelAgentFailure::Denied

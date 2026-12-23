@@ -115,13 +115,7 @@ fn agent_get_returns_process_facts_and_bounded_prompt_readiness() {
         handler.join().unwrap();
         let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
         if case == "binding-change" {
-            assert_eq!(output.status.code(), Some(3), "{doc}");
-            validate(
-                &doc,
-                include_str!("../src/cli/schemas/orchbee.cli.failure.agent-projection.json"),
-            );
-            assert_eq!(doc["schema"], "orchbee.cli.failure.agent-projection");
-            assert_eq!(doc["failure"]["details"]["reason"], "changed");
+            assert_read_again(&output);
             continue;
         }
         assert!(output.status.success(), "{case}: {output:?}");
@@ -278,27 +272,19 @@ fn agent_terminal_observation_preserves_partial_availability_and_rejects_stale_o
         let output = fixture.run(&["agent", "get", "alpha", "--format=json"]);
         handler.join().unwrap();
         let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
-        if matches!(mode, "wrong-epoch" | "deadline" | "changed-workbench") {
+        if mode == "changed-workbench" {
+            assert_read_again(&output);
+            continue;
+        }
+        if matches!(mode, "wrong-epoch" | "deadline") {
             assert_eq!(
                 output.status.code(),
-                Some(match mode {
-                    "deadline" => 7,
-                    "changed-workbench" => 3,
-                    _ => 5,
-                }),
+                Some(if mode == "deadline" { 7 } else { 5 }),
                 "{doc}"
             );
             assert!(doc.get("result").is_none());
             if mode == "deadline" {
                 assert!(started.elapsed() < std::time::Duration::from_secs(8));
-            }
-            if mode == "changed-workbench" {
-                validate(
-                    &doc,
-                    include_str!("../src/cli/schemas/orchbee.cli.failure.agent-projection.json"),
-                );
-                assert_eq!(doc["schema"], "orchbee.cli.failure.agent-projection");
-                assert_eq!(doc["failure"]["details"]["reason"], "changed");
             }
             continue;
         }

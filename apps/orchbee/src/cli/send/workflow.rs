@@ -210,7 +210,7 @@ fn execute(target: SendTarget<'_>, input: &TerminalSendInput) -> Result<SendAnsw
         | TerminalSendInput::Bytes { .. }
         | TerminalSendInput::Paste { .. } => std::borrow::Cow::Borrowed(input),
     };
-    let (mut client, deadline, snapshot) =
+    let (mut client, deadline, mut snapshot) =
         snapshot_session_until(deadline).map_err(SendError::Failure)?;
     let agent_target;
     let target = match target {
@@ -221,7 +221,7 @@ fn execute(target: SendTarget<'_>, input: &TerminalSendInput) -> Result<SendAnsw
             {
                 agent_target = super::super::query::named_terminal_target(
                     &mut client,
-                    &snapshot,
+                    &mut snapshot,
                     target,
                     deadline,
                     None,

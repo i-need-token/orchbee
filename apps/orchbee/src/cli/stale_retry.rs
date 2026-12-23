@@ -3,9 +3,11 @@
 //! anything is submitted, the command reads a fresh snapshot and resolves every target again under
 //! its original deadline: at most `RETRIES` times, or until that deadline for a submission the
 //! Workbench revision fences. It submits again only when every target resolves to the identity it
-//! submitted before, and never after an unknown or partial outcome.
+//! submitted before, and never after an unknown or partial outcome. A command that only reads does
+//! so again until its deadline ([`until_still`]).
 
 use super::{Failure, FailureKind};
+use std::time::Instant;
 
 /// Fresh reads after the first attempt, whatever caused each one, where a count bounds them.
 pub(super) const RETRIES: u8 = 3;
@@ -44,6 +46,21 @@ impl Ended {
 /// The marker counts only on a definite refusal; an unknown outcome is never a refusal.
 pub(super) fn stale(failure: &Failure) -> bool {
     failure.kind == FailureKind::Rejected && failure.stale_view
+}
+
+/// What `read` gives once the workbench holds still under it: it reads again from a fresh view as
+/// long as a change outruns it, until `deadline`. Agents that work side by side change the workbench
+/// all the time, so no count bounds the reads. `read` must have no effect.
+pub(super) fn until_still<T>(
+    deadline: Instant,
+    mut read: impl FnMut() -> Result<T, Failure>,
+) -> Result<T, Failure> {
+    loop {
+        match read() {
+            Err(failure) if stale(&failure) && Instant::now() < deadline => {}
+            settled => return settled,
+        }
+    }
 }
 
 /// One command's retry state: the fresh reads left and the identity it submitted first.

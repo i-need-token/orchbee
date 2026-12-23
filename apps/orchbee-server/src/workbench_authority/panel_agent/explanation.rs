@@ -49,6 +49,7 @@ impl WorkbenchAuthority {
             | Outcome::StartRecorded { .. }
             | Outcome::LastAnswer { .. }
             | Outcome::MessageArrived { .. }
+            | Outcome::Directories { .. }
             | Outcome::PresentationsRead { .. }
             | Outcome::Explained { .. }
             | Outcome::Identified { .. }

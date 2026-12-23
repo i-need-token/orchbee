@@ -394,20 +394,15 @@ fn current_joins_selected_terminal_agent_report_and_metadata_without_rewriting_p
                 .unwrap()
                 .remove("currentPresentation");
             assert!(!validator.is_valid(&missing));
+        } else if case.ends_with("-changed") {
+            assert_read_again(&output);
         } else {
             assert!(!output.status.success(), "{case}: {output:?}");
             assert!(doc.get("result").is_none());
-            if case.starts_with("wrong-") {
-                validate(
-                    &doc,
-                    include_str!("../../src/cli/schemas/orchbee.cli.failure.json"),
-                );
-            } else {
-                validate(
-                    &doc,
-                    include_str!("../../src/cli/schemas/orchbee.cli.failure.workbench-query.json"),
-                );
-            }
+            validate(
+                &doc,
+                include_str!("../../src/cli/schemas/orchbee.cli.failure.json"),
+            );
         }
     }
 }

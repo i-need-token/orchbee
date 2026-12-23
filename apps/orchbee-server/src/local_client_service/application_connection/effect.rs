@@ -222,7 +222,8 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             | PanelAgentAction::Conversation { .. }
             | PanelAgentAction::Interface { .. }
             | PanelAgentAction::LastAnswer { .. }
-            | PanelAgentAction::MessageArrived { .. } => Read,
+            | PanelAgentAction::MessageArrived { .. }
+            | PanelAgentAction::Directories { .. } => Read,
             PanelAgentAction::ReportPresentation { .. }
             | PanelAgentAction::Report { .. }
             | PanelAgentAction::ConfirmationChoose { .. }

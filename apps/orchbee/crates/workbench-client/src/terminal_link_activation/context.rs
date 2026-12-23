@@ -174,6 +174,7 @@ fn read_presentation_agent<G: Guard>(
         | PanelAgentOutcome::StartRecorded { .. }
         | PanelAgentOutcome::LastAnswer { .. }
         | PanelAgentOutcome::MessageArrived { .. }
+        | PanelAgentOutcome::Directories { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }
@@ -228,6 +229,7 @@ fn fence_presentation_agent<G: Guard>(
         | PanelAgentOutcome::StartRecorded { .. }
         | PanelAgentOutcome::LastAnswer { .. }
         | PanelAgentOutcome::MessageArrived { .. }
+        | PanelAgentOutcome::Directories { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

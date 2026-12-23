@@ -6,6 +6,7 @@ import {
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
 	WorkbenchPanelIdSchema,
+	WorkbenchDirectoryPathSchema,
 	WorkbenchPresentationBindingSchema,
 } from './workbench-semantic-contract';
 
@@ -642,6 +643,17 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 			presentationId: TerminalPresentationIdSchema,
 		})
 		.readonly(),
+	/** The folder of each Presentation's terminal, as the Server knows it. */
+	z
+		.strictObject({
+			kind: z.literal('directories'),
+			presentationIds: z
+				.array(TerminalPresentationIdSchema)
+				.max(64)
+				.refine((ids) => new Set(ids).size === ids.length)
+				.readonly(),
+		})
+		.readonly(),
 ]);
 /** Server-owned completion acknowledgement, independent of provider status and Client unread state. */
 const AgentCompletionSchema = z.enum(['none', 'awaiting-input', 'acknowledged']);
@@ -1201,6 +1213,23 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('message-arrived'),
 			presentationId: TerminalPresentationIdSchema,
 			arrived: z.boolean(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('directories'),
+			presentations: z
+				.array(
+					z
+						.strictObject({
+							presentationId: TerminalPresentationIdSchema,
+							directory: WorkbenchDirectoryPathSchema.nullable(),
+						})
+						.readonly(),
+				)
+				.max(64)
+				.refine((rows) => new Set(rows.map((row) => row.presentationId)).size === rows.length)
+				.readonly(),
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('failed'), reason: PanelAgentFailureSchema }).readonly(),

@@ -13,7 +13,9 @@ use crate::cli::{
     client_control::exchange::{exchange, submit_control},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
-    query, results, success_output,
+    query, results,
+    stale_retry::until_still,
+    success_output,
 };
 use orchbee_agent_observation_protocol::{
     AgentObservationFreshness, AgentSemanticStatus, AgentSessionId,
@@ -46,7 +48,7 @@ pub(super) fn run(
         }
     };
     // The session is dropped by this closure before the one signal arbitration.
-    let result = (|| {
+    let result = until_still(deadline, || {
         let admitted = query::stream_snapshot(deadline, signals.poll_fd());
         check(deadline, &mut signals)?;
         let (mut client, snapshot) = admitted?;
@@ -206,7 +208,7 @@ pub(super) fn run(
                 },
             )),
         ))
-    })();
+    });
     let mut finalization = None;
     let result = match signals.finish() {
         Ok(Finish::Clear) => result,

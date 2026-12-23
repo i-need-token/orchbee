@@ -1,8 +1,8 @@
 //! `agent list` over the unified Agent projection: one complete projection read, cursor
-//! pagination, names, machines, observed working directories, and optional selected-Client
-//! attention per row.
+//! pagination, names, machines, the folders the Session knows, and optional selected-Client
+//! attention per row. It asks no other machine, so one that does not answer holds nothing up.
 use super::{
-    Failure, FailureKind, Output, agent_name,
+    Failure, FailureKind, Output, agent_answer, agent_name,
     agent_projection::{Item, List, classify, confirm, failure, handle, name, read, source},
     caller_context::{self, CallerTerminal},
     command_interrupt::{ArmedSignals, Finish},
@@ -10,7 +10,7 @@ use super::{
     failure_output, query,
     results::Projection,
     session_machines,
-    stale_retry::{Ended, StaleRetry},
+    stale_retry::until_still,
     success_output,
 };
 use crate::{
@@ -19,14 +19,19 @@ use crate::{
         cursor::Cursor,
         read::{Checkpoint, Error},
     },
-    invocation::{OutputFormat, QueryCommand, Target},
+    invocation::{OutputFormat, QueryCommand},
     local_client::LocalClient,
     localization::Locale,
 };
-use orchbee_workbench_protocol::{Snapshot, WorkbenchClientId};
+use orchbee_connection_handshake::AGENT_ORCHESTRATION;
+use orchbee_local_ipc::LocalIo;
+use orchbee_workbench_protocol::{
+    MAXIMUM_TERMINAL_AGENT_STATE_ROWS, PanelAgentAction, PanelAgentOutcome, Snapshot,
+    TerminalPresentationId, WorkbenchClientId,
+};
 use serde_json::json;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     time::{Duration, Instant},
 };
 
@@ -66,8 +71,7 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
             );
         }
     };
-    let mut retry = StaleRetry::<()>::new(true);
-    let mut attempt = || {
+    let attempt = || {
         let (mut client, snapshot) = query::stream_snapshot(deadline, signals.poll_fd())?;
         signals.check_before(deadline)?;
         let checkpoint = read(
@@ -105,34 +109,14 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
                 client: None,
             })
             .collect::<Vec<_>>();
-        for item in items.iter_mut().take(64) {
-            if let Some(p) = &item.row.placement {
-                let metadata = query::terminal_metadata::read(
-                    &mut client,
-                    &snapshot,
-                    &Target::Id(p.terminal.clone()),
-                    deadline,
-                    signals.poll_fd(),
-                );
-                signals.check_before(deadline)?;
-                match metadata {
-                    Ok(metadata) => {
-                        if item.row.terminal().is_some_and(|t| {
-                            metadata.frame.route.host_epoch.to_text()
-                                != t.binding.host_epoch.as_str()
-                        }) {
-                            return Err(classify(Error::Changed));
-                        }
-                        let fields =
-                            super::terminal_observation::Observation::Observed(Box::new(metadata))
-                                .fields();
-                        item.cwd = fields["cwd"].as_str().map(str::to_owned);
-                    }
-                    Err(error) if error.kind == FailureKind::ServiceUnavailable => {}
-                    Err(error) => return Err(error),
-                }
-            }
-        }
+        read_folders(
+            &mut client,
+            &snapshot,
+            &mut items,
+            deadline,
+            signals.poll_fd(),
+        );
+        signals.check_before(deadline)?;
         if let Some(selected) = selected {
             match client_memory(
                 &mut client,
@@ -186,14 +170,7 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
             })),
         ))
     };
-    // A read the Workbench outran (ORC-413) repeats under the same deadline while the retry grants
-    // fresh reads; the last failure stands once they are spent.
-    let answer = loop {
-        match attempt() {
-            Err(failure) if retry.reread(Ended::resolution(&failure)) => {}
-            settled => break settled,
-        }
-    };
+    let answer = until_still(deadline, attempt);
     let (answer, finalization) = match signals.finish() {
         Ok(Finish::Clear) => (answer, None),
         Ok(Finish::Cancelled { finalization, .. }) => {
@@ -210,6 +187,45 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
     };
     output.finalization = finalization;
     output
+}
+
+/// Gives each of `items` the folder of its terminal, where the Session knows one.
+fn read_folders(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    items: &mut [Item],
+    deadline: Instant,
+    wake: Option<LocalIo<'_>>,
+) {
+    if !client.server_serves(AGENT_ORCHESTRATION) {
+        return;
+    }
+    let presentation = |item: &Item| Some(item.row.placement.as_ref()?.presentation.clone());
+    let shown: BTreeSet<String> = items.iter().filter_map(presentation).collect();
+    let shown: Vec<_> = (shown.iter())
+        .filter_map(|id| TerminalPresentationId::parse(id).ok())
+        .collect();
+    let mut folders = BTreeMap::new();
+    for ids in shown.chunks(MAXIMUM_TERMINAL_AGENT_STATE_ROWS) {
+        let action = PanelAgentAction::Directories {
+            presentation_ids: ids.to_vec(),
+        };
+        let reply = agent_answer::request(&snapshot.session_id, action)
+            .and_then(|request| client.panel_agent(request, deadline, wake).ok());
+        if let Some(PanelAgentOutcome::Directories { presentations }) =
+            reply.map(|reply| reply.outcome)
+        {
+            folders.extend(presentations.into_iter().filter_map(|row| {
+                Some((
+                    row.presentation_id.as_str().to_owned(),
+                    row.directory?.as_str().to_owned(),
+                ))
+            }));
+        }
+    }
+    for item in items {
+        item.cwd = presentation(item).and_then(|id| folders.get(&id).cloned());
+    }
 }
 
 /// The machine a listed Agent's terminal runs on, with the label the Session saved for it;

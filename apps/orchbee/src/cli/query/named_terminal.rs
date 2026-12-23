@@ -3,6 +3,7 @@ use super::{
     BorrowedFd, Failure, FailureKind, Instant, LocalClient, Resource, Snapshot, Target,
     agent_target, agent_terminal, read_agent_observation, verify_agent_terminal,
 };
+use crate::cli::stale_retry::until_still;
 use orchbee_agent_observation_protocol::{
     AgentLaunchBinding, AgentNameTarget, AgentSessionSelector,
 };
@@ -11,10 +12,11 @@ pub(in crate::cli) use super::agent_target::resolve_named;
 
 /// Resolve once, get once, and refuse a missing or ambiguous live binding.
 /// The caller keeps the admission and original deadline for the terminal operation. A physical
-/// target also yields the binding it resolved to; a canonical session yields none.
+/// target also yields the binding it resolved to; a canonical session yields none. `snapshot`
+/// becomes the view the target was resolved in.
 pub(crate) fn agent_terminal_target(
     client: &mut LocalClient,
-    snapshot: &Snapshot,
+    snapshot: &mut Snapshot,
     target: &crate::invocation::AgentTarget,
     deadline: Instant,
 ) -> Result<(Target, Option<AgentLaunchBinding>), Failure> {
@@ -28,7 +30,7 @@ pub(crate) fn agent_terminal_target(
 
 pub(crate) fn named_terminal_target(
     client: &mut LocalClient,
-    snapshot: &Snapshot,
+    snapshot: &mut Snapshot,
     target: &crate::invocation::AgentTarget,
     deadline: Instant,
     wake: Option<BorrowedFd<'_>>,
@@ -39,6 +41,23 @@ pub(crate) fn named_terminal_target(
 }
 
 fn resolve_named_terminal(
+    client: &mut LocalClient,
+    snapshot: &mut Snapshot,
+    target: &crate::invocation::AgentTarget,
+    deadline: Instant,
+    wake: Option<BorrowedFd<'_>>,
+    verify_process: bool,
+) -> Result<(Target, Option<AgentLaunchBinding>), Failure> {
+    let mut outrun = false;
+    until_still(deadline, || {
+        if std::mem::replace(&mut outrun, true) {
+            *snapshot = super::read_agent_snapshot(client, deadline, wake)?;
+        }
+        resolve_in(client, snapshot, target, deadline, wake, verify_process)
+    })
+}
+
+fn resolve_in(
     client: &mut LocalClient,
     snapshot: &Snapshot,
     target: &crate::invocation::AgentTarget,

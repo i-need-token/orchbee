@@ -213,8 +213,7 @@ fn unified_list_names_merged_and_physical_only_agents_by_their_terminals_titles(
                 )),
             );
         projection.read(&mut stream, false);
-        super::metadata_peer::unavailable(&mut stream);
-        super::metadata_peer::unavailable(&mut stream);
+        folders(&mut stream, &[(106, Some(r"C:\shop")), (108, None)]);
         projection.confirm(&mut stream, false);
         assert_closed(&mut stream);
     });
@@ -232,7 +231,7 @@ fn unified_list_names_merged_and_physical_only_agents_by_their_terminals_titles(
     assert_eq!(doc["result"]["items"][0]["source"], "both");
     assert_eq!(doc["result"]["items"][0]["status"], "done");
     assert_eq!(doc["result"]["items"][0]["name"], "lead");
-    assert!(doc["result"]["items"][0]["cwd"].is_null());
+    assert_eq!(doc["result"]["items"][0]["cwd"], r"C:\shop");
     assert_eq!(doc["result"]["items"][1]["ordinal"], 2);
     assert_eq!(doc["result"]["items"][1]["provider"], "pi");
     assert_eq!(doc["result"]["items"][1]["source"], "terminal");
@@ -241,4 +240,24 @@ fn unified_list_names_merged_and_physical_only_agents_by_their_terminals_titles(
     assert_eq!(doc["result"]["items"][1]["handle"], "panel:0x8");
     assert_eq!(doc["result"]["items"][1]["caller"], false);
     assert_eq!(doc["result"]["items"][1]["machine"], "local");
+    assert!(doc["result"]["items"][1]["cwd"].is_null());
+}
+
+/// Answers the one read of the folders of every listed terminal.
+fn folders(stream: &mut LocalStream, terminals: &[(u64, Option<&str>)]) {
+    let WorkbenchRequest::PanelAgent(request) = read_workbench_request(stream).unwrap() else {
+        panic!("folders read")
+    };
+    let rows: Vec<_> = (terminals.iter())
+        .map(|(n, folder)| json!({"presentationId":id(*n),"directory":folder}))
+        .collect();
+    let result = PanelAgentResult {
+        protocol_version: ProtocolVersion,
+        request_id: request.request_id.clone(),
+        session_id: request.session_id.clone(),
+        outcome: serde_json::from_value(json!({"kind":"directories","presentations":rows}))
+            .unwrap(),
+    };
+    assert!(result.answers(&request));
+    write_workbench_response(stream, &WorkbenchResponse::PanelAgent(result)).unwrap();
 }

@@ -123,25 +123,20 @@ fn process_info_uses_exact_child_and_rejects_member_changes_before_publication()
                 doc["result"]["terminal"]["boundTo"]["presentationId"],
                 id(306)
             );
+        } else if case == "workbench-changed" {
+            assert_read_again(&output);
         } else {
             assert!(!output.status.success(), "{case}: {output:?}");
             assert!(doc.get("result").is_none());
             if matches!(
                 case,
-                "away-and-back" | "incarnation" | "rebound" | "view-moved" | "workbench-changed"
+                "away-and-back" | "incarnation" | "rebound" | "view-moved"
             ) {
                 validate(
                     &doc,
                     include_str!("../../src/cli/schemas/orchbee.cli.failure.workbench-query.json"),
                 );
-                assert_eq!(
-                    doc["failure"]["details"]["reason"],
-                    if case == "workbench-changed" {
-                        "workbench-changed"
-                    } else {
-                        "client-changed"
-                    }
-                );
+                assert_eq!(doc["failure"]["details"]["reason"], "client-changed");
             } else if case == "missing" {
                 validate(
                     &doc,

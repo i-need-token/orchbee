@@ -2949,12 +2949,20 @@ pub(crate) fn read_terminal(
     )
 }
 
+/// A query of the workbench that failed for `reason`. Where a change outran its reads, they showed
+/// nothing and a fresh view may be read again.
 pub(in crate::cli) fn workbench_failure(reason: &'static str) -> Failure {
-    Failure::new(if reason == "agent-page-invalid" {
+    let failure = Failure::new(if reason == "agent-page-invalid" {
         FailureKind::ProtocolInvalid
     } else {
         FailureKind::Rejected
     })
     .failure_schema("orchbee.cli.failure.workbench-query")
-    .details(super::stage_reason_details("workbench-query", reason))
+    .details(super::stage_reason_details("workbench-query", reason));
+    match reason {
+        "workbench-changed" | "metadata-changed" | "agent-revision-changed" => {
+            failure.mark_stale_view()
+        }
+        _ => failure,
+    }
 }

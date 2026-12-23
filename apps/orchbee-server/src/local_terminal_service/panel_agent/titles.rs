@@ -69,6 +69,7 @@ fn state_context(
         | PanelAgentOutcome::StartRecorded { .. }
         | PanelAgentOutcome::LastAnswer { .. }
         | PanelAgentOutcome::MessageArrived { .. }
+        | PanelAgentOutcome::Directories { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

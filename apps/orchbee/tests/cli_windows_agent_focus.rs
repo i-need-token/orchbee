@@ -18,8 +18,8 @@ use orchbee_agent_observation_protocol::{AgentRequest, read_agent_request, write
 use orchbee_local_ipc::{LocalListener, LocalStream};
 use orchbee_workbench_protocol::*;
 use peer_support::{
-    AgentProjectionFixture, assert_closed, peer, read_reply, resolve_reply, session_detail,
-    validate,
+    AgentProjectionFixture, assert_closed, assert_read_again, peer, read_reply, resolve_reply,
+    session_detail, validate,
 };
 use serde_json::{Value, json};
 use std::{

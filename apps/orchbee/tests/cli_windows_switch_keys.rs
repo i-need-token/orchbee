@@ -157,24 +157,14 @@ fn focus(fixture: &Fixture, tui: &Tui, workspace: &Value) {
     fixture.settle_ready(&tui.client);
 }
 
-/// Whether `workspace` is still open. A listing that meets a membership change, such as the close
-/// under test, is asked again.
+/// Whether `workspace` is still open.
 fn listed(fixture: &Fixture, workspace: &Value) -> bool {
-    let deadline = Instant::now() + LANDING;
-    loop {
-        let listed = fixture.run(&["workspace", "list"]);
-        if let Some(workspaces) = listed.document["result"]["workspaces"].as_array() {
-            return workspaces
-                .iter()
-                .any(|listed| listed["workspaceId"] == workspace["workspaceId"]);
-        }
-        assert!(
-            listed.document["failure"]["details"]["reason"] == "workbench-changed"
-                && Instant::now() < deadline,
-            "{listed}"
-        );
-        thread::sleep(Duration::from_millis(50));
-    }
+    let listed = fixture.run(&["workspace", "list"]);
+    let workspaces = listed.document["result"]["workspaces"].as_array();
+    workspaces
+        .unwrap_or_else(|| panic!("{listed}"))
+        .iter()
+        .any(|listed| listed["workspaceId"] == workspace["workspaceId"])
 }
 
 fn selection(fixture: &Fixture, tui: &Tui) -> Value {

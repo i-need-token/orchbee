@@ -27,14 +27,17 @@ pub(crate) fn read_output(
     ansi: bool,
 ) -> Result<(serde_json::Value, Projection), Failure> {
     crate::cli::execution::admit(crate::cli::execution::Capability::CanonicalWorkbenchRead)?;
-    let (mut client, deadline, snapshot) = snapshot_session()?;
-    let source = super::super::results::snapshot_source(&snapshot);
+    let (mut client, deadline, mut snapshot) = snapshot_session()?;
     let (target, binding) = match target {
         OutputTarget::Terminal(target) => (target.clone(), None),
-        OutputTarget::Agent(target) => {
-            super::named_terminal::agent_terminal_target(&mut client, &snapshot, target, deadline)?
-        }
+        OutputTarget::Agent(target) => super::named_terminal::agent_terminal_target(
+            &mut client,
+            &mut snapshot,
+            target,
+            deadline,
+        )?,
     };
+    let source = super::super::results::snapshot_source(&snapshot);
     // A recent read of a physical Agent binding first asks where its input area starts.
     let input_area = binding
         .filter(|_| {

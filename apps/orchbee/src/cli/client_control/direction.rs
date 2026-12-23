@@ -326,7 +326,7 @@ pub(super) fn exact(
 /// tree may differ; the stale-view retry then reads both again.
 fn drawn_from(snapshot: &Snapshot, drawn: WorkbenchRevision) -> Result<(), Failure> {
     if drawn > snapshot.revision {
-        return Err(query::workbench_failure("workbench-changed").mark_stale_view());
+        return Err(query::workbench_failure("workbench-changed"));
     }
     Ok(())
 }

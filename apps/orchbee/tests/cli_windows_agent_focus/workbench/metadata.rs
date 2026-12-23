@@ -136,26 +136,18 @@ fn workspace_metadata_query_batches_fail_closed_and_share_original_deadline() {
                 };
                 assert_eq!(row["tokens"]["__proto__"], "preserved");
             }
+        } else if matches!(
+            case,
+            "batch-changed" | "fence-changed" | "not-found" | "workbench-changed"
+        ) {
+            assert_read_again(&output);
         } else {
             assert!(doc.get("result").is_none());
             assert_eq!(
                 output.status.code(),
-                Some(match case {
-                    "batch-changed" | "fence-changed" | "not-found" | "workbench-changed" => 3,
-                    "total-deadline" => 7,
-                    _ => 5,
-                }),
+                Some(if case == "total-deadline" { 7 } else { 5 }),
                 "{case}: {doc}"
             );
-            if matches!(case, "batch-changed" | "fence-changed") {
-                validate(
-                    &doc,
-                    include_str!(
-                        "../../../src/cli/schemas/orchbee.cli.failure.workbench-query.json"
-                    ),
-                );
-                assert_eq!(doc["failure"]["details"]["reason"], "metadata-changed");
-            }
             if case == "total-deadline" {
                 assert!(
                     elapsed >= Duration::from_secs(5) && elapsed < Duration::from_secs(8),

@@ -279,21 +279,14 @@ fn panel_metadata_queries_enforce_exact_batches_binding_fences_and_original_dead
             let schema: Value = serde_json::from_str(schema).unwrap();
             let validator = jsonschema::validator_for(&schema).unwrap();
             assert!(validator.is_valid(&doc));
+        } else if case.ends_with("-changed") || case.ends_with("not-found") {
+            assert_read_again(&output);
         } else {
             assert!(doc.get("result").is_none());
             assert_eq!(
                 output.status.code(),
                 Some(match case {
-                    "batch-changed"
-                    | "fence-changed"
-                    | "not-found"
-                    | "denied"
-                    | "workbench-changed"
-                    | "report-batch-changed"
-                    | "report-fence-changed"
-                    | "report-not-found"
-                    | "report-denied"
-                    | "report-workbench-changed" => 3,
+                    "denied" | "report-denied" => 3,
                     "total-deadline" | "report-total-deadline" => 7,
                     _ => 5,
                 }),

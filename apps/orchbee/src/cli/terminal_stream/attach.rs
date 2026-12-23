@@ -104,13 +104,13 @@ fn connect(
     let deadline = admission.min(gate.step()?);
     let snapshot = query::stream_snapshot(deadline, gate.wake);
     gate.check(deadline)?;
-    let (client, snapshot) = snapshot?;
+    let (client, mut snapshot) = snapshot?;
     connection.client = Some(client);
     let client = connection.client.as_mut().expect("admitted");
     let target = match &command.target {
         AttachTarget::Terminal(target) => target.clone(),
         AttachTarget::Agent(target) => {
-            query::named_terminal_target(client, &snapshot, target, deadline, gate.wake, false)?
+            query::named_terminal_target(client, &mut snapshot, target, deadline, gate.wake, false)?
         }
     };
     gate.check(deadline)?;

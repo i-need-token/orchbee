@@ -503,6 +503,24 @@
 						}
 					},
 					"required": ["kind", "presentationId"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "directories"
+						},
+						"presentationIds": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/identity"
+							},
+							"maxItems": 64,
+							"uniqueItems": true
+						}
+					},
+					"required": ["kind", "presentationIds"]
 				}
 			]
 		},
@@ -1035,6 +1053,35 @@
 						}
 					},
 					"required": ["kind", "presentationId", "arrived"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "directories"
+						},
+						"presentations": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"properties": {
+									"presentationId": {
+										"$ref": "#/$defs/identity"
+									},
+									"directory": {
+										"type": ["string", "null"],
+										"minLength": 1
+									}
+								},
+								"required": ["presentationId", "directory"]
+							},
+							"maxItems": 64,
+							"uniqueItems": true
+						}
+					},
+					"required": ["kind", "presentations"]
 				}
 			]
 		},

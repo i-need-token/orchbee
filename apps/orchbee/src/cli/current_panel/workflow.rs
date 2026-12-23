@@ -9,7 +9,9 @@ use crate::cli::{
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
     current_presentation::{self, Origin, Resolved},
-    query, results, stage_details, workbench_query,
+    query, results, stage_details,
+    stale_retry::until_still,
+    workbench_query,
 };
 use orchbee_workbench_protocol::{ClientViewAction, ClientViewOutcome};
 use serde_json::Value;
@@ -32,7 +34,9 @@ pub(super) fn run(
             );
         }
     };
-    let result = collect(command, target, deadline, &mut signals);
+    let result = until_still(deadline, || {
+        collect(command, target, deadline, &mut signals)
+    });
     let mut finalization = None;
     let result = match signals.finish() {
         Ok(Finish::Clear) => result,

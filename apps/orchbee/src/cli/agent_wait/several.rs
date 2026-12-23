@@ -14,7 +14,7 @@ use crate::{
         execution, failure_output, output,
         query::{self, agent_read_details, terminal_agent},
         results::terminal_agent::answer_document,
-        stale_retry::{Ended, StaleRetry, stale},
+        stale_retry::{stale, until_still},
         wait_deadline::WaitDeadline,
     },
     cli_outcome::{LastAnswer, WaitDisplay, WaitedAgent, WaitedState},
@@ -171,22 +171,19 @@ impl Wait<'_> {
         own: &super::Own,
         signals: &ArmedSignals,
     ) -> Result<(LocalClient, Waited), Failure> {
-        let mut retry = StaleRetry::<()>::new(true);
-        loop {
-            let deadline = self.total.step(Instant::now(), query::ADMITS)?;
-            match self.find_once(targets, own, deadline, signals) {
-                Err(failure) if retry.reread(Ended::resolution(&failure)) => {}
-                Err(failure) if failure.kind == FailureKind::Timeout => {
-                    let expired = self.total.expired(Instant::now());
-                    let reason = if expired {
-                        "wait-deadline"
-                    } else {
-                        "read-deadline"
-                    };
-                    return Err(self.timeout(reason, None));
-                }
-                found => return found,
+        let deadline = self.total.step(Instant::now(), query::ADMITS)?;
+        let found = until_still(deadline, || self.find_once(targets, own, deadline, signals));
+        match found {
+            Err(failure) if failure.kind == FailureKind::Timeout => {
+                let expired = self.total.expired(Instant::now());
+                let reason = if expired {
+                    "wait-deadline"
+                } else {
+                    "read-deadline"
+                };
+                Err(self.timeout(reason, None))
             }
+            found => found,
         }
     }
 

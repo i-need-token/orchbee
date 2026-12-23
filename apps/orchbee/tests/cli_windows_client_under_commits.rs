@@ -388,8 +388,8 @@ fn notice(lines: &[String]) -> Option<String> {
 }
 
 /// Reads the selected Panel through the Client. Its view revision steps on every refresh the
-/// renames cause while its selection holds, so no read may fail on the Client; only the canonical
-/// Workbench revision fence, which any commit during the read moves, may refuse one.
+/// renames cause while its selection holds, and a read that a commit outruns begins again, so every
+/// read answers.
 fn queries(fixture: &Fixture, tui: &Tui, panel: &str) -> Vec<String> {
     let mut failures = Vec::new();
     let client = tui.client.as_str();
@@ -404,9 +404,7 @@ fn queries(fixture: &Fixture, tui: &Tui, panel: &str) -> Vec<String> {
             elapsed.push(run.elapsed);
             if run.code == Some(0) {
                 answered += 1;
-            } else if run.code != Some(3)
-                || run.document["failure"]["details"]["reason"] != "workbench-changed"
-            {
+            } else {
                 failures.push(run.to_string());
             }
         }

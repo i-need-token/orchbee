@@ -4,7 +4,7 @@ mod terminal;
 use super::{AgentTarget, Locale, Output, OutputFormat, ResolvedWait, failure_output};
 use crate::agent_projection::{canonical_state, terminal_state};
 use crate::cli::command_interrupt::{ArmedSignals, Finish};
-use crate::cli::stale_retry::{Ended, StaleRetry};
+use crate::cli::stale_retry::until_still;
 use crate::cli::wait_deadline::WaitDeadline;
 use crate::cli::{Failure, FailureKind, output, query, send};
 use crate::cli_outcome::WaitDisplay;
@@ -83,8 +83,11 @@ pub(super) fn run(
             );
         }
     };
-    // span owns and releases the client before finish or any receipt projection.
-    let attempt = span(target, text, wait, start, total, &mut armed);
+    // span owns and releases the client before finish or any receipt projection. A failure it
+    // returns typed nothing, so a change that outran its reads begins it again.
+    let attempt = until_still(start + step(wait), || {
+        span(target, text, wait, start, total, &mut armed)
+    });
     let (cancelled, fault, finalization) = match armed.finish() {
         Ok(Finish::Clear) => (false, false, None),
         Ok(Finish::Cancelled { finalization, .. }) => (true, false, Some(finalization)),
@@ -129,13 +132,9 @@ pub(in crate::cli) fn deliver(
         step: budget,
     };
     let total = WaitDeadline::new(start, wait.timeout_ms)?;
-    let mut retry = StaleRetry::<()>::new(true);
-    let sent = loop {
-        match span(&target, text, Some(&wait), start, total, signals) {
-            Err(failure) if retry.reread(Ended::resolution(&failure)) => {}
-            attempt => break attempt?,
-        }
-    };
+    let sent = until_still(deadline, || {
+        span(&target, text, Some(&wait), start, total, signals)
+    })?;
     let seen = match sent.completion {
         Completion::Session { waited, .. } => waited.map(|waited| {
             waited.map(|matched| canonical_state(&matched.observation.session.status))

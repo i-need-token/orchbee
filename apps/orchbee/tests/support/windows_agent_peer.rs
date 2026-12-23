@@ -974,6 +974,21 @@ pub(super) fn assert_closed_for(stream: &mut LocalStream, context: &str) {
     );
 }
 
+/// Asserts that a read which a change of the workbench outran showed nothing and began again. A
+/// peer serves one connection, so the second read finds no Session.
+#[allow(
+    dead_code,
+    reason = "Shared integration fixture helpers are consumed by separate test crate owners."
+)]
+pub(super) fn assert_read_again(output: &Output) {
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert!(document.get("result").is_none(), "{document}");
+    assert!(
+        matches!(output.status.code(), Some(4 | 5)),
+        "{output:?}: {document}"
+    );
+}
+
 pub(super) fn bound_snapshot_reply(stream: &mut LocalStream) {
     bound_snapshot_at(stream, 9);
 }

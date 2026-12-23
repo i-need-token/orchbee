@@ -1,6 +1,6 @@
 //! The last answer of an Agent, for the Agent that started it and waits for its result. The CLI
 //! records who started an Agent with `started-by` and asks with `last-answer`, both only on a Server
-//! whose handshake answer lists `agent-last-answer`. The Server reads the answer from the record the
+//! whose handshake answer lists `agent-orchestration`. The Server reads the answer from the record the
 //! Agent keeps on its terminal's machine while the request waits, and keeps and logs nothing of it;
 //! no Agent that did not start this one, and no person, is given it.
 use serde::{Deserialize, Serialize};

@@ -9,6 +9,7 @@ use super::{
     output::{Bounded, TooLarge},
     query,
     results::{self, ContentRow, Projection},
+    stale_retry::until_still,
     success_output,
 };
 use crate::cli_text::CliText;
@@ -125,15 +126,17 @@ pub(crate) fn run(
             );
         }
     };
-    let result = execute(
-        command,
-        selected,
-        machine,
-        format,
-        locale,
-        deadline,
-        &mut signals,
-    );
+    let result = until_still(deadline, || {
+        execute(
+            command,
+            selected,
+            machine,
+            format,
+            locale,
+            deadline,
+            &mut signals,
+        )
+    });
     let mut finalization = None;
     let result = match signals.finish() {
         Ok(Finish::Clear) => result,

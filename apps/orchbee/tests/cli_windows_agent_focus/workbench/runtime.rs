@@ -60,9 +60,7 @@ fn panel_runtime_uses_one_attachment_and_preserves_unavailable_metadata_without_
                 continue;
             }
             if mode == "changed-workbench" {
-                assert_eq!(output.status.code(), Some(3));
-                assert_eq!(doc["failure"]["details"]["reason"], "workbench-changed");
-                assert!(doc.get("result").is_none());
+                assert_read_again(&output);
                 continue;
             }
             if mode == "wrong-epoch" {

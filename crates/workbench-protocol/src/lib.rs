@@ -375,10 +375,10 @@ pub use command::{
     MAXIMUM_TERMINAL_TITLE_BYTES, MAXIMUM_TERMINAL_TITLE_ROWS, PanelAgentAction,
     PanelAgentDisposition, PanelAgentFailure, PanelAgentOutcome, PanelAgentReport,
     PanelAgentRequest, PanelAgentResult, PanelAgentRow, PanelAgentState, PanelAgentView,
-    PresentationAgentRow, PresentationConfirmationRow, PresentationTitle, PresentationTitleRow,
-    TerminalAgentChange, TerminalAgentExplanation, TerminalAgentObservation, TerminalAgentStateRow,
-    TerminalAgentStateSnapshot, TerminalTitleObservation, TerminalTitleRow, agent_command_line,
-    agent_command_name, project_terminal_title, strip_terminal_title,
+    PresentationAgentRow, PresentationConfirmationRow, PresentationDirectoryRow, PresentationTitle,
+    PresentationTitleRow, TerminalAgentChange, TerminalAgentExplanation, TerminalAgentObservation,
+    TerminalAgentStateRow, TerminalAgentStateSnapshot, TerminalTitleObservation, TerminalTitleRow,
+    agent_command_line, agent_command_name, project_terminal_title, strip_terminal_title,
 };
 
 pub use command::agent_manifests::{

@@ -212,7 +212,7 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::Confirmations { .. } => self.policy.read,
                 // Following the record it names needs terminal creation on the File Bar.
                 orchbee_workbench_protocol::PanelAgentAction::Conversation { .. } => self.policy.read && self.policy.create_terminal,
-                orchbee_workbench_protocol::PanelAgentAction::Interface { .. } | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. } => self.policy.read,
+                orchbee_workbench_protocol::PanelAgentAction::Interface { .. } | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. } | orchbee_workbench_protocol::PanelAgentAction::Directories { .. } => self.policy.read,
                 // It reads the same record.
                 orchbee_workbench_protocol::PanelAgentAction::LastAnswer { .. } => self.policy.read && self.policy.create_terminal,
                 orchbee_workbench_protocol::PanelAgentAction::Report { .. }

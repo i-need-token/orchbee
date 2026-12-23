@@ -147,6 +147,7 @@ impl<P: ObservationPort> Reader<'_, P> {
             | PanelAgentOutcome::StartRecorded { .. }
             | PanelAgentOutcome::LastAnswer { .. }
             | PanelAgentOutcome::MessageArrived { .. }
+            | PanelAgentOutcome::Directories { .. }
             | PanelAgentOutcome::PresentationsRead { .. }
             | PanelAgentOutcome::Explained { .. }
             | PanelAgentOutcome::Identified { .. }

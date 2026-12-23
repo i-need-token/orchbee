@@ -347,7 +347,7 @@ With `--format json`, a query prints one document, and event and terminal stream
 
 Fields stay present across platforms and options: `{kind:"unsupported"}` means the platform has no such thing, `null` that the source said none, and `"unknown"` that it cannot say. A whole command the platform lacks returns `stage: "platform"`, `reason: "unsupported-platform"`, exit `4`; one this release withholds returns `stage: "release"`, `reason: "withheld-in-release"`, exit `4`.
 
-A command refused because the view changed under it was already read again and resubmitted while its target resolved the same way: until its deadline for `revision-mismatch`, so commands may run in parallel, and up to three times for `stale-view` or an Agent read reported as `changed`. On exit 3 with that reason, look at the current state before running it again instead of looping.
+A command refused because the view changed under it was already read again and resubmitted while its target resolved the same way: until its deadline for `revision-mismatch` and for a read reported as `changed` or `workbench-changed`, so commands may run in parallel, and up to three times for `stale-view`. On exit 3 with that reason, look at the current state before running it again instead of looping.
 
 Pass a page's cursor back unchanged to the command that returned it. List and change cursors are never converted into one another. Text tables wider than 80 cells become labeled records, so that full IDs stay copyable.
 

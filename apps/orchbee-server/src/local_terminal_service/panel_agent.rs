@@ -46,6 +46,7 @@ impl LocalTerminalService {
             orchbee_workbench_protocol::PanelAgentAction::StartedBy { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::LastAnswer { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::Directories { .. }
         ) {
             return self.execute_agent_orchestration(&request);
         }
@@ -134,7 +135,8 @@ impl LocalTerminalService {
                 | orchbee_workbench_protocol::PanelAgentAction::Interface { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::StartedBy { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::LastAnswer { .. }
-                | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. } => {
+                | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::Directories { .. } => {
                     return unavailable;
                 }
             };

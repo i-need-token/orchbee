@@ -22,7 +22,7 @@ use crate::{
         agent_answer, agent_message, agent_peer, agent_projection, agent_screen,
         caller_context::{self, CallerTerminal, PanelTarget},
         command_interrupt::{ArmedSignals, Finish},
-        stale_retry::{Ended, StaleRetry},
+        stale_retry::stale,
     },
 };
 use crate::{
@@ -582,7 +582,6 @@ fn name_taken(
     deadline: Instant,
     armed: &ArmedSignals,
 ) -> Result<bool, Failure> {
-    let mut retry = StaleRetry::<()>::new(true);
     loop {
         let wake = armed.poll_fd();
         let step = crate::agent_start::step_deadline(deadline).map_err(report::domain_failure)?;
@@ -590,7 +589,7 @@ fn name_taken(
             Ok(found) => return Ok(found.is_some()),
             Err(error) if error.kind == FailureKind::Ambiguous => return Ok(true),
             Err(error) if error.kind == FailureKind::NotFound => return Ok(false),
-            Err(error) if retry.reread(Ended::resolution(&error)) => {
+            Err(error) if stale(&error) && Instant::now() < step => {
                 *snapshot = super::query::read_agent_snapshot(client, step, wake)?;
             }
             Err(error) => return Err(error),

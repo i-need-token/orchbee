@@ -1,5 +1,5 @@
 //! Commit a complete Host Job sample after physical-generation validation; never infer exit from failure.
-use super::{SessionCoordinator, agent_starts::Sampled};
+use super::{SessionCoordinator, agent_registration::RegistrationFact, agent_starts::Sampled};
 use crate::agent_screen::{Detection, Stability};
 use crate::binding_record::RecordedAgent;
 use crate::terminal_coordinator::{
@@ -16,7 +16,9 @@ use orchbee_server::{TerminalAgentBinding, TerminalAgentProcessObservation};
 use orchbee_terminal_protocol::{
     MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalProcess, TerminalProcessConsole, TerminalProcessInfo,
 };
-use orchbee_workbench_protocol::PresentationBinding;
+use orchbee_workbench_protocol::{
+    PresentationBinding, PresentationDirectoryRow, TerminalPresentationId, WorkbenchDirectoryPath,
+};
 use std::{
     collections::{BTreeMap, BTreeSet},
     time::Instant,
@@ -989,22 +991,40 @@ impl SessionCoordinator {
     pub(crate) fn terminal_directory(
         &self,
         binding: &PresentationBinding,
-    ) -> Option<orchbee_workbench_protocol::WorkbenchDirectoryPath> {
-        let fact = self
+    ) -> Option<WorkbenchDirectoryPath> {
+        let facts = self
             .agent_registration_for_bindings(std::slice::from_ref(binding))
-            .ok()?
-            .into_iter()
-            .next()?;
-        let sample = self.process_samples.get(&key(binding))?;
+            .ok()?;
+        self.sampled_directory(facts.first()?)
+    }
+
+    /// The latest directory of the terminal each of `presentations` shows, as
+    /// [`Self::terminal_directory`] gives it.
+    pub(crate) fn presentation_directories(
+        &self,
+        presentations: &[TerminalPresentationId],
+    ) -> Vec<PresentationDirectoryRow> {
+        let facts = self.agent_registration_snapshot().unwrap_or_default();
+        presentations
+            .iter()
+            .map(|presentation| PresentationDirectoryRow {
+                presentation_id: presentation.clone(),
+                directory: facts
+                    .iter()
+                    .find(|fact| fact.presentation_id().as_str() == presentation.as_str())
+                    .and_then(|fact| self.sampled_directory(fact)),
+            })
+            .collect()
+    }
+
+    fn sampled_directory(&self, fact: &RegistrationFact) -> Option<WorkbenchDirectoryPath> {
+        let sample = self.process_samples.get(&key(fact.binding()))?;
         let physical = TerminalAgentBinding {
-            binding: binding.clone(),
+            binding: fact.binding().clone(),
             worker_generation: fact.worker_generation(),
             identity: fact.identity(),
         };
-        if sample.target != physical {
-            return None;
-        }
-        sample.directory.clone()
+        (sample.target == physical).then(|| sample.directory.clone())?
     }
 
     /// What a current-directory read samples and what it falls back to: the Workspace's first
