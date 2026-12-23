@@ -86,6 +86,8 @@ struct Held {
     stream: Option<InterfaceStream>,
     /// The draft a draft's start whose message is sent goes back to, until it went back.
     draft: Option<Box<AgentDraft>>,
+    /// The start goes back to its draft now.
+    returning: bool,
     /// The start went back to its draft, and the terminal's last screen when its Agent exited.
     returned: bool,
     rows: Option<Vec<String>>,
@@ -114,11 +116,11 @@ impl Held {
         self.ended = Some(Instant::now());
     }
 
-    /// The draft its start goes back to, given up once: only after a sent message failed before it
-    /// went in because its Agent did not start or exited. Until then it keeps the draft, however
-    /// often it is asked.
-    fn returning_draft(&mut self) -> Option<Box<AgentDraft>> {
-        let goes_back = self.ended.is_some()
+    /// Whether its start is yet to go back to its draft: only after a sent message failed before it
+    /// went in because its Agent did not start or exited.
+    fn goes_back(&self) -> bool {
+        self.draft.is_some()
+            && self.ended.is_some()
             && self.kind == AgentMessageKind::Send
             && self.state == State::Failed
             && matches!(
@@ -130,8 +132,28 @@ impl Held {
                         | Reason::TerminalTooOld
                         | Reason::Exited
                 )
-            );
-        if goes_back { self.draft.take() } else { None }
+            )
+    }
+
+    /// The draft its start goes back to from now on, given up once. Until then it keeps the draft,
+    /// however often it is asked.
+    fn returning_draft(&mut self) -> Option<Box<AgentDraft>> {
+        self.returning = self.goes_back();
+        if self.returning {
+            self.draft.take()
+        } else {
+            None
+        }
+    }
+
+    /// Where the message stands for the streams of its terminal, and why. A start that goes back to
+    /// its draft tells how it ended only there, with what its Agent showed last.
+    fn told(&self) -> (State, Option<Reason>) {
+        if self.returning || self.goes_back() {
+            (State::Starting, None)
+        } else {
+            (self.state, self.reason)
+        }
     }
 }
 
@@ -206,6 +228,7 @@ impl LocalTerminalService {
                 .draft
                 .clone()
                 .filter(|_| message.kind == AgentMessageKind::Send),
+            returning: false,
             returned: false,
             rows: None,
             answer: None,
@@ -279,10 +302,11 @@ impl LocalTerminalService {
         let held = messages
             .get(&terminal)
             .filter(|held| held.binding == *binding && !held.returned)?;
+        let (state, reason) = held.told();
         Some(AgentInterfaceStart {
             kind: held.kind,
-            state: held.state,
-            reason: held.reason,
+            state,
+            reason,
             rows: None,
             answer: held.answer.clone(),
         })
@@ -337,23 +361,21 @@ impl LocalTerminalService {
         let returned = self.coordinator.lock().ok().and_then(|mut coordinator| {
             coordinator.return_to_agent_draft(&presentation, &binding, *draft)
         });
-        let Some(recorded) = returned else {
-            return false;
-        };
-        // The ended terminal's recorded stop is carried out on its Worker.
-        if recorded {
-            self.close_maintenance.notify();
-        }
         if let Some(held) = self
             .agent_interfaces
             .first_messages
             .held()
             .get_mut(&terminal)
         {
-            held.returned = true;
+            held.returning = false;
+            held.returned = returned.is_some();
             held.rows = rows;
         }
-        true
+        // The ended terminal's recorded stop is carried out on its Worker.
+        if returned == Some(true) {
+            self.close_maintenance.notify();
+        }
+        returned.is_some()
     }
 
     /// The screen `binding`'s terminal shows now, as an exited Agent left it.

@@ -25,6 +25,7 @@ fn held(now: Instant) -> Held {
         due: now,
         stream: None,
         draft: None,
+        returning: false,
         returned: false,
         rows: None,
         answer: None,
@@ -271,7 +272,13 @@ fn a_draft_goes_back_once_and_only_after_its_message_failed_before_going_in() {
         held.returning_draft().is_none(),
         "a person's input keeps the terminal"
     );
+    assert_eq!(held.told(), (State::Failed, Some(Reason::PersonTyped)));
     held.end(State::Failed, Some(Reason::Exited));
+    assert_eq!(held.told(), (State::Starting, None));
     assert!(held.returning_draft().is_some());
+    // Told now, the exit would come without what the Agent showed last.
+    assert_eq!(held.told(), (State::Starting, None));
     assert!(held.returning_draft().is_none(), "it goes back once");
+    // It stays in its terminal where it cannot go back, and tells there why it ended.
+    assert_eq!(held.told(), (State::Failed, Some(Reason::Exited)));
 }
