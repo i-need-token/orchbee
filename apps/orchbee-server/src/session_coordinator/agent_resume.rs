@@ -221,10 +221,10 @@ pub(crate) struct PublishedRun<'a> {
 pub(crate) enum CarriedMoment<'a> {
     /// A committed sample of the carried generation, with its published run, if any.
     Sample(Option<PublishedRun<'a>>),
-    /// A checkpoint capture of the carried generation: whether any hook candidate names it, and
-    /// its published run, if any.
+    /// A checkpoint capture of the carried generation: whether a hook candidate or its published
+    /// run's own table names the session it holds now, and that run, if any.
     Capture {
-        candidate: bool,
+        named: bool,
         run: Option<PublishedRun<'a>>,
     },
 }
@@ -244,10 +244,11 @@ pub(crate) enum CarriedOutcome {
 /// The carry-forward decision. At a sample commit the first published run decides an unbound
 /// reference: the reference binds to that run when it is an `Agent` of the carried provider whose
 /// anchor row's arguments end with the typed tokens, so a manual start of the same provider never
-/// inherits it, and any other run drops it. At a capture any hook candidate drops it, so the live
-/// rule decides; otherwise a bound reference whose anchor is still the published run, as an
-/// `Agent` of its provider, is written, and any other bound one is dropped. An unbound reference
-/// is never written, so a resume that fails fast never repeats.
+/// inherits it, and any other run drops it. At a capture a hook candidate or the run's own table
+/// drops it, so the live rule decides: they follow the run to another session, which the reference
+/// it came back by does not. Otherwise a bound reference whose anchor is still the published run,
+/// as an `Agent` of its provider, is written, and any other bound one is dropped. An unbound
+/// reference is never written, so a resume that fails fast never repeats.
 pub(crate) fn carried_outcome(carried: &Carried, moment: CarriedMoment<'_>) -> CarriedOutcome {
     let own = |run: &PublishedRun<'_>| {
         matches!(run.identity, AgentProcessIdentity::Agent { provider, .. }
@@ -263,9 +264,7 @@ pub(crate) fn carried_outcome(carried: &Carried, moment: CarriedMoment<'_>) -> C
             }
             (None, Some(_)) => CarriedOutcome::Drop,
         },
-        CarriedMoment::Capture {
-            candidate: true, ..
-        } => CarriedOutcome::Drop,
+        CarriedMoment::Capture { named: true, .. } => CarriedOutcome::Drop,
         CarriedMoment::Capture { run, .. } => match (carried.anchor, run) {
             (None, _) => CarriedOutcome::Keep,
             (Some(anchor), Some(run)) if run.anchor == anchor && own(&run) => CarriedOutcome::Write,
@@ -359,11 +358,12 @@ impl super::SessionCoordinator {
 
     /// Applies one capture to `physical`'s carried reference. `None` when no carried reference
     /// decides, because there is none or it drops; otherwise what it decides: itself when written,
-    /// nothing while it waits unbound.
+    /// nothing while it waits unbound. `named` says that a hook candidate or the published run's
+    /// own table names the session held there now.
     fn capture_carried_agent_session(
         &mut self,
         physical: &orchbee_server::TerminalAgentBinding,
-        candidate: bool,
+        named: bool,
     ) -> Option<Option<RetainedAgentSession>> {
         let key = super::process_observation::key(&physical.binding);
         let outcome = match self.carried_agent_sessions.get(&key)? {
@@ -377,7 +377,7 @@ impl super::SessionCoordinator {
                     identity: self.process_identity(physical),
                     argv: None,
                 });
-                carried_outcome(carried, CarriedMoment::Capture { candidate, run })
+                carried_outcome(carried, CarriedMoment::Capture { named, run })
             }
         };
         match outcome {
@@ -494,12 +494,13 @@ impl super::SessionCoordinator {
     /// The live reference of every checkpoint target that has one, keyed by its binding. Targets
     /// join their Presentation through current registration at the exact generation they name;
     /// a stale target, an unreadable registration or an unavailable Agent cell contributes
-    /// nothing, so pending restart references still carry over. A target with any hook candidate
-    /// drops its carried reference and takes the live rule; otherwise its carried reference
-    /// decides. Without one, the live rule decides, and `entries`, the process sources read for
-    /// published runs before this capture, and each published run's sampled command line answer
-    /// only where no hook candidate remains. A reference the live rule gives carries the options
-    /// of its published run's sampled command line when that run is of its provider.
+    /// nothing, so pending restart references still carry over. A target with any hook candidate,
+    /// or with a run table entry of its published run, drops its carried reference and takes the
+    /// live rule; otherwise its carried reference decides. Without one, the live rule decides, and
+    /// `entries`, the process sources read for published runs before this capture, and each
+    /// published run's sampled command line answer only where no hook candidate remains. A
+    /// reference the live rule gives carries the options of its published run's sampled command
+    /// line when that run is of its provider.
     /// Capture owns cross-Presentation deduplication in its own order.
     pub(crate) fn checkpoint_agent_sessions(
         &mut self,
@@ -550,14 +551,18 @@ impl super::SessionCoordinator {
                 .filter(|c| c.presentation == presentation)
                 .cloned()
                 .collect();
-            let session = match self.capture_carried_agent_session(&terminal, !own.is_empty()) {
+            let run = self.published_run(&terminal).map(|run| RunAnchor {
+                pid: run.pid(),
+                created: run.created(),
+            });
+            let named = !own.is_empty()
+                || entries.iter().any(|entry| {
+                    entry.kind == ProcessSourceKind::RunTable && Some(entry.anchor) == run
+                });
+            let session = match self.capture_carried_agent_session(&terminal, named) {
                 Some(decided) => decided,
                 None => {
                     let evidence = CommandEvidence::of(self.latest_command(&terminal));
-                    let run = self.published_run(&terminal).map(|run| RunAnchor {
-                        pid: run.pid(),
-                        created: run.created(),
-                    });
                     let command_line = self.published_command_line(&terminal).map(|(run, args)| {
                         let anchor = RunAnchor {
                             pid: run.pid(),

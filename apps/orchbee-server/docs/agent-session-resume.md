@@ -367,9 +367,8 @@ entry when it exits normally, and leaves it behind when it is killed.
   published run do not depend on who started it.
 
 A capture that meets an entry while Claude Code rewrites it may read nothing for that Presentation
-at that capture. Whether Claude Code updates `sessionId` when it switches conversation inside the
-process (`/clear`, `/resume`) is unverified; if it does, later captures follow it, once no carried
-reference decides first.
+at that capture. Claude Code 2.1.357 on Windows rewrites `sessionId` at once when the process goes to
+another conversation (`/clear`, `/resume`, `/branch`), and later captures follow it.
 
 #### Session store
 
@@ -508,8 +507,8 @@ Several providers stay silent after a resume until a prompt or run starts (the t
 "Re-reports" column), so the capture rule alone would find no candidate and the next restart would
 lose the session. A delivered reference therefore stays capturable while, and only while, the
 process its delivery started lives in that Terminal generation. It applies to every provider: where
-the provider re-reports, the report takes over, and the anchor binding keeps it safe without a
-per-provider flag.
+the provider re-reports or its run table names the session, that takes over, and the anchor binding
+keeps it safe without a per-provider flag.
 
 - **Record.** When the send's admission takes the pending reference under its locks, the Session
   coordinator records it as carried for that exact Terminal generation, with the tokens the
@@ -520,8 +519,9 @@ per-provider flag.
   typed tokens. Any other first run drops it, so a manual start of the same provider never
   inherits a failed resume.
 - **Capture**, per Presentation:
-  1. Any candidate at that generation drops the carried reference for good, and the capture rule
-     decides. That covers a re-report of the same key, a new key and ambiguity.
+  1. Any candidate at that generation, or a [run table](#run-table) entry of its published run, drops
+     the carried reference for good, and the capture rule decides. That covers a re-report of the
+     same key, a new key and ambiguity, and a run that went on to another conversation.
   2. Otherwise, a bound reference whose anchor is still the generation's published run, as `Agent`
      of its provider, is written as the live reference.
   3. Otherwise a bound reference is dropped. An unbound reference is kept for its first run but
@@ -536,8 +536,8 @@ Stale ids stay harmless:
 
 - If the Agent exits and a new session starts without a report, the anchor is gone, so the
   reference drops.
-- If the conversation switches inside the process with no report at all (Cursor `/new` without
-  `sessionStart`, or an untouched switch in Antigravity or OpenCode 1.x), the next restart reopens
+- If the conversation switches inside the process with no report and no run table entry (Cursor
+  `/new` without `sessionStart`, or an untouched switch in OpenCode 1.x), the next restart reopens
   an older conversation that still exists. That is never a prompt.
 - A later report drops the reference at the next capture, at most 30 seconds away. A report that
   appears and ends between two captures can leave the old id, which is stale but harmless.
@@ -805,11 +805,12 @@ none, and a directory past the folder name bound found by its cut), Antigravity'
 lock its process holds locked, admitted at that process's exact creation time, while another
 creation time and a released lock give none), the carried options (what each
 provider's grammar keeps and drops), the carry-forward decision table (its own run binds; another
-provider, a manual start, unreadable arguments and a run not yet an `Agent` drop; a candidate, a
-gone anchor, a reused process id with a new creation time and a run that is no longer `Agent` of
-the provider drop; a living bound run is written; an unbound reference is kept but never written)
-and the delivery readiness table (a running command, another program, another launch kind, no
-launch kind, every undecidable sample, each marked shell at its prompt, managed zsh, bash and fish
+provider, a manual start, unreadable arguments and a run not yet an `Agent` drop; a session named by
+a candidate or by the run's own table, a gone anchor, a reused process id with a new creation time
+and a run that is no longer `Agent` of the provider drop; a living bound run is written; an unbound
+reference is kept but never written) and the delivery readiness table (a running command, another
+program, another launch kind, no launch kind, every undecidable sample, each marked shell at its
+prompt, managed zsh, bash and fish
 included, silence and no frame for each, and each platform's directory equality, with a link, its
 target and a sibling on POSIX), the zsh, bash and fish line (the run prefix, then words that POSIX
 quoting reads back as each provider's program and exact resume arguments), the Clients' notice
@@ -838,8 +839,8 @@ proves:
 - after a restart, the exact cmd line on screen and the exact recorded argument tokens, Claude
   Code's `--resume=<id>` and Codex's carried `--search` included, in the retained directory;
 - exactly one delivery per Panel per Server lifetime, across two restarts;
-- capture after a resume from the carried reference bound to its run, which then survives the
-  second restart;
+- capture after a resume, the Claude Code row's from its run table entry again and the others' from
+  the carried reference bound to its run, which then survives the second restart;
 - an Agent that exits drops its carried reference from the next checkpoint;
 - with the setting off at startup, nothing is typed and the next capture writes no row.
 

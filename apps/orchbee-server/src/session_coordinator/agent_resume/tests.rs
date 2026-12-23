@@ -561,30 +561,31 @@ fn a_carried_reference_binds_only_its_own_run_and_is_written_only_while_that_run
             M::Sample(run(reused, claude, manual)),
             O::Keep,
         ),
-        // A capture: a candidate hands over to the live rule; only a living bound run is written.
+        // A capture: whatever names the session held now hands over to the live rule; else only a
+        // living bound run is written.
         (
             "its run lives",
             &bound,
             M::Capture {
-                candidate: false,
+                named: false,
                 run: run(anchor, claude, None),
             },
             O::Write,
         ),
         (
-            "a candidate",
+            "its session is named",
             &bound,
             M::Capture {
-                candidate: true,
+                named: true,
                 run: run(anchor, claude, None),
             },
             O::Drop,
         ),
         (
-            "a candidate before binding",
+            "named before binding",
             &unbound,
             M::Capture {
-                candidate: true,
+                named: true,
                 run: None,
             },
             O::Drop,
@@ -593,7 +594,7 @@ fn a_carried_reference_binds_only_its_own_run_and_is_written_only_while_that_run
             "the anchor is gone",
             &bound,
             M::Capture {
-                candidate: false,
+                named: false,
                 run: None,
             },
             O::Drop,
@@ -602,7 +603,7 @@ fn a_carried_reference_binds_only_its_own_run_and_is_written_only_while_that_run
             "a reused pid",
             &bound,
             M::Capture {
-                candidate: false,
+                named: false,
                 run: run(reused, claude, None),
             },
             O::Drop,
@@ -611,7 +612,7 @@ fn a_carried_reference_binds_only_its_own_run_and_is_written_only_while_that_run
             "the run is no longer its provider",
             &bound,
             M::Capture {
-                candidate: false,
+                named: false,
                 run: run(anchor, codex, None),
             },
             O::Drop,
@@ -620,7 +621,7 @@ fn a_carried_reference_binds_only_its_own_run_and_is_written_only_while_that_run
             "the run is ambiguous",
             &bound,
             M::Capture {
-                candidate: false,
+                named: false,
                 run: run(anchor, ambiguous, None),
             },
             O::Drop,
@@ -629,7 +630,7 @@ fn a_carried_reference_binds_only_its_own_run_and_is_written_only_while_that_run
             "still unbound",
             &unbound,
             M::Capture {
-                candidate: false,
+                named: false,
                 run: None,
             },
             O::Keep,
@@ -638,7 +639,7 @@ fn a_carried_reference_binds_only_its_own_run_and_is_written_only_while_that_run
             "still unbound beside a run",
             &unbound,
             M::Capture {
-                candidate: false,
+                named: false,
                 run: run(anchor, claude, None),
             },
             O::Keep,
