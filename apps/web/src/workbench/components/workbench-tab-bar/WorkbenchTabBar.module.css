@@ -13,10 +13,15 @@
 .leadingActions {
 	box-sizing: border-box;
 	height: 100%;
-	width: calc(
-		var(--ob-ref-size-control-sm) + var(--ob-ref-space-4) +
-			var(--ob-comp-workbench-session-switcher-inline-size)
-	);
+	width: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
+}
+
+/* What the Session switcher floating after the sidebar button takes, apart from the button's place:
+   the row decides by that place whether the switcher finds room, and one that changed as the switcher
+   goes would change the row's mind in every frame. */
+.sessionSwitcherPlace {
+	height: 100%;
+	width: var(--ob-comp-workbench-session-switcher-inline-size);
 }
 
 /* A lone file's title actions, before the row's own controls; without any, nothing stands there. */

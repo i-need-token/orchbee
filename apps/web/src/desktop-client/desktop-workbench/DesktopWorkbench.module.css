@@ -56,6 +56,7 @@
 		:is(
 			[data-slot='workbench-sidebar-toggle-position'],
 			[data-sidebar-toggle-place],
+			[data-slot='workbench-tab-bar-session-switcher-place'],
 			[data-slot='workbench-session-switcher'],
 			[data-slot='workbench-file-bar-toggle-position'],
 			[data-file-bar-toggle-place],
@@ -113,7 +114,6 @@
 	);
 }
 
-.root[data-window-controls='leading'] :global([data-slot='workbench-tab-bar-leading-actions']),
 .root[data-window-controls='leading']
 	:global(
 		:is([data-slot='workbench-window-drag-region'], [data-slot='file-bar-top-row'])
@@ -125,7 +125,10 @@
 	);
 }
 
-.root[data-window-controls='leading'] :global([data-slot='workbench-mobile-bar-leading']) {
+.root[data-window-controls='leading']
+	:global(
+		:is([data-slot='workbench-tab-bar-leading-actions'], [data-slot='workbench-mobile-bar-leading'])
+	) {
 	width: calc(
 		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +
 			var(--ob-ref-space-2)

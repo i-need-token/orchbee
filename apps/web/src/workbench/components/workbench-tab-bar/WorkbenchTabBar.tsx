@@ -250,24 +250,26 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 		below,
 	].join();
 	const share = useTabRowShare(docked ? root : null, tabCount, parts);
-	useRowSparesSession(
-		docked && reserveSidebarToggleSpace ? root : null,
-		parts,
-		below,
-		onSparesSession,
-	);
+	useRowSparesSession(docked ? root : null, leadingPlace, tabCount, parts, below, onSparesSession);
 	const { titleActions } = share;
 	useLayoutEffect(() => contentActions?.spare(titleActions), [contentActions, titleActions]);
 	const choices = (newTabSections ?? []).reduce((sum, section) => sum + section.choices.length, 0);
 	const newTabInMenu = docked && (!share.newTab || (!share.newTabMenu && choices > 1));
 	const leading = reserveSidebarToggleSpace ? (
-		<div
-			className={styles['leadingActions']}
-			data-sidebar-toggle-place=''
-			data-slot='workbench-tab-bar-leading-actions'
-			data-tab-row-fixed='start'
-			ref={setLeadingPlace}
-		/>
+		<>
+			<div
+				className={styles['leadingActions']}
+				data-sidebar-toggle-place=''
+				data-slot='workbench-tab-bar-leading-actions'
+				data-tab-row-fixed='start'
+				ref={setLeadingPlace}
+			/>
+			<div
+				className={styles['sessionSwitcherPlace']}
+				data-slot='workbench-tab-bar-session-switcher-place'
+				data-tab-row-fixed='start'
+			/>
+		</>
 	) : null;
 	// The File Bar button's place, then a desktop window's own controls at the top end, where they draw
 	// over the page.
