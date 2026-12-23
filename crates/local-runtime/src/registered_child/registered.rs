@@ -107,9 +107,9 @@ pub fn release_session_host(
 }
 
 /// Frees `slot` of the Active record of the Session whose runtime folder is `runtime` while the Host
-/// it registers is gone, for an adopting Worker that holds no identity of it: that Host ended
-/// holding no terminal and no program, so a later Host may start in the slot. A slot no Host was
-/// started in is left as it is, and a Host still spawning, running or unobservable keeps it.
+/// it registers is gone, for a Worker that holds no identity of it: that Host ended holding no
+/// terminal and no program, or its start ended without it, so a later Host may start in the slot. A
+/// slot no Host was started in is left as it is, and a running or unobservable Host keeps it.
 pub fn release_gone_session_host(
     root: &DataRoot,
     runtime: &Path,
@@ -119,13 +119,8 @@ pub fn release_gone_session_host(
     use crate::process_registration::Registration;
     edit_active_record(root, runtime, deadline, |processes| {
         let role = ProcessRole::Host(slot);
-        let registration = processes.registration(role);
-        let Registration::Identified { identity, .. } = registration else {
-            return if registration == Registration::NotStarted {
-                Ok(false)
-            } else {
-                Err(io::ErrorKind::InvalidData.into())
-            };
+        let Registration::Identified { identity, .. } = processes.registration(role) else {
+            return Ok(processes.free_abandoned());
         };
         if !process_observation::role_absent(processes, role) {
             return Err(io::ErrorKind::InvalidData.into());
@@ -362,6 +357,8 @@ fn spawn_reserved_with<T>(
                 Creator::Process(process_observation::current_identity()?)
             }
         };
+        // An earlier attempt whose last write failed left its slot spawning.
+        record.processes.free_abandoned();
         let before = record.processes.registration(role);
         match reservation {
             Reservation::Fresh(role) | Reservation::FreshIn(role, _) => {
@@ -392,7 +389,7 @@ fn spawn_reserved_with<T>(
     .map_err(|error| at_step(SessionChildStep::Registration, error))?;
     // An attempt that left no process gives a Host or a Keeper slot back, so a later one may take
     // it and a recovery still finds the Host it recovers. A failed write leaves the slot spawning,
-    // which the next Worker's reservation frees.
+    // which the next reservation frees.
     let unreserve = |mut record: crate::durable_sessions::Record| {
         if matches!(role, ProcessRole::Host(_) | ProcessRole::Keeper(_)) {
             record.processes.unreserve(role, before);

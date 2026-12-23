@@ -6,19 +6,19 @@ use std::num::{NonZeroU32, NonZeroU64};
 use orchbee_capability_node_protocol::{AdoptHostKind, AdoptHostProcess, AdoptHostSlot, HostEpoch};
 use orchbee_local_runtime::{HostPresence, HostSlot, HostSlotPresence};
 
-use super::{Found, GoneHost, KeeperSeen, bound_in, found, gone_host};
+use super::{Found, GoneHost, KeeperSeen, found, gone_host, served_one};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 #[test]
 fn a_gone_host_no_binding_names_is_freed_unless_a_windows_keeper_may_keep_its_programs()
 -> TestResult {
-    let gone = [3; 16];
     let others = [
         HostEpoch::from_bytes([4; 16])?,
         HostEpoch::from_bytes([5; 16])?,
     ];
-    let bound = bound_in(Some(gone), others);
+    let hosts = slots([(HostPresence::Gone, Some(3)), (HostPresence::Gone, Some(4))]);
+    let bound = served_one(&hosts[0], &hosts, &others);
     assert!(!bound);
     assert_eq!(gone_host(bound, false), GoneHost::Free);
     let with_keeper = if cfg!(windows) {
@@ -32,18 +32,18 @@ fn a_gone_host_no_binding_names_is_freed_unless_a_windows_keeper_may_keep_its_pr
 
 #[test]
 fn a_gone_host_a_binding_names_is_never_freed() -> TestResult {
-    let gone = [3; 16];
     let bindings = [
         HostEpoch::from_bytes([4; 16])?,
-        HostEpoch::from_bytes(gone)?,
+        HostEpoch::from_bytes([3; 16])?,
     ];
-    let bound = bound_in(Some(gone), bindings);
+    let hosts = slots([(HostPresence::Gone, Some(3)), (HostPresence::Gone, None)]);
+    let bound = served_one(&hosts[0], &hosts, &bindings);
     assert!(bound);
     assert_eq!(gone_host(bound, false), GoneHost::Lost);
     assert_eq!(gone_host(bound, true), GoneHost::Recover);
-    // A Host whose epoch was never recorded may own any binding.
-    assert!(bound_in(None, bindings));
-    assert!(!bound_in(None, []));
+    // A Host whose epoch was never recorded may own any binding of an epoch no other Host served.
+    assert!(served_one(&hosts[1], &hosts, &bindings));
+    assert!(!served_one(&hosts[1], &hosts, &bindings[1..]));
     Ok(())
 }
 

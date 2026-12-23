@@ -38,9 +38,9 @@ use orchbee_local_client_protocol::{
 };
 use orchbee_local_ipc::LocalListener;
 use orchbee_local_runtime::{
-    Cohort, CohortArtifact, DataRoot, ExactProcess, HostPresence, LockAttempt, LogField, LogLevel,
-    LogValue, ModeCheckedLocalSessionRendezvous as Rendezvous, ModeCheckedSessionLock,
-    RestartRefusal, RetainedChild, RetainedSessionRecord, SuccessorRecord,
+    Cohort, CohortArtifact, DataRoot, ExactProcess, HostPresence, HostSlotPresence, LockAttempt,
+    LogField, LogLevel, LogValue, ModeCheckedLocalSessionRendezvous as Rendezvous,
+    ModeCheckedSessionLock, RestartRefusal, RetainedChild, RetainedSessionRecord, SuccessorRecord,
 };
 use orchbee_local_worker_protocol::WorkerId;
 #[cfg(unix)]
@@ -56,8 +56,10 @@ use std::{
 
 /// What the checks, the Worker start and its admission get together.
 const CHECK: Duration = Duration::from_secs(30);
-/// How long one `query` may take.
+/// How long one `query` of the running Server may take.
 const QUERY: Duration = Duration::from_secs(5);
+/// How long one `query` of a Host may take, which a slow one is asked again.
+const HOST_QUERY: Duration = Duration::from_secs(2);
 /// How long the running Server may take to answer `prepare`; it answers within 40 seconds or not
 /// at all.
 const PREPARE: Duration = Duration::from_secs(45);
@@ -74,11 +76,11 @@ const LIFETIME: Duration = Duration::from_secs(10);
 const OPEN: Duration = Duration::from_secs(20);
 /// How long a Worker this Server ends may take to exit, or a replaced Server without one.
 const END: Duration = Duration::from_secs(5);
-/// How long the running Server may be without a Worker before it counts as getting none back: longer
-/// than the replacement of a lost Worker takes, whose adoption of the Hosts may last 18 seconds.
-const WORKER_BACK: Duration = Duration::from_secs(20);
-/// How often it is asked meanwhile.
-const WORKER_LOOK: Duration = Duration::from_millis(500);
+/// How long the running Server may take to answer and to settle what it is about: to get a lost
+/// Worker back, whose adoption of the Hosts may last 18 seconds, or to start, end or recover a Host.
+const SETTLE: Duration = Duration::from_secs(20);
+/// How often it is looked at meanwhile.
+const SETTLE_LOOK: Duration = Duration::from_millis(500);
 
 /// The `query` extension that lists what each connected Client offered.
 const CLIENTS: &str = "clients";
@@ -372,12 +374,18 @@ struct Checked {
     worker_serves: bool,
 }
 
-/// Checks that the running Server and its Terminal Hosts can hand the Session over. A Session with
-/// no running Host hands over with nothing to adopt. `host_program` is this build's Terminal Host,
-/// which this Server's Worker keeps as its own Host wherever one runs it.
-///
-/// A Server that lost its Worker may have lost it to a Host that ended or hangs, which this Server's
-/// Worker recovers from the Session's Keeper, so beside one that runs neither refuses.
+/// What one look at the running Server and its Hosts found.
+enum Look {
+    /// They can hand the Session over.
+    Settled(Checked),
+    /// That Server or its Worker is about to change something here; the refusal says what if it
+    /// does not.
+    Changing(RestartRefusal),
+}
+
+/// Checks that the running Server and its Terminal Hosts can hand the Session over, and gives them
+/// [`SETTLE`] to finish what they are about, since a refusal that ends by itself would leave the
+/// Session on the old version until its next try, and a `host` one until a person acts.
 fn check(
     root: &DataRoot,
     session: &Rendezvous,
@@ -386,18 +394,54 @@ fn check(
     host_program: &Path,
     deadline: Instant,
 ) -> Result<Checked, RestartRefusal> {
-    let until = deadline.min(Instant::now() + WORKER_BACK);
-    let (answered, worker_serves) = loop {
-        let answered = running_server(session, record, environment, deadline)?;
-        let worker_serves = answered
-            .processes()
-            .iter()
-            .any(|entry| entry.role == ProcessRole::Worker);
-        if worker_serves || Instant::now() >= until {
-            break (answered, worker_serves);
+    let until = deadline.min(Instant::now() + SETTLE);
+    loop {
+        let last = Instant::now() >= until;
+        let seen = look(
+            root,
+            session,
+            record,
+            environment,
+            host_program,
+            deadline,
+            last,
+        )?;
+        match seen {
+            Look::Settled(checked) => return Ok(checked),
+            Look::Changing(refusal) if last => return Err(refusal),
+            Look::Changing(_) => thread::sleep(SETTLE_LOOK),
         }
-        thread::sleep(WORKER_LOOK);
+    }
+}
+
+/// Looks once. A Session with no running Host hands over with nothing to adopt. `host_program` is
+/// this build's Terminal Host, which this Server's Worker keeps as its own Host wherever one runs it.
+///
+/// The `last` look takes what does not settle and this Server's Worker can deal with. A Server that
+/// lost its Worker may have lost it to a Host that ended or hangs, which that Worker recovers from
+/// the Session's Keeper, so beside a Keeper neither refuses; nor does a Host that does not end or
+/// answer and runs no recorded terminal, which that Worker ends.
+fn look(
+    root: &DataRoot,
+    session: &Rendezvous,
+    record: &SuccessorRecord,
+    environment: &EnvironmentName,
+    host_program: &Path,
+    deadline: Instant,
+    last: bool,
+) -> Result<Look, RestartRefusal> {
+    let changing = |refusal| Ok(Look::Changing(refusal));
+    let answered = match running_server(session, record, environment, deadline) {
+        Err(refusal @ RestartRefusal::NotServing) => return changing(refusal),
+        answered => answered?,
     };
+    let worker_serves = answered
+        .processes()
+        .iter()
+        .any(|entry| entry.role == ProcessRole::Worker);
+    if !worker_serves && !last {
+        return changing(RestartRefusal::WorkerUnavailable);
+    }
     // A count the running Worker did not give in time reads as not idle.
     let programs = answered
         .extensions()
@@ -406,7 +450,7 @@ fn check(
     match programs {
         Some(0) => {}
         Some(_) => return Err(RestartRefusal::BackgroundPrograms),
-        None if worker_serves => return Err(RestartRefusal::WorkerUnavailable),
+        None if worker_serves => return changing(RestartRefusal::WorkerUnavailable),
         None => {}
     }
     if !clients_rejoin(answered.extensions()) {
@@ -414,18 +458,26 @@ fn check(
     }
     let retained =
         RetainedSessionRecord::retain(root, session).map_err(|_| RestartRefusal::Records)?;
-    let slots = retained.hosts().map_err(|_| RestartRefusal::Records)?;
+    // A start under way holds the record. One that ended without a process left its slot spawning,
+    // and until that is freed the running Server can neither write what this restart takes over nor
+    // start a Worker again should this restart fail.
+    if retained
+        .release_ended_starts(Instant::now() + SETTLE_LOOK)
+        .is_err()
+    {
+        return changing(RestartRefusal::Busy);
+    }
+    let mut slots = retained.hosts().map_err(|_| RestartRefusal::Records)?;
     let keeper = gone_host::session_keeper(&retained) != KeeperSeen::None;
     let mut hosts = Vec::new();
-    let mut gone = Vec::new();
-    for slot in slots {
+    for slot in &slots {
         match slot.presence {
-            HostPresence::NotStarted => {}
+            HostPresence::NotStarted | HostPresence::Gone => {}
             HostPresence::Running(Some(host)) => hosts.push((slot.slot, host)),
-            HostPresence::Gone => gone.push(slot.epoch),
-            // A Worker that ended while it started a Host left the slot so.
-            HostPresence::Spawning if !worker_serves => {}
-            _ => return Err(RestartRefusal::Host),
+            HostPresence::Spawning => return changing(RestartRefusal::Busy),
+            HostPresence::Running(None) | HostPresence::Unknown => {
+                return changing(RestartRefusal::Host);
+            }
         }
     }
     // This Server's Worker starts a Host of its own unless one already runs its program. With a Host
@@ -439,56 +491,57 @@ fn check(
     {
         return Err(RestartRefusal::HostsFull);
     }
-    let bindings = orchbee_local_runtime::read_session_bindings(root, session)
+    let Some(bindings) = orchbee_local_runtime::read_session_bindings(root, session)
         .ok()
         .flatten()
         .and_then(|bytes| crate::binding_record::decode(&bytes))
-        .ok_or(RestartRefusal::Records)?;
+    else {
+        return changing(RestartRefusal::Records);
+    };
+    for slot in &mut slots {
+        bindings.name_epoch(slot);
+    }
+    let epochs: Vec<_> = bindings
+        .terminals
+        .iter()
+        .map(|terminal| terminal.binding.identity.host_epoch())
+        .collect();
+    let bound = |slot: &HostSlotPresence| gone_host::served_one(slot, &slots, &epochs);
     let recovers = keeper && !worker_serves;
     // A Host that ended while no recorded terminal ran in it, as an empty Host ends with its
-    // Worker, is freed by the adoption; one that ended with terminals is not handed over.
-    let lost = gone.into_iter().any(|epoch| {
-        gone_host::bound_in(
-            epoch,
-            bindings
-                .terminals
-                .iter()
-                .map(|terminal| terminal.binding.identity.host_epoch()),
-        )
-    });
-    if lost && !recovers {
-        return Err(RestartRefusal::Host);
-    }
-    let named = hosts.iter().all(|(_, host)| {
-        bindings.hosts.iter().any(|named| {
-            named.process.is_some_and(|process| {
-                (process.process_id.get(), process.creation_time.get()) == *host
-            })
-        })
-    });
-    if !named {
-        return Err(RestartRefusal::Records);
+    // Worker, is freed by the adoption; one that ended with terminals is not handed over. The
+    // running Worker recovers those the Keeper holds, or finds them ended.
+    let mut gone = slots
+        .iter()
+        .filter(|slot| slot.presence == HostPresence::Gone);
+    if gone.any(bound) && !recovers {
+        return changing(if keeper {
+            RestartRefusal::Busy
+        } else {
+            RestartRefusal::Host
+        });
     }
     for (slot, host) in hosts {
         let endpoint = Rendezvous::slot_endpoint_path(session.runtime_directory(), slot);
         let answered = exchange_query_before(
             &endpoint,
             environment.clone(),
-            (Instant::now() + QUERY).min(deadline),
+            (Instant::now() + HOST_QUERY).min(deadline),
             None,
         );
-        match answered {
-            Ok(answered) if serves(&answered, host) => {}
-            Ok(_) => return Err(RestartRefusal::Host),
+        match answered.map(|answered| served(&answered, host)) {
+            Ok(Served::Adoptable) => {}
+            Ok(Served::Incompatible) => return Err(RestartRefusal::Host),
+            _ if last && !slots.iter().any(|other| other.slot == slot && bound(other)) => {}
             Err(_) if recovers => {}
-            // A Host that runs but does not answer in time may at the next try.
-            Err(_) => return Err(RestartRefusal::Busy),
+            // It ends, another Host takes its slot, or it is slow.
+            Ok(Served::Changing) | Err(_) => return changing(RestartRefusal::Busy),
         }
     }
-    Ok(Checked {
+    Ok(Look::Settled(Checked {
         worker_id: WorkerId::from_bytes(bindings.worker_id.as_bytes()),
         worker_serves,
-    })
+    }))
 }
 
 /// What the Server this restart replaces answers, once it is ready and says its restart keeps
@@ -524,19 +577,35 @@ fn running_server(
     }
 }
 
-/// Whether the Host `host`, a process ID and start or creation time, is what `answered`, is ready
-/// and shares a `worker-host` generation with this build.
-fn serves(answered: &QueryResult, host: (u32, u64)) -> bool {
+/// What a Host's endpoint answered.
+enum Served {
+    /// The Host asked for is ready and shares a `worker-host` generation with this build.
+    Adoptable,
+    /// It is ready, but shares none.
+    Incompatible,
+    /// It is not ready, as while it ends, or another process answered.
+    Changing,
+}
+
+/// What `answered` says of the Host `host`, a process ID and start or creation time.
+fn served(answered: &QueryResult, host: (u32, u64)) -> Served {
     let ours = ConnectionKind::WorkerHost.supported_generations();
-    answered.processes().first().is_some_and(|entry| {
+    let Some(entry) = answered.processes().first().filter(|entry| {
         entry.role == ProcessRole::TerminalHost
             && entry.pid.get() == host.0
             && entry.state == ProcessState::Ready
-            && entry.connections.iter().any(|connection| {
-                connection.kind.as_str() == ConnectionKind::WorkerHost.name()
-                    && connection.generations.highest_common(ours).is_some()
-            })
-    })
+    }) else {
+        return Served::Changing;
+    };
+    let shares = entry.connections.iter().any(|connection| {
+        connection.kind.as_str() == ConnectionKind::WorkerHost.name()
+            && connection.generations.highest_common(ours).is_some()
+    });
+    if shares {
+        Served::Adoptable
+    } else {
+        Served::Incompatible
+    }
 }
 
 /// Whether the Host `host`, a process ID and start or creation time, runs `program`, as the Worker

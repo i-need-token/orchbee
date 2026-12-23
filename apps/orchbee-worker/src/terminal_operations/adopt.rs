@@ -224,14 +224,16 @@ fn serve_until_adopted(
                 };
                 let mut found = Vec::with_capacity(target.slots().len());
                 let mut unregistered = 0;
-                for slot in target.slots() {
+                let epochs = served_epochs(runtime, target.slots());
+                for (slot, epoch) in target.slots().iter().zip(&epochs) {
+                    let own = may_own(*epoch, &epochs, &bindings);
                     let channel = host::Channel {
                         server,
                         correlation,
                         drain: Rc::clone(drain),
                         deadline: arrived + ADOPTION_BUDGET,
                     };
-                    match adopt_slot(slot, cohort, runtime, channel, &mut keeper, &bindings) {
+                    match adopt_slot(slot, cohort, runtime, channel, &mut keeper, &own) {
                         Ok(Taken::Host(adopted)) => found.push(*adopted),
                         Ok(Taken::Freed) => {}
                         Ok(Taken::Unregistered) => unregistered += 1,
@@ -254,6 +256,40 @@ fn serve_until_adopted(
     }
 }
 
+/// The epoch each Host of `slots` served, where known: the one the target names or, for a slot
+/// that names no process, the one this Worker's record does.
+fn served_epochs(
+    runtime: &Path,
+    slots: &[orchbee_capability_node_protocol::AdoptHostSlot],
+) -> Vec<Option<orchbee_capability_node_protocol::HostEpoch>> {
+    let recorded = |slot| recorded_host(runtime, HostSlot::new(slot)?)?.epoch;
+    slots
+        .iter()
+        .map(|slot| match slot.kind {
+            AdoptHostKind::Host { process: None } => slot.epoch.or_else(|| recorded(slot.slot)),
+            _ => slot.epoch,
+        })
+        .collect()
+}
+
+/// The `bindings` that the Host which served `epoch` may have run. One whose epoch nobody recorded,
+/// which a start that failed before it served leaves too, never ran a terminal of one of `epochs`,
+/// those of the target's Hosts: a recovery for it must not serve another Host's epoch again.
+fn may_own<'a>(
+    epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
+    epochs: &[Option<orchbee_capability_node_protocol::HostEpoch>],
+    bindings: &'a [orchbee_capability_node_protocol::AdoptBinding],
+) -> std::borrow::Cow<'a, [orchbee_capability_node_protocol::AdoptBinding]> {
+    if epoch.is_some() {
+        return bindings.into();
+    }
+    bindings
+        .iter()
+        .filter(|binding| !epochs.contains(&Some(binding.identity.host_epoch())))
+        .cloned()
+        .collect()
+}
+
 /// What one slot of an adoption target came to.
 enum Taken {
     /// Its Host, adopted, or recovered into a recovery Host.
@@ -270,6 +306,7 @@ enum Taken {
 /// recovery Host this Worker starts in that slot: for a recovery target, and for a Host that ended
 /// since the Server named it, or that a remote node's Server, which cannot read the node's record,
 /// could not know had ended, while the Session's Keeper runs. One that hangs is ended for that.
+/// `bindings` are those that Host [`may_own`].
 fn adopt_slot(
     slot: &orchbee_capability_node_protocol::AdoptHostSlot,
     cohort: &Cohort,
@@ -310,17 +347,20 @@ fn adopt_slot(
                 gone: recorded.is_err(),
             };
             let asked = Instant::now();
-            let patience = patience(bound_in(epoch, bindings));
+            let bound = bound_in(epoch, bindings);
+            let patience = patience(bound);
             let mut adopted = recorded.and_then(|process| {
                 let patient = (asked + patience).min(deadline);
                 adopt_host(runtime, host_slot, process, epoch, until(patient))
             });
-            if let Err(silent) = &adopted
-                && left_unanswered(silent)
+            // One that was told to end and runs nothing is waited for no longer.
+            let lingers = matches!(&adopted, Err(failed) if !bound && stopping(failed));
+            if let Err(failed) = &adopted
+                && (lingers || left_unanswered(failed))
                 && let Some(process) = named.process
             {
                 // One asked too late for its whole patience stays, and the Server tries again.
-                if asked.elapsed() < patience || host::turns(runtime, host_slot) {
+                if !lingers && (asked.elapsed() < patience || host::turns(runtime, host_slot)) {
                     adopted = adopt_host(runtime, host_slot, Some(process), epoch, until(deadline));
                 } else if end_hung(
                     runtime,
@@ -436,10 +476,15 @@ fn left_unanswered(failed: &host::Failed) -> bool {
     )
 }
 
-/// Ends the Host `process` in `slot`, whose dispatch does not turn after `silent`, once the Session's
-/// Keeper holds every program it runs, so that they are recovered in its place; whether it ended. A
-/// bound terminal the Keeper does not hold may have ended or may run unheld, which only that Host
-/// could tell, so it stays and the Server tries again.
+/// Whether the Host refused this Worker because it ends.
+fn stopping(failed: &host::Failed) -> bool {
+    failed.error.is::<crate::host_connection::HostStopping>()
+}
+
+/// Ends the Host `process` in `slot`, whose dispatch does not turn or which does not finish its own
+/// end, after `silent`, once the Session's Keeper holds every program it runs, so that they are
+/// recovered in its place; whether it ended. A bound terminal the Keeper does not hold may have
+/// ended or may run unheld, which only that Host could tell, so it stays and the Server tries again.
 fn end_hung(
     runtime: &Path,
     slot: HostSlot,
@@ -489,8 +534,7 @@ fn adopt_host(
         let left = deadline.saturating_duration_since(Instant::now());
         match adopted {
             Err(failed)
-                if failed.error.is::<crate::host_connection::HostStopping>()
-                    && ended_on_its_own(runtime, slot, named, deadline) =>
+                if stopping(&failed) && ended_on_its_own(runtime, slot, named, deadline) =>
             {
                 return Ok(None);
             }
@@ -686,8 +730,8 @@ fn held_nothing(
     !holds_terminal && !holds_program
 }
 
-/// Whether a binding names a terminal of the Host that serves `epoch`; with the epoch unknown, any
-/// binding might.
+/// Whether one of `bindings`, those the Host that served `epoch` [`may_own`], names a terminal of
+/// it; with the epoch unknown, each might.
 fn bound_in(
     epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
     bindings: &[orchbee_capability_node_protocol::AdoptBinding],

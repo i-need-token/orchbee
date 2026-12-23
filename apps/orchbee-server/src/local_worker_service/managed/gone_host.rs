@@ -74,7 +74,7 @@ pub(super) fn found(
                 process: process.and_then(crate::binding_record::registered_process),
             },
             HostPresence::Gone => {
-                let bound = bound_in(host.epoch, bound.iter().copied());
+                let bound = served_one(host, hosts, bound);
                 match gone_host(bound, keeper != KeeperSeen::None) {
                     GoneHost::Recover => AdoptHostKind::Recovery,
                     ended => {
@@ -153,17 +153,19 @@ fn gone_host(bound: bool, keeper: bool) -> GoneHost {
     }
 }
 
-/// Whether one of `bound`, the Host epochs of settled bindings, is `epoch`, the one a Host's Worker
-/// recorded; with none recorded, any binding might be that Host's.
-pub(super) fn bound_in(
-    epoch: Option<[u8; 16]>,
-    bound: impl IntoIterator<Item = HostEpoch>,
+/// Whether `host`, one of the Session's `hosts`, served one of `bound`, the Host epochs of settled
+/// bindings: the epoch its Worker recorded or, with none recorded, maybe any that no other Host
+/// did. A start that failed before its Host served leaves a slot without an epoch, and such a slot
+/// must not hold up the Hosts beside it for good.
+pub(super) fn served_one(
+    host: &HostSlotPresence,
+    hosts: &[HostSlotPresence],
+    bound: &[HostEpoch],
 ) -> bool {
-    let mut bound = bound.into_iter();
-    match epoch {
-        Some(epoch) => bound.any(|bound| bound.as_bytes() == epoch),
-        None => bound.next().is_some(),
-    }
+    bound.iter().any(|bound| {
+        let served = |host: &HostSlotPresence| host.epoch == Some(bound.as_bytes());
+        served(host) || (host.epoch.is_none() && !hosts.iter().any(served))
+    })
 }
 
 #[cfg(test)]

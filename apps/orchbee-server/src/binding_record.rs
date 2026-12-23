@@ -26,7 +26,7 @@ use orchbee_capability_node_protocol::{
 use orchbee_client_server_protocol::{
     Geometry, LaunchProfileProvenance, LaunchSelection, RequestId,
 };
-use orchbee_local_runtime::MAXIMUM_BINDING_RECORD_BYTES;
+use orchbee_local_runtime::{HostPresence, HostSlotPresence, MAXIMUM_BINDING_RECORD_BYTES};
 use orchbee_workbench_protocol::{
     PresentationLaunchProgram, TerminalPresentationId, WorkbenchMachineId,
 };
@@ -323,6 +323,22 @@ impl BindingRecord {
             },
             mixed,
         )
+    }
+
+    /// Gives `host`, a Host slot of the Session record, the epoch this record names its running Host
+    /// with, which that Host's Worker may not have recorded there.
+    pub(crate) fn name_epoch(&self, host: &mut HostSlotPresence) {
+        let HostPresence::Running(Some(process)) = host.presence else {
+            return;
+        };
+        let process = registered_process(process);
+        let named = self
+            .hosts
+            .iter()
+            .find(|named| process.is_some() && named.process == process);
+        if let Some(epoch) = named.and_then(|named| named.epoch) {
+            host.epoch = Some(epoch.as_bytes());
+        }
     }
 
     /// The identity a Server that adopts this record's Host allocates from; none when none is left.

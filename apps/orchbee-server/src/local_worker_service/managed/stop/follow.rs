@@ -11,8 +11,8 @@
 //! version, as the idle move does; then the Server runs the active version's Client as the
 //! [restart helper](crate::restart_helper) with `--automatic`, which keeps every terminal and
 //! refuses rather than leave a Terminal Host the active version requires replacing. A refused or
-//! failed move is tried again after a backoff; a `host` refusal, a Session too old to hand over, or
-//! [`FAILURES`] failures in a row wait for the next activation.
+//! failed move is tried again after a backoff, for as long as it is owed; only a `host` refusal, a
+//! Session too old to hand over or one that is gone waits for the next activation.
 use super::Owners;
 use crate::{
     idle_move::older,
@@ -33,12 +33,13 @@ const LOOK: Duration = Duration::from_secs(2);
 const HEAD_START: Duration = Duration::from_secs(30);
 /// How long an owed move waits while no Client is connected.
 const UNWATCHED_START: Duration = Duration::from_secs(2);
-/// The first wait after a refused or failed move; each one after it doubles, up to [`BACKOFF_CAP`].
+/// The first wait after a refused or failed move; each one after it doubles, up to
+/// [`LONGEST_REFUSED`] or [`LONGEST_FAILED`].
 const BACKOFF: Duration = Duration::from_secs(30);
-const BACKOFF_CAP: Duration = Duration::from_secs(10 * 60);
-/// How many failed moves in a row wait for the next activation. A refusal names a cause that ends
-/// by itself, such as a background program, and never counts.
-const FAILURES: u32 = 4;
+/// A refusal names a cause that ends by itself, such as a background program.
+const LONGEST_REFUSED: Duration = Duration::from_secs(10 * 60);
+/// A failure may have held the terminals up for the seconds it took.
+const LONGEST_FAILED: Duration = Duration::from_secs(60 * 60);
 
 /// The Server's own move across ticks.
 pub(super) struct Follow {
@@ -60,9 +61,8 @@ struct Owed {
     version: String,
     /// When the next attempt may start.
     due: Instant,
-    /// The attempts that ended without the move, and the failed ones among the last.
+    /// The attempts that ended without the move.
     attempts: u32,
-    failures: u32,
     /// The helper run of the attempt under way.
     run: Option<u64>,
 }
@@ -128,7 +128,6 @@ impl Follow {
                 version: active.version.clone(),
                 due: now + wait,
                 attempts: 0,
-                failures: 0,
                 run: None,
             });
             // Managed machines start installing a newer version at once, so the move waits for
@@ -153,13 +152,8 @@ impl Follow {
             return;
         }
         owed.attempts += 1;
-        owed.failures += 1;
-        owed.due = now + backoff(owed.attempts);
+        owed.due = now + backoff(owed.attempts, LONGEST_FAILED);
         record("not-started", &owed.version, None, owed.attempts);
-        if owed.failures >= FAILURES {
-            self.given_up = Some(owed.version.clone());
-            self.owed = None;
-        }
     }
 
     /// Takes in one read of the store's pointer, which found `active` active and `held` held while
@@ -183,8 +177,8 @@ impl Follow {
         self.owed.is_none() && self.given_up.as_deref() != Some(active) && owes(&found)
     }
 
-    /// Takes in how the run under way ended: a restarted move is no longer owed, a refusal waits a
-    /// backoff, and a failure counts toward [`FAILURES`].
+    /// Takes in how the run under way ended: a restarted move is no longer owed, one only a person
+    /// can bring about is given up, and any other waits a backoff.
     fn settle(&mut self, now: Instant) {
         let Some(owed) = self.owed.as_mut() else {
             return;
@@ -199,29 +193,23 @@ impl Follow {
         };
         owed.run = None;
         owed.attempts += 1;
-        owed.due = now + backoff(owed.attempts);
         record("ended", &owed.version, Some(&ended), owed.attempts);
-        let give_up = match (ended.outcome.as_str(), ended.reason.as_deref()) {
+        let longest = match (ended.outcome.as_str(), ended.reason.as_deref()) {
             ("restarted", _) => {
                 self.owed = None;
                 return;
             }
             // It cannot move without a person: a Host that needs replacing, which Clients offer to
             // restart, or a Server too old to hand over; or the Session is gone.
-            ("refused", Some("host" | "not-running")) | ("session-too-old", _) => true,
-            ("refused", _) => {
-                owed.failures = 0;
-                false
+            ("refused", Some("host" | "not-running")) | ("session-too-old", _) => {
+                self.given_up = Some(owed.version.clone());
+                self.owed = None;
+                return;
             }
-            _ => {
-                owed.failures += 1;
-                owed.failures >= FAILURES
-            }
+            ("refused", _) => LONGEST_REFUSED,
+            _ => LONGEST_FAILED,
         };
-        if give_up {
-            self.given_up = Some(owed.version.clone());
-            self.owed = None;
-        }
+        owed.due = now + backoff(owed.attempts, longest);
     }
 }
 
@@ -259,11 +247,11 @@ pub(super) fn owes(found: &Found<'_>) -> bool {
         }
 }
 
-/// The wait after `attempts` attempts that ended without the move.
-fn backoff(attempts: u32) -> Duration {
+/// The wait after `attempts` attempts that ended without the move, at most `longest`.
+fn backoff(attempts: u32, longest: Duration) -> Duration {
     BACKOFF
         .saturating_mul(1 << attempts.saturating_sub(1).min(16))
-        .min(BACKOFF_CAP)
+        .min(longest)
 }
 
 /// The active version and the held versions of the store at `root`; `None` when that store has no

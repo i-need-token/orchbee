@@ -448,8 +448,9 @@ and the replacement [recovers those programs](../orchbee-worker/README.md#replac
 a recovery Host in that slot. So is, in a free slot, each epoch that a settled binding names and no
 slot does, which a Worker lost while it started a recovery Host leaves. A gone Host with nothing to
 recover gives its slot back, with the socket a killed Host left on macOS and Linux: one that no
-binding the lost Worker settled names by its epoch, or, with no epoch recorded, one while no binding
-settled; on Windows a Keeper may keep its background programs, so there the adopting Worker, which
+binding the lost Worker settled names by its epoch, or, with no epoch recorded, as a start that
+failed before its Host served leaves it, one while another slot recorded the epoch of every settled
+binding; on Windows a Keeper may keep its background programs, so there the adopting Worker, which
 reads the Keeper, tells such a Host empty. A Host gone with terminals while no Keeper runs takes
 them with it: their bindings read unavailable, and the Session goes on with its other Hosts. Only
 with no Host left to adopt or recover, and none of the Session's terminals on another machine, does
@@ -636,41 +637,40 @@ hub last told it whole lacks that machine; otherwise `not-found` is an ordinary 
 
 A Server can start for a generation that kept its predecessor's running Terminal Host:
 the Server and Worker ended, by a crash or an `exit`, while its Hosts kept their terminals. Crash
-recovery admits that generation only when the Session's
-[binding record](docs/workbench-checkpoint.md#binding-record) names each running Host, and
-publishes it with those Hosts' registrations, on Windows each Keeper slot's while its Keeper runs, and no
-Server or Worker
+recovery admits that generation only when the Session keeps a
+[binding record](docs/workbench-checkpoint.md#binding-record), and publishes it with those Hosts'
+registrations, on Windows each Keeper slot's while its Keeper runs, and no Server or Worker
 ([cold recovery](../../crates/local-runtime/docs/windows-crash-recovery.md#cold-recovery-transitions)),
 so the adopting Worker adopts that Keeper instead of starting a second one.
 The Server learns it at startup from that record: each registered Host it observes running is
 adopted, and one that is gone is recovered from the Keeper or gives its slot back as at a
 [Worker replacement](#managed-worker-replacement), over the terminals the binding record names. So is
-a generation whose every Host ended while its Keeper runs. A Host still spawning or not observable
-fails the start, and so does a record that names terminals when no Host is left to adopt or recover,
-so the next activation decides again.
+a generation whose every Host ended while its Keeper runs. A slot left spawning names a start that
+ended without a Host. A Host that is not observable fails the start, and so does a record that names
+terminals when no Host is left to adopt or recover, so the next activation decides again.
 
-The Server decodes the whole binding record and requires an entry naming each running Host's
-process. It starts its Worker with the record's Session Worker id, admits it as a replacement, and
-before any job sends `AdoptHost` for the recorded Hosts, each in its slot with its recorded epoch,
-in the pages
-[Worker replacement](#managed-worker-replacement) sends, with each recorded terminal whose
-Presentation the restored Workbench holds. A Close that was in flight is not carried: its Tab stays,
-and a later Close works. Once the last page answers `adopted`, the coordinator imports each
-confirmed binding into the new Worker's generation with its recorded fence, its awaiting or started
-state and the facts the record keeps, under a fresh operation and lease, and allocates identities
-from the record's next identity plus 2^64, above any the ended Server issued after its last write.
-Each such Presentation shows its running terminal again: nothing is launched, no kept output is
-shown and no Agent resume is typed, and its Agent reference stays for the next capture. A recorded
-terminal the Host no longer runs reads unavailable, one the adoption answers as moved is rebound to
-the Host terminal it runs as, a terminal the Host runs that the record does not name stays
-quarantined in the Host, and every other Presentation restores as at any start. The binding writer
-keeps the adopted record's `extensions`, and on Windows the Server's
-[move turns](#managed-worker-replacement) start once it serves.
+The Server decodes the whole binding record. A Host whose process it does not name, as one that was
+just started when the earlier Server ended, is adopted beside the others. The Server starts its
+Worker with the record's Session Worker id, admits it as a replacement, and before any job sends
+`AdoptHost` for those Hosts, each in its slot with the epoch either record has, in the pages [Worker
+replacement](#managed-worker-replacement) sends, with each recorded terminal whose Presentation the
+restored Workbench holds. A Close that was in flight is not carried: its Tab stays, and a later
+Close works. Once the last page answers `adopted`, the coordinator imports each confirmed binding
+into the new Worker's generation with its recorded fence, its awaiting or started state and the
+facts the record keeps, under a fresh operation and lease, and allocates identities from the
+record's next identity plus 2^64, above any the ended Server issued after its last write. Each such
+Presentation shows its running terminal again: nothing is launched, no kept output is shown and no
+Agent resume is typed, and its Agent reference stays for the next capture. A recorded terminal the
+Host no longer runs reads unavailable, one the adoption answers as moved is rebound to the Host
+terminal it runs as, a terminal the Host runs that the record does not name stays quarantined in the
+Host, and every other Presentation restores as at any start. The binding writer keeps the adopted
+record's `extensions`, and on Windows the Server's [move turns](#managed-worker-replacement) start
+once it serves.
 
-A start makes one attempt. A record that does not decode or misses a kept Host, or an `AdoptHost`
-that does not answer `adopted`, fails the start; its Worker then shuts down with its terminals kept,
-never disposed, so the Host keeps every terminal, those a restore launched in that start included,
-and the next activation tries again. `host-adopted` records the attempt.
+A start makes one attempt. A record that does not decode, or an `AdoptHost` that does not answer
+`adopted`, fails the start; its Worker then shuts down with its terminals kept, never disposed, so
+the Host keeps every terminal, those a restore launched in that start included, and the next
+activation tries again. `host-adopted` records the attempt.
 
 ## Server and Worker restart
 
@@ -771,8 +771,8 @@ while a Client is connected, which may already drive it, and two seconds otherwi
 managed machines follow a newer version at once and waits while they hold the move, as the [idle
 move](#idle-move) does. It then runs the active version's Client as the [restart
 helper](#restart-helper) with `--automatic`, unless a helper already runs. A refused run is tried
-again after 30 seconds, doubling up to ten minutes; a failed one too, and after four failures in a
-row, a `host` or `not-running` refusal, or a Session too old to hand over, the move waits for the
+again after 30 seconds, doubling up to ten minutes, and a failed one up to an hour. Only after a
+`host` or `not-running` refusal, or for a Session too old to hand over, does the move wait for the
 next activation. `update.automatic` does not gate it.
 
 ### Successor
@@ -786,22 +786,32 @@ for the [move after an activation](#move-after-an-activation), the version it mo
 1. Checks what `prepare` would refuse, and what only it can judge, such as a connected Client whose
    `client-server` range this build does not meet and a Host whose `worker-host` range it does not
    meet, so a refusal ends the restart before anything is held. A Session whose every Host slot
-   holds a Host refuses `hosts-full` only when none of them runs this build's Host program, which its
-   Worker keeps as its own, and no Keeper runs, from which that Worker could recover one's terminals.
-   A Server whose Worker does not serve gets 20 seconds to have one again; one that still has none
-   cannot prepare, so step 3 ends that Server, once the entry names its successor's Worker, and any
-   Worker the record names for it by then, in place of sending `prepare`; the Host whose loss may
-   have ended its Worker is recovered from the Keeper.
+   holds a Host refuses `hosts-full` only when none of them runs this build's Host program, which
+   its Worker keeps as its own, and no Keeper runs, from which that Worker could recover one's
+   terminals. What the running Server or its Worker is about to settle gets 20 seconds, looked at
+   again twice a second, before it refuses: that Server to answer, a lost Worker to come back, a
+   Host to start, end or answer, a lost Host's terminals to be recovered, and the binding record to
+   be readable. It refuses `host` only for a Host this build cannot connect to, one that cannot be
+   observed, and one that ended with terminals no Keeper holds, since nothing tries that refusal
+   again; for a Host that has not settled it refuses `busy`. A Host or Keeper slot that a start which
+   ended without a process left spawning is freed in the record at once: beside one, the running
+   Server writes no binding record, so it could not answer `prepare`, and starts no Worker, so it
+   could not take a failed restart back. A Server that still has no Worker cannot
+   prepare, so step 3 ends that Server, once the entry names its successor's Worker, and any Worker
+   the record names for it by then, in place of sending `prepare`; the Host whose loss may have
+   ended its Worker is recovered from the Keeper. A Host that neither ends nor answers and runs no
+   terminal the binding record names refuses nothing either: the new Worker ends it.
 2. Creates its Worker suspended, records it in the entry, then resumes it, so the replaced Server
    and any later start can end it by its identity. The Worker gets `--ticket <ticket>` and connects
    to the Worker endpoint that ticket names, since the replaced Server still serves the Session's
    own; it keeps that endpoint for the Session's life, and a later Worker replacement passes the
    same `--ticket`.
-3. Sends `prepare`, or ends a Server without a Worker. From there it has 25 seconds, inside the replaced Server's lease: it takes
-   the store, requiring the newest readable checkpoint to be the capture the replaced Server
-   published; adopts the Hosts as cold adoption does, or, when the Session runs no Host, adopts
-   nothing, so its Worker starts its own Host at the next launch and the remote nodes come back from
-   the binding record; rewrites the binding record; and commits under the writer lock.
+3. Sends `prepare`, or ends a Server without a Worker. From there it has 25 seconds, inside the
+   replaced Server's lease: it takes the store, requiring the newest readable checkpoint to be the
+   capture the replaced Server published; adopts the Hosts as cold adoption does, or, when the
+   Session runs no Host, adopts nothing, so its Worker starts its own Host at the next launch and
+   the remote nodes come back from the binding record; rewrites the binding record; and commits
+   under the writer lock.
 4. Sends `commit`, waits for the replaced Server to exit, ending it through its handle after a
    bound, and opens the Client endpoint.
 

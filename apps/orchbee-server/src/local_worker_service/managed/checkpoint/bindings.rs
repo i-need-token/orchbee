@@ -199,7 +199,14 @@ impl Writer {
                         .epoch
                         .and_then(|epoch| HostEpoch::from_bytes(epoch).ok()),
                 }),
-                HostPresence::Spawning | HostPresence::Unknown => return Wrote::Deferred,
+                // A start under way holds the record; one that ended without a Host left its slot
+                // so, which must not keep the terminals that run from being written.
+                HostPresence::Spawning => {
+                    if self.session.release_ended_starts(Instant::now()).is_err() {
+                        return Wrote::Deferred;
+                    }
+                }
+                HostPresence::Unknown => return Wrote::Deferred,
             }
         }
         let activation_id = match self.session.current_activation_id() {

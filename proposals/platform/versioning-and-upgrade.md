@@ -507,8 +507,8 @@ Worker take over the terminals of a running Host, and both cases that need it sh
 1. **Session record.** One new transition, taken only by the recorded Server under the Session's
    writer lock, returns the Worker slot to spawning once the recorded Worker is proven gone through
    the Server's own handle to it, or once a failed replacement is known to have left no process. The
-   Host slot keeps its registration, identified or not started; a Host still spawning blocks the
-   transition. The existing create-suspended, identify, publish, and resume steps follow unchanged,
+   Host slot keeps its registration, identified or not started; one that Worker was still starting
+   is freed. The existing create-suspended, identify, publish, and resume steps follow unchanged,
    so a crash at any point leaves only states the record already classifies. The record keeps its
    shape and version 1. Only its parse rule changes, from "a recorded Host needs an identified
    Worker" to "a spawning Host needs an identified Worker, and an identified Host needs a registered

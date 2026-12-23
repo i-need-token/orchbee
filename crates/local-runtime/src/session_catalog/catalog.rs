@@ -329,11 +329,10 @@ impl SessionCatalog {
     /// Answers the activation identifier of the generation it proved dead, which counts as a crash,
     /// or `None` when the Session has no record, stopped, or recorded the `exit` that ended it.
     ///
-    /// A generation whose Server and Worker are proven gone while its Hosts run is recovered too when
-    /// the binding record names each: the next generation adopts them, and
-    /// [`Self::begin_activation`] keeps their registrations. So is one of which only a Keeper runs,
-    /// which keeps the programs of the Hosts that ended, when it left a binding record. Without such a
-    /// record it is refused.
+    /// A generation whose Server and Worker are proven gone while its Hosts run, or a Keeper that
+    /// keeps the programs of those that ended, is recovered too when it left a binding record: the
+    /// next generation adopts them, and [`Self::begin_activation`] keeps their registrations. Without
+    /// such a record it is refused.
     ///
     /// A restart's successor entry the record still carries names a Server and Worker that never
     /// committed, and whose old Server is gone, since this caller holds the lifetime lock. Every
@@ -384,8 +383,8 @@ impl SessionCatalog {
         free_endpoints(runtime, &kept)?;
         let folder = self.durable.folder(scope);
         let _storage = storage_guard(&folder)?;
-        // A running Host the binding record does not name blocks recovery as before.
-        if !names_kept(&folder, verdict, &kept) {
+        // Without a binding record nobody could tell what a running Host or Keeper runs.
+        if !leaves_adoptable(&folder, verdict) {
             return Err(RecoveryBlocker::refusal(processes, verdict));
         }
         let retry = record.lifecycle == Lifecycle::Crashed;
@@ -1036,7 +1035,7 @@ impl NamedSessionEntry {
             };
             free_endpoints(&self.runtime, &kept)?;
             let _storage = storage_guard(&self.checkpoint)?;
-            if !names_kept(&self.checkpoint, verdict, &kept) {
+            if !leaves_adoptable(&self.checkpoint, verdict) {
                 return Ok(blocked());
             }
             // Only an entirely unstarted fresh generation may retain its predecessor receipt.
@@ -1241,11 +1240,12 @@ fn adoptable(
     }
 }
 
-/// Whether the Session folder `folder` holds the binding record the next generation adopts from
-/// after `verdict`: one naming each of the Hosts `kept`, and any when only a Keeper runs. A
-/// generation of which nothing runs leaves nothing to adopt and needs none.
-fn names_kept(folder: &Path, verdict: RecoveryVerdict, kept: &[KeptHost]) -> bool {
-    verdict == RecoveryVerdict::Gone || crate::session_store::bindings::names_hosts(folder, kept)
+/// Whether the next generation can adopt what still runs after `verdict`, for which the Session
+/// folder `folder` must hold a binding record. That record need not name each Host: a Server that
+/// ended while its Worker started one had not written it yet. A generation of which nothing runs
+/// leaves nothing to adopt and needs none.
+fn leaves_adoptable(folder: &Path, verdict: RecoveryVerdict) -> bool {
+    verdict == RecoveryVerdict::Gone || crate::session_store::bindings::recorded(folder)
 }
 
 /// The Hosts the crashed generation `previous` leaves registered in the next one: none after a

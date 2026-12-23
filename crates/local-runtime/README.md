@@ -782,7 +782,7 @@ flush is best effort.
 macOS and Linux register processes as Windows does
 ([process identity](#process-identity-on-macos-and-linux)). Recovering an Active Session there
 rests on its free activation and lifetime locks, a free Host lock, and its registered identities
-gone, except running Hosts the binding record names, which the next generation adopts
+gone, except running Hosts beside a binding record, which the next generation adopts
 ([cold adoption](docs/windows-crash-recovery.md#cold-adoption)). A socket outlives its listener
 until its owner removes it, unlike a Windows pipe, so socket files never count as a live process: the Server removes the Session's stale ones under its lifetime lock
 before it binds, and its own once its stop completes; a remote node, which has no Server, has the
@@ -1457,9 +1457,11 @@ Server's Worker supervision to prove a lost Worker gone and to end a replacement
 serve; later cleanup belongs to the Worker shutdown protocol. `RetainedSessionRecord::hosts`
 reports each of the current generation's Host slots for that supervision, with the epoch its Worker
 recorded: not started, spawning, gone, running with its registered process ID and creation or start
-time, or unknown, where a live process with the registered ID but another time is gone. On macOS and
-Linux `release_gone_host` frees a slot whose registered
-Host is gone, for a replacement Worker that keeps no Host there. It grants no termination authority.
+time, or unknown, where a live process with the registered ID but another time is gone.
+`release_gone_host` frees a slot whose registered Host is gone, for a replacement Worker that keeps
+no Host there, and `release_ended_starts` each slot that a start which ended without a process left
+spawning: a start holds the record's writer lock until it ends. Neither grants termination
+authority.
 Dropping `RetainedChild` continues to release observation ownership without terminating anything.
 `RetainedChild::id` reports the held process identifier, which the Server lists for its Worker in
 the handshake's `query` reply.

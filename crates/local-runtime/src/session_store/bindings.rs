@@ -57,45 +57,21 @@ impl SessionStore {
     }
 }
 
-/// Whether the binding record in the Session folder `folder` names each of `hosts`: version 1 with
-/// a Host entry whose process is each one's; with no `hosts`, whether there is one. Recovery reads
-/// only this much to decide whether the next generation may adopt those Hosts; the adopting Server
-/// reads the whole record and checks it again. A missing, unreadable or larger record counts as
-/// none. It reads like [`read_session_bindings`], without the store.
-pub(crate) fn names_hosts(
-    folder: &std::path::Path,
-    hosts: &[crate::process_registration::KeptHost],
-) -> bool {
+/// Whether the Session folder `folder` holds a binding record of version 1. Recovery reads only
+/// this much to decide whether the next generation may adopt what still runs; the adopting Server
+/// reads the whole record. A missing, unreadable or larger record counts as none. It reads like
+/// [`read_session_bindings`], without the store.
+pub(crate) fn recorded(folder: &std::path::Path) -> bool {
+    // The Server owns every other member, so they are not read here.
     #[derive(serde::Deserialize)]
     struct Header {
         version: u64,
-        hosts: Vec<HostEntry>,
     }
-    #[derive(serde::Deserialize)]
-    struct HostEntry {
-        process: Option<Process>,
-    }
-    #[derive(serde::Deserialize)]
-    struct Process {
-        pid: u32,
-        creation_time: u64,
-    }
-    let Ok(Some(bytes)) = read_folder(folder) else {
-        return false;
-    };
-    // The Server owns every other member, so they are not read here.
-    let Ok(header) = serde_json::from_slice::<Header>(&bytes) else {
-        return false;
-    };
-    let named: Vec<_> = header
-        .hosts
-        .iter()
-        .filter_map(|entry| entry.process.as_ref())
-        .filter_map(|process| {
-            crate::process_registration::ProcessIdentity::new(process.pid, process.creation_time)
-        })
-        .collect();
-    header.version == 1 && hosts.iter().all(|host| named.contains(&host.identity))
+    read_folder(folder)
+        .ok()
+        .flatten()
+        .and_then(|bytes| serde_json::from_slice::<Header>(&bytes).ok())
+        .is_some_and(|header| header.version == 1)
 }
 
 /// The binding record of the Session whose runtime `session` admitted, read without its store: it

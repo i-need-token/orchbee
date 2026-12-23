@@ -394,9 +394,10 @@ fn an_id_now_held_by_a_process_this_account_may_not_open_or_end_never_blocks_rec
 }
 
 #[test]
-fn what_still_runs_is_kept_for_adoption_only_when_the_binding_record_names_it() {
+fn what_still_runs_is_kept_for_adoption_only_beside_a_binding_record() {
     // The Server and Worker are gone; this test process stands in for the running Host, and a
-    // child it starts for the Session's Keeper, which outlives the Host in the last two cases.
+    // child it starts for the Session's Keeper, which outlives the Host in the last two cases. A
+    // Server that ended while its Worker started a Host had not named that Host yet.
     let server = ProcessIdentity::new(u32::MAX - 7, 1).unwrap();
     let worker = ProcessIdentity::new(u32::MAX - 11, 2).unwrap();
     let host = crate::process_observation::current_identity().unwrap();
@@ -426,10 +427,11 @@ fn what_still_runs_is_kept_for_adoption_only_when_the_binding_record_names_it() 
     let host_blocks = blocked_by(crate::BlockerRole::TerminalHost, host);
     let keeper_blocks = blocked_by(crate::BlockerRole::TerminalHost, keeper);
     for (case, registered, named, blocker) in [
-        ("another-host", host, Some(another_host), host_blocks),
-        ("this-host", host, Some(host), None),
+        ("host-unrecorded", host, None, host_blocks),
+        ("host-unnamed", host, Some(another_host), None),
+        ("host-named", host, Some(host), None),
         ("keeper-alone", another_host, Some(another_host), None),
-        ("keeper-unnamed", another_host, None, keeper_blocks),
+        ("keeper-unrecorded", another_host, None, keeper_blocks),
     ] {
         let base = Fixture::new();
         let local = Fixture::new();

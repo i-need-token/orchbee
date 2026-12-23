@@ -344,8 +344,8 @@ The last page is answered within 18 seconds of its arrival, inside the Server's 
 A `Recovery` slot comes with the Session's Keeper, which kept the programs of the Host that ended
 there. The Worker adopts that Keeper, once for every slot of the target, requiring the recorded
 process ID and creation time, starts a
-recovery Host in that slot that serves the lost epoch, the one the target names or else the one the
-bindings name, registers it with the Keeper and has it attach the Keeper. For each binding, the orphaned holding of that epoch with the binding's identity is
+recovery Host in that slot that serves the lost epoch, the one the target names or else the first
+that a binding names and no other slot does, registers it with the Keeper and has it attach the Keeper. For each binding, the orphaned holding of that epoch with the binding's identity is
 assigned to the recovery Host under a mark derived from the holding and that Host, so a retry assigns
 it again without effect; `RecoverTerminal` restores it at 80 by 24 cells with the system's display
 mode and the default color themes, and `ClaimTerminal` completes it. Each orphaned program holding
@@ -384,14 +384,15 @@ is `host-refused`; and an inventory that cannot be read, never stays the same, o
 is `inventory-failed`. Host gone and unreachable record reason `host-closed`, the others
 `host-protocol`.
 
-On Windows a Host that refuses the dial with `stopping` drains or stops on its own: once its
-process ends within two seconds the Worker frees its slot, records `host-drained`, and adopts the
-other slots without it, so that Host's bindings are reported missing. When no slot is left, the
-target is answered as one with no slot, with every binding missing.
+A Host that refuses the dial with `stopping` drains or stops on its own: once its process ends
+within two seconds the Worker frees its slot, records `host-drained`, and adopts the other slots
+without it, so that Host's bindings are reported missing. One that does not and whose epoch no
+binding names is ended, once the Keeper holds whatever it runs, as a Host that hangs is. When no
+slot is left, the target is answered as one with no slot, with every binding missing.
 
 A Host that ended on its own, as an empty Host ends with its Worker, does not fail the adoption:
-when the dial fails `host-gone` or `host-unreachable`, no binding names its epoch (any binding
-when its epoch is unknown), its end is proven (the record shows it gone, the exact Windows process
+when the dial fails `host-gone` or `host-unreachable`, no binding names its epoch (when its epoch is
+unknown, any epoch no other slot recorded), its end is proven (the record shows it gone, the exact Windows process
 ended, or the macOS or Linux Host lock is free within two seconds), and the Session's Keeper keeps
 no terminal, holding or program of it and no orphaned program, the Worker frees its slot, records
 `host-drained`, and adopts the other slots without it. A Host the Server sent as a recovery slot

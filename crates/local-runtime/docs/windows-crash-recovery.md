@@ -95,15 +95,15 @@ proposal.
 
 ## Cold recovery transitions
 
-| Catalog and observed facts                                                                                                                   | Result                                                                                                                                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Active; all identified identities gone, a Spawning slot counting as not started; all guards and endpoint/storage checks pass                 | Publish Crashed for the old activation; reconcile its marker; begin a fresh generation; the old activation counts as a crash unless the record names it `exited`                                                |
-| Crashed with matching old marker, or marker absent after runtime loss                                                                        | Resume the same guarded reconciliation before a fresh generation                                                                                                                                                |
-| Active or Crashed; Server and Worker proven gone, a Host or Keeper alive, and a binding record that names each Host alive; other checks pass | As the first row, but the fresh generation keeps the registrations of the live Hosts and Keepers, and beside a Keeper those of the Hosts that ended, with Server and Worker NotStarted, for its Server to adopt |
-| Any state; the record carries a readable [successor entry](#successor-entry)                                                                 | First end every live process the entry names, the Worker first; then the row that applies. One not proven gone or ended refuses this attempt, named, unless Stopped                                             |
-| Any other exact identity alive, identity query unknown, unsafe storage, conflicting receipt after creation or endpoint present               | Refuse and retain data                                                                                                                                                                                          |
-| Malformed or unsupported record                                                                                                              | Refuse as InvalidData; retain bytes                                                                                                                                                                             |
-| Valid Stopped with current checkpoint evidence                                                                                               | Existing clean-stop restart path; next activation writes version 1                                                                                                                                              |
+| Catalog and observed facts                                                                                                     | Result                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Active; all identified identities gone, a Spawning slot counting as not started; all guards and endpoint/storage checks pass   | Publish Crashed for the old activation; reconcile its marker; begin a fresh generation; the old activation counts as a crash unless the record names it `exited`                                                |
+| Crashed with matching old marker, or marker absent after runtime loss                                                          | Resume the same guarded reconciliation before a fresh generation                                                                                                                                                |
+| Active or Crashed; Server and Worker proven gone, a Host or Keeper alive, and a binding record beside them; other checks pass  | As the first row, but the fresh generation keeps the registrations of the live Hosts and Keepers, and beside a Keeper those of the Hosts that ended, with Server and Worker NotStarted, for its Server to adopt |
+| Any state; the record carries a readable [successor entry](#successor-entry)                                                   | First end every live process the entry names, the Worker first; then the row that applies. One not proven gone or ended refuses this attempt, named, unless Stopped                                             |
+| Any other exact identity alive, identity query unknown, unsafe storage, conflicting receipt after creation or endpoint present | Refuse and retain data                                                                                                                                                                                          |
+| Malformed or unsupported record                                                                                                | Refuse as InvalidData; retain bytes                                                                                                                                                                             |
+| Valid Stopped with current checkpoint evidence                                                                                 | Existing clean-stop restart path; next activation writes version 1                                                                                                                                              |
 
 A Spawning slot counts as not started only under the [writer-lock rule](#the-writer-lock-rule).
 
@@ -162,17 +162,15 @@ generation's record starts without the entry, so no successor can commit onto it
 ## Cold adoption
 
 A generation whose Server and Worker are proven gone while registered Hosts still run is recovered
-only when the Session's binding record names each of them: `bindings.json` reads as version 1 with
-a Host entry whose process ID and creation time equal each running Host's registration. One of
-which only a Keeper runs, which holds the programs of the Hosts that ended, needs a record that
-reads as version 1. Recovery
-reads only those members, under the storage guard, and leaves the rest of the record to the
+only when the Session keeps a binding record: `bindings.json` reads as version 1. So is one of which
+only a Keeper runs, which holds the programs of the Hosts that ended. The record need not name each
+running Host, since a Server that ended while its Worker started one had not written it yet.
+Recovery reads only the version, under the storage guard, and leaves the rest of the record to the
 Server. The fresh generation then keeps each running Host's Identified registration in its slot,
 with the epoch its Worker recorded, and Server and Worker NotStarted; those Hosts' endpoints need
-not be absent, and its Server adopts them from the record
-([cold adoption](../../../apps/orchbee-server/README.md#cold-adoption)), which checks each epoch
-again. Without such a record the live Hosts or Keeper block recovery as before, and the refusal
-names them.
+not be absent, and its Server adopts them, with the terminals that record names
+([cold adoption](../../../apps/orchbee-server/README.md#cold-adoption)). Without such a record the
+live Hosts or Keeper block recovery, and the refusal names them.
 `begin_activation` keeps the Keepers of a Crashed predecessor it observes running, and its running
 Hosts; beside a Keeper it also keeps the registration of a Host that ended, whose epoch tells the
 Server which terminals to recover from that Keeper. Any other slot starts the generation empty. An

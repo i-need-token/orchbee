@@ -929,6 +929,29 @@ impl RetainedSessionRecord {
         self.directory.publish(&self.scope, &current)?;
         Ok(true)
     }
+    /// Frees each Host and Keeper slot of this generation that a start which ended without a
+    /// process left spawning, once the record's writer lock, waited for until `deadline`, is held: a
+    /// start under way holds it. Such a slot keeps the Server the record names from writing its
+    /// bindings and from starting another Worker.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the lock stays held, or when the record cannot be read or written or
+    /// no longer names this generation.
+    pub fn release_ended_starts(&self, deadline: Instant) -> io::Result<()> {
+        let _writer = self.writer_before(deadline)?;
+        let mut current = self
+            .directory
+            .read(&self.scope)?
+            .ok_or(io::ErrorKind::NotFound)?;
+        if !current.same_active_generation(&self.active) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        if current.processes.free_abandoned() {
+            self.directory.publish(&self.scope, &current)?;
+        }
+        Ok(())
+    }
     /// Each Keeper this generation records now, by its process ID and creation time, in slot order.
     ///
     /// # Errors

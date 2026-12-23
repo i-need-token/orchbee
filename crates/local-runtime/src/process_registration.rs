@@ -269,16 +269,19 @@ impl SessionProcesses {
             .collect()
     }
 
-    /// Frees each Host and Keeper slot still spawning, once the Worker that reserved it no longer
-    /// owns the Session: a creator holds the record's writer lock, which the caller has now, across
-    /// its whole attempt, so such a slot names an attempt that ended without a process.
-    fn free_abandoned(&mut self) {
+    /// Frees each Host and Keeper slot still spawning, and answers whether there was one: a creator
+    /// holds the record's writer lock, which the caller has now, across its whole attempt, so such a
+    /// slot names an attempt that ended without a process.
+    pub(crate) fn free_abandoned(&mut self) -> bool {
+        let mut freed = false;
         for role in HOST_ROLES.into_iter().chain(KEEPER_ROLES) {
             let registration = self.registration_mut(role);
             if *registration == Registration::Spawning {
                 *registration = Registration::NotStarted;
+                freed = true;
             }
         }
+        freed
     }
 
     /// Whether this generation created no process. Without a Server no Worker started and no Host

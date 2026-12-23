@@ -1,7 +1,7 @@
 //! Starts a Session generation that kept the Terminal Hosts its predecessor left running:
-//! its Session record carries their registrations and the binding record names each, so the Worker
-//! this Server starts adopts them in the replacement adopt mode before any job is served, and each
-//! Presentation the record names shows its running terminal again. A Host that has ended is
+//! its Session record carries their registrations and the binding record their terminals, so the
+//! Worker this Server starts adopts them in the replacement adopt mode before any job is served, and
+//! each Presentation the record names shows its running terminal again. A Host that has ended is
 //! recovered by the Worker from the Session's Keeper, or freed when nothing of it is left, beside
 //! the others or alone (`gone_host`). A start that cannot adopt the Hosts fails and leaves them and their
 //! terminals running for the next activation. It records `host-adopted`.
@@ -15,7 +15,9 @@ use std::{
 use orchbee_capability_node_protocol::{
     AdoptBinding, AdoptHostTarget, AdoptMovedBinding, HostEpoch, TerminalId,
 };
-use orchbee_local_runtime::{HostPresence, LogField, LogLevel, LogValue, RetainedSessionRecord};
+use orchbee_local_runtime::{
+    HostPresence, HostSlotPresence, LogField, LogLevel, LogValue, RetainedSessionRecord,
+};
 
 use super::{
     checkpoint::Kept,
@@ -43,7 +45,8 @@ impl Adopting {
     /// The Hosts this generation adopts: none when its Session record registered no Host, as every
     /// generation that kept none starts, unless a Keeper runs that may hold the terminals the binding
     /// record names. A kept Host that has ended goes as [`gone_host::found`] decides over those
-    /// terminals. One that cannot be observed, or a running one the binding record does not name,
+    /// terminals, and one the binding record does not name, which a Server that ended while its
+    /// Worker started that Host leaves, is adopted beside the others. One that cannot be observed
     /// fails the start, and so does a record that names terminals once no Host is left to adopt or
     /// recover.
     pub(super) fn find(
@@ -61,11 +64,14 @@ impl Adopting {
             kept.and_then(Kept::recorded)
                 .is_some_and(|record| !record.terminals.is_empty())
         };
-        if hosts
-            .iter()
-            .all(|host| matches!(host.presence, HostPresence::NotStarted))
-            && (keeper == KeeperSeen::None || !names_terminals())
-        {
+        // No Worker runs yet, so a slot still spawning names a start that ended without a Host.
+        let holds_none = |host: &HostSlotPresence| {
+            matches!(
+                host.presence,
+                HostPresence::NotStarted | HostPresence::Spawning
+            )
+        };
+        if hosts.iter().all(holds_none) && (keeper == KeeperSeen::None || !names_terminals()) {
             return Ok(None);
         }
         let record = match kept.map(Kept::adopted_record) {
@@ -80,25 +86,10 @@ impl Adopting {
             }
         };
         for host in &mut hosts {
-            let process = match host.presence {
-                HostPresence::Running(process) => process
-                    .and_then(crate::binding_record::registered_process)
-                    .ok_or_else(unavailable)?,
-                // No Worker of this generation ran yet, so none was starting a Host.
-                HostPresence::Spawning => return Err(unavailable()),
-                _ => continue,
-            };
-            let Some(named) = record
-                .hosts
-                .iter()
-                .find(|named| named.process == Some(process))
-            else {
-                failed_record("record", started.elapsed());
-                return Err(io::Error::other(
-                    "the binding record does not name a kept Terminal Host",
-                ));
-            };
-            host.epoch = named.epoch.map(|epoch| epoch.as_bytes());
+            if host.presence == HostPresence::Running(None) {
+                return Err(unavailable());
+            }
+            record.name_epoch(host);
         }
         let bound: Vec<HostEpoch> = record
             .terminals
