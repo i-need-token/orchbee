@@ -764,13 +764,14 @@ node's runtime folder names, for this user alone, accepts the channel with the e
 relays the first connection made there as a `session` channel's connection is, and closes the
 endpoint. A channel that no connection reaches within 30 seconds closes `failed`.
 
-A `tcp` channel, which the helper serves only when the hub negotiated capability `tcp`, carries
-one connection of a web page of the Session from this machine, as the
-[tcp channel](../../../schemas/machine/README.md#tcp-channel) states. A worker of its own resolves
-the destination with the system's resolver, which reports no reason it could tell apart, so any
-failure there reads `unresolved`, and connects within the contract's 20 seconds. Once connected it
-starts the channel's writer, sends `accept`, and relays as a `session` channel relays, except that
-each direction ends on its own: the opener's `end` shuts the connection's sending side, and the
+A `tcp` channel, which the helper serves only when the hub negotiated capability `tcp`, carries one
+connection of a web page of the Session, or of a port it
+[forwards](../../orchbee-server/docs/ports-and-processes.md#port-forwards), from this machine, as
+the [tcp channel](../../../schemas/machine/README.md#tcp-channel) states. A worker of its own
+resolves the destination with the system's resolver, which reports no reason it could tell apart, so
+any failure there reads `unresolved`, and connects within the contract's 20 seconds. Once connected
+it starts the channel's writer, sends `accept`, and relays as a `session` channel relays, except
+that each direction ends on its own: the opener's `end` shuts the connection's sending side, and the
 connection's end of input sends `end` and waits for the writer before `close` with `ended`. The
 helper keeps at most 192 of them, `inbound` channels counted with them, and resets one beyond with
 `capacity`. Neither the helper nor the hub writes a destination, a port or a byte of one to any log.
