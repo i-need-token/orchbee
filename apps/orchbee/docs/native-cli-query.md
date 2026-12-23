@@ -115,7 +115,7 @@ A state an Agent rests in has to last two seconds before it ends the wait: an Ag
 
 The text names each Agent, says what it does, and prints what it said. Of an Agent at rest that the caller's own Agent started, that is its last answer, word for word, which JSON carries as `answer`. `agent start` tells the Session who started an Agent; the Session gives nobody else that answer, and nobody at all once either Agent has left its terminal. It is read from the record Claude Code, Codex and Antigravity CLI keep on the Agent's computer, at that moment and for that caller, at most 64 KiB of it, and is kept nowhere.
 
-Of any other Agent the text prints the end of its terminal: the visible screen of one that asks or is gone, else the last 60 lines that are not blank. So it does where no answer came within twelve seconds. The terminal's text is kept nowhere either, and JSON never carries it. A wait that its `--timeout` ends says what each Agent does then.
+Of any other Agent the text prints the end of its terminal: the visible screen of one that asks or is gone, else the last 60 lines that are not blank. So it does where neither the Session nor that Agent's computer replied: the wait asks up to three times, for up to twelve seconds each, because a computer short of memory can stand still for longer than that, but only once where its `--timeout` has passed or that computer is known to be out of reach. The terminal's text is kept nowhere either, and JSON never carries it. A wait that its `--timeout` ends says what each Agent does then.
 
 ## Inputs and trust boundary
 

@@ -93,7 +93,9 @@ pub(crate) fn agent_wait(
     {
         let own = matched.read.observation.binding.presentation_id.as_str();
         let waited = &mut shown.agent;
-        waited.answer = agent_answer::last(&[(waited.state, own)]).pop().flatten();
+        waited.answer = agent_answer::last(&[(waited.state, own)], total)
+            .pop()
+            .flatten();
         if format == OutputFormat::Text && waited.answer.is_none() {
             waited.agent.screen = agent_screen::after(waited.state, &shown.terminal);
             waited.agent.unreachable = session_machines::away(&shown.machine);

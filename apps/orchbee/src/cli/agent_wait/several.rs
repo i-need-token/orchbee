@@ -298,7 +298,8 @@ impl Wait<'_> {
             .iter()
             .map(|agent| (agent.state(), agent.peer.presentation.as_str()))
             .collect();
-        let answered = waited.agents.iter().zip(agent_answer::last(&asked));
+        let answers = agent_answer::last(&asked, self.total);
+        let answered = waited.agents.iter().zip(answers);
         let encoded = match format {
             OutputFormat::Json => output::encode_document(&json!({
                 "schema": "orchbee.agent.wait",
