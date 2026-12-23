@@ -152,6 +152,8 @@ function nextTry(
  * Agent's record keeps nothing of, where it stood then.
  */
 interface LeftLine {
+	/** Whether it is about the item it stands after. */
+	readonly about: boolean;
 	/** The turn it stands in, after the item it was about or that was last then; at its start for null. */
 	readonly afterItem: string | null;
 	readonly record: ConversationRequestRecord;
@@ -165,23 +167,32 @@ function declined({ request }: ConversationRequestRecord): boolean {
 
 /**
  * The turn with the lines left in it, each where it was left, in the order they were. That the person
- * declined a step needs no line once the step itself says so.
+ * declined a step needs no line once the step itself says so. A turn ends over that, and Antigravity
+ * CLI at times records such a step only as cancelled with it.
  */
 function withLeftLines(turn: ConversationTurn, lines: readonly LeftLine[]): ConversationTurn {
 	const left = lines.filter((line) => line.turn === turn.id);
 	if (left.length === 0) return turn;
 	const held = new Set(turn.items.map(({ id }) => id));
+	const refused = new Set(
+		left.flatMap(({ about, afterItem, record }) => (about && declined(record) ? [afterItem] : [])),
+	);
+	const recorded = turn.items.map((item) =>
+		item.kind === 'tool' && item.status === 'interrupted' && refused.has(item.id)
+			? { ...item, status: 'denied' as const }
+			: item,
+	);
 	const after = (item: ConversationItem | null): ConversationItem[] => {
 		const told = item?.kind === 'tool' && item.status === 'denied';
 		return left.flatMap(({ afterItem, record }) =>
 			afterItem === (item?.id ?? null) && !(told && declined(record)) ? [record] : [],
 		);
 	};
-	const items = [...after(null), ...turn.items.flatMap((item) => [item, ...after(item)])];
+	const items = [...after(null), ...recorded.flatMap((item) => [item, ...after(item)])];
 	for (const { afterItem, record } of left) {
 		if (afterItem !== null && !held.has(afterItem)) items.push(record);
 	}
-	return items.length === turn.items.length ? turn : { ...turn, items };
+	return items.every((item, index) => item === turn.items[index]) ? turn : { ...turn, items };
 }
 
 /**
@@ -773,19 +784,24 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const turn = this.#conversation.entries.filter((entry) => entry.kind === 'turn').at(-1);
 		if (turn === undefined) return;
 		const { origin, request } = record;
-		let left = record;
-		let after = turn.items.at(-1);
-		if (request.kind === 'approval' && origin.kind === 'main') {
-			const asked = stepsAskedAbout(turn, request.subject).at(-1);
-			if (asked !== undefined) {
-				after = asked;
-				left = {
-					...record,
-					request: { ...request, subject: calledSubject(request.subject, asked) },
-				};
-			}
-		}
-		this.#lines = [...this.#lines, { afterItem: after?.id ?? null, record: left, turn: turn.id }];
+		const asked =
+			request.kind === 'approval' && origin.kind === 'main'
+				? stepsAskedAbout(turn, request.subject).at(-1)
+				: undefined;
+		const left =
+			request.kind === 'approval' && asked !== undefined
+				? { ...record, request: { ...request, subject: calledSubject(request.subject, asked) } }
+				: record;
+		const after = asked ?? turn.items.at(-1);
+		this.#lines = [
+			...this.#lines,
+			{
+				about: asked !== undefined,
+				afterItem: after?.id ?? null,
+				record: left,
+				turn: turn.id,
+			},
+		];
 		this.#changed();
 	}
 

@@ -420,6 +420,18 @@ describe('the call a confirmation asks about', () => {
 		feed.setInterface(inputBox({ busy: true }));
 		expect(items()).toEqual(['running', 'request', 'running', 'request']);
 	});
+
+	it('is one the person declined, once, though agy records it as cancelled with its turn', async () => {
+		const { answer, feed, terminal } = opened(ownRecord('unfinished', [runs('del notes')]));
+		feed.setInterface(confirmation('del notes'));
+		const requestId = feed.current().pending[0]?.id ?? '';
+		void terminal.answer({ answers: [], command: null, note: null, optionId: '2', requestId });
+		await answer(reply(CONFIRMED));
+		feed.setInterface(inputBox());
+		feed.show(ownRecord('interrupted', [{ ...runs('del notes'), status: 'interrupted' }]), 0);
+		const [shownTurn] = feed.current().conversation.entries;
+		expect(shownTurn).toMatchObject({ items: [{ status: 'denied' }] });
+	});
 });
 
 describe('a change to a file the Agent asks to make', () => {
