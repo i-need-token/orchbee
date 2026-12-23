@@ -1685,7 +1685,8 @@ terminal room while no other Client controls it. A surface is one of:
   files rather than its screen, and only for a connection that shows the conversation too, with a
   `conversation` stream of the Presentation open.
 - `dialog`, one of the kinds `choose` names, with its `title`, its `subject` and what it shows of it
-  as `detail`, each 0 to 128 rows, the `question` it asks and its `options`.
+  as `detail`, each 0 to 128 rows, the `question` it asks and its `options`, and, only where the
+  Agent says why it asks, that `reason`.
 - `question`, `index` of `total`, both from 1 to 255 and `index` at most `total`, with its `question`
   text, whether it takes several options (`multiple`), its `options`, whether it is `skippable`,
   its open field for an answer of one's own (`writing`) with its `text`, empty where it holds nothing

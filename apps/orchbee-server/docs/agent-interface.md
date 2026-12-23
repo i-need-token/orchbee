@@ -461,6 +461,11 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   from then on. A dialog has a title in a row of its own above a rule, its subject, a question,
   numbered options and hints, so one about something no surface names reads as `other`, with agy's
   own words for its options.
+- agy says why it asks after `Reason:`: below a file that it is outside the workspace, and there it
+  also offers to always allow such files; above what the dialog is about, the words of a hook of the
+  person's that has it ask, the first two lines of them with the number of the others. The surface
+  gives this as `reason`, apart from the subject an answer names. A sub-agent's request never says
+  it.
 - agy indents each line of a command it asks to run and draws what it wraps of one in the first
   column, so the subject holds the command's own lines. It cuts a command in a long row with `...`,
   sooner in a low window, and counts the last lines of a script it leaves out, for which the subject

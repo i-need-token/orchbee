@@ -93,7 +93,12 @@ const QUEUED: &str = "▸ ";
 const DIALOG_MARGIN: usize = 6;
 /// What agy draws before each line of a command it asks to run.
 const COMMAND_LINE: &str = "   ";
-/// How the row starts and ends that counts the lines of a command agy leaves out.
+/// How agy starts to say why it asks, and what it draws before each further line of that.
+const REASON: &str = "Reason: ";
+const REASON_LINE: &str = "        ";
+/// How the row of a request starts that names the file an Agent wants to get at.
+const ACCESSES: [&str; 6] = ["Create:", "Edit:", "List:", "Read:", "Search:", "Write:"];
+/// How the row starts and ends that counts the lines agy leaves out of a command or a reason.
 const HIDDEN: [&str; 2] = ["⋯ (", " hidden)"];
 /// The row under the messages agy is sending into the running turn.
 const SENDING: &str = "  ⎿  Sending to agent...";
@@ -827,10 +832,12 @@ impl Recognizers {
                 let title = text("title")?;
                 let kind = surface.titles.get(title).copied();
                 let kind = kind.unwrap_or(DialogKind::Other);
+                let width = usize::from(screen.columns).saturating_sub(DIALOG_MARGIN);
                 let mut subject = lines("subject");
                 while subject.last().is_some_and(String::is_empty) {
                     subject.pop();
                 }
+                let reason = split_reason(kind, &mut subject, &options);
                 // Under what the dialog is about stand the lines a file edit changes.
                 let detail = match kind {
                     DialogKind::FileEdit if !subject.is_empty() => subject.split_off(1),
@@ -839,7 +846,6 @@ impl Recognizers {
                 if let (DialogKind::FileEdit, Some(path)) = (kind, subject.first_mut()) {
                     path.truncate(counted_path(path).len());
                 } else if !subject.is_empty() {
-                    let width = usize::from(screen.columns).saturating_sub(DIALOG_MARGIN);
                     subject = within_bounds(split_rows(&rejoined(&subject, width)), subject);
                 }
                 Surface::Dialog(Dialog {
@@ -848,6 +854,7 @@ impl Recognizers {
                     question: unwrapped(&lines("asked"), usize::from(screen.columns))?,
                     subject,
                     detail,
+                    reason: reason_text(&reason, width),
                     options,
                     marked,
                 })
@@ -860,6 +867,26 @@ impl Recognizers {
                         vec![counted_path(text("subject")?).to_owned()]
                     }
                     _ => lines("subject"),
+                };
+                let reason = match surface.kind {
+                    // Each line is cut at the screen's edge, where a command's wraps.
+                    Kind::FileWrite => {
+                        let mut rows = lines("reason");
+                        if rows.is_empty() {
+                            rows = lines("reason_below");
+                        }
+                        // A character two cells wide may leave the last one free.
+                        for row in &mut rows {
+                            if strays::width(row) + 1 >= usize::from(screen.columns) {
+                                row.push('…');
+                            }
+                        }
+                        reason_text(&rows, usize::MAX)
+                    }
+                    _ => {
+                        let width = usize::from(screen.columns).saturating_sub(DIALOG_MARGIN);
+                        reason_text(&lines("reason"), width)
+                    }
                 };
                 Surface::Dialog(Dialog {
                     kind: match surface.kind {
@@ -879,6 +906,7 @@ impl Recognizers {
                     question: lines("asked").join(" "),
                     subject,
                     detail: lines("diff"),
+                    reason,
                     options,
                     marked,
                 })
@@ -1427,14 +1455,68 @@ fn framed(rows: &[String], columns: u16) -> Option<String> {
     unwrapped(&rows, usize::from(columns).checked_sub(FRAME_MARGIN)?)
 }
 
-/// The command agy asks to run, by its own lines. agy indents each and draws what it wraps of one in
-/// the first column. A command agy cuts ends in the `...` agy draws, or in `…` for lines left out.
+/// The command agy asks to run, by its own lines. A command agy cuts ends in the `...` agy draws, or
+/// in `…` for lines left out.
 fn command(rows: &[String], columns: u16) -> Vec<String> {
     let width = usize::from(columns).saturating_sub(DIALOG_MARGIN);
+    within_bounds(indented(rows, COMMAND_LINE, width), rows.to_vec())
+}
+
+/// Takes out of `subject`, the rows a dialog of `kind` shows above its question, the ones that say
+/// why agy asks, and gives them back. That a file is outside the workspace stands below its path; any
+/// other reason stands above what the dialog is about, which begins where a file's access is named,
+/// or with the name of the tool that agy's `options` quote. Where that is not to be told, every row
+/// stays.
+fn split_reason(kind: DialogKind, subject: &mut Vec<String>, options: &[Choice]) -> Vec<String> {
+    let says = |row: &String| row.starts_with(REASON);
+    let below = if kind == DialogKind::FileAccess && subject.len() > 1 {
+        subject.pop_if(|last| says(last))
+    } else {
+        None
+    };
+    let about = match kind {
+        _ if !subject.first().is_some_and(says) => None,
+        DialogKind::FileAccess => {
+            (subject.iter()).position(|row| ACCESSES.iter().any(|access| row.starts_with(access)))
+        }
+        DialogKind::Tool => {
+            let quoted = |option: &Choice| {
+                let (_, name) = option.label.split_once('\'')?;
+                Some(name.rsplit_once('\'')?.0.to_owned())
+            };
+            let name = options.iter().find_map(quoted);
+            (1..subject.len()).find(|&at| Some(subject[at..].concat()) == name)
+        }
+        _ => None,
+    };
+    match about {
+        Some(about) => {
+            let rest = subject.split_off(about);
+            std::mem::replace(subject, rest)
+        }
+        None => below.into_iter().collect(),
+    }
+}
+
+/// Why agy asks, by the lines of the `rows` that say so and that agy wraps in `width` cells: none
+/// where no row does. Lines left out read as `…`.
+fn reason_text(rows: &[String], width: usize) -> Option<String> {
+    let (first, rest) = rows.split_first()?;
+    let first = first.strip_prefix(REASON)?;
+    let mut rows = vec![format!("{REASON_LINE}{first}")];
+    rows.extend_from_slice(rest);
+    let text = indented(&rows, REASON_LINE, width).join("\n");
+    let text = text.trim();
+    (!text.is_empty()).then(|| text.to_owned())
+}
+
+/// The lines of a text agy draws in `rows`: it indents each by `indent`, and draws what it wraps of
+/// one in `width` cells in the first column. The row that counts the lines left out reads as `…`.
+fn indented(rows: &[String], indent: &str, width: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     let (mut above, mut room) = ("", width);
     for row in rows {
-        match (row.strip_prefix(COMMAND_LINE), lines.last_mut()) {
+        match (row.strip_prefix(indent), lines.last_mut()) {
             (None, Some(line)) if !row.is_empty() => {
                 if broke_at_space(above, row, room) {
                     line.push(' ');
@@ -1446,11 +1528,11 @@ fn command(rows: &[String], columns: u16) -> Vec<String> {
                 let line = line.unwrap_or(row);
                 let hidden = line.starts_with(HIDDEN[0]) && line.ends_with(HIDDEN[1]);
                 lines.push(if hidden { "…" } else { line }.to_owned());
-                (above, room) = (line, width.saturating_sub(COMMAND_LINE.len()));
+                (above, room) = (line, width.saturating_sub(indent.len()));
             }
         }
     }
-    within_bounds(lines, rows.to_vec())
+    lines
 }
 
 /// The `lines` of what a dialog asks about, or the `rows` that show them where a line is longer than

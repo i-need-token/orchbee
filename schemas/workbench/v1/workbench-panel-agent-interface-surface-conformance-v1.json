@@ -807,6 +807,59 @@
 			}
 		},
 		{
+			"name": "interface-file-write-with-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "dialog",
+							"dialog": "file-write",
+							"title": "Create file",
+							"subject": ["C:\\work\\demo-workspace\\notes\\plan.txt"],
+							"detail": [],
+							"reason": "outside workspace",
+							"question": "Allow creation of this file?",
+							"options": [
+								{
+									"number": 1,
+									"label": "Yes, allow creation",
+									"meaning": "allow",
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 2,
+									"label": "Yes, and always allow non-workspace access",
+									"meaning": "allow-always",
+									"writesSettings": true,
+									"checked": null
+								},
+								{
+									"number": 3,
+									"label": "No, deny creation",
+									"meaning": "deny",
+									"writesSettings": false,
+									"checked": null
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-file-edit",
 			"direction": "response",
 			"document": {
@@ -3054,6 +3107,60 @@
 								{
 									"number": 4,
 									"label": "No, cancel",
+									"meaning": "deny",
+									"writesSettings": false,
+									"checked": null
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-dialog-blank-reason",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "dialog",
+							"dialog": "file-write",
+							"title": "Create file",
+							"subject": ["C:\\work\\demo-workspace\\notes\\plan.txt"],
+							"detail": [],
+							"reason": " ",
+							"question": "Allow creation of this file?",
+							"options": [
+								{
+									"number": 1,
+									"label": "Yes, allow creation",
+									"meaning": "allow",
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 2,
+									"label": "Yes, and always allow non-workspace access",
+									"meaning": "allow-always",
+									"writesSettings": true,
+									"checked": null
+								},
+								{
+									"number": 3,
+									"label": "No, deny creation",
 									"meaning": "deny",
 									"writesSettings": false,
 									"checked": null

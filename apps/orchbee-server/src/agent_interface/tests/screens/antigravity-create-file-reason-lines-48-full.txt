@@ -1,0 +1,31 @@
+size=48x30 cursor=47,29
+
+
+
+
+
+
+
+
+
+
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+Create file
+────────────────────────────────────────────────
+
+Reason: Two rules apply here:
+        - A release file needs a look.
+        ⋯ (2 lines hidden)
+C:\work\demo-workspace\sample-application\docume
+  1  +  first
+  2  +  second
+
+Allow creation of this file?
+> 1. Yes, allow creation
+  2. No, deny creation
+
+  ↑/↓ Navigate · f full diff
+esc to cancel       ⚑ 1 needs you · alt+[ agents

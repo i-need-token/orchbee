@@ -16,7 +16,8 @@
 //! columns how it draws long commands and windows of 16 rows. `subagent-beside`, `subagent-path`,
 //! `subagent-script` and `subagent-stopped` show a sub-agent's request as agy 1.6.2 draws it. The
 //! `vim-` recordings show agy 1.6.2 with its Vim editing and its usage indicators on, and the
-//! `view` ones its Agent View.
+//! `view` ones its Agent View. The `-outside` and `-reason` ones show how agy 1.6.3 says why it asks:
+//! for a file outside the workspace, and what a hook of the person's says, in one line or in several.
 mod agent_view;
 mod back;
 mod prompt;
@@ -49,6 +50,9 @@ const RECORDED: &[(&str, &str)] = recorded![
     "accept-edits-effort-80-full",
     "accept-edits-queued-48-full",
     "accept-edits-queued-80-full",
+    "access-outside-120-full",
+    "access-outside-long-48-full",
+    "access-reason-48-full",
     "background-48-normal",
     "background-80-full",
     "clear-menu-48-normal",
@@ -61,6 +65,9 @@ const RECORDED: &[(&str, &str)] = recorded![
     "command-80-normal",
     "command-lines-160-normal",
     "command-low-100-full",
+    "command-reason-120-full",
+    "command-reason-48-full",
+    "command-reason-lines-48-full",
     "command-review-160-full",
     "command-strict-120-full",
     "command-strict-120-normal",
@@ -87,6 +94,10 @@ const RECORDED: &[(&str, &str)] = recorded![
     "create-file-80-full",
     "create-file-80-normal",
     "create-file-low-100-full",
+    "create-file-outside-120-full",
+    "create-file-outside-48-full",
+    "create-file-reason-120-full",
+    "create-file-reason-lines-48-full",
     "draft-120-full",
     "draft-120-normal",
     "draft-200-full",
@@ -122,6 +133,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "interrupted-200-normal",
     "interrupted-80-full",
     "interrupted-80-normal",
+    "mcp-reason-lines-48-full",
     "models-120-full",
     "models-200-full",
     "models-48-full",
@@ -265,6 +277,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "subagent-wrapped-120-normal",
     "subagent-wrapped-48-normal",
     "subagent-wrapped-80-normal",
+    "tool-reason-120-full",
     "trust-120-full",
     "trust-120-normal",
     "trust-200-full",

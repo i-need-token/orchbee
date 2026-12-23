@@ -263,6 +263,7 @@ fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
                 title: dialog.title.clone(),
                 subject: dialog.subject.clone(),
                 detail: dialog.detail.clone(),
+                reason: dialog.reason.clone(),
                 question: dialog.question.clone(),
                 options,
             }

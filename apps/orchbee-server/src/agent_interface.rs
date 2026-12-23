@@ -629,6 +629,8 @@ pub(crate) struct Dialog {
     pub(crate) subject: Vec<String>,
     /// What the dialog shows of it, such as the lines a file edit changes.
     pub(crate) detail: Vec<String>,
+    /// Why agy asks, in its own words or those of a hook of the person's, where it says so.
+    pub(crate) reason: Option<String>,
     pub(crate) options: Vec<Choice>,
     /// The index in `options` of the option marked `> `.
     pub(crate) marked: usize,

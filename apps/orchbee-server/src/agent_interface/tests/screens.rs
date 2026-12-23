@@ -128,6 +128,13 @@ const PLAN: &str =
 const LIST: &str =
     r"C:\work\demo-workspace\sample-application\documentation\drafts\weekend\list.txt";
 
+/// The folder of the files outside the workspace, and one whose path wraps over several rows.
+const FAR: &str = r"C:\work\another-workspace\sample-application\documentation\drafts\weekend\";
+const LONG_PATH: &str = r"a-rather-long-folder-name-for-wrapping\another-long-folder-name-to-go-on\and-one-more-for-good-measure\the-very-last-of-all-my-list.txt";
+/// What a hook of the person's says of why it has agy ask.
+const RULES: &str = "The release rules of this repository want a person to look at every change of the \
+    files that a release is made of, and at every command that could change what is on its way out.";
+
 /// Texts agy wraps over several rows, the last two inside a word too long for one.
 const LONG_QUESTION: &str = "Which of these plans should we follow for the long weekend trip \
     along the northern coast with the two children, given that the ferry only leaves in the \
@@ -1191,6 +1198,71 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(dialog.subject, subject, "{name}");
             let known = [Some((Meaning::Allow, false)), Some((Meaning::Deny, false))];
             assert_eq!(reading.meanings(), meanings(&known), "{name}");
+        }
+        // Why agy asks, by its own lines: what a hook says above what it asks about, and below that a
+        // file is outside the workspace, for which agy offers one more answer.
+        _ if surface.contains("-outside") || surface.contains("-reason") => {
+            let Surface::Dialog(dialog) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            let cut = |row: &str| row.chars().take(capture.columns.into()).collect::<String>();
+            let (kind, subject) = match surface {
+                "command-reason" | "command-reason-lines" => {
+                    (DialogKind::Command, "git log --oneline -3".to_owned())
+                }
+                "create-file-outside" => (DialogKind::FileWrite, cut(&format!("{FAR}my-plan.txt"))),
+                "create-file-reason" => (
+                    DialogKind::FileWrite,
+                    PLAN.replace("plan.txt", "the-second-plan.txt"),
+                ),
+                "create-file-reason-lines" => (DialogKind::FileWrite, cut(PLAN)),
+                "access-outside" | "access-reason" => {
+                    (DialogKind::FileAccess, format!("Read: {FAR}my-list.txt"))
+                }
+                "access-outside-long" => {
+                    (DialogKind::FileAccess, format!("Read: {FAR}{LONG_PATH}"))
+                }
+                "tool-reason" => (DialogKind::Tool, "tool:search_web".to_owned()),
+                _ => (DialogKind::Tool, "notes/add_note".to_owned()),
+            };
+            let reason = match surface {
+                _ if surface.contains("-outside") => "outside workspace".to_owned(),
+                _ if surface.ends_with("-lines") => {
+                    "Two rules apply here:\n- A release file needs a look.\n…".to_owned()
+                }
+                // The row of a file's dialog ends at the screen's edge.
+                "create-file-reason" => {
+                    format!("{}…", &cut(&format!("Reason: {RULES}"))["Reason: ".len()..])
+                }
+                _ => RULES.to_owned(),
+            };
+            assert_eq!(
+                (dialog.kind, dialog.subject.concat(), dialog.reason.as_ref()),
+                (kind, subject, Some(&reason)),
+                "{name}"
+            );
+            let known = match kind {
+                DialogKind::Tool => meanings(&[
+                    Some((Meaning::Allow, false)),
+                    Some((Meaning::AllowInConversation, false)),
+                    Some((Meaning::AllowAlways, true)),
+                    Some((Meaning::Deny, false)),
+                    Some((Meaning::DenyInConversation, false)),
+                    Some((Meaning::DenyAlways, true)),
+                ]),
+                _ if surface.starts_with("access-") || surface.contains("-outside") => meanings(&[
+                    Some((Meaning::Allow, false)),
+                    Some((Meaning::AllowAlways, true)),
+                    Some((Meaning::Deny, false)),
+                ]),
+                _ => meanings(&[Some((Meaning::Allow, false)), Some((Meaning::Deny, false))]),
+            };
+            assert_eq!(reading.meanings(), known, "{name}");
+            // No answer decided on one reason goes to a dialog that gives another.
+            assert!(
+                gated(Anchor::Block).contains(&row(capture, "Reason: ")),
+                "{name}"
+            );
         }
         "command" | "command-strict" | "create-file" | "create-file-low" | "edit-file-low"
         | "trust" => {

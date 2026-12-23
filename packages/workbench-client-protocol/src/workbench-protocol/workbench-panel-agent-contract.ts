@@ -815,6 +815,8 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			subject: interfaceRows,
 			/** What it shows of the subject, such as the lines a file edit changes. */
 			detail: interfaceRows,
+			/** Why the Agent asks, in its own words; absent where it does not say. */
+			reason: interfaceText.optional(),
 			question: interfaceField,
 			options: interfaceChoices.refine(numbered).refine(unchecked),
 		})

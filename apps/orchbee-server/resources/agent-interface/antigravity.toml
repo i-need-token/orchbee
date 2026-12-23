@@ -101,8 +101,11 @@ badge = '(?:(?P<badge>-- [A-Z][A-Z-]* --) ?)?'
 footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel| activated bash mode · (?P<shell_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?|(?: | {3,})(?P<setup_alone>\S[^\n]*))\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # The rows above a command agy asks to run, and the hints below its options, which also name the key
-# that opens the files waiting for the person's review where there are any.
-command_head = '(?:(?:(?:Command\n)?{rule}\n)?\n)?Requesting permission for:\n'
+# that opens the files waiting for the person's review where there are any. Where a hook of the
+# person's or the place of a file is why agy asks, it says so after `Reason:`, with every further line
+# as far in, and goes on in the first column where it wraps one. The blank row above tells that no
+# reason is off the upper edge of a low window.
+command_head = '(?:(?:Command\n)?{rule}\n)?\n(?P<reason>Reason: [^\n]*\n(?:[^\n]*\n)*?)?Requesting permission for:\n'
 command_hints = '(?:{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}|{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command · ctrl+r Review})\n'
 # Between two key hints: a hint that does not fit starts the next row.
 then = '(?: · |\n  )'
@@ -258,7 +261,9 @@ rows = [
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
 # A file write: agy asks the same way for a new file and for replacing one. The path row is cut
-# at the screen's width, and a long change folds into a `…` row.
+# at the screen's width, and a long change folds into a `…` row. A hook's reason stands above the
+# path, each line cut there too, and that the file is outside the workspace below the change, for
+# which agy offers one more answer.
 [[surface]]
 name = "create-file"
 versions = { from = "1.5.32" }
@@ -266,13 +271,21 @@ top = 'Create file'
 rows = [
 	'(?:Create file\n)?{rule}\n',
 	'\n',
-	'(?P<subject>[^\n]+)\n',
+	'(?P<reason>Reason: [^\n]*\n(?:(?: {8}[^\n]*)?\n)*)?',
+	'(?P<subject>[^ \n][^\n]*)\n',
 	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
+	'(?:(?P<reason_below>Reason: [^\n]*\n)\n)?',
 	'(?P<asked>Allow creation of this file\?)\n',
-	'(?P<options>[> ] 1\. Yes, allow creation\n[> ] 2\. No, deny creation\n)',
+	'(?P<options>[> ] 1\. Yes, allow creation\n',
+	'(?:[> ] 2\. {wrap:Yes, and always allow non-workspace access}\n)?',
+	'[> ] [23]\. No, deny creation\n)',
 	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff(?: · ctrl\+r Review)?\n(?:{badge}{dialog_footer})?)?)?',
 ]
-options = [{ meaning = "allow" }, { meaning = "deny" }]
+worded = [
+	{ label = 'Yes, allow creation', meaning = "allow" },
+	{ label = 'Yes, and always allow non-workspace access', meaning = "allow-always", settings = true },
+	{ label = 'No, deny creation', meaning = "deny" },
+]
 
 # A change to a file. agy folds a long one so that the whole is still a row or more taller than the
 # window, whatever its height: then the title is off the screen, or in agy's full screen what stands
@@ -310,7 +323,7 @@ rows = [
 	'  ↑/↓ Navigate[^\n]*\n',
 	'(?:(?:Esc disabled [^\n]*\n)?{badge}{dialog_footer})?',
 ]
-titles = { "Pending edit" = "file-edit", "File access" = "file-access", "MCP" = "tool" }
+titles = { "Pending edit" = "file-edit", "File access" = "file-access", "MCP" = "tool", "Tool" = "tool" }
 worded = [
 	{ label = 'Yes\b.*\(Persist to [^)]*\)', meaning = "allow-always", settings = true },
 	{ label = 'Yes\b.*\balways\b.*\bin this conversation\b.*', meaning = "allow-in-conversation" },

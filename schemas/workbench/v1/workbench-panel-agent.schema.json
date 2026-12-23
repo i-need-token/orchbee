@@ -3909,6 +3909,10 @@
 						"detail": {
 							"$ref": "#/$defs/interfaceRows"
 						},
+						"reason": {
+							"$comment": "Why the Agent asks, in its own words; absent where it does not say.",
+							"$ref": "#/$defs/interfaceText"
+						},
 						"question": {
 							"$ref": "#/$defs/interfaceField"
 						},

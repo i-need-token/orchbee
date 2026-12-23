@@ -542,12 +542,14 @@ pub enum AgentInterfaceSurface {
     },
     /// A confirmation an intent may choose in, `title` as drawn, about `subject`, the rows the
     /// dialog shows it in, with `detail`, the rows it shows of it, such as the lines a file edit
-    /// changes, and the `question` it asks.
+    /// changes, `reason`, why the Agent asks where it says so, and the `question` it asks.
     Dialog {
         dialog: AgentInterfaceDialog,
         title: String,
         subject: Vec<String>,
         detail: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
         question: String,
         options: Vec<AgentInterfaceOption>,
     },
@@ -707,6 +709,7 @@ impl AgentInterfaceSurface {
                 title,
                 subject,
                 detail,
+                reason,
                 question,
                 options: drawn,
                 ..
@@ -714,6 +717,7 @@ impl AgentInterfaceSurface {
                 field(title)
                     && rows(subject)
                     && rows(detail)
+                    && reason.as_deref().is_none_or(text)
                     && field(question)
                     && options(drawn, false, false)
             }

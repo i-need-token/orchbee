@@ -1,0 +1,31 @@
+size=120x30 cursor=119,29
+
+
+
+
+
+
+
+
+
+
+
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+Create file
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+C:\work\another-workspace\sample-application\documentation\drafts\weekend\my-plan.txt  +2
+  1  +  first
+  2  +  second
+Reason: outside workspace
+
+Allow creation of this file?
+> 1. Yes, allow creation
+  2. Yes, and always allow non-workspace access
+  3. No, deny creation
+
+  ↑/↓ Navigate · f full diff
+esc to cancel                                                      example/model-flash-01 · ⚑ 1 needs you · alt+[ agents

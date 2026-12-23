@@ -1,0 +1,31 @@
+size=48x30 cursor=47,29
+
+
+
+
+
+
+
+
+
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+Command
+────────────────────────────────────────────────
+
+Reason: The release rules of this
+repository want a person to look at every
+change of the files that a release is made
+of, and at every command that could change
+what is on its way out.
+Requesting permission for:
+   git log --oneline -3
+
+Run this command?
+> 1. Yes, run command
+  2. No, cancel
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand
+esc to cancel       ⚑ 1 needs you · alt+[ agents
