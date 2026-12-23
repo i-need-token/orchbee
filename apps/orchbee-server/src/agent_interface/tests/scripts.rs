@@ -2357,6 +2357,28 @@ fn a_request_below_the_screen_stays_unanswered() {
 }
 
 #[test]
+fn a_page_opened_for_a_request_that_is_gone_is_left() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let of = |surface: &str| named(surface, 80, "full", false).1;
+    let deny = Intent::Deny {
+        name: "self".into(),
+        call: requested(&of("subagent")),
+    };
+    let mut world = World::new(("asked".into(), of("subagent")));
+    let page = world.screen("nothing asked", of("page-refused"));
+    let main = world.screen("the prompt box", of("idle"));
+    world.key(0, key(SendRegionKey::AltJ), page);
+    world.key(page, key(SendRegionKey::Escape), main);
+    let mut agy = Agy::new(&world, 5, 0, None);
+    let expected = Outcome::Refused {
+        typed: 2,
+        reason: Stop::StateChanged,
+    };
+    assert_eq!(carried(&recognizers, &deny, &mut agy), expected);
+    assert_eq!(agy.state, main);
+}
+
+#[test]
 fn an_intent_the_screen_does_not_match_takes_no_key() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
     let refused = |start: Capture, intent: Intent, reason: Stop| {

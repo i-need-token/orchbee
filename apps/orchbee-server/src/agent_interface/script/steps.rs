@@ -110,10 +110,10 @@ pub(super) struct Steps {
     walk: Walk,
     /// The option a trust answer's last arrow key moves the mark to; none once Enter was pressed.
     aim: Option<usize>,
-    /// Whether the script opened the sub-agent's page itself, and its way out of one that shows too
-    /// little to answer.
+    /// Whether the script opened the sub-agent's page itself, and its way out of one it cannot answer,
+    /// with the reason it then refuses for.
     opened: bool,
-    back: Option<Leave>,
+    back: Option<(Leave, Stop)>,
 }
 
 impl Steps {
@@ -134,7 +134,7 @@ impl Steps {
 
     /// The key named last may have gone in.
     pub(super) fn typed(&mut self) {
-        if let Some(back) = &mut self.back {
+        if let Some((back, _)) = &mut self.back {
             return back.typed();
         }
         match self.making.take() {
@@ -153,11 +153,11 @@ impl Steps {
     }
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
-        if let Some(back) = &mut self.back {
+        if let Some((back, reason)) = &mut self.back {
             return match back.next(seen) {
                 key @ Move::Press { .. } => key,
                 Move::Wait => Move::Wait,
-                _ => Move::Refuse(Stop::UnknownScreen),
+                _ => Move::Refuse(*reason),
             };
         }
         self.making = None;
@@ -204,11 +204,7 @@ impl Steps {
             if seen.reads < LOST {
                 return Move::Wait;
             }
-            if self.opened {
-                self.back = Some(Leave::new());
-                return self.next(seen);
-            }
-            return Move::Refuse(Stop::UnknownScreen);
+            return self.withdraw(Stop::UnknownScreen, seen);
         }
         if let Some((way, ready)) = self.way(seen.surface) {
             return self.make(way, ready, seen);
@@ -232,7 +228,7 @@ impl Steps {
             {
                 Move::Wait
             }
-            Ready::Refuse(stop) => Move::Refuse(stop),
+            Ready::Refuse(stop) => self.withdraw(stop, seen),
             Ready::Go(key, anchor) => {
                 if let (Intent::Trust { .. }, Surface::Dialog(dialog)) =
                     (&self.intent, seen.surface)
@@ -258,6 +254,15 @@ impl Steps {
                 }
             }
         }
+    }
+
+    /// Refuses for `reason`, first out of the sub-agent's page where the script opened it.
+    fn withdraw(&mut self, reason: Stop, seen: &Seen) -> Move {
+        if !(self.opened && matches!(seen.surface, Surface::Page(_))) {
+            return Move::Refuse(reason);
+        }
+        self.back = Some((Leave::new(), reason));
+        self.next(seen)
     }
 
     /// Whether `surface` is the sub-agent's page, with the options of its request below the screen's
