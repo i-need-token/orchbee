@@ -224,11 +224,12 @@ pub mod application {
         };
         pub use crate::local_client::workbench::worktree_query::WorktreeQueryError;
         pub use crate::local_client::workbench::{
-            LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure, SnapshotReadError,
-            SnapshotReadFailure, TerminalRuntimeReadError, WorkbenchTabCloseAccepted,
-            WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted, WorkbenchTabClosePrecommit,
-            WorkbenchTabCloseRequest, WorkbenchTabCloseResumeSubmission,
-            WorkbenchTabCloseSubmission, WorkbenchTabCreateCommit, WorkbenchTabCreateNotSubmitted,
+            LaunchProfileCatalogReadError, LaunchProfileCatalogReadFailure, ProcessesExchangeError,
+            SnapshotReadError, SnapshotReadFailure, TerminalRuntimeReadError,
+            WorkbenchTabCloseAccepted, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
+            WorkbenchTabClosePrecommit, WorkbenchTabCloseRequest,
+            WorkbenchTabCloseResumeSubmission, WorkbenchTabCloseSubmission,
+            WorkbenchTabCreateCommit, WorkbenchTabCreateNotSubmitted,
             WorkbenchTabCreateOutcomeUnknownReason, WorkbenchTabCreatePrecommit,
             WorkbenchTabCreateRequest, WorkbenchTabCreateSubmission, WorkbenchTabMoveCommit,
             WorkbenchTabMoveNotSubmitted, WorkbenchTabMoveOutcomeUnknownReason,

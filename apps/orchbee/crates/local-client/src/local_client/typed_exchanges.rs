@@ -16,9 +16,9 @@ use orchbee_client_exchange::{
     terminal::SubmissionError,
     workbench::{
         CurrentDirectoryError, GroupCloseExchangeError, LaunchProfileCatalogReadError,
-        MachineReleaseError, PublicationReadError, SnapshotReadError, TabSetCloseExchangeError,
-        TerminalRuntimeReadError, WorkbenchTabCloseReadError, WorkbenchTabCloseRequest,
-        WorkbenchTabCloseResumeSubmission, WorkbenchTabCloseSubmission,
+        MachineReleaseError, ProcessesExchangeError, PublicationReadError, SnapshotReadError,
+        TabSetCloseExchangeError, TerminalRuntimeReadError, WorkbenchTabCloseReadError,
+        WorkbenchTabCloseRequest, WorkbenchTabCloseResumeSubmission, WorkbenchTabCloseSubmission,
         WorkbenchTabCreateSubmission, WorkbenchTabMoveRequest, WorkbenchTabMoveSubmission,
         WorkbenchWorkspaceCloseReadError, WorkbenchWorkspaceCloseRequest,
         WorkbenchWorkspaceCloseResumeSubmission, WorkbenchWorkspaceCloseSubmission,
@@ -57,10 +57,10 @@ use orchbee_workbench_protocol::{
     CurrentDirectoryResult, NotificationRequest, NotificationResult, PageOperationRequest,
     PageOperationResult, PagesRequest, PagesResult, PaneGraphicsRequest, PaneGraphicsResult,
     PanelAgentRequest, PanelAgentResult, PanelMetadataRequest, PanelMetadataResult, PluginRequest,
-    PluginResult, PublicationReadIntent, SemanticEventsRequest, SemanticEventsResult,
-    SnapshotReadIntent, TerminalRuntimeRequest, TerminalRuntimeResult, WindowTitleRequest,
-    WindowTitleResult, WorkbenchClientViewRequest, WorkbenchClientViewResult, WorkbenchCommand,
-    WorkbenchLaunchProfileCatalogRead, WorkbenchLaunchProfileCatalogResult,
+    PluginResult, ProcessesRequest, ProcessesResult, PublicationReadIntent, SemanticEventsRequest,
+    SemanticEventsResult, SnapshotReadIntent, TerminalRuntimeRequest, TerminalRuntimeResult,
+    WindowTitleRequest, WindowTitleResult, WorkbenchClientViewRequest, WorkbenchClientViewResult,
+    WorkbenchCommand, WorkbenchLaunchProfileCatalogRead, WorkbenchLaunchProfileCatalogResult,
     WorkbenchMachineReleaseRequest, WorkbenchMachineReleaseResult, WorkbenchPublicationResult,
     WorkbenchRequestId, WorkbenchRevision, WorkbenchSnapshotResult, WorkbenchTabCloseRead,
     WorkbenchTabCloseReadOutcome, WorkbenchTabCloseResume, WorkbenchTabSetCloseRequest,
@@ -521,6 +521,16 @@ impl LocalClient {
         wake: Option<LocalIo<'_>>,
     ) -> Result<PagesResult, MetadataExchangeError> {
         self.exchanges(wake).pages(request, deadline)
+    }
+
+    /// Runs `Exchanges::processes_before` over this client, with `wake` joined to every wait.
+    pub fn processes(
+        &mut self,
+        request: ProcessesRequest,
+        deadline: Instant,
+        wake: Option<LocalIo<'_>>,
+    ) -> Result<ProcessesResult, ProcessesExchangeError> {
+        self.exchanges(wake).processes_before(request, deadline)
     }
 
     /// Runs `Exchanges::page_operation` over this client, with `wake` joined to every wait.
