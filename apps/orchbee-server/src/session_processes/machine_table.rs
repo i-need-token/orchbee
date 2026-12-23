@@ -9,8 +9,8 @@ use super::{
 };
 use orchbee_capability_node_protocol::HostEpoch;
 use orchbee_terminal_protocol::{
-    InheritedTerminal, MAXIMUM_ENDED_PROCESSES, ProcessIdentity, ProcessOwner, ProcessRow,
-    ProcessRowOwner, TerminalId,
+    InheritedTerminal, MAXIMUM_ENDED_PROCESSES, ProcessIdentity, ProcessOwner, ProcessProgram,
+    ProcessRow, ProcessRowOwner, TerminalId,
 };
 use orchbee_workbench_protocol::{PortHolderKind, ServiceStarter, TerminalPresentationId};
 use std::{
@@ -71,7 +71,8 @@ pub(super) struct Outside {
     pub(super) pid: Option<u32>,
     pub(super) port: u16,
     pub(super) address: IpAddr,
-    pub(super) name: Option<String>,
+    /// None where the machine does not name it.
+    pub(super) program: Option<Arc<Program>>,
 }
 
 pub(crate) struct MachineTable {
@@ -293,23 +294,23 @@ fn place_listeners(
         let Some(sample) = host.latest() else {
             continue;
         };
-        let mut names = HashMap::new();
+        let mut programs = HashMap::new();
         for row in &sample.rows {
             if let ProcessRow::Process(process) = row
                 && let Some(program) = sample.program(process)
             {
-                names.insert(process.identity.pid, program);
+                programs.insert(process.identity.pid, Arc::clone(program));
             }
         }
         for row in &sample.rows {
-            let (pid, port, address, name) = match row {
+            let (pid, port, address, text) = match row {
                 ProcessRow::Listener { pid, port, address } => (*pid, *port, *address, None),
                 ProcessRow::Other {
                     pid,
                     port,
                     address,
-                    name,
-                } => (*pid, *port, *address, name.as_deref()),
+                    program,
+                } => (*pid, *port, *address, Some(program)),
                 ProcessRow::Terminal { .. } | ProcessRow::Process(_) => continue,
             };
             if port == 0 || !seen.insert((pid, port, address)) {
@@ -330,14 +331,13 @@ fn place_listeners(
                     pid,
                     port,
                     address,
-                    name: name
-                        .map(|name| super::program::base_name(name).to_owned())
-                        .or_else(|| {
-                            names
-                                .get(&pid?)
-                                .filter(|program| !program.is_unnamed())
-                                .map(|program| program.name.clone())
-                        }),
+                    program: pid
+                        .map(|pid| {
+                            Arc::clone(programs.entry(pid).or_insert_with(|| {
+                                Arc::new(Program::read(text.unwrap_or(&ProcessProgram::default())))
+                            }))
+                        })
+                        .filter(|program| !program.is_unnamed()),
                 }),
             }
         }

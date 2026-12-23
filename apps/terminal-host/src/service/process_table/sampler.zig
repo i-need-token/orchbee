@@ -118,6 +118,14 @@ pub const Sampler = struct {
         return if (self.current) |*finished| finished else null;
     }
 
+    /// Whether a kept sample lists `identity` under the terminal `id`. The caller holds `mutex`.
+    pub fn lists(self: *const Sampler, id: [16]u8, identity: process_table.Identity) bool {
+        for ([_]*const ?Finished{ &self.current, &self.previous }) |kept| {
+            if (kept.*) |*finished| if (finished.sample.lists(id, identity)) return true;
+        }
+        return false;
+    }
+
     /// Forces the end of `identity` once its grace is over. The caller holds `mutex`.
     pub fn expectEnd(self: *Sampler, identity: process_table.Identity) void {
         // Without memory for it the process keeps its request to stop.

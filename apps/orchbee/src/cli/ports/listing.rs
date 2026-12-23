@@ -145,6 +145,7 @@ impl Holder {
             "addresses": listed.addresses,
             "current": self.current,
             "program": listed.program,
+            "command": listed.command,
             "pid": listed.pid,
             "terminal": self.place.as_ref().map(terminal_document),
             "workspace": workspace_document(

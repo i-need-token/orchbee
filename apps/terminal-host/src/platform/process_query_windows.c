@@ -182,35 +182,79 @@ uint32_t ob_windows_console_host(HANDLE process) {
     return query == NULL ? OB_CONSOLE_UNKNOWN : console_host(query, process);
 }
 
-static void read_parameters(ob_query_process query, HANDLE process, struct ob_process_facts *facts) {
+/* Where a process keeps the parameters it was started with. Native/WOW64 layouts
+ * are confined to these offsets. They are internal RTL layouts, so absence is
+ * supported. No field is inferred from launch. */
+struct ob_parameters {
+    uintptr_t peb;
+    BOOL narrow;
+    uintptr_t address;
+};
+enum {
+    OB_PARAMETERS = 0x20, OB_PARAMETERS_NARROW = 0x10,
+    OB_DIRECTORY = 0x38, OB_DIRECTORY_NARROW = 0x24,
+    OB_COMMAND = 0x70, OB_COMMAND_NARROW = 0x40,
+    OB_ENVIRONMENT = 0x80, OB_ENVIRONMENT_NARROW = 0x48,
+    OB_ENVIRONMENT_SIZE = 0x3f0, OB_ENVIRONMENT_SIZE_NARROW = 0x290,
+};
+
+static BOOL read_parameters_address(HANDLE process, const struct ob_parameters *at, uintptr_t *address) {
+    return read_pointer(process, at->peb + (at->narrow ? OB_PARAMETERS_NARROW : OB_PARAMETERS), at->narrow, address);
+}
+
+static BOOL find_parameters(ob_query_process query, HANDLE process, uint32_t *parent_pid, struct ob_parameters *at) {
     struct ob_basic_process basic = {0};
-    if (query(process, 0, &basic, sizeof(basic), NULL) < 0) return;
-    if (basic.parent_pid > 0 && basic.parent_pid <= UINT32_MAX)
-        facts->parent_pid = (uint32_t)basic.parent_pid;
-    uintptr_t peb = (uintptr_t)basic.peb;
-    BOOL narrow = sizeof(uintptr_t) == 4;
-    if (!narrow) {
+    if (query(process, 0, &basic, sizeof(basic), NULL) < 0) return FALSE;
+    if (basic.parent_pid > 0 && basic.parent_pid <= UINT32_MAX) *parent_pid = (uint32_t)basic.parent_pid;
+    at->peb = (uintptr_t)basic.peb;
+    at->narrow = sizeof(uintptr_t) == 4;
+    if (!at->narrow) {
         ULONG_PTR wow64 = 0;
-        if (query(process, 26, &wow64, sizeof(wow64), NULL) < 0) return;
-        if (wow64 != 0) { peb = wow64; narrow = TRUE; }
+        if (query(process, 26, &wow64, sizeof(wow64), NULL) < 0) return FALSE;
+        if (wow64 != 0) { at->peb = wow64; at->narrow = TRUE; }
     }
-    /* Native/WOW64 layouts are confined here. CurrentDirectory is an internal
-     * RTL layout, so absence is supported. No field is inferred from launch. */
-    const uintptr_t parameters_offset = narrow ? 0x10 : 0x20;
-    const uintptr_t command_offset = narrow ? 0x40 : 0x70;
-    const uintptr_t directory_offset = narrow ? 0x24 : 0x38;
-    uintptr_t parameters = 0, after = 0;
-    if (peb == 0 || peb > UINTPTR_MAX - parameters_offset ||
-            !read_pointer(process, peb + parameters_offset, narrow, &parameters) ||
-            parameters == 0 || parameters > UINTPTR_MAX - command_offset) return;
+    return at->peb != 0 && at->peb <= UINTPTR_MAX - OB_PARAMETERS &&
+        read_parameters_address(process, at, &at->address) &&
+        at->address != 0 && at->address <= UINTPTR_MAX - OB_ENVIRONMENT_SIZE;
+}
+
+static void read_parameters(ob_query_process query, HANDLE process, struct ob_process_facts *facts) {
+    struct ob_parameters at;
+    if (!find_parameters(query, process, &facts->parent_pid, &at)) return;
     /* The limited query already supplied the command line where available. */
     const BOOL command = facts->command_length == UINT32_MAX;
-    if (command) facts->command_length = read_text(process, parameters + command_offset, narrow, facts->command);
-    facts->directory_length = read_text(process, parameters + directory_offset, narrow, facts->directory);
-    if (!read_pointer(process, peb + parameters_offset, narrow, &after) || after != parameters) {
+    if (command) facts->command_length =
+        read_text(process, at.address + (at.narrow ? OB_COMMAND_NARROW : OB_COMMAND), at.narrow, facts->command);
+    facts->directory_length =
+        read_text(process, at.address + (at.narrow ? OB_DIRECTORY_NARROW : OB_DIRECTORY), at.narrow, facts->directory);
+    uintptr_t after = 0;
+    if (!read_parameters_address(process, &at, &after) || after != at.address) {
         if (command) facts->command_length = UINT32_MAX;
         facts->directory_length = UINT32_MAX;
     }
+}
+
+/* Whether the environment of `process`, a handle with PROCESS_VM_READ, holds the
+ * variable `name`, given with its '='. `scratch` takes the whole block; one that
+ * does not fit or cannot be read holds none. */
+BOOL ob_windows_process_has_variable(HANDLE process, const uint16_t *name, uint32_t name_length,
+        unsigned char *scratch, uint32_t scratch_bytes) {
+    ob_query_process query = process_query();
+    struct ob_parameters at;
+    uint32_t parent_pid = 0;
+    uintptr_t block = 0, bytes = 0;
+    if (query == NULL || !find_parameters(query, process, &parent_pid, &at) ||
+            !read_pointer(process, at.address + (at.narrow ? OB_ENVIRONMENT_NARROW : OB_ENVIRONMENT), at.narrow, &block) ||
+            !read_pointer(process, at.address + (at.narrow ? OB_ENVIRONMENT_SIZE_NARROW : OB_ENVIRONMENT_SIZE), at.narrow, &bytes) ||
+            bytes > scratch_bytes || !read_exact(process, block, scratch, bytes)) return FALSE;
+    const uint16_t *units = (const uint16_t *)(const void *)scratch;
+    const size_t count = bytes / 2;
+    for (size_t start = 0; start + name_length <= count;) {
+        if (memcmp(units + start, name, (size_t)name_length * 2) == 0) return TRUE;
+        while (start < count && units[start] != 0) ++start;
+        ++start;
+    }
+    return FALSE;
 }
 
 /* Return 1 with facts, 0 when the process exited, or 2 when a live process

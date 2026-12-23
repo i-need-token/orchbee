@@ -821,24 +821,26 @@ Each row is a positional array:
 | `["t", terminalId, rootPid]`                                                    | A terminal with its first program                                          |
 | `["p", owner, pid, parentPid, creationTime, processor, memory, image, command]` | A process: processor time in microseconds, memory held for itself in bytes |
 | `["l", pid, port, address]`                                                     | A TCP port a listed process listens on                                     |
-| `["o", pid, port, address, name]`                                               | One a program outside the terminals does, only with `others`               |
+| `["o", pid, port, address, image, command]`                                     | One a program outside the terminals does, only with `others`               |
 
-`owner` is the place of the process's terminal among the `t` rows. On macOS and Linux it is instead
-the 32 hexadecimal digits of `ORCHBEE_TERMINAL_ID` for a process that left its terminal's session,
-as a detached background command does, and whose environment still names that terminal; the reader
-decides whether it knows the identity. `image` and `command` hold at most 2 KiB each, a longer one
-ending in `…`, and are null when the process withholds them; a row ends before them when `known`, the
-sequence of the latest sample the reader has whole, already covered them, and a read without `after`
-gets no rows at all while `known` is still the latest. `pid` of an `l` or `o` row is null when the
-socket's process cannot be read.
+`owner` is the place of the process's terminal among the `t` rows: the one that contains it, or for
+a command that Codex runs in its background server the one whose Codex asked for it. On macOS and
+Linux it is instead the 32 hexadecimal digits of `ORCHBEE_TERMINAL_ID` for any other process that
+left its terminal's session, as a detached background command does, and whose environment still
+names that terminal; the reader decides whether it knows the identity. `image` and `command` hold at
+most 2 KiB each, a longer one ending in `…`, and are null when the process withholds them; where
+Windows withholds the program file, `image` is the file's name. A `p` row ends before them when
+`known`, the sequence of the latest sample the reader has whole, already covered them, and a read
+without `after` gets no rows at all while `known` is still the latest. `pid` of an `l` or `o` row is
+null when the socket's process cannot be read.
 
 `EndProcesses` names 1 to 256 processes of one terminal, or of one inherited identity, each as
 `{creationTime, pid}`, and ends them in order. The Host confirms on the process itself that both
-match and that it still belongs to the owner, so a PID another process took is never ended. On
-Windows it terminates the process; on macOS and Linux it sends `SIGTERM`, and `SIGKILL` five seconds
-later to one that lives on, or at once with `force`. Each outcome is `ended`, `gone`, `foreign` for a
-process of another owner, or `refused` by the system. A `terminalId` the Host does not retain fails
-with `missing-resource`.
+match, so a PID another process took is never ended, and that it still belongs to the owner or that
+one of the latest two samples lists it there. On Windows it terminates the process; on macOS and
+Linux it sends `SIGTERM`, and `SIGKILL` five seconds later to one that lives on, or at once with
+`force`. Each outcome is `ended`, `gone`, `foreign` for a process of another owner, or `refused` by
+the system. A `terminalId` the Host does not retain fails with `missing-resource`.
 
 ## Message registry
 

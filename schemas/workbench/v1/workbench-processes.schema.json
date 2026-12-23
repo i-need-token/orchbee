@@ -72,7 +72,7 @@
 				"state": {
 					"oneOf": [
 						{
-							"$comment": "Its first reading has not come yet, so nothing of it is listed.",
+							"$comment": "The reading that was asked for has not come yet; what is listed is of an earlier one.",
 							"type": "object",
 							"additionalProperties": false,
 							"required": ["kind"],
@@ -190,7 +190,7 @@
 			"$comment": "A program that holds a port and is no service of the Session. No request ends it.",
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["machine", "kind", "port", "addresses", "pid", "program"],
+			"required": ["machine", "kind", "port", "addresses", "pid", "program", "command"],
 			"properties": {
 				"machine": {
 					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
@@ -230,26 +230,65 @@
 						}
 					]
 				},
+				"command": {
+					"$comment": "What was started. For an outside program its script comes with the folder, which alone says whose it is.",
+					"oneOf": [
+						{
+							"$ref": "#/$defs/command"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
 				"presentationId": {
 					"$comment": "The Session's terminal it runs in, never named for one that is outside.",
 					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
 				}
 			},
-			"if": {
-				"required": ["presentationId"],
-				"properties": {
-					"presentationId": {}
-				}
-			},
-			"then": {
-				"properties": {
-					"kind": {
-						"not": {
-							"const": "outside"
+			"allOf": [
+				{
+					"if": {
+						"required": ["presentationId"],
+						"properties": {
+							"presentationId": {}
+						}
+					},
+					"then": {
+						"properties": {
+							"kind": {
+								"not": {
+									"const": "outside"
+								}
+							}
+						}
+					}
+				},
+				{
+					"$comment": "A machine that does not name the program says nothing of its command.",
+					"if": {
+						"properties": {
+							"program": {
+								"type": "null"
+							}
+						}
+					},
+					"then": {
+						"properties": {
+							"command": {
+								"type": "null"
+							}
+						}
+					},
+					"else": {
+						"properties": {
+							"command": {
+								"type": "string"
+							}
 						}
 					}
 				}
-			}
+			]
 		},
 		"forward": {
 			"$comment": "A machine's port that this computer serves as one of its own.",
@@ -394,7 +433,7 @@
 						"others": {
 							"$comment": "Present exactly when the request asked for others; by machine, then by port.",
 							"type": "array",
-							"maxItems": 4096,
+							"maxItems": 2048,
 							"items": {
 								"$ref": "#/$defs/holder"
 							}

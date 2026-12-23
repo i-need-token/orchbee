@@ -92,7 +92,10 @@ impl Terminal {
             pid: Some(900),
             port: 5432,
             address: "0.0.0.0".parse().expect("an address"),
-            name: Some("postgres.exe".to_owned()),
+            program: ProcessProgram {
+                image: Some(r"C:\Program Files\PostgreSQL\bin\postgres.exe".to_owned()),
+                command: None,
+            },
         });
         let mut host = HostTable::default();
         host.take(
@@ -201,9 +204,6 @@ fn a_stop_leaves_the_agent_and_what_else_a_command_runs() {
 }
 
 #[test]
-fn a_reused_identifier_makes_no_parent_and_is_never_ended() {
-    let table = dev_server().runs(23, 20, 150, "python.exe -m http.server");
-#[test]
 fn a_stop_leaves_a_parent_that_serves_a_port_of_its_own() {
     let table = Terminal::new()
         .runs(30, SHELL, 200, "python.exe gateway.py")
@@ -227,6 +227,9 @@ fn a_stop_leaves_a_parent_that_serves_a_port_of_its_own() {
     assert_eq!(script.stop(31, 201, 3000), Ok((vec![30, 31], false)));
 }
 
+#[test]
+fn a_reused_identifier_makes_no_parent_and_is_never_ended() {
+    let table = dev_server().runs(23, 20, 150, "python.exe -m http.server");
     let (ended, _) = table.stop(22, 202, 5173).expect("a plan");
     assert!(!ended.contains(&23));
     assert_eq!(table.stop(22, 999, 5173), Err(StopRefusal::Gone));

@@ -247,7 +247,8 @@
 								"port": 5432,
 								"addresses": ["::"],
 								"pid": 1880,
-								"program": "postgres"
+								"program": "postgres",
+								"command": "postgres -D /srv/shop/data"
 							},
 							{
 								"machine": "local",
@@ -256,6 +257,7 @@
 								"addresses": ["::"],
 								"pid": 1880,
 								"program": "postgres",
+								"command": "postgres",
 								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1"
 							},
 							{
@@ -264,7 +266,8 @@
 								"port": 5000,
 								"addresses": ["0.0.0.0"],
 								"pid": null,
-								"program": null
+								"program": null,
+								"command": null
 							}
 						]
 					}
@@ -1087,6 +1090,7 @@
 								"addresses": ["::"],
 								"pid": 1880,
 								"program": "postgres",
+								"command": "postgres",
 								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1"
 							}
 						]
@@ -1138,7 +1142,113 @@
 								"kind": "outside",
 								"port": 5432,
 								"addresses": ["::"],
+								"program": "postgres",
+								"command": "postgres"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "holder-without-command-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": [],
+						"others": [
+							{
+								"machine": "local",
+								"kind": "outside",
+								"port": 5432,
+								"addresses": ["::"],
+								"pid": 1880,
 								"program": "postgres"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "holder-command-of-no-program",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": [],
+						"others": [
+							{
+								"machine": "local",
+								"kind": "outside",
+								"port": 5432,
+								"addresses": ["::"],
+								"pid": 1880,
+								"program": null,
+								"command": "postgres"
 							}
 						]
 					}

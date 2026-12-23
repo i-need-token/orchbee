@@ -279,6 +279,7 @@
 				"onThisComputer",
 				"current",
 				"program",
+				"command",
 				"pid",
 				"terminal",
 				"workspace",
@@ -310,6 +311,10 @@
 				},
 				"program": {
 					"description": "null where the machine does not name it.",
+					"type": ["string", "null"]
+				},
+				"command": {
+					"description": "What it runs, with the folder of its script; null where program is.",
 					"type": ["string", "null"]
 				},
 				"pid": {

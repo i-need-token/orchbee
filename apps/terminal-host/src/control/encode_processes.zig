@@ -7,7 +7,7 @@
 //!   no terminal here contains. A row the reader already has the image and command of ends before
 //!   them;
 //! - `["l", pid, port, address]`, a TCP port a listed process listens on;
-//! - `["o", pid, port, address, name]`, one another program does.
+//! - `["o", pid, port, address, image, command]`, one another program does.
 
 const std = @import("std");
 
@@ -92,7 +92,9 @@ fn writeRow(writer: *std.Io.Writer, sample: anytype, index: usize, known: u64) !
     try writer.writeAll("\"");
     if (listener.outside) {
         try writer.writeAll(",");
-        try text(writer, listener.name);
+        try text(writer, listener.image);
+        try writer.writeAll(",");
+        try text(writer, listener.command);
     }
     try writer.writeAll("]");
 }

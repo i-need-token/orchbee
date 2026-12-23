@@ -27,7 +27,7 @@ import type { RowTools } from '../row-end/RowEnd';
 import { RunningTime } from '../running-time/RunningTime';
 import { PortRow } from './components/port-row/PortRow';
 
-/** What each holder's port is for; a program outside Orchbee is the usual one, of which nothing is said. */
+/** What each holder's port is for; a program outside the terminals says its command instead. */
 const HOLDER_KINDS: Readonly<
 	Record<
 		WorkbenchPortHolder['kind'],
@@ -205,7 +205,7 @@ export function PortsList({
 							<PortRow
 								key={item.key}
 								quiet
-								detail={purpose === null ? '' : intl.formatMessage(purpose)}
+								detail={purpose === null ? item.command : intl.formatMessage(purpose)}
 								end={
 									pid === null
 										? null

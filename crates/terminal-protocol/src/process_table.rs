@@ -17,8 +17,6 @@ pub const READ_PROCESSES_KIND: u16 = 120;
 pub const END_PROCESSES_KIND: u16 = 121;
 /// The most processes one `EndProcesses` names.
 pub const MAXIMUM_ENDED_PROCESSES: usize = 256;
-/// The most bytes one `ReadProcesses` answer takes, so it fits every record on its way.
-pub const MAXIMUM_PROCESS_PAGE_BYTES: usize = 33 * 1024;
 
 /// The value of `ORCHBEE_TERMINAL_ID`, which a terminal's programs inherit: 32 lowercase
 /// hexadecimal digits.
@@ -112,7 +110,7 @@ pub enum ProcessRow {
         pid: Option<u32>,
         port: u16,
         address: IpAddr,
-        name: Option<String>,
+        program: ProcessProgram,
     },
 }
 
@@ -182,24 +180,6 @@ pub fn encode_end_processes(value: &EndProcesses) -> Result<Vec<u8>, ProtocolErr
             .collect(),
         terminal_id,
     })
-}
-
-/// Checks that an answer of kind `kind` is a page a reader may decode, without reading its rows.
-pub fn check_process_page(
-    kind: u16,
-    role: MessageRole,
-    payload: &[u8],
-) -> Result<(), ProtocolError> {
-    if (kind, role) != (READ_PROCESSES_KIND, MessageRole::Response) {
-        return Err(invalid_field("the answer is not a process page"));
-    }
-    if payload.len() > MAXIMUM_PROCESS_PAGE_BYTES {
-        return Err(ProtocolError::new(
-            ProtocolErrorCode::LimitExceeded,
-            "a process page exceeds its maximum byte length",
-        ));
-    }
-    Ok(())
 }
 
 pub fn decode_process_page(payload: &[u8]) -> Result<ProcessPage, ProtocolError> {
@@ -335,7 +315,10 @@ fn row_from_wire(row: Vec<Value>) -> Result<ProcessRow, ProtocolError> {
                     pid: listener_pid,
                     port,
                     address,
-                    name: text(next().ok_or_else(bad_row)?)?,
+                    program: ProcessProgram {
+                        image: text(next().ok_or_else(bad_row)?)?,
+                        command: text(next().ok_or_else(bad_row)?)?,
+                    },
                 }
             }
         }

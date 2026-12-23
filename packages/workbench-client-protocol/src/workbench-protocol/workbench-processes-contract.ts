@@ -13,8 +13,10 @@ import {
 const MACHINES_MAX = 65;
 /** The most services a report lists, and the most terminals it names. */
 const SERVICES_MAX = 1024;
-/** The most holders of a port outside the services, and the most processes over all terminals. */
-const ROWS_MAX = 4096;
+/** The most holders of a port outside the services. */
+const HOLDERS_MAX = 2048;
+/** The most processes over all terminals. */
+const PROCESSES_MAX = 4096;
 const FORWARDS_MAX = 64;
 const ADDRESSES_MAX = 8;
 const PROCESS_PORTS_MAX = 32;
@@ -65,7 +67,7 @@ const MachineSchema = z
 	.strictObject({
 		machine: WorkbenchPlacementSchema,
 		state: z.discriminatedUnion('kind', [
-			/** Its first reading has not come yet, so nothing of it is listed. */
+			/** The reading that was asked for has not come yet; what is listed is of an earlier one. */
 			z.strictObject({ kind: z.literal('reading') }).readonly(),
 			z.strictObject({ kind: z.literal('current') }).readonly(),
 			/** The machine cannot be reached; what is listed ran there when it last was. */
@@ -119,11 +121,15 @@ const PortHolderSchema = z
 		addresses: AddressesSchema,
 		/** Null where the machine does not say whose it is. */
 		pid: PidSchema.nullable(),
+		/** Null where the machine does not name it, and its command with it. */
 		program: ProgramSchema.nullable(),
+		/** For a program outside the terminals its script comes with the folder. */
+		command: CommandSchema.nullable(),
 		/** The Session's terminal it runs in, for one that does. */
 		presentationId: TerminalPresentationIdSchema.optional(),
 	})
 	.refine((holder) => holder.kind !== 'outside' || holder.presentationId === undefined)
+	.refine((holder) => (holder.program === null) === (holder.command === null))
 	.readonly();
 
 const PortForwardSchema = z
@@ -160,7 +166,7 @@ const TerminalProcessesSchema = z
 		machine: WorkbenchPlacementSchema,
 		presentationId: TerminalPresentationIdSchema,
 		/** Oldest first. */
-		processes: z.array(ListedProcessSchema).max(ROWS_MAX).readonly(),
+		processes: z.array(ListedProcessSchema).max(PROCESSES_MAX).readonly(),
 	})
 	.readonly();
 
@@ -174,7 +180,7 @@ const ReportSchema = z.discriminatedUnion('view', [
 			services: z.array(ServiceSchema).max(SERVICES_MAX).readonly(),
 			forwards: z.array(PortForwardSchema).max(FORWARDS_MAX).readonly(),
 			/** Present exactly when the request asked for `others`; by machine, then by port. */
-			others: z.array(PortHolderSchema).max(ROWS_MAX).readonly().optional(),
+			others: z.array(PortHolderSchema).max(HOLDERS_MAX).readonly().optional(),
 		})
 		.readonly(),
 	z
@@ -186,7 +192,8 @@ const ReportSchema = z.discriminatedUnion('view', [
 				.max(SERVICES_MAX)
 				.refine(
 					(terminals) =>
-						terminals.reduce((listed, { processes }) => listed + processes.length, 0) <= ROWS_MAX,
+						terminals.reduce((listed, { processes }) => listed + processes.length, 0) <=
+						PROCESSES_MAX,
 				)
 				.readonly(),
 		})

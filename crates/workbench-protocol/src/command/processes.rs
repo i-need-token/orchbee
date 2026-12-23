@@ -21,7 +21,7 @@ pub const MAXIMUM_PROCESSES_MACHINES: usize = 65;
 /// The most services a report lists.
 pub const MAXIMUM_LISTED_SERVICES: usize = 1024;
 /// The most holders of a port outside the services a report lists.
-pub const MAXIMUM_LISTED_PORT_HOLDERS: usize = 4096;
+pub const MAXIMUM_LISTED_PORT_HOLDERS: usize = 2048;
 /// The most processes a report lists, over all its terminals.
 pub const MAXIMUM_LISTED_PROCESSES: usize = 4096;
 /// The most ports a Session forwards at a time.
@@ -138,7 +138,7 @@ pub struct ProcessesRequest {
     deny_unknown_fields
 )]
 pub enum ProcessesMachineState {
-    /// Its first reading has not come yet, so nothing of it is listed.
+    /// The reading that was asked for has not come yet; what is listed is of an earlier one.
     Reading {},
     /// What is listed runs there now.
     Current {},
@@ -226,6 +226,10 @@ pub struct ListedPortHolder {
     /// Null where the machine does not name it.
     #[serde(deserialize_with = "deserialize_nullable")]
     pub program: Option<String>,
+    /// The program and its arguments, null as `program` is. For one outside the terminals its script
+    /// comes with the folder, which alone says whose it is.
+    #[serde(deserialize_with = "deserialize_nullable")]
+    pub command: Option<String>,
     /// The Session's terminal it runs in, for one that does.
     #[serde(
         default,
@@ -407,6 +411,11 @@ impl ListedPortHolder {
                 .program
                 .as_deref()
                 .is_none_or(|program| text(program, MAXIMUM_PROCESS_PROGRAM_BYTES))
+            && self
+                .command
+                .as_deref()
+                .is_none_or(|command| text(command, MAXIMUM_PROCESS_COMMAND_BYTES))
+            && self.program.is_some() == self.command.is_some()
             && (self.presentation_id.is_none() || self.kind != PortHolderKind::Outside)
     }
 }

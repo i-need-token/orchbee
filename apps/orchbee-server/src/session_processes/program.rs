@@ -36,6 +36,9 @@ pub(crate) struct Program {
     pub(crate) name: String,
     /// The name and its arguments.
     pub(crate) command: String,
+    /// The command with the folder of the script it runs, where it names one: what says whose a
+    /// program in no terminal is.
+    pub(crate) placed: Option<String>,
     pub(crate) role: Role,
     /// It names itself a Model Context Protocol server, which an Agent runs for itself.
     pub(crate) mcp: bool,
@@ -73,7 +76,13 @@ impl Program {
             (None, None) => (image.to_owned(), rest),
         };
         let recognized = classify_agent_process(text.image.as_deref(), arguments.as_deref());
+        let placed = script
+            .as_ref()
+            .map(|script| &rest[script.after - 1..])
+            .filter(|words| words[0].contains(['/', '\\']))
+            .map(|words| command("", words));
         Self {
+            placed,
             role: role(&lower, &name, rest, arguments.is_some(), recognized),
             mcp: names_mcp(&name) || rest.iter().take(2).any(|argument| argument == "mcp"),
             inspector: inspector(&lower, rest),
@@ -88,6 +97,7 @@ impl Program {
         let name = format!("pid {pid}");
         Self {
             command: name.clone(),
+            placed: None,
             name,
             role: Role::Program,
             mcp: false,
@@ -102,7 +112,7 @@ impl Program {
 }
 
 /// The file name of `path` without the extension that only marks a Windows program.
-pub(super) fn base_name(path: &str) -> &str {
+fn base_name(path: &str) -> &str {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
     match name.len().checked_sub(4) {
         Some(stem) if name.is_char_boundary(stem) && name[stem..].eq_ignore_ascii_case(".exe") => {
@@ -321,7 +331,7 @@ fn role(
 }
 
 /// Whether `image` is one of Orchbee's own programs, released or built for development and tests.
-pub(super) fn is_orchbee(image: &str) -> bool {
+fn is_orchbee(image: &str) -> bool {
     let image = image.to_ascii_lowercase();
     image.starts_with("orchbee") || image.starts_with("ob-dev-") || image.starts_with("ob-test-")
 }
@@ -506,7 +516,7 @@ fn command(name: &str, arguments: &[String]) -> String {
 }
 
 /// `text` on one line without control characters, cut to `maximum` UTF-8 bytes with an ellipsis.
-pub(super) fn bounded(text: &str, maximum: usize) -> String {
+fn bounded(text: &str, maximum: usize) -> String {
     const ELLIPSIS: &str = "\u{2026}";
     let mut line = String::with_capacity(text.len().min(maximum));
     for character in text.trim().chars() {

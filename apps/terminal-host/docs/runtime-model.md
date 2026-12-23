@@ -128,6 +128,13 @@ query dozens of times, and only one look at the computer's sockets says who has 
   listed under the `ORCHBEE_TERMINAL_ID` its environment holds. The Host does not judge that
   identity, which may be a terminal of another Host or Session; the reader knows its own. Windows
   needs none of this: its Jobs keep such a program.
+- **Commands of Codex.** Codex runs the commands of all its windows in one background server. On
+  macOS and Linux that server keeps the environment of the terminal it was first started in, which may
+  have closed since, and on Windows it can only run outside every terminal. A command of it is listed
+  under the terminal whose window runs in the deepest folder that holds the command's own. It is known
+  by the server above it, or by the `CODEX_SESSION_ID` it inherited once what started it is gone. One
+  that a window outside the Host's terminals may have asked for goes to no terminal; one in no
+  window's folder goes by its environment like any other program that left its session.
 - **Names are read once.** Image and command line cost more than everything else together, so a
   sample takes them again only for a process it has not listed before or that ran `exec`.
 - **Ending confirms on the process.** Windows compares the creation time on the handle it terminates,
@@ -135,7 +142,8 @@ query dozens of times, and only one look at the computer's sockets says who has 
   signals at once, which leaves the time between two system calls in which the identifier would have
   to be freed and given out again.
 - **Outside programs have no way to end.** A request to end names a terminal or an inherited
-  identity, and a process that belongs to neither is `foreign`.
+  identity, and a process that belongs to neither is `foreign`. Nothing of the system ties a command
+  of Codex to its terminal, so there a kept sample that lists it decides.
 
 FreeBSD has no process table, and its Hosts do not offer the capability.
 

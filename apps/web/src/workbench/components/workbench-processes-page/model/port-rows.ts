@@ -58,6 +58,8 @@ interface ForwardsItem {
 
 /** A program that holds a port and is no service, which only its own terminal can be gone to. */
 interface HolderItem {
+	/** What a program outside the terminals runs, without its name the row says already. */
+	readonly command: string;
 	readonly holder: WorkbenchPortHolder;
 	readonly key: string;
 	readonly kind: 'holder';
@@ -192,6 +194,10 @@ export function portRows({
 	const holders = (report.others ?? [])
 		.map(
 			(holder): HolderItem => ({
+				command:
+					holder.kind !== 'outside' || holder.program === null || holder.command === null
+						? ''
+						: commandBeside(holder.program, holder.command),
 				holder,
 				key: `holder ${holder.machine} ${holder.port} ${holder.pid ?? ''} ${holder.addresses.join(' ')}`,
 				kind: 'holder',
@@ -208,6 +214,7 @@ export function portRows({
 				numbers: [holder.port],
 				texts: [
 					holder.program ?? '',
+					holder.command ?? '',
 					machines.nameOf(holder.machine),
 					...(terminal === null ? [] : [terminal.name, terminal.workspaceName]),
 				],

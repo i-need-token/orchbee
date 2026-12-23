@@ -38,6 +38,7 @@ extern fn ob_windows_console_host(process: windows.HANDLE) u32;
 extern fn ob_windows_process_identities(pids: [*]const u32, count: u32, creation: [*]u64, parent: [*]u32) windows.BOOL;
 extern fn ob_windows_terminate_job_process(pid: u32, exit_code: windows.UINT) windows.BOOL;
 extern "kernel32" fn GetProcessId(process: windows.HANDLE) callconv(.winapi) u32;
+extern fn ob_windows_process_has_variable(process: windows.HANDLE, name: [*]const u16, name_length: u32, scratch: [*]align(8) u8, scratch_bytes: u32) windows.BOOL;
 extern "kernel32" fn QueryFullProcessImageNameW(process: windows.HANDLE, flags: u32, name: [*]u16, length: *u32) callconv(.winapi) windows.BOOL;
 
 fn enumerate(job: windows.HANDLE, buffer: *[sample.maximum_processes]u32) ![]u32 {
@@ -92,6 +93,23 @@ fn decode(allocator: std.mem.Allocator, pid: u32, raw: *const RawFacts, referenc
         .command_line = command,
         .current_directory = directory,
     };
+}
+
+/// The folder `process` is in, or null when it withholds that. The handle reads its memory, and
+/// `scratch` holds what is read.
+pub fn folder(allocator: std.mem.Allocator, process: windows.HANDLE, scratch: []align(16) u8) error{OutOfMemory}!?[]const u8 {
+    const raw: *RawFacts = @ptrCast(scratch[0..@sizeOf(RawFacts)]);
+    if (ob_windows_process_facts(process, raw) != facts_read) return null;
+    return text(allocator, &raw.directory, raw.directory_length) catch |err| switch (err) {
+        error.OutOfMemory => error.OutOfMemory,
+        else => null,
+    };
+}
+
+/// Whether the environment of `process` holds the variable `name`. The handle reads its memory.
+pub fn hasVariable(process: windows.HANDLE, comptime name: []const u8, scratch: []align(16) u8) bool {
+    const wanted = std.unicode.utf8ToUtf16LeStringLiteral(name ++ "=");
+    return ob_windows_process_has_variable(process, wanted, wanted.len, scratch.ptr, @intCast(scratch.len)).toBool();
 }
 
 fn checkBudget(timer: *const monotonic.Timer) !void {

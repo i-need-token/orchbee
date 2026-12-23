@@ -3,6 +3,8 @@
 //! only once, for its image and command line, with rights every program of the user grants.
 
 const std = @import("std");
+const codex_commands = @import("codex_commands.zig");
+const query = @import("process_query_windows.zig");
 const table = @import("process_table.zig");
 
 const windows = std.os.windows;
@@ -21,6 +23,10 @@ const RawProcess = extern struct {
     name_length: u32,
     reserved: u32,
     name: [name_units]u16,
+
+    fn identity(self: *const RawProcess) table.Identity {
+        return .{ .pid = self.pid, .creation_time = self.creation_time };
+    }
 };
 const RawListener = extern struct {
     pid: u32,
@@ -43,8 +49,9 @@ comptime {
 
 extern fn ob_windows_table_processes(scratch: [*]u8, scratch_bytes: u32, needed: *u32, rows: [*]RawProcess, capacity: u32, count: *u32) c_int;
 extern fn ob_windows_table_members(job: windows.HANDLE, pids: [*]u32, capacity: u32, count: *u32) c_int;
-extern fn ob_windows_table_text(job: windows.HANDLE, pid: u32, creation_time: u64, scratch: [*]u8, scratch_bytes: u32, text: *RawText) c_int;
-extern fn ob_windows_table_end(job: windows.HANDLE, pid: u32, creation_time: u64) c_int;
+extern fn ob_windows_table_text(job: ?windows.HANDLE, pid: u32, creation_time: u64, scratch: [*]u8, scratch_bytes: u32, text: *RawText) c_int;
+extern fn ob_windows_table_open(pid: u32, creation_time: u64) ?windows.HANDLE;
+extern fn ob_windows_table_end(job: ?windows.HANDLE, pid: u32, creation_time: u64) c_int;
 extern fn ob_windows_table_listeners(scratch: [*]u8, scratch_bytes: u32, needed: *u32, rows: [*]RawListener, capacity: u32, count: *u32) c_int;
 extern fn ob_windows_table_job(job: windows.HANDLE) ?windows.HANDLE;
 extern fn ob_windows_table_now() u64;
@@ -85,53 +92,91 @@ pub const Reader = struct {
     }
 
     pub fn read(self: *Reader, texts: *table.Texts, arena: std.mem.Allocator, roster: *const table.Roster, sample: *table.Sample) !void {
-        const live = try self.snapshot();
-        var by_pid: PidIndex = .empty;
-        try by_pid.ensureTotalCapacity(arena, @intCast(live.len));
-        for (live, 0..) |row, index| by_pid.putAssumeCapacity(row.pid, @intCast(index));
+        var reading: Reading = .{ .arena = arena, .live = try self.snapshot() };
+        try reading.by_pid.ensureTotalCapacity(arena, @intCast(reading.live.len));
+        for (reading.live, 0..) |row, index| reading.by_pid.putAssumeCapacity(row.pid, @intCast(index));
 
-        var processes: std.ArrayList(table.Process) = .empty;
-        var listed: std.AutoHashMapUnmanaged(u32, void) = .empty;
+        var codex: codex_commands.Reading = .{};
         for (roster.terminals.items, 0..) |terminal, index| {
             var pids: [member_limit]u32 = undefined;
             var count: u32 = 0;
             if (ob_windows_table_members(terminal.containment, &pids, pids.len, &count) == 0) continue;
             for (pids[0..count]) |pid| {
-                const row = live[by_pid.get(pid) orelse continue];
-                if (row.creation_time == 0 or processes.items.len == table.max_processes) continue;
-                const identity: table.Identity = .{ .pid = pid, .creation_time = row.creation_time };
-                const text = try texts.of(identity, sample.sequence);
-                if (!text.described and !try self.describe(texts, text, terminal.containment, identity, sample.sequence)) continue;
-                try listed.put(arena, pid, {});
-                try processes.append(arena, .{
-                    .owner = .{ .terminal = @intCast(index) },
-                    .identity = identity,
-                    .parent_pid = parentOf(live, &by_pid, row),
-                    .processor_us = row.processor_us,
-                    .memory_bytes = row.memory_bytes,
-                    .first_sample = text.first_sample,
-                    .image = if (text.image) |value| try arena.dupe(u8, value) else null,
-                    .command = if (text.command) |value| try arena.dupe(u8, value) else null,
-                });
+                const row = &reading.live[reading.by_pid.get(pid) orelse continue];
+                if (row.creation_time == 0) continue;
+                const text = try texts.of(row.identity(), sample.sequence);
+                if (!text.described and !try self.describe(texts, text, terminal.containment, row.identity(), sample.sequence)) continue;
+                try reading.list(row, @intCast(index), text);
+                if (!runsCodex(row)) continue;
+                try self.locate(texts, text, row.identity());
+                try codex.note(arena, pid, @intCast(index), text);
             }
         }
-        sample.processes = processes.items;
+        for (reading.live) |*row| {
+            if (reading.listed.contains(row.pid) or !runsCodex(row)) continue;
+            const text = try texts.of(row.identity(), sample.sequence);
+            if (!text.described and !try self.describe(texts, text, null, row.identity(), sample.sequence)) continue;
+            try self.locate(texts, text, row.identity());
+            try codex.note(arena, row.pid, null, text);
+        }
+        if (codex.served) try self.listCommands(texts, roster, &reading, &codex, sample.sequence);
+        sample.processes = reading.processes.items;
 
         var listeners: std.ArrayList(table.Listener) = .empty;
         for (try self.sockets(arena)) |socket| {
-            const outside = !listed.contains(socket.pid);
+            const outside = !reading.listed.contains(socket.pid);
             if (outside and !sample.others) continue;
-            const name = if (outside) if (by_pid.get(socket.pid)) |row| try utf8(arena, live[row].name[0..live[row].name_length]) else null else null;
-            try listeners.append(arena, .{
+            var listener: table.Listener = .{
                 .pid = socket.pid,
                 .port = socket.port,
                 .family = if (socket.family == 6) .six else .four,
                 .address = socket.address,
                 .outside = outside,
-                .name = name,
-            });
+            };
+            if (outside) if (reading.by_pid.get(socket.pid)) |index| {
+                const row = &reading.live[index];
+                const text = try texts.of(row.identity(), sample.sequence);
+                if (!text.described) _ = try self.describe(texts, text, null, row.identity(), sample.sequence);
+                listener.image = try imageOf(arena, row, text);
+                listener.command = if (text.command) |value| try arena.dupe(u8, value) else null;
+            };
+            try listeners.append(arena, listener);
         }
         sample.listeners = listeners.items;
+    }
+
+    /// Lists what Codex's server runs, which no Job contains, under the terminals of its windows.
+    fn listCommands(self: *Reader, texts: *table.Texts, roster: *const table.Roster, reading: *Reading, codex: *codex_commands.Reading, sequence: u64) !void {
+        for (reading.live) |*row| {
+            const contained = reading.listed.contains(row.pid);
+            try codex.see(reading.arena, row.identity(), reading.parentOf(row), contained);
+            if (contained) continue;
+            const text = try texts.of(row.identity(), sequence);
+            if (text.codex != null) continue;
+            const process = ob_windows_table_open(row.pid, row.creation_time);
+            defer if (process) |handle| {
+                _ = windows.CloseHandle(handle);
+            };
+            text.codex = process != null and query.hasVariable(process.?, codex_commands.variable, self.scratch);
+        }
+        for (reading.live) |*row| {
+            const command = codex.commandOf(texts, row.pid) orelse continue;
+            const asked = texts.entries.getPtr(command).?;
+            try self.locate(texts, asked, command);
+            const place = codex.placeOf(roster, asked);
+            if (place != .terminal) continue;
+            const text = texts.entries.getPtr(row.identity()).?;
+            if (!text.described and !try self.describe(texts, text, null, row.identity(), sequence)) continue;
+            try reading.list(row, place.terminal, text);
+        }
+    }
+
+    /// Reads the folder of a process that has none yet.
+    fn locate(self: *Reader, texts: *table.Texts, text: *table.Text, identity: table.Identity) !void {
+        if (text.folder != null) return;
+        const process = ob_windows_table_open(identity.pid, identity.creation_time) orelse return;
+        defer _ = windows.CloseHandle(process);
+        text.folder = try query.folder(texts.allocator, process, self.scratch);
     }
 
     /// Every live process, in rows this reader owns until the next snapshot.
@@ -177,9 +222,9 @@ pub const Reader = struct {
         self.scratch = larger;
     }
 
-    /// Reads the image and command line of a member no earlier sample saw, and answers false when it
-    /// ended or left the Job meanwhile.
-    fn describe(self: *Reader, texts: *table.Texts, text: *table.Text, job: windows.HANDLE, identity: table.Identity, sequence: u64) !bool {
+    /// Reads the image and command line of a member of `job`, or without one of any process, that no
+    /// earlier sample saw, and answers false when it ended or left the Job meanwhile.
+    fn describe(self: *Reader, texts: *table.Texts, text: *table.Text, job: ?windows.HANDLE, identity: table.Identity, sequence: u64) !bool {
         var raw: RawText = undefined;
         if (ob_windows_table_text(job, identity.pid, identity.creation_time, self.scratch.ptr, @intCast(self.scratch.len), &raw) != 1) return false;
         const allocator = texts.allocator;
@@ -191,14 +236,47 @@ pub const Reader = struct {
     }
 };
 
-const PidIndex = std.AutoHashMapUnmanaged(u32, u32);
+/// One reading so far, in the memory of its sample.
+const Reading = struct {
+    arena: std.mem.Allocator,
+    live: []const RawProcess,
+    by_pid: std.AutoHashMapUnmanaged(u32, u32) = .empty,
+    listed: std.AutoHashMapUnmanaged(u32, void) = .empty,
+    processes: std.ArrayList(table.Process) = .empty,
 
-/// The live parent of `row`. Windows keeps the PID of a parent that ended, which another process may
-/// have taken since; a parent is never younger than its child.
-fn parentOf(live: []const RawProcess, by_pid: *const PidIndex, row: RawProcess) ?u32 {
-    if (row.parent_pid == 0) return null;
-    const parent = live[by_pid.get(row.parent_pid) orelse return null];
-    return if (parent.creation_time <= row.creation_time) row.parent_pid else null;
+    fn list(self: *Reading, row: *const RawProcess, terminal: u16, text: *const table.Text) !void {
+        if (self.processes.items.len == table.max_processes) return;
+        try self.listed.put(self.arena, row.pid, {});
+        try self.processes.append(self.arena, .{
+            .owner = .{ .terminal = terminal },
+            .identity = row.identity(),
+            .parent_pid = self.parentOf(row),
+            .processor_us = row.processor_us,
+            .memory_bytes = row.memory_bytes,
+            .first_sample = text.first_sample,
+            .image = try imageOf(self.arena, row, text),
+            .command = if (text.command) |value| try self.arena.dupe(u8, value) else null,
+        });
+    }
+
+    /// The live parent of `row`. Windows keeps the PID of a parent that ended, which another process
+    /// may have taken since; a parent is never younger than its child.
+    fn parentOf(self: *const Reading, row: *const RawProcess) ?u32 {
+        if (row.parent_pid == 0) return null;
+        const parent = self.live[self.by_pid.get(row.parent_pid) orelse return null];
+        return if (parent.creation_time <= row.creation_time) row.parent_pid else null;
+    }
+};
+
+/// The program file of `row`. Another user's program withholds it; the snapshot names it still.
+fn imageOf(arena: std.mem.Allocator, row: *const RawProcess, text: *const table.Text) !?[]const u8 {
+    return if (text.image) |value| try arena.dupe(u8, value) else try utf8(arena, row.name[0..row.name_length]);
+}
+
+fn runsCodex(row: *const RawProcess) bool {
+    var name: [name_units]u8 = undefined;
+    for (row.name[0..row.name_length], name[0..row.name_length]) |unit, *byte| byte.* = std.math.cast(u8, unit) orelse return false;
+    return codex_commands.named(name[0..row.name_length]);
 }
 
 /// UTF-8 of `units`, or null when they are not UTF-16. A cut inside a surrogate pair drops its half.
@@ -212,10 +290,11 @@ fn utf8(allocator: std.mem.Allocator, units: []const u16) error{OutOfMemory}!?[]
 }
 
 pub fn end(_: std.mem.Allocator, claim: table.Claim, identity: table.Identity, _: bool) table.Ended {
-    const job = switch (claim) {
+    const job: ?windows.HANDLE = switch (claim) {
         .terminal => |containment| containment.*,
         // Nothing leaves a Job, so no process is listed under its environment here.
         .environment => return .foreign,
+        .listed => null,
     };
     return switch (ob_windows_table_end(job, identity.pid, identity.creation_time)) {
         0 => .gone,

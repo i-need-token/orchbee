@@ -15,6 +15,7 @@ pub const temp_directory = @import("temp_directory.zig");
 pub const windows_path = @import("windows_path.zig");
 
 pub const testing = if (builtin.is_test) struct {
+    pub const codex_commands = @import("codex_commands.zig");
     pub const conpty = @import("conpty_windows.zig").testing;
     pub const powershell_startup = @import("powershell_integration.zig").script;
     pub const session_signaling = @import("process_session.zig").testing;

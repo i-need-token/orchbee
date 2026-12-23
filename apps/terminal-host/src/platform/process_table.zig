@@ -3,7 +3,8 @@
 //! processes, so a reader on another thread needs no terminal: on Windows a duplicated Job handle,
 //! on macOS and Linux the session its root leads. A program that starts a session of its own leaves
 //! that one, as an Agent's background command does; it is listed under the terminal identity its
-//! environment inherited, which the reader does not judge.
+//! environment inherited, which the reader does not judge. What Codex runs is listed under the
+//! terminal of the window that asked for it, as `codex_commands.zig` finds it.
 //!
 //! A process is named by its PID and creation time, and ending one confirms both and that it still
 //! belongs to its owner, so a PID another process took is never ended.
@@ -55,7 +56,7 @@ pub const Roster = struct {
 
 /// Where a process belongs.
 pub const Owner = union(enum) {
-    /// The terminal at this index of the sample, which contains the process.
+    /// The terminal at this index of the sample, which contains the process or whose Codex runs it.
     terminal: u16,
     /// The terminal the process's own environment names; no terminal here contains it.
     environment: Environment,
@@ -86,9 +87,10 @@ pub const Listener = struct {
     family: enum(u8) { four = 4, six = 6 },
     /// An IPv4 address fills the first four bytes.
     address: [16]u8,
-    /// Whether no listed process holds the socket, and then the name of the program that does.
+    /// Whether no listed process holds the socket, and then what the program that does runs.
     outside: bool,
-    name: ?[]const u8,
+    image: ?[]const u8 = null,
+    command: ?[]const u8 = null,
 };
 
 pub const Root = struct { id: [16]u8, pid: u32 };
@@ -109,6 +111,15 @@ pub const Sample = struct {
         self.arena.deinit();
         self.* = undefined;
     }
+
+    /// Whether it lists the process `identity` under the terminal `id`.
+    pub fn lists(self: *const Sample, id: [16]u8, identity: Identity) bool {
+        for (self.processes) |process| {
+            if (process.identity.pid != identity.pid or process.identity.creation_time != identity.creation_time) continue;
+            return process.owner == .terminal and std.mem.eql(u8, &self.terminals[process.owner.terminal].id, &id);
+        }
+        return false;
+    }
 };
 
 pub const max_processes = 4096;
@@ -122,6 +133,12 @@ pub const Text = struct {
     image: ?[]const u8 = null,
     command: ?[]const u8 = null,
     environment: ?Environment = null,
+    /// The folder it was in, once `codex_commands.zig` needed that.
+    folder: ?[]const u8 = null,
+    /// Whether its environment names a conversation of Codex, once that was needed.
+    codex: ?bool = null,
+    /// The terminal it was given to as a command of Codex.
+    window: ?[16]u8 = null,
     /// The kernel's name of the program these were read under, which an exec replaces.
     name: [32]u8 = @splat(0),
     /// Whether the environment, and the image and command, were read under `name`, and whether the
@@ -135,6 +152,7 @@ pub const Text = struct {
     fn deinit(self: Text, allocator: std.mem.Allocator) void {
         if (self.image) |value| allocator.free(value);
         if (self.command) |value| allocator.free(value);
+        if (self.folder) |value| allocator.free(value);
     }
 };
 
@@ -157,13 +175,21 @@ pub const Texts = struct {
         return slot.value_ptr;
     }
 
+    /// Forgets where the process ran, which another program in it may have changed.
+    pub fn moved(self: *Texts, text: *Text) void {
+        if (text.folder) |value| self.allocator.free(value);
+        text.folder = null;
+        text.window = null;
+    }
+
     /// Gives `text` an image and command this owner's allocator holds, or frees them when they are
     /// what it has.
     pub fn describe(self: *Texts, text: *Text, sequence: u64, image: ?[]const u8, command: ?[]const u8) void {
         const next: Text = .{ .image = image, .command = command, .seen = sequence };
         text.described = true;
         if (text.first_sample != 0 and same(text.image, image) and same(text.command, command)) return next.deinit(self.allocator);
-        text.deinit(self.allocator);
+        if (text.image) |value| self.allocator.free(value);
+        if (text.command) |value| self.allocator.free(value);
         text.image = image;
         text.command = command;
         text.first_sample = sequence;
@@ -244,6 +270,9 @@ pub const Reader = struct {
 pub const Claim = union(enum) {
     terminal: *const Containment,
     environment: Environment,
+    /// The terminal a sample lists it under, as a command of Codex that nothing of the system ties
+    /// to that terminal.
+    listed,
 };
 
 /// What became of one process a caller asked to end.

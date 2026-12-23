@@ -3,6 +3,7 @@
 //! read once for each program a process runs.
 
 const std = @import("std");
+const codex_commands = @import("codex_commands.zig");
 const table = @import("process_table.zig");
 const query = @import("process_query_posix.zig");
 
@@ -64,6 +65,9 @@ pub fn now() u64 {
 /// How long after its start a process may still replace the program it was forked from.
 const settling = 2 * 10_000_000;
 
+/// One process of the computer, with the place of the terminal whose session it is in.
+const Seen = struct { row: RawProcess, identity: table.Identity, terminal: ?u16 };
+
 pub const Reader = struct {
     allocator: std.mem.Allocator,
     scratch: []align(16) u8 = &.{},
@@ -86,31 +90,42 @@ pub const Reader = struct {
         var sessions: std.AutoHashMapUnmanaged(i32, u16) = .empty;
         for (roster.terminals.items, 0..) |terminal, index| try sessions.put(arena, terminal.containment.session, @intCast(index));
 
-        const pids = try self.list();
-        var processes: std.ArrayList(table.Process) = .empty;
-        // The processes whose sockets are asked for, and the names of those outside the terminals.
-        var holders: std.ArrayList(i32) = .empty;
-        var names: std.AutoHashMapUnmanaged(i32, [32]u8) = .empty;
-        for (pids) |pid| {
+        var seen: std.ArrayList(Seen) = .empty;
+        var codex: codex_commands.Reading = .{};
+        for (try self.list()) |pid| {
             var row: RawProcess = undefined;
             if (ob_posix_table_process(pid, &row) != read_whole) continue;
-            const index = sessions.get(row.session);
-            const text = if (index != null or row.own != 0) try self.textOf(texts, row, clock, index == null, sample) else null;
-            const owner: ?table.Owner = if (index) |at|
-                .{ .terminal = at }
-            else if (text) |found| if (found.environment) |value| .{ .environment = value } else null else null;
+            const identity: table.Identity = .{ .pid = @intCast(pid), .creation_time = clock.creationTime(row.start) orelse continue };
+            const terminal = sessions.get(row.session);
+            try seen.append(arena, .{ .row = row, .identity = identity, .terminal = terminal });
+            if (terminal == null and row.own == 0) continue;
+            const text = try self.textOf(texts, row, identity, terminal == null, sample);
+            if (!codex_commands.named(nameText(&row.name) orelse continue)) continue;
+            if (!text.described) try self.describe(texts, text, row, sample.sequence);
+            try self.locate(texts, text, row);
+            try codex.note(arena, identity.pid, terminal, text);
+        }
+        if (codex.served) try self.findCommands(texts, arena, seen.items, &codex);
+
+        var processes: std.ArrayList(table.Process) = .empty;
+        // The processes whose sockets are asked for, and those of them outside the terminals.
+        var holders: std.ArrayList(i32) = .empty;
+        var outsiders: std.AutoHashMapUnmanaged(i32, Seen) = .empty;
+        for (seen.items) |process| {
+            const row = process.row;
+            const owner = try self.ownerOf(texts, roster, seen.items, &codex, process);
             if (owner == null or processes.items.len == table.max_processes) {
                 if (!sample.others) continue;
-                try names.put(arena, pid, row.name);
-                if (row.own != 0) try holders.append(arena, pid);
+                try outsiders.put(arena, row.pid, process);
+                if (row.own != 0) try holders.append(arena, row.pid);
                 continue;
             }
-            const known = text.?;
+            const known = texts.entries.getPtr(process.identity).?;
             if (!known.described) try self.describe(texts, known, row, sample.sequence);
-            try holders.append(arena, pid);
+            try holders.append(arena, row.pid);
             try processes.append(arena, .{
                 .owner = owner.?,
-                .identity = .{ .pid = @intCast(pid), .creation_time = clock.creationTime(row.start) orelse continue },
+                .identity = process.identity,
                 .parent_pid = if (row.parent_pid > 0) @intCast(row.parent_pid) else null,
                 .processor_us = row.processor_us,
                 .memory_bytes = row.memory_bytes,
@@ -126,17 +141,61 @@ pub const Reader = struct {
         ob_posix_table_listeners(holders.items.ptr, @intCast(holders.items.len), @intFromBool(sample.others), sockets.ptr, @intCast(sockets.len), &count);
         const listeners = try arena.alloc(table.Listener, count);
         for (listeners, sockets[0..count]) |*listener, socket| {
-            const name = names.getPtr(socket.pid);
+            const outsider = outsiders.get(socket.pid);
             listener.* = .{
                 .pid = if (socket.pid > 0) @intCast(socket.pid) else null,
                 .port = socket.port,
                 .family = if (socket.family == 6) .six else .four,
                 .address = socket.address,
-                .outside = socket.pid <= 0 or name != null,
-                .name = if (name) |value| nameText(value) else null,
+                .outside = socket.pid <= 0 or outsider != null,
             };
+            const holder = outsider orelse continue;
+            const text = if (holder.row.own != 0)
+                texts.entries.getPtr(holder.identity).?
+            else
+                try self.textOf(texts, holder.row, holder.identity, true, sample);
+            if (!text.described) try self.describe(texts, text, holder.row, sample.sequence);
+            listener.image = if (text.image) |value| try arena.dupe(u8, value) else null;
+            listener.command = if (text.command) |value| try arena.dupe(u8, value) else null;
         }
         sample.listeners = listeners;
+    }
+
+    /// Reads which processes outside the terminals' sessions a conversation of Codex started.
+    fn findCommands(self: *Reader, texts: *table.Texts, arena: std.mem.Allocator, seen: []const Seen, codex: *codex_commands.Reading) !void {
+        for (seen) |process| {
+            const row = process.row;
+            try codex.see(arena, process.identity, if (row.parent_pid > 0) @intCast(row.parent_pid) else null, process.terminal != null);
+            if (process.terminal != null or row.own == 0) continue;
+            const text = texts.entries.getPtr(process.identity).?;
+            if (text.codex != null) continue;
+            var value: [128]u8 = undefined;
+            text.codex = ob_posix_table_variable(row.pid, codex_commands.variable, &value, value.len, self.scratch.ptr, self.scratch.len) > 0;
+        }
+    }
+
+    /// Where `process` belongs: to the terminal whose session it is in, to that of the window of
+    /// Codex that asked for it, or to the one its environment names.
+    fn ownerOf(self: *Reader, texts: *table.Texts, roster: *const table.Roster, seen: []const Seen, codex: *const codex_commands.Reading, process: Seen) !?table.Owner {
+        if (process.terminal) |at| return .{ .terminal = at };
+        if (process.row.own == 0) return null;
+        if (codex.commandOf(texts, process.identity.pid)) |command| {
+            const text = texts.entries.getPtr(command).?;
+            if (text.folder == null) for (seen) |other| {
+                if (other.identity.pid == command.pid) try self.locate(texts, text, other.row);
+            };
+            switch (codex.placeOf(roster, text)) {
+                .terminal => |at| return .{ .terminal = at },
+                .outside => return null,
+                .unknown => {},
+            }
+        }
+        return if (texts.entries.getPtr(process.identity).?.environment) |value| .{ .environment = value } else null;
+    }
+
+    /// Reads the folder of a process that has none yet.
+    fn locate(self: *Reader, texts: *table.Texts, text: *table.Text, row: RawProcess) !void {
+        if (text.folder == null) text.folder = try query.folder(texts.allocator, row.session, row.pid, row.start, self.scratch);
     }
 
     fn list(self: *Reader) ![]const i32 {
@@ -158,15 +217,16 @@ pub const Reader = struct {
     /// What is known of the process `row`, with the terminal its environment names when `detached`.
     /// A program that replaced the one it was read under is read again, and so is one read while its
     /// process was too young to have started its own.
-    fn textOf(self: *Reader, texts: *table.Texts, row: RawProcess, clock: query.Clock, detached: bool, sample: *const table.Sample) !?*table.Text {
-        const creation_time = clock.creationTime(row.start) orelse return null;
-        const text = try texts.of(.{ .pid = @intCast(row.pid), .creation_time = creation_time }, sample.sequence);
+    fn textOf(self: *Reader, texts: *table.Texts, row: RawProcess, identity: table.Identity, detached: bool, sample: *const table.Sample) !*table.Text {
+        const text = try texts.of(identity, sample.sequence);
         if (text.settled and text.known and std.mem.eql(u8, &text.name, &row.name)) return text;
         text.name = row.name;
         text.known = true;
         text.described = false;
-        text.settled = sample.sampled_at >= creation_time +| settling;
+        text.settled = sample.sampled_at >= identity.creation_time +| settling;
         text.environment = null;
+        text.codex = null;
+        texts.moved(text);
         if (detached and row.own != 0) {
             var value: [@sizeOf(table.Environment) + 1]u8 = undefined;
             const length = ob_posix_table_variable(row.pid, terminal_variable, &value, value.len, self.scratch.ptr, self.scratch.len);
@@ -234,6 +294,7 @@ pub fn end(allocator: std.mem.Allocator, claim: table.Claim, identity: table.Ide
             const length = ob_posix_table_variable(row.pid, terminal_variable, &value, value.len, scratch.ptr, scratch.len);
             if (length != environment.len or !std.mem.eql(u8, value[0..environment.len], &environment)) return .foreign;
         },
+        .listed => {},
     }
     return signal(row, if (force_now) .KILL else .TERM);
 }

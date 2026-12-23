@@ -128,10 +128,10 @@ impl CliText {
     }
 
     /// The heading row of the programs that hold a port and are no service.
-    pub(crate) const fn cli_holder_headers(self) -> [&'static str; 5] {
+    pub(crate) const fn cli_holder_headers(self) -> [&'static str; 6] {
         match self.locale {
-            Locale::EnUs => ["PORT", "PROGRAM", "KIND", "PID", "MACHINE"],
-            Locale::ZhCn => ["端口", "程序", "类型", "PID", "机器"],
+            Locale::EnUs => ["PORT", "PROGRAM", "KIND", "PID", "MACHINE", "COMMAND"],
+            Locale::ZhCn => ["端口", "程序", "类型", "PID", "机器", "命令"],
         }
     }
 

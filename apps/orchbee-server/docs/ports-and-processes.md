@@ -9,9 +9,11 @@ manages no process of its own, sets no limits, and never ends a program outside 
 
 A process belongs to a terminal because the Terminal Host of its machine says so, from what the
 system keeps: the Job object on Windows, the session on macOS and Linux, and there the terminal
-identity a program that left the session still inherited. Walking up from a listening process to its
-terminal was rejected: the shell and script runners between the two exit first. On a PC with 44
-listening ports, four of them dev servers in terminals, it found none of the four.
+identity a program that left the session still inherited. What Codex runs in its background server is
+in none of these, and the Host finds [the terminal that asked for it](../../terminal-host/docs/runtime-model.md#process-table).
+Walking up from a listening process to its terminal was rejected: the shell and script runners
+between the two exit first. On a PC with 44 listening ports, four of them dev servers in terminals,
+it found none of the four.
 
 A reading joins the Hosts of one machine to this Session's terminals. A program of another Session
 there is outside, like any other program, and is never said to be that Session's.

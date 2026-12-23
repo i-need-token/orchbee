@@ -156,10 +156,9 @@ pub use process_info::{
     split_posix_command_line,
 };
 pub use process_table::{
-    END_PROCESSES_KIND, EndProcesses, InheritedTerminal, MAXIMUM_ENDED_PROCESSES,
-    MAXIMUM_PROCESS_PAGE_BYTES, ProcessEnd, ProcessFacts, ProcessIdentity, ProcessOwner,
-    ProcessPage, ProcessPageCursor, ProcessProgram, ProcessRow, ProcessRowOwner,
-    ProcessSampleFacts, READ_PROCESSES_KIND, ReadProcesses, check_process_page,
+    END_PROCESSES_KIND, EndProcesses, InheritedTerminal, MAXIMUM_ENDED_PROCESSES, ProcessEnd,
+    ProcessFacts, ProcessIdentity, ProcessOwner, ProcessPage, ProcessPageCursor, ProcessProgram,
+    ProcessRow, ProcessRowOwner, ProcessSampleFacts, READ_PROCESSES_KIND, ReadProcesses,
     decode_process_ends, decode_process_page, encode_end_processes, encode_read_processes,
 };
 pub use projection_buffer::{

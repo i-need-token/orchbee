@@ -4,15 +4,14 @@
 
 use super::{
     machine_table::{MachineTable, PortUse, TerminalTable},
-    program::{Role, bounded},
+    program::{Program, Role},
     reports::MachineReport,
 };
 use orchbee_terminal_protocol::ProcessIdentity;
 use orchbee_workbench_protocol::{
     ListedPortHolder, ListedProcess, ListedService, MAXIMUM_LISTED_PORT_HOLDERS,
     MAXIMUM_LISTED_PROCESSES, MAXIMUM_LISTED_SERVICES, MAXIMUM_LISTENING_ADDRESSES,
-    MAXIMUM_PROCESS_PORTS, MAXIMUM_PROCESS_PROGRAM_BYTES, PortHolderKind, ProcessReference,
-    TerminalProcesses, WorkbenchPlacement,
+    MAXIMUM_PROCESS_PORTS, PortHolderKind, ProcessReference, TerminalProcesses, WorkbenchPlacement,
 };
 use std::{net::IpAddr, num::NonZeroU16};
 
@@ -30,6 +29,9 @@ fn addresses(addresses: &[IpAddr]) -> Vec<String> {
     addresses.truncate(MAXIMUM_LISTENING_ADDRESSES);
     addresses.iter().map(ToString::to_string).collect()
 }
+
+/// An outside program with a port it holds, at each of its addresses.
+type OutsideUse<'a> = (Option<u32>, NonZeroU16, Vec<IpAddr>, Option<&'a Program>);
 
 impl MachineTable {
     /// What the reading lists for `machine`, where `started` gives a process's creation time on
@@ -56,23 +58,25 @@ impl MachineTable {
                         addresses: addresses(&used.addresses),
                         pid: Some(holder.identity.pid),
                         program: Some(holder.program.name.clone()),
+                        command: Some(holder.program.command.clone()),
                         presentation_id: Some(used.table.terminal.presentation.clone()),
                     });
                 }
             }
         }
-        for (pid, port, held, name) in self.outside_uses() {
+        for (pid, port, held, program) in self.outside_uses() {
             holders.push(ListedPortHolder {
                 machine: machine.clone(),
-                kind: if name.as_deref().is_some_and(super::program::is_orchbee) {
-                    PortHolderKind::Orchbee
-                } else {
-                    PortHolderKind::Outside
+                kind: match program {
+                    Some(program) if program.role == Role::Orchbee => PortHolderKind::Orchbee,
+                    _ => PortHolderKind::Outside,
                 },
                 port,
                 addresses: addresses(&held),
                 pid,
-                program: name.map(|name| bounded(&name, MAXIMUM_PROCESS_PROGRAM_BYTES)),
+                program: program.map(|program| program.name.clone()),
+                command: program
+                    .map(|program| program.placed.as_ref().unwrap_or(&program.command).clone()),
                 presentation_id: None,
             });
         }
@@ -115,8 +119,8 @@ impl MachineTable {
     }
 
     /// The outside holders, one per program and port with every address it holds.
-    fn outside_uses(&self) -> Vec<(Option<u32>, NonZeroU16, Vec<IpAddr>, Option<String>)> {
-        let mut uses: Vec<(Option<u32>, NonZeroU16, Vec<IpAddr>, Option<String>)> = Vec::new();
+    fn outside_uses(&self) -> Vec<OutsideUse<'_>> {
+        let mut uses: Vec<OutsideUse<'_>> = Vec::new();
         for holder in &self.outside {
             let Some(port) = NonZeroU16::new(holder.port) else {
                 continue;
@@ -126,7 +130,12 @@ impl MachineTable {
                 .find(|(pid, used, _, _)| *pid == holder.pid && *used == port)
             {
                 Some((_, _, addresses, _)) => addresses.push(holder.address),
-                None => uses.push((holder.pid, port, vec![holder.address], holder.name.clone())),
+                None => uses.push((
+                    holder.pid,
+                    port,
+                    vec![holder.address],
+                    holder.program.as_deref(),
+                )),
             }
         }
         uses

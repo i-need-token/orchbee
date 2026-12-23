@@ -3,7 +3,8 @@
 
 use super::{
     listing::{
-        Ended, Forward, MachineRow, PortHolders, Ports, Processes, Service, Stopped, Terminal,
+        Ended, Forward, Holder, MachineRow, PortHolders, Ports, Processes, Service, Stopped,
+        Terminal,
     },
     places::{Agent, Machine, Place},
 };
@@ -208,10 +209,10 @@ impl Writer {
     fn others(self, out: &mut Bounded, ports: &Ports) -> Result<(), TooLarge> {
         let others = ports.others.as_deref().unwrap_or_default();
         let elsewhere = others.iter().any(|holder| !holder.machine.here);
-        let [port, program, kind, pid, machine] = self.text.cli_holder_headers();
+        let [port, program, kind, pid, machine, command] = self.text.cli_holder_headers();
         let mut headers = vec![port, program, kind, pid];
         headers.extend(elsewhere.then_some(machine));
-        let lines: Vec<_> = others
+        let mut lines: Vec<_> = others
             .iter()
             .map(|holder| {
                 let program = holder
@@ -235,8 +236,30 @@ impl Writer {
                         truncate_terminal_cell(holder.machine.name(), MAXIMUM_MACHINE)
                     }
                 }));
-                Line::Row { own: false, cells }
+                cells
             })
+            .collect();
+        // Only its command says whose a program outside the terminals is.
+        let commands: Vec<_> = others.iter().map(outside_command).collect();
+        if commands.iter().any(|command| !command.is_empty()) {
+            let taken: usize = (0..headers.len())
+                .map(|column| {
+                    let cells = lines.iter().map(|cells| display_width(&cells[column]));
+                    GAP + cells
+                        .max()
+                        .unwrap_or_default()
+                        .max(display_width(headers[column]))
+                })
+                .sum();
+            let room = WIDTH.saturating_sub(MARK + taken).max(MINIMUM_NAME);
+            headers.push(command);
+            for (cells, command) in lines.iter_mut().zip(commands) {
+                cells.push(truncate_terminal_cell(command, room));
+            }
+        }
+        let lines: Vec<_> = lines
+            .into_iter()
+            .map(|cells| Line::Row { own: false, cells })
             .collect();
         aligned(out, &headers, &[], &lines)
     }
@@ -285,6 +308,12 @@ impl Writer {
                 words.kind,
                 self.text.cli_holder_kind(holder.listed.kind),
             )?;
+            let listed = &holder.listed;
+            if let Some(command) = &listed.command
+                && listed.program.as_ref() != Some(command)
+            {
+                field(out, words.command, &unquoted(command))?;
+            }
             match &holder.place {
                 Some(place) => {
                     field(out, words.terminal, &starter_name(place).whole())?;
@@ -599,6 +628,14 @@ fn beside<'a>(program: &str, command: &'a str) -> &'a str {
     match command.strip_prefix(program) {
         Some(rest) if rest.is_empty() || rest.starts_with(' ') => rest.trim_start(),
         _ => command,
+    }
+}
+
+/// What a program outside the Session's terminals runs, less its name.
+fn outside_command(holder: &Holder) -> &str {
+    match (&holder.listed.program, &holder.listed.command) {
+        (Some(program), Some(command)) if holder.place.is_none() => beside(program, command),
+        _ => "",
     }
 }
 

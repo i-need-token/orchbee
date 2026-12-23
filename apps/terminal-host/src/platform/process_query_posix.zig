@@ -315,6 +315,15 @@ pub fn program(allocator: std.mem.Allocator, session: i32, pid: i32, start: u64,
     return .{ .image = image, .command_line = try commandLine(allocator, arguments) };
 }
 
+/// The folder the member `pid` of `session` that the kernel started at `start` is in, or null when
+/// it withholds that or ended. `scratch` holds `argumentScratchBytes()`.
+pub fn folder(allocator: std.mem.Allocator, session: i32, pid: i32, start: u64, scratch: []u8) error{OutOfMemory}!?[]const u8 {
+    var raw: RawFacts = undefined;
+    if (ob_posix_process_facts(session, pid, &raw, scratch.ptr, scratch.len) != facts_read or raw.start != start) return null;
+    const bytes = (rawText(&raw.directory, raw.directory_length) catch null) orelse return null;
+    return pathText(allocator, bytes, false);
+}
+
 pub const argumentScratchBytes = ob_posix_argument_scratch_bytes;
 
 pub const testing = if (builtin.is_test) struct {

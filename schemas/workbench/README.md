@@ -1718,13 +1718,16 @@ one of:
   port or, where that is taken, on another, which `forwarded` names; and `unforward`. A forward is
   the Session's: it outlives the Client that asked for it, the machine's connection and an update.
 
-A report is of one `view`. Its `machines` say how current each machine's part is: `reading` before
-its first reading, `current`, `unsupported` where its Orchbee is too old to say, or `unreachable` for
-one of the reasons a [terminal runtime](#session-terminal-runtime-reads) names, when what is listed
-ran there as it was last read; `partial` says that some of it is left out. The `ports` view lists
-the `services`, the `forwards` and, for a request with `others`, the other holders of a port, none
-of which a request can stop. A holder that no terminal of the Session runs is `outside` and names
-no terminal. The `processes` view lists each terminal's processes. Times are Unix milliseconds by
+A report is of one `view`. Its `machines` say how current each machine's part is: `current`;
+`reading` until the reading that was asked for has come; `unsupported` where its Orchbee is too old
+to say; or `unreachable` for one of the reasons a
+[terminal runtime](#session-terminal-runtime-reads) names. A machine that is `reading` or
+`unreachable` keeps what an earlier reading listed. `partial` says that some of it is left out. The
+`ports` view lists the `services`, the `forwards` and, for a request with `others`, the other
+holders of a port, none of which a request can stop. A holder that no terminal of the Session runs
+is `outside` and names no terminal; its `command` keeps the folder of the script it runs, which
+alone says whose it is. `program` and `command` are null together, where the machine does not name
+the program. The `processes` view lists each terminal's processes. Times are Unix milliseconds by
 the clock of the Server's computer, whichever machine they are of; `processor` is in tenths of a
 percent of one core and null until two readings saw the process.
 
@@ -1735,8 +1738,8 @@ Orchbee's own; `refused` by the machine's system; `ends-terminal`; or `no-port-f
 byte bounds of a program and a command and the bound of 4,096 processes over all terminals in
 addition to JSON Schema; the request keeps the 16 KiB intent cap, and a result is bounded to 8 MiB.
 The [shared corpus](v1/workbench-processes-conformance-v1.json) holds the cases for every binding.
-The [Server](../../apps/orchbee-server/README.md#ports-and-processes) owns what counts as a service
-and what a stop ends.
+The [Server](../../apps/orchbee-server/docs/ports-and-processes.md) owns what counts as a service and
+what a stop ends.
 
 ## Workspace idle reads
 

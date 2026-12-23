@@ -152,9 +152,10 @@ int ob_windows_table_members(HANDLE job, uint32_t *pids, uint32_t capacity, uint
 }
 
 /* Opens the process that has `pid` and started at `creation_time` when it is a
- * member of `job`: 1 with the handle, 0 when no such process lives, 2 when it is
- * not a member, or 3 when the process denies the access. Every check reads the
- * handle returned, so a reused PID never passes for the process it replaced. */
+ * member of `job`, or whatever it belongs to without one: 1 with the handle, 0 when
+ * no such process lives, 2 when it is not a member, or 3 when the process denies the
+ * access. Every check reads the handle returned, so a reused PID never passes for the
+ * process it replaced. */
 static int open_member(HANDLE job, uint32_t pid, uint64_t creation_time, DWORD access, HANDLE *out) {
     HANDLE process = OpenProcess(access | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, pid);
     if (process == NULL) return GetLastError() == ERROR_ACCESS_DENIED ? 3 : 0;
@@ -166,7 +167,7 @@ static int open_member(HANDLE job, uint32_t pid, uint64_t creation_time, DWORD a
     } else if ((((uint64_t)created.dwHighDateTime << 32) | created.dwLowDateTime) != creation_time ||
             WaitForSingleObject(process, 0) != WAIT_TIMEOUT) {
         result = 0;
-    } else if (!IsProcessInJob(process, job, &member) || !member) {
+    } else if (job != NULL && (!IsProcessInJob(process, job, &member) || !member)) {
         result = 2;
     }
     if (result != 1) {
@@ -198,9 +199,9 @@ static uint32_t command_line(HANDLE process, unsigned char *scratch, uint32_t sc
     return units;
 }
 
-/* The program file and command line of one member of `job`. Return 1 with what
- * could be read, each length OB_ABSENT where it could not, or 0 when the process
- * is gone or no member. */
+/* The program file and command line of one member of `job`, or without one of any
+ * process. Return 1 with what could be read, each length OB_ABSENT where it could
+ * not, or 0 when the process is gone or no member. */
 int ob_windows_table_text(HANDLE job, uint32_t pid, uint64_t creation_time,
         unsigned char *scratch, uint32_t scratch_bytes, struct ob_table_text *text) {
     text->image_length = OB_ABSENT;
@@ -216,8 +217,16 @@ int ob_windows_table_text(HANDLE job, uint32_t pid, uint64_t creation_time,
     return 1;
 }
 
-/* Ends one member of `job`: 1 once Windows took the termination, 0 when no such
- * process lives, 2 when it is not a member, or 3 when Windows refused. */
+/* The process that has `pid` and started at `creation_time`, for reading its
+ * memory, or NULL when it ended or withholds that. */
+HANDLE ob_windows_table_open(uint32_t pid, uint64_t creation_time) {
+    HANDLE process = NULL;
+    return open_member(NULL, pid, creation_time, PROCESS_VM_READ, &process) == 1 ? process : NULL;
+}
+
+/* Ends one member of `job`, or without one any process: 1 once Windows took the
+ * termination, 0 when no such process lives, 2 when it is not a member, or 3 when
+ * Windows refused. */
 int ob_windows_table_end(HANDLE job, uint32_t pid, uint64_t creation_time) {
     HANDLE process = NULL;
     const int opened = open_member(job, pid, creation_time, PROCESS_TERMINATE, &process);

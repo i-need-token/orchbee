@@ -131,12 +131,17 @@ pub const ProcessTable = struct {
         for (request.processes(), outcomes[0..request.count]) |process, *outcome| {
             const identity: process_table.Identity = .{ .pid = process.pid, .creation_time = process.creation_time };
             outcome.* = switch (request.owner) {
-                .terminal => |id| context.runtime_aggregate.endTerminalProcess(
-                    context.allocator,
-                    core_module.TerminalId{ .bytes = id },
-                    identity,
-                    request.force,
-                ) orelse return context.addFailure(outgoing, correlation_id, "missing-resource", "terminal is absent", false),
+                .terminal => |id| ended: {
+                    const contained = context.runtime_aggregate.endTerminalProcess(
+                        context.allocator,
+                        core_module.TerminalId{ .bytes = id },
+                        identity,
+                        request.force,
+                    ) orelse return context.addFailure(outgoing, correlation_id, "missing-resource", "terminal is absent", false);
+                    // The terminal contains none of the commands of Codex a sample lists under it.
+                    if (contained != .foreign or !self.lists(id, identity)) break :ended contained;
+                    break :ended process_table.end(context.allocator, .listed, identity, request.force);
+                },
                 .environment => |environment| process_table.end(context.allocator, .{ .environment = environment }, identity, request.force),
             };
             if (comptime process_table.ends_gracefully) if (outcome.* == .ended and !request.force) self.expectEnd(identity);
@@ -149,6 +154,12 @@ pub const ProcessTable = struct {
             payload,
             host_response.responseDelivery(correlation_id, context.hostEpoch()),
         );
+    }
+
+    fn lists(self: *ProcessTable, id: [16]u8, identity: process_table.Identity) bool {
+        const sampler = self.entered() catch return false;
+        defer sampler.mutex.unlock();
+        return sampler.lists(id, identity);
     }
 
     /// Has the sampler force the end of a process that ignores the request to stop.
