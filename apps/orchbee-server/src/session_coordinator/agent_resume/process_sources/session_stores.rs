@@ -54,7 +54,10 @@ pub(super) fn read(
 ) -> Option<RetainedAgentSession> {
     use AgentResumeProvider as P;
     let found = match provider {
-        P::Codex => super::codex::stored_sessions(home, directory, started),
+        P::Codex => super::codex::stored_sessions(home, directory, started)
+            .iter()
+            .filter_map(|id| session(provider, id))
+            .collect(),
         P::Pi => headed(
             &home.join(".pi").join("agent").join("sessions"),
             provider,

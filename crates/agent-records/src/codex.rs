@@ -19,13 +19,12 @@
 //! line names or one of its directory, whichever was opened or written last since the run started,
 //! and a thread still open goes before one that no run shows any more.
 
-use super::super::{RunAnchor, RunProbe};
-use super::{
-    leading_lines, listed, locks, modified, rfc3339_milliseconds, same_directory, session, since,
-    text, unix_milliseconds,
+use crate::{
+    Run, RunAnchor, Unnamed,
+    files::{leading_lines, listed, modified, same_directory, text},
+    is_conversation_id, locks,
+    times::{rfc3339_milliseconds, since, unix_milliseconds},
 };
-use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
-use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
 use std::{
     collections::{HashMap, HashSet},
     fs::Metadata,
@@ -54,7 +53,7 @@ struct Thread {
 
 /// The leading lines read so far, so a conversation stream reads each record's once it is there.
 #[derive(Debug, Default)]
-pub(super) struct Headers(HashMap<PathBuf, Thread>);
+pub struct Headers(HashMap<PathBuf, Thread>);
 
 impl Headers {
     fn thread(&mut self, record: &Path) -> Option<Thread> {
@@ -86,7 +85,7 @@ struct Threads {
 impl Threads {
     /// The records of the open threads and of `named`, and every record written since `started`.
     fn read(home: &Path, named: Option<&str>, started: u64, headers: &mut Headers) -> Self {
-        let open = locks::open(&lock_folder(home), AgentResumeProvider::Codex);
+        let open = locks::open(&lock_folder(home));
         let wanted = open.keys().map(String::as_str).chain(named).collect();
         let records = records(home, &wanted, Some(started), headers);
         Self { open, records }
@@ -115,14 +114,9 @@ impl Threads {
             let mut records = self.records.iter();
             records.any(|record| record.thread.id == id && !record.thread.user)
         };
-        locks::held(
-            &lock_folder(home),
-            AgentResumeProvider::Codex,
-            processes,
-            |id| !subagent(id),
-        )
-        .map(HashSet::from_iter)
-        .unwrap_or_default()
+        locks::held(&lock_folder(home), processes, |id| !subagent(id))
+            .map(HashSet::from_iter)
+            .unwrap_or_default()
     }
 
     /// Whether `record`'s thread is one of `directory`, opened or written since `started`.
@@ -135,30 +129,35 @@ fn lock_folder(home: &Path) -> PathBuf {
     home.join(".codex").join("thread-writer-locks")
 }
 
-/// The thread the run `probe` writes now and its record, or why none is named.
-pub(super) fn current(
+/// The thread `run` writes now and its record, or why none is named.
+///
+/// # Errors
+///
+/// [`Unnamed`] when no thread is the run's or it has no record yet.
+pub fn current(
     home: &Path,
-    probe: &RunProbe,
+    run: &Run<'_>,
     headers: &mut Headers,
-) -> Result<(String, PathBuf), Absence> {
-    let started = unix_milliseconds(probe.anchor.created).ok_or(Absence::NotFound)?;
-    let named = probe.named.as_deref();
+) -> Result<(String, PathBuf), Unnamed> {
+    let started = unix_milliseconds(run.anchor.created).ok_or(Unnamed::NotFound)?;
+    let named = run.named;
     let threads = Threads::read(home, named, started, headers);
-    let held = threads.held(home, &probe.processes);
+    let held = threads.held(home, run.processes);
     let newest = threads.newest(|record| {
         let id = record.thread.id.as_str();
         if !held.is_empty() {
             held.contains(id)
-        } else if probe.shared_directory {
+        } else if run.shared_directory {
             named == Some(id) && threads.open.contains_key(id)
         } else {
             named == Some(id)
-                || (probe.directory.as_deref())
+                || run
+                    .directory
                     .is_some_and(|directory| threads.of_directory(record, directory, started))
         }
     });
-    if newest.is_none() && held.is_empty() && probe.shared_directory {
-        return Err(Absence::SharedDirectory);
+    if newest.is_none() && held.is_empty() && run.shared_directory {
+        return Err(Unnamed::SharedDirectory);
     }
     // A run keeps the thread it shows open, so it left one that is closed for one opened since.
     let left = newest.map_or(started, |record| threads.last(record).max(started));
@@ -171,26 +170,24 @@ pub(super) fn current(
         Some(record) if threads.opened(record).is_some() || later.peek().is_none() => {
             Ok((record.thread.id.clone(), record.path.clone()))
         }
-        _ if later.peek().is_some() && later.all(written) => Err(Absence::NotFound),
-        _ => Err(Absence::NotStarted),
+        _ if later.peek().is_some() && later.all(written) => Err(Unnamed::NotFound),
+        _ => Err(Unnamed::NotStarted),
     }
 }
 
-/// The session the run's own `processes` hold open: the last opened or written of several.
-pub(super) fn held_session(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
+/// The thread the run's own `processes` hold open: the last opened or written of several.
+#[must_use]
+pub fn held_session(home: &Path, processes: &[RunAnchor]) -> Option<String> {
     let started = unix_milliseconds(processes.first()?.created)?;
     let threads = Threads::read(home, None, started, &mut Headers::default());
     let held = threads.held(home, processes);
     let newest = threads.newest(|record| held.contains(&record.thread.id))?;
-    session(AgentResumeProvider::Codex, &newest.thread.id)
+    Some(newest.thread.id.clone())
 }
 
-/// The sessions of `directory` opened or written since `started`, only those still open if any is.
-pub(super) fn stored_sessions(
-    home: &Path,
-    directory: &str,
-    started: u64,
-) -> Vec<RetainedAgentSession> {
+/// The threads of `directory` opened or written since `started`, only those still open if any is.
+#[must_use]
+pub fn stored_sessions(home: &Path, directory: &str, started: u64) -> Vec<String> {
     let threads = Threads::read(home, None, started, &mut Headers::default());
     let found: Vec<_> = (threads.records.iter())
         .filter(|record| record.thread.user && threads.of_directory(record, directory, started))
@@ -200,13 +197,13 @@ pub(super) fn stored_sessions(
     found
         .into_iter()
         .filter(|record| !any_open || open(record))
-        .filter_map(|record| session(AgentResumeProvider::Codex, &record.thread.id))
+        .map(|record| record.thread.id.clone())
         .collect()
 }
 
 /// The record of the subagent thread `subagent` while its leading line names the conversation
 /// `conversation` at the top of the threads that started it.
-pub(super) fn subagent(
+pub fn subagent(
     home: &Path,
     conversation: &str,
     subagent: &str,
@@ -308,8 +305,7 @@ fn header(record: &Path) -> Option<Thread> {
     let line = leading_lines(record, 1).into_iter().next()?;
     let payload = line.get("payload")?;
     let (id, directory) = (text(payload, "id")?, text(payload, "cwd")?);
-    let valid =
-        text(&line, "type")? == "session_meta" && session(AgentResumeProvider::Codex, id).is_some();
+    let valid = text(&line, "type")? == "session_meta" && is_conversation_id(id);
     valid.then(|| Thread {
         id: id.to_owned(),
         directory: directory.to_owned(),

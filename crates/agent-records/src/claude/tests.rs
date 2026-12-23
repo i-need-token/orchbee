@@ -1,6 +1,5 @@
-use super::super::super::RunAnchor;
 use super::{Held, MAXIMUM_ENTRY_BYTES, Start, held_in, read_in};
-use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use crate::RunAnchor;
 use std::{fs, path::PathBuf};
 
 const SESSION: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -43,7 +42,7 @@ impl Directory {
         fs::write(folder.join(format!("{session}.jsonl")), "{}\n").unwrap();
     }
 
-    fn read(&self, pid: u32, created: u64) -> Vec<(RunAnchor, RetainedAgentSession)> {
+    fn read(&self, pid: u32, created: u64) -> Vec<(RunAnchor, String)> {
         read_in(
             std::slice::from_ref(&self.0),
             &[RunAnchor { pid, created }],
@@ -117,10 +116,7 @@ fn an_entry_names_its_session_only_for_the_exact_process_it_was_read_for() {
             &[anchor],
             Start::Sampled
         ),
-        [(
-            anchor,
-            RetainedAgentSession::new(AgentResumeProvider::ClaudeCode, SESSION).unwrap(),
-        )]
+        [(anchor, SESSION.to_owned())]
     );
     // The entry an earlier process left behind names nothing for a later one that reuses its pid,
     // nor for one created earlier.

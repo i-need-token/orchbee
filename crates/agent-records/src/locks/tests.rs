@@ -2,7 +2,6 @@
 //! that process's exact creation time, and a lock's holder is asked for again only once the last
 //! answer can have changed.
 use super::{BTreeMap, Holders, Process, RunAnchor, held};
-use orchbee_server::AgentResumeProvider;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -27,8 +26,7 @@ impl Locks {
     }
 
     fn held_by(&self, process: RunAnchor) -> Option<Vec<String>> {
-        let provider = AgentResumeProvider::Antigravity;
-        held(&self.0, provider, &[process], |_| true)
+        held(&self.0, &[process], |_| true)
     }
 }
 

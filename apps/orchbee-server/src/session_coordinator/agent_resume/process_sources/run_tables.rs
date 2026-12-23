@@ -54,14 +54,17 @@ pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<RetainedAgentSession
     use AgentResumeProvider as P;
     let processes = probe.processes.as_slice();
     match probe.provider {
-        P::ClaudeCode => super::claude::read(processes),
+        P::ClaudeCode => session(probe.provider, &super::claude::read(processes)?),
         P::Grok => grok(home, processes),
         P::QwenCode => qwen(home, processes),
         P::GitHubCopilot => copilot(home, processes),
         P::Cline => cline(home, processes),
         P::Kimi => kimi(home, processes),
         P::Antigravity => antigravity(home, processes),
-        P::Codex => super::codex::held_session(home, processes),
+        P::Codex => session(
+            probe.provider,
+            &super::codex::held_session(home, processes)?,
+        ),
         #[cfg(unix)]
         P::Omp => omp(home, processes),
         _ => None,
@@ -220,20 +223,9 @@ fn kimi_marks(name: &str, path: &Path, processes: &[RunAnchor]) -> bool {
 /// as long as it runs it, and the lock is empty; so the run's conversation is the one whose lock its
 /// processes hold.
 fn antigravity(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
-    let presence = home
-        .join(".gemini")
-        .join("antigravity-cli")
-        .join("presence");
-    sole(
-        super::locks::held(
-            &presence,
-            AgentResumeProvider::Antigravity,
-            processes,
-            |_| true,
-        )?
-        .iter()
-        .filter_map(|id| session(AgentResumeProvider::Antigravity, id)),
-    )
+    let root = home.join(".gemini").join("antigravity-cli");
+    let id = orchbee_agent_records::antigravity::open_conversation(&root, processes).ok()?;
+    session(AgentResumeProvider::Antigravity, &id)
 }
 
 /// Oh My Pi holds the transcript of the session it writes open from the session's first write until

@@ -33,16 +33,17 @@
 //!   subagents it starts itself in the same way.
 
 use super::super::RunProbe;
-use super::{claude, codex, listed, locks, unix_milliseconds};
+use super::{claude, codex, listed, unix_milliseconds};
+use orchbee_agent_records::{
+    Unnamed,
+    antigravity::{open_conversation, transcripts as antigravity_transcripts},
+};
 use orchbee_server::AgentResumeProvider;
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationProvider as Provider,
     MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
-use std::{
-    collections::HashSet,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashSet, path::Path};
 
 #[cfg(test)]
 mod tests;
@@ -80,10 +81,12 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
     };
     let conversation = match probe.provider {
         AgentResumeProvider::ClaudeCode => claude_code(probe),
-        AgentResumeProvider::Codex => match codex::current(&home, probe, &mut memory.codex) {
-            Ok((id, record)) => located(Provider::Codex, &id, &record, None),
-            Err(reason) => absent(reason),
-        },
+        AgentResumeProvider::Codex => {
+            match codex::current(&home, &probe.run(), &mut memory.codex) {
+                Ok((id, record)) => located(Provider::Codex, &id, &record, None),
+                Err(reason) => absent(absence(reason)),
+            }
+        }
         AgentResumeProvider::Antigravity => antigravity(&home, probe),
         _ => absent(Absence::UnsupportedAgent),
     };
@@ -124,6 +127,15 @@ pub(crate) const fn locates(provider: AgentResumeProvider) -> bool {
 
 const fn absent(reason: Absence) -> AgentConversation {
     AgentConversation::Absent { reason }
+}
+
+/// The Panel Agent protocol's reason for a run whose conversation is not named.
+const fn absence(reason: Unnamed) -> Absence {
+    match reason {
+        Unnamed::NotFound => Absence::NotFound,
+        Unnamed::NotStarted => Absence::NotStarted,
+        Unnamed::SharedDirectory => Absence::SharedDirectory,
+    }
 }
 
 /// A located record, when its identity and paths are what the Panel Agent protocol carries;
@@ -184,7 +196,7 @@ fn claude_code(probe: &RunProbe) -> AgentConversation {
             transcript,
         } => located(
             Provider::ClaudeCode,
-            session.session_id(),
+            &session,
             &transcript,
             Some(&transcript.with_extension("")),
         ),
@@ -260,26 +272,5 @@ pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<String>, Absen
 
 /// The conversation whose presence lock the run's processes hold open.
 fn antigravity_conversation(root: &Path, probe: &RunProbe) -> Result<String, Absence> {
-    let mut held = locks::held(
-        &root.join("presence"),
-        AgentResumeProvider::Antigravity,
-        &probe.processes,
-        |_| true,
-    )
-    .ok_or(Absence::NotFound)?;
-    held.sort_unstable();
-    held.dedup();
-    match held.as_slice() {
-        [] => Err(Absence::NotStarted),
-        [id] => Ok(id.clone()),
-        _ => Err(Absence::NotFound),
-    }
-}
-
-/// An Antigravity conversation's transcripts, the full one first.
-fn antigravity_transcripts(folder: &Path) -> impl Iterator<Item = PathBuf> {
-    let logs = folder.join(".system_generated").join("logs");
-    ["transcript_full.jsonl", "transcript.jsonl"]
-        .into_iter()
-        .map(move |name| logs.join(name))
+    open_conversation(root, &probe.processes).map_err(absence)
 }

@@ -15,8 +15,7 @@
 //! conversation view follows ([`held`]): Claude Code rewrites it when the process moves to another
 //! conversation, as `/clear` and `/resume` do.
 
-use super::super::RunAnchor;
-use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use crate::{RunAnchor, files::listed, is_conversation_id, times::unix_milliseconds};
 use serde::Deserialize;
 use std::{
     fs::File,
@@ -56,7 +55,8 @@ const START: Start = if cfg!(windows) {
 
 /// The session the first of `processes` with an entry names, if any. Call it with no lock held:
 /// it lists the home folder and reads one small file per process and directory.
-pub(super) fn read(processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
+#[must_use]
+pub fn read(processes: &[RunAnchor]) -> Option<String> {
     read_in(&roots(), processes, START)
         .into_iter()
         .next()
@@ -65,14 +65,14 @@ pub(super) fn read(processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
 
 /// What Claude Code's own files say of the conversation a run holds now.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) enum Held {
+pub enum Held {
     /// No process of the run has an entry.
     Unknown,
     /// The entry names a conversation without a transcript yet, as before its first message.
     Unwritten,
     /// The entry names a conversation whose transcript is `transcript`.
     Written {
-        session: RetainedAgentSession,
+        session: String,
         transcript: PathBuf,
     },
 }
@@ -80,7 +80,8 @@ pub(super) enum Held {
 /// The conversation the first of `processes` with an entry holds. Call it with no lock held: it
 /// lists the home folder, reads one small file per process and directory and looks for one
 /// transcript.
-pub(super) fn held(processes: &[RunAnchor]) -> Held {
+#[must_use]
+pub fn held(processes: &[RunAnchor]) -> Held {
     held_in(&roots(), processes, START)
 }
 
@@ -120,7 +121,7 @@ fn roots() -> Vec<PathBuf> {
     }
     if let Some(home) = std::env::home_dir() {
         add(home.join(".claude"));
-        let mut others: Vec<PathBuf> = super::listed(&home)
+        let mut others: Vec<PathBuf> = listed(&home)
             .into_iter()
             .filter(|(name, path, _)| name.starts_with(".claude-") && path.is_dir())
             .map(|(_, path, _)| path)
@@ -131,11 +132,7 @@ fn roots() -> Vec<PathBuf> {
     roots
 }
 
-fn read_in(
-    roots: &[PathBuf],
-    anchors: &[RunAnchor],
-    start: Start,
-) -> Vec<(RunAnchor, RetainedAgentSession)> {
+fn read_in(roots: &[PathBuf], anchors: &[RunAnchor], start: Start) -> Vec<(RunAnchor, String)> {
     anchors
         .iter()
         .filter_map(|&anchor| {
@@ -148,7 +145,7 @@ fn read_in(
 }
 
 /// The transcript of `session`, a conversation in `directory`, when `projects` holds it.
-fn transcript(projects: &Path, directory: &str, session: &RetainedAgentSession) -> Option<PathBuf> {
+fn transcript(projects: &Path, directory: &str, session: &str) -> Option<PathBuf> {
     let name: String = directory
         .encode_utf16()
         .map(|unit| match u8::try_from(unit) {
@@ -156,13 +153,13 @@ fn transcript(projects: &Path, directory: &str, session: &RetainedAgentSession) 
             _ => '-',
         })
         .collect();
-    let file = format!("{}.jsonl", session.session_id());
+    let file = format!("{session}.jsonl");
     if name.len() <= MAXIMUM_FOLDER_NAME {
         let path = projects.join(name).join(file);
         return path.is_file().then_some(path);
     }
     let cut = &name[..MAXIMUM_FOLDER_NAME];
-    super::listed(projects)
+    listed(projects)
         .into_iter()
         .find_map(|(folder, path, metadata)| {
             let path = path.join(&file);
@@ -175,11 +172,7 @@ fn transcript(projects: &Path, directory: &str, session: &RetainedAgentSession) 
         })
 }
 
-fn entry(
-    directory: &Path,
-    anchor: RunAnchor,
-    start: Start,
-) -> Option<(RetainedAgentSession, String)> {
+fn entry(directory: &Path, anchor: RunAnchor, start: Start) -> Option<(String, String)> {
     let file = File::open(directory.join(format!("{}.json", anchor.pid))).ok()?;
     let metadata = file.metadata().ok()?;
     if !metadata.is_file() || metadata.len() > MAXIMUM_ENTRY_BYTES {
@@ -210,7 +203,7 @@ struct Entry {
 /// The session `bytes` names, with its directory, when they are one JSON object, as Claude Code
 /// writes it, whose `pid` is `anchor`'s process id, whose start shows as `start` reads it that this
 /// process wrote it, and whose `sessionId` is a valid Claude Code id.
-fn parse(bytes: &[u8], anchor: RunAnchor, start: Start) -> Option<(RetainedAgentSession, String)> {
+fn parse(bytes: &[u8], anchor: RunAnchor, start: Start) -> Option<(String, String)> {
     // Serde would also read these fields from a JSON array.
     if bytes.first() != Some(&b'{') {
         return None;
@@ -228,12 +221,11 @@ fn parse(bytes: &[u8], anchor: RunAnchor, start: Start) -> Option<(RetainedAgent
             .started_at
             .as_ref()
             .and_then(serde_json::Value::as_u64)
-            .zip(super::unix_milliseconds(anchor.created))
+            .zip(unix_milliseconds(anchor.created))
             .is_some_and(|(written, created)| written >= created),
     };
     if entry.pid != u64::from(anchor.pid) || !written_by_it {
         return None;
     }
-    RetainedAgentSession::new(AgentResumeProvider::ClaudeCode, &entry.session_id)
-        .map(|session| (session, entry.cwd))
+    is_conversation_id(&entry.session_id).then_some((entry.session_id, entry.cwd))
 }

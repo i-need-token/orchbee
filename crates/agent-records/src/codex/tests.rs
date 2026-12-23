@@ -2,9 +2,8 @@
 //! subagent's record goes only with the conversation its own line names.
 #[cfg(windows)]
 use super::held_session;
-use super::{Headers, RunAnchor, RunProbe, current, stored_sessions, subagent};
-use orchbee_server::AgentResumeProvider;
-use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
+use super::{Headers, current, stored_sessions, subagent};
+use crate::{Run, RunAnchor, Unnamed};
 use std::{
     fs::{self, File},
     path::PathBuf,
@@ -82,15 +81,14 @@ impl Home {
     }
 
     /// The run, in `/work`, with `processes` as its own.
-    fn run(&self, processes: &[RunAnchor]) -> RunProbe {
-        RunProbe {
-            provider: AgentResumeProvider::Codex,
+    fn run<'a>(&self, processes: &'a [RunAnchor]) -> Run<'a> {
+        Run {
             anchor: RunAnchor {
                 pid: 1,
                 created: (self.started + 11_644_473_600_000) * 10_000,
             },
-            processes: processes.to_vec(),
-            directory: Some("/work".into()),
+            processes,
+            directory: Some("/work"),
             named: None,
             shared_directory: false,
         }
@@ -118,15 +116,11 @@ fn a_run_writes_the_thread_it_opened_last_also_one_of_an_older_day() {
     let mine = line(MINE, "user", MINE);
     let record = home.record("2026-11-30", MINE, &mine, -DAY);
     let mut headers = Headers::default();
-    let mut shown = |run: &RunProbe| current(&home.path, run, &mut headers).map(|(_, path)| path);
-    let resumable = || -> Vec<String> {
-        let sessions = stored_sessions(&home.path, "/work", home.started);
-        let ids = sessions.iter().map(|session| session.session_id());
-        ids.map(str::to_owned).collect()
-    };
+    let mut shown = |run: &Run<'_>| current(&home.path, run, &mut headers).map(|(_, path)| path);
+    let resumable = || stored_sessions(&home.path, "/work", home.started);
 
     let run = home.run(&[]);
-    assert_eq!(shown(&run), Err(Absence::NotStarted));
+    assert_eq!(shown(&run), Err(Unnamed::NotStarted));
     assert!(resumable().is_empty());
     // Resumed in the run, which shows it before anything new is written.
     let lock = home.open(MINE, 10);
@@ -136,7 +130,7 @@ fn a_run_writes_the_thread_it_opened_last_also_one_of_an_older_day() {
     // A new thread in its place has no record before its first message.
     let next_lock = home.open(NEXT, 30);
     home.close(MINE, lock);
-    assert_eq!(shown(&run), Err(Absence::NotStarted));
+    assert_eq!(shown(&run), Err(Unnamed::NotStarted));
     let next = home.record("2026-12-17", NEXT, &line(NEXT, "user", NEXT), 40);
     assert_eq!(shown(&run), Ok(next));
     assert_eq!(resumable(), [NEXT]);
@@ -153,31 +147,31 @@ fn a_thread_is_the_runs_by_its_command_line_or_its_own_lock_where_the_directory_
     let home = Home::new();
     let record = home.record("2026-11-30", MINE, &line(MINE, "user", MINE), -DAY);
     let mut headers = Headers::default();
-    let mut shown = |run: &RunProbe| current(&home.path, run, &mut headers).map(|(_, path)| path);
+    let mut shown = |run: &Run<'_>| current(&home.path, run, &mut headers).map(|(_, path)| path);
 
     // An older Codex makes no locks; the command line names the thread all the same.
     let mut run = home.run(&[]);
-    run.named = Some(MINE.into());
-    run.directory = Some("/elsewhere".into());
+    run.named = Some(MINE);
+    run.directory = Some("/elsewhere");
     assert_eq!(shown(&run), Ok(record.clone()));
     // Where another run has the same directory, only a thread some run shows counts.
     run.shared_directory = true;
-    assert_eq!(shown(&run), Err(Absence::SharedDirectory));
+    assert_eq!(shown(&run), Err(Unnamed::SharedDirectory));
     let _lock = home.open(MINE, 10);
     assert_eq!(shown(&run), Ok(record.clone()));
     // Without a name only the run that holds the lock itself is told from the other.
     run.named = None;
-    assert_eq!(shown(&run), Err(Absence::SharedDirectory));
+    assert_eq!(shown(&run), Err(Unnamed::SharedDirectory));
     // A run's processes come from a Terminal Host sample, whose start time only Windows reads
     // from a live process as is; macOS and Linux derive it, so there this process cannot stand
     // in for a sampled one.
     #[cfg(windows)]
     {
         let (pid, created) = orchbee_local_runtime::live_process(std::process::id()).unwrap();
-        run.processes = vec![RunAnchor { pid, created }];
+        let own = [RunAnchor { pid, created }];
+        run.processes = &own;
         assert_eq!(shown(&run), Ok(record));
-        let resumed = held_session(&home.path, &run.processes);
-        assert_eq!(resumed.unwrap().session_id(), MINE);
+        assert_eq!(held_session(&home.path, &own).as_deref(), Some(MINE));
     }
 }
 

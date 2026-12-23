@@ -1,17 +1,11 @@
 //! The exact processes of one published run as a committed sample's rows give them: the run, the
 //! processes descending from it, and its directory. It reads no file and decides no capture.
 
+use orchbee_agent_records::RunAnchor;
 use orchbee_terminal_protocol::{TerminalProcess, TerminalProcessInfo};
 
 /// At most this many processes of one run are kept for a process source to look up.
 const MAXIMUM_RUN_PROCESSES: usize = 32;
-
-/// One process: its pid and its creation time in sample row units, which defeats pid reuse.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct RunAnchor {
-    pub(crate) pid: u32,
-    pub(crate) created: u64,
-}
 
 /// One published run's processes and directory as a committed sample's rows gave them.
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -83,6 +83,19 @@ pub(crate) struct RunProbe {
     pub(crate) shared_directory: bool,
 }
 
+impl RunProbe {
+    /// The run as the readers of its Agent's own files take it.
+    pub(crate) fn run(&self) -> orchbee_agent_records::Run<'_> {
+        orchbee_agent_records::Run {
+            anchor: self.anchor,
+            processes: &self.processes,
+            directory: self.directory.as_deref(),
+            named: self.named.as_deref(),
+            shared_directory: self.shared_directory,
+        }
+    }
+}
+
 /// One Presentation's reference without a carried one, if any. An open command keeps the
 /// candidates its run token names, else the tokenless ones; a completed command keeps only
 /// tokenless ones; an unmarked shell keeps all. An Agent process identity keeps its own provider,
@@ -396,7 +409,7 @@ impl super::SessionCoordinator {
                     other.anchor != probe.anchor
                         && other.provider == probe.provider
                         && matches!((&other.directory, &probe.directory),
-                            (Some(left), Some(right)) if process_sources::same_directory(left, right))
+                            (Some(left), Some(right)) if orchbee_agent_records::same_directory(left, right))
                 })
             })
             .collect();

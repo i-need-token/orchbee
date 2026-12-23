@@ -12,6 +12,7 @@ members = [
 	"crates/agent-integration",
 	"crates/agent-integration-writer",
 	"crates/agent-observation-protocol",
+	"crates/agent-records",
 	"crates/capability-node-protocol",
 	"crates/client-exchange",
 	"crates/client-server-protocol",

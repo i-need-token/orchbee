@@ -11,6 +11,7 @@ getrandom.workspace = true
 orchbee-local-ipc = { path = "../../crates/local-ipc" }
 orchbee-agent-integration = { path = "../../crates/agent-integration" }
 orchbee-agent-observation-protocol = { path = "../../crates/agent-observation-protocol" }
+orchbee-agent-records = { path = "../../crates/agent-records" }
 orchbee-local-runtime = { path = "../../crates/local-runtime" }
 base64.workspace = true
 hmac = { version = "0.13.0", default-features = false }

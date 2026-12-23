@@ -5,9 +5,11 @@
 //! file, one file at a time, so there only the locks another handle holds locked now are asked
 //! about, each once for as long as the answer stands.
 
-use super::super::RunAnchor;
-use super::{listed, modified, session};
-use orchbee_server::AgentResumeProvider;
+use crate::{
+    RunAnchor,
+    files::{listed, modified},
+    is_conversation_id,
+};
 use std::{
     cmp::Reverse,
     collections::HashMap,
@@ -33,24 +35,24 @@ const MAXIMUM_HELD: usize = 32;
 #[cfg(windows)]
 const ASKING_BUDGET: Duration = Duration::from_secs(2);
 
-/// The conversations of `provider` whose lock in `folder` a process holds now, each with when the
+/// The conversations whose lock in `folder` a process holds now, each with when the
 /// lock was made in Unix milliseconds: no Agent writes one. macOS and Linux cannot tell a held lock
 /// from one a crash left behind without taking it, which the Agent could meet, so there every lock
 /// counts.
-pub(super) fn open(folder: &Path, provider: AgentResumeProvider) -> HashMap<String, u64> {
-    locks(folder, provider)
+pub(crate) fn open(folder: &Path) -> HashMap<String, u64> {
+    locks(folder)
         .into_iter()
         .map(|(made, id, _)| (id, made))
         .collect()
 }
 
 /// The locks [`open`] counts, each with when it was made and its file.
-fn locks(folder: &Path, provider: AgentResumeProvider) -> Vec<(u64, String, PathBuf)> {
+fn locks(folder: &Path) -> Vec<(u64, String, PathBuf)> {
     let mut locks: Vec<_> = listed(folder)
         .into_iter()
         .filter_map(|(name, file, metadata)| {
             let id = name.strip_suffix(".lock")?;
-            let lock = metadata.is_file() && session(provider, id).is_some();
+            let lock = metadata.is_file() && is_conversation_id(id);
             lock.then_some((modified(&metadata)?, id.to_owned(), file))
         })
         .collect();
@@ -61,12 +63,11 @@ fn locks(folder: &Path, provider: AgentResumeProvider) -> Vec<(u64, String, Path
     locks
 }
 
-/// The conversations of `provider` that `wanted` admits whose lock in `folder` one of `processes`
+/// The conversations `wanted` admits whose lock in `folder` one of `processes`
 /// holds open: none when no process's open files could be read.
 #[cfg(unix)]
-pub(super) fn held(
+pub(crate) fn held(
     folder: &Path,
-    provider: AgentResumeProvider,
     processes: &[RunAnchor],
     wanted: impl Fn(&str) -> bool,
 ) -> Option<Vec<String>> {
@@ -81,23 +82,22 @@ pub(super) fn held(
         read = true;
         held.extend(names.iter().filter_map(|name| {
             let id = name.to_str()?.strip_suffix(".lock")?;
-            (session(provider, id).is_some() && wanted(id)).then(|| id.to_owned())
+            (is_conversation_id(id) && wanted(id)).then(|| id.to_owned())
         }));
     }
     read.then_some(held)
 }
 
-/// The conversations of `provider` that `wanted` admits whose lock in `folder` one of `processes`
+/// The conversations `wanted` admits whose lock in `folder` one of `processes`
 /// holds open: none when Windows cannot name the holders within [`ASKING_BUDGET`], or while more
 /// than [`MAXIMUM_HELD`] such locks are held.
 #[cfg(windows)]
-pub(super) fn held(
+pub(crate) fn held(
     folder: &Path,
-    provider: AgentResumeProvider,
     processes: &[RunAnchor],
     wanted: impl Fn(&str) -> bool,
 ) -> Option<Vec<String>> {
-    let (ids, files): (Vec<_>, Vec<_>) = locks(folder, provider)
+    let (ids, files): (Vec<_>, Vec<_>) = locks(folder)
         .into_iter()
         .filter(|(_, id, _)| wanted(id))
         .map(|(_, id, file)| (id, file))
