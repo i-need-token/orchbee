@@ -1,4 +1,5 @@
 const std = @import("std");
+const builtin = @import("builtin");
 
 const ghostty_vt = @import("ghostty-vt");
 const engine_boundary = @import("terminal-host-engine");
@@ -45,6 +46,26 @@ test "Host disables Glyph Protocol until its graphics are projected" {
 
     try std.testing.expectEqual(@as(usize, 0), capture.length);
     try std.testing.expect(!terminal.glyph_glossary.contains(0xE0A0));
+}
+
+test "Host tells a program on Windows that its console reports Win32 keys" {
+    var terminal: ghostty_vt.Terminal = try .init(std.testing.io, std.testing.allocator, .{
+        .cols = 80,
+        .rows = 24,
+    });
+    defer terminal.deinit(std.testing.allocator);
+
+    var capture = ReplyCapture.init(&terminal);
+    defer capture.stream.deinit();
+    capture.stream.handler.terminal_handler.effects.write_pty = ReplyCapture.writePty;
+
+    capture.stream.nextSlice("\x1b[?2004$p\x1b[?9001$p");
+
+    const state = if (builtin.os.tag == .windows) "2" else "0";
+    try std.testing.expectEqualStrings(
+        "\x1b[?2004;2$y\x1b[?9001;" ++ state ++ "$y",
+        capture.bytes[0..capture.length],
+    );
 }
 
 test "Host XTGETTCAP returns ordered xterm-256color responses across chunks" {

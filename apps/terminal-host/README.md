@@ -106,6 +106,8 @@ The accepted contract requires these externally visible properties:
   or late read drops the image while the text goes on. On Windows a medium path must be absolute
   on a local drive; UNC, device, and reserved-name paths are refused untouched.
 - Terminal control queries, including DECRQSS, read that same canonical Ghostty state and enqueue their replies through the Host-owned bounded terminal-reply path; attachments never emulate a second VT reply surface.
+  The one mode the Host answers for itself is Win32 key reports (DEC 9001) on Windows: ConPTY carries
+  the mode out but hands the question on, and a program told no takes a paste in as single keys.
 - Attachment resize and terminal-driven 80/132-column requests share one native geometry commit
   owner. The Host correlates OS PTY size, Ghostty dimensions, cell pixels, revision, generation, Core
   observation, and the projected snapshot before clients observe the change.

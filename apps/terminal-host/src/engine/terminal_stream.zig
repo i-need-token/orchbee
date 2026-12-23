@@ -109,6 +109,12 @@ pub const BoundedAllocator = struct {
     }
 };
 
+/// Win32 key reports. On Windows ConPTY carries this mode out for the program, but hands the
+/// program's question whether it exists on to the Host, and Ghostty does not know it. Codex, told
+/// no, takes a paste in as single keys, 2 ms and more for each character.
+const win32_input_mode = 9001;
+const win32_input_mode_report = "\x1b[?9001;2$y";
+
 /// Host-owned adapter around Ghostty's terminal-state stream.
 ///
 /// The pinned `ghostty_vt.TerminalStream` owns DCS query semantics. This
@@ -242,6 +248,14 @@ pub const Handler = struct {
             },
             .apc_end => if (self.terminal_handler.apc_handler.state == .kitty) {
                 self.endKittyGraphics();
+                return;
+            },
+            .request_mode_unknown => if (builtin.os.tag == .windows and !value.ansi and
+                value.mode == win32_input_mode)
+            {
+                if (self.terminal_handler.effects.write_pty) |write| {
+                    write(&self.terminal_handler, win32_input_mode_report);
+                }
                 return;
             },
             else => {},
