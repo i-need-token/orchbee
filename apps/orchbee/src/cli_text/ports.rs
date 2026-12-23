@@ -3,7 +3,9 @@
 
 use super::{CliText, HelpDetails, escape::unquoted};
 use crate::{
-    cli_outcome::Failure, invocation::CommandPath, localization::Locale,
+    cli_outcome::Failure,
+    invocation::{CommandPath, handles::is_plain_name},
+    localization::Locale,
     terminal_title::display_name,
 };
 use orchbee_workbench_protocol::{
@@ -643,12 +645,24 @@ impl CliText {
             (Locale::ZhCn, "port-free") => {
                 format!("{}上没有程序占用 {port} 端口。", self.start(machine))
             }
-            (Locale::EnUs, "no-service") => format!(
-                "No service in the Session's terminals was found on port {port}. orchbee port get {port} shows who holds it."
-            ),
-            (Locale::ZhCn, "no-service") => format!(
-                "没有找到会话终端里使用 {port} 端口的服务。orchbee port get {port} 可查看它被谁占用。"
-            ),
+            (Locale::EnUs, "no-service") => {
+                let on = if here { String::new() } else { format!(" {on}") };
+                let holder = port_get(port, machine, text("machine"));
+                format!(
+                    "No service in the Session's terminals was found on port {port}{on}. {holder} shows who holds it."
+                )
+            }
+            (Locale::ZhCn, "no-service") => {
+                let on = if here {
+                    String::new()
+                } else {
+                    format!("{}上", self.start(machine))
+                };
+                let holder = port_get(port, machine, text("machine"));
+                format!(
+                    "{on}没有找到会话终端里使用 {port} 端口的服务。{holder} 可查看它被谁占用。"
+                )
+            }
             (Locale::EnUs, "other-workspace") if total > 1 => format!(
                 "The services on port {port} run in other Workspaces. To stop one of them, run:"
             ),
@@ -792,6 +806,17 @@ impl CliText {
             .join(" · ");
         format!("  {place}\n    {command}\n")
     }
+}
+
+/// The command that shows who holds `port` of `machine`, whose placement is `id`.
+fn port_get(port: u64, machine: MachineName<'_>, id: Option<&str>) -> String {
+    let named = match machine {
+        MachineName::Here => None,
+        MachineName::Other(label) if is_plain_name(label) => Some(label),
+        MachineName::Session | MachineName::Other(_) => id,
+    };
+    let option = named.map_or_else(String::new, |name| format!(" --machine {name}"));
+    format!("orchbee port get {port}{option}")
 }
 
 /// What stands between Chinese words and `text` after them: a space before a Latin letter or digit.

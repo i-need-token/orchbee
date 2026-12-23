@@ -260,10 +260,15 @@ fn refusal(kind: FailureKind, reason: &str) -> Failure {
 /// A refusal that names the machine it is about.
 fn of_machine(kind: FailureKind, reason: &str, machine: &places::Machine) -> Failure {
     let mut failure = refusal(kind, reason);
-    detail(&mut failure, "machine", json!(machine.placement));
-    detail(&mut failure, "machineLabel", json!(machine.label));
-    detail(&mut failure, "onThisComputer", json!(machine.here));
+    on_machine(&mut failure, machine);
     failure
+}
+
+/// Says that `failure` is about `machine` alone.
+fn on_machine(failure: &mut Failure, machine: &places::Machine) {
+    detail(failure, "machine", json!(machine.placement));
+    detail(failure, "machineLabel", json!(machine.label));
+    detail(failure, "onThisComputer", json!(machine.here));
 }
 
 fn detail(failure: &mut Failure, name: &str, value: Value) {

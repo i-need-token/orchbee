@@ -7,7 +7,7 @@ use super::{
     listing::{
         Ended, Forward, Ports, Process, Processes, Scope, Service, Stopped, Viewer, forward,
     },
-    machine_named, of_machine,
+    machine_named, of_machine, on_machine,
     places::Machine,
     refusal, run,
     session::Session,
@@ -106,7 +106,13 @@ fn service(
     }
     choose(on_port, &listed.viewer, workspace.is_some()).map_err(|unclear| {
         let selector = |machine: &Machine| session.places.selector(machine);
-        unclear.failure(command.port, machine.is_some(), selector)
+        let mut failure = unclear.failure(command.port, machine.is_some(), selector);
+        if machine.is_some()
+            && let Some(asked) = listed.machines.first()
+        {
+            on_machine(&mut failure, &asked.machine);
+        }
+        failure
     })
 }
 
