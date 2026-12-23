@@ -183,14 +183,14 @@ fn a_folder_that_lost_its_git_file_is_finished_and_its_new_files_are_asked_about
     };
     assert!(matches!(inspect(), Completion::Checkout(checkout)
         if !checkout.dirty() && checkout.branch() == work.checkout.branch()));
-    fs::write(work.folder.join("tools/run"), b"changed\n").unwrap();
+    // Git may have written it with the line ends of Windows.
+    let run = work.folder.join("tools/run");
+    let checked_out = fs::read(&run).unwrap();
+    fs::write(&run, b"changed\n").unwrap();
     assert!(matches!(inspect(), Completion::Checkout(checkout) if checkout.dirty()));
     assert_refused(&work.remove(false), &Error::Dirty, NOTHING_CHANGED);
-    assert_eq!(
-        fs::read(work.folder.join("tools/run")).unwrap(),
-        b"changed\n"
-    );
-    fs::write(work.folder.join("tools/run"), b"run\n").unwrap();
+    assert_eq!(fs::read(&run).unwrap(), b"changed\n");
+    fs::write(&run, checked_out).unwrap();
     work.assert_removed(&work.remove(false));
 }
 
