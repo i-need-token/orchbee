@@ -2378,6 +2378,40 @@ fn a_page_opened_for_a_request_that_is_gone_is_left() {
     assert_eq!(agy.state, main);
 }
 
+/// Beside a sub-agent's request a status line of the person's leaves open whether a turn runs: the
+/// Esc of a stop tells, and none follows the one that armed a rewind.
+#[test]
+fn a_stop_beside_a_request_begins_no_rewind() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let mut stopped = recording("subagent-stopped-160-full");
+    let foot = (stopped.rows.iter())
+        .rposition(|row| !row.is_empty())
+        .expect("footer");
+    stopped.rows[foot] = "my own line".into();
+    let mut asked = stopped.clone();
+    let told = (asked.rows.iter())
+        .rposition(|row| row.starts_with("  ⎿  Interrupted"))
+        .expect("what agy says of a stopped turn");
+    asked.rows[..=told].rotate_right(1);
+    asked.rows[0].clear();
+    let mut armed = asked.clone();
+    armed.rows[..foot].rotate_left(1);
+    armed.rows[foot - 1] = "  press esc again to browse or rewind".into();
+    armed.cursor = armed.cursor.map(|(column, row)| (column, row - 1));
+    for (name, after) in [("a turn", stopped), ("no turn", armed)] {
+        let mut world = World::new(("asked".into(), asked.clone()));
+        let after = world.screen("after the key", after);
+        world.key(0, key(SendRegionKey::Escape), after);
+        for seed in 0..SEEDS {
+            let mut agy = Agy::new(&world, seed, 0, None);
+            let outcome = carried(&recognizers, &Intent::Stop, &mut agy);
+            let expected = (Outcome::Confirmed, after, 1);
+            let got = (outcome, agy.state, agy.typed.len());
+            assert_eq!(got, expected, "{name}, seed {seed}");
+        }
+    }
+}
+
 #[test]
 fn an_intent_the_screen_does_not_match_takes_no_key() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");

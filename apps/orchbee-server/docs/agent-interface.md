@@ -337,7 +337,10 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - Esc while a turn works interrupts it and prints `⎿  Interrupted · …`, with a draft in the box too,
   which stays. With a menu open over the box it closes only the menu, and with a side question only
   that. Esc on an idle, empty prompt box starts a rewind instead, so a `stop` presses it only while
-  the footer names it for cancelling, and is confirmed without a key where no turn runs.
+  the footer names it for cancelling, and is confirmed without a key where no turn runs. Beside a
+  sub-agent's request agy draws no spinner, so under a status line of the person's nothing tells
+  whether a turn runs: there Esc goes in once a draft is out of the way, and agy's word that another
+  one starts a rewind says that none did.
 - Esc while messages wait cancels the turn and puts all of them into the box, joined by line breaks.
   A draft that stood there is lost to it, so a `stop` first takes the draft out, and then the
   messages, and hands both back. In a dialog or a question, one that reads only as a page too, Esc

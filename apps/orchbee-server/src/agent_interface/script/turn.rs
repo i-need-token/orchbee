@@ -10,7 +10,8 @@ use super::{LOST, Move, Ready, Seen, StepKey, Stop, close_side, digit, hint};
 /// How often a stop's keys go in at most: one for each question of a form agy asks, and those that
 /// cancel the turn.
 const STOPS: usize = 14;
-/// How often the key of another aim goes in at most.
+/// How often the key of another aim goes in at most, and the one that cancels a turn where nothing
+/// says that one runs.
 const TRIES: usize = 2;
 /// How many reads must show no turn before none runs.
 const IDLE: usize = 3;
@@ -44,6 +45,8 @@ pub(super) struct Turn {
     last: Option<Key>,
     going: Option<Key>,
     keys: usize,
+    /// How many of them were the aim's own.
+    aims: usize,
     /// Messages waited as the aim's own key went in, which agy puts back into the prompt box.
     returns: bool,
 }
@@ -56,6 +59,7 @@ impl Turn {
             last: None,
             going: None,
             keys: 0,
+            aims: 0,
             returns: false,
         }
     }
@@ -74,6 +78,7 @@ impl Turn {
     pub(super) fn typed(&mut self) {
         self.last = self.going.take();
         self.keys += usize::from(self.last.is_some());
+        self.aims += usize::from(self.last == Some(Key::Aim));
         self.way.typed();
     }
 
@@ -144,10 +149,15 @@ impl Turn {
     }
 
     fn stop(&mut self, main: &Main, seen: &Seen) -> Move {
+        // No turn ran: Esc armed a rewind, which another one would begin.
+        if self.last == Some(Key::Aim) && main.armed {
+            return Move::Done;
+        }
         if self.waits(seen) {
             return Move::Wait;
         }
-        if self.keys >= STOPS {
+        let untold = untold(main);
+        if self.keys >= STOPS || (untold && self.aims >= TRIES) {
             return Move::Lose(Stop::NoEffect);
         }
         // A menu or a side question takes Esc first.
@@ -162,8 +172,9 @@ impl Turn {
             return self.press(close, Key::Decline(Box::new(seen.surface.clone())));
         }
         let waiting = !main.queued.is_empty();
-        // With the turn agy puts the waiting messages into the box, in the place of a draft.
-        if let (true, Composer::Draft(draft)) = (waiting, &main.composer) {
+        // With the turn agy puts the waiting messages into the box, in the place of a draft. Where
+        // none runs, Esc would go on to clear one.
+        if let (true, Composer::Draft(draft)) = (waiting || untold, &main.composer) {
             return self.way.clear(main, draft, Whose::Person, seen);
         }
         let ready = match main.cancel_key.as_deref() {
@@ -242,6 +253,12 @@ impl Turn {
             },
         }
     }
+}
+
+/// Whether `main` leaves open that a turn runs: agy draws no spinner beside a sub-agent's request, and
+/// a status line of the person's may stand in the place of the footer that would say so.
+fn untold(main: &Main) -> bool {
+    main.subagent.is_some() && !main.footed && main.activity.is_none() && main.queued.is_empty()
 }
 
 /// The key that skips the question `asked`, once a side question above it, which would take the
