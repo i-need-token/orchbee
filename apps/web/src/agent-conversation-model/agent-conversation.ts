@@ -531,7 +531,7 @@ export interface ConversationLink {
 export interface BackgroundTask {
 	readonly id: string;
 	readonly kind: 'command' | 'monitor' | 'schedule' | 'subagent';
-	/** The command, the subagent's name, or what the schedule does. */
+	/** The command, of however many lines, the subagent's name, or what the schedule does. */
 	readonly title: string;
 	/** As the Agent last reported it; `unknown` where its reports no longer tell. */
 	readonly state: 'running' | 'unknown' | 'waiting';

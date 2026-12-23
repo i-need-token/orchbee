@@ -58,6 +58,7 @@ import { conversationShortcutKeys } from '../../../../../../agent-conversation-s
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
 import type { ConversationSwitches } from '../../../../types/conversation-switches';
 import { controlValueName } from '../../../../utils/control-names';
+import { firstLine } from '../../../../utils/conversation-format';
 import { BusyIcon } from '../../../busy-icon/BusyIcon';
 import type { ComposerHandle, ComposerHost, ComposerWait } from '../../types/dock-parts';
 import { BackgroundList } from '../background-list/BackgroundList';
@@ -1233,10 +1234,12 @@ export const Composer = memo(function Composer({
 		[queue, withdrawn],
 	);
 
-	const stopTaskFailed = useMemoizedFn(({ title }: BackgroundTask, why: string | null) => {
+	const stopTaskFailed = useMemoizedFn((task: BackgroundTask, why: string | null) => {
+		const title = firstLine(task.title);
 		note(failure(intl, intl.formatMessage(messages.backgroundStopFailed, { title }), why));
 	});
-	const showOutputFailed = useMemoizedFn(({ title }: BackgroundTask, why: string | null) => {
+	const showOutputFailed = useMemoizedFn((task: BackgroundTask, why: string | null) => {
+		const title = firstLine(task.title);
 		note(failure(intl, intl.formatMessage(messages.backgroundOutputFailed, { title }), why));
 	});
 

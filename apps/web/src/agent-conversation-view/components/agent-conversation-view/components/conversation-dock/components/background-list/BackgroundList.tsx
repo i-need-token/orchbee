@@ -20,7 +20,7 @@ import type {
 	ConversationActions,
 } from '../../../../../../agent-conversation-view-ports';
 import type { ConversationClock } from '../../../../../../ConversationClock';
-import { formatDuration } from '../../../../utils/conversation-format';
+import { firstLine, formatDuration } from '../../../../utils/conversation-format';
 import type { ComposerHost } from '../../types/dock-parts';
 import styles from './BackgroundList.module.css';
 
@@ -99,10 +99,11 @@ function TaskTitle({
 	readonly task: BackgroundTask;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
+	const name = firstLine(title);
 	if (stepId === null) {
 		return (
 			<span className={styles['title']} dir='auto'>
-				{title}
+				{name}
 			</span>
 		);
 	}
@@ -112,7 +113,7 @@ function TaskTitle({
 				render={<button className={styles['title']} dir='auto' type='button' />}
 				onClick={() => revealItem(stepId)}
 			>
-				{title}
+				{name}
 			</TooltipTrigger>
 			<TooltipContent>{intl.formatMessage(messages.backgroundStarted)}</TooltipContent>
 		</Tooltip>
@@ -210,7 +211,7 @@ export const BackgroundList = memo(function BackgroundList({
 											onClick={() =>
 												ports.openConversation(link, {
 													itemId: stepId,
-													name: task.title,
+													name: firstLine(task.title),
 													siblings: [],
 												})
 											}

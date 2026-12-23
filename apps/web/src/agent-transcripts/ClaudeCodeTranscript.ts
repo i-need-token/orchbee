@@ -1832,7 +1832,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 				kind: 'command',
 				startedAt: step.time,
 				stepId: step.id,
-				title: firstLine(command.commandLine),
+				title: command.commandLine,
 			});
 		}
 		const saved = data?.persistedOutputPath;
