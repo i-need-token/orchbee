@@ -1,0 +1,663 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://orchbee.dev/schemas/workbench/v1/workbench-processes.schema.json",
+	"title": "What runs in the terminals of a Session",
+	"$comment": "Sent only to a Server that lists workbench-processes.",
+	"$defs": {
+		"port": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 65535
+		},
+		"pid": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 4294967295
+		},
+		"milliseconds": {
+			"$comment": "Unix milliseconds by the clock of the computer the Server runs on, whatever machine it tells of.",
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 9007199254740991
+		},
+		"process": {
+			"$comment": "One process. Its identifier and creation time together name no other process, so an end never reaches a later one that was given the same identifier.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["pid", "created"],
+			"properties": {
+				"pid": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 4294967295
+				},
+				"created": {
+					"$comment": "The time the process was created, in the units of its machine.",
+					"type": "string",
+					"format": "orchbee-uint64"
+				}
+			}
+		},
+		"program": {
+			"$comment": "The name a person knows the program by; the independent bindings bound it to 128 UTF-8 bytes.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 128,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+		},
+		"command": {
+			"$comment": "What was started; the independent bindings bound it to 512 UTF-8 bytes.",
+			"type": "string",
+			"maxLength": 512,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+		},
+		"addresses": {
+			"type": "array",
+			"minItems": 1,
+			"maxItems": 8,
+			"items": {
+				"$comment": "An IPv4 or IPv6 address, which the independent bindings parse.",
+				"type": "string",
+				"pattern": "^[0-9A-Fa-f:.]{2,45}$"
+			}
+		},
+		"machine": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["machine", "state"],
+			"properties": {
+				"machine": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+				},
+				"state": {
+					"oneOf": [
+						{
+							"$comment": "Its first reading has not come yet, so nothing of it is listed.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "reading"
+								}
+							}
+						},
+						{
+							"$comment": "What is listed runs there now.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "current"
+								}
+							}
+						},
+						{
+							"$comment": "The machine cannot be reached; what is listed ran there when it last was.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "reason"],
+							"properties": {
+								"kind": {
+									"const": "unreachable"
+								},
+								"reason": {
+									"$comment": "Why, in the words of a machine's state in workbench.terminal-runtime.",
+									"enum": [
+										"reconnecting",
+										"disconnected",
+										"given-up",
+										"updating",
+										"needs-update",
+										"local-needs-update",
+										"held-by-session",
+										"hub-elevated"
+									]
+								}
+							}
+						},
+						{
+							"$comment": "The Orchbee on the machine is too old to say what runs there.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "unsupported"
+								}
+							}
+						}
+					]
+				},
+				"partial": {
+					"$comment": "Some of what runs there is left out: a terminal an older Orchbee still holds, or more than a report lists.",
+					"type": "boolean"
+				}
+			}
+		},
+		"service": {
+			"$comment": "A program in one of the Session's terminals that listens on a port.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": [
+				"machine",
+				"presentationId",
+				"starter",
+				"port",
+				"addresses",
+				"process",
+				"program",
+				"command",
+				"startedAt"
+			],
+			"properties": {
+				"machine": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+				},
+				"presentationId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+				},
+				"starter": {
+					"$comment": "Who started it in the terminal it runs in: a person, or the Agent there.",
+					"enum": ["terminal", "agent"]
+				},
+				"port": {
+					"$ref": "#/$defs/port"
+				},
+				"addresses": {
+					"$ref": "#/$defs/addresses"
+				},
+				"process": {
+					"$ref": "#/$defs/process"
+				},
+				"program": {
+					"$ref": "#/$defs/program"
+				},
+				"command": {
+					"$ref": "#/$defs/command"
+				},
+				"startedAt": {
+					"$ref": "#/$defs/milliseconds"
+				},
+				"endsTerminal": {
+					"$comment": "It is its terminal's first program, so stopping it ends the terminal.",
+					"type": "boolean"
+				}
+			}
+		},
+		"holder": {
+			"$comment": "A program that holds a port and is no service of the Session. No request ends it.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["machine", "kind", "port", "addresses", "pid", "program"],
+			"properties": {
+				"machine": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+				},
+				"kind": {
+					"$comment": "outside: a program outside the Session's terminals. agent: an Agent, or a tool it runs for itself. browser: a browser a program drives. debugger: the inspector a debugger attaches to. orchbee: Orchbee itself, a forwarded port included. private: a private port of a program that also serves another.",
+					"enum": ["outside", "agent", "browser", "debugger", "orchbee", "private"]
+				},
+				"port": {
+					"$ref": "#/$defs/port"
+				},
+				"addresses": {
+					"$ref": "#/$defs/addresses"
+				},
+				"pid": {
+					"$comment": "Null where the machine does not say whose it is.",
+					"oneOf": [
+						{
+							"$ref": "#/$defs/pid"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"program": {
+					"$comment": "Null where the machine does not name it.",
+					"oneOf": [
+						{
+							"$comment": "The independent bindings bound it to 128 UTF-8 bytes.",
+							"type": "string",
+							"maxLength": 128,
+							"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"presentationId": {
+					"$comment": "The Session's terminal it runs in, never named for one that is outside.",
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+				}
+			},
+			"if": {
+				"required": ["presentationId"],
+				"properties": {
+					"presentationId": {}
+				}
+			},
+			"then": {
+				"properties": {
+					"kind": {
+						"not": {
+							"const": "outside"
+						}
+					}
+				}
+			}
+		},
+		"forward": {
+			"$comment": "A machine's port that this computer serves as one of its own.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["machine", "port", "localPort"],
+			"properties": {
+				"machine": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId"
+				},
+				"port": {
+					"$ref": "#/$defs/port"
+				},
+				"localPort": {
+					"$comment": "The port of this computer, on 127.0.0.1.",
+					"$ref": "#/$defs/port"
+				}
+			}
+		},
+		"terminal": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["machine", "presentationId", "processes"],
+			"properties": {
+				"machine": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+				},
+				"presentationId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+				},
+				"processes": {
+					"$comment": "Oldest first. The independent bindings bound all terminals of a report together to 4096 processes.",
+					"type": "array",
+					"maxItems": 4096,
+					"items": {
+						"$ref": "#/$defs/listedProcess"
+					}
+				}
+			}
+		},
+		"listedProcess": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["process", "parent", "program", "command", "processor", "memory", "startedAt"],
+			"properties": {
+				"process": {
+					"$ref": "#/$defs/process"
+				},
+				"parent": {
+					"$comment": "The identifier of the process in this list that started it; null when that one ended or is not of the terminal.",
+					"oneOf": [
+						{
+							"$ref": "#/$defs/pid"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"program": {
+					"$ref": "#/$defs/program"
+				},
+				"command": {
+					"$ref": "#/$defs/command"
+				},
+				"processor": {
+					"$comment": "The processor time it used lately, in tenths of a percent of one core; null until two readings saw it.",
+					"oneOf": [
+						{
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"memory": {
+					"$comment": "The bytes of memory it alone holds.",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				},
+				"startedAt": {
+					"$ref": "#/$defs/milliseconds"
+				},
+				"ports": {
+					"$comment": "The ports it listens on, lowest first.",
+					"type": "array",
+					"maxItems": 32,
+					"items": {
+						"$ref": "#/$defs/port"
+					}
+				},
+				"agent": {
+					"$comment": "It is the Agent of the terminal.",
+					"type": "boolean"
+				},
+				"endsTerminal": {
+					"$comment": "It is the terminal's first program, with which the terminal ends.",
+					"type": "boolean"
+				}
+			}
+		},
+		"machines": {
+			"$comment": "This computer first, then each machine that runs a terminal of the Session.",
+			"type": "array",
+			"maxItems": 65,
+			"items": {
+				"$ref": "#/$defs/machine"
+			}
+		},
+		"report": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["view", "machines", "services", "forwards"],
+					"properties": {
+						"view": {
+							"const": "ports"
+						},
+						"machines": {
+							"$ref": "#/$defs/machines"
+						},
+						"services": {
+							"$comment": "By machine as machines names them, then by port.",
+							"type": "array",
+							"maxItems": 1024,
+							"items": {
+								"$ref": "#/$defs/service"
+							}
+						},
+						"forwards": {
+							"type": "array",
+							"maxItems": 64,
+							"items": {
+								"$ref": "#/$defs/forward"
+							}
+						},
+						"others": {
+							"$comment": "Present exactly when the request asked for others; by machine, then by port.",
+							"type": "array",
+							"maxItems": 4096,
+							"items": {
+								"$ref": "#/$defs/holder"
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["view", "machines", "terminals"],
+					"properties": {
+						"view": {
+							"const": "processes"
+						},
+						"machines": {
+							"$ref": "#/$defs/machines"
+						},
+						"terminals": {
+							"type": "array",
+							"maxItems": 1024,
+							"items": {
+								"$ref": "#/$defs/terminal"
+							}
+						}
+					}
+				}
+			]
+		}
+	},
+	"oneOf": [
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "action"],
+			"properties": {
+				"kind": {
+					"const": "workbench.processes"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"action": {
+					"oneOf": [
+						{
+							"$comment": "The current report of view, kept up to date while the stream stays open; others adds the holders of a port that are no service. Only a State stream asks it.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "view", "others"],
+							"properties": {
+								"kind": {
+									"const": "watch"
+								},
+								"view": {
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/processesView"
+								},
+								"others": {
+									"type": "boolean"
+								}
+							}
+						},
+						{
+							"$comment": "The report of view from readings taken after this request. Only a one-shot request asks it.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "view", "others"],
+							"properties": {
+								"kind": {
+									"const": "read"
+								},
+								"view": {
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/processesView"
+								},
+								"others": {
+									"type": "boolean"
+								}
+							}
+						},
+						{
+							"$comment": "Stop the service that process serves on port: that process, what was started only to run it, and everything under it. The terminal and its Agent carry on. A service that is its terminal's first program is refused as ends-terminal without endTerminal.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "machine", "port", "process"],
+							"properties": {
+								"kind": {
+									"const": "stop-service"
+								},
+								"machine": {
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+								},
+								"port": {
+									"$ref": "#/$defs/port"
+								},
+								"process": {
+									"$ref": "#/$defs/process"
+								},
+								"endTerminal": {
+									"$comment": "The terminal may end with it.",
+									"type": "boolean"
+								}
+							}
+						},
+						{
+							"$comment": "End that process alone. A terminal's first program is refused as ends-terminal without endTerminal.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "machine", "process"],
+							"properties": {
+								"kind": {
+									"const": "end-process"
+								},
+								"machine": {
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+								},
+								"process": {
+									"$ref": "#/$defs/process"
+								},
+								"endTerminal": {
+									"$comment": "The terminal may end with it.",
+									"type": "boolean"
+								}
+							}
+						},
+						{
+							"$comment": "Forward a port of machine to this computer: the same port here, or the next free one. Asking again answers with the forward that is there.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "machine", "port"],
+							"properties": {
+								"kind": {
+									"const": "forward"
+								},
+								"machine": {
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId"
+								},
+								"port": {
+									"$ref": "#/$defs/port"
+								}
+							}
+						},
+						{
+							"$comment": "End the forward of a port of machine.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "machine", "port"],
+							"properties": {
+								"kind": {
+									"const": "unforward"
+								},
+								"machine": {
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/machineId"
+								},
+								"port": {
+									"$ref": "#/$defs/port"
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "workbench.processes.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"outcome": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "report"],
+							"properties": {
+								"kind": {
+									"const": "current"
+								},
+								"report": {
+									"$ref": "#/$defs/report"
+								}
+							}
+						},
+						{
+							"$comment": "What the request named ended or, with ending, was told to end and has a few seconds left before it is made to.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "ended"
+								},
+								"ending": {
+									"type": "boolean"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "forward"],
+							"properties": {
+								"kind": {
+									"const": "forwarded"
+								},
+								"forward": {
+									"$ref": "#/$defs/forward"
+								}
+							}
+						},
+						{
+							"$comment": "No forward of that port is left.",
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "unforwarded"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "reason"],
+							"properties": {
+								"kind": {
+									"const": "failed"
+								},
+								"reason": {
+									"$comment": "unavailable: the Session's Workbench is. unsupported: the Orchbee on the machine is too old, or this build forwards no ports. gone: no such process runs any more, or the service left its port. not-stoppable: nothing of the Session's terminals holds the port, or an Agent, a browser or Orchbee does. refused: the machine's operating system did not let Orchbee end it. ends-terminal: it is its terminal's first program and the request does not say that the terminal may end. no-port-free: the Session forwards its most ports, or this computer has none free.",
+									"enum": [
+										"denied",
+										"unavailable",
+										"machine-unreachable",
+										"unsupported",
+										"gone",
+										"not-stoppable",
+										"refused",
+										"ends-terminal",
+										"no-port-free"
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		}
+	]
+}

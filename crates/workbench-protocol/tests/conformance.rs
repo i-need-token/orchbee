@@ -23,6 +23,9 @@ const AREAS_CORPUS: &str =
 /// The `workbench-web-pages` cases: web contents and the Session's browser profiles.
 const WEB_PAGES_CORPUS: &str =
     include_str!("../../../schemas/workbench/v1/workbench-web-pages-conformance-v1.json");
+/// The `workbench-processes` cases: the page of ports and processes in a Panel.
+const PROCESSES_CONTENT_CORPUS: &str =
+    include_str!("../../../schemas/workbench/v1/workbench-processes-content-conformance-v1.json");
 /// The `agent-drafts` cases: a Presentation that holds a draft of an Agent's start.
 const AGENT_DRAFT_CORPUS: &str =
     include_str!("../../../schemas/workbench/v1/workbench-agent-draft-conformance-v1.json");
@@ -80,6 +83,10 @@ fn consumes_every_canonical_document() -> Result<(), Box<dyn Error>> {
         ),
         (serde_json::from_str::<Corpus>(AREAS_CORPUS)?, true),
         (serde_json::from_str::<Corpus>(WEB_PAGES_CORPUS)?, true),
+        (
+            serde_json::from_str::<Corpus>(PROCESSES_CONTENT_CORPUS)?,
+            true,
+        ),
         (serde_json::from_str::<Corpus>(AGENT_DRAFT_CORPUS)?, true),
         (
             serde_json::from_str::<Corpus>(NEW_CONVERSATION_CORPUS)?,

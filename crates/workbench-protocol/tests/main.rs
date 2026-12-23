@@ -22,6 +22,7 @@ mod panel_labels;
 mod panel_metadata;
 mod plugins;
 mod presentation_report;
+mod processes;
 mod session_stop;
 mod settings;
 mod split_ratios;

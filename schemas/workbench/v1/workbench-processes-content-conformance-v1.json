@@ -1,0 +1,625 @@
+{
+	"contractVersion": 1,
+	"documents": {
+		"snapshot-processes-page-r1": {
+			"kind": "workbench.snapshot",
+			"navigation": {
+				"directories": [],
+				"projects": [],
+				"workspaces": [
+					{
+						"label": "Workspace",
+						"layout": {
+							"root": {
+								"children": [
+									{
+										"node": {
+											"kind": "tabs",
+											"terminalContextId": "33333333333333333333333333333333"
+										},
+										"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+									},
+									{
+										"node": {
+											"areaId": "66666666666666666666666666666666",
+											"kind": "file-bar"
+										},
+										"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+									}
+								],
+								"kind": "split",
+								"orientation": "horizontal",
+								"splitId": "77777777777777777777777777777777"
+							}
+						},
+						"primaryDirectoryId": null,
+						"projectId": null,
+						"terminalContextId": "33333333333333333333333333333333",
+						"workspaceId": "22222222222222222222222222222222"
+					}
+				],
+				"browserProfiles": [
+					{
+						"name": "Work",
+						"profileId": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+					},
+					{
+						"deleting": true,
+						"name": "Old",
+						"profileId": "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2"
+					}
+				]
+			},
+			"protocolVersion": 1,
+			"revision": "1",
+			"sessionId": "11111111111111111111111111111111",
+			"terminalContexts": [
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "Shell",
+							"pinned": false,
+							"root": {
+								"children": [
+									{
+										"node": {
+											"childPresentations": [
+												{
+													"binding": null,
+													"customLabel": null,
+													"label": "Dev server",
+													"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+												}
+											],
+											"kind": "panel",
+											"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+											"primaryPresentation": {
+												"binding": null,
+												"customLabel": null,
+												"label": "Shell",
+												"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+											}
+										},
+										"slotId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+									},
+									{
+										"node": {
+											"content": {
+												"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+												"kind": "processes",
+												"view": "ports"
+											},
+											"kind": "panel",
+											"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+										},
+										"slotId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+									}
+								],
+								"kind": "split",
+								"orientation": "horizontal",
+								"splitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+							},
+							"tabId": "88888888888888888888888888888888"
+						},
+						{
+							"groupId": null,
+							"label": "Preview",
+							"pinned": false,
+							"root": {
+								"content": {
+									"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+									"kind": "web",
+									"machine": "local",
+									"opener": {
+										"kind": "terminal",
+										"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+									},
+									"profile": {
+										"kind": "default"
+									},
+									"title": "Local preview",
+									"url": "http://localhost:5173/"
+								},
+								"kind": "panel",
+								"panelId": "c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4"
+							},
+							"tabId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4"
+						},
+						{
+							"groupId": null,
+							"label": "Page",
+							"pinned": false,
+							"root": {
+								"content": {
+									"contentId": "e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3",
+									"kind": "web",
+									"machine": "local",
+									"profile": {
+										"kind": "temporary",
+										"temporaryId": "55555555555555555555555555555555"
+									},
+									"title": ""
+								},
+								"kind": "panel",
+								"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+							},
+							"tabId": "99999999999999999999999999999999"
+						}
+					],
+					"terminalContextId": "33333333333333333333333333333333"
+				}
+			]
+		}
+	},
+	"validDocuments": ["snapshot-processes-page-r1"],
+	"invalidDocuments": [
+		{
+			"boundary": "schema",
+			"name": "processes-content-without-view",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"layout": {
+								"root": {
+									"children": [
+										{
+											"node": {
+												"kind": "tabs",
+												"terminalContextId": "33333333333333333333333333333333"
+											},
+											"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+										},
+										{
+											"node": {
+												"areaId": "66666666666666666666666666666666",
+												"kind": "file-bar"
+											},
+											"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "77777777777777777777777777777777"
+								}
+							},
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "22222222222222222222222222222222"
+						}
+					],
+					"browserProfiles": [
+						{
+							"name": "Work",
+							"profileId": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+						},
+						{
+							"deleting": true,
+							"name": "Old",
+							"profileId": "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "1",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"children": [
+										{
+											"node": {
+												"childPresentations": [
+													{
+														"binding": null,
+														"customLabel": null,
+														"label": "Dev server",
+														"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+													}
+												],
+												"kind": "panel",
+												"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+												"primaryPresentation": {
+													"binding": null,
+													"customLabel": null,
+													"label": "Shell",
+													"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+												}
+											},
+											"slotId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+										},
+										{
+											"node": {
+												"content": {
+													"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+													"kind": "processes"
+												},
+												"kind": "panel",
+												"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+											},
+											"slotId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+								},
+								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "Preview",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"kind": "web",
+										"machine": "local",
+										"opener": {
+											"kind": "terminal",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+										},
+										"profile": {
+											"kind": "default"
+										},
+										"title": "Local preview",
+										"url": "http://localhost:5173/"
+									},
+									"kind": "panel",
+									"panelId": "c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4"
+								},
+								"tabId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4"
+							},
+							{
+								"groupId": null,
+								"label": "Page",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3",
+										"kind": "web",
+										"machine": "local",
+										"profile": {
+											"kind": "temporary",
+											"temporaryId": "55555555555555555555555555555555"
+										},
+										"title": ""
+									},
+									"kind": "panel",
+									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+								},
+								"tabId": "99999999999999999999999999999999"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "processes-content-unknown-view",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"layout": {
+								"root": {
+									"children": [
+										{
+											"node": {
+												"kind": "tabs",
+												"terminalContextId": "33333333333333333333333333333333"
+											},
+											"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+										},
+										{
+											"node": {
+												"areaId": "66666666666666666666666666666666",
+												"kind": "file-bar"
+											},
+											"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "77777777777777777777777777777777"
+								}
+							},
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "22222222222222222222222222222222"
+						}
+					],
+					"browserProfiles": [
+						{
+							"name": "Work",
+							"profileId": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+						},
+						{
+							"deleting": true,
+							"name": "Old",
+							"profileId": "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "1",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"children": [
+										{
+											"node": {
+												"childPresentations": [
+													{
+														"binding": null,
+														"customLabel": null,
+														"label": "Dev server",
+														"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+													}
+												],
+												"kind": "panel",
+												"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+												"primaryPresentation": {
+													"binding": null,
+													"customLabel": null,
+													"label": "Shell",
+													"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+												}
+											},
+											"slotId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+										},
+										{
+											"node": {
+												"content": {
+													"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+													"kind": "processes",
+													"view": "memory"
+												},
+												"kind": "panel",
+												"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+											},
+											"slotId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+								},
+								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "Preview",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"kind": "web",
+										"machine": "local",
+										"opener": {
+											"kind": "terminal",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+										},
+										"profile": {
+											"kind": "default"
+										},
+										"title": "Local preview",
+										"url": "http://localhost:5173/"
+									},
+									"kind": "panel",
+									"panelId": "c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4"
+								},
+								"tabId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4"
+							},
+							{
+								"groupId": null,
+								"label": "Page",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3",
+										"kind": "web",
+										"machine": "local",
+										"profile": {
+											"kind": "temporary",
+											"temporaryId": "55555555555555555555555555555555"
+										},
+										"title": ""
+									},
+									"kind": "panel",
+									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+								},
+								"tabId": "99999999999999999999999999999999"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "processes-content-with-machine",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"layout": {
+								"root": {
+									"children": [
+										{
+											"node": {
+												"kind": "tabs",
+												"terminalContextId": "33333333333333333333333333333333"
+											},
+											"slotId": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+										},
+										{
+											"node": {
+												"areaId": "66666666666666666666666666666666",
+												"kind": "file-bar"
+											},
+											"slotId": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "77777777777777777777777777777777"
+								}
+							},
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "22222222222222222222222222222222"
+						}
+					],
+					"browserProfiles": [
+						{
+							"name": "Work",
+							"profileId": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+						},
+						{
+							"deleting": true,
+							"name": "Old",
+							"profileId": "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "1",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "Shell",
+								"pinned": false,
+								"root": {
+									"children": [
+										{
+											"node": {
+												"childPresentations": [
+													{
+														"binding": null,
+														"customLabel": null,
+														"label": "Dev server",
+														"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+													}
+												],
+												"kind": "panel",
+												"panelId": "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+												"primaryPresentation": {
+													"binding": null,
+													"customLabel": null,
+													"label": "Shell",
+													"presentationId": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+												}
+											},
+											"slotId": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+										},
+										{
+											"node": {
+												"content": {
+													"contentId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2",
+													"kind": "processes",
+													"view": "ports",
+													"machine": "local"
+												},
+												"kind": "panel",
+												"panelId": "c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2"
+											},
+											"slotId": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+										}
+									],
+									"kind": "split",
+									"orientation": "horizontal",
+									"splitId": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+								},
+								"tabId": "88888888888888888888888888888888"
+							},
+							{
+								"groupId": null,
+								"label": "Preview",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+										"kind": "web",
+										"machine": "local",
+										"opener": {
+											"kind": "terminal",
+											"presentationId": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+										},
+										"profile": {
+											"kind": "default"
+										},
+										"title": "Local preview",
+										"url": "http://localhost:5173/"
+									},
+									"kind": "panel",
+									"panelId": "c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4"
+								},
+								"tabId": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4"
+							},
+							{
+								"groupId": null,
+								"label": "Page",
+								"pinned": false,
+								"root": {
+									"content": {
+										"contentId": "e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3",
+										"kind": "web",
+										"machine": "local",
+										"profile": {
+											"kind": "temporary",
+											"temporaryId": "55555555555555555555555555555555"
+										},
+										"title": ""
+									},
+									"kind": "panel",
+									"panelId": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+								},
+								"tabId": "99999999999999999999999999999999"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		}
+	],
+	"transitions": []
+}

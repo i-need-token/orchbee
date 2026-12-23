@@ -48,6 +48,11 @@ import {
 	WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES,
 } from './workbench-terminal-runtime-contract';
 import {
+	ProcessesRequestSchema,
+	ProcessesResultSchema,
+	WORKBENCH_MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES,
+} from './workbench-processes-contract';
+import {
 	WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES,
 	WorkspaceIdleRequestSchema,
 	WorkspaceIdleResultSchema,
@@ -203,6 +208,7 @@ import {
 	WorkbenchSplitRatioSchema,
 	WorkbenchAreaSplitIdSchema,
 	WorkbenchProjectIdSchema,
+	WorkbenchProcessesViewSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
 	WorkbenchSnapshotReadIntentSchema,
@@ -1040,6 +1046,22 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	z
 		.strictObject({
+			kind: z.literal('content.processes.open'),
+			workspaceId: WorkbenchWorkspaceIdSchema,
+			view: WorkbenchProcessesViewSchema,
+			// A command asked for it, so a floating window that opens may show large in every window.
+			raised: z.boolean().optional(),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('content.processes.update'),
+			contentId: WorkbenchContentIdSchema,
+			view: WorkbenchProcessesViewSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
 			kind: z.literal('content.web.open'),
 			workspaceId: WorkbenchWorkspaceIdSchema,
 			machine: WorkbenchPlacementSchema,
@@ -1136,6 +1158,7 @@ export const WorkbenchRequestSchema = z
 		AgentCatalogRequestSchema,
 		AgentLookupRequestSchema,
 		TerminalRuntimeRequestSchema,
+		ProcessesRequestSchema,
 		WorkspaceIdleRequestSchema,
 		AgentManifestsRequestSchema,
 		ConfigurationRequestSchema,
@@ -1299,6 +1322,7 @@ export const WorkbenchResponseSchema = z
 		AgentCatalogResultSchema,
 		AgentLookupResultSchema,
 		TerminalRuntimeResultSchema,
+		ProcessesResultSchema,
 		WorkspaceIdleResultSchema,
 		AgentManifestsResultSchema,
 		ConfigurationResultSchema,
@@ -1372,6 +1396,8 @@ export const WorkbenchResponseSchema = z
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES;
 		} else if (value.kind === 'workbench.terminal-runtime.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES;
+		} else if (value.kind === 'workbench.processes.result') {
+			maximum = WORKBENCH_MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES;
 		} else if (value.kind === 'workbench.worktree-list.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WORKTREE_LIST_RESULT_BYTES;
 		} else if (value.kind === 'workbench.current-directory.result') {

@@ -544,6 +544,17 @@ included, and each new kind has its own bound. The
 [schema and shared corpora](../../schemas/workbench/README.md#web-page-commands) cover both Rust and
 TypeScript.
 
+## Ports and processes
+
+`ProcessesRequest`/`ProcessesResult` ask what runs in the Session's terminals on OBWP kinds 95/96,
+bounded by `MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES`; `ProcessesAction::reads` tells a read from an
+action on a process or a port. `content.processes.open` and `content.processes.update` are
+`WorkbenchAction` variants, and `PanelContent::Processes` and the `processes` layout leaf hold the
+page. `names_processes` says which requests, actions, contents and leaves only a peer that lists
+`workbench-processes` sends or reads. The
+[schema and shared corpora](../../schemas/workbench/README.md#session-process-reads) cover both Rust
+and TypeScript.
+
 ## Plugin overlay observation and Client return identity
 
 Read-only `PanelObserve` carries exact `PluginPaneInfo`; `PanelObserved` echoes it with a nonzero canonical revision and a boolean settlement fact. Correlation includes selector, context/Tab/Panel/Presentation and binding. It grants no lifecycle mutation. Private Client `Overlay` control carries the created bound member, exact nullable return member and previous zoom. Validation rejects self-return identities; Applied requires the requested focused member, zoom and multiple leaves. Required nullability and semantic failures share the Rust/TypeScript corpus. [Windows plugins](../../apps/orchbee/docs/windows-plugins.md#overlay-lifecycle-model) owns runtime records, observation cleanup and canonical Close. These extensions require the matched native cohort and add no Desktop command.

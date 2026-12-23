@@ -1,0 +1,1843 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "watch-ports",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "watch",
+					"view": "ports",
+					"others": false
+				}
+			}
+		},
+		{
+			"name": "read-processes",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "read",
+					"view": "processes",
+					"others": false
+				}
+			}
+		},
+		{
+			"name": "read-ports-with-others",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "read",
+					"view": "ports",
+					"others": true
+				}
+			}
+		},
+		{
+			"name": "stop-service",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "stop-service",
+					"machine": "local",
+					"port": 5173,
+					"process": {
+						"pid": 4312,
+						"created": "134109000000000000"
+					}
+				}
+			}
+		},
+		{
+			"name": "stop-service-ends-terminal",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "stop-service",
+					"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+					"port": 3000,
+					"process": {
+						"pid": 4312,
+						"created": "134109000000000000"
+					},
+					"endTerminal": true
+				}
+			}
+		},
+		{
+			"name": "end-process",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "end-process",
+					"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+					"process": {
+						"pid": 4294967295,
+						"created": "18446744073709551615"
+					}
+				}
+			}
+		},
+		{
+			"name": "forward",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "forward",
+					"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+					"port": 3000
+				}
+			}
+		},
+		{
+			"name": "unforward",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "unforward",
+					"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+					"port": 65535
+				}
+			}
+		},
+		{
+			"name": "ports",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			}
+		},
+		{
+			"name": "ports-of-two-machines-with-others",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								},
+								"partial": true
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"state": {
+									"kind": "unreachable",
+									"reason": "reconnecting"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb2",
+								"starter": "agent",
+								"port": 3000,
+								"addresses": ["0.0.0.0"],
+								"process": {
+									"pid": 501,
+									"created": "1766419200123456"
+								},
+								"program": "next-server",
+								"command": "pnpm dev",
+								"startedAt": 1766419200000,
+								"endsTerminal": true
+							}
+						],
+						"forwards": [
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3000,
+								"localPort": 3001
+							}
+						],
+						"others": [
+							{
+								"machine": "local",
+								"kind": "outside",
+								"port": 5432,
+								"addresses": ["::"],
+								"pid": 1880,
+								"program": "postgres"
+							},
+							{
+								"machine": "local",
+								"kind": "agent",
+								"port": 49817,
+								"addresses": ["::"],
+								"pid": 1880,
+								"program": "postgres",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1"
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"kind": "outside",
+								"port": 5000,
+								"addresses": ["0.0.0.0"],
+								"pid": null,
+								"program": null
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "ports-nothing-yet",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "reading"
+								}
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"state": {
+									"kind": "unsupported"
+								}
+							}
+						],
+						"services": [],
+						"forwards": [],
+						"others": []
+					}
+				}
+			}
+		},
+		{
+			"name": "processes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "processes",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"terminals": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"processes": [
+									{
+										"process": {
+											"pid": 4100,
+											"created": "134108999990000000"
+										},
+										"parent": null,
+										"program": "claude",
+										"command": "claude",
+										"processor": null,
+										"memory": 0,
+										"startedAt": 1766419199000,
+										"agent": true,
+										"endsTerminal": true
+									},
+									{
+										"process": {
+											"pid": 4312,
+											"created": "134109000000000000"
+										},
+										"parent": 4100,
+										"program": "node",
+										"command": "node server.js",
+										"processor": 125,
+										"memory": 187695104,
+										"startedAt": 1766419200000,
+										"ports": [5173, 24678]
+									}
+								]
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "ended",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "ended"
+				}
+			}
+		},
+		{
+			"name": "ended-ending",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "ended",
+					"ending": true
+				}
+			}
+		},
+		{
+			"name": "forwarded",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "forwarded",
+					"forward": {
+						"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+						"port": 3000,
+						"localPort": 3001
+					}
+				}
+			}
+		},
+		{
+			"name": "unforwarded",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "unforwarded"
+				}
+			}
+		},
+		{
+			"name": "failed-denied",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "denied"
+				}
+			}
+		},
+		{
+			"name": "failed-unavailable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "unavailable"
+				}
+			}
+		},
+		{
+			"name": "failed-machine-unreachable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "machine-unreachable"
+				}
+			}
+		},
+		{
+			"name": "failed-unsupported",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "unsupported"
+				}
+			}
+		},
+		{
+			"name": "failed-gone",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "gone"
+				}
+			}
+		},
+		{
+			"name": "failed-not-stoppable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "not-stoppable"
+				}
+			}
+		},
+		{
+			"name": "failed-refused",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "refused"
+				}
+			}
+		},
+		{
+			"name": "failed-ends-terminal",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "ends-terminal"
+				}
+			}
+		},
+		{
+			"name": "failed-no-port-free",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "no-port-free"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "watch-without-others",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "watch",
+					"view": "ports"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "watch-unknown-view",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "watch",
+					"view": "memory",
+					"others": false
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "stop-service-without-process",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "stop-service",
+					"machine": "local",
+					"port": 5173
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "stop-service-port-zero",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "stop-service",
+					"machine": "local",
+					"port": 0,
+					"process": {
+						"pid": 4312,
+						"created": "134109000000000000"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "end-process-pid-zero",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "end-process",
+					"machine": "local",
+					"process": {
+						"pid": 0,
+						"created": "134109000000000000"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "end-process-creation-time-padded",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "end-process",
+					"machine": "local",
+					"process": {
+						"pid": 4312,
+						"created": "0134109000000000000"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "end-process-creation-time-number",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "end-process",
+					"machine": "local",
+					"process": {
+						"pid": 4312,
+						"created": 134109
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "forward-local-port",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "forward",
+					"machine": "local",
+					"port": 3000
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "forward-names-its-local-port",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.processes",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"action": {
+					"kind": "forward",
+					"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+					"port": 3000,
+					"localPort": 3001
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "service-without-addresses",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": [],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "service-address-is-a-name",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["localhost"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "service-address-is-no-address",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["999.1.1.1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "service-program-empty",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "service-program-over-bytes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "service-command-line-break",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm\nrun",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "service-command-over-bytes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服服",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "service-started-at-zero",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 0
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "holder-outside-names-a-terminal",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": [],
+						"others": [
+							{
+								"machine": "local",
+								"kind": "outside",
+								"port": 5432,
+								"addresses": ["::"],
+								"pid": 1880,
+								"program": "postgres",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "holder-without-pid-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": [],
+						"others": [
+							{
+								"machine": "local",
+								"kind": "outside",
+								"port": 5432,
+								"addresses": ["::"],
+								"program": "postgres"
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "forwards-over-limit",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": [
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3000,
+								"localPort": 3000
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3001,
+								"localPort": 3001
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3002,
+								"localPort": 3002
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3003,
+								"localPort": 3003
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3004,
+								"localPort": 3004
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3005,
+								"localPort": 3005
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3006,
+								"localPort": 3006
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3007,
+								"localPort": 3007
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3008,
+								"localPort": 3008
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3009,
+								"localPort": 3009
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3010,
+								"localPort": 3010
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3011,
+								"localPort": 3011
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3012,
+								"localPort": 3012
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3013,
+								"localPort": 3013
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3014,
+								"localPort": 3014
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3015,
+								"localPort": 3015
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3016,
+								"localPort": 3016
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3017,
+								"localPort": 3017
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3018,
+								"localPort": 3018
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3019,
+								"localPort": 3019
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3020,
+								"localPort": 3020
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3021,
+								"localPort": 3021
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3022,
+								"localPort": 3022
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3023,
+								"localPort": 3023
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3024,
+								"localPort": 3024
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3025,
+								"localPort": 3025
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3026,
+								"localPort": 3026
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3027,
+								"localPort": 3027
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3028,
+								"localPort": 3028
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3029,
+								"localPort": 3029
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3030,
+								"localPort": 3030
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3031,
+								"localPort": 3031
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3032,
+								"localPort": 3032
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3033,
+								"localPort": 3033
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3034,
+								"localPort": 3034
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3035,
+								"localPort": 3035
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3036,
+								"localPort": 3036
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3037,
+								"localPort": 3037
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3038,
+								"localPort": 3038
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3039,
+								"localPort": 3039
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3040,
+								"localPort": 3040
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3041,
+								"localPort": 3041
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3042,
+								"localPort": 3042
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3043,
+								"localPort": 3043
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3044,
+								"localPort": 3044
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3045,
+								"localPort": 3045
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3046,
+								"localPort": 3046
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3047,
+								"localPort": 3047
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3048,
+								"localPort": 3048
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3049,
+								"localPort": 3049
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3050,
+								"localPort": 3050
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3051,
+								"localPort": 3051
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3052,
+								"localPort": 3052
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3053,
+								"localPort": 3053
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3054,
+								"localPort": 3054
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3055,
+								"localPort": 3055
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3056,
+								"localPort": 3056
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3057,
+								"localPort": 3057
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3058,
+								"localPort": 3058
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3059,
+								"localPort": 3059
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3060,
+								"localPort": 3060
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3061,
+								"localPort": 3061
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3062,
+								"localPort": 3062
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3063,
+								"localPort": 3063
+							},
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"port": 3064,
+								"localPort": 3064
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ports-without-forwards",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "ports-with-terminals",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": [],
+						"terminals": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "machine-unreachable-without-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"state": {
+									"kind": "unreachable"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "machine-unreachable-unknown-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "ports",
+						"machines": [
+							{
+								"machine": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1",
+								"state": {
+									"kind": "unreachable",
+									"reason": "asleep"
+								}
+							}
+						],
+						"services": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"starter": "terminal",
+								"port": 5173,
+								"addresses": ["127.0.0.1", "::1"],
+								"process": {
+									"pid": 4312,
+									"created": "134109000000000000"
+								},
+								"program": "vite",
+								"command": "npm run dev",
+								"startedAt": 1766419200000
+							}
+						],
+						"forwards": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "process-without-parent-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "processes",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"terminals": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"processes": [
+									{
+										"process": {
+											"pid": 4312,
+											"created": "134109000000000000"
+										},
+										"program": "node",
+										"command": "node server.js",
+										"processor": 125,
+										"memory": 187695104,
+										"startedAt": 1766419200000,
+										"ports": [5173, 24678]
+									}
+								]
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "process-memory-negative",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "processes",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"terminals": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"processes": [
+									{
+										"process": {
+											"pid": 4312,
+											"created": "134109000000000000"
+										},
+										"parent": 4100,
+										"program": "node",
+										"command": "node server.js",
+										"processor": 125,
+										"memory": -1,
+										"startedAt": 1766419200000,
+										"ports": [5173, 24678]
+									}
+								]
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "process-ports-over-limit",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "current",
+					"report": {
+						"view": "processes",
+						"machines": [
+							{
+								"machine": "local",
+								"state": {
+									"kind": "current"
+								}
+							}
+						],
+						"terminals": [
+							{
+								"machine": "local",
+								"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1",
+								"processes": [
+									{
+										"process": {
+											"pid": 4312,
+											"created": "134109000000000000"
+										},
+										"parent": 4100,
+										"program": "node",
+										"command": "node server.js",
+										"processor": 125,
+										"memory": 187695104,
+										"startedAt": 1766419200000,
+										"ports": [
+											3000, 3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009, 3010, 3011, 3012,
+											3013, 3014, 3015, 3016, 3017, 3018, 3019, 3020, 3021, 3022, 3023, 3024, 3025,
+											3026, 3027, 3028, 3029, 3030, 3031, 3032
+										]
+									}
+								]
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "failed-unknown-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.processes.result",
+				"protocolVersion": 1,
+				"requestId": "22222222222222222222222222222222",
+				"sessionId": "11111111111111111111111111111111",
+				"outcome": {
+					"kind": "failed",
+					"reason": "busy"
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}

@@ -499,7 +499,24 @@ interface WorkbenchWebContent {
 	readonly url?: string | undefined;
 }
 
-type WorkbenchPanelContent = WorkbenchTerminalContent | WorkbenchFileContent | WorkbenchWebContent;
+/** A category of the page of ports and processes. */
+export type WorkbenchProcessesView = z.infer<typeof WorkbenchProcessesViewSchema>;
+
+/**
+ * The page of ports and processes on one of its categories, the same in every window; only a Client
+ * reading `workbench-processes` sees one. What it lists comes from `workbench.processes`.
+ */
+interface WorkbenchProcessesContent {
+	readonly contentId: WorkbenchContentId;
+	readonly kind: 'processes';
+	readonly view: WorkbenchProcessesView;
+}
+
+type WorkbenchPanelContent =
+	| WorkbenchTerminalContent
+	| WorkbenchFileContent
+	| WorkbenchWebContent
+	| WorkbenchProcessesContent;
 
 /** A Panel holding a terminal, spelled as every earlier binding reads it. */
 interface WorkbenchTerminalPanel {
@@ -511,7 +528,7 @@ interface WorkbenchTerminalPanel {
 
 /** A Panel holding any other content, which is never a terminal. */
 interface WorkbenchContentPanel {
-	readonly content: WorkbenchFileContent | WorkbenchWebContent;
+	readonly content: WorkbenchFileContent | WorkbenchWebContent | WorkbenchProcessesContent;
 	readonly kind: 'panel';
 	readonly panelId: WorkbenchPanelId;
 }
@@ -636,10 +653,22 @@ const WorkbenchWebContentSchema = z
 	})
 	.readonly();
 
-/** The content of a Panel that holds no terminal: a file or a web page. */
+/** The services that listen on a port, or the processes of each terminal. */
+export const WorkbenchProcessesViewSchema = z.enum(['ports', 'processes']);
+
+const WorkbenchProcessesContentSchema = z
+	.strictObject({
+		contentId: WorkbenchContentIdSchema,
+		kind: z.literal('processes'),
+		view: WorkbenchProcessesViewSchema,
+	})
+	.readonly();
+
+/** The content of a Panel that holds no terminal: a file, a web page or the page of ports and processes. */
 const WorkbenchPanelContentSchema = z.discriminatedUnion('kind', [
 	WorkbenchFileContentSchema,
 	WorkbenchWebContentSchema,
+	WorkbenchProcessesContentSchema,
 ]);
 
 /** Whether two browser profile names name the same profile: names compare without regard to case. */

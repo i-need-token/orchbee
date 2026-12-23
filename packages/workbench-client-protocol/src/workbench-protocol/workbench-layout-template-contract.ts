@@ -5,6 +5,7 @@ import {
 	WorkbenchLabelSchema,
 	WorkbenchPlacementSchema,
 	WorkbenchPresentationSchema,
+	WorkbenchProcessesViewSchema,
 	WorkbenchSplitRatioSchema,
 	WorkbenchWebContentUrlSchema,
 } from './workbench-semantic-contract';
@@ -41,6 +42,10 @@ const WorkbenchLayoutWebSchema = z
 		machine: WorkbenchPlacementSchema,
 	})
 	.readonly();
+/** A Panel holding the page of ports and processes, sent only to a Server that lists `workbench-processes`. */
+const WorkbenchLayoutProcessesSchema = z
+	.strictObject({ kind: z.literal('processes'), view: WorkbenchProcessesViewSchema })
+	.readonly();
 type WorkbenchLayoutNode =
 	| {
 			readonly kind: 'panel';
@@ -49,6 +54,7 @@ type WorkbenchLayoutNode =
 	  }
 	| z.infer<typeof WorkbenchLayoutFileSchema>
 	| z.infer<typeof WorkbenchLayoutWebSchema>
+	| z.infer<typeof WorkbenchLayoutProcessesSchema>
 	| {
 			readonly kind: 'split';
 			readonly orientation: 'horizontal' | 'vertical';
@@ -65,6 +71,7 @@ const nodeSchema: z.ZodType<WorkbenchLayoutNode> = z.lazy(() =>
 			.readonly(),
 		WorkbenchLayoutFileSchema,
 		WorkbenchLayoutWebSchema,
+		WorkbenchLayoutProcessesSchema,
 		z
 			.strictObject({
 				kind: z.literal('split'),

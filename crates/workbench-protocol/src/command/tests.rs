@@ -84,6 +84,10 @@ fn command_contract_matches_the_shared_corpus() {
         )),
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
+            "/../../schemas/workbench/v1/workbench-command-processes-conformance-v1.json"
+        )),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
             "/../../schemas/workbench/v1/workbench-command-agent-start-conformance-v1.json"
         )),
         include_str!(concat!(

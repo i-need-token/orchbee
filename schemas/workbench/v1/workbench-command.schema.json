@@ -2045,6 +2045,43 @@
 					"additionalProperties": false
 				},
 				{
+					"$comment": "Show the page of ports and processes of a Workspace on view: the one it has, wherever it sits, else a new Tab at the end of its floating window, which opens for it when there is none. raised says that a floating window that opens is one a command asked for, which every window may show large from the start. Sent only to a Server that lists workbench-processes.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.processes.open"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/workspaceId"
+						},
+						"view": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/processesView"
+						},
+						"raised": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "workspaceId", "view"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Show another category of a page of ports and processes. Sent only to a Server that lists workbench-processes.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "content.processes.update"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"view": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/processesView"
+						}
+					},
+					"required": ["kind", "contentId", "view"],
+					"additionalProperties": false
+				},
+				{
 					"$comment": "Open a web page in a Workspace: a new page at url, a blank one without it, or with adopt the page a Desktop window shows as its Peek, which enters the layout under its identity. A page of the Workspace already showing url on the same machine and profile in the Area the new one would join shows again instead. Sent only to a Server that lists workbench-web-pages.",
 					"type": "object",
 					"properties": {
@@ -3046,6 +3083,48 @@
 					"properties": {
 						"kind": {
 							"const": "file-content-updated"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						}
+					},
+					"required": ["kind", "revision"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "Where the page of ports and processes sits, on the view asked for: opened there or, with existing, the one the Workspace had, left where it was.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "processes-content-opened"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						},
+						"contentId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/contentId"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"existing": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "revision", "contentId", "terminalContextId", "tabId", "panelId"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "processes-content-updated"
 						},
 						"revision": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
@@ -5221,6 +5300,20 @@
 						}
 					},
 					"required": ["kind", "machine"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "A Panel holding the page of ports and processes, sent only to a Server that lists workbench-processes.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "processes"
+						},
+						"view": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/processesView"
+						}
+					},
+					"required": ["kind", "view"],
 					"additionalProperties": false
 				},
 				{

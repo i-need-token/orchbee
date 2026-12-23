@@ -467,6 +467,9 @@
 				},
 				{
 					"$ref": "#/$defs/webContent"
+				},
+				{
+					"$ref": "#/$defs/processesContent"
 				}
 			]
 		},
@@ -538,6 +541,27 @@
 					"$ref": "#/$defs/webContentUrl"
 				}
 			}
+		},
+		"processesContent": {
+			"$comment": "The page of ports and processes, sent only to a Client that reads workbench-processes. What it lists comes from workbench.processes and is never part of a snapshot.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["contentId", "kind", "view"],
+			"properties": {
+				"contentId": {
+					"$ref": "#/$defs/contentId"
+				},
+				"kind": {
+					"const": "processes"
+				},
+				"view": {
+					"$ref": "#/$defs/processesView"
+				}
+			}
+		},
+		"processesView": {
+			"$comment": "A category of the page of ports and processes: the services that listen on a port, or the processes of each terminal.",
+			"enum": ["ports", "processes"]
 		},
 		"webContentUrl": {
 			"$comment": "An absolute http or https address as a browser serializes it: printable ASCII, a lowercase scheme, then a host.",

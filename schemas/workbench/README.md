@@ -181,7 +181,8 @@ running and show in every Client that lists the capability.
 A Panel holds exactly one content, and Panels only split a Tab: every file opens as a Tab of its
 own. A Panel holding a terminal spells it as every binding reads a Panel: `primaryPresentation` and
 `childPresentations`. Any other Panel spells its `content` instead, which is never a terminal: a
-`file`, or a `web` page as [Web pages](#web-pages) states. A `file` content holds its `contentId`, the `editor` text of 1 to 8 KiB that only the File Bar's
+`file`, a `web` page as [Web pages](#web-pages) states, or the `processes` page as
+[Page of ports and processes](#page-of-ports-and-processes) states. A `file` content holds its `contentId`, the `editor` text of 1 to 8 KiB that only the File Bar's
 editors read, its `label`, the `machine` whose files it reads, which a move never changes, and the
 `path` of the one file it shows, when it shows one. It holds `editor`, `path` or both: one that
 [`tab.create-layout`](#identity-free-layout-materialization) placed by its path holds no `editor`
@@ -238,6 +239,18 @@ emptied one does. The Server refuses that Client's closes of what holds a page. 
 `workbench-web-pages` only once `orchbee-local-runtime`'s `web_pages_live` says so; development and
 test builds always do. The [web pages corpus](v1/workbench-web-pages-conformance-v1.json) holds the
 cases for every binding.
+
+### Page of ports and processes
+
+A `processes` content is the page that lists what runs in the Session's terminals. It holds its
+`contentId`, unique among every Presentation and content identity, and the `view` it shows, `ports`
+or `processes`. What the page lists is never published here: a window reads it with
+[`workbench.processes`](#session-process-reads) while it shows the page. A Server sends the content
+only to a Client whose `client-server` handshake answer lists `workbench-processes`; one that lists
+`workbench-areas` without it reads each Workspace without the page, as a Client without
+`workbench-web-pages` reads one without its web pages. The
+[content corpus](v1/workbench-processes-content-conformance-v1.json) holds its cases for every
+binding.
 
 ### Workspace display order
 
@@ -1010,6 +1023,22 @@ holds their cases for every binding, and the
 `page-unsaved` in the Tab set Close, Workspace group Close and Worktree contracts, whose own
 corpora are sealed. So are the Areas corpora, so the web page ones hold the cases of `raised` too.
 
+## Commands of the page of ports and processes
+
+A Client sends these commands only to a Server whose `client-server` handshake answer lists
+`workbench-processes`.
+
+- `content.processes.open` shows the page of `workspaceId` on `view`. Without one, it opens as a Tab
+  of its own at the end of the Workspace's floating window, which `raised: true` marks so as the
+  window opens, as `content.move` does. A Workspace that has one keeps it where it is, turned to
+  `view`. `processes-content-opened` names the page's Panel, with `existing: true` for the page that
+  was there: bringing it to the front is the window's.
+- `content.processes.update` turns the page `contentId` to `view`, answered
+  `processes-content-updated`, or `unchanged` when it shows that already.
+
+The [command corpus](v1/workbench-command-processes-conformance-v1.json) holds their cases for every
+binding.
+
 ## Workspace metadata
 
 [`workbench-workspace-metadata.schema.json`](v1/workbench-workspace-metadata.schema.json) defines `workbench.workspace-metadata` and its result, OBWP kinds 31/32. Read accepts 0–8 ordered unique Workspace IDs; Report accepts 1–16 unique token patches with optional uint64 sequence and bounded TTL. Results have a separate 128 KiB pre-allocation cap; requests retain the 16 KiB intent cap. The [shared corpus](v1/workbench-workspace-metadata-conformance-v1.json) checks both language bindings. Bindings additionally enforce uint64 range, unique result identities and encoded byte limits; raw Rust decoding rejects duplicate token keys. The [owning model](../../apps/orchbee/docs/windows-workspace-metadata.md) defines permission, expiry, capacity and query consistency.
@@ -1132,9 +1161,11 @@ Split orientation, with no caller-provided identities or bindings. A `file` leaf
 `client-server` handshake answer lists `workbench-areas`. A `web` leaf names its `machine` and
 optionally its `url`, and opens in the Default profile; a Client sends one only to a Server that
 lists `workbench-web-pages`, which refuses a template holding a page as `content.web.open` refuses
-a page: `url-invalid`, `resource-limit` and `agent-pages-disabled`. The
-[Area command corpus](v1/workbench-command-areas-conformance-v1.json) and the
-[web page command corpus](v1/workbench-command-web-pages-conformance-v1.json) hold their cases. Rust
+a page: `url-invalid`, `resource-limit` and `agent-pages-disabled`. A `processes` leaf names its
+`view`; a Client sends one only to a Server that lists `workbench-processes`. The
+[Area command corpus](v1/workbench-command-areas-conformance-v1.json), the
+[web page command corpus](v1/workbench-command-web-pages-conformance-v1.json) and the
+[processes command corpus](v1/workbench-command-processes-conformance-v1.json) hold their cases. Rust
 and TypeScript enforce 24 leaves of any content, 16 levels and 16 children per terminal leaf in
 addition to the closed JSON structure. The whole
 command is bounded to 1 MiB; other commands retain their individual limits even though the shared
@@ -1666,6 +1697,46 @@ stops. Without
 `terminal-runtime-machine-updates` the longest answer stays within 127,639 bytes, the bound of the
 releases before it. The [Server](../../apps/orchbee-server/README.md#terminal-runtime) owns the
 state.
+
+## Session process reads
+
+[`workbench-processes.schema.json`](v1/workbench-processes.schema.json) owns `workbench.processes`
+and its `.result`, OBWP kinds 95/96: what runs in the Session's terminals on every machine. A Client
+sends it only to a Server whose `client-server` answer lists `workbench-processes`. Its `action` is
+one of:
+
+- `watch`, the only one that opens a State stream: the first frame is the latest reading and each
+  later frame a whole new one. The Server reads the machines only while such a stream is open, and
+  a few seconds longer, so a window keeps it open only while it shows what it reads.
+- `read`, answered once from readings taken after the request.
+- `stop-service`, which ends the service on `port` that `process` serves, with the processes that
+  only run it. `end-process` ends one process. Each names a process by its `pid` and the time it was
+  `created`, in the units of its machine and as decimal text, which together never name a later
+  process that was given the same identifier. Where the terminal's first program would end, and the
+  terminal with it, the request says `endTerminal: true` or is refused `ends-terminal`.
+- `forward`, which serves a machine's `port` on `127.0.0.1` of the Server's computer, on the same
+  port or, where that is taken, on another, which `forwarded` names; and `unforward`. A forward is
+  the Session's: it outlives the Client that asked for it, the machine's connection and an update.
+
+A report is of one `view`. Its `machines` say how current each machine's part is: `reading` before
+its first reading, `current`, `unsupported` where its Orchbee is too old to say, or `unreachable` for
+one of the reasons a [terminal runtime](#session-terminal-runtime-reads) names, when what is listed
+ran there as it was last read; `partial` says that some of it is left out. The `ports` view lists
+the `services`, the `forwards` and, for a request with `others`, the other holders of a port, none
+of which a request can stop. A holder that no terminal of the Session runs is `outside` and names
+no terminal. The `processes` view lists each terminal's processes. Times are Unix milliseconds by
+the clock of the Server's computer, whichever machine they are of; `processor` is in tenths of a
+percent of one core and null until two readings saw the process.
+
+A failure is `denied`; `unavailable`; `machine-unreachable`; `unsupported`; `gone`, when the process
+or service had ended already; `not-stoppable`, for what no terminal of the Session runs or what is
+Orchbee's own; `refused` by the machine's system; `ends-terminal`; or `no-port-free`. `ended` with
+`ending: true` means that it was told to end and has not left yet. Rust and TypeScript enforce the
+byte bounds of a program and a command and the bound of 4,096 processes over all terminals in
+addition to JSON Schema; the request keeps the 16 KiB intent cap, and a result is bounded to 8 MiB.
+The [shared corpus](v1/workbench-processes-conformance-v1.json) holds the cases for every binding.
+The [Server](../../apps/orchbee-server/README.md#ports-and-processes) owns what counts as a service
+and what a stop ends.
 
 ## Workspace idle reads
 

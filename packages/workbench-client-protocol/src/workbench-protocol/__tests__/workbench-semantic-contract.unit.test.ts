@@ -46,6 +46,11 @@ const webPagesCorpusUrl = new URL(
 	'../../../../../schemas/workbench/v1/workbench-web-pages-conformance-v1.json',
 	import.meta.url,
 );
+/** The `workbench-processes` cases: the page of ports and processes in a Panel. */
+const processesContentCorpusUrl = new URL(
+	'../../../../../schemas/workbench/v1/workbench-processes-content-conformance-v1.json',
+	import.meta.url,
+);
 /** The `agent-drafts` cases: a Presentation that holds an Agent's start in place of a terminal. */
 const agentDraftCorpusUrl = new URL(
 	'../../../../../schemas/workbench/v1/workbench-agent-draft-conformance-v1.json',
@@ -82,6 +87,7 @@ async function readContractArtifacts() {
 		endedBeforeRestartText,
 		areasText,
 		webPagesText,
+		processesContentText,
 		agentDraftText,
 		newConversationText,
 	] = await Promise.all([
@@ -91,6 +97,7 @@ async function readContractArtifacts() {
 		readFile(endedBeforeRestartCorpusUrl, 'utf8'),
 		readFile(areasCorpusUrl, 'utf8'),
 		readFile(webPagesCorpusUrl, 'utf8'),
+		readFile(processesContentCorpusUrl, 'utf8'),
 		readFile(agentDraftCorpusUrl, 'utf8'),
 		readFile(newConversationCorpusUrl, 'utf8'),
 	]);
@@ -102,6 +109,7 @@ async function readContractArtifacts() {
 			corpusSchema.parse(JSON.parse(endedBeforeRestartText)),
 			corpusSchema.parse(JSON.parse(areasText)),
 			corpusSchema.parse(JSON.parse(webPagesText)),
+			corpusSchema.parse(JSON.parse(processesContentText)),
 			corpusSchema.parse(JSON.parse(agentDraftText)),
 			corpusSchema.parse(JSON.parse(newConversationText)),
 		],
