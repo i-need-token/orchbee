@@ -121,7 +121,7 @@ acts on the control holding the keys, and only Remove holding them shows its `En
 Remove button submits once; Esc, `[x]` or Cancel before submission changes nothing. If the complete
 confirmation cannot fit, no removal is submitted.
 
-Windows keeps a process's working directory in use, and Git deletes the checkout only after the
+Windows keeps a process's working directory in use, and the checkout is deleted only after the
 Server has closed its Workspace. On Windows, confirming therefore first checks whether the TUI
 itself stands in the checkout or below it, under the same spelling rule. If it does, nothing is
 submitted, and the surface names the cause and the remedy: quit Orchbee, leave the folder in the
@@ -134,7 +134,7 @@ Remove submits `projectId: null` and `trustRepository: false` through the existi
 with `force` only when the confirmation named the uncommitted files it discards and `deleteBranch`
 only for a ticked box, carrying the tip the answer named. Addressed Workspace, directory, terminal scope, Worker and checkout facts are
 revalidated before Start. The Server retains dirty/untracked-file, main/bare-checkout and other
-Workspace-association guards, terminal disposal, publication hold, Git deletion and shell recovery.
+Workspace-association guards, terminal disposal, publication hold, deletion and shell recovery.
 Successful removal closes the Workspace and keeps the branch unless the box asked to delete it; the
 result then says whether the branch was deleted, kept because it moved, kept because Git refused,
 or is in an unknown state, and the status line repeats any of the last three. If Git refuses a

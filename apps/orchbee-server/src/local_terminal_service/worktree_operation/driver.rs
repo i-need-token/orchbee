@@ -1,6 +1,7 @@
 //! Drives one retained Worktree operation across Git effects, Workspace association, close,
-//! and restoration phases with explicit partial outcomes. It does not own the canonical ledger
-//! or replay an uncertain physical Git mutation.
+//! and restoration phases with explicit partial outcomes. Each phase can be taken again, after a
+//! failure or on the Worker that takes the place of one that ended: the Worker's jobs find what an
+//! earlier attempt did and finish it. The canonical ledger has another owner.
 
 use super::LocalTerminalService;
 use crate::worker_obcn_carrier::WorkerRequestHandle;
@@ -11,9 +12,10 @@ use orchbee_capability_node_protocol::{
 use orchbee_server::WorktreeOperationPlan;
 use orchbee_workbench_protocol::{
     WorkbenchDirectoryPath, WorkbenchRequestId, WorktreeBranchOutcome, WorktreeCheckoutFacts,
-    WorktreeGitEffect, WorktreeIntent, WorktreeOperationFailure as Failure,
-    WorktreeOperationPhase as Phase, WorktreeOperationStatus as Status, WorktreePathPattern,
-    WorktreeReference, WorktreeSelector, WorktreeWorkspaceDisposition,
+    WorktreeGitEffect, WorktreeGitError as GitError, WorktreeIntent,
+    WorktreeOperationFailure as Failure, WorktreeOperationPhase as Phase,
+    WorktreeOperationStatus as Status, WorktreePathPattern, WorktreeReference, WorktreeSelector,
+    WorktreeWorkspaceDisposition,
 };
 use std::{
     sync::atomic::{AtomicBool, Ordering},
@@ -23,6 +25,13 @@ mod git;
 mod restoration;
 mod setup;
 mod workspace;
+
+/// How long the steps between the Git jobs may take, such as closing the Workspace.
+const STEPS_BUDGET: Duration = Duration::from_secs(120);
+/// How long the Server may take to start a Worker again before the operation fails.
+const WORKER_REPLACEMENT_BUDGET: Duration = Duration::from_secs(30);
+/// How often one attempt goes on with another Worker.
+const MAXIMUM_WORKER_REPLACEMENTS: u32 = 3;
 
 pub(super) fn run(
     service: &LocalTerminalService,
@@ -34,7 +43,8 @@ pub(super) fn run(
         plan,
         stop,
         repository: None,
-        deadline: Instant::now() + Duration::from_secs(120),
+        began_close: false,
+        deadline: Instant::now() + STEPS_BUDGET,
     };
     let status = match driver.execute() {
         Ok(status) => status,
@@ -48,26 +58,17 @@ pub(super) fn run(
                     && !matches!(receipt.failure, Some(Failure::LaunchRequestTooLarge {})))
                 && !matches!(
                     reason,
-                    Failure::TransportUnknown {}
-                        | Failure::LaunchRequestTooLarge {}
+                    Failure::LaunchRequestTooLarge {}
                         | Failure::PhysicalUnknown {}
                         | Failure::SessionStopping {}
                         | Failure::Internal {}
                         | Failure::SourceChanged {}
                 )
-                // A partial create is resumed by observation, never by replaying
-                // `git worktree add`. Proven absence cannot advance that intent.
-                && !(matches!(driver.plan.intent, WorktreeIntent::Create { .. })
-                    && driver.plan.phase == Phase::Opening
-                    && matches!(reason, Failure::Git {
-                        error: orchbee_workbench_protocol::WorktreeGitError::CheckoutNotFound,
-                        ..
-                    }))
-                // The Worker already settles absent or empty residue, so a checkout it still
+                // The Worker already settles whatever a removal can leave, so a checkout it still
                 // cannot find would fail every later attempt the same way.
                 && !(matches!(driver.plan.intent, WorktreeIntent::Remove { .. })
                     && matches!(reason, Failure::Git {
-                        error: orchbee_workbench_protocol::WorktreeGitError::CheckoutNotFound,
+                        error: GitError::CheckoutNotFound,
                         ..
                     }));
             Status::Failed {
@@ -97,9 +98,11 @@ struct Driver<'a> {
     service: &'a LocalTerminalService,
     plan: &'a mut WorktreeOperationPlan,
     stop: &'a AtomicBool,
-    /// Captured only on the path through a fresh Create. Opening an existing checkout or
-    /// observing a partial Create on Resume cannot authorize a new setup launch.
+    /// Captured only for a Create; opening an existing checkout cannot authorize a setup launch.
     repository: Option<setup::Repository>,
+    /// Whether this attempt began the Workspace's Close itself.
+    began_close: bool,
+    /// The end of `STEPS_BUDGET`, which a Git job and the wait for a Worker put off.
     deadline: Instant,
 }
 impl Driver<'_> {
@@ -112,6 +115,24 @@ impl Driver<'_> {
     }
 
     fn execute(&mut self) -> Result<Status, Failure> {
+        let mut replacements = 0;
+        loop {
+            match self.phases() {
+                // A Worker takes its jobs with it when it ends, so the phase begins again.
+                Err(Failure::WorkerUnavailable {})
+                    if replacements < MAXIMUM_WORKER_REPLACEMENTS =>
+                {
+                    self.next_worker()?;
+                    // The Close may have stopped with the Worker that ended its terminals.
+                    self.began_close = false;
+                    replacements += 1;
+                }
+                result => return result,
+            }
+        }
+    }
+
+    fn phases(&mut self) -> Result<Status, Failure> {
         loop {
             self.check()?;
             match self.plan.phase {
@@ -123,6 +144,8 @@ impl Driver<'_> {
                         let (branch, _, path) = self.create_operands(Some(&source))?;
                         let _checked_branch = branch;
                         self.plan.progress.path = Some(path);
+                        // What an earlier attempt checked out is observed again.
+                        self.plan.progress.checkout = None;
                         self.advance(Phase::Creating)?;
                     } else {
                         self.advance(Phase::Opening)?;
@@ -136,6 +159,7 @@ impl Driver<'_> {
                         branch,
                         base: base.reference,
                         base_optional: base.optional,
+                        repeated: self.plan.progress.git_effect != WorktreeGitEffect::None,
                     })?;
                     self.plan.progress.git_effect = WorktreeGitEffect::Changed;
                     self.observed(checkout);
@@ -152,25 +176,13 @@ impl Driver<'_> {
                                 WorktreeCheckoutSelector::Branch(reference(branch.as_str())?)
                             }
                         },
-                        // A known partial Create resumes by observing the original path, never by rerunning add.
-                        WorktreeIntent::Create { .. } => WorktreeCheckoutSelector::Path(absolute(
-                            self.plan
-                                .progress
-                                .path
-                                .as_ref()
-                                .ok_or(Failure::Internal {})?,
-                        )?),
-                        WorktreeIntent::Remove { .. } => return Err(Failure::Internal {}),
+                        WorktreeIntent::Create { .. } | WorktreeIntent::Remove { .. } => {
+                            return Err(Failure::Internal {});
+                        }
                     };
                     let checkout = self.checkout_job(WorktreeMutation::Open(selector))?;
                     if let Some(previous) = &self.plan.progress.checkout
                         && previous.common_directory != checkout.common_directory
-                    {
-                        return Err(Failure::SourceChanged {});
-                    }
-                    if matches!(self.plan.intent, WorktreeIntent::Create { .. })
-                        && checkout.branch.as_ref().map(WorktreeReference::as_str)
-                            != Some(self.create_operands(None)?.0.as_str())
                     {
                         return Err(Failure::SourceChanged {});
                     }
@@ -179,21 +191,13 @@ impl Driver<'_> {
                 }
                 Phase::Attaching => return self.attach(),
                 Phase::InspectingRemove => {
-                    let path = self
-                        .plan
-                        .progress
-                        .path
-                        .clone()
-                        .ok_or(Failure::Internal {})?;
-                    match self.checkout_job(WorktreeMutation::InspectRemove {
-                        path: absolute(&path)?,
-                    }) {
+                    match self.inspect_removal() {
                         Ok(checkout) => self.inspected_for_removal(checkout)?,
-                        // Git deletes the registration even when it cannot delete the directory.
-                        // Once the Close began, resume keeps the retained facts and lets the
-                        // Worker's Remove settle or refuse the residue.
+                        // Something else had Git forget the worktree since this operation saw it.
+                        // Once the Close began, the Worker's Remove settles or refuses what is
+                        // left of its folder.
                         Err(Failure::Git {
-                            error: orchbee_workbench_protocol::WorktreeGitError::CheckoutNotFound,
+                            error: GitError::CheckoutNotFound,
                             ..
                         }) if self.plan.progress.checkout.is_some()
                             && matches!(
@@ -276,7 +280,7 @@ impl Driver<'_> {
                     let removed = match self.job(mutation) {
                         Ok(completion) => completion,
                         Err(reason) => {
-                            if matches!(reason, Failure::Git { .. }) {
+                            if matches!(reason, Failure::Git { .. } | Failure::FileInUse { .. }) {
                                 self.restore_failed_remove();
                             }
                             return Err(reason);
@@ -354,6 +358,13 @@ impl Driver<'_> {
         {
             return Err(Failure::SourceChanged {});
         }
+        if matches!(
+            self.plan.progress.workspace,
+            WorktreeWorkspaceDisposition::Open { .. }
+        ) {
+            // The repository is still known then when a removal has taken the checkout's `.git`.
+            self.associate_source(checkout.clone())?;
+        }
         self.observed(checkout);
         let WorktreeIntent::Remove { force, .. } = self.plan.intent else {
             return Err(Failure::Internal {});
@@ -368,7 +379,7 @@ impl Driver<'_> {
         {
             return Err(Failure::Git {
                 stage: orchbee_workbench_protocol::WorktreeGitStage::DirtyCheck,
-                error: orchbee_workbench_protocol::WorktreeGitError::Dirty,
+                error: GitError::Dirty,
                 status: None,
                 diagnostics: vec![],
             });

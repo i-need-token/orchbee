@@ -6,11 +6,12 @@ use super::PayloadReader;
 use crate::{
     AbsoluteCwd, GitObjectId, GitReference, OperationId, ProtocolError, WorkerGeneration, WorkerId,
     WorktreeBranchDeletion, WorktreeBranchDeletionOutcome, WorktreeCheckout,
-    WorktreeCheckoutSelector, WorktreeMutation, WorktreeMutationCancelOutcome,
+    WorktreeCheckoutSelector, WorktreeEntryInUse, WorktreeMutation, WorktreeMutationCancelOutcome,
     WorktreeMutationCompletion, WorktreeMutationEffect, WorktreeMutationError,
-    WorktreeMutationFailure, WorktreeMutationIntent, WorktreeMutationJobAction,
-    WorktreeMutationOutcome, WorktreeMutationPollOutcome, WorktreeMutationRequest,
-    WorktreeMutationResult, WorktreeMutationStage, WorktreeMutationStartOutcome,
+    WorktreeMutationFailure, WorktreeMutationFiles, WorktreeMutationIntent,
+    WorktreeMutationJobAction, WorktreeMutationOutcome, WorktreeMutationPollOutcome,
+    WorktreeMutationRequest, WorktreeMutationResult, WorktreeMutationStage,
+    WorktreeMutationStartOutcome,
 };
 use std::num::NonZeroU64;
 
@@ -72,6 +73,7 @@ pub(super) fn encode_request(request: &WorktreeMutationRequest) -> Vec<u8> {
             bytes.push(match intent.mutation() {
                 WorktreeMutation::Create {
                     base_optional: false,
+                    repeated: false,
                     ..
                 } => 1,
                 WorktreeMutation::Open(_) => 2,
@@ -89,8 +91,10 @@ pub(super) fn encode_request(request: &WorktreeMutationRequest) -> Vec<u8> {
                 // Likewise a create whose base may be missing, so tag 1 keeps its bytes.
                 WorktreeMutation::Create {
                     base_optional: true,
+                    repeated: false,
                     ..
                 } => 7,
+                WorktreeMutation::Create { repeated: true, .. } => 8,
             });
             path(&mut bytes, intent.source());
             match intent.mutation() {
@@ -99,11 +103,15 @@ pub(super) fn encode_request(request: &WorktreeMutationRequest) -> Vec<u8> {
                     path: target,
                     branch,
                     base,
-                    ..
+                    base_optional,
+                    repeated,
                 } => {
                     path(&mut bytes, target);
                     reference(&mut bytes, branch);
                     reference(&mut bytes, base);
+                    if *repeated {
+                        bytes.push(u8::from(*base_optional));
+                    }
                 }
                 WorktreeMutation::Open(WorktreeCheckoutSelector::Path(target)) => {
                     bytes.push(1);
@@ -178,6 +186,14 @@ fn read_intent(reader: &mut PayloadReader<'_>) -> Result<WorktreeMutationIntent,
             branch: read_reference(reader)?,
             base: read_reference(reader)?,
             base_optional: kind == 7,
+            repeated: false,
+        },
+        8 => WorktreeMutation::Create {
+            path: read_path(reader)?,
+            branch: read_reference(reader)?,
+            base: read_reference(reader)?,
+            base_optional: read_bool(reader)?,
+            repeated: true,
         },
         2 => WorktreeMutation::Open(match reader.read_u8()? {
             1 => WorktreeCheckoutSelector::Path(read_path(reader)?),
@@ -241,15 +257,23 @@ pub(super) fn encode_result(result: &WorktreeMutationResult) -> Vec<u8> {
             bytes.extend([
                 2,
                 match outcome {
-                    WorktreeMutationPollOutcome::Pending => 1,
+                    WorktreeMutationPollOutcome::Pending(None) => 1,
+                    WorktreeMutationPollOutcome::Pending(Some(_)) => 5,
                     WorktreeMutationPollOutcome::Completed(_) => 2,
                     WorktreeMutationPollOutcome::Unknown => 3,
                     WorktreeMutationPollOutcome::PhysicalUnknown => 4,
                     WorktreeMutationPollOutcome::RejectedFencing => 255,
                 },
             ]);
-            if let WorktreeMutationPollOutcome::Completed(completion) = outcome {
-                encode_completion(&mut bytes, completion);
+            match outcome {
+                WorktreeMutationPollOutcome::Pending(Some(files)) => {
+                    bytes.extend(files.done.to_be_bytes());
+                    bytes.extend(files.total.to_be_bytes());
+                }
+                WorktreeMutationPollOutcome::Completed(completion) => {
+                    encode_completion(&mut bytes, completion);
+                }
+                _ => {}
             }
         }
     }
@@ -306,7 +330,7 @@ fn encode_completion(bytes: &mut Vec<u8>, completion: &WorktreeMutationCompletio
                 WorktreeMutationEffect::None => 0,
                 WorktreeMutationEffect::MayHaveChanged => 1,
             });
-            bytes.push(match failure.error {
+            bytes.push(match &failure.error {
                 WorktreeMutationError::GitFailed(_) => 1,
                 WorktreeMutationError::SpawnUnavailable => 2,
                 WorktreeMutationError::SpawnFailed => 3,
@@ -321,12 +345,21 @@ fn encode_completion(bytes: &mut Vec<u8>, completion: &WorktreeMutationCompletio
                 WorktreeMutationError::Io => 12,
                 WorktreeMutationError::RepositoryChanged => 13,
                 WorktreeMutationError::AmbiguousCheckout => 14,
+                WorktreeMutationError::InUse(_) => 15,
             });
-            if let WorktreeMutationError::GitFailed(status) = failure.error {
-                bytes.push(u8::from(status.is_some()));
-                if let Some(status) = status {
-                    bytes.extend(status.to_be_bytes());
+            match &failure.error {
+                WorktreeMutationError::GitFailed(status) => {
+                    bytes.push(u8::from(status.is_some()));
+                    if let Some(status) = status {
+                        bytes.extend(status.to_be_bytes());
+                    }
                 }
+                // Neither text may be empty, so an empty field stands for an absent one.
+                WorktreeMutationError::InUse(entry) => {
+                    field(bytes, entry.path().unwrap_or_default().as_bytes());
+                    field(bytes, entry.program().unwrap_or_default().as_bytes());
+                }
+                _ => {}
             }
             field(bytes, failure.diagnostics());
         }
@@ -353,7 +386,11 @@ pub(super) fn decode_result(bytes: &[u8]) -> Result<WorktreeMutationResult, Prot
             _ => return Err(ProtocolError::InvalidPayload),
         }),
         2 => WorktreeMutationOutcome::Poll(match outcome {
-            1 => WorktreeMutationPollOutcome::Pending,
+            1 => WorktreeMutationPollOutcome::Pending(None),
+            5 => WorktreeMutationPollOutcome::Pending(Some(WorktreeMutationFiles {
+                done: reader.read_u32()?,
+                total: reader.read_u32()?,
+            })),
             2 => WorktreeMutationPollOutcome::Completed(read_completion(&mut reader)?),
             3 => WorktreeMutationPollOutcome::Unknown,
             4 => WorktreeMutationPollOutcome::PhysicalUnknown,
@@ -452,6 +489,14 @@ fn read_failure(reader: &mut PayloadReader<'_>) -> Result<WorktreeMutationFailur
         12 => WorktreeMutationError::Io,
         13 => WorktreeMutationError::RepositoryChanged,
         14 => WorktreeMutationError::AmbiguousCheckout,
+        15 => {
+            let mut present = || -> Result<Option<String>, ProtocolError> {
+                let value = read_text(reader)?;
+                Ok((!value.is_empty()).then(|| value.to_owned()))
+            };
+            let path = present()?;
+            WorktreeMutationError::InUse(WorktreeEntryInUse::new(path, present()?)?)
+        }
         _ => return Err(ProtocolError::InvalidPayload),
     };
     WorktreeMutationFailure::new(stage, effect, error, read_field(reader)?.to_vec())

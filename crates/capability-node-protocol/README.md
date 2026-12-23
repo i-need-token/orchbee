@@ -860,13 +860,20 @@ checkout observations and effects.
 
 The request carries one nonzero operation ID, Worker ID and positive generation.
 Start admits a checked intent; Poll and Cancel address the original Start ID.
-Create carries source directory, checkout path, branch, base and whether the base is optional:
-a repository that lacks an optional base starts the branch at `HEAD`, and one that lacks any other
-fails the Create. Open carries source
-and exactly one path or branch selector, including the main checkout. InspectSource resolves the source checkout, including a source subdirectory. InspectRemove observes one registered linked
-checkout and its dirty state. Remove carries source, checkout, expected common Git
+Create carries source directory, checkout path, branch, base, whether the base is optional and
+whether it is repeated: a repository that lacks an optional base starts the branch at `HEAD`, and
+one that lacks any other fails the Create. A repeated Create, sent where an earlier attempt ended
+unseen, takes the checkout of its branch at its path for its own; any other fails because it
+exists. Open carries source
+and exactly one path or branch selector, including the main checkout. A Create or Open of a
+worktree that Git was ended in the middle of creating, which Git keeps locked as `initializing`,
+writes the files that are missing. InspectSource resolves the source checkout, including a source subdirectory. InspectRemove observes one registered linked
+checkout and its dirty state, or answers Removed where the repository has no record of it and
+nothing stands at its path. Remove carries source, checkout, expected common Git
 directory, force and an optional branch deletion: the branch and the commit it named when the
-person chose to delete it. Every intent also carries explicit repository trust. These are
+person chose to delete it. It deletes the folder with `.git` last, then the repository's record,
+then the branch, so an attempt that stopped anywhere is finished by the next one; a link in the
+folder goes as a link. Every intent also carries explicit repository trust. These are
 semantic operands, never an executable, shell expression or arbitrary argv.
 
 Paths use the existing absolute, NUL-free UTF-8 `AbsoluteCwd` limit (4096 bytes).
@@ -875,17 +882,17 @@ and never begin with `-`; Git remains the reference-syntax authority. Variable f
 sum to at most 7936 bytes per intent or checkout observation. Diagnostics retain at
 most 2048 raw bytes; they are data, never product copy or shell input.
 
-| Owner state / event        | Guard and observable next state                                     | Effect and recovery                                                  |
-| -------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Idle / Start               | Current Worker generation, valid intent and free capacity: Accepted | Retain intent and Job ID before one owner thread can run Git         |
-| Retained ID / Start        | Identical intent: Existing; different intent: Conflict              | Neither repeats Git                                                  |
-| Running / another Start    | Busy                                                                | No second physical job                                               |
-| 64 receipts / fresh Start  | Accepted; the oldest receipt gives way. An older Worker: Full       | The Server sends each Start once, so no Start of that job is to come |
-| Running / Poll             | Pending until owner settlement                                      | No Git command is triggered by observation                           |
-| Running / Cancel           | Registered                                                          | Request cancellation; never imply rollback or discard a known effect |
-| Settled / Poll or Cancel   | Retained outcome or AlreadyTerminal                                 | Repeat observation does not consume the receipt                      |
-| Unproven physical cleanup  | PhysicalUnknown and retired admission                               | No later root status upgrades uncertainty into completion            |
-| Wrong Worker or generation | RejectedFencing                                                     | No owner state or process is touched                                 |
+| Owner state / event             | Guard and observable next state                                                           | Effect and recovery                                                  |
+| ------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Fewer than four running / Start | Current Worker generation and valid intent: Accepted                                      | Retain intent and Job ID before one owner thread can run Git         |
+| Retained ID / Start             | Identical intent: Existing; different intent: Conflict                                    | Neither repeats Git                                                  |
+| Four running / another Start    | Busy                                                                                      | No fifth physical job                                                |
+| 64 receipts / fresh Start       | Accepted; the oldest complete receipt gives way. An older Worker: Full                    | The Server sends each Start once, so no Start of that job is to come |
+| Running / Poll                  | Pending until owner settlement, with the files so far while a step writes or deletes them | No Git command is triggered by observation                           |
+| Running / Cancel                | Registered                                                                                | Request cancellation; never imply rollback or discard a known effect |
+| Settled / Poll or Cancel        | Retained outcome or AlreadyTerminal                                                       | Repeat observation does not consume the receipt                      |
+| Unproven physical cleanup       | PhysicalUnknown and retired admission                                                     | No later root status upgrades uncertainty into completion            |
+| Wrong Worker or generation      | RejectedFencing                                                                           | No owner state or process is touched                                 |
 
 The runtime owner must implement these transitions; codec tests establish only their
 representation. A successful checkout observation contains canonical repository root,
@@ -901,8 +908,9 @@ An interrupted or failed Git mutation is never represented as proven rollback.
 OBCN version 1 kind 21 encodes operation ID (16), Worker ID (16), generation (u64),
 and action (u8: 1 Start, 2 Poll, 3 Cancel). Poll/Cancel add Job ID (16). Start adds
 trust (strict boolean), intent tag (1 Create, 2 Open, 3 InspectRemove, 4 Remove, 5 InspectSource,
-6 Remove with branch deletion, 7 Create with an optional base), source and its intent operands in
-the order above; tags 1 and 7 differ only in the tag. Open selector
+6 Remove with branch deletion, 7 Create with an optional base, 8 a repeated Create), source and its
+intent operands in the order above; tags 1 and 7 differ only in the tag, and tag 8 ends with the
+strict boolean of the optional base. Open selector
 tags 1/2 are path/branch. Remove force follows its expected common directory; tag 6 encodes tag 4's
 operands, then the branch reference and the commit's lowercase hexadecimal object name (40 or 64
 digits), so a removal that keeps its branch keeps tag 4's bytes. Strings and byte fields use a
@@ -911,17 +919,21 @@ decode. No unknown tag, trailing bytes, invalid identity, boolean or option is a
 
 Kind 22 encodes operation ID (16), Job ID (16), action tag and outcome tag. Start
 tags 1–8 are Accepted, Existing, Busy, Conflict, Full, SpawnFailed, PhysicalUnknown,
-Unsupported; 255 is RejectedFencing. Poll tags 1–4 are Pending, Completed, Unknown,
-PhysicalUnknown; 255 is RejectedFencing. Completed adds 1 Checkout, 2 Removed, 3 Failed or
+Unsupported; 255 is RejectedFencing. Poll tags 1–5 are Pending, Completed, Unknown,
+PhysicalUnknown and Pending with the files written or deleted so far and their total (u32 each);
+255 is RejectedFencing. Completed adds 1 Checkout, 2 Removed, 3 Failed or
 4 Removed with a branch outcome: the path, then tag 1 Deleted, 2 Moved, 3 Failed with u16-prefixed
 diagnostics, or 4 Unknown. Checkout fields follow the observation order above, with strict 0/1 branch
 option and dirty boolean. Failed adds stage, effect, failure tag and diagnostics.
-Failure tags 1–14 are GitFailed (optional i32 exit code), SpawnUnavailable, SpawnFailed,
+Failure tags 1–15 are GitFailed (optional i32 exit code), SpawnUnavailable, SpawnFailed,
 InvalidRepository, CheckoutNotFound, MainCheckout, Dirty, InvalidReference, TooLarge,
-Timeout, Cancelled, Io, RepositoryChanged and AmbiguousCheckout. Cancel tags 1–4 are Registered,
+Timeout, Cancelled, Io, RepositoryChanged, AmbiguousCheckout and InUse, which adds the path below
+the checkout that a program keeps open (at most 1024 bytes) and the program's name (at most 256),
+each empty where the system does not say it. Timeout means that Git showed no progress, not that
+it took long. Cancel tags 1–4 are Registered,
 AlreadyTerminal, Unknown and PhysicalUnknown; 255 is RejectedFencing.
 
-The largest request is a maximum-field Create: 7988 payload bytes. The largest result
+The largest request is a repeated maximum-field Create: 7989 payload bytes. The largest result
 is a Checkout observation: 7982 payload bytes. Both remain below the 40,960-byte
 frame payload cap. Public conformance tests cover hand-derived golden frames, all
 variants, maximum lengths, strict truncations and malformed fields. They do not prove

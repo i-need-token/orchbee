@@ -65,11 +65,15 @@ mod worktree_discovery_job;
 #[cfg(any(unix, windows))]
 mod worktree_job_operation;
 #[cfg(any(unix, windows))]
+mod worktree_listing;
+#[cfg(any(unix, windows))]
 mod worktree_mutation_git;
 #[cfg(any(unix, windows))]
 mod worktree_mutation_job;
 #[cfg(any(unix, windows))]
 mod worktree_mutation_operation;
+#[cfg(any(unix, windows))]
+mod worktree_records;
 
 #[cfg(any(unix, windows))]
 use std::env;

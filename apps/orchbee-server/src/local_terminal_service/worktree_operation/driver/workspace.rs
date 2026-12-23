@@ -34,7 +34,7 @@ impl Driver<'_> {
             .request_handle()
             .ok_or(Failure::WorkerUnavailable {})?;
         if !self.matches_worker(&handle) {
-            return Err(Failure::SourceChanged {});
+            return Err(Failure::WorkerUnavailable {});
         }
         let mut coordinator = self
             .service
@@ -375,6 +375,7 @@ impl Driver<'_> {
         else {
             return Err(Failure::CloseIncomplete {});
         };
+        self.began_close = true;
         self.plan.progress.workspace = WorktreeWorkspaceDisposition::Closing {
             workspace_id: workspace_id.clone(),
             close_request_id,
@@ -413,7 +414,8 @@ impl Driver<'_> {
                     .is_some(),
             )
         };
-        let mut may_resume = self.plan.attempt > 1;
+        // A Close from before this attempt may have been left waiting for a retry.
+        let mut may_resume = self.plan.attempt > 1 || !self.began_close;
         loop {
             self.check()?;
             let result = self
@@ -492,7 +494,10 @@ impl Driver<'_> {
                             });
                 }
                 // This Close continuation requires the corresponding published receipt; other child states cannot prove final disposal.
-                _ => return Err(Failure::CloseIncomplete {}),
+                _ => {
+                    self.worker()?;
+                    return Err(Failure::CloseIncomplete {});
+                }
             }
         }
     }

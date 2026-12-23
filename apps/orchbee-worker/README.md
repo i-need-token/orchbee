@@ -1777,17 +1777,21 @@ process traces cover reused Terminal IDs and refusal of the old Worker context.
 
 The [private mutation contract](../../crates/capability-node-protocol/README.md#worktree-mutation-job-contract)
 owns the checked intents and wire vocabulary. `worktree_mutation_job` owns admission,
-retained intent identity, one physical thread and completion receipts; the
-`worktree_mutation_git` adapter owns literal argv and its failure vocabulary; each command is a
+retained intent identity, one physical thread for each running job and completion receipts; the
+`worktree_mutation_git` adapter owns literal argv, the deletion of a worktree's folder and its
+failure vocabulary; each command is a
 [Git run](../../crates/git-process/README.md#runs), which owns bounded output and exact process
-settlement: a Job on Windows, a process group on Linux and macOS. Shared `git_repository` prepares
+settlement: a Job on Windows, a process group on Linux and macOS. On Windows Git also ends with a
+Worker that dies; elsewhere a Create that is repeated waits up to ten seconds for that Git, which
+ends at its next report and takes its half-made worktree away. Shared `git_repository` prepares
 every Git command's environment and trust; `orchbee-git-process` owns the program name and path
 spelling. The Server continuation remains responsible for Workspace association and end-to-end CLI
 recovery.
 
 Start validates Worker identity/generation before touching the slot. Equal retained
-ID/intent observes Existing; changed intent conflicts. One running job excludes another,
-and at most 64 receipts are retained, the oldest giving way to a new job.
+ID/intent observes Existing; changed intent conflicts. At most four jobs run side by side, since a
+large checkout or removal takes minutes, and at most 64 receipts are retained, the oldest complete
+one giving way to a new job.
 A channel releases the owner only after its intent and join handle are retained. Poll
 joins only an already-finished thread. A panic or unproven process cleanup retires new
 admission and stays PhysicalUnknown. Cancellation is a request, never rollback. Session
@@ -1795,9 +1799,11 @@ shutdown cancels and joins this owner before reporting that background work has 
 pre-Host to Host handoff preserves the same slot. Normal transport exit settles it with the
 other [background job owners](#background-job-owners-and-exit) in one six-second window. Drop only requests cancellation.
 
-Git execution has a 30-second work budget, 64 KiB stdout bound and 2 KiB diagnostic
-retention. These are cooperative admission budgets, not filesystem-call preemption.
-A tracked native-spawn boundary distinguishes known no-child failure from post-creation
+A job has no time limit: how long it takes depends on the size of the checkout and on the disk. A
+Git command ends as Timeout only after it said nothing for a minute, or for ten where it reads or
+writes the checkout's files. Git reports a checkout at least once a second; those reports are the
+file counts Poll returns, and are left out of the diagnostics. Stdout is bounded at 64 KiB and
+diagnostics at 2 KiB. A tracked native-spawn boundary distinguishes known no-child failure from post-creation
 wrapper failure; the latter retires admission in discovery and mutation owners.
 Every read is nonblocking and quantum-bounded; cancellation or a limit settles
 the existing Job or process group using the separate five-second cleanup budget. A mutation handoff
@@ -1806,17 +1812,35 @@ Windows admits only absolute drive paths; UNC/device and drive-relative paths ar
 Linux and macOS admit absolute paths and canonicalize them before use. Inherited `GIT_*` variables cannot redirect repository, index or config. Explicit trust
 applies only to this command's source repository; global config is never changed.
 
-Create checks an existing local branch before choosing checkout or `-b` with base; base
-is ignored for an existing branch, and an optional base the repository lacks becomes `HEAD`. Open
-selects one registered checkout
-by path or branch. InspectRemove observes registration and dirty state. Remove rechecks
-common-directory identity, excludes the main checkout and invokes Git's dirty/force
-policy without deleting the branch or using a recursive filesystem fallback. Git can delete a
-checkout's registration and contents yet leave a directory another process still holds; when Git
-no longer lists the checkout, Remove succeeds only if the path is absent or an empty ordinary
-directory, which it deletes non-recursively. Content, links or a path Git still lists keep
-CheckoutNotFound, and residue that cannot be deleted fails as Io. Checkout
-and common-directory facts are canonical observations, not a transaction against another
+Create makes a missing branch at its base before it checks it out; base
+is ignored for an existing branch, and an optional base the repository lacks becomes `HEAD`. `git
+branch` can write the repository's configuration and fails where another Git holds that file, so
+jobs take turns for this step. Open selects one registered checkout by path or branch.
+
+A Git that was ended in the middle of a checkout leaves a worktree it calls locked `initializing`,
+with some of the files and often its `index.lock`. A Create of that branch at that path, or an Open
+of that worktree, writes the missing files and unlocks it, unless a file there holds something else
+than the commit (Dirty) or a Git still writes to it (InUse).
+
+InspectRemove observes registration and dirty state. Remove rechecks common-directory identity,
+excludes the main checkout and makes Git's own refusals for a lock, submodules and, without force,
+uncommitted work before it changes anything. It then deletes the folder itself instead of through
+`git worktree remove`, which forgets the worktree also when files are left, so that such a removal
+could never be repeated, and which leaves every Windows junction behind. The rules that keep a
+repeated removal possible and safe:
+
+- On Windows, a survey finds a file that a program keeps open before the first file is deleted, so
+  that removal fails with InUse and the checkout is still whole.
+- `.git` goes last of the folder, then the repository's record, then the branch where that was asked.
+  Until the record is gone, every attempt finds the same worktree and goes on with what is left.
+- A link or junction goes as a link; nothing behind it is touched.
+- Only the worktree's own folder is deleted: the one whose `.git` names the record or, once a
+  removal took that file, the one made within a minute of the record. Anything else at the path
+  fails with CheckoutNotFound, and so does a path Git no longer lists while a file is left there.
+- What counts as uncommitted is decided by the index the repository keeps for the worktree, also
+  when `.git` is gone: a changed or new file does, and one that an earlier attempt deleted does not.
+
+Checkout and common-directory facts are canonical observations, not a transaction against another
 Git process or filesystem writer. A post-mutation observation failure preserves possible
 effects instead of claiming rollback.
 
@@ -1824,8 +1848,8 @@ Native tests own disposable Git fixtures until the final child, pipe and reposit
 consumer has ended. Transition tests cover duplicate/conflicting Start, capacity,
 cancellation, failed settlement and generation fencing. Real Git tests cover branch
 creation/reuse, open selectors, dirty refusal, force removal, branch preservation and deletion
-only at the requested tip on every platform; lock residue retirement depends on Windows share modes and is tested there only.
-These do not prove external-writer exclusion or abrupt Worker-death recovery. No CLI parity is
+only at the requested tip, and the completion of a checkout or removal that was ended halfway, on every platform; a file kept by its share mode, junctions and a running program are tested on Windows only.
+These do not prove external-writer exclusion. No CLI parity is
 inferred from this Worker boundary alone.
 
 InspectSource resolves the checkout containing the source directory; Open permits the main checkout. Create re-observes its branch after Git completes, so a successful hook changing HEAD yields RepositoryChanged with possible effects, not a false successful association. The Server now consumes these observations through its retained continuation; ownership and cleanup remain in this Worker.

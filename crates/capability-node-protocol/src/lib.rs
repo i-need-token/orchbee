@@ -156,13 +156,16 @@ pub use worktree_job::{
     WorktreeLineChanges, WorktreeRemovalBranch, WorktreeRemovalFacts, WorktreeUncommittedFiles,
 };
 pub use worktree_mutation::{
-    GitObjectId, GitReference, MAXIMUM_GIT_REFERENCE_BYTES, MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES,
-    MAXIMUM_WORKTREE_MUTATION_FIELDS_BYTES, WorktreeBranchDeletion, WorktreeBranchDeletionOutcome,
-    WorktreeCheckout, WorktreeCheckoutSelector, WorktreeMutation, WorktreeMutationCancelOutcome,
+    GitObjectId, GitReference, MAXIMUM_GIT_REFERENCE_BYTES, MAXIMUM_RUNNING_WORKTREE_MUTATIONS,
+    MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES, MAXIMUM_WORKTREE_IN_USE_PATH_BYTES,
+    MAXIMUM_WORKTREE_IN_USE_PROGRAM_BYTES, MAXIMUM_WORKTREE_MUTATION_FIELDS_BYTES,
+    WorktreeBranchDeletion, WorktreeBranchDeletionOutcome, WorktreeCheckout,
+    WorktreeCheckoutSelector, WorktreeEntryInUse, WorktreeMutation, WorktreeMutationCancelOutcome,
     WorktreeMutationCompletion, WorktreeMutationEffect, WorktreeMutationError,
-    WorktreeMutationFailure, WorktreeMutationIntent, WorktreeMutationJobAction,
-    WorktreeMutationOutcome, WorktreeMutationPollOutcome, WorktreeMutationRequest,
-    WorktreeMutationResult, WorktreeMutationStage, WorktreeMutationStartOutcome,
+    WorktreeMutationFailure, WorktreeMutationFiles, WorktreeMutationIntent,
+    WorktreeMutationJobAction, WorktreeMutationOutcome, WorktreeMutationPollOutcome,
+    WorktreeMutationRequest, WorktreeMutationResult, WorktreeMutationStage,
+    WorktreeMutationStartOutcome,
 };
 
 mod send_stroke;

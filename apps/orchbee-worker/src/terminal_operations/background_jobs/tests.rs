@@ -1,5 +1,8 @@
 use super::*;
-use crate::{plugin_jobs::PluginJobs, worktree_mutation_job::WorktreeMutationSlot};
+use crate::{
+    plugin_jobs::PluginJobs,
+    worktree_mutation_job::{Progress, WorktreeMutationSlot},
+};
 use orchbee_capability_node_protocol::{
     AbsoluteCwd, OperationId, PluginCommandFailure, PluginCommandIntent, PluginCommandLog,
     PluginJobAction, PluginJobOutcome, WorktreeMutation, WorktreeMutationCompletion,
@@ -84,8 +87,9 @@ fn stuck_for_drop(
 fn cooperative(
     _: WorktreeMutationIntent,
     cancel: &AtomicBool,
-    deadline: Instant,
+    _: &Progress,
 ) -> Result<WorktreeMutationCompletion, ()> {
+    let deadline = Instant::now() + Duration::from_secs(30);
     while !cancel.load(Ordering::Relaxed) && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(1));
     }

@@ -1,15 +1,15 @@
-//! One retained physical Git owner with non-replaying mutation receipts.
+//! Retained physical Git owners with non-replaying mutation receipts.
 use orchbee_capability_node_protocol::{
-    OperationId, WorktreeMutationCancelOutcome as Cancel, WorktreeMutationCompletion,
-    WorktreeMutationIntent, WorktreeMutationPollOutcome as Poll,
-    WorktreeMutationStartOutcome as Start,
+    MAXIMUM_RUNNING_WORKTREE_MUTATIONS, OperationId, WorktreeMutationCancelOutcome as Cancel,
+    WorktreeMutationCompletion, WorktreeMutationFiles, WorktreeMutationIntent,
+    WorktreeMutationPollOutcome as Poll, WorktreeMutationStartOutcome as Start,
 };
 use std::{
     collections::VecDeque,
     io,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc,
     },
     thread::{self, JoinHandle},
@@ -18,13 +18,38 @@ use std::{
 
 /// The most jobs whose receipts are retained.
 const CAPACITY: usize = 64;
-const WORK_BUDGET: Duration = Duration::from_secs(30);
 type Report = Result<WorktreeMutationCompletion, ()>;
-type Execute = fn(WorktreeMutationIntent, &AtomicBool, Instant) -> Report;
+type Execute = fn(WorktreeMutationIntent, &AtomicBool, &Progress) -> Report;
+
+/// The files a job's running step has written or deleted and those it will, both zero while it
+/// counts none.
+#[derive(Default)]
+pub(crate) struct Progress(AtomicU64);
+
+impl Progress {
+    pub(crate) fn set(&self, done: u32, total: u32) {
+        self.0
+            .store(u64::from(done) << 32 | u64::from(total), Ordering::Relaxed);
+    }
+
+    pub(crate) fn clear(&self) {
+        self.set(0, 0);
+    }
+
+    pub(crate) fn files(&self) -> Option<WorktreeMutationFiles> {
+        let value = self.0.load(Ordering::Relaxed);
+        let total = (value & u64::from(u32::MAX)) as u32;
+        (total > 0).then_some(WorktreeMutationFiles {
+            done: (value >> 32) as u32,
+            total,
+        })
+    }
+}
 
 enum State {
     Running {
         cancel: Arc<AtomicBool>,
+        progress: Arc<Progress>,
         join: JoinHandle<Report>,
     },
     Complete(WorktreeMutationCompletion),
@@ -76,30 +101,37 @@ impl WorktreeMutationSlot {
         if inner.retired || inner.stopping {
             return Start::PhysicalUnknown;
         }
+        let running = |record: &Record| matches!(record.state, State::Running { .. });
         if inner
             .records
             .iter()
-            .any(|record| matches!(record.state, State::Running { .. }))
+            .filter(|record| running(record))
+            .count()
+            >= MAXIMUM_RUNNING_WORKTREE_MUTATIONS
         {
             return Start::Busy;
         }
-        // Nothing runs, so every receipt is complete and the oldest one gives way. The Server never
-        // sends a Start twice, and a lane keeps the order of its requests, so no Start of the job
-        // that gave way is still to come.
-        if inner.records.len() >= CAPACITY {
-            inner.records.pop_front();
+        // The oldest complete receipt gives way; fewer jobs run than receipts are kept, so there is
+        // one. The Server sends a Start again only after a Poll that did not know the job, and a
+        // lane keeps the order of its requests, so no Start of the job that gave way is still to
+        // come.
+        if inner.records.len() >= CAPACITY
+            && let Some(oldest) = inner.records.iter().position(|record| !running(record))
+        {
+            inner.records.remove(oldest);
         }
         let (admit, admitted) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
+        let progress = Arc::new(Progress::default());
         let thread_cancel = Arc::clone(&cancel);
+        let thread_progress = Arc::clone(&progress);
         let thread_intent = intent.clone();
         let execute = self.execute;
-        let deadline = Instant::now() + WORK_BUDGET;
         let join = match thread::Builder::new()
             .name("orchbee-worktree-mutation".into())
             .spawn(move || {
                 admitted.recv().map_err(|_| ())?;
-                execute(thread_intent, &thread_cancel, deadline)
+                execute(thread_intent, &thread_cancel, &thread_progress)
             }) {
             Ok(join) => join,
             Err(_) => return Start::SpawnFailed,
@@ -107,7 +139,11 @@ impl WorktreeMutationSlot {
         inner.records.push_back(Record {
             id,
             intent,
-            state: State::Running { cancel, join },
+            state: State::Running {
+                cancel,
+                progress,
+                join,
+            },
         });
         // The physical owner cannot start until its exact intent and join handle
         // have a retained owner. Failed delivery is observed by settlement.
@@ -129,7 +165,7 @@ impl WorktreeMutationSlot {
             .map(|record| &record.state)
         {
             None => Poll::Unknown,
-            Some(State::Running { .. }) => Poll::Pending,
+            Some(State::Running { progress, .. }) => Poll::Pending(progress.files()),
             Some(State::Complete(value)) => Poll::Completed(value.clone()),
             Some(State::PhysicalUnknown) => Poll::PhysicalUnknown,
         }

@@ -33,7 +33,10 @@ impl WorkbenchAuthority {
             .navigation
             .workspace(workspace_id)
             .ok_or(Failure::NotFound {})?;
-        if self.open_close_fences_context(&workspace.terminal_context_id) {
+        // A Workspace that a failed removal left closing is still asked about, to remove it again.
+        if self.open_close_fences_context(&workspace.terminal_context_id)
+            && self.failed_removal_close(workspace_id).is_none()
+        {
             return Err(Failure::Unavailable {
                 reason: WorktreeListUnavailableReason::ServerBusy,
             });

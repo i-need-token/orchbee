@@ -1,3 +1,4 @@
+mod continuation;
 mod organization;
 mod restoration;
 use super::LocalTerminalService;
@@ -49,23 +50,7 @@ impl Fixture {
         let service = Arc::new(LocalTerminalService::new(Arc::new(Mutex::new(
             WorkerRegistry::new(),
         ))));
-        let worker = orchbee_local_worker_protocol::WorkerId::from_bytes([9; 16]);
-        let WorkerAdmission::Accepted { generation } =
-            service.workers.lock().unwrap().admit(worker, None)
-        else {
-            panic!("Worker admission")
-        };
-        let owner = WorkerRegistry::register_carrier(
-            &service.workers,
-            generation,
-            create_worker_carrier(worker, generation),
-        )
-        .unwrap();
-        let (server, peer) = LocalStream::pair().unwrap();
-        peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-        peer.set_write_timeout(Some(Duration::from_secs(5)))
-            .unwrap();
-        let wire = Some(thread::spawn(move || owner.run(server)));
+        let (peer, wire) = admit_worker(&service);
         let WorkbenchCommandOutcome::ProjectCreated { project_id, .. } = navigation(
             &service,
             1,
@@ -86,36 +71,25 @@ impl Fixture {
         ) else {
             panic!("workspace")
         };
-        let snapshot = snapshot(&service);
-        let command = WorkbenchCommand {
-            protocol_version: ProtocolVersion,
-            request_id: id(3),
-            session_id: snapshot.session_id,
-            expected_revision: snapshot.revision,
-            action: WorkbenchAction::WorkspacePrimaryDirectoryAccept {
-                workspace_id: workspace_id.clone(),
-                path: WorkbenchDirectoryPath::parse("C:/w").unwrap(),
-            },
-        };
-        let result = service
-            .coordinator
-            .lock()
-            .unwrap()
-            .accept_workspace_directory(command, WorkerId::parse(&"09".repeat(16)).unwrap());
-        assert!(matches!(
-            result.outcome,
-            WorkbenchCommandOutcome::WorkspacePrimaryDirectoryAccepted { .. }
-        ));
+        accept_directory(&service, 3, &workspace_id, "C:/w");
         if start_owner {
             service.start_close_maintenance().unwrap();
         }
         Self {
             service,
             peer,
-            wire,
+            wire: Some(wire),
             project: project_id,
             workspace: workspace_id,
         }
+    }
+    /// Ends the Worker and puts its next generation in service.
+    fn replace_worker(&mut self) {
+        self.peer.shutdown(Shutdown::Both).unwrap();
+        let _ended = self.wire.take().unwrap().join().unwrap();
+        let (peer, wire) = admit_worker(&self.service);
+        self.peer = peer;
+        self.wire = Some(wire);
     }
     fn apply(&self, action: Action) -> Outcome {
         self.service
@@ -148,8 +122,11 @@ impl Fixture {
         })
     }
     fn read(&self) -> Outcome {
+        self.read_operation(40)
+    }
+    fn read_operation(&self, operation: u128) -> Outcome {
         self.apply(Action::Read {
-            operation_id: id(40),
+            operation_id: id(operation),
         })
     }
     /// Reads the next Worker request, answering each binding retirement a Close left behind.
@@ -219,9 +196,12 @@ impl Fixture {
         started
     }
     fn settled(&self) -> Status {
+        self.settled_operation(40)
+    }
+    fn settled_operation(&self, operation: u128) -> Status {
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
-            let Outcome::Available { status, .. } = self.read() else {
+            let Outcome::Available { status, .. } = self.read_operation(operation) else {
                 panic!("retained status")
             };
             if !matches!(*status, Status::Pending { .. }) {
@@ -249,6 +229,26 @@ impl Drop for Fixture {
         }
     }
 }
+/// Puts the Session's Worker in service, whose requests the test answers at the returned end.
+fn admit_worker(service: &Arc<LocalTerminalService>) -> (LocalStream, JoinHandle<WorkerWireExit>) {
+    let worker = orchbee_local_worker_protocol::WorkerId::from_bytes([9; 16]);
+    let WorkerAdmission::Accepted { generation } =
+        service.workers.lock().unwrap().admit(worker, None)
+    else {
+        panic!("Worker admission")
+    };
+    let owner = WorkerRegistry::register_carrier(
+        &service.workers,
+        generation,
+        create_worker_carrier(worker, generation),
+    )
+    .unwrap();
+    let (server, peer) = LocalStream::pair().unwrap();
+    peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    peer.set_write_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    (peer, thread::spawn(move || owner.run(server)))
+}
 fn snapshot(service: &LocalTerminalService) -> Snapshot {
     let request = WorkbenchRequest::SnapshotRead(SnapshotReadIntent {
         protocol_version: ProtocolVersion,
@@ -264,6 +264,33 @@ fn snapshot(service: &LocalTerminalService) -> Snapshot {
         panic!("snapshot available")
     };
     snapshot
+}
+fn accept_directory(
+    service: &LocalTerminalService,
+    value: u128,
+    workspace_id: &WorkbenchWorkspaceId,
+    path: &str,
+) {
+    let snapshot = snapshot(service);
+    let command = WorkbenchCommand {
+        protocol_version: ProtocolVersion,
+        request_id: id(value),
+        session_id: snapshot.session_id,
+        expected_revision: snapshot.revision,
+        action: WorkbenchAction::WorkspacePrimaryDirectoryAccept {
+            workspace_id: workspace_id.clone(),
+            path: WorkbenchDirectoryPath::parse(path).unwrap(),
+        },
+    };
+    let result = service
+        .coordinator
+        .lock()
+        .unwrap()
+        .accept_workspace_directory(command, WorkerId::parse(&"09".repeat(16)).unwrap());
+    assert!(matches!(
+        result.outcome,
+        WorkbenchCommandOutcome::WorkspacePrimaryDirectoryAccepted { .. }
+    ));
 }
 fn navigation(
     service: &LocalTerminalService,
@@ -299,83 +326,6 @@ fn checkout(dirty: bool) -> Completion {
     )
 }
 
-#[test]
-fn absent_checkout_ends_partial_create_recovery_without_replaying_add() {
-    let mut fixture = Fixture::new();
-    fixture.start(WorktreeIntent::Create {
-        source: WorktreeSource::Workspace {
-            workspace_id: fixture.workspace.clone(),
-        },
-        branch: Some(orchbee_workbench_protocol::WorktreeReference::parse("topic").unwrap()),
-        base: None,
-        path: Some(WorkbenchDirectoryPath::parse("C:/new-checkout").unwrap()),
-        label: None,
-        geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
-        trust_repository: false,
-        agent_start: None,
-        agent_choices: None,
-        agent_message: None,
-    });
-    fixture.finish_job(checkout(false));
-    let create = fixture.finish_job(Completion::Failed(
-        WorktreeMutationFailure::new(
-            WorktreeMutationStage::Mutate,
-            WorktreeMutationEffect::MayHaveChanged,
-            WorktreeMutationError::GitFailed(Some(128)),
-            b"fatal: checkout failed".to_vec(),
-        )
-        .unwrap(),
-    ));
-    assert!(
-        matches!(create.action, WorktreeMutationJobAction::Start(intent)
-        if matches!(intent.mutation(), WorktreeMutation::Create { .. }))
-    );
-    assert!(matches!(
-        fixture.settled(),
-        Status::Failed {
-            resumable: true,
-            ..
-        }
-    ));
-    assert!(matches!(
-        fixture.apply(Action::Resume {
-            operation_id: id(40),
-            expected_attempt: 1
-        }),
-        Outcome::Available { attempt: 2, .. }
-    ));
-    let observe = fixture.finish_job(Completion::Failed(
-        WorktreeMutationFailure::new(
-            WorktreeMutationStage::Select,
-            WorktreeMutationEffect::None,
-            WorktreeMutationError::CheckoutNotFound,
-            vec![],
-        )
-        .unwrap(),
-    ));
-    assert!(
-        matches!(observe.action, WorktreeMutationJobAction::Start(intent)
-        if matches!(intent.mutation(), WorktreeMutation::Open(_)))
-    );
-    assert!(matches!(
-        fixture.settled(),
-        Status::Failed {
-            resumable: false,
-            reason: Failure::Git {
-                error: WorktreeGitError::CheckoutNotFound,
-                ..
-            },
-            ..
-        }
-    ));
-    assert!(matches!(
-        fixture.apply(Action::Resume {
-            operation_id: id(40),
-            expected_attempt: 2
-        }),
-        Outcome::Available { attempt: 2, .. }
-    ));
-}
 #[test]
 fn detached_open_reuses_and_renames_workspace_without_terminal_launch_or_locks_across_ipc() {
     let mut fixture = Fixture::new();
@@ -709,7 +659,7 @@ fn session_stop_joins_the_retained_submitter_after_cancelling_its_job() {
             match request.action {
                 WorktreeMutationJobAction::Poll { .. } => fixture.reply(
                     &request,
-                    WorktreeMutationOutcome::Poll(WorktreeMutationPollOutcome::Pending),
+                    WorktreeMutationOutcome::Poll(WorktreeMutationPollOutcome::Pending(None)),
                 ),
                 WorktreeMutationJobAction::Cancel { .. } => {
                     fixture.reply(&request, WorktreeMutationOutcome::Cancel(orchbee_capability_node_protocol::WorktreeMutationCancelOutcome::Registered));
@@ -751,29 +701,7 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
     else {
         panic!("main");
     };
-    let head = snapshot(&fixture.service);
-    let result = fixture
-        .service
-        .coordinator
-        .lock()
-        .unwrap()
-        .accept_workspace_directory(
-            WorkbenchCommand {
-                protocol_version: ProtocolVersion,
-                request_id: id(51),
-                session_id: head.session_id.clone(),
-                expected_revision: head.revision,
-                action: WorkbenchAction::WorkspacePrimaryDirectoryAccept {
-                    workspace_id: main.clone(),
-                    path: WorkbenchDirectoryPath::parse("C:/repo/subdir").unwrap(),
-                },
-            },
-            WorkerId::parse(&"09".repeat(16)).unwrap(),
-        );
-    assert!(matches!(
-        result.outcome,
-        WorkbenchCommandOutcome::WorkspacePrimaryDirectoryAccepted { .. }
-    ));
+    accept_directory(&fixture.service, 51, &main, "C:/repo/subdir");
     fixture.start(WorktreeIntent::Open {
         source: WorktreeSource::Workspace {
             workspace_id: main.clone(),
@@ -803,10 +731,11 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
         fixture.settled(),
         Status::Opened { reused: true, .. }
     ));
+    let session_id = snapshot(&fixture.service).session_id;
     let read = || WorkbenchWorkspaceGroupCloseRequest {
         protocol_version: ProtocolVersion,
         request_id: id(81),
-        session_id: head.session_id.clone(),
+        session_id: session_id.clone(),
         action: GroupAction::Read {
             operation_id: id(80),
         },
@@ -825,7 +754,7 @@ fn observed_source_open_then_group_close_retains_tombstones_without_git_deletion
     let start = WorkbenchWorkspaceGroupCloseRequest {
         protocol_version: ProtocolVersion,
         request_id: id(82),
-        session_id: head.session_id.clone(),
+        session_id: session_id.clone(),
         action: GroupAction::Start {
             operation_id: id(80),
             project_id: fixture.project.clone(),

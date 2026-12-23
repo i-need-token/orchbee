@@ -80,7 +80,10 @@ fn add_shell(fixture: &mut Fixture, index: u8) {
         }
     ));
 }
-fn disposed_before_remove(fixture: &mut Fixture, expected: usize) -> WorktreeMutationRequest {
+pub(super) fn disposed_before_remove(
+    fixture: &mut Fixture,
+    expected: usize,
+) -> WorktreeMutationRequest {
     let mut disposed = 0;
     loop {
         match fixture.next_request().unwrap() {
@@ -124,7 +127,11 @@ fn disposed_before_remove(fixture: &mut Fixture, expected: usize) -> WorktreeMut
         }
     }
 }
-fn complete_job(fixture: &mut Fixture, request: &WorktreeMutationRequest, completion: Completion) {
+pub(super) fn complete_job(
+    fixture: &mut Fixture,
+    request: &WorktreeMutationRequest,
+    completion: Completion,
+) {
     fixture.reply(
         request,
         WorktreeMutationOutcome::Start(WorktreeMutationStartOutcome::Accepted),
@@ -374,7 +381,7 @@ fn checkout_not_found(stage: WorktreeMutationStage) -> Completion {
 
 /// Git deleted the registration and contents, but a locked directory survived. The first
 /// attempt ends with the Workspace still closing and an unverifiable checkout.
-fn half_removed(fixture: &mut Fixture) {
+pub(super) fn half_removed(fixture: &mut Fixture) {
     add_shell(fixture, 1);
     fixture.start(WorktreeIntent::Remove {
         workspace_id: fixture.workspace.clone(),

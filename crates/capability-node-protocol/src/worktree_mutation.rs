@@ -7,6 +7,11 @@ use crate::{AbsoluteCwd, OperationId, ProtocolError, WorkerGeneration, WorkerId}
 pub const MAXIMUM_WORKTREE_MUTATION_FIELDS_BYTES: usize = 7936;
 pub const MAXIMUM_GIT_REFERENCE_BYTES: usize = 1024;
 pub const MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES: usize = 2048;
+pub const MAXIMUM_WORKTREE_IN_USE_PATH_BYTES: usize = 1024;
+/// The most jobs that a Worker runs at once; it answers another `Start` with `Busy`. A removal can
+/// take minutes, which must not hold up the next one or a new worktree.
+pub const MAXIMUM_RUNNING_WORKTREE_MUTATIONS: usize = 4;
+pub const MAXIMUM_WORKTREE_IN_USE_PROGRAM_BYTES: usize = 256;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GitReference(String);
@@ -103,6 +108,9 @@ pub enum WorktreeMutation {
         /// Start the branch at `HEAD` in a repository that lacks `base`, instead of failing: for
         /// a base that serves every repository rather than this one.
         base_optional: bool,
+        /// An earlier attempt may have got this far already: take the checkout of `branch` at
+        /// `path` for this create's own instead of failing because it exists.
+        repeated: bool,
     },
     Open(WorktreeCheckoutSelector),
     InspectRemove {
@@ -262,7 +270,42 @@ pub enum WorktreeMutationEffect {
     MayHaveChanged,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// What another program keeps open in a checkout, so the system does not let it be deleted.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorktreeEntryInUse {
+    path: Option<String>,
+    program: Option<String>,
+}
+
+impl WorktreeEntryInUse {
+    /// `path` stands below the checkout and has forward slashes; none means the checkout's own
+    /// folder. `program` is the file name of the program that keeps it open, where the system
+    /// names one.
+    pub fn new(path: Option<String>, program: Option<String>) -> Result<Self, ProtocolError> {
+        for (value, maximum) in [
+            (&path, MAXIMUM_WORKTREE_IN_USE_PATH_BYTES),
+            (&program, MAXIMUM_WORKTREE_IN_USE_PROGRAM_BYTES),
+        ] {
+            let Some(value) = value else { continue };
+            if value.is_empty() || value.len() > maximum || value.chars().any(char::is_control) {
+                return Err(ProtocolError::InvalidPayload);
+            }
+        }
+        Ok(Self { path, program })
+    }
+
+    #[must_use]
+    pub fn path(&self) -> Option<&str> {
+        self.path.as_deref()
+    }
+
+    #[must_use]
+    pub fn program(&self) -> Option<&str> {
+        self.program.as_deref()
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WorktreeMutationError {
     GitFailed(Option<i32>),
     SpawnUnavailable,
@@ -278,6 +321,7 @@ pub enum WorktreeMutationError {
     Io,
     RepositoryChanged,
     AmbiguousCheckout,
+    InUse(WorktreeEntryInUse),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -365,9 +409,17 @@ pub enum WorktreeMutationStartOutcome {
     RejectedFencing,
 }
 
+/// The files a running step has written or deleted, of those it will.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WorktreeMutationFiles {
+    pub done: u32,
+    pub total: u32,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum WorktreeMutationPollOutcome {
-    Pending,
+    /// Still running; the files are absent while the running step does not count any.
+    Pending(Option<WorktreeMutationFiles>),
     Completed(WorktreeMutationCompletion),
     Unknown,
     PhysicalUnknown,

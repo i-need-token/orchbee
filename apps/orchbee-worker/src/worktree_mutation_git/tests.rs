@@ -1,4 +1,5 @@
 use super::*;
+use orchbee_capability_node_protocol::{GitReference, WorktreeBranchDeletion};
 use std::{
     fs,
     path::PathBuf,
@@ -7,22 +8,30 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
+mod creation;
+mod removal;
+
 static SERIAL: AtomicU64 = AtomicU64::new(0);
+
+fn context<'a>(cancel: &'a AtomicBool, progress: &'a Progress) -> Context<'a> {
+    Context {
+        cancel,
+        progress,
+        files_silence: Duration::from_secs(20),
+        trust: false,
+        changed: false,
+        stage: Stage::Probe,
+    }
+}
 
 #[test]
 fn git_diagnostics_keep_the_error_after_excessive_progress() {
     let fixture = Fixture::new();
-    let cancel = AtomicBool::new(false);
-    let mut context = Context {
-        cancel: &cancel,
-        deadline: Instant::now() + Duration::from_secs(10),
-        trust: false,
-        changed: false,
-        stage: Stage::Probe,
-    };
+    let (cancel, progress) = Default::default();
+    let mut context = context(&cancel, &progress);
     let output = context.git(fixture.source.as_str(), &[
         "-c", "alias.diagnostic=!printf '%05000d' 0 >&2; printf 'fatal: fixture checkout failed\\n' >&2; exit 128",
         "diagnostic",
@@ -127,15 +136,8 @@ impl Fixture {
         fixture
     }
     fn git(&self, args: &[&str]) -> Vec<u8> {
-        let cancel = AtomicBool::new(false);
-        let mut context = Context {
-            cancel: &cancel,
-            deadline: Instant::now() + Duration::from_secs(10),
-            trust: false,
-            changed: false,
-            stage: Stage::Probe,
-        };
-        context
+        let (cancel, progress) = Default::default();
+        context(&cancel, &progress)
             .required(self.source.as_str(), args, Stage::Mutate, true)
             .unwrap_or_else(|error| match error {
                 Abort::Known(failure) => panic!("fixture Git failed: {failure:?}"),
@@ -162,14 +164,23 @@ impl Fixture {
         WorktreeMutationIntent::new(self.source.clone(), false, mutation).unwrap()
     }
     fn execute(&self, mutation: WorktreeMutation) -> Completion {
-        run(
-            self.intent(mutation),
-            &AtomicBool::new(false),
-            Instant::now() + Duration::from_secs(15),
-        )
-        .unwrap_or_else(|()| {
-            self.uncertain.set(true);
-            panic!("fixture mutation settlement unknown");
+        let [result] = self.execute_at_once([mutation]);
+        result
+    }
+    fn execute_at_once<const N: usize>(&self, mutations: [WorktreeMutation; N]) -> [Completion; N] {
+        let results = thread::scope(|scope| {
+            mutations
+                .map(|mutation| {
+                    let intent = self.intent(mutation);
+                    scope.spawn(|| run(intent, &AtomicBool::new(false), &Progress::default()))
+                })
+                .map(|running| running.join().unwrap())
+        });
+        results.map(|result| {
+            result.unwrap_or_else(|()| {
+                self.uncertain.set(true);
+                panic!("fixture mutation settlement unknown");
+            })
         })
     }
     fn create(&self, name: &str, branch: &str, base: &str) -> WorktreeCheckout {
@@ -178,6 +189,7 @@ impl Fixture {
             branch: GitReference::new(branch).unwrap(),
             base: GitReference::new(base).unwrap(),
             base_optional: false,
+            repeated: false,
         });
         let Completion::Checkout(checkout) = result else {
             panic!("create failed: {result:?}")
@@ -267,93 +279,6 @@ fn native_create_open_dirty_refusal_force_remove_and_branch_preservation() {
     );
 }
 
-#[cfg(windows)]
-#[test]
-fn locked_removal_residue_is_retired_after_the_lock_ends() {
-    use std::os::windows::fs::OpenOptionsExt;
-    const FILE_SHARE_READ: u32 = 0x1;
-    const FILE_SHARE_WRITE: u32 = 0x2;
-    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
-    let fixture = Fixture::new();
-    let checkout = fixture.create("locked", "locked", "HEAD");
-    let directory = fixture.root.join("locked");
-    let remove = || WorktreeMutation::Remove {
-        path: checkout.path().clone(),
-        expected_common_directory: checkout.common_directory().clone(),
-        force: false,
-        delete_branch: None,
-    };
-    // Holds the directory the way another process's working directory does: no delete sharing.
-    let lock = fs::OpenOptions::new()
-        .read(true)
-        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(&directory)
-        .unwrap();
-    let failed = fixture.execute(remove());
-    assert!(
-        matches!(&failed, Completion::Failed(failure) if matches!(failure.error, Error::GitFailed(_)) && failure.effect == WorktreeMutationEffect::MayHaveChanged),
-        "{failed:?}"
-    );
-    // Git removed the registration and contents before failing on the directory itself.
-    assert!(directory.is_dir());
-    assert_eq!(fs::read_dir(&directory).unwrap().count(), 0);
-    assert!(
-        matches!(fixture.execute(WorktreeMutation::InspectRemove { path: checkout.path().clone() }),
-        Completion::Failed(failure) if failure.error == Error::CheckoutNotFound)
-    );
-    let busy = fixture.execute(remove());
-    assert!(
-        matches!(&busy, Completion::Failed(failure) if failure.error == Error::Io && failure.effect == WorktreeMutationEffect::None),
-        "{busy:?}"
-    );
-    assert!(directory.is_dir());
-    drop(lock);
-    assert_eq!(
-        fixture.execute(remove()),
-        Completion::Removed {
-            path: checkout.path().clone(),
-            branch: None,
-        }
-    );
-    assert!(!directory.exists());
-    assert!(
-        !fixture
-            .git(&["show-ref", "--verify", "refs/heads/locked"])
-            .is_empty()
-    );
-}
-
-#[test]
-fn unregistered_content_and_registered_missing_checkouts_are_never_settled() {
-    let fixture = Fixture::new();
-    let remove = |checkout: &WorktreeCheckout| WorktreeMutation::Remove {
-        path: checkout.path().clone(),
-        expected_common_directory: checkout.common_directory().clone(),
-        force: true,
-        delete_branch: None,
-    };
-    let orphan = fixture.create("orphan", "orphan", "HEAD");
-    // Only Git's registration disappears; the checkout's files remain.
-    fs::remove_dir_all(fixture.root.join("repo/.git/worktrees/orphan")).unwrap();
-    let missing = fixture.create("missing", "missing", "HEAD");
-    // Only the directory disappears; Git still lists the checkout as prunable.
-    fs::remove_dir_all(fixture.root.join("missing")).unwrap();
-    for checkout in [&orphan, &missing] {
-        let result = fixture.execute(remove(checkout));
-        assert!(
-            matches!(&result, Completion::Failed(failure) if failure.error == Error::CheckoutNotFound && failure.effect == WorktreeMutationEffect::None),
-            "{result:?}"
-        );
-    }
-    assert!(fixture.root.join("orphan/seed.txt").is_file());
-    assert!(
-        String::from_utf8(fixture.git(&["worktree", "list", "--porcelain"]))
-            .unwrap()
-            .contains("/missing")
-    );
-}
-
 #[test]
 fn existing_branch_ignores_base_and_wrong_repository_or_main_is_never_removed() {
     let fixture = Fixture::new();
@@ -383,6 +308,7 @@ fn a_missing_base_gives_way_to_head_only_where_it_is_optional() {
             branch: GitReference::new(branch).unwrap(),
             base: GitReference::new(base).unwrap(),
             base_optional,
+            repeated: false,
         })
     };
     let commit = |reference: &str| fixture.git(&["rev-parse", "--verify", reference]);
@@ -414,13 +340,9 @@ fn cancellation_before_effect_and_output_overflow_have_known_cleanup() {
         branch: GitReference::new("cancelled").unwrap(),
         base: GitReference::new("HEAD").unwrap(),
         base_optional: false,
+        repeated: false,
     });
-    let result = run(
-        intent,
-        &AtomicBool::new(true),
-        Instant::now() + Duration::from_secs(5),
-    )
-    .unwrap();
+    let result = run(intent, &AtomicBool::new(true), &Progress::default()).unwrap();
     assert!(
         matches!(result, Completion::Failed(failure) if failure.error == Error::Cancelled && failure.effect == WorktreeMutationEffect::None)
     );
@@ -432,14 +354,8 @@ fn cancellation_before_effect_and_output_overflow_have_known_cleanup() {
         .unwrap();
     writeln!(config, "\n[test]\nlarge = {}", "x".repeat(70_000)).unwrap();
     drop(config);
-    let cancel = AtomicBool::new(false);
-    let mut context = Context {
-        cancel: &cancel,
-        deadline: Instant::now() + Duration::from_secs(5),
-        trust: false,
-        changed: false,
-        stage: Stage::Probe,
-    };
+    let (cancel, progress) = Default::default();
+    let mut context = context(&cancel, &progress);
     assert!(
         matches!(context.git(fixture.source.as_str(), &["config", "--local", "--get", "test.large"], Stage::Probe, false), Err(Abort::Known(failure)) if failure.error == Error::TooLarge && failure.effect == WorktreeMutationEffect::None)
     );
@@ -456,14 +372,9 @@ fn cancellation_during_post_checkout_hook_preserves_possible_effects() {
         branch: GitReference::new("hooked").unwrap(),
         base: GitReference::new("HEAD").unwrap(),
         base_optional: false,
+        repeated: false,
     });
-    let owner = thread::spawn(move || {
-        run(
-            intent,
-            &owner_cancel,
-            Instant::now() + Duration::from_secs(20),
-        )
-    });
+    let owner = thread::spawn(move || run(intent, &owner_cancel, &Progress::default()));
     let deadline = Instant::now() + Duration::from_secs(8);
     while !fixture.root.join("mutation-ready").exists()
         && !owner.is_finished()
@@ -511,35 +422,11 @@ fn ambiguous_branch_requires_path_and_trust_accepts_a_source_subdirectory() {
         WorktreeMutation::Open(WorktreeCheckoutSelector::Path(first.path().clone())),
     )
     .unwrap();
-    let result = run(
-        intent,
-        &AtomicBool::new(false),
-        Instant::now() + Duration::from_secs(10),
-    )
-    .unwrap_or_else(|()| {
+    let result = run(intent, &AtomicBool::new(false), &Progress::default()).unwrap_or_else(|()| {
         fixture.uncertain.set(true);
         panic!("trusted open cleanup unknown");
     });
     assert_eq!(result, Completion::Checkout(first));
-}
-
-#[test]
-fn malformed_listing_never_selects_an_unproven_checkout() {
-    let head = "a".repeat(40);
-    for text in [
-        "".to_owned(),
-        "worktree C:/repo\0".to_owned(),
-        format!("worktree relative\0HEAD {head}\0branch refs/heads/main\0\0"),
-        format!("worktree C:/repo\0HEAD {head}\0HEAD {head}\0branch refs/heads/main\0\0"),
-        format!("worktree C:/repo\0HEAD {head}\0branch refs/heads/main\0detached\0\0"),
-        "worktree C:/repo\0bare\0branch refs/heads/main\0\0".to_owned(),
-    ] {
-        assert!(listing::parse(text.as_bytes()).is_err());
-    }
-    assert!(
-        listing::parse(format!("worktree C:/repo\0HEAD {head}\0detached\0\0").as_bytes()).is_ok()
-    );
-    assert!(listing::parse(b"worktree C:/repo\0bare\0\0").is_ok());
 }
 
 #[test]
@@ -613,6 +500,7 @@ fn pre_host_mutation_is_joined_on_explicit_stop_and_server_disconnect() {
                 branch: GitReference::new("hooked").unwrap(),
                 base: GitReference::new("HEAD").unwrap(),
                 base_optional: false,
+                repeated: false,
             })),
         };
         for expected in [
@@ -697,12 +585,9 @@ fn source_probe_resolves_subdirectories_and_open_includes_main_checkout() {
             WorktreeMutation::InspectSource,
         )
         .unwrap();
-        let Completion::Checkout(observed) = run(
-            intent,
-            &AtomicBool::new(false),
-            Instant::now() + Duration::from_secs(30),
-        )
-        .unwrap() else {
+        let Completion::Checkout(observed) =
+            run(intent, &AtomicBool::new(false), &Progress::default()).unwrap()
+        else {
             panic!("source checkout must resolve")
         };
         assert_eq!(observed.path(), checkout);
@@ -724,6 +609,7 @@ fn successful_hook_cannot_hide_a_different_checked_out_branch() {
         branch: GitReference::new("requested").unwrap(),
         base: GitReference::new("HEAD").unwrap(),
         base_optional: false,
+        repeated: false,
     });
     assert!(
         matches!(&result, Completion::Failed(failure) if failure.error == Error::RepositoryChanged && failure.effect == WorktreeMutationEffect::MayHaveChanged),

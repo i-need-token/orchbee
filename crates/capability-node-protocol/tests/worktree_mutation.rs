@@ -1,13 +1,13 @@
 use orchbee_capability_node_protocol::{
     AbsoluteCwd, CapabilityNodeMessage, GitObjectId, GitReference,
-    MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES, OperationId, WorkerGeneration, WorkerId,
-    WorktreeBranchDeletion, WorktreeBranchDeletionOutcome, WorktreeCheckout,
-    WorktreeCheckoutSelector, WorktreeMutation, WorktreeMutationCancelOutcome,
-    WorktreeMutationCompletion, WorktreeMutationEffect, WorktreeMutationError,
-    WorktreeMutationFailure, WorktreeMutationIntent, WorktreeMutationJobAction,
-    WorktreeMutationOutcome, WorktreeMutationPollOutcome, WorktreeMutationRequest,
-    WorktreeMutationResult, WorktreeMutationStage, WorktreeMutationStartOutcome, decode_message,
-    encode_message,
+    MAXIMUM_WORKTREE_DIAGNOSTIC_BYTES, MAXIMUM_WORKTREE_IN_USE_PATH_BYTES, OperationId,
+    WorkerGeneration, WorkerId, WorktreeBranchDeletion, WorktreeBranchDeletionOutcome,
+    WorktreeCheckout, WorktreeCheckoutSelector, WorktreeEntryInUse, WorktreeMutation,
+    WorktreeMutationCancelOutcome, WorktreeMutationCompletion, WorktreeMutationEffect,
+    WorktreeMutationError, WorktreeMutationFailure, WorktreeMutationFiles, WorktreeMutationIntent,
+    WorktreeMutationJobAction, WorktreeMutationOutcome, WorktreeMutationPollOutcome,
+    WorktreeMutationRequest, WorktreeMutationResult, WorktreeMutationStage,
+    WorktreeMutationStartOutcome, decode_message, encode_message,
 };
 use std::num::NonZeroU64;
 
@@ -111,12 +111,21 @@ fn every_intent_and_job_action_round_trips_with_strict_prefixes() {
                 branch: reference("topic/一"),
                 base: reference("HEAD~1"),
                 base_optional: false,
+                repeated: false,
             },
             WorktreeMutation::Create {
                 path: path("C:/目录/w"),
                 branch: reference("topic/一"),
                 base: reference("main"),
                 base_optional: true,
+                repeated: false,
+            },
+            WorktreeMutation::Create {
+                path: path("C:/目录/w"),
+                branch: reference("topic/一"),
+                base: reference("main"),
+                base_optional: true,
+                repeated: true,
             },
             WorktreeMutation::Open(WorktreeCheckoutSelector::Path(path("C:/w"))),
             WorktreeMutation::Open(WorktreeCheckoutSelector::Branch(reference("topic"))),
@@ -172,7 +181,11 @@ fn every_job_outcome_round_trips_with_strict_prefixes() {
         conformance(result(WorktreeMutationOutcome::Start(outcome)));
     }
     for outcome in [
-        WorktreeMutationPollOutcome::Pending,
+        WorktreeMutationPollOutcome::Pending(None),
+        WorktreeMutationPollOutcome::Pending(Some(WorktreeMutationFiles {
+            done: 0x0102_0304,
+            total: u32::MAX,
+        })),
         WorktreeMutationPollOutcome::Unknown,
         WorktreeMutationPollOutcome::PhysicalUnknown,
         WorktreeMutationPollOutcome::RejectedFencing,
@@ -308,6 +321,11 @@ fn failure_matrix_preserves_stage_effect_status_and_raw_diagnostics() {
                 WorktreeMutationError::Io,
                 WorktreeMutationError::RepositoryChanged,
                 WorktreeMutationError::AmbiguousCheckout,
+                WorktreeMutationError::InUse(WorktreeEntryInUse::new(None, None).unwrap()),
+                WorktreeMutationError::InUse(
+                    WorktreeEntryInUse::new(Some("目录/a b".into()), Some("node.exe".into()))
+                        .unwrap(),
+                ),
             ] {
                 conformance(completed(WorktreeMutationCompletion::Failed(
                     WorktreeMutationFailure::new(stage, effect, error, vec![0, 255, b'\n'])
@@ -316,6 +334,15 @@ fn failure_matrix_preserves_stage_effect_status_and_raw_diagnostics() {
             }
         }
     }
+}
+
+#[test]
+fn an_entry_in_use_is_named_only_in_bounded_printable_text() {
+    let named = |path: &str| WorktreeEntryInUse::new(Some(path.into()), None);
+    assert!(named(&"a".repeat(MAXIMUM_WORKTREE_IN_USE_PATH_BYTES)).is_ok());
+    assert!(named(&"a".repeat(MAXIMUM_WORKTREE_IN_USE_PATH_BYTES + 1)).is_err());
+    assert!(named("").is_err());
+    assert!(named("a\nb").is_err());
 }
 
 fn sized_path(length: usize) -> AbsoluteCwd {
@@ -334,11 +361,12 @@ fn exact_field_budget_fits_the_frame_and_one_more_byte_is_rejected() {
             branch: branch.clone(),
             base: base.clone(),
             base_optional: false,
+            repeated: true,
         },
     )
     .unwrap();
     let encoded = encode_message(&request(WorktreeMutationJobAction::Start(intent))).unwrap();
-    assert_eq!(encoded.len() - 8, 7988);
+    assert_eq!(encoded.len() - 8, 7989);
     assert!(decode_message(&encoded).is_ok());
     assert!(
         WorktreeMutationIntent::new(
@@ -349,6 +377,7 @@ fn exact_field_budget_fits_the_frame_and_one_more_byte_is_rejected() {
                 branch: branch.clone(),
                 base,
                 base_optional: false,
+                repeated: false,
             }
         )
         .is_err()

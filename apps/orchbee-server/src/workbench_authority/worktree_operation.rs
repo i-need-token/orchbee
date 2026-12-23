@@ -165,6 +165,7 @@ impl WorkbenchAuthority {
                 if self.removal_holds_unsaved(&intent) {
                     return unavailable(WorktreeAdmissionFailure::Busy);
                 }
+                let close_hold = self.take_over_worktree_close(&intent);
                 let phase = initial_phase(&intent);
                 let progress = WorktreeProgress {
                     path: match &intent {
@@ -174,11 +175,15 @@ impl WorkbenchAuthority {
                     },
                     checkout: None,
                     workspace: match &intent {
-                        WorktreeIntent::Remove { workspace_id, .. } => {
-                            WorktreeWorkspaceDisposition::Open {
+                        WorktreeIntent::Remove { workspace_id, .. } => match &close_hold {
+                            Some(close_request_id) => WorktreeWorkspaceDisposition::Closing {
                                 workspace_id: workspace_id.clone(),
-                            }
-                        }
+                                close_request_id: close_request_id.clone(),
+                            },
+                            None => WorktreeWorkspaceDisposition::Open {
+                                workspace_id: workspace_id.clone(),
+                            },
+                        },
                         WorktreeIntent::Create { .. } | WorktreeIntent::Open { .. } => {
                             WorktreeWorkspaceDisposition::Unassociated {}
                         }
@@ -204,7 +209,7 @@ impl WorkbenchAuthority {
                     plan,
                     status: WorktreeOperationStatus::Pending { phase, progress },
                     claimed: false,
-                    close_hold: None,
+                    close_hold,
                 };
                 let outcome = record.outcome();
                 self.worktrees.records.insert(id, record);
@@ -222,9 +227,8 @@ impl WorkbenchAuthority {
                 let Some(record) = self.worktrees.records.get_mut(&id) else {
                     return WorkbenchWorktreeOutcome::NotFound {};
                 };
-                if record.plan.source.worker_id != worker_id
-                    || record.plan.worker_generation != generation
-                {
+                // The same Worker, started again, carries on: each step can be taken once more.
+                if record.plan.source.worker_id != worker_id {
                     return unavailable(WorktreeAdmissionFailure::WorkerUnavailable);
                 }
                 if record.plan.attempt
@@ -239,30 +243,9 @@ impl WorkbenchAuthority {
                 record.plan.phase = if record.plan.removal_complete {
                     WorktreeOperationPhase::Removing
                 } else {
-                    match &progress.workspace {
-                        WorktreeWorkspaceDisposition::Closed { .. } => {
-                            WorktreeOperationPhase::InspectingRemove
-                        }
-                        WorktreeWorkspaceDisposition::Closing { .. }
-                            if matches!(record.plan.intent, WorktreeIntent::Remove { .. }) =>
-                        {
-                            WorktreeOperationPhase::InspectingRemove
-                        }
-                        WorktreeWorkspaceDisposition::Closing { .. } => {
-                            WorktreeOperationPhase::Closing
-                        }
-                        _ if matches!(record.plan.intent, WorktreeIntent::Remove { .. }) => {
-                            WorktreeOperationPhase::InspectingRemove
-                        }
-                        _ if progress.git_effect != WorktreeGitEffect::None
-                            && progress.path.is_some() =>
-                        {
-                            WorktreeOperationPhase::Opening
-                        }
-                        // This observer is scoped to one Worktree intent and its corresponding progress or retained receipt.
-                        _ => initial_phase(&record.plan.intent),
-                    }
+                    initial_phase(&record.plan.intent)
                 };
+                record.plan.worker_generation = generation;
                 record.plan.progress.restoration = None;
                 record.plan.attempt += 1;
                 record.claimed = false;
@@ -310,7 +293,10 @@ impl WorkbenchAuthority {
             WorktreeIntent::Remove { workspace_id, .. } => (workspace_id, None),
         };
         let workspace = self.snapshot().navigation.workspace(workspace_id)?;
-        if self.open_close_fences_context(&workspace.terminal_context_id) {
+        if self.open_close_fences_context(&workspace.terminal_context_id)
+            && !(matches!(intent, WorktreeIntent::Remove { .. })
+                && self.failed_removal_close(workspace_id).is_some())
+        {
             return None;
         }
         if let Some(path) = stands_in {
@@ -352,12 +338,63 @@ impl WorkbenchAuthority {
             })
     }
 
+    /// The Close that a failed removal of `workspace_id` left open. The Workspace waits in it until
+    /// the person closes it without its worktree or removes both once more.
+    pub(super) fn failed_removal_close(
+        &self,
+        workspace_id: &WorkbenchWorkspaceId,
+    ) -> Option<&WorkbenchRequestId> {
+        self.worktrees
+            .records
+            .iter()
+            .filter(|record| {
+                record.plan.source_workspace_id.as_ref() == Some(workspace_id)
+                    && matches!(record.status, WorktreeOperationStatus::Failed { .. })
+            })
+            .find_map(|record| record.close_hold.as_ref())
+    }
+
+    /// Moves the Close that an earlier removal of the same Workspace left open to a new one, which
+    /// carries on from there. The earlier operation cannot be resumed any more.
+    fn take_over_worktree_close(&mut self, intent: &WorktreeIntent) -> Option<WorkbenchRequestId> {
+        let WorktreeIntent::Remove { workspace_id, .. } = intent else {
+            return None;
+        };
+        let close = self.failed_removal_close(workspace_id)?.clone();
+        for record in self.worktrees.records.iter_mut() {
+            if record.close_hold.as_ref() == Some(&close)
+                && let WorktreeOperationStatus::Failed { resumable, .. } = &mut record.status
+            {
+                *resumable = false;
+                record.close_hold = None;
+            }
+        }
+        Some(close)
+    }
+
     pub fn claim_worktree_operation(&mut self) -> Option<WorktreeOperationPlan> {
         let record = self.worktrees.records.iter_mut().find(|record| {
             !record.claimed && matches!(record.status, WorktreeOperationStatus::Pending { .. })
         })?;
         record.claimed = true;
         Some(record.plan.clone())
+    }
+
+    /// Lets the operation go on with the Worker's next generation after the one it ran on ended.
+    pub fn continue_worktree_operation(
+        &mut self,
+        plan: &mut WorktreeOperationPlan,
+        generation: NonZeroU64,
+    ) -> bool {
+        let Some(record) = self.worktrees.records.get_mut(&plan.operation_id) else {
+            return false;
+        };
+        if !record.matches_attempt(plan) {
+            return false;
+        }
+        record.plan.worker_generation = generation;
+        plan.worker_generation = generation;
+        true
     }
 
     /// An attempt token cannot settle a newer retry or alter a terminal receipt.

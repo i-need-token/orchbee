@@ -4,6 +4,10 @@ use orchbee_workbench_protocol::{
     Navigation, WorkbenchDirectoryPath, WorkbenchWorkspaceId, WorkerId, Workspace,
     WorktreeCheckoutFacts, same_directory_spelling,
 };
+use std::path::Path;
+
+/// The most folders asked for the repository of a worktree that cannot answer itself.
+const MAXIMUM_NEIGHBOURS: usize = 8;
 
 #[derive(Clone)]
 pub(super) struct Association {
@@ -85,6 +89,51 @@ impl WorkbenchAuthority {
                 entry.workspace_id == *workspace_id && self.worktree_association_current(entry)
             })
             .map(|entry| entry.checkout.clone())
+    }
+
+    /// Folders from which Git may still answer for the worktree in the folder of `workspace_id`
+    /// when that folder lost its `.git` or is gone, the likeliest first: the repository a retained
+    /// observation names, the places around the folder where its repository usually is, and the
+    /// other Workspaces of its Project. None proves anything; the repository that lists the
+    /// worktree does.
+    pub fn worktree_neighbours(
+        &self,
+        workspace_id: &WorkbenchWorkspaceId,
+    ) -> Vec<WorkbenchDirectoryPath> {
+        let Some(own) = self.workspace_directory_target(workspace_id) else {
+            return Vec::new();
+        };
+        let recorded = self
+            .worktree_checkout(workspace_id)
+            .map(|checkout| checkout.repository_root);
+        let navigation = &self.snapshot().navigation;
+        let project = navigation
+            .workspace(workspace_id)
+            .and_then(|workspace| workspace.project_id.as_ref());
+        let members = navigation
+            .workspaces
+            .iter()
+            .filter(|workspace| project.is_some() && workspace.project_id.as_ref() == project)
+            .filter_map(|workspace| self.workspace_directory_target(&workspace.workspace_id))
+            .filter(|directory| directory.worker_id == own.worker_id)
+            .map(|directory| directory.path);
+        let mut neighbours: Vec<WorkbenchDirectoryPath> = Vec::new();
+        for path in recorded
+            .into_iter()
+            .chain(usual_repositories(&own.path))
+            .chain(members)
+        {
+            let same = |known: &WorkbenchDirectoryPath| {
+                same_directory_spelling(known.as_str(), path.as_str())
+            };
+            if neighbours.len() < MAXIMUM_NEIGHBOURS
+                && !same(&own.path)
+                && !neighbours.iter().any(same)
+            {
+                neighbours.push(path);
+            }
+        }
+        neighbours
     }
 
     pub(super) fn worktree_association_current(&self, association: &Association) -> bool {
@@ -175,4 +224,22 @@ impl WorkbenchAuthority {
         current.push(association);
         self.worktrees.associations = current;
     }
+}
+
+/// Where the repository of the worktree at `path` usually is: beside a folder named after it, as
+/// `worktrees.path` places a worktree unless the person says otherwise, or around the worktree.
+fn usual_repositories(path: &WorkbenchDirectoryPath) -> Vec<WorkbenchDirectoryPath> {
+    let Some(folder) = Path::new(path.as_str()).parent() else {
+        return Vec::new();
+    };
+    let beside = folder
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix("-worktrees"))
+        .map(|repository| folder.with_file_name(repository));
+    beside
+        .into_iter()
+        .chain([folder.to_owned()])
+        .filter_map(|path| WorkbenchDirectoryPath::parse(path.to_str()?).ok())
+        .collect()
 }

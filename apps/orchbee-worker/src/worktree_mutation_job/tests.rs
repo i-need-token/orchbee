@@ -17,7 +17,7 @@ fn intent(path: &str) -> WorktreeMutationIntent {
     )
     .unwrap()
 }
-fn done(_: WorktreeMutationIntent, _: &AtomicBool, _: Instant) -> Report {
+fn done(_: WorktreeMutationIntent, _: &AtomicBool, _: &Progress) -> Report {
     Ok(WorktreeMutationCompletion::Failed(
         WorktreeMutationFailure::new(
             WorktreeMutationStage::Probe,
@@ -28,7 +28,9 @@ fn done(_: WorktreeMutationIntent, _: &AtomicBool, _: Instant) -> Report {
         .unwrap(),
     ))
 }
-fn cancelled(_: WorktreeMutationIntent, cancel: &AtomicBool, deadline: Instant) -> Report {
+fn cancelled(_: WorktreeMutationIntent, cancel: &AtomicBool, progress: &Progress) -> Report {
+    progress.set(3, 7);
+    let deadline = Instant::now() + Duration::from_secs(20);
     while !cancel.load(Ordering::Relaxed) {
         assert!(Instant::now() < deadline);
         thread::sleep(Duration::from_millis(1));
@@ -47,7 +49,7 @@ fn settled(slot: &WorktreeMutationSlot, id: OperationId) -> Poll {
     let deadline = Instant::now() + Duration::from_secs(3);
     loop {
         let result = slot.poll(id);
-        if result != Poll::Pending {
+        if !matches!(result, Poll::Pending(_)) {
             return result;
         }
         assert!(Instant::now() < deadline);
@@ -62,8 +64,16 @@ fn duplicate_conflict_busy_and_cancel_preserve_the_original_receipt() {
     assert_eq!(slot.start(id(1), original.clone()), Start::Accepted);
     assert_eq!(slot.start(id(1), original.clone()), Start::Existing);
     assert_eq!(slot.start(id(1), intent("C:/other")), Start::Conflict);
-    assert_eq!(slot.start(id(2), original.clone()), Start::Busy);
-    assert_eq!(slot.poll(id(1)), Poll::Pending);
+    for byte in 2..=4 {
+        assert_eq!(slot.start(id(byte), intent("C:/more")), Start::Accepted);
+    }
+    assert_eq!(slot.start(id(5), original.clone()), Start::Busy);
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let counted = Poll::Pending(Some(WorktreeMutationFiles { done: 3, total: 7 }));
+    while slot.poll(id(1)) != counted {
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(1));
+    }
     assert_eq!(slot.cancel(id(1)), Cancel::Registered);
     let outcome = settled(&slot, id(1));
     assert!(
@@ -72,6 +82,7 @@ fn duplicate_conflict_busy_and_cancel_preserve_the_original_receipt() {
     );
     assert_eq!(slot.start(id(1), original), Start::Existing);
     assert_eq!(slot.poll(id(1)), outcome);
+    assert_eq!(slot.start(id(5), intent("C:/one")), Start::Accepted);
     assert_eq!(slot.cancel(id(1)), Cancel::AlreadyTerminal);
     slot.stop_before(Instant::now() + Duration::from_secs(1))
         .unwrap();

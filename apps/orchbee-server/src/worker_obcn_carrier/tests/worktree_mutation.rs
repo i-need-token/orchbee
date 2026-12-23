@@ -30,7 +30,7 @@ fn mutation_result_must_match_exchange_job_and_action_independently() {
         (
             Action::Poll { job_id: retained },
             retained,
-            Outcome::Poll(Poll::Pending),
+            Outcome::Poll(Poll::Pending(None)),
         ),
         (
             Action::Cancel { job_id: retained },
@@ -75,7 +75,7 @@ fn mutation_result_must_match_exchange_job_and_action_independently() {
             );
         }
         let changed = match reply.outcome {
-            Outcome::Start(_) => Outcome::Poll(Poll::Pending),
+            Outcome::Start(_) => Outcome::Poll(Poll::Pending(None)),
             _ => Outcome::Start(Start::Accepted),
         };
         assert_eq!(

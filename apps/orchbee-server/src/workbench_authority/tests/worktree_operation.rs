@@ -129,7 +129,7 @@ fn read_is_pure_replay_is_retained_and_changed_intent_cannot_mutate() {
     );
 }
 #[test]
-fn resume_is_generation_fenced_and_old_owner_cannot_publish_into_new_attempt() {
+fn an_old_attempt_or_generation_cannot_publish_into_the_one_that_goes_on() {
     let (mut authority, grant, project) = setup();
     apply(&mut authority, Some(&grant), start(&project, 40), true);
     let old = authority.claim_worktree_operation().unwrap();
@@ -161,6 +161,18 @@ fn resume_is_generation_fenced_and_old_owner_cannot_publish_into_new_attempt() {
             reason: Failure::WorkerBusy {},
             progress: old.progress.clone(),
             resumable: true
+        }
+    ));
+    // The Worker ended and its next generation carries the attempt on.
+    let (mut old, mut current, ended) = (old, current.clone(), current);
+    let next = NonZeroU64::new(7).unwrap();
+    assert!(!authority.continue_worktree_operation(&mut old, next));
+    assert!(authority.continue_worktree_operation(&mut current, next));
+    assert!(!authority.publish_worktree_operation(
+        &ended,
+        Status::Pending {
+            phase: Phase::Creating,
+            progress: ended.progress.clone()
         }
     ));
     let mut forged = current.clone();
