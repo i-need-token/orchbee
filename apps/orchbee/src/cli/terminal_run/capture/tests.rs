@@ -1,4 +1,4 @@
-use super::{Captured, MAXIMUM_OUTPUT_BYTES, Markers, Scan, wrapped};
+use super::{Captured, MAXIMUM_OUTPUT_BYTES, Markers, Scan, cmd_title, wrapped};
 use crate::cli::terminal_output::OutputRow;
 use crate::invocation::CaptureShell;
 
@@ -75,7 +75,7 @@ fn echoed_input_never_holds_either_marker() {
             ]
         };
         for command in commands {
-            let input = wrapped(shell, RUN, command);
+            let input = wrapped(shell, RUN, command, None);
             for prompt in ["", "PS C:\\> ", "> "] {
                 let lines = input
                     .split('\n')
@@ -159,7 +159,7 @@ fn only_a_decimal_status_of_this_run_ends_it() {
 fn rows_are_output_only_below_a_begin_marker_or_once_its_input_is_gone() {
     let markers = Markers::new(RUN);
     let end = format!("[orchbee end {RUN}] 2");
-    let echo = wrapped(CaptureShell::Posix, RUN, "make");
+    let echo = wrapped(CaptureShell::Posix, RUN, "make", None);
     for (lines, status, output, truncated) in [
         // The history or a clear dropped the input and the begin marker: every row left above
         // the end marker was printed after them.
@@ -261,8 +261,75 @@ fn cmd_runs_a_line_bare_unless_if_or_for_would_take_the_end_marker() {
         } else {
             command.to_owned()
         };
-        let line = wrapped(CaptureShell::Cmd, RUN, command);
+        let line = wrapped(CaptureShell::Cmd, RUN, command, None);
         assert!(line.contains(&format!("]& {run}& echo.")), "{command}");
+    }
+}
+
+/// Any program can choose the title, and the run types it into the shell.
+#[test]
+fn a_title_reaches_cmd_as_text_alone() {
+    for title in [
+        "build & del x | more > a < b",
+        "50% of %PATH% or %PATH:a=b% ^",
+        "(\"quoted\" & not) \"open",
+        "构建 ①",
+        "trailing  ",
+    ] {
+        let typed = cmd_title(Some(title));
+        // cmd reads `%name%` before carets, and takes any character after a caret literally.
+        assert!(
+            typed
+                .split('%')
+                .skip(1)
+                .all(|after| after.is_empty() || after.starts_with('^')),
+            "{typed}"
+        );
+        let mut characters = typed.chars();
+        let mut text = String::new();
+        while let Some(character) = characters.next() {
+            assert!(!"&|<>()\"".contains(character), "{typed}");
+            text.push(if character == '^' {
+                characters.next().unwrap()
+            } else {
+                character
+            });
+        }
+        assert_eq!(text, title);
+    }
+    for title in [
+        "",
+        "a\rdel x",
+        "a\n",
+        "\u{1b}[201~",
+        "\u{85}",
+        "/?",
+        &"x".repeat(260),
+    ] {
+        assert_eq!(cmd_title(Some(title)), cmd_title(None), "{title:?}");
+    }
+}
+
+#[test]
+fn a_title_put_back_holds_nothing_cmd_added_to_it() {
+    let path = r"C:\Windows\System32\cmd.exe";
+    for (shown, title) in [
+        (format!("Administrator: {path}"), path),
+        ("Administrador:  build".to_owned(), "build"),
+        (
+            format!("{path} - call  echo [orchbee end {RUN}] %ERRORLEVEL%"),
+            path,
+        ),
+        (
+            format!("build - 2 - call  echo [orchbee end {RUN}] %ERRORLEVEL% - title  build"),
+            "build - 2",
+        ),
+        (format!("build - echo  [orchbee end {RUN}] 0"), "build"),
+        (format!("{path} - ping  localhost"), path),
+        ("Debug: app.exe - log".to_owned(), "Debug: app.exe - log"),
+        ("Debug: app.exe".to_owned(), "Debug: app.exe"),
+    ] {
+        assert_eq!(cmd_title(Some(&shown)), title, "{shown}");
     }
 }
 

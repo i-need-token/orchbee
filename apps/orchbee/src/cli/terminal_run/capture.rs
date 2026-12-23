@@ -17,8 +17,14 @@ const MAXIMUM_MARKER_BYTES: usize = 256;
 /// its status. The command travels as one quoted string the shell parses only when it runs it,
 /// so a syntax error in it is reported as its failure and the end marker still follows. The end
 /// marker starts with a line break, so it begins its own line after output that ends without
-/// one; output that ends with a line break leaves one empty line above it.
-pub(super) fn wrapped(shell: CaptureShell, run_id: &str, command: &str) -> String {
+/// one; output that ends with a line break leaves one empty line above it. `title` is the one
+/// the terminal shows before the run, which only cmd's end marker would change.
+pub(super) fn wrapped(
+    shell: CaptureShell,
+    run_id: &str,
+    command: &str,
+    title: Option<&str>,
+) -> String {
     match shell {
         // The leading space keeps the line out of history where the shell ignores such lines.
         CaptureShell::Posix => format!(
@@ -36,22 +42,76 @@ pub(super) fn wrapped(shell: CaptureShell, run_id: &str, command: &str) -> Strin
             powershell_quoted(command)
         ),
         // cmd has no quoted evaluation and parses the whole line before running any of it.
-        // `(call )` clears ERRORLEVEL, a caret splits each marker, and `call` expands the
-        // status after the command ran rather than when the line was read. `if` and `for`
-        // take the rest of their line as their own command, so a line that uses one runs as a
+        // `(call )` clears ERRORLEVEL and a caret splits each marker. `if` and `for` take the
+        // rest of their line as their own command, so a line that uses one runs as a
         // parenthesized block; any other line runs bare, where a `)` in its text or in a
         // variable it expands, such as `C:\Program Files (x86)`, stays literal.
+        //
+        // While the line runs, only `if errorlevel N`, true from N upward, and `call`, which
+        // expands its text again, know the status. cmd leaves the text of that `call` in the
+        // terminal's title, so 0 is printed without it, and after any other status `title` puts
+        // the title back. A `for` could look for the status instead, but after Ctrl+C it ends
+        // the line, and the end marker would never come.
         CaptureShell::Cmd => {
             let command = if takes_rest_of_line(command) {
                 format!("({command})")
             } else {
                 command.to_owned()
             };
+            let marker = format!("echo [orch^bee end {run_id}]");
+            let other = format!("call {marker} %^ERRORLEVEL%& title {}", cmd_title(title));
             format!(
-                "(call )& echo [orch^bee run {run_id}]& {command}& echo.& call echo [orch^bee end {run_id}] %^ERRORLEVEL%"
+                "(call )& echo [orch^bee run {run_id}]& {command}& echo.& if errorlevel 1 ({other}) else if errorlevel 0 ({marker} 0) else {other}"
             )
         }
     }
+}
+
+/// What cmd's `title` takes to show `title` again, or cmd's own path where none is known or
+/// `title` cannot show it. Any program in the terminal chooses this text and here it is typed
+/// into a shell, so a character that could end the line is refused and one cmd acts on is
+/// escaped.
+fn cmd_title(title: Option<&str>) -> String {
+    /// Every title `title` accepts is shorter.
+    const TITLE_CHARACTERS: usize = 260;
+    let title = title.unwrap_or_default();
+    // A console whose program set no title shows that program's path.
+    let is_path = |text: &str| text.contains(":\\") && text.ends_with(".exe");
+    // cmd shows the command it runs behind the title. Behind a path that text is surely a
+    // command, and behind a title someone set only the end marker's is.
+    let path = title.find(".exe - ").map(|at| &title[..at + ".exe".len()]);
+    let title = match path {
+        Some(path) if is_path(path) => path,
+        _ => title
+            .find("[orchbee end ")
+            .and_then(|marker| title[..marker].rfind(" - "))
+            .map_or(title, |command| &title[..command]),
+    };
+    // In an elevated console `title` puts a prefix such as `Administrator: `, in the display
+    // language, before its text again. A path follows it, or one more space and a set title.
+    let title = match title.split_once(": ") {
+        Some((_, rest)) if rest.starts_with(' ') || is_path(rest) => rest.trim_start(),
+        _ => title,
+    };
+    if title.is_empty()
+        || title.encode_utf16().count() >= TITLE_CHARACTERS
+        || title.chars().any(char::is_control)
+        // `title` answers this with its help.
+        || title.contains("/?")
+    {
+        return "%ComSpec%".to_owned();
+    }
+    let mut text = String::with_capacity(title.len());
+    let mut after_percent = false;
+    for character in title.chars() {
+        // A caret after `%` keeps the letters that follow from naming a variable.
+        if after_percent || "^&|<>()\"%".contains(character) {
+            text.push('^');
+        }
+        after_percent = character == '%';
+        text.push(character);
+    }
+    text
 }
 
 /// The records that submit `input`, the text `wrapped` made: a paste, then Enter. The space that

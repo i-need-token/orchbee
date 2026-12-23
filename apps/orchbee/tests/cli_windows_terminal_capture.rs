@@ -1,8 +1,8 @@
 //! Captured runs in real shells started as plain programs, without shell integration: the CLI,
 //! Server, Worker and Zig Host under test with cmd, Windows PowerShell and, where installed,
 //! PowerShell 7. Each run returns the command's own output and status as the shell itself parses
-//! and runs it, the echoed input never counts as a marker, and a run that times out still leaves
-//! its end marker to wait for.
+//! and runs it, the echoed input never counts as a marker, a run that times out still leaves its
+//! end marker to wait for, and no run changes the title of a cmd terminal.
 #![cfg(windows)]
 
 #[allow(dead_code)]
@@ -81,6 +81,19 @@ fn capture(fixture: &Fixture, panel: &str, shell: &str, command: &str) -> (Optio
     (run.code, run.document["result"]["capture"].clone())
 }
 
+/// Waits until the terminal of the Panel shows `title`.
+fn assert_title(fixture: &Fixture, panel: &str, title: &str) {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let list = fixture.run(&["terminal", "list", "--panel", panel]);
+        if list.document["result"]["terminals"][0]["observation"]["title"] == title {
+            return;
+        }
+        assert!(Instant::now() < deadline, "{list}");
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
 fn captured(shell: &str, status: i32, output: &str) -> Value {
     json!({"shell": shell, "exitCode": status, "output": output, "truncated": false})
 }
@@ -91,6 +104,8 @@ fn captured_runs_return_each_commands_own_output_and_status() {
 
     let cmd = open(&fixture, "cmd", &system_program("cmd.exe"), &["/D"]);
     for (command, exit, status, output) in [
+        // Every later run, whatever its status, leaves this title in place.
+        ("title a ^& b ^| \"c\" (d) 100%", 0, 0, ""),
         ("set \"TOOLS=C:\\Program Files (x86)\\Tools\"", 0, 0, ""),
         // A bare line keeps a `)` that a value expands to literal.
         ("echo %TOOLS%", 0, 0, "C:\\Program Files (x86)\\Tools\n"),
@@ -99,6 +114,7 @@ fn captured_runs_return_each_commands_own_output_and_status() {
         ("if 1==2 (echo yes) else (echo no)", 0, 0, "no\n"),
         ("set /p =no newline<nul", 1, 1, "no newline"),
         ("cmd /c exit 4", 1, 4, ""),
+        ("cmd /c exit -1", 1, -1, ""),
     ] {
         assert_eq!(
             capture(&fixture, &cmd, "cmd", command),
@@ -150,6 +166,7 @@ fn captured_runs_return_each_commands_own_output_and_status() {
         capture(&fixture, &cmd, "cmd", "echo next"),
         (Some(0), captured("cmd", 0, "next\n"))
     );
+    assert_title(&fixture, &cmd, "a & b | \"c\" (d) 100%");
 
     let powershell = open(
         &fixture,

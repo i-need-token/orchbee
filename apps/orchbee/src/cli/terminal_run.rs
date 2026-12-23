@@ -205,10 +205,10 @@ pub(in crate::cli) fn run(
     }
 }
 
-/// The text one paste submits: the command, read under the run's own deadline when a source
-/// declares it, inside this run's markers, or bare for `--wait`, whose managed-shell prefix
-/// follows the shell the terminal runs and fits the paste in either form. A capture also submits
-/// CRLF line breaks as LF.
+/// The command, read under the run's own deadline when a source declares it. It fits one paste
+/// together with this run's markers or, for `--wait`, the longest managed-shell prefix; both
+/// follow the terminal and are added once it is attached. A capture also submits CRLF line
+/// breaks as LF.
 fn submitted(
     command: &TextSource,
     shell: Option<CaptureShell>,
@@ -240,9 +240,9 @@ fn submitted(
     }
     let (input, pasted) = match shell {
         Some(shell) => {
-            let input = capture::wrapped(shell, run_id, &text.replace("\r\n", "\n"));
-            let pasted = input.len();
-            (input, pasted)
+            let text = text.replace("\r\n", "\n");
+            let pasted = capture::wrapped(shell, run_id, &text, None).len();
+            (text, pasted)
         }
         None => {
             let pasted = WaitShell::ALL
@@ -306,18 +306,18 @@ fn execute(
         }
         attempt.cursor = terminal_output::capture_cursor(&terminal.terminal_id, frame)
             .map(|cursor| cursor.encode());
-        let wait = match attempt.shell {
-            Some(_) => None,
-            None => Some(wait_shell(
-                &mut client,
-                step(deadline),
-                (&viewer, attachment, epoch),
-                signals,
-            )?),
-        };
-        let records = match wait {
-            Some(wait) => send::prompt_records(&wait.line(&attempt.run_id, input), false)?,
-            None => capture::records(input)?,
+        let (wait, records) = match attempt.shell {
+            Some(shell) => {
+                let title = frame.title.as_deref();
+                let line = capture::wrapped(shell, &attempt.run_id, input, title);
+                (None, capture::records(&line)?)
+            }
+            None => {
+                let lease = (&viewer, attachment, epoch);
+                let wait = wait_shell(&mut client, step(deadline), lease, signals)?;
+                let line = wait.line(&attempt.run_id, input);
+                (Some(wait), send::prompt_records(&line, false)?)
+            }
         };
         check(signals, deadline)?;
         attempt.receipt = Some(send::submit_records_on_session(
