@@ -1,7 +1,7 @@
 //! One start of the `orchbee-files` process: a one-shot endpoint and a fresh 256-bit token, the
 //! Worker's start, and the admission of the one same-user connection whose hello presents the
 //! token. A process on a remote node dials an endpoint on its machine, which a tunnel carries to
-//! this one. A start without an admitted link within 10 seconds, or whose process comes from
+//! this one. A start without an admitted link within 30 seconds, or whose process comes from
 //! another build, has the Worker end the process it started. The endpoint closes as the start
 //! ends.
 
@@ -27,8 +27,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// How long a start may take to reach an admitted link.
-const READY_DEADLINE: Duration = Duration::from_secs(10);
+/// How long a start may take to reach an admitted link. A computer short of memory needs up to half
+/// of it to start any program at all.
+const READY_DEADLINE: Duration = Duration::from_secs(30);
 /// How long the Worker may take to end a start that failed.
 const END_DEADLINE: Duration = Duration::from_secs(5);
 /// How often the endpoint is checked for the process's connection.

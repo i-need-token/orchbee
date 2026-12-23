@@ -1902,7 +1902,7 @@ socket on macOS and Linux, and draws a fresh 256-bit token that reaches the proc
 the Worker. The endpoint admits the one same-user connection whose hello presents that token. A
 hello with any other token gets no answer; one with the token from another build is refused, and
 every call is then answered `unavailable{build-mismatch}` until the Worker is replaced. A start
-without an admitted link within 10 seconds has the Worker end the process it started and counts as
+without an admitted link within 30 seconds has the Worker end the process it started and counts as
 a crash. The endpoint closes when the start ends. A process on a remote node dials instead an
 endpoint that the node's helper binds on its machine and names through a
 [`files` channel](../../schemas/machine/README.md#files-channel); the Server connects that channel
