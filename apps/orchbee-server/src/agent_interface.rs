@@ -106,14 +106,13 @@ impl Draft {
     }
 
     /// Whether the box holds nobody's text: nothing but line breaks, or the end of what the terminal
-    /// answered agy about one of its modes, which agy may take for typing as it starts.
+    /// answered agy about one of its modes or its size, which agy may take for typing as it starts.
     pub(crate) fn blank(&self) -> bool {
         let answered = |row: &str| {
-            row.trim().strip_suffix("$y").is_some_and(|mode| {
-                mode.ends_with(|end: char| end.is_ascii_digit())
-                    && mode
-                        .bytes()
-                        .all(|b| b.is_ascii_digit() || b"[?;".contains(&b))
+            let row = row.trim();
+            (row.strip_suffix("$y").or_else(|| row.strip_suffix('t'))).is_some_and(|numbers| {
+                numbers.ends_with(|end: char| end.is_ascii_digit())
+                    && (numbers.bytes()).all(|b| b.is_ascii_digit() || b"[?;".contains(&b))
             })
         };
         self.above + self.below == 0

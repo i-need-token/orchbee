@@ -9,8 +9,8 @@ use super::text::{Held, answered, compact};
 use super::walk::{self, Walk};
 use super::way::Leave;
 use super::{
-    Effect, Intent, LOST, Move, Ready, Seen, StepKey, Stop, close_main_side, close_side, digit,
-    hint,
+    DRAWN, Effect, Intent, LOST, Move, Ready, Seen, StepKey, Stop, close_main_side, close_side,
+    digit, hint,
 };
 
 /// The question form's last option, which opens a field for one's own words.
@@ -224,6 +224,14 @@ impl Steps {
         };
         match ready {
             Ready::Refuse(_) if self.tidying() => Move::Done,
+            // agy shows the page before the request on it, and that one's tool by another name first.
+            Ready::Refuse(_)
+                if matches!(self.intent, Intent::Deny { .. })
+                    && self.step == 1
+                    && seen.reads < DRAWN =>
+            {
+                Move::Wait
+            }
             Ready::Refuse(stop) => Move::Refuse(stop),
             Ready::Go(key, anchor) => {
                 if let (Intent::Trust { .. }, Surface::Dialog(dialog)) =

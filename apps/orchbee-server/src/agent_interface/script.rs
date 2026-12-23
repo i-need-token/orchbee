@@ -47,7 +47,7 @@ const STEADY: usize = 3;
 /// How many reads in a row no recognizer may read before the screen counts as one none knows: agy
 /// is at times read between two drawings.
 const UNREAD: usize = 25;
-/// How many before the one key that may go in there does.
+/// How many before the one key that may go in there does, and before a page counts as drawn whole.
 const DRAWN: usize = 5;
 /// What agy's footer says while Esc cancels its turn.
 const CANCELS: &str = "esc to cancel";
