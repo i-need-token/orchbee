@@ -112,6 +112,33 @@ The response is a sequential observation, not an atomic process-tree snapshot, f
 
 The principal operation is `sampleProcesses(allocator) -> owned sample | unavailable | changed | limit | unsupported`. The Host resolves read authority before entering it and releases the sample after response encoding. The actual consumers are `panel process-info` and subsequent Agent launch/input readiness guards through the existing Server/Worker viewer route. Verification covers empty and multi-process Jobs, escaped/unrelated PIDs, PID identity, nullable fields, remote descriptor bounds, query failures, changed membership, over-capacity, allocation cleanup, denied attachments, and an actual Windows shell/child lifecycle. On macOS and Linux it covers argument quoting, FILETIME conversion, fact decoding, and an actual shell session with nested and background members, another session, a member exit, and identity release. No query proves that an Agent has rendered an interactive prompt.
 
+## Process table
+
+The [processes and ports](../../../schemas/terminal/references/protocol.md#processes-and-ports) of
+every terminal of the Host come from one sample of the whole computer, apart from the
+[process queries](#terminal-process-queries) of one terminal: a list of all of them would run that
+query dozens of times, and only one look at the computer's sockets says who has a port.
+
+- **No terminal waits.** A sampler thread of its own reads for at most ten seconds after the last
+  request. A request is answered from the latest finished sample, and the engine only lends the
+  sampler what contains each terminal's processes: a duplicated Job handle on Windows, the session
+  its root leads on macOS and Linux.
+- **Programs that left the session.** An Agent's background command calls `setsid`, so the kernel no
+  longer says which terminal it came from. On macOS and Linux a program outside every session is
+  listed under the `ORCHBEE_TERMINAL_ID` its environment holds. The Host does not judge that
+  identity, which may be a terminal of another Host or Session; the reader knows its own. Windows
+  needs none of this: its Jobs keep such a program.
+- **Names are read once.** Image and command line cost more than everything else together, so a
+  sample takes them again only for a process it has not listed before or that ran `exec`.
+- **Ending confirms on the process.** Windows compares the creation time on the handle it terminates,
+  and Linux on the pidfd it signals. macOS has no such handle: the Host compares the start time and
+  signals at once, which leaves the time between two system calls in which the identifier would have
+  to be freed and given out again.
+- **Outside programs have no way to end.** A request to end names a terminal or an inherited
+  identity, and a process that belongs to neither is `foreign`.
+
+FreeBSD has no process table, and its Hosts do not offer the capability.
+
 ## Purpose
 
 Terminal Host is Orchbee's local authoritative terminal-execution service. For one active trusted

@@ -1269,6 +1269,18 @@ has not answered by then is left out of the result rather than ending the Worker
 carries no capabilities. Before the first Launch starts a Host, and for a request fenced to another
 Worker or generation, the result lists no Host.
 
+## Host process readings
+
+The Server's OBCN Host processes request reads the processes and listening ports of one Host's
+terminals or ends some of them. The Worker carries the Host's control JSON both ways unread, since
+the Host alone knows whose a process is, and answers for itself only what no Host can: that it serves
+no such Host, or that the Host predates the exchange. A request that names no Host goes to the one
+that takes new terminals. Every result names the Hosts the Worker serves, so the Server finds the
+older ones that still hold terminals after an update.
+
+A Host answers a reading from its latest finished sample and takes the next one afterwards, so the
+Worker's loop, which also carries terminal input, never waits for a sample.
+
 ## Integrated authorized request loop
 
 `terminal_operations` composes the accepted local-terminal milestone inside the private Worker.

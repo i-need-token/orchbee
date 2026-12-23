@@ -632,6 +632,23 @@ process entries, this crate's only dependency. The Server carrier checks the who
 The pair follows this protocol's exact-cohort rule: frame version 1 stays, and older cohorts reject
 the new tag.
 
+## Host processes messages
+
+Kind 48 asks for one exchange with the process table of a Terminal Host the Worker serves, and kind
+49 answers it. The request body after the kind is the request ID (16 bytes), Worker ID (16),
+positive generation (`u64`), a presence byte with the epoch (16) of the Host to ask or none for the
+one that takes new terminals, the operation (`u8`: 0 the Host's `ReadProcesses`, 1 its
+`EndProcesses`), then that operation's control JSON to the end of the frame. The result echoes the
+three identities and names at most 256 Hosts the Worker serves, a `u16` count and for each its epoch
+and whether it reads process tables (`u8`), then the outcome (`u8`): 0 the Host's answer, its epoch
+and its control JSON to the end of the frame; 1 no such Host; 2 a Host that predates the exchange;
+3 a Host without the terminal an end names; or 4 a Host that refused or did not answer in time.
+
+The JSON is 1 byte through 33 KiB and unread on the way: the
+[terminal protocol](../../schemas/terminal/references/protocol.md#processes-and-ports) owns it, so a
+change of what a Host lists changes no message here. The pair follows this protocol's exact-cohort
+rule: frame version 1 stays, and older cohorts reject the new tags.
+
 ## Declined requests
 
 Kind 39 `WorkerRequestDeclined` is the Worker's one answer to a whole, well-formed Server request it
@@ -643,7 +660,7 @@ is still answered and never ends the Worker or its terminals. The body after the
 request's kind (`u8`: 1 Launch, 2 Start, 3 viewer, 4 control, 5 lifecycle, 6 cwd validation, 7 Send,
 8 Worktree Job, 9 Agent drain, 10 shutdown, 11 Worktree mutation, 12 titles, 13 handoff, 14 Agent
 integration job, 15 Agent probe job, 16 Host query, 17 title changes, 18 plugin job, 19 graphics
-decode, 20 AdoptHost, 21 move turn, 22 files process, 23 file stage) and its 16-byte identity: the request or operation ID it carries, the Launch
+decode, 20 AdoptHost, 21 move turn, 22 files process, 23 file stage, 24 Host processes) and its 16-byte identity: the request or operation ID it carries, the Launch
 or Start authorization's operation ID, an AdoptHost page's adoption ID, or for an Agent drain its
 token and acknowledged sequence, each a big-endian `u64`. `WorkerRequestDeclined::of` names the decline of every Server request and of no
 Worker-sent message, by an exhaustive match, so a new request kind must name its decline to build.

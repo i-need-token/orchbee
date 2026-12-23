@@ -29,8 +29,10 @@ Grammar may vary with a complete message, but the underlying product concept and
 | Keyboard shortcut     | Keyboard shortcut     | 键盘快捷键   | Physical chord bound to one semantic product action                    | Hotkey、快捷方式                           |
 | Personal Access Token | Personal Access Token | 个人访问令牌 | Installation-scoped secret used to sign in to Browser access           | Access token、API token、personal token    |
 | Planned               | Planned               | 规划中       | Visible future setting that is explicitly unavailable and inert        | Coming soon、即将推出、未来                |
+| Ports & Processes     | Ports & Processes     | 端口与进程   | Page of what the Session's terminals run, in titles and commands       | Task Manager、任务管理器                   |
 | Project               | Project               | 项目         | Optional named organization of independent Workspaces                  | 工程                                       |
 | Workspace             | Workspace             | 工作区       | Independent terminal context, optionally grouped in a Project          | Session、会话                              |
+| Service               | Service               | 服务         | Port a program in a terminal serves for others, with that program      | Server、服务器                             |
 | Settings              | Settings              | 设置         | Product configuration entry or surface                                 | 偏好设置、配置                             |
 | Sidebar               | Sidebar               | 边栏         | Supporting navigation or tool surface at an edge                       | 侧边栏、侧栏                               |
 | Tab                   | Tab                   | 标签页       | Selectable item and its associated content surface                     | 选项卡、页签                               |
@@ -65,6 +67,8 @@ Prefer a specific action verb over a generic confirmation label. A form inside a
 - Paired state actions use stable opposites, such as Show/Hide, Expand/Collapse, Pin/Unpin, and Add/Remove.
 - Button labels are concise action phrases without terminal punctuation. Explanations, consequences, and recovery guidance belong in the surrounding message.
 - Reuse a label consistently within one interaction, including its button, menu item, tooltip, notification, and accessibility text, while keeping separately owned message IDs when their semantics differ.
+
+**Stop** (停止) ends a service or a port forward and keeps its terminal; **End Process** (结束进程) ends exactly the process it names. Neither is Close or Kill.
 
 Use **Close Workspace** for closing one Workspace and its terminals, **Ungroup** for removing only a Project while retaining its Workspaces, and **Close All Workspaces** for the separate explicit group-wide close. **New Workspace** creates immediately without mandatory Project setup. Default names use an available localized base name with numeric suffixes; explicit user names stay unchanged.
 

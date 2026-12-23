@@ -61,8 +61,9 @@ atomic process snapshot. A final canonical revision check rejects interleaved me
 An omitted destination opens the new Tab in the caller's Area of Tabs, else in the selected
 Client's focused one. Apply opens a layout's terminals, files and pages: a file by its path,
 machine and label, whose view a window names as opening it from the File Bar would; a page at its
-exported address, or blank, on its machine in the Default profile. A Session that does not list
-`workbench-areas` for files or `workbench-web-pages` for pages is refused with `incompatible` and
+exported address, or blank, on its machine in the Default profile; the page of ports and processes on
+its category. A Session that does not list `workbench-areas` for files, `workbench-web-pages` for
+web pages or `workbench-processes` for that page is refused with `incompatible` and
 `content-unsupported` before any effect, and the Session refuses pages as `content.web.open` does,
 with `url-invalid`, `agent-pages-disabled` or `resource-limit`. Replacement requires confirmation; exported
 IDs never select a destination or reuse processes. Explicit destinations without `--client` or

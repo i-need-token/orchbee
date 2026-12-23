@@ -199,6 +199,16 @@ A Client whose handshake answer lists `workbench-areas` but not `workbench-web-p
 
 Such a Client's [web page commands](../../../schemas/workbench/README.md#web-page-commands), Peeks and [page requests](../../../schemas/workbench/README.md#web-page-registry-operations-and-page-host) are answered `denied`, and a command answer it reads with a page rejection reason, such as `page-unsaved`, reaches it as `unavailable: terminal-busy`. Its closes never run a page's leave check, since one that would close a page is refused before it runs. The Server settles a Peek aimed at such a Client as `rejected: unsupported` at Submit, before delivery, and a Peek operation such a Client reads is `not-found`.
 
+## Clients without the page of ports and processes
+
+A Client whose handshake answer lists `workbench-areas` but not `workbench-processes` reads the Session without its pages of ports and processes, dropped as [web pages](#clients-without-web-pages) are for a Client that cannot read those; one that lists neither reads it without both. Its closes that would close such a page are refused alike, and its page commands and `workbench.processes` are `denied`.
+
+## Page of ports and processes
+
+`content.processes.open` shows the page of a Workspace on the category it names. A Workspace has at most one: the page is a view of the whole Session that sorts by its Workspace, so a second beside it would show the same. The one there is stays where the person put it and only turns, answered with `existing: true`, or at the current revision when it stands on that category already. Without one it opens as a Tab of its own at the end of the [floating window](#floating-window), where a new page stands in nobody's way and from which it is dragged anywhere. A Workspace that is gone is `workspace-unavailable`, and an open Close of the floating window `terminal-busy`. The page takes three identities, and a floating window that opens its own below them.
+
+`content.processes.update` turns the page `contentId`; an identity no such page holds is `content-unavailable`, and one that shows the category is `unchanged`. The command changes nothing but the layout: what the page lists is no part of the snapshot, and [Ports and processes](ports-and-processes.md) owns it.
+
 ## Web pages
 
 `content.web.open` opens a page of a Workspace in one commit, with one Panel. Its address, an absolute `http` or `https` one by its type, must name a host a page can load: an empty host, one holding anything but letters, digits, hyphens, dots and underscores outside an IPv6 address's brackets, or a port past 65535 is `url-invalid`. The Workspace must exist, else `workspace-unavailable`; an `adopt` that names no Peek page the page host registered and has not ended is `content-unavailable`, and any other page past the 1,024 the registry lists, Peek pages included, is `resource-limit`; and the profile of any page but an adopted one resolves before the destination: a named profile the catalog does not list or is deleting, or a Temporary instance no page uses, is `profile-unavailable`. The destination resolves its Terminal Context (`terminal-context-unavailable`), which must be an Area of Tabs of that Workspace (`area-unavailable`), for `beside` the caller's Tab (`tab-unavailable`) and Panel (`panel-unavailable`), and for `split` the Tab and Panel it names alike.
