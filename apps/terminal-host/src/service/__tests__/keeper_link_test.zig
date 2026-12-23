@@ -27,6 +27,9 @@ const ms = std.time.ns_per_ms;
 const DUPLICATE_SAME_ACCESS: windows.DWORD = 0x2;
 /// Pings that outlast every test: a program that runs until its terminal ends.
 const long_running = 300;
+/// Bounds every wait for something that must come. A saturated computer takes several times as long as
+/// an idle one, so only a hang reaches it.
+const patience_ms = 60_000;
 
 extern fn ob_windows_local_test_make_directory_private(path: [*:0]const u16) c_int;
 extern "kernel32" fn GetModuleFileNameW(module: ?*anyopaque, buffer: [*]u16, size: windows.DWORD) callconv(.winapi) windows.DWORD;
@@ -67,9 +70,9 @@ fn expectTag(body: message.Reply.Body, comptime tag: std.meta.Tag(message.Reply.
 fn call(session: *support.Session, arena: std.mem.Allocator, body: message.Request.Body) !message.Reply.Body {
     const id = session.id();
     const encoded = try keeper_protocol.encode.initiatorFrame(arena, .{ .request = .{ .id = id, .body = body } });
-    try session.pipe.writeAll(encoded, 3000);
+    try session.pipe.writeAll(encoded, patience_ms);
     while (true) {
-        const received = switch (try session.pipe.readFrame(arena, 4000)) {
+        const received = switch (try session.pipe.readFrame(arena, patience_ms)) {
             .frame => |value| value,
             .closed => return error.ConnectionClosed,
             .timeout => return error.ReplyTimeout,
@@ -143,7 +146,7 @@ const Keeper = struct {
             .stderr = .inherit,
         });
         errdefer child.kill(io);
-        if (!support.endpointListening(&endpoint, 5000)) return error.KeeperNotListening;
+        if (!support.endpointListening(&endpoint, patience_ms)) return error.KeeperNotListening;
         return .{ .child = child, .handle = child.id.?, .identity = try support.processOf(child.id.?), .endpoint = endpoint };
     }
 
@@ -201,7 +204,7 @@ const StandIn = struct {
 
     fn end(self: *StandIn, allocator: std.mem.Allocator) void {
         self.child.stdin.?.writeStreamingAll(self.io, "quit\n") catch {};
-        if (support.WaitForSingleObject(self.child.id.?, 5000) == support.WAIT_OBJECT_0)
+        if (support.WaitForSingleObject(self.child.id.?, patience_ms) == support.WAIT_OBJECT_0)
             _ = self.child.wait(self.io) catch {}
         else
             self.child.kill(self.io);
@@ -354,8 +357,8 @@ const Fixture = struct {
         return null;
     }
 
-    fn awaitAnswer(self: *Fixture, correlation: [16]u8, timeout_ms: u64) !Record {
-        const deadline = self.timer.read() + timeout_ms * ms;
+    fn awaitAnswer(self: *Fixture, correlation: [16]u8) !Record {
+        const deadline = self.timer.read() + patience_ms * ms;
         while (true) {
             if (self.answer(correlation)) |record| return record;
             if (self.timer.read() > deadline) return error.RequestUnanswered;
@@ -369,8 +372,8 @@ const Fixture = struct {
         return count;
     }
 
-    fn awaitEvent(self: *Fixture, kind: u16, count: usize, timeout_ms: u64) !Record {
-        const deadline = self.timer.read() + timeout_ms * ms;
+    fn awaitEvent(self: *Fixture, kind: u16, count: usize) !Record {
+        const deadline = self.timer.read() + patience_ms * ms;
         while (true) {
             var seen: usize = 0;
             for (self.records.items) |record| if (record.event and record.kind == kind) {
@@ -383,9 +386,9 @@ const Fixture = struct {
     }
 
     /// The `TerminalUnheld` event naming `id`.
-    fn awaitUnheld(self: *Fixture, id: TerminalId, timeout_ms: u64) !Record {
+    fn awaitUnheld(self: *Fixture, id: TerminalId) !Record {
         const named = std.fmt.bytesToHex(id.bytes, .lower);
-        const deadline = self.timer.read() + timeout_ms * ms;
+        const deadline = self.timer.read() + patience_ms * ms;
         while (true) {
             for (self.records.items) |record| {
                 if (record.event and record.kind == MessageKind.terminal_unheld and
@@ -405,7 +408,7 @@ const Fixture = struct {
     fn attach(self: *Fixture) !void {
         var buffer: [256]u8 = undefined;
         const correlation = try self.request(MessageKind.attach_keeper, try self.keeperPayload(&buffer, true));
-        const record = try self.awaitAnswer(correlation, 5000);
+        const record = try self.awaitAnswer(correlation);
         if (record.kind != MessageKind.attach_keeper) {
             report("AttachKeeper failed: {s}", .{record.payload});
             return error.AttachFailed;
@@ -415,7 +418,7 @@ const Fixture = struct {
     fn detach(self: *Fixture) !void {
         var buffer: [256]u8 = undefined;
         const correlation = try self.request(MessageKind.detach_keeper, try self.keeperPayload(&buffer, false));
-        const record = try self.awaitAnswer(correlation, 5000);
+        const record = try self.awaitAnswer(correlation);
         if (record.kind != MessageKind.detach_keeper) {
             report("DetachKeeper failed: {s}", .{record.payload});
             return error.DetachFailed;
@@ -467,7 +470,7 @@ const Fixture = struct {
     }
 
     fn awaitRunning(self: *Fixture, ids: []const TerminalId) !void {
-        const deadline = self.timer.read() + 10 * std.time.ns_per_s;
+        const deadline = self.timer.read() + patience_ms * ms;
         while (true) {
             var running = true;
             for (ids) |id| running = running and self.phase(id) == .running;
@@ -478,8 +481,8 @@ const Fixture = struct {
     }
 
     /// Waits until the terminal has settled: its end has completed.
-    fn awaitSettled(self: *Fixture, id: TerminalId, timeout_ms: u64) !void {
-        const deadline = self.timer.read() + timeout_ms * ms;
+    fn awaitSettled(self: *Fixture, id: TerminalId) !void {
+        const deadline = self.timer.read() + patience_ms * ms;
         while (true) {
             switch (self.phase(id)) {
                 .exited, .failed => return,
@@ -509,8 +512,8 @@ const Fixture = struct {
         return list.items;
     }
 
-    fn awaitHeld(self: *Fixture, ids: []const TerminalId, timeout_ms: u64) ![]const message.HoldingEntry {
-        const deadline = self.timer.read() + timeout_ms * ms;
+    fn awaitHeld(self: *Fixture, ids: []const TerminalId) ![]const message.HoldingEntry {
+        const deadline = self.timer.read() + patience_ms * ms;
         while (true) {
             const entries = try self.holdings();
             var all = true;
@@ -530,10 +533,10 @@ const Fixture = struct {
     /// Waits for the terminal's end and checks that it released first and completed: the
     /// terminal settled, the console that the Keeper's duplicates would keep open ended, and the
     /// holding is gone from the Keeper.
-    fn expectReleasedAndComplete(self: *Fixture, id: TerminalId, timeout_ms: u64) !void {
-        try self.awaitSettled(id, timeout_ms);
+    fn expectReleasedAndComplete(self: *Fixture, id: TerminalId) !void {
+        try self.awaitSettled(id);
         const console = self.terminal(id).console;
-        if (support.WaitForSingleObject(console, @intCast(timeout_ms)) != support.WAIT_OBJECT_0) return error.ConsoleStillOpen;
+        if (support.WaitForSingleObject(console, patience_ms) != support.WAIT_OBJECT_0) return error.ConsoleStillOpen;
         if (holdingFor(try self.holdings(), id) != null) return error.HoldingNotReleased;
     }
 
@@ -586,7 +589,7 @@ test "keeper link holds every running terminal and each duplicate is the Host's 
     const attach_started = fixture.timer.read();
     try fixture.attach();
     const answered = fixture.timer.read();
-    const entries = try fixture.awaitHeld(&ids, 5000);
+    const entries = try fixture.awaitHeld(&ids);
     const held = fixture.timer.read();
     try std.testing.expectEqual(ids.len, entries.len);
     report("AttachKeeper answered in {d:.1} ms; all {d} running terminals held {d:.1} ms later", .{
@@ -612,7 +615,7 @@ test "keeper link holds every running terminal and each duplicate is the Host's 
     try std.testing.expect(std.mem.indexOf(u8, try fixture.listTerminals(), "holdingId") == null);
     report("DetachKeeper released every holding and left every program running", .{});
     try fixture.attach();
-    const again = try fixture.awaitHeld(&ids, 5000);
+    const again = try fixture.awaitHeld(&ids);
     var host_session = try fixture.hostSession();
     defer host_session.close();
     var claimant_session = try claimant.session(arena);
@@ -667,27 +670,27 @@ test "keeper link releases first at natural exit close forced termination contai
     const contained = try fixture.createTerminal(long_running);
     const at_exit = [_]TerminalId{ try fixture.createTerminal(long_running), try fixture.createTerminal(long_running) };
     const all = [_]TerminalId{ natural, closed, forced, contained, at_exit[0], at_exit[1] };
-    _ = try fixture.awaitHeld(&all, 3000);
+    _ = try fixture.awaitHeld(&all);
 
     var started = fixture.timer.read();
     try fixture.end(MessageKind.terminate_terminal, closed);
-    try fixture.expectReleasedAndComplete(closed, 10_000);
+    try fixture.expectReleasedAndComplete(closed);
     report("close released first and completed in {d:.1} ms", .{elapsedMs(started, fixture.timer.read())});
 
     started = fixture.timer.read();
     try fixture.end(MessageKind.force_terminate_terminal, forced);
-    try fixture.expectReleasedAndComplete(forced, 10_000);
+    try fixture.expectReleasedAndComplete(forced);
     report("forced termination released first and completed in {d:.1} ms", .{elapsedMs(started, fixture.timer.read())});
 
     started = fixture.timer.read();
     const aggregate = harness.serviceAggregate(&fixture.service);
     aggregate.maintenance.failRuntime(&aggregate.core_state, contained, harness.findRuntime(&fixture.service, contained).?, .apply_resize);
-    try fixture.expectReleasedAndComplete(contained, 10_000);
+    try fixture.expectReleasedAndComplete(contained);
     try std.testing.expectEqual(core_module.TerminalPhase.failed, fixture.phase(contained));
     report("containment released first and completed in {d:.1} ms", .{elapsedMs(started, fixture.timer.read())});
 
     started = fixture.timer.read();
-    try fixture.expectReleasedAndComplete(natural, 10_000);
+    try fixture.expectReleasedAndComplete(natural);
     report("natural exit released first and completed {d:.1} ms after the other ends", .{elapsedMs(started, fixture.timer.read())});
 
     started = fixture.timer.read();
@@ -695,8 +698,8 @@ test "keeper link releases first at natural exit close forced termination contai
     const exit_ms = elapsedMs(started, fixture.timer.read());
     for (at_exit) |id| {
         const item = fixture.terminal(id);
-        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(item.console, 5000));
-        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(item.program, 5000));
+        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(item.console, patience_ms));
+        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(item.program, patience_ms));
     }
     try std.testing.expectEqual(@as(usize, 0), (try fixture.holdings()).len);
     try std.testing.expectEqual(@as(usize, 0), fixture.events(MessageKind.keeper_unresponsive));
@@ -709,14 +712,14 @@ test "keeper release the Keeper leaves unanswered holds the end until its deadli
     try fixture.attach();
     const first = try fixture.createTerminal(long_running);
     const second = try fixture.createTerminal(long_running);
-    _ = try fixture.awaitHeld(&.{ first, second }, 3000);
+    _ = try fixture.awaitHeld(&.{ first, second });
     try fixture.keeper.freeze();
 
     const ended_at = fixture.timer.read();
     try fixture.end(MessageKind.terminate_terminal, first);
-    const unresponsive = try fixture.awaitEvent(MessageKind.keeper_unresponsive, 1, 6000);
+    const unresponsive = try fixture.awaitEvent(MessageKind.keeper_unresponsive, 1);
     const waited_ms = elapsedMs(ended_at, unresponsive.at_ns);
-    try std.testing.expect(waited_ms >= 1900);
+    try std.testing.expect(waited_ms >= 1900 and waited_ms < 10_000);
 
     // The gate every end path passes: after the miss, the link gives the second terminal up at once.
     const gate = platform.keeper.gate(fixture.subject(second).?).?;
@@ -728,7 +731,7 @@ test "keeper release the Keeper leaves unanswered holds the end until its deadli
     // Both programs end, but the duplicates the frozen Keeper kept hold both consoles open, so
     // neither end completes yet.
     for ([_]TerminalId{ first, second }) |id|
-        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(fixture.terminal(id).program, 5000));
+        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(fixture.terminal(id).program, patience_ms));
     for (0..100) |_| try fixture.tick();
     for ([_]TerminalId{ first, second }) |id| {
         try std.testing.expect(!ended(fixture.terminal(id).console));
@@ -737,11 +740,11 @@ test "keeper release the Keeper leaves unanswered holds the end until its deadli
 
     const killed_at = fixture.timer.read();
     fixture.keeper.end(fixture.io);
-    _ = try fixture.awaitEvent(MessageKind.keeper_lost, 1, 5000);
-    try fixture.awaitSettled(first, 10_000);
-    try fixture.awaitSettled(second, 10_000);
+    _ = try fixture.awaitEvent(MessageKind.keeper_lost, 1);
+    try fixture.awaitSettled(first);
+    try fixture.awaitSettled(second);
     for ([_]TerminalId{ first, second }) |id|
-        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(fixture.terminal(id).console, 5000));
+        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(fixture.terminal(id).console, patience_ms));
     try std.testing.expectEqual(@as(usize, 1), fixture.events(MessageKind.keeper_unresponsive));
     report("an unanswered release held the close {d:.1} ms and yielded one KeeperUnresponsive; the next end passed in {d:.2} ms; neither end completed while the Keeper lived, and both completed {d:.1} ms after it was ended", .{
         waited_ms, pass_ms, elapsedMs(killed_at, fixture.timer.read()),
@@ -754,7 +757,7 @@ test "keeper release a Keeper that misses its deadline never stalls the dispatch
     try fixture.attach();
     const forced = try fixture.createTerminal(long_running);
     const contained = try fixture.createTerminal(long_running);
-    _ = try fixture.awaitHeld(&.{ forced, contained }, 3000);
+    _ = try fixture.awaitHeld(&.{ forced, contained });
     try fixture.keeper.freeze();
 
     // A force whose console rounds once fell back to the whole Job goes to that fallback at once.
@@ -779,7 +782,7 @@ test "keeper release a Keeper that misses its deadline never stalls the dispatch
     var slowest_ns: u64 = 0;
     var turns: usize = 0;
     while (fixture.phase(contained) != .failed or !ended(fixture.terminal(forced).program)) : (turns += 1) {
-        if (fixture.timer.read() - started > 10 * std.time.ns_per_s) return error.EndIncomplete;
+        if (fixture.timer.read() - started > patience_ms * ms) return error.EndIncomplete;
         const before = fixture.timer.read();
         try fixture.pump();
         slowest_ns = @max(slowest_ns, fixture.timer.read() - before);
@@ -792,9 +795,9 @@ test "keeper release a Keeper that misses its deadline never stalls the dispatch
     try std.testing.expectEqual(@as(usize, 1), fixture.events(MessageKind.keeper_unresponsive));
 
     fixture.keeper.end(fixture.io);
-    try fixture.awaitSettled(forced, 10_000);
+    try fixture.awaitSettled(forced);
     for ([_]TerminalId{ forced, contained }) |id|
-        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(fixture.terminal(id).console, 5000));
+        try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(fixture.terminal(id).console, patience_ms));
     report("with a Keeper missing its release deadline, a forced end's whole-Job fallback answered in {d:.1} ms and a containment returned in {d:.1} ms; over {d} dispatch turns the slowest took {d:.1} ms; both ends went on {d:.1} ms after the start, past the deadline", .{
         force_ms, contain_ms, turns, elapsedMs(0, slowest_ns), ended_ms,
     });
@@ -809,10 +812,10 @@ test "keeper link settles with a Keeper that was slow once the Host attaches it 
     try fixture.attach();
     const ids = [_]TerminalId{ try fixture.createTerminal(long_running), try fixture.createTerminal(long_running), try fixture.createTerminal(long_running) };
     const running, const ending, const unlinked = ids;
-    const before = holdingFor(try fixture.awaitHeld(&ids, 3000), running).?.holding;
+    const before = holdingFor(try fixture.awaitHeld(&ids), running).?.holding;
     try fixture.keeper.freeze();
     try fixture.end(MessageKind.force_terminate_terminal, ending);
-    _ = try fixture.awaitEvent(MessageKind.keeper_unresponsive, 1, 6000);
+    _ = try fixture.awaitEvent(MessageKind.keeper_unresponsive, 1);
     try fixture.keeper.thaw();
 
     // The release the Keeper left unanswered is applied late, and `unlinked` ends while no link
@@ -820,20 +823,20 @@ test "keeper link settles with a Keeper that was slow once the Host attaches it 
     try fixture.end(MessageKind.force_terminate_terminal, unlinked);
     try fixture.detach();
     try fixture.attach();
-    try fixture.expectReleasedAndComplete(ending, 10_000);
-    try fixture.expectReleasedAndComplete(unlinked, 10_000);
+    try fixture.expectReleasedAndComplete(ending);
+    try fixture.expectReleasedAndComplete(unlinked);
     // The Keeper kept the running terminal's holding, so only the Host's list tells that its new link
     // holds it.
-    const deadline = fixture.timer.read() + 5 * std.time.ns_per_s;
+    const deadline = fixture.timer.read() + patience_ms * ms;
     while (std.mem.indexOf(u8, try fixture.listTerminals(), "holdingId") == null) {
         if (fixture.timer.read() > deadline) return error.TerminalNotHeld;
         try fixture.tick();
     }
-    const again = holdingFor(try fixture.awaitHeld(&.{running}, 5000), running).?.holding;
+    const again = holdingFor(try fixture.awaitHeld(&.{running}), running).?.holding;
     try std.testing.expectEqualSlices(u8, &before, &again);
     try std.testing.expect(!ended(fixture.terminal(running).program));
     try fixture.end(MessageKind.force_terminate_terminal, running);
-    try fixture.expectReleasedAndComplete(running, 10_000);
+    try fixture.expectReleasedAndComplete(running);
     report("a Keeper that answered again held the running terminal under its earlier id and released the two that ended", .{});
 }
 
@@ -842,12 +845,12 @@ test "keeper link reports a lost Keeper and leaves every program running" {
     defer fixture.destroy();
     try fixture.attach();
     const ids = [_]TerminalId{ try fixture.createTerminal(long_running), try fixture.createTerminal(long_running) };
-    _ = try fixture.awaitHeld(&ids, 3000);
+    _ = try fixture.awaitHeld(&ids);
 
     const killed_at = fixture.timer.read();
     const keeper = fixture.keeper.identity;
     fixture.keeper.end(fixture.io);
-    const lost = try fixture.awaitEvent(MessageKind.keeper_lost, 1, 5000);
+    const lost = try fixture.awaitEvent(MessageKind.keeper_lost, 1);
     const lost_ms = elapsedMs(killed_at, lost.at_ns);
     var pid_buffer: [32]u8 = undefined;
     try std.testing.expect(std.mem.indexOf(u8, lost.payload, try std.fmt.bufPrint(&pid_buffer, "\"pid\":{d}", .{keeper.pid})) != null);
@@ -861,7 +864,7 @@ test "keeper link reports a lost Keeper and leaves every program running" {
     const started = fixture.timer.read();
     try fixture.end(MessageKind.force_terminate_terminal, ids[0]);
     try fixture.end(MessageKind.terminate_terminal, ids[1]);
-    for (ids) |id| try fixture.awaitSettled(id, 5000);
+    for (ids) |id| try fixture.awaitSettled(id);
     try std.testing.expectEqual(@as(usize, 0), fixture.events(MessageKind.keeper_unresponsive));
     report("KeeperLost arrived {d:.1} ms after the Keeper was ended; both programs ran on, and their ends completed in {d:.1} ms", .{
         lost_ms, elapsedMs(started, fixture.timer.read()),
@@ -875,11 +878,11 @@ test "keeper link keeps the handles an unanswered hold named until the Keeper en
     try fixture.keeper.freeze();
     // The program ends by itself about a second after it starts, while its hold waits.
     const id = try fixture.createTerminal(2);
-    const unheld = try fixture.awaitUnheld(id, 6000);
+    const unheld = try fixture.awaitUnheld(id);
     try std.testing.expect(std.mem.indexOf(u8, unheld.payload, "\"reason\":\"unanswered\"") != null);
     try std.testing.expectEqual(@as(usize, 1), fixture.events(MessageKind.keeper_unresponsive));
     const item = fixture.terminal(id);
-    try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(item.program, 5000));
+    try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(item.program, patience_ms));
     // Only the Host's retained duplicates still name the console's reference: the Keeper never
     // read the hold.
     for (0..150) |_| try fixture.tick();
@@ -887,10 +890,10 @@ test "keeper link keeps the handles an unanswered hold named until the Keeper en
 
     const killed_at = fixture.timer.read();
     fixture.keeper.end(fixture.io);
-    try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(item.console, 5000));
+    try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(item.console, patience_ms));
     const console_ms = elapsedMs(killed_at, fixture.timer.read());
-    try fixture.awaitSettled(id, 10_000);
-    _ = try fixture.awaitEvent(MessageKind.keeper_lost, 1, 5000);
+    try fixture.awaitSettled(id);
+    _ = try fixture.awaitEvent(MessageKind.keeper_lost, 1);
     report("an unanswered hold kept the console open 1.5 s after its program ended; it closed {d:.1} ms after the Keeper was ended", .{console_ms});
 }
 
@@ -900,7 +903,7 @@ test "keeper hold the Keeper refuses leaves the terminal running unheld and repo
     const first = try fixture.createTerminal(long_running);
     try fixture.awaitRunning(&.{first});
     try fixture.attach();
-    const entries = try fixture.awaitHeld(&.{first}, 3000);
+    const entries = try fixture.awaitHeld(&.{first});
     {
         var control: support.Session = .{ .pipe = try support.Pipe.open(&fixture.keeper.endpoint) };
         defer control.close();
@@ -910,7 +913,7 @@ test "keeper hold the Keeper refuses leaves the terminal running unheld and repo
         }
     }
     const second = try fixture.createTerminal(long_running);
-    const unheld = try fixture.awaitUnheld(second, 3000);
+    const unheld = try fixture.awaitUnheld(second);
     try std.testing.expect(std.mem.indexOf(u8, unheld.payload, "\"reason\":\"draining\"") != null);
     for (0..30) |_| try fixture.tick();
     try std.testing.expectEqual(core_module.TerminalPhase.running, fixture.phase(second));
@@ -922,11 +925,11 @@ test "keeper hold the Keeper refuses leaves the terminal running unheld and repo
     try std.testing.expect(std.mem.indexOf(u8, listed, field) != null);
 
     try fixture.end(MessageKind.force_terminate_terminal, second);
-    try fixture.awaitSettled(second, 5000);
+    try fixture.awaitSettled(second);
     // The release empties the draining Keeper, which then ends.
     try fixture.end(MessageKind.force_terminate_terminal, first);
-    try fixture.awaitSettled(first, 10_000);
-    try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(fixture.terminal(first).console, 5000));
-    _ = try fixture.awaitEvent(MessageKind.keeper_lost, 1, 5000);
+    try fixture.awaitSettled(first);
+    try std.testing.expectEqual(support.WAIT_OBJECT_0, support.WaitForSingleObject(fixture.terminal(first).console, patience_ms));
+    _ = try fixture.awaitEvent(MessageKind.keeper_lost, 1);
     report("a hold the draining Keeper refused left its terminal running unheld and reported as TerminalUnheld (draining)", .{});
 }
