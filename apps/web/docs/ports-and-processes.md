@@ -38,7 +38,7 @@ A list that reads itself anew every two seconds must not move a row from under t
 
 ## What asks first
 
-Stop asks nothing: a stopped server is started again. It asks when its terminal would close with it.
+Stop asks nothing: a stopped server is started again. It asks when its terminal would end with it.
 End Process always asks, because a process may hold work that nobody saved, and its button does not
 hold the focus.
 

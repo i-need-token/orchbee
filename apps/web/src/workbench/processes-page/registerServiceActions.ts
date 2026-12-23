@@ -72,10 +72,10 @@ function away(machines: readonly WorkbenchProcessesMachine[], machine: string): 
  * report lists under that very identity, so that nothing acts on a program that took over a port or
  * a process's number since the row was drawn, and on nothing of a machine that cannot be reached.
  * A service opens over the layout on its own machine, or in a page that offers it, else in the system
- * browser, which reaches another machine's port once this computer serves it too. Stopping one ends what serves the port and
- * leaves its terminal, and asks only where the terminal ends with it; ending a process always asks,
- * as it may hold what nobody saved. How a stop, an end or a forward goes shows on its row, so the
- * window says nothing else of it.
+ * browser, which reaches another machine's port once this computer serves it too. Stopping one ends
+ * what serves the port and leaves its terminal, and asks only where the terminal ends with it; ending
+ * a process always asks, as it may hold what nobody saved. How a stop, an end or a forward goes shows
+ * on its row, so the window says nothing else of it.
  */
 export function registerServiceActions({
 	activity,
@@ -308,7 +308,7 @@ export function registerServiceActions({
 					return service?.endsTerminal !== true
 						? null
 						: {
-								confirmLabel: processesPageMessages.stopConfirm,
+								confirmLabel: processesPageMessages.stop,
 								description: {
 									...processesPageMessages.stopQuestion,
 									values: {
@@ -431,7 +431,7 @@ export function registerServiceActions({
 					};
 					if (process.endsTerminal === true) {
 						description = {
-							...processesPageMessages.endClosesTerminal,
+							...processesPageMessages.endEndsTerminal,
 							values: { terminal: name },
 						};
 					} else if (process.agent === true) description = processesPageMessages.endAgent;

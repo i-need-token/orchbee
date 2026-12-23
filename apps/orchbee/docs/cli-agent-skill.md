@@ -151,7 +151,7 @@ Keep a line you send to Git Bash on Windows short. Git Bash shows nothing of a l
 
 `port stop <port> --confirm` stops the service on that port with all that was started to run it, and returns once the port is free. In an Orchbee terminal it takes only a service of your own Workspace. For one of another Workspace it stops nothing and prints the command that would: run that only when the user asked for it.
 
-`process end <id> --confirm` ends one process, by the ID that `process list` prints. A PID alone is refused, because it may belong to another process by now. `ends-terminal` means that the terminal ends with it: add `--close-terminal` only when that is meant. `still-running` means that it was told to end and did not.
+`process end <id> --confirm` ends one process, by the ID that `process list` prints. A PID alone is refused, because it may belong to another process by now. `ends-terminal` means that the terminal ends with it: add `--end-terminal` only when that is meant. `still-running` means that it was told to end and did not.
 
 ## Other machines
 

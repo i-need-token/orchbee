@@ -46,7 +46,7 @@ pub(crate) struct PortStop {
     pub(crate) workspace: Option<Target>,
     pub(crate) machine: Option<String>,
     /// The terminal may close with the service that is what it runs.
-    pub(crate) close_terminal: bool,
+    pub(crate) end_terminal: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -62,8 +62,8 @@ pub(crate) enum ProcessCommand {
 pub(crate) struct ProcessEnd {
     pub(crate) process: ProcessReference,
     pub(crate) machine: Option<String>,
-    /// As [`PortStop::close_terminal`].
-    pub(crate) close_terminal: bool,
+    /// As [`PortStop::end_terminal`].
+    pub(crate) end_terminal: bool,
 }
 
 /// `process list`: the terminals, narrowed by each filter given, and the order they come in.
@@ -102,7 +102,7 @@ pub(super) fn parse_port(
                 port,
                 workspace: workspace(options, envelope)?,
                 machine: None,
-                close_terminal: options.close_terminal,
+                end_terminal: options.end_terminal,
             })
         }
         ["forward", rest @ ..] => {
@@ -151,7 +151,7 @@ pub(super) fn parse_process(
             ProcessCommand::End(ProcessEnd {
                 process,
                 machine: None,
-                close_terminal: options.close_terminal,
+                end_terminal: options.end_terminal,
             })
         }
         [verb, ..] => {

@@ -198,7 +198,7 @@
 					"$ref": "#/$defs/milliseconds"
 				},
 				"endsTerminal": {
-					"description": "It is what its terminal runs, so the terminal closes when it is stopped.",
+					"description": "It is what its terminal runs, so the terminal ends when it is stopped.",
 					"type": "boolean"
 				},
 				"processId": {

@@ -759,7 +759,7 @@ impl super::CliText {
                     "Include ended Agent sessions.",
                     "包含已结束的 Agent 会话。",
                 ),
-                "--close-terminal" => (
+                "--end-terminal" => (
                     "",
                     "Go on when the terminal ends with it.",
                     "即使终端会随之结束也继续。",

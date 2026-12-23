@@ -46,7 +46,7 @@ pub(super) fn stop_port(command: &PortStop, format: OutputFormat, locale: Locale
                 machine: listed.machine.clone(),
                 port: listed.port,
                 process: listed.process,
-                end_terminal: command.close_terminal,
+                end_terminal: command.end_terminal,
             };
             let subject = Subject {
                 machine: &service.machine,
@@ -241,7 +241,7 @@ pub(super) fn end_process(command: &ProcessEnd, format: OutputFormat, locale: Lo
             let action = ProcessesAction::EndProcess {
                 machine: process.machine.placement.clone(),
                 process: command.process,
-                end_terminal: command.close_terminal,
+                end_terminal: command.end_terminal,
             };
             let subject = Subject {
                 machine: &process.machine,

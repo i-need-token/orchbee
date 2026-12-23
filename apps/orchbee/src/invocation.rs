@@ -1193,7 +1193,7 @@ struct Options {
     terminal: Option<String>,
     others: bool,
     sort: Option<String>,
-    close_terminal: bool,
+    end_terminal: bool,
     insert_index: Option<String>,
     amount: Option<String>,
     ratio: Option<String>,

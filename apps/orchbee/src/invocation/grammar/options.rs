@@ -1541,7 +1541,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         },
     },
     OptionSpec {
-        spelling: "--close-terminal",
+        spelling: "--end-terminal",
         values: &[],
         closed_values: false,
         string_rule: None,
@@ -1552,7 +1552,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         joined: true,
         help: None,
         apply: |options, _, _| {
-            options.close_terminal = true;
+            options.end_terminal = true;
             Ok(())
         },
     },

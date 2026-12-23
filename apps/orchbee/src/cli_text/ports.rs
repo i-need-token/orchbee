@@ -53,11 +53,11 @@ impl CliText {
                 },
             ),
             CommandPath::PortStop => HelpDetails::new(
-                "orchbee port stop <port> --confirm [--workspace <workspace>] [--close-terminal] [--format text|json]",
+                "orchbee port stop <port> --confirm [--workspace <workspace>] [--end-terminal] [--format text|json]",
                 if en {
-                    "Stop the service on a port, with what was started to run it, such as npm run dev around vite. --confirm is required. In an Orchbee terminal it stops only a service of your own Workspace; for one of another Workspace it prints the command that does, so a port number alone never stops someone else's server. --workspace names that Workspace, and orchbee --machine <name-or-id> port stop <port> the machine. Only a service that port list shows can be stopped.\nWhen the service is what its terminal runs, the terminal ends with it, which needs --close-terminal. The command answers once the processes are gone, within 45 seconds. JSON emits orchbee.port.stop v1."
+                    "Stop the service on a port, with what was started to run it, such as npm run dev around vite. --confirm is required. In an Orchbee terminal it stops only a service of your own Workspace; for one of another Workspace it prints the command that does, so a port number alone never stops someone else's server. --workspace names that Workspace, and orchbee --machine <name-or-id> port stop <port> the machine. Only a service that port list shows can be stopped.\nWhen the service is what its terminal runs, the terminal ends with it, which needs --end-terminal. The command answers once the processes are gone, within 45 seconds. JSON emits orchbee.port.stop v1."
                 } else {
-                    "停止一个端口上的服务，以及为运行它而启动的程序，例如 vite 外层的 npm run dev。必须加 --confirm。在 Orchbee 终端里只会停止你所在工作区的服务；如果服务属于另一个工作区，会给出停止它的命令，所以只写端口号绝不会停掉别人的服务。--workspace 指定那个工作区，orchbee --machine <name-or-id> port stop <port> 指定机器。只能停止 port list 列出的服务。\n如果服务就是终端运行的程序，终端会随之结束，此时必须加 --close-terminal。进程都结束后命令才返回，最多 45 秒。JSON 输出 orchbee.port.stop v1。"
+                    "停止一个端口上的服务，以及为运行它而启动的程序，例如 vite 外层的 npm run dev。必须加 --confirm。在 Orchbee 终端里只会停止你所在工作区的服务；如果服务属于另一个工作区，会给出停止它的命令，所以只写端口号绝不会停掉别人的服务。--workspace 指定那个工作区，orchbee --machine <name-or-id> port stop <port> 指定机器。只能停止 port list 列出的服务。\n如果服务就是终端运行的程序，终端会随之结束，此时必须加 --end-terminal。进程都结束后命令才返回，最多 45 秒。JSON 输出 orchbee.port.stop v1。"
                 },
             ),
             CommandPath::PortForward => HelpDetails::new(
@@ -77,11 +77,11 @@ impl CliText {
                 },
             ),
             CommandPath::ProcessEnd => HelpDetails::new(
-                "orchbee process end <id> --confirm [--close-terminal] [--format text|json]",
+                "orchbee process end <id> --confirm [--end-terminal] [--format text|json]",
                 if en {
-                    "End one process in the Session's terminals, by the ID orchbee process list prints. The ID holds the PID and the time the process was created, so it never reaches a later process with the same PID; a PID alone is refused. --confirm is required: anything the process has not saved is lost. To stop a server with everything around it, use port stop.\nWhen the process is what its terminal runs, the terminal ends with it, which needs --close-terminal. The command answers once the process is gone, within 45 seconds. orchbee --machine <name-or-id> process end <id> looks on one machine only. JSON emits orchbee.process.end v1."
+                    "End one process in the Session's terminals, by the ID orchbee process list prints. The ID holds the PID and the time the process was created, so it never reaches a later process with the same PID; a PID alone is refused. --confirm is required: anything the process has not saved is lost. To stop a server with everything around it, use port stop.\nWhen the process is what its terminal runs, the terminal ends with it, which needs --end-terminal. The command answers once the process is gone, within 45 seconds. orchbee --machine <name-or-id> process end <id> looks on one machine only. JSON emits orchbee.process.end v1."
                 } else {
-                    "按 orchbee process list 输出的 ID，结束会话终端里的一个进程。ID 包含 PID 和进程的创建时间，所以绝不会结束后来使用同一 PID 的进程；单独的 PID 会被拒绝。必须加 --confirm：进程里尚未保存的内容会丢失。要停止一个服务及其外层程序，请用 port stop。\n如果进程就是终端运行的程序，终端会随之结束，此时必须加 --close-terminal。进程结束后命令才返回，最多 45 秒。orchbee --machine <name-or-id> process end <id> 只在一台机器上查找。JSON 输出 orchbee.process.end v1。"
+                    "按 orchbee process list 输出的 ID，结束会话终端里的一个进程。ID 包含 PID 和进程的创建时间，所以绝不会结束后来使用同一 PID 的进程；单独的 PID 会被拒绝。必须加 --confirm：进程里尚未保存的内容会丢失。要停止一个服务及其外层程序，请用 port stop。\n如果进程就是终端运行的程序，终端会随之结束，此时必须加 --end-terminal。进程结束后命令才返回，最多 45 秒。orchbee --machine <name-or-id> process end <id> 只在一台机器上查找。JSON 输出 orchbee.process.end v1。"
                 },
             ),
             CommandPath::ProcessList => HelpDetails::new(
@@ -690,16 +690,16 @@ impl CliText {
                 let title = text("terminalTitle").and_then(|title| display_name(title, locale));
                 match (locale, title.as_deref().map(unquoted)) {
                     (Locale::EnUs, Some(title)) => format!(
-                        "“{command}” is what the terminal “{title}” runs, so the terminal closes with it. Add --close-terminal to go on."
+                        "“{command}” is what the terminal “{title}” runs, so the terminal ends with it. Add --end-terminal to go on."
                     ),
                     (Locale::ZhCn, Some(title)) => format!(
-                        "终端“{title}”运行的就是“{command}”，停止后终端也会关闭。要继续，请加上 --close-terminal。"
+                        "终端“{title}”运行的就是“{command}”，停止后终端也会结束。要继续，请加上 --end-terminal。"
                     ),
                     (Locale::EnUs, None) => format!(
-                        "“{command}” is what its terminal runs, so the terminal closes with it. Add --close-terminal to go on."
+                        "“{command}” is what its terminal runs, so the terminal ends with it. Add --end-terminal to go on."
                     ),
                     (Locale::ZhCn, None) => format!(
-                        "它的终端运行的就是“{command}”，停止后终端也会关闭。要继续，请加上 --close-terminal。"
+                        "它的终端运行的就是“{command}”，停止后终端也会结束。要继续，请加上 --end-terminal。"
                     ),
                 }
             }
@@ -721,8 +721,8 @@ impl CliText {
             (Locale::ZhCn, "outcome-unknown") => {
                 "没有收到答复，不确定是否已经生效。再次运行前，请先用 orchbee port list 或 orchbee process list 查看。".to_owned()
             }
-            (Locale::EnUs, "no-port-free") => "No free port was found on this computer.".to_owned(),
-            (Locale::ZhCn, "no-port-free") => "本机没有可用的端口。".to_owned(),
+            (Locale::EnUs, "no-port-free") => "No more ports can be forwarded. End a forward you no longer need first.".to_owned(),
+            (Locale::ZhCn, "no-port-free") => "不能再转发更多端口了，请先停止一个不再需要的转发。".to_owned(),
             (Locale::EnUs, "no-forward") => {
                 format!("Port {port} of {} is not forwarded.", self.name(machine))
             }

@@ -30,7 +30,7 @@ export const processesPageMessages = defineMessages({
 	emptyProcesses: message('processesPage.empty.processes'),
 	end: message('processesPage.end'),
 	endAgent: message('processesPage.end.agent'),
-	endClosesTerminal: message('processesPage.end.closesTerminal'),
+	endEndsTerminal: message('processesPage.end.endsTerminal'),
 	endQuestion: message('processesPage.end.question'),
 	endTitle: message('processesPage.end.title'),
 	ending: message(
@@ -107,8 +107,7 @@ export const processesPageMessages = defineMessages({
 		'processesPage.processIdentifier',
 		"The system's number of a program that holds a port.",
 	),
-	stop: message('processesPage.stop', 'Ends a service; its terminal stays.'),
-	stopConfirm: message('processesPage.stop.confirm'),
+	stop: message('processesPage.stop', 'Ends a service.'),
 	stopForwarding: message('processesPage.stopForwarding'),
 	stopQuestion: message('processesPage.stop.question'),
 	stopTitle: message('processesPage.stop.title'),

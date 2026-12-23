@@ -151,7 +151,7 @@ orchbee panel create-terminal <面板> --child --label server
 
 `port stop <端口> --confirm` 停止该端口上的服务和为运行它而启动的一切，端口空出来后返回。在 Orchbee 终端里，它只会停止你自己工作区的服务。对另一个工作区的服务，它什么也不停，只输出能停止它的命令：只有用户要求过时才运行那条命令。
 
-`process end <id> --confirm` 按 `process list` 输出的 ID 结束一个进程。单独的 PID 会被拒绝，因为它现在可能属于另一个进程。`ends-terminal` 表示终端会随之结束：只有确实要这样时才加 `--close-terminal`。`still-running` 表示已要求它结束，但它仍在运行。
+`process end <id> --confirm` 按 `process list` 输出的 ID 结束一个进程。单独的 PID 会被拒绝，因为它现在可能属于另一个进程。`ends-terminal` 表示终端会随之结束：只有确实要这样时才加 `--end-terminal`。`still-running` 表示已要求它结束，但它仍在运行。
 
 ## 其他机器
 

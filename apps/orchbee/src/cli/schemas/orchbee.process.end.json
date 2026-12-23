@@ -205,7 +205,7 @@
 					"type": "boolean"
 				},
 				"endsTerminal": {
-					"description": "It is what its terminal runs, so the terminal closes when it ends.",
+					"description": "It is what its terminal runs, so the terminal ends when it does.",
 					"type": "boolean"
 				}
 			}
