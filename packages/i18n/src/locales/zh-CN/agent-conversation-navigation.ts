@@ -19,7 +19,7 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.earlier.close': '关闭',
 	'agentConversationNavigation.earlier.failed': '没能列出以前的对话',
 	'agentConversationNavigation.earlier.label': '以前的对话',
-	'agentConversationNavigation.earlier.loading': '正在列出以前的对话……',
+	'agentConversationNavigation.earlier.loading': '正在列出以前的对话…',
 	'agentConversationNavigation.earlier.manage': '管理对话…',
 	'agentConversationNavigation.earlier.manageFailed': '没能打开对话列表',
 	'agentConversationNavigation.earlier.noMatch': '没有匹配的标题',
@@ -40,7 +40,7 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.find.position': '第 {index} 处，共 {total} 处',
 	'agentConversationNavigation.find.previous': '上一处',
 	'agentConversationNavigation.find.searching':
-		'{total, plural, =0 {正在查……} other {已找到 # 处，还在查……}}',
+		'{total, plural, =0 {正在查…} other {已找到 # 处，还在查…}}',
 	'agentConversationNavigation.message.next': '下一条你的消息',
 	'agentConversationNavigation.message.previous': '上一条你的消息',
 	'agentConversationNavigation.pullRequest': 'PR #{number}',
@@ -51,5 +51,5 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.switch.afterSubagents': '子 Agent 做完后才能换对话',
 	'agentConversationNavigation.switch.afterTurn': '这一轮结束后才能换对话',
 	'agentConversationNavigation.switch.alreadyNew': '这已经是新对话',
-	'agentConversationNavigation.switch.underWay': '正在换对话……',
+	'agentConversationNavigation.switch.underWay': '正在换对话…',
 } as const satisfies Readonly<Record<AgentConversationNavigationMessageId, string>>;
