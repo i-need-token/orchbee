@@ -3534,58 +3534,89 @@ fn queued_abandoned_drain_is_discarded_and_required_work_continues() -> TestResu
     Ok(())
 }
 
-#[test]
-fn in_flight_abandoned_drain_is_discarded_and_required_work_continues() -> TestResult {
-    let (handle, owner, _shutdown, server, mut worker) = test_carrier()?;
-    let (exit_sender, exit_receiver) = mpsc::channel();
-    let owner_thread = spawn_owner(owner, server, exit_sender);
-    let drain = drain_request(1, 0)?;
-    let launch = launch_request(authorization(2, 2, GENERATION.get(), LOCAL_WORKER_ID)?)?;
-    let expected = launch_result(&launch);
-    let (seen_sender, seen_receiver) = mpsc::channel();
-    let (release_sender, release_receiver) = mpsc::channel();
-    let worker_thread = thread::spawn(move || -> TestResult {
-        assert_eq!(
-            read_message(&mut worker)?,
-            CapabilityNodeMessage::AgentDrainRequest(drain)
-        );
-        seen_sender.send(())?;
-        release_receiver.recv()?;
-        write_message(
-            &mut worker,
-            &CapabilityNodeMessage::AgentDrainReply(drain_reply(1, 0, 0, Vec::new())?),
-        )?;
-        assert_eq!(
-            read_message(&mut worker)?,
-            CapabilityNodeMessage::AuthorizedTerminalLaunch(launch)
-        );
-        write_message(
-            &mut worker,
-            &CapabilityNodeMessage::TerminalLaunchResult(expected),
-        )?;
-        Ok(())
-    });
+/// The reads whose requester waits only until its own deadline, each with the answer its Worker
+/// still gives.
+fn abandonable_reads() -> TestResult<Vec<(WorkerOperationRequest, CapabilityNodeMessage)>> {
+    use orchbee_capability_node_protocol::{
+        OperationId, PluginJobAction, PluginJobOutcome, PluginJobRequest, PluginJobResult,
+    };
+    let operation_id = OperationId::from_bytes([7; 16])?;
+    let worker_id = CapabilityWorkerId::from_bytes(LOCAL_WORKER_ID.as_bytes())?;
+    let worker_generation = WorkerGeneration::new(GENERATION);
+    Ok(vec![
+        (
+            WorkerOperationRequest::AgentDrain(drain_request(1, 0)?),
+            CapabilityNodeMessage::AgentDrainReply(drain_reply(1, 0, 0, Vec::new())?),
+        ),
+        (
+            WorkerOperationRequest::PluginJob(PluginJobRequest {
+                operation_id,
+                worker_id,
+                worker_generation,
+                action: PluginJobAction::Running,
+            }),
+            CapabilityNodeMessage::PluginJobResult(PluginJobResult {
+                operation_id,
+                worker_id,
+                worker_generation,
+                outcome: PluginJobOutcome::Running {
+                    plugin_jobs: 0,
+                    configured_commands: 0,
+                    host_programs: 0,
+                },
+            }),
+        ),
+    ])
+}
 
-    let exchange = handle.admit_agent_drain(drain_request(1, 0)?)?;
-    // The request is in flight on the wire; the deterministic barrier drops
-    // the receiver before the reply is ever written.
-    seen_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?;
-    drop(exchange);
-    release_sender.send(())?;
-    assert_eq!(
-        handle.request(launch_operation(2)?)?,
-        WorkerOperationResult::Launch(expected)
-    );
-    worker_thread
-        .join()
-        .map_err(|_panic| "fake Worker panicked")??;
-    assert_eq!(
-        exit_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
-        WorkerWireExit::PeerClosed
-    );
-    owner_thread
-        .join()
-        .map_err(|_panic| "wire owner panicked")?;
+#[test]
+fn in_flight_abandoned_read_is_discarded_and_required_work_continues() -> TestResult {
+    for (read, answer) in abandonable_reads()? {
+        let (handle, owner, _shutdown, server, mut worker) = test_carrier()?;
+        let (exit_sender, exit_receiver) = mpsc::channel();
+        let owner_thread = spawn_owner(owner, server, exit_sender);
+        let asked = read.message();
+        let launch = launch_request(authorization(2, 2, GENERATION.get(), LOCAL_WORKER_ID)?)?;
+        let expected = launch_result(&launch);
+        let (seen_sender, seen_receiver) = mpsc::channel();
+        let (release_sender, release_receiver) = mpsc::channel();
+        let worker_thread = thread::spawn(move || -> TestResult {
+            assert_eq!(read_message(&mut worker)?, asked);
+            seen_sender.send(())?;
+            release_receiver.recv()?;
+            write_message(&mut worker, &answer)?;
+            assert_eq!(
+                read_message(&mut worker)?,
+                CapabilityNodeMessage::AuthorizedTerminalLaunch(launch)
+            );
+            write_message(
+                &mut worker,
+                &CapabilityNodeMessage::TerminalLaunchResult(expected),
+            )?;
+            Ok(())
+        });
+
+        let exchange = handle.admit(read, Admission::Try)?;
+        // The request is in flight on the wire; the deterministic barrier drops
+        // the receiver before the reply is ever written.
+        seen_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?;
+        drop(exchange);
+        release_sender.send(())?;
+        assert_eq!(
+            handle.request(launch_operation(2)?)?,
+            WorkerOperationResult::Launch(expected)
+        );
+        worker_thread
+            .join()
+            .map_err(|_panic| "fake Worker panicked")??;
+        assert_eq!(
+            exit_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+            WorkerWireExit::PeerClosed
+        );
+        owner_thread
+            .join()
+            .map_err(|_panic| "wire owner panicked")?;
+    }
     Ok(())
 }
 

@@ -946,9 +946,10 @@ fn record_unawaited_cleanup(kind: &'static str, started: Instant) {
 impl CompletionDelivery {
     /// Completion ownership is derived from the admitted request kind, never
     /// chosen by the caller: typed AgentDrain, read-only WorktreeJob, HostQuery, Agent probe,
-    /// title change, process table and `orchbee-files` requests get discardable completion, since
-    /// the process a start whose waiter left created is ended by the link it never makes and the
-    /// next read shows what an end did; effects still require a live receiver.
+    /// title change, process table and `orchbee-files` requests and the count of running programs
+    /// get discardable completion, since the process a start whose waiter left created is ended by
+    /// the link it never makes and the next read shows what an end did; effects still require a
+    /// live receiver.
     /// Connection cleanup admission chooses discardable completion instead, because its caller
     /// stops waiting after one window.
     fn for_request(
@@ -963,6 +964,14 @@ impl CompletionDelivery {
             | WorkerOperationRequest::AgentProbeJob(_)
             | WorkerOperationRequest::FilesProcess(_)
             | WorkerOperationRequest::TitleChanges(_) => Self::Discardable(completion),
+            WorkerOperationRequest::PluginJob(request)
+                if matches!(
+                    request.action,
+                    orchbee_capability_node_protocol::PluginJobAction::Running
+                ) =>
+            {
+                Self::Discardable(completion)
+            }
             _ => Self::Required(completion),
         }
     }
