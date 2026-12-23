@@ -158,12 +158,8 @@ pub(crate) fn status_read() -> Result<(Snapshot, StatusFacts), Failure> {
                 failure
             }
         })?;
-    let (mut client, deadline, snapshot) = admit_snapshot(
-        &cohort,
-        &session,
-        deadline_after(NETWORK_BUDGET)?,
-        || Ok(()),
-    )?;
+    let (mut client, deadline, snapshot) =
+        admit_snapshot(cohort, &session, deadline_after(NETWORK_BUDGET)?, || Ok(()))?;
     let terminal_runtime = if client.server_serves(orchbee_connection_handshake::TERMINAL_RUNTIME) {
         Some(read_terminal_runtime(&mut client, &snapshot, deadline)?)
     } else {
@@ -232,7 +228,7 @@ pub(crate) fn running_session_until(deadline: Instant) -> Result<Option<LocalCli
                 .io_diagnostic(&error)
         },
     )?;
-    admit_snapshot(&cohort, &session, deadline, || Ok(())).map(|(client, ..)| Some(client))
+    admit_snapshot(cohort, &session, deadline, || Ok(())).map(|(client, ..)| Some(client))
 }
 
 /// The label of each machine the targeted Session's catalog saves, by ID; none when it cannot be
@@ -759,7 +755,7 @@ pub(crate) fn snapshot_session() -> Result<(LocalClient, Instant, Snapshot), Fai
     // Query and read callers keep their accepted budget: a fresh network
     // deadline sampled only after the preamble completes.
     let deadline = deadline_after(NETWORK_BUDGET)?;
-    admit_snapshot(&cohort, &session, deadline, || Ok(()))
+    admit_snapshot(cohort, &session, deadline, || Ok(()))
 }
 
 /// Existing-only stream admission and Snapshot read under one cancellable budget.
@@ -818,7 +814,7 @@ pub(crate) fn snapshot_session_until(
 ) -> Result<(LocalClient, Instant, Snapshot), Failure> {
     let cohort_deadline = bounded_deadline(Instant::now(), COHORT_BUDGET, deadline)?;
     let (cohort, session) = session_preamble(cohort_deadline, || Ok(()))?;
-    admit_snapshot(&cohort, &session, deadline, || Ok(()))
+    admit_snapshot(cohort, &session, deadline, || Ok(()))
 }
 
 /// The same preamble gated by the wait command's clock/cancel control:
@@ -836,7 +832,7 @@ fn snapshot_session_before(
     let (cohort, session) = session_preamble(gate.budget(COHORT_BUDGET)?, || gate.settle())?;
     // A slow filesystem step may already have spent the whole wait budget;
     // the network deadline is priced only from what remains.
-    admit_snapshot(&cohort, &session, gate.budget(NETWORK_BUDGET)?, || {
+    admit_snapshot(cohort, &session, gate.budget(NETWORK_BUDGET)?, || {
         gate.settle()
     })
 }
@@ -848,7 +844,7 @@ fn snapshot_session_before(
 fn session_preamble(
     cohort_deadline: Instant,
     settle: impl Fn() -> Result<(), Failure>,
-) -> Result<(Cohort, ModeCheckedLocalSessionRendezvous), Failure> {
+) -> Result<(&'static Cohort, ModeCheckedLocalSessionRendezvous), Failure> {
     let cohort = admit_cohort(cohort_deadline);
     settle()?;
     let cohort = cohort.map_err(|error| {
@@ -880,15 +876,30 @@ pub(super) fn reads_only() {
     let _ = READS_ONLY.set(());
 }
 
-/// A full cohort check, or for an invocation that only reads, one that skips hashing a cohort whose
-/// files are unchanged since the last full check.
-fn admit_cohort(deadline: Instant) -> Result<Cohort, orchbee_local_runtime::CohortError> {
-    if READS_ONLY.get().is_some()
+/// The cohort of this invocation, once a check admitted it.
+static CHECKED: std::sync::OnceLock<Cohort> = std::sync::OnceLock::new();
+
+/// Keeps the cohort that the activation before a command checked, for the command's own steps.
+pub(super) fn checked(cohort: Cohort) {
+    let _ = CHECKED.set(cohort);
+}
+
+/// The cohort an invocation checks once, however often it connects: a full check, or for an
+/// invocation that only reads, one that skips hashing a cohort whose files are unchanged since the
+/// last full check. On a busy computer a further check could take all the time of the step it
+/// belongs to.
+fn admit_cohort(deadline: Instant) -> Result<&'static Cohort, orchbee_local_runtime::CohortError> {
+    if let Some(cohort) = CHECKED.get() {
+        return Ok(cohort);
+    }
+    let cohort = if READS_ONLY.get().is_some()
         && let Ok(root) = orchbee_local_runtime::DataRoot::resolve(|key| std::env::var_os(key))
     {
-        return Cohort::current_remembered(&root, deadline);
-    }
-    Cohort::current_with_diagnostic(deadline)
+        Cohort::current_remembered(&root, deadline)?
+    } else {
+        Cohort::current_with_diagnostic(deadline)?
+    };
+    Ok(CHECKED.get_or_init(|| cohort))
 }
 
 /// One admission and one snapshot read under the shared deadline. On success

@@ -192,6 +192,7 @@ pub(super) fn activate_first(locale: Locale) -> Result<String, Failure> {
         let started =
             crate::local_activation::activate_local_session(Instant::now() + START_BUDGET)
                 .map_err(classify)?;
+        super::query::checked(started.cohort);
         Ok(if started.spawned {
             format!(
                 "{}{}",

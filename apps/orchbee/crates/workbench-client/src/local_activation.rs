@@ -115,6 +115,8 @@ impl ActivationFailure {
 pub struct StartedSession {
     pub client: LocalClient,
     pub spawned: bool,
+    /// This installation, as the activation checked it.
+    pub cohort: Cohort,
     /// The scope string parsed for this attempt: the selected Session's name.
     pub scope: String,
     /// The resolved runtime base (`ORCHBEE_RUNTIME_BASE` or the environment default), for
@@ -287,7 +289,7 @@ fn activate(
     // A remote node's terminal names its Session's folder in the node, and that Session runs on
     // another computer, which nothing here starts.
     if orchbee_local_runtime::is_node_base(&root, &base) {
-        return join_node(&base, scope, scope_text, &cohort, deadline);
+        return join_node(&base, scope, scope_text, cohort, deadline);
     }
     let mut cut_off_since = None;
     // Each pass ends joined, failed, or at a Server ending by a stop, which the next pass outlasts.
@@ -369,6 +371,7 @@ fn activate(
         return Ok(StartedSession {
             client,
             spawned,
+            cohort,
             scope: scope_text,
             runtime_base: base,
             runtime_directory: session.runtime_directory().to_owned(),
@@ -384,16 +387,17 @@ fn join_node(
     base: &Path,
     scope: SessionScope,
     scope_text: String,
-    cohort: &Cohort,
+    cohort: Cohort,
     deadline: Instant,
 ) -> Result<StartedSession, ActivationFailure> {
     let unreachable = || ActivationFailure::bare(StartupFailure::NodeUnreachable);
     let session = ModeCheckedLocalSessionRendezvous::validate_mode_checked(base, scope)
         .map_err(|_| unreachable())?;
-    match connect(&session, cohort, deadline) {
+    match connect(&session, &cohort, deadline) {
         Ok(Reached::Client(client)) => Ok(StartedSession {
             client: *client,
             spawned: false,
+            cohort,
             scope: scope_text,
             runtime_base: base.to_owned(),
             runtime_directory: session.runtime_directory().to_owned(),
