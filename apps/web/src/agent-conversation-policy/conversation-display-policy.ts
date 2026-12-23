@@ -541,6 +541,19 @@ export function stepOutcome(step: ConversationToolStep): StepOutcome {
 	}
 }
 
+/**
+ * Whether a turn stopped as the person declined a step: that one is its last, but for calls that were
+ * made along with it and were cut short by the refusal.
+ */
+function endsAtRefusal(process: readonly ConversationItem[]): boolean {
+	for (let index = process.length - 1; index >= 0; index -= 1) {
+		const item = process[index];
+		if (item?.kind !== 'tool') return false;
+		if (item.status !== 'interrupted') return item.status === 'denied';
+	}
+	return false;
+}
+
 function failed(outcome: StepOutcome): boolean {
 	switch (outcome.kind) {
 		case 'blocked':
@@ -1642,6 +1655,8 @@ export function turnRows({
 	// A turn that did not end normally keeps its last step in sight, and an error that ended it, or
 	// that the Agent was trying again after as the person stopped it.
 	const lastStep = abnormal || noAnswer ? steps.at(-1) : undefined;
+	// That step tells by itself that the person declined it, which is no interruption of theirs.
+	const stoppedByRefusal = ending === 'interrupted' && endsAtRefusal(process);
 	const errors = ending === 'completed' ? [] : lastErrors(process);
 	const endingError = errors.at(-1);
 	let answerLength = 0;
@@ -1733,7 +1748,7 @@ export function turnRows({
 		const summary: FoldSummary = {
 			counts,
 			durationMs: first ? turn.durationMs : null,
-			ending: last && ending !== 'completed' ? ending : null,
+			ending: last && ending !== 'completed' && !stoppedByRefusal ? ending : null,
 			expandable: partItems.some((item) => item.kind !== 'thinking'),
 			longerExplanation,
 			noAnswer: last && noAnswer,
