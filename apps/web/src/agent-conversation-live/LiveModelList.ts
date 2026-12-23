@@ -15,6 +15,8 @@ import { LiveWaits } from './LiveWaits';
 const OPENS_MS = 3_000;
 /** How long the Session's reading may lag behind the list closing, or the model a choice ended on. */
 const SETTLES_MS = 1_000;
+/** How long after its menu went a list that was asked for is still closed once it opens. */
+const LATE_MS = 15_000;
 
 const DONE: LiveActResult = { kind: 'done' };
 
@@ -59,6 +61,8 @@ export class LiveModelList {
 	#closing = 0;
 	#disposed = false;
 	readonly #driver: LiveDriver;
+	/** Until when a list that opens is one whose menu has gone; null while none is awaited so. */
+	#lateUntil: number | null = null;
 	/** What the list's next keys wait for: its own before them. */
 	#last: Promise<unknown> = Promise.resolve();
 	/** The model the Agent answers with, with its effort where it has one, as far as its screen told. */
@@ -88,6 +92,9 @@ export class LiveModelList {
 		if (main !== null) this.#model = main.model;
 		if (before !== null && models === null) this.#ours = false;
 		this.#waits.look();
+		if (models === null || this.#lateUntil === null) return;
+		if (Date.now() < this.#lateUntil) this.close().catch(() => undefined);
+		this.#lateUntil = null;
 	}
 
 	/**
@@ -113,6 +120,7 @@ export class LiveModelList {
 	open(): Promise<LiveActResult> {
 		return this.#next(async () => {
 			if (this.#closing > 0) return CALLED_OFF;
+			this.#lateUntil = null;
 			this.#ours = true;
 			if (this.#models !== null) {
 				this.#changed();
@@ -180,11 +188,15 @@ export class LiveModelList {
 
 	async #close(): Promise<LiveActResult> {
 		if (this.#models === null && !this.#ours) return DONE;
+		const awaited = this.#models === null;
 		const outcome = await this.#driver.act({ kind: 'close-models' });
 		// Once the Agent's screen showed it closed, or none open, the next reading says the same.
 		if (outcome.kind === 'confirmed') this.#models = null;
-		else if (outcome.kind === 'refused' && outcome.reason === 'state-changed') this.#models = null;
-		else if (outcome.kind === 'unknown') {
+		else if (outcome.kind === 'refused' && outcome.reason === 'state-changed') {
+			this.#models = null;
+			// An Agent that is slow to take the command still opens it.
+			if (awaited) this.#lateUntil = Date.now() + LATE_MS;
+		} else if (outcome.kind === 'unknown') {
 			await this.#waits.until(() => this.#models === null, SETTLES_MS);
 		}
 		this.#ours = false;

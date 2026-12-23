@@ -39,16 +39,27 @@ function screen(models: LiveInterfaceModels | null): LiveInterfaceReading {
 
 /**
  * The conversation of an Agent that does what it is asked a moment later, its list of models open from
- * one key to the next; the person types just before the intent of the kind `refused`.
+ * one key to the next, or `late` after it was asked for; the person types just before the intent of
+ * the kind `refused`.
  */
-function opened(refused: LiveInterfaceIntent['kind'] | null = null) {
+function opened(refused: LiveInterfaceIntent['kind'] | null = null, late: number | null = null) {
 	const asked: LiveInterfaceIntent['kind'][] = [];
+	let shows = false;
+	const show = (models: LiveInterfaceModels | null): void => {
+		shows = models !== null;
+		feed.setInterface(screen(models));
+	};
 	const feed: LiveRecordFeed = new LiveRecordFeed(CONVERSATION, 0, 'idle', {
 		act: async ({ kind }) => {
 			asked.push(kind);
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			if (kind === refused) return reply({ kind: 'refused', reason: 'person-typed' });
-			feed.setInterface(screen(kind === 'open-models' ? MODELS : null));
+			if (late !== null && kind === 'open-models') {
+				setTimeout(() => show(MODELS), late);
+				return reply({ kind: 'unknown' });
+			}
+			if (late !== null && !shows) return reply({ kind: 'refused', reason: 'state-changed' });
+			show(kind === 'open-models' ? MODELS : null);
 			return reply(CONFIRMED);
 		},
 		handBack: () => undefined,
@@ -111,6 +122,19 @@ describe('the Agent’s list of models in its conversation', () => {
 		const times = (kind: LiveInterfaceIntent['kind']): number =>
 			asked.filter((one) => one === kind).length;
 		expect(times('close-models')).toBe(times('open-models'));
+	});
+
+	it('closes as soon as it opens where a slow Agent opens it after its menu went', async () => {
+		const { asked, list, once } = opened(null, 6000);
+
+		await once(async (actions) => {
+			const opening = actions.openControl('model');
+			await vi.advanceTimersByTimeAsync(10);
+			return Promise.all([opening, actions.closeControl('model')]);
+		});
+
+		expect(asked).toEqual(['open-models', 'close-models', 'close-models']);
+		expect(list()).toBe('closed');
 	});
 
 	it('shows to a menu opened again while it closes only once it is open anew', async () => {
