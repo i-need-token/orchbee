@@ -72,6 +72,11 @@ pub enum SurfaceInput<'a> {
         token: crate::peek_box::PeekToken,
         key: ClientKey,
     },
+    /// A key for the exact question before a program of a Ports & Processes page ends.
+    EndQuestion {
+        token: crate::processes_page::QuestionToken,
+        key: ClientKey,
+    },
     /// A key for the exact Start Agent picker capture episode.
     AgentBoard {
         episode: crate::agent_board::AgentBoardEpisodeToken,
@@ -150,12 +155,30 @@ pub enum SurfaceAction<'a> {
         crate::tui_hit_map::ContentCardAction,
         &'a crate::tui_hit_map::DrawnContentTarget,
     ),
+    /// A gesture on one painted part of a page of ports and processes. A press gives its Panel the
+    /// focus first.
+    ProcessesPage {
+        target: &'a crate::tui_hit_map::ProcessesPageTarget,
+        gesture: ProcessesGesture,
+    },
     /// Activates one painted action of a held restore's placeholder.
     HeldRestore(&'a crate::tui_hit_map::HeldRestoreTarget),
     /// Activates one painted control of a floating window.
     FloatingArea(&'a crate::tui_hit_map::FloatingAreaControl),
     /// Closes an independent popup through its painted close control.
     PopupClose(&'a crate::independent_popup::DrawnPopupClose),
+}
+
+/// What a page of ports and processes takes from the pointer.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProcessesGesture {
+    Press,
+    /// The pointer went over it, which only says that a person is there.
+    Move,
+    /// One wheel notch, which leaves the focus and the cursor where they are.
+    Scroll {
+        up: bool,
+    },
 }
 
 /// Committed Settings gestures on the exact painted Settings surface.
@@ -242,6 +265,11 @@ pub enum CloseDecision {
     },
     Workspace {
         token: crate::workbench_state::workspace_close::WorkspaceCloseToken,
+        confirm: bool,
+    },
+    /// A program of a Ports & Processes page.
+    Program {
+        token: crate::processes_page::QuestionToken,
         confirm: bool,
     },
 }

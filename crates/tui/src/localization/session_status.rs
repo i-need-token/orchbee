@@ -419,6 +419,13 @@ impl Locale {
                 "没能关闭网页：它要求离开前确认，请在桌面端关闭。",
             ),
             N::PageNotOpened => say("Couldn't open the page.", "没能打开网页。"),
+            N::ProcessesNotOpened => {
+                say("Couldn't open Ports & Processes.", "没能打开端口与进程。")
+            }
+            N::ProcessesNotSwitched => say(
+                "Couldn't switch between Ports and Processes.",
+                "没能在端口与进程之间切换。",
+            ),
             N::PageAddressRefused => say(
                 "Couldn't open the page: Orchbee can't load that address.",
                 "没能打开网页：Orchbee 无法加载这个地址。",

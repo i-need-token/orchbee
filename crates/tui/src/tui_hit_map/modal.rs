@@ -19,6 +19,7 @@ pub(crate) enum ControlTarget {
     TabClose(crate::workbench_state::CloseConfirmationToken, bool),
     Peek(crate::peek_box::PeekToken),
     PanelClose(crate::workbench_state::PanelCloseConfirmationToken, bool),
+    EndQuestion(crate::processes_page::QuestionToken, bool),
     Rename(crate::workbench_state::rename_draft::RenameDraftToken, bool),
     Setup(
         crate::workbench_state::workspace_setup::SetupToken,
@@ -55,6 +56,7 @@ impl ControlTarget {
             HitTarget::TabClose { token, confirm } => Self::TabClose(*token, *confirm),
             HitTarget::Peek(token) => Self::Peek(*token),
             HitTarget::PanelClose { token, confirm } => Self::PanelClose(*token, *confirm),
+            HitTarget::EndQuestion { token, confirm } => Self::EndQuestion(*token, *confirm),
             HitTarget::Rename { token, submit } => Self::Rename(*token, *submit),
             HitTarget::Setup { token, control } => Self::Setup(*token, *control),
             HitTarget::Worktree { token, control } => Self::Worktree(*token, *control),
@@ -116,6 +118,7 @@ pub(crate) fn accepts_confirmation(target: &ControlTarget) -> bool {
             | ControlTarget::TabClose(..)
             | ControlTarget::PanelClose(..)
             | ControlTarget::Peek(..)
+            | ControlTarget::EndQuestion(..)
     )
 }
 

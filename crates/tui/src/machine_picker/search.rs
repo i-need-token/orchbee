@@ -15,6 +15,8 @@ use orchbee_workbench_protocol::{MetadataState, WorkbenchMachineId};
 pub struct SearchPlaces {
     pub(crate) agents: Vec<AgentPlace>,
     pub(crate) workspaces: Vec<WorkspacePlace>,
+    /// The saved machines by the names their marks show.
+    pub(crate) machines: Vec<(WorkbenchMachineId, String)>,
 }
 
 /// An Agent as Search lists it.
@@ -77,7 +79,8 @@ impl WorkspacePlace {
 }
 
 impl Picker {
-    /// Whether Search is open, which reads the sidebar's sources while it is.
+    /// Whether Search is open or a Ports & Processes page is painted, which name Agents and
+    /// Workspaces from the sidebar's sources while they are.
     pub fn settle_search_open(&mut self, open: bool) {
         self.search_reads = open;
     }
@@ -85,7 +88,21 @@ impl Picker {
     /// The Agents and the Workspaces the sidebar names, whatever it folds, with what Search shows
     /// of each. `home` is this computer's home folder, which a location line reads as `~`.
     pub fn search_places(&self, home: Option<&str>) -> SearchPlaces {
-        let mut places = SearchPlaces::default();
+        let mut places = SearchPlaces {
+            machines: self
+                .rows
+                .iter()
+                .filter_map(|row| match &row.choice {
+                    Choice::Local => None,
+                    Choice::Remote(id) => WorkbenchMachineId::parse(id.as_str()).ok(),
+                })
+                .map(|machine| {
+                    let name = self.remote_name(&machine);
+                    (machine, name)
+                })
+                .collect(),
+            ..SearchPlaces::default()
+        };
         // An Agent's row follows its Workspace's, whose name and machine it repeats.
         let mut workspace: Option<(String, Option<&WorkbenchMachineId>)> = None;
         for row in self.navigation_rows(false) {

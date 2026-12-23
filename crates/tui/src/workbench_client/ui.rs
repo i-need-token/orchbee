@@ -102,6 +102,8 @@ pub struct RetainedFrameBank {
     floating: crate::workbench_state::FloatingMemory,
     /// The Tab, Panel and content this window last showed in each Area of Tabs.
     navigation: crate::workbench_state::NavigationMemory,
+    /// This window's part of the Ports & Processes pages.
+    processes: processes_page::Bank,
 }
 
 #[cfg(test)]
@@ -407,6 +409,8 @@ pub struct WorkbenchClientView<'a> {
     terminal_stops: &'a [TerminalRuntimeStop],
     /// The saved machines, which name a machine in what a stop says; set at each draw.
     machines: Option<&'a crate::machine_picker::Picker>,
+    /// How the saved machines stand, as Settings › Machines says it.
+    machine_facts: Option<&'a crate::machine_change::Facts>,
     /// What the new-Tab menu holds, unless its Tab starts on another machine.
     new_tab_menu: Option<NewTabMenu<'a>>,
     /// Whether the Session closes one child terminal without its Panel.
@@ -417,6 +421,8 @@ pub struct WorkbenchClientView<'a> {
     unsaved_contents: &'a [orchbee_workbench_protocol::WorkbenchContentId],
     /// The Peek box a clicked web address opened.
     peek: Option<&'a crate::peek_box::PeekCard>,
+    /// This window's part of the Ports & Processes pages.
+    processes: Option<&'a processes_page::ProcessesPages>,
 }
 
 pub(crate) use crate::localization::{FailedMember, LaunchFailure};
@@ -1742,11 +1748,13 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_machines: &[],
             terminal_stops: &[],
             machines: None,
+            machine_facts: None,
             new_tab_menu: None,
             child_closes_alone: false,
             desktop: DesktopButton::Checking,
             unsaved_contents: &[],
             peek: None,
+            processes: None,
         }
     }
 
@@ -1798,11 +1806,13 @@ impl<'a> WorkbenchClientView<'a> {
             terminal_machines: &[],
             terminal_stops: &[],
             machines: None,
+            machine_facts: None,
             new_tab_menu: None,
             child_closes_alone: false,
             desktop: DesktopButton::Checking,
             unsaved_contents: &[],
             peek: None,
+            processes: None,
         }
     }
 }
@@ -1977,6 +1987,7 @@ pub struct WorkbenchClientUi {
     /// Where the link setting sends clicked web addresses.
     link_opening: crate::link_opening::LinkOpening,
     peek_boxes: peek_box::PeekBoxes,
+    processes: processes_page::ProcessesPages,
     copy_mode: super::copy_episode::CopyModeEpisodes,
     /// The copy motion and search driver whose answers settle into `copy_mode`.
     copy_query: crate::terminal_copy_query::driver::Driver,
@@ -2059,6 +2070,7 @@ mod link_activation;
 mod navigation_draw;
 mod pane_arrangement;
 mod peek_box;
+mod processes_page;
 mod terminal_tail;
 mod typing_hold;
 mod viewer_recovery;
@@ -2099,6 +2111,7 @@ impl WorkbenchClientUi {
             .chain(self.machine_placement.wake())
             .chain(self.carried_moves.wake())
             .chain(self.peek_boxes.wake())
+            .chain(self.processes.wake())
             .chain(self.agent_confirmations.wake())
             .chain(self.completion_acknowledgements.wake())
             .chain(self.machine_release.wake())
@@ -2212,6 +2225,7 @@ impl WorkbenchClientUi {
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
             link_opening: crate::link_opening::LinkOpening::default(),
             peek_boxes: peek_box::PeekBoxes::default(),
+            processes: processes_page::ProcessesPages::default(),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
             copy_query: crate::terminal_copy_query::driver::Driver::new(clock.clone()),
             popup: crate::independent_popup::Driver::default(),
@@ -2338,6 +2352,7 @@ impl WorkbenchClientUi {
             terminal_machines: &self.terminal_machines,
             terminal_stops: &self.terminal_stops,
             machines: None,
+            machine_facts: self.machine_facts.as_ref(),
             // `[v]` is painted only beside a current Workspace's `[+]`, so this skips the
             // new-Tab menu's own Workspace check, which reads this view. On another machine the
             // menu holds that machine's System shell alone, `[+]`'s own click.
@@ -2351,6 +2366,7 @@ impl WorkbenchClientUi {
             desktop: self.desktop_button(),
             unsaved_contents: self.unsaved_contents(),
             peek: self.peek_boxes.card(),
+            processes: Some(&self.processes),
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
             settings: Some(&self.settings),
@@ -2380,6 +2396,7 @@ impl WorkbenchClientUi {
                 .as_ref()
                 .map(WorkbenchClientState::navigation_memory)
                 .unwrap_or_default(),
+            processes: self.processes_bank(),
         }
     }
 
@@ -2403,6 +2420,7 @@ impl WorkbenchClientUi {
                 self.history_positions.projections_cleared();
             }
         }
+        self.inherit_processes_bank(older.processes);
         // The Tab, Panel and content the replaced Client showed show again.
         if let Some(focus) = focus {
             self.owe_rejoin_focus(focus);
@@ -2833,6 +2851,7 @@ impl WorkbenchClientUi {
             changed |= self.drive_machine_placement();
             changed |= self.drive_carried_moves();
             changed |= self.drive_peek_box();
+            changed |= self.drive_processes_pages();
             changed |= self.drive_agent_confirmations();
             self.completion_acknowledgements.drive(self.clock.now());
             changed |= self.attention.tick();

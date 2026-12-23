@@ -236,7 +236,7 @@ impl WorkbenchClientUi {
             .refresh_machines(&facts, self.machine_placement.busy());
         self.machine_facts = Some(facts);
         if changed && let Some(intent) = self.menus.intent() {
-            let facts = self.row_facts(intent.target());
+            let facts = self.row_facts(intent.entry(), intent.target());
             let state = self.state.as_ref();
             let (menu, intent, discovery) = self.menus.menu_with_facts();
             if let Some(intent) = intent {
@@ -247,20 +247,21 @@ impl WorkbenchClientUi {
                 });
             }
         }
-        changed
+        changed || self.paints_unreachable_machines()
     }
 
-    /// Whether an open menu offers Change machine or is its list, so the machine manager keeps
-    /// what the machines have free current.
+    /// Whether an open menu offers Change machine or is its list, or a page says that a machine
+    /// cannot be reached, so the machine manager keeps how the machines stand current.
     pub fn machine_change_wanted(&self) -> bool {
-        self.menus.view().is_some_and(|menu| {
-            menu.actions.iter().any(|action| {
-                matches!(
-                    action,
-                    MenuAction::ChangeMachine | MenuAction::MoveToMachine(_)
-                )
+        self.paints_unreachable_machines()
+            || self.menus.view().is_some_and(|menu| {
+                menu.actions.iter().any(|action| {
+                    matches!(
+                        action,
+                        MenuAction::ChangeMachine | MenuAction::MoveToMachine(_)
+                    )
+                })
             })
-        })
     }
 
     /// Whether the machine list itself is open, the only place that shows free capacity; a

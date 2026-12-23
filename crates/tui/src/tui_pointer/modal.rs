@@ -606,6 +606,12 @@ impl PointerState {
                             confirm,
                         }));
                     }
+                    Some(ControlTarget::EndQuestion(token, confirm)) => {
+                        port.surface_action(SurfaceAction::Close(CloseDecision::Program {
+                            token,
+                            confirm,
+                        }));
+                    }
                     Some(ControlTarget::Peek(token)) => {
                         port.surface_input(SurfaceInput::Peek {
                             token,

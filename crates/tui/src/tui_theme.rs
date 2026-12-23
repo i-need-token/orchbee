@@ -223,6 +223,9 @@ pub struct GlyphSet {
     /// Project disclosure, with one-cell ASCII fallbacks.
     pub(crate) disclosure_open: &'static str,
     pub(crate) disclosure_closed: &'static str,
+    /// Beside the head of the column a list is ordered by: from the smallest, and from the largest.
+    pub(crate) ascending: &'static str,
+    pub(crate) descending: &'static str,
     /// A Workspace without Agents, which has no disclosure, leads its name with this mark in the
     /// disclosure's place, as the GUI gives every Workspace its folder; the current Workspace's is
     /// solid.
@@ -278,6 +281,8 @@ impl GlyphSet {
         scrollbar_thumb: "┃",
         disclosure_open: "▾",
         disclosure_closed: "▸",
+        ascending: "↑",
+        descending: "↓",
         workspace_mark: "▫",
         workspace_mark_current: "▪",
         workspace_remote: "⊕",
@@ -314,6 +319,8 @@ impl GlyphSet {
         scrollbar_thumb: "#",
         disclosure_open: "v",
         disclosure_closed: ">",
+        ascending: "^",
+        descending: "v",
         workspace_mark: "o",
         workspace_mark_current: "@",
         workspace_remote: "=",

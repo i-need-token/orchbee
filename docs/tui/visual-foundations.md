@@ -264,6 +264,8 @@ combinations and control behavior.
   checked, or changed state.
 - Disclosure uses `▾` while expanded and `▸` while collapsed, with `v` and `>` as ASCII fallbacks,
   so a collapsed disclosure never reads as the `+` or `-` of an ASCII status glyph.
+- The head of the column a list is ordered by ends in `↓` from the largest and in `↑` from the
+  smallest, with `v` and `^` as ASCII fallbacks.
 - A checked option, such as a group's applied color in its menu, shows `✓` in its checked track,
   with `*` as its ASCII fallback.
 - A sidebar Workspace without Agents marks its disclosure track with `▫`, and with `▪` while it is

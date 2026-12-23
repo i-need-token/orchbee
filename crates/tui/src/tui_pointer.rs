@@ -40,7 +40,8 @@ use crate::terminal_events::{
 use crate::workbench_client::input::{
     BoardAction, CloseDecision, CopyAction, FindAction, LayoutAction, MenuAction, PaneAdmission,
     PaneInput, PointerFrameFacts, PointerProbe, PointerSelectionCell, PointerSelectionIntent,
-    RenameAction, SetupAction, SurfaceAction, SurfaceInput, TerminalInputPort, WorktreeAction,
+    ProcessesGesture, RenameAction, SetupAction, SurfaceAction, SurfaceInput, TerminalInputPort,
+    WorktreeAction,
 };
 use crate::workbench_state::PaneRef;
 
@@ -2264,6 +2265,22 @@ impl PointerState {
                         .any(|p| p.record == *pane)
                         .then(|| crate::action_menu::MenuTarget::Pane(pane.clone()))
                 }
+                // A row's menu acts on the row alone, wherever the focus is.
+                HitResolution::Region(HitTarget::ProcessesPage(target))
+                    if event.button == MouseButton::Right =>
+                {
+                    match &target.part {
+                        crate::tui_hit_map::ProcessesPart::Row(row) => {
+                            Some(crate::action_menu::MenuTarget::ProcessesRow(
+                                crate::action_menu::DrawnProcessesRow {
+                                    page: target.page.clone(),
+                                    row: row.clone(),
+                                },
+                            ))
+                        }
+                        _ => None,
+                    }
+                }
                 _ => None,
             };
             if let Some(target) = target {
@@ -2448,6 +2465,7 @@ impl PointerState {
                 | HitTarget::TabClose { .. }
                 | HitTarget::Peek(_)
                 | HitTarget::PanelClose { .. }
+                | HitTarget::EndQuestion { .. }
                 | HitTarget::Rename { .. }
                 | HitTarget::SettingsControl { .. }
                 | HitTarget::AgentBoardControl(_)
@@ -2594,6 +2612,36 @@ impl PointerState {
                 if let Some(disposition) = port
                     .apply_client_action((ClientAction::FocusPanel(content.panel.clone())).into())
                 {
+                    view.commit_pointer(disposition);
+                }
+                PointerOutcome::RegionsChanged
+            }
+            // The page's rows and controls press where they are painted as controls; here its other
+            // cells take the focus, and the wheel turns the list wherever it is over the page.
+            HitResolution::Region(HitTarget::ProcessesPage(target)) => {
+                if event.mods != Modifiers::NONE {
+                    return PointerOutcome::Ignored;
+                }
+                let gesture = match (event.action, event.button) {
+                    (MouseAction::Motion, MouseButton::None) => ProcessesGesture::Move,
+                    (MouseAction::Press, MouseButton::WheelUp) => {
+                        ProcessesGesture::Scroll { up: true }
+                    }
+                    (MouseAction::Press, MouseButton::WheelDown) => {
+                        ProcessesGesture::Scroll { up: false }
+                    }
+                    (MouseAction::Press, MouseButton::Left) => ProcessesGesture::Press,
+                    _ => return PointerOutcome::Ignored,
+                };
+                let target = target.clone();
+                let disposition = port.surface_action(SurfaceAction::ProcessesPage {
+                    target: &target,
+                    gesture,
+                });
+                if gesture == ProcessesGesture::Move {
+                    return PointerOutcome::Ignored;
+                }
+                if let Some(disposition) = disposition {
                     view.commit_pointer(disposition);
                 }
                 PointerOutcome::RegionsChanged

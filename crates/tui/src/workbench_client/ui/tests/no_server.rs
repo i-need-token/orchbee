@@ -18,7 +18,7 @@ use crate::workbench_client::mailbox::CommandMailbox;
 use crate::workbench_client::plugin_overlay_port::PluginOverlays;
 use crate::workbench_client::worktree_port::{self, WorktreeLane};
 use crate::workbench_port::{ChangeWatch, PendingReply, RecordStream, WorkbenchPort};
-use orchbee_connection_handshake::CapabilitySet;
+use orchbee_connection_handshake::{CapabilityName, CapabilitySet};
 use orchbee_workbench_protocol::{SessionId, StreamMode, WorkbenchRequest, WorkbenchRequestId};
 use std::cell::{Cell, RefCell};
 use std::io;
@@ -27,6 +27,7 @@ use std::time::Instant;
 
 pub(in crate::workbench_client::ui) struct NoServer {
     local: bool,
+    capabilities: Option<CapabilitySet>,
     requests: Cell<u128>,
     worktree: RefCell<Option<Box<dyn WorktreeLane>>>,
 }
@@ -36,8 +37,20 @@ impl NoServer {
     pub(in crate::workbench_client::ui) const fn new(local: bool) -> Self {
         Self {
             local,
+            capabilities: None,
             requests: Cell::new(0),
             worktree: RefCell::new(None),
+        }
+    }
+
+    /// An origin on this computer whose Server's handshake listed `capabilities`.
+    pub(in crate::workbench_client::ui) fn serving(capabilities: &[&str]) -> Self {
+        let names = capabilities
+            .iter()
+            .map(|name| CapabilityName::new(*name).unwrap());
+        Self {
+            capabilities: Some(CapabilitySet::new(names).unwrap()),
+            ..Self::new(true)
         }
     }
 
@@ -60,7 +73,7 @@ impl WorkbenchPort for NoServer {
         self.local
     }
     fn session_capabilities(&self) -> Option<CapabilitySet> {
-        None
+        self.capabilities.clone()
     }
     fn request_id(&self) -> Result<WorkbenchRequestId, ()> {
         let next = self.requests.get() + 1;

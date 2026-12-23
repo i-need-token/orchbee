@@ -72,8 +72,9 @@ use crate::tui_layout::{
 use crate::tui_presentation::ModalPresentation;
 use crate::tui_theme::{Role, Theme};
 use crate::workbench_client::{ClientTabView, DrawReceipt, WorkbenchClientView};
-use crate::workbench_projection::ShownContent;
+use crate::workbench_projection::{ClientProcesses, ShownContent};
 use crate::workbench_state::{CloseStatusToken, CompanionArea};
+use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId};
 
 use crate::localization::TerminalStatus;
 
@@ -88,6 +89,7 @@ pub(crate) mod controls;
 mod copy_mode;
 mod divider_resize;
 mod docked_areas;
+mod end_question;
 mod environment_marker;
 mod file_card;
 mod find_bar;
@@ -116,6 +118,7 @@ mod panel_close;
 mod panel_reports;
 mod peek_box;
 mod presentation_selector;
+mod processes_page;
 mod recovery;
 mod selection;
 mod sessions;
@@ -390,6 +393,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     // The terminals of the panes of Areas shown without the focus that read-only views draw, in
     // the order they paint.
     let mut companion_views: Vec<Vec<ReadOnlyTarget>> = Vec::new();
+    let mut pages = processes_page::Painted::default();
     let picture_surfaces: Vec<Rect> = placed_pictures
         .iter()
         .map(|picture| picture.area)
@@ -415,6 +419,7 @@ pub fn render_terminal_shell_with_resize<'a>(
     let mut panel_prompt = None;
     let mut workspace_prompt = None;
     let mut peek = None;
+    let mut end_prompt = None;
     let mut rename = None;
     let mut setup = None;
     let mut worktree = None;
@@ -602,12 +607,13 @@ pub fn render_terminal_shell_with_resize<'a>(
                     frame,
                     (&companions, areas.panel),
                     false,
-                    (native, locale),
-                    view,
+                    (native, view, locale),
                     theme,
                     hits,
+                    &mut pages,
                 ));
                 if let Some(live) = live_box {
+                    pages.cover(live);
                     floating_boxes::paint_live_box(
                         frame,
                         live,
@@ -640,6 +646,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                     hits,
                     graphics_uncovered,
                     &mut graphics_draws,
+                    &mut pages,
                     &mut pane_cursor,
                     &mut copy_crop,
                     (live_box.is_some(), layout_beside),
@@ -671,10 +678,10 @@ pub fn render_terminal_shell_with_resize<'a>(
                     frame,
                     (&companions, areas.panel),
                     true,
-                    (native, locale),
-                    view,
+                    (native, view, locale),
                     theme,
                     hits,
+                    &mut pages,
                 ));
                 picture_views = floating_areas::render_pictures(
                     frame,
@@ -894,6 +901,14 @@ pub fn render_terminal_shell_with_resize<'a>(
             status_draw = status_draw.filter(|(_, status_area)| !status_area.intersects(area));
             peek = Some(token);
         }
+        if native_top(WorkbenchCaptureOwner::EndQuestion)
+            && let Some(native) = workbench_client.as_ref()
+            && let Some(question) = native.end_question()
+        {
+            let (area, token) = end_question::render(frame, locale, question, theme, hits);
+            status_draw = status_draw.filter(|(_, status_area)| !status_area.intersects(area));
+            end_prompt = Some(token);
+        }
         if native_top(WorkbenchCaptureOwner::WorkspaceClose)
             && let Some(native) = workbench_client.as_ref()
             && let Some(confirmation) = native.workspace_close_confirmation()
@@ -964,6 +979,9 @@ pub fn render_terminal_shell_with_resize<'a>(
             }
             if native_top(WorkbenchCaptureOwner::Peek) {
                 peek = Some(ModalPresentation::NotPresented);
+            }
+            if native_top(WorkbenchCaptureOwner::EndQuestion) {
+                end_prompt = Some(ModalPresentation::NotPresented);
             }
             if native_top(WorkbenchCaptureOwner::TabClose) {
                 prompt = Some(ModalPresentation::NotPresented);
@@ -1069,6 +1087,13 @@ pub fn render_terminal_shell_with_resize<'a>(
                 native
                     .peek_box()
                     .map(|card| (card.phase, RecoveryVerb::Close))
+            }
+            WorkbenchCaptureOwner::EndQuestion
+                if matches!(end_prompt.as_ref(), Some(ModalPresentation::NotPresented)) =>
+            {
+                native
+                    .end_question()
+                    .map(|question| (question.phase, RecoveryVerb::Cancel))
             }
             WorkbenchCaptureOwner::AgentBoard
                 if board_draw.as_ref().is_some_and(|draw| !draw.is_presented()) =>
@@ -1252,6 +1277,7 @@ pub fn render_terminal_shell_with_resize<'a>(
         .with_panel_close(panel_prompt)
         .with_workspace_close(workspace_prompt)
         .with_peek(peek)
+        .with_end_question(end_prompt)
         .with_rename(rename)
         .with_setup(setup)
         .with_agent_board(board_draw)
@@ -1575,6 +1601,7 @@ pub fn render_terminal_shell_with_resize<'a>(
             Vec::new()
         })
         .with_pictures(picture_views)
+        .with_processes(pages.into_drawn())
         // The front-most Area's panes hold the views first.
         .with_panel_views(companion_views.into_iter().rev().flatten().collect())
 }
@@ -1797,10 +1824,10 @@ fn paint_companions(
     frame: &mut Frame<'_>,
     (companions, boxes_over): (&[(CompanionArea, CompanionPlace, bool)], Rect),
     above: bool,
-    (native, locale): (&WorkbenchClientView<'_>, Locale),
-    view: &ClientView,
+    (native, view, locale): (&WorkbenchClientView<'_>, &ClientView, Locale),
     theme: &Theme,
     hits: &mut HitMapBuilder,
+    pages: &mut processes_page::Painted,
 ) -> Vec<Vec<ReadOnlyTarget>> {
     let strip = (
         locale.shell().unnamed_tab_group,
@@ -1864,7 +1891,18 @@ fn paint_companions(
                             .to_owned(),
                         None => String::new(),
                     };
-                    let shows = if let Some(terminal) =
+                    let shows = if let Some(ShownContent::Processes(page)) =
+                        native.companion_content(&area.location, panel)
+                    {
+                        floating_boxes::LeafShows::Processes(processes_page::Shows {
+                            area: Some(terminal_context_id),
+                            ..processes_shown(
+                                (native, view, locale),
+                                (tab.tab_id(), panel.panel_id()),
+                                page,
+                            )
+                        })
+                    } else if let Some(terminal) =
                         native.companion_frame(&area.location, tab.tab_id(), panel.panel_id())
                     {
                         floating_boxes::LeafShows::Live(terminal)
@@ -1947,7 +1985,7 @@ fn paint_companions(
                 leaves,
             };
             Some(floating_boxes::paint_companion(
-                frame, &companion, strip, locale, theme, hits,
+                frame, &companion, strip, locale, theme, hits, pages,
             ))
         })
         .collect()
@@ -1967,6 +2005,7 @@ fn render_native_workbench(
     hits: &mut HitMapBuilder,
     graphics_uncovered: bool,
     graphics_draws: &mut Vec<crate::workbench_client::PaneGraphicsDraw>,
+    pages: &mut processes_page::Painted,
     pane_cursor: &mut Option<Caret>,
     copy_crop: &mut Option<crate::terminal_copy_mode::CopyCrop>,
     (boxed, beside): (bool, bool),
@@ -2005,12 +2044,18 @@ fn render_native_workbench(
             .shell_bindings(shell_text.binding_unbound, theme.glyphs.key_labels().style),
     );
     let text = bound_text.text();
-    let pane_focused = !native.capture_claims().exclusive_any();
-    let pane_focused = pane_focused
-        && !client_view.navigator_active()
+    let captured = crate::tui_composition::project_native_capture(native.capture_claims());
+    let workbench_focused = !client_view.navigator_active()
         && !client_view.machines.sidebar_navigation_active()
         && !client_view.machines.captures()
         && !client_view.sessions.captures();
+    let pane_focused = captured.is_none() && workbench_focused;
+    // A page keeps its cursor in view under the menu or the question about that row.
+    let page_focused = workbench_focused
+        && matches!(
+            captured,
+            None | Some(WorkbenchCaptureOwner::ActionMenu | WorkbenchCaptureOwner::EndQuestion)
+        );
     let input_enabled = pane_focused
         && client_view.overlay().is_none()
         && !client_view.prefix_active()
@@ -2219,6 +2264,29 @@ fn render_native_workbench(
             }
         };
         for pane in &projection.leaves {
+            if let Some(panel) = tab.panel(pane.panel_index)
+                && let Some(ShownContent::Processes(page)) = native.shown_content(panel)
+            {
+                let active = tab.active_panel() == Some(pane.panel_index);
+                processes_page::render(
+                    frame,
+                    pane.leaf,
+                    &processes_page::Shows {
+                        active,
+                        focused: page_focused && active,
+                        input: input_enabled && active,
+                        ..processes_shown(
+                            (native, client_view, locale),
+                            (tab.tab_id(), panel.panel_id()),
+                            page,
+                        )
+                    },
+                    theme,
+                    hits,
+                    pages,
+                );
+                continue;
+            }
             // A pane that shows a child terminal draws it in the drawer over its main terminal.
             let drawer = tab
                 .panel(pane.panel_index)
@@ -2441,6 +2509,29 @@ fn render_native_workbench(
                 float: None,
                 stratum: 0,
             });
+        }
+        if let Some(tab) = active_tab
+            && let Some(panel) = tab.active_panel().and_then(|index| tab.panel(index))
+            && let Some(ShownContent::Processes(page)) = native.shown_content(panel)
+        {
+            processes_page::render(
+                frame,
+                panel_area,
+                &processes_page::Shows {
+                    active: true,
+                    focused: page_focused,
+                    input: input_enabled,
+                    ..processes_shown(
+                        (native, client_view, locale),
+                        (tab.tab_id(), panel.panel_id()),
+                        page,
+                    )
+                },
+                theme,
+                hits,
+                pages,
+            );
+            return;
         }
         // A bare pane that shows a child terminal draws it in the drawer over its main terminal.
         let drawer = active_tab
@@ -2801,7 +2892,32 @@ fn render_card(
             };
             web_card::render(frame, area, card, theme, hits);
         }
+        // Neither is a card: each draws its own Panel.
         ShownContent::Terminal { .. } | ShownContent::Processes(_) => {}
+    }
+}
+
+/// The Ports & Processes page `page` that `panel` of `tab` shows. The Area it stands in and whether
+/// the keyboard is there are for the caller to say.
+fn processes_shown<'a>(
+    (native, client, locale): (&'a WorkbenchClientView<'_>, &'a ClientView, Locale),
+    (tab, panel): (&'a WorkbenchTabId, &'a WorkbenchPanelId),
+    page: &'a ClientProcesses,
+) -> processes_page::Shows<'a> {
+    processes_page::Shows {
+        page,
+        view: native.processes_view(page),
+        own: native.processes_page(page),
+        held: native.processes_menu_row(page.content_id().as_str()),
+        tab,
+        panel,
+        area: None,
+        active: false,
+        focused: false,
+        input: false,
+        machines: native.machine_facts(),
+        client,
+        locale,
     }
 }
 
@@ -3760,7 +3876,9 @@ fn status_overlay_visible(
                 // automatic connection, view-only or exit cue while Server removes it.
                 let automatic = !native.normal_exit_closing()
                     && !native.close_quiet_on_selected()
-                    && ((native.phase() != DisplayPhase::Ready && !connecting_frame)
+                    && ((native.phase() != DisplayPhase::Ready
+                        && !connecting_frame
+                        && !native.rests_on_processes_page())
                         || native
                             .focus_panel_id()
                             .and_then(|panel| native.terminal_end(panel))

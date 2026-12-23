@@ -148,6 +148,14 @@ impl Machine {
         }
     }
 
+    /// What its Status row's button does to bring its connection back; none where the button would
+    /// only stop Orchbee from connecting to it.
+    #[must_use]
+    pub fn reconnecting_action(&self, release: bool) -> Option<Action> {
+        self.action(release)
+            .filter(|action| *action != Action::Disconnect)
+    }
+
     /// Its Orchbee's version, as the hub last reported it.
     #[must_use]
     pub fn version(&self) -> Option<&str> {

@@ -84,6 +84,8 @@ pub enum MenuTarget {
     WorkspaceAgents(crate::workbench_projection::ClientContextLocation),
     /// One Project's New Workspace submenu: New Workspace, the directory choice and its folders.
     WorkspaceCreation(orchbee_workbench_protocol::WorkbenchProjectId),
+    /// What one row of a Ports & Processes page offers.
+    ProcessesRow(DrawnProcessesRow),
     /// An object entry must still belong to the exact Session snapshot that painted it.
     Drawn {
         source: DrawnMenuSource,
@@ -146,6 +148,13 @@ pub struct DrawnMenuSource {
 pub struct DrawnTabCreate {
     pub(crate) source: DrawnMenuSource,
     pub(crate) location: crate::workbench_projection::ClientContextLocation,
+}
+
+/// A row of a painted Ports & Processes page, by what it is about.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DrawnProcessesRow {
+    pub(crate) page: crate::workbench_state::DrawnContentTarget,
+    pub(crate) row: crate::processes_page::values::RowKey,
 }
 
 /// Where a context menu opens; a menu without an anchor is centered in the overlay area.
@@ -875,6 +884,10 @@ fn separator_before(source: &MenuTarget, actions: &[MenuAction], index: usize) -
         return matches!(action, MenuAction::DeleteWorkspace);
     }
     match action {
+        // The rows of a Ports & Processes page group their actions as the GUI's menus do.
+        MenuAction::ProcessesAct(act) => {
+            !matches!(previous, MenuAction::ProcessesAct(other) if other.group() == act.group())
+        }
         MenuAction::WorkspaceInFolder(_) => !matches!(previous, MenuAction::WorkspaceInFolder(_)),
         MenuAction::OpenWorktreeAt(_) => !matches!(previous, MenuAction::OpenWorktreeAt(_)),
         // The new-Tab menu's Agents follow its shells as their own section.

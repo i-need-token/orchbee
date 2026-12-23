@@ -75,6 +75,9 @@ pub(super) enum HeldIntent {
     /// A notification's Agent target, revalidated in full when it replays. Terminal input waits
     /// with it, as it does with a held focus move.
     AgentTarget(Box<crate::machine_agents::Target>),
+    /// Go to Terminal of a Ports & Processes page, placed again when it replays. Terminal input
+    /// waits with it.
+    Terminal(orchbee_workbench_protocol::TerminalPresentationId),
     /// The terminal and Agent a switch to this Session was for, placed and revalidated in full
     /// when it replays. Terminal input waits with it.
     SessionAgent(
@@ -422,6 +425,7 @@ impl WorkbenchClientUi {
                 HeldIntent::Context { .. }
                     | HeldIntent::LastPanel
                     | HeldIntent::AgentTarget(_)
+                    | HeldIntent::Terminal(_)
                     | HeldIntent::SessionAgent(..)
                     | HeldIntent::Structure(
                         StructureAction::Focus(_)
@@ -696,6 +700,10 @@ impl WorkbenchClientUi {
                         let opening = self.open_notification_target(&target);
                         self.held_intents.layout_replayed |=
                             opening == crate::client_view::notifications::TargetOpening::Opened;
+                        changed = true;
+                    }
+                    HeldIntent::Terminal(presentation) => {
+                        self.go_to_terminal(&presentation);
                         changed = true;
                     }
                     HeldIntent::SessionAgent(physical, agent) => {

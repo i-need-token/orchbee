@@ -34,7 +34,8 @@ pub(crate) use content_drop::{DropZones, PanelDrop};
 pub use interaction::InteractionTarget;
 pub(crate) use interaction::PointerProjection;
 pub use list_scroll::Target as ListScrollTarget;
-pub use presentation::HeldRestoreTarget;
+pub(crate) use presentation::ProcessesPart;
+pub use presentation::{HeldRestoreTarget, ProcessesPageTarget};
 pub(crate) use sidebar_reorder::{SidebarReorderDraw, SidebarReorderPaint};
 pub(crate) use tabs::TabDragPreview;
 pub(crate) use tooltip::{OpenTooltip, TooltipContent};
@@ -154,6 +155,11 @@ pub enum HitTarget {
     Peek(crate::peek_box::PeekToken),
     PanelClose {
         token: crate::workbench_state::PanelCloseConfirmationToken,
+        confirm: bool,
+    },
+    /// An answer to the question before a program of a Ports & Processes page ends.
+    EndQuestion {
+        token: crate::processes_page::QuestionToken,
         confirm: bool,
     },
     Rename {
@@ -308,6 +314,8 @@ pub enum HitTarget {
     PanelMenu(DrawnPresentationTarget),
     /// One action of a held restore's placeholder.
     HeldRestore(crate::tui_hit_map::HeldRestoreTarget),
+    /// A part of a Ports & Processes page.
+    ProcessesPage(ProcessesPageTarget),
     /// A control of a floating window: the strip's buttons, or a picture-in-picture.
     FloatingArea(FloatingAreaControl),
     /// A Panel whose previous pixels stay held on screen during a switch;
@@ -361,6 +369,7 @@ impl HitTarget {
                 | Self::ContentCardBody(_)
                 | Self::PanelMenu(..)
                 | Self::HeldRestore(_)
+                | Self::ProcessesPage(_)
                 | Self::Unbound { .. }
                 | Self::Divider(_)
                 | Self::ChildDrawerEdge(_)

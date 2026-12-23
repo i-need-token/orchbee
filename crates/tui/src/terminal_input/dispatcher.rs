@@ -19,9 +19,10 @@ use crate::workbench_state::workspace_setup::SetupStage;
 
 use super::{
     BoardAction, CopyAction, DispatchOutcome, HostReply, LayoutAction, MenuAction, ModeRequest,
-    PaneAdmission, PaneInput, PointerCaptureRequest, RenameAction, RenameDraftToken, RenameEdit,
-    SettingsAction, SetupAction, SetupEdit, SetupToken, SurfaceAction, SurfaceInput, TabAction,
-    TerminalInputPort, TerminalObservation, TextEntry, WorktreeAction,
+    PaneAdmission, PaneInput, PointerCaptureRequest, ProcessesGesture, RenameAction,
+    RenameDraftToken, RenameEdit, SettingsAction, SetupAction, SetupEdit, SetupToken,
+    SurfaceAction, SurfaceInput, TabAction, TerminalInputPort, TerminalObservation, TextEntry,
+    WorktreeAction,
     decoder::{DecodedItem, DecodedKind, LegacyDecoder},
     forward_or_report,
     modal::{ModalCapacity, ModalDecoder, ModalInputEvent},
@@ -813,6 +814,7 @@ impl InputDispatcher {
                     | WorkbenchCaptureOwner::TabClose
                     | WorkbenchCaptureOwner::WorkspaceClose
                     | WorkbenchCaptureOwner::Peek
+                    | WorkbenchCaptureOwner::EndQuestion
             ))
         ) && current != previous
         {
@@ -1570,6 +1572,18 @@ impl InputDispatcher {
                     self.keys.capture_pending();
                 }
             }
+            (WorkbenchCaptureOwner::EndQuestion, Some(CaptureContext::EndQuestion(expected))) => {
+                if let DecodedKind::Mouse(event) = &item.kind {
+                    self.capture_confirmation_mouse(port, *event);
+                } else {
+                    let _consumed = port.surface_input(SurfaceInput::EndQuestion {
+                        token: expected.token,
+                        key: client_key(&item),
+                    });
+                    self.confirm_packet = true;
+                    self.keys.capture_pending();
+                }
+            }
             (WorkbenchCaptureOwner::AgentBoard, Some(CaptureContext::AgentBoard(expected))) => {
                 if let DecodedKind::Mouse(event) = item.kind {
                     let outcome = self.pointer.board_event(port, event, now);
@@ -1859,7 +1873,8 @@ impl InputDispatcher {
                     WorkbenchCaptureOwner::PanelClose
                     | WorkbenchCaptureOwner::TabClose
                     | WorkbenchCaptureOwner::WorkspaceClose
-                    | WorkbenchCaptureOwner::Peek,
+                    | WorkbenchCaptureOwner::Peek
+                    | WorkbenchCaptureOwner::EndQuestion,
                 ),
             ) = Self::projected_capture(view, port)
         {
@@ -2264,6 +2279,19 @@ impl InputDispatcher {
                                     view.commit_pointer(disposition);
                                     self.reconcile(view, port, now);
                                 }
+                                InteractionTarget::ProcessesPage(target) => {
+                                    let disposition = port
+                                        .surface_action(SurfaceAction::ProcessesPage {
+                                            target: &target,
+                                            gesture: ProcessesGesture::Press,
+                                        })
+                                        .unwrap_or(ClientActionDisposition::KeepNavigator);
+                                    view.commit_pointer(disposition);
+                                    self.reconcile(view, port, now);
+                                    if disposition.changes_layout() {
+                                        after_layout(view, port)?;
+                                    }
+                                }
                                 InteractionTarget::HeldRestore(target)
                                     if Self::projected_capture(view, port).is_none() =>
                                 {
@@ -2571,6 +2599,26 @@ impl InputDispatcher {
                 self.flush_pending(view, port);
                 return self.decide(view, port, now, item, after_layout, mode);
             }
+            // A page stands in a terminal's place: it has the keys no binding took.
+            DecodedKind::Key(event)
+                if port.pane_input(PaneInput::Page(TextEntry::Key(event)))
+                    == PaneAdmission::Admitted =>
+            {
+                self.flush_pending(view, port);
+                self.settle_page_key(view, port, now);
+            }
+            DecodedKind::Paste { ref text }
+                if port.pane_input(PaneInput::Page(TextEntry::Paste(Some(text))))
+                    == PaneAdmission::Admitted =>
+            {
+                self.flush_pending(view, port);
+            }
+            DecodedKind::ImagePaste(_)
+                if port.pane_input(PaneInput::Page(TextEntry::Paste(None)))
+                    == PaneAdmission::Admitted =>
+            {
+                self.flush_pending(view, port);
+            }
             // A copy sends the program nothing, so the surrounding typed bytes stay one forward;
             // without a selection the key joins them and interrupts the program.
             DecodedKind::Key(event)
@@ -2602,6 +2650,23 @@ impl InputDispatcher {
             }
         }
         Ok(DispatchOutcome::Continue)
+    }
+
+    /// Hands what follows a page's key in the same read to the menu that key opened, if it did.
+    fn settle_page_key<Port: TerminalInputPort + ?Sized>(
+        &mut self,
+        view: &mut ClientView,
+        port: &mut Port,
+        now: Instant,
+    ) {
+        self.reconcile(view, port, now);
+        if Self::projected_capture(view, port)
+            == Some(CaptureOwner::Native(WorkbenchCaptureOwner::ActionMenu))
+        {
+            self.menu_packet = true;
+            self.keys.capture_pending();
+            self.pointer.invalidate_map_with_port(port);
+        }
     }
 
     /// Applies one `ClientView` decision plus the action shell effects that

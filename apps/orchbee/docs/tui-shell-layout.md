@@ -405,7 +405,8 @@ in full; its state glyph names nothing.
 
 ### Files and pages in Panels
 
-A Panel holds one content, a terminal, a file or a web page, so a Panel draws no tabs of its own:
+A Panel holds one content, a terminal, a file, a web page or the
+[Ports & Processes page](native-ports-and-processes.md), so a Panel draws no tabs of its own:
 every file or page is its own Tab in its Area's Tab row, and Panels only split a Tab. A Panel that
 shows a file or page attaches no terminal and shows a card instead. Below a card's lines, one blank
 row parts its buttons, which follow in a line, each dropped once the line has no room.

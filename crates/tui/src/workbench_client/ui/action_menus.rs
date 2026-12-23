@@ -13,6 +13,7 @@ use crate::action_menu::{
 use crate::action_projection::ActionAvailability;
 use crate::client_view::KeyEvent;
 use crate::localization::SearchFilter;
+use crate::processes_page::values::Waits;
 use crate::tui_presentation::GeometrySettlement;
 use crate::workbench_projection::{
     ClientContextLocation, MenuContextSource, project_native_context_tabs,
@@ -172,6 +173,8 @@ struct RowFacts {
     content_moves: bool,
     /// The Session serves the Area commands.
     areas: bool,
+    /// What the row of a Ports & Processes page waits for, while its menu is open.
+    processes_row: Option<Waits>,
 }
 
 /// Whether `target`'s Agent rows start in a new Tab on another machine than this computer: a
@@ -237,6 +240,13 @@ fn action_availability(
                 (Some(_), Some(_)) => ActionAvailability::Enabled,
                 _ => ActionAvailability::Disabled(MenuUnavailable::FocusedPanelRequired),
             };
+        }
+        MenuAction::ProcessesAct(act) => {
+            return ActionAvailability::from_disabled_reason(match facts.processes_row {
+                Some(waits) if waits.allow(act) => None,
+                Some(Waits::End) => Some(MenuUnavailable::OperationBusy),
+                _ => Some(MenuUnavailable::MachineUnreachable),
+            });
         }
         MenuAction::NextArea
             if !facts.areas
@@ -1053,6 +1063,18 @@ impl WorkbenchClientUi {
             }
             _ => None,
         };
+        let processes_row = match &target {
+            MenuTarget::ProcessesRow(drawn) => {
+                if !self.menu_carrier_live() {
+                    return false;
+                }
+                let Some(menu) = self.processes_row_menu(drawn) else {
+                    return false;
+                };
+                Some(menu)
+            }
+            _ => None,
+        };
         let tab_profiles = matches!(target, MenuTarget::TabProfiles(_));
         if let MenuTarget::TabCreate(ref drawn) | MenuTarget::TabProfiles(ref drawn) = target
             && self.view().tab_create_target().as_ref() != Some(drawn)
@@ -1071,7 +1093,8 @@ impl WorkbenchClientUi {
             | MenuTarget::ContentMoves(_)
             | MenuTarget::TabMoves(_)
             | MenuTarget::AreaMerges
-            | MenuTarget::AreaMenu(_) => MenuTarget::Global,
+            | MenuTarget::AreaMenu(_)
+            | MenuTarget::ProcessesRow(_) => MenuTarget::Global,
             // A Change machine list acts on its level, which it resolves as that level's own menu.
             MenuTarget::Machines(level) => *level,
             target => target,
@@ -1307,6 +1330,7 @@ impl WorkbenchClientUi {
             | MenuTarget::TabMoves(_)
             | MenuTarget::AreaMerges
             | MenuTarget::AreaMenu(_)
+            | MenuTarget::ProcessesRow(_)
             | MenuTarget::WorkspaceCreation(_)
             | MenuTarget::CreationWorktrees(_)
             | MenuTarget::Machines(_) => {
@@ -1527,6 +1551,13 @@ impl WorkbenchClientUi {
                 .collect();
             title = merges.title;
             merge_labels = merges.rows;
+        } else if let Some(menu) = processes_row {
+            actions = menu
+                .acts
+                .into_iter()
+                .map(MenuAction::ProcessesAct)
+                .collect();
+            title = menu.title;
         } else if matches!(entry, MenuTarget::Global) {
             if self.focused_content_closes_alone() {
                 close_label = self
@@ -1537,7 +1568,7 @@ impl WorkbenchClientUi {
                 actions.retain(|action| *action != MenuAction::CloseContent);
             }
         }
-        let facts = self.row_facts(&target);
+        let facts = self.row_facts(&entry, &target);
         // A list opened from a mark, as one from its level's menu, needs that menu's Change machine.
         if matches!(entry, MenuTarget::Machines(_))
             && action_availability(
@@ -1824,7 +1855,7 @@ impl WorkbenchClientUi {
                 self.menus.menu.select_action(applied);
             }
         }
-        let facts = self.row_facts(intent.target());
+        let facts = self.row_facts(intent.entry(), intent.target());
         let (menu, _, discovery) = self.menus.menu_with_facts();
         menu.refresh_availability(|action| {
             visible_unavailable(intent_availability(
@@ -2108,7 +2139,7 @@ impl WorkbenchClientUi {
         }
     }
 
-    fn row_facts(&self, target: &Target) -> RowFacts {
+    fn row_facts(&self, entry: &MenuTarget, target: &Target) -> RowFacts {
         let disconnected = self.state.as_ref().is_some_and(|state| {
             (state.phase_kind() == ClientPhaseKind::RetryableAttachUnavailable
                 || self.focused_machine_stopped())
@@ -2147,6 +2178,12 @@ impl WorkbenchClientUi {
                 && self.serves_area_commands()
                 && self.focused_content().is_some(),
             areas: self.serves_area_commands(),
+            processes_row: match entry {
+                MenuTarget::ProcessesRow(drawn) => {
+                    self.drawn_processes_row(drawn).map(|(_, row)| row.waits())
+                }
+                _ => None,
+            },
         }
     }
 
@@ -2364,7 +2401,7 @@ impl WorkbenchClientUi {
             self.fail_action_menu();
             return true;
         }
-        let facts = self.row_facts(intent.target());
+        let facts = self.row_facts(intent.entry(), intent.target());
         let mut changed = false;
         if let MenuTarget::AgentConfirmations {
             presentation: Some(presentation),
@@ -2388,6 +2425,13 @@ impl WorkbenchClientUi {
                 });
                 changed |= self.menus.menu.view().map(|menu| menu.token) != before;
             }
+        }
+        // What the row was about ended under its open menu.
+        if let MenuTarget::ProcessesRow(drawn) = intent.entry()
+            && self.drawn_processes_row(drawn).is_none()
+        {
+            self.fail_action_menu();
+            return true;
         }
         match intent.stage() {
             Stage::Open => {
@@ -2643,7 +2687,7 @@ impl WorkbenchClientUi {
                 intent.target(),
                 action.clone(),
                 pointer_released,
-                self.row_facts(intent.target()),
+                self.row_facts(intent.entry(), intent.target()),
             )
             .is_enabled()
             || (action == MenuAction::Zoom
@@ -2691,7 +2735,7 @@ impl WorkbenchClientUi {
                 intent.target(),
                 MenuAction::NewTab,
                 pointer_released,
-                self.row_facts(intent.target()),
+                self.row_facts(intent.entry(), intent.target()),
             )
             .is_enabled()
         {
@@ -2903,6 +2947,17 @@ impl WorkbenchClientUi {
                     MenuAction::PutBackArea => self.put_back_area(),
                     _ => self.close_area(),
                 };
+                return None;
+            }
+            MenuAction::ProcessesAct(act) => {
+                let MenuTarget::ProcessesRow(drawn) = intent.entry() else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                let (drawn, act) = (drawn.clone(), *act);
+                self.menus.menu.take()?;
+                self.menus.end();
+                self.run_processes_row_menu(&drawn, act);
                 return None;
             }
             // A Panel's menu floats its own Panel; the global menu the focused one.

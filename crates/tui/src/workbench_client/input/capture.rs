@@ -60,6 +60,7 @@ pub enum CaptureContext {
     WorkspaceClose(ConfirmationCaptureContext<WorkspaceCloseToken>),
     AgentBoard(crate::agent_board::AgentBoardInputContext),
     Peek(ConfirmationCaptureContext<crate::peek_box::PeekToken>),
+    EndQuestion(ConfirmationCaptureContext<crate::processes_page::QuestionToken>),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

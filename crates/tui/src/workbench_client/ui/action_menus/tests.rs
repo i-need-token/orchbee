@@ -463,7 +463,7 @@ fn a_pane_menu_closes_the_terminal_it_opened_on() {
         };
         let facts = RowFacts {
             child_terminal_actions,
-            ..ui.row_facts(&target)
+            ..ui.row_facts(&MenuTarget::Global, &target)
         };
         [MenuAction::ClosePane, MenuAction::CloseChildTerminal].map(|action| {
             !action_availability(

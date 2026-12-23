@@ -14,7 +14,8 @@ use orchbee_workbench_protocol::{
 pub(crate) struct NativeStatus {
     pub(crate) text: String,
     pub(crate) persistent: Option<PersistentStatus>,
-    /// The ordinary Ready and controlling fact, which the floating status leaves unsaid.
+    /// The ordinary Ready and controlling fact, or that a page of ports and processes is no
+    /// terminal, which the floating status leaves unsaid.
     pub(crate) ordinary: bool,
     /// The documented shorter forms that replace `text` when it does not fit, longest first.
     pub(crate) shorter: Vec<String>,
@@ -221,9 +222,11 @@ impl WorkbenchClientView<'_> {
             && view.quick_workspace_recovery().is_none()
             && view.machine_runtime().is_none()
             && view.focused_machine_stop().is_none()
-            && view.phase() == crate::localization::DisplayPhase::Ready
-            && view.controller() == Some(crate::localization::DisplayController::Controlling)
-            && view.active_position().is_some();
+            && (view.rests_on_processes_page()
+                || view.phase() == crate::localization::DisplayPhase::Ready
+                    && view.controller()
+                        == Some(crate::localization::DisplayController::Controlling)
+                    && view.active_position().is_some());
         // A stated notice keeps its outcome when the line is short: an appended recovery fact
         // yields first, then the notice's advice, then its context.
         if let Some(notice) = view.notice().filter(|_| view.retirement().is_none()) {

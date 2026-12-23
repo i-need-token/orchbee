@@ -410,7 +410,9 @@ impl TerminalInputPort for RecordingPort {
                 self.scrolls.push((pane.clone(), offset));
                 PaneAdmission::Admitted
             }
-            PaneInput::HistoryKey(_) | PaneInput::CopySelection => PaneAdmission::Rejected,
+            PaneInput::HistoryKey(_) | PaneInput::CopySelection | PaneInput::Page(_) => {
+                PaneAdmission::Rejected
+            }
         }
     }
 

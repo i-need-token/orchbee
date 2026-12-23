@@ -19,8 +19,8 @@ pub(crate) use drag_sources::TabDragTab;
 pub use drag_sources::{SidebarReorderSource, TabDragSource};
 pub use surface::{
     BoardAction, CarriedDrop, CarriedFrom, CloseDecision, CopyAction, FindAction, LayoutAction,
-    MenuAction, RenameAction, SettingsAction, SetupAction, SurfaceAction, SurfaceInput, TabAction,
-    TabDrop, TextEntry, WorktreeAction,
+    MenuAction, ProcessesGesture, RenameAction, SettingsAction, SetupAction, SurfaceAction,
+    SurfaceInput, TabAction, TabDrop, TextEntry, WorktreeAction,
 };
 
 use crate::client_view::{ClientAction, ClientActionDisposition, ClientView};
@@ -122,7 +122,8 @@ pub use super::terminal_selection::{PointerSelectionCell, PointerSelectionIntent
 pub use crate::tui_hit_map::{DrawnPresentationTarget, PointerUnboundPane};
 
 /// Input that the focused pane's own viewport owns: provisional selection, selection copy, link
-/// activation and non-Live history movement. Each step names the exact painted incarnation it resolves against.
+/// activation, non-Live history movement and the keys of a page. A step at the pointer names the
+/// exact painted incarnation it resolves against.
 pub enum PaneInput<'a> {
     /// One cell-semantic selection step for the exact painted pane. Only `Start` has an admission
     /// decision; callers ignore the result of later steps after an admitted start.
@@ -143,6 +144,9 @@ pub enum PaneInput<'a> {
     /// while that pane holds a settled selection, which it copies and then clears; a rejected key
     /// follows the ordinary byte path and interrupts the program.
     CopySelection,
+    /// A key or a paste for the page the focused Panel shows in a terminal's place. The page admits
+    /// every one, those it has no use for included; without such a page all are rejected.
+    Page(TextEntry<'a>),
     /// A wheel notch (three rows) over the non-Live history core of the exact focus incarnation
     /// the pointer already probed.
     HistoryWheel {

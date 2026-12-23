@@ -12,8 +12,8 @@ use crate::terminal_events::{decoder, mouse, utf8};
 use crate::workbench_client::RenameEdit;
 use crate::workbench_client::input::navigation_holds_input;
 pub use crate::workbench_client::input::{
-    BoardAction, CopyAction, LayoutAction, MenuAction, RenameAction, SettingsAction, SetupAction,
-    SurfaceAction, TabAction, WorktreeAction,
+    BoardAction, CopyAction, LayoutAction, MenuAction, ProcessesGesture, RenameAction,
+    SettingsAction, SetupAction, SurfaceAction, TabAction, WorktreeAction,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use crate::workbench_client::input::{

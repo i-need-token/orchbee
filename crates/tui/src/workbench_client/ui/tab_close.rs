@@ -33,6 +33,7 @@ pub struct DrawReceipt {
     panel_prompt: Option<ModalPresentation<PanelCloseConfirmationToken>>,
     workspace_prompt: Option<ModalPresentation<super::WorkspaceCloseToken>>,
     peek: Option<ModalPresentation<crate::peek_box::PeekToken>>,
+    end_question: Option<ModalPresentation<crate::processes_page::QuestionToken>>,
     /// The Start Agent picker's exact-episode draw verdict. `Presented` carries the
     /// successful viewport proof; `NotPresented` reports evaluated geometry.
     /// `None` revokes current proof because the picker was absent or covered.
@@ -47,6 +48,8 @@ pub struct DrawReceipt {
     /// The terminals the frame showed in the panes of Areas without the focus, the front-most
     /// first.
     panel_views: Vec<crate::read_only_view::ReadOnlyTarget>,
+    /// The Ports & Processes pages the frame showed.
+    processes: Vec<crate::processes_page::Drawn>,
 }
 
 impl DrawReceipt {
@@ -113,6 +116,10 @@ impl DrawReceipt {
         self.panel_views = panes;
         self
     }
+    pub(crate) fn with_processes(mut self, pages: Vec<crate::processes_page::Drawn>) -> Self {
+        self.processes = pages;
+        self
+    }
     /// Where the host's hidden cursor rests after the frame, for the host's input method.
     pub(crate) fn hidden_caret(&self) -> Option<ratatui::layout::Position> {
         self.hidden_caret
@@ -152,6 +159,7 @@ impl DrawReceipt {
             panel_prompt: None,
             workspace_prompt: None,
             peek: None,
+            end_question: None,
             agent_board: None,
             attention: None,
             graphics: Vec::new(),
@@ -159,6 +167,7 @@ impl DrawReceipt {
             hidden_caret: None,
             pictures: Vec::new(),
             panel_views: Vec::new(),
+            processes: Vec::new(),
         }
     }
     pub(crate) const fn with_rename(
@@ -187,6 +196,13 @@ impl DrawReceipt {
         peek: Option<ModalPresentation<crate::peek_box::PeekToken>>,
     ) -> Self {
         self.peek = peek;
+        self
+    }
+    pub(crate) const fn with_end_question(
+        mut self,
+        question: Option<ModalPresentation<crate::processes_page::QuestionToken>>,
+    ) -> Self {
+        self.end_question = question;
         self
     }
     /// Whether this draw presented an editable text field and therefore placed
@@ -1050,6 +1066,8 @@ impl WorkbenchClientUi {
         self.after_worktree_draw(receipt.worktree);
         self.after_agent_board_draw(receipt.agent_board);
         self.after_peek_draw(receipt.peek);
+        self.after_end_question_draw(receipt.end_question);
+        self.after_processes_draw(receipt.processes);
         if let Some(draw) = receipt.attention {
             self.after_attention_draw(draw);
         }

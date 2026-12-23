@@ -106,14 +106,20 @@ impl MachineRelease {
 }
 
 impl WorkbenchClientUi {
-    /// The next request of Settings › Machines for its exchange. A removal waits for the Session's
-    /// release of its machine where the Session can release one, and goes on once it ended.
+    /// The next request of Settings › Machines for its exchange, or of another surface that offers
+    /// a machine's button there. A removal waits for the Session's release of its machine where the
+    /// Session can release one, and goes on once it ended.
     pub fn take_machine_settings_request(&mut self) -> Option<MachineRequest> {
         if let Some(removal) = self.machine_release.settle() {
             self.settings.editor.observe_machine_release(None);
             return Some(removal);
         }
-        match self.settings.editor.take_machine_request()? {
+        let asked = self
+            .settings
+            .editor
+            .take_machine_request()
+            .or_else(|| self.take_processes_connect());
+        match asked? {
             MachineRequest::Remove {
                 machine,
                 release: Release::Unasked,

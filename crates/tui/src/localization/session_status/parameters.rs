@@ -97,6 +97,10 @@ pub(crate) enum WorkbenchClientNotice {
     PageNotOpened,
     /// The Server refused the address of a page the Peek box sent as none it loads.
     PageAddressRefused,
+    /// The Ports & Processes page did not open.
+    ProcessesNotOpened,
+    /// The Ports & Processes page did not change its category.
+    ProcessesNotSwitched,
     /// The terminal this window typed into moved elsewhere, so typing stopped until the person
     /// clicks or acts in this window.
     TypingStopped,

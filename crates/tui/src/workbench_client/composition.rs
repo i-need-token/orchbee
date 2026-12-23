@@ -18,8 +18,8 @@ use crate::workbench_projection::ClientContextTarget;
 use crate::{
     client_view::{ClientAction, ClientActionDisposition},
     workbench_client::input::{
-        InputAction, LayoutAction, PaneAdmission, PaneInput, RenameAction, SetupAction,
-        SurfaceAction, SurfaceInput, TerminalInputPort, TerminalInputUnavailable,
+        InputAction, LayoutAction, PaneAdmission, PaneInput, ProcessesGesture, RenameAction,
+        SetupAction, SurfaceAction, SurfaceInput, TerminalInputPort, TerminalInputUnavailable,
         TerminalObservation,
     },
 };
@@ -565,7 +565,8 @@ impl<H: ClientHost> WorkbenchClient<H> {
                 native.observe_session_agents(crate::agent_board::SessionAgents::from_rows(
                     view.machines.current_agent_rows(),
                 ));
-                view.machines.settle_search_open(native.search_open());
+                view.machines
+                    .settle_search_open(native.search_open() || native.paints_processes());
                 native.observe_search_places(view.machines.search_places(view.home_folder()));
                 if self.notifications.is_none()
                     && let Some(port) = &self.lanes
@@ -970,9 +971,9 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
     }
 
     fn surface_action(&mut self, action: SurfaceAction<'_>) -> Option<ClientActionDisposition> {
-        // Close decisions, rename and setup submissions, setup choices, and presentation
-        // activation may request native retirement, which settles before the dispatcher observes
-        // the result. No other committed result retires the native Client.
+        // Close decisions, rename and setup submissions, setup choices, and what shows or focuses
+        // another terminal may request native retirement, which settles before the dispatcher
+        // observes the result. No other committed result retires the native Client.
         let settles = matches!(
             action,
             SurfaceAction::Close(_)
@@ -983,6 +984,10 @@ impl<H: ClientHost> TerminalInputPort for WorkbenchClient<H> {
                 | SurfaceAction::DragShow(_)
                 | SurfaceAction::CarriedDrop { .. }
                 | SurfaceAction::ContentCard(..)
+                | SurfaceAction::ProcessesPage {
+                    gesture: ProcessesGesture::Press,
+                    ..
+                }
         );
         let ClientBackend::Native(native) = &mut self.backend;
         let disposition = match action {

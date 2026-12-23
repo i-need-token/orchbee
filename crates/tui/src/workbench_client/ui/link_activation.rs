@@ -50,7 +50,7 @@ impl WorkbenchClientUi {
 
     /// Where a web address clicked in the terminal `member` goes once no plugin takes it: as the
     /// link setting says while the Server offers web pages, else to the system browser.
-    fn link_route(&self, member: &SnapshotMember) -> WebRoute {
+    pub(super) fn link_route(&self, member: &SnapshotMember) -> WebRoute {
         let remote = self.state.as_ref().is_some_and(|state| {
             crate::machine_marks::Placements::of(
                 state.cache().canonical_snapshot(),

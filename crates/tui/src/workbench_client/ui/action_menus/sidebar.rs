@@ -488,7 +488,7 @@ impl WorkbenchClientUi {
             return false;
         };
         // The facts the menu opened with, read again, so no row leaves because Git answered.
-        let facts = self.row_facts(intent.target());
+        let facts = self.row_facts(intent.entry(), intent.target());
         let state = self.state.as_ref();
         let (menu, intent, discovery) = self.menus.menu_with_facts();
         let Some(intent) = intent else {

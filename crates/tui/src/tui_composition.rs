@@ -21,6 +21,8 @@ pub enum WorkbenchCaptureOwner {
     AgentBoard,
     /// The Peek box a clicked web address opened.
     Peek,
+    /// The question before a program of a Ports & Processes page ends.
+    EndQuestion,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -50,6 +52,7 @@ pub struct CaptureClaims {
     workspace_close: bool,
     agent_board: bool,
     peek: bool,
+    end_question: bool,
     copy: bool,
 }
 
@@ -109,6 +112,11 @@ impl CaptureClaims {
         self
     }
 
+    pub const fn with_end_question(mut self, captured: bool) -> Self {
+        self.end_question = captured;
+        self
+    }
+
     pub const fn with_copy(mut self, captured: bool) -> Self {
         self.copy = captured;
         self
@@ -127,6 +135,7 @@ impl CaptureClaims {
             WorkbenchCaptureOwner::WorkspaceClose => self.workspace_close,
             WorkbenchCaptureOwner::AgentBoard => self.agent_board,
             WorkbenchCaptureOwner::Peek => self.peek,
+            WorkbenchCaptureOwner::EndQuestion => self.end_question,
         }
     }
 
@@ -185,6 +194,8 @@ pub(crate) const fn project_native_capture(claims: CaptureClaims) -> Option<Work
             Some(WorkbenchCaptureOwner::AgentBoard)
         } else if claims.peek {
             Some(WorkbenchCaptureOwner::Peek)
+        } else if claims.end_question {
+            Some(WorkbenchCaptureOwner::EndQuestion)
         } else {
             None
         }

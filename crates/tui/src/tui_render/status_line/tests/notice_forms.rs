@@ -50,6 +50,8 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::PageUnsaved,
         N::PageNotOpened,
         N::PageAddressRefused,
+        N::ProcessesNotOpened,
+        N::ProcessesNotSwitched,
         N::TypingStopped,
         N::RenameNotRenamed,
         N::TerminalClearUnconfirmed,
@@ -255,6 +257,8 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::PageUnsaved
             | N::PageNotOpened
             | N::PageAddressRefused
+            | N::ProcessesNotOpened
+            | N::ProcessesNotSwitched
             | N::TypingStopped
             | N::RenameNotRenamed
             | N::TerminalClearUnconfirmed

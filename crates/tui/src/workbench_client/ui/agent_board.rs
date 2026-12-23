@@ -60,6 +60,7 @@ impl WorkbenchClientUi {
         self.machine_placement.set_origin(lanes.clone());
         self.carried_moves.set_origin(lanes.clone());
         self.peek_boxes.set_origin(lanes.clone());
+        self.processes.set_origin(lanes.clone());
         self.agent_confirmations.set_origin(lanes.clone());
         self.completion_acknowledgements.set_origin(lanes.clone());
         self.machine_release.set_origin(lanes.clone());
@@ -163,6 +164,7 @@ impl WorkbenchClientUi {
             || self.panel_close_confirmation_armed()
             || self.view().workspace_close_confirmation().is_some()
             || self.view().close_confirmation().is_some()
+            || self.view().end_question().is_some()
         {
             return true;
         }
@@ -182,6 +184,7 @@ impl WorkbenchClientUi {
         self.start_jobs.close();
         self.agent_catalog.close();
         self.terminal_runtime.close();
+        self.processes.close();
         self.terminal_runtime_state = orchbee_workbench_protocol::TerminalRuntimeState::Serving;
         self.terminal_machines.clear();
         self.runtime_reattach = false;

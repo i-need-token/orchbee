@@ -1355,6 +1355,10 @@ fn effective_binding_for_source(
         MenuAction::Key(KeyRow::Sidebar(command)) => {
             crate::machine_picker::sidebar_binding_label(*command, glyphs)
         }
+        // The page's own key does the same to the row under its cursor.
+        MenuAction::ProcessesAct(act) => {
+            crate::processes_page::binding_for(*act).map(|binding| glyphs.label(&binding))
+        }
         _ => None,
     };
     if let Some(label) = label {

@@ -26,6 +26,7 @@ impl WorkbenchClientUi {
             PaneInput::Link { source, cell } => return self.pointer_link(*source, cell),
             PaneInput::HistoryKey(event) => self.history_key(event),
             PaneInput::CopySelection => return self.copy_selection_key(),
+            PaneInput::Page(entry) => self.processes_entry(entry),
             PaneInput::HistoryWheel { pane, up } => self.history_wheel(pane, up),
             PaneInput::Scrollbar {
                 pane,
@@ -117,6 +118,7 @@ impl WorkbenchClientUi {
                 self.capture_workspace_close_key(token, key)
             }
             SurfaceInput::Peek { token, key } => self.capture_peek_key(token, key),
+            SurfaceInput::EndQuestion { token, key } => self.capture_end_question_key(token, key),
             SurfaceInput::AgentBoard { episode, key } => {
                 self.capture_agent_board_key(episode, &key)
             }
@@ -211,6 +213,10 @@ impl WorkbenchClientUi {
                 self.click_workspace_close(token, confirm);
                 None
             }
+            SurfaceAction::Close(CloseDecision::Program { token, confirm }) => {
+                self.answer_end_question(token, confirm);
+                None
+            }
             SurfaceAction::Rename(RenameAction::Submit(token)) => {
                 Some(self.submit_rename_draft(token))
             }
@@ -295,6 +301,9 @@ impl WorkbenchClientUi {
             SurfaceAction::CarriedDrop { carried, drop } => self.drop_carried(carried, drop),
             SurfaceAction::ContentCard(action, target) => {
                 Some(self.activate_content_card(action, target))
+            }
+            SurfaceAction::ProcessesPage { target, gesture } => {
+                Some(self.processes_gesture(target, gesture))
             }
             SurfaceAction::HeldRestore(target) => Some(self.activate_held_restore(target)),
             SurfaceAction::FloatingArea(control) => Some(self.activate_floating_area(control)),

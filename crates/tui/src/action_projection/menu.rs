@@ -9,6 +9,7 @@ use orchbee_workbench_protocol::TabGroupColor;
 use super::{ActionCategory, ActionIdentity, ActionMetadata, ActionTone};
 use crate::client_actions::{KeyRow, MenuAction, SearchRow};
 use crate::localization::{ConfirmationAnswer, Locale, PanelDirection, PrefixDesc, Words, words};
+use crate::processes_page::values::Act;
 
 /// The words a search finds an action by, beyond its title and its key.
 mod alias {
@@ -293,6 +294,31 @@ const fn key_row(row: KeyRow) -> ActionMetadata<'static> {
     )
 }
 
+/// What a row of a Ports & Processes page offers, which the GUI's rows offer under the same
+/// identities. The GUI has none for the way to a terminal.
+const fn processes_act(act: Act) -> Declaration {
+    let identity = match act {
+        Act::Open => "workbench.service.open",
+        Act::OpenInSystemBrowser => "workbench.service.open-in-system-browser",
+        Act::CopyAddress => "workbench.service.copy-address",
+        Act::GoToTerminal => "orchbee.native.processes-page.go-to-terminal",
+        Act::Forward => "workbench.port.forward",
+        Act::StopForwarding => "workbench.port.stop-forwarding",
+        Act::CopyCommand => "workbench.process.copy-command",
+        Act::Stop => "workbench.service.stop",
+        Act::EndProcess => "workbench.process.end",
+    };
+    let declaration = declared(
+        crate::localization::processes_act(act),
+        built_in(identity, ActionCategory::Workspace, NONE),
+    );
+    if act.ends() {
+        declaration.destructive()
+    } else {
+        declaration
+    }
+}
+
 impl MenuAction {
     /// Dynamic color and group indices remain typed `MenuAction` input and therefore do not mint
     /// per-row action identities.
@@ -516,6 +542,7 @@ impl MenuAction {
                 words("Copy URL", "复制网址"),
                 built_in("workbench.web-page.copy-url", C::Tab, COPY),
             ),
+            Self::ProcessesAct(act) => processes_act(*act),
             Self::ChangeMachine => declared(
                 words("Change machine", "更换机器"),
                 built_in(

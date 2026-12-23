@@ -4,10 +4,10 @@
 //! one shows its terminal as a read-only view reads it, else the name of what it shows. A box's
 //! strip ends with its window's controls, and its title row and corner move and size it, as the
 //! focused box's do. A press on a pane focuses that Area and that pane; a press on a Tab, the
-//! revealed `[x]` of the Tab it shows, a group's header, a divider or a control acts at once and
-//! focuses the Area too, except a box's `[_]`; and a press elsewhere on it focuses the Area. The
-//! focused box's own chrome, its strip row and the frame a bare pane lacks, is painted here too;
-//! its Tabs and Panels draw live.
+//! revealed `[x]` of the Tab it shows, a group's header, a divider, a control or a part of the
+//! Ports & Processes page acts at once and focuses the Area too, except a box's `[_]`; and a press
+//! elsewhere on it focuses the Area. The focused box's own chrome, its strip row and the frame a
+//! bare pane lacks, is painted here too; its Tabs and Panels draw live.
 
 use ratatui::{
     Frame,
@@ -79,6 +79,8 @@ pub(super) enum LeafShows<'a> {
     /// The name of what it shows, and that it is not shown live because the Server had no room
     /// for its viewer.
     NotLive(String),
+    /// The page of ports and processes, which draws and acts as in the focused Area.
+    Processes(super::processes_page::Shows<'a>),
 }
 
 /// Paints `companion` over what lies beneath it. A box hides the presses on what it covers. The
@@ -91,10 +93,12 @@ pub(super) fn paint_companion(
     locale: Locale,
     theme: &Theme,
     hits: &mut HitMapBuilder,
+    pages: &mut super::processes_page::Painted,
 ) -> Vec<ReadOnlyTarget> {
     let rects = companion.place.rects();
     if let CompanionPlace::Box(area) = companion.place {
         hits.occlude(area);
+        pages.cover(area);
     }
     for rect in &rects {
         super::clear_crossing_wide_cells(frame, *rect);
@@ -248,6 +252,9 @@ pub(super) fn paint_companion(
             LeafShows::NotLive(name) => {
                 paint_name(frame, content, name, theme);
                 paint_reason(frame, content, locale.not_shown_live(), theme);
+            }
+            LeafShows::Processes(shows) => {
+                super::processes_page::render(frame, leaf.area.leaf, shows, theme, hits, pages);
             }
         }
         hits.record_interaction(

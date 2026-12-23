@@ -106,6 +106,8 @@ pub enum MenuUnavailable {
     AloneInFloatingWindow,
     /// The Tab is all its Area of the layout holds, so a new Area would only move that Area.
     AloneInArea,
+    /// What the row acts on runs on a machine that cannot be reached, which its page says.
+    MachineUnreachable,
 }
 
 impl Locale {
