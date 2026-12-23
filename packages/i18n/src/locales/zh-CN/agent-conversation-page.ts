@@ -261,6 +261,9 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.unread': '{agent} 开了一个这里显示不了的画面',
 	'agentConversationPage.unread.body': '关掉它之前，{agent} 收不了消息。',
 	'agentConversationPage.unread.close': '关掉它',
+	'agentConversationPage.unread.request': '有个子 Agent 在等你允许',
+	'agentConversationPage.unread.requestBody':
+		'这个请求太长，这里显示不全，所以没法允许，也没法拒绝。你不用管它：大约一分钟后会自动算作不允许，子 Agent 会接着往下做。',
 	'agentConversationPage.unread.stop': '停止这一轮',
 	'agentConversationPage.unread.working':
 		'{agent} 可能在等你回答，但这里回答不了。停止这一轮，才能接着用。',

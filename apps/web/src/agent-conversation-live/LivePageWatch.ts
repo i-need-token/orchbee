@@ -1,4 +1,5 @@
 import type { AgentPage } from '../agent-conversation-model';
+import type { UnreadAgentScreen } from '../agent-conversation-view';
 import type { LiveInterfaceReading } from './live-interface-contract';
 import type { CommandWatch, SentCommand } from './LiveTerminal';
 
@@ -54,9 +55,10 @@ export class LivePageWatch implements CommandWatch {
 	#reading: LiveInterfaceReading = { kind: 'pending' };
 	/** Looks at a screen that cannot be read once more when it has stayed so long enough. */
 	#settling: ReturnType<typeof setTimeout> | null = null;
-	#unread = false;
-	/** Since when the screen cannot be read; null while it reads. */
-	#unreadSince: number | null = null;
+	/** What the screen shows that cannot be read, once that counts. */
+	#unread: UnreadAgentScreen | null = null;
+	/** What the screen shows that cannot be read, and since when; null while it reads. */
+	#unreadNow: { readonly as: UnreadAgentScreen; readonly since: number } | null = null;
 
 	constructor(driver: Passage, changed: () => void) {
 		this.#changed = changed;
@@ -68,8 +70,8 @@ export class LivePageWatch implements CommandWatch {
 		return this.#page;
 	}
 
-	/** Whether the Agent shows a screen nothing here can read. */
-	unread(): boolean {
+	/** What the Agent shows that nothing here can read; null for nothing. */
+	unread(): UnreadAgentScreen | null {
 		return this.#unread;
 	}
 
@@ -92,16 +94,16 @@ export class LivePageWatch implements CommandWatch {
 	look(): void {
 		const reading = this.#reading;
 		if (reading.kind === 'unknown') {
-			this.#awaitUnread();
+			this.#awaitUnread(reading.request ? 'request' : 'screen');
 			return;
 		}
 		this.#endSettling();
 		const page = pageOn(reading);
 		if (page !== null && this.#page === null && this.#driver.passing) return;
 		if (page !== null) this.#openedBy();
-		if (page === this.#page && !this.#unread) return;
+		if (page === this.#page && this.#unread === null) return;
 		this.#page = page;
-		this.#unread = false;
+		this.#unread = null;
 		this.#changed();
 	}
 
@@ -116,26 +118,29 @@ export class LivePageWatch implements CommandWatch {
 		if (command !== null && Date.now() - command.at <= OPENS_WITHIN_MS) command.opened();
 	}
 
-	#awaitUnread(): void {
-		if (this.#unread || this.#settling !== null) return;
-		this.#unreadSince ??= Date.now();
-		const left = this.#unreadSince + UNREAD_MS - Date.now();
+	#awaitUnread(unread: UnreadAgentScreen): void {
+		if (this.#unreadNow?.as !== unread) {
+			this.#endSettling();
+			this.#unreadNow = { as: unread, since: Date.now() };
+		}
+		if (this.#unread === unread || this.#settling !== null) return;
+		const left = this.#unreadNow.since + UNREAD_MS - Date.now();
 		if (left > 0) {
 			this.#settling = setTimeout(() => {
 				this.#settling = null;
-				this.#awaitUnread();
+				this.look();
 			}, left);
 			return;
 		}
 		if (!this.#driver.quiet) return;
 		this.#openedBy();
 		this.#page = null;
-		this.#unread = true;
+		this.#unread = unread;
 		this.#changed();
 	}
 
 	#endSettling(): void {
-		this.#unreadSince = null;
+		this.#unreadNow = null;
 		if (this.#settling === null) return;
 		clearTimeout(this.#settling);
 		this.#settling = null;

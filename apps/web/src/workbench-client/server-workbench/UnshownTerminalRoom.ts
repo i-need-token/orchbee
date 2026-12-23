@@ -18,8 +18,6 @@ const AGAIN_MILLISECONDS = 5000;
 /** A terminal whose size another Client controls is asked for again after this. */
 const REFUSED_MILLISECONDS = 5000;
 
-const UNKNOWN: LiveInterfaceReading = { kind: 'unknown' };
-
 function roomOf({ columns, rows }: TerminalSize): Room {
 	if (columns < USUAL.columns || rows < USUAL.rows) return 'small';
 	return rows < HIGH_ROWS ? 'usual' : 'high';
@@ -118,7 +116,7 @@ export class UnshownTerminalRoom {
 		if (room === 'usual') void this.#giveRows();
 		else if (room === 'high') this.#giveUp();
 		// The usual room is not to be had for now, and the rows are for a terminal that has it.
-		else this.#counts(UNKNOWN);
+		else this.#countUnread();
 	}
 
 	async #giveRows(): Promise<void> {
@@ -149,8 +147,13 @@ export class UnshownTerminalRoom {
 	#giveUp(): void {
 		this.#endWait();
 		this.#unreadable = true;
-		this.#counts(UNKNOWN);
+		this.#countUnread();
 		this.#fit();
+	}
+
+	/** Has the screen that cannot be read count as it is. */
+	#countUnread(): void {
+		if (this.#now !== null) this.#counts(this.#now.reading);
 	}
 
 	/** Gives the terminal the usual room where it has less, or has rows that nothing there needs. */

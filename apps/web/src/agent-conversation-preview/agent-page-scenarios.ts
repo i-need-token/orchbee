@@ -24,6 +24,7 @@ import type {
 	ConversationActionResult,
 	ConversationActions,
 	ConversationSnapshot,
+	UnreadAgentScreen,
 } from '../agent-conversation-view';
 import { CAPABLE, antigravityControls, cartConversation } from './composer-scenario-data';
 import type { PreviewScenario, ScenarioStage } from './preview-scenario';
@@ -502,7 +503,7 @@ function onPage(stage: ScenarioStage): ConversationActions['actOnPage'] {
 				return {
 					...snapshot,
 					agentPage: page ? stepped(page, step) : null,
-					agentScreenUnread: false,
+					agentScreenUnread: null,
 				};
 			});
 			return result;
@@ -512,16 +513,17 @@ function onPage(stage: ScenarioStage): ConversationActions['actOnPage'] {
 function pageScenario(
 	id: string,
 	title: MessageDescriptor,
-	page: AgentPage | null,
+	shown: AgentPage | UnreadAgentScreen,
 ): PreviewScenario {
+	const unread = typeof shown === 'string' ? shown : null;
 	return {
 		area: 'agent-page',
 		id,
 		start: (stage) => ({
 			actions: { actOnPage: onPage(stage), goBackTo: goBackTo(stage) },
 			snapshot: scenarioSnapshot(pageConversation(id, stage), scenarioActivity('idle', null), {
-				agentPage: page,
-				agentScreenUnread: page === null,
+				agentPage: typeof shown === 'string' ? null : shown,
+				agentScreenUnread: unread,
 				autoAllow: 'off',
 				capabilities: CAPABLE,
 				controls: antigravityControls('default', {}),
@@ -553,5 +555,6 @@ export const agentPageScenarios: readonly PreviewScenario[] = [
 	pageScenario('page-sign-in-failed', messages.scenarioPageSignInFailed, SIGN_IN_FAILED),
 	pageScenario('page-first-run', messages.scenarioPageFirstRun, FIRST_RUN),
 	pageScenario('page-terms', messages.scenarioPageTerms, TERMS),
-	pageScenario('page-unread', messages.scenarioPageUnread, null),
+	pageScenario('page-unread', messages.scenarioPageUnread, 'screen'),
+	pageScenario('page-unread-request', messages.scenarioPageUnreadRequest, 'request'),
 ];

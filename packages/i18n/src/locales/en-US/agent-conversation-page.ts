@@ -275,6 +275,9 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.unread': '{agent} is showing something that can’t be shown here',
 	'agentConversationPage.unread.body': '{agent} takes no messages until it closes.',
 	'agentConversationPage.unread.close': 'Close it',
+	'agentConversationPage.unread.request': 'A subagent is waiting for your OK',
+	'agentConversationPage.unread.requestBody':
+		'The request is too long to show here in full, so it can be neither allowed nor refused. You don’t need to do anything: after about a minute it counts as not allowed, and the subagent goes on.',
 	'agentConversationPage.unread.stop': 'Stop this turn',
 	'agentConversationPage.unread.working':
 		'{agent} may be waiting for an answer that can’t be given here. Stop this turn to go on.',

@@ -48,7 +48,7 @@ function formQuestion(index: number): LiveInterfaceReading {
 }
 
 const INPUT_BOX = inputBox();
-const UNREADABLE: LiveInterfaceReading = { kind: 'unknown' };
+const UNREADABLE: LiveInterfaceReading = { kind: 'unknown', request: false };
 const UNKNOWN: LiveInterfaceOutcome = { kind: 'unknown' };
 
 /** What a line says the person did: how the request ended, and the kind of option chosen here. */

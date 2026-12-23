@@ -978,6 +978,14 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.unread.close',
 		'Button under unread: closes that screen.',
 	),
+	unreadRequest: message(
+		'agentConversationPage.unread.request',
+		'Card above the input box: a subagent asks the person to allow something, in words too long for the conversation to read.',
+	),
+	unreadRequestBody: message(
+		'agentConversationPage.unread.requestBody',
+		'Under unreadRequest: why it cannot be answered here, and that it passes by itself.',
+	),
 	unreadStop: message(
 		'agentConversationPage.unread.stop',
 		'Button under unreadWorking: stops the turn that screen holds up.',

@@ -23,6 +23,7 @@ export type {
 	ConversationViewKeep,
 	ConversationWay,
 	PendingAnswer,
+	UnreadAgentScreen,
 } from './agent-conversation-view-ports';
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';
 export type { ConversationViewMemory } from './ConversationViewMemory';

@@ -619,7 +619,7 @@ export class LiveRequests {
 	#shownNow(): Shown | null {
 		const current = this.#current;
 		if (current === null || (current.answeredWith !== null && !current.asked.leadsOn)) return null;
-		const covered = this.#pages.page() !== null || this.#pages.unread();
+		const covered = this.#pages.page() !== null || this.#pages.unread() !== null;
 		return covered && !current.submitting ? null : current;
 	}
 

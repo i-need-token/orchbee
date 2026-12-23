@@ -288,7 +288,7 @@ describe('what a live conversation says the Agent does', () => {
 		feed.setActivity('working');
 		expect(state()).toBe('idle');
 
-		feed.setInterface({ kind: 'unknown' });
+		feed.setInterface({ kind: 'unknown', request: false });
 		expect(state()).toBe('idle');
 		feed.setActivity('waiting');
 		expect(state()).toBe('waiting');
@@ -331,11 +331,11 @@ describe('what a live conversation says the Agent does', () => {
 	it('takes an Agent to rest behind a screen nothing can read once its turn is over', async () => {
 		const { feed } = opened(record(['one']));
 		feed.setInterface(inputBox({ busy: true }));
-		feed.setInterface({ kind: 'unknown' });
+		feed.setInterface({ kind: 'unknown', request: false });
 		feed.setActivity('waiting');
 		expect(feed.current().activity?.state).toBe('waiting');
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(feed.current().agentScreenUnread).toBe(true);
+		expect(feed.current().agentScreenUnread).toBe('screen');
 		expect(feed.current().activity?.state).toBe('idle');
 	});
 });
@@ -554,17 +554,17 @@ describe('what the Agent shows in the place of its input box', () => {
 		const { feed } = opened();
 		const unread = () => feed.current().agentScreenUnread;
 		// The screen reads so for a moment while the Agent draws.
-		feed.setInterface({ kind: 'unknown' });
+		feed.setInterface({ kind: 'unknown', request: false });
 		await vi.advanceTimersByTimeAsync(100);
 		feed.setInterface(inputBox());
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(unread()).toBe(false);
+		expect(unread()).toBeNull();
 
-		feed.setInterface({ kind: 'unknown' });
+		feed.setInterface({ kind: 'unknown', request: false });
 		await vi.advanceTimersByTimeAsync(5000);
-		expect(unread()).toBe(true);
+		expect(unread()).toBe('screen');
 		feed.setInterface(inputBox());
-		expect(unread()).toBe(false);
+		expect(unread()).toBeNull();
 	});
 
 	it('shows the page a command opened instead of the command, and the answer of one that opens none', async () => {

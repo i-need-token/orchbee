@@ -40,7 +40,6 @@ const CAPACITY_RETRY_MILLISECONDS = 5000;
 
 const PENDING: LiveInterfaceReading = { kind: 'pending' };
 const NONE: LiveInterfaceReading = { kind: 'none' };
-const UNKNOWN: LiveInterfaceReading = { kind: 'unknown' };
 
 /** What a conversation takes of a surface: what the person can answer or change there, and nothing else. */
 function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
@@ -106,7 +105,7 @@ function readingOf(read: AgentInterface): LiveInterfaceReading {
 		case 'read':
 			return { kind: 'read', surface: surfaceOf(read.surface) };
 		case 'unknown':
-			return UNKNOWN;
+			return { kind: 'unknown', request: read.request };
 		case 'pending':
 			return PENDING;
 		case 'absent':

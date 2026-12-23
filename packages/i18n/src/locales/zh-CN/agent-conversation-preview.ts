@@ -252,6 +252,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.page.signInCode': '登录中，要粘贴授权码',
 	'agentConversationPreview.scenario.page.signInFailed': '登录没有成功',
 	'agentConversationPreview.scenario.page.terms': '第一次启动：条款和数据使用',
+	'agentConversationPreview.scenario.page.unreadRequest': '太长的子 Agent 请求',
 	'agentConversationPreview.scenario.request.planFiles': '批准过一份文件后，又有两份要确认',
 	'agentConversationPreview.scenario.start.draft': '新对话，还没启动',
 	'agentConversationPreview.scenario.start.exited': '启动：Agent 停下了',

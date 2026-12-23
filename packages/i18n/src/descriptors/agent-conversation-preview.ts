@@ -994,6 +994,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.page.terms',
 		'Scenario title: the page with the terms an Agent shows where it starts for the first time.',
 	),
+	scenarioPageUnreadRequest: message(
+		'agentConversationPreview.scenario.page.unreadRequest',
+		'Preview scenario: a request of a subagent that the conversation cannot read, as it is too long.',
+	),
 	scenarioRequestPlanFiles: message(
 		'agentConversationPreview.scenario.request.planFiles',
 		'Scenario: the person approved a file the Agent wrote for them, and the Agent then wrote two more to review.',

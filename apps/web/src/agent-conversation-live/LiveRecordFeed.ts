@@ -730,7 +730,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 * own, or a screen that stays one nothing here can read.
 	 */
 	#boxCovered(): boolean {
-		return this.#onPage || (this.#screenUnread && this.#pages?.unread() === true);
+		return this.#onPage || (this.#screenUnread && (this.#pages?.unread() ?? null) !== null);
 	}
 
 	/** Whether the record leaves open that a turn is under way. */
@@ -937,7 +937,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			...snapshot,
 			agentDraft: runs ? this.#agentDraft : undefined,
 			agentPage: runs ? (this.#pages?.page() ?? null) : null,
-			agentScreenUnread: runs && this.#pages?.unread() === true,
+			agentScreenUnread: runs ? (this.#pages?.unread() ?? null) : null,
 			capabilities: inputCapabilities(terminal.takesCommands),
 			controls:
 				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??

@@ -40,6 +40,6 @@ export const openRequestCards: AgentConversationLiveModule['openRequestCards'] =
 			pages.read(reading);
 			requests.read(reading);
 		},
-		unread: () => pages.unread(),
+		unread: () => pages.unread() !== null,
 	};
 };

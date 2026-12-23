@@ -37,7 +37,7 @@ function inputBox(subagent: { call: string; name: string; tool: string } | null)
 
 const BOX = inputBox(null);
 const LONG_REQUEST = inputBox({ call: 'Bash(a long script)', name: 'self: Helper', tool: 'Bash' });
-const NEVER_READS: Drawn = { reading: { kind: 'unknown' }, rows: 10 };
+const NEVER_READS: Drawn = { reading: { kind: 'unknown', request: false }, rows: 10 };
 
 /** A terminal whose Agent draws its screen again a little after each change of its size. */
 class DrawingTerminal {
@@ -69,7 +69,7 @@ class DrawingTerminal {
 
 	#read(): void {
 		const whole = this.drawn.rows <= this.size.rows;
-		this.room.take(whole ? this.drawn.reading : { kind: 'unknown' }, this.size);
+		this.room.take(whole ? this.drawn.reading : { kind: 'unknown', request: false }, this.size);
 	}
 }
 
@@ -92,7 +92,7 @@ describe('the room of a terminal whose conversation shows', () => {
 	it('is tried once for a screen nothing can read', async () => {
 		const terminal = new DrawingTerminal();
 		await terminal.shows(NEVER_READS, 60_000);
-		expect(terminal.counted.at(-1)).toEqual({ kind: 'unknown' });
+		expect(terminal.counted.at(-1)).toEqual({ kind: 'unknown', request: false });
 		expect(terminal.size).toEqual(USUAL);
 		expect(terminal.changes).toBe(2);
 		await terminal.shows(BOX);
@@ -115,6 +115,6 @@ describe('the room of a terminal whose conversation shows', () => {
 		const terminal = new DrawingTerminal();
 		terminal.refuses = true;
 		await terminal.shows(LONG_REQUEST);
-		expect(terminal.counted).toEqual([{ kind: 'unknown' }]);
+		expect(terminal.counted).toEqual([{ kind: 'unknown', request: false }]);
 	});
 });

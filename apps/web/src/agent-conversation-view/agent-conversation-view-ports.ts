@@ -80,10 +80,10 @@ export interface ConversationSnapshot {
 	 */
 	readonly agentPage?: AgentPage | null | undefined;
 	/**
-	 * Whether the Agent shows a screen that nothing here can read, once that lasts. Absent where
-	 * nothing reads the Agent's screen.
+	 * What the Agent shows that nothing here can read, once that lasts; null for nothing, and absent
+	 * where nothing reads the Agent's screen.
 	 */
-	readonly agentScreenUnread?: boolean | undefined;
+	readonly agentScreenUnread?: UnreadAgentScreen | null | undefined;
 	/**
 	 * The texts that came out of the Agent's input box and queue, for the view's input box to take,
 	 * the first that came back first. Absent where none can.
@@ -115,6 +115,9 @@ export interface ConversationHandedBack {
  * conversation cannot show, or a turn under way.
  */
 export type ConversationHindrance = 'agent-draft' | 'agent-gone' | 'agent-screen' | 'turn';
+
+/** What the Agent shows that nothing here can read: a request of a subagent's, or any other screen. */
+export type UnreadAgentScreen = 'request' | 'screen';
 
 /**
  * When the Agent takes one of its commands from the input box: at any time, only between its turns,

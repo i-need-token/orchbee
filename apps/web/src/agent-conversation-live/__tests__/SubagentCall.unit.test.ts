@@ -85,7 +85,7 @@ describe('what a subagent waits with, where the screen leaves it out', () => {
 		expect(last()).toEqual({ command: 'pwd', kind: 'command' });
 
 		// A screen that cannot be read for a moment still asks.
-		call.watch({ kind: 'unknown' }, main);
+		call.watch({ kind: 'unknown', request: false }, main);
 		expect(last()).not.toBeNull();
 		call.watch(asking(null), main);
 		expect(last()).toBeNull();

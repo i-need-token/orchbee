@@ -243,7 +243,7 @@ export class LivePlans {
 
 	/** Whether something of the Agent's stands in the place of its input box. */
 	#covered(): boolean {
-		return this.#pages.page() !== null || this.#pages.unread();
+		return this.#pages.page() !== null || this.#pages.unread() !== null;
 	}
 
 	/** Sends every decision made, the last one on `planId`; where that fails, they are to make again. */

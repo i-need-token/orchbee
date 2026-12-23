@@ -71,7 +71,8 @@ function composerWait({
 	) {
 		return 'step-above';
 	}
-	return agentScreenUnread === true ? 'screen' : null;
+	if (agentScreenUnread === 'request') return 'unread-request';
+	return agentScreenUnread === 'screen' ? 'screen' : null;
 }
 
 interface ConversationDockProps {
@@ -164,7 +165,7 @@ export const ConversationDock = memo(function ConversationDock({
 		[snapshot.capabilities, starting],
 	);
 	const agentState = starting ?? activity?.state ?? null;
-	const { agentPage = null, agentScreenUnread = false, reviews = 0 } = snapshot;
+	const { agentPage = null, agentScreenUnread = null, reviews = 0 } = snapshot;
 	const { actOnPage, send, stop = null } = actions;
 	const working = agentState === 'working' || agentState === 'waiting';
 	// The words of a draft that shows only in part cannot come over, so they stay in the way.
@@ -173,7 +174,7 @@ export const ConversationDock = memo(function ConversationDock({
 		const standing = new Set<ConversationHindrance>();
 		if (draftUnread) standing.add('agent-draft');
 		if (agentState === 'ended') standing.add('agent-gone');
-		if (agentScreenUnread) standing.add('agent-screen');
+		if (agentScreenUnread !== null) standing.add('agent-screen');
 		if (working) standing.add('turn');
 		return standing;
 	}, [agentScreenUnread, agentState, draftUnread, working]);

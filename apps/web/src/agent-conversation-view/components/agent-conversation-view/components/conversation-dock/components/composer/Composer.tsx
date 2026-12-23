@@ -384,7 +384,7 @@ export const Composer = memo(function Composer({
 	// Whether anything can go now, whatever the box holds.
 	const sendable = canType && actions.send !== undefined && waitsOn === null && !switches.underWay;
 	const canSend = sendable && goes;
-	const canStop = busy && actions.stop !== undefined;
+	const canStop = busy && actions.stop !== undefined && waitsOn !== 'unread-request';
 
 	const note = useMemoizedFn(
 		(
@@ -1200,7 +1200,10 @@ export const Composer = memo(function Composer({
 	} else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
 	else if (waitsOn === 'question') reason = intl.formatMessage(messages.answerFirst);
 	else if (waitsOn === 'agent-step') reason = intl.formatMessage(messages.waitForStep);
-	else if (waitsOn !== null) {
+	else if (waitsOn === 'unread-request') {
+		reason = intl.formatMessage(messages.waitForStep);
+		says = 'agent-screen';
+	} else if (waitsOn !== null) {
 		reason = intl.formatMessage(messages.dealWithAbove);
 		if (waitsOn === 'screen') says = 'agent-screen';
 	} else if (switches.underWay) {

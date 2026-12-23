@@ -15,7 +15,10 @@ import type {
 	AgentPage,
 } from '../../../../../../../agent-conversation-model';
 import type { RewindPoint } from '../../../../../../../agent-conversation-policy';
-import type { ConversationActions } from '../../../../../../agent-conversation-view-ports';
+import type {
+	ConversationActions,
+	UnreadAgentScreen,
+} from '../../../../../../agent-conversation-view-ports';
 import { ConversationViewContext } from '../../../../contexts/conversation-view-context';
 import { agentName } from '../../../../utils/agentName';
 import { useFocusKept } from '../../hooks/useFocusKept';
@@ -31,8 +34,8 @@ interface AgentPageCardProps {
 	readonly page: AgentPage | null;
 	/** What its choices stand for in the conversation, in order, where it lists the person's messages. */
 	readonly points: readonly (RewindPoint | null)[];
-	/** Whether the Agent shows a screen there that nothing here can read. */
-	readonly unread: boolean;
+	/** What the Agent shows there that nothing here can read; null for nothing. */
+	readonly unread: UnreadAgentScreen | null;
 	readonly source: AgentConversationSource;
 	/** Does on the page what the person does in the card. */
 	readonly act: ConversationActions['actOnPage'];
@@ -91,8 +94,8 @@ export const AgentPageCard = memo(function AgentPageCard({
 		return false;
 	});
 	useImperativeHandle(ref, () => ({ focus }), [focus]);
-	useFocusKept(root, page ?? unread, focus, onLeave);
-	const shows = capabilities !== null && (page !== null || unread);
+	useFocusKept(root, page ?? unread !== null, focus, onLeave);
+	const shows = capabilities !== null && (page !== null || unread !== null);
 	useEffect(() => {
 		if (shows && takesFocus()) focus();
 	}, [focus, shows, takesFocus]);
@@ -110,7 +113,9 @@ export const AgentPageCard = memo(function AgentPageCard({
 				onLeave={onLeave}
 			/>
 		);
-	} else if (shows) card = <UnreadPage act={act} agent={agent} stop={stop} />;
+	} else if (capabilities !== null && unread !== null) {
+		card = <UnreadPage act={act} agent={agent} shown={unread} stop={stop} />;
+	}
 	return (
 		<div ref={root} className={styles['root']} data-shows={shows ? '' : undefined}>
 			{card}

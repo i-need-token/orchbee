@@ -563,7 +563,7 @@ export function AgentConversationView({
 						takesMessage={
 							!away &&
 							(snapshot.agentPage ?? null) === null &&
-							snapshot.agentScreenUnread !== true &&
+							(snapshot.agentScreenUnread ?? null) === null &&
 							snapshot.pending.length === 0
 						}
 					/>

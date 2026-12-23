@@ -329,7 +329,8 @@ export type LiveInterfaceReading =
 	| { readonly kind: 'read'; readonly surface: LiveInterfaceSurface }
 	| { readonly kind: 'none' }
 	| { readonly kind: 'pending' }
-	| { readonly kind: 'unknown' };
+	/** `request` says that it shows a part of a subagent's request, which nothing here can answer. */
+	| { readonly kind: 'unknown'; readonly request: boolean };
 
 /**
  * Why Orchbee did not do it, or stopped partway: the Session's reasons, the terminal no longer the

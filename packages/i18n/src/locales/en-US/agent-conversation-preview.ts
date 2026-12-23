@@ -253,6 +253,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.page.signInCode': 'Signing in, with a code to paste',
 	'agentConversationPreview.scenario.page.signInFailed': 'A sign-in that failed',
 	'agentConversationPreview.scenario.page.terms': 'First start: terms and data use',
+	'agentConversationPreview.scenario.page.unreadRequest': 'A subagent’s request that is too long',
 	'agentConversationPreview.scenario.request.planFiles':
 		'Two files to review, after an approved one',
 	'agentConversationPreview.scenario.start.draft': 'New conversation, before the start',
