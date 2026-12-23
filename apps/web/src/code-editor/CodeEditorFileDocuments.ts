@@ -324,8 +324,11 @@ export class CodeEditorFileDocuments<
 	private readonly gitOutputs = new Map<string, GitOutputEntry<Model>>();
 	private lease: CodeEditorFileSessionLease | null = null;
 	private readonly options: CodeEditorFileDocumentsOptions<Model>;
-	/** Each repository's status revision the versions were last read at. */
-	private readonly revisions = new Map<string, number>();
+	/**
+	 * Each repository's status revision the versions were last read at; null while the session's Git
+	 * no longer lists the repository.
+	 */
+	private readonly revisions = new Map<string, number | null>();
 	private rules: FilePathRules | null = null;
 	/** Records were lost since the last snapshot, so the next one reads every file again. */
 	private stale = false;
@@ -1012,13 +1015,13 @@ export class CodeEditorFileDocuments<
 		const listed = await git.show(request, signal);
 		const { path, repository } = request;
 		if (listed.kind === 'ok' || listed.error.code !== 'not-found') return listed;
-		if (this.revisions.has(repository)) return listed;
+		if (this.lists(repository)) return listed;
 		const source = capabilities.has('files-edit') ? 'save-as' : 'restored';
 		const grant = await grants.grant(path, source, signal);
 		if (grant.kind === 'error') return listed;
 		try {
 			const shown = await git.show(request, signal);
-			if (shown.kind === 'ok' && !this.revisions.has(repository)) this.unlisted.add(repository);
+			if (shown.kind === 'ok' && !this.lists(repository)) this.unlisted.add(repository);
 			return shown;
 		} finally {
 			grants.ungrant([path]);
@@ -1111,25 +1114,42 @@ export class CodeEditorFileDocuments<
 		this.stale = false;
 	}
 
+	/** Whether the session's Git lists a repository now, and so reads every version in it. */
+	private lists(repository: string): boolean {
+		return typeof this.revisions.get(repository) === 'number';
+	}
+
+	private versionsOf(repository: string): readonly VersionEntry<Model>[] {
+		return [...this.versions.values()].filter((version) => version.repository === repository);
+	}
+
 	/**
 	 * Reads a repository's versions again as its status moves on, as a commit or staging changes
 	 * them; a commit's stay. The revision the versions opened at is only noted, except that those read
 	 * before Git listed their repository, as a restored tab's are, are read again: they failed, or were
 	 * read without the text conversions the repository sets, which Git runs only where it is listed.
+	 * Git stops listing a repository once no terminal is in it, and lists none while its process starts
+	 * again. What failed is then read again, which `showVersion` does in another way, and once more as
+	 * the repository comes back.
 	 */
 	private followGit(event: GitSummaryEvent): void {
-		if (event.kind !== 'summary') return;
-		for (const { repository, revision } of event.summary.repositories) {
+		const repositories = event.kind === 'gap' ? [] : event.summary.repositories;
+		for (const { repository, revision } of repositories) {
 			const known = this.revisions.get(repository);
 			this.revisions.set(repository, revision);
 			if (known === revision) continue;
 			const unlisted = this.unlisted.delete(repository);
-			for (const { commit, document, repository: own } of this.versions.values()) {
-				if (own !== repository) continue;
+			for (const { commit, document } of this.versionsOf(repository)) {
 				if (unlisted) document.reload();
-				else if (known === undefined) retryFailedRead(document);
+				else if (known === undefined || (commit && known === null)) retryFailedRead(document);
 				else if (!commit) document.reload();
 			}
+		}
+		const listed = new Set(repositories.map(({ repository }) => repository));
+		for (const repository of this.revisions.keys()) {
+			if (listed.has(repository) || !this.lists(repository)) continue;
+			this.revisions.set(repository, null);
+			for (const { document } of this.versionsOf(repository)) retryFailedRead(document);
 		}
 	}
 

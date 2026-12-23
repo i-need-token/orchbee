@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
 	FileSessionRegistry,
 	MemoryFileSessionPort,
+	type FileResource,
 	type FileWorkspaceSession,
+	type GitRepositorySummary,
+	type GitSummaryEvent,
 } from '../../file-session';
 import { CodeEditorFileDocuments } from '../CodeEditorFileDocuments';
 
@@ -79,6 +82,111 @@ function openText(documents: CodeEditorFileDocuments<FakeModel, never>, resource
 			const state = document.getState();
 			if (state.kind !== 'text') throw new Error(`Expected text, got ${state.kind}.`);
 			return state.model;
+		},
+	};
+}
+
+const OUTSIDE: FileResource = { key: '/outside/a.txt', path: '/outside/a.txt' };
+const PARENT = 'a'.repeat(40);
+const COMMIT = 'c'.repeat(40);
+
+function listing(revision: number): GitRepositorySummary {
+	return {
+		busy: null,
+		commonDirectory: null,
+		counts: { index: 0, merge: 0, untracked: 0, workingTree: 0 },
+		head: { branch: 'main', commit: COMMIT, detached: false, unborn: false },
+		kind: 'root',
+		operation: 'none',
+		repository: '/outside',
+		revision,
+		stale: false,
+		submodules: null,
+		truncated: false,
+		upstream: null,
+		warm: true,
+	};
+}
+
+/**
+ * Documents of a session whose Git reads the versions of a file outside its root while it shows the
+ * file's repository, and otherwise only while the file is granted.
+ */
+function servingOutside() {
+	const port = new MemoryFileSessionPort();
+	port.setRoot(WORKSPACE, '/root');
+	const { path } = OUTSIDE;
+	port.writeFile(path, 'new\n');
+	for (const ref of ['HEAD', PARENT, COMMIT]) port.git.setShow('/outside', ref, path, ref);
+	const granted = new Set<string>();
+	const service = { grants: true, shows: false };
+	const listeners = new Set<(event: GitSummaryEvent) => void>();
+	const session = port.open(WORKSPACE);
+	const serving: FileWorkspaceSession = {
+		...session,
+		git: {
+			...session.git,
+			show: (request, signal) =>
+				service.shows || granted.has(request.path)
+					? session.git.show(request, signal)
+					: Promise.resolve({ error: { code: 'not-found' }, kind: 'error' }),
+			subscribe: (listener) => {
+				listeners.add(listener);
+				return () => listeners.delete(listener);
+			},
+		},
+		grants: {
+			...session.grants,
+			grant: (asked, source, signal) => {
+				if (!service.grants) {
+					return Promise.resolve({ error: { code: 'is-directory' }, kind: 'error' });
+				}
+				granted.add(asked);
+				return session.grants.grant(asked, source, signal);
+			},
+			ungrant: (paths) => {
+				for (const each of paths) granted.delete(each);
+				session.grants.ungrant(paths);
+			},
+		},
+	};
+	const documents = new CodeEditorFileDocuments<FakeModel, never>({
+		lease: () => ({ release: () => undefined, session: serving }),
+		models: MODELS,
+	});
+	return {
+		granted,
+		/** Opens the version; the returned call gives what it shows. */
+		open: (ref: string): (() => string) => {
+			const { document } = documents.openVersion({
+				ref,
+				repository: '/outside',
+				resource: OUTSIDE,
+			});
+			return () => {
+				const state = document.getState();
+				return state.kind === 'text' ? state.model.text : state.kind;
+			};
+		},
+		service,
+		tell: async (event: GitRepositorySummary | 'gap' | null): Promise<void> => {
+			const repositories = event === null || event === 'gap' ? [] : [event];
+			const told: GitSummaryEvent =
+				event === 'gap'
+					? { kind: 'gap' }
+					: {
+							kind: 'summary',
+							sequence: 1,
+							summary: {
+								candidates: [],
+								git: { state: 'ok', version: '2.47.1' },
+								repositories,
+								repositoriesTruncated: false,
+								unsafe: [],
+							},
+						};
+			for (const listener of listeners) listener(told);
+			await settle();
 		},
 	};
 }
@@ -163,46 +271,38 @@ describe('CodeEditorFileDocuments', () => {
 	});
 
 	it("reads a version of a repository its session's Git does not list while the file is granted", async () => {
-		const port = new MemoryFileSessionPort();
-		port.setRoot(WORKSPACE, '/root');
-		const path = '/outside/a.txt';
-		port.writeFile(path, 'new\n');
-		port.git.setShow('/outside', 'HEAD', path, 'old\n');
-		const granted = new Set<string>();
-		const session = port.open(WORKSPACE);
-		const serving: FileWorkspaceSession = {
-			...session,
-			git: {
-				...session.git,
-				show: (request, signal) =>
-					granted.has(request.path)
-						? session.git.show(request, signal)
-						: Promise.resolve({ error: { code: 'not-found' }, kind: 'error' }),
-			},
-			grants: {
-				...session.grants,
-				grant: (asked, source, signal) => {
-					granted.add(asked);
-					return session.grants.grant(asked, source, signal);
-				},
-				ungrant: (paths) => {
-					for (const each of paths) granted.delete(each);
-					session.grants.ungrant(paths);
-				},
-			},
-		};
-		const documents = new CodeEditorFileDocuments<FakeModel, never>({
-			lease: () => ({ release: () => undefined, session: serving }),
-			models: MODELS,
-		});
-		const { document } = documents.openVersion({
-			ref: 'HEAD',
-			repository: '/outside',
-			resource: { key: path, path },
-		});
+		const { granted, open } = servingOutside();
+		const shown = open('HEAD');
 		await settle();
-		const shown = document.getState();
-		expect(shown.kind === 'text' ? shown.model.text : shown.kind).toBe('old\n');
+		expect(shown()).toBe('HEAD');
 		expect(granted.size).toBe(0);
 	});
+
+	it.each([
+		['its process starts again', 'gap'],
+		['no terminal is in it', null],
+	] as const)(
+		"reads a commit's versions again as Git stops listing their repository, since %s, and as it lists it again",
+		async (_reason, left) => {
+			const { open, service, tell } = servingOutside();
+			service.shows = true;
+			open('HEAD');
+			await tell(listing(3));
+			// Git's answer may come before the word that it no longer lists the repository.
+			service.shows = false;
+			const commit = open(COMMIT);
+			await settle();
+			expect(commit()).toBe('error');
+			await tell(left);
+			expect(commit()).toBe(COMMIT);
+
+			service.grants = false;
+			const parent = open(PARENT);
+			await settle();
+			expect(parent()).toBe('error');
+			service.shows = true;
+			await tell(listing(0));
+			expect(parent()).toBe(PARENT);
+		},
+	);
 });
