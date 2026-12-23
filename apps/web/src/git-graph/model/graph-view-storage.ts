@@ -23,6 +23,8 @@ const StoredGraphViewSchema = z.strictObject({
 		detailsPlace: z.enum(['below', 'beside']),
 		detailsWidth: PaneSizeSchema,
 		files: z.enum(['list', 'tree']),
+		messageHeight: PaneSizeSchema.nullable(),
+		messageWidth: PaneSizeSchema.nullable(),
 	}),
 	repositories: z
 		.array(

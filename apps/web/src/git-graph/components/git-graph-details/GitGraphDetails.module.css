@@ -1,5 +1,5 @@
-/* What is chosen, in full: what it says above the files it changed, or beside them where the pane is
-   wide and low. */
+/* What is chosen, in full: its name and what can be done with it, over what it says and the files it
+   changed. */
 .root {
 	display: flex;
 	min-width: 0;
@@ -7,7 +7,6 @@
 	flex: 1;
 	flex-direction: column;
 	background: var(--ob-sys-color-surface-canvas);
-	container-type: inline-size;
 }
 
 .head {
@@ -30,40 +29,6 @@
 	white-space: nowrap;
 }
 
-.body {
-	display: flex;
-	min-width: 0;
-	min-height: 0;
-	flex: 1;
-	flex-direction: column;
-	gap: var(--ob-ref-space-4);
-}
-
-.facts {
-	overflow: hidden auto;
-	max-height: 50%;
-	flex: none;
-	padding-inline: var(--ob-ref-space-3);
-}
-
-/* With no files below it, it takes the whole pane. */
-.facts:last-child {
-	max-height: none;
-	flex: 1;
-}
-
 .go {
 	align-self: start;
-}
-
-@container (min-inline-size: 40rem) {
-	.body {
-		flex-direction: row;
-	}
-
-	.facts {
-		max-height: none;
-		flex: 2;
-		padding-block-end: var(--ob-ref-space-3);
-	}
 }

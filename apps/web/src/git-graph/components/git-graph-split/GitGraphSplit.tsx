@@ -12,14 +12,18 @@ import styles from './GitGraphSplit.module.css';
 /** A pane that keeps its size in pixels, whatever room there is beside it. */
 interface GraphSidePane {
 	readonly content: ReactNode;
+	/** Whether it keeps its size whatever a person does. */
+	readonly fixed?: boolean | undefined;
 	readonly id: string;
 	/** The least size it can be used at. */
 	readonly least: number;
+	/** The largest share it takes of the room, from 0 to 1; all of it where nothing is said. */
+	readonly most?: number | undefined;
+	/** Gives it back the size it has until it is dragged, which a double click on its edge asks for. */
+	readonly onReset: () => void;
 	readonly onSized: (size: number) => void;
-	/** The size it was left at. */
+	/** The size it was left at, or the one it has until then. */
 	readonly size: number;
-	/** The size a double click on its edge brings back. */
-	readonly usual: number;
 }
 
 interface GitGraphSplitProps {
@@ -37,6 +41,11 @@ type LayoutChanged = NonNullable<ComponentProps<typeof ResizablePanelGroup>['onL
 
 /** How far a share of the room, in percent, moves before its pane counts as sized anew. */
 const TOLERANCE = 0.2;
+
+/** The pixels a pane asks for where there are this many to share. */
+function wantedIn(room: number, { most = 1, size }: GraphSidePane): number {
+	return Math.min(size, most * room);
+}
 
 /** Something with a pane at one or both of its sides, each as large as it was last dragged. */
 export function GitGraphSplit({
@@ -57,10 +66,10 @@ export function GitGraphSplit({
 	};
 	/** The share of the room each part gets, in percent; the panes give way where it is short. */
 	const sharesIn = (room: number): Record<string, number> => {
-		const wanted = panes.reduce((sum, { size }) => sum + size, 0);
+		const wanted = panes.reduce((sum, pane) => sum + wantedIn(room, pane), 0);
 		const given = Math.min(1, Math.max(0, room - least) / Math.max(1, wanted));
 		const shareOf = (pane: GraphSidePane | null): number =>
-			pane === null ? 0 : ((pane.size * given) / room) * 100;
+			pane === null ? 0 : ((wantedIn(room, pane) * given) / room) * 100;
 		// The group takes the shares in the order its parts stand in.
 		return {
 			...(before === null ? {} : { [before.id]: shareOf(before) }),
@@ -92,7 +101,15 @@ export function GitGraphSplit({
 		}
 	});
 	const [beforeSize, afterSize] = [before?.size, after?.size];
-	useLayoutEffect(fit, [afterSize, beforeSize, fit]);
+	const [beforeMost, afterMost] = [before?.most, after?.most];
+	useLayoutEffect(fit, [afterMost, afterSize, beforeMost, beforeSize, fit, orientation]);
+	useLayoutEffect(() => {
+		// Where its parts change along with its size, the group keeps their shares and tells nobody.
+		if (element.current === null) return undefined;
+		const observer = new ResizeObserver(fit);
+		observer.observe(element.current);
+		return () => observer.disconnect();
+	}, [fit]);
 
 	const panelOf = ({ content, id: pane, least: minimum }: GraphSidePane): ReactNode => (
 		<ResizablePanel
@@ -104,8 +121,12 @@ export function GitGraphSplit({
 			{content}
 		</ResizablePanel>
 	);
-	const edgeOf = ({ onSized, usual }: GraphSidePane): ReactNode => (
-		<ResizableHandle className={styles['edge']} onDoubleClick={() => onSized(usual)} />
+	const edgeOf = ({ fixed = false, onReset }: GraphSidePane): ReactNode => (
+		<ResizableHandle
+			className={styles['edge']}
+			disabled={fixed}
+			onDoubleClick={fixed ? undefined : onReset}
+		/>
 	);
 	return (
 		<ResizablePanelGroup

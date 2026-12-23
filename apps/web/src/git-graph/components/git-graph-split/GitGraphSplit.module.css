@@ -23,3 +23,7 @@
 .edge:is([data-separator='hover'], [data-separator='active']) {
 	background: var(--ob-sys-color-border-strong);
 }
+
+.edge:focus-visible {
+	background: var(--ob-sys-color-border-focus);
+}

@@ -66,7 +66,10 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 	const width = useMeasuredWidth(root);
 	const { away, compared, error, find, history, live, options, panes, reading, selection } = state;
 	const now = useGraphClock(history);
-	const { branchesFit, branchesShown, detailsFit, detailsPlace } = arrangeGraph(width, panes);
+	const { branchesFit, branchesShown, detailsFit, detailsPlace, messagePlace } = arrangeGraph(
+		width,
+		panes,
+	);
 	/** Whether the branches are open over a graph too narrow for them beside it. */
 	const [branchesOver, setBranchesOver] = useState(false);
 	const subject = useMemo(
@@ -127,6 +130,7 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 				history={history}
 				host={host}
 				menuOf={menuOf}
+				messagePlace={messagePlace}
 				model={model}
 				place={detailsPlace}
 				places={places}
@@ -135,6 +139,21 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 				onLeave={toList}
 			/>
 		);
+	// One split turns with the details, so that they stay as they are where a resize moves them.
+	const beside = detailsPlace === 'beside';
+	const detailsRoom = beside
+		? {
+				least: LEAST_DETAILS_WIDTH,
+				onReset: () => model.setPanes({ detailsWidth: DEFAULT_GRAPH_PANES.detailsWidth }),
+				onSized: (detailsWidth: number) => model.setPanes({ detailsWidth }),
+				size: panes.detailsWidth,
+			}
+		: {
+				least: LEAST_DETAILS_HEIGHT,
+				onReset: () => model.setPanes({ detailsHeight: DEFAULT_GRAPH_PANES.detailsHeight }),
+				onSized: (detailsHeight: number) => model.setPanes({ detailsHeight }),
+				size: panes.detailsHeight,
+			};
 	const retry = (): void => {
 		// The button goes once the history was read.
 		toList();
@@ -205,27 +224,17 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 					/>
 				) : (
 					<GitGraphSplit
-						after={
-							details === null || detailsPlace === 'below'
-								? null
-								: {
-										content: details,
-										id: 'details',
-										least: LEAST_DETAILS_WIDTH,
-										onSized: (detailsWidth) => model.setPanes({ detailsWidth }),
-										size: panes.detailsWidth,
-										usual: DEFAULT_GRAPH_PANES.detailsWidth,
-									}
-						}
+						after={null}
 						before={
 							branchesShown
 								? {
 										content: branches,
 										id: 'branches',
 										least: LEAST_BRANCHES_WIDTH,
+										onReset: () =>
+											model.setPanes({ branchesWidth: DEFAULT_GRAPH_PANES.branchesWidth }),
 										onSized: (branchesWidth) => model.setPanes({ branchesWidth }),
 										size: panes.branchesWidth,
-										usual: DEFAULT_GRAPH_PANES.branchesWidth,
 									}
 								: null
 						}
@@ -234,22 +243,11 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 						orientation='horizontal'
 					>
 						<GitGraphSplit
-							after={
-								details === null || detailsPlace === 'beside'
-									? null
-									: {
-											content: details,
-											id: 'details',
-											least: LEAST_DETAILS_HEIGHT,
-											onSized: (detailsHeight) => model.setPanes({ detailsHeight }),
-											size: panes.detailsHeight,
-											usual: DEFAULT_GRAPH_PANES.detailsHeight,
-										}
-							}
+							after={details === null ? null : { content: details, id: 'details', ...detailsRoom }}
 							before={null}
 							id='list'
-							least={LEAST_GRAPH_HEIGHT}
-							orientation='vertical'
+							least={beside ? LEAST_GRAPH_WIDTH : LEAST_GRAPH_HEIGHT}
+							orientation={beside ? 'horizontal' : 'vertical'}
 						>
 							<GitGraphTable
 								history={history}

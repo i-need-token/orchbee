@@ -6,7 +6,7 @@ import { useEffect, useMemo, useSyncExternalStore, type ReactNode, type RefObjec
 import { filePathKey } from '../../../file-session';
 import { graphFileSearch } from '../../model/graph-find';
 import type { GitGraphModel, GitGraphState } from '../../model/GitGraphModel';
-import type { GraphPanes } from '../../model/graph-panes';
+import type { GraphArrangement } from '../../model/graph-panes';
 import type { GraphChange } from '../../model/GraphChangeReads';
 import type { GraphSubject } from '../../model/graphSubject';
 import type { ShownHistory } from '../../model/shown-history';
@@ -25,6 +25,7 @@ import { GitGraphChanges } from './components/git-graph-changes/GitGraphChanges'
 import { GitGraphChosenCommits } from './components/git-graph-chosen-commits/GitGraphChosenCommits';
 import { GitGraphCommitFacts } from './components/git-graph-commit-facts/GitGraphCommitFacts';
 import { GitGraphComparisonFacts } from './components/git-graph-comparison-facts/GitGraphComparisonFacts';
+import { GitGraphDetailsBody } from './components/git-graph-details-body/GitGraphDetailsBody';
 import { GitGraphHash } from './components/git-graph-hash/GitGraphHash';
 import { GitGraphParentChoice } from './components/git-graph-parent-choice/GitGraphParentChoice';
 import { GitGraphStashFacts } from './components/git-graph-stash-facts/GitGraphStashFacts';
@@ -40,10 +41,11 @@ interface GitGraphDetailsProps {
 	readonly history: ShownHistory;
 	readonly host: GitGraphHost;
 	readonly menuOf: (target: GraphMenuTarget) => readonly GraphMenuGroup[];
+	readonly messagePlace: GraphArrangement['messagePlace'];
 	readonly model: GitGraphModel;
 	/** Gives the keys back to the graph. */
 	readonly onLeave: () => void;
-	readonly place: GraphPanes['detailsPlace'];
+	readonly place: GraphArrangement['detailsPlace'];
 	readonly places: GraphPlaces;
 	readonly state: GitGraphState;
 	readonly subject: GraphSubject;
@@ -65,6 +67,24 @@ function targetOf(subject: GraphSubject): GraphMenuTarget | null {
 			return { commit: subject.stash.commit, kind: 'stash' };
 		case 'worktree':
 			return { kind: 'worktree', path: subject.worktree.path };
+	}
+}
+
+/** Tells what the details are about from what they were about, though the history was read again. */
+function nameOf(subject: GraphSubject): string {
+	switch (subject.kind) {
+		case 'commit':
+			return subject.commit;
+		case 'commits':
+			return subject.commits.join(' ');
+		case 'comparison':
+			return `${subject.comparison.from}..${subject.comparison.to ?? ''}`;
+		case 'stash':
+			return subject.stash.commit;
+		case 'uncommitted':
+			return subject.kind;
+		case 'worktree':
+			return subject.worktree.path;
 	}
 }
 
@@ -93,6 +113,7 @@ export function GitGraphDetails({
 	history,
 	host,
 	menuOf,
+	messagePlace,
 	model,
 	onLeave,
 	place,
@@ -156,6 +177,7 @@ export function GitGraphDetails({
 					commit === null ? null : (summaryOf(commit)?.subject ?? ''),
 				);
 	const target = targetOf(subject);
+	const about = nameOf(subject);
 
 	const title = (): ReactNode => {
 		switch (subject.kind) {
@@ -283,39 +305,49 @@ export function GitGraphDetails({
 					}}
 				/>
 			</div>
-			<div className={styles['body']}>
-				<div className={styles['facts']}>{facts()}</div>
-				{comparing ? (
-					<GitGraphChanges
-						against={
-							parent !== null && parents.length > 1 ? (
-								<GitGraphParentChoice
-									chosen={parent}
-									parents={parents}
-									summaryOf={summaryOf}
-									onChoose={setParent}
-								/>
-							) : null
-						}
-						changes={changes}
-						error={error}
-						list={files}
-						live={state.live}
-						menuOf={menuOfFile}
-						menuOfFolder={menuOfFolder}
-						place={filesPlace}
-						platform={host.platform}
-						view={panes.files}
-						onLeave={onLeave}
-						onOpen={openChange}
-						onOpenAll={
-							all === null ? null : () => host.openChange(all, { focus: true, preview: false })
-						}
-						onRetry={() => model.changes.retry()}
-						onView={(view) => model.setPanes({ files: view })}
-					/>
-				) : null}
-			</div>
+			<GitGraphDetailsBody
+				about={about}
+				facts={facts()}
+				files={
+					comparing ? (
+						<GitGraphChanges
+							against={
+								parent !== null && parents.length > 1 ? (
+									<GitGraphParentChoice
+										chosen={parent}
+										parents={parents}
+										summaryOf={summaryOf}
+										onChoose={setParent}
+									/>
+								) : null
+							}
+							changes={changes}
+							error={error}
+							// Another list starts at its top, with its folders open, also where it was read before.
+							key={about}
+							list={files}
+							live={state.live}
+							menuOf={menuOfFile}
+							menuOfFolder={menuOfFolder}
+							place={filesPlace}
+							platform={host.platform}
+							view={panes.files}
+							onLeave={onLeave}
+							onOpen={openChange}
+							onOpenAll={
+								all === null ? null : () => host.openChange(all, { focus: true, preview: false })
+							}
+							onRetry={() => model.changes.retry()}
+							onView={(view) => model.setPanes({ files: view })}
+						/>
+					) : null
+				}
+				model={model}
+				panes={panes}
+				place={messagePlace}
+				settled={subject.kind !== 'commit' || details !== null || error !== null}
+				worded={subject.kind === 'commit' || subject.kind === 'stash'}
+			/>
 		</section>
 	);
 }

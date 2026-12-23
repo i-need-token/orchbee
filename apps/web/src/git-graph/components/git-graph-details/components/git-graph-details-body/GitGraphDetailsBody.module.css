@@ -1,0 +1,29 @@
+/* The room of the scrollbar stays free, so the lines break where they do whether or not they scroll. */
+.facts {
+	overflow: hidden auto;
+	min-height: 0;
+	flex: 1;
+	scrollbar-gutter: stable;
+}
+
+.content {
+	padding-block-end: var(--ob-ref-space-3);
+	padding-inline-start: var(--ob-ref-space-3);
+}
+
+/* Beside the files, the first line stands level with their heading. */
+.facts[data-place='beside'] > .content {
+	padding-block-start: var(--ob-ref-space-0-5);
+}
+
+.files {
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+}
+
+/* A press on the first buttons is not one on the boundary above them. */
+.files[data-place='above'] {
+	padding-block-start: var(--ob-ref-space-1-5);
+}
