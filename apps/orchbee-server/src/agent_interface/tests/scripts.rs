@@ -964,8 +964,30 @@ fn plugins() -> Vec<Case> {
     .collect()
 }
 
+/// agy's page of agents with 70 messages between the sub-agents at work and the Agents to choose, and
+/// its mark on the row with `marked`.
+fn many_agents(marked: &str) -> Capture {
+    let mut capture = recording("own-agents-busy-110-full");
+    let row = |capture: &Capture, text: &str| {
+        (capture.rows.iter())
+            .position(|row| row.contains(text))
+            .expect("row")
+    };
+    let between = row(&capture, "Find out which shops")..row(&capture, "Available Agents");
+    let messages: Vec<String> = (0..70)
+        .flat_map(|at| [format!("  ▸ Write note {at}.  (1 done)"), String::new()])
+        .collect();
+    let plain = vec![Vec::new(); messages.len()];
+    capture.rows.splice(between.clone(), messages);
+    capture.looks.splice(between, plain);
+    let at = row(&capture, marked);
+    capture.rows[at].replace_range(..1, ">");
+    capture
+}
+
 /// Several arrow keys at once, whose steps agy draws one after another: the next key waits until the
-/// mark is where they take it, and a list is turned only once all of them are drawn.
+/// mark is where they take it, also where that is halfway to a far row, and a list is turned only
+/// once all of them are drawn.
 fn stepped() -> Vec<Case> {
     const LISTED: &str = "Say the word harbor.";
     let listed = |marked: usize| {
@@ -1000,13 +1022,22 @@ fn stepped() -> Vec<Case> {
         (capture.rows).splice(0..0, std::iter::repeat_n(String::new(), missing));
         capture
     };
-    let down = |times: u8| StepKey::Times(SendRegionKey::Down, times.try_into().expect("times"));
+    let times = |key, times: u8| StepKey::Times(key, times.try_into().expect("times"));
+    let down = |steps| times(SendRegionKey::Down, steps);
+    let up = |steps| times(SendRegionKey::Up, steps);
     let press = |page: &str, key: &str, row: Option<(String, usize)>| Intent::PressKey {
         page: page.into(),
         key: key.into(),
         row,
     };
     let answered = recording("idle-80-normal");
+    let mut stopped = many_agents("Work note");
+    for row in &mut stopped.rows {
+        if row.contains("Work note") {
+            *row = row.replace("Working · 12s", "Killed");
+        }
+    }
+    let kill = SendRegionKey::character('k').expect("key");
     [
         (
             "open the third of three alike below the mark",
@@ -1022,6 +1053,24 @@ fn stepped() -> Vec<Case> {
             vec![(asked(1, 1), down(5))],
             asked(4, 6),
             vec![asked(1, 2), asked(1, 3), asked(2, 4), asked(3, 5)],
+        ),
+        (
+            "stop a sub-agent farther up than the mark goes at once",
+            press(
+                "Create New Agents",
+                "k",
+                Some(("self: Work note".into(), 0)),
+            ),
+            vec![
+                (many_agents("default  Default agent"), up(64)),
+                (many_agents("Write note 6."), up(7)),
+                (many_agents("Work note"), key(kill)),
+            ],
+            stopped,
+            (1..7)
+                .rev()
+                .map(|tens| many_agents(&format!("Write note {tens}0.")))
+                .collect(),
         ),
     ]
     .into_iter()

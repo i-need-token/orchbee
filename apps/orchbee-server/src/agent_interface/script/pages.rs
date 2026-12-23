@@ -80,10 +80,12 @@ enum Key {
     /// One on the way that any change of the page answers: to the tab, or to an empty field.
     Way,
     /// Those that take the mark to the row or field: `beside` it in its line of the screen, or up
-    /// or down to that line. Of `several` each may still take the mark on.
+    /// or down to that line. Of `several` each may still take the mark on, as far as `leg` where
+    /// that row of the page is as far as they reach on a longer way.
     Mark {
         beside: bool,
         several: bool,
+        leg: Option<usize>,
     },
     Paste,
     /// The one that settles the deed.
@@ -196,18 +198,20 @@ fn keeps_choice(page: &AgentPage, marked: usize, target: usize) -> bool {
 
 /// The key that brings the mark of `page` nearer to its row `target`: out of a list that keeps its
 /// choice, to the target's line of the screen, or, among the rows beside each other in that line, to
-/// the row.
-fn toward(page: &AgentPage, marked: usize, target: usize) -> StepKey {
+/// the row. With it the row it reaches where the way there is longer than one goes at once.
+fn toward(page: &AgentPage, marked: usize, target: usize) -> (StepKey, Option<usize>) {
     if keeps_choice(page, marked, target) {
-        return StepKey::Key(SendRegionKey::Tab);
+        return (StepKey::Key(SendRegionKey::Tab), None);
     }
     let beside = page.lines.get(marked) == page.lines.get(target);
-    let mut lines: Vec<Option<&usize>> = (marked.min(target)..=marked.max(target))
+    let mut stops: Vec<usize> = (marked.min(target)..=marked.max(target))
         .filter(|&at| takes_mark(&page.view.rows[at]))
-        .map(|at| page.lines.get(at))
         .collect();
     if !beside {
-        lines.dedup();
+        stops.dedup_by_key(|at| page.lines.get(*at));
+    }
+    if target < marked {
+        stops.reverse();
     }
     let key = match (beside, target > marked) {
         (true, true) => SendRegionKey::Right,
@@ -215,7 +219,8 @@ fn toward(page: &AgentPage, marked: usize, target: usize) -> StepKey {
         (false, true) => SendRegionKey::Down,
         (false, false) => SendRegionKey::Up,
     };
-    times(key, lines.len().saturating_sub(1))
+    let leg = stops.get(usize::from(MAXIMUM_REGION_GATED_PRESSES));
+    (times(key, stops.len().saturating_sub(1)), leg.copied())
 }
 
 impl Pages {
@@ -284,8 +289,14 @@ impl Pages {
         matches!(self.last, Some(Key::Mark { several: true, .. })) && self.still < STEADY
     }
 
-    /// Takes the mark of `page` with `key` nearer to where the deed needs it.
-    fn bring(&mut self, page: &AgentPage, key: StepKey) -> Move {
+    /// Whether the mark of `page` stands where the last keys were to leave it on a longer way.
+    fn halfway(&self, page: &AgentPage) -> bool {
+        matches!(self.last, Some(Key::Mark { leg, .. }) if leg.is_some() && leg == page.marked())
+    }
+
+    /// Takes the mark of `page` with `key` nearer to where the deed needs it, or to the row `leg` on
+    /// the way there.
+    fn bring(&mut self, page: &AgentPage, key: StepKey, leg: Option<usize>) -> Move {
         let (beside, several) = match &key {
             StepKey::Key(SendRegionKey::Left | SendRegionKey::Right) => (true, false),
             StepKey::Times(SendRegionKey::Left | SendRegionKey::Right, _) => (true, true),
@@ -295,11 +306,16 @@ impl Pages {
         };
         // It has reached the line once the way goes on along it.
         let short = matches!(self.last, Some(Key::Mark { beside: last, .. }) if last == beside);
-        if self.passing() || short && self.moving() {
+        if self.passing() || short && self.moving() && !self.halfway(page) {
             return Move::Wait;
         }
         let several = several || short;
-        self.go(page, key, Anchor::Mark, Key::Mark { beside, several })
+        let mark = Key::Mark {
+            beside,
+            several,
+            leg,
+        };
+        self.go(page, key, Anchor::Mark, mark)
     }
 
     /// Whether `page` is the one the person acts on. A page may name itself after its tab.
@@ -441,8 +457,8 @@ impl Pages {
                 None if self.moving() => return Move::Wait,
                 None => return Move::Refuse(Stop::Unsupported),
                 Some(marked) if marked != target && !goes_on(page, marked, target) => {
-                    let key = toward(page, marked, target);
-                    return self.bring(page, key);
+                    let (key, leg) = toward(page, marked, target);
+                    return self.bring(page, key, leg);
                 }
                 Some(_) if self.passing() => return Move::Wait,
                 Some(_) => {}
@@ -526,7 +542,7 @@ impl Pages {
             }
         };
         if steps > 0 {
-            return self.bring(page, times(key, steps));
+            return self.bring(page, times(key, steps), None);
         }
         if self.passing() {
             return Move::Wait;
