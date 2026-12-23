@@ -3,6 +3,8 @@ import { readGitChanges } from './readGitChanges';
 
 interface ScmCommitChangesOptions {
 	readonly git: GitPort;
+	/** Whether Git knows its repositories now; until it does, no list is asked for. */
+	readonly isReady: () => boolean;
 	/** Hears each list once it is read. */
 	readonly onRead: () => void;
 	/** Hears a read that failed, whose list is then empty. */
@@ -29,6 +31,7 @@ export class ScmCommitChanges {
 		const id = `${parent ?? ''}\0${commit}\0${repository}`;
 		const known = this.#lists.get(id);
 		if (known !== undefined) return known;
+		if (!this.#options.isReady()) return null;
 		this.#lists.set(id, null);
 		void this.#read(id, { from: parent, repository, to: commit }, this.#reads.signal);
 		return null;

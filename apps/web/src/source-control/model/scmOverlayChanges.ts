@@ -178,6 +178,7 @@ class ScmOverlayChanges implements ScmSessionChanges {
 		this.#git = scmGitRun({ ...ports, intl, session });
 		this.#commits = new ScmCommitChanges({
 			git: session.git,
+			isReady: () => !this.#workspace.state.outdated,
 			onFailed: (error) => {
 				this.#git.settle(error);
 			},

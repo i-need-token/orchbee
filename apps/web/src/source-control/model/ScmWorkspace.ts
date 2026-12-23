@@ -22,6 +22,8 @@ export interface ScmRepositoryState {
 
 /** What Source Control knows of one Workspace. */
 export interface ScmWorkspaceState {
+	/** The summary is from before a gap: Git, which starts again, has yet to find the repositories. */
+	readonly outdated: boolean;
 	readonly repositories: readonly ScmRepositoryState[];
 	/** The latest summary; null before the first. A gap keeps the last one until the next. */
 	readonly summary: GitSummary | null;
@@ -56,7 +58,7 @@ interface Observer {
 /** How many repositories read status pages at once, as VS Code opens at most five at a time. */
 const MAXIMUM_CONCURRENT_LOADS = 5;
 
-const EMPTY_STATE: ScmWorkspaceState = { repositories: [], summary: null };
+const EMPTY_STATE: ScmWorkspaceState = { outdated: false, repositories: [], summary: null };
 const NO_CHANGES: readonly RanChange[] = [];
 
 function applied(groups: ScmResourceGroups, changes: readonly RanChange[]): ScmResourceGroups {
@@ -101,6 +103,7 @@ export class ScmWorkspace {
 	readonly #git: GitPort;
 	readonly #loads = new Map<string, StatusLoad>();
 	readonly #observers = new Set<Observer>();
+	#outdated = false;
 	#queue: string[] = [];
 	#running = 0;
 	#state: ScmWorkspaceState = EMPTY_STATE;
@@ -126,6 +129,7 @@ export class ScmWorkspace {
 				// A restarted service counts revisions afresh: reads in progress are void, and every
 				// repository is read again at the next summary, its rows shown until then.
 				this.#gaps += 1;
+				this.#outdated = true;
 				for (const load of this.#loads.values()) {
 					load.changes = NO_CHANGES;
 					load.counted = null;
@@ -188,6 +192,7 @@ export class ScmWorkspace {
 			this.#loads.delete(repository);
 		}
 		this.#queue = this.#queue.filter((repository) => displayed.has(repository));
+		this.#outdated = false;
 		this.#publish(summary);
 		this.#schedule();
 	}
@@ -294,8 +299,10 @@ export class ScmWorkspace {
 					summary: load === undefined ? repository : countedSummary(load, repository),
 				};
 			}) ?? [];
+		const outdated = this.#outdated;
 		const previous = this.#state;
 		const unchanged =
+			previous.outdated === outdated &&
 			previous.summary === summary &&
 			previous.repositories.length === repositories.length &&
 			previous.repositories.every(
@@ -306,7 +313,7 @@ export class ScmWorkspace {
 					state.summary === repositories[index]?.summary,
 			);
 		if (unchanged) return;
-		this.#state = { repositories, summary };
+		this.#state = { outdated, repositories, summary };
 		for (const observer of this.#observers) observer.listener();
 	}
 }
