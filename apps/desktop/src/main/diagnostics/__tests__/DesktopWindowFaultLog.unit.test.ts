@@ -47,6 +47,21 @@ describe('DesktopWindowFaultLog', () => {
 		]);
 	});
 
+	it('still records the errors of a page whose layout loops', () => {
+		const { log, records } = createLog();
+		for (let run = 0; run < 1000; run += 1) {
+			log.recordResizeLoop({ frames: 60, milliseconds: 1000, part: 'workbench-tab-bar' });
+		}
+		expect(records.length).toBeLessThan(1000);
+
+		log.record('uncaught-error', 'TypeError');
+		expect(records.at(-1)).toEqual([
+			'warning',
+			'window-fault',
+			{ errorClass: 'TypeError', site: 'uncaught-error' },
+		]);
+	});
+
 	it('records again once the period has passed', () => {
 		const { advance, log, records } = createLog();
 		for (let fault = 0; fault < 10_000; fault += 1) log.record('terminal-step');

@@ -1,11 +1,13 @@
 import {
 	DESKTOP_WINDOW_FAULT_WINDOW_MESSAGE,
+	DESKTOP_WINDOW_RESIZE_LOOP_WINDOW_MESSAGE,
 	DesktopWindowFaultErrorClassSchema,
 	type DesktopWindowFaultErrorClass,
 	type DesktopWindowFaultSite,
 } from '@orchbee/desktop-client-protocol';
 
 import { ContainedClientFault } from '../../workbench-client';
+import { countResizeLoops } from './countResizeLoops';
 
 function siteOf(fault: unknown, uncontained: DesktopWindowFaultSite): DesktopWindowFaultSite {
 	if (!(fault instanceof ContainedClientFault)) return uncontained;
@@ -31,25 +33,33 @@ function errorClassOf(fault: unknown): DesktopWindowFaultErrorClass {
  * Tells Main, through the preload, the site of every fault this document contained or let escape,
  * and the class of an uncaught error, so they last in the daily diagnostic log beyond the developer
  * console. Contained faults arrive as the error events `reportError` dispatches; only closed tokens
- * are sent, never a message or stack.
+ * are sent, never a message or stack. The browser's "ResizeObserver loop" notice arrives as an error
+ * event too, up to one a frame, and is counted instead.
  */
 export function forwardDesktopWindowFaults(targetWindow: Window): void {
-	const post = (site: DesktopWindowFaultSite, errorClass?: DesktopWindowFaultErrorClass): void => {
+	const send = (message: Readonly<Record<string, unknown>>): void => {
 		try {
-			targetWindow.postMessage(
-				{
-					...(errorClass === undefined ? {} : { errorClass }),
-					site,
-					type: DESKTOP_WINDOW_FAULT_WINDOW_MESSAGE,
-				},
-				targetWindow.location.origin,
-			);
+			targetWindow.postMessage(message, targetWindow.location.origin);
 		} catch {
 			// Forwarding never adds a fault of its own.
 		}
 	};
+	const post = (site: DesktopWindowFaultSite, errorClass?: DesktopWindowFaultErrorClass): void => {
+		send({
+			...(errorClass === undefined ? {} : { errorClass }),
+			site,
+			type: DESKTOP_WINDOW_FAULT_WINDOW_MESSAGE,
+		});
+	};
+	const countResizeNotice = countResizeLoops(targetWindow, (loop) => {
+		send({ loop, type: DESKTOP_WINDOW_RESIZE_LOOP_WINDOW_MESSAGE });
+	});
 	targetWindow.addEventListener('error', (event) => {
 		if (!(event instanceof ErrorEvent)) return;
+		if (event.message.startsWith('ResizeObserver loop')) {
+			countResizeNotice();
+			return;
+		}
 		const site = siteOf(event.error, 'uncaught-error');
 		if (site === 'uncaught-error') post(site, errorClassOf(event.error));
 		else post(site);

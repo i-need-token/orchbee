@@ -91,6 +91,16 @@ export {
 } from './desktop-window-fault-contract';
 
 export {
+	DESKTOP_WINDOW_RESIZE_LOOP_IPC_CHANNEL,
+	DESKTOP_WINDOW_RESIZE_LOOP_WINDOW_MESSAGE,
+	DesktopWindowPartSchema,
+	DesktopWindowResizeLoopSchema,
+	DesktopWindowResizeLoopWindowMessageSchema,
+	type DesktopWindowPart,
+	type DesktopWindowResizeLoop,
+} from './desktop-window-resize-loop-contract';
+
+export {
 	DesktopRelaunchPlaceSchema,
 	DesktopWindowUpdateMainMessageSchema,
 	DesktopWindowUpdateRendererMessageSchema,

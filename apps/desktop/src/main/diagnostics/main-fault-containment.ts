@@ -50,6 +50,7 @@ type DesktopListenerSite =
 	| 'ipc-window-caption'
 	| 'ipc-window-fault'
 	| 'ipc-window-language'
+	| 'ipc-window-resize-loop'
 	| 'port-background-status'
 	| 'port-server-connection'
 	| 'port-web-pages'

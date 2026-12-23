@@ -49,8 +49,10 @@ person keeps those terminals, and `window-update-waiting` with its reason, `wind
 kind, listener site, error class and a named error code for a listener throw, or a throw or
 rejection nothing else handled, the window's `window-fault` with its site, and for
 `uncaught-error` its `errorClass`: the constructor name of a built-in error class, `none` for an
-error event without an error, `non-error`, or `other-error` for any other `Error` subclass, and
-`window-faults-dropped` with a count,
+error event without an error, `non-error`, or `other-error` for any other `Error` subclass,
+`window-resize-loop` for a window whose layout kept changing itself, with how many `frames` gave the
+browser's notice of it, in how many `milliseconds`, and the `part` of the window, `other` for one
+without a name and `none` where nothing was found, and `window-faults-dropped` with a count,
 `document-connection-failed`, `server-relay-ended` with reason `input-bound`, and
 `server-relay-message-dropped` with its reason, once per connection, and a page message that does
 not parse, `server-connection-request-dropped` once per window and

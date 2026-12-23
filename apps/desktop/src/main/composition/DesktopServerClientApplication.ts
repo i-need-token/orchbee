@@ -9,10 +9,12 @@ import {
 	DESKTOP_SESSION_REJOIN_MILLISECONDS,
 	DESKTOP_WINDOW_CAPTION_IPC_CHANNEL,
 	DESKTOP_WINDOW_FAULT_IPC_CHANNEL,
+	DESKTOP_WINDOW_RESIZE_LOOP_IPC_CHANNEL,
 	DesktopServerConnectionDocumentSchema,
 	DesktopWindowCaptionColorSchema,
 	DesktopWindowFaultErrorClassSchema,
 	DesktopWindowFaultSiteSchema,
+	DesktopWindowResizeLoopSchema,
 	type DesktopBackgroundAgentTarget,
 	type DesktopInstalledShell,
 	type DesktopRelaunchPlace,
@@ -239,9 +241,9 @@ function followPageCaptionColor(
 }
 
 /**
- * Records, by site and an uncaught error's class, the faults the window's pages report, under a
- * bound that a page which keeps failing cannot exceed; returns what writes the count it dropped once
- * the window is gone.
+ * Records the faults the window's pages report, by site and an uncaught error's class, and the runs
+ * of their resize loops, under bounds that a page which keeps failing cannot exceed; returns what
+ * writes the count it dropped once the window is gone.
  */
 function recordPageFaults(
 	window: BrowserWindow,
@@ -258,6 +260,18 @@ function recordPageFaults(
 				if (!site.success) return;
 				const errorClass = DesktopWindowFaultErrorClassSchema.safeParse(errorClassValue);
 				log.record(site.data, errorClass.success ? errorClass.data : undefined);
+			},
+			undefined,
+		),
+	);
+	window.webContents.ipc.on(
+		DESKTOP_WINDOW_RESIZE_LOOP_IPC_CHANNEL,
+		containListenerFault(
+			recordEvent,
+			'ipc-window-resize-loop',
+			(_event: unknown, value: unknown) => {
+				const loop = DesktopWindowResizeLoopSchema.safeParse(value);
+				if (loop.success) log.recordResizeLoop(loop.data);
 			},
 			undefined,
 		),

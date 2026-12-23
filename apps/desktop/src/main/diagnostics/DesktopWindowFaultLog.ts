@@ -1,12 +1,16 @@
 import type {
 	DesktopWindowFaultErrorClass,
 	DesktopWindowFaultSite,
+	DesktopWindowResizeLoop,
 } from '@orchbee/desktop-client-protocol';
 
 import type { DesktopDiagnosticRecorder } from './DesktopDiagnosticLog';
 
-/** A window records at most this many faults in any one period; the rest are counted. */
-const RECORDS_PER_PERIOD = 20;
+/**
+ * A window records at most this many of each in any one period; the rest are counted. Resize loops
+ * have places of their own, so a page that loops still records its errors.
+ */
+const RECORDS_PER_PERIOD = { fault: 20, resizeLoop: 5 };
 const PERIOD_MILLISECONDS = 60_000;
 
 interface DesktopWindowFaultLogClock {
@@ -22,16 +26,16 @@ const systemClock: DesktopWindowFaultLogClock = {
 };
 
 /**
- * Writes one window's faults, which its page reports by site, to the daily diagnostic log. A page
- * that keeps failing cannot fill the log: past the bound in a period its faults are dropped, and
- * once the period ends one record says how many.
+ * Writes one window's faults, which its page reports by site, and the runs of its resize loops to the
+ * daily diagnostic log. A page that keeps failing cannot fill the log: past the bound in a period
+ * what it reports is dropped, and once the period ends one record says how many.
  */
 export class DesktopWindowFaultLog {
 	readonly #clock: DesktopWindowFaultLogClock;
 	#dropped = 0;
 	#flushTimer: ReturnType<typeof setTimeout> | undefined;
 	#periodStart = Number.NEGATIVE_INFINITY;
-	#recorded = 0;
+	#recorded = { fault: 0, resizeLoop: 0 };
 	readonly #recordEvent: DesktopDiagnosticRecorder;
 
 	constructor(
@@ -43,28 +47,39 @@ export class DesktopWindowFaultLog {
 	}
 
 	record(site: DesktopWindowFaultSite, errorClass?: DesktopWindowFaultErrorClass): void {
+		if (!this.#takePlace('fault')) return;
+		if (errorClass === undefined) this.#recordEvent('warning', 'window-fault', { site });
+		else this.#recordEvent('warning', 'window-fault', { errorClass, site });
+	}
+
+	recordResizeLoop({ frames, milliseconds, part }: DesktopWindowResizeLoop): void {
+		if (!this.#takePlace('resizeLoop')) return;
+		this.#recordEvent('warning', 'window-resize-loop', { frames, milliseconds, part });
+	}
+
+	/** Writes what was dropped so far; the window this log belongs to is gone. */
+	dispose(): void {
+		this.#flush();
+	}
+
+	/** Whether the period still has a place for one more of this kind; what finds none is counted. */
+	#takePlace(kind: keyof typeof RECORDS_PER_PERIOD): boolean {
 		const now = this.#clock.now();
 		if (now - this.#periodStart >= PERIOD_MILLISECONDS) {
 			this.#flush();
 			this.#periodStart = now;
-			this.#recorded = 0;
+			this.#recorded = { fault: 0, resizeLoop: 0 };
 		}
-		if (this.#recorded < RECORDS_PER_PERIOD) {
-			this.#recorded += 1;
-			if (errorClass === undefined) this.#recordEvent('warning', 'window-fault', { site });
-			else this.#recordEvent('warning', 'window-fault', { errorClass, site });
-			return;
+		if (this.#recorded[kind] < RECORDS_PER_PERIOD[kind]) {
+			this.#recorded[kind] += 1;
+			return true;
 		}
 		this.#dropped += 1;
 		this.#flushTimer ??= this.#clock.setTimeout(
 			() => this.#flush(),
 			this.#periodStart + PERIOD_MILLISECONDS - now,
 		);
-	}
-
-	/** Writes what was dropped so far; the window this log belongs to is gone. */
-	dispose(): void {
-		this.#flush();
+		return false;
 	}
 
 	#flush(): void {

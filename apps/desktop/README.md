@@ -110,7 +110,11 @@ The page reports the site of every fault it contains, and of every error or reje
 it, by posting it to its own window; the preload forwards a parsed site to Main, which records it
 as `window-fault`. A window records at most 20 a minute, and once that minute ends one
 `window-faults-dropped` record counts the rest, so a page that keeps failing cannot fill the log.
-Nothing leaves the computer.
+The browser's "ResizeObserver loop" notice is no error of the page: the page counts the frames that
+give one, and tells 30 or more of them, one upon the other, as one run, at its end and once a minute
+while it lasts, with the part of the window that kept changing size. A size the person drags starts
+no run. Main records it as `window-resize-loop`, at most 5 a minute besides the 20. Nothing leaves
+the computer.
 
 Before connecting, Main runs `orchbee server start --format json`, because whether a restore lost
 anything is known only to the activating process and the connection's bytes are opaque. It announces
