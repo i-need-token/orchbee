@@ -91,6 +91,7 @@ pub(in crate::cli) fn observe(
 ) -> Result<Matched, Failure> {
     let prompt = initial.is_some();
     let mut effect = options.total.step(Instant::now(), options.acts_within)?;
+    let patient = options.total.step(Instant::now(), super::PATIENCE)?;
     let mut observations = 0_u64;
     let mut seen = None;
     let mut inbox = Inbox::default();
@@ -120,6 +121,25 @@ pub(in crate::cli) fn observe(
                 }
                 Err(failure) if outrun(&failure) && Instant::now() < effect => {
                     back_off(signals, options.total.backoff(Instant::now(), OUTRUN_PAUSE))?;
+                }
+                // The connection ended or the Agent's machine was lost since the Agent was found.
+                Err(failure) if unseen(client, &failure) && Instant::now() < patient => {
+                    back_off(
+                        signals,
+                        options.total.backoff(Instant::now(), rejoin::PAUSE),
+                    )?;
+                    effect = options.total.step(Instant::now(), options.acts_within)?;
+                    if client.generation().is_none()
+                        && let Ok(next) =
+                            crate::cli::query::reconnect_until(effect, signals.poll_fd())
+                    {
+                        *client = next;
+                    }
+                }
+                Err(failure)
+                    if unseen(client, &failure) && options.total.expired(Instant::now()) =>
+                {
+                    return Err(timeout(&options, "wait-deadline", observations, seen));
                 }
                 Err(failure) => {
                     return Err(read_failure(
@@ -367,6 +387,12 @@ fn ends_at_once(
 /// opened in another Workspace while the Agent projection was read.
 fn outrun(failure: &Failure) -> bool {
     crate::cli::stale_retry::stale(failure)
+}
+
+/// Whether `failure` kept the first look from showing anything: the connection ended, or nothing
+/// serves the Agent's terminal now.
+fn unseen(client: &LocalClient, failure: &Failure) -> bool {
+    failure.kind != FailureKind::NotFound && rejoin::interrupted(client, failure)
 }
 
 fn back_off(signals: &mut impl SignalWatch, pause: Duration) -> Result<(), Failure> {

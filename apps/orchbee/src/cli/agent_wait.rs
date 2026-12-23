@@ -32,7 +32,8 @@ use crate::cli::command_interrupt::{ArmedSignals, Finish};
 use crate::cli::results::{AgentWaitDoc, AgentWaitHistory, Projection, agent_source};
 use crate::cli::wait_deadline::WaitDeadline;
 use crate::cli::{
-    Failure, FailureKind, agent_answer, agent_request, agent_screen, session_machines,
+    Failure, FailureKind, agent_answer, agent_projection, agent_request, agent_screen,
+    session_machines,
 };
 use crate::cli_outcome::{AgentDisplay, WaitDisplay};
 use crate::invocation::{AgentWaitCondition, AgentWaitTimeout, OutputFormat};
@@ -275,6 +276,32 @@ enum WaitDeadlineReason {
     Read { budget_ms: u64 },
 }
 
+/// One look for the Agent `target` names, on a new connection where the last one ended, with the
+/// snapshot it was found in where the wait `keeps` that.
+fn look(
+    client: &mut LocalClient,
+    target: &crate::invocation::AgentTarget,
+    keeps: bool,
+    deadline: Instant,
+    wake: Option<BorrowedFd<'_>>,
+) -> Result<
+    (
+        Option<orchbee_workbench_protocol::Snapshot>,
+        query::agent_target::NamedTarget,
+    ),
+    Failure,
+> {
+    if client.generation().is_none() {
+        *client = query::reconnect_until(deadline, wake)?;
+    }
+    let snapshot = keeps
+        .then(|| query::read_agent_snapshot(client, deadline, wake))
+        .transpose()?;
+    let resolved =
+        query::agent_target::resolve_named(client, target, snapshot.as_ref(), deadline, wake)?;
+    Ok((snapshot, resolved))
+}
+
 /// The armed wait span body: admission under the borrowed wake descriptor,
 /// then per-poll `settle → Get → evaluate → backoff` — the session is
 /// dropped before the caller's finish arbitration. Each Get mints its own
@@ -309,60 +336,58 @@ fn agent_wait_span(
         Ok(deadline) => deadline,
         Err(failure) => return WaitAttempt::Done(Err(failure)),
     };
+    // A look for the Agent that shows nothing is made again for as long as the wait would go on
+    // later: a change elsewhere outran it, the Agent's machine did not answer, or the connection
+    // ended.
     let patient = match total.step(Instant::now(), PATIENCE) {
         Ok(deadline) => deadline,
         Err(failure) => return WaitAttempt::Done(Err(failure)),
     };
-    let mut snapshot = if selected.is_some() {
-        match query::read_agent_snapshot(&mut client, resolve_deadline, signals.poll_fd()) {
-            Ok(snapshot) => Some(snapshot),
-            Err(failure) => return WaitAttempt::Done(Err(failure)),
-        }
-    } else {
-        None
-    };
+    let mut snapshot = None;
     let session_id = if extended {
+        let mut silent = None;
         let resolved = loop {
-            match query::agent_target::resolve_named(
+            let looked = look(
                 &mut client,
                 target,
-                snapshot.as_ref(),
+                selected.is_some(),
                 resolve_deadline,
                 signals.poll_fd(),
-            ) {
-                // A change elsewhere in the workbench outran the resolution's reads, which
-                // resolved nothing; the target is resolved again from a fresh view.
-                Err(failure)
-                    if crate::cli::stale_retry::stale(&failure)
-                        && Instant::now() < resolve_deadline =>
-                {
-                    if wait_backoff(signals.poll_fd(), WAIT_POLL_INITIAL) {
-                        return WaitAttempt::Wake;
-                    }
+            );
+            let failure = match looked {
+                Ok((seen, resolved)) => {
+                    snapshot = seen;
+                    break Ok(resolved);
                 }
-                // The Agent's machine does not answer now. The wait goes on for as long as one
-                // whose machine stops answering later.
-                Err(failure) if failure.silent_machine().is_some() && Instant::now() < patient => {
-                    if wait_backoff(signals.poll_fd(), WAIT_POLL_MAXIMUM) {
-                        return WaitAttempt::Wake;
-                    }
-                    resolve_deadline = match total.step(Instant::now(), read_budget) {
-                        Ok(deadline) => deadline,
-                        Err(failure) => return WaitAttempt::Done(Err(failure)),
-                    };
-                }
-                resolved => break resolved,
+                Err(failure) => failure,
+            };
+            let outrun = crate::cli::stale_retry::stale(&failure);
+            if !outrun
+                && !agent_projection::broke_off(&failure)
+                && failure.kind != FailureKind::Timeout
+                && client.generation().is_some()
+            {
+                break Err(failure);
             }
-            if selected.is_some() {
-                snapshot = match query::read_agent_snapshot(
-                    &mut client,
-                    resolve_deadline,
-                    signals.poll_fd(),
-                ) {
-                    Ok(snapshot) => Some(snapshot),
-                    Err(failure) => return WaitAttempt::Done(Err(failure)),
-                };
+            silent = silent_machine(&failure).or(silent);
+            if total.expired(Instant::now()) {
+                break Err(unfound(until, timeout_ms, start, silent));
             }
+            if Instant::now() >= patient {
+                break Err(failure);
+            }
+            let pause = if outrun {
+                WAIT_POLL_INITIAL
+            } else {
+                WAIT_POLL_MAXIMUM
+            };
+            if wait_backoff(signals.poll_fd(), total.backoff(Instant::now(), pause)) {
+                return WaitAttempt::Wake;
+            }
+            resolve_deadline = match total.step(Instant::now(), read_budget) {
+                Ok(deadline) => deadline,
+                Err(failure) => return WaitAttempt::Done(Err(failure)),
+            };
         };
         match resolved {
             Ok(resolved) => match resolved.target {
@@ -395,6 +420,16 @@ fn agent_wait_span(
             Err(failure) => return WaitAttempt::Done(Err(failure)),
         }
     } else {
+        if selected.is_some() {
+            snapshot = match query::read_agent_snapshot(
+                &mut client,
+                resolve_deadline,
+                signals.poll_fd(),
+            ) {
+                Ok(snapshot) => Some(snapshot),
+                Err(failure) => return WaitAttempt::Done(Err(failure)),
+            };
+        }
         match query::agent_target::resolve_on_session(
             &mut client,
             target,
@@ -989,6 +1024,57 @@ fn wait_timeout(
     observations: u64,
     last: Option<&WaitObservation>,
 ) -> WaitAttempt {
+    let step_budget_ms = match deadline {
+        WaitDeadlineReason::Total => None,
+        WaitDeadlineReason::Read { budget_ms } => Some(budget_ms),
+    };
+    WaitAttempt::Done(Err(timed_out(
+        deadline,
+        timeout_ms,
+        start,
+        observations,
+        last,
+    )
+    .wait_display(WaitDisplay {
+        until: until.to_vec(),
+        step_budget_ms,
+        agents: Vec::new(),
+    })))
+}
+
+/// The machine `failure` names as not answering, and the presentation of its terminal.
+fn silent_machine(failure: &Failure) -> Option<(String, String)> {
+    let terminal = failure.silent_terminal()?;
+    Some((failure.silent_machine()?.to_owned(), terminal.to_owned()))
+}
+
+/// The failure of a wait whose own time ended before it found its Agent, which names the machine
+/// that was `silent` meanwhile.
+fn unfound(
+    until: &[AgentWaitCondition],
+    timeout_ms: Option<u32>,
+    start: Instant,
+    silent: Option<(String, String)>,
+) -> Failure {
+    let failure = timed_out(WaitDeadlineReason::Total, timeout_ms, start, 0, None);
+    match silent {
+        Some((machine, terminal)) => failure.machine_silent(machine, &terminal),
+        None => failure.wait_display(WaitDisplay {
+            until: until.to_vec(),
+            step_budget_ms: None,
+            agents: Vec::new(),
+        }),
+    }
+}
+
+/// The failure of a wait that `deadline` ended, without what only a text adds.
+fn timed_out(
+    deadline: WaitDeadlineReason,
+    timeout_ms: Option<u32>,
+    start: Instant,
+    observations: u64,
+    last: Option<&WaitObservation>,
+) -> Failure {
     let mut details = agent_read_details(AgentReadOperation::Wait);
     details.insert("timeoutMs".to_owned(), json!(timeout_ms));
     details.insert(
@@ -1012,17 +1098,7 @@ fn wait_timeout(
         );
         details.insert("lastRevision".to_owned(), json!(observed.revision.value()));
     }
-    let step_budget_ms = match deadline {
-        WaitDeadlineReason::Total => None,
-        WaitDeadlineReason::Read { budget_ms } => Some(budget_ms),
-    };
-    WaitAttempt::Done(Err(Failure::new(FailureKind::Timeout)
-        .details(details)
-        .wait_display(WaitDisplay {
-            until: until.to_vec(),
-            step_budget_ms,
-            agents: Vec::new(),
-        })))
+    Failure::new(FailureKind::Timeout).details(details)
 }
 
 mod condition;

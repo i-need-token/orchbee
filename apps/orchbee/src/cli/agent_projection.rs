@@ -173,6 +173,14 @@ pub(super) fn classify(error: Error) -> Failure {
         failure
     }
 }
+/// Whether `failure` broke off a look at a Session that had answered, which so showed nothing: the
+/// connection ended under it, or a part of the Session or a machine did not answer. The next look
+/// may show it.
+pub(super) fn broke_off(failure: &Failure) -> bool {
+    failure.kind == FailureKind::TransportLoss
+        || (failure.kind == FailureKind::ServiceUnavailable
+            && failure.failure_schema == Some(FAILURE_SCHEMA))
+}
 pub(super) fn read(
     client: &mut LocalClient,
     snapshot: &Snapshot,

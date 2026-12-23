@@ -20,7 +20,7 @@ use crate::cli::{Failure, FailureKind};
 use crate::invocation::{AgentTarget, Target};
 use crate::local_client::LocalClient;
 
-const PAUSE: Duration = Duration::from_millis(250);
+pub(super) const PAUSE: Duration = Duration::from_millis(250);
 /// How long a new Server must have recognized the Agent before the state it shows counts. Its first
 /// state comes from one look at the screen, without the confirmations every later change needs.
 const SETTLE: Duration = Duration::from_secs(2);

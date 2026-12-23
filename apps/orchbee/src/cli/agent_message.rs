@@ -100,8 +100,7 @@ pub(super) fn ends(
             Err(failure)
                 if now < ready
                     && (stale(&failure)
-                        || failure.silent_machine().is_some()
-                        || failure.kind == FailureKind::TransportLoss
+                        || agent_projection::broke_off(&failure)
                         || may_appear(target, &failure)) => {}
             Err(failure) => return Err(failure),
         }

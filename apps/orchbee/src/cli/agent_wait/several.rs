@@ -9,12 +9,12 @@ use crate::{
         Failure, FailureKind, Output, agent_answer,
         agent_inbox::Inbox,
         agent_peer::{Agents, Caller, Peer},
-        agent_request, agent_screen,
+        agent_projection, agent_request, agent_screen,
         command_interrupt::{ArmedSignals, Finish},
         execution, failure_output, output,
         query::{self, agent_read_details, terminal_agent},
         results::terminal_agent::answer_document,
-        stale_retry::{stale, until_still},
+        stale_retry::stale,
         wait_deadline::WaitDeadline,
     },
     cli_outcome::{LastAnswer, WaitDisplay, WaitedAgent, WaitedState},
@@ -161,24 +161,37 @@ impl Wait<'_> {
         }
     }
 
-    /// Find every Agent `targets` names, each once.
+    /// Find every Agent `targets` names, each once. Where the look for them breaks off it begins
+    /// again, for as long as the wait would later go on without an answer.
     fn find(
         &self,
         targets: &[AgentTarget],
         own: &super::Own,
         signals: &ArmedSignals,
     ) -> Result<(LocalClient, Waited), Failure> {
-        let deadline = self.total.step(Instant::now(), query::ADMITS)?;
-        let found = until_still(deadline, || self.find_once(targets, own, deadline, signals));
+        let patient = self.total.step(Instant::now(), PATIENCE)?;
+        let found = loop {
+            let deadline = self.total.step(Instant::now(), query::ADMITS)?;
+            match self.find_once(targets, own, deadline, signals) {
+                Err(failure) if Instant::now() >= patient => break Err(failure),
+                Err(failure) if stale(&failure) => {}
+                Err(failure) if agent_projection::broke_off(&failure) => {
+                    pause(signals, self.total.backoff(Instant::now(), PAUSE))?;
+                }
+                found => break found,
+            }
+        };
         match found {
+            Err(failure)
+                if self.total.expired(Instant::now())
+                    && (failure.kind == FailureKind::Timeout
+                        || stale(&failure)
+                        || agent_projection::broke_off(&failure)) =>
+            {
+                Err(self.timeout("wait-deadline", None))
+            }
             Err(failure) if failure.kind == FailureKind::Timeout => {
-                let expired = self.total.expired(Instant::now());
-                let reason = if expired {
-                    "wait-deadline"
-                } else {
-                    "read-deadline"
-                };
-                Err(self.timeout(reason, None))
+                Err(self.timeout("read-deadline", None))
             }
             found => found,
         }

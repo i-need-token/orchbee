@@ -2336,10 +2336,9 @@ pub(in crate::cli) fn classify_snapshot(
 fn classify_read(error: SnapshotReadError) -> Failure {
     use orchbee_workbench_protocol::WorkbenchWireError;
     match error {
-        SnapshotReadError::ConnectionUnavailable | SnapshotReadError::RequestEncoding(_) => {
-            Failure::new(FailureKind::InternalFailure)
-        }
-        SnapshotReadError::RequestNotSubmitted(_) => {
+        SnapshotReadError::RequestEncoding(_) => Failure::new(FailureKind::InternalFailure),
+        // An exchange before this one may have found the connection ended, and said nothing.
+        SnapshotReadError::ConnectionUnavailable | SnapshotReadError::RequestNotSubmitted(_) => {
             Failure::new(FailureKind::TransportLoss).details(stage_details("snapshot"))
         }
         SnapshotReadError::Failed { reason, .. } => match reason {
