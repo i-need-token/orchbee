@@ -1,4 +1,9 @@
-import type { AgentConversation, AgentPage, AgentPageChoice } from '../agent-conversation-model';
+import {
+	asMessage,
+	type AgentConversation,
+	type AgentPage,
+	type AgentPageChoice,
+} from '../agent-conversation-model';
 import {
 	keptAfter,
 	listsMessages,
@@ -104,7 +109,8 @@ export class LiveGoingBack {
 			const words = now === null ? undefined : wordsOf(point, now);
 			if (words === undefined) return;
 			const cleared = await this.#driver.act({ kind: 'clear-input' });
-			if (cleared.kind === 'confirmed' && words !== null) this.#driver.handBack([words], true);
+			if (cleared.kind !== 'confirmed' || words === null) return;
+			this.#driver.handBack([asMessage(words)], true);
 		});
 	}
 

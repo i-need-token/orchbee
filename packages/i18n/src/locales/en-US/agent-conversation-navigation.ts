@@ -45,6 +45,8 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.pullRequest': 'PR #{number}',
 	'agentConversationNavigation.pullRequest.unnumbered': 'Pull request',
 	'agentConversationNavigation.step.running': 'Running',
+	'agentConversationNavigation.switch.afterCommand':
+		'Changing conversation has to wait until the running command ends',
 	'agentConversationNavigation.switch.afterQueue':
 		'Changing conversation has to wait until the queued messages are sent',
 	'agentConversationNavigation.switch.afterSubagents':

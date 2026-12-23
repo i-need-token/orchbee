@@ -150,11 +150,15 @@ export const ConversationDock = memo(function ConversationDock({
 	]);
 	const { activity, start } = snapshot;
 	// While the Agent starts with the first message it is busy as in a turn, and a next message waits
-	// for the end of the first turn: it has no turn to take a message into or to stop yet.
+	// for the end of the first turn: it has no turn to take a message into or to stop yet. Nor has it
+	// one while it waits for a command the person runs in their own shell.
 	const starting = startingState(start);
+	const agentState = starting ?? activity?.state ?? null;
+	const awaitsCommand = agentState === 'awaiting-command';
+	const inTurn = starting === null && !awaitsCommand;
 	const capabilities = useMemo(
 		() =>
-			starting === null
+			inTurn
 				? snapshot.capabilities
 				: {
 						...snapshot.capabilities,
@@ -162,9 +166,8 @@ export const ConversationDock = memo(function ConversationDock({
 							(mode) => mode === 'after-turn',
 						),
 					},
-		[snapshot.capabilities, starting],
+		[inTurn, snapshot.capabilities],
 	);
-	const agentState = starting ?? activity?.state ?? null;
 	const { agentPage = null, agentScreenUnread = null, reviews = 0 } = snapshot;
 	const { actOnPage, send, stop = null } = actions;
 	const working = agentState === 'working' || agentState === 'waiting';
@@ -175,9 +178,9 @@ export const ConversationDock = memo(function ConversationDock({
 		if (draftUnread) standing.add('agent-draft');
 		if (agentState === 'ended') standing.add('agent-gone');
 		if (agentScreenUnread !== null) standing.add('agent-screen');
-		if (working) standing.add('turn');
+		if (working || awaitsCommand) standing.add('turn');
 		return standing;
-	}, [agentScreenUnread, agentState, draftUnread, working]);
+	}, [agentScreenUnread, agentState, awaitsCommand, draftUnread, working]);
 	const lossAt = useMemoizedFn((shown: AgentPage, row: AgentPageChoice) =>
 		rewindLoss(snapshot.conversation, shown, row),
 	);

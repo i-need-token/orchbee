@@ -41,6 +41,8 @@ function heldBy({ activity, background, queue }: ConversationSnapshot): MessageD
 		case 'waiting':
 		case 'working':
 			return messages.switchAfterTurn;
+		case 'awaiting-command':
+			return messages.switchAfterCommand;
 		case 'disconnected':
 		case 'idle':
 		case 'unknown':

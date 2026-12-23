@@ -22,4 +22,21 @@ describe('a message that comes back into the input box', () => {
 		// With nothing that came back, the box stays as it was.
 		expect(putBack('', 'And the tax line.', 4)).toEqual({ caret: 4, text: 'And the tax line.' });
 	});
+
+	it('never becomes part of a command, nor a command of it, but two commands become one', () => {
+		// A command goes after the message they typed, or typed before it came back.
+		const joined = `${BACK}\n\n!npm test`;
+		expect(putBack('!npm test', BACK, 5)).toEqual({ caret: 5, text: joined });
+		expect(putBack(BACK, '!npm test', 4)).toEqual({
+			caret: `${BACK}\n\n!npm`.length,
+			text: joined,
+		});
+		// They were typing before "test".
+		expect(putBack('!npm ci\n', '! npm test', '! npm '.length)).toEqual({
+			caret: '!npm ci\nnpm '.length,
+			text: '!npm ci\nnpm test',
+		});
+		// The sign alone has the message run as nothing.
+		expect(putBack(BACK, '!', 1).text).toBe(`${BACK}\n\n!`);
+	});
 });

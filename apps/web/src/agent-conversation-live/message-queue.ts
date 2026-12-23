@@ -1,16 +1,20 @@
+import { asMessage, shellCommandIn } from '../agent-conversation-model';
 import type { LiveInterfaceQueued } from './live-interface-contract';
 import { withoutSpace } from './withoutSpace';
 
 /** A message sent from the conversation, as one in the Agent's queue is told by it. */
 interface QueueSender {
 	readonly text: string;
+	/** Its words without white space, a command's without the `!` before it, as the queue shows both. */
+	readonly key: string;
+	readonly kind: 'command' | 'message' | 'shell';
 }
 
-/** A message that waits in the Agent's queue. */
+/** A message that waits in the Agent's queue, or a command for the person's own shell. */
 export interface Waiting<Sent extends QueueSender> {
 	/** The message sent from the conversation that it is; null for one that came another way. */
 	readonly sent: Sent | null;
-	/** Its words, as far as they are known. */
+	/** Its words, as far as they are known, a command's after a `!`. */
 	readonly text: string;
 	/** Whether those are all of them, which the Agent draws only of a message of one short line. */
 	readonly whole: boolean;
@@ -18,37 +22,65 @@ export interface Waiting<Sent extends QueueSender> {
 	readonly sending: boolean;
 }
 
-/** Whether the row of the Agent's queue stands for a message of these words. */
-function standsFor({ cut, text }: LiveInterfaceQueued, words: string): boolean {
+/** Whether the row of the Agent's queue stands for a message of the words `key`. */
+function standsFor({ cut, text }: LiveInterfaceQueued, key: string): boolean {
 	const row = withoutSpace(text);
-	const whole = withoutSpace(words);
-	return cut ? whole.startsWith(row) : whole === row;
+	return cut ? key.startsWith(row) : key === row;
 }
 
-/** The rows of the Agent's queue with the messages of `sent` they stand for, in the queue's order. */
+/** Which of `sent` each of `rows` stands for, taken one after another. */
+function told<Sent extends QueueSender>(
+	rows: readonly LiveInterfaceQueued[],
+	sent: readonly Sent[],
+): ReadonlyMap<LiveInterfaceQueued, Sent> {
+	const left = [...sent];
+	const own = new Map<LiveInterfaceQueued, Sent>();
+	for (const row of rows) {
+		const at = left.findIndex(({ key }) => standsFor(row, key));
+		const [one] = at === -1 ? [] : left.splice(at, 1);
+		if (one !== undefined) own.set(row, one);
+	}
+	return own;
+}
+
+/**
+ * The rows of the Agent's queue with the messages of `sent` they stand for, in the queue's order. The
+ * Agent puts commands for the person's own shell before the messages and draws both alike, so every
+ * row before one of them is a command too. The last command sent is the last that waits, since those
+ * before it may have left the queue.
+ */
 export function waitingIn<Sent extends QueueSender>(
 	rows: readonly LiveInterfaceQueued[],
 	sent: readonly Sent[],
 ): readonly Waiting<Sent>[] {
-	const left = [...sent];
-	return rows.map((row) => {
-		const at = left.findIndex(({ text }) => standsFor(row, text));
-		const [own] = at === -1 ? [] : left.splice(at, 1);
+	const commands = told([...rows].reverse(), sent.filter(({ kind }) => kind === 'shell').reverse());
+	const messages = told(
+		rows.filter((row) => !commands.has(row)),
+		sent.filter(({ kind }) => kind !== 'shell'),
+	);
+	const lastCommand = Math.max(...rows.map((row, index) => (commands.has(row) ? index : -1)));
+	return rows.map((row, index) => {
+		const own = commands.get(row) ?? messages.get(row) ?? null;
 		return {
 			sending: row.sending,
-			sent: own ?? null,
-			text: own?.text ?? row.text,
-			whole: own !== undefined || !row.cut,
+			sent: own,
+			text: own?.text ?? (index < lastCommand ? `!${row.text}` : asMessage(row.text)),
+			whole: own !== null || !row.cut,
 		};
 	});
 }
 
 /**
- * The texts in which the messages of a queue may come back, the Agent joining them line by line: all
- * of them, or, where it took the first ones meanwhile, those after them.
+ * The texts in which the messages of a queue may come back, the Agent joining them line by line, and
+ * into one command where one is among them: all of them, or, where it took the first ones meanwhile,
+ * those after them.
  */
 export function joinedQueues(texts: readonly string[]): readonly string[] {
-	return texts.map((_, from) => texts.slice(from).join('\n'));
+	return texts.map((_, from) => {
+		const left = texts.slice(from);
+		const lines = left.map((text) => shellCommandIn(text) ?? text).join('\n');
+		return left.some((text) => shellCommandIn(text) !== null) ? `!${lines}` : lines;
+	});
 }
 
 /**

@@ -1,3 +1,5 @@
+import { joinedTexts, takesShellCommand } from '../../../../../../../../agent-conversation-model';
+
 /**
  * How a message names a file by its path for an Agent that reads any file so named: `@` and the
  * path, in double quotes where the path holds a space and no quote, as Antigravity CLI reads both.
@@ -34,17 +36,21 @@ export interface BoxText {
 /**
  * The input box once `back`, a message that comes back into it, goes in before what the person typed
  * there, a blank line between, with the caret where they left it in their own text at `caret`, or
- * after the message where they typed nothing. Every message that comes back goes in so, and nothing
- * the person typed meanwhile is lost or moved from under the caret.
+ * after the message where they typed nothing. Every message that comes back goes in so, but for a
+ * command for their own shell, which goes after a message, and nothing the person typed meanwhile is
+ * lost or moved from under the caret.
  */
 export function putBack(back: string, typed: string, caret: number): BoxText {
 	const at = Math.min(Math.max(caret, 0), typed.length);
 	if (back.trim() === '') return { caret: at, text: typed };
-	const text = joinBefore(back, typed);
+	const text = joinedTexts(back, typed);
 	if (typed.trim() === '') return { caret: text.length, text };
-	// Their text ends the box's, without the blank space it started with.
-	const lead = typed.length - typed.trimStart().length;
-	return { caret: text.length - (typed.length - Math.max(at, lead)), text };
+	const commands = [back, typed].filter(takesShellCommand).length;
+	// A command goes after the message they typed, which starts the box's text then.
+	if (commands === 1 && takesShellCommand(back)) return { caret: at, text };
+	// Their text ends it, without what a command's next lines and any text's start go without.
+	const words = (commands === 2 ? typed.slice(1) : typed).trimStart();
+	return { caret: text.length - Math.min(typed.length - at, words.length), text };
 }
 
 /** What the person typed after `@` or at the start of the message after `/`, up to the caret. */

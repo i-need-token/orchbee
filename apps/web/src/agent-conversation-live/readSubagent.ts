@@ -6,6 +6,7 @@ import type {
 } from './agent-conversation-live-contract';
 import { readRecord } from './readRecord';
 import { RecordConversation } from './RecordConversation';
+import { NOTHING_REMEMBERED } from './nothing-remembered';
 
 interface SubagentReading {
 	readonly link: ConversationLink;
@@ -33,20 +34,13 @@ export function readSubagent(
 ): () => void {
 	const { source, workspace } = main.current().conversation;
 	const conversation = new RecordConversation({
+		...NOTHING_REMEMBERED,
 		act: null,
 		activity: 'unknown',
 		context: { id: link.id, workspace },
 		source,
 		subagents: opened ? subagents : null,
-		endings: [],
-		handBack: () => undefined,
-		inAgentBox: null,
-		noteEnding: () => undefined,
-		noteRewind: () => undefined,
-		noteTurnEnd: () => undefined,
-		rewinds: [],
 		takes: { commands: false, trust: false },
-		turnEnds: new Map(),
 	});
 	const stopReading = conversation.subscribe(() => {
 		const reading = conversation.getSnapshot();

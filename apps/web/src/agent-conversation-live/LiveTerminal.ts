@@ -1,15 +1,19 @@
-import type {
-	AgentConversation,
-	ConversationUserMessage,
-	QueuedMessage,
+import {
+	asMessage,
+	joinedTexts,
+	shellCommandIn,
+	type AgentConversation,
+	type ConversationUserMessage,
+	type QueuedMessage,
 } from '../agent-conversation-model';
 import { agentAway, COMPACT_COMMAND, keptWords } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage } from '../agent-conversation-view';
 import type {
 	LiveActResult,
-	LiveAnsweredCommand,
 	LiveCompactResult,
 	LiveConversationActivity,
+	LiveFirstCommand,
+	LiveKeptCommand,
 	LiveSendResult,
 	LiveTerminalActions,
 } from './agent-conversation-live-contract';
@@ -17,6 +21,7 @@ import type {
 	LiveInterfaceOutcome,
 	LiveInterfaceQueued,
 	LiveInterfaceReading,
+	LiveInterfaceShell,
 } from './live-interface-contract';
 import type { LiveDriver } from './LiveDriver';
 import { LiveWaits } from './LiveWaits';
@@ -26,14 +31,18 @@ import {
 	insertedAfter,
 	PLACES,
 	queueIds,
+	RAN_UNSEEN,
 	shownMessage,
 	shownTurn,
 	viaOf,
+	wordsOf,
 	type Outgoing,
+	type OutgoingKind,
 	type Place,
 	type TypedCommand,
 } from './outgoing-messages';
 import { lastUserMessage, userMessagesAfter } from './recorded-messages';
+import { followedShells, type ShellRow } from './followedShells';
 import { withoutSpace } from './withoutSpace';
 
 /**
@@ -63,6 +72,17 @@ export interface SentCommand {
 	opened(): void;
 }
 
+/** What a conversation's commands take beside its terminal. */
+interface CommandWays {
+	/** Whether a message that is a command, of the Agent's or for the person's own shell, goes as one. */
+	readonly runs: boolean;
+	/** What learns which page each of the Agent's commands opens. */
+	readonly pages: CommandWatch;
+	/** Those run before the conversation last closed, and what takes them as it closes. */
+	readonly kept: readonly LiveKeptCommand[];
+	readonly keeps: (commands: readonly LiveKeptCommand[]) => void;
+}
+
 /** What learns which of the Agent's pages a command opens, as the commands go in. */
 export interface CommandWatch {
 	/** `command` goes in now. */
@@ -74,8 +94,14 @@ export interface CommandWatch {
 /** What the person asks of one message among those that wait. */
 type QueueWork = 'edit' | 'remove' | 'send-now';
 
-function busy(activity: LiveConversationActivity): boolean {
+/** Whether a turn is under way, of which a command the person runs in their own shell is none. */
+function inTurn(activity: LiveConversationActivity): boolean {
 	return activity === 'working' || activity === 'waiting';
+}
+
+/** Whether what the person sends waits. */
+function busy(activity: LiveConversationActivity): boolean {
+	return inTurn(activity) || activity === 'awaiting-command';
 }
 
 /**
@@ -87,8 +113,9 @@ function busy(activity: LiveConversationActivity): boolean {
  * takes back or sends on only all of it at once, so for one of several the others go in again after.
  *
  * A command goes like a message. One the Agent answers with a line of its own keeps the line here,
- * where it was sent, as long as the conversation shows; one that opens a page of the Agent's has the
- * page stand for it.
+ * where it was sent; one that opens a page of the Agent's has the page stand for it. One for the
+ * person's own shell shows as the Agent's screen has it, also where it was typed there and still runs.
+ * The Agent's record holds nothing of either, so the window keeps them while the conversation is closed.
  */
 export class LiveTerminal implements Pick<
 	LiveTerminalActions,
@@ -104,9 +131,10 @@ export class LiveTerminal implements Pick<
 	readonly #driver: LiveDriver;
 	/** When the Agent last became idle; null while it is not. */
 	#idleSince: number | null;
+	readonly #keeps: CommandWays['keeps'];
 	/** The last of the record's messages from the person, which later ones come after. */
 	#lastRecorded: string | null;
-	#messages: readonly Outgoing[] = [];
+	#messages: readonly Outgoing[];
 	/** What learns which page each command opens. */
 	readonly #pages: CommandWatch;
 	/** The Agent's queue as its screen showed it last. */
@@ -126,6 +154,8 @@ export class LiveTerminal implements Pick<
 	readonly #stops = new Set<() => void>();
 	#sweep: ReturnType<typeof setTimeout> | null = null;
 	readonly #timers = new Set<ReturnType<typeof setTimeout>>();
+	/** The commands for the person's own shell on the Agent's screen as read last; null before. */
+	#shells: readonly ShellRow[] | null = null;
 	/** Whether the record's start is still being read, before which earlier messages may appear. */
 	#truncated: boolean;
 	/** The record's new messages from the person that matched none sent, with their count. */
@@ -136,16 +166,17 @@ export class LiveTerminal implements Pick<
 		conversation: AgentConversation,
 		activity: LiveConversationActivity,
 		changed: () => void,
-		commands: boolean,
-		pages: CommandWatch,
+		{ keeps, kept, pages, runs }: CommandWays,
 	) {
 		this.#activity = activity;
 		this.#changed = changed;
-		this.#commands = commands;
+		this.#commands = runs;
 		this.#conversation = conversation;
 		this.#driver = driver;
 		this.#idleSince = activity === 'idle' ? Date.now() : null;
+		this.#keeps = keeps;
 		this.#lastRecorded = lastUserMessage(conversation);
+		this.#messages = kept.map((command) => ({ ...command }));
 		this.#pages = pages;
 		this.#truncated = conversation.truncatedStart;
 		driver.knows(() => this.#known());
@@ -161,7 +192,9 @@ export class LiveTerminal implements Pick<
 		const command = this.#commands ? commandIn(text) : null;
 		if (command !== null) return this.#run(localId, text, command);
 		const waits = this.#waiting().length > 0;
+		// A command for the person's own shell never goes into a turn.
 		const sent = this.#show(localId, text, mode === null ? 'turn' : PLACES[mode]);
+		if (sent.kind === 'shell' && sent.place === 'item') sent.place = 'queue';
 		if (sent.place === 'item' && waits) return this.#sendPast(sent);
 		const typed = await this.#type(sent);
 		if (typed.kind === 'refused') {
@@ -174,15 +207,27 @@ export class LiveTerminal implements Pick<
 		return sent.place === 'item' ? this.#intoTurn(sent) : DONE;
 	}
 
-	/** Shows a command sent before the conversation did, with the line the Agent answered it with. */
-	showAnswered({ answer, sentAt, text }: LiveAnsweredCommand): void {
+	/**
+	 * Shows the command that started the Agent, sent before the conversation showed: one of the Agent's
+	 * with the line it answered it with, and one for the person's own shell as the Agent's screen has it.
+	 */
+	showFirstCommand({ answer, sentAt, text }: LiveFirstCommand): void {
 		const command = commandIn(text);
-		if (command === null) return;
-		const sent = this.#show(globalThis.crypto.randomUUID(), text, 'turn', command, sentAt);
+		if (command === null && (answer !== null || shellCommandIn(text) === null)) return;
+		const sent = this.#follows(globalThis.crypto.randomUUID(), text, 'turn', sentAt, command);
 		sent.answer = answer;
 		sent.shows = true;
 		this.#anchorAnswers();
 		this.#delivered(sent);
+		if (sent.kind !== 'shell' || this.#shells === null) return;
+		// The screen read so far may have it, which then showed as one that came another way.
+		const shells = this.#shells.map(({ shell }) => shell);
+		this.#messages = this.#messages.filter(
+			(one) => one.sentAt !== null || one.key !== sent.key || one.kind !== 'shell',
+		);
+		this.#shells = null;
+		this.#follow(shells);
+		this.#changed();
 	}
 
 	async stop(): Promise<LiveActResult> {
@@ -232,7 +277,10 @@ export class LiveTerminal implements Pick<
 
 	/** Takes what the Session reads of the Agent's screen now, whose queue shows with its input box. */
 	read(reading: LiveInterfaceReading): void {
-		if (reading.kind === 'none') this.#queue = [];
+		if (reading.kind === 'none') {
+			this.#queue = [];
+			this.#shells = null;
+		}
 		if (reading.kind !== 'read' || reading.surface.kind !== 'main') return;
 		this.#queue = reading.surface.queued;
 		const waiting = new Set(this.#waiting().map(({ sent }) => sent));
@@ -241,9 +289,10 @@ export class LiveTerminal implements Pick<
 				sent.queue = 'waits';
 				// What went as a prompt of its own waits all the same where a turn was under way by then,
 				// and so does a command that starts a turn.
-				if (sent.place === 'turn' || sent.command) sent.place = 'queue';
+				if (sent.place === 'turn' || sent.kind === 'command') sent.place = 'queue';
 			} else if (sent.queue === 'waits') sent.queue = { leftAt: Date.now() };
 		}
+		this.#follow(reading.surface.shells);
 		this.#schedule();
 	}
 
@@ -255,9 +304,14 @@ export class LiveTerminal implements Pick<
 	settle(held: string | null): void {
 		if (held === null) return;
 		const key = withoutSpace(held);
+		const command = shellCommandIn(held) !== null;
 		const lying = this.#messages.filter(
-			({ deliveredAt, key: words, queue }) =>
-				queue !== 'waits' && (deliveredAt === null || queue !== null) && key.includes(words),
+			({ deliveredAt, key: words, kind, queue, run }) =>
+				queue !== 'waits' &&
+				(deliveredAt === null || queue !== null) &&
+				run === null &&
+				(kind !== 'shell' || command) &&
+				key.includes(words),
 		);
 		if (lying.length === 0) return;
 		this.#messages = this.#messages.filter((sent) => !lying.includes(sent));
@@ -330,7 +384,7 @@ export class LiveTerminal implements Pick<
 				last.set(anchor.entry, turn.id);
 				continue;
 			}
-			const message = shownMessage(sent);
+			const message = shownMessage(sent, runs);
 			const into = anchor === null ? entries.at(-1) : entries.find(({ id }) => id === anchor.turn);
 			if (into?.kind !== 'turn' || (anchor === null && sent.place === 'turn')) {
 				if (anchor === null) entries = [...entries, shownTurn(sent, runs)];
@@ -351,6 +405,8 @@ export class LiveTerminal implements Pick<
 		const waiting = this.#waiting();
 		const known = waiting.every(({ whole }) => whole);
 		const ids = queueIds(waiting);
+		// Nothing goes past a command the Agent waits for, and no command for the shell into a turn.
+		const turn = this.#activity !== 'awaiting-command';
 		const rows = waiting.flatMap(({ sending, sent, text, whole }, index): QueuedMessage[] => {
 			// One on its way into the turn only passes the queue, and shows in the turn.
 			if (sent?.place === 'item') return [];
@@ -362,7 +418,7 @@ export class LiveTerminal implements Pick<
 					attachments: [],
 					canEdit: ready,
 					canRemove: alone,
-					canSendNow: alone,
+					canSendNow: alone && turn && shellCommandIn(text) === null,
 					delivery: 'after-turn',
 					id: ids[index] ?? '',
 					sending: null,
@@ -383,7 +439,7 @@ export class LiveTerminal implements Pick<
 					canSendNow: false,
 					delivery: 'after-turn',
 					id: sent.localId,
-					sending: sent.sending ? { localId: sent.localId, sentAt: sent.sentAt } : null,
+					sending: shownMessage(sent, true).sending,
 					text: sent.text,
 				}),
 			),
@@ -392,6 +448,13 @@ export class LiveTerminal implements Pick<
 
 	dispose(): void {
 		this.#disposed = true;
+		this.#keeps(
+			this.#messages.flatMap((sent) => {
+				const taken = sent.deliveredAt !== null || sent.queue !== null;
+				if (!taken || (sent.answer === null && sent.kind !== 'shell')) return [];
+				return [{ ...sent, deliveredAt: sent.deliveredAt ?? Date.now(), sending: false }];
+			}),
+		);
 		if (this.#sweep !== null) clearTimeout(this.#sweep);
 		this.#sweep = null;
 		for (const timer of this.#timers) clearTimeout(timer);
@@ -402,9 +465,13 @@ export class LiveTerminal implements Pick<
 
 	/** The Agent's queue with the messages sent from here that stand in it. */
 	#waiting(): readonly Waiting<Outgoing>[] {
-		return waitingIn(
-			this.#queue,
-			this.#messages.filter((sent) => sent.answer === null && !sent.recorded),
+		return waitingIn(this.#queue, this.#left());
+	}
+
+	/** What was sent here of which nothing else tells yet what became of it. */
+	#left(): readonly Outgoing[] {
+		return this.#messages.filter(
+			({ answer, recorded, run }) => answer === null && run === null && !recorded,
 		);
 	}
 
@@ -414,8 +481,34 @@ export class LiveTerminal implements Pick<
 		const queue = waiting.every(({ whole }) => whole)
 			? joinedQueues(waiting.map(({ text }) => text))
 			: [];
-		const own = this.#messages.filter(({ answer, recorded }) => answer === null && !recorded);
-		return [...new Set([...queue, ...own.map(({ text }) => text)])];
+		return [...new Set([...queue, ...this.#left().map(({ text }) => text)])];
+	}
+
+	/**
+	 * Takes the commands for the person's own shell that the Agent's screen shows now, each for the one
+	 * sent from here that it is. One that came another way shows here too as long as it runs, since the
+	 * person may wait for it. One no longer in sight ends without a word.
+	 */
+	#follow(shown: readonly LiveInterfaceShell[]): void {
+		const own = this.#messages.filter(({ kind }) => kind === 'shell');
+		this.#shells = followedShells(this.#shells, shown, own);
+		const seen = new Set<Outgoing>();
+		for (const row of this.#shells) {
+			const { among, shell } = row;
+			if (row.sent === null && shell.state !== 'ended' && among.length === 0) {
+				row.sent = this.#follows(globalThis.crypto.randomUUID(), `!${shell.command}`, 'turn', null);
+			}
+			if (row.sent === null) continue;
+			seen.add(row.sent);
+			row.sent.run = shell;
+			row.sent.place = 'turn';
+			row.sent.sending = false;
+			row.sent.deliveredAt ??= Date.now();
+		}
+		for (const sent of own) {
+			if (sent.run !== null && sent.run.state !== 'ended' && !seen.has(sent)) sent.run = RAN_UNSEEN;
+		}
+		this.#anchorAnswers();
 	}
 
 	/**
@@ -432,12 +525,14 @@ export class LiveTerminal implements Pick<
 
 	/**
 	 * Gives back to the person what an Agent that runs no more left of what was sent here: the messages
-	 * its record holds no copy of. Of one of its commands there is nothing left to do.
+	 * its record holds no copy of. Of one of its commands there is nothing left to do, and one for the
+	 * person's own shell that it took may have run.
 	 */
 	#comeBack(): void {
 		if (!agentAway(this.#activity) || this.#reworking !== null) return;
-		const left = this.#messages.filter(
-			({ answer, recorded, typing }) => answer === null && !recorded && !typing,
+		const left = this.#left().filter(
+			({ deliveredAt, kind, queue, typing }) =>
+				!typing && (kind !== 'shell' || deliveredAt === null || queue === 'waits'),
 		);
 		if (left.length === 0) return;
 		this.#messages = this.#messages.filter((sent) => !left.includes(sent));
@@ -589,14 +684,15 @@ export class LiveTerminal implements Pick<
 		sent.queue = null;
 	}
 
-	/** Follows a message that came another way as one sent from here, as it goes in again. */
+	/** Shows a message that came another way as one sent from here now. */
 	#adopt(text: string, place: Place): Outgoing {
 		return this.#show(globalThis.crypto.randomUUID(), text, place);
 	}
 
 	/**
 	 * Gives the texts that came out of the Agent's input box and queue back to the person, those of
-	 * the messages that waited a paragraph each, which then wait no more.
+	 * the messages that waited a paragraph each, which then wait no more. A text that starts as a
+	 * command does may hold messages that waited beside one, which then must not run with it.
 	 */
 	#returned(waiting: readonly Waiting<Outgoing>[], displaced: readonly string[]): void {
 		if (displaced.length === 0) return;
@@ -612,8 +708,12 @@ export class LiveTerminal implements Pick<
 		const gone = new Set(back.map(({ sent }) => sent));
 		this.#messages = this.#messages.filter((sent) => !gone.has(sent));
 		this.#changed();
-		const texts = back.map(({ text }) => text).join('\n\n');
-		this.#driver.handBack(from === null ? others : [...others, texts]);
+		if (from === null) {
+			this.#driver.handBack(waiting.length > 1 ? others.map(asMessage) : others);
+			return;
+		}
+		const texts = back.reduce((joined, { text }) => joinedTexts(joined, text), '');
+		this.#driver.handBack([...others, texts]);
 	}
 
 	/**
@@ -621,7 +721,7 @@ export class LiveTerminal implements Pick<
 	 * message; any other shows like one, with the line the Agent answers it with, where it does.
 	 */
 	async #run(localId: string, text: string, command: TypedCommand): Promise<LiveSendResult> {
-		const sent = this.#show(localId, text, busy(this.#activity) ? 'item' : 'turn', command);
+		const sent = this.#show(localId, text, inTurn(this.#activity) ? 'item' : 'turn', command);
 		const going: SentCommand = { at: Date.now(), opened: () => this.#remove(sent) };
 		this.#pages.commandSent(going);
 		const typed = await this.#driver.act({
@@ -652,24 +752,7 @@ export class LiveTerminal implements Pick<
 		command: TypedCommand | null = null,
 		sentAt = Date.now(),
 	): Outgoing {
-		const sent: Outgoing = {
-			after: this.#recordedCount,
-			anchor: null,
-			answer: null,
-			command: command !== null,
-			deliveredAt: null,
-			key: withoutSpace(text),
-			localId,
-			place,
-			queue: null,
-			recorded: false,
-			sending: true,
-			sentAt,
-			shows: command === null || command.arguments !== null,
-			text,
-			typing: false,
-		};
-		this.#messages = [...this.#messages, sent];
+		const sent = this.#follows(localId, text, place, sentAt, command);
 		this.#changed();
 		if (!sent.shows) {
 			const timer = setTimeout(() => {
@@ -683,6 +766,39 @@ export class LiveTerminal implements Pick<
 		return sent;
 	}
 
+	/** Has `text` stand among what was sent, to show with what else changes. */
+	#follows(
+		localId: string,
+		text: string,
+		place: Place,
+		sentAt: number | null,
+		command: TypedCommand | null = null,
+	): Outgoing {
+		let kind: OutgoingKind = 'message';
+		if (command !== null) kind = 'command';
+		else if (this.#commands && shellCommandIn(text) !== null) kind = 'shell';
+		const sent: Outgoing = {
+			after: this.#recordedCount,
+			anchor: null,
+			answer: null,
+			deliveredAt: null,
+			key: wordsOf(kind, text),
+			kind,
+			localId,
+			place,
+			queue: null,
+			recorded: false,
+			run: null,
+			sending: true,
+			sentAt,
+			shows: command === null || command.arguments !== null,
+			text,
+			typing: false,
+		};
+		this.#messages = [...this.#messages, sent];
+		return sent;
+	}
+
 	/** Whether the Agent starts on `sent` soon, which it does once it works or recorded it. */
 	#startsOn(sent: Outgoing): Promise<boolean> {
 		return this.#starts.until(() => sent.recorded || busy(this.#activity), START_MS);
@@ -690,10 +806,11 @@ export class LiveTerminal implements Pick<
 
 	#delivered(sent: Outgoing): void {
 		sent.deliveredAt = Date.now();
-		if (sent.place !== 'item' || sent.command) sent.sending = false;
+		if (sent.place !== 'item' || sent.kind === 'command') sent.sending = false;
 		// A copy the record showed before the Agent's screen did, which no text matched, is this one's.
 		const copy = this.#unmatched.find(({ count }) => count > sent.after);
-		if (copy !== undefined && sent.answer === null && !sent.recorded) {
+		const recorded = sent.recorded || sent.answer !== null || sent.kind === 'shell';
+		if (copy !== undefined && !recorded) {
 			this.#unmatched = this.#unmatched.filter((unmatched) => unmatched !== copy);
 			this.#record(sent, copy.id);
 		}
@@ -704,7 +821,9 @@ export class LiveTerminal implements Pick<
 	/** The messages sent here that the record's `count`th new one, `message`, is the copy of. */
 	#copiedBy(message: ConversationUserMessage, count: number): readonly Outgoing[] {
 		const { text } = message;
-		const earlier = this.#messages.filter((sent) => sent.answer === null && sent.after < count);
+		const earlier = this.#messages.filter(
+			({ after, answer, kind }) => answer === null && kind !== 'shell' && after < count,
+		);
 		if (text.kind === 'inline') {
 			const key = withoutSpace(text.text);
 			// The person may have typed the command for Plan mode, which the record's copy leaves out.
@@ -724,18 +843,20 @@ export class LiveTerminal implements Pick<
 	#record(sent: Outgoing, copy: string): void {
 		sent.recorded = true;
 		this.#messages = this.#messages.filter((one) => one !== sent);
-		if (sent.place === 'turn' && !busy(this.#activity)) this.#startedBy = copy;
+		// What waited for a command starts a turn once that ended.
+		const starts = sent.place === 'turn' || this.#activity === 'awaiting-command';
+		if (starts && !inTurn(this.#activity)) this.#startedBy = copy;
 		this.#starts.look();
 	}
 
 	/**
-	 * Has each answered command stand after what the record holds now, once no message sent before it
-	 * is still on its way there.
+	 * Has each command that was answered or ran stand after what the record holds now, once no message
+	 * sent before it is still on its way there.
 	 */
 	#anchorAnswers(): void {
 		const last = this.#conversation.entries.at(-1);
 		for (const sent of this.#messages) {
-			if (sent.answer === null) {
+			if (sent.answer === null && sent.run === null) {
 				if (sent.place !== 'queue') return;
 				continue;
 			}
@@ -763,9 +884,10 @@ export class LiveTerminal implements Pick<
 	}
 
 	/** When a message the Agent took no longer shows for want of a copy; null for one that stays. */
-	#dropsAt({ answer, deliveredAt, queue }: Outgoing): number | null {
+	#dropsAt({ answer, deliveredAt, queue, run }: Outgoing): number | null {
 		// What waits leaves the queue for a moment while one of its messages is dealt with.
-		if (deliveredAt === null || answer !== null || this.#reworking !== null) return null;
+		if (deliveredAt === null || this.#reworking !== null) return null;
+		if (answer !== null || run !== null) return null;
 		if (queue !== null && queue !== 'waits') return queue.leftAt + UNRECORDED_MS;
 		return this.#idleSince === null ? null : Math.max(this.#idleSince, deliveredAt) + UNRECORDED_MS;
 	}
@@ -780,15 +902,25 @@ export class LiveTerminal implements Pick<
 		this.#sweep = setTimeout(() => this.#drop(), Math.max(0, Math.min(...due) - Date.now()));
 	}
 
-	/** The Agent records every message, so one without a copy never got there: the person has it back. */
+	/**
+	 * The Agent records every message, so one without a copy never got there: the person has it back. A
+	 * command for their own shell that it took ran all the same, out of sight, and stays.
+	 */
 	#drop(): void {
 		this.#sweep = null;
 		const now = Date.now();
 		const over = this.#messages.filter((sent) => (this.#dropsAt(sent) ?? Infinity) <= now);
 		if (over.length > 0) {
-			this.#messages = this.#messages.filter((sent) => !over.includes(sent));
+			const lost = over.filter(({ kind }) => kind !== 'shell');
+			for (const sent of over) {
+				if (lost.includes(sent)) continue;
+				sent.place = 'turn';
+				sent.run = RAN_UNSEEN;
+			}
+			this.#messages = this.#messages.filter((sent) => !lost.includes(sent));
+			this.#anchorAnswers();
 			this.#changed();
-			this.#handBackMessages(over);
+			this.#handBackMessages(lost);
 		}
 		this.#schedule();
 	}

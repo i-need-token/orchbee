@@ -187,6 +187,10 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.step.running',
 		'Words a screen reader reads on a step still under way, whose spinner shows it.',
 	),
+	switchAfterCommand: message(
+		'agentConversationNavigation.switch.afterCommand',
+		'Why the person cannot go to another conversation yet: the Agent waits for a command they ran in their own shell.',
+	),
 	switchAfterQueue: message(
 		'agentConversationNavigation.switch.afterQueue',
 		'Why the person cannot go to another conversation now, on the greyed actions that do and above the input box: messages they sent still wait for the Agent to take them.',

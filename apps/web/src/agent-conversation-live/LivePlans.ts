@@ -1,9 +1,10 @@
-import type {
-	AgentConversation,
-	ApprovalOption,
-	ConversationItem,
-	ConversationTurn,
-	PendingPlanReview,
+import {
+	asMessage,
+	type AgentConversation,
+	type ApprovalOption,
+	type ConversationItem,
+	type ConversationTurn,
+	type PendingPlanReview,
 } from '../agent-conversation-model';
 import type { PendingAnswer } from '../agent-conversation-view';
 import type { LiveAnswerResult, LiveSendResult } from './agent-conversation-live-contract';
@@ -283,7 +284,7 @@ export class LivePlans {
 		if (said.kind !== 'refused') return DONE;
 		// With the decisions sent there is nothing left to answer, and the words are the person's again.
 		if (decisions.length === 0) return said;
-		this.#driver.handBack([words]);
+		this.#driver.handBack([asMessage(words)]);
 		return DONE;
 	}
 }

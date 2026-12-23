@@ -1,12 +1,12 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { joinedTexts } from '../../../../../../../../agent-conversation-model';
 import type {
 	ConversationActions,
 	ConversationReturnedMessage,
 	ConversationUnsentDraft,
 } from '../../../../../../../agent-conversation-view-ports';
-import { joinBefore } from '../utils/composer-text';
 
 /** How long typing pauses before the input box writes its draft. */
 const WRITE_DELAY_MS = 400;
@@ -70,7 +70,7 @@ export function useComposerDraft(
 	const keep = useMemoizedFn((text: string) => {
 		if (actions.writeDraft === undefined) return;
 		read()
-			.then((saved) => write({ ...saved, text: joinBefore(text, saved.text) }))
+			.then((saved) => write({ ...saved, text: joinedTexts(text, saved.text) }))
 			// A draft that cannot be read is not written over.
 			.catch(() => undefined);
 	});
@@ -82,7 +82,7 @@ export function useComposerDraft(
 				if (!shown) return;
 				found = draft;
 				const back = takeReturned();
-				const text = back === null || back.unsure ? draft.text : joinBefore(back.text, draft.text);
+				const text = back === null || back.unsure ? draft.text : joinedTexts(back.text, draft.text);
 				if (text !== '') restore(text);
 				if (back !== null) cameBack(back);
 			})

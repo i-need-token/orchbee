@@ -84,11 +84,20 @@ type ConversationTurnEnding = 'completed' | 'failed' | 'interrupted' | 'unfinish
 
 /**
  * What the Agent is doing now, as a source that follows it as it works reports: working on a turn,
- * waiting for the person, idle between turns, exited, starting again after it exited, out of reach,
- * or in a state its reports no longer tell.
+ * waiting for the person, waiting between turns for a command to end that the person ran in their own
+ * shell, idle between turns, exited, starting again after it exited, out of reach, or in a state its
+ * reports no longer tell.
  */
 export interface ConversationActivity {
-	readonly state: 'disconnected' | 'ended' | 'idle' | 'opening' | 'unknown' | 'waiting' | 'working';
+	readonly state:
+		| 'awaiting-command'
+		| 'disconnected'
+		| 'ended'
+		| 'idle'
+		| 'opening'
+		| 'unknown'
+		| 'waiting'
+		| 'working';
 	/** What the Agent says it is doing, in its own words; null where it says nothing. */
 	readonly label: string | null;
 	/** When the turn under way started; null between turns. */
@@ -214,6 +223,10 @@ export interface ConversationUserMessage extends ConversationItemBase {
 	readonly planned: boolean;
 	/** What a shell command the person ran printed, or a command of the Agent's answered at once. */
 	readonly output: ConversationText | null;
+	/** How many lines a shell command printed before those in `output`, which the Agent leaves out. */
+	readonly outputBefore: number;
+	/** Whether the shell command still runs; what it prints shows once it ended. */
+	readonly running: boolean;
 	/** For a message sent from the view that the Agent has not taken yet, how it was sent; null once taken. */
 	readonly sending: ConversationSending | null;
 }

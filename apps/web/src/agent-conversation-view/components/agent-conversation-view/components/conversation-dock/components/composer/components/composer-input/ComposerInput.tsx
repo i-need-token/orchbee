@@ -14,6 +14,8 @@ import styles from './ComposerInput.module.css';
 interface ComposerInputProps {
 	readonly inputRef: RefObject<HTMLTextAreaElement | null>;
 	readonly value: string;
+	/** Whether the text is a command, which reads as code. */
+	readonly code: boolean;
 	readonly label: string;
 	readonly placeholder: string;
 	/** Whether the box takes no text now. It keeps the keys it has, for when it does again. */
@@ -106,6 +108,7 @@ function outsideMention(
  * the caret steps past, and shows faint after a command what it takes, as the box's own text cannot.
  */
 export function ComposerInput({
+	code,
 	describedBy,
 	hint,
 	inputRef,
@@ -145,7 +148,7 @@ export function ComposerInput({
 	}
 	if (at < text.length) pieces.push(text.slice(at));
 	return (
-		<div className={styles['root']}>
+		<div className={styles['root']} data-code={code ? '' : undefined}>
 			<textarea
 				ref={inputRef}
 				aria-activedescendant={menu?.active ?? undefined}

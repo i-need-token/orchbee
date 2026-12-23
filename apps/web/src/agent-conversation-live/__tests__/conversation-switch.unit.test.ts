@@ -5,23 +5,17 @@ import type { LiveInterfaceOutcome } from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
 import { CONFIRMED, inputBox, reply } from './live-screen-harness';
 import { ownRecord } from './subagent-record-harness';
+import { NOTHING_REMEMBERED } from '../nothing-remembered';
 
 /** The conversation of an Agent that takes a moment over each intent and then answers `outcome`. */
 function opened(outcome: LiveInterfaceOutcome = CONFIRMED) {
 	const feed = new LiveRecordFeed(ownRecord('completed'), 0, 'idle', {
+		...NOTHING_REMEMBERED,
 		act: async () => {
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			return reply(outcome);
 		},
-		handBack: () => undefined,
-		inAgentBox: null,
-		endings: [],
-		noteEnding: () => undefined,
-		noteRewind: () => undefined,
-		noteTurnEnd: () => undefined,
-		rewinds: [],
 		takes: { commands: false, trust: false },
-		turnEnds: new Map(),
 	});
 	feed.setInterface(inputBox());
 	const { terminal } = feed;

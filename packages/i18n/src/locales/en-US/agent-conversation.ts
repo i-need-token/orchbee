@@ -43,6 +43,8 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.details.outputCut': '{agent} kept only this part of the output',
 	'agentConversation.details.outputEarlier':
 		'Show {count, plural, one {# earlier line} other {# earlier lines}}',
+	'agentConversation.details.outputEarlierUnshown':
+		'{count, plural, one {# earlier line isn’t shown} other {# earlier lines aren’t shown}}',
 	'agentConversation.details.outputFile': 'The full output is in {path}',
 	'agentConversation.details.outputMore':
 		'Show {count, plural, one {# more line} other {# more lines}}',
@@ -116,6 +118,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.lines.added': '+{count, number}',
 	'agentConversation.lines.removed': '−{count, number}',
 	'agentConversation.list.separator': ', ',
+	'agentConversation.message.commandRunning': 'Running',
 	'agentConversation.message.image': 'Image in the message',
 	'agentConversation.message.imageGone': 'The image is no longer there',
 	'agentConversation.message.midTurn': 'Added mid-turn',

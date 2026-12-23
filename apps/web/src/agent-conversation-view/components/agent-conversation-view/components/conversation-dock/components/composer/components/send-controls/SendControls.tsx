@@ -25,8 +25,10 @@ import { otherSendWay } from '../../utils/otherSendWay';
 import styles from './SendControls.module.css';
 
 interface SendControlsProps {
-	/** Whether the Agent has a turn under way. */
+	/** Whether the Agent has a turn under way, or waits for a command the person runs. */
 	readonly busy: boolean;
+	/** Whether it is that command it waits for, which goes on once it no longer does. */
+	readonly awaitsCommand: boolean;
 	/** Whether the box holds something to send. */
 	readonly filled: boolean;
 	/** Whether a message can go now. */
@@ -100,9 +102,11 @@ function IconAction({
  * Sending and stopping, at the input box's bottom end. An idle Agent's box sends; a busy Agent's
  * empty box stops it. A busy Agent's filled box sends its default way, which the button names, with
  * the other ways it takes a message beside it, the common one with the keys that send it, and stopping
- * shrinks to an icon. A stop the Agent has not answered says so in place of the stop button.
+ * shrinks to an icon. One that waits for the person's own command takes a message only after that. A
+ * stop the Agent has not answered says so in place of the stop button.
  */
 export function SendControls({
+	awaitsCommand,
 	busy,
 	canSend,
 	canStop,
@@ -115,7 +119,7 @@ export function SendControls({
 	stopping,
 }: SendControlsProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const stopLabel = intl.formatMessage(messages.stop);
+	const stopLabel = intl.formatMessage(awaitsCommand ? messages.stopWaiting : messages.stop);
 	const otherWays = intl.formatMessage(messages.otherWays);
 	let stop: ReactNode = null;
 	if (busy && stopping) {
@@ -160,7 +164,7 @@ export function SendControls({
 			<div className={styles['split']}>
 				<Button disabled={!canSend} size='sm' variant='default' onClick={() => onSend(main)}>
 					<ProductIcon name={MODES[main].icon} />
-					{intl.formatMessage(MODES[main].label)}
+					{intl.formatMessage(awaitsCommand ? messages.sendAfterCommand : MODES[main].label)}
 				</Button>
 				{others.length === 0 ? null : (
 					<DropdownMenu>

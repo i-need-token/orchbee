@@ -89,3 +89,11 @@ export type {
 	PendingRequest,
 	PlanProgress,
 } from './conversation-requests';
+export {
+	asMessage,
+	asTyped,
+	commandWith,
+	joinedTexts,
+	shellCommandIn,
+	takesShellCommand,
+} from './shell-commands';

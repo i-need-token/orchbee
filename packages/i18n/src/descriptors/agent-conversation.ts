@@ -95,6 +95,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.commandLines',
 		'After a command’s first line on a step row, how many lines the whole command has.',
 	),
+	commandRunning: message(
+		'agentConversation.message.commandRunning',
+		'Under a command the person ran, where its output will show, while it still runs.',
+	),
 	compact: message(
 		'agentConversation.compact',
 		'Button that has the Agent compact the earlier messages of the conversation, which makes room in its context.',
@@ -166,6 +170,10 @@ export const agentConversationMessages = defineMessages({
 	detailsOutputCut: message(
 		'agentConversation.details.outputCut',
 		"Under a command's output that the Agent kept only part of; agent is the Agent's name.",
+	),
+	detailsOutputEarlierUnshown: message(
+		'agentConversation.details.outputEarlierUnshown',
+		'Above the output of a command, of which only the last lines are known: how many lines came before those.',
 	),
 	detailsOutputFile: message(
 		'agentConversation.details.outputFile',

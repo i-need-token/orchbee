@@ -4,7 +4,7 @@ import type {
 } from '../agent-conversation-model';
 import { LiveTranscript, TranscriptWorkerClient } from '../agent-transcripts';
 import type {
-	LiveAnsweredCommand,
+	LiveFirstCommand,
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationOptions,
@@ -47,10 +47,12 @@ export class RecordConversation implements LiveConversation {
 	constructor({
 		act,
 		activity,
+		commands,
 		context,
 		endings,
 		handBack,
 		inAgentBox,
+		noteCommands,
 		noteEnding,
 		noteRewind,
 		noteTurnEnd,
@@ -65,9 +67,11 @@ export class RecordConversation implements LiveConversation {
 		const acts = source === 'antigravity' ? act : null;
 		const ways = {
 			act: acts,
+			commands,
 			endings,
 			handBack,
 			inAgentBox,
+			noteCommands,
 			noteEnding,
 			noteRewind,
 			noteTurnEnd,
@@ -170,8 +174,8 @@ export class RecordConversation implements LiveConversation {
 		this.#watchCall();
 	}
 
-	showAnswered(command: LiveAnsweredCommand): void {
-		this.#feed?.showAnswered(command);
+	showFirstCommand(command: LiveFirstCommand): void {
+		this.#feed?.showFirstCommand(command);
 	}
 
 	readonly readContent = (reference: ConversationContentReference): Promise<ConversationContent> =>

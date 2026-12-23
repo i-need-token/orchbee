@@ -23,17 +23,22 @@ import {
 	type Ref,
 } from 'react';
 
-import type {
-	AgentConversationSource,
-	BackgroundTask,
-	ConversationActivity,
-	ConversationAutoAllow,
-	ConversationCapabilities,
-	ConversationControl,
-	ConversationSendMode,
-	ConversationSuggestion,
-	ConversationUsage,
-	QueuedMessage,
+import {
+	asMessage,
+	commandWith,
+	joinedTexts,
+	shellCommandIn,
+	takesShellCommand,
+	type AgentConversationSource,
+	type BackgroundTask,
+	type ConversationActivity,
+	type ConversationAutoAllow,
+	type ConversationCapabilities,
+	type ConversationControl,
+	type ConversationSendMode,
+	type ConversationSuggestion,
+	type ConversationUsage,
+	type QueuedMessage,
 } from '../../../../../../../agent-conversation-model';
 import { agentAway } from '../../../../../../../agent-conversation-policy';
 import type {
@@ -201,6 +206,8 @@ function without<Key, Value>(
 /**
  * The whole message: what was typed, each file or folder it names written whole, then each text
  * pasted as a piece of its own, as it was pasted, then each file on the Agent's computer, by its path.
+ * A command for the person's own shell has the pieces as its next lines; a message that starts as one
+ * does, as after a space or in a piece, goes as a message.
  */
 function composed(
 	text: string,
@@ -208,10 +215,11 @@ function composed(
 	mentions: Mentions,
 	paths: readonly string[],
 ): string {
-	const written = pasted.reduce(
-		(message, piece) => joinBefore(message, piece.text),
-		mentionsSent(text, mentions).trim(),
-	);
+	const typed = mentionsSent(text, mentions).trim();
+	const pieces = pasted.map((piece) => piece.text);
+	const written = takesShellCommand(text)
+		? pieces.reduce(commandWith, typed)
+		: asMessage(pieces.reduce(joinBefore, typed));
 	return joinBefore(written, paths.map(pathReference).join(' '));
 }
 
@@ -262,8 +270,9 @@ function namedPath(rest: string): string {
  * Shift+Enter starts a line; a busy Agent takes the other common way to send with Ctrl+Enter, or
  * ⌘+Enter. A long paste keeps to a piece of its own; a file named after `@` is one piece; the "/" menu
  * lists the Agent's commands by what they are for, and those the conversation has parts of its own
- * for open them here. A message sent shows at once, and comes back into the box if it does not reach
- * the Agent, as does all that lies unsent in the Agent's own box.
+ * for open them here. A text that starts with `!` is a command for the person's own shell where the
+ * Agent runs those, which the box says as it is typed. A message sent shows at once, and comes back
+ * into the box if it does not reach the Agent, as does all that lies unsent in the Agent's own box.
  */
 export const Composer = memo(function Composer({
 	actions,
@@ -320,12 +329,17 @@ export const Composer = memo(function Composer({
 		host.recentCommands.names,
 	);
 
-	const busy = agentState === 'working' || agentState === 'waiting';
+	/** The Agent waits for a command the person ran in their own shell, as at work, but in no turn. */
+	const awaitsCommand = agentState === 'awaiting-command';
+	const busy = agentState === 'working' || agentState === 'waiting' || awaitsCommand;
 	const away = agentAway(agentState);
 	const disconnected = agentState === 'disconnected';
 	const canType =
 		!away && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
-	const modes = busy ? capabilities.busySendModes : [];
+	/** Whether the box holds a command for the person's own shell, which never goes into a turn. */
+	const shell = capabilities.shellCommands && takesShellCommand(text);
+	const offered = busy ? capabilities.busySendModes : [];
+	const modes = shell ? offered.filter((mode) => mode === 'after-turn') : offered;
 	const canCompact = canType && actions.compact !== undefined && waitsOn === null;
 	const hasModel = controls.some(({ category }) => category === 'model');
 	// The Agent's commands the conversation has parts of its own for, which it does here.
@@ -383,7 +397,6 @@ export const Composer = memo(function Composer({
 	else if (way !== null) goes = way.held === null;
 	// Whether anything can go now, whatever the box holds.
 	const sendable = canType && actions.send !== undefined && waitsOn === null && !switches.underWay;
-	const canSend = sendable && goes;
 	const canStop = busy && actions.stop !== undefined && waitsOn !== 'unread-request';
 
 	const note = useMemoizedFn(
@@ -487,7 +500,11 @@ export const Composer = memo(function Composer({
 	});
 
 	const withPieces = attachments.items.length > 0 || pasted.length > 0;
-	const filled = text.trim() !== '' || withPieces;
+	const written = shell ? shellCommandIn(text) !== null : text.trim() !== '';
+	const filled = written || withPieces;
+	// A command has no way to take a file.
+	const filesKeep = shell && attachments.items.length > 0;
+	const canSend = sendable && goes && !filesKeep;
 	const { copied, over } = useAgentDraft({
 		agentDraft,
 		attaches: (held) => capabilities.readsPaths && comesBack(held).files.length > 0,
@@ -509,10 +526,11 @@ export const Composer = memo(function Composer({
 		text,
 	});
 
-	// A menu opens for what the person types, not for a text that shows as the Agent has it.
+	// A menu opens for what the person types, not for a text that shows as the Agent has it, nor for a
+	// command, where `@` and `/` are the shell's.
 	const trigger = useMemo(
-		() => (canType && !copied ? suggestionTrigger(text, caret, capabilities) : null),
-		[canType, capabilities, caret, copied, text],
+		() => (canType && !copied && !shell ? suggestionTrigger(text, caret, capabilities) : null),
+		[canType, capabilities, caret, copied, shell, text],
 	);
 
 	/** Takes a command that runs out of the box, and out of the draft with it. */
@@ -798,11 +816,12 @@ export const Composer = memo(function Composer({
 	});
 	// What the conversation offers to send goes at once; while nothing can, it waits in the box.
 	const sendText = useMemoizedFn((said: string) => {
+		const message = asMessage(said);
 		if (sendable && !busy) {
-			hand({ attachments: [], localId: globalThis.crypto.randomUUID(), mode: null, text: said });
+			hand({ attachments: [], localId: globalThis.crypto.randomUUID(), mode: null, text: message });
 			return;
 		}
-		restoreText(said);
+		restoreText(message);
 		focus();
 	});
 	useEffect(
@@ -875,13 +894,15 @@ export const Composer = memo(function Composer({
 		input.current?.focus();
 	});
 
+	const history = (): readonly string[] =>
+		sentHistory(host.conversation(), capabilities.shellCommands);
 	/** Recalls the message sent before the one recalled, or the last; false where ↑ only moves the caret. */
 	const recallOlder = (at: number): boolean => {
 		const continuing = recall !== null && text !== '' && text === recall.text;
 		if (text !== '' && (!continuing || text.slice(0, at).includes('\n'))) return false;
 		if (!continuing && withPieces) return false;
 		const index = continuing ? recall.index + 1 : 0;
-		const older = sentHistory(host.conversation())[index];
+		const older = history()[index];
 		if (older === undefined) return false;
 		setRecall({ index, text: older });
 		place(older, older.length);
@@ -890,7 +911,7 @@ export const Composer = memo(function Composer({
 	/** Recalls the message sent after the one recalled, or empties the box past the last. */
 	const recallNewer = (at: number): boolean => {
 		if (recall === null || text !== recall.text || text.slice(at).includes('\n')) return false;
-		const newer = recall.index === 0 ? '' : sentHistory(host.conversation())[recall.index - 1];
+		const newer = recall.index === 0 ? '' : history()[recall.index - 1];
 		if (newer === undefined) return false;
 		setRecall(newer === '' ? null : { index: recall.index - 1, text: newer });
 		place(newer, newer.length);
@@ -1170,7 +1191,7 @@ export const Composer = memo(function Composer({
 		(): boolean => text === '' && document.activeElement === input.current,
 	);
 	const appendToDraft = useMemoizedFn((appended: string) => {
-		const next = joinBefore(text, appended);
+		const next = joinedTexts(text, appended);
 		change(next, next.length);
 	});
 	useImperativeHandle(
@@ -1214,16 +1235,20 @@ export const Composer = memo(function Composer({
 	} else if (time === 'never') {
 		reason = intl.formatMessage(messages.commandNotHere, { command });
 	} else if (afterTurn) {
-		reason = intl.formatMessage(messages.commandAfterTurn, { command });
+		reason = intl.formatMessage(
+			awaitsCommand ? messages.commandAfterCommand : messages.commandAfterTurn,
+			{ command },
+		);
 		says = 'turn';
 	} else if (needed !== null) {
 		// What follows a command the person chose from the menu shows faint after it in the box.
 		if (hint === null)
 			reason = intl.formatMessage(messages.commandNeeds, { argument: needed, command });
-	} else if (busy && filled && !goes) {
+	} else if (filesKeep) reason = intl.formatMessage(messages.commandNoFiles);
+	else if (busy && filled && !goes) {
 		reason = intl.formatMessage(messages.waitForTurn);
 		says = 'turn';
-	}
+	} else if (shell) reason = intl.formatMessage(messages.commandRuns, { agent });
 	// A note shows only where the box does not say the same.
 	const shownNotes = says === null ? standing : standing.filter(({ cause }) => cause !== says);
 	// The placeholder says what Enter does; where nothing can go, the reason above says why.
@@ -1232,6 +1257,7 @@ export const Composer = memo(function Composer({
 	if (!canType || actions.send === undefined || waitsOn !== null) placeholder = '';
 	else if (!busy) placeholder = intl.formatMessage(messages.placeholderIdle, { agent });
 	else if (defaultMode === undefined) placeholder = intl.formatMessage(messages.waitForTurn);
+	else if (awaitsCommand) placeholder = intl.formatMessage(messages.placeholderAfterCommand);
 	else placeholder = intl.formatMessage(PLACEHOLDERS[defaultMode]);
 	const highlight = suggestions.highlight;
 	return (
@@ -1251,6 +1277,7 @@ export const Composer = memo(function Composer({
 				{shownQueue.length === 0 ? null : (
 					<QueueList
 						actions={queueActions}
+						afterCommand={awaitsCommand}
 						clock={host.clock}
 						editBlocked={text !== ''}
 						messages={shownQueue}
@@ -1334,6 +1361,7 @@ export const Composer = memo(function Composer({
 						/>
 					) : null}
 					<ComposerInput
+						code={shell}
 						describedBy={reason === null ? undefined : reasonId}
 						hint={hint}
 						inputRef={input}
@@ -1394,6 +1422,7 @@ export const Composer = memo(function Composer({
 							onToggleUsage={toggleUsage}
 						/>
 						<SendControls
+							awaitsCommand={awaitsCommand}
 							busy={busy}
 							canSend={canSend}
 							canStop={canStop}

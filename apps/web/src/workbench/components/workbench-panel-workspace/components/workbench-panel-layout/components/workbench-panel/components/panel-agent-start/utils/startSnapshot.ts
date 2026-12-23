@@ -1,9 +1,10 @@
-import type {
-	AgentConversation,
-	AgentConversationSource,
-	ConversationActivity,
-	ConversationCapabilities,
-	ConversationControl,
+import {
+	shellCommandIn,
+	type AgentConversation,
+	type AgentConversationSource,
+	type ConversationActivity,
+	type ConversationCapabilities,
+	type ConversationControl,
 } from '../../../../../../../../../../agent-conversation-model';
 import type {
 	ConversationSnapshot,
@@ -53,6 +54,7 @@ export function startSnapshot({
 	let activity: ConversationActivity | null = null;
 	if (first !== null) {
 		const { sentAt, text } = first.message;
+		const command = capabilities.shellCommands ? shellCommandIn(text) : null;
 		progress = first.step;
 		if (first.step === 'taken') {
 			activity = {
@@ -78,13 +80,15 @@ export function startSnapshot({
 					images: NONE,
 					kind: 'user-message',
 					output: null,
+					outputBefore: 0,
 					parts: NONE,
 					planned: false,
+					running: false,
 					// It shows as sent while the line under it says how the start goes.
 					sending: null,
-					text: { kind: 'inline', text },
+					text: { kind: 'inline', text: command?.trim() ?? text },
 					time: sentAt,
-					via: 'typed',
+					via: command === null ? 'typed' : 'shell',
 				},
 				startedAt: sentAt,
 				unrecognized: NONE,

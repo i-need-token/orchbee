@@ -249,6 +249,26 @@ export interface LiveInterfaceMain {
 	readonly retry: LiveInterfaceRetry | null;
 	/** What the Agent counts as going on in the background; null where the screen does not tell. */
 	readonly atWork: LiveInterfaceAtWork | null;
+	/** The commands in sight that the person ran in their own shell through the Agent, the last last. */
+	readonly shells: readonly LiveInterfaceShell[];
+}
+
+/**
+ * A command that the person ran in their own shell through the Agent's input box, which the Agent's
+ * record holds nothing of.
+ */
+export interface LiveInterfaceShell {
+	/** The command, without the `!` it was typed after. */
+	readonly command: string;
+	/**
+	 * It runs while what the person sends waits for its end, it runs beside the conversation, or it
+	 * ended.
+	 */
+	readonly state: 'awaited' | 'ended' | 'running';
+	/** What it printed, which the Agent shows once it ended; empty for nothing. */
+	readonly output: string;
+	/** How many lines are left out before those. */
+	readonly hidden: number;
 }
 
 /**

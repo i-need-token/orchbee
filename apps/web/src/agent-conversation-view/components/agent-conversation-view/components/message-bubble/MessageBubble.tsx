@@ -2,9 +2,10 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type {
-	ConversationImage,
-	ConversationUserMessage,
+import {
+	asTyped,
+	type ConversationImage,
+	type ConversationUserMessage,
 } from '../../../../../agent-conversation-model';
 import {
 	CONVERSATION_LIMITS,
@@ -23,6 +24,7 @@ import {
 	messagePieces,
 } from '../../utils/message-files';
 import { messageTime } from '../../utils/messageTime';
+import { BusyIcon } from '../busy-icon/BusyIcon';
 import { CopyButton } from '../copy-button/CopyButton';
 import { FileChip } from '../file-chip/FileChip';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
@@ -144,6 +146,33 @@ function MessageParts({
 	});
 }
 
+/** What a shell command the person ran printed, under it in its bubble, or that it still runs. */
+function CommandOutput({ row }: MessageBubbleProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const { output, outputBefore, running } = row.message;
+	if (running) {
+		return (
+			<p className={styles['running']}>
+				<BusyIcon />
+				{intl.formatMessage(agentConversationMessages.commandRunning)}
+			</p>
+		);
+	}
+	if (output === null) return null;
+	return (
+		<div className={styles['output']}>
+			{outputBefore === 0 ? null : (
+				<p className={styles['before']}>
+					{intl.formatMessage(agentConversationMessages.detailsOutputEarlierUnshown, {
+						count: outputBefore,
+					})}
+				</p>
+			)}
+			<OutputLines part='output' row={row} tail={false} terminal text={output} />
+		</div>
+	);
+}
+
 /**
  * A message the person sent, as a bubble on the right with its text as they wrote it: a long one
  * folds to its first lines, a pasted block to a line, a shell command shows as one with what it
@@ -237,11 +266,7 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 			{shown === null ? null : (
 				<div className={styles['bubble']} dir='auto'>
 					{shown}
-					{message.via === 'shell' && message.output !== null ? (
-						<div className={styles['output']}>
-							<OutputLines part='output' row={row} tail={false} terminal text={message.output} />
-						</div>
-					) : null}
+					{message.via === 'shell' ? <CommandOutput row={row} /> : null}
 					{foldable ? (
 						<button
 							className={styles['toggle']}
@@ -272,7 +297,7 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 			) : (
 				<SendingNote
 					clock={clock}
-					putBack={() => outbox.putBack(sending.localId, text)}
+					putBack={() => outbox.putBack(sending.localId, asTyped(text, message.via))}
 					sentAt={sending.sentAt}
 				/>
 			)}

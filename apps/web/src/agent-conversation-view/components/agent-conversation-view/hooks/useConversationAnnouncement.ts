@@ -1,5 +1,6 @@
 import {
 	agentConversationComposerMessages,
+	agentConversationMessages,
 	agentConversationNavigationMessages,
 	useOrchbeeIntl,
 } from '@orchbee/i18n';
@@ -30,8 +31,10 @@ interface TurnStanding {
 	readonly ended: boolean;
 	/** The error it ended with; null for none, as while the Agent tries again after one. */
 	readonly error: ConversationError | null;
-	/** What the Agent answered with at once, for a turn that was a command of its own. */
+	/** What the Agent answered with at once, or what the command printed, for a turn that was one. */
 	readonly answer: string | null;
+	/** Whether it is a command the person ran in their own shell, and so no turn of the Agent's. */
+	readonly shell: boolean;
 }
 
 /** The first words of a text, as a screen reader announces them. */
@@ -40,22 +43,24 @@ function spoken(text: ConversationText): string {
 }
 
 /** A turn that only started, or has yet to. */
-const STARTED: TurnStanding = { answer: null, ended: false, error: null };
+const STARTED: TurnStanding = { answer: null, ended: false, error: null, shell: false };
 
 function standingOf({ ending, items, prompt }: ConversationTurn): TurnStanding {
-	const ended = ending !== null;
+	const shell = prompt?.via === 'shell';
+	const ended = ending !== null && !(shell && (prompt.running || prompt.sending !== null));
 	const last = items.at(-1);
 	const error = ended && last?.kind === 'error' ? last : null;
-	const output = prompt?.via === 'command' ? prompt.output : null;
-	return { answer: output === null ? null : spoken(output), ended, error };
+	const output = shell || prompt?.via === 'command' ? prompt.output : null;
+	return { answer: output === null ? null : spoken(output), ended, error, shell };
 }
 
 /**
  * What a screen reader announces of the conversation as it goes on: that a turn ended, the error
- * that ended it, or what the Agent answered a command of its own with, but not the text the Agent
- * writes; and that the Agent exited or starts again, as `state` says. What the conversation held when
- * it first showed is not news, nor is a turn that is the last one again as the person went back. That
- * something new waits for them is the requests' own to announce.
+ * that ended it, what the Agent answered a command of its own with, or what one the person ran in
+ * their own shell printed, but not the text the Agent writes; and that the Agent exited or starts
+ * again, as `state` says. What the conversation held when it first showed is not news, nor is a turn
+ * that is the last one again as the person went back. That something new waits for them is the
+ * requests' own to announce.
  */
 export function useConversationAnnouncement(
 	conversation: AgentConversation,
@@ -90,8 +95,10 @@ export function useConversationAnnouncement(
 					})
 				: errorSummary(intl, cause);
 		} else if (now.ended && !before.ended && !agentAway(state)) {
-			text =
-				now.answer ?? intl.formatMessage(agentConversationNavigationMessages.announceTurnEnded);
+			text = now.answer;
+			if (now.shell) {
+				if (text === '') text = intl.formatMessage(agentConversationMessages.noOutput);
+			} else text ??= intl.formatMessage(agentConversationNavigationMessages.announceTurnEnded);
 		}
 		if (text !== null) {
 			const said = text;

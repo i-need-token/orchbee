@@ -10,7 +10,12 @@ import {
 	type LiveInterfaceRefusal,
 	type LiveRequestCards,
 } from '../../agent-conversation-live';
-import type { AgentPage, AgentPageStep, PendingRequest } from '../../agent-conversation-model';
+import {
+	shellCommandIn,
+	type AgentPage,
+	type AgentPageStep,
+	type PendingRequest,
+} from '../../agent-conversation-model';
 import type { PendingAnswer } from '../../agent-conversation-view';
 import type {
 	WorkbenchAgentInterfaces,
@@ -29,11 +34,11 @@ import type { WorkbenchConversationSessions } from './WorkbenchConversationSessi
 type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
 /**
  * What the conversation that takes over from a draft's page is given: the first message the running
- * Agent did not take, what it printed for one that was a command, and what the page's box held.
+ * Agent did not take, or one that was a command, and what the page's box held.
  */
 type HandedOver = Pick<
 	WorkbenchConversationSessions,
-	'handDraft' | 'returnMessage' | 'showAnswered'
+	'handDraft' | 'returnMessage' | 'showFirstCommand'
 >;
 
 /**
@@ -430,6 +435,7 @@ export class WorkbenchAgentStarts {
 		const place = this.#places.get(presentationId);
 		const run = place?.run ?? null;
 		if (place === undefined || run === null) return;
+		this.#giveCommand(presentationId, run, null);
 		this.#handOver(presentationId, place, run);
 	}
 
@@ -644,10 +650,24 @@ export class WorkbenchAgentStarts {
 	}
 
 	/**
+	 * Gives the conversation a first message that the Agent's record holds nothing of: a command it
+	 * answered at once, or one for the person's own shell. False for any other.
+	 */
+	#giveCommand(
+		presentationId: TerminalPresentationId,
+		{ first }: Run,
+		answer: string | null,
+	): boolean {
+		if (first === null || (answer === null && shellCommandIn(first.text) === null)) return false;
+		this.#sessions.showFirstCommand(presentationId, { ...first, answer });
+		return true;
+	}
+
+	/**
 	 * The Agent took the first message, which stays on the page until the conversation it writes holds
 	 * it, and the page says so where that takes longer than it usually does. Its record may hold
-	 * nothing of a command: one it answered goes to the conversation with its `answer`, and for any
-	 * other the conversation takes over after a moment all the same, as it does for an earlier
+	 * nothing of a command: the conversation is given one it answered, or that runs in the person's own
+	 * shell, and for any other it takes over after a moment all the same, as it does for an earlier
 	 * conversation that has nothing in it to show.
 	 */
 	#taken(
@@ -658,8 +678,7 @@ export class WorkbenchAgentStarts {
 	): void {
 		run.step = 'taken';
 		run.takenAt = Date.now();
-		if (run.first !== null && answer !== null) {
-			this.#sessions.showAnswered(presentationId, { ...run.first, answer });
+		if (this.#giveCommand(presentationId, run, answer)) {
 			this.#handOver(presentationId, place, run);
 			return;
 		}

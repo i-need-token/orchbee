@@ -1,5 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { joinedTexts } from '../../agent-conversation-model';
 import type {
 	LiveConversationDraft,
 	LiveInterfaceAct,
@@ -38,11 +39,6 @@ export interface WorkbenchConversationDraftMemory {
 
 const NOTHING: ConversationUnsentDraft = { over: null, text: '' };
 
-/** `first`, a blank line, and `rest`, or whichever of them is not empty. */
-function joined(first: string, rest: string): string {
-	return first === '' || rest === '' ? first + rest : `${first}\n\n${rest}`;
-}
-
 /** Whether both are the same text but for their white space, as the Agent's screen wraps its own. */
 function same(one: string | null, other: string | null): boolean {
 	const bare = (text: string): string => text.replace(/\s+/gu, '');
@@ -60,7 +56,7 @@ function handedOver(
 ): Extract<LiveInterfaceIntent, { readonly kind: 'clear-input' | 'draft' }> | null {
 	if (text.trim() === '') return same(held, over) ? { kind: 'clear-input' } : null;
 	const unseen = held !== null && !same(held, over) && !same(held, text);
-	return { kind: 'draft', text: unseen ? joined(held, text) : text };
+	return { kind: 'draft', text: unseen ? joinedTexts(held, text) : text };
 }
 
 /** The draft of one conversation's input box, which can go along to another conversation. */
@@ -103,7 +99,7 @@ export class WorkbenchConversationDraft implements LiveConversationDraft {
 
 	write({ over, text }: ConversationUnsentDraft): void {
 		const { drafts } = this.#memory;
-		const whole = joined(this.#before, text);
+		const whole = joinedTexts(this.#before, text);
 		if (whole === '' && over === null) drafts.delete(this.#key);
 		else drafts.set(this.#key, { over, text: whole });
 	}
@@ -111,7 +107,7 @@ export class WorkbenchConversationDraft implements LiveConversationDraft {
 	/** Puts a text that came back before what the draft holds, for an input box that shows later. */
 	putBefore(back: string): void {
 		const { over, text } = this.#kept();
-		this.#memory.drafts.set(this.#key, { over, text: joined(back, text) });
+		this.#memory.drafts.set(this.#key, { over, text: joinedTexts(back, text) });
 	}
 
 	/** Goes on as the draft `key` names, after what that one holds, as does what is written later. */
@@ -159,6 +155,6 @@ export class WorkbenchConversationDraft implements LiveConversationDraft {
 	#putAfter(more: string | undefined): void {
 		if (more === undefined || more === '') return;
 		const { over, text } = this.#kept();
-		this.#memory.drafts.set(this.#key, { over, text: joined(text, more) });
+		this.#memory.drafts.set(this.#key, { over, text: joinedTexts(text, more) });
 	}
 }

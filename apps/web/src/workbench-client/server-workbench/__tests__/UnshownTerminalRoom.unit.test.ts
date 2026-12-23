@@ -27,6 +27,7 @@ function inputBox(subagent: { call: string; name: string; tool: string } | null)
 				queued: [],
 				retry: null,
 				reviews: 0,
+				shells: [],
 				sideQuestion: null,
 				subagent,
 			},

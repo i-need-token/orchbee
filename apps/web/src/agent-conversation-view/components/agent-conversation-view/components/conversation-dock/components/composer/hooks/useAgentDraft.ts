@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { joinedTexts } from '../../../../../../../../agent-conversation-model';
 import type {
 	ConversationHandedBack,
 	ConversationSnapshot,
@@ -13,7 +14,6 @@ import {
 	keptCopy,
 	type AgentDraftCopy,
 } from '../utils/agent-draft';
-import { joinBefore } from '../utils/composer-text';
 
 interface AgentDraftBox {
 	/** What the Agent's own input box holds, as the conversation has it. */
@@ -117,7 +117,7 @@ export function useAgentDraft({
 		const had = copy.had === null ? null : draftKey(copy.had);
 		const back = fresh.filter((one) => one.asked || draftKey(one.text) !== had);
 		const lost = back.filter((one) => draftKey(one.text) !== inBox);
-		if (lost.length > 0) restore(lost.map((one) => one.text).reduce(joinBefore));
+		if (lost.length > 0) restore(lost.map((one) => one.text).reduce(joinedTexts));
 		// One the box shows again already, as a message that never went, is still worth its word, but not
 		// one it showed all along.
 		const shown = fresh.filter((one) =>

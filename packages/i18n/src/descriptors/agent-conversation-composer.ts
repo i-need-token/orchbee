@@ -95,6 +95,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.attachment.unreadable',
 		'Why a file could not be added to the next message: this window could not read what the person pasted or dropped, as a folder.',
 	),
+	commandAfterCommand: message(
+		'agentConversationComposer.command.afterCommand',
+		'Why a command of the Agent’s in the input box cannot go yet: the Agent waits for a command the person ran in their own shell. The command shows as typed, as /clear.',
+	),
 	commandCopy: message(
 		'agentConversationComposer.command.copy',
 		"What the /copy command does here, in its row of the command menu: it copies the Agent's last answer; agent is the Agent's name.",
@@ -102,6 +106,10 @@ export const agentConversationComposerMessages = defineMessages({
 	commandCopied: message(
 		'agentConversationComposer.command.copied',
 		"Line above the input box once the /copy command copied the Agent's last answer.",
+	),
+	commandNoFiles: message(
+		'agentConversationComposer.command.noFiles',
+		'Why what the input box holds cannot go: it is a command for the person’s own shell, and files are attached to it.',
 	),
 	commandNothingToCopy: message(
 		'agentConversationComposer.command.copyNothing',
@@ -195,6 +203,18 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.tasks',
 		"What Antigravity CLI's /tasks command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
+	commandRuns: message(
+		'agentConversationComposer.command.runs',
+		'Stands above the input box while its text starts with an exclamation mark, which runs it as a command in the person’s own shell; the Agent’s model is told neither the command nor what it prints.',
+	),
+	deliveryAfterCommand: message(
+		'agentConversationComposer.queue.afterCommand',
+		'Beside a queued message: it reaches the Agent once the command the person ran in their own shell ends.',
+	),
+	placeholderAfterCommand: message(
+		'agentConversationComposer.placeholder.afterCommand',
+		'What the empty input box says while the Agent waits for a command the person ran in their own shell: a message sent now goes once that command ends.',
+	),
 	reopenNoEffect: message(
 		'agentConversationComposer.reopen.noEffect',
 		"Why an Agent that exited did not open again in its conversation, after a colon: its command ran and no Agent came up; agent is the Agent's name.",
@@ -214,6 +234,10 @@ export const agentConversationComposerMessages = defineMessages({
 	reopenUnsupported: message(
 		'agentConversationComposer.reopen.unsupported',
 		'Why an Agent that exited did not open again in its conversation, after a colon, and the way that works: Orchbee cannot tell when the shell it ran in waits for a command. The quoted name is that of agentConversationNavigation.conversation.earlier.',
+	),
+	sendAfterCommand: message(
+		'agentConversationComposer.send.afterCommand',
+		'The button that sends while the Agent waits for a command the person ran in their own shell: the message goes once that command ends.',
 	),
 	startAgent: message(
 		'agentConversationComposer.start.agent',
@@ -937,6 +961,10 @@ export const agentConversationComposerMessages = defineMessages({
 	stopNoResponse: message(
 		'agentConversationComposer.stop.noResponse',
 		"Shown when the Agent did not confirm stopping within 10 seconds of the person pressing Stop; agent is the Agent's name.",
+	),
+	stopWaiting: message(
+		'agentConversationComposer.stop.waiting',
+		'Names the stop button while the Agent waits for a command the person ran in their own shell: the Agent stops waiting and takes messages again, but the command itself goes on, as nothing here can stop it.',
 	),
 	stoppedQueue: message(
 		'agentConversationComposer.stop.queueKept',

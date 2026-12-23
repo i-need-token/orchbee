@@ -374,6 +374,10 @@ export type ConversationAttachResult =
 export interface ConversationOutgoingMessage {
 	/** The view's own id for it, which the source gives the message until the Agent's record replaces it. */
 	readonly localId: string;
+	/**
+	 * What the person wrote. Where the Agent runs commands for the person's own shell, a text that
+	 * starts with `!` is one; a message that starts so has a space before it.
+	 */
 	readonly text: string;
 	readonly attachments: readonly ConversationAttachment[];
 	/** How it reaches a busy Agent; null for an idle one. */

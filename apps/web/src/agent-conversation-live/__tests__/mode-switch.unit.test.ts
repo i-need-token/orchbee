@@ -5,6 +5,7 @@ import type { LiveControlResult } from '../agent-conversation-live-contract';
 import type { LiveInterfaceMode, LiveInterfaceOutcome } from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
 import { CONFIRMED, inputBox, reply } from './live-screen-harness';
+import { NOTHING_REMEMBERED } from '../nothing-remembered';
 
 function conversationWith(ending: ConversationTurn['ending']): AgentConversation {
 	return {
@@ -45,19 +46,12 @@ function opened(
 		0,
 		ending === 'completed' ? 'idle' : 'working',
 		{
+			...NOTHING_REMEMBERED,
 			act: () => {
 				for (const one of passed) shows(one);
 				return Promise.resolve(reply(outcome));
 			},
-			handBack: () => undefined,
-			inAgentBox: null,
-			endings: [],
-			noteEnding: () => undefined,
-			noteRewind: () => undefined,
-			noteTurnEnd: () => undefined,
-			rewinds: [],
 			takes: { commands: false, trust: false },
-			turnEnds: new Map(),
 		},
 	);
 	const shows = (shown: LiveInterfaceMode | null): void =>

@@ -57,6 +57,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 				queued: surface.queued,
 				retry: surface.retry ?? null,
 				reviews: surface.reviews,
+				shells: surface.shells ?? [],
 				sideQuestion: surface.sideQuestion ?? null,
 				subagent: surface.subagent,
 			};

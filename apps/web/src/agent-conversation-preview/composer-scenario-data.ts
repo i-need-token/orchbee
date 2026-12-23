@@ -29,6 +29,7 @@ export const CAPABLE: ConversationCapabilities = {
 	messagesSubagents: false,
 	readsPaths: false,
 	sendsCommands: true,
+	shellCommands: false,
 	sideQuestions: false,
 };
 

@@ -19,12 +19,17 @@ const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	messagesSubagents: false,
 	readsPaths: true,
 	sendsCommands: false,
+	shellCommands: false,
 	sideQuestions: false,
 };
-/** The same where the Session runs the Agent's commands for the person, a question on the side among them. */
+/**
+ * The same where the Session runs the Agent's commands for the person, a question on the side and what
+ * runs in their own shell among them.
+ */
 const COMMAND_CAPABILITIES: ConversationCapabilities = {
 	...TERMINAL_CAPABILITIES,
 	sendsCommands: true,
+	shellCommands: true,
 	sideQuestions: true,
 };
 

@@ -34,12 +34,15 @@ import type {
 	LiveIntentsTaken,
 	LiveRefused,
 } from './live-interface-contract';
+import type { Outgoing } from './outgoing-messages';
 
 /**
  * What the Agent does now, which says whether the turn its record ends with still goes on: it may
- * also have exited, or start again in its terminal after it did.
+ * wait between turns for a command to end that the person ran in their own shell, have exited, or
+ * start again in its terminal after it did.
  */
 export type LiveConversationActivity =
+	| 'awaiting-command'
 	| 'ended'
 	| 'idle'
 	| 'opening'
@@ -81,7 +84,7 @@ export interface LiveConversation {
 	/** What the Session reads of the Agent's screen now, which the conversation shows as cards. */
 	setInterface(reading: LiveInterfaceReading): void;
 	/** Shows a command that started the Agent, with what it printed for it, which no record holds. */
-	showAnswered(command: LiveAnsweredCommand): void;
+	showFirstCommand(command: LiveFirstCommand): void;
 	/**
 	 * Whether another conversation the window hears of now is one the person went to from this one, as
 	 * opposed to one the Agent went to from its terminal.
@@ -139,7 +142,16 @@ export interface LiveConversationOptions {
 	 */
 	readonly turnEnds: ReadonlyMap<string, number>;
 	readonly noteTurnEnd: (turn: string, at: number) => void;
+	/**
+	 * The commands run in the conversation whose output its record leaves out, as they stood when it
+	 * last closed; `noteCommands` takes them as it closes, for the next time it opens.
+	 */
+	readonly commands: readonly LiveKeptCommand[];
+	readonly noteCommands: (commands: readonly LiveKeptCommand[]) => void;
 }
+
+/** A command run in a conversation, as the window keeps it while the conversation is closed. */
+export type LiveKeptCommand = Readonly<Outgoing>;
 
 /** How a turn ended without finishing, by what the Agent's screen said of it. */
 export interface ConversationEnding {
@@ -300,10 +312,13 @@ export interface LiveReturnedMessage {
 	readonly text: string;
 }
 
-/** One of the Agent's commands that opened nothing, sent before its conversation showed, and its answer. */
-export interface LiveAnsweredCommand {
-	/** What the Agent printed for it. */
-	readonly answer: string;
+/**
+ * A command that started the Agent, sent before its conversation showed, which its record holds nothing
+ * of: one of the Agent's that opened nothing, or one for the person's own shell.
+ */
+export interface LiveFirstCommand {
+	/** What the Agent printed for one of its own; null for the other, whose output its screen has. */
+	readonly answer: string | null;
 	readonly sentAt: number;
 	/** The command as the person wrote it. */
 	readonly text: string;

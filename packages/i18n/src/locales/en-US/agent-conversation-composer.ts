@@ -23,6 +23,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.attachment.unreached': 'it didn’t reach the computer {agent} runs on',
 	'agentConversationComposer.attachment.unreadable':
 		'it can’t be read; a folder can’t be added this way',
+	'agentConversationComposer.command.afterCommand':
+		'{command} has to wait until the running command ends',
 	'agentConversationComposer.command.copy': 'Copy {agent}’s last reply',
 	'agentConversationComposer.command.copied': 'Copied the last reply',
 	'agentConversationComposer.command.copyNothing': 'There’s no reply to copy yet',
@@ -54,6 +56,10 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.swarm':
 		'Have several agents work on one task at once; uses a lot of quota',
 	'agentConversationComposer.agentCommand.tasks': 'See {agent}’s background tasks',
+	'agentConversationComposer.command.noFiles': 'A command can’t take files. Remove them first.',
+	'agentConversationComposer.command.runs': 'Runs as a command. {agent} doesn’t see the result.',
+	'agentConversationComposer.placeholder.afterCommand': 'Enter: send after the command',
+	'agentConversationComposer.queue.afterCommand': 'After the command',
 	'agentConversationComposer.reopen.noEffect': '{agent} didn’t start',
 	'agentConversationComposer.reopen.notReady':
 		'The place it ran in isn’t ready yet. Try again in a moment.',
@@ -63,6 +69,7 @@ export const enUSAgentConversationComposerMessages = {
 		'Text is waiting where it ran. Switch to “Terminal”, then run it or clear it first.',
 	'agentConversationComposer.reopen.unsupported':
 		'It can’t be opened again here. Start a conversation in a new tab, then choose “Open an earlier conversation” there.',
+	'agentConversationComposer.send.afterCommand': 'Send after the command',
 	'agentConversationComposer.start.agent': 'Agent',
 	'agentConversationComposer.start.folder': 'Folder',
 	'agentConversationComposer.start.lastShown': 'What {agent} showed before it stopped',
@@ -267,6 +274,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.stop.noResponse': '{agent} isn’t responding to Stop',
 	'agentConversationComposer.stop.queueKept':
 		'Stopped; {count, plural, one {# queued message wasn’t sent} other {# queued messages weren’t sent}}',
+	'agentConversationComposer.stop.waiting': 'Stop waiting. The command keeps running.',
 	'agentConversationComposer.stopping': 'Stopping…',
 	'agentConversationComposer.suggestion.commands': 'Commands',
 	'agentConversationComposer.suggestion.files': 'Files to mention',

@@ -8,6 +8,7 @@ import type {
 	LiveConversationFeed,
 	LiveInterfaceAct,
 	LiveInterfaceReading,
+	LiveKeptCommand,
 } from '../../../agent-conversation-live';
 import type { ConversationUnsentDraft } from '../../../agent-conversation-view';
 import type {
@@ -26,26 +27,29 @@ const person = vi.hoisted((): { act: LiveInterfaceAct | null; leaving: boolean }
 const agentBox = vi.hoisted((): { text: string | null } => ({ text: null }));
 /** The folders the conversations opened so far name their files from. */
 const folders = vi.hoisted((): (string | null)[] => []);
+/** The commands run in the conversation that shows, which it gives the window as it closes. */
+const ran = vi.hoisted((): { commands: readonly LiveKeptCommand[] } => ({ commands: [] }));
 
 vi.mock('../../../agent-conversation-live', () => ({
 	loadAgentConversationLive: (): Promise<
 		Pick<AgentConversationLiveModule, 'openLiveConversation'>
 	> =>
 		Promise.resolve({
-			openLiveConversation: ({ act, context }): LiveConversation => {
+			openLiveConversation: ({ act, commands, context, noteCommands }): LiveConversation => {
 				person.act = act;
+				ran.commands = commands;
 				folders.push(context.workspace);
 				const agentDraft = agentBox.text === null ? null : { text: agentBox.text };
 				const feed = { current: () => ({ agentDraft }) } as LiveConversationFeed;
 				const reading = { feed, kind: 'shown' } as const;
 				return {
-					dispose: () => undefined,
+					dispose: () => noteCommands(ran.commands),
 					getSnapshot: () => reading,
 					leaving: () => person.leaving,
 					readContent: () => Promise.resolve({ kind: 'unreadable' }),
 					setActivity: () => undefined,
 					setInterface: () => undefined,
-					showAnswered: () => undefined,
+					showFirstCommand: () => undefined,
 					subscribe: () => () => undefined,
 					update: () => undefined,
 				};
@@ -72,6 +76,7 @@ const INPUT_BOX: LiveInterfaceReading = {
 		queued: [],
 		retry: null,
 		reviews: 0,
+		shells: [],
 		sideQuestion: null,
 		subagent: null,
 	},
@@ -299,6 +304,50 @@ describe('the conversation before an empty one', () => {
 		act.mockResolvedValue({ displaced: [], outcome: { kind: 'refused', reason: 'no-effect' } });
 		await person.act?.({ conversationId: 'second', kind: 'resume' }, []);
 		expect(shown().previous).toBeNull();
+	});
+});
+
+describe('the commands run in a conversation, whose output no record holds', () => {
+	const COMMAND: LiveKeptCommand = {
+		after: 0,
+		anchor: null,
+		answer: null,
+		deliveredAt: 1,
+		key: 'ls',
+		kind: 'shell',
+		localId: 'ls',
+		place: 'turn',
+		queue: null,
+		recorded: false,
+		run: { hidden: 0, output: 'a.txt', state: 'ended' },
+		sending: false,
+		sentAt: 1,
+		shows: true,
+		text: '!ls',
+		typing: false,
+	};
+
+	it('show again with it, also where its first message started it, and in no other', async () => {
+		const panel = await shownIn(EMPTY);
+		ran.commands = [COMMAND];
+		await panel.reopen();
+		expect(ran.commands).toEqual([COMMAND]);
+		panel.goTo(located('one'), 'in the terminal');
+		await panel.reopen();
+		expect(ran.commands).toEqual([COMMAND]);
+		panel.goTo(EMPTY, 'from here');
+		expect(ran.commands).toEqual([]);
+		panel.goTo(located('one'), 'from here');
+		expect(ran.commands).toEqual([COMMAND]);
+	});
+
+	it('are forgotten with one that was deleted', async () => {
+		const panel = await shownIn(located('one'));
+		ran.commands = [COMMAND];
+		panel.goTo(DELETED, 'from here');
+		expect(ran.commands).toEqual([]);
+		panel.goTo(located('one'), 'from here');
+		expect(ran.commands).toEqual([]);
 	});
 });
 

@@ -48,6 +48,23 @@
 	background: var(--ob-sys-color-surface-canvas);
 }
 
+/* How many lines came before those that show, over them. */
+.before {
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.running {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	margin: var(--ob-ref-space-1) 0 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
 /* What the Agent answered a command of its own with, which is no answer of the model's. */
 .answer {
 	align-self: stretch;

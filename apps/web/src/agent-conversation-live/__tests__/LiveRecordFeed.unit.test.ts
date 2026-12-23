@@ -19,6 +19,7 @@ import { LiveRecordFeed } from '../LiveRecordFeed';
 import { record, shownMessages, turn } from './live-record-harness';
 import { confirmation, CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
 import { ownRecord, runs, step as underWay } from './subagent-record-harness';
+import { NOTHING_REMEMBERED } from '../nothing-remembered';
 
 const TAKES = { commands: true, trust: false };
 
@@ -76,16 +77,9 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		task('new command', 'command', 21),
 	]);
 	const feed = new LiveRecordFeed(conversation, 0, 'idle', {
+		...NOTHING_REMEMBERED,
 		act: null,
-		handBack: () => undefined,
-		inAgentBox: null,
-		endings: [],
-		noteEnding: () => undefined,
-		noteRewind: () => undefined,
-		noteTurnEnd: () => undefined,
-		rewinds: [],
 		takes: TAKES,
-		turnEnds: new Map(),
 	});
 	feed.setAgentStart(agentStartedAt);
 	return feed.current().background.map(({ id }) => id);
@@ -97,16 +91,10 @@ function opened(recorded = conversationWith('antigravity', [])) {
 	const act = vi.fn<LiveInterfaceAct>(() => new Promise((resolve) => waiting.push(resolve)));
 	const draft: string[] = [];
 	const feed = new LiveRecordFeed(recorded, 0, 'idle', {
+		...NOTHING_REMEMBERED,
 		act,
 		handBack: (text) => draft.push(text),
-		inAgentBox: null,
-		endings: [],
-		noteEnding: () => undefined,
-		noteRewind: () => undefined,
-		noteTurnEnd: () => undefined,
-		rewinds: [],
 		takes: TAKES,
-		turnEnds: new Map(),
 	});
 	feed.setInterface(inputBox());
 	const { terminal } = feed;
@@ -300,6 +288,10 @@ describe('what a live conversation says the Agent does', () => {
 		expect(state()).toBe('working');
 		feed.setActivity('idle');
 		expect(state()).toBe('idle');
+		// It waits for a command the person runs in their own shell as at work, though in no turn.
+		const shell = { command: 'make', hidden: 0, output: '', state: 'awaited' } as const;
+		feed.setInterface(inputBox({ busy: true, shells: [shell] }));
+		expect(state()).toBe('awaiting-command');
 
 		feed.setInterface(inputBox({ busy: true }));
 		feed.setInterface({ kind: 'none' });

@@ -22,6 +22,8 @@ interface QueueActions {
 interface QueueListProps {
 	readonly messages: readonly QueuedMessage[];
 	readonly open: boolean;
+	/** Whether they wait for a command the person runs to end, and not for a turn. */
+	readonly afterCommand: boolean;
 	readonly onToggle: () => void;
 	readonly work: ReadonlyMap<string, QueueWork>;
 	/** Whether the input box holds text, which taking a message back to edit would replace. */
@@ -45,6 +47,7 @@ const WORK = {
  */
 export const QueueList = memo(function QueueList({
 	actions,
+	afterCommand,
 	clock,
 	editBlocked,
 	messages,
@@ -55,6 +58,7 @@ export const QueueList = memo(function QueueList({
 	const intl = useOrchbeeIntl();
 	const listId = useId();
 	const edits = actions.edit !== null && messages.some(({ canEdit }) => canEdit);
+	const last = afterCommand ? copy.deliveryAfterCommand : copy.deliveryAfterTurn;
 	return (
 		<section className={styles['root']}>
 			<button
@@ -125,9 +129,7 @@ export const QueueList = memo(function QueueList({
 									</span>
 									<span className={styles['delivery']}>
 										{intl.formatMessage(
-											message.delivery === 'after-turn'
-												? copy.deliveryAfterTurn
-												: copy.deliveryIntoTurn,
+											message.delivery === 'after-turn' ? last : copy.deliveryIntoTurn,
 										)}
 									</span>
 									{end}

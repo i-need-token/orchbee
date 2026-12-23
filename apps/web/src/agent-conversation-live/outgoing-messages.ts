@@ -1,10 +1,13 @@
-import type {
-	ConversationSendMode,
-	ConversationTurn,
-	ConversationUserMessage,
+import {
+	shellCommandIn,
+	type ConversationSendMode,
+	type ConversationTurn,
+	type ConversationUserMessage,
 } from '../agent-conversation-model';
 import { COMPACT_COMMAND } from '../agent-conversation-policy';
+import type { LiveInterfaceShell } from './live-interface-contract';
 import type { Waiting } from './message-queue';
+import { withoutSpace } from './withoutSpace';
 
 /** A message that is one of the Agent's commands: a slash, its name, and what follows it. */
 const COMMAND = /^\/([A-Za-z0-9][A-Za-z0-9_:.-]{0,63})(?:\s+(.*))?$/su;
@@ -30,13 +33,31 @@ type Anchor =
 	| { readonly kind: 'entry'; readonly entry: string | null }
 	| { readonly kind: 'item'; readonly item: string | null; readonly turn: string };
 
+/** How a command for the person's own shell went, as far as the Agent's screen showed it. */
+export interface ShellRun {
+	/** Null for one that went out of sight before it was seen to end. */
+	readonly state: LiveInterfaceShell['state'] | null;
+	/** What it printed; empty until it ended. */
+	readonly output: string;
+	/** How many lines are left out before those. */
+	readonly hidden: number;
+}
+
+/** A command that ran where nobody saw how it ended. */
+export const RAN_UNSEEN: ShellRun = { hidden: 0, output: '', state: null };
+
+/** What goes to the Agent: a command of its own, one for the person's shell, or a message. */
+export type OutgoingKind = 'command' | 'message' | 'shell';
+
 /** A message sent through the terminal whose copy the record does not show yet. */
 export interface Outgoing {
 	readonly localId: string;
+	readonly kind: OutgoingKind;
 	readonly text: string;
-	/** The text without white space, which its copy in the record is matched by. */
+	/** Its words without white space, by which its copy in the record or on the screen is told. */
 	readonly key: string;
-	readonly sentAt: number;
+	/** Null for one that another way than this conversation had run. */
+	readonly sentAt: number | null;
 	/** How many of the record's new messages came before it was sent; only a later one copies it. */
 	readonly after: number;
 	place: Place;
@@ -50,13 +71,13 @@ export interface Outgoing {
 	queue: 'waits' | { readonly leftAt: number } | null;
 	/** Whether the record's copy took its place. */
 	recorded: boolean;
-	/** Whether it is one of the Agent's commands, which goes as one. */
-	readonly command: boolean;
+	/** How a command for the person's own shell runs or ran; null until it is known to. */
+	run: ShellRun | null;
 	/** Whether it shows; a command that may open a page of the Agent's waits a moment for that. */
 	shows: boolean;
 	/** What the Agent printed to a command that opens nothing, which its record keeps nothing of. */
 	answer: string | null;
-	/** Where an answered command stands for good; null while a message before it is on its way. */
+	/** Where a command that was answered or ran stands for good; null while a message before it is on its way. */
 	anchor: Anchor | null;
 }
 
@@ -75,6 +96,11 @@ export function commandIn(text: string): TypedCommand | null {
 	return { arguments: given === '' ? null : given, name };
 }
 
+/** The words of `text`, sent as `kind`, by which its copy is told. */
+export function wordsOf(kind: OutgoingKind, text: string): string {
+	return withoutSpace(kind === 'shell' ? (shellCommandIn(text) ?? text) : text);
+}
+
 /** What each message that waits goes by: the id it was sent with, else one made of its words. */
 export function queueIds(waiting: readonly Waiting<Outgoing>[]): readonly string[] {
 	const seen = new Map<string, number>();
@@ -85,43 +111,57 @@ export function queueIds(waiting: readonly Waiting<Outgoing>[]): readonly string
 	});
 }
 
-export function viaOf({ command, place, text }: Outgoing): ConversationUserMessage['via'] {
-	if (command || text === COMPACT_COMMAND) return 'command';
+export function viaOf({ kind, place, text }: Outgoing): ConversationUserMessage['via'] {
+	if (kind === 'shell') return 'shell';
+	if (kind === 'command' || text === COMPACT_COMMAND) return 'command';
 	return place === 'item' ? 'queued' : 'typed';
 }
 
-export function shownMessage(sent: Outgoing): ConversationUserMessage {
+/** What the Agent answered a command with, or what one for the person's own shell printed. */
+function outputOf({ answer, run }: Outgoing): string | null {
+	return run?.state === 'ended' ? run.output : answer;
+}
+
+/** `sent` as the conversation shows it, whose Agent `runs`. */
+export function shownMessage(sent: Outgoing, runs: boolean): ConversationUserMessage {
+	const { kind, localId, run, sentAt, text } = sent;
+	const output = outputOf(sent);
 	return {
 		files: [],
-		id: `sent-${sent.localId}`,
+		id: `sent-${localId}`,
 		images: [],
 		kind: 'user-message',
-		output: sent.answer === null ? null : { kind: 'inline', text: sent.answer },
+		output: output === null ? null : { kind: 'inline', text: output },
+		outputBefore: run?.hidden ?? 0,
 		parts: [],
 		planned: false,
-		sending: sent.sending ? { localId: sent.localId, sentAt: sent.sentAt } : null,
-		text: { kind: 'inline', text: sent.text },
-		time: sent.sentAt,
+		running: runs && (run?.state === 'awaited' || run?.state === 'running'),
+		sending: sent.sending && sentAt !== null ? { localId, sentAt } : null,
+		text: {
+			kind: 'inline',
+			text: kind === 'shell' ? (shellCommandIn(text) ?? text).trim() : text,
+		},
+		time: sentAt,
 		via: viaOf(sent),
 	};
 }
 
-/** Whether `sent` is the command the Agent exits at, which starts no turn. */
-function exits(sent: Outgoing): boolean {
-	return sent.command && commandIn(sent.text)?.name === 'exit';
+/** Whether the Agent goes on with a turn of its own over `sent`, as far as is known. */
+function startsTurn({ answer, kind, text }: Outgoing): boolean {
+	// None for a command it answered at once, for the one it exits at, or for the person's own shell.
+	if (answer !== null || kind === 'shell') return false;
+	return kind !== 'command' || commandIn(text)?.name !== 'exit';
 }
 
 export function shownTurn(sent: Outgoing, runs: boolean): ConversationTurn {
 	return {
 		continued: false,
 		durationMs: null,
-		// Nothing is under way for a command the Agent answered at once, nor for the one it exits at, nor
-		// once it runs no more.
-		ending: sent.answer === null && !exits(sent) && runs ? null : 'completed',
+		ending: runs && startsTurn(sent) ? null : 'completed',
 		id: `sent-turn-${sent.localId}`,
 		items: [],
 		kind: 'turn',
-		prompt: shownMessage(sent),
+		prompt: shownMessage(sent, runs),
 		startedAt: sent.sentAt,
 		unrecognized: [],
 	};

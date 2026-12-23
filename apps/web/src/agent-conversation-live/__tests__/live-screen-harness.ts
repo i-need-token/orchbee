@@ -25,6 +25,7 @@ export function inputBox(about: Partial<LiveInterfaceMain> = {}): LiveInterfaceR
 			queued: [],
 			retry: null,
 			reviews: 0,
+			shells: [],
 			sideQuestion: null,
 			subagent: null,
 			...about,

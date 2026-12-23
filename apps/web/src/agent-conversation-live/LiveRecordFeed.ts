@@ -1,12 +1,13 @@
-import type {
-	AgentConversation,
-	BackgroundTask,
-	ConversationActivity,
-	ConversationItem,
-	ConversationRequestRecord,
-	ConversationRetry,
-	ConversationSubagentState,
-	ConversationTurn,
+import {
+	asMessage,
+	type AgentConversation,
+	type BackgroundTask,
+	type ConversationActivity,
+	type ConversationItem,
+	type ConversationRequestRecord,
+	type ConversationRetry,
+	type ConversationSubagentState,
+	type ConversationTurn,
 } from '../agent-conversation-model';
 import {
 	agentAway,
@@ -25,7 +26,7 @@ import {
 } from '../agent-conversation-view';
 import type {
 	LiveActResult,
-	LiveAnsweredCommand,
+	LiveFirstCommand,
 	LiveConversationActivity,
 	LiveConversationFeed,
 	LiveConversationOptions,
@@ -93,7 +94,11 @@ function activityOn(reading: LiveInterfaceReading): LiveConversationActivity | n
 	switch (surface.kind) {
 		case 'main':
 			if (!surface.busy) return 'idle';
-			return surface.subagent === null ? 'working' : 'waiting';
+			if (surface.subagent !== null) return 'waiting';
+			// The Agent waits like that between turns alone.
+			return surface.shells.some(({ state }) => state === 'awaited')
+				? 'awaiting-command'
+				: 'working';
 		case 'dialog':
 		case 'question':
 		case 'trust':
@@ -104,6 +109,11 @@ function activityOn(reading: LiveInterfaceReading): LiveConversationActivity | n
 		case 'subagent':
 			return surface.request === null ? null : 'waiting';
 	}
+}
+
+/** Whether the Agent has no turn under way: it does nothing, or waits for the person's own command. */
+function betweenTurns(activity: LiveConversationActivity | null): boolean {
+	return activity === 'idle' || activity === 'awaiting-command';
 }
 
 /** When the Agent started the compaction the conversation ends with; null where it does not compact. */
@@ -248,7 +258,7 @@ function shownConversation(
 	if (underWay !== null) {
 		if (!unfinished && last.ending !== 'failed') return conversation;
 		ending = null;
-	} else if ((activity === 'idle' || agentAway(activity)) && unfinished && compacts(last)) {
+	} else if ((betweenTurns(activity) || agentAway(activity)) && unfinished && compacts(last)) {
 		ending = 'interrupted';
 	} else {
 		return conversation;
@@ -337,9 +347,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		activity: LiveConversationActivity,
 		{
 			act,
+			commands,
 			endings,
 			handBack,
 			inAgentBox,
+			noteCommands,
 			noteEnding,
 			noteRewind,
 			noteTurnEnd,
@@ -349,9 +361,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		}: Pick<
 			LiveConversationOptions,
 			| 'act'
+			| 'commands'
 			| 'endings'
 			| 'handBack'
 			| 'inAgentBox'
+			| 'noteCommands'
 			| 'noteEnding'
 			| 'noteRewind'
 			| 'noteTurnEnd'
@@ -395,14 +409,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				this.#settleActivity();
 				changed();
 			});
-			const terminal = new LiveTerminal(
-				driver,
-				conversation,
-				activity,
-				changed,
-				takes.commands,
+			const terminal = new LiveTerminal(driver, conversation, activity, changed, {
+				kept: commands,
+				keeps: noteCommands,
 				pages,
-			);
+				runs: takes.commands,
+			});
 			const requests = new LiveRequests(
 				driver,
 				pages,
@@ -415,7 +427,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					attachments: [],
 					localId: globalThis.crypto.randomUUID(),
 					mode: null,
-					text,
+					text: asMessage(text),
 				}),
 			);
 			plans.recorded(conversation);
@@ -524,9 +536,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	readonly now = (): number => Date.now();
 
-	/** Shows a command that started the Agent, with what it printed for it, which no record holds. */
-	showAnswered(command: LiveAnsweredCommand): void {
-		this.#terminal?.showAnswered(command);
+	/** Shows a command that started the Agent, which no record holds. */
+	showFirstCommand(command: LiveFirstCommand): void {
+		this.#terminal?.showFirstCommand(command);
 	}
 
 	/**
@@ -539,7 +551,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const cutShort =
 			last?.kind === 'turn' &&
 			last.ending === 'unfinished' &&
-			this.#activity === 'idle' &&
+			betweenTurns(this.#activity) &&
 			!this.#startsTurn();
 		if (!cutShort) return background;
 		return background.map((task) =>
@@ -686,9 +698,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	): Promise<LiveActResult> {
 		const refused = (reason: LiveInterfaceRefusal): Promise<LiveActResult> =>
 			Promise.resolve({ kind: 'refused', reason });
-		if (this.#activity === 'working' || this.#activity === 'waiting') {
-			return refused('turn-running');
-		}
+		// The Agent takes a wait for the person's own command for work of its own.
+		const works = this.#activity === 'working' || this.#activity === 'waiting';
+		if (works || this.#activity === 'awaiting-command') return refused('turn-running');
 		const point = pointAt(this.#conversation, messageId);
 		return point === null
 			? refused('state-changed')
@@ -754,8 +766,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 * open by its record, that was none.
 	 */
 	#activityOnScreen(): LiveConversationActivity | null {
-		const over = this.#boxCovered() && !this.#turnOpen();
-		return over && this.#screenActivity !== null ? 'idle' : this.#screenActivity;
+		const said = this.#screenActivity;
+		if (said === null || betweenTurns(said) || !this.#boxCovered()) return said;
+		return this.#turnOpen() ? said : 'idle';
 	}
 
 	#settleActivity(): void {
@@ -775,7 +788,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		// One a message sent here started is under way, whatever was read before.
 		if (last?.kind !== 'turn' || this.#startsTurn()) return;
 		const busy = !this.#leaves() && (activity === 'working' || activity === 'waiting');
-		this.#turnEnds.read(last, { busy, rests: this.#screenActivity === 'idle' }, this.now());
+		this.#turnEnds.read(last, { busy, rests: betweenTurns(this.#screenActivity) }, this.now());
 	}
 
 	/** Whether the person goes to another conversation, which the Agent now opens. */

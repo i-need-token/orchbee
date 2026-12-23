@@ -4,7 +4,7 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { LiveAnsweredCommand, LiveReturnedMessage } from '../../../agent-conversation-live';
+import type { LiveFirstCommand, LiveReturnedMessage } from '../../../agent-conversation-live';
 import type { WorkbenchAgentStartProgress } from '../../types/workbench-agent-conversations';
 import type { WorkbenchAgentDraftStart } from '../../types/workbench-agent-start';
 import { WorkbenchAgentStarts } from '../WorkbenchAgentStarts';
@@ -33,7 +33,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 	let heard = (): void => undefined;
 	const returned: LiveReturnedMessage[] = [];
 	const handed: string[] = [];
-	const answered: LiveAnsweredCommand[] = [];
+	const answered: LiveFirstCommand[] = [];
 	const starts = new WorkbenchAgentStarts(
 		{
 			start: () => Promise.resolve(started),
@@ -42,7 +42,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 		{
 			handDraft: (_presentationId, text) => handed.push(text),
 			returnMessage: (_presentationId, message) => returned.push(message),
-			showAnswered: (_presentationId, command) => answered.push(command),
+			showFirstCommand: (_presentationId, command) => answered.push(command),
 		},
 		{
 			watch: () => ({
@@ -153,6 +153,25 @@ describe('WorkbenchAgentStarts', () => {
 		expect(starts.agentOf(TERMINAL)).toEqual({ provider: 'antigravity', state: 'working' });
 		starts.retain(new Map([[TERMINAL, null]]));
 		expect(starts.agentOf(TERMINAL)).toBeUndefined();
+	});
+
+	it('has the conversation show a command the person’s own shell runs, which no record will hold', async () => {
+		const command = { sentAt: 1, text: '!npm test' };
+		const given = [{ ...command, answer: null }];
+		const taken = startedDraft({ kind: 'started' });
+		const ended = taken.starts.send(TERMINAL, DRAFT, command, TYPING);
+		await vi.waitFor(() => expect(taken.starts.view(TERMINAL).starting).toBe(true));
+		taken.report({ state: 'delivered' });
+		await expect(ended).resolves.toEqual({ kind: 'running' });
+		expect(taken.answered).toEqual(given);
+
+		// The conversation can show it from the Agent's screen before the start says it went.
+		const seen = startedDraft({ kind: 'started' });
+		const seenEnded = seen.starts.send(TERMINAL, DRAFT, command, TYPING);
+		await vi.waitFor(() => expect(seen.starts.view(TERMINAL).starting).toBe(true));
+		seen.starts.handOver(TERMINAL);
+		await expect(seenEnded).resolves.toEqual({ kind: 'running' });
+		expect(seen.answered).toEqual(given);
 	});
 
 	it('keeps the draft where its terminal never started', async () => {

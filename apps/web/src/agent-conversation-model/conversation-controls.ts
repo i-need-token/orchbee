@@ -142,6 +142,11 @@ export interface ConversationCapabilities {
 	 * answer apart from the turns; it goes at once, while the Agent works too.
 	 */
 	readonly sideQuestions: boolean;
+	/**
+	 * Whether a message that starts with `!` runs as a command in the person's own shell, of which the
+	 * Agent's model hears nothing.
+	 */
+	readonly shellCommands: boolean;
 	/** Whether the person can message a subagent directly. */
 	readonly messagesSubagents: boolean;
 	/** Whether the Agent still takes an answer to a question it asked without waiting once the turn ends. */

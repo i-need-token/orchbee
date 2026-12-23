@@ -90,3 +90,10 @@
 		font: var(--ob-sys-typography-body-lg);
 	}
 }
+
+@media not (pointer: coarse) {
+	.root[data-code] > .replica,
+	.root[data-code] > .input {
+		font: var(--ob-sys-typography-code-md);
+	}
+}

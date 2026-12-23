@@ -1,18 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentConversation } from '../../agent-conversation-model';
-import type { ConversationOutgoingMessage } from '../../agent-conversation-view';
 import type { LiveConversationActivity } from '../agent-conversation-live-contract';
-import type {
-	LiveInterfaceIntent,
-	LiveInterfaceOutcome,
-	LiveInterfaceQueued,
-	LiveInterfaceReply,
-} from '../live-interface-contract';
-import { LiveDriver } from '../LiveDriver';
+import type { LiveDriver } from '../LiveDriver';
 import { LiveTerminal } from '../LiveTerminal';
 import { record, shownMessages } from './live-record-harness';
-import { CONFIRMED, inputBox, reply } from './live-screen-harness';
+import { CONFIRMED, inputBox } from './live-screen-harness';
+import { outgoing, session, settle, waits } from './live-terminal-harness';
 
 /** `conversation` with its last turn still open, as a record shows a turn the Agent works on. */
 function stillOpen(conversation: AgentConversation): AgentConversation {
@@ -24,63 +18,18 @@ function stillOpen(conversation: AgentConversation): AgentConversation {
 	};
 }
 
-function outgoing(
-	text: string,
-	mode: ConversationOutgoingMessage['mode'] = null,
-): ConversationOutgoingMessage {
-	return { attachments: [], localId: `local-${text}`, mode, text };
-}
-
-/** Lets the terminal go on from what it was answered before the test looks again. */
-async function settle(): Promise<void> {
-	for (let tick = 0; tick < 10; tick += 1) await Promise.resolve();
-}
-
-/** A Session that answers each intent when the test says. */
-function session(): {
-	readonly asked: LiveInterfaceIntent[];
-	/** Answers the first intent not answered yet, which took `displaced` out of the Agent's box and queue. */
-	readonly answer: (outcome: LiveInterfaceOutcome, displaced?: readonly string[]) => Promise<void>;
-	/** The texts that came back to the person, in order. */
-	readonly back: () => readonly string[];
-	readonly driver: LiveDriver;
-} {
-	const asked: LiveInterfaceIntent[] = [];
-	const waiting: ((reply: LiveInterfaceReply) => void)[] = [];
-	const nothing = (): void => undefined;
-	const driver = new LiveDriver(
-		(intent) => {
-			asked.push(intent);
-			return new Promise((resolve) => waiting.push(resolve));
-		},
-		{ changed: nothing, handBack: nothing, settled: nothing },
-	);
-	return {
-		answer: async (outcome, displaced) => {
-			waiting.shift()?.(reply(outcome, displaced));
-			await settle();
-		},
-		asked,
-		back: () => driver.handedBack().map(({ text }) => text),
-		driver,
-	};
-}
-
 function open(
 	driver: LiveDriver,
 	opened: AgentConversation,
 	activity: LiveConversationActivity = 'idle',
 ): LiveTerminal {
 	const nothing = (): void => undefined;
-	return new LiveTerminal(driver, opened, activity, nothing, false, {
-		commandRefused: nothing,
-		commandSent: nothing,
+	return new LiveTerminal(driver, opened, activity, nothing, {
+		keeps: nothing,
+		kept: [],
+		pages: { commandRefused: nothing, commandSent: nothing },
+		runs: false,
 	});
-}
-
-/** A message that waits in the Agent's queue, drawn whole. */
-function waits(text: string): LiveInterfaceQueued {
-	return { cut: false, sending: false, text };
 }
 
 /**

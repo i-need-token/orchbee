@@ -9,6 +9,7 @@ import type {
 } from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
 import { CONFIRMED, inputBox, reply } from './live-screen-harness';
+import { NOTHING_REMEMBERED } from '../nothing-remembered';
 
 const CONVERSATION: AgentConversation = {
 	background: [],
@@ -50,6 +51,7 @@ function opened(refused: LiveInterfaceIntent['kind'] | null = null, late: number
 		feed.setInterface(screen(models));
 	};
 	const feed: LiveRecordFeed = new LiveRecordFeed(CONVERSATION, 0, 'idle', {
+		...NOTHING_REMEMBERED,
 		act: async ({ kind }) => {
 			asked.push(kind);
 			await new Promise((resolve) => setTimeout(resolve, 50));
@@ -62,15 +64,7 @@ function opened(refused: LiveInterfaceIntent['kind'] | null = null, late: number
 			show(kind === 'open-models' ? MODELS : null);
 			return reply(CONFIRMED);
 		},
-		handBack: () => undefined,
-		inAgentBox: null,
-		endings: [],
-		noteEnding: () => undefined,
-		noteRewind: () => undefined,
-		noteTurnEnd: () => undefined,
-		rewinds: [],
 		takes: { commands: false, trust: false },
-		turnEnds: new Map(),
 	});
 	feed.setInterface(screen(null));
 	const { terminal } = feed;

@@ -46,6 +46,7 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.pullRequest': 'PR #{number}',
 	'agentConversationNavigation.pullRequest.unnumbered': 'PR',
 	'agentConversationNavigation.step.running': '进行中',
+	'agentConversationNavigation.switch.afterCommand': '正在运行的命令结束后才能换对话',
 	'agentConversationNavigation.switch.afterQueue': '有消息在排队，发完才能换对话',
 	'agentConversationNavigation.switch.afterSubagents': '子 Agent 做完后才能换对话',
 	'agentConversationNavigation.switch.afterTurn': '这一轮结束后才能换对话',

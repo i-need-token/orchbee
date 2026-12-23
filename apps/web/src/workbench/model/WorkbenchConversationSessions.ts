@@ -5,7 +5,8 @@ import {
 	type AgentConversationLiveModule,
 	type ConversationEnding,
 	type LiveActResult,
-	type LiveAnsweredCommand,
+	type LiveFirstCommand,
+	type LiveKeptCommand,
 	type LiveConversation,
 	type LiveConversationActivity,
 	type LiveConversationDraft,
@@ -173,8 +174,10 @@ class ConversationChunk {
  * it is there again when one does. It is in memory only: nothing stores it, and it goes with the window.
  */
 interface ConversationMemory extends WorkbenchConversationDraftMemory {
-	/** A command that started each terminal's Agent, answered before a conversation showed there. */
-	readonly answered: Map<TerminalPresentationId, LiveAnsweredCommand>;
+	/** The commands run in each conversation that its record leaves out, by `conversationKey`. */
+	readonly commands: Map<string, readonly LiveKeptCommand[]>;
+	/** A command that started each terminal's Agent before a conversation showed there. */
+	readonly firstCommands: Map<TerminalPresentationId, LiveFirstCommand>;
 	/** The ID of the last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<TerminalPresentationId, string>;
 	/** How turns of each conversation ended that its record does not say, by `conversationKey`. */
@@ -207,6 +210,7 @@ function noteForked(memory: ConversationMemory, from: string, to: string): void 
 		const noted = notes.get(from);
 		if (noted !== undefined && !notes.has(to)) notes.set(to, noted);
 	};
+	give(memory.commands);
 	give(memory.endings);
 	give(memory.rewinds);
 	give(memory.turnEnds);
@@ -453,13 +457,13 @@ class WorkbenchConversationSession {
 		this.#toTerminal = toTerminal;
 	}
 
-	/** Shows the command that started the Agent with its answer, once a conversation is open to. */
-	showAnswered(): void {
-		const { answered } = this.#memory;
-		const command = answered.get(this.#presentationId);
+	/** Shows the command that started the Agent, once a conversation is open to. */
+	showFirstCommand(): void {
+		const { firstCommands } = this.#memory;
+		const command = firstCommands.get(this.#presentationId);
 		if (this.#conversation === null || command === undefined) return;
-		answered.delete(this.#presentationId);
-		this.#conversation.live.showAnswered(command);
+		firstCommands.delete(this.#presentationId);
+		this.#conversation.live.showFirstCommand(command);
 	}
 
 	retry(): void {
@@ -623,14 +627,21 @@ class WorkbenchConversationSession {
 					conversationKey(this.#presentationId, id),
 				);
 			}
-			const { endings, rewinds, turnEnds } = this.#memory;
+			const { commands, endings, rewinds, turnEnds } = this.#memory;
+			const kept = commands.get(conversationKey(this.#presentationId, id)) ?? [];
+			// What ran before a first message is this conversation's, or none's that shows again.
+			commands.delete(conversationKey(this.#presentationId, null));
 			const live = module.openLiveConversation({
 				act: this.#act,
 				activity: this.#observed(),
+				commands: kept,
 				context: { id, workspace: this.#workspace },
 				endings: endings.get(conversationKey(this.#presentationId, id)) ?? [],
 				handBack: (text) => draft.putBefore(text),
 				inAgentBox: this.#memory.inAgentBox.get(this.#presentationId) ?? null,
+				noteCommands: (run) => {
+					commands.set(conversationKey(this.#presentationId, conversation?.id ?? id), run);
+				},
 				noteEnding: (ending) => {
 					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
 					const others = (endings.get(key) ?? []).filter(({ turn }) => turn !== ending.turn);
@@ -662,7 +673,7 @@ class WorkbenchConversationSession {
 			};
 			this.#conversation = conversation;
 			this.#readScreen();
-			this.showAnswered();
+			this.showFirstCommand();
 		}
 		// While the Session finds the file again, the conversation read so far stays.
 		if (followed.kind === 'located' && followed.record !== null) {
@@ -756,6 +767,7 @@ class WorkbenchConversationSession {
 			current.keep.moveTo(conversationKey(this.#presentationId, id));
 			current.id = id;
 		} else this.#endConversation();
+		if (deleted) this.#memory.commands.delete(conversationKey(this.#presentationId, current.id));
 	}
 
 	#endConversation(): void {
@@ -782,15 +794,17 @@ class WorkbenchConversationSession {
  * The record's bytes come from the Agent's machine each time; what is read stays in memory only while
  * a Panel holds it. What the person typed in a conversation's input box and has not sent stays in the
  * window's memory until they send it, as long as the window lasts, and so does which conversation each
- * terminal's Agent was in last; where the person reads each of the conversations shown last, and
- * what they opened there, stays too, so that a conversation shows again as they left it.
+ * terminal's Agent was in last; the commands run in each conversation, whose output no record holds,
+ * and where the person reads each of those shown last, and what they opened there, stay too, so that
+ * a conversation shows again as they left it.
  */
 export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
 	readonly #memory: ConversationMemory = {
-		answered: new Map(),
+		commands: new Map(),
 		drafts: new Map(),
 		endings: new Map(),
+		firstCommands: new Map(),
 		handed: new Map(),
 		inAgentBox: new Map(),
 		last: new Map(),
@@ -888,11 +902,11 @@ export class WorkbenchConversationSessions {
 
 	/**
 	 * Gives the conversation that shows in a terminal, or shows there next, the command that started its
-	 * Agent, with what the Agent printed for it.
+	 * Agent.
 	 */
-	showAnswered(presentationId: TerminalPresentationId, command: LiveAnsweredCommand): void {
-		this.#memory.answered.set(presentationId, command);
-		this.#sessions.get(presentationId)?.showAnswered();
+	showFirstCommand(presentationId: TerminalPresentationId, command: LiveFirstCommand): void {
+		this.#memory.firstCommands.set(presentationId, command);
+		this.#sessions.get(presentationId)?.showFirstCommand();
 	}
 
 	/**
