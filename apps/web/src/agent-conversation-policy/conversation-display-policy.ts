@@ -87,8 +87,7 @@ export const CONVERSATION_LIMITS = {
 	longerExplanationFactor: 2,
 	/** A line that sums steps up names this many kinds of step and counts the rest together. */
 	foldCounts: 3,
-	/** An answer longer than this shows as rows of about `answerPieceLength` each. */
-	answerSplitLength: 12_000,
+	/** A longer answer shows as rows of about this many characters each. */
 	answerPieceLength: 6_000,
 	/** A search's details list this many matches before saying how many more there are. */
 	searchResults: 20,
@@ -817,10 +816,11 @@ function stepCounts(steps: readonly ConversationToolStep[]): StepCounts {
 
 /**
  * Where a long answer splits into rows: at a blank line outside a code block before a line that
- * starts a block of its own, about every `answerPieceLength` characters.
+ * starts a block of its own, about every `answerPieceLength` characters. An answer that grows keeps
+ * the rows it has, and only ever begins another at its end.
  */
 function answerPieces(text: string): readonly TextPiece[] | null {
-	if (text.length <= CONVERSATION_LIMITS.answerSplitLength) return null;
+	if (text.length <= CONVERSATION_LIMITS.answerPieceLength) return null;
 	const pieces: TextPiece[] = [];
 	let start = 0;
 	let fence: string | null = null;
@@ -1181,7 +1181,8 @@ class TurnRowWriter {
 			return;
 		}
 		pieces.forEach((piece, index) => {
-			const pieceKey = `${key}:${String(index)}`;
+			// The first keeps the row that the answer had before it grew longer than one.
+			const pieceKey = index === 0 ? key : `${key}:${String(index)}`;
 			this.rows.push({
 				...this.base(pieceKey, fold, depth),
 				followsMessage: followsMessage && index === 0,
@@ -1468,7 +1469,7 @@ class TurnRowWriter {
 		const key = `act:${this.#turn}`;
 		this.rows.push({
 			...this.base(key, null, 0),
-			activity: activityPresentation(process, activity),
+			activity: activityPresentation(process, activity, errors.at(-1)),
 			// A command under way opens on the person's click to its latest lines as they come.
 			current: current === undefined ? null : this.#stepRow(current, key, null, 0, true, false),
 			kind: 'activity',
@@ -1498,13 +1499,19 @@ function outOfTouch(activity: ConversationActivity | null): boolean {
 
 /**
  * Where the Agent of a turn under way stands as a whole, which says more than any step it was on:
- * stopping, out of touch, retrying, compacting, or waiting for the person; null while it simply works.
+ * stopping, out of touch, retrying what ended with `lastError`, compacting, or waiting for the person;
+ * null while it simply works.
  */
-function turnState(activity: ConversationActivity | null): ActivityPresentation | null {
+function turnState(
+	activity: ConversationActivity | null,
+	lastError?: ConversationError,
+): ActivityPresentation | null {
 	if (activity === null) return null;
 	if (activity.stopping) return { kind: 'stopping' };
 	if (outOfTouch(activity)) return { kind: 'unknown' };
-	if (activity.retry !== null) return { kind: 'retrying', retry: activity.retry };
+	if (activity.retry !== null) {
+		return { kind: 'retrying', reached: lastError?.cause !== 'network', retry: activity.retry };
+	}
 	if (activity.compactingSince !== null) {
 		return { kind: 'compacting', since: activity.compactingSince };
 	}
@@ -1520,13 +1527,16 @@ function turnState(activity: ConversationActivity | null): ActivityPresentation 
 function activityPresentation(
 	process: readonly ConversationItem[],
 	activity: ConversationActivity | null,
+	lastError: ConversationError | undefined,
 ): ActivityPresentation {
-	const state = turnState(activity);
-	if (state !== null) return state;
+	const last = process.at(-1);
+	const writing = last?.kind === 'assistant-message' && last.writing;
+	const state = turnState(activity, lastError);
+	// Once it writes, a try got through, which its screen may show a moment later.
+	if (state !== null && !(writing && state.kind === 'retrying')) return state;
 	const label = activity?.label?.trim() ?? '';
 	if (label !== '') return { kind: 'agent', label };
-	const last = process.at(-1);
-	if (last?.kind === 'assistant-message' && last.writing) return { kind: 'writing' };
+	if (writing) return { kind: 'writing' };
 	if (last?.kind === 'thinking') {
 		const heading =
 			last.heading && last.text !== null ? firstLineOf(textAtHand(last.text)).trim() : '';

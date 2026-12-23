@@ -97,6 +97,12 @@ writes the Agent's own settings; a Client words the rest by their labels.
   it locates the conversation the Agent has open at most once a second while the record does not
   hold the question the screen shows, and reads the record again only when its files change. The
   answer comes from that record alone, never from the screen, and goes no further than the stream.
+- **An answer while it is written.** The Agent's record holds an answer only once it is whole. For a
+  Client that may follow the record, and whose connection has a `conversation` stream of the
+  Presentation open, a stream that reads a turn at work also looks for the answer in the files the
+  Agent keeps as it writes, never on the screen, which wraps and cuts it. Where they cannot be read, or
+  are laid out in a way the Server does not know, the reading goes without it. A reading carries the
+  answer whole, so one of more than 16 KiB goes out at most four times a second.
 - **Unknown says next to nothing of the screen.** A screen no recognizer reads whole, or one with
   words longer than an intent names, reads `unknown`, with whether it shows a part of a sub-agent's
   request: no intent answers or closes that one, and a higher terminal may show it whole. `pending`
@@ -685,3 +691,11 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   Markdown in `PLANNER_RESPONSE` steps marked `DONE`, written as the screen shows the answer; the
   open conversation's record holds neither, so its later turns do not take them into account. An
   earlier side question shown with ←/→ has no answer the Server reads.
+- agy adds a step to its transcript once the step is whole, and keeps each from its start in the
+  conversation's SQLite database, `conversations/<id>.db`. There a row of the table `steps`, whose key
+  is the step's number, holds an answer the model still writes with the type 15 and the status 8;
+  its payload, a protocol buffer message, has the text so far in field 1 of field 20, written anew
+  with each piece the model sends. The Server reads the last row from the database and its
+  write-ahead log without opening it as SQLite does, so it takes no lock and leaves no file, and reads
+  on in the log from where it stopped. An answer the person stops, or whose connection breaks, is in
+  the transcript as far as it came, and agy's next try writes a step of its own.

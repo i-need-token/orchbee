@@ -27,6 +27,11 @@ export interface AgentConversation {
 	 * the step after it; null for an Agent whose record numbers none.
 	 */
 	readonly lastStep: number | null;
+	/**
+	 * The id that the next message the Agent writes gets once its record has it, under which one shows
+	 * while it is written; null where the record does not tell.
+	 */
+	readonly nextMessage: string | null;
 	/** For a subagent's conversation, the conversation of the Agent that started it. */
 	readonly parent: ConversationLink | null;
 	/** The pull request the Agent opened, the last where it opened several; null for none. */

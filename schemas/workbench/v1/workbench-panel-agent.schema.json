@@ -2368,7 +2368,7 @@
 				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
 			}
 		},
-		"interfaceSideAnswer": {
+		"interfaceWrittenAnswer": {
 			"type": "string",
 			"minLength": 1,
 			"maxLength": 65536,
@@ -2391,7 +2391,7 @@
 				"answer": {
 					"anyOf": [
 						{
-							"$ref": "#/$defs/interfaceSideAnswer"
+							"$ref": "#/$defs/interfaceWrittenAnswer"
 						},
 						{
 							"type": "null"
@@ -3860,6 +3860,22 @@
 						}
 					},
 					"required": ["kind", "dialog", "title", "subject", "detail", "question", "options"]
+						},
+						"reply": {
+							"$comment": "The answer the Agent writes now, as far as it has come, from the Agent's own files, and its step, as the Agent's own record of the conversation counts them, which holds it once it is whole. Absent while it writes none.",
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"step": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 4294967295
+								},
+								"text": {
+									"$ref": "#/$defs/interfaceWrittenAnswer"
+								}
+							},
+							"required": ["step", "text"]
 				},
 				{
 					"type": "object",

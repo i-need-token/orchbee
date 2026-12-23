@@ -13,19 +13,19 @@ export const agentConversationMessages = defineMessages({
 	),
 	activityRetryIn: message(
 		'agentConversation.activity.retryIn',
-		'Activity line: the model failed and the Agent retries in {seconds} seconds; attempt {attempt} of {attempts}.',
+		'Activity line: the model failed, or could not be reached where reached is no, and the Agent retries in {seconds} seconds; attempt {attempt} of {attempts}.',
 	),
 	activityRetryInOpen: message(
 		'agentConversation.activity.retryInOpen',
-		'Activity line: the model failed and the Agent retries in {seconds} seconds; attempt {attempt}, with no limit given.',
+		'Activity line: the model failed, or could not be reached where reached is no, and the Agent retries in {seconds} seconds; attempt {attempt}, with no limit given.',
 	),
 	activityRetryNow: message(
 		'agentConversation.activity.retryNow',
-		'Activity line: the model failed and the Agent is retrying now; attempt {attempt} of {attempts}.',
+		'Activity line: the model failed, or could not be reached where reached is no, and the Agent is retrying now; attempt {attempt} of {attempts}.',
 	),
 	activityRetryNowOpen: message(
 		'agentConversation.activity.retryNowOpen',
-		'Activity line: the model failed and the Agent is retrying now; attempt {attempt}, with no limit given.',
+		'Activity line: the model failed, or could not be reached where reached is no, and the Agent is retrying now; attempt {attempt}, with no limit given.',
 	),
 	activityStopping: message(
 		'agentConversation.activity.stopping',

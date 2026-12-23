@@ -53,6 +53,7 @@ import { LiveGoingBack } from './LiveGoingBack';
 import { LiveModelList } from './LiveModelList';
 import { LivePageWatch } from './LivePageWatch';
 import { LivePlans } from './LivePlans';
+import { LiveReply } from './LiveReply';
 import { LiveRequests } from './LiveRequests';
 import { LiveRewinds } from './LiveRewinds';
 import { LiveSettingsLines } from './LiveSettingsLines';
@@ -319,6 +320,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #pages: LivePageWatch | null;
 	/** The plans the person is to review. */
 	readonly #plans: LivePlans | null;
+	readonly #reply = new LiveReply();
 	readonly #requests: LiveRequests | null;
 	/** The Agent's next try at a request its model's service failed; null while it waits for none. */
 	#retry: ConversationRetry | null = null;
@@ -564,6 +566,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#rewinds.read(recorded);
 		this.#conversation = this.#rewinds.conversation();
 		this.#terminal?.recorded(this.#conversation);
+		this.#reply.recorded(this.#conversation);
 		this.#requests?.recorded(this.#conversation);
 		this.#plans?.recorded(this.#conversation);
 		// More of the record's start is nothing new.
@@ -601,11 +604,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		} else if (said !== null) this.#screenActivity = said;
 		// The Agent's list of its models takes the place of its input box.
 		if (reading.kind === 'read' && reading.surface.kind === 'main') {
-			const { busy, ended, models, retry } = reading.surface;
+			const { busy, ended, models, reply, retry } = reading.surface;
 			if (models === null) this.#main = reading.surface;
 			this.#retry = nextTry(this.#retry, retry, this.now());
 			this.#endings.read(ended, busy);
 			this.#placeEnding();
+			this.#reply.read(reply, this.#conversation);
 		}
 		this.#settleActivity();
 		this.#pages?.read(reading);
@@ -918,11 +922,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const background = this.#tasks(now);
 		const settles = background.length === 0 ? null : (this.#background?.settles(now) ?? null);
 		this.#awaitEnd([held, settles, ...background.map(({ endsAt }) => endsAt)]);
-		const recorded = shownConversation(
-			this.#conversation,
-			activity,
-			goesOn ? lastTurn : null,
-			(turn, underWay) => this.#shownTurn(turn, underWay),
+		const recorded = this.#reply.placed(
+			shownConversation(this.#conversation, activity, goesOn ? lastTurn : null, (turn, underWay) =>
+				this.#shownTurn(turn, underWay),
+			),
+			goesOn,
 		);
 		// An Agent that does not run asks and shows nothing.
 		const runs = !agentAway(activity);

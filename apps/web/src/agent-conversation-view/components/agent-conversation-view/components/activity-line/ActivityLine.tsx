@@ -36,19 +36,20 @@ function lineKey({ activity, current }: ActivityRow): string {
 
 function retryText(
 	intl: IntlShape,
-	{ retry }: Extract<ActivityPresentation, { kind: 'retrying' }>,
+	activity: Extract<ActivityPresentation, { kind: 'retrying' }>,
 	now: number,
 ): string {
-	const seconds = Math.ceil((retry.at - now) / 1000);
-	const { attempt, attempts } = retry;
+	const { at, attempt, attempts } = activity.retry;
+	const reached = activity.reached ? 'yes' : 'no';
+	const seconds = Math.ceil((at - now) / 1000);
 	if (seconds <= 0) {
 		return attempts === null
-			? intl.formatMessage(messages.activityRetryNowOpen, { attempt })
-			: intl.formatMessage(messages.activityRetryNow, { attempt, attempts });
+			? intl.formatMessage(messages.activityRetryNowOpen, { attempt, reached })
+			: intl.formatMessage(messages.activityRetryNow, { attempt, attempts, reached });
 	}
 	return attempts === null
-		? intl.formatMessage(messages.activityRetryInOpen, { attempt, seconds })
-		: intl.formatMessage(messages.activityRetryIn, { attempt, attempts, seconds });
+		? intl.formatMessage(messages.activityRetryInOpen, { attempt, reached, seconds })
+		: intl.formatMessage(messages.activityRetryIn, { attempt, attempts, reached, seconds });
 }
 
 /** What the Agent is doing, in the line's words. */

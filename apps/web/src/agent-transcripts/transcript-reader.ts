@@ -47,8 +47,12 @@ export interface TranscriptContext {
 	readonly workspace: string | null;
 }
 
-/** How much of each kind of text a model holds before the rest is read when someone asks. */
+/**
+ * How much of each kind of text a model holds before the rest is read when someone asks. An answer
+ * that shows while it is written stands whole in sight as the record takes it.
+ */
 export const TEXT_LIMITS = {
+	answer: { head: 4_096, inline: 65_536 },
 	diff: { head: 400, inline: 2_048 },
 	input: { head: 200, inline: 1_024 },
 	notice: { head: 400, inline: 2_048 },

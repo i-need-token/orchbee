@@ -259,6 +259,16 @@ export interface LiveInterfaceMain {
 	readonly atWork: LiveInterfaceAtWork | null;
 	/** The commands in sight that the person ran in their own shell through the Agent, the last last. */
 	readonly shells: readonly LiveInterfaceShell[];
+	/** The answer the Agent writes now, by its own files; null while it writes none. */
+	readonly reply: LiveInterfaceWrittenAnswer | null;
+}
+
+/** An answer that its Agent still writes, as far as it has come. */
+export interface LiveInterfaceWrittenAnswer {
+	/** Its step, as the Agent's record counts them, which holds the answer once it is whole. */
+	readonly step: number;
+	/** Its Markdown so far. */
+	readonly text: string;
 }
 
 /**

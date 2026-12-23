@@ -8,14 +8,16 @@
 //! prompt box also reads the record of it, which holds the question as the person wrote it and the
 //! answer as Markdown: it locates the conversation the Agent has open at most once a second while
 //! the record does not hold the question the screen shows, and reads the record only as its files
-//! change. What it read goes with the stream; nothing here keeps or logs it.
+//! change. While the Agent works in a conversation the connection shows too, by a `conversation`
+//! stream, each evaluation also reads the answer the Agent writes there now from its own files.
+//! What it read goes with the stream; nothing here keeps or logs it.
 
 use crate::local_terminal_service::{InterfaceStream, StreamReading};
-use crate::session_coordinator::SideReader;
+use crate::session_coordinator::{AnswerReader, SideReader};
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSurface,
-    PanelAgentFailure, TerminalPresentationId, WorkbenchRequestId, agent_message_text,
-    agent_side_answer,
+    AgentConversationName, AgentConversationProvider, AgentInterface, AgentInterfaceReply,
+    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSurface, PanelAgentFailure,
+    TerminalPresentationId, WorkbenchRequestId, agent_message_text, agent_written_answer,
 };
 use std::{
     collections::HashMap,
@@ -25,6 +27,10 @@ use std::{
 
 /// How long a located terminal stands before a stream's evaluation locates it again.
 const RELOCATE_AFTER: Duration = Duration::from_secs(1);
+/// An answer of more bytes than this, which goes to the Client whole each time it has grown, goes
+/// there no sooner than this after the last time.
+const LONG_ANSWER_BYTES: usize = 16 * 1024;
+const LONG_ANSWER_PAUSE: Duration = Duration::from_millis(250);
 
 /// The open interface streams of one Client connection, by request.
 #[derive(Default)]
@@ -37,6 +43,7 @@ struct Stream {
     located: Instant,
     stream: InterfaceStream,
     side: SideRecord,
+    reply: Reply,
 }
 
 /// What a stream read of the record of the side question its terminal shows.
@@ -84,8 +91,49 @@ impl SideRecord {
             asked.question = exchange.question;
         }
         if asked.state == AgentInterfaceSideState::Answered {
-            asked.answer = exchange.answer.filter(|answer| agent_side_answer(answer));
+            asked.answer = exchange
+                .answer
+                .filter(|answer| agent_written_answer(answer));
         }
+    }
+}
+
+/// What a stream read last of the answer its Agent writes.
+#[derive(Default)]
+struct Reply {
+    reader: AnswerReader,
+    long: Option<(Instant, Box<AgentInterfaceReply>)>,
+}
+
+impl Reply {
+    /// The answer the Agent writes now in the conversation `shown`; none while it writes none, and
+    /// where its files cannot be read this time.
+    fn read(
+        &mut self,
+        shown: &AgentConversationName,
+        now: Instant,
+    ) -> Option<Box<AgentInterfaceReply>> {
+        if shown.provider != AgentConversationProvider::Antigravity {
+            return None;
+        }
+        if let Some((read, reply)) = &self.long
+            && now.saturating_duration_since(*read) < LONG_ANSWER_PAUSE
+        {
+            return Some(reply.clone());
+        }
+        let home = std::env::home_dir()?;
+        let answer = self.reader.read(&home, &shown.conversation_id);
+        let reply = answer.ok().flatten().map(|answer| {
+            Box::new(AgentInterfaceReply {
+                step: answer.step,
+                text: answer.text,
+            })
+        });
+        self.long = reply
+            .clone()
+            .filter(|reply| reply.text.len() > LONG_ANSWER_BYTES)
+            .map(|reply| (now, reply));
+        reply
     }
 }
 
@@ -102,8 +150,8 @@ impl AgentInterfaces {
     /// What the stream `request` of `presentation` reads now, from the terminal it held when that
     /// was located within the last second, else from where `locate`, which runs without the lock,
     /// finds the Presentation's terminal now. With `records`, a side question comes with what the
-    /// Agent's record holds of it, beside the conversation `open` names, which runs without the
-    /// lock too.
+    /// Agent's record holds of it, beside the conversation `open` names. A turn under way comes with
+    /// the answer written in the conversation `shown` names. Both run without the lock too.
     pub(crate) fn answer(
         &self,
         request: &WorkbenchRequestId,
@@ -111,6 +159,7 @@ impl AgentInterfaces {
         records: bool,
         locate: impl FnOnce(Option<InterfaceStream>) -> Result<InterfaceStream, PanelAgentFailure>,
         open: impl FnOnce() -> Option<String>,
+        shown: impl FnOnce() -> Option<AgentConversationName>,
     ) -> Result<StreamReading, PanelAgentFailure> {
         let now = Instant::now();
         let held = self.streams().remove(request);
@@ -118,12 +167,16 @@ impl AgentInterfaces {
         let mut stream = match held {
             Some(held) if now.duration_since(held.located) < RELOCATE_AFTER => held,
             held => {
-                let (held, side) = held.map(|held| (held.stream, held.side)).unzip();
+                let (held, read) = held
+                    .map(|held| (held.stream, (held.side, held.reply)))
+                    .unzip();
+                let (side, reply) = read.unwrap_or_default();
                 Stream {
                     presentation: presentation.clone(),
                     located: now,
                     stream: locate(held)?,
-                    side: side.unwrap_or_default(),
+                    side,
+                    reply,
                 }
             }
         };
@@ -142,6 +195,15 @@ impl AgentInterfaces {
             } = &mut interface
         {
             stream.side.fill(asked, now, open);
+        }
+        if let AgentInterface::Read {
+            surface:
+                AgentInterfaceSurface::Main {
+                    busy: true, reply, ..
+                },
+        } = &mut interface
+        {
+            *reply = shown().and_then(|shown| stream.reply.read(&shown, now));
         }
         self.streams().insert(request.clone(), stream);
         Ok((binding, interface, size))

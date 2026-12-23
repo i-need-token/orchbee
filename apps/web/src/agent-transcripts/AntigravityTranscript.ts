@@ -453,6 +453,11 @@ function mediaImage(
 	return { kind: 'file', path };
 }
 
+/** The id of the message that the record's line `id` holds. */
+function messageId(id: string): string {
+	return `${id}.message`;
+}
+
 /** A call whose result the record at a later step holds. */
 interface PendingCall {
 	readonly args: ToolArguments;
@@ -506,17 +511,24 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #steps: { readonly mark: AssemblerMark; readonly step: number }[] = [];
 	/** The error of the last try at a request that Antigravity goes on to make again; null for none. */
 	#tried: ConversationItem | null = null;
+	/** What a try at a request had written when it broke off, until another try has written something. */
+	#brokenOff: { readonly item: ConversationItem; readonly turn: DraftTurn } | null = null;
+	/** What tries that broke off had written, where a later one wrote it anew. */
+	readonly #rewritten = new Set<ConversationItem>();
 	/** The last turn before a fork, until the fork's first message says how it ended. */
 	#leftByFork: DraftTurn | null = null;
 	/** Until when the calls of the last response went on; null where nothing says, or it made none. */
 	#calledUntil: number | null = null;
 	#firstPrompt: string | null = null;
+	/** Where the next line of the record starts. */
+	#next = 0;
 
 	constructor(context: TranscriptContext) {
 		this.#context = context;
 	}
 
 	read(line: JsonlLine): void {
+		this.#next = line.end + 1;
 		let value: unknown;
 		try {
 			value = JSON.parse(line.text);
@@ -614,6 +626,9 @@ export class AntigravityTranscript implements TranscriptReader {
 
 	finish(): AgentConversation {
 		const entries = this.#assembler.finish((turn, last) => {
+			if (this.#rewritten.size > 0) {
+				turn.items = turn.items.filter((item) => !this.#rewritten.has(item));
+			}
 			const lastItem = turn.items.at(-1);
 			if (lastItem?.kind === 'error' && turn.ending !== 'interrupted') turn.ending = 'failed';
 			else if (this.#answered.has(turn)) turn.ending = 'completed';
@@ -632,6 +647,7 @@ export class AntigravityTranscript implements TranscriptReader {
 			entries: this.#plans.placed(entries),
 			id: this.#context.id ?? 'antigravity',
 			lastStep: this.#steps.at(-1)?.step ?? null,
+			nextMessage: messageId(String(this.#next)),
 			parent: this.#parent,
 			pullRequest: null,
 			source: 'antigravity',
@@ -994,18 +1010,26 @@ export class AntigravityTranscript implements TranscriptReader {
 			});
 		}
 		const content = antigravityAnswerText(record.content ?? '');
+		const calls = record.tool_calls ?? [];
+		const before = this.#brokenOff;
+		if (before !== null && (content !== '' || calls.length > 0)) {
+			if (before.turn === assembler.turn && !before.turn.closed) this.#rewritten.add(before.item);
+			this.#brokenOff = null;
+		}
+		const brokeOff = record.error !== undefined && record.error !== STOPPED;
 		if (content !== '') {
 			this.#census.count(`${record.type}/content`, 'text');
-			assembler.add({
-				id: `${id}.message`,
+			const item: ConversationItem = {
+				id: messageId(id),
 				kind: 'assistant-message',
 				role: null,
-				text: lineText(line, content, ['content'], 'agy-answer', TEXT_LIMITS.reply),
+				text: lineText(line, content, ['content'], 'agy-answer', TEXT_LIMITS.answer),
 				time,
 				writing: false,
-			});
+			};
+			const turn = assembler.add(item);
+			if (brokeOff) this.#brokenOff = { item, turn };
 		}
-		const calls = record.tool_calls ?? [];
 		calls.forEach((call, index) => {
 			const parsed = toolArguments.safeParse(unquoted(call.args));
 			const args: ToolArguments = parsed.success ? parsed.data : {};
@@ -1035,6 +1059,8 @@ export class AntigravityTranscript implements TranscriptReader {
 			this.#answered.delete(turn);
 			return;
 		}
+		// Its connection broke: agy records that as an error next, and asks its model again in the turn.
+		if (brokeOff) return;
 		if (record.error === STOPPED) turn.ending = 'interrupted';
 		else this.#answered.add(turn);
 		if (content.trim() !== '' || record.error === STOPPED) turn.closed = true;

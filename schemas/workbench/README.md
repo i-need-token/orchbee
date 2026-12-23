@@ -1675,7 +1675,11 @@ terminal room while no other Client controls it. A surface is one of:
   box, each the `command` without its `!`, its `state`, which is `awaited` while it runs and what the
   person sends waits for its end, `running` while it runs beside the conversation, or `ended`, and
   once it has, up to 16 KiB of what it printed as its `output`, empty where that is nothing, with how
-  many lines are left out before it (`hidden`).
+  many lines are left out before it (`hidden`); and a `reply` while the Agent writes an answer: up to
+  64 KiB of its `text` so far, in Markdown, and its `step`, as the Agent's own record of the
+  conversation counts steps, which holds the answer once it is whole. It is read from the Agent's own
+  files rather than its screen, and only for a connection that shows the conversation too, with a
+  `conversation` stream of the Presentation open.
 - `dialog`, one of the kinds `choose` names, with its `title`, its `subject` and what it shows of it
   as `detail`, each 0 to 128 rows, the `question` it asks and its `options`.
 - `question`, `index` of `total`, both from 1 to 255 and `index` at most `total`, with its `question`

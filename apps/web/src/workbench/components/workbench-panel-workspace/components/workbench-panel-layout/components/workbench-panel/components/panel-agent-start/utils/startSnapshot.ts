@@ -108,6 +108,7 @@ export function startSnapshot({
 			entries,
 			id,
 			lastStep: null,
+			nextMessage: null,
 			parent: null,
 			pullRequest: null,
 			source,

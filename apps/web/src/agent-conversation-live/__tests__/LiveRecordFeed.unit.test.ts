@@ -5,7 +5,9 @@ import type {
 	AgentConversationSource,
 	AgentPage,
 	BackgroundTask,
+	ConversationAssistantMessage,
 	ConversationFileChange,
+	ConversationItem,
 	ConversationPlan,
 	ConversationSeparator,
 	ConversationToolStep,
@@ -32,6 +34,7 @@ function conversationWith(
 		entries: [],
 		id: 'conversation',
 		lastStep: null,
+		nextMessage: null,
 		parent: null,
 		pullRequest: null,
 		source,
@@ -441,6 +444,70 @@ describe('a turn whose record does not say how it ended', () => {
 			['1', 'unfinished'],
 			['2', 'failed'],
 		]);
+	});
+});
+
+describe('the answer the Agent writes', () => {
+	it('grows at the end of the turn under way until the record has it', () => {
+		const recorded = { ...unended(['one']), lastStep: 0, nextMessage: 'first' };
+		const { feed } = opened(recorded);
+		const writes = (step: number, text: string): void => {
+			feed.setInterface(inputBox({ busy: true, reply: { step, text } }));
+		};
+		const items = () =>
+			feed
+				.current()
+				.conversation.entries.flatMap((entry) =>
+					entry.kind === 'turn'
+						? entry.items.map((item) =>
+								item.kind === 'assistant-message' && item.text.kind === 'inline'
+									? `${item.id}: ${item.text.text}${item.writing ? '…' : ''}`
+									: item.kind,
+							)
+						: [],
+				);
+		writes(1, 'The');
+		writes(1, 'The total');
+		expect(items()).toEqual(['first: The total…']);
+		// It is whole a moment before the record has it.
+		feed.setInterface(inputBox({ busy: true }));
+		expect(items()).toEqual(['first: The total…']);
+		const first = (text: string): ConversationAssistantMessage => ({
+			id: 'first',
+			kind: 'assistant-message',
+			role: null,
+			text: { kind: 'inline', text },
+			time: null,
+			writing: false,
+		});
+		const records = (lastStep: number, ...what: ConversationItem[]): void => {
+			const entries = recorded.entries.map((entry) =>
+				entry.kind === 'turn' ? { ...entry, items: what } : entry,
+			);
+			feed.show({ ...recorded, entries, lastStep, nextMessage: 'second' }, 0);
+		};
+		records(1, first('The total is 3.'));
+		writes(1, 'The total');
+		expect(items()).toEqual(['first: The total is 3.']);
+
+		// Its connection broke, and the Agent writes the answer anew.
+		records(2, first('The total is'), {
+			cause: 'network',
+			id: 'broke',
+			kind: 'error',
+			resetsAt: null,
+			text: { kind: 'inline', text: 'Connection reset' },
+			time: null,
+		});
+		expect(items()).toEqual(['first: The total is', 'error']);
+		writes(3, 'The sum');
+		expect(items()).toEqual(['error', 'second: The sum…']);
+
+		// The record may be late with the last of a turn.
+		writes(3, 'The sum is 3.');
+		feed.setInterface(inputBox());
+		vi.advanceTimersByTime(1_000);
+		expect(items()).toEqual(['error', 'second: The sum is 3.']);
 	});
 });
 

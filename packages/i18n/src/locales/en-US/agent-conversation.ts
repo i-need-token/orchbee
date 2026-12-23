@@ -1,12 +1,13 @@
 export const enUSAgentConversationMessages = {
 	'agentConversation.activity.compacting': 'Compacting earlier messages',
 	'agentConversation.activity.retryIn':
-		'Model unavailable; retrying in {seconds}s (attempt {attempt} of {attempts})',
+		'{reached, select, no {Couldn’t reach the model service} other {Model unavailable}}; retrying in {seconds}s (attempt {attempt} of {attempts})',
 	'agentConversation.activity.retryInOpen':
-		'Model unavailable; retrying in {seconds}s (attempt {attempt})',
+		'{reached, select, no {Couldn’t reach the model service} other {Model unavailable}}; retrying in {seconds}s (attempt {attempt})',
 	'agentConversation.activity.retryNow':
-		'Model unavailable; retrying (attempt {attempt} of {attempts})',
-	'agentConversation.activity.retryNowOpen': 'Model unavailable; retrying (attempt {attempt})',
+		'{reached, select, no {Couldn’t reach the model service} other {Model unavailable}}; retrying (attempt {attempt} of {attempts})',
+	'agentConversation.activity.retryNowOpen':
+		'{reached, select, no {Couldn’t reach the model service} other {Model unavailable}}; retrying (attempt {attempt})',
 	'agentConversation.activity.stopping': 'Stopping…',
 	'agentConversation.activity.subagents':
 		'{count, plural, one {Waiting for # subagent} other {Waiting for # subagents}}',

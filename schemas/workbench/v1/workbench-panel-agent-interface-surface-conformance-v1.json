@@ -414,6 +414,42 @@
 			}
 		},
 		{
+			"name": "interface-answer-being-written",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": true,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"reply": {
+								"step": 12,
+								"text": "## Rounding\n\n`round()` drops half a cent, so the"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-shell-commands",
 			"direction": "response",
 			"document": {
@@ -2438,6 +2474,74 @@
 					}
 				}
 			}
+		},
+		{
+			"name": "interface-answer-being-written-without-a-word",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": true,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"reply": { "step": 12, "text": "\n" }
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "interface-answer-being-written-without-its-step",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": true,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"reply": { "text": "The total is" }
+						}
+					}
+				}
+			},
+			"boundary": "schema"
 		},
 		{
 			"name": "interface-shell-command-of-no-words",

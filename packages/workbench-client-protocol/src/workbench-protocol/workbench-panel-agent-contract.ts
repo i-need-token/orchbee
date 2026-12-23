@@ -251,6 +251,8 @@ const interfaceCall = z
 	.refine((value) => isInterfaceField(value.replaceAll('\n', ' '), MESSAGE_BYTES));
 const interfaceOption = z.number().int().min(1).max(9);
 const interfaceTrusted = interfaceRows.refine((rows) => rows.length > 0);
+/** An answer as the Agent's model wrote it, in Markdown. */
+const interfaceWrittenAnswer = z.string().refine((value) => isWrittenText(value, 64 * 1024));
 /** A key as the Agent names it in a hint, such as `k` or `shift+a`. */
 const interfaceKey = z.string().regex(/^[!-~]{1,16}$/u);
 const interfaceAbove = z.number().int().min(0).max(65_535);
@@ -559,10 +561,7 @@ const AgentInterfaceSideQuestionSchema = z
 	.strictObject({
 		question: interfaceText,
 		state: z.enum(['answering', 'answered']),
-		answer: z
-			.string()
-			.refine((value) => isWrittenText(value, 64 * 1024))
-			.nullable(),
+		answer: interfaceWrittenAnswer.nullable(),
 	})
 	.refine(({ answer, state }) => state === 'answered' || answer === null)
 	.readonly();
@@ -796,6 +795,16 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			index: interfaceCount.min(1),
 			total: interfaceCount.min(1),
 			question: interfaceField,
+			/**
+			 * The answer the Agent writes now, as far as it has come, 64 KiB at most, and its step, as the
+			 * Agent's own record of the conversation counts them, which holds it once it is whole. It
+			 * comes from the Agent's own files and not from its screen, and only while the same
+			 * connection has a `conversation` stream of the Presentation open. Absent while it writes none.
+			 */
+			reply: z
+				.strictObject({ step: interfaceNumber, text: interfaceWrittenAnswer })
+				.readonly()
+				.optional(),
 			/** It takes several of its options, as an `answer-many` names them. */
 			multiple: z.boolean(),
 			options: interfaceChoices.refine(numbered),

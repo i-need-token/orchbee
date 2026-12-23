@@ -11,7 +11,7 @@
 //! writes it again, so what the transcript of the other holds from later came after the fork.
 
 use super::sqlite_table::{self, Value};
-use super::{identity, modified, rfc3339_milliseconds};
+use super::{identity, modified, protobuf, rfc3339_milliseconds};
 use orchbee_agent_records::antigravity::transcripts;
 use serde::Deserialize;
 use std::{
@@ -159,39 +159,8 @@ fn forked_from(root: &Path, id: &str) -> io::Result<Option<String>> {
 }
 
 /// The conversation the parent reference `message` names.
-fn named_conversation(mut message: &[u8]) -> Option<String> {
-    while !message.is_empty() {
-        let tag = varint(&mut message)?;
-        match tag & 7 {
-            0 => {
-                varint(&mut message)?;
-            }
-            2 => {
-                let length = usize::try_from(varint(&mut message)?).ok()?;
-                let (value, rest) = message.split_at_checked(length)?;
-                if tag >> 3 == CONVERSATION_FIELD {
-                    return String::from_utf8(value.to_vec()).ok();
-                }
-                message = rest;
-            }
-            _ => return None,
-        }
-    }
-    None
-}
-
-/// Takes a protocol buffer's variable-length number off the front of `message`.
-fn varint(message: &mut &[u8]) -> Option<u64> {
-    let mut number = 0;
-    for shift in (0..64).step_by(7) {
-        let (byte, rest) = message.split_first()?;
-        *message = rest;
-        number |= u64::from(byte & 0x7f) << shift;
-        if byte & 0x80 == 0 {
-            return Some(number);
-        }
-    }
-    None
+fn named_conversation(message: &[u8]) -> Option<String> {
+    String::from_utf8(protobuf::field(message, CONVERSATION_FIELD)?.to_vec()).ok()
 }
 
 #[derive(Deserialize)]

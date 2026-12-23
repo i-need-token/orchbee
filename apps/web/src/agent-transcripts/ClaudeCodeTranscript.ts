@@ -993,6 +993,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			entries,
 			id: this.#id ?? this.#context.id ?? 'claude-code',
 			lastStep: null,
+			nextMessage: null,
 			parent: this.#parent,
 			pullRequest: this.#pullRequest,
 			source: 'claude-code',

@@ -23,6 +23,7 @@ export function inputBox(about: Partial<LiveInterfaceMain> = {}): LiveInterfaceR
 			model: null,
 			models: null,
 			queued: [],
+			reply: null,
 			retry: null,
 			reviews: 0,
 			shells: [],

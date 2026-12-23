@@ -27,8 +27,8 @@ pub const MAXIMUM_AGENT_INTERFACE_PAGE_ROWS: usize = 512;
 pub const MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS: usize = 16;
 /// The most fields the form of a page has.
 pub const MAXIMUM_AGENT_INTERFACE_FORM_FIELDS: usize = 64;
-/// The most UTF-8 bytes of a side question's answer. Line breaks are `\n`.
-pub const MAXIMUM_AGENT_SIDE_ANSWER_BYTES: usize = 64 * 1024;
+/// The most UTF-8 bytes of an answer as the Agent's model wrote it. Line breaks are `\n`.
+pub const MAXIMUM_AGENT_WRITTEN_ANSWER_BYTES: usize = 64 * 1024;
 
 /// What choosing an option does, where the Server knows it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -467,6 +467,17 @@ impl AgentInterfaceShell {
     }
 }
 
+/// The answer the Agent's model writes now, as far as it has come.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceReply {
+    /// Its step, as the Agent's own record of the conversation counts them, which holds it once it
+    /// is whole.
+    pub step: u32,
+    /// Its Markdown so far.
+    pub text: String,
+}
+
 /// What the screen shows, read whole.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -524,6 +535,10 @@ pub enum AgentInterfaceSurface {
         /// absent where there are none.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         shells: Vec<AgentInterfaceShell>,
+        /// The answer the Agent writes now, which comes from its own files and not from its screen;
+        /// absent while it writes none, and for a Client that does not show the conversation.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply: Option<Box<AgentInterfaceReply>>,
     },
     /// A confirmation an intent may choose in, `title` as drawn, about `subject`, the rows the
     /// dialog shows it in, with `detail`, the rows it shows of it, such as the lines a file edit
@@ -641,16 +656,16 @@ impl AgentInterfaceSideQuestion {
             && match (&self.answer, self.state) {
                 (None, _) => true,
                 (Some(_), AgentInterfaceSideState::Answering) => false,
-                (Some(answer), AgentInterfaceSideState::Answered) => agent_side_answer(answer),
+                (Some(answer), AgentInterfaceSideState::Answered) => agent_written_answer(answer),
             }
     }
 }
 
 /// Whether `value` is an answer the contract carries: not blank, within
-/// [`MAXIMUM_AGENT_SIDE_ANSWER_BYTES`], and without control characters but tabs and line breaks.
-pub fn agent_side_answer(value: &str) -> bool {
+/// [`MAXIMUM_AGENT_WRITTEN_ANSWER_BYTES`], and without control characters but tabs and line breaks.
+pub fn agent_written_answer(value: &str) -> bool {
     !value.trim().is_empty()
-        && value.len() <= MAXIMUM_AGENT_SIDE_ANSWER_BYTES
+        && value.len() <= MAXIMUM_AGENT_WRITTEN_ANSWER_BYTES
         && value
             .chars()
             .all(|c| c == '\t' || c == '\n' || !c.is_control())
@@ -669,6 +684,7 @@ impl AgentInterfaceSurface {
                 ended,
                 retry,
                 shells,
+                reply,
                 ..
             } => {
                 queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
@@ -685,6 +701,7 @@ impl AgentInterfaceSurface {
                     && retry.is_none_or(|retry| (1..=retry.attempts).contains(&retry.attempt))
                     && shells.len() <= MAXIMUM_AGENT_INTERFACE_SHELLS
                     && shells.iter().all(AgentInterfaceShell::valid)
+                    && (reply.as_ref()).is_none_or(|reply| agent_written_answer(&reply.text))
             }
             Self::Dialog {
                 title,

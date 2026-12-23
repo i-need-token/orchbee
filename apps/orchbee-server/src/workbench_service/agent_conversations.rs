@@ -8,7 +8,10 @@
 
 use crate::file_bar::FollowAdmission;
 use crate::session_coordinator::RecordMemory;
-use orchbee_workbench_protocol::{AgentConversation, TerminalPresentationId, WorkbenchRequestId};
+use orchbee_workbench_protocol::{
+    AgentConversation, AgentConversationName, AgentConversationPresence, TerminalPresentationId,
+    WorkbenchRequestId,
+};
 use std::{
     collections::HashMap,
     path::{Component, Path},
@@ -27,6 +30,8 @@ pub(crate) struct AgentConversations {
 
 struct Lease {
     presentation: TerminalPresentationId,
+    /// Whether it names a subagent's record.
+    subagent: bool,
     conversation: AgentConversation,
     located: Instant,
     memory: RecordMemory,
@@ -37,13 +42,38 @@ impl AgentConversations {
         self.leases.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The record the stream `request` of `presentation` names now: the one it named when that
-    /// was located within the last second, else what `locate` finds, which runs without the lock.
-    /// `moved` hears when that is of another conversation than the stream named last.
+    /// The conversation this connection shows `presentation`'s Agent in now, unless it shows only
+    /// one of a subagent.
+    pub(crate) fn shown(
+        &self,
+        presentation: &TerminalPresentationId,
+    ) -> Option<AgentConversationName> {
+        self.leases()
+            .values()
+            .filter(|lease| lease.presentation == *presentation && !lease.subagent)
+            .find_map(|lease| match &lease.conversation {
+                AgentConversation::Located {
+                    provider,
+                    conversation_id,
+                    agent: AgentConversationPresence::Here,
+                    ..
+                } => Some(AgentConversationName {
+                    provider: *provider,
+                    conversation_id: conversation_id.clone(),
+                }),
+                AgentConversation::Located { .. } | AgentConversation::Absent { .. } => None,
+            })
+    }
+
+    /// The record the stream `request` of `presentation` names now, a `subagent`'s or the
+    /// conversation's: the one it named when that was located within the last second, else what
+    /// `locate` finds, which runs without the lock. `moved` hears when that is of another
+    /// conversation than the stream named last.
     pub(crate) fn answer(
         &self,
         request: &WorkbenchRequestId,
         presentation: &TerminalPresentationId,
+        subagent: bool,
         locate: impl FnOnce(&mut RecordMemory) -> AgentConversation,
         moved: impl FnOnce(),
     ) -> AgentConversation {
@@ -64,6 +94,7 @@ impl AgentConversations {
                 }
                 Lease {
                     presentation: presentation.clone(),
+                    subagent,
                     conversation,
                     located: now,
                     memory,

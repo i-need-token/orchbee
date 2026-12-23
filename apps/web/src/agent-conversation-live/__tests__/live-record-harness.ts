@@ -43,6 +43,7 @@ export function record(texts: readonly string[], truncatedStart = false): AgentC
 		entries: texts.map((text, index) => turn(String(index), text)),
 		id: 'conversation',
 		lastStep: null,
+		nextMessage: null,
 		parent: null,
 		pullRequest: null,
 		source: 'antigravity',

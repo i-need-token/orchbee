@@ -117,6 +117,8 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
             .iter()
             .map(shell)
             .collect(),
+        // The stream reads it from agy's own files.
+        reply: None,
     }
 }
 

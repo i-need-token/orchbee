@@ -477,7 +477,8 @@ export interface ThoughtRow extends RowBase {
 export type ActivityPresentation =
 	| { readonly kind: 'agent'; readonly label: string }
 	| { readonly kind: 'compacting'; readonly since: number }
-	| { readonly kind: 'retrying'; readonly retry: ConversationRetry }
+	/** Making a request again that failed, or, where it is not `reached`, never got to the model. */
+	| { readonly kind: 'retrying'; readonly reached: boolean; readonly retry: ConversationRetry }
 	| { readonly kind: 'stopping' }
 	/** Waiting for the subagents it started, as many as are under way. */
 	| { readonly kind: 'subagents'; readonly count: number }

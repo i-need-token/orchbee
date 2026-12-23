@@ -4,4 +4,5 @@ export type { PickedTranscriptFile } from './transcript-protocol';
 export type { TranscriptSummary } from './transcript-summaries';
 export { LiveTranscript, type LiveRecordFile, type LiveTranscriptClient } from './LiveTranscript';
 export { transcriptFileRoles } from './transcriptFileRoles';
+export { antigravityAnswerText } from './transcript-content';
 export { TranscriptWorkerClient, type TranscriptRequestHandle } from './TranscriptWorkerClient';

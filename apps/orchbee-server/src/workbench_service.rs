@@ -1521,6 +1521,7 @@ impl WorkbenchClientConnection<'_> {
             let conversation = self.conversations.answer(
                 &request.request_id,
                 presentation,
+                subagent.is_some(),
                 |memory| terminals.agent_conversation(presentation, subagent, last, memory),
                 || terminals.name_moved_conversation(presentation),
             );
@@ -1565,6 +1566,7 @@ impl WorkbenchClientConnection<'_> {
                     )
                 },
                 || self.service.terminals.agent_open_conversation(presentation),
+                || self.conversations.shown(presentation),
             )
         };
         PanelAgentResult {

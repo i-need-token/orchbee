@@ -95,6 +95,12 @@
 	padding-block-start: var(--ob-ref-space-2);
 }
 
+/* The line that says the answer is being written takes the room that the answer keeps for its copy
+   button and time once it is whole, so that nothing moves as it ends. */
+.row[data-kind='activity'][data-follows='writing'] {
+	padding-block-start: var(--ob-ref-space-1);
+}
+
 /* A subagent opened out of its group is a card among one-line rows, with room around it. */
 .row[data-kind='subagent'][data-depth='2'] {
 	padding-block: var(--ob-ref-space-0-5);

@@ -7,8 +7,8 @@
 //! entry is worth. For a conversation view, `records` locates the record of that conversation and
 //! `antigravity` reads what a run's files say of the run itself. What Claude Code, Codex and
 //! Antigravity keep of their conversations `orchbee-agent-records` reads; `forks` finds what came
-//! before an Antigravity conversation forked from another, which `sqlite_table` reads from its
-//! database.
+//! before an Antigravity conversation forked from another, and `answers` the answer one writes now;
+//! both stand in the conversation's database, which `sqlite_table` and `protobuf` read.
 
 use super::{ProcessSourceEntry, ProcessSourceKind, RunAnchor, RunProbe};
 use orchbee_agent_records::{
@@ -23,14 +23,17 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod answers;
 mod antigravity;
 mod conversations;
 mod forks;
+mod protobuf;
 mod records;
 mod run_tables;
 mod session_stores;
 mod sqlite_table;
 
+pub(crate) use answers::AnswerReader;
 pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
 pub(crate) use conversations::{SideReader, TitleReader, earlier as earlier_conversations};
 pub(crate) use records::{

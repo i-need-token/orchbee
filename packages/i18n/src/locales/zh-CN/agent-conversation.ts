@@ -3,11 +3,13 @@ import type { AgentConversationMessageId } from '../en-US';
 export const zhCNAgentConversationMessages = {
 	'agentConversation.activity.compacting': '正在压缩较早的内容',
 	'agentConversation.activity.retryIn':
-		'模型暂时不可用，{seconds} 秒后重试（第 {attempt} 次，共 {attempts} 次）',
-	'agentConversation.activity.retryInOpen': '模型暂时不可用，{seconds} 秒后重试（第 {attempt} 次）',
+		'{reached, select, no {连不上模型服务} other {模型暂时不可用}}，{seconds} 秒后重试（第 {attempt} 次，共 {attempts} 次）',
+	'agentConversation.activity.retryInOpen':
+		'{reached, select, no {连不上模型服务} other {模型暂时不可用}}，{seconds} 秒后重试（第 {attempt} 次）',
 	'agentConversation.activity.retryNow':
-		'模型暂时不可用，正在重试（第 {attempt} 次，共 {attempts} 次）',
-	'agentConversation.activity.retryNowOpen': '模型暂时不可用，正在重试（第 {attempt} 次）',
+		'{reached, select, no {连不上模型服务} other {模型暂时不可用}}，正在重试（第 {attempt} 次，共 {attempts} 次）',
+	'agentConversation.activity.retryNowOpen':
+		'{reached, select, no {连不上模型服务} other {模型暂时不可用}}，正在重试（第 {attempt} 次）',
 	'agentConversation.activity.stopping': '正在停止…',
 	'agentConversation.activity.subagents': '正在等 {count} 个子 Agent',
 	'agentConversation.activity.thinking': '正在思考',

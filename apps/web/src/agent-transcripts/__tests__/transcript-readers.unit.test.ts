@@ -609,6 +609,41 @@ describe('Antigravity transcripts', () => {
 		});
 	});
 
+	it('keeps what a try had written when its connection broke until another try writes it anew', async () => {
+		const broke = (step: number, content: string): readonly object[] => [
+			record(step, 'PLANNER_RESPONSE', { content, error: 'read tcp: wsarecv', status: 'ERROR' }),
+			record(step + 1, 'ERROR_MESSAGE', {
+				error: 'API error (attempt 1): read tcp: wsarecv',
+				source: 'SYSTEM',
+			}),
+		];
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', { content: '<USER_REQUEST>goes through</USER_REQUEST>' }),
+				...broke(1, 'The tot'),
+				record(3, 'PLANNER_RESPONSE', { content: 'The total is 3.' }),
+				record(4, 'USER_INPUT', { content: '<USER_REQUEST>fails</USER_REQUEST>' }),
+				...broke(5, 'Then the t'),
+				...broke(7, ''),
+				// The last try failed at step 9.
+				record(10, 'USER_INPUT', { content: '<USER_REQUEST>go on</USER_REQUEST>' }),
+			]),
+		);
+		const [through, failed] = turnsOf(conversation.entries);
+		expect(through?.ending).toBe('completed');
+		expect(through?.items).toMatchObject([
+			{ cause: 'network' },
+			{ text: { text: 'The total is 3.' } },
+		]);
+		expect(failed?.ending).toBe('failed');
+		expect(failed?.items).toMatchObject([
+			{ text: { text: 'Then the t' } },
+			{ cause: 'network' },
+			{ cause: 'network' },
+		]);
+	});
+
 	it('keeps a message sent into the turn under way in it, and ends a turn whose call the person stopped', async () => {
 		const at = (second: number): string => `2026-12-22T08:48:${String(second).padStart(2, '0')}Z`;
 		const call = (step: number, second: number): object =>

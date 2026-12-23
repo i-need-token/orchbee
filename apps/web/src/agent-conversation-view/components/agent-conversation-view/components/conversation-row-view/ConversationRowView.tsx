@@ -35,9 +35,10 @@ interface ConversationRowViewProps {
 }
 
 /** What a row at the turn's level comes right under, where that sets it closer than its kind would. */
-function followed(row: ConversationRow): 'answer' | 'message' | undefined {
+function followed(row: ConversationRow): 'answer' | 'message' | 'writing' | undefined {
 	if (row.kind === 'text' && row.followsMessage) return 'message';
 	if (row.kind === 'changes' && row.followsAnswer) return 'answer';
+	if (row.kind === 'activity' && row.activity.kind === 'writing') return 'writing';
 	return undefined;
 }
 

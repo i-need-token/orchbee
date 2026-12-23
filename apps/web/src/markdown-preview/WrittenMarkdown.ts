@@ -1,5 +1,7 @@
 import { createElement, Fragment, type ReactNode } from 'react';
 
+import { markWrittenLine } from './markWrittenLine';
+
 /** What a part of a message renders to, with how many code blocks and tables it holds. */
 export interface RenderedMarkdown {
 	readonly elements: ReactNode;
@@ -68,7 +70,8 @@ function blockStarts(text: string, from: number): number[] {
 /**
  * What of the last block of a message still being written shows: all of it, except a table's lines
  * until its header row and the row under it are written, and the line that opens or closes a code
- * block until it is written to its end. A code block that is not closed yet shows as code.
+ * block until it is written to its end. A code block that is not closed yet shows as code, and what
+ * the last line has not closed yet as it will once it is.
  */
 function shownWhileWriting(block: string): string {
 	let fence: string | null = null;
@@ -108,7 +111,8 @@ function shownWhileWriting(block: string): string {
 	if (fence === null && tableStart !== null && !(tableLines >= 2 && delimited)) {
 		return block.slice(0, tableStart);
 	}
-	return block;
+	if (fence !== null || lineStart === block.length) return block;
+	return block.slice(0, lineStart) + markWrittenLine(block.slice(lineStart));
 }
 
 /**
