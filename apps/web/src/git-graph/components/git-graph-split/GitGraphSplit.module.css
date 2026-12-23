@@ -6,5 +6,20 @@
 }
 
 .edge {
+	z-index: var(--ob-ref-layer-raised);
 	background: var(--ob-sys-color-border-subtle);
+}
+
+/* As wide to the pointer as the group takes a drag, so that a double click counts wherever one does. */
+.edge[data-slot='resizable-handle'][aria-orientation='vertical']::after {
+	width: var(--ob-ref-space-2-5);
+}
+
+.edge[data-slot='resizable-handle'][aria-orientation='horizontal']::after {
+	top: 50%;
+	height: var(--ob-ref-space-2-5);
+}
+
+.edge:is([data-separator='hover'], [data-separator='active']) {
+	background: var(--ob-sys-color-border-strong);
 }
