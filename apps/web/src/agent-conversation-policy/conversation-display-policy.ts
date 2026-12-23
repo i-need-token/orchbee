@@ -1816,7 +1816,18 @@ export function turnRows({
 	}
 	if (!wroteLastFold && needsEndingLine) writeFold(null, true, true);
 
-	const changed = changedFiles(steps, workspace);
+	// A document the turn wrote for the person shows whole as one, and is none of their files.
+	const documents = new Set(
+		turn.items.flatMap((item) =>
+			item.kind === 'plan' && item.path !== null ? [normalizedPath(item.path)] : [],
+		),
+	);
+	const changed = changedFiles(
+		steps.filter(
+			({ changes }) => !changes.every(({ path }) => documents.has(normalizedPath(path))),
+		),
+		workspace,
+	);
 	if (changed.files.length > 0) {
 		let added: number | null = null;
 		let removed: number | null = null;
