@@ -20,7 +20,7 @@ use crate::tui_theme::Role;
 use crate::workbench_state::worktree_launch::{
     RemoveControl, WorktreeMode, WorktreeNotice, WorktreeStage, WorktreeToken, WorktreeView,
 };
-use orchbee_workbench_protocol::WorktreeBranchOutcome;
+use orchbee_workbench_protocol::{WorktreeBranchOutcome, WorktreeOperationFailure};
 use std::borrow::Cow;
 
 pub(super) fn render(
@@ -362,11 +362,13 @@ fn render_task(
             .removed_branch()
             .filter(|_| notice == WorktreeNotice::Removed);
         let text: Cow<'_, str> = match view.removal_failure() {
-            Some(
-                orchbee_workbench_protocol::WorktreeOperationFailure::LaunchRequestTooLarge {},
-            ) if notice == WorktreeNotice::Failed => locale.launch_request_too_large().into(),
+            Some(WorktreeOperationFailure::LaunchRequestTooLarge {})
+                if notice == WorktreeNotice::Failed =>
+            {
+                locale.launch_request_too_large().into()
+            }
             Some(reason) if removal.is_some() && notice == WorktreeNotice::Failed => {
-                locale.worktree_remove_failure(reason).into()
+                locale.worktree_remove_failure(reason)
             }
             _ if removed_branch.is_some() => locale
                 .worktree_removed(
@@ -376,7 +378,10 @@ fn render_task(
                         .map(|(branch, outcome)| (branch.as_ref(), *outcome)),
                 )
                 .into(),
-            _ => locale.worktree_stage_notice(notice, stage).into(),
+            _ => match view.files().filter(|_| notice == WorktreeNotice::Pending) {
+                Some((mode, files)) => locale.worktree_files(mode, files).into(),
+                None => locale.worktree_stage_notice(notice, stage).into(),
+            },
         };
         // A branch the removal could not delete as asked is the part that did not go as planned.
         let role = if removed_branch
@@ -387,6 +392,13 @@ fn render_task(
             notice_role(notice)
         };
         rows.push(DialogRow::Status(text, role));
+        if let Some(WorktreeOperationFailure::FileInUse {
+            path: Some(path), ..
+        }) = view.removal_failure()
+            && notice == WorktreeNotice::Failed
+        {
+            rows.push(DialogRow::TargetPath(native_path(path)));
+        }
     }
     if let Some(progress) = view.removal_progress().filter(|_| !decision) {
         if view.held_close().is_some() {

@@ -8,8 +8,8 @@ use crate::tui_presentation::PresentationPhase;
 use crate::workbench_state::field_window::{FieldWindow, field_window};
 use crate::workbench_state::line_editor::{LengthLimit, LineEditor, LineKey};
 use orchbee_workbench_protocol::{
-    WorkbenchRequestId, WorkbenchTerminalGeometry, WorktreeEntryText, WorktreeIntent,
-    WorktreeReference, WorktreeSelector, WorktreeSource,
+    WorkbenchRequestId, WorkbenchTerminalGeometry, WorktreeEntryText, WorktreeFileCount,
+    WorktreeIntent, WorktreeReference, WorktreeSelector, WorktreeSource,
 };
 /// Single-line edits and choice movement; never interpreted as terminal input.
 pub enum WorktreeEdit<'a> {
@@ -363,6 +363,10 @@ impl<'a> WorktreeView<'a> {
     pub(crate) fn stated_notice(&self) -> Option<WorktreeNotice> {
         self.launcher.stated_notice()
     }
+    /// How many of the checkout's files the running operation has written or deleted.
+    pub(crate) fn files(&self) -> Option<(WorktreeMode, WorktreeFileCount)> {
+        self.launcher.files()
+    }
     pub(crate) fn text(&self) -> &'a str {
         match &self.launcher.phase {
             Phase::Draft(d) => d.field().text(),
@@ -521,7 +525,7 @@ impl<'a> WorktreeView<'a> {
         }
     }
 }
-fn intent_mode(intent: &WorktreeIntent) -> WorktreeMode {
+pub(super) fn intent_mode(intent: &WorktreeIntent) -> WorktreeMode {
     match intent {
         WorktreeIntent::Open { .. } => WorktreeMode::Open,
         WorktreeIntent::Create { .. } => WorktreeMode::Create,

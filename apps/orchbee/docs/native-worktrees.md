@@ -153,10 +153,10 @@ the optimistic overlay in [Accepted close leaves navigation](native-workspace-cl
 is staged for Remove Worktree until the removal status exposes an accepted-close stage.
 
 The surface shows readable failure reasons and retained Workspace/shell-restoration facts.
-Each reason names its cause, such as a checkout Git no longer lists, a directory still in use or a
-failed Git step, instead of presenting every Git-stage failure as a refusal. A nonresumable failure
-whose Workspace Close is still held says to close the Workspace from its menu in the sidebar, which
-releases that hold without Git.
+Each reason names its cause, such as a folder Git does not know as the worktree, the file a program
+keeps open, with the program's name where the system says it, or a failed Git step, instead of
+presenting every Git-stage failure as a refusal. A failure whose Workspace Close is still held says
+to close the Workspace from its menu in the sidebar, which releases that hold without Git.
 For a known resumable failure, the receipt's **Close and Remove Worktree…** row, worded as the
 ordinary removal row, opens a new confirmation for the original target; cancelling it restores the failure
 receipt. Confirming sends one Resume with the original operation ID and exact failed attempt,
@@ -165,9 +165,12 @@ confirmation can act. Attempt exhaustion, unknown results and nonresumable failu
 this row. A lost Resume handoff retains the receipt and fences old
 attempts; it never sends another Start or automatically retries Resume.
 
-Pending progress publishes no canonical change, so within the 120-second observation window of a
-Start, Resume or read, each Pending reply schedules another read after 250 ms, doubling to at most
-2 s; a change notification can read sooner.
+Pending progress publishes no canonical change, so each Pending reply schedules another read after
+250 ms, doubling to at most 2 s, for as long as the operation runs; a change notification can read
+sooner. The outcome counts as unknown only after 120 seconds without any answer. While files are
+checked out or deleted, the dialog's status row says how far that has come. Once the dialog is
+closed, the status line goes on saying so, and then states a failure or an unknown outcome until
+the dialog is opened again or the notice is dismissed with Esc after the prefix.
 Closing running observation or a resumable/unknown result never cancels it; W, O or another
 addressed removal entry reopens that retained task. **Stop Tracking** (`x`) on such a result opens
 its own confirmation, which also needs a new draw. Confirming forgets only this Client's receipt: it never

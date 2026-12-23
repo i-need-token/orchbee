@@ -6,13 +6,14 @@ mod origin;
 mod removal;
 use crate::client_context::ClientContextLocation;
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
-use draft::Draft;
+use draft::{Draft, intent_mode};
 pub(crate) use draft::{WorktreeEdit, WorktreeStage};
 use orchbee_workbench_protocol::{
     SettingScalar, SettingsSnapshot, WorkbenchDirectoryPath, WorkbenchProjectId,
-    WorkbenchRequestId, WorkbenchWorktreeOutcome, WorkerId, WorktreeIntent, WorktreeLocation,
-    WorktreeOperationStatus, WorktreePathPattern, WorktreeQueryEntry, WorktreeQuerySource,
-    WorktreeSource, same_directory_spelling,
+    WorkbenchRequestId, WorkbenchWorktreeOutcome, WorkerId, WorktreeFileCount, WorktreeIntent,
+    WorktreeLocation, WorktreeOperationStatus, WorktreePathPattern, WorktreeProgress,
+    WorktreeQueryEntry, WorktreeQuerySource, WorktreeSource, directory_spelling_within,
+    same_directory_spelling,
 };
 pub(crate) use origin::{Origin, Preparation};
 use removal::Recovery;
@@ -62,6 +63,23 @@ pub(crate) struct Operation {
     pub(crate) focus_allowed: bool,
     pub(crate) attempt: u32,
 }
+impl Operation {
+    /// The progress of this very attempt while the Server last said that it runs.
+    fn running(&self) -> Option<&WorktreeProgress> {
+        match self.outcome.as_ref()? {
+            WorkbenchWorktreeOutcome::Available {
+                attempt, status, ..
+            } if *attempt == self.attempt => match status.as_ref() {
+                WorktreeOperationStatus::Pending { progress, .. } => Some(progress),
+                WorktreeOperationStatus::Opened { .. }
+                | WorktreeOperationStatus::Removed { .. }
+                | WorktreeOperationStatus::Failed { .. } => None,
+            },
+            // Another attempt's status, or an operation the Server does not have.
+            _ => None,
+        }
+    }
+}
 enum Phase {
     Idle,
     Preparing(Box<Preparation>),
@@ -82,6 +100,9 @@ pub(crate) struct Launcher {
     last_token: u64,
     visible: bool,
     notice: WorktreeNotice,
+    /// The notice the surface showed when it was closed, or one dismissed since: the person knows
+    /// it, so the status line does not repeat it.
+    known: Option<WorktreeNotice>,
     shown: Option<WorktreeToken>,
     /// A current presented frame admitted this decoder-owned edit stream.
     /// Semantic edits revoke submit proof but retain the stream until the
@@ -153,6 +174,7 @@ impl Default for Launcher {
             last_token: 0,
             visible: false,
             notice: WorktreeNotice::Preparing,
+            known: None,
             shown: None,
             input_frame_live: false,
             focus_revoked: false,
@@ -559,7 +581,7 @@ impl Launcher {
         }
         // Git would fail only after the Workspace closed, so nothing is submitted.
         if let (Some(removal), Some(client)) = (&draft.removal, &self.client_directory)
-            && addressed::inside_checkout(client, removal.path.as_str())
+            && directory_spelling_within(client, removal.path.as_str())
         {
             self.fail(WorktreeNotice::ClientInCheckout);
             return None;
@@ -630,6 +652,15 @@ impl Launcher {
     pub(crate) fn pending(&self) -> bool {
         matches!(self.phase, Phase::Observing(_))
     }
+    /// How many of the checkout's files the running operation has written or deleted, once the
+    /// Server counts them.
+    pub(crate) fn files(&self) -> Option<(WorktreeMode, WorktreeFileCount)> {
+        let Phase::Observing(op) = &self.phase else {
+            return None;
+        };
+        let files = op.running()?.files.filter(|files| files.total > 0)?;
+        Some((intent_mode(&op.plan.intent), files))
+    }
     pub(crate) fn begin_read(&mut self) -> Option<Plan> {
         if let Phase::Result(op) = &self.phase {
             let mut op = op.clone();
@@ -670,6 +701,9 @@ impl Launcher {
         }
         let mut terminal = false;
         match result {
+            // One read without an answer says nothing about an operation that runs; the window
+            // it is observed in decides how long that may go on.
+            Err(true) if self.notice == WorktreeNotice::Pending && op.running().is_some() => {}
             Err(submitted) => {
                 self.notice = if submitted {
                     WorktreeNotice::Unknown
@@ -790,6 +824,7 @@ impl Launcher {
     }
     pub(crate) fn dismiss(&mut self) {
         self.visible = false;
+        self.known = Some(self.notice);
         self.shown = None;
         self.input_frame_live = false;
         match self.phase {
@@ -831,6 +866,29 @@ impl Launcher {
     }
     pub(crate) fn notice(&self) -> WorktreeNotice {
         self.notice
+    }
+    /// With its surface closed, an operation is told of while it runs, and so is an end the person
+    /// has to know until they saw or dismissed it.
+    pub(crate) fn told_aside(&self) -> bool {
+        use WorktreeNotice as N;
+        !self.visible
+            && self.operation().is_some()
+            && match self.notice {
+                N::Pending => true,
+                N::Failed
+                | N::NotSubmitted
+                | N::PageUnsaved
+                | N::Removed
+                | N::SourceChanged
+                | N::Unknown => self.known != Some(self.notice),
+                // An opened Workspace shows itself, and no other notice is one of an operation.
+                _ => false,
+            }
+    }
+    pub(crate) fn dismiss_told(&mut self) {
+        if self.told_aside() {
+            self.known = Some(self.notice);
+        }
     }
     /// `Preparing` also marks a quiet draft; it is stated only while the source is being read.
     pub(crate) fn stated_notice(&self) -> Option<WorktreeNotice> {

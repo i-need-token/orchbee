@@ -609,9 +609,9 @@ impl<'a> WorktreeView<'a> {
     pub(crate) fn can_abandon_remove(&self) -> bool {
         self.launcher.retains_removal()
     }
-    /// The Workspace a settled, nonresumable failure still holds closing.
+    /// The Workspace a settled failure still holds closing, which its own Close releases.
     pub(crate) fn held_close(&self) -> Option<&'a str> {
-        if self.launcher.notice != WorktreeNotice::Failed || self.can_resume_remove() {
+        if self.launcher.notice != WorktreeNotice::Failed {
             return None;
         }
         self.removal_failure()?;

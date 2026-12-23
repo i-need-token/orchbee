@@ -498,7 +498,10 @@ fn default_create_preserves_a_known_partial_receipt_after_observation_loss() {
     let plan = confirm(&mut l, &origin).unwrap();
     let known = pending(None);
     assert!(l.start_settled(&plan.operation_id, Ok(known.clone())));
+    // One read without an answer leaves a running operation as it was.
     assert!(l.observed(&plan.operation_id, Err(true)));
+    assert_eq!(l.notice(), WorktreeNotice::Pending);
+    assert!(l.carrier_lost());
     assert_eq!(l.operation().unwrap().outcome, Some(known));
     assert_eq!(l.notice(), WorktreeNotice::Unknown);
     let token = l.token().unwrap();
@@ -516,6 +519,31 @@ fn hiding_during_start_permanently_revokes_focus_even_after_reopen() {
     assert!(l.reopen());
     assert!(l.start_settled(&plan.operation_id, Ok(pending(plan.project))));
     assert!(!l.operation().unwrap().focus_allowed);
+}
+#[test]
+fn a_closed_surface_leaves_a_running_operation_and_an_unseen_failure_to_the_status_line() {
+    for looks_at_it in [true, false] {
+        let (mut l, origin) = fixture(1, WorktreeMode::Create);
+        let plan = confirm(&mut l, &origin).unwrap();
+        assert!(l.start_settled(&plan.operation_id, Ok(pending(plan.project))));
+        assert!(!l.told_aside());
+        l.dismiss();
+        assert!(l.told_aside());
+        l.dismiss_told();
+        assert!(l.told_aside(), "it still runs");
+        assert!(l.observed(
+            &plan.operation_id,
+            Ok(WorkbenchWorktreeOutcome::NotFound {})
+        ));
+        assert!(l.terminal_result() && l.told_aside());
+        if looks_at_it {
+            assert!(l.reopen());
+            l.dismiss();
+        } else {
+            l.dismiss_told();
+        }
+        assert!(!l.told_aside());
+    }
 }
 #[test]
 fn completing_an_inflight_packet_requires_another_presented_draw() {

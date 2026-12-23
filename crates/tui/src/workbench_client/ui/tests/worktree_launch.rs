@@ -823,7 +823,7 @@ fn removal_failure(
 }
 
 #[test]
-fn removal_failures_name_their_cause_and_a_dead_end_points_to_the_held_close() {
+fn removal_failures_name_their_cause_and_point_to_the_held_close() {
     use orchbee_workbench_protocol::{
         WorktreeGitError, WorktreeGitStage, WorktreeOperationFailure,
     };
@@ -845,16 +845,15 @@ fn removal_failures_name_their_cause_and_a_dead_end_points_to_the_held_close() {
             .next()
             .unwrap()
             .replace(' ', "");
-        for (reason, resumable, expected, guidance) in [
+        for (reason, resumable, expected) in [
             (
                 git(WorktreeGitStage::Select, WorktreeGitError::CheckoutNotFound),
                 false,
                 if english {
-                    "Git no longer lists this checkout"
+                    "Git doesn't recognize this folder"
                 } else {
-                    "Git 已不再将此检出登记为工作树。"
+                    "Git 不认得这个目录是工作树，"
                 },
-                true,
             ),
             (
                 git(WorktreeGitStage::Mutate, WorktreeGitError::Io),
@@ -864,7 +863,6 @@ fn removal_failures_name_their_cause_and_a_dead_end_points_to_the_held_close() {
                 } else {
                     "检出目录正被占用或无法删除。"
                 },
-                false,
             ),
             (
                 git(WorktreeGitStage::Mutate, WorktreeGitError::GitFailed),
@@ -874,9 +872,24 @@ fn removal_failures_name_their_cause_and_a_dead_end_points_to_the_held_close() {
                 } else {
                     "Git 未能移除检出目录。"
                 },
-                false,
+            ),
+            (
+                WorktreeOperationFailure::FileInUse {
+                    path: Some("target/debug/app.exe".to_owned()),
+                    program: Some("app.exe".to_owned()),
+                },
+                true,
+                if english {
+                    "app.exe is using a file"
+                } else {
+                    "app.exe 正在使用这个工作树中的文件。"
+                },
             ),
         ] {
+            let file = match &reason {
+                WorktreeOperationFailure::FileInUse { path, .. } => path.clone(),
+                _ => None,
+            };
             let (launcher, origin, _) = failed_removal(removal_failure(reason, resumable));
             let (mut ui, ..) =
                 super::ready::ready_ui_with_snapshot(origin.cache.canonical_snapshot().clone());
@@ -887,7 +900,11 @@ fn removal_failures_name_their_cause_and_a_dead_end_points_to_the_held_close() {
                 "{locale:?}: {text}"
             );
             assert!(!text.contains("Gitrefused") && !text.contains("Git拒绝移除"));
-            assert_eq!(text.contains(&close), guidance, "{locale:?}: {text}");
+            assert!(text.contains(&close), "{locale:?}: {text}");
+            assert!(
+                file.is_none_or(|file| text.contains(&shown(&file))),
+                "{locale:?}: {text}"
+            );
         }
     }
 }
@@ -1094,10 +1111,24 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
             status: Box::new(WorktreeOperationStatus::Pending { phase, progress }),
         }
     };
+    let deleting = |done| {
+        let mut outcome = pending(WorktreeOperationPhase::Removing);
+        if let WorkbenchWorktreeOutcome::Available { status, .. } = &mut outcome
+            && let WorktreeOperationStatus::Pending { progress, .. } = status.as_mut()
+        {
+            progress.files = Some(orchbee_workbench_protocol::WorktreeFileCount {
+                done,
+                total: 10_000,
+            });
+        }
+        outcome
+    };
     // Git's own removal fails once the Workspace is closing, so its close stays held for Resume.
     let replies = vec![
         pending(WorktreeOperationPhase::Closing),
         pending(WorktreeOperationPhase::Removing),
+        deleting(4_000),
+        deleting(8_000),
         removal_failure(
             orchbee_workbench_protocol::WorktreeOperationFailure::Git {
                 stage: orchbee_workbench_protocol::WorktreeGitStage::Mutate,
@@ -1136,18 +1167,30 @@ fn pending_removal_status_is_read_again_with_bounded_backoff_until_it_settles() 
     ui.drive_worktree();
     observed.recv_timeout(Duration::from_secs(3)).unwrap();
     applied(&mut ui, &expected[0]);
-    for (delay, reply) in [(250, &expected[1]), (500, &expected[2])] {
-        elapsed.fetch_add(delay - 1, Ordering::SeqCst);
-        ui.drive_worktree();
-        assert!(
-            observed.recv_timeout(Duration::from_millis(50)).is_err(),
-            "read before {delay} ms"
-        );
-        elapsed.fetch_add(1, Ordering::SeqCst);
+    let read = |ui: &mut WorkbenchClientUi, delay, reply| {
+        elapsed.fetch_add(delay, Ordering::SeqCst);
         ui.drive_worktree();
         observed.recv_timeout(Duration::from_secs(3)).unwrap();
-        applied(&mut ui, reply);
+        applied(ui, reply);
+    };
+    elapsed.fetch_add(249, Ordering::SeqCst);
+    ui.drive_worktree();
+    assert!(
+        observed.recv_timeout(Duration::from_millis(50)).is_err(),
+        "read before 250 ms"
+    );
+    read(&mut ui, 1, &expected[1]);
+    // Large checkouts take minutes: as long as the Server answers that it runs, it is followed.
+    for (percent, reply) in [(40, &expected[2]), (80, &expected[3])] {
+        read(&mut ui, 100_000, reply);
+        assert_eq!(ui.worktrees.launcher.notice(), WorktreeNotice::Pending);
+        let text = draw(&mut ui, crate::localization::Locale::EnUs, 120, 40);
+        assert!(
+            text.contains(&format!("Deletingfiles…{percent}%")),
+            "{text}"
+        );
     }
+    read(&mut ui, 2_000, &expected[4]);
     assert!(!ui.worktrees.launcher.pending());
     assert_eq!(ui.worktrees.launcher.notice(), WorktreeNotice::Failed);
     assert!(ui.worktrees.launcher.view().unwrap().can_resume_remove());

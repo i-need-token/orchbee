@@ -3936,7 +3936,7 @@ fn status_overlay_visible(
                     || native.announced_close_status().is_some()
                     || native.workspace_close_status().is_some()
                     || native.close_set_status().is_some();
-                visible || native.duplicate_progress().is_some()
+                visible || native.duplicate_progress().is_some() || native.worktree_told_aside()
             })
 }
 

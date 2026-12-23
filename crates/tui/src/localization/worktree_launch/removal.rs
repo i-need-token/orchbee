@@ -4,6 +4,7 @@ use orchbee_workbench_protocol::{
     WorktreeBranchOutcome, WorktreeGitError, WorktreeOperationFailure, WorktreeShellRestoration,
     WorktreeWorkspaceDisposition,
 };
+use std::borrow::Cow;
 
 impl Locale {
     pub(crate) fn worktree_remove_title(self) -> &'static str {
@@ -235,9 +236,45 @@ impl Locale {
             (Self::ZhCn, _) => "关闭并移除工作树…",
         }
     }
-    pub(crate) fn worktree_remove_failure(self, reason: &WorktreeOperationFailure) -> &'static str {
+    /// What keeps a checkout from being deleted: a file in it, or the folder itself, which is all
+    /// the system says about a terminal or an editor that stands there.
+    fn worktree_in_use(self, file: bool, program: Option<&str>) -> Cow<'static, str> {
+        match (self, file, program) {
+            (Self::EnUs, true, Some(program)) => {
+                format!("{program} is using a file in this worktree. Close it, then try again.").into()
+            }
+            (Self::ZhCn, true, Some(program)) => {
+                format!("{program} 正在使用这个工作树中的文件。请先关闭它，然后重试。").into()
+            }
+            (Self::EnUs, true, None) => {
+                "A program is using a file in this worktree. Close it, then try again.".into()
+            }
+            (Self::ZhCn, true, None) => {
+                "有程序正在使用这个工作树中的文件。请先关闭它，然后重试。".into()
+            }
+            (Self::EnUs, false, Some(program)) => {
+                format!("{program} is using this worktree's folder. Close it, then try again.").into()
+            }
+            (Self::ZhCn, false, Some(program)) => {
+                format!("{program} 正在使用这个工作树的目录。请先关闭它，然后重试。").into()
+            }
+            (Self::EnUs, false, None) => {
+                "This worktree's folder is in use, for example by a terminal or an editor opened in it. Close it, then try again.".into()
+            }
+            (Self::ZhCn, false, None) => {
+                "这个工作树的目录正在使用中，例如有终端或编辑器在其中打开。请先关闭它，然后重试。".into()
+            }
+        }
+    }
+    pub(crate) fn worktree_remove_failure(
+        self,
+        reason: &WorktreeOperationFailure,
+    ) -> Cow<'static, str> {
         use WorktreeOperationFailure as F;
-        match (self, reason) {
+        let text = match (self, reason) {
+            (_, F::FileInUse { path, program }) => {
+                return self.worktree_in_use(path.is_some(), program.as_deref());
+            }
             (_, F::LaunchRequestTooLarge {}) => self.launch_request_too_large(),
             (
                 Self::EnUs,
@@ -307,7 +344,7 @@ impl Locale {
                     ..
                 },
             ) => {
-                "Git no longer lists this checkout as a worktree. Inspect the directory and git worktree list."
+                "Git doesn't recognize this folder as a worktree, so it was kept. You can still close the Workspace."
             }
             (
                 Self::ZhCn,
@@ -315,19 +352,17 @@ impl Locale {
                     error: WorktreeGitError::CheckoutNotFound,
                     ..
                 },
-            ) => "Git 已不再将此检出登记为工作树。请检查该目录和 git worktree list。",
+            ) => "Git 不认得这个目录是工作树，因此保留了它。你仍然可以关闭工作区。",
             (
                 Self::EnUs,
-                F::FileInUse { .. }
-                | F::Git {
+                F::Git {
                     error: WorktreeGitError::Io,
                     ..
                 },
             ) => "The checkout directory is in use or cannot be deleted. Close programs using it.",
             (
                 Self::ZhCn,
-                F::FileInUse { .. }
-                | F::Git {
+                F::Git {
                     error: WorktreeGitError::Io,
                     ..
                 },
@@ -354,7 +389,8 @@ impl Locale {
             (Self::ZhCn, F::Git { .. } | F::AssociationFailed { .. } | F::Internal { .. }) => {
                 "没能移除工作树。"
             }
-        }
+        };
+        text.into()
     }
     /// The button and confirmation for forgetting a retained removal in this Client only.
     pub(crate) fn worktree_remove_abandon_label(self) -> &'static str {
@@ -375,7 +411,7 @@ impl Locale {
             Self::ZhCn => "移除会继续进行，只是此窗口不再跟踪。",
         }
     }
-    /// A failed removal that cannot resume can still hold its Workspace closing.
+    /// A failed removal can still hold its Workspace closing, whether it can resume or not.
     pub(crate) fn worktree_remove_held_close(self) -> &'static str {
         match self {
             Self::EnUs => "The Workspace is still closing. Close it from its menu in the sidebar.",

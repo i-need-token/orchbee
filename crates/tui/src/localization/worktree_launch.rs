@@ -1,5 +1,6 @@
 //! Localized Worktree forms, retained receipts and progress hints.
 use super::Locale;
+use orchbee_workbench_protocol::WorktreeFileCount;
 use std::borrow::Cow;
 mod removal;
 
@@ -241,6 +242,20 @@ impl Locale {
             (Self::ZhCn, N::PageUnsaved) => {
                 "没能移除工作树：它的工作区里有网页要求离开前确认。请在桌面端关闭该网页，然后重试。"
             }
+        }
+    }
+    /// How far a running operation has come with the checkout's files; 100% only once none is left.
+    pub(crate) fn worktree_files(self, mode: WorktreeMode, files: WorktreeFileCount) -> String {
+        let percent = u64::from(files.done) * 100 / u64::from(files.total.max(1));
+        match (self, mode) {
+            (Self::EnUs, WorktreeMode::Create | WorktreeMode::Open) => {
+                format!("Checking out files… {percent}%")
+            }
+            (Self::ZhCn, WorktreeMode::Create | WorktreeMode::Open) => {
+                format!("正在检出文件… {percent}%")
+            }
+            (Self::EnUs, WorktreeMode::Remove) => format!("Deleting files… {percent}%"),
+            (Self::ZhCn, WorktreeMode::Remove) => format!("正在删除文件… {percent}%"),
         }
     }
     pub(crate) fn worktree_status_line(

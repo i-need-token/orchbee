@@ -15,6 +15,7 @@ use orchbee_client_exchange::time::Instant;
 use orchbee_connection_handshake::WORKTREE_BRANCH_REMOVAL;
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorkbenchWorktreeOutcome, WorktreeFileCount, WorktreeOperationStatus,
     WorktreeRemovalFactsOutcome, WorktreeRemovalFactsRequest,
 };
 use std::rc::Rc;
@@ -24,7 +25,9 @@ use std::time::Duration;
 mod entry;
 use entry::Entry;
 
-/// Each accepted Start, Resume or explicit read observes its operation for at most this long.
+/// How long an accepted operation may go without an answer before its outcome counts as unknown.
+/// Every answer that it still runs, which a checkout of many files gives for minutes, begins this
+/// anew.
 const OBSERVATION_WINDOW: Duration = Duration::from_secs(120);
 /// Server publishes canonical changes only for Opened and Removed, so a pending status is
 /// re-read with this bounded backoff until it settles or its observation window ends.
@@ -296,6 +299,10 @@ impl<'a> WorkbenchClientView<'a> {
                 _ => true,
             })
     }
+    /// Whether that notice shows while nothing else does, the worktree surface being closed.
+    pub(crate) fn worktree_told_aside(&self) -> bool {
+        self.worktree.is_some_and(Launcher::told_aside) && self.worktree_stated_notice().is_some()
+    }
     /// What became of the branch a finished removal was asked to delete, with its name.
     pub(crate) fn worktree_removed_branch(
         &self,
@@ -309,6 +316,10 @@ impl<'a> WorkbenchClientView<'a> {
         &self,
     ) -> Option<&'a orchbee_workbench_protocol::WorktreeOperationFailure> {
         self.worktree?.failure()
+    }
+    /// How many of the checkout's files the running operation has written or deleted.
+    pub(crate) fn worktree_files(&self) -> Option<(WorktreeMode, WorktreeFileCount)> {
+        self.worktree?.files()
     }
 }
 impl WorkbenchClientUi {
@@ -755,6 +766,8 @@ impl WorkbenchClientUi {
                     result,
                     snapshot,
                 } => {
+                    let runs = matches!(&result, Ok(WorkbenchWorktreeOutcome::Available { status, .. })
+                        if matches!(status.as_ref(), WorktreeOperationStatus::Pending { .. }));
                     let applied = match exchange {
                         Exchange::Resume => {
                             self.worktrees.launcher.resume_settled(&operation, result)
@@ -765,6 +778,10 @@ impl WorkbenchClientUi {
                         Exchange::Read => self.worktrees.launcher.observed(&operation, result),
                     };
                     if applied {
+                        if runs {
+                            self.worktrees.observation_until =
+                                Some(self.clock.now() + OBSERVATION_WINDOW);
+                        }
                         // A refusal for the checkout's changes asks again in the open dialog.
                         self.worktrees.launcher.ask_again_for_changes();
                         if self.worktrees.launcher.terminal_result()

@@ -4155,6 +4155,7 @@ impl WorkbenchClientUi {
     }
 
     fn clear_notice(&mut self) {
+        self.worktrees.launcher.dismiss_told();
         let (Some(mailbox), Some(state)) = (self.mailbox.as_ref(), self.state.as_mut()) else {
             return;
         };

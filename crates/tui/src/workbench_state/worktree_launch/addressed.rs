@@ -7,6 +7,7 @@ use crate::workbench_projection::{
 use orchbee_workbench_protocol::{
     Project, Snapshot, TerminalContext, WorkbenchDirectoryPath, WorkbenchProjectId,
     WorkbenchWorkspaceId, Workspace, WorktreeEntryText, WorktreeQueryEntry, WorktreeSource,
+    directory_spelling_within,
 };
 
 #[derive(Clone, Debug)]
@@ -149,7 +150,7 @@ impl AddressedWorktreeSource {
     /// Whether this source stands in `directory` or below it.
     pub(crate) fn stands_under(&self, directory: &WorkbenchDirectoryPath) -> bool {
         self.stands_in()
-            .is_some_and(|here| inside_checkout(here.as_str(), directory.as_str()))
+            .is_some_and(|here| directory_spelling_within(here.as_str(), directory.as_str()))
     }
 
     /// The same source, standing in the same directory.
@@ -270,23 +271,4 @@ impl Discovery {
             }
         }
     }
-}
-
-/// Whether `directory` is `checkout` or lies below it, under `same_directory_spelling`'s two rules. A dot
-/// component may climb out, so a path with one is not inside.
-pub(super) fn inside_checkout(directory: &str, checkout: &str) -> bool {
-    let below = |directory: &str, checkout: &str| {
-        directory
-            .strip_prefix(checkout.trim_end_matches('/'))
-            .is_some_and(|rest| {
-                rest.trim_end_matches('/').is_empty()
-                    || (rest.starts_with('/')
-                        && rest.split('/').all(|part| part != "." && part != ".."))
-            })
-    };
-    if directory.starts_with('/') || checkout.starts_with('/') {
-        return below(directory, checkout);
-    }
-    let spelled = |path: &str| path.replace('\\', "/").to_ascii_lowercase();
-    below(&spelled(directory), &spelled(checkout))
 }
