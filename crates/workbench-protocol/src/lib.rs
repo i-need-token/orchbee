@@ -95,6 +95,15 @@ pub use command::{
     WorkspaceGitOutcome, WorkspaceGitRequest, WorkspaceGitResult,
 };
 pub use command::{
+    ListedPortHolder, ListedProcess, ListedService, MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES,
+    MAXIMUM_LISTED_PORT_HOLDERS, MAXIMUM_LISTED_PROCESSES, MAXIMUM_LISTED_SERVICES,
+    MAXIMUM_LISTENING_ADDRESSES, MAXIMUM_PORT_FORWARDS, MAXIMUM_PROCESS_COMMAND_BYTES,
+    MAXIMUM_PROCESS_PORTS, MAXIMUM_PROCESS_PROGRAM_BYTES, MAXIMUM_PROCESSES_MACHINES, PortForward,
+    PortHolderKind, ProcessReference, ProcessesAction, ProcessesFailure, ProcessesMachine,
+    ProcessesMachineState, ProcessesOutcome, ProcessesReport, ProcessesRequest, ProcessesResult,
+    ServiceStarter, TerminalProcesses,
+};
+pub use command::{
     MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,
     TERMINAL_RUNTIME_STOPS_MAX, TerminalRuntimeFailure, TerminalRuntimeHolder,
     TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeOutcome,
@@ -282,12 +291,12 @@ pub use model::{
     PanelContent, PanelNode, PanelOrientation, PanelSlot, Presentation,
     PresentationAgentNotResumed, PresentationAgentStartFailure, PresentationBinding,
     PresentationHold, PresentationLaunchFailure, PresentationLaunchFailureCause,
-    PresentationLaunchFailureReason, PresentationNewConversation, PresentationTerminalEnd, Project,
-    RESERVED_BROWSER_PROFILE_NAMES, Snapshot, SnapshotReadIntent, Tab, TabGroup, TabGroupColor,
-    TerminalContent, TerminalContext, WebContent, WebContentOpener, WebContentProfile,
-    WebContentTitle, WebContentTitleError, WebContentUrl, WebContentUrlError,
-    WorkbenchProtocolDocument, WorkbenchPublicationDocument, Workspace, WorkspaceLayout,
-    tab_display_label,
+    PresentationLaunchFailureReason, PresentationNewConversation, PresentationTerminalEnd,
+    ProcessesContent, ProcessesView, Project, RESERVED_BROWSER_PROFILE_NAMES, Snapshot,
+    SnapshotReadIntent, Tab, TabGroup, TabGroupColor, TerminalContent, TerminalContext, WebContent,
+    WebContentOpener, WebContentProfile, WebContentTitle, WebContentTitleError, WebContentUrl,
+    WebContentUrlError, WorkbenchProtocolDocument, WorkbenchPublicationDocument, Workspace,
+    WorkspaceLayout, tab_display_label,
 };
 pub use validation::{
     MAXIMUM_AREA_NODE_DEPTH, MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_DELTA_CHANGES,

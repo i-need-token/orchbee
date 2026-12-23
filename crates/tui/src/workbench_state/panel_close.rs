@@ -299,6 +299,7 @@ impl WorkbenchClientState {
                     .shown_content(panel)
                     .ok_or(PanelCloseStateError::Busy)?
                     .label()
+                    .unwrap_or_default()
                     .to_owned(),
             },
             tab_label: WorkbenchLabel::parse(&tab.display_label(selected.index()))

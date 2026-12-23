@@ -102,6 +102,8 @@ pub(crate) struct HostBrokerConnection {
     /// The Host's answer listed `prompt-gated-input`.
     prompt_gated_input: bool,
     terminal_lifecycle_read: bool,
+    /// The Host's answer listed `terminal-processes`.
+    terminal_processes: bool,
     /// The Host's answer listed `screen-gated-send`.
     screen_gated_send: bool,
     /// The Host's answer listed `screen-gated-prompt`.
@@ -254,6 +256,7 @@ impl HostBrokerConnection {
             negotiated_limits,
             prompt_gated_input: answer.prompt_gated_input,
             terminal_lifecycle_read: answer.terminal_lifecycle_read,
+            terminal_processes: answer.terminal_processes,
             screen_gated_send: answer.screen_gated_send,
             screen_gated_prompt: answer.screen_gated_prompt,
             region_gated_input: answer.region_gated_input,
@@ -313,6 +316,7 @@ impl HostBrokerConnection {
             negotiated_limits,
             prompt_gated_input: answer.prompt_gated_input,
             terminal_lifecycle_read: answer.terminal_lifecycle_read,
+            terminal_processes: answer.terminal_processes,
             screen_gated_send: answer.screen_gated_send,
             screen_gated_prompt: answer.screen_gated_prompt,
             region_gated_input: answer.region_gated_input,
@@ -386,6 +390,11 @@ impl HostBrokerConnection {
 
     pub(crate) const fn terminal_lifecycle_read(&self) -> bool {
         self.terminal_lifecycle_read
+    }
+
+    /// Whether this Host reads the processes and ports of its terminals and ends one.
+    pub(crate) const fn terminal_processes(&self) -> bool {
+        self.terminal_processes
     }
 
     /// Whether this Host types a screen-gated key only while the screen is still the frame its

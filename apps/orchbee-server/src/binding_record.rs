@@ -10,11 +10,12 @@
 //! Agent runs as by identifier and creation time, the provider, the image that named it, and the
 //! SHA-256 digest of that process's command line, so an adopting Server keeps recognising an Agent
 //! whose image an updater renamed while that process reads with the same command line. An `agents`
-//! member this build cannot use reads as none.
+//! member this build cannot use reads as none. The remote ports forwarded to this computer ride
+//! there under `forwards` the same way, each with the machine, its port and the port here.
 
 use std::{
     collections::BTreeSet,
-    num::{NonZeroU32, NonZeroU64},
+    num::{NonZeroU16, NonZeroU32, NonZeroU64},
 };
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
@@ -28,7 +29,7 @@ use orchbee_client_server_protocol::{
 };
 use orchbee_local_runtime::{HostPresence, HostSlotPresence, MAXIMUM_BINDING_RECORD_BYTES};
 use orchbee_workbench_protocol::{
-    PresentationLaunchProgram, TerminalPresentationId, WorkbenchMachineId,
+    PortForward, PresentationLaunchProgram, TerminalPresentationId, WorkbenchMachineId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -43,6 +44,8 @@ const ADOPTION_IDENTITY_MARGIN: u128 = 1 << 64;
 const NODES: &str = "nodes";
 /// The `extensions` member that holds the Agent recognitions the writer proved.
 const AGENTS: &str = "agents";
+/// The `extensions` member that holds the remote ports forwarded to this computer.
+const FORWARDS: &str = "forwards";
 
 /// One binding record.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -60,6 +63,8 @@ pub(crate) struct BindingRecord {
     pub(crate) nodes: Vec<RecordedNode>,
     /// The Agent recognitions the writer proved, kept in `extensions` under `agents`.
     pub(crate) agents: Vec<RecordedAgent>,
+    /// The remote ports forwarded to this computer, kept in `extensions` under `forwards`.
+    pub(crate) forwards: Vec<PortForward>,
     /// Members a later release added, kept unread and written back unchanged.
     pub(crate) extensions: serde_json::Map<String, serde_json::Value>,
 }
@@ -229,15 +234,18 @@ pub(crate) struct Capture {
     pub(crate) nodes: Vec<RecordedNode>,
     /// The Agent recognitions the coordinator proved.
     pub(crate) agents: Vec<RecordedAgent>,
+    /// The remote ports forwarded to this computer.
+    pub(crate) forwards: Vec<PortForward>,
 }
 
 impl Capture {
     /// What a Session stop leaves of this capture once this computer's Host ended and the remote
-    /// nodes whose Worker ids `ended` names ended their terminals: no terminal of this computer, and
-    /// each other node with every terminal it keeps running as a recorded stop.
+    /// nodes whose Worker ids `ended` names ended their terminals: no terminal of this computer, no
+    /// forwarded port, and each other node with every terminal it keeps running as a recorded stop.
     pub(crate) fn after_session_stop(self, ended: &[WorkerId]) -> Self {
         Self {
             terminals: Vec::new(),
+            forwards: Vec::new(),
             nodes: self
                 .nodes
                 .into_iter()
@@ -271,6 +279,7 @@ impl BindingRecord {
             mut terminals,
             nodes,
             agents,
+            forwards,
         } = capture;
         let known: Vec<HostEpoch> = hosts.iter().filter_map(|host| host.epoch).collect();
         let mut others = terminals
@@ -319,6 +328,7 @@ impl BindingRecord {
                 terminals,
                 nodes,
                 agents,
+                forwards,
                 extensions,
             },
             mixed,
@@ -402,6 +412,40 @@ struct StoredAgent {
     image: String,
     /// The hexadecimal SHA-256 digest of the command line.
     command_line: String,
+}
+
+/// A forwarded port, as `extensions` holds it under `forwards`.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredForward {
+    machine: String,
+    port: NonZeroU16,
+    local_port: NonZeroU16,
+}
+
+impl From<&PortForward> for StoredForward {
+    fn from(forward: &PortForward) -> Self {
+        Self {
+            machine: forward.machine.as_str().to_owned(),
+            port: forward.port,
+            local_port: forward.local_port,
+        }
+    }
+}
+
+/// The forwards `forwards` names, or `None` when this build cannot use them.
+fn admit_forwards(forwards: serde_json::Value) -> Option<Vec<PortForward>> {
+    serde_json::from_value::<Vec<StoredForward>>(forwards)
+        .ok()?
+        .into_iter()
+        .map(|forward| {
+            Some(PortForward {
+                machine: WorkbenchMachineId::parse(&forward.machine).ok()?,
+                port: forward.port,
+                local_port: forward.local_port,
+            })
+        })
+        .collect()
 }
 
 /// A remote node, as `extensions` holds it under `nodes`.
@@ -531,6 +575,13 @@ impl From<&BindingRecord> for Stored {
             && let Ok(agents) = serde_json::to_value(agents)
         {
             extensions.insert(AGENTS.to_owned(), agents);
+        }
+        let forwards: Vec<StoredForward> =
+            record.forwards.iter().map(StoredForward::from).collect();
+        if !forwards.is_empty()
+            && let Ok(forwards) = serde_json::to_value(forwards)
+        {
+            extensions.insert(FORWARDS.to_owned(), forwards);
         }
         Self {
             version: VERSION,
@@ -694,6 +745,7 @@ impl Stored {
     fn admit(mut self) -> Option<BindingRecord> {
         let nodes = self.extensions.remove(NODES);
         let agents = self.extensions.remove(AGENTS);
+        let forwards = self.extensions.remove(FORWARDS);
         if self.version != VERSION
             || self.hosts.len() > MAXIMUM_HOSTS
             || self.terminals.len() > MAXIMUM_TERMINALS
@@ -738,6 +790,7 @@ impl Stored {
             terminals,
             nodes: Vec::new(),
             agents: agents.and_then(admit_agents).unwrap_or_default(),
+            forwards: forwards.and_then(admit_forwards).unwrap_or_default(),
             extensions: self.extensions,
         })?;
         record.nodes = nodes

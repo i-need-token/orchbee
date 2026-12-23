@@ -132,6 +132,7 @@ impl WorkerOperationRequest {
             Self::AdoptHost(_) => "adopt-host",
             Self::MoveTurn(_) => "move-turn",
             Self::FileStage(_) => "file-stage",
+            Self::HostProcesses(_) => "host-processes",
         }
     }
 }

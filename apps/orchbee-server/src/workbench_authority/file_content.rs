@@ -222,7 +222,10 @@ pub(super) fn update(
         .panel_mut(&panel_id)
         .and_then(|panel| match &mut panel.content {
             PanelContent::File(file) if &file.content_id == content_id => Some(file),
-            PanelContent::File(_) | PanelContent::Terminal(_) | PanelContent::Web(_) => None,
+            PanelContent::File(_)
+            | PanelContent::Terminal(_)
+            | PanelContent::Web(_)
+            | PanelContent::Processes(_) => None,
         })
         .ok_or(PlanFailure::Internal)?;
     let mut changed = false;

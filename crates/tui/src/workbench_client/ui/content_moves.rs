@@ -84,6 +84,7 @@ impl WorkbenchClientUi {
                 .into_owned(),
             ClientContent::File(file) => file.label().to_owned(),
             ClientContent::Web(page) => page.label().to_owned(),
+            ClientContent::Processes(_) => locale.processes_page_name().to_owned(),
         };
         let label = |row| locale.content_move_label(row).to_owned();
         let mut rows = vec![

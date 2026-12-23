@@ -48,6 +48,7 @@ pub(super) enum ReplyKey {
     AdoptHost(AdoptHostPageKey),
     MoveTurn(OperationId),
     FileStage(OperationId),
+    HostProcesses(OperationId),
 }
 
 impl ReplyKey {
@@ -102,6 +103,9 @@ impl ReplyKey {
             WorkerOperationRequest::AdoptHost(request) => Self::AdoptHost(request.key()),
             WorkerOperationRequest::MoveTurn(request) => Self::MoveTurn(request.request_id),
             WorkerOperationRequest::FileStage(request) => Self::FileStage(request.request_id),
+            WorkerOperationRequest::HostProcesses(request) => {
+                Self::HostProcesses(request.request_id)
+            }
         }
     }
 
@@ -188,6 +192,9 @@ impl ReplyKey {
             (Self::FileStage(id), Message::TerminalFileStageResult(result)) => {
                 result.request_id == id
             }
+            (Self::HostProcesses(id), Message::HostProcessesResult(result)) => {
+                result.request_id == id
+            }
             (key, Message::WorkerRequestDeclined(declined)) => key.declined() == *declined,
             _ => false,
         }
@@ -203,6 +210,7 @@ impl ReplyKey {
             Self::Shutdown(id) => (Kind::Shutdown, id),
             Self::CwdValidation(id) => (Kind::CwdValidation, id),
             Self::HostQuery(id) => (Kind::HostQuery, id),
+            Self::HostProcesses(id) => (Kind::HostProcesses, id),
             Self::Lifecycle { request_id, .. } => (Kind::Lifecycle, request_id),
             Self::Control(id) => (Kind::Control, id),
             Self::Viewer(id) => (Kind::Viewer, id),

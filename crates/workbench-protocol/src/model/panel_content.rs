@@ -1,12 +1,12 @@
 //! Defines a Panel and the one content it holds: a terminal, a main terminal with its child
-//! terminals, a file or a web page. A Panel holding a terminal keeps the spelling every earlier
-//! binding reads; any other Panel spells its content.
+//! terminals, a file, a web page or the page of ports and processes. A Panel holding a terminal
+//! keeps the spelling every earlier binding reads; any other Panel spells its content.
 
 use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser::SerializeMap};
 
-use super::{Presentation, WebContent, present};
+use super::{Presentation, ProcessesContent, WebContent, present};
 use crate::{
     directory::WorkbenchDirectoryPath,
     identity::{TerminalPresentationId, WorkbenchContentId, WorkbenchPanelId, WorkbenchPlacement},
@@ -109,6 +109,9 @@ pub enum PanelContent {
     File(FileContent),
     /// A web page, which a Server sends only to a Client that reads `workbench-web-pages`.
     Web(WebContent),
+    /// The page of ports and processes, which a Server sends only to a Client that reads
+    /// `workbench-processes`.
+    Processes(ProcessesContent),
 }
 
 impl PanelContent {
@@ -116,14 +119,14 @@ impl PanelContent {
     pub const fn terminal(&self) -> Option<&TerminalContent> {
         match self {
             Self::Terminal(terminal) => Some(terminal),
-            Self::File(_) | Self::Web(_) => None,
+            Self::File(_) | Self::Web(_) | Self::Processes(_) => None,
         }
     }
 
     pub const fn terminal_mut(&mut self) -> Option<&mut TerminalContent> {
         match self {
             Self::Terminal(terminal) => Some(terminal),
-            Self::File(_) | Self::Web(_) => None,
+            Self::File(_) | Self::Web(_) | Self::Processes(_) => None,
         }
     }
 
@@ -131,7 +134,7 @@ impl PanelContent {
     pub const fn file(&self) -> Option<&FileContent> {
         match self {
             Self::File(file) => Some(file),
-            Self::Terminal(_) | Self::Web(_) => None,
+            Self::Terminal(_) | Self::Web(_) | Self::Processes(_) => None,
         }
     }
 
@@ -139,7 +142,15 @@ impl PanelContent {
     pub const fn web(&self) -> Option<&WebContent> {
         match self {
             Self::Web(web) => Some(web),
-            Self::Terminal(_) | Self::File(_) => None,
+            Self::Terminal(_) | Self::File(_) | Self::Processes(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn processes(&self) -> Option<&ProcessesContent> {
+        match self {
+            Self::Processes(processes) => Some(processes),
+            Self::Terminal(_) | Self::File(_) | Self::Web(_) => None,
         }
     }
 
@@ -151,6 +162,7 @@ impl PanelContent {
             Self::Terminal(terminal) => terminal.primary_presentation.presentation_id.as_str(),
             Self::File(file) => file.content_id.as_str(),
             Self::Web(web) => web.content_id.as_str(),
+            Self::Processes(processes) => processes.content_id.as_str(),
         }
     }
 }

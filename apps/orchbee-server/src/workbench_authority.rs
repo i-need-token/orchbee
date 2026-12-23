@@ -70,6 +70,7 @@ pub use panel_machine::{PanelMachineChange, PanelMachinePreflight, PreparedPanel
 mod panel_metadata;
 mod plugin_panes;
 mod popup_source;
+mod processes_content;
 mod split_ratios;
 mod tab_relocate;
 pub use plugin_panes::PluginPaneLaunch;
@@ -251,6 +252,7 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
             | WorkbenchRequest::AgentCatalog(_)
             | WorkbenchRequest::AgentLookup(_)
             | WorkbenchRequest::TerminalRuntime(_)
+            | WorkbenchRequest::Processes(_)
             | WorkbenchRequest::WorkspaceIdle(_)
             | WorkbenchRequest::ConfiguredCommand(_)
             | WorkbenchRequest::Events(_)
@@ -1515,6 +1517,43 @@ impl WorkbenchAuthority {
                     candidate.revision = revision;
                     WorkbenchCommandOutcome::FileContentUpdated { revision }
                 }
+                PureWorkbenchAction::ProcessesContentOpen {
+                    workspace_id,
+                    view,
+                    raised,
+                } => {
+                    match self.plan_processes_open(
+                        &mut candidate,
+                        &mut last_identity,
+                        &workspace_id,
+                        view,
+                        raised,
+                    )? {
+                        processes_content::ProcessesOpenPlan::Busy => {
+                            return Ok(self.settled(unavailable(
+                                WorkbenchCommandUnavailableReason::TerminalBusy,
+                            )));
+                        }
+                        // It is open on that category: name it and commit nothing.
+                        processes_content::ProcessesOpenPlan::Shown {
+                            place,
+                            how: how @ processes_content::Shown::Unchanged,
+                        } => return Ok(self.settled(place.opened(current.revision, how))),
+                        processes_content::ProcessesOpenPlan::Shown { place, how } => {
+                            let revision = self.next_revision()?;
+                            candidate.revision = revision;
+                            place.opened(revision, how)
+                        }
+                    }
+                }
+                PureWorkbenchAction::ProcessesContentUpdate { content_id, view } => {
+                    if !processes_content::update(&mut candidate, &content_id, view)? {
+                        return Ok(self.unchanged());
+                    }
+                    let revision = self.next_revision()?;
+                    candidate.revision = revision;
+                    WorkbenchCommandOutcome::ProcessesContentUpdated { revision }
+                }
                 PureWorkbenchAction::WebContentOpen(open) => {
                     match self.plan_web_open(&mut candidate, &mut last_identity, &open)? {
                         web_content::WebOpenPlan::Busy => {
@@ -1938,6 +1977,15 @@ enum PureWorkbenchAction {
         path: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
         editor: Option<orchbee_workbench_protocol::FileContentEditor>,
     },
+    ProcessesContentOpen {
+        workspace_id: WorkbenchWorkspaceId,
+        view: orchbee_workbench_protocol::ProcessesView,
+        raised: bool,
+    },
+    ProcessesContentUpdate {
+        content_id: orchbee_workbench_protocol::WorkbenchContentId,
+        view: orchbee_workbench_protocol::ProcessesView,
+    },
     WebContentOpen(web_content::WebOpen),
     WebContentSetMachine {
         content_id: orchbee_workbench_protocol::WorkbenchContentId,
@@ -2166,6 +2214,21 @@ impl PureWorkbenchAction {
                 path: path.clone(),
                 editor: editor.clone(),
             },
+            WorkbenchAction::ProcessesContentOpen {
+                workspace_id,
+                view,
+                raised,
+            } => Self::ProcessesContentOpen {
+                workspace_id: workspace_id.clone(),
+                view: *view,
+                raised: *raised,
+            },
+            WorkbenchAction::ProcessesContentUpdate { content_id, view } => {
+                Self::ProcessesContentUpdate {
+                    content_id: content_id.clone(),
+                    view: *view,
+                }
+            }
             WorkbenchAction::WebContentOpen {
                 workspace_id,
                 machine,

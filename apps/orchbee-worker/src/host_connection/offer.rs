@@ -13,7 +13,7 @@ use orchbee_connection_handshake::{
     BACKGROUND_PROGRAMS, Build, CapabilityName, CapabilitySet, ConnectionKind, EnvironmentName,
     HANDOVER, InitiatorMessage, KEEPER, Offer, OfferFailure, PASTE_EVENTS, PROMPT_GATED_INPUT,
     ProductVersion, RECOVERY, REGION_GATED_INPUT, ReadError, RejectionReason, SCREEN_GATED_PROMPT,
-    SCREEN_GATED_SEND, SourceCommit, TERMINAL_LIFECYCLE_READ, conclude_offer,
+    SCREEN_GATED_SEND, SourceCommit, TERMINAL_LIFECYCLE_READ, TERMINAL_PROCESSES, conclude_offer,
     encode_initiator_frame, read_acceptor_message,
 };
 
@@ -48,6 +48,9 @@ pub(super) struct Answer {
     /// sent ungated.
     pub(super) region_gated_input: bool,
     pub(super) terminal_lifecycle_read: bool,
+    /// Whether the Host reads the processes and ports of its terminals and ends one
+    /// (`terminal-processes`).
+    pub(super) terminal_processes: bool,
     /// Whether the Host holds its running terminals in a Keeper this Worker attaches
     /// (`keeper`) and recovers a program the Keeper kept after its Host ended (`recovery`).
     pub(super) keeper: super::KeeperTerms,
@@ -144,6 +147,7 @@ pub(super) fn exchange(
             screen_gated_prompt: answer.capabilities.contains(SCREEN_GATED_PROMPT),
             region_gated_input: answer.capabilities.contains(REGION_GATED_INPUT),
             terminal_lifecycle_read: answer.capabilities.contains(TERMINAL_LIFECYCLE_READ),
+            terminal_processes: answer.capabilities.contains(TERMINAL_PROCESSES),
             keeper: super::KeeperTerms {
                 keeper: answer.capabilities.contains(KEEPER),
                 recovery: answer.capabilities.contains(RECOVERY),

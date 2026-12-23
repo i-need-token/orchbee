@@ -9,20 +9,31 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::Value;
 
-/// The documents of the shared Area command corpus, by case name.
+/// The documents of the shared corpora of Area commands and of the page of ports and processes, by
+/// case name.
 fn document(name: &str) -> Vec<u8> {
-    let corpus: Value = serde_json::from_str(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../schemas/workbench/v1/workbench-command-areas-conformance-v1.json"
-    )))
-    .unwrap();
-    let case = corpus["valid"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|case| case["name"] == name)
-        .unwrap_or_else(|| panic!("no corpus case {name}"));
-    serde_json::to_vec(&case["document"]).unwrap()
+    let corpora = [
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../schemas/workbench/v1/workbench-command-areas-conformance-v1.json"
+        )),
+        include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../schemas/workbench/v1/workbench-command-processes-conformance-v1.json"
+        )),
+    ];
+    corpora
+        .into_iter()
+        .find_map(|corpus| {
+            let corpus: Value = serde_json::from_str(corpus).unwrap();
+            let case = corpus["valid"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|case| case["name"] == name)?;
+            Some(serde_json::to_vec(&case["document"]).unwrap())
+        })
+        .unwrap_or_else(|| panic!("no corpus case {name}"))
 }
 
 fn command(name: &str) -> WorkbenchCommand {
@@ -49,6 +60,8 @@ fn classify(command: &WorkbenchCommand, outcome: WorkbenchCommandOutcome) -> &'s
             WorkbenchAreaCommandCommit::TabRelocated { .. } => "tab-relocated",
             WorkbenchAreaCommandCommit::AreaRelocated { .. } => "area-relocated",
             WorkbenchAreaCommandCommit::SplitRatioConfigured { .. } => "ratio-configured",
+            WorkbenchAreaCommandCommit::ProcessesOpened { .. } => "page-opened",
+            WorkbenchAreaCommandCommit::ProcessesUpdated { .. } => "page-updated",
             WorkbenchAreaCommandCommit::Unchanged { .. } => "unchanged",
         },
         Ok(WorkbenchAreaCommandSubmission::DefinitePrecommit(
@@ -197,6 +210,21 @@ fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
             "rejected-last-docked-area",
             "rejected",
         ),
+        (
+            command("processes-open-ports"),
+            "processes-opened",
+            "page-opened",
+        ),
+        (
+            command("processes-update"),
+            "processes-updated",
+            "page-updated",
+        ),
+        (
+            command("processes-open-ports"),
+            "processes-updated",
+            "incompatible",
+        ),
     ] {
         assert_eq!(
             classify(&command, outcome(outcome_name)),
@@ -233,6 +261,23 @@ fn an_area_outcome_commits_only_the_command_whose_identities_it_names() {
         ),
         "incompatible"
     );
+}
+
+#[test]
+fn only_a_page_that_was_there_opens_without_a_new_revision() {
+    let WorkbenchCommandOutcome::ProcessesContentOpened { revision, .. } =
+        outcome("processes-opened-existing")
+    else {
+        panic!("processes-opened-existing opens no page");
+    };
+    let mut opening = command("processes-open-ports");
+    opening.expected_revision = revision;
+    for (name, expected) in [
+        ("processes-opened-existing", "page-opened"),
+        ("processes-opened", "incompatible"),
+    ] {
+        assert_eq!(classify(&opening, outcome(name)), expected, "{name}");
+    }
 }
 
 #[test]

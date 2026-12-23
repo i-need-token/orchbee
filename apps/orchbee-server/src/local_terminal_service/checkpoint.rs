@@ -153,11 +153,13 @@ impl LocalTerminalService {
     pub(crate) fn binding_observation(
         &self,
     ) -> io::Result<crate::session_coordinator::BindingObservation> {
-        Ok(self
+        let mut observation = self
             .coordinator
             .lock()
             .map_err(|_| io::Error::other("coordinator failed"))?
-            .binding_observation())
+            .binding_observation();
+        observation.forwards = self.port_forwards.current();
+        Ok(observation)
     }
 
     /// What the binding record keeps of Session Worker `worker`'s terminals, with the observation it
@@ -180,14 +182,16 @@ impl LocalTerminalService {
             .get()
             .map(|nodes| nodes.node_workers())
             .unwrap_or_default();
+        let forwards = self.port_forwards.current();
         let coordinator = self
             .coordinator
             .lock()
             .map_err(|_| io::Error::other("coordinator failed"))?;
-        Ok((
-            coordinator.binding_observation(),
-            coordinator.binding_capture(worker, nodes),
-        ))
+        let mut observation = coordinator.binding_observation();
+        let mut capture = coordinator.binding_capture(worker, nodes);
+        observation.forwards.clone_from(&forwards);
+        capture.forwards = forwards;
+        Ok((observation, capture))
     }
 
     /// Captures kept terminal output for the next background save within `budget`, where output
@@ -294,6 +298,7 @@ impl LocalTerminalService {
         let targets = authority
             .restoration_targets(&owner)
             .map_err(io::Error::other)?;
+        let forwards = kept.map_or(&[][..], |record| record.forwards.as_slice());
         let kept = kept.filter(|record| !record.nodes.is_empty());
         let node_targets = match kept {
             Some(record) => record
@@ -319,6 +324,7 @@ impl LocalTerminalService {
         };
         let registry = Arc::clone(&workers);
         let mut service = Self::from_workbench(workers, Some(authority));
+        service.port_forwards = Arc::new(super::port_forwards::PortForwards::recorded(forwards));
         // The Agent catalog owns Recent; the checkpoint only carried it.
         if let Some(recent) = &recent {
             service

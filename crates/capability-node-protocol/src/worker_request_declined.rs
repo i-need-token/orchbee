@@ -37,6 +37,7 @@ pub enum DeclinedRequestKind {
     MoveTurn,
     FilesProcess,
     FileStage,
+    HostProcesses,
 }
 
 /// A decline: the request's kind and its identity, the request or operation ID it carries, or for
@@ -112,6 +113,7 @@ impl WorkerRequestDeclined {
             Message::TerminalMoveTurnRequest(request) => (Kind::MoveTurn, request.request_id),
             Message::FilesProcessRequest(request) => (Kind::FilesProcess, request.operation_id),
             Message::TerminalFileStageRequest(request) => (Kind::FileStage, request.request_id),
+            Message::HostProcessesRequest(request) => (Kind::HostProcesses, request.request_id),
             Message::AdoptHostResult(_)
             | Message::FilesProcessResult(_)
             | Message::TerminalFileStageResult(_)
@@ -140,6 +142,7 @@ impl WorkerRequestDeclined {
             | Message::AgentIntegrationJobResult(_)
             | Message::AgentProbeJobResult(_)
             | Message::HostQueryResult(_)
+            | Message::HostProcessesResult(_)
             | Message::WorkerRequestDeclined(_)
             | Message::WorkerRequestUnreadable => return None,
         };

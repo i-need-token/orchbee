@@ -70,6 +70,7 @@ mod directory_label;
 mod pane_graphics;
 mod presentation_titles;
 mod process_observation;
+mod process_terminals;
 mod recorded_bindings;
 pub(crate) use recorded_bindings::BindingObservation;
 mod recorded_stops;

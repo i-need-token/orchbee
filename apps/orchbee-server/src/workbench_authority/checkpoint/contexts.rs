@@ -2,11 +2,12 @@
 
 use orchbee_workbench_protocol::{
     FileContent, FileContentEditor, Panel, PanelContent, PanelCustomLabel, PanelNode,
-    PanelOrientation, PanelSlot, Presentation, PresentationBinding, Tab, TabGroup, TerminalContent,
-    TerminalContext, TerminalPresentationId, WebContent, WebContentOpener, WebContentProfile,
-    WebContentTitle, WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath, WorkbenchPanelId,
-    WorkbenchPanelSlotId, WorkbenchPlacement, WorkbenchSplitId, WorkbenchSplitRatio,
-    WorkbenchTabGroupId, WorkbenchTabId, WorkbenchTerminalContextId,
+    PanelOrientation, PanelSlot, Presentation, PresentationBinding, ProcessesContent,
+    ProcessesView, Tab, TabGroup, TerminalContent, TerminalContext, TerminalPresentationId,
+    WebContent, WebContentOpener, WebContentProfile, WebContentTitle, WebContentUrl,
+    WorkbenchContentId, WorkbenchDirectoryPath, WorkbenchPanelId, WorkbenchPanelSlotId,
+    WorkbenchPlacement, WorkbenchSplitId, WorkbenchSplitRatio, WorkbenchTabGroupId, WorkbenchTabId,
+    WorkbenchTerminalContextId,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -119,6 +120,11 @@ enum StoredContent {
         title: WebContentTitle,
         #[serde(deserialize_with = "Option::deserialize")]
         url: Option<WebContentUrl>,
+    },
+    /// The page of ports and processes, which only version 6 spells.
+    Processes {
+        content_id: WorkbenchContentId,
+        view: ProcessesView,
     },
 }
 
@@ -352,7 +358,9 @@ impl StoredPanel {
                 panel_id,
                 primary_presentation: Some(primary_presentation),
             },
-            content @ (StoredContent::File { .. } | StoredContent::Web { .. }) => Self::Panel {
+            content @ (StoredContent::File { .. }
+            | StoredContent::Web { .. }
+            | StoredContent::Processes { .. }) => Self::Panel {
                 retired_right_click: (),
                 child_presentations: None,
                 content: Some(Box::new(content)),
@@ -412,7 +420,11 @@ impl TryFrom<StoredPanel> for PanelNode {
                     (
                         None,
                         None,
-                        Some(content @ (StoredContent::File { .. } | StoredContent::Web { .. })),
+                        Some(
+                            content @ (StoredContent::File { .. }
+                            | StoredContent::Web { .. }
+                            | StoredContent::Processes { .. }),
+                        ),
                     ) => content,
                     _ => return Err(WorkbenchCheckpointError::InvalidDocument),
                 };
@@ -469,6 +481,10 @@ impl From<PanelContent> for StoredContent {
                 title: web.title,
                 url: web.url,
             },
+            PanelContent::Processes(processes) => Self::Processes {
+                content_id: processes.content_id,
+                view: processes.view,
+            },
         }
     }
 }
@@ -514,6 +530,9 @@ impl From<StoredContent> for PanelContent {
                 title,
                 url,
             }),
+            StoredContent::Processes { content_id, view } => {
+                Self::Processes(ProcessesContent { content_id, view })
+            }
         }
     }
 }

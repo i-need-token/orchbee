@@ -32,6 +32,7 @@ mod cwd_validation;
 mod file_stage;
 mod files_process;
 mod graphics_decode;
+mod host_processes;
 mod host_query;
 mod lifecycle;
 mod move_turn;
@@ -113,6 +114,8 @@ pub enum CapabilityNodeMessage {
     AgentProbeJobResult(crate::AgentProbeJobResult),
     HostQueryRequest(crate::HostQueryRequest),
     HostQueryResult(crate::HostQueryResult),
+    HostProcessesRequest(crate::HostProcessesRequest),
+    HostProcessesResult(crate::HostProcessesResult),
     FilesProcessRequest(crate::FilesProcessRequest),
     FilesProcessResult(crate::FilesProcessResult),
     TerminalFileStageRequest(crate::TerminalFileStageRequest),
@@ -185,6 +188,12 @@ pub fn encode_message(message: &CapabilityNodeMessage) -> Result<Vec<u8>, Protoc
         return host_query::encode_result(value);
     }
     if let CapabilityNodeMessage::TerminalTitlesRequest(value) = message {
+        value.validate()?;
+    }
+    if let CapabilityNodeMessage::HostProcessesRequest(value) = message {
+        value.validate()?;
+    }
+    if let CapabilityNodeMessage::HostProcessesResult(value) = message {
         value.validate()?;
     }
     let payload = encode_payload(message);
@@ -411,6 +420,8 @@ fn encode_payload(message: &CapabilityNodeMessage) -> Vec<u8> {
         CapabilityNodeMessage::AgentProbeJobResult(value) => agent_probe_job::encode_result(value),
         CapabilityNodeMessage::HostQueryRequest(value) => host_query::encode_request(*value),
         CapabilityNodeMessage::HostQueryResult(_) => unreachable!("Host query results use OBNH"),
+        CapabilityNodeMessage::HostProcessesRequest(value) => host_processes::encode_request(value),
+        CapabilityNodeMessage::HostProcessesResult(value) => host_processes::encode_result(value),
         CapabilityNodeMessage::FilesProcessRequest(value) => files_process::encode_request(value),
         CapabilityNodeMessage::FilesProcessResult(value) => files_process::encode_result(value),
         CapabilityNodeMessage::TerminalFileStageRequest(_) => {
@@ -519,6 +530,12 @@ fn decode_payload(payload: &[u8]) -> Result<CapabilityNodeMessage, ProtocolError
         }
         Some(host_query::REQUEST_KIND) => {
             host_query::decode_request(payload).map(CapabilityNodeMessage::HostQueryRequest)
+        }
+        Some(host_processes::REQUEST_KIND) => {
+            host_processes::decode_request(payload).map(CapabilityNodeMessage::HostProcessesRequest)
+        }
+        Some(host_processes::RESULT_KIND) => {
+            host_processes::decode_result(payload).map(CapabilityNodeMessage::HostProcessesResult)
         }
         Some(move_turn::REQUEST_KIND) => {
             move_turn::decode_request(payload).map(CapabilityNodeMessage::TerminalMoveTurnRequest)
@@ -1281,6 +1298,13 @@ impl<'a> PayloadReader<'a> {
 
     fn read_u64(&mut self) -> Result<u64, ProtocolError> {
         self.read_array().map(u64::from_be_bytes)
+    }
+
+    /// Everything not yet read, which ends the payload.
+    fn rest(&mut self) -> &'a [u8] {
+        let rest = &self.bytes[self.offset..];
+        self.offset = self.bytes.len();
+        rest
     }
 
     fn finish(self) -> Result<(), ProtocolError> {

@@ -1,8 +1,7 @@
 //! Owns the current validated snapshot and bounded publication journal, preparing complete
 //! advances before atomic publication. It projects already-admitted state without authorizing
-//! commands or executing terminal effects. Beside each publication the journal keeps the ones a
-//! Client without `workbench-web-pages` and one without `workbench-areas` read, each derived from
-//! what that Client reads before and after.
+//! commands or executing terminal effects. Beside each publication the journal keeps the one each
+//! partial reader reads, derived from what that reader reads before and after.
 
 use std::{collections::VecDeque, fmt};
 
@@ -14,7 +13,7 @@ use orchbee_workbench_protocol::{
 
 use crate::publication_reader::PublicationReader;
 pub(crate) use shape_limits::exceeds_shape_limits;
-pub(crate) use without_pages::drop_pages;
+pub(crate) use unread_contents::drop_contents;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum WorkbenchPublication {
@@ -33,16 +32,14 @@ impl WorkbenchPublication {
 
 /// What `reader` reads of `snapshot`, when that differs from `snapshot`.
 fn read_as(reader: PublicationReader, snapshot: &Snapshot) -> Option<Snapshot> {
-    let pages = without_pages::holds_pages(snapshot);
-    match reader {
-        PublicationReader::Full => None,
-        PublicationReader::WithoutPages => pages.then(|| without_pages::project(snapshot)),
-        PublicationReader::WithoutAreas if pages => {
-            Some(without_areas::project(&without_pages::project(snapshot)))
-        }
-        PublicationReader::WithoutAreas => {
-            without_areas::holds_areas(snapshot).then(|| without_areas::project(snapshot))
-        }
+    let projected = unread_contents::holds_unread(snapshot, reader)
+        .then(|| unread_contents::project(snapshot, reader));
+    if reader != PublicationReader::WithoutAreas {
+        return projected;
+    }
+    match projected {
+        Some(projected) => Some(without_areas::project(&projected)),
+        None => without_areas::holds_areas(snapshot).then(|| without_areas::project(snapshot)),
     }
 }
 
@@ -485,8 +482,8 @@ fn preflight_snapshot_publication(
 }
 
 mod shape_limits;
+mod unread_contents;
 mod without_areas;
-mod without_pages;
 
 #[cfg(test)]
 mod tests;

@@ -38,6 +38,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         worktree_branch_removal: true,
         workbench_areas: true,
         workbench_web_pages: true,
+        workbench_processes: true,
         agent_conversation: true,
         agent_interface_surface: true,
         agent_start_choices: true,

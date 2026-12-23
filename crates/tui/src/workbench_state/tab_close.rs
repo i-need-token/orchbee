@@ -920,7 +920,7 @@ impl super::WorkbenchClientState {
                     .shown_content(panel)
                     .ok_or(CloseStateError::UnknownTarget)?;
                 (
-                    shown.label(),
+                    shown.label().unwrap_or_default(),
                     shown
                         .member()
                         .and_then(crate::workbench_projection::ClientPresentation::binding),

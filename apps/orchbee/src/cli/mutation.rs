@@ -2966,7 +2966,9 @@ mod workflow {
                         WorkbenchAreaCommandCommit::AreaMerged { .. }
                         | WorkbenchAreaCommandCommit::TabRelocated { .. }
                         | WorkbenchAreaCommandCommit::AreaRelocated { .. }
-                        | WorkbenchAreaCommandCommit::SplitRatioConfigured { .. } => Err(internal()),
+                        | WorkbenchAreaCommandCommit::SplitRatioConfigured { .. }
+                        | WorkbenchAreaCommandCommit::ProcessesOpened { .. }
+                        | WorkbenchAreaCommandCommit::ProcessesUpdated { .. } => Err(internal()),
                     },
                     WorkbenchAreaCommandSubmission::DefinitePrecommit(precommit) => {
                         Err(precommit_failure(precommit.into(), &resolved.action))
@@ -3066,6 +3068,8 @@ mod workflow {
             | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
+            | WorkbenchAction::ProcessesContentOpen { .. }
+            | WorkbenchAction::ProcessesContentUpdate { .. }
             // Nor to a page's own update or a browser profile command.
             | WorkbenchAction::WebContentUpdate { .. }
             | WorkbenchAction::BrowserProfileCreate { .. }

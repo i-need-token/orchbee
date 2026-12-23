@@ -21,7 +21,7 @@ use crate::{
     local_client::LocalClient,
     localization::Locale,
 };
-use orchbee_connection_handshake::{WORKBENCH_AREAS, WORKBENCH_WEB_PAGES};
+use orchbee_connection_handshake::{WORKBENCH_AREAS, WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES};
 use orchbee_workbench_protocol::{
     ClientViewAction, ClientViewControlReason, ClientViewOutcome, ClientViewPhase,
     ClientViewRecord, Snapshot, WorkbenchWorkspaceLayoutTemplate,
@@ -175,6 +175,8 @@ fn execute(
     if (plans.iter().any(template::Plan::holds_file) && !client.server_serves(WORKBENCH_AREAS))
         || (plans.iter().any(template::Plan::holds_page)
             && !client.server_serves(WORKBENCH_WEB_PAGES))
+        || (plans.iter().any(template::Plan::holds_processes)
+            && !client.server_serves(WORKBENCH_PROCESSES))
     {
         return Err(error(
             FailureKind::Incompatible,

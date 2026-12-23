@@ -1139,6 +1139,9 @@ fn panel_doc(out: &mut Bounded, doc: &PanelDoc, locale: Locale) -> Result<(), To
                 Some(url) => cli.cli_child_terminal(&quoted(title), &quoted(url)),
             },
         )),
+        ContentRow::Processes { .. } => {
+            fields.push((text.page, cli.cli_processes_page_name().to_owned()));
+        }
     }
     // The values start where `field` starts them, or past a longer label such as Child terminal.
     let label_width = fields

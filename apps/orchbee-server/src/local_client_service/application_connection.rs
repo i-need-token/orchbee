@@ -180,6 +180,11 @@ impl ApplicationRequest {
                 // It can wait for the Agent's own list.
                 | WorkbenchRequest::AgentLookup(_),
             ) => true,
+            // Each waits for a reading of a machine; a stream answers from the last one.
+            Some(WorkbenchRequest::Processes(request)) => !matches!(
+                request.action,
+                orchbee_workbench_protocol::ProcessesAction::Watch { .. }
+            ),
             // Keys typed for a person wait for each screen they are decided on.
             Some(WorkbenchRequest::PanelAgent(request)) => matches!(
                 request.action,
@@ -278,6 +283,15 @@ impl ApplicationRequest {
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorktreeRemovalFacts(_)) => false,
             // Each evaluation would ask the Agent again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::AgentLookup(_)) => false,
+            // Each evaluation would wait for a reading or act again; only a watch is a stream.
+            ApplicationRequestKind::Workbench(WorkbenchRequest::Processes(request))
+                if !matches!(
+                    request.action,
+                    orchbee_workbench_protocol::ProcessesAction::Watch { .. }
+                ) =>
+            {
+                false
+            }
             // Each evaluation would run the operation on the page again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::PageOperation(_)) => false,
             // Each evaluation would report, answer or register again; only the attachment is a
@@ -345,6 +359,11 @@ impl ApplicationRequest {
     pub(super) fn follows_terminal_runtime(&self) -> bool {
         matches!(self.workbench(), Some(WorkbenchRequest::TerminalRuntime(_)))
     }
+    /// A watch of what runs in the Session's terminals, whose value changes only with the
+    /// readings' own revisions.
+    pub(super) fn follows_processes(&self) -> bool {
+        matches!(self.workbench(), Some(WorkbenchRequest::Processes(_)))
+    }
     /// A page registry read or the page host's attachment, whose value changes only with the
     /// registry's and the inbox's own revisions.
     pub(super) fn follows_pages(&self) -> bool {
@@ -355,8 +374,8 @@ impl ApplicationRequest {
     }
     /// A request answered only while its stream stays open, which a one-shot request may not
     /// make: a conversation's record, which a stream's lease admits on the File Bar, an Agent's
-    /// interface, which the Server reads only while a stream shows it, and the page host's
-    /// attachment, which ends with its stream.
+    /// interface and what runs in the Session's terminals, which the Server reads only while a
+    /// stream shows them, and the page host's attachment, which ends with its stream.
     pub(super) fn stream_only(&self) -> bool {
         self.workbench().is_some_and(stream_only)
     }
@@ -589,6 +608,10 @@ fn stream_only(request: &WorkbenchRequest) -> bool {
         || matches!(request, WorkbenchRequest::PageHost(request) if matches!(
             request.action,
             orchbee_workbench_protocol::PageHostAction::Attach { .. }
+        ))
+        || matches!(request, WorkbenchRequest::Processes(request) if matches!(
+            request.action,
+            orchbee_workbench_protocol::ProcessesAction::Watch { .. }
         ))
 }
 

@@ -417,6 +417,10 @@ pub(super) fn materialized(
                         && web.opener.is_none()
                 }))
             }
+            // Whoever looks may have turned it to its other category since.
+            WorkbenchLayoutNode::Processes { .. } => {
+                matches!(actual, PanelNode::Panel(panel) if panel.content.processes().is_some())
+            }
             WorkbenchLayoutNode::Split {
                 orientation,
                 children,
@@ -582,6 +586,8 @@ pub(super) fn matches_template(
             Content::Web { machine, .. } => {
                 actual["kind"] == "web" && actual["machine"] == serde_json::json!(machine)
             }
+            // Whoever looks may have turned it to its other category since.
+            Content::Processes { .. } => actual["kind"] == "processes",
         }
     }
     let mut observed = Vec::new();

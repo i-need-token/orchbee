@@ -336,4 +336,12 @@ impl super::CliText {
             Locale::ZhCn => "当前网页",
         }
     }
+
+    /// The name of the page of ports and processes.
+    pub(crate) const fn cli_processes_page_name(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => "Ports & Processes",
+            Locale::ZhCn => "端口与进程",
+        }
+    }
 }

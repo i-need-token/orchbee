@@ -258,6 +258,16 @@ pub use terminal_runtime::{
     TerminalRuntimeRequest, TerminalRuntimeResult, TerminalRuntimeState, TerminalRuntimeStop,
     TerminalRuntimeStopReason, WorkbenchTerminalRuntime,
 };
+mod processes;
+pub use processes::{
+    ListedPortHolder, ListedProcess, ListedService, MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES,
+    MAXIMUM_LISTED_PORT_HOLDERS, MAXIMUM_LISTED_PROCESSES, MAXIMUM_LISTED_SERVICES,
+    MAXIMUM_LISTENING_ADDRESSES, MAXIMUM_PORT_FORWARDS, MAXIMUM_PROCESS_COMMAND_BYTES,
+    MAXIMUM_PROCESS_PORTS, MAXIMUM_PROCESS_PROGRAM_BYTES, MAXIMUM_PROCESSES_MACHINES, PortForward,
+    PortHolderKind, ProcessReference, ProcessesAction, ProcessesFailure, ProcessesMachine,
+    ProcessesMachineState, ProcessesOutcome, ProcessesReport, ProcessesRequest, ProcessesResult,
+    ServiceStarter, TerminalProcesses,
+};
 mod workspace_idle;
 pub use workspace_idle::{
     MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES, WorkspaceIdleFailure, WorkspaceIdleMember,
@@ -1244,6 +1254,25 @@ pub enum WorkbenchAction {
         )]
         editor: Option<FileContentEditor>,
     },
+    /// Show the page of ports and processes of a Workspace on `view`: the one it has, wherever it
+    /// sits, else a new Tab at the end of its floating window, which opens for it when there is
+    /// none. Sent only to a Server that lists `workbench-processes`.
+    #[serde(rename = "content.processes.open")]
+    ProcessesContentOpen {
+        workspace_id: WorkbenchWorkspaceId,
+        view: crate::ProcessesView,
+        /// Whether a floating window that opens is one a command asked for, which every window may
+        /// show large from the start.
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        raised: bool,
+    },
+    /// Show another category of a page of ports and processes. Sent only to a Server that lists
+    /// `workbench-processes`.
+    #[serde(rename = "content.processes.update")]
+    ProcessesContentUpdate {
+        content_id: WorkbenchContentId,
+        view: crate::ProcessesView,
+    },
     /// Create one ephemeral per-Session Launch Profile catalog entry. The
     /// selection passes the same closed lexical contract as an explicit
     /// `launch`, so a stored profile is always launchable.
@@ -1637,6 +1666,8 @@ pub enum WorkbenchRequest {
     AgentLookup(AgentLookupRequest),
     #[serde(rename = "workbench.terminal-runtime")]
     TerminalRuntime(TerminalRuntimeRequest),
+    #[serde(rename = "workbench.processes")]
+    Processes(ProcessesRequest),
     #[serde(rename = "workbench.workspace-idle")]
     WorkspaceIdle(WorkspaceIdleRequest),
     #[serde(rename = "workbench.pages")]
@@ -2084,6 +2115,20 @@ pub enum WorkbenchCommandOutcome {
     FileContentUpdated {
         revision: WorkbenchRevision,
     },
+    /// The page of ports and processes sits in `panel_id` of `tab_id` on the view asked for: opened
+    /// there, or, with `existing`, the one the Workspace had, left where it was.
+    ProcessesContentOpened {
+        revision: WorkbenchRevision,
+        content_id: WorkbenchContentId,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        #[serde(default, skip_serializing_if = "crate::model::is_false")]
+        existing: bool,
+    },
+    ProcessesContentUpdated {
+        revision: WorkbenchRevision,
+    },
     /// The page sits in `panel_id` of `tab_id`: placed there as `placed` says, with `fallback`
     /// when a `beside` page became a new Tab after the caller's instead; or, with `existing`, the
     /// page that already showed the address there, shown again without loading and without
@@ -2234,6 +2279,8 @@ pub enum WorkbenchResponse {
     AgentLookup(AgentLookupResult),
     #[serde(rename = "workbench.terminal-runtime.result")]
     TerminalRuntime(TerminalRuntimeResult),
+    #[serde(rename = "workbench.processes.result")]
+    Processes(ProcessesResult),
     #[serde(rename = "workbench.workspace-idle.result")]
     WorkspaceIdle(WorkspaceIdleResult),
     #[serde(rename = "workbench.pages.result")]
@@ -2303,6 +2350,9 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
         return request.validate();
     }
     if let WorkbenchRequest::PageOperation(request) = request {
+        return request.validate();
+    }
+    if let WorkbenchRequest::Processes(request) = request {
         return request.validate();
     }
     if let WorkbenchRequest::PageHost(request) = request {
@@ -2610,7 +2660,8 @@ pub fn parse_workbench_response(encoded: &[u8]) -> Result<WorkbenchResponse, Con
         encoded,
         MAXIMUM_ENCODED_SNAPSHOT_RESULT_BYTES
             .max(MAXIMUM_ENCODED_PLUGIN_RESULT_BYTES)
-            .max(MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES),
+            .max(MAXIMUM_ENCODED_PAGE_OPERATION_RESULT_BYTES)
+            .max(MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES),
     )?;
     let response =
         serde_json::from_slice(encoded).map_err(|_error| ContractError::InvalidDocument)?;
@@ -2723,6 +2774,10 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         }
         WorkbenchResponse::TerminalRuntime(result) => {
             enforce_encoded_limit(encoded, MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::Processes(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES)?;
             result.validate()
         }
         WorkbenchResponse::WorkspaceIdle(result) => {

@@ -31,6 +31,13 @@ impl Locale {
             Self::ZhCn => "有未保存的修改，在桌面端编辑",
         }
     }
+    /// The name of the page of ports and processes.
+    pub(crate) const fn processes_page_name(self) -> &'static str {
+        match self {
+            Self::EnUs => "Ports & Processes",
+            Self::ZhCn => "端口与进程",
+        }
+    }
     /// The line every page's card ends its text with.
     pub(crate) const fn web_card_desktop_only(self) -> &'static str {
         match self {

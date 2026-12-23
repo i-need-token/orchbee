@@ -118,6 +118,13 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
         | WorkbenchRequest::TabCloseResume(_)
         | WorkbenchRequest::WorkspaceCloseResume(_) => Intent,
         WorkbenchRequest::Pages(_) => Read,
+        WorkbenchRequest::Processes(request) => {
+            if request.action.reads() {
+                Read
+            } else {
+                Intent
+            }
+        }
         WorkbenchRequest::PageOperation(request) => {
             if request.operation.reads() {
                 Read

@@ -2,9 +2,10 @@
 use super::{ClientProjectionError, ClientTerminalBinding};
 use orchbee_workbench_protocol::{
     AgentDraft, AgentStartSelector, MAXIMUM_LABEL_LENGTH, Panel, PanelContent, PanelCustomLabel,
-    Presentation, PresentationLaunchFailure, PresentationLaunchProgram, TerminalPresentationId,
-    WebContent, WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchContentId,
-    WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
+    Presentation, PresentationLaunchFailure, PresentationLaunchProgram, ProcessesContent,
+    ProcessesView, TerminalPresentationId, WebContent, WebContentProfile, WebContentTitle,
+    WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPanelId,
+    WorkbenchPlacement,
 };
 
 /// Why a placeholder stands where a member's terminal would: a restore held the terminal, or the
@@ -160,6 +161,7 @@ impl ClientPanel {
             },
             ClientContent::File(file) => ShownContent::File(file),
             ClientContent::Web(page) => ShownContent::Web(page),
+            ClientContent::Processes(processes) => ShownContent::Processes(processes),
         })
     }
     /// The main terminal of its first terminal, the one a Panel created with a terminal holds.
@@ -205,7 +207,9 @@ impl ClientPanel {
             .iter_mut()
             .filter_map(|content| match content {
                 ClientContent::Terminal(terminal) => Some(terminal),
-                ClientContent::File(_) | ClientContent::Web(_) => None,
+                ClientContent::File(_) | ClientContent::Web(_) | ClientContent::Processes(_) => {
+                    None
+                }
             })
     }
     /// The terminal whose main terminal or one of whose children `id` names.
@@ -249,8 +253,8 @@ impl ClientPanel {
     }
 }
 
-/// What a Panel shows in one Client: one member of one of its terminals, one of its files, or one
-/// of its pages.
+/// What a Panel shows in one Client: one member of one of its terminals, one of its files, one of
+/// its web pages, or the page of ports and processes.
 #[derive(Clone, Copy, Debug)]
 pub enum ShownContent<'a> {
     Terminal {
@@ -259,6 +263,7 @@ pub enum ShownContent<'a> {
     },
     File(&'a ClientFile),
     Web(&'a ClientWebPage),
+    Processes(&'a ClientProcesses),
 }
 
 impl<'a> ShownContent<'a> {
@@ -271,20 +276,20 @@ impl<'a> ShownContent<'a> {
         Some(Self::Terminal { terminal, member })
     }
 
-    /// The terminal member it shows; `None` for a file or a page.
+    /// The terminal member it shows; `None` for any other content.
     pub(crate) const fn member(self) -> Option<&'a ClientPresentation> {
         match self {
             Self::Terminal { member, .. } => Some(member),
-            Self::File(_) | Self::Web(_) => None,
+            Self::File(_) | Self::Web(_) | Self::Processes(_) => None,
         }
     }
 
-    /// The content it shows as a card, a file or a page, which attaches no terminal; `None` for a
-    /// terminal.
+    /// The content it shows that attaches no terminal; `None` for a terminal.
     pub(crate) const fn card(self) -> Option<&'a WorkbenchContentId> {
         match self {
             Self::File(file) => Some(&file.content_id),
             Self::Web(page) => Some(&page.content_id),
+            Self::Processes(processes) => Some(&processes.content_id),
             Self::Terminal { .. } => None,
         }
     }
@@ -295,15 +300,18 @@ impl<'a> ShownContent<'a> {
             Self::Terminal { terminal, .. } => terminal.presentation_id().as_str(),
             Self::File(file) => file.content_id.as_str(),
             Self::Web(page) => page.content_id.as_str(),
+            Self::Processes(processes) => processes.content_id.as_str(),
         }
     }
 
-    /// The name it shows under: the member's own label, or the file's or page's.
-    pub(crate) fn label(self) -> &'a str {
+    /// The name it shows under: the member's own label, or the file's or web page's; `None` for
+    /// the page of ports and processes, which each Client names in its language.
+    pub(crate) fn label(self) -> Option<&'a str> {
         match self {
-            Self::Terminal { member, .. } => member.display_label(),
-            Self::File(file) => file.label(),
-            Self::Web(page) => page.label(),
+            Self::Terminal { member, .. } => Some(member.display_label()),
+            Self::File(file) => Some(file.label()),
+            Self::Web(page) => Some(page.label()),
+            Self::Processes(_) => None,
         }
     }
 }
@@ -314,6 +322,7 @@ pub enum ClientContent {
     Terminal(ClientTerminal),
     File(ClientFile),
     Web(ClientWebPage),
+    Processes(ClientProcesses),
 }
 
 impl ClientContent {
@@ -335,29 +344,36 @@ impl ClientContent {
                 path: file.path.clone(),
             }),
             PanelContent::Web(web) => Self::Web(ClientWebPage::project(web)?),
+            PanelContent::Processes(ProcessesContent { content_id, view }) => {
+                Self::Processes(ClientProcesses {
+                    content_id: content_id.clone(),
+                    view: *view,
+                })
+            }
         })
     }
 
-    /// The identity that names it: a terminal's main Presentation's, or a file's or page's own.
+    /// The identity that names it: a terminal's main Presentation's, or any other content's own.
     pub(crate) fn identity(&self) -> &str {
         match self {
             Self::Terminal(terminal) => terminal.presentation_id().as_str(),
             Self::File(file) => file.content_id.as_str(),
             Self::Web(page) => page.content_id.as_str(),
+            Self::Processes(processes) => processes.content_id.as_str(),
         }
     }
 
     pub(crate) const fn terminal(&self) -> Option<&ClientTerminal> {
         match self {
             Self::Terminal(terminal) => Some(terminal),
-            Self::File(_) | Self::Web(_) => None,
+            Self::File(_) | Self::Web(_) | Self::Processes(_) => None,
         }
     }
 
     pub(crate) const fn file(&self) -> Option<&ClientFile> {
         match self {
             Self::File(file) => Some(file),
-            Self::Terminal(_) | Self::Web(_) => None,
+            Self::Terminal(_) | Self::Web(_) | Self::Processes(_) => None,
         }
     }
 }
@@ -405,6 +421,23 @@ impl ClientFile {
     /// The file it shows, when it shows one file.
     pub(crate) fn path(&self) -> Option<&WorkbenchDirectoryPath> {
         self.path.as_ref()
+    }
+}
+
+/// The page of ports and processes a Panel shows. What it lists is live and read apart.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ClientProcesses {
+    content_id: WorkbenchContentId,
+    view: ProcessesView,
+}
+
+impl ClientProcesses {
+    pub(crate) fn content_id(&self) -> &WorkbenchContentId {
+        &self.content_id
+    }
+    /// The category it shows, in every window.
+    pub(crate) const fn view(&self) -> ProcessesView {
+        self.view
     }
 }
 

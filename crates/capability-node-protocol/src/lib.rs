@@ -34,6 +34,11 @@ pub use files_process::{
     FilesProcessOutcome, FilesProcessRequest, FilesProcessResult, FilesStartOutcome, FilesToken,
     MAXIMUM_FILES_ENDPOINT_BYTES,
 };
+mod host_processes;
+pub use host_processes::{
+    HostProcessesOperation, HostProcessesOutcome, HostProcessesRequest, HostProcessesResult,
+    MAXIMUM_HOST_PROCESSES_BYTES, MAXIMUM_PROCESS_HOSTS, ProcessHost,
+};
 mod host_query;
 pub use host_query::{HostQueryRequest, HostQueryResult, MAXIMUM_QUERY_HOSTS, QueriedHost};
 mod identity;

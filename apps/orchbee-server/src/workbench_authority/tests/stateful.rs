@@ -433,7 +433,9 @@ fn run(steps: &[Step]) -> Result<(), String> {
                 | WorkbenchAction::AreaRelocate { .. }
                 | WorkbenchAction::AreaSplitRatioSet { .. }
                 | WorkbenchAction::FileContentOpen { .. }
-                | WorkbenchAction::FileContentUpdate { .. } => {
+                | WorkbenchAction::FileContentUpdate { .. }
+                | WorkbenchAction::ProcessesContentOpen { .. }
+                | WorkbenchAction::ProcessesContentUpdate { .. } => {
                     return Err("navigation trace generated an Area command".to_owned());
                 }
                 WorkbenchAction::TabsConfigure { .. } => {

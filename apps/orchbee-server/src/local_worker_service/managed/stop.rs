@@ -834,6 +834,7 @@ fn stop_background_jobs(owners: &mut Owners, deadline: Instant) -> io::Result<()
     if let Some(kept) = &mut owners.checkpoint {
         kept.stop_saver_before(deadline)?;
     }
+    owners.terminals.stop_processes();
     owners.terminals.stop_process_observer_before(deadline)?;
     owners.terminals.stop_worktrees_before(deadline)?;
     owners.terminals.stop_workspace_groups_before(deadline)?;
@@ -1027,6 +1028,7 @@ fn abort_startup(mut owners: Owners, startup: io::Error) -> io::Error {
         if let Some(kept) = &mut owners.checkpoint {
             kept.stop_saver_before(deadline)?;
         }
+        owners.terminals.stop_processes();
         owners.terminals.stop_process_observer_before(deadline)?;
         owners.terminals.stop_title_reads_before(deadline)?;
         owners.terminals.stop_agent_catalog_before(deadline)?;

@@ -108,6 +108,8 @@ pub(crate) enum WorkerOperationRequest {
     MoveTurn(orchbee_capability_node_protocol::TerminalMoveTurnRequest),
     /// One piece of a file the Worker stores on its machine for a terminal there.
     FileStage(orchbee_capability_node_protocol::TerminalFileStageRequest),
+    /// One exchange with the process table of a Terminal Host the Worker serves.
+    HostProcesses(orchbee_capability_node_protocol::HostProcessesRequest),
 }
 
 #[cfg(any(windows, test))]
@@ -158,6 +160,7 @@ impl WorkerOperationRequest {
             Self::AdoptHost(request) => (request.key().worker_id, request.key().worker_generation),
             Self::MoveTurn(request) => (request.worker_id, request.worker_generation),
             Self::FileStage(request) => (request.worker_id, request.worker_generation),
+            Self::HostProcesses(request) => (request.worker_id, request.worker_generation),
         }
     }
 
@@ -192,6 +195,8 @@ impl WorkerOperationRequest {
             Self::TitleChanges(_) => RequestLane::Idle,
             // A move holds every request queued behind it, so it never goes ahead of a person's.
             Self::MoveTurn(_) => RequestLane::Low,
+            // What runs in the terminals never goes ahead of what a person types into one.
+            Self::HostProcesses(_) => RequestLane::Low,
             // A long transfer never holds what a terminal takes or shows.
             Self::FileStage(_) => RequestLane::File,
             Self::Shutdown(_) | Self::AdoptHost(_) => RequestLane::High,
@@ -257,6 +262,9 @@ impl WorkerOperationRequest {
             Self::FileStage(request) => {
                 CapabilityNodeMessage::TerminalFileStageRequest(request.clone())
             }
+            Self::HostProcesses(request) => {
+                CapabilityNodeMessage::HostProcessesRequest(request.clone())
+            }
         }
     }
 }
@@ -287,6 +295,7 @@ pub(crate) enum WorkerOperationResult {
     AdoptHost(orchbee_capability_node_protocol::AdoptHostResult),
     MoveTurn(orchbee_capability_node_protocol::TerminalMoveTurnResult),
     FileStage(orchbee_capability_node_protocol::TerminalFileStageResult),
+    HostProcesses(orchbee_capability_node_protocol::HostProcessesResult),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -611,6 +620,18 @@ impl WorkerRequestHandle {
         self.admit(WorkerOperationRequest::HostQuery(request), Admission::Try)
     }
 
+    /// An exchange with a Host's process table, whose reader waits only until its own deadline;
+    /// the wire owner still validates and consumes a later result. Admission never waits.
+    pub(crate) fn admit_host_processes(
+        &self,
+        request: orchbee_capability_node_protocol::HostProcessesRequest,
+    ) -> Result<PendingExchange, WorkerRequestError> {
+        self.admit(
+            WorkerOperationRequest::HostProcesses(request),
+            Admission::Try,
+        )
+    }
+
     /// A title change read waits in the idle lane until no other request or admission waiter is
     /// queued, so it never goes ahead of input or a viewer poll. Admission never waits; a second
     /// outstanding read is backpressure.
@@ -905,9 +926,9 @@ fn record_unawaited_cleanup(kind: &'static str, started: Instant) {
 impl CompletionDelivery {
     /// Completion ownership is derived from the admitted request kind, never
     /// chosen by the caller: typed AgentDrain, read-only WorktreeJob, HostQuery, Agent probe,
-    /// title change and `orchbee-files` requests get discardable completion, since the process a
-    /// start whose waiter left created is ended by the link it never makes; effects still require
-    /// a live receiver.
+    /// title change, process table and `orchbee-files` requests get discardable completion, since
+    /// the process a start whose waiter left created is ended by the link it never makes and the
+    /// next read shows what an end did; effects still require a live receiver.
     /// Connection cleanup admission chooses discardable completion instead, because its caller
     /// stops waiting after one window.
     fn for_request(
@@ -918,6 +939,7 @@ impl CompletionDelivery {
             WorkerOperationRequest::AgentDrain(_)
             | WorkerOperationRequest::WorktreeJob(_)
             | WorkerOperationRequest::HostQuery(_)
+            | WorkerOperationRequest::HostProcesses(_)
             | WorkerOperationRequest::AgentProbeJob(_)
             | WorkerOperationRequest::FilesProcess(_)
             | WorkerOperationRequest::TitleChanges(_) => Self::Discardable(completion),
@@ -2600,6 +2622,27 @@ fn validate_response(
         }
         (_, CapabilityNodeMessage::HostQueryResult(_))
         | (WorkerOperationRequest::HostQuery(_), _) => Err(WorkerResponseFailure::WrongResultKind),
+        (
+            WorkerOperationRequest::HostProcesses(expected),
+            CapabilityNodeMessage::HostProcessesResult(actual),
+        ) => {
+            if actual.request_id != expected.request_id {
+                return Err(WorkerResponseFailure::MismatchedCorrelation);
+            }
+            if actual.worker_id != expected.worker_id
+                || actual.worker_generation != expected.worker_generation
+            {
+                return Err(WorkerResponseFailure::MismatchedTarget);
+            }
+            Ok(WorkerOperationResult::HostProcesses(actual))
+        }
+        (_, CapabilityNodeMessage::HostProcessesRequest(_)) => {
+            Err(WorkerResponseFailure::WrongDirection)
+        }
+        (_, CapabilityNodeMessage::HostProcessesResult(_))
+        | (WorkerOperationRequest::HostProcesses(_), _) => {
+            Err(WorkerResponseFailure::WrongResultKind)
+        }
         // The exchange consumes hints, notes and pushed records before validating a result.
         (
             _,

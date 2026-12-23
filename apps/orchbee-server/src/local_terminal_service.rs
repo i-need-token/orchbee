@@ -65,7 +65,9 @@ mod panel_create;
 mod panel_machine;
 mod panel_metadata;
 mod panel_restore;
+mod port_forwards;
 mod process_observer;
+mod processes;
 mod projection;
 mod prompt_line;
 mod prompt_readiness;
@@ -141,6 +143,8 @@ pub(crate) struct LocalTerminalService {
     saved_stops: machine_stops::SavedStops,
     file_bar: std::sync::OnceLock<Arc<crate::file_bar::FileBars>>,
     remote_nodes: std::sync::OnceLock<Arc<dyn RemoteNodes>>,
+    processes: Arc<crate::session_processes::SessionProcesses>,
+    port_forwards: Arc<port_forwards::PortForwards>,
     workers: Arc<Mutex<WorkerRegistry>>,
     coordinator: RecordedLock<SessionCoordinator>,
     controllers: Mutex<
@@ -216,6 +220,8 @@ impl LocalTerminalService {
             saved_stops: machine_stops::SavedStops::default(),
             file_bar: std::sync::OnceLock::new(),
             remote_nodes: std::sync::OnceLock::new(),
+            processes: Arc::default(),
+            port_forwards: Arc::default(),
             workers,
             coordinator: RecordedLock::new(
                 SessionCoordinator::new(workbench).with_agent_catalog(catalog),
@@ -591,6 +597,7 @@ fn submit_request(handle: &WorkerRequestHandle, request: WorkerOperationRequest)
         Ok(WorkerOperationResult::Titles(_))
         | Ok(WorkerOperationResult::TitleChanges(_))
         | Ok(WorkerOperationResult::HostQuery(_))
+        | Ok(WorkerOperationResult::HostProcesses(_))
         | Ok(WorkerOperationResult::AdoptHost(_))
         | Ok(WorkerOperationResult::AgentDrain(_)) => Completion::Unknown,
         Err(WorkerRequestError::Backpressure) => Completion::Busy,

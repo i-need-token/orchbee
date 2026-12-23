@@ -66,7 +66,7 @@ use orchbee_local_runtime::{
 };
 use orchbee_machine_hub_client::{
     AttachFailure, Attachment, ChannelDelivery, ChannelFailure, ChannelHandle, HubClient,
-    Incompatible, Notice, RequestFailure, Target, carry, pair,
+    Incompatible, Notice, PortForward, RequestFailure, Target, carry, pair,
 };
 use orchbee_machine_protocol::{
     DisplayName, InstallationId, MachineId, Node, Relay, ResetReason, SessionId,
@@ -82,6 +82,7 @@ use orchbee_workbench_protocol::{
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
+    num::NonZeroU16,
     path::{Path, PathBuf},
     sync::{
         Arc, Condvar, Mutex, Weak,
@@ -123,6 +124,8 @@ const RECORDING: Duration = Duration::from_secs(10);
 const RETIRE_POLL: Duration = Duration::from_millis(20);
 /// How long the hub may take to say where a machine's home folder is.
 const HOME_ASK: Duration = Duration::from_secs(3);
+/// How long a connection to a forwarded port waits for the hub to be attached.
+const FORWARD_ATTACH: Duration = Duration::from_secs(5);
 
 pub(super) struct Nodes {
     target: Target,
@@ -1518,6 +1521,40 @@ impl RemoteNodes for Nodes {
 
     fn serving(&self, machine: &WorkbenchMachineId) -> Option<WorkerRequestHandle> {
         Self::serving(self, &MachineId::new(machine.as_str()).ok()?)
+    }
+
+    fn forward(
+        &self,
+        machine: &WorkbenchMachineId,
+        port: NonZeroU16,
+        wanted: NonZeroU16,
+        exactly: bool,
+    ) -> io::Result<PortForward> {
+        // The hub carries a connection to a machine's port only where it carries a page's.
+        if !orchbee_local_runtime::web_pages_live() {
+            return Err(io::ErrorKind::Unsupported.into());
+        }
+        let machine = MachineId::new(machine.as_str()).map_err(io::Error::other)?;
+        let listed = self.catalog.lock().is_ok_and(|catalog| {
+            catalog
+                .as_ref()
+                .is_none_or(|(_, machines)| machines.contains(&machine))
+        });
+        if !listed || self.removes(&machine) {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+        let own = self.own.clone();
+        PortForward::start(
+            move |anew| {
+                own.upgrade()?
+                    .hub(Instant::now() + FORWARD_ATTACH, anew)
+                    .ok()
+            },
+            machine,
+            port,
+            wanted,
+            exactly,
+        )
     }
 
     fn node_workers(&self) -> Vec<(WorkbenchMachineId, WorkerId)> {

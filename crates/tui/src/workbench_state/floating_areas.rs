@@ -538,7 +538,7 @@ impl WorkbenchClientState {
                     .to_owned(),
             ),
             Some(ShownContent::Web(page)) => Some(page.address().to_owned()),
-            Some(ShownContent::Terminal { .. }) | None => None,
+            Some(ShownContent::Terminal { .. } | ShownContent::Processes(_)) | None => None,
         };
         let terminal = self.terminal_target(shown);
         Some(AreaSummary {
@@ -549,7 +549,7 @@ impl WorkbenchClientState {
                 Some(ShownContent::Terminal { terminal, .. }) => {
                     terminal.primary().display_label().to_owned()
                 }
-                Some(shown) => shown.label().to_owned(),
+                Some(shown) => shown.label().unwrap_or_default().to_owned(),
                 None => String::new(),
             },
             contents: tabs

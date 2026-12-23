@@ -13,6 +13,7 @@
 
 use super::LocalTerminalService;
 use crate::{terminal_coordinator::WorkerPlacement, worker_obcn_carrier::WorkerRequestHandle};
+use orchbee_machine_hub_client::PortForward;
 use orchbee_machine_protocol::MachineId;
 use orchbee_workbench_protocol::{
     MachineReleaseOutcome, ProtocolVersion, WorkbenchAction, WorkbenchCommand,
@@ -21,6 +22,8 @@ use orchbee_workbench_protocol::{
     WorkbenchMachineReleaseResult, WorkbenchTerminalContextId, WorkerId,
 };
 use std::{
+    io,
+    num::NonZeroU16,
     path::Path,
     sync::Arc,
     time::{Duration, Instant},
@@ -182,6 +185,20 @@ pub(crate) trait RemoteNodes: Send + Sync {
         None
     }
 
+    /// Carries connections to a port of this computer to `port` of `machine`'s own: to `wanted`,
+    /// or unless `exactly` to the next free one when a program here has it. The machine need not
+    /// be online. The error is [`io::ErrorKind::NotFound`] for a machine the Session does not keep,
+    /// and [`io::ErrorKind::Unsupported`] where this build forwards no port.
+    fn forward(
+        &self,
+        _machine: &WorkbenchMachineId,
+        _port: NonZeroU16,
+        _wanted: NonZeroU16,
+        _exactly: bool,
+    ) -> io::Result<PortForward> {
+        Err(io::ErrorKind::NotFound.into())
+    }
+
     /// The machine of each node whose Worker id is known, with that id.
     fn node_workers(&self) -> Vec<(WorkbenchMachineId, WorkerId)> {
         Vec::new()
@@ -219,9 +236,14 @@ pub(crate) trait RemoteNodes: Send + Sync {
 }
 
 impl LocalTerminalService {
-    /// Lets placement reach `nodes`; the managed Server sets it once, before any Client connects.
+    /// Lets placement reach `nodes`, and serves the forwards the generation before this one
+    /// recorded through them; the managed Server sets it once, before any Client connects.
     pub(crate) fn configure_remote_nodes(&self, nodes: Arc<dyn RemoteNodes>) {
-        let _set = self.remote_nodes.set(nodes);
+        if self.remote_nodes.set(Arc::clone(&nodes)).is_ok() {
+            let processes = Arc::clone(&self.processes);
+            self.port_forwards
+                .restore(nodes, move || processes.changed());
+        }
     }
 
     /// How far the Session's managed machines are in installing the version it follows; none
@@ -262,6 +284,9 @@ impl LocalTerminalService {
         let outcome = match self.remote_nodes.get() {
             Some(nodes) => {
                 let released = nodes.release(&request.machine);
+                if self.port_forwards.release(&request.machine) {
+                    self.processes.changed();
+                }
                 MachineReleaseOutcome::Released {
                     terminals: released.terminals,
                     ended: released.ended,

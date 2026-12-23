@@ -9,7 +9,8 @@ application, as `orchbee --machine-hub`; this crate is how every other process r
 - The `orchbee` application: the CLI's machine commands reach the hub through the owner, and the
   hub process, its askpass helpers and the link helper bind and connect through the endpoints.
 - Its Workbench Client: the TUI's machine discovery and the Session carriers.
-- The Server: a Session's remote nodes, through the `node` channels it opens as a hub client.
+- The Server: a Session's remote nodes, through the `node` channels it opens as a hub client, and
+  the `PortForward` of each remote port a person forwarded to this computer.
 - The Desktop's page process: the `PageProxy` of each remote Machine its pages use, and a
   `MachinePort` for each debug connection a program on a Machine uses.
 
@@ -56,6 +57,22 @@ outside addresses included, leaves from the Machine, and nothing falls back to t
   CONNECT that reached the Machine was reset `unsupported`, as by a helper of an earlier release
   without `tcp`. A CONNECT the Machine accepts or refuses itself clears it.
 - Nothing it writes names a destination, a port or a byte.
+
+## Port forward
+
+`PortForward` is a port of this computer whose connections reach a port of one remote Machine, for
+the system browser and any other program here.
+
+- It listens on the same port number as the Machine's, or on the next one nothing here serves when
+  that is taken, on 127.0.0.1 and, where this computer has IPv6, on `::1`, so `localhost` names the
+  forward whichever address a program tries first. Ports below 1024 fall back above 8000, as 80 to 8080. A port counts as taken when a program accepts on it at either address, because Windows and
+  macOS let a loopback listener take the connections of one that listens on every address.
+- Each connection opens one `tcp` channel to `localhost` of the Machine, which resolves it itself.
+  A connection is admitted, counted and ended as the page proxy's are.
+- The listener does not depend on the Machine's link: while the Machine is away each connection is
+  closed at once, and connections are carried again once it is back. A forward connects no Machine
+  that a person disconnected.
+- Nothing it writes names a port or a byte.
 
 ## Machine port
 

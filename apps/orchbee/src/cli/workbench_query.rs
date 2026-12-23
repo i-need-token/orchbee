@@ -823,6 +823,11 @@ impl Document {
                         crate::cli_text::escape::escape
                     )
                 ))?,
+                ContentRow::Processes { content_id, .. } => out.write(format_args!(
+                    "{}: {}\n",
+                    cli.cli_processes_page_name(),
+                    content_id
+                ))?,
                 ContentRow::Terminal { .. } => {}
             }
         }

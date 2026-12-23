@@ -47,6 +47,8 @@ mod restart_helper;
 #[cfg(any(unix, windows))]
 mod session_coordinator;
 #[cfg(any(unix, windows))]
+mod session_processes;
+#[cfg(any(unix, windows))]
 mod session_shutdown;
 #[cfg(any(unix, windows))]
 mod terminal_coordinator;

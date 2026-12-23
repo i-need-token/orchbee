@@ -1,19 +1,20 @@
 //! Submits one Area command, `content.move`, `content.close`, `content.close-if-idle`,
-//! `area.merge`, `tab.relocate`, `area.relocate` or `area.set-split-ratio`, and checks that its
-//! outcome answers it: the correlated request, a committed revision that succeeds the expected one,
-//! or a later one once a closed page passed its leave check, and the identities the command named.
-//! It sends only what the caller admitted for a Server that lists `workbench-areas`, and it does
-//! not authorize replay after unknown delivery.
+//! `area.merge`, `tab.relocate`, `area.relocate`, `area.set-split-ratio`,
+//! `content.processes.open` or `content.processes.update`, and checks that its outcome answers it:
+//! the correlated request, a committed revision that succeeds the expected one, or a later one once
+//! a closed page passed its leave check, and the identities the command named. It sends only what
+//! the caller admitted for a Server that lists `workbench-areas`, and for the page of ports and
+//! processes `workbench-processes`, and it does not authorize replay after unknown delivery.
 
 use crate::time::Instant;
 use std::{fmt, io};
 
 use orchbee_workbench_protocol::{
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
-    WorkbenchContentMoveDestination, WorkbenchPanelId, WorkbenchRejectionReason, WorkbenchRequest,
-    WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision, WorkbenchTabId,
-    WorkbenchTabRelocateDestination, WorkbenchTerminalContextId, WorkbenchWireError,
-    read_workbench_response, write_workbench_request,
+    WorkbenchContentId, WorkbenchContentMoveDestination, WorkbenchPanelId,
+    WorkbenchRejectionReason, WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse,
+    WorkbenchRevision, WorkbenchTabId, WorkbenchTabRelocateDestination, WorkbenchTerminalContextId,
+    WorkbenchWireError, read_workbench_response, write_workbench_request,
 };
 
 use crate::{Exchange, ExchangeAttempt, Exchanges};
@@ -108,6 +109,8 @@ impl TryFrom<WorkbenchCommand> for WorkbenchAreaCommandRequest {
                 | WorkbenchAction::TabRelocate { .. }
                 | WorkbenchAction::AreaRelocate { .. }
                 | WorkbenchAction::AreaSplitRatioSet { .. }
+                | WorkbenchAction::ProcessesContentOpen { .. }
+                | WorkbenchAction::ProcessesContentUpdate { .. }
         ) {
             Ok(Self(command))
         } else {
@@ -159,8 +162,22 @@ pub enum WorkbenchAreaCommandCommit {
     AreaRelocated { revision: WorkbenchRevision },
     /// The split of the layout took the requested ratio.
     SplitRatioConfigured { revision: WorkbenchRevision },
+    /// The Workspace's page of ports and processes sits in `panel_id` of `tab_id` in
+    /// `terminal_context_id`, on the category the command asked for: a new one, or, with
+    /// `existing`, the one that was there, whose revision stays when it already showed it.
+    ProcessesOpened {
+        revision: WorkbenchRevision,
+        content_id: WorkbenchContentId,
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        existing: bool,
+    },
+    /// The page of ports and processes shows the category the command asked for.
+    ProcessesUpdated { revision: WorkbenchRevision },
     /// Nothing changed at the expected revision: the split of the layout already had the
-    /// requested ratio, or the content's move would leave it where it stands.
+    /// requested ratio, the page already showed that category, or the content's move would leave
+    /// it where it stands.
     Unchanged { revision: WorkbenchRevision },
 }
 
@@ -413,6 +430,32 @@ pub fn classify_area_outcome(
             },
             WorkbenchCommandOutcome::Unchanged { revision },
         ) if ratio == previous_ratio && revision == expected => Commit::Unchanged { revision },
+        (
+            WorkbenchAction::ProcessesContentOpen { .. },
+            WorkbenchCommandOutcome::ProcessesContentOpened {
+                revision,
+                content_id,
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                existing,
+            },
+        ) if successor(revision) || (existing && revision == expected) => Commit::ProcessesOpened {
+            revision,
+            content_id,
+            terminal_context_id,
+            tab_id,
+            panel_id,
+            existing,
+        },
+        (
+            WorkbenchAction::ProcessesContentUpdate { .. },
+            WorkbenchCommandOutcome::ProcessesContentUpdated { revision },
+        ) if successor(revision) => Commit::ProcessesUpdated { revision },
+        (
+            WorkbenchAction::ProcessesContentUpdate { .. },
+            WorkbenchCommandOutcome::Unchanged { revision },
+        ) if revision == expected => Commit::Unchanged { revision },
         _ => return Err(WorkbenchAreaCommandOutcomeUnknownReason::ActionIncompatible),
     };
     Ok(WorkbenchAreaCommandSubmission::Committed(committed))

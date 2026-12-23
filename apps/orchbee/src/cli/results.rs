@@ -13,7 +13,7 @@ use orchbee_client_server_protocol::{LaunchProfileProvenance, TerminalLaunchFact
 use orchbee_terminal_protocol::MAXIMUM_FRAME_ROWS;
 use orchbee_workbench_protocol::{
     LaunchProfileCatalogRevision, LaunchProfileEntry, PanelContent, PanelNode, PanelSlot,
-    Presentation, PresentationHold, PresentationTerminalEnd, Project, Snapshot, Tab,
+    Presentation, PresentationHold, PresentationTerminalEnd, ProcessesView, Project, Snapshot, Tab,
     TerminalContext, WebContent, WorkbenchPanelId, WorkbenchProtocolDocument, Workspace,
     WorktreeEntry, WorktreeEntryText,
 };
@@ -264,7 +264,7 @@ impl PanelRow {
     pub(crate) const fn main_presentation(&self) -> Option<&PresentationRow> {
         match &self.content {
             ContentRow::Terminal { primary, .. } => Some(primary),
-            ContentRow::File { .. } | ContentRow::Web { .. } => None,
+            ContentRow::File { .. } | ContentRow::Web { .. } | ContentRow::Processes { .. } => None,
         }
     }
 
@@ -273,7 +273,9 @@ impl PanelRow {
         let (primary, children): (Option<&PresentationRow>, &[PresentationRow]) =
             match &self.content {
                 ContentRow::Terminal { primary, children } => (Some(primary), children),
-                ContentRow::File { .. } | ContentRow::Web { .. } => (None, &[]),
+                ContentRow::File { .. } | ContentRow::Web { .. } | ContentRow::Processes { .. } => {
+                    (None, &[])
+                }
             };
         primary.into_iter().chain(children)
     }
@@ -302,6 +304,11 @@ pub(crate) enum ContentRow {
         /// None for a blank page.
         url: Option<String>,
         machine: String,
+    },
+    /// The page of ports and processes, on the category it shows.
+    Processes {
+        content_id: String,
+        view: ProcessesView,
     },
 }
 
@@ -2153,6 +2160,11 @@ pub(super) fn content_json(content: &ContentRow, presentations: bool) -> Value {
             "url": url,
             "machine": machine,
         }),
+        ContentRow::Processes { content_id, view } => json!({
+            "kind": "processes",
+            "contentId": content_id,
+            "view": view,
+        }),
     }
 }
 
@@ -2722,7 +2734,9 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
                 ContentRow::Terminal { primary, children } => {
                     (Some(primary.clone()), children.clone())
                 }
-                ContentRow::File { .. } | ContentRow::Web { .. } => (None, Vec::new()),
+                ContentRow::File { .. } | ContentRow::Web { .. } | ContentRow::Processes { .. } => {
+                    (None, Vec::new())
+                }
             };
             Ok(Projection::PanelGet(Box::new(PanelDoc {
                 row,
@@ -3093,7 +3107,8 @@ fn collect_panels<'a>(
             let content_label = || match &panel.content {
                 PanelContent::File(file) => file.label.clone(),
                 PanelContent::Web(web) => page_label(web),
-                PanelContent::Terminal(_) => String::new(),
+                // It has no name of its own; each Client gives it one in its language.
+                PanelContent::Terminal(_) | PanelContent::Processes(_) => String::new(),
             };
             visit(
                 PanelRow {
@@ -3159,6 +3174,10 @@ pub(super) fn content_row(content: &PanelContent) -> ContentRow {
             title: web.title.as_str().to_owned(),
             url: web.url.as_ref().map(|url| url.without_query().to_owned()),
             machine: web.machine.as_str().to_owned(),
+        },
+        PanelContent::Processes(processes) => ContentRow::Processes {
+            content_id: processes.content_id.as_str().to_owned(),
+            view: processes.view,
         },
     }
 }

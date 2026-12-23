@@ -13,10 +13,12 @@ mod carry;
 mod connection;
 mod control;
 mod endpoint;
+mod front;
 mod holders;
 mod machine_port;
 mod owner;
 mod page_proxy;
+mod port_forward;
 mod sessions;
 mod tcp;
 
@@ -33,6 +35,7 @@ pub use owner::{
     RequestFailure,
 };
 pub use page_proxy::PageProxy;
+pub use port_forward::PortForward;
 pub use sessions::{Holding, read_holding_sessions, runtime_base};
 
 use orchbee_local_runtime::{DataRoot, SessionName};

@@ -775,7 +775,7 @@ fn page_mut<'a>(
         .panel_mut(&panel_id)
         .and_then(|panel| match &mut panel.content {
             PanelContent::Web(web) => Some(web),
-            PanelContent::Terminal(_) | PanelContent::File(_) => None,
+            PanelContent::Terminal(_) | PanelContent::File(_) | PanelContent::Processes(_) => None,
         })
         .ok_or(PlanFailure::Internal)
 }

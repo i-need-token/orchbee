@@ -1858,7 +1858,10 @@ fn paint_companions(
                         Some(ShownContent::Terminal { terminal, .. }) => {
                             terminal.primary().display_label().to_owned()
                         }
-                        Some(shown) => shown.label().to_owned(),
+                        Some(shown) => shown
+                            .label()
+                            .unwrap_or_else(|| locale.processes_page_name())
+                            .to_owned(),
                         None => String::new(),
                     };
                     let shows = if let Some(terminal) =
@@ -2798,7 +2801,7 @@ fn render_card(
             };
             web_card::render(frame, area, card, theme, hits);
         }
-        ShownContent::Terminal { .. } => {}
+        ShownContent::Terminal { .. } | ShownContent::Processes(_) => {}
     }
 }
 

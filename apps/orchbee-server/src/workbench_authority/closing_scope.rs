@@ -3,10 +3,10 @@
 //! a move loads as another instance, and the web pages that leaves.
 
 use orchbee_workbench_protocol::{
-    Panel, Snapshot, Tab, TabSetCloseAction, WorkbenchAction, WorkbenchCommandOutcome,
-    WorkbenchContentId, WorkbenchPanelId, WorkbenchProjectId, WorkbenchRequest, WorkbenchTabId,
-    WorkbenchTerminalContextId, WorkbenchWorkspaceId, WorkbenchWorktreeAction, Workspace,
-    WorkspaceGroupCloseAction, WorktreeIntent,
+    Panel, PanelContent, Snapshot, Tab, TabSetCloseAction, WorkbenchAction,
+    WorkbenchCommandOutcome, WorkbenchContentId, WorkbenchPanelId, WorkbenchProjectId,
+    WorkbenchRequest, WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceId,
+    WorkbenchWorktreeAction, Workspace, WorkspaceGroupCloseAction, WorktreeIntent,
 };
 
 use super::{PureWorkbenchAction, WorkbenchAuthority};
@@ -189,7 +189,25 @@ impl<'a> Closing<'a> {
 
     /// The web pages of what it closes, in layout order.
     pub(super) fn pages(&self, snapshot: &Snapshot) -> Vec<WorkbenchContentId> {
-        let page = |panel: &Panel| panel.content.web().map(|web| web.content_id.clone());
+        self.contents(snapshot, &|content| content.web().is_some())
+    }
+
+    /// The contents `selected` picks of what it closes, in layout order; a terminal has no
+    /// identity of its own and is never one.
+    pub(super) fn contents(
+        &self,
+        snapshot: &Snapshot,
+        selected: &dyn Fn(&PanelContent) -> bool,
+    ) -> Vec<WorkbenchContentId> {
+        let content = |panel: &Panel| {
+            let content_id = match &panel.content {
+                PanelContent::Terminal(_) => return None,
+                PanelContent::File(file) => &file.content_id,
+                PanelContent::Web(web) => &web.content_id,
+                PanelContent::Processes(processes) => &processes.content_id,
+            };
+            selected(&panel.content).then(|| content_id.clone())
+        };
         let tabs = |terminal_context_id: &WorkbenchTerminalContextId,
                     selected: &dyn Fn(&Tab) -> bool| {
             snapshot
@@ -199,7 +217,7 @@ impl<'a> Closing<'a> {
                 .flat_map(|context| context.tabs.iter())
                 .filter(|tab| selected(tab))
                 .flat_map(|tab| tab.root.panels())
-                .filter_map(page)
+                .filter_map(content)
                 .collect::<Vec<_>>()
         };
         let workspaces = |selected: &dyn Fn(&Workspace) -> bool| {
@@ -222,7 +240,7 @@ impl<'a> Closing<'a> {
                 tab_id,
                 panel_id,
             } => panel(snapshot, terminal_context_id, tab_id, panel_id)
-                .and_then(page)
+                .and_then(content)
                 .into_iter()
                 .collect(),
             Self::Content {
@@ -232,7 +250,7 @@ impl<'a> Closing<'a> {
                 content_id,
             } => panel(snapshot, terminal_context_id, tab_id, panel_id)
                 .filter(|panel| panel.holds_content(content_id.as_str()))
-                .and_then(page)
+                .and_then(content)
                 .into_iter()
                 .collect(),
             Self::Workspace(workspace_id) => {

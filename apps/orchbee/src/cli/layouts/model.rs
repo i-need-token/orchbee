@@ -12,12 +12,12 @@ pub(super) const MAX_DEPTH: usize = 16;
 /// The refusal of a Panel a layout cannot hold, or of files and pages a Session cannot open.
 pub(super) const CONTENT_UNSUPPORTED: &str = "content-unsupported";
 
-/// Whether an export can hold every Panel of `root`: each holds a terminal, a page, or a file it
-/// shows by its path. A view without one, such as a change or a search editor, lives only in the
+/// Whether an export can hold every Panel of `root`: each holds a terminal, a web page, the page of
+/// ports and processes, or a file it shows by its path. A view without one, such as a change or a search editor, lives only in the
 /// editor state an export never writes.
 pub(super) fn portable(root: &PanelNode) -> bool {
     root.panels().into_iter().all(|panel| match &panel.content {
-        PanelContent::Terminal(_) | PanelContent::Web(_) => true,
+        PanelContent::Terminal(_) | PanelContent::Web(_) | PanelContent::Processes(_) => true,
         PanelContent::File(file) => file.path.is_some(),
     })
 }
@@ -153,8 +153,9 @@ pub(super) fn shared_tree(
     walk(root, facts, &mut used)
 }
 
-/// A Panel holding a file or a page, which names its content. A file keeps its path, machine and
-/// label; a page keeps its address without query and fragment and its machine. A Temporary page
+/// A Panel holding no terminal, which names its content. A file keeps its path, machine and label,
+/// the page of ports and processes its category; a web page keeps its address without query and
+/// fragment and its machine. A Temporary page
 /// exports as a blank page, since its address belongs to logins that end with it; no profile,
 /// opener, title or editor state is written.
 fn content(panel: &Panel) -> Result<Value, &'static str> {
@@ -172,6 +173,7 @@ fn content(panel: &Panel) -> Result<Value, &'static str> {
             };
             json!({"kind":"web","url":url,"machine":web.machine})
         }
+        PanelContent::Processes(processes) => json!({"kind":"processes","view":processes.view}),
     };
     Ok(json!({"type":"panel","panelId":panel.panel_id,"content":content}))
 }

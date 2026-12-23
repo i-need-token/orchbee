@@ -5,9 +5,9 @@ mod workspace;
 pub(super) use member::Member;
 use object::Object;
 use orchbee_workbench_protocol::{
-    ClientSplitPath, ClientSplitRatio, PanelOrientation, WebContentUrl, WorkbenchDirectoryPath,
-    WorkbenchLabel, WorkbenchLayoutNode, WorkbenchLayoutTemplate, WorkbenchPanelSplitDirection,
-    WorkbenchPlacement,
+    ClientSplitPath, ClientSplitRatio, PanelOrientation, ProcessesView, WebContentUrl,
+    WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchLayoutNode, WorkbenchLayoutTemplate,
+    WorkbenchPanelSplitDirection, WorkbenchPlacement,
 };
 use serde_json::value::RawValue;
 pub(super) use workspace::Workspace;
@@ -65,6 +65,8 @@ pub(super) enum Content {
         url: Option<WebContentUrl>,
         machine: WorkbenchPlacement,
     },
+    /// The page of ports and processes.
+    Processes { view: ProcessesView },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -108,6 +110,13 @@ impl Plan {
             .iter()
             .any(|leaf| matches!(leaf, Leaf::Content(Content::Web { .. })))
     }
+
+    /// Whether a Panel of the layout holds the page of ports and processes.
+    pub(super) fn holds_processes(&self) -> bool {
+        self.leaves
+            .iter()
+            .any(|leaf| matches!(leaf, Leaf::Content(Content::Processes { .. })))
+    }
 }
 
 impl Node {
@@ -133,6 +142,9 @@ impl Node {
                 url: url.clone(),
                 machine: machine.clone(),
             },
+            Self::Panel(Leaf::Content(Content::Processes { view })) => {
+                WorkbenchLayoutNode::Processes { view: *view }
+            }
             Self::Split {
                 direction,
                 first,
@@ -452,6 +464,9 @@ fn content(mut fields: Object) -> Result<Content, &'static str> {
         "web" => Content::Web {
             url: fields.decode("url")?,
             machine: fields.decode("machine")?,
+        },
+        "processes" => Content::Processes {
+            view: fields.decode("view")?,
         },
         _ => return Err("invalid-layout"),
     };

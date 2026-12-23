@@ -28,9 +28,9 @@ use orchbee_connection_handshake::{
     ProductVersion, RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN,
     TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS, WORKBENCH_WEB_PAGES,
-    WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH, encode_acceptor_frame,
-    read_initiator_message,
+    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS, WORKBENCH_PROCESSES,
+    WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
+    encode_acceptor_frame, read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -449,6 +449,7 @@ fn handle_candidate_control(
                 worktree_branch_removal: answer.capabilities.contains(WORKTREE_BRANCH_REMOVAL),
                 workbench_areas: answer.capabilities.contains(WORKBENCH_AREAS),
                 workbench_web_pages: answer.capabilities.contains(WORKBENCH_WEB_PAGES),
+                workbench_processes: answer.capabilities.contains(WORKBENCH_PROCESSES),
                 agent_conversation: answer.capabilities.contains(AGENT_CONVERSATION),
                 agent_interface_surface: answer.capabilities.contains(AGENT_INTERFACE_SURFACE),
                 agent_start_choices: answer.capabilities.contains(AGENT_START_CHOICES),

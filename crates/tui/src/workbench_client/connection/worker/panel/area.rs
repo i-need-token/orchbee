@@ -95,6 +95,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     terminal_context_id: landing_context,
                     tab_id: landing_tab,
                     panel_id: landing_panel,
+                }
+                | WorkbenchAreaCommandCommit::ProcessesOpened {
+                    revision,
+                    terminal_context_id: landing_context,
+                    tab_id: landing_tab,
+                    panel_id: landing_panel,
+                    ..
                 },
             ) => PanelCommit::Area {
                 revision,
@@ -108,7 +115,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 }),
             },
             WorkbenchAreaCommandSubmission::Committed(
-                WorkbenchAreaCommandCommit::ContentClosed { revision },
+                WorkbenchAreaCommandCommit::ContentClosed { revision }
+                | WorkbenchAreaCommandCommit::ProcessesUpdated { revision },
             ) => PanelCommit::Area {
                 revision,
                 terminal_context_id,

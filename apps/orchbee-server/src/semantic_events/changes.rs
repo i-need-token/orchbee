@@ -1,5 +1,5 @@
-//! Commit, output, published-title, Agent catalog, terminal-runtime, Agent confirmation,
-//! terminal-directory and page-registry invalidation fanout. A listener owns its wait; publishers
+//! Commit, output, published-title, Agent catalog, terminal-runtime, process-reading, Agent
+//! confirmation, terminal-directory and page-registry invalidation fanout. A listener owns its wait; publishers
 //! never wait for delivery.
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::Duration;
@@ -29,6 +29,9 @@ impl SessionChangeSource {
     }
     pub fn notify_terminal_runtime(&self) {
         self.each(|listener| listener.notify_terminal_runtime());
+    }
+    pub fn notify_processes(&self) {
+        self.each(|listener| listener.notify_processes());
     }
     pub fn notify_agent_confirmations(&self) {
         self.each(|listener| listener.notify_agent_confirmations());
@@ -62,6 +65,7 @@ struct SignalState {
     titles: u64,
     catalog: u64,
     terminal_runtime: u64,
+    processes: u64,
     agent_confirmations: u64,
     directories: u64,
     pages: u64,
@@ -119,6 +123,17 @@ impl SessionChangeSignal {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         state.terminal_runtime = state.terminal_runtime.wrapping_add(1);
+        state.wake = state.wake.wrapping_add(1);
+        self.changed.notify_all();
+    }
+    /// A reading of what runs in the Session's terminals changed. It is neither commit nor output,
+    /// so only the streams that follow it reevaluate.
+    pub fn notify_processes(&self) {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.processes = state.processes.wrapping_add(1);
         state.wake = state.wake.wrapping_add(1);
         self.changed.notify_all();
     }
@@ -193,6 +208,12 @@ impl SessionChangeSignal {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .terminal_runtime
+    }
+    pub fn processes_revision(&self) -> u64 {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .processes
     }
     pub fn agent_confirmations_revision(&self) -> u64 {
         self.state

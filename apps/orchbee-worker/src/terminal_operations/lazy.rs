@@ -116,6 +116,16 @@ pub(crate) fn run(
                 )?;
                 continue;
             }
+            if let CapabilityNodeMessage::HostProcessesRequest(request) = request {
+                // No terminal runs before the first Launch, so no process or port is one's.
+                let result = super::host_processes::none(&request);
+                let _no_host = server_transport::send(
+                    &server,
+                    None,
+                    &CapabilityNodeMessage::HostProcessesResult(result),
+                )?;
+                continue;
+            }
             if let CapabilityNodeMessage::WorkerShutdownRequest(request) = request {
                 site.set(Site::Shutdown);
                 if let Some(reason) = super::shutdown::refusal(request, worker_id, generation, true)

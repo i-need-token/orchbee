@@ -25,8 +25,8 @@ mod tab_metadata;
 pub(crate) use closed::{ClosedTabExpectation, validate_closed_tab};
 pub(crate) use presentations::PanelHold;
 pub use presentations::{
-    ClientContent, ClientFile, ClientPanel, ClientPresentation, ClientTerminal, ClientWebPage,
-    ShownContent,
+    ClientContent, ClientFile, ClientPanel, ClientPresentation, ClientProcesses, ClientTerminal,
+    ClientWebPage, ShownContent,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -113,15 +113,15 @@ impl Readable {
                 .is_some_and(|layout| *layout == workspace.layout),
             D::WorkspaceOrder { .. } | D::WorkspaceMetadata { .. } | D::Worktree { .. } => true,
             D::Tab { tab_id, .. } => self.tabs.contains(tab_id),
-            // A reader without `workbench-areas` reads no Panel tree of its own; one without
-            // `workbench-web-pages` reads one that holds no page.
+            // A reader without `workbench-areas` reads no Panel tree of its own; another reads one
+            // whose contents it all knows.
             D::Layout { tab_id, root, .. } => {
-                self.reader == PublicationReader::WithoutPages
+                self.reader != PublicationReader::WithoutAreas
                     && self.tabs.contains(tab_id)
                     && root
                         .panels()
                         .into_iter()
-                        .all(|panel| panel.content.web().is_none())
+                        .all(|panel| self.reader.reads_kind(&panel.content))
             }
             D::Pane { pane }
             | D::Agent { pane, .. }

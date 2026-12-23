@@ -171,6 +171,9 @@ impl<'a> WorkbenchClientView<'a> {
                     crate::workbench_projection::ClientContent::Web(page) => {
                         ContentName::Text(page.label())
                     }
+                    crate::workbench_projection::ClientContent::Processes(_) => {
+                        ContentName::Chrome(crate::terminal_title::ChromeName::Processes)
+                    }
                 }
             };
         let content_name = inner.content().map(|content| {

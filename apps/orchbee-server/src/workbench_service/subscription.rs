@@ -26,6 +26,9 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
         WorkbenchRequest::AgentLookup(_) => true,
         // The state publishes its own revisions.
         WorkbenchRequest::TerminalRuntime(_) => true,
+        // Nothing it does commits, and what it changes reaches the readings, which publish their
+        // own revisions.
+        WorkbenchRequest::Processes(_) => true,
         // It reads evidence and changes nothing.
         WorkbenchRequest::WorkspaceIdle(_) => true,
         // It reads Git and changes nothing.

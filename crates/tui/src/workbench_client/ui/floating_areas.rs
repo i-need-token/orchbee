@@ -42,7 +42,12 @@ impl<'a> WorkbenchClientView<'a> {
                     ShownContent::Terminal { terminal, .. } => self
                         .presentation_label(panel, terminal.primary(), locale)
                         .into_owned(),
-                    ShownContent::File(_) | ShownContent::Web(_) => content.label().to_owned(),
+                    ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_) => {
+                        content
+                            .label()
+                            .unwrap_or_else(|| locale.processes_page_name())
+                            .to_owned()
+                    }
                 });
                 (tab, content)
             })

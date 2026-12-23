@@ -126,6 +126,7 @@ fn fixture() -> Result<(HostBrokerConnection, UnixStream), Box<dyn Error>> {
         host_epoch: HostEpoch::from_bytes([4; 16])?,
         prompt_gated_input: true,
         terminal_lifecycle_read: false,
+        terminal_processes: false,
         screen_gated_send: true,
         screen_gated_prompt: false,
         region_gated_input: false,

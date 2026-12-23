@@ -7,6 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 mod area_layout;
 mod browser_profile;
 mod panel_content;
+mod processes_content;
 mod web_content;
 
 pub use area_layout::{AreaNode, AreaSlot, FileBarSide, FloatingArea, WorkspaceLayout};
@@ -18,6 +19,7 @@ pub use panel_content::{
     FileContent, FileContentEditor, FileContentEditorError, MAXIMUM_FILE_EDITOR_BYTES, Panel,
     PanelContent, TerminalContent,
 };
+pub use processes_content::{ProcessesContent, ProcessesView};
 pub use web_content::{
     MAXIMUM_WEB_CONTENT_TITLE_LENGTH, MAXIMUM_WEB_CONTENT_URL_BYTES, WebContent, WebContentOpener,
     WebContentProfile, WebContentTitle, WebContentTitleError, WebContentUrl, WebContentUrlError,

@@ -10,6 +10,7 @@ mod events;
 mod leave_checks;
 mod pages;
 mod pane_graphics;
+mod processes;
 use crate::local_terminal_service::LocalTerminalService;
 pub(crate) use agent_conversations::AgentConversations;
 pub(crate) use leave_checks::leave_checked;
@@ -136,6 +137,7 @@ impl WorkbenchService {
             named: Naming::default(),
             conversations: Arc::default(),
             interfaces: agent_interfaces::AgentInterfaces::default(),
+            process_watches: processes::ProcessWatches::default(),
             page_operations: pages::PageOperations::default(),
             leave_checks: leave_checks::LeaveChecks::default(),
         }
@@ -185,6 +187,9 @@ impl WorkbenchService {
             // Only a Client connection hosts the Session's pages, and only one runs a page
             // operation, whose answer waits on the page host.
             WorkbenchRequest::PageHost(_) | WorkbenchRequest::PageOperation(_) => false,
+            // Only a Client connection holds what its stream has the Server read, and waits for
+            // the machines.
+            WorkbenchRequest::Processes(_) => false,
             WorkbenchRequest::Pages(_) => self.policy.read,
             WorkbenchRequest::AgentView(request) => if request.action.mutating() { self.policy.manage_navigation } else { self.policy.read },
             WorkbenchRequest::Plugin(request) => self.policy.read && (!request.action.mutating() || (self.policy.create_terminal && self.policy.manage_terminal_lifecycle)),
@@ -372,7 +377,7 @@ impl WorkbenchService {
         leave: Option<&mut crate::page_registry::LeaveGate>,
     ) -> WorkbenchExecution {
         match &request {
-            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::PageHost(_) | WorkbenchRequest::PageOperation(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
+            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::PageHost(_) | WorkbenchRequest::PageOperation(_) | WorkbenchRequest::Processes(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
             WorkbenchRequest::Pages(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::Pages(self.read_pages(request)));
             }
@@ -1092,6 +1097,20 @@ pub(crate) fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> 
                 },
             })
         }
+        WorkbenchRequest::Processes(request) => {
+            WorkbenchResponse::Processes(orchbee_workbench_protocol::ProcessesResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                session_id: request.session_id,
+                outcome: orchbee_workbench_protocol::ProcessesOutcome::Failed {
+                    reason: if denied {
+                        orchbee_workbench_protocol::ProcessesFailure::Denied
+                    } else {
+                        orchbee_workbench_protocol::ProcessesFailure::Unavailable
+                    },
+                },
+            })
+        }
         WorkbenchRequest::WorkspaceIdle(request) => {
             WorkbenchResponse::WorkspaceIdle(orchbee_workbench_protocol::WorkspaceIdleResult {
                 protocol_version: ProtocolVersion,
@@ -1413,6 +1432,9 @@ pub(crate) struct WorkbenchClientConnection<'a> {
             events::Subscription,
         >,
     >,
+    /// The `workbench.processes` streams this connection reads, for which the Server reads the
+    /// machines.
+    process_watches: processes::ProcessWatches,
     /// The page operations this connection waits for.
     page_operations: pages::PageOperations,
     /// The leave checks this connection's commands wait for.
@@ -1575,6 +1597,7 @@ impl WorkbenchClientConnection<'_> {
             {
                 self.interfaces.end(&request.request_id);
             }
+            WorkbenchRequest::Processes(request) => self.process_watches.end(&request.request_id),
             WorkbenchRequest::PageHost(request)
                 if matches!(
                     request.action,
@@ -1602,6 +1625,7 @@ impl WorkbenchClientConnection<'_> {
         self.service.terminals.watch_titles(signal);
         self.service.terminals.watch_agent_catalog(signal);
         self.service.terminals.watch_terminal_runtime(signal);
+        self.service.terminals.watch_processes(signal);
         self.service.terminals.watch_agent_confirmations(signal);
     }
     /// Metadata expiry and the page registry's are owner deadlines; the carrier waits without
@@ -1687,8 +1711,13 @@ impl WorkbenchClientConnection<'_> {
         lane: orchbee_workbench_protocol::MultiplexLaneId,
     ) -> WorkbenchExecution {
         let owner = crate::local_terminal_service::PopupOwner::new(self.generation, lane);
-        if !self.named.workbench_web_pages && request.names_web_pages() {
+        if (!self.named.workbench_web_pages && request.names_web_pages())
+            || (!self.named.workbench_processes && request.names_processes())
+        {
             return WorkbenchExecution::Response(unavailable_or_denied(request, true));
+        }
+        if let WorkbenchRequest::Processes(processes) = request {
+            return WorkbenchExecution::Response(self.processes(processes));
         }
         // The Session's page host attaches through its Desktop's own connection, which alone
         // reports what a page shows and that a profile's logins are cleared.
@@ -2112,6 +2141,8 @@ pub(crate) struct Naming {
     pub(crate) workbench_areas: bool,
     /// `workbench-web-pages`: web pages and browser profiles.
     pub(crate) workbench_web_pages: bool,
+    /// `workbench-processes`: the processes content and what runs in the Session's terminals.
+    pub(crate) workbench_processes: bool,
     /// `agent-conversation`: the Panel Agent `conversation` stream, whose records the connection
     /// follows on its File Bar.
     pub(crate) agent_conversation: bool,
@@ -2133,7 +2164,11 @@ pub(crate) struct Naming {
 impl Naming {
     /// How this Client reads the projection.
     pub(crate) const fn reader(self) -> orchbee_server::PublicationReader {
-        orchbee_server::PublicationReader::of(self.workbench_areas, self.workbench_web_pages)
+        orchbee_server::PublicationReader::of(
+            self.workbench_areas,
+            self.workbench_web_pages,
+            self.workbench_processes,
+        )
     }
 
     /// What this Client's view depends on that its handshake answer lists.

@@ -25,7 +25,7 @@ use super::{
     machine_stops::{MachineStops, StoredMachineStop},
     workspace_folders::{StoredWorkspaceFolder, WorkspaceFolders},
 };
-use crate::workbench_projection::{WorkbenchProjectionStore, drop_pages};
+use crate::workbench_projection::{WorkbenchProjectionStore, drop_contents};
 
 mod contexts;
 use contexts::StoredContext;
@@ -60,7 +60,10 @@ const AREAS: u32 = 3;
 const PAGES: u32 = 4;
 /// The version this build writes once a Presentation holds a draft of an Agent's start, which
 /// version 4 cannot spell.
-const VERSION: u32 = 5;
+const DRAFTS: u32 = 5;
+/// The version this build writes once a Panel holds the page of ports and processes, which version
+/// 5 cannot spell.
+const VERSION: u32 = 6;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchCheckpointError {
@@ -354,8 +357,10 @@ impl WorkbenchAuthority {
         let ended_terminals = ended::capture(self, terminals, outputs, &mut terminal_directories);
         // Pages of a Temporary profile are never written, and leave what only they filled.
         let mut kept = projection.snapshot().clone();
-        drop_pages(&mut kept, |web| {
-            matches!(web.profile, WebContentProfile::Temporary { .. })
+        drop_contents(&mut kept, |content| {
+            content
+                .web()
+                .is_some_and(|web| matches!(web.profile, WebContentProfile::Temporary { .. }))
         });
         let mut snapshot = kept.clone();
         for context in &mut snapshot.terminal_contexts {
@@ -445,7 +450,7 @@ impl WorkbenchCheckpoint {
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
         if !matches!(
             checkpoint.version,
-            COUNTER_PROJECTS | RANDOM_PROJECTS | AREAS | PAGES | VERSION
+            COUNTER_PROJECTS | RANDOM_PROJECTS | AREAS | PAGES | DRAFTS | VERSION
         ) {
             return Err(WorkbenchCheckpointError::UnsupportedVersion(
                 checkpoint.version,
@@ -508,7 +513,7 @@ impl WorkbenchCheckpoint {
 
 impl WorkbenchCheckpoint {
     /// Whether this checkpoint still takes Project identities from the Session's counter, which
-    /// [`Self::upgrade`] steps up. Version 2 needs no step: versions 3 to 5 only add what it cannot
+    /// [`Self::upgrade`] steps up. Version 2 needs no step: versions 3 to 6 only add what it cannot
     /// spell.
     #[must_use]
     pub fn upgrade_needed(&self) -> bool {
@@ -849,6 +854,9 @@ impl Identities {
                     }
                     PanelContent::File(file) => self.insert(file.content_id.as_str())?,
                     PanelContent::Web(web) => self.insert(web.content_id.as_str())?,
+                    PanelContent::Processes(processes) => {
+                        self.insert(processes.content_id.as_str())?;
+                    }
                 }
             }
             PanelNode::Split {
@@ -867,8 +875,9 @@ impl Identities {
 
 /// The version a checkpoint of `snapshot` whose Project identities are random is written at:
 /// version 2 unless a Workspace has a layout or a Panel holds a file, which version 3 spells, a
-/// Panel holds a web page or the Session keeps a browser profile, which version 4 spells, or a
-/// Presentation holds a draft of an Agent's start, which only version 5 spells.
+/// Panel holds a web page or the Session keeps a browser profile, which version 4 spells, a
+/// Presentation holds a draft of an Agent's start, which version 5 spells, or a Panel holds the page
+/// of ports and processes, which only version 6 spells.
 fn written_version(snapshot: &Snapshot) -> u32 {
     let layouts = snapshot
         .navigation
@@ -886,8 +895,10 @@ fn written_version(snapshot: &Snapshot) -> u32 {
     let drafts = panels()
         .filter_map(|panel| panel.sole_terminal())
         .any(|terminal| terminal.primary_presentation.agent_draft.is_some());
-    if drafts {
+    if panels().any(|panel| panel.content.processes().is_some()) {
         VERSION
+    } else if drafts {
+        DRAFTS
     } else if pages || !snapshot.navigation.browser_profiles.is_empty() {
         PAGES
     } else if layouts || panels().any(|panel| !panel.is_sole_terminal()) {

@@ -22,6 +22,7 @@ mod pane_graphics;
 mod panel_agent;
 mod panel_metadata;
 mod plugins;
+mod processes;
 mod settings;
 mod terminal_runtime;
 mod window_title;
@@ -68,6 +69,7 @@ pub use machine_release::MachineReleaseError;
 pub use orchbee_workbench_protocol::exchange::{
     WorkbenchTabCreateCommit, WorkbenchTabCreatePrecommit, WorkbenchTabCreateRequest,
 };
+pub use processes::ProcessesExchangeError;
 pub use tab_close::{
     WorkbenchTabCloseAccepted, WorkbenchTabCloseFailure, WorkbenchTabCloseNotSubmitted,
     WorkbenchTabClosePrecommit, WorkbenchTabCloseReadError, WorkbenchTabCloseRequest,

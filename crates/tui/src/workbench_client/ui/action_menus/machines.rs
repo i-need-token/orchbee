@@ -218,7 +218,7 @@ impl WorkbenchClientUi {
                     ChromeName::Text(name) => Some(Name::Shown(name.to_owned())),
                     // A new conversation's terminal goes by the Agent it runs.
                     ChromeName::Conversation(agent) => Some(Name::Agent(agent.to_owned())),
-                    ChromeName::Program { .. } => None,
+                    ChromeName::Program { .. } | ChromeName::Processes => None,
                 }
             }
             _ => None,

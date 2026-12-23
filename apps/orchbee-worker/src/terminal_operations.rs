@@ -39,6 +39,7 @@ pub(crate) use adopt::run as run_adopt;
 mod background_jobs;
 mod backoff;
 mod exit_cause;
+mod host_processes;
 mod host_query;
 mod host_set;
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
@@ -310,6 +311,15 @@ fn serve(
                 &server,
                 primary,
                 &CapabilityNodeMessage::HostQueryResult(result),
+            )?;
+            continue;
+        }
+        if let CapabilityNodeMessage::HostProcessesRequest(request) = request {
+            let result = host_processes::execute(hosts, &server, request, worker_id, generation)?;
+            answer(
+                &server,
+                primary,
+                &CapabilityNodeMessage::HostProcessesResult(result),
             )?;
             continue;
         }

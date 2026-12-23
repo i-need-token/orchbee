@@ -287,6 +287,9 @@ fn splits_the_contents_a_development_build_stacked_in_a_panel() {
                         .collect::<Vec<_>>(),
                     PanelContent::File(file) => vec![file.content_id.as_str().to_owned()],
                     PanelContent::Web(web) => vec![web.content_id.as_str().to_owned()],
+                    PanelContent::Processes(processes) => {
+                        vec![processes.content_id.as_str().to_owned()]
+                    }
                 })
                 .collect::<Vec<_>>();
             (

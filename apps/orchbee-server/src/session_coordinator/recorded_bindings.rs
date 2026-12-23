@@ -13,7 +13,7 @@ use orchbee_capability_node_protocol::{
     AdoptCloseInFlight, LeaseExpiresAtUnixMilliseconds, TerminalId, WorkerGeneration, WorkerId,
 };
 use orchbee_server::{WorkbenchAuthority, WorkbenchRestoreTarget, WorkbenchTabCloseInFlight};
-use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchRevision};
+use orchbee_workbench_protocol::{PortForward, WorkbenchMachineId, WorkbenchRevision};
 
 use super::{SessionCoordinator, presentation_binding};
 use crate::{
@@ -23,7 +23,8 @@ use crate::{
 
 /// Everything the binding record says that can change while the Session runs, short of what a
 /// terminal fixed at creation: the Workbench revision covers the Presentations, each settled
-/// binding and Close in flight covers the bindings, and the Agent recognitions cover themselves.
+/// binding and Close in flight covers the bindings, and the Agent recognitions and the forwarded
+/// ports, which the coordinator does not keep, cover themselves.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct BindingObservation {
     revision: Option<WorkbenchRevision>,
@@ -35,6 +36,7 @@ pub(crate) struct BindingObservation {
         WorkbenchTabCloseInFlight,
     )>,
     agents: Vec<RecordedAgent>,
+    pub(crate) forwards: Vec<PortForward>,
 }
 
 impl SessionCoordinator {
@@ -51,6 +53,7 @@ impl SessionCoordinator {
                 .map(WorkbenchAuthority::terminal_tab_closes_in_flight)
                 .unwrap_or_default(),
             agents: self.agent_recognitions(),
+            forwards: Vec::new(),
         }
     }
 
@@ -161,6 +164,7 @@ impl SessionCoordinator {
             terminals: terminals_of(worker_id),
             nodes,
             agents: self.agent_recognitions(),
+            forwards: Vec::new(),
         }
     }
 }

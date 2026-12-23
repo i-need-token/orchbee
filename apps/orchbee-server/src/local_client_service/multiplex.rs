@@ -1121,8 +1121,9 @@ fn file_message(
 /// A published-title read follows commits, which move bindings, and title changes, never output;
 /// no other stream follows title changes. A confirmation read follows commits and the Server's
 /// confirmation decisions, never output. An Agent catalog read follows only the catalog's own
-/// changes, a terminal-runtime read only that state's, and the page registry and the page host's
-/// inbox only theirs, which the registry advances after the commits it reads.
+/// changes, a terminal-runtime read only that state's, a watch of the Session's processes only the
+/// readings', and the page registry and the page host's inbox only theirs, which the registry
+/// advances after the commits it reads.
 fn stream_revision(
     signal: &SessionChangeSignal,
     mode: StreamMode,
@@ -1132,6 +1133,8 @@ fn stream_revision(
         signal.agent_catalog_revision()
     } else if request.follows_terminal_runtime() {
         signal.terminal_runtime_revision()
+    } else if request.follows_processes() {
+        signal.processes_revision()
     } else if request.follows_pages() {
         signal.pages_revision()
     } else if request.follows_titles() {

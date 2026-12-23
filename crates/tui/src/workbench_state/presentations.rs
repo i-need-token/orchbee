@@ -43,7 +43,9 @@ impl ContentChoice {
             ShownContent::Terminal { member, .. } => {
                 Self::Terminal(member.presentation_id().clone())
             }
-            ShownContent::File(_) | ShownContent::Web(_) => Self::Card(shown.identity().to_owned()),
+            ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_) => {
+                Self::Card(shown.identity().to_owned())
+            }
         }
     }
 
@@ -64,9 +66,10 @@ impl ContentChoice {
             (Self::Terminal(presentation), ShownContent::Terminal { member, .. }) => {
                 member.presentation_id() == presentation
             }
-            (Self::Card(identity), ShownContent::File(_) | ShownContent::Web(_)) => {
-                shown.identity() == identity
-            }
+            (
+                Self::Card(identity),
+                ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_),
+            ) => shown.identity() == identity,
             _ => false,
         }
     }

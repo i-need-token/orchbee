@@ -582,6 +582,14 @@ fn validate_panel_node(
                         identities.named_profiles.insert(profile_id.clone());
                     }
                 }
+                PanelContent::Processes(processes) => {
+                    if !identities
+                        .content_identities
+                        .insert(processes.content_id.as_str().to_owned())
+                    {
+                        return Err(ValidationError);
+                    }
+                }
             }
         }
         PanelNode::Split {
@@ -654,7 +662,7 @@ fn validate_panel_structure(panel: &Panel) -> Result<(), ValidationError> {
             }
         }
         // Its address, title and identities validate as they decode.
-        PanelContent::Web(_) => {}
+        PanelContent::Web(_) | PanelContent::Processes(_) => {}
     }
     Ok(())
 }

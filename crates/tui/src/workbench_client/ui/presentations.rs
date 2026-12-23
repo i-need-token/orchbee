@@ -526,7 +526,8 @@ impl<'a> WorkbenchClientView<'a> {
                 Some(terminal.presentation_id())
             }
             crate::workbench_projection::ShownContent::File(_)
-            | crate::workbench_projection::ShownContent::Web(_) => None,
+            | crate::workbench_projection::ShownContent::Web(_)
+            | crate::workbench_projection::ShownContent::Processes(_) => None,
         }
     }
 

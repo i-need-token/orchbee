@@ -64,6 +64,8 @@ impl WorkbenchCommand {
             | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
+            | WorkbenchAction::ProcessesContentOpen { .. }
+            | WorkbenchAction::ProcessesContentUpdate { .. }
             | WorkbenchAction::LaunchProfileCreate { .. }
             | WorkbenchAction::LaunchProfileDelete { .. }
             | WorkbenchAction::WebContentOpen { .. }

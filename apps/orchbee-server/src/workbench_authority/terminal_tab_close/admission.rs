@@ -171,8 +171,8 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                     .retain_rejection(self.command, WorkbenchRejectionReason::PanelUnavailable),
             );
         }
-        // A content Close names its Panel's content: a file or a page closes at once, and a
-        // terminal closes with its Panel, as a Panel Close does.
+        // A content Close names its Panel's content: a terminal closes with its Panel, as a Panel
+        // Close does, and anything else closes at once.
         let names_file = match (panel.flatten(), &self.content_id) {
             (Some(panel), Some(content_id)) => {
                 if !panel.holds_content(content_id.as_str()) {
@@ -181,7 +181,7 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                         WorkbenchRejectionReason::ContentUnavailable,
                     ));
                 }
-                matches!(panel.content, PanelContent::File(_) | PanelContent::Web(_))
+                !matches!(panel.content, PanelContent::Terminal(_))
             }
             _ => false,
         };

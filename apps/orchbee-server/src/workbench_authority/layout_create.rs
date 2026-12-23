@@ -3,11 +3,11 @@
 use super::{PlanFailure, allocate, identity, page_address::names_host};
 use orchbee_workbench_protocol::{
     FileContent, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_REGISTERED_PAGES,
-    MAXIMUM_TABS_PER_CONTEXT, Panel, PanelContent, PanelNode, PanelSlot, Presentation, Tab,
-    TerminalContext, TerminalPresentationId, WebContent, WebContentProfile, WebContentTitle,
-    WorkbenchContentId, WorkbenchLabel, WorkbenchLayoutNode, WorkbenchLayoutPresentation,
-    WorkbenchLayoutTemplate, WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchRejectionReason,
-    WorkbenchSplitId, WorkbenchTabId,
+    MAXIMUM_TABS_PER_CONTEXT, Panel, PanelContent, PanelNode, PanelSlot, Presentation,
+    ProcessesContent, Tab, TerminalContext, TerminalPresentationId, WebContent, WebContentProfile,
+    WebContentTitle, WorkbenchContentId, WorkbenchLabel, WorkbenchLayoutNode,
+    WorkbenchLayoutPresentation, WorkbenchLayoutTemplate, WorkbenchPanelId, WorkbenchPanelSlotId,
+    WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
 };
 
 /// Refuses a template holding a page whose address no page can load, `url-invalid`, or more pages
@@ -34,7 +34,9 @@ pub(super) fn admit_page_count(pages: usize, registered: usize) -> Result<(), Pl
 pub(super) fn pages(layout: &WorkbenchLayoutTemplate) -> Result<usize, PlanFailure> {
     fn visit(node: &WorkbenchLayoutNode, pages: &mut usize) -> Result<(), PlanFailure> {
         match node {
-            WorkbenchLayoutNode::Panel { .. } | WorkbenchLayoutNode::File { .. } => Ok(()),
+            WorkbenchLayoutNode::Panel { .. }
+            | WorkbenchLayoutNode::File { .. }
+            | WorkbenchLayoutNode::Processes { .. } => Ok(()),
             WorkbenchLayoutNode::Web { url, .. } => {
                 if url.as_ref().is_some_and(|url| !names_host(url)) {
                     return Err(PlanFailure::Rejected(WorkbenchRejectionReason::UrlInvalid));
@@ -63,7 +65,9 @@ pub(super) fn materialize(
         match node {
             WorkbenchLayoutNode::Panel { children, .. } => (1, 2 + children.len() as u128),
             // The Panel and its content.
-            WorkbenchLayoutNode::File { .. } | WorkbenchLayoutNode::Web { .. } => (1, 2),
+            WorkbenchLayoutNode::File { .. }
+            | WorkbenchLayoutNode::Web { .. }
+            | WorkbenchLayoutNode::Processes { .. } => (1, 2),
             WorkbenchLayoutNode::Split { children, .. } => {
                 let (an, ai) = required(&children[0]);
                 let (bn, bi) = required(&children[1]);
@@ -171,6 +175,12 @@ fn tree(node: &WorkbenchLayoutNode, cursor: &mut u128) -> Result<PanelNode, Plan
                 profile: WebContentProfile::Default {},
                 title: WebContentTitle::default(),
                 url: url.clone(),
+            })
+        })?,
+        WorkbenchLayoutNode::Processes { view } => content_panel(cursor, |content_id| {
+            PanelContent::Processes(ProcessesContent {
+                content_id,
+                view: *view,
             })
         })?,
         WorkbenchLayoutNode::Split {

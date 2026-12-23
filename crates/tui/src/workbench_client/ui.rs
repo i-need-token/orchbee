@@ -896,7 +896,11 @@ impl<'a> WorkbenchClientView<'a> {
             ShownContent::Terminal { terminal, .. } => {
                 self.presentation_name(panel, terminal.primary())
             }
-            ShownContent::File(_) | ShownContent::Web(_) => Some(ChromeName::Text(shown.label())),
+            ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_) => Some(
+                shown
+                    .label()
+                    .map_or(ChromeName::Processes, ChromeName::Text),
+            ),
         }
     }
 
@@ -927,8 +931,12 @@ impl<'a> WorkbenchClientView<'a> {
                 .custom_label()
                 .map(ChromeName::Text)
                 .or_else(|| self.panel_fallback(panel, terminal.primary())),
-            shown @ (ShownContent::File(_) | ShownContent::Web(_)) => {
-                Some(ChromeName::Text(shown.label()))
+            shown @ (ShownContent::File(_) | ShownContent::Web(_) | ShownContent::Processes(_)) => {
+                Some(
+                    shown
+                        .label()
+                        .map_or(ChromeName::Processes, ChromeName::Text),
+                )
             }
         }
     }

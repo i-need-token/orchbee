@@ -2,8 +2,8 @@
 use crate::{
     ContractError, FileBarSide, FileContentEditor, MAXIMUM_AREA_NODE_DEPTH,
     MAXIMUM_AREAS_PER_WORKSPACE, MAXIMUM_TABS_PER_CONTEXT, PanelCustomLabel, PanelOrientation,
-    WebContentUrl, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPlacement, WorkbenchSplitRatio,
-    model::present,
+    ProcessesView, WebContentUrl, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPlacement,
+    WorkbenchSplitRatio, model::present,
 };
 use serde::{Deserialize, Deserializer, Serialize, de};
 
@@ -59,6 +59,9 @@ pub enum WorkbenchLayoutNode {
         url: Option<WebContentUrl>,
         machine: WorkbenchPlacement,
     },
+    /// A Panel holding the page of ports and processes. Sent only to a Server that lists
+    /// `workbench-processes`.
+    Processes { view: ProcessesView },
     Split {
         orientation: PanelOrientation,
         children: Box<[Self; 2]>,
@@ -71,8 +74,18 @@ impl WorkbenchLayoutNode {
     pub fn holds_page(&self) -> bool {
         match self {
             Self::Web { .. } => true,
-            Self::Panel { .. } | Self::File { .. } => false,
+            Self::Panel { .. } | Self::File { .. } | Self::Processes { .. } => false,
             Self::Split { children, .. } => children.iter().any(Self::holds_page),
+        }
+    }
+
+    /// Whether it holds the page of ports and processes.
+    #[must_use]
+    pub fn holds_processes(&self) -> bool {
+        match self {
+            Self::Processes { .. } => true,
+            Self::Panel { .. } | Self::File { .. } | Self::Web { .. } => false,
+            Self::Split { children, .. } => children.iter().any(Self::holds_processes),
         }
     }
 
@@ -106,6 +119,7 @@ impl WorkbenchLayoutNode {
             Self::Web { url, machine } => {
                 url.as_ref().map_or(0, WebContentUrl::owned_capacity) + machine.owned_capacity()
             }
+            Self::Processes { .. } => 0,
             Self::Split { children, .. } => {
                 size_of::<[Self; 2]>() + children.iter().map(Self::owned_capacity).sum::<usize>()
             }
@@ -129,7 +143,9 @@ impl WorkbenchLayoutTemplate {
                     *leaves += 1;
                     children.len() <= MAXIMUM_LAYOUT_CHILDREN && *leaves <= MAXIMUM_LAYOUT_PANELS
                 }
-                WorkbenchLayoutNode::File { .. } | WorkbenchLayoutNode::Web { .. } => {
+                WorkbenchLayoutNode::File { .. }
+                | WorkbenchLayoutNode::Web { .. }
+                | WorkbenchLayoutNode::Processes { .. } => {
                     *leaves += 1;
                     *leaves <= MAXIMUM_LAYOUT_PANELS
                 }
@@ -340,6 +356,12 @@ impl WorkbenchWorkspaceLayoutTemplate {
     #[must_use]
     pub fn holds_page(&self) -> bool {
         self.tabs().any(|tab| tab.layout.root().holds_page())
+    }
+
+    /// Whether a Tab holds the page of ports and processes.
+    #[must_use]
+    pub fn holds_processes(&self) -> bool {
+        self.tabs().any(|tab| tab.layout.root().holds_processes())
     }
 
     /// The heap its parts own, an accounting surface for retained-ledger budgets.

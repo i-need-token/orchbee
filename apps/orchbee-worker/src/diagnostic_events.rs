@@ -811,6 +811,7 @@ fn declined_token(kind: orchbee_capability_node_protocol::DeclinedRequestKind) -
         Kind::AgentIntegrationJob => "agent-integration-job",
         Kind::AgentProbeJob => "agent-probe-job",
         Kind::HostQuery => "host-query",
+        Kind::HostProcesses => "host-processes",
         Kind::TitleChanges => "title-changes",
         Kind::PluginJob => "plugin-job",
         Kind::GraphicsDecode => "graphics-decode",

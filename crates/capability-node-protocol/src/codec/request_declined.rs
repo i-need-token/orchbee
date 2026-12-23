@@ -57,6 +57,7 @@ const fn kind_code(kind: DeclinedRequestKind) -> u8 {
         Kind::MoveTurn => 21,
         Kind::FilesProcess => 22,
         Kind::FileStage => 23,
+        Kind::HostProcesses => 24,
     }
 }
 
@@ -86,6 +87,7 @@ const fn request_kind(code: u8) -> Result<DeclinedRequestKind, ProtocolError> {
         21 => Kind::MoveTurn,
         22 => Kind::FilesProcess,
         23 => Kind::FileStage,
+        24 => Kind::HostProcesses,
         _ => return Err(ProtocolError::InvalidPayload),
     })
 }

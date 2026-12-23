@@ -19,6 +19,20 @@ use orchbee_workbench_protocol::{
 };
 use std::sync::Arc;
 
+/// How a Client reads the state of a machine whose node serves no terminal.
+pub(super) const fn machine_state(state: &MachineRuntimeState) -> TerminalRuntimeMachineState {
+    match state {
+        MachineRuntimeState::Reconnecting => TerminalRuntimeMachineState::Reconnecting,
+        MachineRuntimeState::Disconnected => TerminalRuntimeMachineState::Disconnected,
+        MachineRuntimeState::GivenUp => TerminalRuntimeMachineState::GivenUp,
+        MachineRuntimeState::Updating => TerminalRuntimeMachineState::Updating,
+        MachineRuntimeState::NeedsUpdate => TerminalRuntimeMachineState::NeedsUpdate,
+        MachineRuntimeState::LocalNeedsUpdate => TerminalRuntimeMachineState::LocalNeedsUpdate,
+        MachineRuntimeState::HeldBySession(_) => TerminalRuntimeMachineState::HeldBySession,
+        MachineRuntimeState::HubElevated => TerminalRuntimeMachineState::HubElevated,
+    }
+}
+
 impl LocalTerminalService {
     /// Wakes `signal` after every change of the terminal-runtime state.
     pub(crate) fn watch_terminal_runtime(&self, signal: &Arc<SessionChangeSignal>) {
@@ -57,32 +71,7 @@ impl LocalTerminalService {
                                         }
                                         _ => None,
                                     },
-                                    state: match state {
-                                        MachineRuntimeState::Reconnecting => {
-                                            TerminalRuntimeMachineState::Reconnecting
-                                        }
-                                        MachineRuntimeState::Disconnected => {
-                                            TerminalRuntimeMachineState::Disconnected
-                                        }
-                                        MachineRuntimeState::GivenUp => {
-                                            TerminalRuntimeMachineState::GivenUp
-                                        }
-                                        MachineRuntimeState::Updating => {
-                                            TerminalRuntimeMachineState::Updating
-                                        }
-                                        MachineRuntimeState::NeedsUpdate => {
-                                            TerminalRuntimeMachineState::NeedsUpdate
-                                        }
-                                        MachineRuntimeState::LocalNeedsUpdate => {
-                                            TerminalRuntimeMachineState::LocalNeedsUpdate
-                                        }
-                                        MachineRuntimeState::HeldBySession(_) => {
-                                            TerminalRuntimeMachineState::HeldBySession
-                                        }
-                                        MachineRuntimeState::HubElevated => {
-                                            TerminalRuntimeMachineState::HubElevated
-                                        }
-                                    },
+                                    state: machine_state(&state),
                                 })
                                 .collect(),
                         ),
