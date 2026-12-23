@@ -156,7 +156,7 @@ Load Elvish completion explicitly in interactive Elvish 0.21 with `eval (orchbee
 
 ## Query state machine and budgets
 
-Every network query uses one checked 5-second monotonic deadline, created immediately before admission, reused unchanged for the read and never renewed; it never falls back to the 50-second request default. A query performs one admission and one request, with no reconnect, retry, publication catch-up or second read. All owned `LocalClient` and socket handles are dropped before any mapping, formatting or output, so a slow stdout never retains a Session. No shutdown exchange exists or is claimed; the Server may observe EOF asynchronously.
+Every network query uses one checked 5-second monotonic deadline, created immediately before admission, reused unchanged for the read and never renewed; it never falls back to the 50-second request default. Only the reads of [`port` and `process`](#services-ports-and-processes) take longer and ask again. A query performs one admission and one request, with no reconnect, retry, publication catch-up or second read. All owned `LocalClient` and socket handles are dropped before any mapping, formatting or output, so a slow stdout never retains a Session. No shutdown exchange exists or is claimed; the Server may observe EOF asynchronously.
 
 Capsule manifests use contract 1 with exactly `contractVersion` and `payloadSha256`.
 The integration result's `capsule.payloadSha256` replaces payload-version fields;
@@ -572,6 +572,28 @@ refusals and transport failures use the generic CLI failure contract. The fresh 
 identity remain separate observations, but `foreground` is derived from the identity read, so an
 Agent chain always names the Server's published run. Text output adds one localized Identity row;
 JSON carries the value verbatim.
+
+## Services, ports and processes
+
+The [Server](../../orchbee-server/docs/ports-and-processes.md) decides what a service is and what ends
+with it. The commands add these rules:
+
+- **A reading takes time.** The Session reads no machine while nobody looks, so the first answer may
+  come before a machine has one. A command repeats its read until every machine it is about was read
+  or cannot be, for at most 12 seconds, then prints what it has with the state of each machine.
+- **A list names what it could not read.** A machine that cannot be reached keeps its last rows,
+  marked as from before. `port get` fails there instead, because a port nobody could look at is not
+  a free one.
+- **A port is no address of a service.** Several Workspaces run the same project, so in a terminal
+  `port stop` takes only a service of the caller's own Workspace, and `--machine` alone does not lift
+  that. A refusal names each service on the port with the options that select it.
+- **A PID is no address of a process.** An ID joins the PID and the creation time, and the Server
+  compares both before it ends anything.
+- **An end is one request.** When the Server answers that the processes still have time to leave,
+  the command only reads until they are gone, and reports `still-running` when its 45 seconds pass
+  first. A connection that breaks after the request leaves the outcome unknown.
+- **The page takes the keyboard only where the command was typed.** `port open` and `process open`
+  ask a window for the focus only while its focused Panel is the caller's.
 
 ## Windows Session stop
 

@@ -25,9 +25,13 @@ orchbee agent send ben "<text>"
 
 `orchbee terminal run panel:0x9 "git status" --capture --shell posix` types one command at an idle prompt, in an SSH session too, and returns its output and exit code. `--shell` names what runs there: `posix`, `fish`, `powershell` or `cmd`. `orchbee panel list` shows the terminals, and `orchbee terminal read panel:0x9` reads one.
 
+## Before you start a server
+
+`orchbee port list` shows the servers that already run, your own Workspace first: use the one that runs instead of starting it again. `orchbee port get 3000` says who holds a port. Stop only what you started: `orchbee port stop 3000 --confirm`.
+
 ## Rules
 
-- Add `--confirm` only for something the user asked for in this conversation. Leave the Agents you started open unless the user wants them closed: `orchbee panel close <panel> --confirm`.
+- Add `--confirm` only for something the user asked for in this conversation, or to stop a server you started yourself. Leave the Agents you started open unless the user wants them closed: `orchbee panel close <panel> --confirm`.
 - After a timeout or an unknown outcome, look before you send anything again. It may have arrived.
 - `orchbee` without a command opens the interface for people. Do not run it.
 
@@ -130,6 +134,32 @@ Keep a line you send to Git Bash on Windows short. Git Bash shows nothing of a l
 `terminal wait-output <terminal> --match "<text>"` ends at a line that contains the text, also one that was there before. The deadline is 30000 ms; `--timeout` changes it and `--forever` removes it. A matching line alone does not prove that a new command finished. To skip what is there already, pass `--after now` before the new work, or `--after <cursor>` with `result.cursor` from `terminal read --format json`. Only later rows match then, and the current row, the prompt and the input are left out. A cursor that a reset, a resize or lost rows made useless is refused; raise `--lines` in advance and use a finite `--timeout`.
 
 `panel process-info <panel>` shows which program runs in a terminal.
+
+<!-- topic port: See which servers run, who holds a port, and stop or forward one -->
+
+# Servers, ports and processes
+
+## Look before you start a server
+
+`port list` shows the services that run in the Session's terminals, on this computer and on every machine that runs one of its terminals: the port, the program with the command that started it, the terminal or Agent it runs in and how long it has run. Your own Workspace comes first. When the server you need already runs there, use it: a second one takes another port, and you may then test the wrong one.
+
+`port get <port>` says who holds a port of the computer you run on, whichever program it is. Exit code 3 with the reason `port-free` means that nothing does. When something that is not yours has the port, start your server on another one and leave the other running. Several Agents often work in worktrees of one project at the same time, each with its own server, so the Workspace of a service tells whose it is.
+
+`process list` shows what runs in every terminal, with its CPU, memory, running time and ports. `--workspace`, `--terminal` and `--machine` narrow a list.
+
+## Stop only your own
+
+`port stop <port> --confirm` stops the service on that port with all that was started to run it, and returns once the port is free. In an Orchbee terminal it takes only a service of your own Workspace. For one of another Workspace it stops nothing and prints the command that would: run that only when the user asked for it.
+
+`process end <id> --confirm` ends one process, by the ID that `process list` prints. A PID alone is refused, because it may belong to another process by now. `ends-terminal` means that the terminal ends with it: add `--close-terminal` only when that is meant. `still-running` means that it was told to end and did not.
+
+## Other machines
+
+A machine that cannot be reached is listed with the reason, and what it ran before is marked as such, so an empty list alone never means that nothing runs: read `machines` in the JSON document.
+
+`port forward <port> --machine <machine>` makes a port of another machine reachable at `localhost` on the user's computer and prints the address, which has another port when that one is taken there. `port unforward` ends it. In a terminal on that machine you need neither, since its `localhost` is yours.
+
+`port open` and `process open` show the user the same as a page.
 
 <!-- topic layout: Find and arrange Workspaces, Tabs, Panels and what they hold -->
 
@@ -352,6 +382,7 @@ Each entry lists what came after the version it names. Read the entries that nam
 - `--cwd` also takes a relative path and one from `~` for `agent start`, `tab create`, `panel split` and `panel create-terminal`. `~` is the home folder on the computer the new terminal runs on.
 - In a terminal on another computer, `agent start` and `workspace create` open what they make there, no longer on the user's computer. `--machine local` names that one.
 - `terminal send --enter` submits its text to an Agent instead of sometimes leaving it in the input box.
+- New: `port` and `process` show which servers run, who holds a port and what every terminal runs, and stop or forward a server. Look with `port list` before you start one.
 - New: `workspace layout` shows a whole Workspace, and `content move`, `content focus` and `content close` handle what a Panel holds. `layout export` and `layout apply` also take a whole Workspace, files and pages.
 
 <!-- unreleased browser -->

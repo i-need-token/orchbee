@@ -573,7 +573,10 @@ Session's Server starts through the hub, connecting the Machine; `tab create`, `
 Workspace is on. `--machine local` places either on this computer. `workspace list`, `tab list`,
 `panel list` and `terminal list` keep only what runs on the machine the prefix names, connected or
 not, or on this computer for `local`: a Workspace by its own machine, a Tab by the machine its new
-terminals open on, a Panel by its main terminal's and a terminal by its own. `machine list` adds
+terminals open on, a Panel by its main terminal's and a terminal by its own. `port list` and
+`process list` keep what runs on that machine, `port get`, `port stop` and `process end` look for
+their port or process there alone, and `port forward` and `port unforward` name with it the machine
+whose port is reached from the Session's computer, so they refuse `local`. `machine list` adds
 `terminals`, how many of the selected Session's terminals run on each machine as that Session's
 Server counts them, or `unknown` when the Session does not answer within two seconds, as when it is
 not running.

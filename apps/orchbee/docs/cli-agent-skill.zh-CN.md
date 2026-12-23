@@ -25,9 +25,13 @@ orchbee agent send ben "<消息>"
 
 `orchbee terminal run panel:0x9 "git status" --capture --shell posix` 在空闲的提示符处输入一条命令，SSH 会话里也可以，并返回它的输出和退出码。`--shell` 说明那里运行的是什么：`posix`、`fish`、`powershell` 或 `cmd`。`orchbee panel list` 列出终端，`orchbee terminal read panel:0x9` 读取其中一个。
 
+## 启动服务之前
+
+`orchbee port list` 列出已经在运行的服务，你自己的工作区排在最前：已经在运行的就直接用，不要再启动一个。`orchbee port get 3000` 说明端口被谁占用。只停止你自己启动的：`orchbee port stop 3000 --confirm`。
+
 ## 规则
 
-- 只有用户在这次对话中要求过的事，才加 `--confirm`。你启动的 Agent 保持打开，除非用户要关闭它们：`orchbee panel close <面板> --confirm`。
+- 只有用户在这次对话中要求过的事，或停止你自己启动的服务，才加 `--confirm`。你启动的 Agent 保持打开，除非用户要关闭它们：`orchbee panel close <面板> --confirm`。
 - 超时或结果未知之后，先查看，再决定是否重新发送。它可能已经送到了。
 - 不带命令的 `orchbee` 会打开给人用的界面。不要运行它。
 
@@ -130,6 +134,32 @@ orchbee panel create-terminal <面板> --child --label server
 `terminal wait-output <终端> --match "<文字>"` 在出现包含该文字的一行时结束，之前就有的行也算。默认时限为 30000 毫秒，用 `--timeout` 修改，用 `--forever` 取消。匹配到一行不能证明新命令已完成。要跳过已有内容，在新工作开始前传 `--after now`，或传 `--after <cursor>`，值取自 `terminal read --format json` 的 `result.cursor`。这样只匹配之后的行，当前行、提示符和输入行不算。重置、改变大小或丢失内容后，游标会失效并被拒绝；请提前增大 `--lines`，并使用有限的 `--timeout`。
 
 `panel process-info <面板>` 显示一个终端里运行的是什么程序。
+
+<!-- topic port: 查看哪些服务在运行、谁占用端口，停止或转发服务 -->
+
+# 服务、端口和进程
+
+## 启动服务前先看一眼
+
+`port list` 列出会话的终端里运行的服务，包括这台电脑和每台运行着会话终端的机器：端口、程序和启动它的命令、所在的终端或 Agent，以及已运行多久。你自己的工作区排在最前。需要的服务已经在那里运行时，直接用它：再启动一个会换到别的端口，你可能因此测错了对象。
+
+`port get <端口>` 说明你所在电脑的一个端口被谁占用，不论是什么程序。退出码 3 且原因为 `port-free` 表示没有程序占用。端口被不属于你的程序占用时，把你的服务启动在别的端口上，不要动它。常有几个 Agent 同时在同一项目的不同工作树里工作，各有各的服务，所以要看服务所在的工作区来判断它是谁的。
+
+`process list` 列出每个终端里运行的程序，以及 CPU、内存、已运行时间和端口。`--workspace`、`--terminal` 和 `--machine` 缩小列表的范围。
+
+## 只停止你自己的
+
+`port stop <端口> --confirm` 停止该端口上的服务和为运行它而启动的一切，端口空出来后返回。在 Orchbee 终端里，它只会停止你自己工作区的服务。对另一个工作区的服务，它什么也不停，只输出能停止它的命令：只有用户要求过时才运行那条命令。
+
+`process end <id> --confirm` 按 `process list` 输出的 ID 结束一个进程。单独的 PID 会被拒绝，因为它现在可能属于另一个进程。`ends-terminal` 表示终端会随之结束：只有确实要这样时才加 `--close-terminal`。`still-running` 表示已要求它结束，但它仍在运行。
+
+## 其他机器
+
+连接不上的机器会列出原因，它之前运行的内容也会标明，所以仅凭列表为空不能认为什么都没有运行：请看 JSON 文档里的 `machines`。
+
+`port forward <端口> --machine <机器>` 让用户的电脑可以通过 `localhost` 访问另一台机器的端口，并输出地址；该端口在那里已被占用时，地址会用另一个端口。`port unforward` 停止转发。在那台机器的终端里两者都不需要，因为它的 `localhost` 就是你的。
+
+`port open` 和 `process open` 把同样的内容作为页面显示给用户。
 
 <!-- topic layout: 查找和安排工作区、标签页、面板及其内容 -->
 
@@ -352,6 +382,7 @@ orchbee workspace list --format json | ConvertFrom-Json
 - `agent start`、`tab create`、`panel split` 和 `panel create-terminal` 的 `--cwd` 也接受相对路径和以 `~` 开头的路径。`~` 是新终端所在电脑上的主目录。
 - 在另一台电脑上的终端里，`agent start` 和 `workspace create` 新建的内容就在那台电脑上，不再开到用户的电脑上。`--machine local` 指用户的电脑。
 - `terminal send --enter` 会把文字提交给 Agent，不再有时把它留在输入框里。
+- 新增：`port` 和 `process` 显示哪些服务在运行、端口被谁占用、每个终端运行着什么，并可停止或转发服务。启动服务前先用 `port list` 查看。
 - 新增：`workspace layout` 显示整个工作区，`content move`、`content focus` 和 `content close` 处理面板里的内容。`layout export` 和 `layout apply` 也支持整个工作区、文件和网页。
 
 <!-- unreleased browser -->

@@ -26,6 +26,7 @@ pub(crate) struct GuideTopic(&'static str);
 const TOPICS: &[(&str, &[&str])] = &[
     ("agent", &["agent"]),
     ("terminal", &["terminal"]),
+    ("port", &["port", "process"]),
     (
         "layout",
         &[
