@@ -1528,8 +1528,8 @@ fn a_switch_ends_in_the_mode_the_person_chose() {
     }
 }
 
-/// Whatever a person does in the terminal under a status line of their own, the mode told last is
-/// the one agy works in, or none.
+/// Whatever a person does in the terminal under a status line of their own, also between messages
+/// Orchbee sends, the mode told last is the one agy works in, or none.
 #[test]
 fn the_mode_told_last_is_the_one_agy_works_in() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
@@ -1553,10 +1553,17 @@ fn the_mode_told_last_is_the_one_agy_works_in() {
         for step in 0..60 {
             let agy = &mut host.agy;
             let mut switched = step == 0 && opens;
-            match rng.below(8) {
+            let mut acting = false;
+            let next = rng.below(9);
+            if !switched && next < 6 {
+                told.typed();
+            }
+            match next {
                 _ if switched => {}
                 0..=2 if agy.over.is_none() => {
-                    press(agy, SendRegionKey::ShiftTab);
+                    for _ in 0..=rng.below(2) {
+                        press(agy, SendRegionKey::ShiftTab);
+                    }
                     switched = agy.text.is_empty() && agy.mode != Mode::Default;
                 }
                 3 => agy.letter(0),
@@ -1570,11 +1577,14 @@ fn the_mode_told_last_is_the_one_agy_works_in() {
                     (agy.over, agy.names) = (None, agy.text.is_empty());
                 }
                 7 if agy.text.is_empty() => agy.over = Some(Over::Settings { searched: false }),
+                8 if agy.over.is_none() && agy.text.is_empty() => {
+                    (agy.names, acting) = (false, true);
+                }
                 _ => {}
             }
             let works = agy.mode;
             let mut shown = recognizers.read(&screen(&host.capture()), None);
-            told.follow(shown.as_mut(), false);
+            told.follow(shown.as_mut(), acting);
             let last = told.mode();
             assert!(last.is_none_or(|last| last == works), "{seed}: {last:?}");
             assert!(!switched || last.is_some(), "{seed}: {works:?}");

@@ -148,6 +148,17 @@ impl Surfaces {
         }
     }
 
+    /// Notes that keys of the person's go to `terminal`, whose screen reads anew then, also where
+    /// nothing on it changes.
+    pub(super) fn note_typing(&self, terminal: [u8; 16]) {
+        if let Some(entry) = self.watched().get_mut(&terminal) {
+            entry.told.1.typed();
+            if let Some(read) = &mut entry.read {
+                read.frame = None;
+            }
+        }
+    }
+
     /// The release of `run` in `terminal`, read once from the run's own files; none where they do
     /// not tell, and for a terminal on another computer.
     fn release(&self, terminal: [u8; 16], run: HostAgentRun) -> Option<Version> {

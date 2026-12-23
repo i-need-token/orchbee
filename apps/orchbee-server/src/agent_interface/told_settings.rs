@@ -20,6 +20,8 @@ struct Named {
     busy: bool,
     /// No recognizer read a screen since.
     unread: bool,
+    /// A key of the person's went to agy since.
+    typed: bool,
 }
 
 #[derive(Default)]
@@ -48,6 +50,16 @@ impl ToldSettings {
     /// An intent has brought agy into `mode`; none where it left that open.
     pub(crate) const fn reached(&mut self, mode: Option<Mode>) {
         self.mode = mode;
+    }
+
+    /// A key of the person's goes to agy, which may switch its mode. A switch to the default one
+    /// shows nowhere but where the prompt box named the one before.
+    pub(crate) fn typed(&mut self) {
+        match &mut self.named {
+            Some(named) => named.typed = true,
+            None if self.mode != Some(Mode::Default) => self.mode = None,
+            None => {}
+        }
     }
 
     /// Takes the next `reading` of one agy, none where no recognizer read its screen, and tells its
@@ -92,6 +104,7 @@ impl ToldSettings {
             self.named = (!acting && main.composer == Composer::Placeholder).then_some(Named {
                 busy,
                 unread: false,
+                typed: named.is_some_and(|named| named.typed),
             });
         } else if opening && !busy && main.composer == Composer::Empty {
             self.mode = Some(Mode::Default);
@@ -104,6 +117,8 @@ impl ToldSettings {
                 (Composer::Empty, Some(named), Some(Mode::Plan)) => {
                     (named.busy == busy && !named.unread).then_some(Mode::Default)
                 }
+                // Two switches of the person's lead there from any other mode.
+                (Composer::Empty, Some(Named { typed: true, .. }), Some(_)) => None,
                 (.., mode) => mode,
             };
         }

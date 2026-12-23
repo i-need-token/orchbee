@@ -534,7 +534,7 @@ impl Acted {
 impl LocalTerminalService {
     /// A Client's typing, paste or send reached `target`: an intent under way there takes no text
     /// it finds in the prompt box for its own any more, and names the stop it causes
-    /// `person-typed`.
+    /// `person-typed`. What it did to the Agent's mode may show nowhere.
     pub(super) fn note_interface_input(&self, target: BindingViewerTarget) {
         let terminal = target.terminal_id.as_bytes();
         if let Some(inputs) = self
@@ -546,6 +546,7 @@ impl LocalTerminalService {
         {
             *inputs += 1;
         }
+        self.agent_interfaces.surfaces.note_typing(terminal);
         self.agent_interfaces.first_messages.note_input(terminal);
     }
 
