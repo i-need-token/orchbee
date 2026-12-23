@@ -78,6 +78,10 @@ impl ToldSettings {
                 }
                 return;
             }
+            Some(Surface::AgentView(view)) => {
+                self.named = named;
+                return self.follow(view.open.as_deref_mut(), acting);
+            }
             Some(Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_)) => return,
         };
         self.follow_model(main);

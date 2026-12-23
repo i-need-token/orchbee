@@ -1625,7 +1625,8 @@ the rejected shapes.
 `interface` takes one Presentation ID and reads what the Agent in that terminal shows now, for a
 Client that draws it as cards while it shows that conversation. The `interface` outcome carries the
 Presentation ID, its binding or null while it has no terminal, and an `interface`: `read` with a
-`surface`, `unknown` when the screen is not one the Server reads whole, `pending` while no fresh
+`surface`, `unknown` when the screen is not one the Server reads whole, with whether it shows a part
+of a sub-agent's `request`, which no intent answers or closes, `pending` while no fresh
 reading is at hand or the screen is blank, or `absent` with a closed reason, `no-agent` or `unsupported-agent`; `read` and
 `unknown` need a binding, and carry the `size` of the terminal the screen was read in, its `columns`
 and `rows`. An Agent leaves out of a small window rows a person has to see, such as options of a
@@ -1663,7 +1664,7 @@ terminal room while no other Client controls it. A surface is one of:
   the page (`search`) and whether `fill-field` can fill it (`fillable`), the up to 64 fields of the
   `form` in which it asks for several values at once, each with its `label`, what the page says
   `about` it or null, the `text` in it, whether it may hold more than that (`cut`) and whether the
-  page takes the form only once it holds something (`required`), up to 256 `rows`, the
+  page takes the form only once it holds something (`required`), up to 512 `rows`, the
   `window` of `first` to `last` of `total` rows it shows or null where it shows all, up to 16
   `actions`, each a `key`, its `label` and whether it acts on the marked row (`onRow`), what it asks
   before it goes on (`ask`), with the `question`, the words of the choice it is `about` or null where

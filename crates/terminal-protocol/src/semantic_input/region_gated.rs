@@ -49,6 +49,7 @@ impl RegionGatedKey {
     pub const CONTROL_R: Self = Self(19);
     pub const CONTROL_S: Self = Self(20);
     pub const CONTROL_U: Self = Self(21);
+    pub const ALT_RIGHT_BRACKET: Self = Self(22);
 
     /// The wire code, which for a digit, a letter or `[` is its ASCII code; zero is a paste.
     #[must_use]
@@ -58,7 +59,7 @@ impl RegionGatedKey {
 
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
-        if matches!(code, 1..=21 | b'[') || code.is_ascii_alphanumeric() {
+        if matches!(code, 1..=22 | b'[') || code.is_ascii_alphanumeric() {
             Some(Self(code))
         } else {
             None

@@ -144,6 +144,7 @@ pub(super) fn region_key(key: SendRegionKey) -> Result<RegionGatedKey, ProtocolE
         SendRegionKey::F4 => RegionGatedKey::F4,
         SendRegionKey::AltJ => RegionGatedKey::ALT_J,
         SendRegionKey::AltM => RegionGatedKey::ALT_M,
+        SendRegionKey::AltRightBracket => RegionGatedKey::ALT_RIGHT_BRACKET,
         SendRegionKey::ControlK => RegionGatedKey::CONTROL_K,
         SendRegionKey::ControlR => RegionGatedKey::CONTROL_R,
         SendRegionKey::ControlS => RegionGatedKey::CONTROL_S,

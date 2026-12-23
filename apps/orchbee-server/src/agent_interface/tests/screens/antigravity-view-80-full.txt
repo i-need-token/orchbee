@@ -1,0 +1,25 @@
+size=80x24 cursor=79,23
+ ◆ Agent View
+› ▾ Unread  2
+  ● Return the library books                                                  4h
+  ● 周末去海边的安排                                                         12h
+
+  ▾ Recent  9
+    What stands between the harbor and the lighthouse, and which path is t…  10h
+    Plan a day at the harbor                                                 10h
+    errands                                                                  10h
+    Say hi in one word.                                                      10h
+    Fix the totals in the cart example and tell me what was wrong with them  11h
+ ? all keys · alt+] chat
+────────────────────────────────────────────────────────────────────────────────
+ ◆ New conversation
+
+  Antigravity CLI 1.6.2
+  Gemini API key
+  example/model-flash-01
+  C:/work/demo-workspace/sample-application
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                           example/model-flash-01

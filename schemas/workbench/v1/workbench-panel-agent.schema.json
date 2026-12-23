@@ -3484,7 +3484,7 @@
 				},
 				"rows": {
 					"type": "array",
-					"maxItems": 256,
+					"maxItems": 512,
 					"items": {
 						"$comment": "Only a choice has a value or a state, or is nested, and only a choice or a button a mark, which Rust and TypeScript enforce.",
 						"type": "object",
@@ -3964,7 +3964,20 @@
 					"additionalProperties": false,
 					"properties": {
 						"kind": {
-							"enum": ["unknown", "pending"]
+							"const": "unknown"
+						},
+						"request": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "request"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "pending"
 						}
 					},
 					"required": ["kind"]

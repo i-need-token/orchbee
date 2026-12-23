@@ -116,3 +116,22 @@ fn the_mode_key_counts_only_with_bindings_the_run_started_with() {
         assert_eq!(cycles(), expected, "{bindings}");
     }
 }
+
+#[test]
+fn the_key_that_leaves_the_agent_view_counts_until_it_is_known_to_do_something_else() {
+    let home = Home::new();
+    home.log("cli-20261217_015016.log", PID);
+    let rebinds = || home.run(-1_000).expect("the run's log").rebinds_view;
+    assert!(!rebinds(), "Antigravity's own bindings");
+    home.write("keybindings.json", r#"{"cli.escape": ["alt+]"]}"#);
+    assert!(!rebinds(), "written since the run started");
+    for (bindings, expected) in [
+        (r#"{"cli.cycle_mode": ["shift+tab"]}"#, false),
+        (r#"{"agent_view.focus_right": ["ctrl+l", "alt+]"]}"#, false),
+        (r#"{"agent_view.focus_right": ["ctrl+l"]}"#, true),
+        (r#"{"cli.escape": ["esc", "Alt+]"]}"#, true),
+    ] {
+        home.bindings(bindings);
+        assert_eq!(rebinds(), expected, "{bindings}");
+    }
+}

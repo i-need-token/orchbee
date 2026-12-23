@@ -17,6 +17,7 @@ use super::super::{
     Capture, DialogKind, Intent, Main, Mode, Next, Open, Outcome, Reading, Recognizers, Room,
     Script, StepKey, Stop, Surface, Terminal, Typed, drive, interface,
 };
+use super::agent_view::{Keys, viewed};
 use super::screens::MODEL;
 use super::{RECORDED, long_answer, recording, screen};
 
@@ -149,6 +150,12 @@ impl<'w> Agy<'w> {
             intrusion,
             ticks: 0,
         }
+    }
+
+    /// How many keys went in for the intent itself, besides those that leave agy's Agent View.
+    fn counted(&self) -> usize {
+        let own = |typed: &&StepKey| **typed != key(SendRegionKey::AltRightBracket);
+        self.typed.iter().filter(own).count()
     }
 
     fn shown(&self) -> Capture {
@@ -399,7 +406,10 @@ fn dialog(capture: &Capture) -> (DialogKind, String, Vec<String>) {
 /// The call a sub-agent asks to make, as a conversation view is given it.
 fn requested(capture: &Capture) -> String {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let request = match interface(recognizers.read(&screen(capture), None).as_ref()) {
+    let request = match interface(
+        recognizers.read(&screen(capture), None).as_ref(),
+        &capture.rows,
+    ) {
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Main { subagent, .. },
         } => subagent,
@@ -574,6 +584,30 @@ struct Case {
     intent: Intent,
     keys: Vec<StepKey>,
     settles: usize,
+}
+
+/// `case` in agy's Agent View, with its keys going to the list of the person's conversations.
+fn in_view(case: Case) -> Case {
+    let on = key(SendRegionKey::AltRightBracket);
+    let start = &case.world.screens[0].1;
+    let mut world = World::new(("the list".into(), viewed(start, Keys::List, true)));
+    let open = world.screen("the view", viewed(start, Keys::Open, true));
+    let first = world.screens.len();
+    world.key(0, on.clone(), open);
+    world.key(open, on.clone(), first);
+    world.screens.extend(case.world.screens);
+    let moved = |(from, key, to)| (from + first, key, to + first);
+    world.keys.extend(case.world.keys.into_iter().map(moved));
+    let moved = |(from, to)| (from + first, to + first);
+    world.redraws = case.world.redraws.into_iter().map(moved).collect();
+    let intruders = case.world.intruders.into_iter();
+    world.intruders = intruders.map(|at| at + first).collect();
+    Case {
+        name: format!("{}, in the view", case.name),
+        world,
+        keys: [on.clone(), on].into_iter().chain(case.keys).collect(),
+        ..case
+    }
 }
 
 /// The world that leads to `after`, with the key each screen on the way takes.
@@ -1549,7 +1583,15 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         let asked = world.screen("its page", asked);
         let refused = world.screen("refused", on_page("page-refused"));
         let working = world.screen("working", at("working").1);
-        world.key(0, key(SendRegionKey::AltJ), asked);
+        // Of a page longer than the terminal the options show once a person's Client makes it higher.
+        let opened = if request == "subagent" && has("page-folded", columns, "full", usage) {
+            let folded = world.screen("its first rows", on_page("page-folded"));
+            world.redraws.push((folded, asked));
+            folded
+        } else {
+            asked
+        };
+        world.key(0, key(SendRegionKey::AltJ), opened);
         world.key(asked, key(digit(2)), refused);
         world.key(refused, key(SendRegionKey::Escape), working);
         world.intruder("approved elsewhere", at("working").1);
@@ -1671,6 +1713,31 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             Intent::ClosePage,
             vec![key(SendRegionKey::Escape); 2],
         );
+    }
+
+    // Go back from a sub-agent's page to agy's list of agents, or to the conversation.
+    if has("page-refused", columns, "full", usage) {
+        let page = named("page-refused", columns, "full", usage).1;
+        for (name, below) in [
+            ("the list of agents", Some("own-agents-110-full")),
+            ("the conversation", None),
+        ] {
+            let mut world = World::new(("its page".into(), page.clone()));
+            let below = below.map_or_else(|| at("idle").1, recording);
+            let back = world.screen("back", below);
+            world.key(0, key(SendRegionKey::Escape), back);
+            world.intruder("question", at("question").1);
+            add(
+                &format!("go back from a sub-agent's page to {name}"),
+                world,
+                Intent::PressKey {
+                    page: "self".into(),
+                    key: "back".into(),
+                    row: None,
+                },
+                vec![key(SendRegionKey::Escape)],
+            );
+        }
     }
 
     let shown = if matches!(columns, 48 | 120) {
@@ -1936,6 +2003,9 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
             run(&recognizers, &case);
         }
     }
+    for case in cases(120, "full", false) {
+        run(&recognizers, &in_view(case));
+    }
     let others = [
         several(),
         asked(),
@@ -1987,15 +2057,15 @@ fn a_screen_changing_on_its_own_never_takes_a_key() {
                         case.intent,
                         Intent::ClosePage | Intent::CloseModels | Intent::Mode { .. }
                     );
-                    assert!(there || agy.typed.len() >= case.settles, "{named}");
+                    assert!(there || agy.counted() >= case.settles, "{named}");
                 }
                 Outcome::Refused { typed, .. } => {
-                    assert_eq!(typed, agy.typed.len(), "{named}");
+                    assert_eq!(typed, agy.counted(), "{named}");
                     // Any key of a mode switch can be the one that reaches the mode.
                     let mode = matches!(case.intent, Intent::Mode { .. });
                     assert!(mode || typed < case.settles, "{named}");
                 }
-                Outcome::Unknown { .. } => assert!(!agy.typed.is_empty(), "{named}"),
+                Outcome::Unknown { .. } => assert!(agy.counted() > 0, "{named}"),
             }
         }
     });
@@ -2009,7 +2079,7 @@ fn a_person_typing_stops_the_script_where_it_stands() {
             let mut agy = Agy::new(&case.world, seed, 0, Some(person_at));
             let outcome = carried(recognizers, &case.intent, &mut agy);
             let named = format!("{} seed {seed}: {outcome:?}", case.name);
-            let typed = agy.typed.len();
+            let typed = agy.counted();
             match outcome {
                 // The person typed only once the intent was settled.
                 Outcome::Confirmed => assert!(typed >= case.settles, "{named}"),
@@ -2228,6 +2298,7 @@ fn a_switch_stopped_in_a_freer_mode_shows_a_view_that_mode() {
         let left = agy.shown();
         let told = |capture: &Capture| match interface(
             recognizers.read(&screen(capture), None).as_ref(),
+            &capture.rows,
         ) {
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Main { mode, .. },
@@ -2244,29 +2315,44 @@ fn a_switch_stopped_in_a_freer_mode_shows_a_view_that_mode() {
     }
 }
 
+/// Where the options of a sub-agent's request never come into sight, no key answers it, and the
+/// page the script opened to refuse it does not stay open.
 #[test]
-fn a_request_below_the_screen_is_left_to_the_terminal() {
+fn a_request_below_the_screen_stays_unanswered() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    for columns in [48, 80] {
-        for usage in [false, true] {
-            if !has("subagent", columns, "full", usage) {
-                continue;
-            }
-            let mut world = World::new(named("subagent", columns, "full", usage));
-            let call = requested(&world.screens[0].1);
-            let page = world.screen("its page", named("page-folded", columns, "full", usage).1);
-            world.key(0, key(SendRegionKey::AltJ), page);
-            let mut agy = Agy::new(&world, 5, 0, None);
-            let deny = Intent::Deny {
-                name: "self".into(),
-                call,
-            };
-            let expected = Outcome::Refused {
-                typed: 1,
-                reason: Stop::UnknownScreen,
-            };
-            assert_eq!(carried(&recognizers, &deny, &mut agy), expected);
+    for (columns, usage) in [(48, false), (48, true), (80, false), (80, true)] {
+        if !has("subagent", columns, "full", usage) {
+            continue;
         }
+        let of = |surface: &str| named(surface, columns, "full", usage).1;
+        let call = requested(&of("subagent"));
+        let deny = Intent::Deny {
+            name: "self".into(),
+            call,
+        };
+        let mut world = World::new(("asked".into(), of("subagent")));
+        let page = world.screen("its first rows", of("page-folded"));
+        let away = world.screen("its options away", put_away(&of("page-request")));
+        world.key(0, key(SendRegionKey::AltJ), page);
+        world.key(page, key(SendRegionKey::Escape), away);
+        world.key(away, key(SendRegionKey::Escape), 0);
+        let mut agy = Agy::new(&world, 5, 0, None);
+        let expected = Outcome::Refused {
+            typed: 3,
+            reason: Stop::UnknownScreen,
+        };
+        assert_eq!(carried(&recognizers, &deny, &mut agy), expected);
+        assert_eq!(agy.state, 0, "{columns}");
+        // One the person has open stays, and closes as they ask for it.
+        agy = Agy::new(&world, 5, 0, None);
+        agy.state = page;
+        let expected = Outcome::Refused {
+            typed: 0,
+            reason: Stop::UnknownScreen,
+        };
+        assert_eq!(carried(&recognizers, &deny, &mut agy), expected);
+        let closed = carried(&recognizers, &Intent::ClosePage, &mut agy);
+        assert_eq!((closed, agy.state), (Outcome::Confirmed, 0), "{columns}");
     }
 }
 
@@ -2286,6 +2372,12 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
         number,
         label: label.into(),
     };
+    // Of a sub-agent's request higher than the window neither the keys show nor the footer, which
+    // says that Esc stops the turn.
+    for intent in [Intent::ClosePage, Intent::Stop] {
+        let high = recording("subagent-high-160-full");
+        refused(high, intent, Stop::UnknownScreen);
+    }
     // The form went on to its next question.
     refused(
         recording("usage-form-middle-120-full"),

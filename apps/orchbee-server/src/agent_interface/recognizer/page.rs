@@ -116,6 +116,10 @@ const WHOLE: [&str; 15] = [
     "add", "new", "create", "save", "submit", "refresh", "next", "back", "switch", "confirm",
     "complete", "cancel", "keep", "enter", "retry",
 ];
+/// What the keys do that answer a question of the agent's, and how the last answer to any other
+/// request starts, which no page of agy's own offers.
+const ANSWERS: [&str; 3] = ["skip", "submit", "submit all"];
+const NO: &str = "No, ";
 /// How a question ends that agy asks in a row of its own.
 const YES_OR_NO: &str = "[y/N]:";
 
@@ -1349,7 +1353,8 @@ fn busy(rows: &[&str], start: usize) -> Option<usize> {
 
 /// Where the rows of a page end that agy's prompt box stands above, `start` its first one, in a
 /// window with no room for its key hints: at the count of its rows, or, where that has no room
-/// either, at the last row of the window, whose rows are `full`.
+/// either, at the last row of the window, whose rows are `full`. The list of agents says nothing of
+/// the rows it has no room for, the marked one among them.
 fn cut_off(rows: &[&str], start: usize, full: bool) -> Option<usize> {
     if rows[start..].iter().any(|row| row.starts_with(HINTS)) {
         return None;
@@ -1358,7 +1363,8 @@ fn cut_off(rows: &[&str], start: usize, full: bool) -> Option<usize> {
         let after = rows[counted + 1..].iter().filter(|row| !row.is_empty());
         return (after.count() <= AFTER).then_some(counted + 1);
     }
-    let titled = rows.get(start)?.starts_with(char::is_alphanumeric);
+    let title = rows.get(start)?;
+    let titled = title.starts_with(char::is_alphanumeric) && !title.starts_with(AGENTS);
     let last = rows.last()?;
     let of_page = last.starts_with(['>', ' ']) || last.starts_with(TIP);
     (full && titled && of_page).then_some(rows.len())
@@ -1408,6 +1414,20 @@ pub(super) fn read(
     });
     // agy drew the rows for a window of another width, and draws them again.
     if under.or(asks).is_none() && rows[start..].iter().any(|row| rule(row)) {
+        return None;
+    }
+    // The rest of a request whose beginning is off the screen of a low window: no one is to answer
+    // what they cannot read.
+    let declines = |row: &&str| {
+        let answer = Line::new(0, row);
+        let said = (answer.text.split_once(". ")).filter(|_| answer.numbered());
+        said.map_or(answer.text, |(_, said)| said).starts_with(NO)
+    };
+    if under.or(asks).is_none()
+        && !(rows.get(hint.start)).is_some_and(|row| row.starts_with(HINTS))
+        && (keys.iter().any(|hint| hint.says(&ANSWERS))
+            || rows[start..hint.start].iter().any(declines))
+    {
         return None;
     }
     let looks = Looks(runs);

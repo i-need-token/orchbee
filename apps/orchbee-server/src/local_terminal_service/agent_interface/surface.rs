@@ -322,7 +322,7 @@ impl LocalTerminalService {
                         cells(frame.geometry.columns)
                             .zip(cells(frame.geometry.rows))
                             .map(|(columns, rows)| AgentInterfaceSize { columns, rows }),
-                        interface(reading.as_ref()),
+                        interface(reading.as_ref(), &rows),
                     )
                 }
             }

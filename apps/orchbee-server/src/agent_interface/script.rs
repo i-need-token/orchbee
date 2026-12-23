@@ -3,6 +3,7 @@
 //! from whatever it finds, and types nothing on a screen that is not on its way. The key that
 //! settles the intent, such as Enter after a paste or the digit of an option, goes in again only
 //! where the screen shows that agy did not take it.
+mod alone;
 mod back;
 mod checks;
 mod editing;
@@ -21,7 +22,8 @@ use std::num::NonZeroU8;
 
 use orchbee_capability_node_protocol::SendRegionKey;
 
-use super::{Anchor, Composer, DialogKind, Main, Mode, Reading, Side, Surface};
+use super::{Anchor, Composer, DialogKind, Main, Mode, Reading, Side, Surface, requests_in_part};
+use alone::Alone;
 use back::Back;
 pub(crate) use back::Target;
 use checks::Checks;
@@ -360,6 +362,7 @@ enum Goal {
 /// One intent's progress.
 pub(crate) struct Script {
     flow: Flow,
+    alone: Alone,
     vim: Vim,
     goal: Option<Goal>,
     /// The inputs that may have gone in.
@@ -396,6 +399,7 @@ pub(super) fn hinted(name: &str) -> Option<SendRegionKey> {
         "f4" => SendRegionKey::F4,
         "alt+m" => SendRegionKey::AltM,
         "alt+j" => SendRegionKey::AltJ,
+        "alt+]" => SendRegionKey::AltRightBracket,
         "ctrl+k" => SendRegionKey::ControlK,
         "ctrl+r" => SendRegionKey::ControlR,
         "ctrl+s" => SendRegionKey::ControlS,
@@ -508,6 +512,7 @@ impl Script {
             // The person sees a page as they close it.
             paged: matches!(flow, Flow::Leave(_)),
             flow,
+            alone: Alone::default(),
             vim: Vim::new(),
             goal,
             typed: 0,
@@ -532,6 +537,11 @@ impl Script {
     /// Whether the prompt box edits like Vim, as far as anything has shown.
     pub(crate) const fn edits_like_vim(&self) -> bool {
         self.vim.on()
+    }
+
+    /// The person has given the key that agy leaves its Agent View with something else to do.
+    pub(crate) const fn rebinds_view(&mut self) {
+        self.alone.rebinds();
     }
 
     /// agy was in `mode` when its screen told it last.
@@ -602,7 +612,8 @@ impl Script {
 
     /// Decides on a screen with the rows `rows`, which no recognizer reads whole. Only Esc goes in
     /// there, once: for a person who closes what stands there unseen, and for one who stops the
-    /// turn, each only as agy's footer says that Esc does.
+    /// turn, each only as agy's footer says that Esc does. No key closes a sub-agent's request,
+    /// beside which Esc could stop the turn, though the footer that says so is out of sight.
     pub(crate) fn unread(&mut self, rows: &[String]) -> Next {
         self.reads += 1;
         self.unread += 1;
@@ -622,6 +633,9 @@ impl Script {
             if !wanted && cancels {
                 return Next::Done(self.stopped(Stop::TurnRunning));
             }
+            if !wanted && requests_in_part(rows) {
+                return Next::Done(self.stopped(Stop::UnknownScreen));
+            }
             if wanted == cancels && self.typed == 0 {
                 self.settles = false;
                 self.paged = true;
@@ -640,6 +654,16 @@ impl Script {
 
     /// Decides from a fresh reading of the screen.
     pub(crate) fn next(&mut self, reading: &Reading) -> Next {
+        if let Surface::AgentView(view) = &reading.surface {
+            self.unread = 0;
+            // The prompt box comes back wider, and is drawn anew.
+            self.paged = true;
+            self.shown = None;
+            self.still = 0;
+            return (self.alone.next(view))
+                .unwrap_or_else(|reason| Next::Done(self.stopped(reason)));
+        }
+        self.alone.reached();
         let reads = self.reads;
         self.reads += 1;
         self.unread = 0;
@@ -714,6 +738,9 @@ impl Script {
 
     /// The key the last `Press` named may have been typed.
     pub(crate) fn typed(&mut self) {
+        if self.alone.typed() {
+            return;
+        }
         self.typed += 1;
         let went = self.vim.typed();
         if matches!(went, Went::Own) {

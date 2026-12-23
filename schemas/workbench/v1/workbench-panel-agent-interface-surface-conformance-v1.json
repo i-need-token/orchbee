@@ -1772,7 +1772,8 @@
 						"terminalId": "66666666666666666666666666666666"
 					},
 					"interface": {
-						"kind": "unknown"
+						"kind": "unknown",
+						"request": true
 					}
 				}
 			}
@@ -1935,7 +1936,8 @@
 					"presentationId": "33333333333333333333333333333333",
 					"binding": null,
 					"interface": {
-						"kind": "unknown"
+						"kind": "unknown",
+						"request": false
 					}
 				}
 			},

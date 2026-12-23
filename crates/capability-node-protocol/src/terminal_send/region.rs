@@ -57,6 +57,7 @@ pub enum SendRegionKey {
     F4,
     AltJ,
     AltM,
+    AltRightBracket,
     ControlK,
     ControlR,
     ControlS,
@@ -81,7 +82,7 @@ const SHIFT: u8 = 4;
 
 impl SendRegionKey {
     /// Every key of the fixed table, which leaves out the characters.
-    pub const TABLE: [Self; 21] = [
+    pub const TABLE: [Self; 22] = [
         Self::Enter,
         Self::Escape,
         Self::Tab,
@@ -99,6 +100,7 @@ impl SendRegionKey {
         Self::F4,
         Self::AltJ,
         Self::AltM,
+        Self::AltRightBracket,
         Self::ControlK,
         Self::ControlR,
         Self::ControlS,
@@ -160,6 +162,7 @@ impl SendRegionKey {
             Self::F4 => (SendStrokeKey::Function(4), 0),
             Self::AltJ => (SendStrokeKey::Character('j'), ALT),
             Self::AltM => (SendStrokeKey::Character('m'), ALT),
+            Self::AltRightBracket => (SendStrokeKey::Character(']'), ALT),
             Self::ControlK => (SendStrokeKey::Character('k'), CONTROL),
             Self::ControlR => (SendStrokeKey::Character('r'), CONTROL),
             Self::ControlS => (SendStrokeKey::Character('s'), CONTROL),

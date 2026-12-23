@@ -15,7 +15,9 @@
 //! what agy 1.6.2 says of a model's service that answers with errors, and the ones at 100 and 160
 //! columns how it draws long commands and windows of 16 rows. `subagent-beside`, `subagent-path`,
 //! `subagent-script` and `subagent-stopped` show a sub-agent's request as agy 1.6.2 draws it. The
-//! `vim-` recordings show agy 1.6.2 with its Vim editing and its usage indicators on.
+//! `vim-` recordings show agy 1.6.2 with its Vim editing and its usage indicators on, and the
+//! `view` ones its Agent View.
+mod agent_view;
 mod back;
 mod prompt;
 mod screens;
@@ -404,6 +406,23 @@ const RECORDED: &[(&str, &str)] = recorded![
     "write-in-typed-120-normal",
 ];
 
+/// The recordings of agy's Agent View, which shows another screen in a part of its own.
+const VIEWS: &[(&str, &str)] = recorded![
+    "view-120-full",
+    "view-80-full",
+    "view-alone-80-full",
+    "view-chat-110-full",
+    "view-delete-80-full",
+];
+
+/// The recordings of a sub-agent's request higher than the window: above the prompt box, which has no
+/// room left, and on the sub-agent's page, with its options up and put away.
+const HIGH: &[(&str, &str)] = recorded![
+    "page-request-high-160-full",
+    "page-request-high-away-160-full",
+    "subagent-high-160-full",
+];
+
 /// The message in the `draft-long` recordings, taller than agy's prompt box grows: a request and
 /// 45 things, each on a line of its own or, in `draft-long-words`, all in one paragraph.
 fn tall_message(paragraph: bool) -> String {
@@ -521,8 +540,7 @@ fn screen(capture: &Capture) -> Screen<'_> {
 
 /// The recording `name`.
 fn recording(name: &str) -> Capture {
-    RECORDED
-        .iter()
+    (RECORDED.iter().chain(HIGH))
         .find(|(found, _)| *found == name)
         .map(|(_, text)| capture(text))
         .unwrap_or_else(|| panic!("no recording {name}"))

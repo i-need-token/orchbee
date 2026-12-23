@@ -617,7 +617,7 @@ const AgentInterfacePageSchema = z
 			.readonly(),
 		rows: z
 			.array(AgentInterfaceRowSchema)
-			.max(256)
+			.max(512)
 			.refine((rows) => rows.filter((row) => row.marked).length <= 1)
 			.readonly(),
 		/** Which part of all its rows the page shows, where it shows only a part. */
@@ -861,7 +861,7 @@ const AgentInterfaceSizeSchema = z
 	.readonly();
 const AgentInterfaceSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('read'), surface: AgentInterfaceSurfaceSchema }).readonly(),
-	z.strictObject({ kind: z.literal('unknown') }).readonly(),
+	z.strictObject({ kind: z.literal('unknown'), request: z.boolean() }).readonly(),
 	z.strictObject({ kind: z.literal('pending') }).readonly(),
 	z
 		.strictObject({ kind: z.literal('absent'), reason: z.enum(['no-agent', 'unsupported-agent']) })

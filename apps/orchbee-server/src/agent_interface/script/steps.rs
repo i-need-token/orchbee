@@ -7,6 +7,7 @@ use super::super::{
 };
 use super::text::{Held, answered, compact};
 use super::walk::{self, Walk};
+use super::way::Leave;
 use super::{
     Effect, Intent, LOST, Move, Ready, Seen, StepKey, Stop, close_main_side, close_side, digit,
     hint,
@@ -109,6 +110,10 @@ pub(super) struct Steps {
     walk: Walk,
     /// The option a trust answer's last arrow key moves the mark to; none once Enter was pressed.
     aim: Option<usize>,
+    /// Whether the script opened the sub-agent's page itself, and its way out of one that shows too
+    /// little to answer.
+    opened: bool,
+    back: Option<Leave>,
 }
 
 impl Steps {
@@ -122,11 +127,16 @@ impl Steps {
             made: Vec::new(),
             walk: Walk::default(),
             aim: None,
+            opened: false,
+            back: None,
         }
     }
 
     /// The key named last may have gone in.
     pub(super) fn typed(&mut self) {
+        if let Some(back) = &mut self.back {
+            return back.typed();
+        }
         match self.making.take() {
             Some(way) => self.made.push(way),
             None => self.typed = true,
@@ -143,6 +153,13 @@ impl Steps {
     }
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        if let Some(back) = &mut self.back {
+            return match back.next(seen) {
+                key @ Move::Press { .. } => key,
+                Move::Wait => Move::Wait,
+                _ => Move::Refuse(Stop::UnknownScreen),
+            };
+        }
         self.making = None;
         // The sub-agent's page is open already.
         if let (Intent::Deny { .. }, Surface::Page(_)) = (&self.intent, seen.surface)
@@ -174,12 +191,24 @@ impl Steps {
                 Effect::Broken => return Move::Refuse(Stop::StateChanged),
                 Effect::Met => {
                     self.typed = false;
+                    self.opened |= matches!(self.intent, Intent::Deny { .. }) && self.step == 0;
                     self.step += 1;
                     if self.finished(seen.surface) {
                         return Move::Done;
                     }
                 }
             }
+        }
+        if self.cut(seen.surface) {
+            // A person's Client may make the terminal higher.
+            if seen.reads < LOST {
+                return Move::Wait;
+            }
+            if self.opened {
+                self.back = Some(Leave::new());
+                return self.next(seen);
+            }
+            return Move::Refuse(Stop::UnknownScreen);
         }
         if let Some((way, ready)) = self.way(seen.surface) {
             return self.make(way, ready, seen);
@@ -221,6 +250,14 @@ impl Steps {
                 }
             }
         }
+    }
+
+    /// Whether `surface` is the sub-agent's page, with the options of its request below the screen's
+    /// last row.
+    fn cut(&self, surface: &Surface) -> bool {
+        matches!(self.intent, Intent::Approve { .. } | Intent::Deny { .. })
+            && !self.tidying()
+            && matches!(surface, Surface::Page(page) if page.asks && page.request.is_none())
     }
 
     /// What stands in the way of the first step on `surface`, with the key that makes way of it; none
@@ -446,8 +483,6 @@ impl Steps {
                         Offers::Options { deny } => choose(deny),
                         Offers::Key(_) => Refuse(Stop::StateChanged),
                     },
-                    // The request lies below the screen's last row.
-                    None if page.asks => Refuse(Stop::UnknownScreen),
                     _ => Refuse(Stop::StateChanged),
                 }
             }

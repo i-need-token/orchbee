@@ -5,8 +5,9 @@ use super::super::AtWork;
 const ROOM: usize = 48;
 
 /// What `drawn`, the right part of a footer with `free` cells before it, counts; none where agy may
-/// have left a count out, the first thing it does without in a narrow row.
-pub(super) fn counted(drawn: &str, free: usize) -> Option<AtWork> {
+/// have left a count out, the first thing it does without in a narrow row. `asks` says that a
+/// sub-agent waits for the person.
+pub(super) fn counted(drawn: &str, free: usize, asks: bool) -> Option<AtWork> {
     let count = |whats: &[&str]| {
         let number = |part: &str| {
             let part = part.trim_start_matches("⚑ ");
@@ -14,8 +15,13 @@ pub(super) fn counted(drawn: &str, free: usize) -> Option<AtWork> {
         };
         drawn.split(" · ").find_map(number).unwrap_or(0)
     };
-    // One that waits for the person may be counted as that alone.
-    let waiting: u16 = count(&[" needs you", " need you"]);
+    // A sub-agent that waits may be counted as that alone, among the other conversations of this agy
+    // that wait.
+    let waiting: u16 = if asks {
+        count(&[" needs you", " need you"])
+    } else {
+        0
+    };
     let subagents = count(&[" subagent", " subagents", " subagent(s)"]).max(waiting);
     (free >= ROOM).then(|| AtWork {
         subagents,

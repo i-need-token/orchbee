@@ -1,0 +1,51 @@
+size=160x50 cursor=16,1
+  main › self: Errand writer
+  ● running · 4s · 3 steps
+  ID: 5f0c2f6e-1d7a-4b1e-9a34-7c2d0e8b1a55
+  ────────────────────────────────────────────────────────────
+
+  Prompt
+  1. Write down errand 1 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  2. Write down errand 2 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  3. Write down errand 3 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  4. Write down errand 4 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  5. Write down errand 5 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  6. Write down errand 6 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  7. Write down errand 7 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  8. Write down errand 8 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  9. Write down errand 9 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  10. Write down errand 10 for the library, with the street, the hour and what to bring along, and leave out what was done last week.
+  ... (truncated)
+  ────────────────────────────────────────────────────────────
+
+  Tools
+    Bash
+  ────────────────────────────────────────────────────────────
+
+  ⚠ Approval Required
+    > Bash
+      echo 'errand 1 of 60'
+      echo 'errand 2 of 60'
+      echo 'errand 3 of 60'
+      echo 'errand 4 of 60'
+      echo 'errand 5 of 60'
+      echo 'errand 6 of 60'
+      echo 'errand 7 of 60'
+      echo 'errand 8 of 60'
+      echo 'errand 9 of 60'
+      echo 'errand 10 of 60'
+      echo 'errand 11 of 60'
+      echo 'errand 12 of 60'
+      echo 'errand 13 of 60'
+      echo 'errand 14 of 60'
+      echo 'errand 15 of 60'
+      echo 'errand 16 of 60'
+      echo 'errand 17 of 60'
+      echo 'errand 18 of 60'
+      echo 'errand 19 of 60'
+      echo 'errand 20 of 60'
+      echo 'errand 21 of 60'
+      echo 'errand 22 of 60'
+  (1–47 of 93 lines)
+  ↑/↓ navigate · / select · enter confirm · esc cancel
+                                                                                    example/model-flash-01 · 1 subagent · /agents · ⚑ 1 needs you · alt+[ agents

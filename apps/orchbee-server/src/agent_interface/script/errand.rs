@@ -34,7 +34,7 @@ enum At {
     /// Opening the page.
     Open,
     /// Acting on it.
-    Act(Pages),
+    Act(Box<Pages>),
     /// Leaving it: nothing is left to do on it.
     Leave,
 }
@@ -166,7 +166,7 @@ impl Errands {
                 }
             };
             self.at = match self.errand.deed(page, 0).filter(|_| stands) {
-                Some(deed) => At::Act(Pages::new(page.view.title.clone(), deed)),
+                Some(deed) => At::Act(Box::new(Pages::new(page.view.title.clone(), deed))),
                 None if matches!(self.errand, Errand::Stop { .. }) => At::Leave,
                 None => return Move::Refuse(Stop::StateChanged),
             };
@@ -216,7 +216,7 @@ impl Errands {
         }
         let next = page.and_then(|page| Some((page, self.errand.deed(page, self.decided)?)));
         let (page, deed) = next.ok_or(Stop::StateChanged)?;
-        Ok(At::Act(Pages::new(page.view.title.clone(), deed)))
+        Ok(At::Act(Box::new(Pages::new(page.view.title.clone(), deed))))
     }
 
     /// Opens the page: agy's tasks with their command, and the files with their key, which works

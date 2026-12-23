@@ -7,7 +7,7 @@ use orchbee_capability_node_protocol::SendRegionKey;
 use orchbee_terminal_protocol::MAXIMUM_REGION_GATED_PRESSES;
 use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRow, AgentInterfaceRowKind};
 
-use super::super::{AgentPage, Anchor, Paging, Surface, Turns, takes_mark};
+use super::super::{AgentPage, Anchor, Paging, SubagentPage, Surface, Turns, takes_mark};
 use super::rewound::{listed, lists_messages, went_back};
 use super::text::compact;
 use super::{Intent, LOST, Move, STEADY, Seen, StepKey, Stop, hinted};
@@ -110,6 +110,8 @@ pub(super) struct Pages {
     /// that one showed its mark in the same place.
     shown: Option<Box<AgentPage>>,
     still: usize,
+    /// The name on the sub-agent's page that the key back was named on, and whether it went in.
+    left: Option<(Option<String>, bool)>,
 }
 
 /// `key`, as often as it takes to pass `steps` rows.
@@ -229,11 +231,15 @@ impl Pages {
             round: None,
             shown: None,
             still: 0,
+            left: None,
         }
     }
 
     /// The key named last may have gone in.
     pub(super) fn typed(&mut self) {
+        if let Some((_, gone)) = &mut self.left {
+            *gone = true;
+        }
         let Some((key, page)) = self.going.take() else {
             return;
         };
@@ -316,7 +322,38 @@ impl Pages {
                 .is_some_and(|page| lists_messages(&page.view.title) && listed(page).is_some())
     }
 
+    /// Goes back from the page `page` of a sub-agent to what it was opened from: nothing else on it
+    /// takes a key of the person's.
+    fn back_from(&mut self, page: &SubagentPage, seen: &Seen) -> Move {
+        if let Some((left, true)) = &self.left {
+            return match (*left == page.name, seen.reads < LOST) {
+                (true, true) => Move::Wait,
+                (true, false) => Move::Lose(Stop::NoEffect),
+                (false, _) => Move::Done,
+            };
+        }
+        let back = matches!(&self.deed, Deed::Press { key, row: None } if key == BACK);
+        // While it asks, its key puts the options away.
+        if !back || page.asks || page.name.as_deref().unwrap_or_default() != self.title {
+            return Move::Refuse(Stop::StateChanged);
+        }
+        let Some(key) = page.back_key.as_deref().and_then(hinted) else {
+            return Move::Refuse(Stop::Unsupported);
+        };
+        self.left = Some((page.name.clone(), false));
+        Move::Press {
+            key: StepKey::Key(key),
+            anchor: Anchor::Hint,
+            settles: true,
+        }
+    }
+
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        match (seen.surface, &self.left) {
+            (Surface::Page(page), _) if self.last.is_none() => return self.back_from(page, seen),
+            (_, Some((_, true))) => return Move::Done,
+            _ => {}
+        }
         let Surface::AgentPage(page) = seen.surface else {
             return match (seen.surface, self.last) {
                 (Surface::Main(main), Some(Key::Settle)) if self.goes_back() => {

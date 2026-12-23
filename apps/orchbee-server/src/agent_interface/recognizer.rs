@@ -7,6 +7,7 @@
 //! matches whole is matched without it.
 //! Recognizers are compiled in and never read from a file a person or a download can change: a
 //! rule a key may follow ships only inside a release.
+mod agent_view;
 mod at_work;
 mod introduction;
 mod page;
@@ -24,9 +25,10 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Answer, Choice, Composer, Dialog, DialogKind, Draft, Editing, Efforts, Ended, Failure, Main,
-    Meaning, Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest, Question, Queued,
-    Reading, Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface, Transcript,
+    AgentView, Answer, Choice, Composer, Dialog, DialogKind, Draft, Editing, Efforts, Ended,
+    Failure, Main, Meaning, Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest,
+    Question, Queued, Reading, Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface,
+    Transcript,
 };
 use crate::agent_screen::Version;
 
@@ -515,6 +517,23 @@ impl Recognizers {
         {
             return None;
         }
+        if let Some(shown) = agent_view::shown(screen) {
+            let open = (shown.open.as_ref()).and_then(|part| self.read(&part.screen(), version));
+            return Some(Reading {
+                surface: Surface::AgentView(AgentView {
+                    keys: shown.keys,
+                    alone: shown.open.is_none(),
+                    open: open.map(Box::new),
+                }),
+                meanings: Vec::new(),
+                block: 0..1,
+                composer: None,
+                subagent: None,
+                hint: Some(0..1),
+                side: None,
+                volatile: Vec::new(),
+            });
+        }
         let rows: Vec<&str> = screen.rows.iter().map(|row| row.trim_end()).collect();
         let cleaned = strays::without(&self.strays, &rows, screen.columns, screen.cursor);
         let rows: Vec<&str> = match &cleaned {
@@ -674,7 +693,7 @@ impl Recognizers {
                 let at_work = setup.and_then(|drawn| {
                     let before = &block.from(start)[..drawn.start()];
                     let free = before.len() - before.trim_end_matches(' ').len();
-                    at_work::counted(drawn.as_str(), free)
+                    at_work::counted(drawn.as_str(), free, text("subagent").is_some())
                 });
                 let works = text("activity").is_some()
                     || (text("subagent").is_some() && text("stopped").is_none());
@@ -940,13 +959,15 @@ impl Recognizers {
                 let marks = (start..block.len())
                     .filter(|&row| block.row(row) == REQUEST)
                     .count();
-                if marks != usize::from(request.is_some()) {
+                // Nothing answers a page that asks without its options in sight.
+                let asks = text("cancel_key").is_some();
+                if marks != usize::from(request.is_some()) && !(asks && request.is_none()) {
                     return None;
                 }
                 Surface::Page(SubagentPage {
                     name: text("page_name").map(str::to_owned),
                     request,
-                    asks: text("cancel_key").is_some(),
+                    asks,
                     back_key: text("back_key")
                         .or_else(|| text("cancel_key"))
                         .map(str::to_owned),
@@ -981,7 +1002,8 @@ impl Recognizers {
             | Surface::Transcript(_)
             | Surface::Models(_)
             | Surface::Page(_)
-            | Surface::AgentPage(_) => 0,
+            | Surface::AgentPage(_)
+            | Surface::AgentView(_) => 0,
             Surface::Dialog(dialog) => dialog.options.len(),
             Surface::Question(question) => question.options.len(),
         };

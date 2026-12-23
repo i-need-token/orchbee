@@ -29,7 +29,8 @@ gate each key passes.
   reads whole takes no key, and an intent that meets one for longer than agy is at times read
   between two drawings answers `unknown-screen`. Only a person who closes what stands there, or
   stops the turn, sends one Esc into it, gated on every row: `close-page` unless a row says
-  `esc to cancel`, since the Esc would stop the turn, and `stop` only where a row says so.
+  `esc to cancel`, since the Esc would stop the turn, or belongs to a sub-agent's request, which hides
+  the row that would say so, and `stop` only where a row says so.
 - **Nothing sent twice.** The key that settles an intent, such as the Enter that sends a message,
   goes in again only where the screen shows that the Agent did not take it: the prompt box still
   holds the whole text, and no person typed since. Where the effect does not show and that is not
@@ -95,11 +96,12 @@ writes the Agent's own settings; a Client words the rest by their labels.
   it locates the conversation the Agent has open at most once a second while the record does not
   hold the question the screen shows, and reads the record again only when its files change. The
   answer comes from that record alone, never from the screen, and goes no further than the stream.
-- **Unknown says nothing of the screen.** A screen no recognizer reads whole, or one with words
-  longer than an intent names, reads `unknown`. `pending` stands until the first reading, while the
-  screen of an Agent is blank, as before it first draws, and again whenever the sampler has not read
-  the terminal for a few seconds; `absent` says that no Agent runs
-  there or that the Server reads none of its screens.
+- **Unknown says next to nothing of the screen.** A screen no recognizer reads whole, or one with
+  words longer than an intent names, reads `unknown`, with whether it shows a part of a sub-agent's
+  request: no intent answers or closes that one, and a higher terminal may show it whole. `pending`
+  stands until the first reading, while the screen of an Agent is blank, as before it first draws,
+  and again whenever the sampler has not read the terminal for a few seconds; `absent` says that no
+  Agent runs there or that the Server reads none of its screens.
 
 ## Agent starts
 
@@ -412,8 +414,12 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - The request waits on while the main turn goes on or was stopped, whose `Interrupted` row then
   stands below it, and agy gives it up by itself after a minute. A frame with such a request that no
   surface reads leaves the screen `unknown`, so that nobody misses it.
-- A sub-agent's page longer than the window shows only its first rows, and its arrow keys do not
-  scroll it. A request below them cannot be read, so `deny` ends as `unknown-screen`.
+- A sub-agent's request higher than the window loses its last rows in agy's full screen, and with
+  them its keys and the prompt box, and its first rows inline. The sub-agent's page then shows only
+  its own first rows, and no key scrolls it while its options are up, below the last one. Neither is
+  answered or read as a surface. agy draws both whole once the window is higher, so `deny` waits a
+  moment for that on the page. Where it does not come, the script leaves a page it opened itself, and
+  the intent ends as `unknown-screen` with the request still waiting.
 - Under `toolPermission: strict`, file writes ask too, and a command dialog has two options;
   otherwise a command dialog has four, and the third writes the setting that allows the command
   from then on. A dialog has a title in a row of its own above a rule, its subject, a question,
@@ -426,6 +432,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - agy folds a long change to a file to the window's rows less twelve, and draws thirteen or more
   besides, so such a request is taller than the window at any height: inline its title is scrolled
   off, and in agy's full screen the row of keys is missing. It reads by its question and options.
+- Of a request whose title is off the upper edge of a low window the rest looks like a page of agy's
+  own. It reads as nothing, so that no one answers what they cannot read.
 - A question that takes several options checks each with its digit and moves the mark there; Enter
   submits them. `answer-many` changes only the checks that differ from the ones asked for and
   presses Enter once they stand as asked. agy sends the checked options along with an answer in
@@ -444,10 +452,11 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   intent waits. A sub-agent at work has a row there too, which a mode switch heeds.
 - The surface carries what the footer counts as `atWork`, since the record tells of a task or a
   sub-agent the person stopped only with the next message, or not at all. `1 task(s)` stands for a
-  command, a daemon included, or a repeating schedule, not for a timer; a sub-agent that waits for
-  the person may be counted as `⚑ 1 needs you` alone. agy leaves these counts out first where the
-  row has no room, so a footer with less than 48 free cells tells nothing, nor does a person's own
-  status line in its place.
+  command, a daemon included, a repeating schedule or a timer; a sub-agent that waits for the person
+  may be counted as `⚑ 1 needs you` alone. That counts the other conversations of the same agy that
+  wait too, so it stands for a sub-agent only beside one's request. agy leaves these counts out
+  first where the row has no room, so a footer with less than 48 free cells tells nothing, nor does
+  a person's own status line in its place.
 - agy draws every key hint from the person's keybindings.
 - With a `statusLine` command in agy's settings, measured on agy 1.6.2, what the command prints stands
   at the foot of every screen in the place of agy's footer, or under it with `stack_with_default`, in
@@ -569,12 +578,24 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   what the last one did, until the prompt box shows, and stops before a page that asks something.
   In normal mode agy draws the box for a moment on the way from one page back to another, so after a
   page the box counts only once it stood for a few reads.
+- Alt+[ opens agy's Agent View, measured on agy 1.6.2, with which `agentViewOnStart` in its settings
+  starts it: the list of the conversations this agy has open, beside the current one from 110 columns
+  on, above it in a narrower window, or by itself. agy draws the current conversation there as on a
+  screen of that size, so it is read as one and gives the surface; the list by itself gives none.
+- The keys may go to that list, where a paste goes nowhere and Enter opens another conversation. So a
+  script closes the view before any other key. Alt+] goes from the list to the conversation, from
+  there closes the view, and does nothing where none is open, while Esc could stop a turn. It is the
+  key the list names. Where the list names none, the script takes agy's own, unless the
+  `keybindings.json` the run began with gives that key something else to do; then the intent ends as
+  `unsupported`.
 - agy prints `Exited <command>` in the conversation when a page closes. What it prints for a command
   that opens nothing, such as `/copy`, stands only on the screen, under the command, and is the
   `answer` of the intent that ran it.
 - `/agents` lists the sub-agents under the message that started them, and below them the agents to
   choose from. Its mark goes through groups, sub-agents and agents alike, however far in each stands;
-  a sub-agent is a `nested` choice, and `k` ends a running one without asking.
+  a sub-agent is a `nested` choice, and `k` ends a running one without asking. The page never scrolls,
+  so in a window that ends within it the marked row and the keys are out of sight, and it reads as no
+  surface. Enter on a sub-agent opens its own page, from which `press-key` with `back` returns.
 - `/tasks` lists the commands in the background, and `k` there ends the marked one without asking.
   `stop-task` opens the page, marks the running one that has the same words, ends it and leaves.
 - `/rewind` lists the person's messages, and Enter on one goes back to before it and undoes what agy's

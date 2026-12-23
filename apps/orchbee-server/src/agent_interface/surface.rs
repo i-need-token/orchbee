@@ -9,7 +9,7 @@ use orchbee_workbench_protocol::{
 
 use super::{
     Choice, Composer, DialogKind, Efforts, Ended, Main, Meaning, Mode, ModelList, OptionMeaning,
-    Reading, Side, SubagentPage, Surface,
+    Reading, Side, SubagentPage, Surface, requests_in_part,
 };
 
 impl From<Mode> for AgentInterfaceMode {
@@ -187,10 +187,11 @@ fn subagent(page: &SubagentPage) -> AgentInterfaceSurface {
     }
 }
 
-/// A recognized screen as the contract carries it.
-fn surface(reading: &Reading) -> AgentInterfaceSurface {
+/// A recognized screen as the contract carries it; none where the list of agy's Agent View stands
+/// without a conversation that reads.
+fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
     let meanings = reading.meanings();
-    match &reading.surface {
+    Some(match &reading.surface {
         // Any message closes the survey agy shows by itself in the prompt box's place.
         Surface::Main(shown) | Surface::Survey(shown) => main(shown, None),
         // The conversation itself shows what the transcript mode does.
@@ -206,10 +207,10 @@ fn surface(reading: &Reading) -> AgentInterfaceSurface {
                 DialogKind::Tool => AgentInterfaceDialog::Tool,
                 DialogKind::Other => AgentInterfaceDialog::Other,
                 DialogKind::Trust => {
-                    return AgentInterfaceSurface::Trust {
+                    return Some(AgentInterfaceSurface::Trust {
                         subject: dialog.subject.clone(),
                         options,
-                    };
+                    });
                 }
             };
             AgentInterfaceSurface::Dialog {
@@ -234,20 +235,25 @@ fn surface(reading: &Reading) -> AgentInterfaceSurface {
             }),
             side_question: (question.side.as_ref()).map(side_question).map(Box::new),
         },
+        // What it asks lies out of sight, and nothing else on it takes a key.
+        Surface::Page(page) if page.asks && page.request.is_none() => return None,
         Surface::Page(page) => subagent(page),
         Surface::AgentPage(page) => AgentInterfaceSurface::Page {
             page: Box::new(page.view.clone()),
         },
-    }
+        // The person's Client shows their conversations itself.
+        Surface::AgentView(view) => return surface(view.open.as_deref()?),
+    })
 }
 
-/// What the `reading` of a screen is for a conversation view: a surface the contract carries whole,
-/// else `unknown`, as where no recognizer read the screen.
-pub(crate) fn interface(reading: Option<&Reading>) -> AgentInterface {
+/// What the `reading` of a screen of `rows` is for a conversation view: a surface the contract carries
+/// whole, else `unknown`, as where no recognizer read the screen.
+pub(crate) fn interface(reading: Option<&Reading>, rows: &[String]) -> AgentInterface {
     reading
-        .map(|reading| AgentInterface::Read {
-            surface: surface(reading),
-        })
+        .and_then(surface)
+        .map(|surface| AgentInterface::Read { surface })
         .filter(AgentInterface::valid)
-        .unwrap_or(AgentInterface::Unknown {})
+        .unwrap_or_else(|| AgentInterface::Unknown {
+            request: requests_in_part(rows),
+        })
 }

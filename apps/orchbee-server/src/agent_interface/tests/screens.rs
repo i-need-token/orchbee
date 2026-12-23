@@ -1269,18 +1269,22 @@ fn every_recording_reads_as_the_surface_it_shows() {
             assert!(reading.meanings().is_empty(), "{name}");
         }
         // A conversation view is given the whole surface, a sub-agent's request as the one above
-        // the prompt box reads.
-        let AgentInterface::Read { surface: carried } =
-            interface(recognizers.read(&screen(&capture), None).as_ref())
-        else {
-            panic!("{name} reads no surface")
-        };
-        if let AgentInterfaceSurface::Subagent { request, .. } = carried {
-            assert_eq!(
+        // the prompt box reads, and none where its page keeps the request out of sight.
+        let given = interface(
+            recognizers.read(&screen(&capture), None).as_ref(),
+            &capture.rows,
+        );
+        match given {
+            AgentInterface::Unknown { request: false } if name.starts_with("page-folded") => {}
+            AgentInterface::Read {
+                surface: AgentInterfaceSurface::Subagent { request, .. },
+            } => assert_eq!(
                 request.is_some(),
                 name.starts_with("page-request"),
                 "{name}"
-            );
+            ),
+            AgentInterface::Read { .. } => {}
+            _ => panic!("{name} gives {given:?}"),
         }
         // The version Orchbee read covers the same surfaces: agy's own pages and file edits from
         // 1.6.0 and side questions from 1.6.1, where they were recorded.
@@ -1305,7 +1309,8 @@ fn every_recording_reads_as_the_surface_it_shows() {
 #[test]
 fn a_status_line_hides_no_more_than_the_footer_tells() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let given = |capture: &Capture| interface(read(&recognizers, capture, None).as_ref());
+    let given =
+        |capture: &Capture| interface(read(&recognizers, capture, None).as_ref(), &capture.rows);
     let hidden = |mut given: AgentInterface| {
         if let AgentInterface::Read {
             surface:
@@ -1368,7 +1373,8 @@ fn the_footer_tells_what_goes_on_in_the_background_where_it_has_room() {
             " · 1 subagent · /agents · 1 task(s) · /tasks · ⚑ 1 needs you · alt+[ agents",
             counted(1, 1),
         ),
-        (" · ⚑ 1 needs you · alt+[ agents", counted(1, 0)),
+        // Another conversation of this agy waits, no sub-agent of this one.
+        (" · ⚑ 1 needs you · alt+[ agents", counted(0, 0)),
     ] {
         let setup = format!("{MODEL}{after}");
         assert_eq!(told(200, "? for shortcuts", &setup), expected, "{after}");
@@ -1389,7 +1395,7 @@ fn without_a_footer_the_model_told_last_stands() {
         shown.rows[foot] = "main".into();
         let mut reading = read(&recognizers, &shown, None);
         told.follow(reading.as_mut(), false);
-        match interface(reading.as_ref()) {
+        match interface(reading.as_ref(), &shown.rows) {
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Main { model, .. },
             } => model,
@@ -1689,13 +1695,15 @@ fn a_request_worded_otherwise_reads_in_the_words_of_agy() {
 #[test]
 fn only_a_page_that_asks_for_nothing_but_colors_is_passed() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let page =
-        |capture: &Capture| match interface(recognizers.read(&screen(capture), None).as_ref()) {
-            AgentInterface::Read {
-                surface: AgentInterfaceSurface::Page { page },
-            } => page,
-            other => panic!("{other:?}"),
-        };
+    let page = |capture: &Capture| match interface(
+        recognizers.read(&screen(capture), None).as_ref(),
+        &capture.rows,
+    ) {
+        AgentInterface::Read {
+            surface: AgentInterfaceSurface::Page { page },
+        } => page,
+        other => panic!("{other:?}"),
+    };
     let mut colors = recording("own-setup-colors-160-full");
     assert!(past_colors(&page(&colors)).is_none());
     assert!(past_colors(&page(&recording("own-setup-terms-80-full"))).is_none());
@@ -1728,7 +1736,10 @@ fn a_sign_in_reads_whether_or_not_it_names_its_keys() {
         rows.extend(said);
         rows.resize(24, "");
         let capture = capture(&format!("size=80x24 cursor=79,23\n{}\n", rows.join("\n")));
-        match interface(recognizers.read(&screen(&capture), None).as_ref()) {
+        match interface(
+            recognizers.read(&screen(&capture), None).as_ref(),
+            &capture.rows,
+        ) {
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Page { page },
             } => page,
@@ -1818,6 +1829,23 @@ fn a_page_of_plugins_tells_what_is_whose() {
     assert_eq!(turned.view.window.map(|shown| shown.first), Some(27));
 }
 
+/// The page of the agents, which has no rows it scrolls, reads as nothing in a window that ends
+/// within it: the marked row and the keys are out of sight, and nothing on it tells so.
+#[test]
+fn the_agents_read_only_whole() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let whole = recording("own-agents-busy-110-full");
+    // Fewer rows could be a status line of the person's own.
+    for end in row(&whole, "Create New Agents") + 10..=row(&whole, "Keyboard:") {
+        let shown = Capture {
+            rows: whole.rows[..end].to_vec(),
+            looks: whole.looks[..end].to_vec(),
+            ..whole.clone()
+        };
+        assert_eq!(read(&recognizers, &shown, None), None, "{end} rows");
+    }
+}
+
 /// The page of the agents reads alike wherever its mark stands: on a group of sub-agents, on one of
 /// them, which stands further in, or on an agent to choose.
 #[test]
@@ -1877,13 +1905,15 @@ fn the_agents_read_alike_wherever_the_mark_stands() {
 #[test]
 fn a_view_is_given_the_open_list_of_models() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let given =
-        |name: &str| match interface(recognizers.read(&screen(&recording(name)), None).as_ref()) {
-            AgentInterface::Read {
-                surface: AgentInterfaceSurface::Main { busy, models, .. },
-            } => (busy, models.map(|models| *models)),
-            other => panic!("{name}: {other:?}"),
-        };
+    let given = |name: &str| match interface(
+        recognizers.read(&screen(&recording(name)), None).as_ref(),
+        &recording(name).rows,
+    ) {
+        AgentInterface::Read {
+            surface: AgentInterfaceSurface::Main { busy, models, .. },
+        } => (busy, models.map(|models| *models)),
+        other => panic!("{name}: {other:?}"),
+    };
     assert_eq!(given("idle-80-full"), (false, None));
     let (busy, models) = given("models-low-80-full");
     assert!(!busy);
@@ -2097,6 +2127,70 @@ fn a_log_line_agy_printed_into_the_prompt_box_reads_as_no_part_of_it() {
                 draft(long, recorded.columns),
                 "{name}"
             );
+        }
+    }
+}
+
+/// A sub-agent's request higher than the window reads as nothing above the prompt box, and its page
+/// as one that asks what it does not show, until the options are put away.
+#[test]
+fn a_request_higher_than_the_window_shows_in_part() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let shown = |name: &str| {
+        let capture = recording(name);
+        let reading = read(&recognizers, &capture, None);
+        let given = interface(reading.as_ref(), &capture.rows);
+        (reading.map(|reading| reading.surface), given)
+    };
+    let part = |request| AgentInterface::Unknown { request };
+    assert_eq!(shown("subagent-high-160-full"), (None, part(true)));
+    let page = |name: Option<&str>, asks| {
+        Some(Surface::Page(SubagentPage {
+            name: name.map(str::to_owned),
+            request: None,
+            asks,
+            back_key: Some("esc".into()),
+        }))
+    };
+    let (asked, given) = shown("page-request-high-160-full");
+    assert_eq!(asked, page(Some("self: Errand writer"), true));
+    assert_eq!(given, part(false));
+    let (away, given) = shown("page-request-high-away-160-full");
+    assert_eq!(away, page(None, false));
+    let ends = AgentInterfaceSurface::Subagent {
+        name: None,
+        request: None,
+    };
+    assert_eq!(given, AgentInterface::Read { surface: ends });
+}
+
+/// A request whose beginning is off the screen of a low window either still reads as all of it, or
+/// not at all: no one is to answer what they cannot read.
+#[test]
+fn a_request_reads_whole_or_not_at_all() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    for (name, text) in RECORDED {
+        let whole = capture(text);
+        let surface = |shown: &Capture| {
+            let mut reading = read(&recognizers, shown, None)?;
+            if let Surface::Question(question) = &mut reading.surface {
+                (question.side, question.roomy) = (None, false);
+            }
+            Some(reading.surface)
+        };
+        let Some(request @ (Surface::Dialog(_) | Surface::Question(_))) = surface(&whole) else {
+            continue;
+        };
+        for top in 1..whole.rows.len() {
+            let cut = Capture {
+                rows: whole.rows[top..].to_vec(),
+                looks: whole.looks[top..].to_vec(),
+                cursor: None,
+                ..whole.clone()
+            };
+            if let Some(shown) = surface(&cut) {
+                assert_eq!(shown, request, "{name} without {top} rows");
+            }
         }
     }
 }

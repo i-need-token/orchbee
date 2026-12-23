@@ -733,6 +733,9 @@ impl LocalTerminalService {
                 script.expect_vim();
             }
             script.expect_mode(surfaces.mode(terminal_id));
+            if files.as_ref().is_some_and(|files| files.rebinds_view) {
+                script.rebinds_view();
+            }
             let outcome = drive(script, recognizers, version, terminal);
             surfaces.note_editing(terminal_id, script.edits_like_vim());
             if claim.inputs() > 0 {

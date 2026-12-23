@@ -588,7 +588,7 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
         AgentInterface::Absent {
             reason: AgentInterfaceAbsence::UnsupportedAgent,
         } => return Next::End(Reason::Unsupported),
-        AgentInterface::Unknown {} => None,
+        AgentInterface::Unknown { .. } => None,
         AgentInterface::Read { surface } => Some(surface),
     };
     held.seen = true;

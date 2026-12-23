@@ -1,9 +1,10 @@
 //! What an Antigravity run's own files say of the run that its screen does not: the release it is,
-//! and whether Shift+Tab goes on to its next mode. Nothing else of either file is kept.
+//! whether Shift+Tab goes on to its next mode, and whether Alt+] does something else than leave its
+//! Agent View. Nothing else of either file is kept.
 //!
 //! - The release: every run writes a log of its own as it starts, under
 //!   `~/.gemini/antigravity-cli/log`, whose first lines name its process id and its release.
-//! - The key: `~/.gemini/antigravity-cli/keybindings.json` gives the keys of each action a person
+//! - The keys: `~/.gemini/antigravity-cli/keybindings.json` gives the keys of each action a person
 //!   has bound; Antigravity's own defaults hold for the rest, and for all without the file. A run
 //!   reads it once, as it starts.
 //!
@@ -30,15 +31,21 @@ const HEAD_BYTES: u64 = 4 * 1024;
 const STARTING_MILLISECONDS: u64 = 60_000;
 /// At most this many logs a run could have made are opened.
 const MAXIMUM_LOGS: usize = 64;
-/// The action that goes on to the next mode, and the key it has unless a person binds another.
-const CYCLE_MODE: &str = "cli.cycle_mode";
-const SHIFT_TAB: &str = "shift+tab";
+/// The action that goes on to the next mode, and the one that goes on from the list of the Agent View
+/// to the open conversation, each with a key it has unless a person binds others.
+const CYCLE_MODE: (&str, &str) = ("cli.cycle_mode", "shift+tab");
+const FOCUS_RIGHT: (&str, &str) = ("agent_view.focus_right", "alt+]");
+
+/// The keys a person has bound to actions, by the action.
+type Bindings = HashMap<String, Vec<String>>;
 
 /// What one run's own files say of it.
 pub(crate) struct AntigravityRun {
     pub(crate) version: Version,
     /// Shift+Tab goes on to the run's next mode, and no other action of the run has that key.
     pub(crate) cycles_modes: bool,
+    /// Alt+] is bound to something else than going on from the list of the run's Agent View.
+    pub(crate) rebinds_view: bool,
 }
 
 /// What `run`'s own files say of it; none while not exactly one log here names it.
@@ -59,9 +66,12 @@ pub(crate) fn antigravity_starting(run: HostAgentRun) -> bool {
 
 fn read(home: &Path, pid: u32, started: u64) -> Option<AntigravityRun> {
     let data = home.join(".gemini").join("antigravity-cli");
+    let bindings = bindings(&data.join("keybindings.json"), started);
+    let keeps = |action| bindings.as_ref().map(|bindings| keeps(bindings, action));
     Some(AntigravityRun {
         version: release(&data.join("log"), pid, started)?,
-        cycles_modes: cycles_modes(&data.join("keybindings.json"), started),
+        cycles_modes: keeps(CYCLE_MODE) == Some(true),
+        rebinds_view: keeps(FOCUS_RIGHT) == Some(false),
     })
 }
 
@@ -109,22 +119,22 @@ fn logged(path: &Path, pid: u32) -> Option<Version> {
         .flatten()
 }
 
-/// Whether Shift+Tab goes on to the next mode, and does nothing else, in a run started at
-/// `started`. The run keeps the bindings it started with, so a file written since tells nothing of
-/// them.
-fn cycles_modes(bindings: &Path, started: u64) -> bool {
-    match std::fs::metadata(bindings) {
-        Err(error) => error.kind() == ErrorKind::NotFound,
-        Ok(metadata) => {
-            modified(&metadata).is_some_and(|written| written < started)
-                && json_file::<HashMap<String, Vec<String>>>(bindings).is_some_and(|bindings| {
-                    bindings.iter().all(|(action, keys)| {
-                        let held = keys
-                            .iter()
-                            .any(|key| key.trim().eq_ignore_ascii_case(SHIFT_TAB));
-                        held == (action == CYCLE_MODE)
-                    })
-                })
-        }
+/// The bindings of a run started at `started`, from the file at `path`. The run keeps those it
+/// started with, so a file written since tells nothing of them.
+fn bindings(path: &Path, started: u64) -> Option<Bindings> {
+    match std::fs::metadata(path) {
+        Err(error) => (error.kind() == ErrorKind::NotFound).then(Bindings::new),
+        Ok(metadata) => modified(&metadata)
+            .is_some_and(|written| written < started)
+            .then(|| json_file(path))
+            .flatten(),
     }
+}
+
+/// Whether the key of `action` does what it does without `bindings`, and nothing else.
+fn keeps(bindings: &Bindings, (action, key): (&str, &str)) -> bool {
+    bindings.iter().all(|(bound, keys)| {
+        let held = (keys.iter()).any(|held| held.trim().eq_ignore_ascii_case(key));
+        held == (bound == action)
+    })
 }

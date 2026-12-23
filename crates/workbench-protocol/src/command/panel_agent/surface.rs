@@ -21,7 +21,7 @@ pub const MAXIMUM_AGENT_INTERFACE_MODELS: usize = 64;
 /// The most efforts a model offers.
 pub const MAXIMUM_AGENT_INTERFACE_EFFORTS: usize = 9;
 /// The most rows a page shows, and the most tabs and actions it offers.
-pub const MAXIMUM_AGENT_INTERFACE_PAGE_ROWS: usize = 256;
+pub const MAXIMUM_AGENT_INTERFACE_PAGE_ROWS: usize = 512;
 pub const MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS: usize = 16;
 /// The most fields the form of a page has.
 pub const MAXIMUM_AGENT_INTERFACE_FORM_FIELDS: usize = 64;
@@ -554,7 +554,11 @@ pub enum AgentInterface {
     Read { surface: AgentInterfaceSurface },
     /// The Agent is one the Server acts on, and its screen is not one it reads whole, or holds
     /// words longer than an intent names.
-    Unknown {},
+    Unknown {
+        /// The screen shows a part of a sub-agent's request, which no intent answers or closes: it
+        /// is higher than the terminal, or longer than a surface holds.
+        request: bool,
+    },
     /// No fresh reading is at hand: the stream has just opened, the Presentation's terminal
     /// changed, or its screen could not be read lately. A reading follows.
     Pending {},
@@ -693,13 +697,13 @@ impl AgentInterface {
     pub fn valid(&self) -> bool {
         match self {
             Self::Read { surface } => surface.valid(),
-            Self::Unknown {} | Self::Pending {} | Self::Absent { .. } => true,
+            Self::Unknown { .. } | Self::Pending {} | Self::Absent { .. } => true,
         }
     }
 
     /// Whether the answer rests on a screen the Server read in a terminal the Presentation shows,
     /// which it then names.
     pub(super) const fn needs_terminal(&self) -> bool {
-        matches!(self, Self::Read { .. } | Self::Unknown {})
+        matches!(self, Self::Read { .. } | Self::Unknown { .. })
     }
 }

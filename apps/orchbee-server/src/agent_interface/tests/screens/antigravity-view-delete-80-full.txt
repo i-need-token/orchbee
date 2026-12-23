@@ -1,0 +1,25 @@
+size=80x24 cursor=79,23
+ ◆ Agent View
+  ▾ Unread  2
+  ● Return the library books                                                  4h
+  ● 周末去海边的安排                                                         12h
+
+  ▾ Recent  10
+›   errands                                                                  now
+    What stands between the harbor and the lighthouse, and which path is t…  11h
+    Plan a day at the harbor                                                 11h
+    Say hi in one word.                                                      11h
+    Fix the totals in the cart example and tell me what was wrong with them  11h
+    notes for the trip                                                       11h
+    Count the parrots                                                        11h
+    Who feeds the cat?                                                       12h
+    A list of herons                                                         12h
+    Which train leaves first?                                                13h
+
+
+
+
+
+
+
+ Delete "errands"? (y/n)

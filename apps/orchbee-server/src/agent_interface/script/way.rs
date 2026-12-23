@@ -10,6 +10,7 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{Anchor, Draft, Main, Surface};
+use super::alone::ON;
 use super::pages::{TO_SUBMIT, leaving};
 use super::text::{Held, held, unfolded};
 use super::{LOST, Move, STEADY, Seen, StepKey, Stop, hinted};
@@ -73,6 +74,7 @@ fn way_back(surface: &Surface) -> Result<(SendRegionKey, Anchor), Stop> {
         Surface::Page(page) => (page.back_key.as_ref(), Anchor::Hint),
         Surface::Survey(_) => return Ok((SendRegionKey::Escape, Anchor::Block)),
         Surface::Transcript(_) => return Ok((SendRegionKey::Escape, Anchor::Hint)),
+        Surface::AgentView(_) => return Ok((ON, Anchor::Hint)),
         Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => (None, Anchor::Block),
     };
     let key = hinted(name.ok_or(Stop::StateChanged)?).ok_or(Stop::Unsupported)?;

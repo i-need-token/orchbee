@@ -13,6 +13,7 @@ use super::super::{
     Capture, Intent, Mode, Open, Outcome, Recognizers, Room, Script, StepKey, Stop, Terminal,
     ToldSettings, Typed, drive,
 };
+use super::agent_view::{Keys, viewed};
 use super::screens::MODEL;
 use super::scripts::Rng;
 use super::{EARLIER, recording, screen};
@@ -137,6 +138,8 @@ struct Agy {
     armed: bool,
     /// The rows of the person's own status line, which stand in the footer's place.
     line: &'static [&'static str],
+    /// Its Agent View is open, beside the conversation or over it.
+    view: Option<(Keys, bool)>,
     /// agy ends, and prints how to go on.
     ended: bool,
     /// What agy got: the messages, the commands it ran, and the texts it lost.
@@ -175,6 +178,7 @@ impl Agy {
             told: None,
             armed: false,
             line: &[],
+            view: None,
             ended: false,
             sent: Vec::new(),
             ran: Vec::new(),
@@ -202,9 +206,11 @@ impl Agy {
         self.opening = self.asks().map(|_| late);
     }
 
-    /// The person's letter, which a page or a request ignores, and which is none in Normal mode.
+    /// The person's letter, which a page, a request or the list of conversations takes for itself,
+    /// and which is none in Normal mode.
     fn letter(&mut self, late: u64) {
-        let types = self.vim.is_none_or(|vim| vim.inserts);
+        let listed = (self.view).is_some_and(|(keys, _)| keys == Keys::List);
+        let types = self.vim.is_none_or(|vim| vim.inserts) && !listed;
         if self.over.is_none() && self.refused.is_none() && types {
             self.text.push('x');
             self.end = true;
@@ -449,6 +455,11 @@ impl Agy {
     }
 
     fn take(&mut self, key: &StepKey, late: u64) {
+        if *key == StepKey::Key(SendRegionKey::AltRightBracket) {
+            self.view = (self.view).and_then(|(keys, beside)| Some((keys.on()?, beside)));
+            return;
+        }
+        assert_eq!(self.view, None, "{key:?} in the Agent View");
         let (key, times) = match key {
             StepKey::Paste(text) => {
                 assert_eq!(self.over, None, "pasted into {:?}", self.over);
@@ -848,20 +859,24 @@ impl Host {
 
     fn capture(&mut self) -> Capture {
         self.agy.scroll();
-        let drawn = self.agy.draw(self.spin);
-        if self.drawn != drawn {
-            self.revision += 1;
-            self.drawn.clone_from(&drawn);
-        }
-        let (rows, cursor) = drawn;
-        Capture {
+        let (rows, cursor) = self.agy.draw(self.spin);
+        let mut shown = Capture {
             generation: 1,
             revision: self.revision,
             columns: COLUMNS,
             looks: vec![Vec::new(); rows.len()],
             rows,
             cursor,
+        };
+        if let Some((keys, beside)) = self.agy.view {
+            shown = viewed(&shown, keys, beside);
         }
+        if (&self.drawn.0, self.drawn.1) != (&shown.rows, shown.cursor) {
+            self.revision += 1;
+            shown.revision = self.revision;
+            self.drawn = (shown.rows.clone(), shown.cursor);
+        }
+        shown
     }
 
     fn happens(&mut self) {
@@ -1052,12 +1067,25 @@ fn make() -> Room {
 }
 
 /// Everything agy may show as a person sends a message, and whether it asks them something, with a
-/// prompt box that edits as usual or like Vim, over agy's footer or the person's own status line.
+/// prompt box that edits as usual or like Vim, over agy's footer or the person's own status line,
+/// and once each way in its Agent View.
 fn starts() -> Vec<(String, Agy, bool)> {
     let vim = |inserts, first| Some(Vim { inserts, first });
     let edits = [None, vim(false, false), vim(true, false), vim(true, true)];
-    let with = |(name, agy, asks): (&'static str, Agy, bool)| {
-        [&[], LINE].into_iter().flat_map(move |line| {
+    let views = [
+        (Keys::List, true),
+        (Keys::Open, true),
+        (Keys::List, false),
+        (Keys::Open, false),
+    ];
+    let with = |(at, (name, agy, asks)): (usize, (&'static str, Agy, bool))| {
+        let view = views[at % views.len()];
+        let in_view = Agy {
+            view: Some(view),
+            ..agy.clone()
+        };
+        let in_view = (format!("{name}, in the view {view:?}"), in_view, asks);
+        let alone = [&[], LINE].into_iter().flat_map(move |line| {
             let agy = Agy {
                 line,
                 ..agy.clone()
@@ -1066,9 +1094,10 @@ fn starts() -> Vec<(String, Agy, bool)> {
                 let agy = Agy { vim, ..agy.clone() };
                 (format!("{name}, {vim:?}, over {line:?}"), agy, asks)
             })
-        })
+        });
+        alone.chain([in_view])
     };
-    shown().into_iter().flat_map(with).collect()
+    shown().into_iter().enumerate().flat_map(with).collect()
 }
 
 fn shown() -> Vec<(&'static str, Agy, bool)> {

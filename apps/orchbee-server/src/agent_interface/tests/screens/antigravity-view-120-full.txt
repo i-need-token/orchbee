@@ -1,0 +1,41 @@
+size=120x40 cursor=119,39
+ ◆ Agent View                                    │  ◆ New conversation
+› ▾ Unread  2                                    │
+  ● Return the library books                  4h │       ▄▀▀▄
+  ● 周末去海边的安排                         12h │      ▀▀▀▀▀▀
+                                                 │     ▀▀▀▀▀▀▀▀
+  ▾ Recent  9                                    │    ▄▀▀    ▀▀▄
+    What stands between the harbor and the…  10h │   ▄▀▀      ▀▀▄
+    Plan a day at the harbor                 10h │
+    errands                                  10h │   Antigravity CLI 1.6.2
+    Say hi in one word.                      10h │   Gemini API key
+    Fix the totals in the cart example and…  11h │   example/model-flash-01
+    notes for the trip                       11h │   C:/work/demo-workspace/sample-application
+    Count the parrots                        12h │
+    Who feeds the cat?                       12h │
+    A list of herons                         13h │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │
+                                                 │ ─────────────────────────────────────────────────────────────────────
+                                                 │ >
+                                                 │ ─────────────────────────────────────────────────────────────────────
+ ? all keys · alt+] chat                         │ ? for shortcuts                                example/model-flash-01

@@ -252,6 +252,18 @@ pub(crate) struct AgentPage {
     pub(crate) submit_focused: Option<bool>,
 }
 
+/// Whether `rows`, which no recognizer reads whole, show a part of a sub-agent's request, which agy
+/// frames above its prompt box: its heading or the row of its keys.
+fn requests_in_part(rows: &[String]) -> bool {
+    let framed: Vec<&str> = (rows.iter())
+        .filter_map(|row| row.strip_prefix(" ┃ "))
+        .map(str::trim)
+        .collect();
+    // A narrow window wraps the heading.
+    let framed = framed.join(" ");
+    framed.contains(" needs approval for") || framed.contains(" approve · ")
+}
+
 /// Whether the mark of a page can stand on its row `row`.
 pub(crate) fn takes_mark(row: &AgentInterfaceRow) -> bool {
     matches!(
@@ -353,6 +365,19 @@ pub(crate) struct Said {
     /// The command as it was typed, with its slash and arguments, as far as one row shows it.
     pub(crate) command: String,
     pub(crate) text: String,
+}
+
+/// agy's Agent View: the list of the person's conversations, beside or over the open one. Keys go to
+/// one of the two, or to a question about one of the list.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AgentView {
+    /// What the list says of its keys, which changes with where they go.
+    pub(crate) keys: String,
+    /// The list stands alone, without the open conversation.
+    pub(crate) alone: bool,
+    /// The open conversation, read as agy shows it there; none where it does not, or where no
+    /// recognizer reads it.
+    pub(crate) open: Option<Box<Reading>>,
 }
 
 /// agy's main screen: the prompt box and what agy draws around it.
@@ -598,6 +623,8 @@ pub(crate) enum Surface {
     /// The main screen with a survey of agy's in the prompt box's place, where a digit rates agy.
     Survey(Main),
     Transcript(Box<Transcript>),
+    /// The open conversation with the list of the person's conversations.
+    AgentView(AgentView),
 }
 
 /// What choosing an option does, as the conversation view words it.
