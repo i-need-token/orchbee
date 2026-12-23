@@ -29,32 +29,38 @@ const FAILURES: Readonly<Record<Way, MessageDescriptor>> = {
 	resume: messages.resumeConversationFailed,
 };
 
+/** Why the person cannot go now, with what the composer watches for to take a note of it away. */
+interface Hold {
+	readonly cause?: ConversationHindrance;
+	readonly said: MessageDescriptor;
+}
+
 /**
  * What the Agent still does here that leaving would take from it, or that it only starts again; null
  * where it is free to go, as one that exited is.
  */
-function heldBy({ activity, background, queue }: ConversationSnapshot): MessageDescriptor | null {
+function heldBy({ activity, background, queue }: ConversationSnapshot): Hold | null {
 	switch (activity?.state) {
 		case 'ended':
 			return null;
 		case 'opening':
-			return agentConversationComposerMessages.startStarting;
+			return { said: agentConversationComposerMessages.startStarting };
 		case 'waiting':
 		case 'working':
-			return messages.switchAfterTurn;
+			return { cause: 'turn', said: messages.switchAfterTurn };
 		case 'awaiting-command':
-			return messages.switchAfterCommand;
+			return { cause: 'turn', said: messages.switchAfterCommand };
 		case 'disconnected':
 		case 'idle':
 		case 'unknown':
 		case undefined:
 			break;
 	}
-	if (queue.length > 0) return messages.switchAfterQueue;
+	if (queue.length > 0) return { said: messages.switchAfterQueue };
 	const subagents = background.some(
 		({ kind, state }) => kind === 'subagent' && state !== 'unknown',
 	);
-	return subagents ? messages.switchAfterSubagents : null;
+	return subagents ? { said: messages.switchAfterSubagents } : null;
 }
 
 /**
@@ -97,7 +103,8 @@ export function useConversationSwitches(
 	const away = agentAway(activity?.state ?? null);
 	const opens = activity?.state === 'opening';
 	const holding = heldBy(snapshot);
-	const held = holding === null ? null : intl.formatMessage(holding, { agent });
+	const held = holding === null ? null : intl.formatMessage(holding.said, { agent });
+	const cause = holding?.cause;
 	const current = conversation.id;
 	return useMemo(() => {
 		const switching = going === null || opens ? null : intl.formatMessage(messages.switching);
@@ -107,14 +114,18 @@ export function useConversationSwitches(
 			way: Way,
 			act: (() => Promise<ConversationActionResult>) | undefined,
 			needless: string | null,
-		): ConversationWay | null =>
-			act === undefined
-				? null
-				: {
-						held: switching ?? held ?? needless,
-						take: (refused) => take(way, act, refused),
-						underWay: going === way,
-					};
+		): ConversationWay | null => {
+			if (act === undefined) return null;
+			const holds = switching ?? held ?? needless;
+			return {
+				held: holds,
+				take: (refused) => {
+					if (holds === null) take(way, act, refused);
+					else if (switching === null) failed(failure(way), holds, cause);
+				},
+				underWay: going === way,
+			};
+		};
 		return {
 			copy: wayBy('copy', actions.copyConversation, null),
 			earlier: lists
@@ -146,7 +157,7 @@ export function useConversationSwitches(
 				if (resumeConversation === undefined) return;
 				const holds = switching ?? held;
 				if (holds === null) take('previous', () => resumeConversation(conversationId));
-				else failed(failure('previous'), holds);
+				else failed(failure('previous'), holds, cause);
 			},
 			previous: wayBy('previous', actions.previousConversation, null),
 			reopen:
@@ -167,6 +178,7 @@ export function useConversationSwitches(
 		actions,
 		agent,
 		away,
+		cause,
 		current,
 		empty,
 		failed,

@@ -35,7 +35,7 @@ export function ElsewhereLine({ agent, copy, elsewhere }: ElsewhereLineProps): R
 							aria-disabled={copy.held === null ? undefined : true}
 							size='xs'
 							variant='ghost'
-							onClick={copy.held === null ? () => copy.take() : undefined}
+							onClick={() => copy.take()}
 						>
 							{copy.underWay ? <BusyIcon /> : null}
 							{intl.formatMessage(messages.elsewhereCopy)}

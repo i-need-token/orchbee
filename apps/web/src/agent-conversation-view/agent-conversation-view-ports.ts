@@ -496,7 +496,10 @@ export interface ConversationWay {
 	readonly held: string | null;
 	/** Whether the Agent is taking it. */
 	readonly underWay: boolean;
-	/** Takes it; `refused` hears where the Agent did not, besides what the view says of it. */
+	/**
+	 * Takes it, or says why the person cannot now; `refused` hears where the Agent did not take it,
+	 * besides what the view says of it.
+	 */
 	readonly take: (refused?: () => void) => void;
 }
 

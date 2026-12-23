@@ -43,7 +43,7 @@ export function EmptyConversation({
 					size='sm'
 					variant='ghost'
 					// It keeps the keys on the way there, which the next conversation's input box takes over.
-					onClick={previous.held === null ? () => previous.take() : undefined}
+					onClick={() => previous.take()}
 				>
 					{previous.underWay ? <BusyIcon /> : <ProductIcon name='history' size='menu-leading' />}
 					{intl.formatMessage(agentConversationNavigationMessages.previousConversation)}
