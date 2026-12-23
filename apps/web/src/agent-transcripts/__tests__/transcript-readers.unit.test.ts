@@ -684,11 +684,20 @@ describe('Antigravity transcripts', () => {
 		expect(next?.prompt).toMatchObject({ text: { text: 'something else' } });
 	});
 
+	const asks = (step: number, content: string): object =>
+		record(step, 'USER_INPUT', { content: `<USER_REQUEST>${content}</USER_REQUEST>` });
+	const says = (step: number, content: string): object =>
+		record(step, 'PLANNER_RESPONSE', { content });
+	/** What the person asked in each turn, and what stands between two, with the turns under it. */
+	const outline = ({ entries }: AgentConversation): unknown[] => {
+		const asked = (turns: readonly ConversationTurn[]): (string | null)[] =>
+			turns.map(({ prompt }) => text(prompt?.text));
+		return entries.map((entry) =>
+			entry.kind === 'turn' ? asked([entry]) : [entry.separator, entry.origin, asked(entry.turns)],
+		);
+	};
+
 	it('shows a fork with what came before it, whose place stays through a way back past it', async () => {
-		const asks = (step: number, content: string): object =>
-			record(step, 'USER_INPUT', { content: `<USER_REQUEST>${content}</USER_REQUEST>` });
-		const says = (step: number, content: string): object =>
-			record(step, 'PLANNER_RESPONSE', { content });
 		const file = (blob: Blob): LiveRecordFile => ({
 			read: async (start, end) => new Uint8Array(await blob.slice(start, end).arrayBuffer()),
 			readPart: () => Promise.resolve(null),
@@ -706,16 +715,32 @@ describe('Antigravity transcripts', () => {
 		const pieces = await Promise.all(
 			starts.map((start) => forked.read(start, Math.min(size, start + 50), signal)),
 		);
-		const { entries } = await read(new AntigravityTranscript(CONTEXT), new Blob(pieces));
-		const asked = (turns: readonly ConversationTurn[]): (string | null)[] =>
-			turns.map(({ prompt }) => text(prompt?.text));
-		expect(
-			entries.map((entry) =>
-				entry.kind === 'turn'
-					? asked([entry])
-					: [entry.separator, entry.origin, asked(entry.turns)],
-			),
-		).toEqual([['one'], ['fork', 'origin', []], ['rewind', null, ['two', 'three']], ['again']]);
+		const conversation = await read(new AntigravityTranscript(CONTEXT), new Blob(pieces));
+		expect(outline(conversation)).toEqual([
+			['one'],
+			['fork', 'origin', []],
+			['rewind', null, ['two', 'three']],
+			['again'],
+		]);
+	});
+
+	it('takes back at once what follows the end it is told, as the next message does by itself', async () => {
+		const before = [asks(0, 'one'), says(1, 'a'), asks(2, 'two'), says(3, 'b')];
+		const { size } = transcript(before);
+		const whole = transcript([...before, asks(2, 'again'), says(3, 'c')]);
+		const reader = new AntigravityTranscript(CONTEXT);
+		await read(reader, transcript(before));
+		// What it was told of a record that has grown since is past.
+		reader.endAt({ size: size - 1, step: 1 });
+		expect(outline(reader.finish())).toEqual([['one'], ['two']]);
+		reader.endAt({ size, step: 1 });
+		expect(outline(reader.finish())).toEqual([['one'], ['rewind', null, ['two']]]);
+		expect(reader.finish().lastStep).toBe(1);
+		await readJsonlLines(whole, (line) => reader.read(line), { from: size });
+		const told = reader.finish();
+		const untold = await read(new AntigravityTranscript(CONTEXT), whole);
+		expect(outline(told)).toEqual([['one'], ['rewind', null, ['two']], ['again']]);
+		expect(told.entries.map(({ id }) => id)).toEqual(untold.entries.map(({ id }) => id));
 	});
 
 	it('reads the steps agy says it goes through, with how each stands', async () => {

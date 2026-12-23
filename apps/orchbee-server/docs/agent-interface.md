@@ -658,6 +658,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   goes there message by message, reads each before the next key, and takes only the one that has the
   same text and as many like it after it; where agy cuts the text, its place counts. A conversation view
   reads the transcript mode as the prompt box.
+- Going back takes the undone steps out of the conversation's database at once, while their lines stay
+  in its record, which tells of it only with the next message. So the Server reads where the database
+  ends, and a view that opens in between, as after a restart, does not bring them back.
 - A file agy wrote for the person shows as `N artifacts` above the box once the turn is over, and
   Ctrl+R opens the list of those that wait, where `y` approves the marked one and `n` rejects it. A
   message passes over those that wait: they no longer count above the box and stay on the list. agy

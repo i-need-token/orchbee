@@ -5,7 +5,7 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 
 import type { LiveInterfaceReading } from '../../agent-conversation-live';
-import type { LiveRecordFile } from '../../agent-transcripts';
+import type { LiveRecordFile, TranscriptEnd } from '../../agent-transcripts';
 import type { WorkbenchAgentState } from './workbench-agent-observation';
 
 /** The Agents whose conversations a Panel shows from their own records. */
@@ -67,6 +67,11 @@ interface WorkbenchConversationRecord {
 	 * infinite while none is in the conversation, as whatever its record leaves running ended.
 	 */
 	readonly agentStartedAt: number | null;
+	/**
+	 * Where the conversation ends while nothing came in it since the person went back in it, which its
+	 * file tells only with the next step; null for one that ends where its file does.
+	 */
+	readonly endsAt: TranscriptEnd | null;
 	/** The same object while the same file holds the record; another file starts the reading over. */
 	readonly file: LiveRecordFile;
 	readonly size: number;

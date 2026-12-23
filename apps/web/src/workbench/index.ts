@@ -217,6 +217,7 @@ export type {
 	WorkbenchConversationName,
 	WorkbenchConversationPlace,
 	WorkbenchConversationPresence,
+	WorkbenchConversationProvider,
 	WorkbenchConversationSubagent,
 } from './types/workbench-agent-conversations';
 export type {

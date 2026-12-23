@@ -2,7 +2,9 @@
 //! what databases SQLite 3 wrote say: `samples` holds agy's table in one a checkpoint finished,
 //! and in one whose last rows, the fork's own and one for going back in it, stand only in the
 //! write-ahead log. Both keep the bytes of rows that were deleted and name the first conversation.
-use super::{Earlier, Forks, start};
+//! A third one is of a conversation that began as its person went back to the first message of the
+//! first, and in which they then went back to its second step; its log takes the step after that.
+use super::{AgentConversationEnd, Earlier, Forks, start};
 use std::{
     fs::{self, File},
     path::PathBuf,
@@ -12,6 +14,7 @@ use std::{
 const FIRST: &str = "0a1b2c3d-1111-4aaa-8bbb-000000000001";
 const MIDDLE: &str = "0a1b2c3d-2222-4aaa-8bbb-000000000002";
 const FORK: &str = "0a1b2c3d-3333-4aaa-8bbb-000000000003";
+const ANEW: &str = "0a1b2c3d-4444-4aaa-8bbb-000000000004";
 /// 2026-12-22T12:00:00Z in seconds.
 const NOON: u64 = 1_797_940_800;
 
@@ -112,4 +115,31 @@ fn a_fork_of_a_fork_goes_on_from_both_conversations_as_they_stood() {
     // One whose origin is gone goes on from what is left.
     fs::remove_dir_all(root.folder(FIRST)).unwrap();
     assert_eq!(forks.before(&root.0, FORK, None), before[1..]);
+}
+
+#[test]
+fn a_conversation_ends_where_its_person_went_back_to_until_its_next_step() {
+    let root = Root::new();
+    root.database(
+        &format!("{ANEW}.db"),
+        include_bytes!("tests/samples/anew.db"),
+    );
+    root.made(FIRST, 0);
+    root.made(ANEW, 10);
+    root.transcript(FIRST, 0, &[1, 2, 3], 3);
+    // Its transcript still holds the two steps that are gone.
+    let (record, bytes) = root.transcript(ANEW, 1, &[11, 12, 13, 14], 4);
+    let mut forks = Forks::default();
+    assert_eq!(
+        forks.end(&root.0, ANEW, Some(&record)),
+        Some(AgentConversationEnd { step: 2, bytes })
+    );
+    // It kept nothing of the first conversation.
+    assert_eq!(forks.before(&root.0, ANEW, Some(&record)), []);
+    assert_eq!(start(&root.0, ANEW), Some(record.clone()));
+    root.database(
+        &format!("{ANEW}.db-wal"),
+        include_bytes!("tests/samples/anew.db-wal"),
+    );
+    assert_eq!(forks.end(&root.0, ANEW, Some(&record)), None);
 }

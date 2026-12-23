@@ -141,17 +141,19 @@ async function open(
  * The end of a growing record, which shows first while the rest is read. Its last line may still be
  * on its way, so only lines that end are read.
  */
-function readLiveTail(
-	requestId: number,
-	source: AgentConversationSource,
-	context: TranscriptOpenContext,
-	offset: number,
-	bytes: Uint8Array,
-): void {
+function readLiveTail({
+	bytes,
+	context,
+	endsAt,
+	offset,
+	requestId,
+	source,
+}: Extract<TranscriptRequest, { readonly kind: 'live-tail' }>): void {
 	if (endedLives.has(requestId)) return;
 	const reader = createReader(source, { ...context, partial: true });
 	const splitter = jsonlLineSplitter((line) => reader.read(line), offset, Infinity, offset > 0);
 	splitter.push(bytes);
+	if (endsAt !== null) reader.endAt?.(endsAt);
 	sendConversation(requestId, 'provisional', reader.finish(), null);
 }
 
@@ -159,14 +161,15 @@ function readLiveTail(
  * The next bytes of a growing record. The line they end with may still be on its way, so it waits
  * for the bytes that end it; once they reach the record's end, a conversation goes out.
  */
-function readLiveBytes(
-	requestId: number,
-	source: AgentConversationSource,
-	context: TranscriptOpenContext,
-	offset: number,
-	bytes: Uint8Array,
-	caughtUp: boolean,
-): void {
+function readLiveBytes({
+	bytes,
+	caughtUp,
+	context,
+	endsAt,
+	offset,
+	requestId,
+	source,
+}: Extract<TranscriptRequest, { readonly kind: 'live-bytes' }>): void {
 	if (endedLives.has(requestId)) return;
 	let live = lives.get(requestId);
 	if (live === undefined) {
@@ -184,6 +187,7 @@ function readLiveBytes(
 	}
 	if (live.splitter.position() !== offset) throw new Error('A growing record skipped bytes');
 	live.splitter.push(bytes);
+	if (endsAt !== null) live.reader.endAt?.(endsAt);
 	post({ kind: 'live-read', offset: offset + bytes.length, requestId });
 	if (!caughtUp || live.timer !== null) return;
 	const due = live.sentAt + Math.max(LIVE_INTERVAL_MS, LIVE_COST_FACTOR * live.cost);
@@ -303,23 +307,10 @@ async function handle(request: TranscriptRequest): Promise<void> {
 			await open(request.requestId, request.file, request.source, request.context, request.forms);
 			return;
 		case 'live-bytes':
-			readLiveBytes(
-				request.requestId,
-				request.source,
-				request.context,
-				request.offset,
-				request.bytes,
-				request.caughtUp,
-			);
+			readLiveBytes(request);
 			return;
 		case 'live-tail':
-			readLiveTail(
-				request.requestId,
-				request.source,
-				request.context,
-				request.offset,
-				request.bytes,
-			);
+			readLiveTail(request);
 			return;
 		case 'read-content':
 			post({

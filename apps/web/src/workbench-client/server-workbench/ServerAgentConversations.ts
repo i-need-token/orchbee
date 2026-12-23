@@ -12,6 +12,7 @@ import type {
 	WorkbenchConversationName,
 	WorkbenchConversationPlace,
 	WorkbenchConversationPresence,
+	WorkbenchConversationProvider,
 	WorkbenchConversationSubagent,
 } from '../../workbench';
 import {
@@ -35,7 +36,13 @@ type ConversationConnection = Pick<
 
 /** What following an Agent's record says: the file as it stands, or that it cannot be read. */
 export type ServerAgentRecordState =
-	| { readonly file: LiveRecordFile; readonly kind: 'file'; readonly size: number }
+	| {
+			/** How many of its bytes come before the conversation's own record, as where it was forked. */
+			readonly before: number;
+			readonly file: LiveRecordFile;
+			readonly kind: 'file';
+			readonly size: number;
+	  }
 	| { readonly kind: 'lost' }
 	| { readonly kind: 'unreadable' };
 
@@ -95,9 +102,17 @@ interface FollowedRecord {
 	alsoOpenIn: WorkbenchConversationPlace | null;
 	readonly conversationId: string;
 	readonly earlier: readonly ServerEarlierRecord[];
+	/**
+	 * Where the conversation ends before its record tells so: the last step it has, and the bytes its
+	 * own record held then.
+	 */
+	endsAt: { readonly bytes: number; readonly step: number } | null;
 	readonly follow: ServerAgentRecordFollow;
 	/** The conversation's own record; null while a forked conversation has none. */
 	path: string | null;
+	readonly provider: WorkbenchConversationProvider;
+	/** What the follow said last; null before it has. */
+	state: ServerAgentRecordState | null;
 }
 
 /** Whether two answers name the same parts before a conversation's own record. */
@@ -293,6 +308,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		const { conversationId, directory, provider, record: own } = conversation;
 		const agentStartedAt = agent === 'here' ? conversation.agentStartedAt : Infinity;
 		const alsoOpenIn = conversation.alsoOpenIn ?? null;
+		const endsAt = conversation.endsAt ?? null;
 		const subagent = this.#subagent;
 		if (subagent === null) this.#last = { conversationId, provider };
 		const path =
@@ -323,55 +339,27 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			if (
 				current.agent === agent &&
 				current.agentStartedAt === agentStartedAt &&
-				samePlace(current.alsoOpenIn, alsoOpenIn)
+				samePlace(current.alsoOpenIn, alsoOpenIn) &&
+				current.endsAt?.bytes === endsAt?.bytes &&
+				current.endsAt?.step === endsAt?.step
 			) {
 				return;
 			}
 			current.agent = agent;
 			current.agentStartedAt = agentStartedAt;
 			current.alsoOpenIn = alsoOpenIn;
-			const state = this.#state;
-			if (state.kind === 'located') {
-				const { record } = state;
-				this.#publish({
-					...state,
-					agent,
-					alsoOpenIn,
-					record: record === null ? null : { ...record, agentStartedAt },
-				});
-			}
+			current.endsAt = endsAt;
+			this.#show(current);
 			return;
 		}
 		this.#endRecord();
 		const followed: { record: FollowedRecord | null } = { record: null };
-		const forkedFrom = earlier.at(-1)?.conversationId ?? null;
-		const base = { conversationId, forkedFrom, kind: 'located', provider } as const;
-		this.#publish({ ...base, agent, alsoOpenIn, record: null, unreadable: false });
 		const follow = this.#followRecord({
 			changed: (state: ServerAgentRecordState) => {
 				const { record } = followed;
 				if (this.#closed || record === null || this.#record !== record) return;
-				if (state.kind === 'file') {
-					this.#publish({
-						...base,
-						agent: record.agent,
-						alsoOpenIn: record.alsoOpenIn,
-						record: {
-							agentStartedAt: record.agentStartedAt,
-							file: state.file,
-							size: state.size,
-						},
-						unreadable: false,
-					});
-				} else {
-					this.#publish({
-						...base,
-						agent: record.agent,
-						alsoOpenIn: record.alsoOpenIn,
-						record: null,
-						unreadable: state.kind === 'unreadable',
-					});
-				}
+				record.state = state;
+				this.#show(record);
 			},
 			connection: this.#connection,
 			earlier,
@@ -385,10 +373,39 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			alsoOpenIn,
 			conversationId,
 			earlier,
+			endsAt,
 			follow,
 			path,
+			provider,
+			state: null,
 		};
 		this.#record = followed.record;
+		this.#show(followed.record);
+	}
+
+	/** Says how the conversation of `record` stands now. */
+	#show(record: FollowedRecord): void {
+		const { agent, agentStartedAt, alsoOpenIn, conversationId, earlier, provider, state } = record;
+		const endsAt = record.endsAt;
+		this.#publish({
+			agent,
+			alsoOpenIn,
+			conversationId,
+			forkedFrom: earlier.at(-1)?.conversationId ?? null,
+			kind: 'located',
+			provider,
+			record:
+				state?.kind === 'file'
+					? {
+							agentStartedAt,
+							endsAt:
+								endsAt === null ? null : { size: state.before + endsAt.bytes, step: endsAt.step },
+							file: state.file,
+							size: state.size,
+						}
+					: null,
+			unreadable: state?.kind === 'unreadable',
+		});
 	}
 
 	#fail(): void {

@@ -41,7 +41,7 @@ export function readSubagentRecord(
 	);
 	const stopReading = readRecord(
 		records.follow(link),
-		({ file, size }) => transcript.update(file, size),
+		({ endsAt, file, size }) => transcript.update(file, size, endsAt),
 		() => read(null, content),
 	);
 	return () => {

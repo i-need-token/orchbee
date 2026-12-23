@@ -27,7 +27,7 @@ import type {
 	ConversationViewKeep,
 	PendingAnswer,
 } from '../agent-conversation-view';
-import type { LiveRecordFile } from '../agent-transcripts';
+import type { LiveRecordFile, TranscriptEnd } from '../agent-transcripts';
 import type {
 	LiveInterfaceAct,
 	LiveInterfaceReading,
@@ -68,6 +68,8 @@ export interface LiveRecord {
 	 * left going on in the background ended with it.
 	 */
 	readonly agentStartedAt: number | null;
+	/** Where the conversation ends, as the Session knows it before the file tells so itself. */
+	readonly endsAt: TranscriptEnd | null;
 	readonly file: LiveRecordFile;
 	/** How many bytes the file holds. */
 	readonly size: number;

@@ -368,7 +368,7 @@ pub use command::{
 pub use command::{
     AgentCompletion, AgentConfirmationChoice, AgentConfirmationKind, AgentConfirmationPress,
     AgentConfirmationView, AgentConfirmationWait, AgentConversation, AgentConversationAbsence,
-    AgentConversationEarlier, AgentConversationName, AgentConversationPlace,
+    AgentConversationEarlier, AgentConversationEnd, AgentConversationName, AgentConversationPlace,
     AgentConversationPresence, AgentConversationProvider, AgentDetectionEvaluation,
     AgentDetectionEvidence, AgentDetectionManifest, AgentDetectionRule, AgentDetectionSample,
     AgentInterface, AgentInterfaceAbsence, AgentInterfaceAtWork, AgentInterfaceChoice,

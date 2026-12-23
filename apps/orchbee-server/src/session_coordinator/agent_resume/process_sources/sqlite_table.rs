@@ -46,31 +46,54 @@ pub(super) struct Log {
     pages: HashMap<u32, u64>,
 }
 
-/// The rows of the table `name` in the database at `path`, by their row IDs in order; none where
-/// the database has no such table.
-pub(super) fn rows(path: &Path, name: &str) -> io::Result<Vec<Vec<Value>>> {
-    let mut log = Log::default();
-    let mut database = Database::open(path, &mut log)?;
-    match database.root(name)? {
-        None => Ok(Vec::new()),
-        Some(root) => database.table(root),
-    }
+/// The rows of the table `name` in the database at `path`, by their row IDs in order, with what `log`
+/// holds of the write-ahead log from the reads before; none where the database has no such table.
+pub(super) fn rows(path: &Path, name: &str, log: &mut Log) -> io::Result<Vec<Vec<Value>>> {
+    let mut database = Database::open(path, log)?;
+    let Some(root) = database.root(name)? else {
+        return Ok(Vec::new());
+    };
+    let rows = database.table(root)?;
+    database.stands()?;
+    Ok(rows)
 }
 
-/// The last row of the table `name` in the database at `path`, after its row ID, with what `log`
-/// holds of the write-ahead log from the reads before; none for a table without one.
+/// The last row of the table `name` in the database at `path`, after its row ID, with `log` as
+/// [`rows`] takes it; none for a table without one.
 pub(super) fn last_row(
     path: &Path,
     name: &str,
     log: &mut Log,
 ) -> io::Result<Option<(i64, Vec<Value>)>> {
+    last(path, name, log, |database, page, at| database.row(page, at))
+}
+
+/// The row ID alone of the row [`last_row`] finds, whatever the row holds.
+pub(super) fn last_id(path: &Path, name: &str, log: &mut Log) -> io::Result<Option<i64>> {
+    last(path, name, log, |_, page, at| {
+        let (_, at) = varint(page, at)?;
+        let (id, _) = varint(page, at)?;
+        Ok(id as i64)
+    })
+}
+
+/// What `read` makes of the last row of the table `name`, whose cell starts at a place on a page.
+fn last<T>(
+    path: &Path,
+    name: &str,
+    log: &mut Log,
+    read: impl FnOnce(&mut Database<'_>, &[u8], usize) -> io::Result<T>,
+) -> io::Result<Option<T>> {
     let mut database = Database::open(path, log)?;
     let Some(root) = database.root(name)? else {
         return Ok(None);
     };
-    let row = database.last(root)?;
+    let Some((page, at)) = database.last(root)? else {
+        return Ok(None);
+    };
+    let found = read(&mut database, &page, at)?;
     database.stands()?;
-    Ok(row)
+    Ok(Some(found))
 }
 
 struct Database<'a> {
@@ -163,8 +186,9 @@ impl<'a> Database<'a> {
         }))
     }
 
-    /// The last row of the table whose root page is `root`, after its row ID.
-    fn last(&mut self, root: u32) -> io::Result<Option<(i64, Vec<Value>)>> {
+    /// The page with the last row of the table whose root page is `root`, and where its cell starts
+    /// there.
+    fn last(&mut self, root: u32) -> io::Result<Option<(Vec<u8>, usize)>> {
         let mut number_of = root;
         for _ in 0..MAXIMUM_DEPTH {
             let page = self.page(number_of)?;
@@ -175,7 +199,7 @@ impl<'a> Database<'a> {
                         return Ok(None);
                     };
                     let at = number(&page, 8 + 2 * last, 2)?;
-                    return self.row(&page, at).map(Some);
+                    return Ok(Some((page, at)));
                 }
                 _ => return Err(damaged()),
             }

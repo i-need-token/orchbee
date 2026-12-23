@@ -49,7 +49,8 @@
 //!   conversation's, whose transcript is the subagent's record and which notes the subagents it
 //!   starts itself in the same way. A conversation forked from another comes with the parts of the
 //!   other's transcript it goes on from, as `forks` finds them, before its own first message too,
-//!   and the other's subagents are its own.
+//!   and the other's subagents are its own. One the person went back in comes with where it ends
+//!   now, until its transcript tells so with the next step.
 
 use super::super::{RunAnchor, RunProbe};
 use super::forks::{self, Earlier, Forks};
@@ -436,6 +437,7 @@ fn located(
                 agent_started_at: None,
                 earlier,
                 also_open_in: None,
+                ends_at: None,
             }
         }
         _ => absent(Absence::NotFound),
@@ -503,13 +505,17 @@ fn antigravity_record(root: &Path, id: &str, memory: &mut RecordMemory) -> Agent
     if record.is_none() && earlier.is_empty() {
         return absent(Absence::NotStarted);
     }
-    located(
+    let mut conversation = located(
         Provider::Antigravity,
         id,
         record.as_deref(),
         Some(&root.join("brain").join(id)),
         &earlier,
-    )
+    );
+    if let AgentConversation::Located { ends_at, .. } = &mut conversation {
+        *ends_at = memory.forks.end(root, id, record.as_deref());
+    }
+    conversation
 }
 
 /// The record of `subagent` while the notes of an Antigravity conversation, or of one it was forked

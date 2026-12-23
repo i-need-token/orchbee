@@ -21,11 +21,25 @@ import type { JsonlLine } from './jsonl-lines';
 import { conversationText, type ContentMode, type TextLimits } from './transcript-content';
 
 /**
+ * Where the conversation of a record that grows ends, while the record does not tell so itself: as it
+ * holds `size` bytes, no step after its step `step` is part of the conversation any more.
+ */
+export interface TranscriptEnd {
+	readonly size: number;
+	readonly step: number;
+}
+
+/**
  * Builds one conversation from a transcript's lines, read in file order. `finish` answers what the
  * lines read so far hold, so a reader given only the end of a file still shows that end.
  */
 export interface TranscriptReader {
 	read(line: JsonlLine): void;
+	/**
+	 * Ends the conversation where `end` says, once all the record held then is read; lines that follow
+	 * go on from there. Only a reader of numbered steps does.
+	 */
+	endAt?(end: TranscriptEnd): void;
 	/**
 	 * The conversation of the lines read so far. A reader that reads on as its record grows finishes
 	 * again, each time from what the lines say, as no finish changes what the next one finds.

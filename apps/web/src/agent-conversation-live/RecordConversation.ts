@@ -145,7 +145,7 @@ export class RecordConversation implements LiveConversation {
 		};
 	};
 
-	update({ agentStartedAt, file, size }: LiveRecord): void {
+	update({ agentStartedAt, endsAt, file, size }: LiveRecord): void {
 		if (this.#disposed || this.#reading.kind === 'failed') return;
 		if (agentStartedAt !== this.#agentStartedAt) {
 			this.#agentStartedAt = agentStartedAt;
@@ -155,7 +155,7 @@ export class RecordConversation implements LiveConversation {
 				this.#watchSubagents();
 			}
 		}
-		this.#live.update(file, size);
+		this.#live.update(file, size, endsAt);
 	}
 
 	setActivity(activity: LiveConversationActivity): void {

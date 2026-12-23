@@ -28,6 +28,7 @@ fn on(conversation: &str) -> AgentConversation {
         agent_started_at: None,
         earlier: Vec::new(),
         also_open_in: None,
+        ends_at: None,
     }
 }
 

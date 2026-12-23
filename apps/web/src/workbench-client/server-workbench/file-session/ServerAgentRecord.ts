@@ -179,7 +179,7 @@ export class ServerAgentRecord {
 			this.#epoch = state.epoch;
 			this.#file = new ServerAgentRecordFile(this.#channel, this.#options);
 		}
-		this.#options.changed({ file: this.#file, kind: 'file', size: state.size });
+		this.#options.changed({ before: 0, file: this.#file, kind: 'file', size: state.size });
 	}
 }
 

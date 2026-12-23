@@ -5,6 +5,7 @@ import type {
 } from '../agent-conversation-model';
 import { contentTokenBytes, contentTokenPart, type ContentPart } from './transcript-content';
 import type { TranscriptOpenContext } from './transcript-protocol';
+import type { TranscriptEnd } from './transcript-reader';
 import type { TranscriptLiveHandle, TranscriptWorkerClient } from './TranscriptWorkerClient';
 
 /**
@@ -89,6 +90,8 @@ async function readPart(
 class LiveFileRead {
 	readonly file: LiveRecordFile;
 	readonly #abort = new AbortController();
+	/** Where the conversation ends, while the record does not tell so itself. */
+	#endsAt: TranscriptEnd | null;
 	readonly #handle: TranscriptLiveHandle;
 	readonly #listener: LiveTranscriptListener;
 	/** How far the worker has read the bytes it was sent. */
@@ -104,11 +107,13 @@ class LiveFileRead {
 		client: LiveTranscriptClient,
 		file: LiveRecordFile,
 		size: number,
+		endsAt: TranscriptEnd | null,
 		source: AgentConversationSource,
 		context: TranscriptOpenContext,
 		listener: LiveTranscriptListener,
 	) {
 		this.file = file;
+		this.#endsAt = endsAt;
 		this.#size = size;
 		this.#listener = listener;
 		this.#handle = client.live(source, context, {
@@ -125,9 +130,13 @@ class LiveFileRead {
 		void this.#run();
 	}
 
-	grow(size: number): void {
-		if (size === this.#size) return;
+	update(size: number, endsAt: TranscriptEnd | null): void {
+		const ends = endsAt?.size !== this.#endsAt?.size || endsAt?.step !== this.#endsAt?.step;
+		if (size === this.#size && !ends) return;
+		this.#endsAt = endsAt;
 		this.#size = size;
+		// The bytes still to be sent take it with them.
+		if (ends && size === this.#sent) this.#send(new Uint8Array(0));
 		this.#wakeUp();
 	}
 
@@ -138,6 +147,13 @@ class LiveFileRead {
 		this.#wakeUp();
 	}
 
+	/** Sends the worker the next bytes of the record. */
+	#send(bytes: Uint8Array): void {
+		const offset = this.#sent;
+		this.#sent += bytes.length;
+		this.#handle.bytes(offset, bytes, this.#sent >= this.#size, this.#endsAt);
+	}
+
 	async #run(): Promise<void> {
 		const { signal } = this.#abort;
 		try {
@@ -146,10 +162,10 @@ class LiveFileRead {
 				this.#tailStart = size - PROVISIONAL_TAIL_BYTES;
 				const tail = await this.file.read(this.#tailStart, size, signal);
 				if (signal.aborted) return;
-				this.#handle.tail(this.#tailStart, tail);
+				this.#handle.tail(this.#tailStart, tail, this.#endsAt);
 			}
 			// An empty record still has a conversation to show, which has nothing in it yet.
-			if (size === 0) this.#handle.bytes(0, new Uint8Array(0), true);
+			if (size === 0) this.#send(new Uint8Array(0));
 			while (!signal.aborted) {
 				if (this.#sent >= this.#size || this.#sent - this.#read >= UNREAD_BYTES) {
 					await this.#nextChange();
@@ -163,9 +179,7 @@ class LiveFileRead {
 					this.#size = this.#sent;
 					continue;
 				}
-				const offset = this.#sent;
-				this.#sent += bytes.length;
-				this.#handle.bytes(offset, bytes, this.#sent >= this.#size);
+				this.#send(bytes);
 			}
 		} catch {
 			this.#fail();
@@ -217,10 +231,13 @@ export class LiveTranscript {
 		this.#source = source;
 	}
 
-	/** The record's file and the bytes it holds now; another file than before starts over. */
-	update(file: LiveRecordFile, size: number): void {
+	/**
+	 * The record's file, the bytes it holds now, and where its conversation ends while it does not tell
+	 * so itself; another file than before starts over.
+	 */
+	update(file: LiveRecordFile, size: number, endsAt: TranscriptEnd | null): void {
 		if (this.#reading?.file === file) {
-			this.#reading.grow(size);
+			this.#reading.update(size, endsAt);
 			return;
 		}
 		this.#reading?.stop();
@@ -228,6 +245,7 @@ export class LiveTranscript {
 			this.#client,
 			file,
 			size,
+			endsAt,
 			this.#source,
 			this.#context,
 			this.#listener,

@@ -99,6 +99,7 @@ export class ServerConversationRecord implements ServerAgentRecordFollow {
 			forked.own = own.file;
 			forked.record.goOn(own.file);
 		}
-		changed({ file: forked.record, kind: 'file', size: forked.record.before + (own?.size ?? 0) });
+		const { before } = forked.record;
+		changed({ before, file: forked.record, kind: 'file', size: before + (own?.size ?? 0) });
 	}
 }

@@ -118,7 +118,10 @@ export function subagentRecords(agentStartedAt: number | null): {
 					reads.push(id);
 					return {
 						close: () => followed.delete(id),
-						getSnapshot: () => ({ kind: 'file', record: { agentStartedAt, file, size: 0 } }),
+						getSnapshot: () => ({
+							kind: 'file',
+							record: { agentStartedAt, endsAt: null, file, size: 0 },
+						}),
 						subscribe: () => nothing,
 					};
 				},

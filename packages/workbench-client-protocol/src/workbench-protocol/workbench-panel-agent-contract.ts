@@ -133,6 +133,17 @@ const EarlierConversationSchema = z
 		bytes: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
 	})
 	.readonly();
+/**
+ * Where a conversation ends whose records may go on with steps it no longer has: the last step it has,
+ * as they count them, and how many bytes its own record held then, none without one. A longer record
+ * tells by itself where it goes on from.
+ */
+const AgentConversationEndSchema = z
+	.strictObject({
+		step: z.number().int().min(0).max(0xffff_ffff),
+		bytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+	})
+	.readonly();
 /** A command's name without its slash, as the Agent's `commands` lookup lists it. */
 export const AgentCommandNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/u);
 /** The Agent whose conversation it is. */
@@ -189,8 +200,14 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 			 * be told.
 			 */
 			alsoOpenIn: AgentConversationPlaceSchema.optional(),
+			/**
+			 * Where the conversation ends while nothing came in it since its person went back in it or it
+			 * was forked, by an Agent whose record tells of that only with the next step.
+			 */
+			endsAt: AgentConversationEndSchema.optional(),
 		})
 		.refine(({ earlier, record }) => record !== null || earlier.length > 0)
+		.refine(({ endsAt, record }) => record !== null || endsAt === undefined || endsAt.bytes === 0)
 		.refine(({ agent, alsoOpenIn }) => alsoOpenIn === undefined || agent === 'here')
 		.readonly(),
 	z

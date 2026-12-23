@@ -21,10 +21,10 @@ pub use confirmation::{
     PresentationConfirmationRow,
 };
 pub use conversation::{
-    AgentConversation, AgentConversationAbsence, AgentConversationEarlier, AgentConversationName,
-    AgentConversationPlace, AgentConversationPresence, AgentConversationProvider,
-    MAXIMUM_AGENT_CONVERSATION_EARLIER, MAXIMUM_AGENT_CONVERSATION_ID_BYTES,
-    MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
+    AgentConversation, AgentConversationAbsence, AgentConversationEarlier, AgentConversationEnd,
+    AgentConversationName, AgentConversationPlace, AgentConversationPresence,
+    AgentConversationProvider, MAXIMUM_AGENT_CONVERSATION_EARLIER,
+    MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 pub use directories::PresentationDirectoryRow;
 pub use interface::{

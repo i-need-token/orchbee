@@ -8,6 +8,7 @@ import type {
 	ConversationSeparator,
 	ConversationTurn,
 } from '../agent-conversation-model';
+import type { TranscriptEnd } from './transcript-reader';
 import type { TranscriptSummary } from './transcript-summaries';
 import type { TranscriptFileRole } from './transcriptFileRoles';
 
@@ -65,6 +66,7 @@ export type TranscriptRequest =
 			/** The end of a large record that grows, read on its own while the rest is read. */
 			readonly bytes: Uint8Array;
 			readonly context: TranscriptOpenContext;
+			readonly endsAt: TranscriptEnd | null;
 			readonly kind: 'live-tail';
 			readonly offset: number;
 			readonly requestId: number;
@@ -73,11 +75,13 @@ export type TranscriptRequest =
 	| {
 			/**
 			 * The next bytes of a record that grows, in order from its start; `caughtUp` once they reach
-			 * its end as it stood when they were read.
+			 * its end as it stood when they were read. There are none where only `endsAt`, where the
+			 * conversation ends before the record tells so, is new.
 			 */
 			readonly bytes: Uint8Array;
 			readonly caughtUp: boolean;
 			readonly context: TranscriptOpenContext;
+			readonly endsAt: TranscriptEnd | null;
 			readonly kind: 'live-bytes';
 			readonly offset: number;
 			readonly requestId: number;

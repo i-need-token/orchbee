@@ -13,6 +13,7 @@ import type {
 	TranscriptRequest,
 	TranscriptResponse,
 } from './transcript-protocol';
+import type { TranscriptEnd } from './transcript-reader';
 import type { TranscriptSummary } from './transcript-summaries';
 
 /** A request in progress, which its caller can give up. */
@@ -51,12 +52,15 @@ export interface TranscriptLiveListener {
 	failed(message: string): void;
 }
 
-/** A growing record a worker reads as its bytes arrive, until it is cancelled. */
+/**
+ * A growing record a worker reads as its bytes arrive, until it is cancelled. Each time it takes where
+ * the conversation ends too, while the record does not tell so itself.
+ */
 export interface TranscriptLiveHandle extends TranscriptRequestHandle {
 	/** The end of a large record, which shows first while the rest is read. */
-	tail(offset: number, bytes: Uint8Array): void;
+	tail(offset: number, bytes: Uint8Array, endsAt: TranscriptEnd | null): void;
 	/** The next bytes from the record's start; `caughtUp` once they reach its end as it stands. */
-	bytes(offset: number, bytes: Uint8Array, caughtUp: boolean): void;
+	bytes(offset: number, bytes: Uint8Array, caughtUp: boolean, endsAt: TranscriptEnd | null): void;
 }
 
 /** What a whole record holds by type, and the forms the view shows of it. */
@@ -190,11 +194,12 @@ export class TranscriptWorkerClient {
 			}
 		});
 		return {
-			bytes: (offset, bytes, caughtUp) => {
+			bytes: (offset, bytes, caughtUp, endsAt) => {
 				this.#sendBytes({
 					bytes,
 					caughtUp,
 					context,
+					endsAt,
 					kind: 'live-bytes',
 					offset,
 					requestId,
@@ -202,8 +207,8 @@ export class TranscriptWorkerClient {
 				});
 			},
 			cancel: () => this.#cancel(requestId),
-			tail: (offset, bytes) => {
-				this.#sendBytes({ bytes, context, kind: 'live-tail', offset, requestId, source });
+			tail: (offset, bytes, endsAt) => {
+				this.#sendBytes({ bytes, context, endsAt, kind: 'live-tail', offset, requestId, source });
 			},
 		};
 	}

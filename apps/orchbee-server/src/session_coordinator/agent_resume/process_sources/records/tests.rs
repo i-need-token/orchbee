@@ -74,6 +74,7 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
         agent_started_at: None,
         earlier: Vec::new(),
         also_open_in: None,
+        ends_at: None,
     };
     // Another conversation's subagents, with records of their own, are not this conversation's.
     home.transcript(MINE);

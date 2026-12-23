@@ -1504,12 +1504,16 @@ Agent keeps only its own steps in its record has them, and before its own first 
 is null. The optional `alsoOpenIn`, only while the Agent is `here`, says where another run of the
 same Agent that opened the conversation first has it open too, so that neither knows what the other
 is sent: `presentation` with its `presentationId`, or `outside` for a terminal the Session does not
-hold, where the machine's system tells of one. Else the outcome carries `absent` with a closed
-reason: `no-agent`, `returning` while the Agent comes back to a conversation without a record,
-`unsettled` while the Server has yet to see whether an Agent runs there, `unsupported-agent`,
-`not-started` before the Agent's first message, `deleted` while the Agent stays in a conversation
-the person deleted, `not-found`, `shared-directory` while another run of the same Agent works in the
-same folder, and `other-machine`.
+hold, where the machine's system tells of one. The optional `endsAt` says where a conversation ends
+whose records may go on with steps it no longer has, while nothing came in it since its person went
+back in it or it was forked, by an Agent whose record tells of that only with the next step: the
+last `step` it has, 0 to 2^32 − 1 as its records count them, and the `bytes`, 0 to 2^53 − 1, that
+its own record held then, 0 without one. A longer record tells by itself where it goes on from. Else
+the outcome carries `absent` with a closed reason: `no-agent`, `returning` while the Agent comes
+back to a conversation without a record, `unsettled` while the Server has yet to see whether an
+Agent runs there, `unsupported-agent`, `not-started` before the Agent's first message, `deleted`
+while the Agent stays in a conversation the person deleted, `not-found`, `shared-directory` while
+another run of the same Agent works in the same folder, and `other-machine`.
 
 A located conversation's `agent` is `here` while the Agent runs in the terminal and is in the
 conversation; `returning` from the restart after which the Session
@@ -1585,7 +1589,7 @@ which carries what the person saw when they decided, and optional `knownTexts`. 
   `answer-many` a `question` and the 1 to 9 options `chosen`, each an `option` and its `label`;
   `write-in` a `question` and a `text`; `skip` a `question`; `choose` a `dialog`, one of `command`,
   `file-write`, `file-edit`, `file-access`, `tool` and `other`, its `title`, its `subject` as 0 to
-   128 rows, an `option` and its `label`; `approve`, `deny` and `open-request`, which opens the page of
+  128 rows, an `option` and its `label`; `approve`, `deny` and `open-request`, which opens the page of
   a sub-agent whose request the prompt box shows only in part, that sub-agent's `name` and its
   `call`; `review` 1 to 16 `decisions`, each the `name` of another file the Agent wrote for the
   person and whether to `approve` it, which the Agent takes together; it asks no more about any

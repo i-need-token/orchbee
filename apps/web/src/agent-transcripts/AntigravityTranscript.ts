@@ -74,6 +74,7 @@ import {
 	toolStep,
 	userMessageItem,
 	type TranscriptContext,
+	type TranscriptEnd,
 	type TranscriptReader,
 } from './transcript-reader';
 
@@ -727,32 +728,46 @@ export class AntigravityTranscript implements TranscriptReader {
 	}
 
 	/**
+	 * Takes back what follows the last step the conversation has, as the record's next step would:
+	 * that one says so only once the person has gone on from where they went back to.
+	 */
+	endAt({ size, step }: TranscriptEnd): void {
+		if (this.#next === size) this.#takeBack(step + 1, size, null);
+	}
+
+	/**
 	 * Notes where a step starts. A step number that comes again, or an earlier one, says the person
-	 * rewound the conversation to it, which took back that step and every one after it: they leave
-	 * the conversation for a rewind divider, and it goes on from there.
+	 * rewound the conversation to it.
 	 */
 	#startStep(step: number, line: JsonlLine, time: number | null): void {
+		this.#takeBack(step, line.start, time);
+		this.#steps.push({ mark: this.#assembler.mark(), step });
+	}
+
+	/**
+	 * Takes back `step` and every one after it, as the person rewound the conversation where the record
+	 * held `at` bytes: they leave the conversation for a rewind divider, and it goes on from there.
+	 */
+	#takeBack(step: number, at: number, time: number | null): void {
 		let kept = this.#steps.length;
 		while (kept > 0 && (this.#steps[kept - 1]?.step ?? -1) >= step) kept -= 1;
 		const rewound = this.#steps[kept];
-		if (rewound !== undefined) {
-			this.#steps.length = kept;
-			// A map lets the entry it is at go while it iterates.
-			for (const pending of this.#pending.keys()) {
-				if (pending >= step) this.#pending.delete(pending);
-			}
-			this.#assembler.rewind(rewound.mark, {
-				compaction: null,
-				id: `r${String(line.start)}`,
-				kind: 'separator',
-				origin: null,
-				separator: 'rewind',
-				settings: [],
-				time,
-				turns: [],
-			});
+		if (rewound === undefined) return;
+		this.#steps.length = kept;
+		// A map lets the entry it is at go while it iterates.
+		for (const pending of this.#pending.keys()) {
+			if (pending >= step) this.#pending.delete(pending);
 		}
-		this.#steps.push({ mark: this.#assembler.mark(), step });
+		this.#assembler.rewind(rewound.mark, {
+			compaction: null,
+			id: `r${String(at)}`,
+			kind: 'separator',
+			origin: null,
+			separator: 'rewind',
+			settings: [],
+			time,
+			turns: [],
+		});
 	}
 
 	#unrecognized(

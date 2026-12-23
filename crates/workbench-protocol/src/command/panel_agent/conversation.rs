@@ -104,6 +104,17 @@ pub struct AgentConversationEarlier {
     pub bytes: u64,
 }
 
+/// Where a conversation ends whose records may go on with steps it no longer has.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentConversationEnd {
+    /// The last step it has, as its records count them.
+    pub step: u32,
+    /// How many bytes its own record held then, none without one. A longer one tells by itself where
+    /// it goes on from.
+    pub bytes: u64,
+}
+
 /// The record the Agent writes now, or why there is none.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -138,6 +149,10 @@ pub enum AgentConversation {
         /// cannot be told.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         also_open_in: Option<AgentConversationPlace>,
+        /// Where the conversation ends while nothing came in it since its person went back in it or
+        /// it was forked, by an Agent whose record tells of that only with the next step.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ends_at: Option<AgentConversationEnd>,
     },
     Absent {
         reason: AgentConversationAbsence,
@@ -170,6 +185,7 @@ impl AgentConversation {
                 agent_started_at,
                 earlier,
                 also_open_in,
+                ends_at,
                 ..
             } => {
                 valid_id(conversation_id)
@@ -180,6 +196,10 @@ impl AgentConversation {
                     && agent_started_at.is_none_or(|at| (1..=MAXIMUM_SAFE_INTEGER).contains(&at))
                     && earlier.len() <= MAXIMUM_AGENT_CONVERSATION_EARLIER
                     && earlier.iter().all(AgentConversationEarlier::valid)
+                    && ends_at.is_none_or(|AgentConversationEnd { bytes, .. }| match record {
+                        Some(_) => bytes <= MAXIMUM_SAFE_INTEGER,
+                        None => bytes == 0,
+                    })
             }
             Self::Absent { .. } => true,
         }
