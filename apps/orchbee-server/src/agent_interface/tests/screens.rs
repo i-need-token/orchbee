@@ -1451,9 +1451,10 @@ fn every_recording_reads_as_the_surface_it_shows() {
             AgentInterface::Read { .. } => {}
             _ => panic!("{name} gives {given:?}"),
         }
-        // The version Orchbee read covers the same surfaces: agy's own pages and file edits from
-        // 1.6.0 and side questions from 1.6.1, where they were recorded.
-        let version = if name.starts_with("own-") || name.starts_with("edit-file-") {
+        // The version Orchbee read covers the same surfaces: agy's own pages, file edits and the
+        // requests drawn as any other from 1.6.0, and side questions from 1.6.1.
+        let from_160 = ["own-", "edit-file-", "access-", "mcp-", "tool-"];
+        let version = if from_160.iter().any(|drawn| name.starts_with(drawn)) {
             "1.6.0"
         } else if name.starts_with("side-") {
             "1.6.1"

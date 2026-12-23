@@ -116,9 +116,9 @@ const WHOLE: [&str; 15] = [
     "add", "new", "create", "save", "submit", "refresh", "next", "back", "switch", "confirm",
     "complete", "cancel", "keep", "enter", "retry",
 ];
-/// What the keys do that answer a question of the agent's, and how the last answer to any other
-/// request starts, which no page of agy's own offers.
-const ANSWERS: [&str; 3] = ["skip", "submit", "submit all"];
+/// What the keys do that answer a question of the agent's or say more to a request, and how the last
+/// answer to a request starts, which no page of agy's own offers.
+const ANSWERS: [&str; 4] = ["skip", "submit", "submit all", "amend"];
 const NO: &str = "No, ";
 /// How a question ends that agy asks in a row of its own.
 const YES_OR_NO: &str = "[y/N]:";
