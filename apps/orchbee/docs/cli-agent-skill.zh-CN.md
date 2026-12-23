@@ -52,7 +52,7 @@ orchbee agent send ben "<消息>"
 - **位置。** `--split right|down` 打开新面板，`--child` 在参照面板中打开新子终端，`--here --panel <面板>` 在另一个空闲终端的提示符处输入命令，不能是你自己的面板（`own-panel`）。`--panel` 或 `--current` 指定参照面板。`--focus` 把新 Agent 显示给用户，在显示你的面板的窗口中，或在 `--client` 指定的窗口中。
 - **目录和机器。** `--cwd` 接受路径、`current`（你所在的目录）、`workspace`（工作区的目录，默认）、`follow` 或 `home`。Agent 在你所在的电脑上运行；`--machine <机器>` 让它在已保存的机器上运行，`local` 表示用户自己的电脑。这时 `--cwd` 是那台机器上的绝对路径，或从那里的主目录写起的路径，例如 `"~/shop"`：要加引号，否则你的 Shell 会换成你自己的主目录。不写 `--cwd` 则在那里的主目录启动，工作区就在那台机器上时在工作区的目录启动。
 - **程序的选项**放在 `--` 后。它们排在用户为这个 Agent 设置的启动参数之后，两边都写了的选项以你的为准。
-- **可能的失败。** 后续步骤失败时，新标签页、面板或子终端会保留，消息中给出它的屏幕末尾。`agent-blocked` 表示 Agent 先要问一件事，例如是否信任该目录；`command-not-found` 和 `agent-exited` 表示 shell 已回到提示符；`reply-not-confirmed` 表示任务已提交，但没有看到 Agent 开始处理，重新发送前先读它的屏幕。
+- **可能的失败。** 后续步骤失败时，新标签页、面板或子终端会保留，消息中给出它的屏幕末尾。`agent-blocked` 表示 Agent 先要问一件事，例如是否信任该目录；`command-not-found` 和 `agent-exited` 表示 shell 已回到提示符；`reply-not-confirmed` 表示任务已提交，但没有看到 Agent 开始处理，重新发送前先读它的屏幕。如果是你自己的命令工具拒绝运行这条命令，例如 Windows 上的 Codex 会拒绝某些带链接的任务（`blocked by policy`），先用单独一条命令把任务写入文件，再用 `--task-file` 启动 Agent。
 - **时间。** 整个启动最多用 `--timeout` 毫秒：3001–300000，默认 30000，带任务时为 90000。超时或中断都不会结束 Agent。
 
 JSON 中，`place`、`panelId` 以及子终端的 `terminalId` 指明 Agent 在哪里运行，`name` 是它的名字，`machine` 是它所在的机器，`task` 说明它是否拿到了任务；失败时另有 `createdPanelId` 或 `createdChild` 指出保留下来的内容。
