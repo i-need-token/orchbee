@@ -717,6 +717,15 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 				.refine(({ attempt, attempts }) => attempt <= attempts)
 				.readonly()
 				.optional(),
+			/**
+			 * What the Agent counts beside its prompt box as going on in the background: the sub-agents
+			 * that work on their own or wait for the person, and the tasks, which are commands and
+			 * repeating schedules. Absent where its screen does not tell that.
+			 */
+			atWork: z
+				.strictObject({ subagents: interfaceAbove, tasks: interfaceAbove })
+				.readonly()
+				.optional(),
 		})
 		.readonly(),
 	z

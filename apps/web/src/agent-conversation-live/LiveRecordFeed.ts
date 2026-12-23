@@ -185,19 +185,20 @@ function withLeftLines(turn: ConversationTurn, lines: readonly LeftLine[]): Conv
 }
 
 /**
- * The turn with the states that the subagents' own records tell of those left open, and those the
- * record leaves at work stopped where they worked for an earlier run of the Agent.
+ * The turn with the states that the subagents' own records tell of those left open, and those of the
+ * steps `ended` stopped, which the records still leave at work.
  */
 function withSubagentStates(
 	turn: ConversationTurn,
 	states: SubagentStatesByStep,
-	earlier: ReadonlySet<string>,
+	ended: ReadonlySet<string>,
 ): ConversationTurn {
 	let known = false;
 	const items = turn.items.map((item) => {
 		if (item.kind !== 'tool' || item.subagent === null) return item;
-		const open = item.subagent.state === 'unknown';
-		const state = !open && earlier.has(item.id) ? 'stopped' : states.get(item.id);
+		const own = states.get(item.id);
+		const works = own === undefined ? item.subagent.state !== 'unknown' : own === 'running';
+		const state = works && ended.has(item.id) ? 'stopped' : own;
 		if (state === undefined) return item;
 		known = true;
 		return { ...item, subagent: { ...item.subagent, state } };
@@ -272,8 +273,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#conversation: AgentConversation;
 	#disposed = false;
 	readonly #driver: LiveDriver | null;
-	/** The steps of the subagents the record leaves at work for an earlier run of the Agent. */
-	#earlier: ReadonlySet<string> = new Set();
+	/** The steps of the subagents that are over though the record leaves them at work. */
+	#endedSubagents: ReadonlySet<string> = new Set();
 	readonly #endings: LiveEndings;
 	/** The way back to a message; null where the Session runs no commands. */
 	readonly #goingBack: LiveGoingBack | null;
@@ -447,7 +448,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					if (step.kind === 'go-back') return { kind: 'refused', reason: 'state-changed' };
 					const outcome = await driver.act(pageIntent(step));
 					if (outcome.kind === 'confirmed') {
-						background.stepped(step, page, this.#commandsRunning());
+						background.stepped(step, page, this.#tasks());
 						if (point !== null) {
 							this.#wentBackTo(point);
 							await goingBack?.words(point);
@@ -477,8 +478,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
 				stop: () => terminal.stop(),
-				showBackground: (taskId) => background.show(taskId, this.#commandsRunning()),
-				stopBackground: (taskId) => background.stop(taskId, this.#commandsRunning()),
+				showBackground: (taskId) => background.show(taskId, this.#tasks()),
+				stopBackground: (taskId) => background.stop(taskId, this.#tasks()),
 				takeHandedBack: (id) => driver.take(id),
 			};
 		}
@@ -537,8 +538,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#terminal?.recorded(this.#conversation);
 		this.#requests?.recorded(this.#conversation);
 		this.#plans?.recorded(this.#conversation);
+		this.#background?.recorded(this.now());
 		this.#placeEnding();
-		this.#readEarlier();
 		this.#settleActivity();
 		this.#changed();
 	}
@@ -547,7 +548,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	setAgentStart(at: number | null): void {
 		if (at === this.#agentStartedAt) return;
 		this.#agentStartedAt = at;
-		this.#readEarlier();
 		this.#changed();
 	}
 
@@ -579,7 +579,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		}
 		this.#settleActivity();
 		this.#pages?.read(reading);
-		this.#background?.look();
+		this.#background?.read(reading, this.now());
 		this.#goingBack?.read(reading);
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
@@ -600,7 +600,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#observed = activity;
 		// Seen after the screen was last read, it is newer than what that said.
 		if (!this.#screenSays) this.#screenActivity = null;
-		this.#readEarlier();
 		this.#settleActivity();
 	}
 
@@ -708,11 +707,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		return this.#terminal?.startedTurn(this.#conversation) === true;
 	}
 
-	/** The commands the Agent runs in the background now. */
-	#commandsRunning(): readonly BackgroundTask[] {
-		return this.#tasks().filter(({ kind, state }) => kind === 'command' && state === 'running');
-	}
-
 	/**
 	 * Whether what stands in the place of the Agent's input box says nothing of a turn: a page of its
 	 * own, or a screen that stays one nothing here can read.
@@ -786,22 +780,24 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#changed();
 	}
 
-	#endedEarlier(task: BackgroundTask): boolean {
+	/** Whether a task is over though the record leaves it going on: with its Agent, or by its screen. */
+	#ended(task: BackgroundTask, now: number): boolean {
 		return (
 			agentAway(this.#observed) ||
-			endedWithEarlierRun(task, this.#conversation.source, this.#agentStartedAt)
+			endedWithEarlierRun(task, this.#conversation.source, this.#agentStartedAt) ||
+			this.#background?.over(task, now) === true
 		);
 	}
 
-	#readEarlier(): void {
-		const earlier = new Set<string>();
+	#readSubagents(now: number): void {
+		const ended = new Set<string>();
 		for (const task of this.#conversation.background) {
-			if (task.kind === 'subagent' && task.stepId !== null && this.#endedEarlier(task)) {
-				earlier.add(task.stepId);
+			if (task.kind === 'subagent' && task.stepId !== null && this.#ended(task, now)) {
+				ended.add(task.stepId);
 			}
 		}
-		if (sameSteps(this.#earlier, earlier)) return;
-		this.#earlier = earlier;
+		if (sameSteps(this.#endedSubagents, ended)) return;
+		this.#endedSubagents = ended;
 		this.#statedTurns = new WeakMap();
 	}
 
@@ -810,7 +806,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const ended = turn === underWay ? turn : this.#turnEnds.shown(this.#endings.shown(turn));
 		let stated = this.#statedTurns.get(ended);
 		if (stated === undefined) {
-			stated = withSubagentStates(ended, this.#subagentStates, this.#earlier);
+			stated = withSubagentStates(ended, this.#subagentStates, this.#endedSubagents);
 			this.#statedTurns.set(ended, stated);
 		}
 		const shown = this.#plans?.shown(stated) ?? stated;
@@ -818,15 +814,14 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	/**
-	 * What goes on in the background now: nothing that ended with an earlier run of the Agent, was
-	 * stopped or is over by its own time, and a subagent by its own record where that is read, else
-	 * where the conversation's says it works.
+	 * What goes on in the background now: nothing that ended with an earlier run of the Agent or by
+	 * what its screen tells, or is over by its own time, and a subagent by its own record where that is
+	 * read, else where the conversation's says it works.
 	 */
-	#tasks(): readonly BackgroundTask[] {
-		const now = this.now();
+	#tasks(now = this.now()): readonly BackgroundTask[] {
 		const tasks: BackgroundTask[] = [];
 		for (const task of this.#conversation.background) {
-			if (this.#endedEarlier(task) || this.#background?.stopped(task.id) === true) continue;
+			if (this.#ended(task, now)) continue;
 			if (task.endsAt !== null && task.endsAt <= now) continue;
 			if (task.kind === 'command' && task.state === 'running') {
 				tasks.push({ ...task, canStop: this.#terminal !== null });
@@ -874,8 +869,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const held = lastTurn?.kind === 'turn' ? this.#heldUntil(lastTurn) : null;
 		const goesOn =
 			lastTurn?.kind === 'turn' && (started || held !== null || this.#turnEnds.goesOn(lastTurn));
-		const background = this.#tasks();
-		this.#awaitEnd([held, ...background.map(({ endsAt }) => endsAt)]);
+		const now = this.now();
+		this.#readSubagents(now);
+		const background = this.#tasks(now);
+		const settles = background.length === 0 ? null : (this.#background?.settles(now) ?? null);
+		this.#awaitEnd([held, settles, ...background.map(({ endsAt }) => endsAt)]);
 		const recorded = shownConversation(
 			this.#conversation,
 			activity,

@@ -1,9 +1,9 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Draft, Editing, Efforts, Ended, Failure, Intent, Main,
-    Meaning, Mode, Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry, Side,
-    SubagentPage, SubagentRequest, Surface, ToldSettings, interface, past_colors, takes_mark,
+    Anchor, AtWork, Choice, Composer, DialogKind, Draft, Editing, Efforts, Ended, Failure, Intent,
+    Main, Meaning, Mode, Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry,
+    Side, SubagentPage, SubagentRequest, Surface, ToldSettings, interface, past_colors, takes_mark,
 };
 use super::{
     Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, screen, tall_message,
@@ -38,6 +38,7 @@ fn idle() -> Main {
         mode: None,
         model: None,
         background: false,
+        at_work: None,
         side: None,
         armed: false,
         editing: None,
@@ -225,6 +226,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             None => Composer::Empty,
         },
         editing: editing.map(|(_, editing)| editing),
+        // What the footer counts has a test of its own.
+        at_work: match &reading.surface {
+            Surface::Main(main) => main.at_work,
+            _ => None,
+        },
         mode: hinted.or(told.then_some(Mode::Default)),
         model: told.then(|| MODEL.to_owned()),
         ..idle()
@@ -1293,11 +1299,11 @@ fn every_recording_reads_as_the_surface_it_shows() {
     }
 }
 
-/// A status line of the person's own hides the mode and the model where it stands in the place of
-/// agy's footer, and whether the turn itself still runs beside a sub-agent's request, which counts as
-/// if it did. Under the footer it hides nothing.
+/// A status line of the person's own hides the mode, the model and what goes on in the background
+/// where it stands in the place of agy's footer, and whether the turn itself still runs beside a
+/// sub-agent's request, which counts as if it did. Under the footer it hides nothing.
 #[test]
-fn a_status_line_hides_no_more_than_the_mode_and_the_model() {
+fn a_status_line_hides_no_more_than_the_footer_tells() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
     let given = |capture: &Capture| interface(read(&recognizers, capture, None).as_ref());
     let hidden = |mut given: AgentInterface| {
@@ -1308,11 +1314,12 @@ fn a_status_line_hides_no_more_than_the_mode_and_the_model() {
                     subagent,
                     mode,
                     model,
+                    at_work,
                     ..
                 },
         } = &mut given
         {
-            (*mode, *model) = (None, None);
+            (*mode, *model, *at_work) = (None, None, None);
             *busy |= subagent.is_some();
         }
         given
@@ -1336,6 +1343,38 @@ fn a_status_line_hides_no_more_than_the_mode_and_the_model() {
             assert_eq!(hidden(given(&instead)), hidden(given(&shown)), "{name}");
         }
     }
+}
+
+/// What goes on in the background is told as agy's footer counts it, but not where the row may have
+/// no room for the counts, or a status line of the person's has its place.
+#[test]
+fn the_footer_tells_what_goes_on_in_the_background_where_it_has_room() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let told = |columns: usize, footer: &str, setup: &str| {
+        let mut shown = recording("idle-200-full");
+        let foot = last_row(&shown);
+        let room = columns - footer.chars().count() - setup.chars().count();
+        shown.rows[foot] = format!("{footer}{}{setup}", " ".repeat(room));
+        match read(&recognizers, &shown, None).map(|reading| reading.surface) {
+            Some(Surface::Main(main)) => main.at_work,
+            other => panic!("{footer} {setup} reads {other:?}"),
+        }
+    };
+    let counted = |subagents, tasks| Some(AtWork { subagents, tasks });
+    for (after, expected) in [
+        ("", counted(0, 0)),
+        (" · 12 subagents · /agents", counted(12, 0)),
+        (
+            " · 1 subagent · /agents · 1 task(s) · /tasks · ⚑ 1 needs you · alt+[ agents",
+            counted(1, 1),
+        ),
+        (" · ⚑ 1 needs you · alt+[ agents", counted(1, 0)),
+    ] {
+        let setup = format!("{MODEL}{after}");
+        assert_eq!(told(200, "? for shortcuts", &setup), expected, "{after}");
+    }
+    assert_eq!(told(80, "? for shortcuts", MODEL), None);
+    assert_eq!(told(200, "main", ""), None);
 }
 
 /// Where a status line of the person's has the place of agy's footer, agy answers with the model

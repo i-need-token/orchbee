@@ -442,6 +442,12 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   spinner, gives the command a row under the prompt box, counts it in the footer as `1 task(s)`,
   and takes every key and command as on any idle prompt box, so the surface is not `busy` and no
   intent waits. A sub-agent at work has a row there too, which a mode switch heeds.
+- The surface carries what the footer counts as `atWork`, since the record tells of a task or a
+  sub-agent the person stopped only with the next message, or not at all. `1 task(s)` stands for a
+  command, a daemon included, or a repeating schedule, not for a timer; a sub-agent that waits for
+  the person may be counted as `⚑ 1 needs you` alone. agy leaves these counts out first where the
+  row has no room, so a footer with less than 48 free cells tells nothing, nor does a person's own
+  status line in its place.
 - agy draws every key hint from the person's keybindings.
 - With a `statusLine` command in agy's settings, measured on agy 1.6.2, what the command prints stands
   at the foot of every screen in the place of agy's footer, or under it with `stack_with_default`, in

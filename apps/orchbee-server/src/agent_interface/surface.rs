@@ -1,10 +1,10 @@
 //! A recognized screen as the Panel Agent contract carries it to a conversation view.
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceDialog, AgentInterfaceDraft, AgentInterfaceEnding,
-    AgentInterfaceMeaning, AgentInterfaceMode, AgentInterfaceModel, AgentInterfaceModels,
-    AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceRetry, AgentInterfaceSideQuestion,
-    AgentInterfaceSideState, AgentInterfaceSubagent, AgentInterfaceSurface,
-    MAXIMUM_AGENT_INTERFACE_QUEUED, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    AgentInterface, AgentInterfaceAtWork, AgentInterfaceDialog, AgentInterfaceDraft,
+    AgentInterfaceEnding, AgentInterfaceMeaning, AgentInterfaceMode, AgentInterfaceModel,
+    AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceRetry,
+    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSubagent,
+    AgentInterfaceSurface, MAXIMUM_AGENT_INTERFACE_QUEUED, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
 };
 
 use super::{
@@ -101,6 +101,10 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
             attempt: retry.attempt,
             attempts: retry.attempts,
             seconds: retry.seconds,
+        }),
+        at_work: main.at_work.map(|counted| AgentInterfaceAtWork {
+            subagents: counted.subagents,
+            tasks: counted.tasks,
         }),
     }
 }

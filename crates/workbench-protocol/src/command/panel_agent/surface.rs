@@ -421,6 +421,15 @@ pub struct AgentInterfaceRetry {
     pub seconds: Option<u32>,
 }
 
+/// What goes on beside the conversation: the sub-agents that work on their own or wait for the
+/// person, and the tasks in the background, which are commands and repeating schedules.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceAtWork {
+    pub subagents: u16,
+    pub tasks: u16,
+}
+
 /// What the screen shows, read whole.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -469,6 +478,10 @@ pub enum AgentInterfaceSurface {
         /// none.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         retry: Option<AgentInterfaceRetry>,
+        /// What the Agent counts beside its prompt box as going on in the background, absent where
+        /// its screen does not tell that.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at_work: Option<AgentInterfaceAtWork>,
     },
     /// A confirmation an intent may choose in, `title` as drawn, about `subject`, the rows the
     /// dialog shows it in, with `detail`, the rows it shows of it, such as the lines a file edit

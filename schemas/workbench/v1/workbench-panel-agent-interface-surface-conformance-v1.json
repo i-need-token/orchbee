@@ -220,7 +220,11 @@
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
-							"models": null
+							"models": null,
+							"atWork": {
+								"subagents": 0,
+								"tasks": 1
+							}
 						}
 					}
 				}

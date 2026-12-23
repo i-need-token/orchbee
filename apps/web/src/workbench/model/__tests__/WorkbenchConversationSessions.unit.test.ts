@@ -61,6 +61,7 @@ const EXITED: WorkbenchAgentConversationState = { kind: 'absent', reason: 'no-ag
 const INPUT_BOX: LiveInterfaceReading = {
 	kind: 'read',
 	surface: {
+		atWork: null,
 		busy: false,
 		draft: null,
 		ended: null,

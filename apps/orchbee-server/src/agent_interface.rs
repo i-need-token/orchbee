@@ -389,6 +389,8 @@ pub(crate) struct Main {
     pub(crate) model: Option<String>,
     /// A sub-agent works on its own, whether or not the agent itself runs a turn.
     pub(crate) background: bool,
+    /// What the footer counts of the work beside the conversation; none where it does not tell.
+    pub(crate) at_work: Option<AtWork>,
     /// The side question agy shows above the prompt box.
     pub(crate) side: Option<Side>,
     /// agy says that Esc, pressed once more, opens the person's messages to go back to.
@@ -399,6 +401,14 @@ pub(crate) struct Main {
     /// agy's own footer shows, which names the mode and Vim's: a person's own status line may have
     /// its place.
     pub(crate) footed: bool,
+}
+
+/// How many sub-agents work on their own, or wait for the person, and how many tasks go on in the
+/// background: commands and repeating schedules.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct AtWork {
+    pub(crate) subagents: u16,
+    pub(crate) tasks: u16,
 }
 
 /// A mode of agy's Vim editing in which some of its keys do nothing, or something else.

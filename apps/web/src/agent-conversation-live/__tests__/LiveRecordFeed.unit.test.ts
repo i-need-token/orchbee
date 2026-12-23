@@ -202,6 +202,31 @@ describe('what a live conversation shows in the background', () => {
 		await expect(stopping).resolves.toEqual({ kind: 'done' });
 		expect(feed.current().background.map(({ id }) => id)).toEqual(['later']);
 	});
+
+	it('drops what the record leaves going on once the Agent has counted none of it at rest for a while', async () => {
+		const server = task('server', 'command', 11);
+		const { feed } = opened(
+			conversationWith('antigravity', [server, task('reviewer', 'subagent', 12)]),
+		);
+		const after = async (counted: Parameters<typeof inputBox>[0]) => {
+			feed.setInterface(inputBox(counted));
+			await vi.advanceTimersByTimeAsync(10_000);
+			return feed.current().background.map(({ id }) => id);
+		};
+		// The record may tell of a start before the Agent counts it.
+		feed.setInterface(inputBox({ atWork: { subagents: 0, tasks: 0 } }));
+		await vi.advanceTimersByTimeAsync(1_000);
+		const both = ['server', 'reviewer'];
+		await expect(after({ atWork: { subagents: 1, tasks: 1 } })).resolves.toEqual(both);
+		await expect(after({ atWork: null })).resolves.toEqual(both);
+		const none = { subagents: 0, tasks: 0 };
+		await expect(after({ atWork: none, busy: true })).resolves.toEqual(both);
+		await expect(after({ atWork: { ...none, tasks: 1 } })).resolves.toEqual(['server']);
+		await expect(after({ atWork: none })).resolves.toEqual([]);
+		// The Agent sets the subagent to work again.
+		feed.show(conversationWith('antigravity', [server, task('reviewer', 'subagent', 30)]), 0);
+		await expect(after({ atWork: { ...none, subagents: 1 } })).resolves.toEqual(['reviewer']);
+	});
 });
 
 describe('what a live conversation says the Agent does', () => {

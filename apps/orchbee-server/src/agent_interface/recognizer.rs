@@ -7,6 +7,7 @@
 //! matches whole is matched without it.
 //! Recognizers are compiled in and never read from a file a person or a download can change: a
 //! rule a key may follow ships only inside a release.
+mod at_work;
 mod introduction;
 mod page;
 mod status_line;
@@ -666,11 +667,15 @@ impl Recognizers {
                     _ => self.composer(&lines("composer"), range("composer")?.start, screen)?,
                 };
                 // A status line of the person's may start with spaces too.
-                let (named, model) = text("setup")
-                    .or_else(|| text("setup_alone"))
-                    .filter(|_| footed)
-                    .and_then(|drawn| self.setup(drawn))
-                    .unzip();
+                let setup = (captures.name("setup"))
+                    .or_else(|| captures.name("setup_alone"))
+                    .filter(|_| footed);
+                let (named, model) = setup.and_then(|drawn| self.setup(drawn.as_str())).unzip();
+                let at_work = setup.and_then(|drawn| {
+                    let before = &block.from(start)[..drawn.start()];
+                    let free = before.len() - before.trim_end_matches(' ').len();
+                    at_work::counted(drawn.as_str(), free)
+                });
                 let works = text("activity").is_some()
                     || (text("subagent").is_some() && text("stopped").is_none());
                 // What stands above the box in the transcript mode is any part of the conversation.
@@ -733,7 +738,9 @@ impl Recognizers {
                         .or(drawn.mode)
                         .filter(|mode| drawn.mode.is_none_or(|hinted| hinted == *mode)),
                     model,
-                    background: lines("status").iter().any(|row| row.starts_with(SUBAGENT)),
+                    background: lines("status").iter().any(|row| row.starts_with(SUBAGENT))
+                        || at_work.is_some_and(|counted| counted.subagents > 0),
+                    at_work,
                     side,
                     armed: text("keys").is_some_and(|row| {
                         row.starts_with(ARMED) && row.trim_end().ends_with(REWINDS)

@@ -49,6 +49,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 	switch (surface.kind) {
 		case 'main':
 			return {
+				atWork: surface.atWork ?? null,
 				busy: surface.busy,
 				draft: surface.draft,
 				ended: surface.ended ?? null,

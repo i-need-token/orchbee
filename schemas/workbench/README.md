@@ -1647,7 +1647,9 @@ terminal room while no other Client controls it. A surface is one of:
   of an error and the `step` it ended the turn at, as the Agent's own record of the conversation
   counts steps, or null; and a `retry` while the Agent waits to ask its model again, whose service
   failed, with the `attempt` that failed last, the `attempts` after which it gives up, and the
-  `seconds` until the next, null where the screen has no room for them.
+  `seconds` until the next, null where the screen has no room for them; and `atWork`, where the
+  screen tells it, how many `subagents` work on their own or wait for the person and how many
+  `tasks`, which are commands and repeating schedules, go on in the background.
 - `dialog`, one of the kinds `choose` names, with its `title`, its `subject` and what it shows of it
   as `detail`, each 0 to 128 rows, the `question` it asks and its `options`.
 - `question`, `index` of `total`, both from 1 to 255 and `index` at most `total`, with its `question`

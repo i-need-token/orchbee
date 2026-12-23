@@ -247,6 +247,17 @@ export interface LiveInterfaceMain {
 	readonly ended: LiveInterfaceEnding | null;
 	/** The try the Agent waits to make again, as the model's service failed; null for none. */
 	readonly retry: LiveInterfaceRetry | null;
+	/** What the Agent counts as going on in the background; null where the screen does not tell. */
+	readonly atWork: LiveInterfaceAtWork | null;
+}
+
+/**
+ * How many subagents work on their own or wait for the person, and how many commands and repeating
+ * schedules go on.
+ */
+interface LiveInterfaceAtWork {
+	readonly subagents: number;
+	readonly tasks: number;
 }
 
 /** How the Agent says above its input box that its last turn ended without finishing. */

@@ -14,6 +14,7 @@ export function inputBox(about: Partial<LiveInterfaceMain> = {}): LiveInterfaceR
 	return {
 		kind: 'read',
 		surface: {
+			atWork: null,
 			busy: false,
 			draft: null,
 			ended: null,

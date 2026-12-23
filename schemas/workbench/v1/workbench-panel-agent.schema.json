@@ -3742,6 +3742,24 @@
 						},
 						"retry": {
 							"$ref": "#/$defs/interfaceRetry"
+						},
+						"atWork": {
+							"$comment": "What the Agent counts beside its prompt box as going on in the background: the sub-agents that work on their own or wait for the person, and the tasks, which are commands and repeating schedules. Absent where its screen does not tell that.",
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"subagents": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 65535
+								},
+								"tasks": {
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 65535
+								}
+							},
+							"required": ["subagents", "tasks"]
 						}
 					},
 					"required": [
