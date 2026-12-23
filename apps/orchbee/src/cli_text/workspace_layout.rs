@@ -404,7 +404,7 @@ impl<'a> Tree<'a> {
         parts.join(" · ")
     }
 
-    /// Where something is placed, by the label this computer saved for that machine.
+    /// Where something is placed, by the label the Session saved for that machine.
     fn machine(&self, machine: &str) -> String {
         if machine == "local" {
             return format!("{} {}", self.words.on, self.words.this_computer);

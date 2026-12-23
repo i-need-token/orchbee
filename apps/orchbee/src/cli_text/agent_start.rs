@@ -141,8 +141,12 @@ impl super::CliText {
         let place = self.local_place_phrase(at);
         match (self.locale, at.machine) {
             (_, PeerMachine::Same) => place,
+            (Locale::EnUs, PeerMachine::Local) => format!("{place} on the session's computer"),
             (Locale::EnUs, PeerMachine::Labelled(label)) => format!("{place} on {label}"),
             (Locale::EnUs, PeerMachine::Other) => format!("{place} on another computer"),
+            (Locale::ZhCn, PeerMachine::Local) => {
+                format!("会话所在电脑的{}", place.trim_start())
+            }
             (Locale::ZhCn, PeerMachine::Labelled(label)) => {
                 format!(" {label} 的{}", place.trim_start())
             }

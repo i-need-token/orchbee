@@ -174,7 +174,7 @@ pub(crate) fn status_read() -> Result<(Snapshot, StatusFacts), Failure> {
         .as_ref()
         .and_then(|runtime| runtime.machines.as_ref())
         .filter(|machines| !machines.is_empty())
-        .map(|_| saved_machine_labels())
+        .map(|_| super::session_machines::labels())
         .unwrap_or_default();
     if super::execution::admit(super::execution::Capability::RuntimeStatus).is_err() {
         return Ok((
@@ -233,21 +233,6 @@ pub(crate) fn running_session_until(deadline: Instant) -> Result<Option<LocalCli
         },
     )?;
     admit_snapshot(cohort, &session, deadline, || Ok(())).map(|(client, ..)| Some(client))
-}
-
-/// The label of each machine the targeted Session's catalog saves, by ID; none when it cannot be
-/// read, so `status` names those machines by ID.
-pub(super) fn saved_machine_labels() -> std::collections::BTreeMap<String, String> {
-    crate::machines::Store::configured()
-        .and_then(|store| store.read())
-        .map(|catalog| {
-            catalog
-                .profiles
-                .into_iter()
-                .map(|profile| (profile.id.as_str().to_owned(), profile.draft.label))
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 /// The snapshot's Session's terminal-runtime state, read once before `deadline`, with the machines

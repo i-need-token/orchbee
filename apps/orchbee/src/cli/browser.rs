@@ -218,12 +218,12 @@ fn profile_json(snapshot: &Snapshot, profile: &WebContentProfile) -> Value {
     }
 }
 
-/// The label this computer saved for `machine`, which the documents name beside its token; `null`
+/// The label the Session saved for `machine`, which the documents name beside its token; `null`
 /// for the Session's computer and for a machine it saved no label for.
 fn machine_label(machine: &WorkbenchPlacement) -> Value {
     machine
         .machine()
-        .and_then(|id| super::query::saved_machine_labels().remove(id.as_str()))
+        .and_then(|id| super::session_machines::labels().remove(id.as_str()))
         .map_or(Value::Null, Value::String)
 }
 

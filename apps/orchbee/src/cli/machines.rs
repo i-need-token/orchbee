@@ -67,6 +67,8 @@ enum Error {
     ReleaseFailed,
     /// A verb or option this release parses but does not perform yet.
     NotYetAvailable,
+    /// The command runs in a terminal on another machine, without the catalog and the hub.
+    NodeTerminal,
     Internal,
 }
 impl Error {
@@ -104,6 +106,7 @@ impl Error {
             Self::Timeout => "timeout",
             Self::ReleaseFailed => "release-failed",
             Self::NotYetAvailable => "not-yet-available",
+            Self::NodeTerminal => "node-terminal",
             Self::Internal => "internal",
         }
     }
@@ -124,7 +127,8 @@ impl Error {
             | Self::DisabledMachine
             | Self::AuthFailed
             | Self::HostUntrusted
-            | Self::HostKeyChanged => 3,
+            | Self::HostKeyChanged
+            | Self::NodeTerminal => 3,
             Self::Catalog(
                 CatalogError::Busy | CatalogError::Capacity | CatalogError::RevisionExhausted,
             )
@@ -196,7 +200,7 @@ struct Report {
     install_tried: Vec<(&'static str, &'static str)>,
     /// A removed Machine's remembered answers could not all be deleted.
     unforgotten: bool,
-    /// `machine list`: this computer, then each saved machine.
+    /// `machine list`: the Session's own computer, then each saved machine.
     machines: Option<Vec<list::Listed>>,
     /// What the Session said when it released the machine a `remove` removed.
     released: Option<release::Released>,
@@ -283,6 +287,12 @@ fn execute(
     context.check()?;
     if matches!(command, MachineCommand::NotYetAvailable(_)) {
         return Err(Error::NotYetAvailable);
+    }
+    if crate::local_activation::in_remote_node() {
+        return match command {
+            MachineCommand::List => list::elsewhere(context, report),
+            _ => Err(Error::NodeTerminal),
+        };
     }
     let store = Store::configured().map_err(Error::Catalog)?;
     match command {

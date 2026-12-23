@@ -28,7 +28,9 @@ pub(crate) struct MessagePeer<'a> {
 pub(crate) enum PeerMachine {
     /// The reader's own.
     Same,
-    /// Another one, by the label this computer saved for it.
+    /// The Session's own computer, which `local` names.
+    Local,
+    /// A saved machine, by its label.
     Labelled(String),
     Other,
 }
@@ -98,6 +100,9 @@ impl super::CliText {
         } = from;
         match (self.locale, machine) {
             (Locale::EnUs, PeerMachine::Same) => format!("{address} ({product})"),
+            (Locale::EnUs, PeerMachine::Local) => {
+                format!("{address} ({product} on the session's computer)")
+            }
             (Locale::EnUs, PeerMachine::Labelled(label)) => {
                 format!("{address} ({product} on {label})")
             }
@@ -105,6 +110,9 @@ impl super::CliText {
                 format!("{address} ({product} on another computer)")
             }
             (Locale::ZhCn, PeerMachine::Same) => format!("{address}（{product}）"),
+            (Locale::ZhCn, PeerMachine::Local) => {
+                format!("{address}（会话所在电脑上的 {product}）")
+            }
             (Locale::ZhCn, PeerMachine::Labelled(label)) => {
                 format!("{address}（{label} 上的 {product}）")
             }

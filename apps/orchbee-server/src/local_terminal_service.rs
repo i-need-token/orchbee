@@ -74,7 +74,7 @@ mod prompt_readiness;
 mod recorded_stops;
 mod remote_nodes;
 pub(crate) use remote_nodes::{
-    MachineReleased, MachineUpdateState, MachineUpdates, NodeUnreached, RemoteNodes,
+    MachineReleased, MachineUpdateState, MachineUpdates, NodeUnreached, RemoteNodes, SavedMachine,
     TerminalPathRules,
 };
 mod machine_stops;

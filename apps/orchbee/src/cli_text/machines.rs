@@ -96,8 +96,8 @@ impl super::CliText {
         let (usage, english, chinese) = match path {
             C::MachineList => (
                 "orchbee machine list [--format text|json]",
-                "List this computer first, as local, then each saved machine with its color, its state and its free processor share, memory and disk; disk is the volume of the home folder. States and other machines' capacity come from the background machine hub running now, which reads this computer once a second and asks a connected machine at most once every 3 seconds; the command starts no hub, connects no machine and creates no directories. Without a hub nothing carries a saved machine, which reads offline, disabled or unsupported as its record says, and only this computer's memory and disk are read. A value that cannot be read shows as — in text and \"unknown\" in JSON. A machine a later version saved with a connection kind this version does not know is listed as unsupported.",
-                "先列出这台电脑（local），再列出每台已保存的机器及其颜色、状态和空闲的处理器份额、内存和磁盘；磁盘指主目录所在的卷。状态和其他机器的空闲资源来自正在运行的后台连接进程：它每秒读取一次这台电脑，对已连接的机器最多每 3 秒询问一次。本命令不启动连接进程，不连接机器，也不创建目录。没有连接进程时，已保存的机器无人连接，按记录显示为离线、已停用或不支持，这台电脑只读取内存和磁盘。读取不到的值在文本中显示为 —，在 JSON 中为 \"unknown\"。更新版本保存的、使用此版本不认识的连接方式的机器显示为不支持。",
+                "List this computer first, as local, then each saved machine with its color, its state and its free processor share, memory and disk; disk is the volume of the home folder. States and other machines' capacity come from the background machine hub running now, which reads this computer once a second and asks a connected machine at most once every 3 seconds; the command starts no hub, connects no machine and creates no directories. Without a hub nothing carries a saved machine, which reads offline, disabled or unsupported as its record says, and only this computer's memory and disk are read. A value that cannot be read shows as — in text and \"unknown\" in JSON. A machine a later version saved with a connection kind this version does not know is listed as unsupported. In a terminal on another machine, local is the session's computer, the machine you are on is marked, and only its memory and disk are read.",
+                "先列出这台电脑（local），再列出每台已保存的机器及其颜色、状态和空闲的处理器份额、内存和磁盘；磁盘指主目录所在的卷。状态和其他机器的空闲资源来自正在运行的后台连接进程：它每秒读取一次这台电脑，对已连接的机器最多每 3 秒询问一次。本命令不启动连接进程，不连接机器，也不创建目录。没有连接进程时，已保存的机器无人连接，按记录显示为离线、已停用或不支持，这台电脑只读取内存和磁盘。读取不到的值在文本中显示为 —，在 JSON 中为 \"unknown\"。更新版本保存的、使用此版本不认识的连接方式的机器显示为不支持。在其他机器的终端里，local 是会话所在的电脑，当前所在的机器会标出，并且只读取它的内存和磁盘。",
             ),
             // A release names no checkout: both computers run the same version.
             C::MachineAdd if orchbee_local_runtime::is_release() => (
@@ -198,6 +198,22 @@ impl super::CliText {
         match self.locale {
             Locale::EnUs => "This computer",
             Locale::ZhCn => "这台电脑",
+        }
+    }
+
+    /// The name of the Session's own computer in `machine list` on another machine.
+    pub(crate) const fn cli_machine_session_computer(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => "The session's computer",
+            Locale::ZhCn => "会话所在的电脑",
+        }
+    }
+
+    /// The name `label` of the saved machine that `machine list` runs on.
+    pub(crate) fn cli_machine_here(self, label: &str) -> String {
+        match self.locale {
+            Locale::EnUs => format!("{label} (this computer)"),
+            Locale::ZhCn => format!("{label}（这台电脑）"),
         }
     }
 
@@ -349,6 +365,12 @@ impl super::CliText {
             }
             (Locale::ZhCn, "disabled-machine") => {
                 "这台机器已断开。要连接它，请在 设置 › 机器 中打开它并点“连接”，或运行 ‘orchbee machine connect’。"
+            }
+            (Locale::EnUs, "node-terminal") => {
+                "The saved machines are managed on the session's computer. Run this command there; 'orchbee machine list' shows them here too."
+            }
+            (Locale::ZhCn, "node-terminal") => {
+                "已保存的机器在会话所在的电脑上管理，请到那台电脑上运行这个命令。‘orchbee machine list’ 在这里也能列出它们。"
             }
             (Locale::EnUs, "hub-unavailable") => {
                 "The background machine hub could not be reached or started. Try again."
@@ -725,13 +747,13 @@ Catalog revision: {revision}
     /// A Machine's state as the hub reports it; `None` when none arrived.
     pub(crate) fn cli_machine_hub_machine_state(
         self,
-        state: Option<&orchbee_machine_protocol::hub::MachineState>,
+        state: Option<orchbee_machine_protocol::hub::MachineStateName>,
     ) -> &'static str {
-        use orchbee_machine_protocol::hub::{MachineState as S, MachineStateName as N};
+        use orchbee_machine_protocol::hub::MachineStateName as N;
         let name = match state {
-            Some(S::Disabled) => return self.cli_machine_message("disabled"),
-            Some(S::Unsupported { .. }) => return self.cli_machine_message("unsupported"),
-            Some(state) => state.name(),
+            Some(N::Disabled) => return self.cli_machine_message("disabled"),
+            Some(N::Unsupported) => return self.cli_machine_message("unsupported"),
+            Some(name) => name,
             None => N::Unknown,
         };
         match (self.locale, name) {

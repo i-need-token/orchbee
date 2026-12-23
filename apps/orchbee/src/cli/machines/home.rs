@@ -1,9 +1,13 @@
-//! The home folder of a saved machine, as that machine reports it: the folder whose volume its
-//! capacity reads. A creation that starts a terminal there asks for it, so `~` and `home` name
-//! that machine's home and not this computer's. It asks the hub that serves this data root now
-//! and starts no hub, connects nothing and writes nothing.
+//! The home folder of another machine of the Session than the command's, as that machine reports
+//! it: the folder whose volume its capacity reads. A creation that starts a terminal there asks for
+//! it, so `~` and `home` name that machine's home and not this computer's. On the Session's own
+//! computer it asks the hub that serves this data root now and starts no hub, connects nothing and
+//! writes nothing; elsewhere the Session's Server says what it knows.
 use crate::cli::{
-    Failure, FailureKind, console_interrupt::SignalWatch, stage_details, stage_reason_details,
+    Failure, FailureKind,
+    console_interrupt::SignalWatch,
+    session_machines::{self, Home},
+    stage_details, stage_reason_details,
 };
 use orchbee_local_runtime::UserPathGrammar;
 use orchbee_machine_hub_client::{AttachFailure, Attachment, HubClient, OpenCancel, Opening};
@@ -12,7 +16,7 @@ use orchbee_machine_protocol::{
     hub::{CapacityOutcome, Reply, Request},
 };
 use orchbee_workbench_client::application::machines::hub_target;
-use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchMachineId};
+use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement};
 use std::{
     sync::mpsc,
     thread,
@@ -32,17 +36,46 @@ enum Answer {
     Unanswered,
 }
 
-/// The home folder `machine` reports, absolute in its own system's form.
+/// The home folder on `machine`, absolute in its own system's form.
 ///
 /// # Errors
-/// `service-unavailable` that names the machine: the `command` stage's `machine-disconnected`, as
-/// a creation there would be refused, when it is not online; the `machine-home` stage when it did
-/// not say within its bound. An interrupt or the command's deadline ends the wait.
+/// `service-unavailable` that names a saved machine: the `command` stage's `machine-disconnected`,
+/// as a creation there would be refused, when it is not online; the `machine-home` stage when it
+/// did not say within its bound. An interrupt or the command's deadline ends the wait.
 pub(in crate::cli) fn home(
-    machine: &WorkbenchMachineId,
+    machine: &WorkbenchPlacement,
     deadline: Instant,
     signals: &mut impl SignalWatch,
 ) -> Result<WorkbenchDirectoryPath, Failure> {
+    let answer = if crate::local_activation::in_remote_node() {
+        match session_machines::elsewhere().map(|machines| machines.home(machine)) {
+            Ok(Home::Folder(home)) => Answer::Home(home),
+            Ok(Home::NotOnline) => Answer::NotOnline,
+            Ok(Home::Unknown) | Err(_) => Answer::Unanswered,
+        }
+    } else if let Some(machine) = machine.machine() {
+        reported(machine, deadline, signals)?
+    } else {
+        Answer::Unanswered
+    };
+    let details = match answer {
+        Answer::Home(home) => return Ok(home),
+        Answer::NotOnline => stage_reason_details("command", "machine-disconnected"),
+        Answer::Unanswered => stage_details("machine-home"),
+    };
+    let failure = Failure::new(FailureKind::ServiceUnavailable).details(details);
+    Err(match machine.machine() {
+        Some(machine) => failure.machine_named(&label(machine)),
+        None => failure,
+    })
+}
+
+/// What the hub that serves this data root says of `machine`'s home folder within [`ASK`].
+fn reported(
+    machine: &WorkbenchMachineId,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<Answer, Failure> {
     let internal = || Failure::new(FailureKind::InternalFailure);
     let id = MachineId::new(machine.as_str()).map_err(|_| internal())?;
     let until = deadline.min(Instant::now() + ASK);
@@ -51,21 +84,12 @@ pub(in crate::cli) fn home(
         .name("machine-home".to_owned())
         .spawn(move || ask(id, until, &sender))
         .map_err(|_| internal())?;
-    let answer = loop {
+    loop {
         match receiver.recv_timeout(POLL) {
-            Ok(answer) => break answer,
+            Ok(answer) => return Ok(answer),
             Err(mpsc::RecvTimeoutError::Timeout) => signals.check_before(deadline)?,
-            Err(mpsc::RecvTimeoutError::Disconnected) => break Answer::Unanswered,
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(Answer::Unanswered),
         }
-    };
-    match answer {
-        Answer::Home(home) => Ok(home),
-        Answer::NotOnline => Err(Failure::new(FailureKind::ServiceUnavailable)
-            .details(stage_reason_details("command", "machine-disconnected"))
-            .machine_named(&label(machine))),
-        Answer::Unanswered => Err(Failure::new(FailureKind::ServiceUnavailable)
-            .details(stage_details("machine-home"))
-            .machine_named(&label(machine))),
     }
 }
 
@@ -137,17 +161,10 @@ fn ask(machine: MachineId, deadline: Instant, answer: &mpsc::Sender<Answer>) {
     client.close();
 }
 
-/// The name `machine` is saved under, for a message; its ID when the catalog cannot say.
+/// The name `machine` is saved under, for a message; its ID when nothing can say.
 fn label(machine: &WorkbenchMachineId) -> String {
-    crate::machines::Store::configured()
-        .and_then(|store| store.read())
-        .ok()
-        .and_then(|catalog| {
-            catalog
-                .resolve(machine.as_str())
-                .ok()
-                .map(|profile| profile.draft.label.clone())
-        })
+    session_machines::labels()
+        .remove(machine.as_str())
         .unwrap_or_else(|| machine.as_str().to_owned())
 }
 

@@ -796,7 +796,7 @@
 					]
 				},
 				"machineLabel": {
-					"description": "The name this computer saved for the machine.",
+					"description": "The name the Session saved for the machine.",
 					"type": ["string", "null"]
 				},
 				"workspaceLabel": {

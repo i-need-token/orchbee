@@ -1,28 +1,33 @@
-//! `machine list`: this computer first, then each saved machine, with its state and what it has
-//! free. States and the other machines' capacity come from the machine hub serving the data root
-//! now, through one attachment that watches and holds nothing; the command starts, replaces and
-//! waits for no hub, and connects nothing. Without a hub nothing carries a saved machine, which
-//! reads as its record says, and this computer's memory and disk are read here: its processor share
-//! needs readings seconds apart, which only a running hub keeps. A hub that cannot be read leaves
-//! every state and other machine's capacity unknown. Each machine also shows how many of the
-//! selected Session's terminals run there, as that Session's Server counts
-//! them; a Session that does not answer, as one that is not running, leaves every count unknown.
+//! `machine list`: the Session's own computer first, then each saved machine, with its state and
+//! what it has free. States and the other machines' capacity come from the machine hub serving the
+//! data root now, through one attachment that watches and holds nothing; the command starts,
+//! replaces and waits for no hub, and connects nothing. Without a hub nothing carries a saved
+//! machine, which reads as its record says, and this computer's memory and disk are read here: its
+//! processor share needs readings seconds apart, which only a running hub keeps. A hub that cannot
+//! be read leaves every state and other machine's capacity unknown. Each machine also shows how
+//! many of the selected Session's terminals run there, as that Session's Server counts them; a
+//! Session that does not answer, as one that is not running, leaves every count unknown.
+//!
+//! In a terminal on another machine there is neither the catalog nor the hub: the Session's Server
+//! names the machines and their states, the machine the command runs on is marked, and only that
+//! one's memory and disk are read.
 
 use super::{Context, Error, Report, capacity, connect};
 use crate::{
+    cli::{caller_context, query, server_query, session_machines::SessionMachines},
     cli_text::{CliText, escape::escape},
     localization::Locale,
     machines::{Catalog, LOCAL, Profile},
 };
-use orchbee_connection_handshake::ProcessRole;
-use orchbee_local_runtime::{ModeCheckedLocalSessionRendezvous, SessionScope};
+use orchbee_connection_handshake::{ProcessRole, QueryResult};
 use orchbee_machine_hub_client::{HubClient, Notice};
 use orchbee_machine_protocol::{
     MachineId, Time,
     capacity::{Bytes, Capacity},
-    hub::{CapacityOutcome, Catalog as HubCatalog, Event, MachineState, Reply, Request},
+    hub::{CapacityOutcome, Catalog as HubCatalog, Event, MachineStateName, Reply, Request},
 };
 use orchbee_workbench_client::application::machine_capacity;
+use orchbee_workbench_protocol::WorkbenchPlacement;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -38,15 +43,29 @@ const CAPACITY: Duration = Duration::from_millis(2_500);
 /// How long the selected Session's Server may take to count its terminals.
 const TERMINALS: Duration = Duration::from_secs(2);
 
+/// How long the Session's Server may take to name the machines to a command on another of them,
+/// and its workbench to say which of them that is.
+const ELSEWHERE: Duration = Duration::from_secs(4);
+
 /// One listed machine.
 pub(super) struct Listed {
-    /// The saved machine; `None` for this computer.
-    profile: Option<Profile>,
-    /// The machine's state; `None` when it could not be read. This computer has none.
-    state: Option<MachineState>,
+    which: Which,
+    /// Whether the command runs on it.
+    here: bool,
+    /// The machine's state; `None` when it could not be read. The Session's own computer has none.
+    state: Option<MachineStateName>,
     /// What the machine has free and when that was read; `None` when it could not be read.
     capacity: Option<(Capacity, Time)>,
     terminals: Terminals,
+}
+
+enum Which {
+    /// The computer that runs the Session, which `local` names.
+    Own,
+    /// A saved machine, as the catalog on that computer says.
+    Saved(Box<Profile>),
+    /// A saved machine, as the Session's Server names it elsewhere.
+    Named { id: String, label: String },
 }
 
 /// How many of the selected Session's terminals run on a machine.
@@ -64,7 +83,7 @@ pub(super) enum Hub {
     /// A hub serves it and could not be read.
     Unreadable,
     Read {
-        states: BTreeMap<String, MachineState>,
+        states: BTreeMap<String, MachineStateName>,
         /// By Machine id; `None` is this computer.
         capacities: BTreeMap<Option<String>, (Capacity, Time)>,
     },
@@ -92,6 +111,41 @@ pub(super) fn read(context: &mut Context) -> Result<Hub, Error> {
     }
 }
 
+/// Lists the Session's machines into `report` for a command on another machine than the
+/// Session's own computer.
+pub(super) fn elsewhere(context: &mut Context, report: &mut Report) -> Result<(), Error> {
+    let deadline = context.deadline.min(Instant::now() + ELSEWHERE);
+    let answer = server_query::selected(deadline).ok_or(Error::Timeout)?;
+    let here = query::stream_snapshot(deadline, None)
+        .map(|(_, snapshot)| caller_context::machine(&snapshot))
+        .ok();
+    let counts = terminals(&answer);
+    let row = |which, placement: WorkbenchPlacement, state| {
+        let here = here.as_ref() == Some(&placement);
+        Listed {
+            which,
+            here,
+            state,
+            capacity: here
+                .then(capacity::once)
+                .flatten()
+                .map(|sample| (sample.capacity, sample.sampled_at)),
+            terminals: Terminals::on(placement.machine().map(|id| id.as_str()), counts.as_ref()),
+        }
+    };
+    let mut machines = vec![row(Which::Own, WorkbenchPlacement::Local, None)];
+    machines.extend(SessionMachines::of(&answer).all().iter().map(|saved| {
+        let which = Which::Named {
+            id: saved.machine.as_str().to_owned(),
+            label: saved.label.clone(),
+        };
+        let placement = WorkbenchPlacement::Machine(saved.machine.clone());
+        row(which, placement, saved.state())
+    }));
+    report.machines = Some(machines);
+    context.check()
+}
+
 /// Lists this computer and every machine of `store`'s catalog into `report`.
 pub(super) fn list(
     catalog: Catalog,
@@ -104,38 +158,33 @@ pub(super) fn list(
         Hub::Absent | Hub::Unreadable => None,
     }
     .or_else(|| capacity::once().map(|sample| (sample.capacity, sample.sampled_at)));
-    let counts = session_terminals();
-    let terminals = |machine: Option<&str>| match &counts {
-        None => Terminals::Unknown,
-        Some(counts) => Terminals::Counted(
-            counts
-                .get(&machine.map(str::to_owned))
-                .copied()
-                .unwrap_or(0),
-        ),
-    };
+    // The command starts no Session.
+    let counts =
+        server_query::selected(Instant::now() + TERMINALS).and_then(|answer| terminals(&answer));
     let mut machines = vec![Listed {
-        profile: None,
+        which: Which::Own,
+        here: true,
         state: None,
         capacity: here,
-        terminals: terminals(None),
+        terminals: Terminals::on(None, counts.as_ref()),
     }];
     for profile in &catalog.profiles {
         let (state, capacity) = match &hub {
             Hub::Absent => (Some(recorded(profile)), None),
             Hub::Unreadable => (None, None),
             Hub::Read { states, capacities } => (
-                states.get(profile.id.as_str()).cloned(),
+                states.get(profile.id.as_str()).copied(),
                 capacities
                     .get(&Some(profile.id.as_str().to_owned()))
                     .cloned(),
             ),
         };
         machines.push(Listed {
-            profile: Some(profile.clone()),
+            which: Which::Saved(Box::new(profile.clone())),
+            here: false,
             state,
             capacity,
-            terminals: terminals(Some(profile.id.as_str())),
+            terminals: Terminals::on(Some(profile.id.as_str()), counts.as_ref()),
         });
     }
     report.catalog = Some(catalog);
@@ -143,19 +192,21 @@ pub(super) fn list(
     context.check()
 }
 
-/// How many of the selected Session's terminals run on each machine, by Machine id and `None` for
-/// this computer, as its Server's `query` answer counts them within [`TERMINALS`]; `None` when the
-/// Session does not answer. The command starts no Session.
-fn session_terminals() -> Option<BTreeMap<Option<String>, u32>> {
-    let (base, scope) = crate::local_activation::runtime_location().ok()?;
-    let scope = SessionScope::parse(&scope).ok()?;
-    let session = ModeCheckedLocalSessionRendezvous::validate_mode_checked(&base, scope).ok()?;
-    let result = crate::cli::server_query::read(
-        session.client_socket_path(),
-        Instant::now() + TERMINALS,
-        None,
-    )
-    .ok()?;
+/// How many of the Session's terminals run on each machine, by Machine id and `None` for the
+/// Session's own computer.
+type Counts = BTreeMap<Option<String>, u32>;
+
+impl Terminals {
+    fn on(machine: Option<&str>, counts: Option<&Counts>) -> Self {
+        counts.map_or(Self::Unknown, |counts| {
+            let count = counts.get(&machine.map(str::to_owned));
+            Self::Counted(count.copied().unwrap_or(0))
+        })
+    }
+}
+
+/// How the Session's Server counts its terminals in `result`; `None` where it does not say.
+fn terminals(result: &QueryResult) -> Option<Counts> {
     let total = result
         .processes()
         .iter()
@@ -163,7 +214,7 @@ fn session_terminals() -> Option<BTreeMap<Option<String>, u32>> {
         .terminals;
     let mut counts = BTreeMap::new();
     let mut elsewhere = 0_u32;
-    for machine in crate::session_control::machines(&result)? {
+    for machine in crate::session_control::machines(result)? {
         elsewhere = elsewhere.saturating_add(machine.terminals);
         counts.insert(Some(machine.machine), machine.terminals);
     }
@@ -172,16 +223,13 @@ fn session_terminals() -> Option<BTreeMap<Option<String>, u32>> {
 }
 
 /// The state of a saved machine that nothing carries.
-fn recorded(profile: &Profile) -> MachineState {
+fn recorded(profile: &Profile) -> MachineStateName {
     if !profile.draft.connection.supported() {
-        MachineState::Unsupported { cause: None }
+        MachineStateName::Unsupported
     } else if !profile.enabled {
-        MachineState::Disabled
+        MachineStateName::Disabled
     } else {
-        MachineState::Offline {
-            cause: None,
-            next_attempt: None,
-        }
+        MachineStateName::Offline
     }
 }
 
@@ -193,7 +241,7 @@ fn observe(client: &Arc<HubClient>, deadline: Instant) -> Hub {
     asked.extend(
         states
             .iter()
-            .filter(|(_, state)| matches!(state, MachineState::Online))
+            .filter(|(_, state)| **state == MachineStateName::Online)
             .filter_map(|(id, _)| MachineId::new(id.as_str()).ok())
             .map(Some),
     );
@@ -225,7 +273,7 @@ fn observe(client: &Arc<HubClient>, deadline: Instant) -> Hub {
 
 /// Takes notices until the catalog and one state per Machine arrived, or `deadline`; a
 /// re-attachment starts over with the new hub.
-fn states(client: &HubClient, deadline: Instant) -> BTreeMap<String, MachineState> {
+fn states(client: &HubClient, deadline: Instant) -> BTreeMap<String, MachineStateName> {
     let mut catalog: Option<HubCatalog> = None;
     let mut states = BTreeMap::new();
     loop {
@@ -240,7 +288,7 @@ fn states(client: &HubClient, deadline: Instant) -> BTreeMap<String, MachineStat
         match client.next(deadline) {
             Some(Notice::Event(Event::Catalog(next))) => catalog = Some(next),
             Some(Notice::Event(Event::Machine(machine))) => {
-                states.insert(machine.machine.as_str().to_owned(), machine.state);
+                states.insert(machine.machine.as_str().to_owned(), machine.state.name());
             }
             Some(Notice::Event(_)) => {}
             Some(Notice::Reattached(_)) => {
@@ -256,16 +304,22 @@ impl Listed {
     /// The machine's entry in `machines`: `null` where the source has none, `"unknown"` where it
     /// cannot say.
     pub(super) fn json(&self) -> Value {
-        let state = match (&self.profile, &self.state) {
-            (None, _) => Value::Null,
-            (Some(_), Some(state)) => json!(state.name().as_str()),
-            (Some(_), None) => json!("unknown"),
+        let (id, label, color) = match &self.which {
+            Which::Own => (None, None, None),
+            Which::Saved(profile) => (
+                Some(profile.id.as_str()),
+                Some(profile.draft.label.as_str()),
+                Some(profile.color.to_string()),
+            ),
+            Which::Named { id, label } => (Some(id.as_str()), Some(label.as_str()), None),
         };
+        let state = id.map(|_| self.state.unwrap_or(MachineStateName::Unknown).as_str());
         let mut entry = json!({
-            "local": self.profile.is_none(),
-            "id": self.profile.as_ref().map(|profile| profile.id.as_str()),
-            "label": self.profile.as_ref().map(|profile| profile.draft.label.as_str()),
-            "color": self.profile.as_ref().map(|profile| profile.color.to_string()),
+            "local": id.is_none(),
+            "here": self.here,
+            "id": id,
+            "label": label,
+            "color": color,
             "state": state,
             "capacity": self.capacity.as_ref().map_or_else(|| json!("unknown"), capacity_json),
         });
@@ -294,16 +348,27 @@ fn capacity_json((capacity, sampled_at): &(Capacity, Time)) -> Value {
     })
 }
 
-/// The text table: this computer as `local`, then each saved machine.
+/// The text table: the Session's own computer as `local`, then each saved machine. A command on
+/// another machine is not told their colors and addresses, which its table leaves out.
 pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
     let words = CliText::new(locale);
+    let elsewhere = !machines
+        .iter()
+        .any(|listed| listed.here && matches!(listed.which, Which::Own));
     let rows: Vec<Vec<String>> = machines
         .iter()
         .map(|listed| {
             let free =
                 machine_capacity::summary(listed.capacity.as_ref().map(|(capacity, _)| capacity));
-            let mut row = match &listed.profile {
-                None => vec![
+            let state = || words.cli_machine_hub_machine_state(listed.state).to_owned();
+            let mut row = match &listed.which {
+                Which::Own if elsewhere => vec![
+                    LOCAL.to_owned(),
+                    words.cli_machine_session_computer().to_owned(),
+                    String::new(),
+                    free,
+                ],
+                Which::Own => vec![
                     LOCAL.to_owned(),
                     words.cli_machine_this_computer().to_owned(),
                     String::new(),
@@ -311,7 +376,17 @@ pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
                     String::new(),
                     free,
                 ],
-                Some(profile) => vec![
+                Which::Named { id, label } => vec![
+                    id.clone(),
+                    if listed.here {
+                        words.cli_machine_here(&escape(label))
+                    } else {
+                        escape(label)
+                    },
+                    state(),
+                    free,
+                ],
+                Which::Saved(profile) => vec![
                     profile.id.as_str().to_owned(),
                     escape(&profile.draft.label),
                     profile.color.to_string(),
@@ -321,9 +396,7 @@ pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
                             .ssh_target()
                             .unwrap_or_else(|| words.cli_machine_message("unsupported")),
                     ),
-                    words
-                        .cli_machine_hub_machine_state(listed.state.as_ref())
-                        .to_owned(),
+                    state(),
                     free,
                 ],
             };
@@ -334,5 +407,9 @@ pub(super) fn text(machines: &[Listed], locale: Locale) -> String {
             row
         })
         .collect();
-    super::super::present::columns(&words.cli_machine_list_headers(), &rows)
+    let mut headers = words.cli_machine_list_headers().to_vec();
+    if elsewhere {
+        headers.drain(2..4);
+    }
+    super::super::present::columns(&headers, &rows)
 }

@@ -767,7 +767,9 @@ fn project(
             document["result"]["machine"] = json!(machine.as_str());
             document["result"]["machineLabel"] = match seen {
                 PeerMachine::Labelled(label) => json!(label),
-                PeerMachine::Same | PeerMachine::Other => serde_json::Value::Null,
+                PeerMachine::Same | PeerMachine::Local | PeerMachine::Other => {
+                    serde_json::Value::Null
+                }
             };
         }
         if let Some(task) = placed.task.as_str() {

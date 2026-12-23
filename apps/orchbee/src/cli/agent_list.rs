@@ -9,6 +9,7 @@ use super::{
     console_interrupt::SignalWatch,
     failure_output, query,
     results::Projection,
+    session_machines,
     stale_retry::{Ended, StaleRetry},
     success_output,
 };
@@ -211,7 +212,7 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
     output
 }
 
-/// The machine a listed Agent's terminal runs on, with the label this computer saved for it;
+/// The machine a listed Agent's terminal runs on, with the label the Session saved for it;
 /// `labels` is read once, and only for an Agent on another machine.
 fn machine(
     snapshot: &Snapshot,
@@ -221,7 +222,7 @@ fn machine(
     let placement = agent_name::machine(snapshot, &row.placement.as_ref()?.presentation)?;
     let label = placement.machine().and_then(|id| {
         labels
-            .get_or_insert_with(query::saved_machine_labels)
+            .get_or_insert_with(session_machines::labels)
             .get(id.as_str())
             .cloned()
     });

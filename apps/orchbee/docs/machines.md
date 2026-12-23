@@ -561,8 +561,13 @@ computer's Session, so `--session` still names this computer's Session beside it
 Session's catalog resolves the selector.
 
 A command runs on the machine of the terminal it is typed in, though it works in this computer's
-Session, whose catalog only this computer has: on another machine `--machine` knows `local` alone.
-Without the prefix `workspace create` makes a Workspace on the machine the command runs on, and
+Session, whose catalog only this computer has. On another machine the Session's Server
+[names the saved machines](../../orchbee-server/README.md#client-handshake-and-process-query) to
+it, and `--machine` finds one by the same rule; a Server of an earlier release names none, which
+leaves `local` alone there. `machine list` shows them there too, with the state each has at this
+computer's hub: it marks the machine the command runs on, reads what is free on that one alone, and
+gives no color, `profiles` or `revision`. Every other `machine` command would change or connect
+what only this computer keeps, and is refused there as `node-terminal` (exit 3). Without the prefix `workspace create` makes a Workspace on the machine the command runs on, and
 `agent start` places its Agent as [Agent startup](windows-agent-start.md#invocation-and-prerequisites)
 describes.
 
@@ -590,8 +595,9 @@ command's, `home`, `~` and a `~/` path start from the home folder that machine r
 hub that serves the data root, which the command asks without starting a hub or connecting the
 machine: a machine that is not online fails as `service-unavailable` with reason
 `machine-disconnected`, and one that does not say within three seconds with stage `machine-home`,
-before anything is submitted. This computer reports no home to a command on another
-machine, which fails with the same stage. `follow` and an omitted `--cwd` follow a folder only
+before anything is submitted. A command on another machine has no hub to ask and takes every such
+home, this computer's included, from the Session's Server, which learns a machine's once it is
+online. `follow` and an omitted `--cwd` follow a folder only
 on that machine; otherwise a terminal starts where the Server places it there, and a Workspace in a
 source Workspace's folder on that machine, else in that machine's home. `current` and a relative
 path name folders of the machine the command runs on, and `workspace create --cwd workspace` with a

@@ -342,7 +342,7 @@ pub mod application {
         pub use crate::machine_updates::RemoteInstall;
         pub use crate::machines::{
             Catalog, Connection, Draft, Edit, Error, LOCAL, Profile, ProfileId, default_label,
-            names_this_computer, valid_label, valid_target,
+            named, names_this_computer, valid_label, valid_target,
         };
     }
 

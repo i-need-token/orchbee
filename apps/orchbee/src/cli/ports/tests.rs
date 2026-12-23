@@ -290,7 +290,7 @@ fn documents_match_their_schemas() {
         service.place.workspace = Some(workspace(3, "feat-b", &machine(None)));
     }
     let unclear = choose(unclear, &viewer(), true).err().unwrap();
-    let unclear = unclear.failure(port(3000), false, |machine| Some(machine.name().to_owned()));
+    let unclear = unclear.failure(port(3000), false, |machine| machine.name().to_owned());
     let failures = ports()
         .machines
         .iter()

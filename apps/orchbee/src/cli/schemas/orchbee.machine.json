@@ -285,6 +285,7 @@
 						"capacity",
 						"revision-exhausted",
 						"not-yet-available",
+						"node-terminal",
 						"release-failed",
 						"disabled-machine",
 						"unsupported-machine",
@@ -382,8 +383,14 @@
 					}
 				},
 				{
+					"$comment": "Only a list also runs in a terminal on another machine, where there is no catalog.",
 					"if": {
 						"properties": {
+							"operation": {
+								"not": {
+									"const": "list"
+								}
+							},
 							"error": {
 								"const": null
 							}
@@ -407,9 +414,14 @@
 		"machine": {
 			"type": "object",
 			"additionalProperties": false,
-			"required": ["local", "id", "label", "color", "state", "capacity", "terminals"],
+			"required": ["local", "here", "id", "label", "color", "state", "capacity", "terminals"],
 			"properties": {
 				"local": {
+					"$comment": "The Session's own computer, which --machine local names.",
+					"type": "boolean"
+				},
+				"here": {
+					"$comment": "The machine the command ran on. In a terminal on another machine than the Session's own computer that is a saved one, no color is given, and only its capacity is known.",
 					"type": "boolean"
 				},
 				"id": {
@@ -504,9 +516,6 @@
 						"type": "string"
 					},
 					"label": {
-						"type": "string"
-					},
-					"color": {
 						"type": "string"
 					},
 					"state": {

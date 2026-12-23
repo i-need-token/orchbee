@@ -5,14 +5,19 @@
 use super::Error;
 use crate::cli_text::CliText;
 use crate::{
-    cli::{self, Failure, FailureKind, Output},
+    cli::{
+        self, Failure, FailureKind, Output,
+        session_machines::{self, SessionMachines, Unread},
+    },
     invocation::{self, OutputFormat, TerminalSendInput},
     localization::Locale,
-    machines::{Catalog, Error as CatalogError, Profile, Store},
+    machines::Error as CatalogError,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use orchbee_connection_handshake::{Delivery, Extensions, Generation};
 use orchbee_local_runtime::{CommandFailure, SessionName};
+use orchbee_machine_protocol::hub::MachineStateName;
+use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchPlacement};
 use serde::{Deserialize, Serialize};
 use std::{io, process::Command};
 /// The far side's process exchange.
@@ -103,65 +108,58 @@ impl Reply {
         }
     }
 }
-/// The saved machine `selector` names, as the Workbench names it to place a Workspace on that
-/// machine's remote node, or why it names none this command may use.
-pub(crate) fn node_machine(
-    selector: &str,
-) -> Result<orchbee_workbench_protocol::WorkbenchMachineId, Refusal> {
-    let catalog = Store::configured()
-        .and_then(|store| store.read())
-        .map_err(|error| mapped(Error::Catalog(error)))?;
-    let profile = select(&catalog, selector).map_err(mapped)?;
-    orchbee_workbench_protocol::WorkbenchMachineId::parse(profile.id.as_str())
-        .map_err(|_| mapped(Error::Internal))
+/// Where `selector`, the value of `--machine`, places what a command creates: the Session's own
+/// computer for `local`, else on the remote node of the saved machine it names, which must be one
+/// that can be reached.
+pub(crate) fn placement(selector: &str) -> Result<WorkbenchPlacement, Refusal> {
+    machine(selector, true).map_err(mapped)
 }
 
-/// Where `selector`, the value of `--machine`, places what a command creates: this computer for
-/// `local`, else the saved machine it names, as [`node_machine`] finds it.
-pub(crate) fn placement(
-    selector: &str,
-) -> Result<orchbee_workbench_protocol::WorkbenchPlacement, Refusal> {
+/// The machine `selector`, the value of `--machine` on a list, narrows that list to: the Session's
+/// own computer for `local`, else the saved machine it names, connected or not, since a list only
+/// reads.
+pub(crate) fn listed(selector: &str) -> Result<WorkbenchPlacement, Refusal> {
+    machine(selector, false).map_err(mapped)
+}
+
+/// The saved machine `selector` names, which must be one that can be reached, for what the
+/// Session's own computer cannot be asked for, such as a port to forward to it.
+pub(crate) fn node_machine(selector: &str) -> Result<WorkbenchMachineId, Refusal> {
+    saved(selector, true).map_err(mapped)
+}
+
+/// The machine `selector` names. One that is to be `reached` is refused while it is disabled or of
+/// a kind this build does not know.
+fn machine(selector: &str, reached: bool) -> Result<WorkbenchPlacement, Error> {
     if crate::machines::names_this_computer(selector) {
-        return Ok(orchbee_workbench_protocol::WorkbenchPlacement::Local);
+        return Ok(WorkbenchPlacement::Local);
     }
-    node_machine(selector).map(orchbee_workbench_protocol::WorkbenchPlacement::Machine)
+    saved(selector, reached).map(WorkbenchPlacement::Machine)
 }
 
-/// The machine `selector`, the value of `--machine` on a list, narrows that list to: this computer
-/// for `local`, else the saved machine it names, connected or not, since a list only reads.
-pub(crate) fn listed(
+fn saved(selector: &str, reached: bool) -> Result<WorkbenchMachineId, Error> {
+    let machines = session_machines::saved().map_err(|unread| match unread {
+        Unread::Catalog(error) => Error::Catalog(error),
+        Unread::Unanswered => Error::Timeout,
+    })?;
+    select(&machines, selector, reached)
+}
+
+/// The one of `machines` that `selector` names, by the catalog's one `<id|label>` rule.
+fn select(
+    machines: &SessionMachines,
     selector: &str,
-) -> Result<orchbee_workbench_protocol::WorkbenchPlacement, Refusal> {
-    if crate::machines::names_this_computer(selector) {
-        return Ok(orchbee_workbench_protocol::WorkbenchPlacement::Local);
-    }
-    let catalog = Store::configured()
-        .and_then(|store| store.read())
-        .map_err(|error| mapped(Error::Catalog(error)))?;
-    let profile = resolved(&catalog, selector).map_err(mapped)?;
-    orchbee_workbench_protocol::WorkbenchMachineId::parse(profile.id.as_str())
-        .map(orchbee_workbench_protocol::WorkbenchPlacement::Machine)
-        .map_err(|_| mapped(Error::Internal))
-}
-
-/// The saved machine `selector` names, by the catalog's one `<id|label>` rule.
-fn resolved<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error> {
-    catalog.resolve(selector).map_err(|error| match error {
+    reached: bool,
+) -> Result<WorkbenchMachineId, Error> {
+    let saved = machines.resolve(selector).map_err(|error| match error {
         CatalogError::Ambiguous => Error::Catalog(CatalogError::Ambiguous),
         _ => Error::Catalog(CatalogError::NotFound),
-    })
-}
-
-/// The machine `--machine` names, by the catalog's one `<id|label>` rule, when it may be routed to.
-fn select<'a>(catalog: &'a Catalog, selector: &str) -> Result<&'a Profile, Error> {
-    let profile = resolved(catalog, selector)?;
-    if !profile.enabled {
-        return Err(Error::DisabledMachine);
+    })?;
+    match saved.state() {
+        Some(MachineStateName::Disabled) if reached => Err(Error::DisabledMachine),
+        Some(MachineStateName::Unsupported) if reached => Err(Error::UnsupportedMachine),
+        _ => Ok(saved.machine.clone()),
     }
-    if !profile.draft.connection.supported() {
-        return Err(Error::UnsupportedMachine);
-    }
-    Ok(profile)
 }
 /// Why `--machine` names no machine this command may use: its closed reason, its failure kind, and
 /// the key of its standard-error message. The exit code follows from the kind alone.
@@ -180,7 +178,9 @@ fn kind(error: Error) -> FailureKind {
         Error::Catalog(CatalogError::NotFound) => FailureKind::NotFound,
         Error::Catalog(CatalogError::Ambiguous) => FailureKind::Ambiguous,
         Error::Catalog(CatalogError::Reserved) | Error::DisabledMachine => FailureKind::Rejected,
-        Error::AuthFailed | Error::HostUntrusted | Error::HostKeyChanged => FailureKind::Denied,
+        Error::AuthFailed | Error::HostUntrusted | Error::HostKeyChanged | Error::NodeTerminal => {
+            FailureKind::Denied
+        }
         Error::Catalog(
             CatalogError::Busy | CatalogError::Capacity | CatalogError::RevisionExhausted,
         )

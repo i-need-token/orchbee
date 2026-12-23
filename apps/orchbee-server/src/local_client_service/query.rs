@@ -6,6 +6,7 @@
 
 use std::{
     num::NonZeroU32,
+    path::Path,
     time::{Duration, Instant},
 };
 
@@ -16,13 +17,14 @@ use orchbee_connection_handshake::{
     ProcessEntry, ProcessRole, ProcessState, QueryResult,
 };
 use orchbee_local_ipc::LocalStream;
+use orchbee_machine_protocol::hub::MachineStateName;
 
 use orchbee_server::SessionAgent;
 
 use super::{ServerIdentity, diagnostic, send_handshake};
 use crate::{
     client_connection_registry::ClientOffer,
-    local_terminal_service::{LocalTerminalService, MachineUpdates, MovesEnd},
+    local_terminal_service::{LocalTerminalService, MachineUpdates, MovesEnd, SavedMachine},
 };
 
 /// How long after accepting the connection the Server waits for its Worker's Hosts, leaving the
@@ -46,6 +48,9 @@ const AGENT_ROWS: usize = 64;
 /// machines it lists at most.
 const MACHINES: &str = "machines";
 const MACHINE_ROWS: usize = 64;
+/// The extension that names the machines the Session saves and the home folder on each, and on this
+/// computer, for a command in a terminal on one of those machines.
+const SAVED_MACHINES: &str = "saved-machines";
 /// The extension that says how far the Session's managed machines are in installing the version
 /// its Server follows.
 const MACHINE_UPDATES: &str = "machine-updates";
@@ -90,6 +95,7 @@ pub(super) fn respond(
     let left = terminals.left_behind(&hosts, identity.profile.product_version.as_str());
     let agents = terminals.session_agents(AGENT_ROWS);
     let machines = terminals.machine_terminals();
+    let saved = terminals.saved_machines();
     let machine_updates = terminals.machine_updates();
     let facts = Facts {
         programs,
@@ -98,6 +104,7 @@ pub(super) fn respond(
         left: &left,
         agents: agents.as_deref(),
         machines: &machines,
+        saved: &saved,
         machine_updates: machine_updates.as_ref(),
     };
     let built = extensions(clients, &facts)
@@ -142,6 +149,8 @@ struct Facts<'facts> {
     agents: Option<&'facts [SessionAgent]>,
     /// The Session's terminals on each remote machine, and whether its node serves them.
     machines: &'facts [(orchbee_workbench_protocol::WorkbenchMachineId, u32, bool)],
+    /// The machines the Session saves.
+    saved: &'facts [SavedMachine],
     /// How far the Session's managed machines are in installing the version it follows, while any
     /// has not installed it yet.
     machine_updates: Option<&'facts MachineUpdates>,
@@ -152,9 +161,9 @@ struct Facts<'facts> {
 /// refusal that has held its moves up for long as `moves-stopped` when one has, the product
 /// terminals still running on Hosts older than the Worker as `moves-left` while any does, with what
 /// the last move turn waited for while the moves run, the Session's Agents as `agents` when the
-/// coordinator listed them, its terminals on each remote machine as `machines`, and how far its
-/// managed machines are in installing the version it follows as `machine-updates` while any has not
-/// installed it.
+/// coordinator listed them, its terminals on each remote machine as `machines`, the machines it
+/// saves as `saved-machines`, and how far its managed machines are in installing the version it
+/// follows as `machine-updates` while any has not installed it.
 fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, InvalidValue> {
     let Facts {
         programs,
@@ -163,6 +172,7 @@ fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, 
         left,
         agents,
         machines,
+        saved,
         machine_updates,
     } = *facts;
     let mut extensions = Extensions::new();
@@ -242,6 +252,23 @@ fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, 
         })
         .collect();
     extensions.insert(CapabilityName::new(MACHINES)?, machines.into())?;
+    let saved: Vec<_> = saved
+        .iter()
+        .take(MACHINE_ROWS)
+        .map(|saved| {
+            serde_json::json!({
+                "machine": saved.machine.as_str(),
+                "label": saved.label,
+                "state": saved.state.map(MachineStateName::as_str),
+                "home": saved.home,
+            })
+        })
+        .collect();
+    let home = std::env::home_dir();
+    extensions.insert(
+        CapabilityName::new(SAVED_MACHINES)?,
+        serde_json::json!({ "home": home.as_deref().and_then(Path::to_str), "machines": saved }),
+    )?;
     if let Some(updates) = machine_updates {
         let machines: Vec<_> = updates
             .machines

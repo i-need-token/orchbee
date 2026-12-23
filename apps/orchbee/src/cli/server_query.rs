@@ -3,7 +3,9 @@
 use orchbee_connection_handshake::{ProcessRole, QueryResult};
 use orchbee_local_client_protocol::ConnectClientError;
 use orchbee_local_ipc::LocalIo;
-use orchbee_local_runtime::compare_product_versions;
+use orchbee_local_runtime::{
+    ModeCheckedLocalSessionRendezvous, SessionScope, compare_product_versions,
+};
 use std::{cmp::Ordering, path::Path, time::Instant};
 
 /// The `query` member that lists the restart helper's runs, which only a Server that runs a
@@ -28,6 +30,15 @@ pub(super) fn read(
         deadline,
         wake,
     )
+}
+
+/// Asks the Server of the Session this command selects; none when it does not answer, as one that
+/// does not run, which nothing here starts.
+pub(super) fn selected(deadline: Instant) -> Option<QueryResult> {
+    let (base, scope) = crate::local_activation::runtime_location().ok()?;
+    let scope = SessionScope::parse(&scope).ok()?;
+    let session = ModeCheckedLocalSessionRendezvous::validate_mode_checked(&base, scope).ok()?;
+    read(session.client_socket_path(), deadline, None).ok()
 }
 
 /// The query extension naming the refusal that has held up the Session's Worker's moves for long.

@@ -173,7 +173,7 @@ impl Unclear {
         &self,
         port: NonZeroU16,
         machine_named: bool,
-        selector: impl Fn(&Machine) -> Option<String>,
+        selector: impl Fn(&Machine) -> String,
     ) -> Failure {
         let mut failure = refusal(self.kind, self.reason);
         detail(&mut failure, "port", json!(port));
@@ -191,12 +191,12 @@ impl Unclear {
     }
 
     /// The options that make `port stop` mean `service` alone, or none where another candidate
-    /// shares its Workspace and its machine, or `--machine` cannot name that machine from here.
+    /// shares its Workspace and its machine.
     fn options(
         &self,
         service: &Service,
         machine_named: bool,
-        selector: impl Fn(&Machine) -> Option<String>,
+        selector: impl Fn(&Machine) -> String,
     ) -> Option<Vec<String>> {
         let workspace = service.place.workspace.as_ref()?;
         let beside: Vec<_> = self
@@ -213,7 +213,7 @@ impl Unclear {
         }
         let mut options = vec!["--workspace".to_owned(), workspace.handle.clone()];
         if machine_named || beside.len() > 1 {
-            options.extend(["--machine".to_owned(), selector(&service.machine)?]);
+            options.extend(["--machine".to_owned(), selector(&service.machine)]);
         }
         Some(options)
     }

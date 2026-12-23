@@ -103,6 +103,7 @@ mod server_connect;
 mod server_query;
 mod server_restart;
 mod server_stop;
+mod session_machines;
 mod stale_retry;
 mod terminal_observation;
 pub(crate) mod update;

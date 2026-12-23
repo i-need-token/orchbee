@@ -245,7 +245,7 @@ orchbee panel resize --current --direction right --amount 0.05
 
 已保存机器上的终端和 Agent 都属于用户电脑上的会话。每个列表都会把它们和那里的一起列出，`agent send`、`agent wait`、`agent read` 和各 `terminal` 命令对它们同样适用。
 
-你自己在另一台机器上运行时，`orchbee` 操作的也是这个会话，名字都一样。你启动的 Agent 和创建的工作区也在你那台机器上，`--machine local` 则放到用户的电脑上。只有用户的电脑知道其他机器的名字：要在第三台机器上启动 Agent，请让用户电脑上的 Agent 来做。
+你自己在另一台机器上运行时，`orchbee` 操作的也是这个会话，名字都一样。你启动的 Agent 和创建的工作区也在你那台机器上；`--machine local` 则放到用户的电脑上，`--machine <机器>` 放到其他任意一台。`machine list` 列出全部机器，并标出你所在的那台。其余 `machine` 命令只能在用户的电脑上运行。
 
 ## 在机器上运行
 
@@ -255,7 +255,7 @@ orchbee panel resize --current --direction right --amount 0.05
 
 ## 查看和连接机器
 
-`machine list` 先以 `local` 列出这台电脑，再列出每台已保存机器的颜色、状态、这个会话在那里运行的终端数，以及空闲的 CPU、内存和磁盘。读不到的数据在 JSON 中为 `"unknown"`。
+`machine list` 先以 `local` 列出用户自己的电脑，再列出每台已保存机器的颜色、状态、这个会话在那里运行的终端数，以及空闲的 CPU、内存和磁盘。JSON 中的 `here` 标出你所在的那台，读不到的数据为 `"unknown"`；在用户电脑以外的机器上，其他机器的空闲资源都是如此。
 
 `machine connect <ID 或名称>` 在后台连接，机器上线后返回，或返回未能上线的原因；命令结束后连接仍保持。登录需要回答而有 Orchbee TUI 在运行时，命令会在标准错误写一行提示，并最多等待 120 秒，由人在 TUI 中登录；如果对方选择暂不登录，命令以 `auth-required` 结束，此后该机器的命令立即结束，直到有人登录这台机器。没有 TUI 在运行时，标准输入和标准错误都是控制台的命令会在控制台提出每个登录问题；其他命令（例如将标准输入重定向自空设备的 Agent）立即以 `auth-required` 结束（请先配置密钥登录）。`machine disconnect <ID 或名称>` 断开连接；那里的终端继续运行，并显示无法连接到这台机器，直到再次连接。
 
@@ -380,7 +380,7 @@ orchbee workspace list --format json | ConvertFrom-Json
 - 每条 `agent` 命令都接受 Agent 的名字，也就是它所在终端的标题。
 - 输出的句柄不再带 `@`，例如 `panel:0x1`，因为 PowerShell 会丢掉未加引号、以 `@` 开头的词。旧写法仍可使用。
 - `agent start`、`tab create`、`panel split` 和 `panel create-terminal` 的 `--cwd` 也接受相对路径和以 `~` 开头的路径。`~` 是新终端所在电脑上的主目录。
-- 在另一台电脑上的终端里，`agent start` 和 `workspace create` 新建的内容就在那台电脑上，不再开到用户的电脑上。`--machine local` 指用户的电脑。
+- 在另一台电脑上的终端里，`agent start` 和 `workspace create` 新建的内容就在那台电脑上，不再开到用户的电脑上。那里的 `--machine` 也接受每一台机器，`machine list` 会列出它们，`local` 指用户的电脑。
 - `terminal send --enter` 会把文字提交给 Agent，不再有时把它留在输入框里。
 - 新增：`port` 和 `process` 显示哪些服务在运行、端口被谁占用、每个终端运行着什么，并可停止或转发服务。启动服务前先用 `port list` 查看。
 - 新增：`workspace layout` 显示整个工作区，`content move`、`content focus` 和 `content close` 处理面板里的内容。`layout export` 和 `layout apply` 也支持整个工作区、文件和网页。

@@ -10,7 +10,7 @@ use super::{
     client_control::{exchange, workspace_view},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
-    execution, failure_output, output, query, results, workbench_agents,
+    execution, failure_output, output, query, results, session_machines, workbench_agents,
 };
 use crate::{
     cli_text::CliText,
@@ -150,7 +150,7 @@ fn collect(
         .collect();
     Ok(document(
         &snapshot,
-        shared.document(query::saved_machine_labels),
+        shared.document(session_machines::labels),
         ready,
         window,
     ))

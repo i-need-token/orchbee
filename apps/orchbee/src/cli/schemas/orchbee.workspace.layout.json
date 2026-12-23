@@ -915,7 +915,7 @@
 							"$ref": "#/$defs/machine"
 						},
 						"machines": {
-							"description": "Each other machine the Workspace places something on, with the label this computer saved for it; null where it saved none.",
+							"description": "Each other machine the Workspace places something on, with the label the Session saved for it; null where it saved none.",
 							"type": "array",
 							"items": {
 								"type": "object",

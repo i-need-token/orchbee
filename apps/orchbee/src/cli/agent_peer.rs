@@ -5,7 +5,7 @@ use super::{
     Failure, FailureKind, agent_name,
     agent_projection::{self, classify},
     caller_context::CallerTerminal,
-    query, results,
+    query, results, session_machines,
 };
 use crate::{
     agent_projection::{
@@ -218,14 +218,16 @@ pub(super) fn address(snapshot: &Snapshot, presentation: &str) -> Option<String>
         .or_else(|| results::presentation_handle(snapshot, presentation))
 }
 
-/// How text names `machine` to someone on the machine `from`: by the label this computer saved for
+/// How text names `machine` to someone on the machine `from`: by the label the Session saved for
 /// it, and not at all where it is the same one.
 pub(super) fn machine_seen(machine: &WorkbenchPlacement, from: &WorkbenchPlacement) -> PeerMachine {
     if machine == from {
         return PeerMachine::Same;
     }
-    machine
-        .machine()
-        .and_then(|id| query::saved_machine_labels().remove(id.as_str()))
+    let Some(id) = machine.machine() else {
+        return PeerMachine::Local;
+    };
+    session_machines::labels()
+        .remove(id.as_str())
         .map_or(PeerMachine::Other, PeerMachine::Labelled)
 }

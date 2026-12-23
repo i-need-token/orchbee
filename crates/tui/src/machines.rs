@@ -139,6 +139,27 @@ pub const LOCAL: &str = "local";
 pub fn names_this_computer(value: &str) -> bool {
     value.eq_ignore_ascii_case(LOCAL)
 }
+/// The one of `machines`, each with the ID and label `of` gives, that an `<id|label>` operand
+/// names: the exact ID first, otherwise the one machine with that exact label. Several machines
+/// with that label are ambiguous; nothing falls back.
+pub fn named<'a, T>(
+    machines: &'a [T],
+    selector: &str,
+    of: impl Fn(&T) -> (&str, &str),
+) -> Result<&'a T, Error> {
+    if names_this_computer(selector) {
+        return Err(Error::Reserved);
+    }
+    if let Some(machine) = machines.iter().find(|machine| of(machine).0 == selector) {
+        return Ok(machine);
+    }
+    let mut matches = machines.iter().filter(|machine| of(machine).1 == selector);
+    let first = matches.next().ok_or(Error::NotFound)?;
+    if matches.next().is_some() {
+        return Err(Error::Ambiguous);
+    }
+    Ok(first)
+}
 /// The label `machine add` saves when none is given: the host part of an admitted target, so
 /// `user@10.0.0.8` becomes `10.0.0.8` and `ssh://u@[2001:db8::1]:22` becomes `2001:db8::1`.
 pub fn default_label(target: &str) -> String {
@@ -434,21 +455,11 @@ impl Catalog {
             "profiles":self.profiles.iter().map(Profile::record).collect::<Vec<_>>(),
             "extensions":self.extensions})
     }
-    /// The machine an `<id|label>` operand names: the exact ID first, otherwise the one machine
-    /// with that exact label. Several machines with that label are ambiguous; nothing falls back.
+    /// The machine an `<id|label>` operand names, as [`named`] finds it.
     pub fn resolve(&self, selector: &str) -> Result<&Profile, Error> {
-        if names_this_computer(selector) {
-            return Err(Error::Reserved);
-        }
-        if let Some(profile) = self.profiles.iter().find(|p| p.id.as_str() == selector) {
-            return Ok(profile);
-        }
-        let mut matches = self.profiles.iter().filter(|p| p.draft.label == selector);
-        let first = matches.next().ok_or(Error::NotFound)?;
-        if matches.next().is_some() {
-            return Err(Error::Ambiguous);
-        }
-        Ok(first)
+        named(&self.profiles, selector, |profile| {
+            (profile.id.as_str(), &profile.draft.label)
+        })
     }
     /// Pure candidate construction: any refusal leaves the original untouched.
     pub fn edit(&self, edit: &Edit) -> Result<(Self, bool), Error> {

@@ -55,7 +55,7 @@
 			]
 		},
 		"machineLabel": {
-			"description": "The name this computer saved for that machine; null for the Session's computer or a machine it saved none for.",
+			"description": "The name the Session saved for that machine; null for the Session's computer or a machine it saved none for.",
 			"type": ["string", "null"]
 		},
 		"onThisComputer": {

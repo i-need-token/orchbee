@@ -10,11 +10,12 @@
 //! its directory as its own machine spells it, so the Server reads it by the rules of the platform
 //! that machine's link reported. The binding record names each node that owes a recorded stop by
 //! what the nodes know of its machine, and the nodes learn here when the last such stop ended.
+//! The nodes also name the machines the Session saves, for a command on another of them.
 
 use super::LocalTerminalService;
 use crate::{terminal_coordinator::WorkerPlacement, worker_obcn_carrier::WorkerRequestHandle};
 use orchbee_machine_hub_client::PortForward;
-use orchbee_machine_protocol::MachineId;
+use orchbee_machine_protocol::{MachineId, hub::MachineStateName};
 use orchbee_workbench_protocol::{
     MachineReleaseOutcome, ProtocolVersion, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
@@ -56,6 +57,18 @@ pub(crate) struct MachineReleased {
     pub(crate) terminals: u32,
     /// Whether none of the Session's terminals runs there any more.
     pub(crate) ended: bool,
+}
+
+/// A machine the Session saves, as a command on another machine names it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct SavedMachine {
+    pub(crate) machine: WorkbenchMachineId,
+    /// The name a person gave it.
+    pub(crate) label: String,
+    /// The state the machine hub last reported; none before it reported one.
+    pub(crate) state: Option<MachineStateName>,
+    /// The home folder it reported, as its own system spells it.
+    pub(crate) home: Option<String>,
 }
 
 /// How far one managed machine is in installing the version the Session follows.
@@ -173,6 +186,11 @@ pub(crate) trait RemoteNodes: Send + Sync {
         None
     }
 
+    /// The machines the Session saves, by the names a person gave them. It never blocks on one.
+    fn saved(&self) -> Vec<SavedMachine> {
+        Vec::new()
+    }
+
     /// The path rules of `machine`'s platform, as its link last reported it to the machine hub;
     /// none before it reported one.
     fn path_rules(&self, _machine: &WorkbenchMachineId) -> Option<TerminalPathRules> {
@@ -244,6 +262,13 @@ impl LocalTerminalService {
             self.port_forwards
                 .restore(nodes, move || processes.changed());
         }
+    }
+
+    /// The machines the Session saves; none where this Server runs no nodes.
+    pub(crate) fn saved_machines(&self) -> Vec<SavedMachine> {
+        self.remote_nodes
+            .get()
+            .map_or_else(Vec::new, |nodes| nodes.saved())
     }
 
     /// How far the Session's managed machines are in installing the version it follows; none

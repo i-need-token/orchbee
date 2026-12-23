@@ -245,7 +245,7 @@ A receipt's request ID names the operation. `operation status <request-id>` show
 
 The terminals and Agents on a saved machine belong to the Session on the user's computer. Every list shows them beside the ones there, and `agent send`, `agent wait`, `agent read` and the `terminal` commands reach them the same way.
 
-When you run on another machine yourself, `orchbee` works in that same Session, with the same names. An Agent you start and a Workspace you create are on your machine too, and `--machine local` puts them on the user's computer. Only that computer knows the names of the other machines: to start an Agent on a third one, ask an Agent there.
+When you run on another machine yourself, `orchbee` works in that same Session, with the same names. An Agent you start and a Workspace you create are on your machine too; `--machine local` puts them on the user's computer, and `--machine <machine>` on any other one. `machine list` shows them all and marks yours. The other `machine` commands run only on the user's computer.
 
 ## Put something on a machine
 
@@ -255,7 +255,7 @@ When you run on another machine yourself, `orchbee` works in that same Session, 
 
 ## See and connect machines
 
-`machine list` shows this computer first, as `local`, then each saved machine with its color, its state, how many of this Session's terminals run there and its free CPU, memory and disk. A fact that cannot be read is `"unknown"` in JSON.
+`machine list` shows the user's own computer first, as `local`, then each saved machine with its color, its state, how many of this Session's terminals run there and its free CPU, memory and disk. In JSON, `here` marks the one you run on, and a fact that cannot be read is `"unknown"`; on another machine than the user's own, that is what the others have free.
 
 `machine connect <id|label>` connects in the background and returns once the machine is online, or with the reason; the connection stays after the command. When sign-in needs an answer and an Orchbee TUI is running, the command writes one line to standard error and waits up to 120 seconds for a person to log in there; if they choose not to, it ends with `auth-required`, and later commands for that machine end at once until someone logs in to it. With no TUI running, a command whose standard input and standard error are both consoles asks each sign-in question there; any other, such as an Agent that redirects standard input from the null device, ends at once with `auth-required` (set up key sign-in first). `machine disconnect <id|label>` ends the connection; the terminals there keep running and show the machine unreachable until it connects again.
 
@@ -380,7 +380,7 @@ Each entry lists what came after the version it names. Read the entries that nam
 - Every `agent` command takes the Agent's name, the title of its terminal.
 - Handles are printed without `@`, as `panel:0x1`, because PowerShell drops an unquoted word that starts with `@`. The old form is still accepted.
 - `--cwd` also takes a relative path and one from `~` for `agent start`, `tab create`, `panel split` and `panel create-terminal`. `~` is the home folder on the computer the new terminal runs on.
-- In a terminal on another computer, `agent start` and `workspace create` open what they make there, no longer on the user's computer. `--machine local` names that one.
+- In a terminal on another computer, `agent start` and `workspace create` open what they make there, no longer on the user's computer. `--machine` takes every machine there too, `machine list` shows them, and `local` names the user's computer.
 - `terminal send --enter` submits its text to an Agent instead of sometimes leaving it in the input box.
 - New: `port` and `process` show which servers run, who holds a port and what every terminal runs, and stop or forward a server. Look with `port list` before you start one.
 - New: `workspace layout` shows a whole Workspace, and `content move`, `content focus` and `content close` handle what a Panel holds. `layout export` and `layout apply` also take a whole Workspace, files and pages.

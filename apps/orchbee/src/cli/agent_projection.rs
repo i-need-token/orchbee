@@ -29,7 +29,7 @@ pub(crate) struct Item {
     pub(super) name: Option<String>,
     /// The Agent runs in the terminal this command runs in.
     pub(super) caller: bool,
-    /// The machine its terminal runs on, by its token and the label this computer saved for it;
+    /// The machine its terminal runs on, by its token and the label the Session saved for it;
     /// none for an Agent that stands in no terminal.
     pub(super) machine: Option<(String, Option<String>)>,
     /// The name of the Workspace its terminal is in.

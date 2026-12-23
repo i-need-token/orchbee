@@ -149,7 +149,11 @@ place ([Workbench authority](docs/workbench-authority.md)). While managed machin
 installed the version the Session follows, the query carries `machine-updates`, which
 `status server` and `server restart` read. The query also carries the Session's Agents as
 `agents`, which the
-[Session switchers](../orchbee/docs/session-switcher.md#sessions-in-the-background) read. The query
+[Session switchers](../orchbee/docs/session-switcher.md#sessions-in-the-background) read, and the
+machines the Session saves as `saved-machines`, with the name, the hub's state and the home folder
+of each and this computer's own home folder: a command in a terminal on another machine, which has
+neither the catalog nor the hub, [finds machines by them](../orchbee/docs/machines.md#command-routing-contract).
+The Server asks a machine for its home folder once it is online. The query
 creates no Connection generation or Workbench/viewer state, acquires no shutdown record lease, and
 closes after one reply, including when Client capacity is full. These are diagnostic facts, never an operation grant or proof of
 future availability. The [runtime status contract](../orchbee/docs/native-runtime-status.md) owns

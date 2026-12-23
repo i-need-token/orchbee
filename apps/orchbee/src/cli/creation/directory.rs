@@ -6,7 +6,7 @@ use super::placement::{self, Parent};
 use crate::{
     cli::{
         Failure, FailureKind, caller_context, console_interrupt::SignalWatch, machines, query,
-        results, stage_details,
+        results,
     },
     invocation::{
         CreationCommand, CreationDirectory, ExpectedValue, MutationCommand, Target, UsageContext,
@@ -334,7 +334,7 @@ pub(in crate::cli) fn foreign(
 }
 
 /// The home folder on `machine` for a command that runs on `here`: its own there, and elsewhere
-/// the one that machine reports. The Session's computer reports none to a command on another.
+/// the one that machine reports.
 pub(in crate::cli) fn home(
     machine: &WorkbenchPlacement,
     here: &WorkbenchPlacement,
@@ -348,10 +348,7 @@ pub(in crate::cli) fn home(
                 .map(std::path::PathBuf::from),
         );
     }
-    match machine.machine() {
-        Some(machine) => machines::home::home(machine, deadline, signals),
-        None => Err(unavailable().details(stage_details("machine-home"))),
-    }
+    machines::home::home(machine, deadline, signals)
 }
 
 /// Whether a new terminal on `machine` may follow the folder of the main terminal of the Panel

@@ -1,5 +1,4 @@
 use super::*;
-use crate::machines::{Draft, ProfileId};
 /// The packet and input of an admission that runs the routed command.
 fn admitted(bytes: &[u8]) -> (Packet, Vec<u8>) {
     match admit_packet(bytes) {
@@ -27,26 +26,20 @@ fn routed_path_packets_retain_the_exact_unresolved_operand() {
 #[test]
 fn selection_uses_id_before_exact_label_and_rejects_ambiguity_and_disabled() {
     let id = "11111111111111111111111111111111";
-    let a = Profile::new(
-        ProfileId::parse(id).unwrap(),
-        Draft::parse("same", "host", "work").unwrap(),
-    );
-    let mut b = a.clone();
-    b.id = ProfileId::parse("22222222222222222222222222222222").unwrap();
-    let mut catalog = Catalog {
-        revision: 1,
-        profiles: vec![a, b],
-        ..Default::default()
+    let selected = |second: &str, state: &str, selector: &str| {
+        let machines = serde_json::from_value(serde_json::json!({"home":null,"machines":[
+            {"machine":id,"label":"same","state":state,"home":null},
+            {"machine":"22222222222222222222222222222222","label":second,"state":null,"home":null},
+        ]}))
+        .unwrap();
+        select(&machines, selector, true)
+            .map(|machine| machine.as_str().to_owned())
+            .map_err(Error::code)
     };
-    assert_eq!(
-        select(&catalog, "same").unwrap_err().code(),
-        "ambiguous-machine"
-    );
-    catalog.profiles[1].draft.label = id.into();
-    assert_eq!(select(&catalog, id).unwrap().id.as_str(), id);
-    assert_eq!(select(&catalog, "Same").unwrap_err().code(), "not-found");
-    catalog.profiles[0].enabled = false;
-    assert_eq!(select(&catalog, id).unwrap_err().code(), "disabled-machine");
+    assert_eq!(selected("same", "online", "same"), Err("ambiguous-machine"));
+    assert_eq!(selected(id, "online", id), Ok(id.to_owned()));
+    assert_eq!(selected(id, "online", "Same"), Err("not-found"));
+    assert_eq!(selected(id, "disabled", id), Err("disabled-machine"));
 }
 
 #[test]
@@ -66,7 +59,8 @@ fn every_machine_refusal_exits_by_its_kind_and_its_document_validates() {
         CatalogError::Capacity,
         CatalogError::RevisionExhausted,
     ];
-    // `not-yet-available` belongs to verbs a command that places or lists never runs.
+    // `not-yet-available` and `node-terminal` belong to verbs a command that places or lists never
+    // runs.
     let errors: Vec<Error> = catalog
         .map(Error::Catalog)
         .into_iter()

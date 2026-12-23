@@ -139,7 +139,7 @@ fn render(text: CliText, report: &Report, pid: u32) -> String {
         let reported = report.machines.get(id.as_str());
         let state = reported.map_or_else(
             || text.cli_machine_hub_machine_state(None),
-            |state| text.cli_machine_hub_machine_state(Some(state)),
+            |state| text.cli_machine_hub_machine_state(Some(state.name())),
         );
         out.push_str(&format!("{id}  {state}"));
         // The key a person compares before trusting a host, or before checking a changed one.

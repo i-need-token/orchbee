@@ -40,6 +40,7 @@ mod commands;
 mod files;
 mod follow;
 mod naming;
+mod saved;
 
 use naming::Reading;
 
@@ -48,7 +49,7 @@ use crate::{
     fault_records::io_token,
     local_terminal_service::{
         LocalTerminalService, MachineReleased, MachineUpdates, NodeUnreached, RemoteNodes,
-        TerminalPathRules,
+        SavedMachine, TerminalPathRules,
     },
     session_shutdown::SessionShutdown,
     terminal_coordinator::WorkerPlacement,
@@ -154,6 +155,8 @@ pub(super) struct Nodes {
     homes: Mutex<BTreeMap<MachineId, String>>,
     /// The path rules of each machine's platform, as its link last reported it to the hub.
     platforms: Mutex<BTreeMap<MachineId, TerminalPathRules>>,
+    /// The state of each machine, as the hub's notices last told it.
+    states: Mutex<BTreeMap<MachineId, MachineStateName>>,
     /// What the hub's notices and the starts it refused last said of each machine they named, and
     /// what the last attach found keeping the hub from this Server. Every change of what the
     /// terminal runtime says of a machine is made under this lock, so a late notice or loss never
@@ -413,6 +416,7 @@ impl Nodes {
             reopening: Mutex::default(),
             homes: Mutex::default(),
             platforms: Mutex::default(),
+            states: Mutex::default(),
             readings: Mutex::default(),
             returns: Mutex::default(),
             returned: Condvar::new(),
@@ -477,6 +481,28 @@ impl Nodes {
         if let (Some(rules), Ok(mut platforms)) = (rules, self.platforms.lock()) {
             platforms.insert(event.machine.clone(), rules);
         }
+    }
+
+    /// Keeps the state `event` reports for its machine, and asks one that is online now for its
+    /// home folder where none is known, so an answer that names the machine names both.
+    fn note_state(&self, event: &MachineEvent) {
+        let state = event.state.name();
+        if let Ok(mut states) = self.states.lock() {
+            states.insert(event.machine.clone(), state);
+        }
+        let known = |homes: &BTreeMap<_, _>| homes.contains_key(&event.machine);
+        if state != MachineStateName::Online || self.homes.lock().is_ok_and(|homes| known(&homes)) {
+            return;
+        }
+        let (own, machine) = (self.own.clone(), workbench_machine(&event.machine));
+        // Without the thread the home folder stays unknown until something needs it.
+        let _asked = thread::Builder::new()
+            .name("orchbee-machine-home".to_owned())
+            .spawn(move || {
+                if let (Some(nodes), Some(machine)) = (own.upgrade(), machine) {
+                    let _home = nodes.home(&machine);
+                }
+            });
     }
 
     /// The attached hub, attaching first when none is, which starts one from this Server's own
@@ -549,6 +575,7 @@ impl Nodes {
                         Some(Notice::Event(Event::Machine(event))) => {
                             if let Some(nodes) = own.upgrade() {
                                 nodes.note_platform(&event);
+                                nodes.note_state(&event);
                                 nodes
                                     .name(&event.machine, RuntimeNaming::Read(Reading::of(&event)));
                                 nodes.follow.machine(&event);
@@ -1512,6 +1539,23 @@ impl RemoteNodes for Nodes {
     fn known_home(&self, machine: &WorkbenchMachineId) -> Option<String> {
         let machine = MachineId::new(machine.as_str()).ok()?;
         self.homes.lock().ok()?.get(&machine).cloned()
+    }
+
+    fn saved(&self) -> Vec<SavedMachine> {
+        let states = self.states.lock().map(|states| states.clone());
+        let states = states.unwrap_or_default();
+        saved::named(&self.target.root, &self.target.session)
+            .into_iter()
+            .filter_map(|(id, label)| {
+                let machine = workbench_machine(&id)?;
+                Some(SavedMachine {
+                    label,
+                    state: states.get(&id).copied(),
+                    home: self.known_home(&machine),
+                    machine,
+                })
+            })
+            .collect()
     }
 
     fn path_rules(&self, machine: &WorkbenchMachineId) -> Option<TerminalPathRules> {
