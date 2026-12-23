@@ -619,12 +619,16 @@ impl LocalTerminalService {
         requested: &AgentInterfaceIntent,
         known_texts: &[String],
     ) -> Result<PanelAgentOutcome, Failure> {
-        if let AgentInterfaceIntent::Reopen { conversation_id } = requested {
+        if let AgentInterfaceIntent::Reopen {
+            provider,
+            conversation_id,
+        } = requested
+        {
             let result = self.reopen_agent(
                 session,
                 presentation_id,
                 expected,
-                conversation_id.as_deref(),
+                (*provider, conversation_id.as_deref()),
             )?;
             return Ok(PanelAgentOutcome::InterfaceActed {
                 presentation_id: presentation_id.clone(),

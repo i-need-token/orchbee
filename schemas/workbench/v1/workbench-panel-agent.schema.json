@@ -3062,12 +3062,15 @@
 					"required": ["kind"]
 				},
 				{
-					"$comment": "Opens the Agent again in the terminal it exited in, once the shell there waits for a line: in the conversation of this ID, or, where null, in a new one.",
+					"$comment": "Opens this Agent again in the terminal it exited in, once the shell there waits for a line: in its conversation of this ID, or, where null, in a new one.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
 						"kind": {
 							"const": "reopen"
+						},
+						"provider": {
+							"enum": ["claude-code", "codex", "antigravity"]
 						},
 						"conversationId": {
 							"anyOf": [
@@ -3081,7 +3084,7 @@
 							]
 						}
 					},
-					"required": ["kind", "conversationId"]
+					"required": ["kind", "provider", "conversationId"]
 				}
 			]
 		},

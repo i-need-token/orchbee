@@ -8,8 +8,9 @@ use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_client_server_protocol::SendPromptState;
 use orchbee_server::AgentResumeProvider;
 use orchbee_workbench_protocol::{
-    AgentInterfaceResult, AgentInterfaceStatus as Status, AgentInterfaceStop as Reason,
-    PanelAgentFailure as Failure, PresentationBinding, SessionId, TerminalPresentationId,
+    AgentConversationProvider, AgentInterfaceResult, AgentInterfaceStatus as Status,
+    AgentInterfaceStop as Reason, PanelAgentFailure as Failure, PresentationBinding, SessionId,
+    TerminalPresentationId,
 };
 
 use super::super::{
@@ -68,16 +69,19 @@ fn running(place: &Place) -> Option<AgentInterfaceResult> {
 }
 
 impl LocalTerminalService {
-    /// Opens Antigravity CLI again in the Presentation's terminal while it shows `expected`: in
-    /// `conversation`, or in a new one without it. Confirmed once it runs there.
+    /// Opens Antigravity CLI, the one Agent it opens, again in the Presentation's terminal while it
+    /// shows `expected`: in `conversation`, or in a new one without it. Confirmed once it runs there.
     pub(super) fn reopen_agent(
         &self,
         session: &SessionId,
         presentation_id: &TerminalPresentationId,
         expected: &PresentationBinding,
-        conversation: Option<&str>,
+        (provider, conversation): (AgentConversationProvider, Option<&str>),
     ) -> Result<AgentInterfaceResult, Failure> {
         self.require_session(session)?;
+        if provider != AgentConversationProvider::Antigravity {
+            return Ok(refused(Reason::Unsupported));
+        }
         let place = || self.interface_place(session, presentation_id, expected);
         let first = place()?;
         if !first.here {

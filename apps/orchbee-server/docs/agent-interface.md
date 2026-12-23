@@ -172,9 +172,10 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
 ## Opening an Agent again
 
 An Agent that exits, by a command, an error or on its own, leaves the shell it ran in. `reopen` types
-the line that runs it again there, for a person who goes on with its conversation, so the shell with
-what the person set up in it stays, and so does the terminal's place. It is the one intent that acts
-on no screen of the Agent's.
+the line that runs the Agent it names again there, for a person who goes on with its conversation, so
+the shell with what the person set up in it stays, and so does the terminal's place. It is the one
+intent that acts on no screen of the Agent's, and `unsupported` for an Agent the Server acts on
+nowhere.
 
 - **The line of a resume.** The provider's program with the option that opens the conversation, or
   without it in a new one, and the [carried options](agent-session-resume.md#carried-options) of the

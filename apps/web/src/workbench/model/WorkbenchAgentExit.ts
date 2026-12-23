@@ -4,7 +4,10 @@ import type {
 	LiveInterfaceAct,
 	LiveInterfaceReading,
 } from '../../agent-conversation-live';
-import type { WorkbenchAgentConversationState } from '../types/workbench-agent-conversations';
+import type {
+	WorkbenchAgentConversationState,
+	WorkbenchConversationProvider,
+} from '../types/workbench-agent-conversations';
 
 /** How long the window may take to see an Agent it was told runs again. */
 const BACK_MS = 15_000;
@@ -87,17 +90,20 @@ export class WorkbenchAgentExit {
 	}
 
 	/**
-	 * Opens the Agent again in the conversation with this ID, or in a new one for null, done once it
-	 * can be talked to there.
+	 * Opens the Agent, one of `provider`, again in the conversation with this ID, or in a new one for
+	 * null, done once it can be talked to there.
 	 */
-	async open(conversationId: string | null): Promise<LiveActResult> {
+	async open(
+		provider: WorkbenchConversationProvider,
+		conversationId: string | null,
+	): Promise<LiveActResult> {
 		if (!this.#away) return DONE;
 		if (this.#opening !== null) return BUSY;
 		const there = new Promise<boolean>((resolve) => {
 			this.#opening = { conversationId, ran: this.#runs, settle: resolve };
 		});
 		this.#changed();
-		const { outcome } = await this.#act({ conversationId, kind: 'reopen' }, []);
+		const { outcome } = await this.#act({ conversationId, kind: 'reopen', provider }, []);
 		let result: LiveActResult;
 		if (outcome.kind === 'refused') result = outcome;
 		else {

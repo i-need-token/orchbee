@@ -385,7 +385,7 @@ describe('the conversation of an Agent that exited', () => {
 
 		const opened = before.reopening?.here();
 		expect(act.mock.calls.map(([, given]) => given)).toEqual([
-			{ conversationId: 'first', kind: 'reopen' },
+			{ conversationId: 'first', kind: 'reopen', provider: 'antigravity' },
 		]);
 		// It is up before it is in the conversation, which is no other conversation to show meanwhile.
 		goTo(EMPTY, 'in the terminal');

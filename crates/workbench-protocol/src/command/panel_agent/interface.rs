@@ -3,7 +3,7 @@
 //! was decided on, and answers how it ended, with the person's own texts it took out of the
 //! Agent's prompt box and what the Agent printed for a command. A Client sends this action only to
 //! a Server whose handshake answer lists `agent-interface-actions`.
-use super::conversation::valid_id;
+use super::conversation::{AgentConversationProvider, valid_id};
 use super::nullable;
 use serde::{Deserialize, Serialize};
 
@@ -196,9 +196,10 @@ pub enum AgentInterfaceIntent {
     /// Closes the side question the Agent shows above its prompt box, with the key it names for
     /// that: one still answered is cancelled.
     CloseSideQuestion {},
-    /// Opens the Agent again in the terminal it exited in, once the shell there waits for a line:
-    /// in the conversation `conversation_id`, or, where null, in a new one.
+    /// Opens the Agent `provider` again in the terminal it exited in, once the shell there waits for
+    /// a line: in its conversation `conversation_id`, or, where null, in a new one.
     Reopen {
+        provider: AgentConversationProvider,
         #[serde(deserialize_with = "nullable")]
         conversation_id: Option<String>,
     },
@@ -307,7 +308,9 @@ impl AgentInterfaceIntent {
             | Self::ClosePage {}
             | Self::CloseSideQuestion {} => true,
             Self::Resume { conversation_id } => valid_id(conversation_id),
-            Self::Reopen { conversation_id } => conversation_id.as_deref().is_none_or(valid_id),
+            Self::Reopen {
+                conversation_id, ..
+            } => conversation_id.as_deref().is_none_or(valid_id),
             Self::Trust { subject, label } => !subject.is_empty() && rows(subject) && field(label),
             Self::PressKey { page, key, row } => {
                 words(page) && key_name(key) && row.as_ref().is_none_or(|row| field(&row.text))

@@ -519,7 +519,7 @@ class WorkbenchConversationSession {
 	}
 
 	#reopen(conversationId: string | null): Promise<LiveActResult> {
-		return this.#exit?.open(conversationId) ?? Promise.resolve(UNSUPPORTED);
+		return this.#exit?.open(this.#provider, conversationId) ?? Promise.resolve(UNSUPPORTED);
 	}
 
 	/** Reads the Agent's screen while Orchbee acts on it, and not otherwise. */

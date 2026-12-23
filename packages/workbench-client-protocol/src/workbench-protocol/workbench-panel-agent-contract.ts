@@ -139,11 +139,13 @@ const EarlierConversationSchema = z
 	.readonly();
 /** A command's name without its slash, as the Agent's `commands` lookup lists it. */
 export const AgentCommandNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/u);
+/** The Agent whose conversation it is. */
+const AgentConversationProviderSchema = z.enum(['claude-code', 'codex', 'antigravity']);
 const AgentConversationSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
 			kind: z.literal('located'),
-			provider: z.enum(['claude-code', 'codex', 'antigravity']),
+			provider: AgentConversationProviderSchema,
 			conversationId: AgentConversationIdSchema,
 			/** Null only while a forked conversation has none of its own. */
 			record: conversationPath.nullable(),
@@ -429,12 +431,13 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	 */
 	z.strictObject({ kind: z.literal('close-side-question') }).readonly(),
 	/**
-	 * Opens the Agent again in the terminal it exited in, once the shell there waits for a line: in
-	 * the conversation of this ID, or, where null, in a new one.
+	 * Opens this Agent again in the terminal it exited in, once the shell there waits for a line: in
+	 * its conversation of this ID, or, where null, in a new one.
 	 */
 	z
 		.strictObject({
 			kind: z.literal('reopen'),
+			provider: AgentConversationProviderSchema,
 			conversationId: AgentConversationIdSchema.nullable(),
 		})
 		.readonly(),

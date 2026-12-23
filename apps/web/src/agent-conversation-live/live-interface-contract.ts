@@ -1,4 +1,8 @@
-import type { AgentPage, AgentPageChoice } from '../agent-conversation-model';
+import type {
+	AgentConversationSource,
+	AgentPage,
+	AgentPageChoice,
+} from '../agent-conversation-model';
 
 /** One of Antigravity CLI's modes, which say how much it does without asking. */
 export type LiveInterfaceMode = 'accept-edits' | 'auto' | 'default' | 'plan';
@@ -168,10 +172,14 @@ export type LiveInterfaceIntent =
 	 */
 	| { readonly kind: 'close-side-question' }
 	/**
-	 * Opens the Agent that exited again in the shell it ran in, as its last run there was started: in
-	 * the conversation with this ID, or in a new one for null.
+	 * Opens this Agent, which exited, again in the shell it ran in, as its last run there was started:
+	 * in the conversation with this ID, or in a new one for null.
 	 */
-	| { readonly kind: 'reopen'; readonly conversationId: string | null };
+	| {
+			readonly kind: 'reopen';
+			readonly provider: AgentConversationSource;
+			readonly conversationId: string | null;
+	  };
 
 /** One model in the Agent's list of them. */
 interface LiveInterfaceModel {
