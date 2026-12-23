@@ -3,9 +3,9 @@
 //! append of a process on a new day removes the expired daily files. The platform adapters only
 //! open the files; they decide nothing here.
 use super::{
-    CAPPED_EVENT, DAILY_LOG_LIMIT_BYTES, FILE_SUFFIX, RETAINED_LOG_DAYS, Stamp, civil_from_days,
-    days_from_civil, file_name, platform,
+    CAPPED_EVENT, DAILY_LOG_LIMIT_BYTES, FILE_SUFFIX, RETAINED_LOG_DAYS, Stamp, file_name, platform,
 };
+use crate::civil_date::parse_date;
 use std::{
     fs,
     io::{self, Read, Seek, SeekFrom, Write},
@@ -139,21 +139,5 @@ fn expired(name: &str, today: i64) -> bool {
 }
 
 fn parse_file_name(name: &str) -> Option<i64> {
-    let date = name.strip_suffix(FILE_SUFFIX)?;
-    let bytes = date.as_bytes();
-    if bytes.len() != 10
-        || bytes[4] != b'-'
-        || bytes[7] != b'-'
-        || !bytes
-            .iter()
-            .enumerate()
-            .all(|(index, byte)| matches!(index, 4 | 7) || byte.is_ascii_digit())
-    {
-        return None;
-    }
-    let year = date[..4].parse().ok()?;
-    let month = date[5..7].parse().ok()?;
-    let day = date[8..].parse().ok()?;
-    let days = days_from_civil(year, month, day);
-    (civil_from_days(days) == (year, month, day)).then_some(days)
+    parse_date(name.strip_suffix(FILE_SUFFIX)?)
 }

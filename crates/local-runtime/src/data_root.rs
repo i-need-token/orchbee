@@ -57,6 +57,8 @@ pub struct DataRootError {
 pub enum StateRecord {
     /// The saved machine catalog.
     Machines,
+    /// The days of use and the one-time hints shown.
+    OneTimeHints,
 }
 
 impl StateRecord {
@@ -65,6 +67,7 @@ impl StateRecord {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Machines => "machines",
+            Self::OneTimeHints => "one-time-hints",
         }
     }
 
@@ -72,6 +75,7 @@ impl StateRecord {
     pub const fn file_name(self) -> &'static str {
         match self {
             Self::Machines => "machines.json",
+            Self::OneTimeHints => "one-time-hints.json",
         }
     }
 }

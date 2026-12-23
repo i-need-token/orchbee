@@ -32,9 +32,10 @@ mod session_name;
 mod session_store;
 mod version_record;
 
-struct Fixture(PathBuf);
+/// A private temporary folder, removed on drop.
+pub(crate) struct Fixture(PathBuf);
 impl Fixture {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let path = crate::test_temporary_directory().join(format!(
             "orchbee-runtime-test-{}-{}",
             std::process::id(),
@@ -49,7 +50,7 @@ impl Fixture {
         Rendezvous::prepare_mode_checked(&self.0, SessionScope::parse(scope).unwrap()).unwrap()
     }
     /// This folder as a data root, whose `sessions/` holds every Session folder.
-    fn root(&self) -> crate::DataRoot {
+    pub(crate) fn root(&self) -> crate::DataRoot {
         crate::DataRoot::at(self.0.clone())
     }
 }

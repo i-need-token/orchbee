@@ -1,5 +1,5 @@
-//! Proleptic Gregorian dates as days since 1970-01-01, for the diagnostic log, the local clock and
-//! the UTC time names.
+//! Proleptic Gregorian dates as days since 1970-01-01, for the diagnostic log, the local clock, the
+//! UTC time names and the one-time hints.
 
 /// Days since 1970-01-01 of a proleptic Gregorian date (Howard Hinnant's `days_from_civil`).
 pub(crate) fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
@@ -28,4 +28,31 @@ pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
         month_index - 9
     };
     (year_of_era + era * 400 + i64::from(month <= 2), month, day)
+}
+
+/// The date of the day `days` after 1970-01-01, `YYYY-MM-DD`.
+pub(crate) fn date_text(days: i64) -> String {
+    let (year, month, date) = civil_from_days(days);
+    format!("{year:04}-{month:02}-{date:02}")
+}
+
+/// The day a date spelled `YYYY-MM-DD` names, the inverse of [`date_text`]; `None` for any other
+/// text and for a date no calendar has.
+pub(crate) fn parse_date(text: &str) -> Option<i64> {
+    let bytes = text.as_bytes();
+    if bytes.len() != 10
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !bytes
+            .iter()
+            .enumerate()
+            .all(|(index, byte)| matches!(index, 4 | 7) || byte.is_ascii_digit())
+    {
+        return None;
+    }
+    let year = text[..4].parse().ok()?;
+    let month = text[5..7].parse().ok()?;
+    let day = text[8..].parse().ok()?;
+    let days = days_from_civil(year, month, day);
+    (civil_from_days(days) == (year, month, day)).then_some(days)
 }

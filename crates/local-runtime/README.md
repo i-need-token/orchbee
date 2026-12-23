@@ -102,6 +102,19 @@ machine. A claim that cannot be made counts as won, since a second notification 
 missing one. Desktop Main claims the same way for its window, and each process removes the claims
 older than a day at most once an hour.
 
+## One-time hints
+
+Two hints show by themselves once in the life of a data root. The TUI says that Orchbee has a desktop
+app on the third day of use, while `desktop_app_present` finds none, and the TUI or the window asks
+for a star on GitHub on the seventh, at least seven days after that. `count_day_of_use` counts today
+once, whichever Client asks first, and answers the hint that is due; `claim_one_time_hint` records
+one as shown and is true for one Client only, so a claim that cannot be recorded shows nothing. The
+count ends at seven, and nothing in the record ever leaves the computer.
+
+Two installed versions may use the record at once, so it never migrates: a field a later release adds
+goes into `extensions`, which every build keeps. A record a build cannot read stays as it is, and no
+hint shows.
+
 ## Windows host appearance fallback
 
 `read_windows_apps_use_light_theme` performs a read-only current-user lookup of
@@ -536,7 +549,7 @@ file; an empty or relative `ORCHBEE_HOME` is `invalid-path` and never falls back
 | `internal/version.json`                              | Layout record and the newest Orchbee version that used the root; `version.lock` and `version.pending` guard its replacement                                                                                             |
 | `internal/config.lock`                               | Writer lock of every settings file in the root                                                                                                                                                                          |
 | `internal/sessions.lock`                             | Namespace lock that serializes Session activation, creation, display names and deletion                                                                                                                                 |
-| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and the last-seen list an earlier release wrote; a Session that reads the shared copies reads the catalog until it writes its own                                                    |
+| `internal/state/<record>.json`                       | `StateRecord`: the machine catalog and the last-seen list an earlier release wrote; a Session that reads the shared copies reads the catalog until it writes its own; and the [one-time hints](#one-time-hints)         |
 | `internal/cache/agent-detection/`                    | Downloaded detection rules and `catalog.json`, which names the URL                                                                                                                                                      |
 | `internal/cache/cohort/<key>.txt`                    | What the last full check of one native cohort found; `cohort.lock` guards every record                                                                                                                                  |
 | `internal/desktop/`                                  | Desktop's Electron `userData`, which its bundled Client creates; [Desktop](../../apps/desktop/docs/data-root.md) owns what it holds                                                                                     |
@@ -1604,6 +1617,7 @@ file on it.
 | Window placement                                 | Computer   | `internal/state/desktop-window.json` ([Desktop data root](../../apps/desktop/docs/data-root.md))                            |
 | Notification-area notice                         | Computer   | `internal/state/desktop-tray.json`                                                                                          |
 | The Session the window last showed               | Computer   | `internal/state/desktop-session.json`                                                                                       |
+| Days of use and [hints shown](#one-time-hints)   | Computer   | `internal/state/one-time-hints.json`                                                                                        |
 | Remembered SSH answers                           | Computer   | The operating system's credential store, by machine ID ([machines](../../apps/orchbee/docs/machines.md#remembered-answers)) |
 | OpenSSH configuration                            | Computer   | OpenSSH's own files, which Orchbee never writes                                                                             |
 | Installed plugins                                | Computer   | `internal/plugins/registry.json`                                                                                            |

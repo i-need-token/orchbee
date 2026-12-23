@@ -8,6 +8,8 @@ mod admission_refusal;
 pub use admission_refusal::{AdmissionRefusal, RefusalReason};
 mod notification_claims;
 pub use notification_claims::{NotificationEvent, claim_notification};
+mod one_time_hints;
+pub use one_time_hints::{OneTimeHint, claim_one_time_hint, count_day_of_use};
 pub use orchbee_user_settings::notification_policy::{
     AgentSoundSetting, NotificationDelivery, NotificationSettings,
 };
@@ -128,6 +130,8 @@ pub use data_root::{
     TUI_POSITION_RECORD, agent_integration_may_have_been_enabled, compare_product_versions,
     default_runtime_base,
 };
+mod desktop_app;
+pub use desktop_app::desktop_app_present;
 mod record_migration;
 pub use record_migration::{
     MACHINES_RECORD_LIMIT, OpenedRecord, RecordNotice, RecordProblem, VersionedFile,
@@ -149,8 +153,8 @@ pub use diagnostic_bundle::{
 mod diagnostic_log;
 pub use diagnostic_log::{
     DAILY_LOG_LIMIT_BYTES, LogField, LogLevel, LogRole, LogValue, RETAINED_LOG_DAYS,
-    RecentDiagnosticLogs, install_diagnostic_log, log_event, log_panicked, panic_thread_token,
-    recent_diagnostic_logs, source_file_stem, utc_timestamp,
+    RecentDiagnosticLogs, install_diagnostic_log, local_day, log_event, log_panicked,
+    panic_thread_token, recent_diagnostic_logs, source_file_stem, utc_timestamp,
 };
 mod destructive_log;
 pub use data_root::{create_private_directory, prepare_default_runtime_base};

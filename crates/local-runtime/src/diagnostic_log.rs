@@ -15,7 +15,7 @@
 //!
 //! Cross-runtime contract: search for `daily-diagnostic-log` before changing the record shape, a
 //! limit, the retention rule or the file names; Desktop Main writes the same records.
-use crate::civil_date::{civil_from_days, days_from_civil};
+use crate::civil_date::{civil_from_days, date_text, days_from_civil};
 use std::{
     io,
     sync::OnceLock,
@@ -271,15 +271,19 @@ impl Stamp {
     }
 }
 
+/// Today's local date as days since 1970-01-01, or the UTC date when the host offers no local clock.
+#[must_use]
+pub fn local_day() -> i64 {
+    Stamp::now().day
+}
+
 /// Today's local date, `YYYY-MM-DD`, or the UTC date when the host offers no local clock.
 pub(crate) fn local_date() -> String {
-    let (year, month, date) = civil_from_days(Stamp::now().day);
-    format!("{year:04}-{month:02}-{date:02}")
+    date_text(local_day())
 }
 
 fn file_name(day: i64) -> String {
-    let (year, month, date) = civil_from_days(day);
-    format!("{year:04}-{month:02}-{date:02}{FILE_SUFFIX}")
+    format!("{}{FILE_SUFFIX}", date_text(day))
 }
 
 /// The instant `unix_milliseconds` after the Unix epoch as RFC 3339 UTC with milliseconds,
