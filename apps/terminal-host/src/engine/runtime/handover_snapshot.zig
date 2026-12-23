@@ -11,6 +11,7 @@ const handover_screen = @import("handover_screen.zig");
 const snapshot = ghostty_vt.snapshot;
 const Key = ghostty_vt.ScreenSet.Key;
 const Node = @typeInfo(@FieldType(ghostty_vt.PageList.Pin, "node")).pointer.child;
+const Page = ghostty_vt.page.Page;
 
 /// The HISTORY records and the FINISH record, which follow the history pages.
 const closing_bytes = std.enums.values(Key).len * (snapshot.record.Header.len + snapshot.history.Header.len) +
@@ -38,7 +39,8 @@ pub const Bounds = struct {
     bytes: usize,
 };
 
-/// Writes the snapshot of `terminal`, at ground, into `out` within `bounds`. Fails only for memory.
+/// Writes the snapshot of `terminal`, at ground, into `out` within `bounds`, and clears what is left
+/// of wide characters cut in two. Fails only for memory.
 pub fn write(
     allocator: std.mem.Allocator,
     out: *std.Io.Writer.Allocating,
@@ -60,7 +62,7 @@ pub fn write(
     var active_memory: usize = 0;
     for (std.enums.values(Key)) |key| {
         const screen = terminal.screens.get(key) orelse continue;
-        snapshot.screen.encode(screen, key, &stream) catch |err| {
+        encodeScreen(screen, key, &stream, out) catch |err| {
             try memoryOnly(err);
             out.shrinkRetainingCapacity(terminal_end);
             written.drop(.modes, err);
@@ -117,7 +119,10 @@ fn writeHistory(
         const start = pages.written().len;
         var preserved = try current.pagePreservingState(allocator);
         defer preserved.deinit();
-        snapshot.page.encode(preserved.page(), &page_stream) catch |err| {
+        encodePage(switch (preserved) {
+            .borrowed => current.page(),
+            .owned => |*owned| &owned.page,
+        }, &page_stream) catch |err| {
             try memoryOnly(err);
             pages.shrinkRetainingCapacity(start);
             written.drop(.screens, err);
@@ -143,6 +148,44 @@ fn writeHistory(
     };
     stream.finish() catch return error.OutOfMemory;
     out.writer.writeAll(pages.written()) catch return error.OutOfMemory;
+}
+
+fn encodeScreen(screen: *ghostty_vt.Screen, key: Key, stream: *snapshot.record.Writer, out: *std.Io.Writer.Allocating) !void {
+    const start = out.written().len;
+    snapshot.screen.encode(screen, key, stream) catch |err| {
+        if (err != error.InvalidWideCell) return err;
+        out.shrinkRetainingCapacity(start);
+        var node: ?*Node = screen.pages.getTopLeft(.active).node;
+        while (node) |current| : (node = current.next) clearHalves(current.page());
+        return snapshot.screen.encode(screen, key, stream);
+    };
+}
+
+fn encodePage(page: *Page, stream: *snapshot.record.Writer) !void {
+    snapshot.page.encode(page, stream) catch |err| {
+        if (err != error.InvalidWideCell) return err;
+        clearHalves(page);
+        return snapshot.page.encode(page, stream);
+    };
+}
+
+/// Clears each cell of a wide character that lacks its other half. A resize without reflow, which a
+/// full-screen program's screen gets, leaves the first half of one that crossed the new right edge,
+/// and Ghostty writes no page that has one.
+fn clearHalves(page: *Page) void {
+    for (0..page.size.rows) |y| {
+        const row = page.getRow(y);
+        const cells = page.getCells(row);
+        for (cells, 0..) |cell, x| {
+            const whole = switch (cell.wide) {
+                .narrow => true,
+                .wide => x + 1 < cells.len and cells[x + 1].wide == .spacer_tail,
+                .spacer_tail => x > 0 and cells[x - 1].wide == .wide,
+                .spacer_head => x + 1 == cells.len and row.wrap,
+            };
+            if (!whole) page.clearCells(row, x, x + 1);
+        }
+    }
 }
 
 /// The memory an import allocates for the node's page, from its metadata alone, as

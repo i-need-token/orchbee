@@ -330,6 +330,30 @@ test "an export leaves out what of the screen passes the page bound, the oldest 
     try std.testing.expectEqualStrings("bounded-title", state.terminal.getTitle().?);
 }
 
+test "a move keeps the screens when a resize cut a wide character in two" {
+    var stand_in: fixture.StandIn = try .init();
+    defer stand_in.deinit();
+    var source_output: ScriptedOutput = .{};
+    const source = try fixture.createScripted(&source_output, &stand_in, 80, 24);
+    defer source.destroy();
+    source_output.commit("shell output\r\n\x1b[?1049h\x1b[2;40H\u{5b57}\x1b[3;1Hprogram output");
+    _ = try source.resizeGeometry(40, 24, 0, 0);
+
+    const record = try fixture.exportParked(source);
+    defer allocator.free(record);
+    var imported_output: ScriptedOutput = .{};
+    var imported = try fixture.importScripted(record, &imported_output, &stand_in);
+    defer imported.deinit();
+    try std.testing.expect(imported.facts.screen.kept == .whole and imported.facts.screen.dropped_by == null);
+    var capture = try screen_text.read(imported.runtime, allocator, capture_limit_bytes);
+    defer capture.deinit();
+    try std.testing.expect(std.mem.indexOf(u8, capture.text(), "program output") != null);
+    imported_output.commit("\x1b[?1049l");
+    var shell_capture = try screen_text.read(imported.runtime, allocator, capture_limit_bytes);
+    defer shell_capture.deinit();
+    try std.testing.expect(std.mem.indexOf(u8, shell_capture.text(), "shell output") != null);
+}
+
 const ScrollbackUse = struct { bytes: usize, limit: usize };
 
 fn scrollbackUse(runtime: *TerminalRuntime) ScrollbackUse {

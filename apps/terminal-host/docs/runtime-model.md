@@ -750,8 +750,9 @@ whether or not its program reads, so no write to it stays blocked.
 ### Handover export and import
 
 A Host moves one terminal's state as a [handover record](handover-record.md), which owns the format
-(`TH-030`). The export changes no terminal state; it only corrects the page style and hyperlink
-counts that the pinned Ghostty can overstate. Under the terminal mutex and then the input mutex it
+(`TH-030`). The export changes no terminal state, except that it corrects the page style and
+hyperlink counts that the pinned Ghostty can overstate and clears a wide character that a resize cut
+in two, whose page Ghostty would not write. Under the terminal mutex and then the input mutex it
 refuses a fenced terminal, a resize effect in flight, a parser inside a sequence too long to carry
 or a Kitty medium the reader has not applied, a reader that has not parked, accepted input whose
 writer has not stopped, or an attachment's input, key, or repair change in flight; otherwise it
