@@ -94,6 +94,8 @@ interface KeyboardShortcutSettingsControllerOptions {
 		  }
 		| undefined;
 	readonly storage: KeyboardShortcutStorage;
+	/** The shortcuts of actions this window never offers, which it leaves out of its list. */
+	readonly unoffered?: ReadonlySet<KeyboardShortcutId> | undefined;
 }
 
 type Listener = () => void;
@@ -103,7 +105,7 @@ const NO_SCOPED_OVERRIDES: readonly KeyboardShortcutScopedOverride[] = Object.fr
 
 export class KeyboardShortcutSettingsController implements ProjectedTerminalShortcutBindingSource {
 	/** The shortcuts this window lists and offers, in catalog order. */
-	readonly declarations: readonly KeyboardShortcutDeclaration[] = KEYBOARD_SHORTCUT_CATALOG;
+	readonly declarations: readonly KeyboardShortcutDeclaration[];
 	/** The File Bar family's shortcuts this window lists; none without the File Bar. */
 	readonly scopedDeclarations: readonly KeyboardShortcutScopedDeclaration[];
 	readonly #listeners = new Set<Listener>();
@@ -116,7 +118,16 @@ export class KeyboardShortcutSettingsController implements ProjectedTerminalShor
 	#revision = 0;
 	#snapshot: KeyboardShortcutSettingsSnapshot;
 
-	constructor({ platform, scopedShortcuts, storage }: KeyboardShortcutSettingsControllerOptions) {
+	constructor({
+		platform,
+		scopedShortcuts,
+		storage,
+		unoffered,
+	}: KeyboardShortcutSettingsControllerOptions) {
+		this.declarations =
+			unoffered === undefined
+				? KEYBOARD_SHORTCUT_CATALOG
+				: KEYBOARD_SHORTCUT_CATALOG.filter(({ shortcutId }) => !unoffered.has(shortcutId));
 		this.#scopedRules = scopedShortcuts?.rules;
 		this.scopedDeclarations =
 			scopedShortcuts === undefined

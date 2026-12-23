@@ -24,6 +24,7 @@ import {
 	loadWorkbenchFileBarHost,
 	matchesWorkbenchProjectCreation,
 	resolveActiveTerminalPresentationId,
+	WORKBENCH_SHORTCUTS,
 	WorkbenchStarHintModel,
 	WorkbenchUpdateCheckModel,
 	type WorkbenchClientUpdate,
@@ -461,6 +462,9 @@ async function run(
 		platform: shortcutPlatform,
 		scopedShortcuts: { entries: fileBarHost.scopedShortcuts, rules: scopedShortcutRules },
 		storage: storage.preferences,
+		unoffered: conversationsServed
+			? undefined
+			: new Set([WORKBENCH_SHORTCUTS.switchAgentPanelView.shortcutId]),
 	});
 	const macosTerminalInputSettingsController =
 		shortcutPlatform === 'apple'
