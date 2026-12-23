@@ -12,7 +12,10 @@ interface EmptyConversationProps {
 	/** The way back to the conversation before this one; null for none. */
 	readonly previous: ConversationWay | null;
 	readonly source: AgentConversationSource;
-	/** Whether the Agent takes a first message now: neither once it exited nor while it asks first. */
+	/**
+	 * Whether the Agent takes a first message now: neither once it exited nor while it asks first, nor
+	 * where the view has no input box.
+	 */
 	readonly takesMessage: boolean;
 }
 

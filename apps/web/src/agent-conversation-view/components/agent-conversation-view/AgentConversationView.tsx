@@ -566,6 +566,7 @@ export function AgentConversationView({
 						previous={switches.previous}
 						source={conversation.source}
 						takesMessage={
+							input === undefined &&
 							agentState !== 'ended' &&
 							(snapshot.agentPage ?? null) === null &&
 							(snapshot.agentScreenUnread ?? null) === null &&
