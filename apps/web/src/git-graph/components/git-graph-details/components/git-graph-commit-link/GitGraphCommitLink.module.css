@@ -7,8 +7,16 @@
 	font: var(--ob-sys-typography-code-sm);
 }
 
+.root[data-quiet] {
+	color: inherit;
+}
+
 .root:hover {
 	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.root[data-quiet]:hover {
+	color: var(--ob-sys-color-text-primary);
 }
 
 .root:focus-visible {

@@ -59,7 +59,7 @@ export function GitGraphCommitFacts({
 	const said = [subject, details?.message.trim()];
 	const saying = tags.filter(({ message }) => !said.includes(message?.trim()));
 	const links = (commits: readonly string[]): ReactNode =>
-		commits.map((name) => <GitGraphCommitLink commit={name} key={name} model={model} />);
+		commits.map((name) => <GitGraphCommitLink commit={name} key={name} model={model} quiet />);
 	return (
 		<div className={styles['root']}>
 			<h2 className={styles['subject']}>{subject}</h2>

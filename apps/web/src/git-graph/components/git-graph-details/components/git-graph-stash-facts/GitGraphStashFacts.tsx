@@ -28,7 +28,7 @@ export function GitGraphStashFacts({
 			</time>
 			<span className={styles['relatives']}>
 				{intl.formatMessage(gitGraphMessages.madeOn)}
-				<GitGraphCommitLink commit={base} model={model} />
+				<GitGraphCommitLink commit={base} model={model} quiet />
 			</span>
 		</div>
 	);

@@ -17,7 +17,7 @@
 	border: none;
 	border-radius: var(--ob-ref-radius-xs);
 	background: none;
-	color: var(--ob-sys-color-text-secondary);
+	color: inherit;
 	font: var(--ob-sys-typography-label-sm);
 	gap: var(--ob-ref-space-1);
 }

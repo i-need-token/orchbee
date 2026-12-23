@@ -41,7 +41,7 @@
 .author {
 	overflow: hidden;
 	min-width: 0;
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 	text-overflow: ellipsis;
 	user-select: text;
@@ -49,7 +49,6 @@
 }
 
 .address {
-	color: var(--ob-sys-color-text-muted);
 	margin-inline-start: var(--ob-ref-space-2);
 }
 
