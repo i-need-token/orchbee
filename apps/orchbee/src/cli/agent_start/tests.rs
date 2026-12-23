@@ -675,6 +675,7 @@ fn a_named_start_prints_commands_that_name_its_agent() {
                 address: "ada".into(),
                 product: "Codex".into(),
                 screen: vec!["Do you trust this folder?".into()],
+                unreachable: None,
             }),
             ..placed(Task::NotGiven)
         };

@@ -15,7 +15,7 @@ use super::super::query::{obcs_request_id, snapshot_session_until};
 use super::super::source::{self, ArmedSignals, Finish, SourceFailure, source_details};
 use super::super::{
     Failure, FailureKind, Output, SourceFinalization, failure_output, output, present, results,
-    source_failure_output, stage_details,
+    session_machines, source_failure_output, stage_details,
 };
 use super::{SendTarget, SendVerdict, TERMINAL_SEND_ID};
 use crate::agent_runtime::startup::send::verdict as send_verdict;
@@ -108,12 +108,13 @@ struct PayloadFact {
     record_bytes: Option<usize>,
 }
 
-/// The resolved request facts the answer document echoes; collected
-/// before submission consumes the request handle.
+/// The resolved request facts the answer document echoes, and the presentation of the terminal;
+/// collected before submission consumes the request handle.
 struct RequestFacts {
     session_id: String,
     worker_id: String,
     terminal_id: String,
+    presentation_id: String,
 }
 
 pub(super) fn run(
@@ -392,7 +393,10 @@ fn submit_prepared(
 ) -> Result<Receipt, Failure> {
     let source = send_source(snapshot, request.request_id().as_str());
     let result = crate::agent_runtime::startup::send::submit(client, request, deadline, wake)
-        .map_err(|error| classify_send(error).source(source.clone()))?;
+        .map_err(|error| {
+            let failure = classify_send(error).source(source.clone());
+            session_machines::blame(failure, snapshot, &facts.presentation_id)
+        })?;
     Ok(Receipt {
         result,
         fact,
@@ -423,6 +427,7 @@ pub(crate) fn test_receipt(outcome: TerminalSendOutcome) -> Receipt {
             session_id: "44444444444444444444444444444444".to_owned(),
             worker_id: "55555555555555555555555555555555".to_owned(),
             terminal_id: "66666666666666666666666666666666".to_owned(),
+            presentation_id: "77777777777777777777777777777777".to_owned(),
         },
         source: json!({"kind":"terminal.send", "sessionId":"44444444444444444444444444444444", "requestId":request.as_str(), "snapshotRevision":"1"}),
     }
@@ -461,6 +466,7 @@ fn prepare_records(
         session_id: snapshot.session_id.as_str().to_owned(),
         worker_id: row.worker_id.clone(),
         terminal_id: row.terminal_id.clone(),
+        presentation_id: row.presentation_id.clone(),
     };
     Ok((
         TerminalSendRequest::new(
@@ -739,6 +745,7 @@ pub(in crate::cli) fn startup_receipt(
         session_id: context.binding.session.as_str().to_owned(),
         worker_id: context.binding.worker.as_str().to_owned(),
         terminal_id: context.binding.terminal.as_str().to_owned(),
+        presentation_id: String::new(),
     };
     let source = send_source_parts(
         context.binding.session.as_str(),

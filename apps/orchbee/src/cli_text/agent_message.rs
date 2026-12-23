@@ -216,11 +216,12 @@ impl super::CliText {
         }
     }
 
-    /// The end of what `agent`'s terminal shows, set apart from the words around it; nothing where
-    /// it could not be read.
+    /// The end of what `agent`'s terminal shows, set apart from the words around it. Where it could
+    /// not be read, that the Agent's machine does not answer, or nothing.
     pub(super) fn cli_agent_screen(self, agent: &AgentDisplay) -> String {
         if agent.screen.is_empty() {
-            return String::new();
+            let unreachable = self.cli_agent_unreachable(agent);
+            return unreachable.map_or_else(String::new, |sentence| format!("{sentence}\n"));
         }
         let rows = agent
             .screen
@@ -231,5 +232,14 @@ impl super::CliText {
             Locale::EnUs => format!(" Its screen ends with:\n\n{rows}"),
             Locale::ZhCn => format!("它的屏幕末尾：\n\n{rows}"),
         }
+    }
+
+    /// The sentence that says that nothing reaches `agent`'s machine now, after another one.
+    pub(super) fn cli_agent_unreachable(self, agent: &AgentDisplay) -> Option<String> {
+        let machine = crate::cli_text::escape::unquoted(agent.unreachable.as_ref()?);
+        Some(match self.locale {
+            Locale::EnUs => format!(" Its machine {machine} does not answer right now."),
+            Locale::ZhCn => format!("它所在的机器 {machine} 现在没有回应。"),
+        })
     }
 }

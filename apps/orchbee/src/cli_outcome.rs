@@ -148,9 +148,9 @@ pub(crate) enum FailureDisplay {
     /// machine that is not connected, it means the Workspace has used no folder there yet, since
     /// one it used would have taken it all the same; the machine document keeps the reason alone.
     WorkspaceMachine(String),
-    /// The machine whose terminal a command could not reach, because it is not online; the machine
-    /// document keeps the kind and stage alone.
-    MachineAway(String),
+    /// The machine that did not answer for one of its terminals; the machine document keeps the
+    /// kind and stage alone.
+    MachineSilent(String),
     /// The kind of each Client a Client selection failure names, in candidate order, where the
     /// Session reported it; the machine document keeps their identifiers.
     ClientKinds(Vec<Option<orchbee_workbench_protocol::ClientKind>>),
@@ -177,6 +177,8 @@ pub(crate) struct AgentDisplay {
     pub(crate) product: String,
     /// The last rows of its screen; empty where it could not be read.
     pub(crate) screen: Vec<String>,
+    /// The name of its machine, where nothing reaches that one now.
+    pub(crate) unreachable: Option<String>,
 }
 
 /// An Agent `agent wait` was for, as its text shows it.
@@ -509,17 +511,17 @@ impl Failure {
         self
     }
 
-    /// Name the machine whose terminal the command could not reach, because it is not online.
-    pub(crate) fn machine_away(mut self, name: String) -> Self {
+    /// Name the machine whose terminal the command asked and got no answer from.
+    pub(crate) fn machine_silent(mut self, name: String) -> Self {
         if self.display.is_none() {
-            self.display = Some(Box::new(FailureDisplay::MachineAway(name)));
+            self.display = Some(Box::new(FailureDisplay::MachineSilent(name)));
         }
         self
     }
 
-    pub(crate) fn away_machine(&self) -> Option<&str> {
+    pub(crate) fn silent_machine(&self) -> Option<&str> {
         match self.display.as_deref() {
-            Some(FailureDisplay::MachineAway(name)) => Some(name),
+            Some(FailureDisplay::MachineSilent(name)) => Some(name),
             _ => None,
         }
     }

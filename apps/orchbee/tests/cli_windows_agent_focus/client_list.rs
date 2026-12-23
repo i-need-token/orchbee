@@ -244,19 +244,33 @@ fn unified_list_names_merged_and_physical_only_agents_by_their_terminals_titles(
 }
 
 /// Answers the one read of the folders of every listed terminal.
-fn folders(stream: &mut LocalStream, terminals: &[(u64, Option<&str>)]) {
-    let WorkbenchRequest::PanelAgent(request) = read_workbench_request(stream).unwrap() else {
-        panic!("folders read")
-    };
-    let rows: Vec<_> = (terminals.iter())
+pub(super) fn folders(stream: &mut LocalStream, terminals: &[(u64, Option<&str>)]) {
+    let rows = (terminals.iter())
         .map(|(n, folder)| json!({"presentationId":id(*n),"directory":folder}))
         .collect();
+    known(stream, "directories", rows);
+}
+
+/// Answers the one read of the titles of every listed terminal, by the terminal each names.
+pub(super) fn titles(stream: &mut LocalStream, terminals: &[(u64, u64, Option<&str>)]) {
+    let rows = (terminals.iter())
+        .map(|(n, terminal, title)| {
+            json!({"presentationId":id(*n),"binding":{"workerId":id(1),"terminalId":id(*terminal)},
+                "title":{"kind":"observed","title":title}})
+        })
+        .collect();
+    known(stream, "presentation-titles", rows);
+}
+
+fn known(stream: &mut LocalStream, kind: &str, rows: Vec<Value>) {
+    let WorkbenchRequest::PanelAgent(request) = read_workbench_request(stream).unwrap() else {
+        panic!("{kind} read")
+    };
     let result = PanelAgentResult {
         protocol_version: ProtocolVersion,
         request_id: request.request_id.clone(),
         session_id: request.session_id.clone(),
-        outcome: serde_json::from_value(json!({"kind":"directories","presentations":rows}))
-            .unwrap(),
+        outcome: serde_json::from_value(json!({"kind":kind,"presentations":rows})).unwrap(),
     };
     assert!(result.answers(&request));
     write_workbench_response(stream, &WorkbenchResponse::PanelAgent(result)).unwrap();

@@ -2,14 +2,16 @@
 //! pagination, names, machines, the folders the Session knows, and optional selected-Client
 //! attention per row. It asks no other machine, so one that does not answer holds nothing up.
 use super::{
-    Failure, FailureKind, Output, agent_answer, agent_name,
+    Failure, FailureKind, Output, agent_name,
     agent_projection::{
         Item, ItemMachine, List, classify, confirm, failure, handle, name, read, source,
     },
     caller_context::{self, CallerTerminal},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
-    failure_output, query,
+    failure_output,
+    known_terminals::Listed,
+    query,
     results::Projection,
     session_machines,
     stale_retry::until_still,
@@ -25,15 +27,10 @@ use crate::{
     local_client::LocalClient,
     localization::Locale,
 };
-use orchbee_connection_handshake::AGENT_ORCHESTRATION;
-use orchbee_local_ipc::LocalIo;
-use orchbee_workbench_protocol::{
-    MAXIMUM_TERMINAL_AGENT_STATE_ROWS, PanelAgentAction, PanelAgentOutcome, Snapshot,
-    TerminalPresentationId, WorkbenchClientId,
-};
+use orchbee_workbench_protocol::{Snapshot, WorkbenchClientId};
 use serde_json::json;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     time::{Duration, Instant},
 };
 
@@ -111,13 +108,14 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
                 client: None,
             })
             .collect::<Vec<_>>();
-        read_folders(
-            &mut client,
-            &snapshot,
-            &mut items,
-            deadline,
-            signals.poll_fd(),
-        );
+        let folders = Listed {
+            snapshot: &snapshot,
+            presentations: items.iter().filter_map(presentation).collect(),
+        }
+        .folders(&mut client, deadline, signals.poll_fd());
+        for item in &mut items {
+            item.cwd = presentation(item).and_then(|id| folders.get(id).cloned());
+        }
         signals.check_before(deadline)?;
         if let Some(selected) = selected {
             match client_memory(
@@ -191,43 +189,9 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
     output
 }
 
-/// Gives each of `items` the folder of its terminal, where the Session knows one.
-fn read_folders(
-    client: &mut LocalClient,
-    snapshot: &Snapshot,
-    items: &mut [Item],
-    deadline: Instant,
-    wake: Option<LocalIo<'_>>,
-) {
-    if !client.server_serves(AGENT_ORCHESTRATION) {
-        return;
-    }
-    let presentation = |item: &Item| Some(item.row.placement.as_ref()?.presentation.clone());
-    let shown: BTreeSet<String> = items.iter().filter_map(presentation).collect();
-    let shown: Vec<_> = (shown.iter())
-        .filter_map(|id| TerminalPresentationId::parse(id).ok())
-        .collect();
-    let mut folders = BTreeMap::new();
-    for ids in shown.chunks(MAXIMUM_TERMINAL_AGENT_STATE_ROWS) {
-        let action = PanelAgentAction::Directories {
-            presentation_ids: ids.to_vec(),
-        };
-        let reply = agent_answer::request(&snapshot.session_id, action)
-            .and_then(|request| client.panel_agent(request, deadline, wake).ok());
-        if let Some(PanelAgentOutcome::Directories { presentations }) =
-            reply.map(|reply| reply.outcome)
-        {
-            folders.extend(presentations.into_iter().filter_map(|row| {
-                Some((
-                    row.presentation_id.as_str().to_owned(),
-                    row.directory?.as_str().to_owned(),
-                ))
-            }));
-        }
-    }
-    for item in items {
-        item.cwd = presentation(item).and_then(|id| folders.get(&id).cloned());
-    }
+/// The terminal a listed Agent runs in, by its presentation.
+fn presentation(item: &Item) -> Option<&str> {
+    Some(item.row.placement.as_ref()?.presentation.as_str())
 }
 
 /// The machine a listed Agent's terminal runs on, with what the Session knows of it; `labels` is

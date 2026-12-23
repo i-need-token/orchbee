@@ -63,7 +63,8 @@ pub(crate) use agent_terminal::{AgentObservationRead, read_agent_observation};
 use super::command_interrupt::{ArmedSignals as AgentSignals, Finish as AgentFinish};
 use super::results::Projection;
 use super::{
-    Failure, FailureKind, SourceFinalization, stage_details, stage_reason_details, target_details,
+    Failure, FailureKind, SourceFinalization, session_machines, stage_details,
+    stage_reason_details, target_details,
 };
 use crate::invocation::{Resource, Target};
 use crate::local_client::{AgentExchangeError, AgentExchangeFailure, AgentReadOperation};
@@ -174,7 +175,7 @@ pub(crate) fn status_read() -> Result<(Snapshot, StatusFacts), Failure> {
         .as_ref()
         .and_then(|runtime| runtime.machines.as_ref())
         .filter(|machines| !machines.is_empty())
-        .map(|_| super::session_machines::labels())
+        .map(|_| session_machines::labels())
         .unwrap_or_default();
     if super::execution::admit(super::execution::Capability::RuntimeStatus).is_err() {
         return Ok((
@@ -1170,16 +1171,7 @@ pub(super) fn attach_viewer_cancellable_with_host(
     let attachment =
         crate::agent_runtime::startup::processes::attach(client, deadline, &binding, wake)
             .map_err(|error| {
-                let failure = classify_process(error);
-                match failure.kind {
-                    FailureKind::ServiceUnavailable | FailureKind::Timeout => {
-                        match super::session_machines::away(snapshot, &row.presentation_id) {
-                            Some(machine) => failure.machine_away(machine),
-                            None => failure,
-                        }
-                    }
-                    _ => failure,
-                }
+                session_machines::blame(classify_process(error), snapshot, &row.presentation_id)
             })?;
     Ok((
         row,

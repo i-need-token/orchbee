@@ -182,6 +182,7 @@ impl Peer {
             address: self.address.clone(),
             product: self.product().to_owned(),
             screen,
+            unreachable: session_machines::away(&self.machine),
         }
     }
 

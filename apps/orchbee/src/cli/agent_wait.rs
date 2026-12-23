@@ -31,7 +31,9 @@ use crate::cli::caller_context::CallerTerminal;
 use crate::cli::command_interrupt::{ArmedSignals, Finish};
 use crate::cli::results::{AgentWaitDoc, AgentWaitHistory, Projection, agent_source};
 use crate::cli::wait_deadline::WaitDeadline;
-use crate::cli::{Failure, FailureKind, agent_answer, agent_request, agent_screen};
+use crate::cli::{
+    Failure, FailureKind, agent_answer, agent_request, agent_screen, session_machines,
+};
 use crate::cli_outcome::{AgentDisplay, WaitDisplay};
 use crate::invocation::{AgentWaitCondition, AgentWaitTimeout, OutputFormat};
 use crate::local_client::{AgentExchangeError, AgentExchangeFailure, AgentReadOperation};
@@ -94,6 +96,7 @@ pub(crate) fn agent_wait(
         waited.answer = agent_answer::last(&[(waited.state, own)]).pop().flatten();
         if format == OutputFormat::Text && waited.answer.is_none() {
             waited.agent.screen = agent_screen::after(waited.state, &shown.terminal);
+            waited.agent.unreachable = session_machines::away(&shown.machine);
         }
     }
     Ok(answer)

@@ -17,15 +17,21 @@ impl super::CliText {
                 .startup_failure(&crate::local_startup::StartupFailure::ElevatedSession)
                 .into_owned();
         }
-        // A terminal nothing reaches names the machine it is on, whatever the command and its kind.
-        if let Some(machine) = failure.away_machine() {
+        // A machine that did not answer for its terminal is named, whatever the command.
+        if let Some(machine) = failure.silent_machine() {
             let machine = crate::cli_text::escape::unquoted(machine);
-            return match self.locale {
-                Locale::EnUs => format!(
-                    "{machine} is not online right now, so its terminals can be neither read nor written to. They go on running there. `orchbee machine list` shows when it is back.\n"
+            return match (self.locale, failure.kind) {
+                (Locale::EnUs, FailureKind::OutcomeUnknown) => format!(
+                    "{machine} has not answered, so the input may or may not have reached the terminal there. Read that terminal before you send the input again. `orchbee machine list` shows the state of the machine.\n"
                 ),
-                Locale::ZhCn => format!(
-                    "{machine} 目前不在线，因此无法读取或写入那里的终端。它们仍在那里运行。`orchbee machine list` 会显示它何时恢复。\n"
+                (Locale::ZhCn, FailureKind::OutcomeUnknown) => format!(
+                    "{machine} 没有回应，输入可能已到达那里的终端，也可能没有。再次发送前，请先读取该终端。`orchbee machine list` 会显示这台机器的状态。\n"
+                ),
+                (Locale::EnUs, _) => format!(
+                    "{machine} does not answer right now, so its terminals can be neither read nor written to. This does not stop them. `orchbee machine list` shows the state of the machine.\n"
+                ),
+                (Locale::ZhCn, _) => format!(
+                    "{machine} 现在没有回应，因此无法读取或写入那里的终端。这不会让它们停止运行。`orchbee machine list` 会显示这台机器的状态。\n"
                 ),
             };
         }

@@ -3,11 +3,11 @@ use super::{
     Failure, FailureKind,
     console_interrupt::SignalWatch,
     output::{Bounded, TooLarge},
-    query,
     results::Projection,
+    terminal_looks::Looks,
 };
 use crate::cli_text::CliText;
-use crate::{invocation::Target, local_client::LocalClient, localization::Locale};
+use crate::{local_client::LocalClient, localization::Locale};
 use orchbee_workbench_protocol::Snapshot;
 use serde_json::Value;
 use std::{collections::BTreeMap, time::Instant};
@@ -30,6 +30,7 @@ pub(super) fn read(
         Projection::PanelGet(panel) => vec![&panel.row],
         _ => return Ok(None),
     };
+    let mut looks = Looks::until(deadline);
     let mut rows = BTreeMap::new();
     for panel in panels {
         signals.check_before(deadline)?;
@@ -51,23 +52,11 @@ pub(super) fn read(
         let observation = match terminal {
             None => Observation::Unbound,
             Some(id) => {
-                let outcome = query::terminal_metadata::read(
-                    client,
-                    snapshot,
-                    &Target::Id(id.to_owned()),
-                    deadline,
-                    signals.poll_fd(),
-                );
+                let outcome = looks.take(client, snapshot, id, signals.poll_fd());
                 // Local I/O can report a stopped read as a transport error. Preserve
                 // the query's timeout/cancellation authority on failure paths too.
                 signals.check_before(deadline)?;
-                match outcome {
-                    Ok(read) => Observation::Observed(Box::new(read)),
-                    Err(error) if error.kind == FailureKind::ServiceUnavailable => {
-                        Observation::Unavailable
-                    }
-                    Err(error) => return Err(error),
-                }
+                outcome?
             }
         };
         signals.check_before(deadline)?;

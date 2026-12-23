@@ -114,7 +114,11 @@ impl super::CliText {
         };
         wait.agents
             .iter()
-            .map(|waited| format!("{separator}{}", self.waited_agent(waited)))
+            .map(|waited| {
+                let unreachable = self.cli_agent_unreachable(&waited.agent);
+                let unreachable = unreachable.unwrap_or_default();
+                format!("{separator}{}{unreachable}", self.waited_agent(waited))
+            })
             .collect()
     }
 

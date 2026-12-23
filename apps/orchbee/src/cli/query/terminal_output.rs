@@ -9,7 +9,10 @@ use super::{
     detach_viewer, obcs_request_id, read_settled, snapshot_session, viewer_protocol_invalid,
     viewer_unavailable,
 };
-use crate::cli::terminal_output::{self, SampleRange};
+use crate::cli::{
+    session_machines,
+    terminal_output::{self, SampleRange},
+};
 use crate::invocation::{OutputSelection, OutputSource, OutputTarget};
 use crate::terminal_projection::TerminalProjection;
 use orchbee_client_server_protocol::ViewerRowsRejectedReason;
@@ -60,7 +63,14 @@ pub(crate) fn read_output(
             input_area.as_ref().map(|area| (area, &host_terminal)),
         );
         detach_viewer(&mut client, deadline, viewer);
-        observed.map(|(frame, range, rows)| (terminal, frame, range, rows))
+        match observed {
+            Ok((frame, range, rows)) => Ok((terminal, frame, range, rows)),
+            Err(failure) => Err(session_machines::blame(
+                failure,
+                &snapshot,
+                &terminal.presentation_id,
+            )),
+        }
     })();
     drop(client);
     outcome

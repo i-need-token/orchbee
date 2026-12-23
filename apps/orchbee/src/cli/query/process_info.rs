@@ -6,7 +6,7 @@ use super::{
     Target, ViewerId, classify_viewer, classify_viewer_rejected, rows_details,
     viewer_protocol_invalid, viewer_unavailable,
 };
-use crate::cli::results;
+use crate::cli::{results, session_machines};
 use crate::local_client::MetadataExchangeReason;
 use orchbee_workbench_protocol::PanelAgentFailure;
 use serde_json::{Value, json};
@@ -93,7 +93,9 @@ pub(crate) fn read_terminal_processes_cancellable(
     )
     .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
     let observed = crate::agent_runtime::startup::processes::read(client, deadline, &binding, wake)
-        .map_err(classify_process)?;
+        .map_err(|error| {
+            session_machines::blame(classify_process(error), snapshot, &row.presentation_id)
+        })?;
     project(client, deadline, snapshot, row, observed, wake)
 }
 

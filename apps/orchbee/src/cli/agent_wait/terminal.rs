@@ -13,7 +13,7 @@ use crate::cli::console_interrupt::SignalWatch;
 use crate::cli::query::terminal_agent::{self, failure as error};
 use crate::cli::results::terminal_agent::{Matched, Shown, TerminalAgentRead};
 use crate::cli::wait_deadline::WaitDeadline;
-use crate::cli::{Failure, FailureKind, agent_peer, agent_screen};
+use crate::cli::{Failure, FailureKind, agent_name, agent_peer, agent_screen, session_machines};
 use crate::cli_outcome::{AgentDisplay, WaitDisplay, WaitedAgent, WaitedState};
 use crate::invocation::{AgentTarget, AgentWaitCondition};
 use crate::local_client::LocalClient;
@@ -389,15 +389,18 @@ pub(in crate::cli) fn interrupt(signals: &mut impl SignalWatch) -> Result<(), Fa
 fn shown(snapshot: &Snapshot, read: &TerminalAgentRead) -> Option<Shown> {
     let binding = &read.observation.binding;
     let view = &read.observation.view;
+    let presentation = binding.presentation_id.as_str();
     Some(Shown {
+        machine: agent_name::machine(snapshot, presentation)?,
         terminal: crate::cli::query::named_terminal::terminal_row(snapshot, binding)
             .ok()?
             .terminal_id,
         agent: WaitedAgent {
             agent: AgentDisplay {
-                address: agent_peer::address(snapshot, binding.presentation_id.as_str())?,
+                address: agent_peer::address(snapshot, presentation)?,
                 product: crate::agent_provider::product_name(view.agent.as_deref()?).to_owned(),
                 screen: Vec::new(),
+                unreachable: None,
             },
             state: WaitedState::Is(view.state),
             answer: None,
@@ -409,13 +412,21 @@ fn shown(snapshot: &Snapshot, read: &TerminalAgentRead) -> Option<Shown> {
 /// what the terminal shows instead.
 fn gone(failure: Failure, seen: Option<Shown>) -> Failure {
     match seen {
-        Some(Shown { agent, terminal }) if failure.kind == FailureKind::NotFound => failure
-            .agent_display(AgentDisplay {
-                screen: agent_screen::visible(&terminal),
-                ..agent.agent
-            }),
+        Some(seen) if failure.kind == FailureKind::NotFound => {
+            failure.agent_display(AgentDisplay {
+                screen: agent_screen::visible(&seen.terminal),
+                ..left_at(seen).agent
+            })
+        }
         _ => failure,
     }
+}
+
+/// The Agent a wait followed, as the end of the wait shows it.
+fn left_at(seen: Shown) -> WaitedAgent {
+    let mut agent = seen.agent;
+    agent.agent.unreachable = session_machines::away(&seen.machine);
+    agent
 }
 
 fn matched_result(
@@ -468,7 +479,7 @@ fn timeout(
     failure.wait_display(WaitDisplay {
         until: options.until.to_vec(),
         step_budget_ms,
-        agents: seen.into_iter().map(|seen| seen.agent).collect(),
+        agents: seen.into_iter().map(left_at).collect(),
     })
 }
 fn read_failure(

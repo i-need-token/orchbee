@@ -1,18 +1,15 @@
-//! Human Panel lists join the same Agent rows as agent list; JSON retains its detailed owner.
+//! Human Panel lists join the same Agent rows as agent list with the titles and folders the
+//! Session knows, so they look at no terminal; JSON retains its detailed owner.
 use super::{
     Failure, FailureKind, agent_projection,
     console_interrupt::SignalWatch,
+    known_terminals::Listed,
     output::{Bounded, TooLarge},
-    query,
     results::{self, PanelRow, Projection},
 };
 use crate::cli_text::CliText;
 use crate::terminal_title::{conversation_name, display_name, program_name};
-use crate::{
-    invocation::{QueryCommand, Target},
-    local_client::LocalClient,
-    localization::Locale,
-};
+use crate::{invocation::QueryCommand, local_client::LocalClient, localization::Locale};
 use orchbee_workbench_protocol::Snapshot;
 use std::{collections::BTreeMap, time::Instant};
 #[derive(Debug)]
@@ -57,6 +54,12 @@ pub(super) fn read(
         .map(|(p, h)| (p.panel_id.as_str(), h))
         .collect::<BTreeMap<_, _>>();
     let projection = agent_projection::read(client, snapshot, false, deadline, signals.poll_fd())?;
+    let listed = Listed {
+        snapshot,
+        presentations: panels.iter().filter_map(described).collect(),
+    };
+    let titles = listed.titles(client, deadline, signals.poll_fd());
+    let folders = listed.folders(client, deadline, signals.poll_fd());
     let mut rows = Vec::with_capacity(panels.len());
     for (index, panel) in panels.iter().enumerate() {
         signals.check_before(deadline)?;
@@ -80,63 +83,21 @@ pub(super) fn read(
             "ended" => 1,
             _ => 0,
         });
-        let mut terminal_title = None;
-        let mut cwd = None;
-        // A Panel's terminal observations describe the one terminal it stands for.
-        if index < 64
-            && panel.stands_for_one_terminal()
-            && let Some(terminal) = &panel.primary_terminal_id
-        {
-            let observation = query::terminal_metadata::read(
-                client,
-                snapshot,
-                &Target::Id(terminal.clone()),
-                deadline,
-                signals.poll_fd(),
-            );
-            signals.check_before(deadline)?;
-            match observation {
-                Ok(observation) => {
-                    // The shared projection's physical rows and this optional frame
-                    // must refer to the same Host incarnation when one is known.
-                    if agents
-                        .iter()
-                        .filter_map(|a| a.terminal())
-                        .filter(|a| {
-                            panel.primary_presentation_id.as_deref()
-                                == Some(a.binding.presentation_id.as_str())
-                        })
-                        .any(|a| {
-                            a.binding.host_epoch.as_str()
-                                != observation.frame.route.host_epoch.to_text()
-                        })
-                    {
-                        return Err(agent_projection::failure(FailureKind::Rejected, "changed"));
-                    }
-                    let fields =
-                        super::terminal_observation::Observation::Observed(Box::new(observation))
-                            .fields();
-                    cwd = fields["cwd"].as_str().map(str::to_owned);
-                    terminal_title = fields["terminalTitle"].as_str().map(str::to_owned);
-                }
-                Err(error) if error.kind == FailureKind::ServiceUnavailable => {}
-                Err(error) => return Err(error),
-            }
-        }
+        let title = described(panel).and_then(|id| titles.get(id));
         rows.push(Row {
             number: index + 1,
             handle: handles
                 .get(panel.panel_id.as_str())
                 .expect("complete Panel membership")
                 .clone(),
-            title: panel_title(panel, terminal_title.as_deref(), locale),
+            title: panel_title(panel, title.map(String::as_str), locale),
             agents: if providers.is_empty() {
                 "-".into()
             } else {
                 providers.join(", ")
             },
             state,
-            cwd,
+            cwd: described(panel).and_then(|id| folders.get(id).cloned()),
         });
     }
     agent_projection::confirm(
@@ -149,6 +110,12 @@ pub(super) fn read(
     )?;
     signals.check_before(deadline)?;
     Ok(Document { rows })
+}
+
+/// The terminal whose title and folder describe `panel`: the one it stands for.
+fn described(panel: &PanelRow) -> Option<&str> {
+    let main = panel.primary_presentation_id.as_deref();
+    main.filter(|_| panel.stands_for_one_terminal())
 }
 
 /// The Panel list TITLE: the Panel's own label, else the new conversation of a draft or its

@@ -383,6 +383,8 @@ fn left(reason: &str, placed: &Placed, report: &Report) -> Option<AgentDisplay> 
         address: placed.address(Some(terminal))?,
         product: crate::agent_provider::product_name(report.provider.as_str()).to_owned(),
         screen: agent_screen::visible(terminal.as_str()),
+        unreachable: (placed.machine.as_ref())
+            .and_then(|(machine, _)| super::session_machines::away(machine)),
     })
 }
 

@@ -12,10 +12,11 @@ use super::{
     query::{metadata_failure, panel_agent_failure},
     results::{self, Projection, TerminalListDetails, TerminalListObservation},
     success_output,
+    terminal_looks::Looks,
 };
 use crate::cli_outcome::TerminalListState;
 use crate::{
-    invocation::{OutputFormat, QueryCommand, Target},
+    invocation::{OutputFormat, QueryCommand},
     local_client::LocalClient,
     localization::Locale,
 };
@@ -287,21 +288,16 @@ fn observe(
         None => return Ok(Attempt::Verified(details)),
     };
 
+    let mut looks = Looks::until(deadline);
     for (index, row) in sampled.iter().enumerate() {
         check_cancelled(signals)?;
         if Instant::now() >= observe_until {
             break;
         }
-        let outcome = query::terminal_metadata::read(
-            client,
-            snapshot,
-            &Target::Id(row.terminal_id.clone()),
-            observe_until,
-            signals.poll_fd(),
-        );
+        let outcome = looks.take(client, snapshot, &row.terminal_id, signals.poll_fd());
         // Local I/O can surface cancellation as a transport error.
         check_cancelled(signals)?;
-        let Some(observation) = best_effort(observation_for(outcome))? else {
+        let Some(observation) = best_effort(outcome)? else {
             continue;
         };
         let fields = observation.fields();
@@ -532,20 +528,6 @@ fn verify_reports(
     }
 }
 
-fn observation_for(
-    outcome: Result<crate::cli::terminal_observation::Read, Failure>,
-) -> Result<super::terminal_observation::Observation, Failure> {
-    match outcome {
-        Ok(read) => Ok(super::terminal_observation::Observation::Observed(
-            Box::new(read),
-        )),
-        Err(error) if error.kind == FailureKind::ServiceUnavailable => {
-            Ok(super::terminal_observation::Observation::Unavailable)
-        }
-        Err(error) => Err(error),
-    }
-}
-
 fn optional_report_unavailable(reason: PanelAgentFailure) -> bool {
     reason == PanelAgentFailure::Unavailable
 }
@@ -737,20 +719,6 @@ mod tests {
             metadata_failure(crate::local_client::MetadataExchangeReason::Protocol),
             FailureKind::ProtocolInvalid
         );
-    }
-
-    #[test]
-    fn terminal_observation_only_suppresses_semantic_unavailability() {
-        assert!(matches!(
-            observation_for(Err(Failure::new(FailureKind::ServiceUnavailable))),
-            Ok(super::super::terminal_observation::Observation::Unavailable)
-        ));
-        for kind in [FailureKind::Denied, FailureKind::TransportLoss] {
-            assert_eq!(
-                observation_for(Err(Failure::new(kind))).unwrap_err().kind,
-                kind
-            );
-        }
     }
 
     #[test]

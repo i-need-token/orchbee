@@ -3,7 +3,7 @@
 //! the Session's Server names them in its `query` answer, with their states and the home folder on
 //! each. A Server of an earlier release names none, which leaves such a command only `local`.
 
-use super::{agent_name, server_query};
+use super::{Failure, FailureKind, agent_name, server_query};
 use crate::{
     local_activation,
     machines::{Error, Store, named},
@@ -123,11 +123,28 @@ pub(super) fn is_away(state: MachineStateName) -> bool {
     !matches!(state, Online | Installing | Unknown)
 }
 
-/// The name of the machine the terminal `presentation` runs on, where nothing reaches it now.
-pub(super) fn away(snapshot: &Snapshot, presentation: &str) -> Option<String> {
-    let placement = agent_name::machine(snapshot, presentation)?;
-    let saved = said(placement.machine()?)?;
+/// The name of `machine`, where nothing reaches it now.
+pub(super) fn away(machine: &WorkbenchPlacement) -> Option<String> {
+    let saved = said(machine.machine()?)?;
     is_away(saved.state()?).then(|| saved.label.clone())
+}
+
+/// `failure` of a request to the terminal `presentation`, with the name of its machine where that
+/// one did not answer. A link that stands still counts as online for some seconds more, so there
+/// an answer that did not come in time tells it.
+pub(super) fn blame(failure: Failure, snapshot: &Snapshot, presentation: &str) -> Failure {
+    let machine = || agent_name::machine(snapshot, presentation);
+    let silent = match failure.kind {
+        FailureKind::ServiceUnavailable => machine().and_then(|machine| away(&machine)),
+        FailureKind::Timeout | FailureKind::OutcomeUnknown => machine()
+            .and_then(|machine| said(machine.machine()?))
+            .map(|saved| saved.label.clone()),
+        _ => None,
+    };
+    match silent {
+        Some(machine) => failure.machine_silent(machine),
+        None => failure,
+    }
 }
 
 impl SessionMachines {

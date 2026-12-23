@@ -349,8 +349,11 @@ fn human_panel_list_uses_stable_handles_and_the_unified_agent_projection() {
                     )),
                 );
             projection.read(&mut stream, false);
-            super::metadata_peer::unavailable(&mut stream);
-            super::metadata_peer::unavailable(&mut stream);
+            client_list::titles(
+                &mut stream,
+                &[(106, 206, Some("fix login")), (108, 208, None)],
+            );
+            client_list::folders(&mut stream, &[(106, Some(r"C:\shop")), (108, None)]);
             projection.confirm(&mut stream, false);
             assert_closed(&mut stream);
         });
@@ -371,6 +374,8 @@ fn human_panel_list_uses_stable_handles_and_the_unified_agent_projection() {
         assert!(text.contains("panel:0x8"), "{text}");
         assert!(text.contains("codex"), "{text}");
         assert!(text.contains(state), "{text}");
+        assert!(lines[1].contains("fix login"), "{text}");
+        assert!(lines[1].contains(r"C:\shop"), "{text}");
         assert!(
             lines.iter().all(|line| line.chars().count() <= 80),
             "{text}"

@@ -5,7 +5,10 @@ use super::{
     poll_terminal_frame_cancellable, process_info, viewer_unavailable,
 };
 use crate::{
-    cli::terminal_observation::{Metadata, Read},
+    cli::{
+        agent_name, session_machines,
+        terminal_observation::{Metadata, Read},
+    },
     terminal_content::runs_here,
 };
 use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchTerminalContextId};
@@ -19,11 +22,13 @@ pub(in crate::cli) fn read(
 ) -> Result<Read, Failure> {
     // Every row of a list would otherwise wait for a machine that does not answer.
     let row = crate::cli::results::terminal_select(snapshot, target)?;
-    if crate::cli::session_machines::away(snapshot, &row.presentation_id).is_some() {
-        return Err(viewer_unavailable());
+    let machine = agent_name::machine(snapshot, &row.presentation_id);
+    if let Some(away) = machine.and_then(|machine| session_machines::away(&machine)) {
+        return Err(viewer_unavailable().machine_silent(away));
     }
     let (row, viewer, attachment, epoch, projection) =
         attach_viewer_cancellable(client, deadline, snapshot, target, wake)?;
+    let presentation = row.presentation_id.clone();
     let result = (|| {
         let identity = |_| Failure::new(FailureKind::InternalFailure);
         let here = runs_here(
@@ -71,6 +76,7 @@ pub(in crate::cli) fn read(
             );
         }
     })
+    .map_err(|failure| session_machines::blame(failure, snapshot, &presentation))
 }
 
 fn detach_after<T>(result: Result<T, Failure>, detach: impl FnOnce()) -> Result<T, Failure> {

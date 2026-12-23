@@ -4,7 +4,7 @@
 use orchbee_agent_observation_protocol::AgentSafeInteger;
 use orchbee_workbench_protocol::{
     ClientViewObservation, TerminalAgentChange, TerminalAgentObservation, WorkbenchClientId,
-    WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchPlacement, WorkbenchRequestId, WorkbenchRevision,
 };
 use serde_json::{Value, json};
 
@@ -54,6 +54,7 @@ pub(crate) struct Matched {
 pub(crate) struct Shown {
     pub(in crate::cli) agent: WaitedAgent,
     pub(in crate::cli) terminal: String,
+    pub(in crate::cli) machine: WorkbenchPlacement,
 }
 impl Matched {
     pub(in crate::cli) fn document(&self) -> Value {
