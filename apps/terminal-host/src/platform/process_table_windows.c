@@ -11,6 +11,9 @@
 enum { OB_NAME_UNITS = 64, OB_TEXT_UNITS = 4096 };
 #define OB_ABSENT 0xffffffffu
 
+/* Defined in process_query_windows.c; OB_ABSENT when the path cannot be read. */
+uint32_t ob_windows_program_path(HANDLE process, uint16_t *path, uint32_t capacity);
+
 /* These fixed ABIs are mirrored and asserted in process_table_windows.zig. */
 struct ob_table_process {
     uint64_t creation_time;
@@ -210,8 +213,7 @@ int ob_windows_table_text(HANDLE job, uint32_t pid, uint64_t creation_time,
     const int opened = open_member(job, pid, creation_time, 0, &process);
     if (opened == 3) return 1;
     if (opened != 1) return 0;
-    DWORD length = OB_TEXT_UNITS;
-    if (QueryFullProcessImageNameW(process, 0, (WCHAR *)text->image, &length)) text->image_length = length;
+    text->image_length = ob_windows_program_path(process, text->image, OB_TEXT_UNITS);
     text->command_length = command_line(process, scratch, scratch_bytes, text->command);
     CloseHandle(process);
     return 1;

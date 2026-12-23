@@ -257,6 +257,44 @@ BOOL ob_windows_process_has_variable(HANDLE process, const uint16_t *name, uint3
     return FALSE;
 }
 
+enum { OB_DEVICE_LIMIT = 512 };
+
+/* Puts the drive letter in place of the device that `path` starts with, and
+ * returns the new length, or 0 when no letter stands for that device. */
+static uint32_t drive_path(uint16_t *path, uint32_t length) {
+    const DWORD present = GetLogicalDrives();
+    for (DWORD index = 0; index < 26; ++index) {
+        if ((present >> index & 1) == 0) continue;
+        const WCHAR drive[] = {(WCHAR)(L'A' + index), L':', 0};
+        WCHAR device[OB_DEVICE_LIMIT];
+        if (QueryDosDeviceW(drive, device, OB_DEVICE_LIMIT) == 0) continue;
+        const uint32_t prefix = (uint32_t)lstrlenW(device);
+        if (prefix < 2 || prefix >= length || path[prefix] != L'\\' ||
+                CompareStringOrdinal((const WCHAR *)path, (int)prefix, device, (int)prefix, TRUE) != CSTR_EQUAL) continue;
+        path[0] = drive[0];
+        path[1] = drive[1];
+        memmove(path + 2, path + prefix, (size_t)(length - prefix) * 2);
+        return length - prefix + 2;
+    }
+    return 0;
+}
+
+/* The program file `process` was started from, as at most `capacity` units of
+ * `path`; returns their number, or UINT32_MAX when it cannot be read.
+ * Windows kept that name when the process started, under its device. The name with
+ * a drive letter it asks the file system for, which can wait while other processes
+ * start from the same file: one busy bash.exe took half a second. So only a file on
+ * a device without a letter, such as a network share, is asked for that way. */
+uint32_t ob_windows_program_path(HANDLE process, uint16_t *path, uint32_t capacity) {
+    DWORD length = capacity;
+    if (QueryFullProcessImageNameW(process, PROCESS_NAME_NATIVE, (WCHAR *)path, &length)) {
+        const uint32_t units = drive_path(path, length);
+        if (units != 0) return units;
+    }
+    length = capacity;
+    return QueryFullProcessImageNameW(process, 0, (WCHAR *)path, &length) ? length : UINT32_MAX;
+}
+
 /* Return 1 with facts, 0 when the process exited, or 2 when a live process
  * withholds its creation time and therefore becomes an opaque row. The image,
  * command line, and console use limited rights; only the current directory and
@@ -272,9 +310,7 @@ int ob_windows_process_facts(HANDLE process, struct ob_process_facts *facts) {
         return WaitForSingleObject(process, 0) == WAIT_TIMEOUT ? 2 : 0;
     facts->creation_time = ((uint64_t)created.dwHighDateTime << 32) | created.dwLowDateTime;
     if (facts->creation_time == 0) return 2;
-    DWORD length = OB_TEXT_LIMIT;
-    if (QueryFullProcessImageNameW(process, 0, (WCHAR *)facts->image, &length))
-        facts->image_length = length;
+    facts->image_length = ob_windows_program_path(process, facts->image, OB_TEXT_LIMIT);
     ob_query_process query = process_query();
     if (query != NULL) {
         facts->command_length = limited_command(query, process, facts->command);

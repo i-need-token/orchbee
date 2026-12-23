@@ -39,7 +39,7 @@ extern fn ob_windows_process_identities(pids: [*]const u32, count: u32, creation
 extern fn ob_windows_terminate_job_process(pid: u32, exit_code: windows.UINT) windows.BOOL;
 extern "kernel32" fn GetProcessId(process: windows.HANDLE) callconv(.winapi) u32;
 extern fn ob_windows_process_has_variable(process: windows.HANDLE, name: [*]const u16, name_length: u32, scratch: [*]align(8) u8, scratch_bytes: u32) windows.BOOL;
-extern "kernel32" fn QueryFullProcessImageNameW(process: windows.HANDLE, flags: u32, name: [*]u16, length: *u32) callconv(.winapi) windows.BOOL;
+extern fn ob_windows_program_path(process: windows.HANDLE, path: [*]u16, capacity: u32) u32;
 
 fn enumerate(job: windows.HANDLE, buffer: *[sample.maximum_processes]u32) ![]u32 {
     var count: u32 = 0;
@@ -326,9 +326,8 @@ pub fn consoleImagesMatch(
             .unknown => return false,
         }
         var image: [sample.maximum_text_code_units]u16 = undefined;
-        var length: u32 = image.len;
-        if (!QueryFullProcessImageNameW(handle.?, 0, &image, &length).toBool()) return false;
-        if (!matches(image[0..length])) return false;
+        const length = ob_windows_program_path(handle.?, &image, image.len);
+        if (length > image.len or !matches(image[0..length])) return false;
     }
     return true;
 }

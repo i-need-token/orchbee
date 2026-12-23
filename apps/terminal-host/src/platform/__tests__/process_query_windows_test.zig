@@ -323,6 +323,36 @@ test "Windows process samples keep opaque, read-denied, other-console, GUI, cons
     try std.testing.expect(samples >= 40);
 }
 
+extern "kernel32" fn MoveFileW(from: [*:0]const u16, to: [*:0]const u16) callconv(.winapi) windows.BOOL;
+
+test "a Windows process keeps the path it was started from after its program file is renamed" {
+    if (builtin.os.tag != .windows) return error.SkipZigTest;
+    const directory = try subject.environmentVariableOwned(allocator, "SystemRoot");
+    defer allocator.free(directory);
+    const shell = try subject.environmentVariableOwned(allocator, "ComSpec");
+    defer allocator.free(shell);
+    var process = try spawnShell(directory, "ping -t 127.0.0.1 >nul");
+    defer process.deinit();
+    defer stopShell(&process);
+    var temporary = std.testing.tmpDir(.{});
+    defer temporary.cleanup();
+    try std.Io.Dir.cwd().copyFile(shell, temporary.dir, "started.exe", std.testing.io, .{});
+    const started = try temporary.dir.realPathFileAlloc(std.testing.io, "started.exe", allocator);
+    defer allocator.free(started);
+    const command = try std.fmt.allocPrint(allocator, "\"{s}\" /D /C exit", .{started});
+    defer allocator.free(command);
+    const member = try Member.spawn(process.job_handle, command, null, create_no_window, false);
+    defer member.deinit();
+    const from = try std.unicode.utf8ToUtf16LeAllocZ(allocator, started);
+    defer allocator.free(from);
+    const to = try std.mem.concatWithSentinel(allocator, u16, &.{ from, std.unicode.utf8ToUtf16LeStringLiteral(".old") }, 0);
+    defer allocator.free(to);
+    try std.testing.expect(MoveFileW(from, to).toBool());
+    var sample = try subject.sampleProcesses(&process, allocator);
+    defer sample.deinit();
+    try std.testing.expectEqualStrings(started, rowFor(sample, member.pid).?.image.?);
+}
+
 extern "kernel32" fn WaitForSingleObject(handle: windows.HANDLE, milliseconds: windows.DWORD) callconv(.winapi) windows.DWORD;
 const wait_object_0: windows.DWORD = 0;
 const wait_timeout: windows.DWORD = 258;
