@@ -27,7 +27,6 @@ import type {
 	FileOverlayCommands,
 	FileOverlayEditorHost,
 	FileOverlayGitDecorations,
-	FileOverlayListFolderImages,
 	FileOverlayRenderBlame,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
@@ -52,7 +51,6 @@ interface FileOverlayHostValue {
 	readonly focusTerminal: () => void;
 	readonly gitDecorations: FileOverlayGitDecorations | null;
 	readonly image: FileOverlayImageSlot;
-	readonly listFolderImages: FileOverlayListFolderImages;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly renderBlame: FileOverlayRenderBlame | null;
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
@@ -262,7 +260,6 @@ export function FileOverlayHostStoreProvider({
 	focusRequest,
 	focusTerminal,
 	gitDecorations,
-	listFolderImages,
 	platform,
 	renderBlame,
 	replacePreviews,
@@ -291,7 +288,6 @@ export function FileOverlayHostStoreProvider({
 			focusTerminal,
 			gitDecorations,
 			image,
-			listFolderImages,
 			platform,
 			renderBlame,
 			replacePreviews,
@@ -316,7 +312,6 @@ export function FileOverlayHostStoreProvider({
 			focusTerminal,
 			gitDecorations,
 			image,
-			listFolderImages,
 			platform,
 			renderBlame,
 			replacePreviews,
@@ -359,11 +354,6 @@ export function useFileOverlayHostDispatch(): (event: FileOverlayEvent) => void 
 /** What breadcrumbs need of the Workbench, and whether they show. */
 export function useFileOverlayHostBreadcrumbs(): FileOverlayBreadcrumbs {
 	return useFileOverlayHostValue().breadcrumbs;
-}
-
-/** Reads the images beside the one the active tab shows. */
-export function useFileOverlayHostListFolderImages(): FileOverlayListFolderImages {
-	return useFileOverlayHostValue().listFolderImages;
 }
 
 /** The Workbench's asks to give the active tab's breadcrumbs the keys. */

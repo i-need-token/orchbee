@@ -17,7 +17,6 @@ import {
 	FILE_OVERLAY_BREADCRUMBS_ACTION_IDS,
 	FILE_OVERLAY_DIFF_ACTION_IDS,
 	FILE_OVERLAY_GIT_ACTION_IDS,
-	FILE_OVERLAY_IMAGE_ACTION_IDS,
 	FILE_OVERLAY_MARKDOWN_ACTION_IDS,
 	FILE_OVERLAY_QUICK_DIFF_ACTION_IDS,
 } from '../../file-overlay';
@@ -154,27 +153,6 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: codeEditorMessages.fontZoomOut },
 		scope: 'file-bar',
 		shortcutId: 'code-editor.font-zoom-out',
-	},
-	// Over an image the same keys zoom it.
-	imageZoomIn: {
-		actionId: FILE_OVERLAY_IMAGE_ACTION_IDS.zoomIn,
-		defaults: {
-			apple: [chord('Equal', ['mod'])],
-			standard: [chord('Equal', ['mod'])],
-		},
-		name: { message: codeEditorMessages.imageZoomInShortcut },
-		scope: 'file-overlay',
-		shortcutId: FILE_OVERLAY_IMAGE_ACTION_IDS.zoomIn,
-	},
-	imageZoomOut: {
-		actionId: FILE_OVERLAY_IMAGE_ACTION_IDS.zoomOut,
-		defaults: {
-			apple: [chord('Minus', ['mod'])],
-			standard: [chord('Minus', ['mod'])],
-		},
-		name: { message: codeEditorMessages.imageZoomOutShortcut },
-		scope: 'file-overlay',
-		shortcutId: FILE_OVERLAY_IMAGE_ACTION_IDS.zoomOut,
 	},
 	// VS Code's Find and Replace keys, which open the active editor's find from outside it; in an editor
 	// they are Monaco's own.
@@ -968,19 +946,6 @@ const WORKBENCH_SCOPED_SHORTCUTS = {
 		name: { message: fileSearchMessages.undoShortcut },
 		scope: 'code-editor',
 		shortcutId: WORKBENCH_ACTION_IDS.undoSearchReplace,
-	},
-	// VS Code's Format Document keys: its Windows keys on the standard platform, where Linux takes
-	// Ctrl+Shift+I, which the editor binds there too.
-	codeEditorFormatDocument: {
-		actionId: CODE_EDITOR_ACTION_IDS.formatDocument,
-		defaults: {
-			apple: [chord('KeyF', ['alt', 'shift'])],
-			standard: [chord('KeyF', ['alt', 'shift'])],
-		},
-		editorTextFocus: true,
-		name: { message: codeEditorMessages.formatDocument },
-		scope: 'code-editor',
-		shortcutId: CODE_EDITOR_ACTION_IDS.formatDocument,
 	},
 	// VS Code's Git keys for the changes the selections touch, in a diff's right side and, for a
 	// file's text, in its own editor.

@@ -155,11 +155,6 @@ the active editor without the keys in it, where Monaco's need them, so all four 
 Actions over its active tab, and Monaco's own stay out of Action search too. An editor with the keys
 still takes its own keys for them, and a text field its own Undo and Redo.
 
-Format Document is the overlay's as well, and exists for JSON files alone. Monaco has no JSON
-formatter without its language service, so `registerJsonFormatting` runs `jsonc-parser`, which VS
-Code's own JSON support formats with. It changes only the space between tokens, so comments stay and
-a text with mistakes loses nothing.
-
 Monaco's context menu stays off, so the editor's menu looks and behaves as the product's other
 menus do. The overlay shows VS Code's editor context menu with the items the editor offers; a parity
 test holds it to VS Code's menu at the pinned commit and names each item it leaves out.
@@ -240,24 +235,11 @@ through undocumented modules.
 - Monaco asks about unusual line terminators with the browser's own `confirm`, so that feature is left
   out.
 
-## Image, video and PDF previews
+## Image preview
 
 Images show from `data:` URLs, because the production policy's `img-src` admits `data:` but not
-`blob:`. Videos and PDF files are too large for that, so they show from `blob:` URLs, which its
-`media-src` and `frame-src` admit. As in VS Code, a preview reads the whole file whatever its size,
-and a reload that fails keeps what it shows.
-
-A PDF file shows in Chromium's own viewer, which knows a file by its address alone: the address ends
-in the file's name, and Desktop Main gives the viewer that name for its title and for Download, and
-opens its links outside. The viewer needs a press before it takes the keys.
-
-## Monaco beside the product's styles
-
-The product's base styles give every element `border-box` sizes, which Monaco's stylesheets do not
-expect: the find widget's buttons stand in the wrong places and a diff's collapsed regions are too
-low. `CodeEditorWidgets.module.css` gives those two widgets `content-box` back under `:where()`, so
-every rule of Monaco's own still wins. It names the widgets rather than everything in an editor,
-where Orchbee's own elements, such as the Quick Diff peek, are sized as the page's are.
+`blob:`. As in VS Code, the preview reads the whole file whatever its size, and a reload that fails
+keeps the image it shows.
 
 ## Codicons
 
@@ -277,23 +259,23 @@ only `git-fetch` and `vm-pending` differ. Menus that Monaco draws in a shadow ro
 
 ## Size
 
-Measured from the production build of `569267980` with `monaco-editor` 0.58.0; a change that grows
+Measured from the production build of `79e3da8bd` with `monaco-editor` 0.58.0; a change that grows
 them reports the new sizes. The production web build's growth counts every file that only the editor
 loads and the editor's lines that the source maps find in the other files.
 
 | Output                                           | Raw         | Gzip        |
 | ------------------------------------------------ | ----------- | ----------- |
-| Editor core and features                         | 3,476,533 B | 884,478 B   |
-| Codicon registry                                 | 151,718 B   | 37,858 B    |
+| Editor core and features                         | 3,457,198 B | 878,585 B   |
+| Codicon registry                                 | 152,177 B   | 37,993 B    |
 | Editor stylesheet                                | 158,348 B   | 22,973 B    |
 | Monaco's Codicon font                            | 154,520 B   | 76,112 B    |
-| Editor worker, loaded when a model needs it      | 200,596 B   | 64,701 B    |
+| Editor worker, loaded when a model needs it      | 200,137 B   | 64,566 B    |
 | zh-CN message table, loaded only in zh-CN        | 96,957 B    | 26,219 B    |
-| 94 grammar chunks, each loaded with its language | 452,142 B   | 160,870 B   |
+| 94 grammar chunks, each loaded with its language | 452,153 B   | 160,884 B   |
 | Largest grammar chunk                            | 18,564 B    | 4,463 B     |
-| Theme, languages, documents and views            | 169,299 B   | 51,413 B    |
-| Views' stylesheet                                | 13,205 B    | 2,928 B     |
-| Production web build growth                      | 4,908,405 B | 1,336,583 B |
+| Theme, languages, documents and views            | 159,834 B   | 48,954 B    |
+| Views' stylesheet                                | 12,302 B    | 2,765 B     |
+| Production web build growth                      | 4,875,947 B | 1,327,965 B |
 
 What the editor adds to the main bundle counts toward the
 [File Bar's main bundle cost](file-bar.md#main-bundle-cost): the Settings names of its

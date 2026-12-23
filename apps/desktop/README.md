@@ -63,9 +63,8 @@ a number of Main's own, so its answer reaches only the document that asked.
 
 The seventh is its file-host port, over which `src/main/file-host/` does what the
 [File Bar](../web/docs/file-bar.md) asks of this computer: its file manager, save dialogs and
-downloads, the questions and held edits of
-[Unsaved edits](docs/window-lifecycle.md#unsaved-edits), and the
-[keys pressed in a frame](../web/docs/keyboard-shortcuts.md#keys-in-frames). Only a faulty page sends a message that does
+downloads, and the questions and held edits of
+[Unsaved edits](docs/window-lifecycle.md#unsaved-edits). Only a faulty page sends a message that does
 not parse or a path that is not absolute, so either ends the port.
 
 The eighth is its notification-claims port. Before the page raises a notification about an Agent,
@@ -74,8 +73,7 @@ The eighth is its notification-claims port. Before the page raises a notificatio
 window raises it; a claim Main leaves unanswered for two seconds counts as won.
 
 Besides its connections, the page reaches other servers only for the web images of a
-[Markdown preview](../web/docs/markdown-preview.md#links-and-images) and for what the page of an
-[HTML preview](../web/docs/html-preview.md#what-a-page-reaches) loads, and Main keeps cookies and client
+[Markdown preview](../web/docs/markdown-preview.md#links-and-images), and Main keeps cookies and client
 certificates out of those requests.
 
 A connection the process ends before Main or the page closed it, because its Server ended, is

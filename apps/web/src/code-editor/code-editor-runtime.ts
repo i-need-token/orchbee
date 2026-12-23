@@ -16,11 +16,9 @@ import { followCodeEditorFontZoom } from './followCodeEditorFontZoom';
 import { followCodeEditorTheme } from './followCodeEditorTheme';
 import { followCodeEditorTokenizers } from './followCodeEditorTokenizers';
 import { editor, languages, Uri } from './monaco-entry';
-import { registerJsonFormatting } from './registerJsonFormatting';
 
 // Monaco reads what is declared once its services start, and takes the page's storage only then.
 registerCodeEditorLanguages({ editor, languages });
-registerJsonFormatting(languages);
 followCodeEditorFindHistory(codeEditorFindHistory, { editor });
 followCodeEditorTheme(window, { editor }, codeEditorTokenization);
 followCodeEditorTokenizers(codeEditorTokenization, { editor, languages });
@@ -38,7 +36,6 @@ export { CodeEditorMultiDiffView } from './components/code-editor-multi-diff-vie
 export { CodeEditorOutputView } from './components/code-editor-output-view/CodeEditorOutputView';
 export { CodeEditorTextView } from './components/code-editor-text-view/CodeEditorTextView';
 export { ImagePreview } from './components/image-preview/ImagePreview';
-export { MediaPreviewPlaceholder } from './components/media-preview-placeholder/MediaPreviewPlaceholder';
 export { imagePreviewMimeType } from './imagePreviewMimeType';
 export { tokenizeCode } from './tokenizeCode';
 export { topLineOfViewState, viewStateAtLine } from './view-state-lines';

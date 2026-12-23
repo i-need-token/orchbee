@@ -77,12 +77,7 @@ fn execute(
                 .observe(&repository, entry)
                 .map(Completion::Checkout)
         }
-        WorktreeMutation::Create {
-            path,
-            branch,
-            base,
-            base_optional,
-        } => {
+        WorktreeMutation::Create { path, branch, base } => {
             let branch_ref = format!("refs/heads/{}", branch.as_str());
             let checked = context.git(
                 source.as_str(),
@@ -108,23 +103,16 @@ fn execute(
                     path.as_str(),
                     branch.as_str(),
                 ],
-                Some(1) => {
-                    let base = if *base_optional && !context.has_commit(source.as_str(), base)? {
-                        "HEAD"
-                    } else {
-                        base.as_str()
-                    };
-                    vec![
-                        "worktree",
-                        "add",
-                        "--quiet",
-                        "-b",
-                        branch.as_str(),
-                        "--",
-                        path.as_str(),
-                        base,
-                    ]
-                }
+                Some(1) => vec![
+                    "worktree",
+                    "add",
+                    "--quiet",
+                    "-b",
+                    branch.as_str(),
+                    "--",
+                    path.as_str(),
+                    base.as_str(),
+                ],
                 _ => {
                     return Err(
                         context.failure(Error::GitFailed(exists.status.code()), exists.stderr)
@@ -222,18 +210,6 @@ fn execute(
 }
 
 impl Context<'_> {
-    /// Whether `reference` names a commit here, read before the create changes anything.
-    fn has_commit(&mut self, source: &str, reference: &GitReference) -> Result<bool, Abort> {
-        let commit = format!("{}^{{commit}}", reference.as_str());
-        let found = self.git(
-            source,
-            &["rev-parse", "--verify", "--quiet", &commit],
-            Stage::CheckBranch,
-            false,
-        )?;
-        Ok(found.status.success())
-    }
-
     fn repository(&mut self, source: &str) -> Result<Repository, Abort> {
         let stage = if self.changed {
             Stage::Verify

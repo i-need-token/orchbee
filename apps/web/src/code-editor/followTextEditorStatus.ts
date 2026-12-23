@@ -42,9 +42,7 @@ export function followTextEditorStatus(
 			EditorOption.wrappingInfo,
 		);
 		const longLines = isWordWrapMinified ? 'wrapped' : 'unwrapped';
-		// The text tells of a change before the cursor has moved off the lines it took away.
-		const held = instance.getPosition();
-		const position = held === null ? null : model.validatePosition(held);
+		const position = instance.getPosition();
 		const line = position?.lineNumber ?? 1;
 		return {
 			charactersSelected,

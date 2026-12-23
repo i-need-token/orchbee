@@ -1,5 +1,4 @@
 import type { FileContent, FileError, FileResult } from '../file-session';
-import { fileDataUrl } from './file-blob';
 import { imagePreviewMimeType } from './imagePreviewMimeType';
 
 export type ImagePreviewDocumentState =
@@ -15,6 +14,27 @@ interface ImagePreviewDocumentOptions {
 }
 
 const FAILED: ImagePreviewDocumentState = { error: { code: 'failed' }, kind: 'error' };
+
+/** The bytes as a `BlobPart`, without a copy when they already sit in a plain `ArrayBuffer`. */
+function blobPart(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+	return bytes.buffer instanceof ArrayBuffer
+		? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+		: bytes.slice();
+}
+
+function dataUrl(bytes: Uint8Array, mimeType: string): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.addEventListener('load', () => {
+			if (typeof reader.result === 'string') resolve(reader.result);
+			else reject(new Error('The image did not read as a data URL.'));
+		});
+		reader.addEventListener('error', () => {
+			reject(reader.error ?? new Error('The image could not be read.'));
+		});
+		reader.readAsDataURL(new Blob([blobPart(bytes)], { type: mimeType }));
+	});
+}
 
 /**
  * One image file's content for its preview, as a `data:` URL: Orchbee's content security policy
@@ -81,7 +101,7 @@ export class ImagePreviewDocument {
 			const result = await this.options.read(signal);
 			if (result.kind === 'error') return { error: result.error, kind: 'error' };
 			if (result.value.kind !== 'bytes') return FAILED;
-			const source = await fileDataUrl(result.value.bytes, this.mimeType);
+			const source = await dataUrl(result.value.bytes, this.mimeType);
 			return { kind: 'image', size: result.value.bytes.byteLength, source };
 		} catch {
 			return FAILED;

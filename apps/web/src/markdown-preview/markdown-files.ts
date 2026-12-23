@@ -18,20 +18,8 @@ const EXTENSIONS = [
 	'.workbook',
 ];
 
-/** The endings among them whose files mostly hold something else: code, data or a notebook. */
-const OTHER_CONTENT_EXTENSIONS = ['.litcoffee', '.ron', '.ronn', '.workbook'];
-
-function hasExtension(path: string, extensions: readonly string[]): boolean {
-	const lowered = path.toLowerCase();
-	return extensions.some((extension) => lowered.endsWith(extension));
-}
-
 /** Whether a file's name makes it a Markdown file, without loading the editor's languages. */
 export function isMarkdownPath(path: string): boolean {
-	return hasExtension(path, EXTENSIONS);
-}
-
-/** Whether a file's name makes it a document to read, which its preview shows best. */
-export function isMarkdownDocumentPath(path: string): boolean {
-	return isMarkdownPath(path) && !hasExtension(path, OTHER_CONTENT_EXTENSIONS);
+	const lowered = path.toLowerCase();
+	return EXTENSIONS.some((extension) => lowered.endsWith(extension));
 }

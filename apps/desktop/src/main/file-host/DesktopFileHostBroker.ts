@@ -4,9 +4,8 @@ import {
 	DesktopFileHostRendererMessageSchema,
 	type DesktopFileHostMainMessage,
 	type DesktopFileHostRendererMessage,
-	type DesktopFrameKey,
 } from '@orchbee/desktop-client-protocol';
-import type { Input, MessageEvent, MessagePortMain } from 'electron';
+import type { MessageEvent, MessagePortMain } from 'electron';
 
 import { DesktopFileDownload } from './DesktopFileDownload';
 
@@ -52,8 +51,8 @@ export interface DesktopFileHostRuntime {
  * computer's file manager, shows one save dialog at a time, writes the downloads the person chose a
  * place for, which the port's end calls off, keeps whether the File Bar holds unsaved work, and
  * carries the questions about a quit and about a reload, the edits a document leaves as it ends and
- * the ones the document before it left, and the keys pressed in the page's frames. Only a faulty page
- * sends a message that does not parse or a path that is not absolute, so either ends the port.
+ * the ones the document before it left. Only a faulty page sends a message that does not parse or a
+ * path that is not absolute, so either ends the port.
  */
 export class DesktopFileHostBroker {
 	/** A save dialog shows, so another request is answered at once without one. */
@@ -61,8 +60,6 @@ export class DesktopFileHostBroker {
 	#disposed = false;
 	/** The downloads that neither finished nor were called off, by number. */
 	readonly #downloads = new Map<number, DesktopFileDownload>();
-	/** The keys the page keeps while a frame of its own has the keyboard. */
-	#frameKeys: readonly DesktopFrameKey[] = [];
 	#lastReloadId = 0;
 	readonly #port: MessagePortMain;
 	/** The questions about a reload the page has yet to answer, by number. */
@@ -106,26 +103,6 @@ export class DesktopFileHostBroker {
 			return Promise.resolve(false);
 		}
 		return new Promise((resolve) => this.#reloads.set(reloadId, resolve));
-	}
-
-	/** Whether the page keeps the key pressed in a frame of its own. */
-	keepsFrameKey({ alt, code, control, meta, shift }: Input): boolean {
-		return this.#frameKeys.some(
-			(key) =>
-				key.code === code &&
-				key.alt === alt &&
-				key.control === control &&
-				key.meta === meta &&
-				key.shift === shift,
-		);
-	}
-
-	/** Hands the page a key pressed in a frame of its own, which only that frame would hear. */
-	pressFrameKey({ alt, code, control, isAutoRepeat, key, meta, shift }: Input): void {
-		this.#post({
-			key: { alt, code, control, meta, name: key, repeat: isAutoRepeat, shift },
-			type: 'desktop-file-host-frame-key-pressed',
-		});
 	}
 
 	/** Gives the page the unsaved edits the window's last document left. */
@@ -190,9 +167,6 @@ export class DesktopFileHostBroker {
 				break;
 			case 'desktop-file-host-focus-requested':
 				this.#runtime.focusWindow();
-				break;
-			case 'desktop-file-host-frame-keys-changed':
-				this.#frameKeys = message.keys;
 				break;
 		}
 	};

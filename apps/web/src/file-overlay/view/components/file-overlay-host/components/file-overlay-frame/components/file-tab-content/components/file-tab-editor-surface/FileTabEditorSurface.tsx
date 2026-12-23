@@ -12,7 +12,6 @@ import {
 	useFileOverlayHostPublishEditorKeys,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabFind } from '../../hooks/useFileTabFind';
-import { useFileTabFormat } from '../../hooks/useFileTabFormat';
 import { useFileTabUndo } from '../../hooks/useFileTabUndo';
 import type { FileTabGitVersion } from '../../hooks/useFileTabGitActions';
 import { useFileTabWordWrap } from '../../hooks/useFileTabWordWrap';
@@ -76,9 +75,6 @@ export function FileTabEditorSurface({
 		editor?.run(id);
 	};
 	useFileTabFind(main === null ? null : { run, writable: () => target()?.writable() === true });
-	useFileTabFormat(
-		main === null ? null : { run, supports: (id) => target()?.supports(id) === true },
-	);
 	useFileTabUndo(main === null ? null : target);
 	const contains = useMemoizedFn((node: Node) => commands?.contains(node) === true);
 	useWorkbenchKeyboardScope(ref, {

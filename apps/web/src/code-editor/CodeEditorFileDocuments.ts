@@ -26,13 +26,10 @@ import {
 import { codedViewStateKey } from './codedViewStateKey';
 import { CodeEditorViewStates } from './CodeEditorViewStates';
 import type { CodeEditorMultiDiffViewState } from './components/code-editor-multi-diff-view/MultiDiffController';
-import { FileBytesDocument } from './FileBytesDocument';
 import { GitOutputLog } from './GitOutputLog';
 import { ImagePreviewDocument } from './ImagePreviewDocument';
 import type { ImageViewerViewState } from './ImageViewer';
 import { imagePreviewMimeType } from './imagePreviewMimeType';
-import { MediaPreviewDocument } from './MediaPreviewDocument';
-import { mediaPreviewMimeType } from './media-preview-mime-type';
 import {
 	acceptedMergeConflicts,
 	comparedMergeConflicts,
@@ -53,12 +50,6 @@ const REMOTE_LIMIT = 10 * MEBIBYTE;
 
 /** The image preview reads the whole file, as VS Code's does; the backend keeps its own ceiling. */
 const IMAGE_LIMIT = Number.MAX_SAFE_INTEGER;
-
-/** A video or a PDF on this computer asks sooner than text does: its preview holds the whole file. */
-const LOCAL_MEDIA_LIMIT = 256 * MEBIBYTE;
-
-/** A file that another one's preview takes in stands in that preview whole, so a larger one is left out. */
-const BYTES_LIMIT = 16 * MEBIBYTE;
 
 /** What names the document of Git's output, and VS Code's language for a log with it. */
 const GIT_OUTPUT_PATH = 'Git Output.log';
@@ -146,14 +137,11 @@ interface CodeEditorFileOpenOptions {
 	/** The gesture that opened it, which the backend admits it by. */
 	readonly source: FileGrantSource;
 	/**
-	 * Opens it as text whatever its name, as Open in Text Editor does; otherwise an image opens in the
-	 * image preview, and a video or a PDF in its own.
+	 * Opens it in the text editor whatever its name, as Open in Text Editor does; otherwise an image
+	 * opens in the image preview.
 	 */
 	readonly text: boolean;
 }
-
-/** What a file's document holds for what shows it: its image, its video or pages, or its text. */
-type CodeEditorFileKind = 'image' | 'media' | 'text';
 
 /** How a file's document is made. */
 interface CodeEditorFileCreateOptions {
@@ -186,7 +174,6 @@ export type CodeEditorFileHold<
 				readonly kind: 'image';
 				readonly viewStates: CodeEditorViewStates<ImageViewerViewState>;
 		  }
-		| { readonly document: MediaPreviewDocument; readonly kind: 'media' }
 		| {
 				readonly document: CodeEditorTextDocument<Model>;
 				readonly kind: 'text';
@@ -211,13 +198,6 @@ interface CodeEditorGitVersion {
 /** One holder's share of a text document that no file's tab shows, such as a version in Git. */
 export interface CodeEditorTextHold<Model extends CodeEditorTextModel> {
 	readonly document: CodeEditorTextDocument<Model>;
-	/** Ends this hold; releasing it again does nothing. */
-	release(): void;
-}
-
-/** One holder's share of the bytes of a file that another one's preview takes in. */
-export interface CodeEditorBytesHold {
-	readonly document: FileBytesDocument;
 	/** Ends this hold; releasing it again does nothing. */
 	release(): void;
 }
@@ -267,9 +247,7 @@ interface VersionEntry<Model extends CodeEditorTextModel> extends SharedEntry {
 }
 
 type FileDocument<Model extends CodeEditorTextModel> =
-	| { readonly document: FileBytesDocument; readonly kind: 'bytes' }
 	| { readonly document: ImagePreviewDocument; readonly kind: 'image' }
-	| { readonly document: MediaPreviewDocument; readonly kind: 'media' }
 	| { readonly document: CodeEditorTextDocument<Model>; readonly kind: 'text' };
 
 /** A document and the holds on it. */
@@ -292,9 +270,8 @@ interface OpenedFile {
 }
 
 /**
- * One Workspace's files as the overlay's tabs show them: each file's text, image or media document,
- * and the bytes of one that another's preview takes in, shared by every holder that shows it in the
- * same editor, and where each file's editors were left. A file
+ * One Workspace's files as the overlay's tabs show them: each file's text or image document, shared
+ * by every holder that shows it in the same editor, and where each file's editors were left. A file
  * is granted while a document shows it, so its changes reach the documents, which read it again on
  * a change to it, to a folder above it that is added or deleted, a rescan at or above it, and the
  * snapshot that ends a gap in the stream. Versions of files in Git, which the diffs of Source
@@ -344,7 +321,8 @@ export class CodeEditorFileDocuments<
 	): CodeEditorFileHold<Model, TextViewState> {
 		if (this.disposed) throw new Error('The file documents were disposed of.');
 		const { codec } = options;
-		const kind = options.text ? 'text' : fileKind(resource.path);
+		const kind =
+			options.text || imagePreviewMimeType(resource.path) === undefined ? 'text' : 'image';
 		const id = codec === undefined ? `${kind}:${resource.key}` : codedViewStateKey(resource.key);
 		const { entry: held, release } = this.takeDocument(id, () =>
 			this.create(kind, resource, options.source, {
@@ -355,37 +333,22 @@ export class CodeEditorFileDocuments<
 				undoKey: codec === undefined ? id : undefined,
 			}),
 		);
-		const hold = { release, viewStateKey: codec === undefined ? resource.key : id };
-		switch (held.kind) {
-			case 'bytes':
-				release();
-				throw new Error('A file opened for an editor opened as bytes.');
-			case 'image':
-				return {
-					...hold,
+		const viewStateKey = codec === undefined ? resource.key : id;
+		return held.kind === 'text'
+			? {
+					document: held.document,
+					kind: 'text',
+					release,
+					viewStateKey,
+					viewStates: this.textViewStates,
+				}
+			: {
 					document: held.document,
 					kind: 'image',
+					release,
+					viewStateKey,
 					viewStates: this.imageViewStates,
 				};
-			case 'media':
-				return { ...hold, document: held.document, kind: 'media' };
-			case 'text':
-				return { ...hold, document: held.document, kind: 'text', viewStates: this.textViewStates };
-		}
-	}
-
-	/**
-	 * Holds the bytes of a file that another one's preview takes in, such as a page's stylesheet,
-	 * reading it with the first hold and again as it changes; disposed documents open nothing.
-	 */
-	public openBytes(resource: FileResource): CodeEditorBytesHold {
-		if (this.disposed) throw new Error('The file documents were disposed of.');
-		const { entry, release } = this.takeDocument(`bytes:${resource.key}`, () =>
-			this.create('bytes', resource, 'tree', {}),
-		);
-		if (entry.kind === 'bytes') return { document: entry.document, release };
-		release();
-		throw new Error('A file opened as bytes opened for an editor.');
 	}
 
 	/**
@@ -824,7 +787,7 @@ export class CodeEditorFileDocuments<
 	}
 
 	private create(
-		kind: CodeEditorFileKind | 'bytes',
+		kind: 'image' | 'text',
 		resource: FileResource,
 		source: FileGrantSource,
 		{
@@ -839,14 +802,6 @@ export class CodeEditorFileDocuments<
 		const file = this.openFile(lease.session, resource, source);
 		const { content, mutations, tree } = lease.session;
 		const { path } = resource;
-		if (kind === 'bytes') {
-			const limit = lease.session.remote ? REMOTE_LIMIT : BYTES_LIMIT;
-			const document = new FileBytesDocument({
-				read: (signal) =>
-					file.granted.then(() => content.read({ limit, mode: 'bytes', path }, signal)),
-			});
-			return { current: true, document, holders: 0, kind, resource };
-		}
 		if (kind === 'image') {
 			const document = new ImagePreviewDocument({
 				path,
@@ -854,16 +809,6 @@ export class CodeEditorFileDocuments<
 					file.granted.then(() =>
 						content.read({ limit: IMAGE_LIMIT, mode: 'bytes', path }, signal),
 					),
-			});
-			return { current: true, document, holders: 0, kind, resource };
-		}
-		if (kind === 'media') {
-			const document = new MediaPreviewDocument({
-				limit: lease.session.remote ? REMOTE_LIMIT : LOCAL_MEDIA_LIMIT,
-				path,
-				read: (limit, signal) =>
-					file.granted.then(() => content.read({ limit, mode: 'bytes', path }, signal)),
-				size: (signal) => fileSize(tree, path, signal),
 			});
 			return { current: true, document, holders: 0, kind, resource };
 		}
@@ -1018,12 +963,6 @@ export class CodeEditorFileDocuments<
 			if (entry.current && changed(entry.resource.path)) entry.document.reload();
 		}
 	}
-}
-
-/** What a file's document holds by its name, where nothing asks for its text. */
-function fileKind(path: string): CodeEditorFileKind {
-	if (imagePreviewMimeType(path) !== undefined) return 'image';
-	return mediaPreviewMimeType(path) === undefined ? 'text' : 'media';
 }
 
 /** Whether the file at `path` is there, by its stat; null when the stat cannot tell. */

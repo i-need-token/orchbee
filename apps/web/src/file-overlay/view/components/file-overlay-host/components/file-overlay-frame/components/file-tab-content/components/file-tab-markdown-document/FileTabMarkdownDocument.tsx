@@ -24,7 +24,7 @@ import {
 	useFileOverlayHostEditor,
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
-import { useFileTabMarkdownLinks } from '../../hooks/useFileTabMarkdownLinks';
+import { useFileTabMarkdownLinks } from './hooks/useFileTabMarkdownLinks';
 import { holdMarkdownImage } from './utils/holdMarkdownImage';
 
 type TextState = Extract<ReturnType<FileTabTextDocument['getState']>, { readonly kind: 'text' }>;

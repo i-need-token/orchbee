@@ -15,12 +15,11 @@ import {
 } from '../../../../../../../../../../../code-editor';
 import type { FileOverlayEditorHost } from '../../../../../../../../../file-overlay-contract';
 import { asksTabSize, changeTabSize } from '../../../../../utils/tab-size-commands';
-import { FORMAT_DOCUMENT_COMMAND } from '../../../constants/editor-commands';
 
 /**
- * Monaco's own actions that other Actions stand in for, its font sizes, Find, Format Document and
- * Replace, and those that ask in Monaco's own quick input: for one of a line's lenses, which are
- * Actions themselves, and for the number of a match to go to.
+ * Monaco's own actions that other Actions stand in for, its font sizes, Find and Replace, and those
+ * that ask in Monaco's own quick input: for one of a line's lenses, which are Actions themselves, and
+ * for the number of a match to go to.
  */
 const LEFT_OUT: ReadonlySet<string> = new Set([
 	'actions.find',
@@ -29,7 +28,6 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
 	'editor.action.fontZoomIn',
 	'editor.action.fontZoomOut',
 	'editor.action.fontZoomReset',
-	FORMAT_DOCUMENT_COMMAND,
 	'editor.action.startFindReplaceAction',
 ]);
 

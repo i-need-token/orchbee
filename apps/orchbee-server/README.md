@@ -1946,8 +1946,7 @@ Worktree operations, source queries and Workspace group Close are served on ever
 `workbench.worktree-removal-facts` says what removing one Workspace's linked checkout would discard,
 for a Client whose handshake lists `worktree-branch-removal`. One settled Worker discovery job on
 the Worker that would remove the checkout lists its uncommitted files and compares its branch with
-the repository's configured base, else `worktrees.base`, else the remote's default branch, else
-`main` or `master`,
+the repository's configured base, else the remote's default branch, else `main` or `master`,
 counting the commits no other branch, remote-tracking branch or tag reaches. It changes and fetches
 nothing and answers within six seconds. A Remove whose intent names `deleteBranch` hands that
 branch and tip to the Worker once the checkout is gone; the Worker deletes only that local branch,

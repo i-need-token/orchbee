@@ -110,13 +110,6 @@ fn every_intent_and_job_action_round_trips_with_strict_prefixes() {
                 path: path("C:/目录/w"),
                 branch: reference("topic/一"),
                 base: reference("HEAD~1"),
-                base_optional: false,
-            },
-            WorktreeMutation::Create {
-                path: path("C:/目录/w"),
-                branch: reference("topic/一"),
-                base: reference("main"),
-                base_optional: true,
             },
             WorktreeMutation::Open(WorktreeCheckoutSelector::Path(path("C:/w"))),
             WorktreeMutation::Open(WorktreeCheckoutSelector::Branch(reference("topic"))),
@@ -333,7 +326,6 @@ fn exact_field_budget_fits_the_frame_and_one_more_byte_is_rejected() {
             path: sized_path(1792),
             branch: branch.clone(),
             base: base.clone(),
-            base_optional: false,
         },
     )
     .unwrap();
@@ -348,7 +340,6 @@ fn exact_field_budget_fits_the_frame_and_one_more_byte_is_rejected() {
                 path: sized_path(1793),
                 branch: branch.clone(),
                 base,
-                base_optional: false,
             }
         )
         .is_err()

@@ -22,10 +22,9 @@
 }
 
 .summary {
-	display: grid;
-	grid-template-columns: auto minmax(0, 1fr);
+	display: flex;
 	align-items: center;
-	column-gap: var(--ob-ref-space-1-5);
+	gap: var(--ob-ref-space-1-5);
 	min-block-size: var(--ob-ref-size-control-xs);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-control-sm);
@@ -49,12 +48,10 @@
 	transform: rotate(90deg);
 }
 
-/* Under the closed title, aligned with it: where the checkout starts and goes. */
-.preview {
-	grid-column: 2;
+.mode {
+	margin-inline-start: auto;
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-body-sm);
-	overflow-wrap: anywhere;
+	font: var(--ob-sys-typography-label-sm);
 }
 
 .fields {

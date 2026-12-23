@@ -5,7 +5,6 @@ export type { FileOverlayStore } from './FileOverlayRegistry';
 export { FileTabContentRegistry } from './FileTabContentRegistry';
 export type { FileTabContents, FileTabShown } from './FileTabContents';
 export type { FileTabOpenings } from './FileTabOpenings';
-export type { FileTabPage } from './file-tab-pages';
 export type {
 	FileTabSearchEditor,
 	FileTabSearchEditorFactory,

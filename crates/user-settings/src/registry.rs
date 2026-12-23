@@ -7,7 +7,7 @@ use orchbee_workbench_protocol::{
     AgentStartSelector, DEFAULT_QUOTA_RESUME_PROMPT, DEFAULT_WORKTREE_PATH,
     MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES, MAXIMUM_QUOTA_RESUME_PROMPT_BYTES,
     MAXIMUM_WORKTREE_PATH_PATTERN_BYTES, WorktreePathPattern, WorktreePathPatternError,
-    WorktreeReference, parse_agent_arguments, valid_quota_resume_prompt,
+    parse_agent_arguments, valid_quota_resume_prompt,
 };
 
 /// Every action that a `keys.<action>` key can rebind.
@@ -66,7 +66,6 @@ pub const AGENT_ARGUMENTS_PATH: &str = "agents.launch.<agent>.arguments";
 pub const AGENT_YOLO_PATH: &str = "agents.launch.<yolo-agent>.yolo";
 const QUOTA_RESUME_PROMPT_PATH: &str = "agents.quota_resume.prompt";
 const WORKTREE_PATH: &str = "worktrees.path";
-const WORKTREE_BASE: &str = "worktrees.base";
 
 /// Longest color-theme id, the bound the typed values admit.
 const THEME_ID_BYTES: usize = 64;
@@ -140,8 +139,6 @@ pub enum SettingGroup {
     SourceControl,
     /// Where a new worktree goes.
     Location,
-    /// Where a new worktree's branch starts.
-    Base,
     /// Creation defaults kept for each repository.
     Repositories,
 }
@@ -174,7 +171,6 @@ impl SettingGroup {
             Self::Explorer => "explorer",
             Self::SourceControl => "source-control",
             Self::Location => "location",
-            Self::Base => "base",
             Self::Repositories => "repositories",
         }
     }
@@ -757,18 +753,6 @@ pub const SETTING_KEYS: &[SettingKey] = &[
     )
     .unreferenced(),
     key(
-        WORKTREE_BASE,
-        V::Text {
-            maximum_bytes: 1024,
-            shape: "a branch, tag or commit",
-        },
-        unset("HEAD", "\"main\""),
-        (C::Worktrees, G::Base),
-        SERVER,
-        "Starting point for a new branch in every repository when no base is given. A repository without it starts from HEAD.",
-    )
-    .page(),
-    key(
         "worktrees.repositories",
         V::Structured("up to 64 repository tables with distinct roots"),
         unset("no repository defaults", ""),
@@ -790,10 +774,10 @@ pub const SETTING_KEYS: &[SettingKey] = &[
             maximum_bytes: 1024,
             shape: "a branch, tag or commit",
         },
-        unset("worktrees.base decides", "\"main\""),
+        unset("HEAD", "\"main\""),
         (C::Worktrees, G::Repositories),
         SERVER,
-        "Starting point for a new branch in this repository when no base is given.",
+        "Starting point for a new branch when no base is given.",
     ),
     key(
         "worktrees.repositories[].after_create",
@@ -1337,9 +1321,6 @@ impl SettingKey {
                 }
                 if self.path == WORKTREE_PATH {
                     WorktreePathPattern::parse(value).map_err(WorktreePathPatternError::reason)?;
-                }
-                if self.path == WORKTREE_BASE && WorktreeReference::parse(value).is_err() {
-                    return Err("invalid-value");
                 }
                 Ok(Scalar::Text(value.to_owned()))
             }

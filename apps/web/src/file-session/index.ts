@@ -48,7 +48,6 @@ export type {
 	DesktopFileDownload,
 	DesktopFileDownloads,
 	DesktopFileHostPort,
-	DesktopFrameKey,
 	DesktopHeldEdit,
 	DesktopHeldEdits,
 	DesktopLocalFileHost,

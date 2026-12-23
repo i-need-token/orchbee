@@ -211,14 +211,6 @@ export const enUSTerminalSettingsMessages = {
 		'Only {repo} and {branch} can go in braces.',
 	'terminal.settings.page.worktrees.path.missingBranch':
 		'Include {branch}, so each worktree gets its own folder.',
-	'terminal.settings.page.groups.worktreeBase': 'Base',
-	'terminal.settings.page.worktrees.base.label': 'Default base',
-	'terminal.settings.page.worktrees.base.aliases':
-		'worktrees.base, worktree, git, branch, tag, commit, HEAD, start point, starting point',
-	'terminal.settings.page.worktrees.base.description':
-		'Where a new worktree starts when Base is blank, such as main or origin/main. Repositories without it use HEAD.',
-	'terminal.settings.page.worktrees.base.invalid':
-		'Use a valid branch, tag or commit of up to 1024 bytes.',
 	'terminal.settings.page.updating': 'Updating settings…',
 	'terminal.settings.page.groups.afterRestart': 'After a restart',
 	'terminal.settings.page.groups.appAppearance': 'App appearance',

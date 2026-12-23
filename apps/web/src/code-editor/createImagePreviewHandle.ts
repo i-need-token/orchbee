@@ -11,7 +11,6 @@ interface ImagePreviewHandleOptions {
 function same(left: ImagePreviewStatus, right: ImagePreviewStatus): boolean {
 	return (
 		left.size === right.size &&
-		left.image?.factor === right.image?.factor &&
 		left.image?.height === right.image?.height &&
 		left.image?.scale === right.image?.scale &&
 		left.image?.width === right.image?.width

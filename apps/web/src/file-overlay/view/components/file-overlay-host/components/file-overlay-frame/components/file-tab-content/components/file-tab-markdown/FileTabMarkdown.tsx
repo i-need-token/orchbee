@@ -15,7 +15,6 @@ import {
 } from '../../../../../../contexts/file-overlay-host-store';
 import { useFileTabMarkdownActions } from '../../hooks/useFileTabMarkdownActions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
-import { useFileTabViews } from '../../hooks/useFileTabViews';
 import { useFileTabIsMarkdown } from './hooks/useFileTabIsMarkdown';
 
 type TextDocument = ComponentProps<
@@ -44,10 +43,20 @@ const OPEN_TO_SIDE: readonly FileTabTitleItem[] = [
 	},
 ];
 
+const REOPEN: readonly FileTabTitleItem[] = [
+	{
+		actionId: FILE_OVERLAY_MARKDOWN_ACTION_IDS.reopenAsPreview,
+		icon: 'preview',
+		id: 'markdown.reopenAsPreview',
+		input: undefined,
+		label: markdownPreviewMessages.openAsPreview,
+	},
+];
+
 /**
- * VS Code's Markdown commands on an editor of Markdown text: its file's preview in a tab of its own,
- * which the overlay's one row of tabs holds to the side as well, and the preview in the text's place. It
- * draws nothing.
+ * VS Code's Markdown commands and title buttons on an editor of Markdown text: its file's preview in a
+ * tab of its own, which the overlay's one row of tabs holds to the side as well, and the preview in
+ * the text's place. It draws nothing.
  */
 export function FileTabMarkdown({
 	contents,
@@ -83,16 +92,17 @@ export function FileTabMarkdown({
 		!markdown || contents === null
 			? undefined
 			: (): void => {
-					contents.switchView(tabId, 'preview');
+					contents.showMarkdownPreview(tabId, true);
 					focusRequest.ask();
 				};
 	useFileTabMarkdownActions({
 		openPreview: open,
 		openPreviewToSide: open,
 		reopenAsPreview: reopen,
+		togglePreview: reopen,
 	});
-	useFileTabViews('markdown', reopen === undefined ? null : 'code', () => reopen?.());
-	// VS Code's navigation@1.
+	// VS Code's navigation@1 and navigation@3.
 	useFileTabTitleButtons(markdown && resource !== null ? OPEN_TO_SIDE : NO_ITEMS, 1);
+	useFileTabTitleButtons(markdown && contents !== null ? REOPEN : NO_ITEMS, 3);
 	return null;
 }

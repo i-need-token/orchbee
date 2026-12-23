@@ -326,8 +326,7 @@ export class ExplorerFileCommands {
 		stack.push(this.#elements.created(path, name, type, rules));
 		await tree.settle([folder]);
 		if (folderAsked) await tree.select(path);
-		// A new file is empty, so there is its text to write and nothing to preview.
-		else if (!signal.aborted) await this.#context.open(path, rules, true, true);
+		else if (!signal.aborted) await this.#context.open(path, rules, true);
 	}
 
 	async #rename(

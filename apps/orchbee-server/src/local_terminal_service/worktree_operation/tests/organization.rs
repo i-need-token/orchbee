@@ -63,28 +63,20 @@ fn complete_one_shell(fixture: &mut Fixture) -> Option<String> {
     first_command
 }
 
-/// A base that serves every repository is the only one a repository may lack.
 #[test]
-fn default_bases_yield_to_the_narrower_one_and_setup_cannot_undo_creation() {
+fn repository_defaults_yield_to_explicit_base_and_setup_cannot_undo_creation() {
     use orchbee_capability_node_protocol::TerminalLaunchRejection;
     use orchbee_local_runtime::{UserSettingsLoad, WorktreeRepository};
     use orchbee_workbench_protocol::WorktreeReference;
 
-    let reference = |base: &str| WorktreeReference::parse(base).unwrap();
-    for (explicit, repository, every, expected) in [
-        (None, None, None, ("HEAD", false)),
-        (None, None, Some("main"), ("main", true)),
-        (None, Some("develop"), Some("main"), ("develop", false)),
-        (Some("HEAD"), Some("develop"), Some("main"), ("HEAD", false)),
-    ] {
+    for (explicit, expected) in [(None, "develop"), (Some("HEAD"), "HEAD")] {
         let mut fixture = Fixture::new();
         let mut load = UserSettingsLoad::default();
-        load.settings.worktree_base = every.map(reference);
         load.settings
             .worktree_repositories
             .push(WorktreeRepository {
                 root: r"c:\Repo".into(),
-                base: repository.map(reference),
+                base: Some(WorktreeReference::parse("develop").unwrap()),
                 after_create: Some("echo marker".into()),
             });
         fixture.service.install_configuration(&load).unwrap();
@@ -92,8 +84,8 @@ fn default_bases_yield_to_the_narrower_one_and_setup_cannot_undo_creation() {
             source: WorktreeSource::Workspace {
                 workspace_id: fixture.workspace.clone(),
             },
-            branch: Some(reference("topic")),
-            base: explicit.map(reference),
+            branch: Some(WorktreeReference::parse("topic").unwrap()),
+            base: explicit.map(|value| WorktreeReference::parse(value).unwrap()),
             path: Some(WorkbenchDirectoryPath::parse("C:/new-checkout").unwrap()),
             label: None,
             geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
@@ -108,8 +100,7 @@ fn default_bases_yield_to_the_narrower_one_and_setup_cannot_undo_creation() {
         let create = fixture.finish_job(opened());
         assert!(
             matches!(create.action, WorktreeMutationJobAction::Start(intent)
-            if matches!(intent.mutation(), WorktreeMutation::Create { base, base_optional, .. }
-                if (base.as_str(), *base_optional) == expected))
+            if matches!(intent.mutation(), WorktreeMutation::Create { base, .. } if base.as_str() == expected))
         );
         complete_one_shell(&mut fixture);
         let CapabilityNodeMessage::AuthorizedTerminalLaunch(setup) =

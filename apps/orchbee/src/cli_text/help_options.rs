@@ -328,8 +328,8 @@ impl super::CliText {
                 ),
                 "--base" => (
                     "<ref>",
-                    "Git starting reference; default: the configured base, else HEAD.",
-                    "Git 起始引用；默认使用配置的起点，未配置时为 HEAD。",
+                    "Git starting reference; default: HEAD.",
+                    "Git 起始引用；默认 HEAD。",
                 ),
                 "--body" => ("<text>", "Notification body text.", "通知正文。"),
                 "--branch" => ("<name>", "Git branch name.", "Git 分支名称。"),

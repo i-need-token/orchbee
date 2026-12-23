@@ -41,11 +41,10 @@ export interface DesktopPageRequests {
 
 /**
  * Keeps `page` from telling other servers who is at this computer. The page loads the images a Markdown
- * file names, and what an HTML file's page names, from any https server. Such a server could leave a
- * cookie to know the same person by wherever else it is named, and one that asks for a client
- * certificate would be given the first that the system holds, which commonly names the person and their
- * employer. The page neither sends a cookie nor keeps one, and gives no certificate. Requests this
- * process makes stay as they are.
+ * file names from any https server. Such a server could leave a cookie to know the same person by
+ * wherever else its images show, and one that asks for a client certificate would be given the first
+ * that the system holds, which commonly names the person and their employer. The page neither sends
+ * a cookie nor keeps one, and gives no certificate. Requests this process makes stay as they are.
  */
 export function withholdPageCredentials(page: DesktopPageRequests): void {
 	const { webRequest } = page.session;

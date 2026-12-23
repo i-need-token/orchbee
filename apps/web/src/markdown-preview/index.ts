@@ -1,5 +1,5 @@
 export { loadMarkdownPreview } from './loadMarkdownPreview';
-export { isMarkdownDocumentPath, isMarkdownPath, MARKDOWN_LANGUAGE_ID } from './markdown-files';
+export { isMarkdownPath, MARKDOWN_LANGUAGE_ID } from './markdown-files';
 export { markdownLinkRange, markdownLinkTarget, resolveMarkdownPath } from './markdown-links';
 export type {
 	MarkdownPreviewHandle,

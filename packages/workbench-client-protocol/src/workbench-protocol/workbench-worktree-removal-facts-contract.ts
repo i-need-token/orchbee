@@ -1,6 +1,4 @@
 import { z } from 'zod';
-
-import { WorktreeReferenceSchema } from '../worktree-reference';
 import {
 	SessionIdSchema,
 	WORKBENCH_PROTOCOL_VERSION,
@@ -8,7 +6,7 @@ import {
 	WorkbenchRevisionSchema,
 	WorkbenchWorkspaceIdSchema,
 } from './workbench-semantic-contract';
-import { WorktreeCommitSchema } from './workbench-worktree-contract';
+import { WorktreeCommitSchema, WorktreeReferenceSchema } from './workbench-worktree-contract';
 
 const countSchema = z.number().int().min(0).max(4_294_967_295);
 /** A checkout's uncommitted files, as `git status` lists them. */

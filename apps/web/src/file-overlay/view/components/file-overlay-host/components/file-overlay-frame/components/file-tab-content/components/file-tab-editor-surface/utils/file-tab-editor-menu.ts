@@ -12,7 +12,6 @@ export type FileTabEditorMenuCommand =
 	| 'editor.action.clipboardCopyAction'
 	| 'editor.action.clipboardCutAction'
 	| 'editor.action.clipboardPasteAction'
-	| 'editor.action.formatDocument'
 	| 'workbench.action.showCommands'
 	| FileTabRangeCommand;
 
@@ -22,8 +21,6 @@ export interface FileTabEditorMenuFacts {
 	readonly changeAll: boolean;
 	/** The version of the file on the right of a Git diff, while the menu is that side's; else null. */
 	readonly diffVersion: 'index' | 'workingTree' | null;
-	/** Whether the editor offers Format Document, which needs a text that takes edits and a formatter. */
-	readonly format: boolean;
 	/** Whether the editor takes edits. */
 	readonly writable: boolean;
 }
@@ -39,7 +36,6 @@ export const FILE_TAB_EDITOR_MENU_LABELS: Readonly<
 	'editor.action.clipboardCopyAction': codeEditorMessages.copy,
 	'editor.action.clipboardCutAction': codeEditorMessages.cut,
 	'editor.action.clipboardPasteAction': codeEditorMessages.paste,
-	'editor.action.formatDocument': codeEditorMessages.formatDocument,
 	'git.revertSelectedRanges': sourceControlMessages.revertSelectedRanges,
 	'git.stageSelectedRanges': sourceControlMessages.stageSelectedRanges,
 	'git.unstageSelectedRanges': sourceControlMessages.unstageSelectedRanges,
@@ -61,14 +57,10 @@ const RANGE_COMMANDS: Readonly<Record<'index' | 'workingTree', readonly FileTabR
 export function fileTabEditorMenuGroups({
 	changeAll,
 	diffVersion,
-	format,
 	writable,
 }: FileTabEditorMenuFacts): readonly (readonly FileTabEditorMenuCommand[])[] {
 	const groups: readonly (readonly FileTabEditorMenuCommand[])[] = [
-		[
-			...(changeAll ? (['editor.action.changeAll'] as const) : []),
-			...(format ? (['editor.action.formatDocument'] as const) : []),
-		],
+		changeAll ? ['editor.action.changeAll'] : [],
 		diffVersion === null ? [] : RANGE_COMMANDS[diffVersion],
 		writable
 			? [

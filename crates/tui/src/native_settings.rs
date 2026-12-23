@@ -131,9 +131,8 @@ pub(crate) struct Confirmed {
 }
 /// The keys whose rows show only while the Server publishes them, as an older Session's Server
 /// does not.
-const PUBLISHED_ROWS: [&str; 8] = [
+const PUBLISHED_ROWS: [&str; 7] = [
     "worktrees.path",
-    "worktrees.base",
     "agents.auto_allow.claude",
     "agents.auto_allow.codex",
     "agents.auto_allow.gemini",
@@ -167,7 +166,6 @@ impl Confirmed {
             texts: vec![
                 text("keys.prefix"),
                 ("worktrees.path", worktree_path(snapshot, text)),
-                text("worktrees.base"),
             ],
             published: PUBLISHED_ROWS
                 .into_iter()

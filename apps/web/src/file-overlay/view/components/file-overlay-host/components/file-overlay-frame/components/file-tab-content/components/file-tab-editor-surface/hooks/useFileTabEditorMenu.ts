@@ -25,7 +25,6 @@ import type {
 	FileOverlayMenuCommand,
 	FileOverlayMenuEntry,
 } from '../../../../../../../../../file-overlay-contract';
-import { FORMAT_DOCUMENT_COMMAND } from '../../../constants/editor-commands';
 import {
 	FILE_TAB_EDITOR_MENU_LABELS,
 	fileTabEditorMenuGroups,
@@ -41,16 +40,13 @@ interface FileTabEditorMenuState {
 
 const CLOSED: FileTabEditorMenuState = { entries: [], open: false };
 
-/** The items that Actions of their own stand for. */
-type FileTabActionCommand = FileTabRangeCommand | typeof FORMAT_DOCUMENT_COMMAND;
-
 /**
  * The keys VS Code's menu shows beside the editor's items, with the platform's command modifier:
  * the editor binds Change All Occurrences, and the browser the clipboard's.
  */
 const KEY_CODES: Readonly<
 	Record<
-		Exclude<FileTabEditorMenuCommand, FileTabActionCommand | 'workbench.action.showCommands'>,
+		Exclude<FileTabEditorMenuCommand, FileTabRangeCommand | 'workbench.action.showCommands'>,
 		string
 	>
 > = {
@@ -60,16 +56,15 @@ const KEY_CODES: Readonly<
 	'editor.action.clipboardPasteAction': 'KeyV',
 };
 
-/** The Actions these items run: Format Document on the text, and the range commands on the diff. */
-const ACTION_IDS: Readonly<Record<FileTabActionCommand, string>> = {
-	[FORMAT_DOCUMENT_COMMAND]: CODE_EDITOR_ACTION_IDS.formatDocument,
+/** The Actions the range commands run on the diff. */
+const RANGE_ACTION_IDS: Readonly<Record<FileTabRangeCommand, string>> = {
 	'git.revertSelectedRanges': FILE_OVERLAY_GIT_ACTION_IDS.revertRanges,
 	'git.stageSelectedRanges': FILE_OVERLAY_GIT_ACTION_IDS.stageRanges,
 	'git.unstageSelectedRanges': FILE_OVERLAY_GIT_ACTION_IDS.unstageRanges,
 };
 
-function isActionCommand(command: FileTabEditorMenuCommand): command is FileTabActionCommand {
-	return command in ACTION_IDS;
+function isRangeCommand(command: FileTabEditorMenuCommand): command is FileTabRangeCommand {
+	return command in RANGE_ACTION_IDS;
 }
 
 interface FileTabEditorMenuOptions {
@@ -182,8 +177,8 @@ export function useFileTabEditorMenu({
 				shortcut: host.searchActionsShortcut,
 			};
 		}
-		if (isActionCommand(command)) {
-			const actionId = ACTION_IDS[command];
+		if (isRangeCommand(command)) {
+			const actionId = RANGE_ACTION_IDS[command];
 			const invocation = { scope: host.actionScope, source: 'context-menu' } as const;
 			return {
 				disabled: false,
@@ -224,7 +219,6 @@ export function useFileTabEditorMenu({
 		const groups = fileTabEditorMenuGroups({
 			changeAll: commands.supports('editor.action.changeAll'),
 			diffVersion: diffVersion?.() ?? null,
-			format: commands.supports(FORMAT_DOCUMENT_COMMAND),
 			writable: commands.writable(),
 		});
 		const entries = groups.flatMap((group, index): FileOverlayMenuEntry[] => [

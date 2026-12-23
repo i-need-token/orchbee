@@ -418,11 +418,6 @@ impl Editor {
         if row.text_key().is_some() {
             page.text = None;
             self.redraw();
-            // A base with a space around it names nothing, so every repository would use `HEAD`.
-            let value = match row {
-                Row::WorktreeBase => value.trim().to_owned(),
-                _ => value,
-            };
             return self.commit_text(row, value);
         }
         if page.page == Page::Profiles {

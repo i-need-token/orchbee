@@ -1,7 +1,6 @@
 import {
 	fileTabFile,
 	fileTabId,
-	isFileTextPreview,
 	type FileTab,
 	type FileTabContents,
 	type FileTabTextDocument,
@@ -38,8 +37,8 @@ export interface WorkbenchFileSaveTarget {
 	readonly workspaceId: string;
 }
 
-/** A file whose preview holds no text, as an image's, whose Save As copies it, as VS Code's does. */
-interface WorkbenchCopySaveTarget {
+/** An image its preview shows, whose Save As copies the file, as VS Code's does. */
+interface WorkbenchImageSaveTarget {
 	readonly document: null;
 	readonly resource: FileResource;
 	readonly searchFile?: undefined;
@@ -48,24 +47,28 @@ interface WorkbenchCopySaveTarget {
 	readonly machine?: string | undefined;
 	/** The terminal whose files the tab shows, by its Presentation; absent for the Workspace's own. */
 	readonly terminal?: string | undefined;
-	/** The Workspace whose overlay shows the preview. */
+	/** The Workspace whose overlay shows the image. */
 	readonly workspaceId: string;
 }
 
-/** What Save As saves as another file: the text of one, or a copy of one. */
-export type WorkbenchSaveAsSource = WorkbenchFileSaveTarget | WorkbenchCopySaveTarget;
+/** What Save As saves as another file: the text of one, or an image. */
+export type WorkbenchSaveAsSource = WorkbenchFileSaveTarget | WorkbenchImageSaveTarget;
 
-/** The file that a tab shows in a preview without its text; null for a tab that shows anything else. */
-export function copySaveTargetOf(
+/** The image a tab's preview shows; null for a tab that shows anything else. */
+export function imageSaveTargetOf(
 	contents: FileTabContents,
 	tab: FileTab,
 	workspaceId: string,
-): WorkbenchCopySaveTarget | null {
-	const editor = contents.editorOf(tab);
-	if (tab.input.kind !== 'file' || editor === 'text-editor' || isFileTextPreview(editor))
-		return null;
-	const { resource } = tab.input;
-	return { document: null, machine: tab.machine, resource, terminal: tab.terminal, workspaceId };
+): WorkbenchImageSaveTarget | null {
+	return tab.input.kind === 'file' && contents.editorOf(tab) === 'image-preview'
+		? {
+				document: null,
+				machine: tab.machine,
+				resource: tab.input.resource,
+				terminal: tab.terminal,
+				workspaceId,
+			}
+		: null;
 }
 
 /**

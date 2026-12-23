@@ -837,9 +837,7 @@ checkout observations and effects.
 
 The request carries one nonzero operation ID, Worker ID and positive generation.
 Start admits a checked intent; Poll and Cancel address the original Start ID.
-Create carries source directory, checkout path, branch, base and whether the base is optional:
-a repository that lacks an optional base starts the branch at `HEAD`, and one that lacks any other
-fails the Create. Open carries source
+Create carries source directory, checkout path, branch and base. Open carries source
 and exactly one path or branch selector, including the main checkout. InspectSource resolves the source checkout, including a source subdirectory. InspectRemove observes one registered linked
 checkout and its dirty state. Remove carries source, checkout, expected common Git
 directory, force and an optional branch deletion: the branch and the commit it named when the
@@ -878,8 +876,7 @@ An interrupted or failed Git mutation is never represented as proven rollback.
 OBCN version 1 kind 21 encodes operation ID (16), Worker ID (16), generation (u64),
 and action (u8: 1 Start, 2 Poll, 3 Cancel). Poll/Cancel add Job ID (16). Start adds
 trust (strict boolean), intent tag (1 Create, 2 Open, 3 InspectRemove, 4 Remove, 5 InspectSource,
-6 Remove with branch deletion, 7 Create with an optional base), source and its intent operands in
-the order above; tags 1 and 7 differ only in the tag. Open selector
+6 Remove with branch deletion), source and its intent operands in the order above. Open selector
 tags 1/2 are path/branch. Remove force follows its expected common directory; tag 6 encodes tag 4's
 operands, then the branch reference and the commit's lowercase hexadecimal object name (40 or 64
 digits), so a removal that keeps its branch keeps tag 4's bytes. Strings and byte fields use a

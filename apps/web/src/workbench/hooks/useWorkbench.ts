@@ -38,7 +38,6 @@ import {
 } from '../../workbench-layout-storage';
 import type { ProjectWorkspaceState, WorkbenchActiveLocation } from '../../project-workspace';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
-import type { WorkbenchWorktreeSettingId } from '../types/workbench-worktree-form';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
 import type {
 	WorkbenchChildTerminalCreation,
@@ -256,8 +255,8 @@ export interface WorkbenchView {
 	readonly worktreeForm: WorkbenchWorktreeFormModel | undefined;
 	/** Present while the question before a Worktree removal is open. */
 	readonly worktreeRemoval: WorkbenchWorktreeRemovalModel | undefined;
-	/** Opens Settings at one of the New Worktree form's defaults. */
-	readonly openWorktreeSetting: ((settingId: WorkbenchWorktreeSettingId) => void) | undefined;
+	/** Opens Settings at the Worktree location, from the New Worktree form. */
+	readonly openWorktreeLocationSetting: (() => void) | undefined;
 	readonly authority: WorkbenchAuthorityNoticeView['authority'];
 	readonly authorityNotice: WorkbenchAuthorityNoticeView['notice'];
 	readonly progress: WorkbenchAuthorityNoticeView['progress'];
@@ -1503,8 +1502,8 @@ export function useWorkbench({
 		searchReturnFocus.current = returnFocus;
 		actions.invoke(WORKBENCH_ACTION_IDS.openSearch, { filter: 'all' }, 'button');
 	});
-	const openWorktreeSetting = useMemoizedFn((settingId: WorkbenchWorktreeSettingId) => {
-		actions.invoke(WORKBENCH_ACTION_IDS.openSetting, { settingId }, 'button');
+	const openWorktreeLocationSetting = useMemoizedFn(() => {
+		actions.invoke(WORKBENCH_ACTION_IDS.openSetting, { settingId: 'worktrees.path' }, 'button');
 	});
 	const openSettings = useMemoizedFn(() => {
 		closeSidebarOverlay();
@@ -1563,7 +1562,8 @@ export function useWorkbench({
 		startAgent,
 		worktreeForm: worktreeForm.form,
 		worktreeRemoval: worktreeRemoval.removal,
-		openWorktreeSetting: onSettingOpen === undefined ? undefined : openWorktreeSetting,
+		openWorktreeLocationSetting:
+			onSettingOpen === undefined ? undefined : openWorktreeLocationSetting,
 		authority: authorityNotice.authority,
 		authorityNotice: authorityNotice.notice,
 		progress: authorityNotice.progress,

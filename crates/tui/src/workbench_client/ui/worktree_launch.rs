@@ -322,12 +322,6 @@ impl WorkbenchClientUi {
             crate::workbench_state::worktree_launch::Placement::of(location),
         );
     }
-    pub fn observe_worktree_settings(
-        &mut self,
-        settings: &orchbee_workbench_protocol::SettingsSnapshot,
-    ) {
-        self.worktrees.launcher.observe_settings(settings);
-    }
     pub(in crate::workbench_client) fn choose_worktree(
         &mut self,
         token: WorktreeToken,

@@ -1,5 +1,3 @@
-import { fileNameExtension } from './fileNameExtension';
-
 /** VS Code's image preview pattern, `*.{jpg,jpe,jpeg,png,bmp,gif,ico,webp,avif,svg}`, by type. */
 const IMAGE_MIME_TYPES: ReadonlyMap<string, string> = new Map([
 	['avif', 'image/avif'],
@@ -19,5 +17,7 @@ const IMAGE_MIME_TYPES: ReadonlyMap<string, string> = new Map([
  * text. Like VS Code's editor associations, it matches the name and ignores case.
  */
 export function imagePreviewMimeType(path: string): string | undefined {
-	return IMAGE_MIME_TYPES.get(fileNameExtension(path));
+	const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
+	const dot = name.lastIndexOf('.');
+	return dot === -1 ? undefined : IMAGE_MIME_TYPES.get(name.slice(dot + 1).toLowerCase());
 }

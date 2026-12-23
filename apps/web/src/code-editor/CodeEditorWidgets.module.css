@@ -1,25 +1,10 @@
 /* The shapes, shadows and surfaces that Monaco's widgets take from the sizes and colors of VS Code's
    workbench, which Monaco outside VS Code leaves undefined. */
 
-/* The widgets whose sizes leave out padding and borders, which the page's reset counts in. Orchbee's
-   own elements within an editor are sized as the page's are, so this names Monaco's. */
-:where(.widgets)
-	:global(:where(.monaco-editor .find-widget, .monaco-diff-editor .diff-hidden-lines) :where(*)) {
-	box-sizing: content-box;
-}
-
-/* The find and replace widget. Its shadow reaches farther than Monaco moves the closed widget above
-   the editor, so only the open one has it. */
+/* The find and replace widget. */
 .widgets :global(.monaco-editor .find-widget) {
 	border-radius: var(--ob-ref-radius-ui-md);
-}
-
-.widgets :global(.monaco-editor .find-widget.visible) {
 	box-shadow: var(--ob-sys-shadow-overlay);
-}
-
-.widgets :global(.monaco-editor .find-widget .button.toggle) {
-	border-radius: var(--ob-ref-radius-ui-sm);
 }
 
 /* A hover, whose own frame clips what it says. */

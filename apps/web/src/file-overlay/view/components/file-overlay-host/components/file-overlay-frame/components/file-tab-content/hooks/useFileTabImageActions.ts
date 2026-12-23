@@ -10,15 +10,13 @@ import { useEffect } from 'react';
 
 import { FILE_OVERLAY_IMAGE_ACTION_IDS } from '../../../../../../../../file-overlay-actions';
 import { useFileOverlayHostEditor } from '../../../../../contexts/file-overlay-host-store';
-import { FILE_VIEW_CATEGORIES } from '../constants/file-view-categories';
 
 type FileTabImageCommand = keyof typeof FILE_OVERLAY_IMAGE_ACTION_IDS;
 
 type FileTabImageResult = ActionResult<void> | Promise<ActionResult<void>>;
 
 /**
- * What VS Code's image preview commands and Orchbee's own do on what the active tab shows; one left out
- * is not offered.
+ * What VS Code's image preview commands do on what the active tab shows; one left out is not offered.
  */
 type FileTabImageCommands = {
 	readonly [Command in FileTabImageCommand]?:
@@ -27,10 +25,6 @@ type FileTabImageCommands = {
 };
 
 const TITLES = {
-	actualSize: codeEditorMessages.imageActualSize,
-	fit: codeEditorMessages.imageFit,
-	next: codeEditorMessages.imageNext,
-	previous: codeEditorMessages.imagePrevious,
 	reopenAsPreview: codeEditorMessages.imageReopenAsPreview,
 	reopenAsText: codeEditorMessages.imageReopenAsText,
 	selectZoomLevel: codeEditorMessages.imageSelectZoomLevel,
@@ -39,10 +33,6 @@ const TITLES = {
 } as const satisfies Readonly<Record<FileTabImageCommand, MessageDescriptor>>;
 
 const COMMANDS: readonly FileTabImageCommand[] = [
-	'actualSize',
-	'fit',
-	'next',
-	'previous',
 	'reopenAsPreview',
 	'reopenAsText',
 	'selectZoomLevel',
@@ -50,10 +40,11 @@ const COMMANDS: readonly FileTabImageCommand[] = [
 	'zoomOut',
 ];
 
+const CATEGORY = { id: 'image-preview', title: codeEditorMessages.imageCategory };
 /** The tab shows something else now. */
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 
-/** The image preview's commands on the active tab, as Actions while the calling content shows. */
+/** VS Code's image preview commands on the active tab, as Actions while the calling content shows. */
 export function useFileTabImageActions(commands: FileTabImageCommands): void {
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
 	const offered = useMemoizedFn(
@@ -68,7 +59,7 @@ export function useFileTabImageActions(commands: FileTabImageCommands): void {
 			actionRuntime.register(
 				actionScope,
 				defineAction({
-					category: FILE_VIEW_CATEGORIES.svg,
+					category: CATEGORY,
 					execution: {
 						concurrency: 'parallel',
 						concurrencyKey: () => 'image-preview',

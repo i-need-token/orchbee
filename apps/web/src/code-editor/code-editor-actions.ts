@@ -1,14 +1,12 @@
 /**
- * The Actions over every editor of the page, which the Workbench registers once, and Find, Format
- * Document, Redo, Replace, Toggle Word Wrap and Undo, which the overlay's active tab registers over
- * its own.
+ * The Actions over every editor of the page, which the Workbench registers once, and Find, Replace,
+ * Redo, Toggle Word Wrap and Undo, which the overlay's active tab registers over its own.
  */
 export const CODE_EDITOR_ACTION_IDS = {
 	find: 'code-editor.find',
 	fontZoomIn: 'code-editor.font-zoom-in',
 	fontZoomOut: 'code-editor.font-zoom-out',
 	fontZoomReset: 'code-editor.font-zoom-reset',
-	formatDocument: 'code-editor.format-document',
 	redo: 'code-editor.redo',
 	replace: 'code-editor.replace',
 	setRenderWhitespaceAll: 'code-editor.render-whitespace.set-all',

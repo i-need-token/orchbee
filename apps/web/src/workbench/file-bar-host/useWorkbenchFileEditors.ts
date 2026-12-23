@@ -4,7 +4,7 @@ import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileBarFileEditors } from '../../file-bar';
-import { isFileTextPreview, type FileOverlayStore, type FileTabContents } from '../../file-overlay';
+import type { FileOverlayStore, FileTabContents } from '../../file-overlay';
 import type { FileResource } from '../../file-session';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import { pickFileEditor } from './pickFileEditor';
@@ -91,7 +91,6 @@ export function useWorkbenchFileEditors({
 			return pickFileEditor({
 				activeEditor: shown === undefined ? null : (contentsOf(id, store)?.editorOf(shown) ?? null),
 				intl,
-				opensAsCode: store.views.opensAsCode(resource.path),
 				path: resource.path,
 				quickInput,
 				signal,
@@ -99,9 +98,8 @@ export function useWorkbenchFileEditors({
 		},
 	);
 	/**
-	 * Whether a file's tab may show the editor: one that holds no text, as the image preview, has unsaved
-	 * text saved or let go first, as VS Code asks before it closes the text editor it replaces, which it
-	 * shows meanwhile.
+	 * Whether a file's tab may show the editor: the image holds no text, so unsaved text is saved or let
+	 * go first, as VS Code asks before it closes the text editor it replaces, which it shows meanwhile.
 	 */
 	const mayShow = useMemoizedFn(
 		async (
@@ -110,9 +108,7 @@ export function useWorkbenchFileEditors({
 			machine: string | undefined,
 			editor: PickedEditor,
 		): Promise<boolean> => {
-			if (editor === 'search-editor' || editor === 'text-editor' || isFileTextPreview(editor)) {
-				return true;
-			}
+			if (editor !== 'image-preview') return true;
 			const { dispatch, store } = tabsOf(id);
 			const { tabs } = store.state.getState().tabs;
 			const own = tabs.find(

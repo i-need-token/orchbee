@@ -109,10 +109,6 @@ export const FILE_OVERLAY_MARKDOWN_ACTION_IDS = {
  * SVG's text.
  */
 export const FILE_OVERLAY_IMAGE_ACTION_IDS = {
-	actualSize: 'image-preview.zoom-level.actual-size',
-	fit: 'image-preview.zoom-level.fit',
-	next: 'image-preview.image.next',
-	previous: 'image-preview.image.previous',
 	reopenAsPreview: 'image-preview.editor.reopen-as-preview',
 	reopenAsText: 'image-preview.editor.reopen-as-text',
 	selectZoomLevel: 'image-preview.zoom-level.select',
@@ -148,18 +144,6 @@ export interface FileTextRange {
  * the folder a breadcrumb opens, or of a file open in a tab, to compare.
  */
 type FileOverlayOpenGrant = 'os-open' | 'quick-open' | 'terminal-link';
-
-/** The editors an open asks for by name; a Markdown preview starts at a place, so it has its own ask. */
-const OPEN_EDITORS = [
-	'html-preview',
-	'image-preview',
-	'pdf-preview',
-	'search-editor',
-	'text-editor',
-	'video-preview',
-] as const;
-
-type FileOverlayOpenEditor = (typeof OPEN_EDITORS)[number];
 
 /**
  * A file, a Markdown file's preview, a new file, a comparison, or a change Source Control or the
@@ -231,12 +215,12 @@ type FileOverlayOpenInput = {
 			 */
 			readonly cursors?: readonly FileTextRange[] | undefined;
 			/**
-			 * Shows the file in this editor, or in the preview its name has; otherwise its name says, as
-			 * VS Code opens a `.code-search` file in a search editor and a picture in the image preview,
-			 * and a place of its text asks for the text. Where the file's tab shows it in another editor,
-			 * this one takes its place, except a preview of no text the place of unsaved text.
+			 * Shows the file in this editor whatever its name; otherwise its name says, as VS Code opens
+			 * a `.code-search` file in a search editor and a picture in the image preview. Where the
+			 * file's tab shows it in another editor, this one takes its place, except the image preview
+			 * the place of unsaved text.
 			 */
-			readonly editor?: FileOverlayOpenEditor | undefined;
+			readonly editor?: 'image-preview' | 'search-editor' | 'text-editor' | undefined;
 			/**
 			 * Admits a file outside the Workspace's root by the gesture that picked it; without it, the
 			 * file must be inside the root or already open.
@@ -354,8 +338,8 @@ function change(input: unknown): FileTabChangeInput | null {
 		: null;
 }
 
-function isEditor(value: unknown): value is FileOverlayOpenEditor {
-	return OPEN_EDITORS.some((editor) => editor === value);
+function isEditor(value: unknown): value is 'image-preview' | 'search-editor' | 'text-editor' {
+	return value === 'image-preview' || value === 'search-editor' || value === 'text-editor';
 }
 
 function isLineOrColumn(value: unknown): value is number {

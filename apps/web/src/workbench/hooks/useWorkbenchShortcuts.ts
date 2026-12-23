@@ -191,10 +191,6 @@ export function useWorkbenchShortcuts(
 				if (pending.current !== resolution.pending) {
 					pending.current = resolution.pending;
 					showNotice({ kind: 'waiting', leader: leader() }, resolution.pending.deadline - now);
-					// A frame would keep the second step to itself, so what is around it takes the keys.
-					if (event.target instanceof HTMLIFrameElement) {
-						event.target.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true });
-					}
 				}
 				break;
 			case 'missed':

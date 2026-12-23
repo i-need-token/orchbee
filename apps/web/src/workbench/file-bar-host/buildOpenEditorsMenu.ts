@@ -42,7 +42,7 @@ function isReadonly({ editor, tab: { input } }: OpenEditorsMenuRow): boolean {
 		case 'untitled':
 			return false;
 		case 'file':
-			return editor !== null && editor !== 'text-editor';
+			return editor === 'image-preview' || editor === 'markdown-preview';
 	}
 }
 

@@ -177,7 +177,6 @@ impl Fixture {
             path: self.path(name),
             branch: GitReference::new(branch).unwrap(),
             base: GitReference::new(base).unwrap(),
-            base_optional: false,
         });
         let Completion::Checkout(checkout) = result else {
             panic!("create failed: {result:?}")
@@ -373,47 +372,12 @@ fn existing_branch_ignores_base_and_wrong_repository_or_main_is_never_removed() 
 }
 
 #[test]
-fn a_missing_base_gives_way_to_head_only_where_it_is_optional() {
-    let fixture = Fixture::new();
-    fixture.git(&["branch", "release"]);
-    fixture.git(&["commit", "--allow-empty", "-m", "later"]);
-    let create = |branch: &str, base: &str, base_optional| {
-        fixture.execute(WorktreeMutation::Create {
-            path: fixture.path(branch),
-            branch: GitReference::new(branch).unwrap(),
-            base: GitReference::new(base).unwrap(),
-            base_optional,
-        })
-    };
-    let commit = |reference: &str| fixture.git(&["rev-parse", "--verify", reference]);
-    for (branch, base, start) in [
-        ("present", "release", "release"),
-        ("absent", "develop", "HEAD"),
-    ] {
-        let created = create(branch, base, true);
-        assert!(
-            matches!(&created, Completion::Checkout(checkout) if checkout.branch().unwrap().as_str() == branch),
-            "{branch}: {created:?}"
-        );
-        assert_eq!(commit(branch), commit(start), "{branch}");
-    }
-    assert_ne!(commit("release"), commit("HEAD"));
-    let refused = create("refused", "develop", false);
-    assert!(
-        matches!(&refused, Completion::Failed(failure) if matches!(failure.error, Error::GitFailed(_))),
-        "{refused:?}"
-    );
-    assert!(!fixture.root.join("refused").exists());
-}
-
-#[test]
 fn cancellation_before_effect_and_output_overflow_have_known_cleanup() {
     let fixture = Fixture::new();
     let intent = fixture.intent(WorktreeMutation::Create {
         path: fixture.path("cancelled"),
         branch: GitReference::new("cancelled").unwrap(),
         base: GitReference::new("HEAD").unwrap(),
-        base_optional: false,
     });
     let result = run(
         intent,
@@ -455,7 +419,6 @@ fn cancellation_during_post_checkout_hook_preserves_possible_effects() {
         path: fixture.path("hooked"),
         branch: GitReference::new("hooked").unwrap(),
         base: GitReference::new("HEAD").unwrap(),
-        base_optional: false,
     });
     let owner = thread::spawn(move || {
         run(
@@ -612,7 +575,6 @@ fn pre_host_mutation_is_joined_on_explicit_stop_and_server_disconnect() {
                 path: fixture.path("hooked"),
                 branch: GitReference::new("hooked").unwrap(),
                 base: GitReference::new("HEAD").unwrap(),
-                base_optional: false,
             })),
         };
         for expected in [
@@ -723,7 +685,6 @@ fn successful_hook_cannot_hide_a_different_checked_out_branch() {
         path: fixture.path("changed"),
         branch: GitReference::new("requested").unwrap(),
         base: GitReference::new("HEAD").unwrap(),
-        base_optional: false,
     });
     assert!(
         matches!(&result, Completion::Failed(failure) if failure.error == Error::RepositoryChanged && failure.effect == WorktreeMutationEffect::MayHaveChanged),

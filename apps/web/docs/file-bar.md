@@ -308,7 +308,6 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | `orchbee:file-explorer:expanded-folders:v1`                                          | `file-explorer/`           | Each Workspace, by absolute path, so a root that returns finds them |
 | `orchbee:file-overlay:{tabs,tab-positions}:v1`                                       | `file-overlay/`            | Each Workspace                                                      |
 | `orchbee:file-overlay:{pip-position,pip-size,diff-view,preview-tabs,breadcrumbs}:v1` | `file-overlay/`            | The device                                                          |
-| `orchbee:file-overlay:file-views:v1`                                                 | `file-overlay/`            | The device, for each kind of file                                   |
 | `orchbee:code-editor:find-history:v1`                                                | `code-editor/`             | Each Workspace                                                      |
 | `orchbee:code-editor:display:v1`                                                     | `code-editor/`             | The device                                                          |
 | `orchbee:file-search:{search-view,quick-open-history}:v1`                            | `file-search/`             | Each Workspace                                                      |
@@ -346,22 +345,6 @@ Beyond those:
 
 - There is one row of tabs and no second editor group, so Open to the Side opens a pinned tab and
   takes the keys, and a file dropped on the frame never splits it.
-- Markdown, HTML and SVG files open in their preview rather than as text, because files are mostly
-  read here. Preview | Code before More Actions switches such a tab in place, as `Ctrl+Shift+V` and
-  the Actions behind it do, and the next file of that kind opens in the view last chosen. What else
-  names an editor keeps to it and changes no choice: Open With…, a place in the text, such as a
-  search result or a terminal link with a line, and a new file. VS Code shows no HTML file as a page.
-- MP4, M4V, MOV, MKV and WebM videos and PDF files show in a preview, where VS Code has one for fewer
-  kinds of video and none for PDF files.
-- A PDF file, a video and a page stay as they are while another tab shows, for the six that showed
-  last, since each would otherwise start over.
-- An image has buttons for its zoom, its actual size and its fit. The wheel zooms it, except on a Mac
-  without Option, where it scrolls; a drag moves it, and a double-click goes between its actual size
-  and its fit, where VS Code zooms on a click. The arrow keys and buttons go to the folder's previous
-  and next image in the Explorer's order, in the same tab, and stop at the ends; each image keeps its
-  own zoom.
-- Format Document shows as a button in a JSON file's title, and the folding arrows beside the line
-  numbers always show, where VS Code's show under the pointer.
 - Escape in the Explorer ends at the open overlay, or at the terminal without one, after it closed
   find, cancelled a cut and cleared the selection.
 - Files dropped on a terminal are typed in the format of the machine that holds them; on the scrim
@@ -412,8 +395,7 @@ under [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
 ## Out of scope
 
 - Language services: completion, definitions, references, symbol rename, outline, `@` and `#` search,
-  problems and formatters other than JSON's; also language detection from content and word-based
-  completion.
+  problems and formatters; also language detection from content and word-based completion.
 - Debugging, tasks, extensions, the marketplace, and the command palette with the commands reachable
   only from it. Action search lists Orchbee's Actions and the focused editor's.
 - Several editor groups, an editor area, and a tab bar shared by terminals and files.
@@ -432,8 +414,6 @@ under [Keyboard scopes](keyboard-shortcuts.md#keyboard-scopes).
 - **A tab kind:** add its input to `file-overlay/file-tab-inputs.ts` and follow the type checker. A
   kind that returns in the next run also needs its shape in `model/file-overlay-tabs-storage.ts`: a
   row with a kind that the strict schema lacks is not saved at all.
-- **A file type with a preview:** add it to `filePreviewOf` in `file-overlay/file-previews.ts`, and to
-  `FILE_VIEW_KINDS` where a person may also read it as text, which gives it the switch and its memory.
 - **An Action and its key:** declare the ID with its module's others and register the handler in the
   module's Action scope. The key is a row of `WORKBENCH_SCOPED_SHORTCUTS` with its scope, its
   platforms' defaults and its own `name`; choose the TUI's with it, under the

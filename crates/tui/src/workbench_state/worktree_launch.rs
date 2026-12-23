@@ -9,17 +9,15 @@ use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use draft::Draft;
 pub(crate) use draft::{WorktreeEdit, WorktreeStage};
 use orchbee_workbench_protocol::{
-    SettingScalar, SettingsSnapshot, WorkbenchDirectoryPath, WorkbenchProjectId,
-    WorkbenchRequestId, WorkbenchWorktreeOutcome, WorkerId, WorktreeIntent, WorktreeLocation,
-    WorktreeOperationStatus, WorktreePathPattern, WorktreeQueryEntry, WorktreeQuerySource,
-    WorktreeSource, same_directory_spelling,
+    WorkbenchDirectoryPath, WorkbenchProjectId, WorkbenchRequestId, WorkbenchWorktreeOutcome,
+    WorkerId, WorktreeIntent, WorktreeLocation, WorktreeOperationStatus, WorktreePathPattern,
+    WorktreeQueryEntry, WorktreeQuerySource, WorktreeSource, same_directory_spelling,
 };
 pub(crate) use origin::{Origin, Preparation};
 use removal::Recovery;
 pub use removal::Removal;
 pub(crate) use removal::RemoveControl;
 
-use crate::localization::WorktreeDefaultBase;
 pub(crate) use crate::localization::WorktreeMode;
 pub use crate::localization::WorktreeNotice;
 
@@ -98,28 +96,6 @@ pub(crate) struct Launcher {
     client_directory: Option<String>,
     /// Where a create without a path of its own goes, by the applied Server configuration.
     placement: Option<Placement>,
-    /// What a blank Base takes, by the Session's settings.
-    default_base: WorktreeDefaultBase,
-}
-/// Where a create without a base starts by the Session's settings.
-fn default_base(settings: &SettingsSnapshot) -> WorktreeDefaultBase {
-    if settings
-        .set
-        .iter()
-        .any(|key| key.as_str() == "worktrees.repositories")
-    {
-        return WorktreeDefaultBase::Unknown;
-    }
-    settings
-        .values
-        .iter()
-        .find_map(|(key, value)| match value {
-            Some(SettingScalar::Text(base)) if key.as_str() == "worktrees.base" => {
-                Some(WorktreeDefaultBase::Named(base.clone()))
-            }
-            _ => None,
-        })
-        .unwrap_or(WorktreeDefaultBase::Head)
 }
 /// Where a create without a path of its own goes, by the applied Server configuration.
 #[derive(Clone, Debug)]
@@ -161,7 +137,6 @@ impl Default for Launcher {
             requested: WorktreeMode::Create,
             client_directory: None,
             placement: None,
-            default_base: WorktreeDefaultBase::default(),
         }
     }
 }
@@ -171,9 +146,6 @@ impl Launcher {
     }
     pub(crate) fn set_placement(&mut self, placement: Placement) {
         self.placement = Some(placement);
-    }
-    pub(crate) fn observe_settings(&mut self, settings: &SettingsSnapshot) {
-        self.default_base = default_base(settings);
     }
     pub(crate) fn open_sidebar(
         &mut self,

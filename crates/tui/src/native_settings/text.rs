@@ -156,7 +156,6 @@ pub(super) fn setting_value<'a>(
         Row::PrefixKey | Row::WorktreePath => {
             text.map_or(SettingsValue::Default, SettingsValue::Text)
         }
-        Row::WorktreeBase => SettingsValue::Text(text.unwrap_or("HEAD")),
         Row::LaunchProfiles => match values
             .launch_profiles
             .profiles

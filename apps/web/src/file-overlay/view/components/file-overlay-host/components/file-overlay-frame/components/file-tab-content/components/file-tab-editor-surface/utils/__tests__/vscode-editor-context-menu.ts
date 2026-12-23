@@ -29,7 +29,6 @@
 
 /** The context keys the offered items read, by VS Code's names, about the editor the menu is for. */
 type VSCodeEditorContextKey =
-	| 'editorHasDocumentFormattingProvider'
 	| 'editorReadonly'
 	| 'editorSimpleInput'
 	| 'editorTextFocus'
@@ -250,10 +249,9 @@ export const VSCODE_EDITOR_CONTEXT: readonly VSCodeEditorMenuItem[] = [
 	{
 		command: 'editor.action.formatDocument',
 		group: '1_modification',
-		orchbee: { kind: 'offered' },
+		orchbee: { kind: 'excluded', reason: 'Language services' },
 		order: 1.3,
 		title: 'Format Document',
-		when: { and: [WRITABLE, { key: 'editorHasDocumentFormattingProvider' }] },
 	},
 	{
 		command: 'editor.action.formatDocument.multiple',

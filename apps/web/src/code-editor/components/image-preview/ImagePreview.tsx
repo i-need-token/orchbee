@@ -6,13 +6,7 @@ import {
 	ContextMenuItem,
 	ContextMenuTrigger,
 } from '@orchbee/ui/components';
-import {
-	useLayoutEffect,
-	useRef,
-	useSyncExternalStore,
-	type KeyboardEvent,
-	type ReactNode,
-} from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { CodeEditorViewStates } from '../../CodeEditorViewStates';
 import { createImagePreviewHandle } from '../../createImagePreviewHandle';
@@ -32,36 +26,22 @@ interface ImagePreviewProps {
 	readonly onHandle?: ((handle: ImagePreviewHandle | null) => void) | undefined;
 	/** Reopens the file in the text editor, offered when the content is no image. */
 	readonly onOpenAsText: () => void;
-	/** Shows the next image, or the previous one, for an arrow key that has nothing to move. */
-	readonly onStep: (by: -1 | 1) => void;
 	readonly platform: KeyboardShortcutPlatform;
 	/** The key the file's zoom and scroll are kept under. */
 	readonly viewStateKey: string;
 	readonly viewStates: CodeEditorViewStates<ImageViewerViewState>;
 }
 
-/** The way each arrow key steps, and the one it moves a zoomed image along. */
-const ARROW_KEYS: Readonly<Record<string, { readonly axis: 'x' | 'y'; readonly by: -1 | 1 }>> = {
-	ArrowDown: { axis: 'y', by: 1 },
-	ArrowLeft: { axis: 'x', by: -1 },
-	ArrowRight: { axis: 'x', by: 1 },
-	ArrowUp: { axis: 'y', by: -1 },
-};
-const ZOOM_IN_KEYS: ReadonlySet<string> = new Set(['Equal', 'NumpadAdd']);
-const ZOOM_OUT_KEYS: ReadonlySet<string> = new Set(['Minus', 'NumpadSubtract']);
-
 /**
  * VS Code's image preview: the image over a checkerboard, fitted until zoomed, or the reason it
  * shows none. Content that does not decode keeps the viewer mounted behind VS Code's message, so
- * the next image reuses it. The arrow keys step from image to image, and move one that is larger than
- * the viewer instead; plus and minus zoom.
+ * the next image reuses it.
  */
 export function ImagePreview({
 	document,
 	name,
 	onHandle,
 	onOpenAsText,
-	onStep,
 	platform,
 	viewStateKey,
 	viewStates,
@@ -111,27 +91,12 @@ export function ImagePreview({
 		return () => onHandle(null);
 	}, [document, onHandle, refused, settled, viewer]);
 
-	const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-		// The context menu's keys come here too, though it shows elsewhere in the page.
-		if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
-		if (event.altKey || event.ctrlKey || event.metaKey) return;
-		const arrow = event.shiftKey ? undefined : ARROW_KEYS[event.code];
-		if (arrow !== undefined) {
-			if (viewer?.movesAlong(arrow.axis) === true) return;
-			onStep(arrow.by);
-		} else if (ZOOM_IN_KEYS.has(event.code)) viewer?.zoomIn();
-		else if (ZOOM_OUT_KEYS.has(event.code) && !event.shiftKey) viewer?.zoomOut();
-		else return;
-		event.preventDefault();
-	};
-
 	return (
 		<div
 			className={styles['root']}
 			data-refused={refused ? '' : undefined}
 			data-slot='image-preview'
 			ref={rootReference}
-			onKeyDown={handleKeyDown}
 			// The message takes the keys as a whole, as VS Code's does, and keeps them until the image has
 			// them.
 			tabIndex={-1}
@@ -144,7 +109,7 @@ export function ImagePreview({
 					role='img'
 					tabIndex={0}
 				>
-					<img alt={name} className={styles['image']} draggable={false} ref={imageReference} />
+					<img alt={name} className={styles['image']} ref={imageReference} />
 				</ContextMenuTrigger>
 				<ContextMenuContent className={styles['menu']} finalFocus={viewerReference}>
 					<ContextMenuItem onClick={() => viewer?.copyImage()}>

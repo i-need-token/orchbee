@@ -100,9 +100,6 @@ pub enum WorktreeMutation {
         path: AbsoluteCwd,
         branch: GitReference,
         base: GitReference,
-        /// Start the branch at `HEAD` in a repository that lacks `base`, instead of failing: for
-        /// a base that serves every repository rather than this one.
-        base_optional: bool,
     },
     Open(WorktreeCheckoutSelector),
     InspectRemove {
@@ -133,9 +130,9 @@ impl WorktreeMutationIntent {
         let fields = source.as_str().len()
             + match &mutation {
                 WorktreeMutation::InspectSource => 0,
-                WorktreeMutation::Create {
-                    path, branch, base, ..
-                } => path.as_str().len() + branch.as_str().len() + base.as_str().len(),
+                WorktreeMutation::Create { path, branch, base } => {
+                    path.as_str().len() + branch.as_str().len() + base.as_str().len()
+                }
                 WorktreeMutation::Open(WorktreeCheckoutSelector::Path(path))
                 | WorktreeMutation::InspectRemove { path } => path.as_str().len(),
                 WorktreeMutation::Open(WorktreeCheckoutSelector::Branch(branch)) => {

@@ -48,7 +48,6 @@ export function FileOverlayHost({
 	focusTerminal,
 	frameDrop,
 	gitDecorations,
-	listFolderImages,
 	movePip,
 	pipPosition,
 	pipSize,
@@ -86,7 +85,6 @@ export function FileOverlayHost({
 			focusRequest={requests.focus}
 			focusTerminal={focusTerminal}
 			gitDecorations={gitDecorations}
-			listFolderImages={listFolderImages}
 			platform={platform}
 			renderBlame={renderBlame}
 			replacePreviews={replacePreviews}

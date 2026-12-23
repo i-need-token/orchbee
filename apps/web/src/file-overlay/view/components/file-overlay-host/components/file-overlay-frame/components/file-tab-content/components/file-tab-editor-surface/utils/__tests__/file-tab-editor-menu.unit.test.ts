@@ -12,10 +12,7 @@ import {
 } from './vscode-editor-context-menu';
 
 /** What VS Code's menu knows of the editor it opens for. */
-interface EditorFacts extends Pick<FileTabEditorMenuFacts, 'diffVersion' | 'writable'> {
-	/** Whether the text's language has a formatter. */
-	readonly formatter: boolean;
-}
+type EditorFacts = Pick<FileTabEditorMenuFacts, 'diffVersion' | 'writable'>;
 
 /** One item as the menu shows it: its command and English label. */
 interface ShownItem {
@@ -49,8 +46,6 @@ function holds(condition: VSCodeEditorCondition | undefined, facts: EditorFacts)
 	if ('and' in condition) return condition.and.every((part) => holds(part, facts));
 	if ('not' in condition) return !holds(condition.not, facts);
 	switch (condition.key) {
-		case 'editorHasDocumentFormattingProvider':
-			return facts.formatter;
 		case 'editorReadonly':
 			return !facts.writable;
 		case 'editorSimpleInput':
@@ -81,11 +76,10 @@ function expectedGroups(facts: EditorFacts): ShownItem[][] {
 }
 
 const EDITORS: readonly EditorFacts[] = [
-	{ diffVersion: null, formatter: false, writable: true },
-	{ diffVersion: null, formatter: true, writable: true },
-	{ diffVersion: null, formatter: true, writable: false },
-	{ diffVersion: 'workingTree', formatter: true, writable: true },
-	{ diffVersion: 'index', formatter: true, writable: false },
+	{ diffVersion: null, writable: true },
+	{ diffVersion: null, writable: false },
+	{ diffVersion: 'workingTree', writable: true },
+	{ diffVersion: 'index', writable: false },
 ];
 
 describe('the editor’s menu', () => {
@@ -95,15 +89,12 @@ describe('the editor’s menu', () => {
 
 	it('shows VS Code’s editor context menu for a file’s editor and each Git diff', () => {
 		for (const facts of EDITORS) {
-			// The editor offers its own actions as the menu items' conditions read.
-			const offers = (action: string): boolean =>
-				holds(VSCODE_EDITOR_CONTEXT.find(({ command }) => command === action)?.when, facts);
-			const shown = fileTabEditorMenuGroups({
-				changeAll: offers('editor.action.changeAll'),
-				diffVersion: facts.diffVersion,
-				format: offers('editor.action.formatDocument'),
-				writable: facts.writable,
-			}).map((group) =>
+			// The editor offers Change All Occurrences as the menu item's own condition reads.
+			const changeAll = holds(
+				VSCODE_EDITOR_CONTEXT.find(({ command }) => command === 'editor.action.changeAll')?.when,
+				facts,
+			);
+			const shown = fileTabEditorMenuGroups({ ...facts, changeAll }).map((group) =>
 				group.map((command) => ({
 					command,
 					label: FILE_TAB_EDITOR_MENU_LABELS[command].defaultMessage,

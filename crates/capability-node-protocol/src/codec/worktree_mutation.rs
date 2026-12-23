@@ -70,10 +70,7 @@ pub(super) fn encode_request(request: &WorktreeMutationRequest) -> Vec<u8> {
             bytes.push(1);
             bytes.push(u8::from(intent.trust_repository()));
             bytes.push(match intent.mutation() {
-                WorktreeMutation::Create {
-                    base_optional: false,
-                    ..
-                } => 1,
+                WorktreeMutation::Create { .. } => 1,
                 WorktreeMutation::Open(_) => 2,
                 WorktreeMutation::InspectRemove { .. } => 3,
                 WorktreeMutation::Remove {
@@ -86,11 +83,6 @@ pub(super) fn encode_request(request: &WorktreeMutationRequest) -> Vec<u8> {
                     delete_branch: Some(_),
                     ..
                 } => 6,
-                // Likewise a create whose base may be missing, so tag 1 keeps its bytes.
-                WorktreeMutation::Create {
-                    base_optional: true,
-                    ..
-                } => 7,
             });
             path(&mut bytes, intent.source());
             match intent.mutation() {
@@ -99,7 +91,6 @@ pub(super) fn encode_request(request: &WorktreeMutationRequest) -> Vec<u8> {
                     path: target,
                     branch,
                     base,
-                    ..
                 } => {
                     path(&mut bytes, target);
                     reference(&mut bytes, branch);
@@ -173,11 +164,10 @@ fn read_intent(reader: &mut PayloadReader<'_>) -> Result<WorktreeMutationIntent,
     let kind = reader.read_u8()?;
     let source = read_path(reader)?;
     let mutation = match kind {
-        1 | 7 => WorktreeMutation::Create {
+        1 => WorktreeMutation::Create {
             path: read_path(reader)?,
             branch: read_reference(reader)?,
             base: read_reference(reader)?,
-            base_optional: kind == 7,
         },
         2 => WorktreeMutation::Open(match reader.read_u8()? {
             1 => WorktreeCheckoutSelector::Path(read_path(reader)?),

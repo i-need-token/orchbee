@@ -338,7 +338,7 @@ export function Workbench({
 		mountedFileBarHost?.useView ?? useNoFileBarView;
 	const fileBarView = useFileBarView({
 		actionRuntime,
-		configuredCommandKeys: configuredCommandKeys.keys,
+		configuredCommandHeldLabels: configuredCommandKeys.keys.heldLabels,
 		desktopFileHost,
 		fileSessionPort,
 		layoutStorage,
@@ -1179,7 +1179,6 @@ export function Workbench({
 						focusTerminal={fileOverlayHost.focusTerminal}
 						frameDrop={fileOverlayHost.frameDrop}
 						gitDecorations={fileBarGitSession?.decorations ?? null}
-						listFolderImages={fileBarView.listFolderImages}
 						movePip={fileOverlayHost.movePip}
 						pipPosition={fileOverlayHost.pipPosition}
 						pipSize={fileOverlayHost.pipSize}
@@ -1271,7 +1270,7 @@ export function Workbench({
 					finalFocus={view.worktreeForm.finalFocus}
 					key={view.worktreeForm.key}
 					onCancel={view.worktreeForm.onCancel}
-					onOpenSetting={view.openWorktreeSetting}
+					onOpenLocationSetting={view.openWorktreeLocationSetting}
 					onSubmit={view.worktreeForm.onSubmit}
 					repositoryRoot={view.worktreeForm.repositoryRoot}
 					visible={isShortcutScopeActive}

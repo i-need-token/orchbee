@@ -845,10 +845,7 @@ function OverlayEditorHarness({
 
 /** The overlay's editor with the Workbench's default bindings and the editor's key table. */
 function renderOverlayEditor(platform: KeyboardShortcutPlatform, userAgent: string) {
-	// No image shows, so its own Actions are not offered.
-	const invoke = vi.fn<WorkbenchShortcutScopes['invoke']>(
-		({ actionId }) => !actionId.startsWith('image-preview.'),
-	);
+	const invoke = vi.fn<WorkbenchShortcutScopes['invoke']>(() => true);
 	const invokeShortcut = vi.fn<(binding: WorkbenchShortcutBinding, source: 'keyboard') => boolean>(
 		() => true,
 	);

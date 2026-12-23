@@ -19,16 +19,14 @@ import {
 } from '../../../../contexts/file-overlay-host-store';
 import { useFileOverlayFrameStore } from '../../contexts/file-overlay-frame-store';
 import { FileOverlayTitleMenu } from './components/file-overlay-title-menu/FileOverlayTitleMenu';
-import { FileOverlayViewSwitch } from './components/file-overlay-view-switch/FileOverlayViewSwitch';
 import styles from './FileOverlayTitleActions.module.css';
-import { keepOverlayKeys } from '../../utils/overlay-keys';
+import { keepOverlayKeys } from './utils/overlay-keys';
 
 /**
  * The end of the tab row. As VS Code's editor title, it has the active tab's title actions that VS
- * Code shows as buttons, those its content adds first, then More Actions with the rest. Between them
- * stands the choice of a file's preview or code, which the buttons that come and go with either leave
- * in its place. Past a divider come the overlay's own, as VS Code's modal editor ends with them: Expand,
- * or Restore while the tier is full, then Close, which closes every tab.
+ * Code shows as buttons, those its content adds first, then More Actions with the rest. Past a divider
+ * come the overlay's own, as VS Code's modal editor ends with them: Expand, or Restore while the tier
+ * is full, then Close, which closes every tab.
  */
 export function FileOverlayTitleActions(): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -40,7 +38,6 @@ export function FileOverlayTitleActions(): ReactNode {
 	const actions = tabs.activeId === null ? null : commands.titleActions(tabs.activeId);
 	const contentButtons = useFileOverlayFrameStore((state) => state.contentButtons);
 	const contentMenus = useFileOverlayFrameStore((state) => state.contentMenus);
-	const views = useFileOverlayFrameStore((state) => state.contentViews);
 	const buttons = [
 		...contentButtons.flatMap((added) => added.buttons),
 		...(actions?.buttons ?? []),
@@ -84,9 +81,6 @@ export function FileOverlayTitleActions(): ReactNode {
 		<div className={styles['root']} data-slot='file-overlay-title-actions'>
 			<div className={styles['tabActions']}>
 				{places}
-				{views === null ? null : (
-					<FileOverlayViewSwitch shown={views.shown} onToggle={views.toggle} />
-				)}
 				{offersMore ? (
 					<FileOverlayTitleMenu
 						entries={moreActions}

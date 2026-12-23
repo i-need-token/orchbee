@@ -29,16 +29,16 @@
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
+.viewer[data-ready] {
+	cursor: zoom-in;
+}
+
+.viewer[data-ready][data-zoom-out] {
+	cursor: zoom-out;
+}
+
 .viewer[data-zoomed] {
 	overflow: auto;
-}
-
-.viewer[data-movable] {
-	cursor: grab;
-}
-
-.viewer[data-moving] {
-	cursor: grabbing;
 }
 
 /* A checkerboard behind transparent pixels, from the canvas and its neighboring surface. */
@@ -63,11 +63,9 @@
 	object-fit: contain;
 }
 
-/* A zoomed image may outgrow the viewer and keeps its explicit size, also against the page's reset,
-   which keeps an image within what holds it. */
+/* A zoomed image may outgrow the viewer and keeps its explicit size. */
 .image:not([data-fit]) {
 	flex-shrink: 0;
-	max-width: none;
 }
 
 .image[data-pixelated] {
