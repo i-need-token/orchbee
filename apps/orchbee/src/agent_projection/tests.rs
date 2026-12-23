@@ -25,6 +25,27 @@ pub(crate) fn rows(
     project(
         canonical,
         &orchbee_workbench_client::test_support::machine_agents::state_checkpoint(states),
+        BTreeMap::new(),
+    )
+    .unwrap()
+}
+/// The rows of `states` and of an Agent last heard of working in terminal `n`, which nothing
+/// serves.
+pub(crate) fn rows_with_last_heard(
+    states: Vec<TerminalAgentStateSnapshot>,
+    n: u64,
+    agent: &str,
+) -> Vec<Row> {
+    let terminal = TerminalPresentationId::parse(&format!("{n:032x}")).unwrap();
+    let report = PanelAgentView {
+        agent: Some(agent.to_owned()),
+        state: PanelAgentState::Working,
+        ..PanelAgentView::default()
+    };
+    project(
+        Vec::new(),
+        &orchbee_workbench_client::test_support::machine_agents::state_checkpoint(states),
+        BTreeMap::from([(terminal, report)]),
     )
     .unwrap()
 }
@@ -37,9 +58,9 @@ fn physical_only_rows_keep_full_binding_without_fabricated_sessions() {
     assert!(rows[0].canonical().is_none());
     assert_eq!(
         rows[0].target(),
-        AgentNameTarget::Terminal {
+        Some(AgentNameTarget::Terminal {
             binding: orchbee_workbench_client::test_support::machine_agents::physical(12)
-        }
+        })
     );
     let doc = rows[0].document(1, None);
     assert!(doc["canonical"].is_null());
@@ -193,6 +214,7 @@ fn cursor_requires_matching_sources_filters_and_complete_order() {
             Vec::new(),
             vec![state(12, Some("codex")), state(22, Some("grok"))],
         ),
+        unserved: Vec::new(),
     };
     let cursor = cursor::Cursor::next(&snapshot, &checkpoint, false, None, 1).unwrap();
     assert_eq!(cursor::Cursor::parse(cursor.as_str()).unwrap(), cursor);

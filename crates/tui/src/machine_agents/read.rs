@@ -15,11 +15,14 @@ use crate::workbench_projection::{ClientContextLocation, ClientContextTarget};
 use orchbee_client_exchange::time::Instant;
 use orchbee_workbench_protocol::{
     AgentViewAction, AgentViewOutcome, AgentViewRequest, AgentViewSnapshot,
-    MAXIMUM_TERMINAL_AGENT_STATE_ROWS, PanelAgentAction, PanelAgentRequest, ProtocolVersion,
-    Snapshot, TerminalAgentStateRow, TerminalAgentStateSnapshot, TerminalPresentationId,
-    WorkbenchRevision,
+    MAXIMUM_TERMINAL_AGENT_STATE_ROWS, PanelAgentAction, PanelAgentRequest, PanelAgentView,
+    ProtocolVersion, Snapshot, TerminalAgentStateRow, TerminalAgentStateSnapshot,
+    TerminalPresentationId, WorkbenchRevision,
 };
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 /// The most bytes of answers that one checkpoint read takes in.
 const MAXIMUM_BYTES: usize = 8 * 1024 * 1024;
@@ -286,6 +289,48 @@ pub fn read_states_at(
         revision,
         bytes,
     })
+}
+
+/// What each terminal whose Worker serves none in `states` last reported of its Agent, where it
+/// reported one. On a machine that lost its connection, that Agent goes on. A terminal left
+/// unserved beside others of its Worker is gone instead, as with its Host, and has no row. The
+/// caller confirms the revision of `states` after its other source reads.
+///
+/// # Errors
+/// When the read must stop, or the reports do not stand under the revision of `states`.
+#[expect(
+    clippy::result_unit_err,
+    reason = "application-private boundary whose callers only branch on failure"
+)]
+pub fn read_last_heard_at(
+    port: &mut impl ObservationPort,
+    snapshot: &Snapshot,
+    states: &StateCheckpoint,
+    deadline: Instant,
+) -> Result<BTreeMap<TerminalPresentationId, PanelAgentView>, ()> {
+    let served =
+        |placement: &&Placement| matches!(states.observed.get(&placement.member), Some(Some(_)));
+    let serving: BTreeSet<_> = (states.placements.iter())
+        .filter(served)
+        .map(|placement| placement.terminal.worker_id.as_str())
+        .collect();
+    let unserved: Vec<_> = (states.placements.iter())
+        .filter(|placement| !serving.contains(placement.terminal.worker_id.as_str()))
+        .cloned()
+        .collect();
+    let mut bytes = states.bytes;
+    let reports = metadata::reports(
+        port,
+        snapshot,
+        &unserved,
+        deadline,
+        &mut bytes,
+        states.revision,
+    )?;
+    Ok(reports
+        .into_iter()
+        .filter_map(|(member, report)| Some((member, report.filter(|r| r.agent.is_some())?)))
+        .collect())
 }
 
 /// A final report fence lets a composite read prove overlap with another source.

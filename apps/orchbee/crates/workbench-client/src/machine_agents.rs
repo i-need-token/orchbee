@@ -7,10 +7,12 @@ use crate::local_client::cancellation::Cancellation;
 use crate::machine_observation::NativeObservation;
 #[cfg(any(test, feature = "test-support"))]
 use crate::workbench_projection::ClientContextTarget;
-use orchbee_workbench_protocol::{Snapshot, WorkbenchRevision};
+use orchbee_workbench_protocol::{
+    PanelAgentView, Snapshot, TerminalPresentationId, WorkbenchRevision,
+};
 #[cfg(any(test, feature = "test-support"))]
-use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchPanelId, WorkbenchTabId};
-use std::{sync::Arc, time::Instant};
+use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId};
+use std::{collections::BTreeMap, sync::Arc, time::Instant};
 
 pub(crate) use orchbee_tui::machine_agents::checkpoint;
 use orchbee_tui::machine_agents::read as shared;
@@ -49,6 +51,26 @@ pub fn read_states_at(
     shared::read_states_at(
         &mut NativeObservation::new(client, cancel),
         snapshot,
+        deadline,
+    )
+}
+
+/// What the terminals no Worker serves in `states` last reported of their Agents.
+#[expect(
+    clippy::result_unit_err,
+    reason = "application-private boundary whose callers only branch on failure"
+)]
+pub fn read_last_heard_at(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    states: &StateCheckpoint,
+    deadline: Instant,
+    cancel: Cancellation<'_>,
+) -> Result<BTreeMap<TerminalPresentationId, PanelAgentView>, ()> {
+    shared::read_last_heard_at(
+        &mut NativeObservation::new(client, cancel),
+        snapshot,
+        states,
         deadline,
     )
 }

@@ -39,6 +39,9 @@ use crate::invocation::{AgentWaitCondition, AgentWaitTimeout, OutputFormat};
 use crate::local_client::{AgentExchangeError, AgentExchangeFailure, AgentReadOperation};
 use crate::local_client::{LocalClient, exchange_wake_fault, exchange_wake_ready};
 
+/// How long a wait goes on without the Session, or without an Agent whose terminal nothing serves.
+/// An update takes them away for seconds; a Session that was stopped gives no answer again.
+const PATIENCE: Duration = Duration::from_mins(1);
 /// The private first poll interval — no public flag exposes it.
 const WAIT_POLL_INITIAL: Duration = Duration::from_millis(50);
 /// Consecutive quiet polls double the interval up to this ceiling.
@@ -302,7 +305,11 @@ fn agent_wait_span(
         Err(error) => return WaitAttempt::Admission(error),
         Ok(client) => client,
     };
-    let resolve_deadline = match total.step(Instant::now(), read_budget) {
+    let mut resolve_deadline = match total.step(Instant::now(), read_budget) {
+        Ok(deadline) => deadline,
+        Err(failure) => return WaitAttempt::Done(Err(failure)),
+    };
+    let patient = match total.step(Instant::now(), PATIENCE) {
         Ok(deadline) => deadline,
         Err(failure) => return WaitAttempt::Done(Err(failure)),
     };
@@ -332,18 +339,29 @@ fn agent_wait_span(
                     if wait_backoff(signals.poll_fd(), WAIT_POLL_INITIAL) {
                         return WaitAttempt::Wake;
                     }
-                    if selected.is_some() {
-                        snapshot = match query::read_agent_snapshot(
-                            &mut client,
-                            resolve_deadline,
-                            signals.poll_fd(),
-                        ) {
-                            Ok(snapshot) => Some(snapshot),
-                            Err(failure) => return WaitAttempt::Done(Err(failure)),
-                        };
+                }
+                // The Agent's machine does not answer now. The wait goes on for as long as one
+                // whose machine stops answering later.
+                Err(failure) if failure.silent_machine().is_some() && Instant::now() < patient => {
+                    if wait_backoff(signals.poll_fd(), WAIT_POLL_MAXIMUM) {
+                        return WaitAttempt::Wake;
                     }
+                    resolve_deadline = match total.step(Instant::now(), read_budget) {
+                        Ok(deadline) => deadline,
+                        Err(failure) => return WaitAttempt::Done(Err(failure)),
+                    };
                 }
                 resolved => break resolved,
+            }
+            if selected.is_some() {
+                snapshot = match query::read_agent_snapshot(
+                    &mut client,
+                    resolve_deadline,
+                    signals.poll_fd(),
+                ) {
+                    Ok(snapshot) => Some(snapshot),
+                    Err(failure) => return WaitAttempt::Done(Err(failure)),
+                };
             }
         };
         match resolved {

@@ -219,7 +219,7 @@ pub(in crate::cli) fn observe(
                     &state.agent,
                     failure,
                     options.total,
-                    answered + rejoin::PATIENCE,
+                    answered + super::PATIENCE,
                     signals,
                 );
                 match found {

@@ -3,7 +3,7 @@
 //! work back and forth, so one at rest may start again, and only all of them at rest end their
 //! exchange. After an update the wait goes on with the Server that took the Session over.
 
-use super::{condition, terminal, wait_backoff};
+use super::{PATIENCE, condition, terminal, wait_backoff};
 use crate::{
     cli::{
         Failure, FailureKind, Output, agent_answer,
@@ -30,9 +30,6 @@ use std::time::{Duration, Instant};
 /// One read of all the Agents.
 const READ: Duration = Duration::from_secs(5);
 const PAUSE: Duration = Duration::from_millis(500);
-/// How long the wait goes on without the Session, or without one Agent whose terminal nothing
-/// serves. An update takes them away for seconds.
-const PATIENCE: Duration = Duration::from_mins(1);
 
 /// An Agent the wait is for.
 struct Awaited {
@@ -201,14 +198,24 @@ impl Wait<'_> {
         let own = agents.caller(own.refused());
         let mut awaited: Vec<Awaited> = Vec::with_capacity(targets.len());
         for target in targets {
-            let peer = agents.named(&mut client, target, deadline, wake)?;
+            let (peer, now) = match agents.named(&mut client, target, deadline, wake) {
+                Ok(peer) => {
+                    let met = condition::met(self.until, peer.state);
+                    (peer, Now::Runs(met))
+                }
+                // As for one whose machine stops answering later.
+                Err(failure) => {
+                    let peer = agents.last_heard(&failure).ok_or(failure)?;
+                    (peer, Now::Unseen(Instant::now()))
+                }
+            };
             if matches!(&own, Caller::Agent(own) if own.is(&peer)) {
                 return Err(super::own_agent(Some(peer.display(Vec::new()))));
             }
             if awaited.iter().all(|other| !other.peer.is(&peer)) {
                 awaited.push(Awaited {
-                    now: Now::Runs(condition::met(self.until, peer.state)),
                     peer,
+                    now,
                     shown: true,
                 });
             }

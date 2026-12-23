@@ -3,6 +3,7 @@
 use super::{
     Failure, FailureKind, agent_name,
     results::{self, Projection},
+    session_machines,
 };
 use crate::{
     agent_projection::{
@@ -172,7 +173,13 @@ pub(super) fn read(
     deadline: Instant,
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<Checkpoint, Failure> {
-    model::read::read(client, snapshot, ended, deadline, Cancellation::new(wake)).map_err(classify)
+    let away = |row: &model::Row| {
+        (row.placement.as_ref())
+            .and_then(|placement| session_machines::holding(snapshot, &placement.presentation))
+            .is_some()
+    };
+    let cancel = Cancellation::new(wake);
+    model::read::read(client, snapshot, ended, away, deadline, cancel).map_err(classify)
 }
 pub(super) fn confirm(
     client: &mut LocalClient,
@@ -217,15 +224,40 @@ pub(super) fn select<'a>(
 const MAXIMUM_CANDIDATES: usize = 16;
 
 /// The one Agent of `matches`, or a failure that names each match; where there is none, it names
-/// the Agents that run, so the next command can name one of them.
+/// the Agents that run, so the next command can name one of them. Where the one Agent is on a
+/// machine that does not answer, or one of the terminals `sought` is, which leaves open what runs
+/// in it, the failure names that machine.
 fn choose(
     snapshot: &Snapshot,
     rows: &[model::Row],
     matches: &[(usize, &model::Row)],
     token: &str,
+    sought: &[&str],
 ) -> Result<AgentNameTarget, Failure> {
-    if let [(_, row)] = matches {
-        return Ok(row.target());
+    let silent = |machine, terminal: &str| {
+        failure(FailureKind::ServiceUnavailable, "unavailable").machine_silent(machine, terminal)
+    };
+    match matches {
+        [(_, row)] => {
+            let unreached = || {
+                let terminal = row.placement.as_ref()?.presentation.as_str();
+                let machine = session_machines::holding(snapshot, terminal)?;
+                Some(silent(machine, terminal))
+            };
+            // A machine that is back since the read tells more in the next one.
+            return (row.target())
+                .ok_or_else(|| unreached().unwrap_or_else(|| classify(Error::Changed)));
+        }
+        [] => {
+            let unreached = sought.iter().find_map(|terminal| {
+                let machine = session_machines::away(&agent_name::machine(snapshot, terminal)?)?;
+                Some(silent(machine, terminal))
+            });
+            if let Some(failure) = unreached {
+                return Err(failure);
+            }
+        }
+        _ => {}
     }
     let (kind, reason) = if matches.is_empty() {
         (FailureKind::NotFound, "target-not-found")
@@ -280,6 +312,7 @@ pub(super) fn resolve(
         &checkpoint.rows,
         &select(&checkpoint.rows, selector),
         &selector.token(),
+        &[],
     )
 }
 
@@ -298,7 +331,7 @@ pub(super) fn named(
     }
     let rows = read(client, snapshot, false, deadline, wake)?.rows;
     let matches = matching(&rows, |row| titled.iter().any(|id| row.in_presentation(id)));
-    choose(snapshot, &rows, &matches, name)
+    choose(snapshot, &rows, &matches, name, &titled)
         .map(Some)
         .map_err(|mut failure| {
             if failure.kind == FailureKind::NotFound {
@@ -327,7 +360,7 @@ pub(super) fn only_of_program(
 ) -> Result<AgentNameTarget, Failure> {
     let rows = read(client, snapshot, false, deadline, wake)?.rows;
     let matches = select(&rows, &AgentSelector::Kind(word.to_owned()));
-    choose(snapshot, &rows, &matches, word)
+    choose(snapshot, &rows, &matches, word, &[])
 }
 
 /// Whether the Session knows `session`, live or ended.
@@ -370,6 +403,7 @@ pub(super) fn panel(
         &rows,
         &matches,
         found.located.panel.panel_id.as_str(),
+        &[main],
     )
 }
 pub(super) fn terminal(
@@ -380,8 +414,15 @@ pub(super) fn terminal(
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<AgentNameTarget, Failure> {
     let rows = read(client, snapshot, false, deadline, wake)?.rows;
-    let matches = matching(&rows, |row| row.in_presentation(&terminal.presentation_id));
-    choose(snapshot, &rows, &matches, &terminal.terminal_id)
+    let presentation = terminal.presentation_id.as_str();
+    let matches = matching(&rows, |row| row.in_presentation(presentation));
+    choose(
+        snapshot,
+        &rows,
+        &matches,
+        &terminal.terminal_id,
+        &[presentation],
+    )
 }
 /// Whether `row` is the Agent `target` names.
 pub(super) fn identifies(row: &model::Row, target: &AgentNameTarget) -> bool {
@@ -424,7 +465,7 @@ pub(super) fn name(snapshot: &Snapshot, row: &model::Row) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent_projection::tests::{rows, state, summary};
+    use crate::agent_projection::tests::{rows, rows_with_last_heard, state, summary};
 
     #[test]
     fn selectors_preserve_global_ordinals_aliases_and_ambiguity() {
@@ -440,7 +481,7 @@ mod tests {
         let selected = select(&rows, &AgentSelector::Ordinal(2));
         assert_eq!(selected[0].0, 2);
         assert_eq!(
-            choose(&snapshot, &rows, &selected, "@agent:2").unwrap(),
+            choose(&snapshot, &rows, &selected, "@agent:2", &[]).unwrap(),
             AgentNameTarget::Terminal {
                 binding: orchbee_workbench_client::test_support::machine_agents::physical(22)
             }
@@ -454,6 +495,7 @@ mod tests {
             &rows,
             &select(&rows, &AgentSelector::Kind("codex".into())),
             "@agent:codex",
+            &[],
         )
         .unwrap_err();
         assert_eq!(failure.kind, FailureKind::Ambiguous);
@@ -467,10 +509,36 @@ mod tests {
                 &snapshot,
                 &rows,
                 &select(&rows, &AgentSelector::Ordinal(4)),
-                "@agent:4"
+                "@agent:4",
+                &[]
             )
             .unwrap_err()
             .kind,
+            FailureKind::NotFound
+        );
+    }
+    #[test]
+    fn no_other_agent_answers_for_one_whose_machine_is_away() {
+        let rows = rows_with_last_heard(vec![state(22, Some("codex"))], 12, "codex");
+        let snapshot = orchbee_workbench_client::test_support::machine_agents::fixture();
+        let chosen = |selector: AgentSelector| {
+            let matches = select(&rows, &selector);
+            choose(&snapshot, &rows, &matches, &selector.token(), &[])
+        };
+        assert_eq!(
+            chosen(AgentSelector::Kind("codex".into()))
+                .unwrap_err()
+                .kind,
+            FailureKind::Ambiguous
+        );
+        assert_eq!(
+            chosen(AgentSelector::Ordinal(2)).unwrap(),
+            AgentNameTarget::Terminal {
+                binding: orchbee_workbench_client::test_support::machine_agents::physical(22)
+            }
+        );
+        assert_ne!(
+            chosen(AgentSelector::Ordinal(1)).unwrap_err().kind,
             FailureKind::NotFound
         );
     }
@@ -480,6 +548,7 @@ mod tests {
             canonical_revision: orchbee_agent_observation_protocol::AgentSafeInteger::new(2),
             report_revision: orchbee_workbench_protocol::WorkbenchRevision::new(7),
             rows: rows(Vec::new(), vec![state(12, Some("codex"))]),
+            unserved: Vec::new(),
         };
         let mut binding = orchbee_workbench_client::test_support::machine_agents::physical(12);
         binding.host_epoch =

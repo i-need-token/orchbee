@@ -327,6 +327,7 @@ fn unified_agent_get_schema_is_closed_around_real_projection_and_inspection() {
         canonical_revision: AgentSafeInteger::new(2),
         report_revision: WorkbenchRevision::new(7),
         rows: rows(vec![canonical], vec![state(12, None)]),
+        unserved: Vec::new(),
     };
     let snapshot = orchbee_workbench_client::test_support::machine_agents::fixture();
     let source = crate::cli::agent_projection::source(&snapshot, &checkpoint);
@@ -472,6 +473,7 @@ fn unified_agent_get_physical_inspection_requires_current_semantics() {
         canonical_revision: AgentSafeInteger::new(2),
         report_revision: WorkbenchRevision::new(7),
         rows: rows(Vec::new(), vec![state(12, Some("codex"))]),
+        unserved: Vec::new(),
     };
     let snapshot = orchbee_workbench_client::test_support::machine_agents::fixture();
     let source = crate::cli::agent_projection::source(&snapshot, &checkpoint);

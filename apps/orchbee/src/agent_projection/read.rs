@@ -24,7 +24,11 @@ pub(crate) enum Error {
 pub(crate) struct Checkpoint {
     pub(crate) canonical_revision: AgentSafeInteger,
     pub(crate) report_revision: WorkbenchRevision,
+    /// The Agents that run, those last heard of on a machine that is away included.
     pub(crate) rows: Vec<Row>,
+    /// The Agents last heard of where nothing serves the terminals of a machine that is not away, as
+    /// for a moment during an update.
+    pub(crate) unserved: Vec<Row>,
 }
 fn check(deadline: Instant, cancel: Cancellation<'_>) -> Result<(), Error> {
     if cancel.is_cancelled().map_err(|_| Error::Unavailable)? {
@@ -84,10 +88,12 @@ fn page(
     }
 }
 
+/// The complete projection. `away` says whether the machine of an Agent last heard of is away.
 pub(crate) fn read(
     client: &mut LocalClient,
     snapshot: &Snapshot,
     include_ended: bool,
+    away: impl Fn(&Row) -> bool,
     deadline: Instant,
     cancel: Cancellation<'_>,
 ) -> Result<Checkpoint, Error> {
@@ -142,7 +148,14 @@ pub(crate) fn read(
         Ok(physical) => physical,
         Err(()) => return Err(outran(client, snapshot, deadline, cancel)),
     };
-    let rows = super::project(items, &physical).map_err(|_| Error::TooLarge)?;
+    let heard = machine_agents::read_last_heard_at(client, snapshot, &physical, deadline, cancel);
+    check(deadline, cancel)?;
+    let Ok(heard) = heard else {
+        return Err(outran(client, snapshot, deadline, cancel));
+    };
+    let rows = super::project(items, &physical, heard).map_err(|_| Error::TooLarge)?;
+    let (rows, unserved): (Vec<_>, Vec<_>) =
+        (rows.into_iter()).partition(|row| !row.last_heard() || away(row));
     let mut total = 0usize;
     for (i, row) in rows.iter().enumerate() {
         total = total
@@ -161,6 +174,7 @@ pub(crate) fn read(
         canonical_revision: revision,
         report_revision: physical.revision,
         rows,
+        unserved,
     };
     confirm(client, snapshot, &result, include_ended, deadline, cancel)?;
     Ok(result)

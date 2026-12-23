@@ -20,9 +20,6 @@ use crate::cli::{Failure, FailureKind};
 use crate::invocation::{AgentTarget, Target};
 use crate::local_client::LocalClient;
 
-/// How long a wait goes on without an answer about its Agent. An update takes the Server away for
-/// seconds; a Session that was stopped gives no answer again.
-pub(super) const PATIENCE: Duration = Duration::from_secs(60);
 const PAUSE: Duration = Duration::from_millis(250);
 /// How long a new Server must have recognized the Agent before the state it shows counts. Its first
 /// state comes from one look at the screen, without the confirmations every later change needs.

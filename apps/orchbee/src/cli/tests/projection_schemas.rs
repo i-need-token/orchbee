@@ -1,4 +1,4 @@
-use crate::agent_projection::tests::{rows, state, summary};
+use crate::agent_projection::tests::{rows, rows_with_last_heard, state, summary};
 use crate::cli::{
     agent_projection::{Item, ItemMachine, List},
     results::Projection,
@@ -16,6 +16,7 @@ fn listed(rows: Vec<crate::agent_projection::Row>, with_client: bool) -> Value {
         canonical_revision: AgentSafeInteger::new(2),
         report_revision: WorkbenchRevision::new(7),
         rows: rows.clone(),
+        unserved: Vec::new(),
     };
     let client_id =
         with_client.then(|| WorkbenchClientId::parse("00000000000000000000000000000001").unwrap());
@@ -101,12 +102,14 @@ fn real_projection_rows_validate_with_each_identity_and_client_selection() {
         vec![state(13, None)],
     );
     let canonical_unplaced = rows(vec![summary("canonical-unplaced", 99, "codex")], vec![]);
+    let last_heard = rows_with_last_heard(Vec::new(), 12, "codex");
 
     for (name, projection) in [
         ("terminal-only", terminal_only.clone()),
         ("both", both.clone()),
         ("canonical with witness placement", canonical_placed.clone()),
         ("canonical without placement", canonical_unplaced.clone()),
+        ("last heard of", last_heard),
     ] {
         let document = listed(projection, false);
         assert!(

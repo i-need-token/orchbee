@@ -93,7 +93,17 @@ impl Agents {
             .ok_or_else(|| agent_projection::failure(FailureKind::NotFound, "target-not-found"))
     }
 
-    /// The Agent in the terminal `caller` runs in.
+    /// The Agent `failure` could not resolve because its machine does not answer now, as it was
+    /// last heard of. It goes on there.
+    pub(super) fn last_heard(&self, failure: &Failure) -> Option<Peer> {
+        let terminal = failure.silent_terminal()?;
+        (self.checkpoint.rows.iter())
+            .find(|row| row.last_heard() && row.in_presentation(terminal))
+            .and_then(|row| self.peer(row))
+    }
+
+    /// The Agent in the terminal `caller` runs in. That terminal runs, since the command does, also
+    /// where nothing serves it yet, as for a moment after its machine lost its connection.
     pub(super) fn caller(&self, caller: Option<&CallerTerminal>) -> Caller {
         let Some(caller) = caller else {
             return Caller::NoAgent;
@@ -101,20 +111,20 @@ impl Agents {
         let Some(own) = caller.presentation(&self.snapshot) else {
             return Caller::Unknown;
         };
-        self.checkpoint
-            .rows
-            .iter()
+        (self.checkpoint.rows.iter())
+            .chain(&self.checkpoint.unserved)
             .find(|row| row.in_presentation(&own))
             .and_then(|row| self.peer(row))
             .map_or(Caller::NoAgent, Caller::Agent)
     }
 
-    /// `peer` as this read shows it; none where its terminal no longer runs its program.
+    /// `peer` as this read shows it; none where its terminal no longer runs its program, or nothing
+    /// serves that terminal now.
     pub(super) fn again(&self, peer: &Peer) -> Option<Peer> {
         self.checkpoint
             .rows
             .iter()
-            .filter(|row| row.in_presentation(&peer.presentation))
+            .filter(|row| !row.last_heard() && row.in_presentation(&peer.presentation))
             .filter_map(|row| self.peer(row))
             .find(|now| now.is(peer))
     }

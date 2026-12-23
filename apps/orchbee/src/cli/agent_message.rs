@@ -66,9 +66,10 @@ pub(super) enum Kind<'a> {
 }
 
 /// Find the Agent `target` names and who sends it a message of `kind`. An Agent that does not run
-/// yet is waited for, and so is the state of one whose screen does not tell it yet, while
-/// `deadline` leaves the time a delivery may take. So is the answer to what an Agent asks, except
-/// for its first task: the one who gives it that is the one to answer.
+/// yet is waited for, and so is one whose machine does not answer now, and the state of one whose
+/// screen does not tell it yet, while `deadline` leaves the time a delivery may take. So is the
+/// answer to what an Agent asks, except for its first task: the one who gives it that is the one to
+/// answer.
 pub(super) fn ends(
     target: &AgentTarget,
     kind: Kind<'_>,
@@ -96,12 +97,22 @@ pub(super) fn ends(
                     return Ok(ends);
                 }
             }
-            Err(failure) if now < ready && (stale(&failure) || may_appear(target, &failure)) => {}
+            Err(failure)
+                if now < ready
+                    && (stale(&failure)
+                        || failure.silent_machine().is_some()
+                        || may_appear(target, &failure)) => {}
             Err(failure) => return Err(failure),
         }
-        if crate::agent_runtime::wait_backoff(signals.poll_fd(), LOOK_PAUSE) {
-            return Err(Failure::new(FailureKind::Cancelled));
-        }
+        look_again(signals)?;
+    }
+}
+
+fn look_again(signals: &ArmedSignals) -> Result<(), Failure> {
+    if crate::agent_runtime::wait_backoff(signals.poll_fd(), LOOK_PAUSE) {
+        Err(Failure::new(FailureKind::Cancelled))
+    } else {
+        Ok(())
     }
 }
 
@@ -136,7 +147,9 @@ fn look(
 
 impl Ends {
     /// Sends `text` once: the line that names its sender, where an Agent sends it, then the text.
-    /// Returns the state the receiver was seen in once it had it.
+    /// While its machine does not answer nothing is typed, and the delivery begins again as long as
+    /// `deadline` leaves the time it may take. Returns the state the receiver was seen in once it
+    /// had it.
     pub(super) fn deliver(
         &self,
         kind: Kind<'_>,
@@ -158,8 +171,19 @@ impl Ends {
         if message.len() > MAXIMUM_SEND_PASTE_BYTES {
             return Err(Undelivered::TooLong);
         }
-        let deadline = deadline.min(Instant::now() + DELIVERS);
-        let delivered = agent_prompt::deliver(&self.receiver.terminal, &message, deadline, signals);
+        let terminal = &self.receiver.terminal;
+        let delivered = loop {
+            let ends = Instant::now() + DELIVERS;
+            match agent_prompt::deliver(terminal, &message, deadline.min(ends), signals) {
+                Err(failure)
+                    if failure.kind == FailureKind::ServiceUnavailable
+                        && Instant::now() + DELIVERS < deadline =>
+                {
+                    look_again(signals).map_err(Undelivered::Failed)?;
+                }
+                delivered => break delivered,
+            }
+        };
         let Delivery { receipt, seen } = match delivered {
             Ok(delivery) => delivery,
             Err(failure) if refused_as_blocked(&failure) => return Err(Undelivered::Blocked),

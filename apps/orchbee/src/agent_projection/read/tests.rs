@@ -7,16 +7,22 @@ use orchbee_agent_observation_protocol::{
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_local_ipc::LocalStream;
 use orchbee_workbench_client::test_support::local_client::server::FakeServer;
+use orchbee_workbench_client::test_support::machine_agents::state_checkpoint;
 use orchbee_workbench_protocol::{
-    PanelAgentAction, PanelAgentOutcome, PanelAgentResult, ProtocolVersion, TerminalAgentStateRow,
-    WorkbenchRequest, WorkbenchResponse, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult,
-    read_workbench_request, write_workbench_response,
+    PanelAgentAction, PanelAgentOutcome, PanelAgentResult, PanelAgentRow, PanelAgentView,
+    PresentationAgentRow, ProtocolVersion, TerminalAgentStateRow, WorkbenchRequest,
+    WorkbenchResponse, WorkbenchSnapshotOutcome, WorkbenchSnapshotResult, read_workbench_request,
+    write_workbench_response,
 };
 use std::{io, io::Read, num::NonZeroU64, time::Duration};
 
 #[derive(Clone, Copy, Debug)]
 enum Case {
     Stable,
+    /// Nothing serves the terminals, one of which last reported an Agent.
+    Unserved,
+    /// One terminal is left unserved beside the others.
+    Gone,
     Denied,
     EmptyContinuation,
     Duplicate,
@@ -90,9 +96,14 @@ fn states(stream: &mut LocalStream, case: Case, fence: bool) -> io::Result<()> {
         .into_iter()
         .map(|id| {
             let n = u64::from_str_radix(id.as_str(), 16).unwrap();
+            let served = match case {
+                Case::Unserved => false,
+                Case::Gone => n != REPORTED,
+                _ => true,
+            };
             TerminalAgentStateRow {
                 presentation_id: id,
-                snapshot: Some(crate::agent_projection::tests::state(n, None)),
+                snapshot: served.then(|| crate::agent_projection::tests::state(n, None)),
             }
         })
         .collect::<Vec<_>>();
@@ -120,6 +131,52 @@ fn states(stream: &mut LocalStream, case: Case, fence: bool) -> io::Result<()> {
                         7
                     },
                 ),
+                presentations,
+            },
+        }),
+    )
+    .map_err(io::Error::other)
+}
+/// The terminal that last reported an Agent in [`Case::Unserved`] and is gone in [`Case::Gone`].
+const REPORTED: u64 = 22;
+
+/// Answers the read of the unserved terminals' last reports.
+fn last_reports(stream: &mut LocalStream) -> io::Result<()> {
+    let WorkbenchRequest::PanelAgent(request) =
+        read_workbench_request(stream).map_err(io::Error::other)?
+    else {
+        panic!("only the last reports are read here");
+    };
+    let PanelAgentAction::ReadPresentations { presentation_ids } = request.action else {
+        panic!("no Agent effect is allowed");
+    };
+    let placements = state_checkpoint(Vec::new()).placements;
+    assert_eq!(presentation_ids.len(), placements.len());
+    let presentations = (placements.into_iter())
+        .map(|placement| {
+            let reported = u64::from_str_radix(placement.member.as_str(), 16) == Ok(REPORTED);
+            PresentationAgentRow {
+                presentation_id: placement.member,
+                panel: PanelAgentRow {
+                    panel_id: placement.panel,
+                    binding: Some(placement.terminal),
+                    report: Some(PanelAgentView {
+                        agent: reported.then(|| "claude".to_owned()),
+                        ..PanelAgentView::default()
+                    }),
+                },
+            }
+        })
+        .collect::<Vec<_>>();
+    write_workbench_response(
+        stream,
+        &WorkbenchResponse::PanelAgent(PanelAgentResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            session_id: request.session_id,
+            outcome: PanelAgentOutcome::PresentationsRead {
+                workbench_revision: WorkbenchRevision::new(1),
+                report_revision: WorkbenchRevision::new(7),
                 presentations,
             },
         }),
@@ -184,6 +241,9 @@ fn peer(case: Case) -> io::Result<FakeServer> {
             // The physical read outran the snapshot; only a topology read classifies it.
             return snapshot(&mut stream, 2);
         }
+        if matches!(case, Case::Unserved) {
+            last_reports(&mut stream)?;
+        }
         list(
             &mut stream,
             listed(
@@ -218,6 +278,8 @@ fn peer(case: Case) -> io::Result<FakeServer> {
 fn complete_read_requires_both_sources_and_all_revision_fences() -> io::Result<()> {
     for (case, expected) in [
         (Case::Stable, None),
+        (Case::Unserved, None),
+        (Case::Gone, None),
         (Case::Denied, Some(Error::Denied)),
         (Case::EmptyContinuation, Some(Error::Invalid)),
         (Case::Duplicate, Some(Error::Invalid)),
@@ -240,6 +302,7 @@ fn complete_read_requires_both_sources_and_all_revision_fences() -> io::Result<(
             &mut client,
             &orchbee_workbench_client::test_support::machine_agents::fixture(),
             false,
+            |_| true,
             deadline,
             OwnedCancellation::new().unwrap().borrow(),
         );
@@ -247,9 +310,15 @@ fn complete_read_requires_both_sources_and_all_revision_fences() -> io::Result<(
             Some(error) => assert_eq!(result.unwrap_err(), error, "{case:?}"),
             None => {
                 let checkpoint = result.unwrap();
-                assert_eq!(checkpoint.rows.len(), 1);
-                assert_eq!(checkpoint.rows[0].source(), "canonical");
-                assert!(checkpoint.rows[0].placement.is_some());
+                // Each source, and whether its Agent has its place in the Workbench.
+                let rows = (checkpoint.rows.iter())
+                    .map(|row| (row.source(), row.placement.is_some()))
+                    .collect::<Vec<_>>();
+                let expected = match case {
+                    Case::Unserved => vec![("last-heard", true), ("canonical", false)],
+                    _ => vec![("canonical", true)],
+                };
+                assert_eq!(rows, expected, "{case:?}");
             }
         }
         drop(client);
@@ -280,6 +349,7 @@ fn expired_and_cancelled_reads_have_no_source_or_effect_requests() -> io::Result
             &mut client,
             &orchbee_workbench_client::test_support::machine_agents::fixture(),
             false,
+            |_| true,
             if cancelled { deadline } else { Instant::now() },
             cancel.borrow(),
         );
@@ -333,6 +403,7 @@ fn cancellation_and_deadline_interrupt_an_inflight_source_without_retry() -> io:
             &mut client,
             &orchbee_workbench_client::test_support::machine_agents::fixture(),
             false,
+            |_| true,
             deadline,
             cancel.borrow(),
         );

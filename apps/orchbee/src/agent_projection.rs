@@ -8,8 +8,11 @@ use orchbee_agent_observation_protocol::{
     AgentLifecycle, AgentNameTarget, AgentObservationFreshness, AgentReportProvider,
     AgentSemanticStatus, AgentSessionSummary,
 };
-use orchbee_workbench_protocol::{PanelAgentState, TerminalAgentStateSnapshot};
+use orchbee_workbench_protocol::{
+    PanelAgentState, PanelAgentView, TerminalAgentStateSnapshot, TerminalPresentationId,
+};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 pub(crate) mod cursor;
 pub(crate) mod read;
@@ -23,6 +26,12 @@ pub(crate) enum Identity {
     Both {
         canonical: AgentSessionSummary,
         terminal: TerminalAgentStateSnapshot,
+    },
+    /// What a terminal that no Worker serves now last reported, as one on a machine that lost its
+    /// connection. Nothing reaches its Agent until the terminal is served again.
+    LastHeard {
+        agent: String,
+        state: PanelAgentState,
     },
 }
 
@@ -73,13 +82,26 @@ impl Row {
     pub(crate) fn canonical(&self) -> Option<&AgentSessionSummary> {
         match &self.identity {
             Identity::Canonical(row) | Identity::Both { canonical: row, .. } => Some(row),
-            Identity::Terminal(_) => None,
+            Identity::Terminal(_) | Identity::LastHeard { .. } => None,
         }
     }
     pub(crate) fn terminal(&self) -> Option<&TerminalAgentStateSnapshot> {
         match &self.identity {
             Identity::Terminal(row) | Identity::Both { terminal: row, .. } => Some(row),
-            Identity::Canonical(_) => None,
+            Identity::Canonical(_) | Identity::LastHeard { .. } => None,
+        }
+    }
+    /// Whether only the last report of its terminal tells of this Agent.
+    pub(crate) fn last_heard(&self) -> bool {
+        matches!(self.identity, Identity::LastHeard { .. })
+    }
+    /// The Agent its terminal shows, or showed last.
+    fn shown(&self) -> Option<(&str, PanelAgentState)> {
+        match &self.identity {
+            Identity::LastHeard { agent, state } => Some((agent, *state)),
+            _ => self
+                .terminal()
+                .and_then(|t| Some((t.agent.as_deref()?, t.state))),
         }
     }
     pub(crate) fn source(&self) -> &'static str {
@@ -87,13 +109,14 @@ impl Row {
             Identity::Canonical(_) => "canonical",
             Identity::Terminal(_) => "terminal",
             Identity::Both { .. } => "both",
+            Identity::LastHeard { .. } => "last-heard",
         }
     }
     pub(crate) fn provider(&self) -> &str {
         let raw = self
             .canonical()
             .map(|c| c.provider_id.as_str())
-            .or_else(|| self.terminal().and_then(|t| t.agent.as_deref()))
+            .or_else(|| self.shown().map(|(agent, _)| agent))
             .expect("every projection row has a real identity");
         provider(raw).unwrap_or(raw)
     }
@@ -101,8 +124,8 @@ impl Row {
         match self.decisive() {
             Some(c) => canonical_state(&c.status),
             None => self
-                .terminal()
-                .map_or("unknown", |t| terminal_state(t.state)),
+                .shown()
+                .map_or("unknown", |(_, state)| terminal_state(state)),
         }
     }
     /// The canonical session, where its status and not its terminal's tells what the Agent does.
@@ -129,24 +152,24 @@ impl Row {
                 }
             },
             None => self
-                .terminal()
-                .map_or(PanelAgentState::Unknown, |t| t.state),
+                .shown()
+                .map_or(PanelAgentState::Unknown, |(_, state)| state),
         }
     }
     /// Prefer the full physical incarnation on a merged row. Existing effect owners
     /// revalidate it; a projection never grants a lease on a later terminal operation.
-    pub(crate) fn target(&self) -> AgentNameTarget {
-        match self.terminal() {
-            Some(t) => AgentNameTarget::Terminal {
-                binding: t.binding.clone(),
-            },
-            None => AgentNameTarget::Session {
-                session_id: self
-                    .canonical()
-                    .expect("canonical identity")
-                    .session_id
-                    .clone(),
-            },
+    /// None for an Agent last heard of, which no request can address.
+    pub(crate) fn target(&self) -> Option<AgentNameTarget> {
+        match &self.identity {
+            Identity::Terminal(row) | Identity::Both { terminal: row, .. } => {
+                Some(AgentNameTarget::Terminal {
+                    binding: row.binding.clone(),
+                })
+            }
+            Identity::Canonical(row) => Some(AgentNameTarget::Session {
+                session_id: row.session_id.clone(),
+            }),
+            Identity::LastHeard { .. } => None,
         }
     }
     pub(crate) fn document(&self, ordinal: usize, cwd: Option<&str>) -> Value {
@@ -179,10 +202,13 @@ fn compatible(c: &AgentSessionSummary, t: &TerminalAgentStateSnapshot) -> bool {
         })
 }
 
-/// Merge only one-to-one components. Ambiguous edges leave every identity visible.
+/// Merge only one-to-one components. Ambiguous edges leave every identity visible. The Agents in
+/// `heard`, by their terminals, keep their places among the others, so none of those takes a
+/// number or a program's only place because a machine lost its connection.
 pub(crate) fn project(
     canonical: Vec<AgentSessionSummary>,
     checkpoint: &machine_agents::StateCheckpoint,
+    heard: BTreeMap<TerminalPresentationId, PanelAgentView>,
 ) -> Result<Vec<Row>, ()> {
     let placements = &checkpoint.placements;
     let physical: Vec<_> = placements
@@ -292,6 +318,16 @@ pub(crate) fn project(
         })
         .collect();
     rows.append(&mut remaining);
+    rows.extend(heard.into_iter().filter_map(|(member, report)| {
+        Some(Row {
+            identity: Identity::LastHeard {
+                agent: report.agent?,
+                state: report.state,
+            },
+            placement: Some(placement(member.as_str())?),
+            memberships: Vec::new(),
+        })
+    }));
     if rows.len() > MAXIMUM_ROWS {
         return Err(());
     }

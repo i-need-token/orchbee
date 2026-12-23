@@ -148,9 +148,9 @@ pub(crate) enum FailureDisplay {
     /// machine that is not connected, it means the Workspace has used no folder there yet, since
     /// one it used would have taken it all the same; the machine document keeps the reason alone.
     WorkspaceMachine(String),
-    /// The machine that did not answer for one of its terminals; the machine document keeps the
-    /// kind and stage alone.
-    MachineSilent(String),
+    /// The machine that did not answer for one of its terminals, and that terminal's presentation;
+    /// the machine document keeps the kind and stage alone.
+    MachineSilent { name: String, terminal: String },
     /// The kind of each Client a Client selection failure names, in candidate order, where the
     /// Session reported it; the machine document keeps their identifiers.
     ClientKinds(Vec<Option<orchbee_workbench_protocol::ClientKind>>),
@@ -511,17 +511,29 @@ impl Failure {
         self
     }
 
-    /// Name the machine whose terminal the command asked and got no answer from.
-    pub(crate) fn machine_silent(mut self, name: String) -> Self {
+    /// Name the machine whose terminal, the one of the presentation `terminal`, the command asked
+    /// and got no answer from.
+    pub(crate) fn machine_silent(mut self, name: String, terminal: &str) -> Self {
         if self.display.is_none() {
-            self.display = Some(Box::new(FailureDisplay::MachineSilent(name)));
+            self.display = Some(Box::new(FailureDisplay::MachineSilent {
+                name,
+                terminal: terminal.to_owned(),
+            }));
         }
         self
     }
 
     pub(crate) fn silent_machine(&self) -> Option<&str> {
         match self.display.as_deref() {
-            Some(FailureDisplay::MachineSilent(name)) => Some(name),
+            Some(FailureDisplay::MachineSilent { name, .. }) => Some(name),
+            _ => None,
+        }
+    }
+
+    /// The presentation of the terminal [`Self::silent_machine`] did not answer for.
+    pub(crate) fn silent_terminal(&self) -> Option<&str> {
+        match self.display.as_deref() {
+            Some(FailureDisplay::MachineSilent { terminal, .. }) => Some(terminal),
             _ => None,
         }
     }

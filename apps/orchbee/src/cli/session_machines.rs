@@ -16,12 +16,15 @@ use orchbee_workbench_protocol::{
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
-    sync::OnceLock,
+    sync::{Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
 /// How long the Server's answer, which crosses two computers, may take.
 const ANSWERS: Duration = Duration::from_secs(5);
+/// How long that answer stands: a list asks once for all its rows, and a command that waits learns
+/// what has changed since.
+const STANDS: Duration = Duration::from_secs(1);
 /// The `query` member that names the machines.
 const SAVED_MACHINES: &str = "saved-machines";
 
@@ -34,7 +37,7 @@ pub(super) struct SessionMachines {
 }
 
 /// One of them.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 pub(super) struct SessionMachine {
     pub(super) machine: WorkbenchMachineId,
     pub(super) label: String,
@@ -105,11 +108,16 @@ pub(super) fn labels() -> BTreeMap<String, String> {
         .collect()
 }
 
-/// What the Session's Server says of `machine`, which a command asks once.
-fn said(machine: &WorkbenchMachineId) -> Option<&'static SessionMachine> {
-    static SAID: OnceLock<SessionMachines> = OnceLock::new();
-    let said = SAID.get_or_init(|| elsewhere().unwrap_or_default());
-    said.machines.iter().find(|saved| saved.machine == *machine)
+/// What the Session's Server says of `machine`.
+fn said(machine: &WorkbenchMachineId) -> Option<SessionMachine> {
+    static SAID: Mutex<Option<(SessionMachines, Instant)>> = Mutex::new(None);
+    let mut said = SAID.lock().unwrap_or_else(PoisonError::into_inner);
+    let stands = said.take().filter(|(_, at)| at.elapsed() < STANDS);
+    let (answer, _) =
+        said.insert(stands.unwrap_or_else(|| (elsewhere().unwrap_or_default(), Instant::now())));
+    (answer.machines.iter())
+        .find(|saved| saved.machine == *machine)
+        .cloned()
 }
 
 /// The state of `machine`, where the Session's Server says one.
@@ -126,7 +134,16 @@ pub(super) fn is_away(state: MachineStateName) -> bool {
 /// The name of `machine`, where nothing reaches it now.
 pub(super) fn away(machine: &WorkbenchPlacement) -> Option<String> {
     let saved = said(machine.machine()?)?;
-    is_away(saved.state()?).then(|| saved.label.clone())
+    is_away(saved.state()?).then_some(saved.label)
+}
+
+/// The name of the machine of `presentation`, a terminal that nothing serves now, where that is
+/// because the Session does not reach the machine: the terminal goes on there. On a machine the
+/// Session reaches, or saves no more, it has ended or will be served again in a moment.
+pub(super) fn holding(snapshot: &Snapshot, presentation: &str) -> Option<String> {
+    let machine = agent_name::machine(snapshot, presentation)?;
+    let saved = said(machine.machine()?)?;
+    (saved.state() != Some(MachineStateName::Online)).then_some(saved.label)
 }
 
 /// `failure` of a request to the terminal `presentation`, with the name of its machine where that
@@ -138,11 +155,11 @@ pub(super) fn blame(failure: Failure, snapshot: &Snapshot, presentation: &str) -
         FailureKind::ServiceUnavailable => machine().and_then(|machine| away(&machine)),
         FailureKind::Timeout | FailureKind::OutcomeUnknown => machine()
             .and_then(|machine| said(machine.machine()?))
-            .map(|saved| saved.label.clone()),
+            .map(|saved| saved.label),
         _ => None,
     };
     match silent {
-        Some(machine) => failure.machine_silent(machine),
+        Some(machine) => failure.machine_silent(machine, presentation),
         None => failure,
     }
 }

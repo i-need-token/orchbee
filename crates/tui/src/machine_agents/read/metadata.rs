@@ -159,10 +159,30 @@ impl<P: ObservationPort> Reader<'_, P> {
             | PanelAgentOutcome::Failed { .. } => Err(()),
         }
     }
+    /// The report of each terminal in `ids`, all under the one `revision`.
+    fn all_reports(
+        &mut self,
+        ids: &[TerminalPresentationId],
+        revision: &mut Option<WorkbenchRevision>,
+    ) -> Result<BTreeMap<TerminalPresentationId, Option<PanelAgentView>>, ()> {
+        let mut reports = BTreeMap::new();
+        for chunk in ids.chunks(MAXIMUM_PANEL_AGENT_READ_ROWS) {
+            let (head, rows) = self.reports(chunk)?;
+            same(revision, head)?;
+            for row in rows {
+                if reports
+                    .insert(row.presentation_id, row.panel.report)
+                    .is_some()
+                {
+                    return Err(());
+                }
+            }
+        }
+        Ok(reports)
+    }
     fn read(&mut self) -> Result<BTreeMap<TerminalPresentationId, Extra>, ()> {
         let ids: Vec<_> = self.placements.iter().map(|p| p.member.clone()).collect();
         let mut metadata = BTreeMap::new();
-        let mut reports = BTreeMap::new();
         let mut meta_revision = None;
         let mut report_revision = None;
         for chunk in ids.chunks(MAXIMUM_PANEL_METADATA_READ_ROWS) {
@@ -174,18 +194,7 @@ impl<P: ObservationPort> Reader<'_, P> {
                 }
             }
         }
-        for chunk in ids.chunks(MAXIMUM_PANEL_AGENT_READ_ROWS) {
-            let (revision, rows) = self.reports(chunk)?;
-            same(&mut report_revision, revision)?;
-            for row in rows {
-                if reports
-                    .insert(row.presentation_id, row.panel.report)
-                    .is_some()
-                {
-                    return Err(());
-                }
-            }
-        }
+        let mut reports = self.all_reports(&ids, &mut report_revision)?;
         let (revision, rows) = self.metadata(&[])?;
         if !rows.is_empty() {
             return Err(());
@@ -232,4 +241,25 @@ pub(super) fn read(
         physical_revision,
     }
     .read()
+}
+/// The Agent reports alone of `placements`, under the report revision `revision`.
+pub(super) fn reports(
+    port: &mut impl ObservationPort,
+    snapshot: &Snapshot,
+    placements: &[Placement],
+    deadline: Instant,
+    bytes: &mut usize,
+    revision: WorkbenchRevision,
+) -> Result<BTreeMap<TerminalPresentationId, Option<PanelAgentView>>, ()> {
+    let ids: Vec<_> = placements.iter().map(|p| p.member.clone()).collect();
+    let mut revision = Some(revision);
+    Reader {
+        port,
+        snapshot,
+        placements,
+        deadline,
+        bytes,
+        physical_revision: revision,
+    }
+    .all_reports(&ids, &mut revision)
 }

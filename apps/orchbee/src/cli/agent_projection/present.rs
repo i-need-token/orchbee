@@ -67,12 +67,11 @@ pub(in crate::cli) fn render_list(
                 let named = machine.label.as_deref().unwrap_or(&machine.token);
                 let named = truncate_terminal_cell(named, MAXIMUM_LABEL_WIDTH);
                 // What the row says of an Agent there is what was last heard of it.
-                match machine.state.filter(|state| is_away(*state)) {
-                    Some(_) => {
-                        let state = text.cli_machine_hub_machine_state(machine.state);
-                        format!("{named} ({state})")
-                    }
-                    None => named,
+                if item.row.last_heard() || machine.state.is_some_and(is_away) {
+                    let state = text.cli_machine_hub_machine_state(machine.state);
+                    format!("{named} ({state})")
+                } else {
+                    named
                 }
             }));
             cells

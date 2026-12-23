@@ -24,7 +24,7 @@ pub(in crate::cli) fn read(
     let row = crate::cli::results::terminal_select(snapshot, target)?;
     let machine = agent_name::machine(snapshot, &row.presentation_id);
     if let Some(away) = machine.and_then(|machine| session_machines::away(&machine)) {
-        return Err(viewer_unavailable().machine_silent(away));
+        return Err(viewer_unavailable().machine_silent(away, &row.presentation_id));
     }
     let (row, viewer, attachment, epoch, projection) =
         attach_viewer_cancellable(client, deadline, snapshot, target, wake)?;

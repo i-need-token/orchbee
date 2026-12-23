@@ -700,7 +700,8 @@
 					"enum": ["unknown", "idle", "working", "blocked", "done", "error", "ended"]
 				},
 				"source": {
-					"enum": ["canonical", "terminal", "both"]
+					"description": "What tells of the Agent. last-heard is the last report of a terminal whose machine does not answer now: the Agent goes on there, and no command reaches it until the machine is back.",
+					"enum": ["canonical", "terminal", "both", "last-heard"]
 				},
 				"canonical": {
 					"oneOf": [
@@ -885,6 +886,29 @@
 							},
 							"terminal": {
 								"$ref": "#/$defs/agentProjectionTerminal"
+							},
+							"placement": {
+								"$ref": "#/$defs/agentProjectionPlacement"
+							}
+						}
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"source": {
+								"const": "last-heard"
+							}
+						}
+					},
+					"then": {
+						"required": ["placement"],
+						"properties": {
+							"canonical": {
+								"type": "null"
+							},
+							"terminal": {
+								"type": "null"
 							},
 							"placement": {
 								"$ref": "#/$defs/agentProjectionPlacement"

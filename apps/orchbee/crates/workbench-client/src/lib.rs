@@ -258,7 +258,8 @@ pub mod application {
 
     pub mod machine_agents {
         pub use crate::machine_agents::{
-            Collector, StateCheckpoint, Target, confirm, read, read_states_at, verify,
+            Collector, StateCheckpoint, Target, confirm, read, read_last_heard_at, read_states_at,
+            verify,
         };
     }
 

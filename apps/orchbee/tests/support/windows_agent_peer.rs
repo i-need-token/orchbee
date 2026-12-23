@@ -579,8 +579,8 @@ pub(super) fn session_summary(detail: &Value) -> Value {
     summary
 }
 
-/// A strict unified-Agent source script. Every call consumes exactly the
-/// canonical list, physical state, and fence requests owned by one read span.
+/// A strict unified-Agent source script. Every call consumes exactly the canonical list, physical
+/// state, last report, and fence requests owned by one read span.
 #[allow(
     dead_code,
     reason = "Shared integration fixture methods are consumed by separate test crate owners."
@@ -683,6 +683,7 @@ impl AgentProjectionFixture {
     pub(super) fn read(&self, stream: &mut LocalStream, include_ended: bool) {
         self.list(stream, include_ended);
         self.states(stream, false);
+        self.last_reports(stream);
         self.list(stream, include_ended);
         self.states(stream, true);
         self.snapshot(stream);
@@ -815,6 +816,70 @@ impl AgentProjectionFixture {
             }),
         )
         .unwrap();
+    }
+
+    /// The last reports of the terminals whose Worker has none with a state here, which a read asks
+    /// for only then. None of them ran an Agent.
+    fn last_reports(&self, stream: &mut LocalStream) {
+        use orchbee_workbench_protocol::*;
+        let bound = (self.snapshot.terminal_contexts.iter())
+            .flat_map(|area| &area.tabs)
+            .flat_map(|tab| tab.root.panels())
+            .flat_map(|panel| panel.presentations().map(move |member| (panel, member)))
+            .filter_map(|(panel, member)| Some((panel, member, member.binding.clone()?)))
+            .collect::<Vec<_>>();
+        let serves = |worker: &WorkerId| {
+            bound.iter().any(|(_, member, binding)| {
+                binding.worker_id == *worker
+                    && matches!(
+                        self.states.get(member.presentation_id.as_str()),
+                        Some(Some(_))
+                    )
+            })
+        };
+        let mut unserved = bound
+            .iter()
+            .filter(|(_, _, binding)| !serves(&binding.worker_id))
+            .map(|(panel, member, binding)| {
+                let row = PresentationAgentRow {
+                    presentation_id: member.presentation_id.clone(),
+                    panel: PanelAgentRow {
+                        panel_id: panel.panel_id.clone(),
+                        binding: Some(binding.clone()),
+                        report: Some(PanelAgentView::default()),
+                    },
+                };
+                (member.presentation_id.clone(), row)
+            })
+            .collect::<HashMap<_, _>>();
+        while !unserved.is_empty() {
+            let WorkbenchRequest::PanelAgent(request) = read_workbench_request(stream).unwrap()
+            else {
+                panic!("unified projection last reports")
+            };
+            let PanelAgentAction::ReadPresentations { presentation_ids } = request.action else {
+                panic!("unified projection never performs a Panel Agent effect")
+            };
+            assert!(!presentation_ids.is_empty());
+            let presentations = presentation_ids
+                .iter()
+                .map(|id| unserved.remove(id).expect("an unserved terminal, once"))
+                .collect();
+            write_workbench_response(
+                stream,
+                &WorkbenchResponse::PanelAgent(PanelAgentResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: request.request_id,
+                    session_id: request.session_id,
+                    outcome: PanelAgentOutcome::PresentationsRead {
+                        workbench_revision: self.snapshot.revision,
+                        report_revision: WorkbenchRevision::new(self.report_revision),
+                        presentations,
+                    },
+                }),
+            )
+            .unwrap();
+        }
     }
 
     fn snapshot(&self, stream: &mut LocalStream) {
