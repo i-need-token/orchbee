@@ -90,7 +90,7 @@ export interface GraphScroll {
 
 interface GitGraphModelOptions {
 	readonly onOptions: (options: GraphViewOptions) => void;
-	readonly onPanes: (panes: GraphPanes) => void;
+	readonly onPanes: (change: Partial<GraphPanes>) => void;
 	readonly options: GraphViewOptions;
 	readonly panes: GraphPanes;
 	readonly repository: string;
@@ -151,7 +151,7 @@ function hasChanges({ counts }: GitRepositorySummary): boolean {
 export class GitGraphModel {
 	readonly #listeners = new Set<() => void>();
 	readonly #onOptions: (options: GraphViewOptions) => void;
-	readonly #onPanes: (panes: GraphPanes) => void;
+	readonly #onPanes: (change: Partial<GraphPanes>) => void;
 	/** The list of branches beside the graph, which keeps its place while the view is away. */
 	readonly branches = new GraphBranchList();
 	/** What the details show of the commits chosen. */
@@ -316,9 +316,8 @@ export class GitGraphModel {
 	}
 
 	public setPanes(change: Partial<GraphPanes>): void {
-		const panes = { ...this.#state.panes, ...change };
-		this.#change({ panes });
-		this.#onPanes(panes);
+		this.#change({ panes: { ...this.#state.panes, ...change } });
+		this.#onPanes(change);
 	}
 
 	/** Shows every branch again, however the graph was narrowed down; a search stays as it is. */

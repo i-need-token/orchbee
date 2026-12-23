@@ -129,6 +129,11 @@ export function readGraphPanes(storage: GraphViewStorage | undefined): GraphPane
 	return readStored(storage).panes;
 }
 
-export function writeGraphPanes(storage: GraphViewStorage | undefined, panes: GraphPanes): void {
-	writeStored(storage, { ...readStored(storage), panes: { ...panes } });
+/** Keeps what one graph changed, beside what the others that are open did. */
+export function writeGraphPanes(
+	storage: GraphViewStorage | undefined,
+	change: Partial<GraphPanes>,
+): void {
+	const stored = readStored(storage);
+	writeStored(storage, { ...stored, panes: { ...stored.panes, ...change } });
 }

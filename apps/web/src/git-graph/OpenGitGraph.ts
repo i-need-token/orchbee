@@ -39,7 +39,7 @@ export class OpenGitGraph {
 		this.host = host;
 		this.model = new GitGraphModel({
 			onOptions: (options) => writeGraphOptions(storage, place, options),
-			onPanes: (panes) => writeGraphPanes(storage, panes),
+			onPanes: (change) => writeGraphPanes(storage, change),
 			options: readGraphOptions(storage, place),
 			panes: readGraphPanes(storage),
 			repository,
