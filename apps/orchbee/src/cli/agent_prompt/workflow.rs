@@ -15,7 +15,7 @@ use orchbee_agent_observation_protocol::{
 use serde_json::{Map, Value, json};
 use std::time::{Duration, Instant};
 
-const READ_BUDGET: Duration = Duration::from_secs(5);
+pub(super) const READ_BUDGET: Duration = Duration::from_secs(5);
 const FAILURE_SCHEMA: &str = "orchbee.cli.failure.agent-prompt";
 struct Sent {
     receipt: send::Receipt,
@@ -114,7 +114,7 @@ pub(in crate::cli) fn deliver(
     signals: &mut ArmedSignals,
 ) -> Result<Delivery, Failure> {
     let start = Instant::now();
-    let budget = deadline.saturating_duration_since(start).as_millis();
+    let budget = deadline.saturating_duration_since(start);
     let target = AgentTarget::Terminal {
         target: crate::invocation::Target::Id(terminal.to_owned()),
     };
@@ -125,7 +125,8 @@ pub(in crate::cli) fn deliver(
             AgentWaitCondition::Idle,
             AgentWaitCondition::Blocked,
         ],
-        timeout_ms: Some(u32::try_from(budget).unwrap_or(u32::MAX)),
+        timeout_ms: Some(u32::try_from(budget.as_millis()).unwrap_or(u32::MAX)),
+        step: budget,
     };
     let total = WaitDeadline::new(start, wait.timeout_ms)?;
     let mut retry = StaleRetry::<()>::new(true);
@@ -221,6 +222,11 @@ fn settle(
     }
 }
 
+/// How long each step of the command may take.
+fn step(wait: Option<&ResolvedWait>) -> Duration {
+    wait.map_or(READ_BUDGET, |wait| wait.step)
+}
+
 fn span(
     target: &AgentTarget,
     text: &str,
@@ -229,8 +235,8 @@ fn span(
     total: WaitDeadline,
     signals: &mut ArmedSignals,
 ) -> Result<Sent, Failure> {
-    let admission = total.step(Instant::now(), READ_BUDGET)?;
-    let (mut client, _, snapshot) = query::snapshot_session_until(admission)?;
+    let admission = total.step(Instant::now(), step(wait))?;
+    let (mut client, snapshot) = query::stream_snapshot(admission, signals.poll_fd())?;
     let extended =
         crate::cli::execution::admit(crate::cli::execution::Capability::AgentProjection).is_ok();
     let selected = if extended {
@@ -401,7 +407,7 @@ fn observe(
         snapshot,
         mut journal,
     } = evidence;
-    let effect = total.step(Instant::now(), READ_BUDGET)?;
+    let effect = total.step(Instant::now(), options.step)?;
     let mut active = matches!(before.status, AgentSemanticStatus::Working { .. });
     let mut observations = 0;
     let mut backoff = Duration::from_millis(50);

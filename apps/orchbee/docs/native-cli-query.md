@@ -97,7 +97,7 @@ The sender is the running Agent the snapshot shows in the caller's terminal, fou
 
 - **Waiting for the receiver.** A name that no Agent has yet is looked for every 500 ms for up to 30 seconds, because Agents are told of each other before all of them run; an `agent:<n>` is not. A receiver that waits for an answer in its own terminal, such as whether it may trust its folder, is waited for as long, because the one who started it answers that; a task is refused at once, because its sender is that one. A receiver whose state is unknown gets the message after 10 seconds all the same.
 - **What refuses it.** A receiver that still waits for an answer then is `agent-blocked`, and the sender itself is `own-agent`; nothing is typed. The text prints the end of the receiver's screen, which JSON does not carry.
-- **What confirms it.** The receiver is seen working, or blocked, after the submission. Without that the outcome is `no-activity` (exit 8) with the submission's receipt; nothing is sent again.
+- **What confirms it.** The receiver is seen working, or blocked, after the submission, or reports the end of a turn too short to be seen. It has 30 seconds for that, because on a busy computer an Agent can need most of them to take in a few hundred characters. Without it the outcome is `no-activity` (exit 8) with the submission's receipt; nothing is sent again.
 
 The whole of `agent send` ends within one minute. It keeps no message, no queue and no record of who wrote to whom: the text exists only in the receiver's terminal. An answer reaches the sender the same way, as a new message of its own.
 
@@ -156,7 +156,7 @@ Load Elvish completion explicitly in interactive Elvish 0.21 with `eval (orchbee
 
 ## Query state machine and budgets
 
-Every network query uses one checked 5-second monotonic deadline, created immediately before admission, reused unchanged for the read and never renewed; it never falls back to the 50-second request default. Only the reads of [`port` and `process`](#services-ports-and-processes) take longer and ask again. A query performs one admission and one request, with no reconnect, retry, publication catch-up or second read. All owned `LocalClient` and socket handles are dropped before any mapping, formatting or output, so a slow stdout never retains a Session. No shutdown exchange exists or is claimed; the Server may observe EOF asynchronously.
+Every network query uses one checked 5-second monotonic deadline, created immediately before admission, reused unchanged for the read and never renewed; it never falls back to the 50-second request default. Only the reads of [`port` and `process`](#services-ports-and-processes) take longer and ask again. A query performs one admission and one request, with no reconnect, retry, publication catch-up or second read. Only a handshake that the Server did not answer within its two seconds begins again, within the same deadline: it had no effect, and a computer with every processor busy can need longer. `agent start`, `agent send` and `agent wait` give the Server twenty seconds instead of five to take their connection and show the Session. All owned `LocalClient` and socket handles are dropped before any mapping, formatting or output, so a slow stdout never retains a Session. No shutdown exchange exists or is claimed; the Server may observe EOF asynchronously.
 
 Capsule manifests use contract 1 with exactly `contractVersion` and `payloadSha256`.
 The integration result's `capsule.payloadSha256` replaces payload-version fields;

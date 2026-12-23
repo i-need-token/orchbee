@@ -22,7 +22,7 @@ mod rejoin;
 mod state;
 pub(in crate::cli) use state::admit;
 
-const READ_BUDGET: Duration = Duration::from_secs(5);
+pub(super) const READ_BUDGET: Duration = Duration::from_secs(5);
 /// The pause before a sample that an unrelated change outran is read again.
 const OUTRUN_PAUSE: Duration = Duration::from_millis(50);
 
@@ -35,6 +35,8 @@ pub(in crate::cli) struct Options<'a> {
     pub until: &'a [AgentWaitCondition],
     pub after_revision: Option<AgentSafeInteger>,
     pub timeout_ms: Option<u32>,
+    /// How long the first look may take, or an Agent that got a prompt until it is seen to act on it.
+    pub acts_within: Duration,
     pub start: Instant,
     pub total: WaitDeadline,
 }
@@ -87,7 +89,7 @@ pub(in crate::cli) fn observe(
     signals: &mut impl SignalWatch,
 ) -> Result<Matched, Failure> {
     let prompt = initial.is_some();
-    let mut effect = options.total.step(Instant::now(), READ_BUDGET)?;
+    let mut effect = options.total.step(Instant::now(), options.acts_within)?;
     let mut observations = 0_u64;
     let mut seen = None;
     let first = match initial {
@@ -235,7 +237,7 @@ pub(in crate::cli) fn observe(
                 }
                 rest = None;
                 // The effect of a prompt could not be seen while its Agent was away.
-                effect = options.total.step(Instant::now(), READ_BUDGET)?;
+                effect = options.total.step(Instant::now(), options.acts_within)?;
                 backoff = Duration::from_millis(50);
                 continue;
             }
@@ -449,9 +451,12 @@ fn timeout(
         json!(u64::try_from(options.start.elapsed().as_millis()).unwrap_or(u64::MAX)),
     );
     details.insert("completedObservations".into(), json!(observations));
-    // Both the read and the prompt-effect deadlines are one READ_BUDGET step.
-    let step_budget_ms = (reason != "wait-deadline")
-        .then(|| u64::try_from(READ_BUDGET.as_millis()).unwrap_or(u64::MAX));
+    let step_budget_ms = match reason {
+        "read-deadline" => Some(READ_BUDGET),
+        "effect-deadline" => Some(options.acts_within),
+        _ => None,
+    }
+    .map(|step| u64::try_from(step.as_millis()).unwrap_or(u64::MAX));
     failure.wait_display(WaitDisplay {
         until: options.until.to_vec(),
         step_budget_ms,

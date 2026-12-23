@@ -14,6 +14,9 @@ struct ResolvedWait {
     client: Option<orchbee_workbench_protocol::WorkbenchClientId>,
     until: Vec<crate::invocation::AgentWaitCondition>,
     timeout_ms: Option<u32>,
+    /// How long each step may take: to find the Agent, to read it and type, and until it is seen to
+    /// act on the prompt.
+    step: std::time::Duration,
 }
 
 pub(super) fn run(
@@ -30,6 +33,7 @@ pub(super) fn run(
         client: request.client.clone(),
         until: super::agent_request::wait_conditions(request.until.as_deref()).to_vec(),
         timeout_ms: super::agent_request::wait_timeout(request.timeout_ms),
+        step: workflow::READ_BUDGET,
     });
     let mut output = workflow::run(target, text, wait.as_ref(), format, locale);
     // An Agent that writes to another this way is taken for the user and gets no answer.

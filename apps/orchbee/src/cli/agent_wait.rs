@@ -260,7 +260,7 @@ fn agent_wait_span(
 ) -> WaitAttempt {
     let extended =
         crate::cli::execution::admit(crate::cli::execution::Capability::AgentProjection).is_ok();
-    let admission = match total.step(Instant::now(), read_budget) {
+    let admission = match total.step(Instant::now(), query::ADMITS) {
         Ok(deadline) => deadline,
         Err(failure) => return WaitAttempt::Admission(AgentAdmissionError::Preamble(failure)),
     };
@@ -329,6 +329,7 @@ fn agent_wait_span(
                                 until,
                                 after_revision,
                                 timeout_ms,
+                                acts_within: terminal::READ_BUDGET,
                                 start,
                                 total,
                             },

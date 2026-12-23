@@ -107,6 +107,10 @@ const COHORT_BUDGET: Duration = Duration::from_secs(5);
 /// the single OBAP exchange — never refreshed between stages.
 pub(super) const AGENT_TOTAL_BUDGET: Duration = Duration::from_secs(5);
 const NETWORK_BUDGET: Duration = Duration::from_secs(5);
+/// What a command that starts an Agent, writes to one or waits for one gives the Server to take its
+/// connection and show the Session. A computer that is busy, as with the builds of several Agents,
+/// can need more than the five seconds of a query.
+pub(in crate::cli) const ADMITS: Duration = Duration::from_secs(20);
 /// An `Empty` poll answer is retried inside the shared network budget; the
 /// cadence stays coarse enough that a quiet host is never hammered.
 const EMPTY_POLL_INTERVAL: Duration = Duration::from_millis(10);
@@ -777,15 +781,8 @@ fn admitted_snapshot(
     wake: Option<BorrowedFd<'_>>,
     multiplexed: bool,
 ) -> Result<(LocalClient, Snapshot), Failure> {
-    let (cohort, session) =
-        session_preamble(deadline.min(Instant::now() + COHORT_BUDGET), || Ok(()))?;
-    let mut client = LocalClient::connect_before_cancellable(
-        session.client_socket_path(),
-        &crate::local_client::client_offer(Some(cohort.identity())),
-        deadline,
-        wake,
-    )
-    .map_err(classify_connect)?;
+    let (cohort, session) = session_preamble(deadline, || Ok(()))?;
+    let mut client = connect(&session, Some(cohort), deadline, wake).map_err(classify_connect)?;
     if multiplexed {
         client = client
             .into_multiplexed()
@@ -800,6 +797,37 @@ fn admitted_snapshot(
         // failures do.
         WorkbenchSnapshotOutcome::Unavailable { .. } => {
             Err(Failure::new(FailureKind::ServiceUnavailable).details(stage_details("snapshot")))
+        }
+    }
+}
+
+/// Connects to `session` before `deadline`. A handshake that got no answer within its two seconds,
+/// as on a computer with every processor busy, had no effect and begins again.
+fn connect(
+    session: &ModeCheckedLocalSessionRendezvous,
+    cohort: Option<&Cohort>,
+    deadline: Instant,
+    wake: Option<BorrowedFd<'_>>,
+) -> Result<LocalClient, crate::local_client::LocalClientConnectError> {
+    use crate::local_client::LocalClientConnectError::Admission;
+    let endpoint = session.client_socket_path();
+    let offer = crate::local_client::client_offer(cohort.map(Cohort::identity));
+    loop {
+        let connected = LocalClient::connect_before_cancellable(endpoint, &offer, deadline, wake);
+        let late = match &connected {
+            Err(Admission(ConnectClientError::Io(error))) => {
+                error.kind() == std::io::ErrorKind::TimedOut
+            }
+            Err(Admission(ConnectClientError::Refused(refused))) => {
+                refused.reason == orchbee_connection_handshake::RejectionReason::Timeout
+            }
+            Err(Admission(ConnectClientError::Rejected(reason))) => {
+                *reason == orchbee_local_client_protocol::RejectionReason::HandshakeTimeout
+            }
+            _ => false,
+        };
+        if !late || Instant::now() >= deadline {
+            return connected;
         }
     }
 }
@@ -911,11 +939,7 @@ fn admit_snapshot(
     deadline: Instant,
     settle: impl Fn() -> Result<(), Failure>,
 ) -> Result<(LocalClient, Instant, Snapshot), Failure> {
-    let connected = LocalClient::connect_before(
-        session.client_socket_path(),
-        &crate::local_client::client_offer(Some(cohort.identity())),
-        deadline,
-    );
+    let connected = connect(session, Some(cohort), deadline, None);
     if let Err(failure) = settle() {
         drop(connected);
         return Err(failure);
@@ -2533,25 +2557,17 @@ fn agent_span<Request: AgentReadExchange>(
 
 /// One admitted Client Connection for an Agent observation read under the
 /// caller's single absolute budget: the same cohort → discovery → socket →
-/// admission preamble as every network query, then one connect — each stage
-/// bounded by `total`, never a renewed budget. The wake descriptor joins
+/// admission preamble as every network query, then the connection — each
+/// stage bounded by `total`, never a renewed budget. The wake descriptor joins
 /// the admission wait set; nothing here may create state, replay a request,
 /// or touch the Workbench.
 pub(super) fn agent_session_until(
     total: Instant,
     wake: Option<BorrowedFd<'_>>,
 ) -> Result<LocalClient, AgentAdmissionError> {
-    let cohort_deadline = bounded_deadline(Instant::now(), COHORT_BUDGET, total)
-        .map_err(AgentAdmissionError::Preamble)?;
     let (cohort, session) =
-        session_preamble(cohort_deadline, || Ok(())).map_err(AgentAdmissionError::Preamble)?;
-    LocalClient::connect_before_cancellable(
-        session.client_socket_path(),
-        &crate::local_client::client_offer(Some(cohort.identity())),
-        total,
-        wake,
-    )
-    .map_err(AgentAdmissionError::Connect)
+        session_preamble(total, || Ok(())).map_err(AgentAdmissionError::Preamble)?;
+    connect(&session, Some(cohort), total, wake).map_err(AgentAdmissionError::Connect)
 }
 
 /// One connection to the Server that took the Session over, for an observation whose own connection
@@ -2561,14 +2577,7 @@ pub(super) fn reconnect_until(
     total: Instant,
     wake: Option<BorrowedFd<'_>>,
 ) -> Result<LocalClient, Failure> {
-    let session = rendezvous()?;
-    LocalClient::connect_before_cancellable(
-        session.client_socket_path(),
-        &crate::local_client::client_offer(None),
-        total,
-        wake,
-    )
-    .map_err(classify_connect)
+    connect(&rendezvous()?, None, total, wake).map_err(classify_connect)
 }
 
 /// Post-step settlement of the shared absolute budget: at or past the

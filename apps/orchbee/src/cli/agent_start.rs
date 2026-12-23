@@ -667,14 +667,14 @@ fn run_with_prompt_retry(
     }
 }
 
-/// Admit one Session and read its Snapshot under one step of the original deadline.
+/// Admit one Session and read its Snapshot within the original deadline.
 fn admit(
     deadline: Instant,
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<(crate::local_client::LocalClient, Snapshot), Failure> {
-    crate::agent_start::step_deadline(deadline)
-        .map_err(report::domain_failure)
-        .and_then(|step| super::query::stream_snapshot(step, wake))
+    crate::agent_start::step_deadline(deadline).map_err(report::domain_failure)?;
+    let deadline = deadline.min(Instant::now() + super::query::ADMITS);
+    super::query::stream_snapshot(deadline, wake)
 }
 
 /// A failure while an interruption is pending reports the cancellation, unless the outcome is

@@ -92,7 +92,7 @@ the start: `name` is null and the text names the Agent by its handle.
 before anything is created. The start then waits as `--wait-ready` does and submits the message once
 through the [prompt workflow](native-cli-query.md#agent-prompt-submission), with the first line that
 `agent send` puts in front of a [message from an Agent](native-cli-query.md#messages-between-agents).
-The task's delivery keeps the last 15 seconds of the deadline, or half of what is left when that is
+The task's delivery keeps the last 30 seconds of the deadline, or half of what is left when that is
 less. A task that was submitted without the Agent being seen to act on it is `reply-not-confirmed`
 (exit 8) with `task` `unconfirmed`, and is never sent again. In every other failure `task` is
 `not-given`, and `agent send` can give it once the Agent is ready. When the Agent runs and only the
@@ -370,7 +370,9 @@ history rule and the typed-run identity work as they do for managed PowerShell.
    ([Agent session resume](../../orchbee-server/docs/agent-session-resume.md#process-source)).
 
 The default total deadline is 30000 ms, or 90000 ms with a task, with 3001–300000 admitted. Each I/O step is bounded
-by five seconds and the remaining original budget. Cancellation stops observation; name
+by five seconds and the remaining original budget; in the CLI a
+[connection to the Session](native-cli-query.md#query-state-machine-and-budgets) has twenty.
+Cancellation stops observation; name
 release may use at most one second of that original budget. No operation renews the deadline.
 Server TTL starts at reserve acceptance, so transport delay can make it outlast the CLI's
 deadline. Exact expiry, replacement, retirement and disposal remove the reservation.

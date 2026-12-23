@@ -1,7 +1,7 @@
 //! Submit once to a verified physical Agent; preserve delivery when later observation fails.
 use super::{
     AgentTarget, ArmedSignals, Completion, Failure, FailureKind, Instant, Locale, Map, Output,
-    OutputFormat, READ_BUDGET, ResolvedWait, Sent, Value, WaitDeadline, json, output, query, send,
+    OutputFormat, ResolvedWait, Sent, Value, WaitDeadline, json, output, query, send, step,
 };
 use crate::cli::agent_wait::terminal as terminal_agent_wait;
 use crate::cli::query::terminal_agent::failure as error;
@@ -34,7 +34,7 @@ pub(super) fn span(
         start,
         total,
     } = request;
-    let deadline = total.step(Instant::now(), READ_BUDGET)?;
+    let deadline = total.step(Instant::now(), step(wait))?;
     let selected = wait.and_then(|options| options.client.clone());
     if let Some(options) = wait {
         terminal_agent_wait::admit(&options.until)?;
@@ -108,6 +108,7 @@ pub(super) fn span(
                     until: &options.until,
                     after_revision: None,
                     timeout_ms: options.timeout_ms,
+                    acts_within: options.step,
                     start,
                     total,
                 },

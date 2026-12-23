@@ -1437,6 +1437,53 @@ fn a_connected_but_silent_peer_cannot_hold_the_cli_past_its_budget() -> TestResu
     Ok(())
 }
 
+#[test]
+fn a_handshake_the_server_was_too_slow_for_begins_again_and_the_change_is_sent_once() -> TestResult
+{
+    let base = base_dir("peer-late");
+    let scope = stage_scope(&base);
+    let busy = std::sync::atomic::AtomicBool::new(true);
+    let peer = spawn_peer_n(&scope, 2, move |stream| {
+        if busy.swap(false, std::sync::atomic::Ordering::AcqRel) {
+            // A Server that gets no processor accepts and answers nothing until the CLI gives up.
+            (&stream)
+                .read_to_end(&mut Vec::new())
+                .expect("the CLI gives this connection up");
+            return;
+        }
+        let snapshot_request = admit_and_serve_snapshot(&stream);
+        let command = read_command(&stream);
+        assert_command_base(&command, snapshot_request.as_str());
+        command_response(
+            &stream,
+            command.request_id,
+            WorkbenchCommandOutcome::Renamed {
+                revision: revision(8),
+            },
+        );
+    });
+    let output = run(
+        &base,
+        &[
+            "workspace",
+            "rename",
+            "main",
+            "--label",
+            "ops",
+            "--format=json",
+        ],
+    );
+    peer.join().expect("peer finished");
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr={}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(envelope(&output)["result"]["outcome"], "committed");
+    Ok(())
+}
+
 // ---- run() child backstop ---------------------------------------------------
 
 #[test]

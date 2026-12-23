@@ -132,7 +132,7 @@ impl State {
         let mut historical = None;
         for change in changes {
             let gate_was_closed = !self.active;
-            self.active |= matches!(change.state, Status::Working | Status::Blocked);
+            self.active |= acts(change.state);
             if !self.prompt || gate_was_closed && self.active {
                 let matched = condition::met(&self.until, change.state);
                 if !matched.is_empty() {
@@ -147,6 +147,15 @@ impl State {
         self.revision = read.report_revision;
         self.status = view.state;
         Ok(historical.or_else(|| self.current_match(read)))
+    }
+}
+
+/// Whether a change to `state` shows that the Agent acted on a prompt: it works or asks, or reports
+/// the end of a turn that no look saw it work on.
+const fn acts(state: Status) -> bool {
+    match state {
+        Status::Working | Status::Blocked | Status::Done | Status::Error => true,
+        Status::Idle | Status::Unknown | Status::Opening => false,
     }
 }
 

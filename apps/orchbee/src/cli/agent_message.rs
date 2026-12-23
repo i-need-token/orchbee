@@ -24,13 +24,12 @@ use std::time::{Duration, Instant};
 /// several Agents were told about may be started after the first of them writes to it, and what an
 /// Agent asks before its first turn is answered by the one who started it.
 const READY: Duration = Duration::from_secs(30);
-/// What a delivery may take: its text typed, and its Agent seen to act on it.
-pub(super) const DELIVERS: Duration = Duration::from_secs(15);
+/// What a delivery may take: its text typed, and its Agent seen to act on it. On a busy computer an
+/// Agent can need twenty seconds to take in a few hundred characters.
+pub(super) const DELIVERS: Duration = Duration::from_secs(30);
 /// How long a running Agent's state may stay unknown before the message goes to it all the same.
 const SETTLES: Duration = Duration::from_secs(10);
 const LOOK_PAUSE: Duration = Duration::from_millis(500);
-/// One look at the Session.
-const LOOK: Duration = Duration::from_secs(5);
 
 /// The Agent a message goes to and who sends it, as one read of the Session shows them.
 #[derive(Debug)]
@@ -83,7 +82,7 @@ pub(super) fn ends(
         .map_or(started, |last| last.min(started + READY));
     let mut settles = None;
     loop {
-        let looked = look(target, caller, signals);
+        let looked = look(target, caller, deadline, signals);
         let now = Instant::now();
         match looked {
             Ok(ends) => {
@@ -122,9 +121,10 @@ fn may_appear(target: &AgentTarget, failure: &Failure) -> bool {
 fn look(
     target: &AgentTarget,
     caller: Option<&CallerTerminal>,
+    deadline: Instant,
     signals: &ArmedSignals,
 ) -> Result<Ends, Failure> {
-    let deadline = Instant::now() + LOOK;
+    let deadline = deadline.min(Instant::now() + query::ADMITS);
     let wake = signals.poll_fd();
     let (mut client, snapshot) = query::stream_snapshot(deadline, wake)?;
     let agents = Agents::read(&mut client, snapshot, deadline, wake)?;

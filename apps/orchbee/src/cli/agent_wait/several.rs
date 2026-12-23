@@ -161,7 +161,7 @@ impl Wait<'_> {
     ) -> Result<(LocalClient, Waited), Failure> {
         let mut retry = StaleRetry::<()>::new(true);
         loop {
-            let deadline = self.total.step(Instant::now(), READ)?;
+            let deadline = self.total.step(Instant::now(), query::ADMITS)?;
             match self.find_once(targets, caller, deadline, signals) {
                 Err(failure) if retry.reread(Ended::resolution(&failure)) => {}
                 Err(failure) if failure.kind == FailureKind::Timeout => {
@@ -266,7 +266,7 @@ impl Wait<'_> {
         failure.wait_display(WaitDisplay {
             until: self.until.to_vec(),
             step_budget_ms: (reason == "read-deadline")
-                .then(|| u64::try_from(READ.as_millis()).unwrap_or(u64::MAX)),
+                .then(|| u64::try_from(query::ADMITS.as_millis()).unwrap_or(u64::MAX)),
             agents: agents
                 .iter()
                 .map(|agent| agent.display(Vec::new()))

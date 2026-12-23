@@ -50,9 +50,17 @@ fn idle_never_satisfies_completion_and_explicit_outcomes_do_not_require_a_client
 
 // Ordinary report-state waits retain
 // the last eligible event; prompt settlement requires activity and current resting state.
+// An Agent's report that a turn ended is activity too: a short turn may pass between two looks.
 // Client done/release events and wall-clock scheduling are outside this pure oracle.
 #[test]
 fn generated_status_pages_refine_retained_wait_and_prompt_activity_policy() {
+    fn acts(state: Status) -> bool {
+        !matches!(state, Status::Idle | Status::Unknown)
+    }
+    /// An Agent at its prompt after a turn is idle as well.
+    fn meets(state: Status, wanted: Status) -> bool {
+        state == wanted || wanted == Status::Idle && matches!(state, Status::Done | Status::Error)
+    }
     fn disagrees(initial: Status, events: &[Status], wanted: Status, prompt: bool) -> bool {
         let mut states = vec![initial];
         for event in events {
@@ -81,25 +89,25 @@ fn generated_status_pages_refine_retained_wait_and_prompt_activity_policy() {
             .observe(&read(states.len() as u64, 2, current, &changes))
             .unwrap();
         let historical = if !prompt {
-            changes.iter().rev().find(|(_, s)| *s == wanted).copied()
+            changes
+                .iter()
+                .rev()
+                .find(|(_, s)| meets(*s, wanted))
+                .copied()
         } else if initial != Status::Working {
             changes
                 .iter()
-                .find(|(_, s)| matches!(s, Status::Working | Status::Blocked))
+                .find(|(_, s)| acts(*s))
                 .copied()
-                .filter(|(_, s)| *s == wanted)
+                .filter(|(_, s)| meets(*s, wanted))
         } else {
             None
         };
-        let active = !prompt
-            || initial == Status::Working
-            || states
-                .iter()
-                .skip(1)
-                .any(|s| matches!(s, Status::Working | Status::Blocked));
+        let active =
+            !prompt || initial == Status::Working || states.iter().skip(1).any(|s| acts(*s));
         let expected = historical
             .map(|(seq, _)| Some(seq))
-            .or_else(|| (active && current == wanted).then_some(None));
+            .or_else(|| (active && meets(current, wanted)).then_some(None));
         actual.map(|m| m.change.map(|c| c.sequence.value())) != expected
     }
     let states = [
@@ -107,13 +115,15 @@ fn generated_status_pages_refine_retained_wait_and_prompt_activity_policy() {
         Status::Working,
         Status::Blocked,
         Status::Unknown,
+        Status::Done,
+        Status::Error,
     ];
     for seed in 1_u64..=32 {
         let mut rng = seed;
         for _ in 0..100 {
             let mut next = || {
                 rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1);
-                states[(rng >> 32) as usize % 4]
+                states[(rng >> 32) as usize % states.len()]
             };
             let initial = next();
             let wanted = next();
@@ -338,6 +348,7 @@ fn physical_wait_documents_reject_fabricated_fields_and_incomplete_client_views(
         until: &[AgentWaitCondition::Idle],
         after_revision: None,
         timeout_ms: Some(1000),
+        acts_within: super::super::READ_BUDGET,
         start,
         total: super::super::WaitDeadline::new(start, Some(1000)).unwrap(),
     };
