@@ -1,0 +1,6 @@
+/* The name lines up with the text below it, its own padding hanging over the edge. */
+.root {
+	margin-inline-start: calc(-1 * var(--ob-ref-space-2));
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-code-sm);
+}

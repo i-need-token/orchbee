@@ -22,7 +22,9 @@ After the Desktop's File Bar has been released and used for a while. The sketch:
 side, toggled by prefix `e`, with the three views as TUI lists; files and diffs in an overlay pane
 with a read-only viewer; editing handed to `$EDITOR` in a new Tab; and the same Action IDs and scope
 rules over the same protocol, which is client-neutral and needs no change
-([terminal interface](../../apps/web/docs/file-bar.md#terminal-interface)).
+([terminal interface](../../apps/web/docs/file-bar.md#terminal-interface)). The [Git
+graph](../../apps/web/docs/git-graph.md#terminal-interface) follows in an overlay pane, its lines
+drawn in character cells beside the commits, and asks before a change what the Desktop asks.
 
 ## Pasting onto another machine
 

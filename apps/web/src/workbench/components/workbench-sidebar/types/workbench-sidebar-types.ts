@@ -106,6 +106,6 @@ export interface WorkspaceMachineMenu {
 
 /** The File Bar's items in a Workspace's menu, offered where the window offers the File Bar. */
 export interface WorkspaceFileBarMenu {
-	/** Reveal in File Bar and View Changes for the Workspace. */
+	/** Reveal in File Bar, View Changes and Open Git Graph for the Workspace. */
 	readonly entries: (workspaceId: string) => readonly WorkbenchActionMenuEntry[];
 }

@@ -1,0 +1,33 @@
+/* The branches beside the graph, on a surface of their own a shade apart from it. */
+.root {
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-1-5) var(--ob-ref-space-1-5)
+		var(--ob-ref-space-2);
+}
+
+.none {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+}
+
+/* It starts where the names above it do. */
+.more {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	padding-inline-start: calc(
+		var(--ob-ref-space-3) + var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5)
+	);
+}

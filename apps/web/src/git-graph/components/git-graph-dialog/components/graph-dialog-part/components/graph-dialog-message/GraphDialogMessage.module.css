@@ -1,0 +1,34 @@
+/* As the shared input looks, for a text of several lines, which it grows with. */
+.root {
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-inline-size: 0;
+	max-block-size: calc(var(--ob-ref-size-control-md) * 5);
+	field-sizing: content;
+	flex: none;
+	margin: 0;
+	background: transparent;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	outline: none;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2-5);
+	resize: none;
+}
+
+.root::placeholder {
+	color: var(--ob-sys-color-text-placeholder);
+}
+
+.root:focus-visible {
+	border-color: var(--ob-sys-color-border-focus);
+	outline: var(--ob-ref-border-width-strong) solid
+		color-mix(in srgb, var(--ob-sys-color-border-focus) 50%, transparent);
+}
+
+.root[aria-invalid='true'] {
+	border-color: var(--ob-sys-color-status-danger);
+	outline: var(--ob-ref-border-width-strong) solid
+		color-mix(in srgb, var(--ob-sys-color-status-danger) 20%, transparent);
+}

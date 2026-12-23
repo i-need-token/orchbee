@@ -1,0 +1,10 @@
+.inField {
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	margin-inline-end: 0;
+}
+
+.inField[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}

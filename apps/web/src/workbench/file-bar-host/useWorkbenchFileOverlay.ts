@@ -42,6 +42,7 @@ import {
 	type FileTab,
 	type FileTabCommitMessageInput,
 	type FileTabContentPort,
+	type FileTabGitGraphInput,
 	type FileTabGitOutputInput,
 	type FileTabSearchEditorInput,
 	type FileTabSearchFileInput,
@@ -276,15 +277,16 @@ export interface WorkbenchFileOverlayView {
 	 */
 	readonly host: WorkbenchFileOverlayHost | null;
 	/**
-	 * Opens a commit's message, what Git ran and wrote, or a search editor in a Workspace's overlay,
-	 * pinned unless a preview is asked for, which leaves an open tab as it is, and with the keys in the
-	 * shown one, as VS Code shows the message Git asks for. A file opens where `place` names, on the
-	 * Workspace's machine and through its own files without one.
+	 * Opens a commit's message, a repository's graph, what Git ran and wrote, or a search editor in a
+	 * Workspace's overlay, pinned unless a preview is asked for, which leaves an open tab as it is, and
+	 * with the keys in the shown one, as VS Code shows the message Git asks for. A file or a graph opens
+	 * where `place` names, on the Workspace's machine and through its own files without one.
 	 */
 	readonly openEditor: (
 		workspaceId: string,
 		input:
 			| FileTabCommitMessageInput
+			| FileTabGitGraphInput
 			| FileTabGitOutputInput
 			| FileTabSearchEditorInput
 			| FileTabSearchFileInput,

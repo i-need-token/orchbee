@@ -1,0 +1,31 @@
+.root {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-1-5);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
+}
+
+.limit {
+	display: inline-flex;
+	height: var(--ob-ref-size-control-2xs);
+	align-items: center;
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-hovered);
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-1-5) var(--ob-ref-space-0-5);
+}
+
+.end {
+	composes: end from '../git-graph-bar/components/git-graph-scope/GitGraphScope.module.css';
+}
+
+.matches {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+}

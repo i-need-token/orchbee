@@ -1,0 +1,70 @@
+.root {
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+}
+
+/* The words of the button line up with those below it. */
+.against {
+	flex: none;
+	padding-inline: var(--ob-ref-space-1);
+}
+
+.heading {
+	display: flex;
+	min-height: var(--ob-ref-size-control-xs);
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+}
+
+.count {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+.tools {
+	display: inline-flex;
+	flex: none;
+	margin-inline-start: auto;
+}
+
+/* A quick answer comes before anyone could read that it is on its way. */
+.reading {
+	flex: 1;
+	margin: 0;
+	animation: appear var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter) both;
+	animation-delay: calc(var(--ob-sys-motion-duration-fast) * 4);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	padding-inline: var(--ob-ref-space-3);
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}
+
+.failed {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: start;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-3);
+}
+
+.reason {
+	color: var(--ob-sys-color-text-muted);
+	overflow-wrap: anywhere;
+	user-select: text;
+	white-space: pre-wrap;
+}

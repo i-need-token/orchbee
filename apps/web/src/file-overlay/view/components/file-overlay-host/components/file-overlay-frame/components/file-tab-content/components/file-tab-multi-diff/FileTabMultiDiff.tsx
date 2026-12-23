@@ -7,6 +7,7 @@ import type {
 	CodeEditorOverlayDocuments,
 	loadCodeEditor,
 } from '../../../../../../../../../../code-editor';
+import { changedFileRows, changedFilesOf } from '../../../../../../../../../../changed-files';
 import { fileNameComparer } from '../../../../../../../../../../file-session';
 import type { FileTabChangeList } from '../../../../../../../../../file-tab-inputs';
 import { fileTabId, unsavedListedTabs } from '../../../../../../../../../model';
@@ -31,7 +32,6 @@ import { useMultiDiffFileList } from './hooks/useMultiDiffFileList';
 import { useMultiDiffTitle } from './hooks/useMultiDiffTitle';
 import { useStashActions } from './hooks/useStashActions';
 import { listedChanges } from './utils/listedChanges';
-import { multiDiffFileRows, multiDiffFilesOf } from './utils/multi-diff-file-rows';
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 
@@ -101,10 +101,10 @@ export function FileTabMultiDiff({
 		() =>
 			listing === null
 				? null
-				: multiDiffFileRows(listing.entries, viewMode, listing.place, compareNames),
+				: changedFileRows(listing.entries, viewMode, listing.place, compareNames),
 		[compareNames, listing, viewMode],
 	);
-	const entries = useMemo(() => (rows === null ? null : multiDiffFilesOf(rows)), [rows]);
+	const entries = useMemo(() => (rows === null ? null : changedFilesOf(rows)), [rows]);
 	// The view moves from list to list, and a handle is its tab's alone.
 	const [held, setHeld] = useState<{
 		readonly handle: CodeEditorMultiDiffHandle;

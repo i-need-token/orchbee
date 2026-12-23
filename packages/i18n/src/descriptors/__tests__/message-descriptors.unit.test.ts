@@ -23,6 +23,8 @@ import { fileExplorerMessages } from '../file-explorer';
 import { fileOverlayMessages } from '../file-overlay';
 import { fileSearchMessages } from '../file-search';
 import { fileTimelineMessages } from '../file-timeline';
+import { gitGraphMessages } from '../git-graph';
+import { gitGraphOperationsMessages } from '../git-graph-operations';
 import { keyboardShortcutMessages } from '../keyboard-shortcuts';
 import { markdownPreviewMessages } from '../markdown-preview';
 import { projectedTerminalMessages } from '../projected-terminal';
@@ -63,6 +65,8 @@ const descriptorCollections: readonly (readonly [
 	['file overlay', fileOverlayMessages],
 	['file search', fileSearchMessages],
 	['file timeline', fileTimelineMessages],
+	['git graph', gitGraphMessages],
+	['git graph operations', gitGraphOperationsMessages],
 	['keyboard shortcuts', keyboardShortcutMessages],
 	['Markdown preview', markdownPreviewMessages],
 	['projected terminal', projectedTerminalMessages],

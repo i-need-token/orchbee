@@ -21,6 +21,7 @@ function folderTab(input: FileTabInput): FileFolderTab | null {
 		case 'file':
 			return { name: splitFileTabPath(path).name, path };
 		case 'commit-diff':
+		case 'git-graph':
 		case 'git-output':
 		case 'markdown-preview':
 		case 'multi-diff':

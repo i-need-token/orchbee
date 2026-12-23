@@ -1,0 +1,6 @@
+export { ChangedFileRow } from './components/changed-file-row/ChangedFileRow';
+export type { ChangedFile } from './components/changed-file-row/ChangedFileRow';
+export { changedFileRows, changedFilesOf } from './changed-file-rows';
+export type { ChangedFilesPlace, ChangedFilesRow } from './changed-file-rows';
+export { changedFilesRowName, ChangedFilesTree, changedFoldersOf } from './changed-files-tree';
+export type { ChangedFilesItem, ChangedFilesTreeRow } from './changed-files-tree';

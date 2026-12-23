@@ -215,8 +215,24 @@
 	composes: codicon-git-fetch from global;
 }
 
+.gitGraph {
+	composes: codicon-git-graph from global;
+}
+
+.gitMerge {
+	composes: codicon-git-merge from global;
+}
+
+.gitStash {
+	composes: codicon-git-stash from global;
+}
+
 .gitStashApply {
 	composes: codicon-git-stash-apply from global;
+}
+
+.gitStashPop {
+	composes: codicon-git-stash-pop from global;
 }
 
 .globe {

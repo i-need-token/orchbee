@@ -58,6 +58,7 @@ import { ExplorerQuestions } from './model/ExplorerQuestions';
 import type { ExplorerFileEditors } from './types/explorer-file-editors';
 import type { ExplorerFileOperations } from './types/explorer-file-operations';
 import type { FileExplorerReportActionOutcome } from './types/explorer-menu';
+import type { ExplorerOpenGitGraph } from './types/explorer-open-git-graph';
 import type { ExplorerOpenTimeline } from './types/explorer-open-timeline';
 import type { ExplorerRequest } from './types/explorer-request';
 import type { ExplorerTerminals } from './types/explorer-terminals';
@@ -107,6 +108,8 @@ export interface FileExplorerProps {
 	readonly openFile: FileOverlayOpenFile;
 	/** Opens one that a click on its row asks for, which a double click may follow. */
 	readonly openPressedFile: FileOverlayOpenFile;
+	/** Shows an item's history in the Git graph; null without one, which hides the command. */
+	readonly openGitGraph: ExplorerOpenGitGraph | null;
 	/** Shows and pins an item's timeline; null without one, which hides the command. */
 	readonly openTimeline: ExplorerOpenTimeline | null;
 	/** Which platform's keys the tree answers to. */
@@ -188,6 +191,7 @@ export function FileExplorer({
 	localFileHost,
 	notifications,
 	openFile,
+	openGitGraph,
 	openPressedFile,
 	openTimeline,
 	platform,
@@ -251,6 +255,7 @@ export function FileExplorer({
 		findInFolders,
 		localFileHost,
 		openFile,
+		openGitGraph,
 		openTimeline,
 		parentScope: actionScope,
 		runtime: actionRuntime,

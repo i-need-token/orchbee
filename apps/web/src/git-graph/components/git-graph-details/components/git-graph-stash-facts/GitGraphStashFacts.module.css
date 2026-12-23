@@ -1,0 +1,15 @@
+.root {
+	composes: root from '../git-graph-commit-facts/GitGraphCommitFacts.module.css';
+}
+
+.subject {
+	composes: subject from '../git-graph-commit-facts/GitGraphCommitFacts.module.css';
+}
+
+.quiet {
+	composes: quiet from '../git-graph-commit-facts/GitGraphCommitFacts.module.css';
+}
+
+.relatives {
+	composes: relatives from '../git-graph-commit-facts/GitGraphCommitFacts.module.css';
+}

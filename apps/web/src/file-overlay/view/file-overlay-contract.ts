@@ -568,6 +568,19 @@ export type FileOverlayRenderBlame = (
 	tab: Pick<FileTab, 'input' | 'machine' | 'terminal'>,
 ) => ReactNode;
 
+/** The graph of a repository's history, as the tab that shows it asks the Workbench for it. */
+export interface FileOverlayGitGraphView {
+	/** Receives how the graph takes the keys its tab is given, and null once it cannot. */
+	readonly onFocus: (take: (() => void) | null) => void;
+	/** The repository's toplevel path. */
+	readonly repository: string;
+	/** The tab, for as long as which the graph stays as the person left it. */
+	readonly tab: Pick<FileTab, 'id' | 'input' | 'machine' | 'terminal'>;
+}
+
+/** Renders the graph of a repository's history that a tab shows. */
+export type FileOverlayRenderGitGraph = (view: FileOverlayGitGraphView) => ReactNode;
+
 /** A Panel of the shown Workspace that shows a file content, into which the overlay draws its view. */
 export interface FileOverlayPanelView {
 	/**
@@ -687,6 +700,8 @@ export interface FileOverlayHostProps {
 	readonly ref?: Ref<FileOverlayHandle> | undefined;
 	/** Git's blame, which the info row starts with; null until the File Bar serves a session. */
 	readonly renderBlame: FileOverlayRenderBlame | null;
+	/** The graphs that tabs show; null until the File Bar serves a session. */
+	readonly renderGitGraph: FileOverlayRenderGitGraph | null;
 	/** The Search view's replacements, which replace previews show; null without the File Bar's. */
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
 	/**

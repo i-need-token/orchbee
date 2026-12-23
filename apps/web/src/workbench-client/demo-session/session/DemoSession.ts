@@ -73,6 +73,7 @@ import {
 	removeDemoPanel,
 	replaceDemoNode,
 	type DemoWorld,
+	type DemoWorldCommit,
 	type DemoWorldNode,
 	type DemoWorldPanel,
 	type DemoWorldPresentation,
@@ -486,7 +487,7 @@ export class DemoSession {
 	public commit(
 		workspace: DemoWorldWorkspace,
 		paths: readonly string[],
-		commit: { readonly hash: string; readonly subject: string },
+		commit: DemoWorldCommit,
 	): void {
 		const { repository } = workspace;
 		const files = new Map(repository.files);

@@ -1,0 +1,48 @@
+/* Its icon has the color of the branch's line, which ties the two together; what the graph leaves out
+   has none. */
+.root {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+}
+
+.icon {
+	composes: colored from '../../../git-graph-table/components/git-graph-lines/GitGraphLines.module.css';
+	display: inline-flex;
+	flex: none;
+}
+
+.name {
+	display: flex;
+	overflow: hidden;
+	min-width: 0;
+	flex: 1;
+}
+
+.root[data-current] .name {
+	font: var(--ob-sys-typography-label-md);
+}
+
+.root[data-hidden] {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.root[data-hidden] .icon {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.trailing {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+}

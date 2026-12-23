@@ -1,0 +1,32 @@
+/* One line, on which the whole name takes all the room if it fits. If not, it wraps out of sight, and
+   the short one has the line to itself. */
+.root {
+	display: flex;
+	overflow: hidden;
+	min-width: 0;
+	height: 1lh;
+	flex: 1;
+	flex-wrap: wrap;
+	white-space: nowrap;
+}
+
+.line {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.short {
+	composes: line;
+	width: 0;
+	flex: 1 1 0;
+}
+
+.whole {
+	flex: 100000 0 auto;
+}
+
+.folder {
+	opacity: var(--ob-sys-opacity-muted);
+}

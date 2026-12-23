@@ -79,6 +79,14 @@ const ORCHBEE_ADDITIONS: readonly VSCodeMenuItem[] = [
 		order: 32,
 		title: 'Insert Path into Terminal',
 	},
+	{
+		command: 'orchbee.showInGitGraph',
+		group: '4_timeline',
+		orchbee: { action: 'file-explorer.item.show-in-git-graph', kind: 'offered' },
+		// After Open Timeline.
+		order: 2,
+		title: 'Show in Git Graph',
+	},
 ];
 
 /** One item as the menu shows it: its Action, label and whether it is greyed. */
@@ -248,6 +256,7 @@ async function createHarness() {
 			system: 'windows',
 		},
 		openFile,
+		openGitGraph: () => undefined,
 		openTimeline: () => undefined,
 		scope,
 		session,

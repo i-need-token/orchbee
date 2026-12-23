@@ -26,6 +26,7 @@ import type {
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from '../../../types/source-control-ports';
+import { gitGraphOpening } from '../../../utils/gitGraphOpening';
 
 /** What the Graph's controls run besides Git's commands. */
 export interface ScmGraphCommands {
@@ -39,6 +40,14 @@ export interface ScmGraphCommands {
 		title: MessageDescriptor,
 		entry: ScmGraphEntry,
 	): SourceControlMenuCommand;
+	/**
+	 * Opens a repository's whole history as a graph in a tab, at a commit where one is given; null
+	 * where the window shows none.
+	 */
+	openGitGraph(
+		repository: string,
+		commit?: string,
+	): ((source: ActionInvocationSource) => void) | null;
 	/** Opens a commit's page on GitHub. */
 	openOnGitHub(commit: string, repositoryUrl: string, source: ActionInvocationSource): void;
 	run(id: ScmGraphViewActionId, source: ActionInvocationSource): void;
@@ -124,6 +133,8 @@ export function useScmGraphCommands({
 				label: intl.formatMessage(title),
 				onSelect: () => runOn(id, entry, 'menu'),
 			}),
+			openGitGraph: (repository, commit) =>
+				gitGraphOpening({ runtime, scope, session: sourceControl.session }, repository, commit),
 			openOnGitHub: (commit, repositoryUrl, source) => {
 				commits.execute(
 					SCM_COMMIT_ACTION_IDS.openOnGitHub,
@@ -154,5 +165,5 @@ export function useScmGraphCommands({
 				);
 			},
 		};
-	}, [commits, graph, intl, scope]);
+	}, [commits, graph, intl, runtime, scope, sourceControl]);
 }

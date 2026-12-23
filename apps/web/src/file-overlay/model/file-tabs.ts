@@ -358,6 +358,8 @@ function inputId(input: FileTabInput): string {
 			return `commit-diff:${input.parent ?? ''}:${input.commit}:${input.repository}`;
 		case 'commit-message':
 			return `commit-message:${input.resource.key}`;
+		case 'git-graph':
+			return `git-graph:${input.repository}`;
 		case 'git-output':
 			return 'git-output';
 		case 'markdown-preview':
@@ -387,6 +389,7 @@ export function fileTabFile(input: FileTabInput): FileTabFileInput | null {
 		case 'file':
 			return input;
 		case 'commit-diff':
+		case 'git-graph':
 		case 'git-output':
 		case 'markdown-preview':
 		case 'multi-diff':
@@ -449,6 +452,7 @@ export function isFileTabChangeList(input: FileTabInput): input is FileTabChange
 		case 'change':
 		case 'commit-message':
 		case 'file':
+		case 'git-graph':
 		case 'git-output':
 		case 'markdown-preview':
 		case 'search-editor':
@@ -460,8 +464,8 @@ export function isFileTabChangeList(input: FileTabInput): input is FileTabChange
 
 /**
  * The path a tab's tooltip shows and same-named tabs are told apart by: its file's, a change's
- * right side's, as VS Code names a diff by its modified side, or a multi-diff's repository's; empty
- * for a search editor without a file and for Git's output.
+ * right side's, as VS Code names a diff by its modified side, or that of the repository a multi-diff
+ * or a graph is of; empty for a search editor without a file and for Git's output.
  */
 export function fileTabPath(input: FileTabInput): string {
 	switch (input.kind) {
@@ -473,6 +477,7 @@ export function fileTabPath(input: FileTabInput): string {
 		case 'search-file':
 			return input.resource.path;
 		case 'commit-diff':
+		case 'git-graph':
 		case 'multi-diff':
 		case 'stash-diff':
 			return input.repository;

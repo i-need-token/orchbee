@@ -1,0 +1,55 @@
+/* A repository's history: its bar above, its branches beside the list, and what the chosen commit
+   says. Its parts follow the room it has, not the window's. */
+.root {
+	display: flex;
+	overflow: hidden;
+	width: 100%;
+	min-width: 0;
+	height: 100%;
+	min-height: 0;
+	flex-direction: column;
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	outline: none;
+}
+
+/* Reading again takes a moment that nobody needs to see; what the person asked of Git shows at once. */
+.progress {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	animation: appear var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter) both;
+	animation-delay: calc(var(--ob-sys-motion-duration-fast) * 5);
+	inset-block-start: 0;
+	inset-inline: 0;
+}
+
+.progress[data-asked] {
+	animation: none;
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}
+
+.body {
+	position: relative;
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	flex: 1;
+}
+
+/* The branches over a graph too narrow for them beside it. */
+.over {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	display: flex;
+	width: min(calc(var(--ob-ref-space-24) * 3), 85%);
+	border-inline-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	inset-block: 0;
+	inset-inline-start: 0;
+}

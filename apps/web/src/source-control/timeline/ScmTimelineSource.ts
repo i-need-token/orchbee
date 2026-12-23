@@ -1,4 +1,4 @@
-import { sourceControlMessages, type IntlShape } from '@orchbee/i18n';
+import { gitGraphMessages, sourceControlMessages, type IntlShape } from '@orchbee/i18n';
 import { createElement, type ReactNode } from 'react';
 
 import { FILE_OVERLAY_ACTION_IDS } from '../../file-overlay';
@@ -25,6 +25,7 @@ import {
 	type TimelineSource,
 	type TimelineTarget,
 } from '../../file-timeline';
+import { GIT_GRAPH_ACTION_IDS, type OpenGitGraphInput } from '../../git-graph-actions';
 import type {
 	ScmCommitAuthorInput,
 	ScmCommitHashInput,
@@ -381,6 +382,7 @@ export class ScmTimelineSource implements TimelineSource {
 							[
 								...(version === null ? [] : [this.#openChanges(open)]),
 								this.#openCommit(openCommit),
+								this.#showInGitGraph(context, commit),
 								...this.#openOnGitHub(context, commit),
 							],
 							version === null ? [] : this.#compareCommands(version),
@@ -521,6 +523,18 @@ export class ScmTimelineSource implements TimelineSource {
 			},
 			select,
 		];
+	}
+
+	/** Show in Git Graph, which a window without graphs does not offer. */
+	#showInGitGraph({ repository }: CommitContext, { commit }: GitLogCommit): TimelineCommand {
+		const { intl, session } = this.#options;
+		const { terminal, workspaceId } = session;
+		const input: OpenGitGraphInput = { commit, repository, terminal, workspaceId };
+		return {
+			actionId: GIT_GRAPH_ACTION_IDS.open,
+			input,
+			label: intl.formatMessage(gitGraphMessages.showIn),
+		};
 	}
 
 	#openOnGitHub({ gitHub }: CommitContext, { commit }: GitLogCommit): readonly TimelineCommand[] {

@@ -3,16 +3,23 @@ import {
 	defineAction,
 	noActionInput,
 	type ActionAvailability,
+	type ActionInvocationSource,
 	type ActionResult,
 	type ActionRuntime,
 	type ActionScope,
 	type ActionSignature,
 } from '@orchbee/actions';
-import { sourceControlMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	gitGraphMessages,
+	sourceControlMessages,
+	useOrchbeeIntl,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import * as React from 'react';
 import { z } from 'zod';
 
 import type { FileResult, FileWorkspaceSession } from '../../file-session';
+import { GIT_GRAPH_ACTION_IDS } from '../../git-graph-actions';
 import { SCM_GIT_CATEGORY, SCM_VIEW_CATEGORY } from '../actions/scm-action-categories';
 import { scmActionInput } from '../actions/scmActionInput';
 import { scmRepositoryNames } from '../model/scm-repository-row';
@@ -33,6 +40,7 @@ import type {
 	SourceControlNotifications,
 	SourceControlQuickInput,
 } from '../types/source-control-ports';
+import { gitGraphOpening } from '../utils/gitGraphOpening';
 import { gitRequestId } from '../utils/gitRequestId';
 import { markRepositoriesSafe } from '../utils/markRepositoriesSafe';
 import { runWithSessionKept } from '../utils/runWithSessionKept';
@@ -193,10 +201,12 @@ export interface SourceControlCommands {
 	readonly collapseAllRepositories: () => void;
 	/** Expands the row of every repository Changes shows. */
 	readonly expandAllRepositories: () => void;
-	/** Git's menus end with Show Git Output, resolved now. */
-	readonly gitOutput: () => SourceControlMenuGroup;
+	/** A repository's menu ends with Open Git Graph and Show Git Output, resolved now. */
+	readonly gitViews: (repository: string) => SourceControlMenuGroup;
 	readonly initializeRepository: () => void;
 	readonly manageUnsafeRepositories: () => void;
+	/** What opens a repository's whole history as a graph, resolved now; null where no graph shows. */
+	readonly openGitGraph: (repository: string) => ((source: ActionInvocationSource) => void) | null;
 	readonly openParentRepositories: () => void;
 	readonly reopenClosedRepositories: () => void;
 	/** How the repositories are sorted, then whether Changes shows one or several, resolved now. */
@@ -610,19 +620,39 @@ export function useSourceControlActions({
 			};
 			return [{ kind: 'rows', rows: [submenu] }];
 		};
+		const openGitGraph: SourceControlCommands['openGitGraph'] = (repository) =>
+			session === null ? null : gitGraphOpening({ runtime, scope, session }, repository);
 		return {
 			collapseAllRepositories: () =>
 				run(SOURCE_CONTROL_ACTION_IDS.collapseAllRepositories, 'button'),
 			expandAllRepositories: () => run(SOURCE_CONTROL_ACTION_IDS.expandAllRepositories, 'button'),
-			gitOutput: () => ({
-				kind: 'rows',
-				rows: [
-					menuCommand(SOURCE_CONTROL_ACTION_IDS.showGitOutput, sourceControlMessages.showGitOutput),
-				],
-			}),
+			gitViews: (repository) => {
+				const openGraph = openGitGraph(repository);
+				return {
+					kind: 'rows',
+					rows: [
+						...(openGraph === null
+							? []
+							: [
+									{
+										checked: false,
+										disabled: false,
+										id: GIT_GRAPH_ACTION_IDS.open,
+										label: intl.formatMessage(gitGraphMessages.open),
+										onSelect: () => openGraph('menu'),
+									},
+								]),
+						menuCommand(
+							SOURCE_CONTROL_ACTION_IDS.showGitOutput,
+							sourceControlMessages.showGitOutput,
+						),
+					],
+				};
+			},
 			initializeRepository: () => run(SOURCE_CONTROL_ACTION_IDS.initializeRepository, 'button'),
 			manageUnsafeRepositories: () =>
 				run(SOURCE_CONTROL_ACTION_IDS.manageUnsafeRepositories, 'button'),
+			openGitGraph,
 			openParentRepositories: () => run(SOURCE_CONTROL_ACTION_IDS.openParentRepositories, 'button'),
 			reopenClosedRepositories: () =>
 				run(SOURCE_CONTROL_ACTION_IDS.reopenClosedRepositories, 'button'),
@@ -633,5 +663,5 @@ export function useSourceControlActions({
 				{ kind: 'choice', rows: SORT_ACTIONS.map(({ id, title }) => menuCommand(id, title)) },
 			],
 		};
-	}, [intl, model, scope, typedRuntime]);
+	}, [intl, model, runtime, scope, session, typedRuntime]);
 }

@@ -36,6 +36,7 @@ import type {
 	FileOverlayGitDecorations,
 	FileOverlayListFolderImages,
 	FileOverlayRenderBlame,
+	FileOverlayRenderGitGraph,
 	FileOverlayReplacePreviews,
 	FileOverlayShortcutLabels,
 } from '../../../file-overlay-contract';
@@ -64,6 +65,7 @@ interface FileOverlayHostValue {
 	readonly pageStands: FileTabPageStands;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly renderBlame: FileOverlayRenderBlame | null;
+	readonly renderGitGraph: FileOverlayRenderGitGraph | null;
 	readonly replacePreviews: FileOverlayReplacePreviews | null;
 	readonly returnFocus: () => void;
 	readonly shortcutLabels: FileOverlayShortcutLabels;
@@ -438,6 +440,7 @@ export function FileOverlayHostStoreProvider({
 	listFolderImages,
 	platform,
 	renderBlame,
+	renderGitGraph,
 	replacePreviews,
 	returnFocus,
 	shortcutLabels,
@@ -469,6 +472,7 @@ export function FileOverlayHostStoreProvider({
 			pageStands,
 			platform,
 			renderBlame,
+			renderGitGraph,
 			replacePreviews,
 			returnFocus,
 			shortcutLabels,
@@ -495,6 +499,7 @@ export function FileOverlayHostStoreProvider({
 			pageStands,
 			platform,
 			renderBlame,
+			renderGitGraph,
 			replacePreviews,
 			returnFocus,
 			shortcutLabels,
@@ -595,6 +600,11 @@ export function useFileOverlayHostReplacePreviews(): FileOverlayReplacePreviews 
 /** Git's blame, which the info row starts with; null until the File Bar serves a session. */
 export function useFileOverlayHostRenderBlame(): FileOverlayHostValue['renderBlame'] {
 	return useFileOverlayHostValue().renderBlame;
+}
+
+/** The graphs of repositories that tabs show; null until the File Bar serves a session. */
+export function useFileOverlayHostRenderGitGraph(): FileOverlayHostValue['renderGitGraph'] {
+	return useFileOverlayHostValue().renderGitGraph;
 }
 
 /** The shown Workspace, which the overlay's open Action names. */

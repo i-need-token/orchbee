@@ -1,0 +1,75 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+}
+
+.text,
+.after {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.text[data-tone='warning'] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.text[data-tone='danger'] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.after {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+/* What is the person's own stands apart from what is said about it. */
+.list {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	background: var(--ob-sys-color-surface-subtle);
+	border-radius: var(--ob-ref-radius-ui-md);
+	gap: var(--ob-ref-space-1);
+	list-style: none;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2-5);
+}
+
+.item {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-3);
+}
+
+.name,
+.aside {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.aside {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+/* A folder follows its file's name and gives way to it. */
+.list[data-kind='files'] .item {
+	justify-content: start;
+	gap: var(--ob-ref-space-2);
+}
+
+.list[data-kind='files'] .name {
+	max-inline-size: 100%;
+	flex: none;
+}
+
+.list[data-kind='files'] .aside {
+	flex: 0 1 auto;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.more {
+	color: var(--ob-sys-color-text-muted);
+}

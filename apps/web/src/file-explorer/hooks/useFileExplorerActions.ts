@@ -18,6 +18,7 @@ import { registerFileExplorerActions } from '../actions/registerFileExplorerActi
 import type { ExplorerTree } from '../model/ExplorerTree';
 import type { ExplorerClipboard } from '../types/explorer-clipboard';
 import type { ExplorerFileEditors } from '../types/explorer-file-editors';
+import type { ExplorerOpenGitGraph } from '../types/explorer-open-git-graph';
 import type { ExplorerOpenTimeline } from '../types/explorer-open-timeline';
 import type { ExplorerTerminals } from '../types/explorer-terminals';
 
@@ -30,6 +31,8 @@ interface UseFileExplorerActionsOptions {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Opens a file in the file overlay. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Shows an item's history in the Git graph; null hides the command. */
+	readonly openGitGraph: ExplorerOpenGitGraph | null;
 	/** Shows and pins an item's timeline; null hides the command. */
 	readonly openTimeline: ExplorerOpenTimeline | null;
 	/** The scope the Explorer's own scope nests in. */
@@ -73,6 +76,7 @@ export function useFileExplorerActions({
 	findInFolders,
 	localFileHost,
 	openFile,
+	openGitGraph,
 	openTimeline,
 	parentScope,
 	runtime,
@@ -95,6 +99,7 @@ export function useFileExplorerActions({
 				findInFolders,
 				localFileHost,
 				openFile,
+				openGitGraph,
 				openTimeline,
 				scope,
 				session,
@@ -118,6 +123,7 @@ export function useFileExplorerActions({
 		findInFolders,
 		localFileHost,
 		openFile,
+		openGitGraph,
 		openTimeline,
 		scope,
 		session,

@@ -6,6 +6,7 @@ import type {
 	FileOverlayEditorHost,
 	FileOverlayListFolderImages,
 	FileOverlayRenderBlame,
+	FileOverlayRenderGitGraph,
 	FileOverlayReplacePreviews,
 	FileSaveQuestionProps,
 	FileTabContents,
@@ -38,12 +39,15 @@ import type { WorkbenchQuickInputSurface } from '../components/workbench-search-
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import type { WorkbenchFileBarMachineDeleted } from '../components/workbench-file-bar-machine-deleted/WorkbenchFileBarMachineDeleted';
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
+import type { ReadFileContentIcon } from '../contexts/file-content-icon-context';
 import type { WorkbenchView } from '../hooks/useWorkbench';
 import type { WorkbenchConfiguredCommandKeys } from '../model/workbench-configured-command-keys';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchWorkspaceAgentOverviewView } from '../types/workbench-agent-overview';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchMachineMenu } from '../types/workbench-machine-menu';
+import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
 import type { WorkbenchSearchGoToLine } from '../types/workbench-search';
 import type { WorkbenchSearchProvider } from '../types/workbench-search-provider';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
@@ -86,6 +90,8 @@ export interface WorkbenchFileBarHostOptions {
 	readonly nameWebPages: (contentIds: readonly string[]) => string;
 	/** Opens an external link in the person's browser; absent where no external browser port is wired. */
 	readonly openExternal: ((target: string) => void) | undefined;
+	/** The machines that hold files besides this computer; absent where the Session runs on none. */
+	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	/** The File Bar family's keys now; without them, their platform defaults. */
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;
@@ -168,11 +174,15 @@ export interface WorkbenchFileBarHostView {
 	readonly QuestionDialog: typeof WorkbenchQuestionDialog;
 	readonly questions: WorkbenchQuestions;
 	readonly quickInput: WorkbenchQuickInputSessions;
+	/** The icon of a file content, which only the File Bar's editors can read. */
+	readonly readFileContentIcon: ReadFileContentIcon;
 	readonly QuickInputSurface: typeof WorkbenchQuickInputSurface;
 	/** Where the File Bar's views keep what they remember of a Workspace; absent while nothing is kept. */
 	readonly recordStorage: FileRecordStorage | undefined;
 	/** Git's blame, which the overlay's info row starts with; null while the File Bar holds no session. */
 	readonly renderBlame: FileOverlayRenderBlame | null;
+	/** A tab's Git graph; null until the File Bar's chunk, which reads Git for it, has loaded. */
+	readonly renderGitGraph: FileOverlayRenderGitGraph | null;
 	/** A Workspace's replace previews, which follow its Search view's replacements. */
 	readonly replacePreviews: (workspaceId: string) => FileOverlayReplacePreviews;
 	/**
@@ -182,6 +192,8 @@ export interface WorkbenchFileBarHostView {
 	readonly saveQuestion: FileSaveQuestionProps;
 	/** Opens search editors from the Search view. */
 	readonly searchEditors: SearchViewEditors;
+	/** Takes which Agents work in the Workspaces, which Git graphs show on the branches there. */
+	readonly setGitGraphAgents: (agents: readonly WorkbenchWorkspaceAgentOverviewView[]) => void;
 	/** Search's Files for the shown Workspace; null without one. */
 	readonly searchFiles: WorkbenchSearchProvider | null;
 	/** Go to Line of the shown overlay's text editor, which Search's leading `:` hands its text to. */

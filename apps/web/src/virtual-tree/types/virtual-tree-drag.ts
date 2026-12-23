@@ -1,4 +1,4 @@
-import type { PointerDrag, PointerDragCargo } from '../../pointer-drag';
+import type { PointerDrag, PointerDragCargo, PointerDragPoint } from '../../pointer-drag';
 import type { VirtualTreeRow, VirtualTreeSegment } from '../model/virtual-tree-types';
 
 /** A side of a row: above it, where the row before it ends, or below it. */
@@ -59,13 +59,14 @@ export interface VirtualTreeDragAndDrop<K, T> {
 	readonly takes?: ((drag: PointerDrag) => boolean) | undefined;
 	/**
 	 * Drops `drag` on `target`, or on the tree for null, where `over` accepted it. `side` is the half of
-	 * the target's row under the pointer.
+	 * the target's row under the pointer, and `point` is where the pointer let go.
 	 */
 	readonly drop?:
 		| ((
 				drag: PointerDrag,
 				target: VirtualTreeSegment<K, T> | null,
 				side: VirtualTreeDropSide,
+				point: PointerDragPoint,
 		  ) => void)
 		| undefined;
 	/**

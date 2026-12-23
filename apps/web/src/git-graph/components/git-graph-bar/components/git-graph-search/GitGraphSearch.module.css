@@ -1,0 +1,22 @@
+.root {
+	display: flex;
+	min-width: 0;
+	max-width: calc(var(--ob-ref-space-24) * 4);
+	flex: 1 1 calc(var(--ob-ref-space-24) * 2);
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	margin-inline-start: auto;
+}
+
+.count {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* What the filter is typed as, for the next time. */
+.token {
+	font: var(--ob-sys-typography-code-sm);
+	letter-spacing: normal;
+}

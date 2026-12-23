@@ -1,5 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import type { GitComparedChange, MemoryGitHistory } from '../../../file-session';
 import type { DemoMachine } from '../demo-machines';
 import type { DemoTerminal } from '../terminal';
 
@@ -71,6 +72,14 @@ export interface DemoWorldProject {
 	readonly projectId: string;
 }
 
+/** A commit of a checkout's log. */
+export interface DemoWorldCommit {
+	/** What it changed, for one made while the Session runs; `history` tells it of the others. */
+	readonly changes?: readonly GitComparedChange[] | undefined;
+	readonly hash: string;
+	readonly subject: string;
+}
+
 /** One checkout of a repository: its files, its branch and what changed in it since its last commit. */
 export interface DemoWorldRepository {
 	readonly ahead: number;
@@ -80,12 +89,16 @@ export interface DemoWorldRepository {
 	readonly changed: Map<string, string | null>;
 	/** The Git directory a linked worktree shares with its main checkout; null for a main checkout. */
 	readonly commonDirectory: string | null;
-	readonly commits: readonly {
-		readonly hash: string;
-		readonly subject: string;
-	}[];
+	/** The newest first. */
+	readonly commits: readonly DemoWorldCommit[];
 	/** Every file by its path inside the checkout, such as `src/app.ts`. */
 	readonly files: ReadonlyMap<string, string>;
+	/**
+	 * The repository's whole history when the Session started, for a checkout in `folder`, with dates
+	 * up to `now`; written down only once something reads a graph. Who made the commits that a log
+	 * holds, and when, is for the log to say.
+	 */
+	readonly history: (folder: string, now: number) => MemoryGitHistory;
 }
 
 export interface DemoWorld {

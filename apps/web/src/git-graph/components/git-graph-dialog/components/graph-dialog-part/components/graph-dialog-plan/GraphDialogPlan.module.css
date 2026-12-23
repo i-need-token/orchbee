@@ -1,0 +1,119 @@
+.root {
+	max-block-size: calc(var(--ob-ref-size-control-md) * 14);
+	flex: none;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	overflow-y: auto;
+}
+
+/* A long list gives way first, so that what is said below it stays in sight. */
+.root[data-long='true'] {
+	min-block-size: calc(var(--ob-ref-size-control-md) * 4);
+	flex: 0 1 auto;
+}
+
+/* Apart from what scrolls it, so that a drag can tell how far it went. */
+.steps {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	list-style: none;
+	padding: var(--ob-ref-space-1);
+}
+
+.step {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.handle {
+	display: inline-flex;
+	inline-size: var(--ob-ref-size-control-2xs);
+	block-size: var(--ob-ref-size-control-xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	background: transparent;
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-text-muted);
+	outline: none;
+	padding: 0;
+}
+
+.step:hover .handle {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.handle:focus-visible {
+	outline: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-ref-border-width-strong));
+}
+
+.subject {
+	overflow: hidden;
+	min-inline-size: 0;
+	flex: 1;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.step[data-action='drop'] .subject {
+	color: var(--ob-sys-color-text-muted);
+	text-decoration: var(--ob-sys-text-decoration-deleted);
+}
+
+.action {
+	max-inline-size: 60%;
+	flex: none;
+	font: var(--ob-sys-typography-control-sm);
+}
+
+/* A commit that stays as it is needs no control to look at until someone means to change it. */
+.step[data-action='pick'] .action:not(:hover, :focus-visible, [data-popup-open]) {
+	background: transparent;
+	border-color: transparent;
+	color: var(--ob-sys-color-text-secondary);
+}
+
+/* What belongs to a commit lines up with its subject. */
+.message,
+.problem {
+	margin: 0;
+	padding-block-end: var(--ob-ref-space-1);
+	padding-inline-start: calc(var(--ob-ref-size-control-2xs) + var(--ob-ref-space-1-5));
+}
+
+.problem {
+	color: var(--ob-sys-color-status-danger-text);
+	overflow-wrap: anywhere;
+}
+
+/* While a drag reorders the list, each commit stands its offset away from its place: the others slide
+   out of the held one's way, and it follows the pointer, then lands. */
+.step[data-reorder] {
+	transform: translateY(var(--ob-comp-git-graph-step-offset));
+	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
+}
+
+/* The held one passes above the others, over the dialog's own surface. */
+.step[data-reorder]:not([data-reorder='shifted']) {
+	z-index: var(--ob-ref-layer-raised);
+	background:
+		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
+		var(--ob-sys-color-surface-overlay);
+}
+
+.step[data-reorder='held'] {
+	transition: none;
+}

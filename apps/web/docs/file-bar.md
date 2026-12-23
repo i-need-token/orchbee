@@ -36,8 +36,8 @@ means generating them again, outside this repository.
 Every Desktop window offers the File Bar. A Web Client loads none of it, registers none of its
 Actions, lists none of its shortcuts or settings, reads none of its storage, opens no session, and
 keeps the host's behavior for terminal file links. Where it is offered, the capabilities the
-Session's Server lists decide what it can do: `files`, `files-edit`, `files-search` and
-`files-history` ([Server](../../orchbee-server/README.md#file-bar)).
+Session's Server lists decide what it can do: `files`, `files-edit`, `files-search`,
+`files-history` and `files-graph` ([Server](../../orchbee-server/README.md#file-bar)).
 
 ## Host and loading
 
@@ -493,6 +493,7 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | `orchbee:source-control:commit-inputs:v1`                            | `source-control/`          | Each repository of a Workspace                                      |
 | `orchbee:source-control:{branch-publish,rebased-branch}-question:v1` | `source-control/`          | The device                                                          |
 | `orchbee:source-control:{legacy,windows}-git-warning:v1`             | `source-control/`          | The device                                                          |
+| `orchbee:git-graph:view:v1`                                          | `git-graph/`               | Each repository on its machine; the device, for the panes' sizes    |
 | `orchbee:file-saves:conflict-help:v1`                                | `workbench/file-bar-host/` | The device                                                          |
 | `orchbee:file-saves:hidden-dot-files:v1`                             | `workbench/file-bar-host/` | Each Workspace                                                      |
 
@@ -553,6 +554,12 @@ Beyond those:
 - A terminal path to a folder is no link, and following one the Server could not check opens nothing:
   VS Code reveals a folder of its workspace in the Explorer and opens any other in a new window,
   which in Orchbee would be another Workspace.
+- A repository's whole history opens as a [graph](git-graph.md) in a tab of its own. Its button is on
+  the repository's row in Source Control, after Refresh, where the Git Graph extension puts its own in
+  VS Code; Action search, the title of Source Control's graph, the menus of a repository, a commit, a
+  file and a folder, and the Workspace's menu open it too. The New Tab menus leave it out: it is not
+  opened often enough for a row there. Source Control's own graph stays as VS Code has it, because it
+  shows one branch beside the changes and fits a narrow column.
 - Reveal in the file manager shows only for files on this computer, Download only for files on another.
 - Worktree commands run Orchbee's worktree flows, and a worktree opens in a new Workspace where VS Code
   opens a window.

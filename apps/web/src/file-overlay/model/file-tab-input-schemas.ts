@@ -83,6 +83,11 @@ export const FILE_TAB_RESTORABLE_INPUT_SCHEMAS = [
 		title: FileTitleSchema,
 	}),
 	z.strictObject({
+		kind: z.literal('git-graph'),
+		repository: FilePathSchema,
+		title: FileTitleSchema.optional(),
+	}),
+	z.strictObject({
 		kind: z.literal('markdown-preview'),
 		locked: z.boolean(),
 		resource: FileResourceSchema,

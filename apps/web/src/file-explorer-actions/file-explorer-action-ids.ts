@@ -30,6 +30,7 @@ export const FILE_EXPLORER_ACTION_IDS = {
 	rename: 'file-explorer.item.rename',
 	revealInOS: 'file-explorer.items.reveal-in-os',
 	selectForCompare: 'file-explorer.item.select-for-compare',
+	showInGitGraph: 'file-explorer.item.show-in-git-graph',
 	trash: 'file-explorer.items.trash',
 	undo: 'file-explorer.operation.undo',
 } as const;
@@ -60,6 +61,7 @@ export interface FileExplorerActionCatalog {
 	readonly [FILE_EXPLORER_ACTION_IDS.rename]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.revealInOS]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.selectForCompare]: ActionSignature<void>;
+	readonly [FILE_EXPLORER_ACTION_IDS.showInGitGraph]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.trash]: ActionSignature<void>;
 	readonly [FILE_EXPLORER_ACTION_IDS.undo]: ActionSignature<void>;
 }

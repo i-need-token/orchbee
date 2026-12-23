@@ -1,0 +1,25 @@
+.menu {
+	width: var(--ob-ref-size-menu-wide);
+}
+
+/* A row stays on one line: its label gives way first, down to two fifths, then what follows it. */
+.label {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.keys {
+	max-width: 60%;
+	flex: none;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Words, which a shortcut's wide spacing would pull apart. */
+.words {
+	composes: keys;
+	letter-spacing: normal;
+}

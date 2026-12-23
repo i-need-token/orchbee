@@ -16,6 +16,7 @@ import type { LocalHistoryPort } from './local-history-port';
 export type FileCapability =
 	| 'files'
 	| 'files-edit'
+	| 'files-graph'
 	| 'files-history'
 	| 'files-search'
 	| 'files-terminal';

@@ -1,0 +1,16 @@
+.root {
+	position: relative;
+	display: flex;
+	box-sizing: border-box;
+	min-width: 0;
+	flex: none;
+	align-items: center;
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+}
+
+.last {
+	display: inline-flex;
+	margin-inline-start: auto;
+}

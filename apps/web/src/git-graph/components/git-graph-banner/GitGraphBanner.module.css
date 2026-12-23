@@ -1,0 +1,33 @@
+.root {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	background: var(--ob-sys-color-surface-subtle);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	font: var(--ob-sys-typography-body-sm);
+	gap: var(--ob-ref-space-2) var(--ob-ref-space-4);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+}
+
+.words {
+	display: flex;
+	min-inline-size: 0;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+}
+
+.state {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.acts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-2);
+}
+
+.act {
+	font: var(--ob-sys-typography-control-sm);
+}

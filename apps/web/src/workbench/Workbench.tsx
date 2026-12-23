@@ -82,6 +82,10 @@ import {
 	type WorkbenchAgentConfirmationChooseInput,
 } from './actions/workbench-action-ids';
 import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from './constants/search-providers';
+import {
+	FileContentIconContext,
+	readNoFileContentIcon,
+} from './contexts/file-content-icon-context';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
 import { useWorkbenchFloatingFrame } from './hooks/useWorkbenchFloatingFrame';
@@ -546,6 +550,7 @@ export function Workbench({
 		machineMenu,
 		nameWebPages,
 		openExternal,
+		otherMachines,
 		projectWorkspaceRuntime,
 		scopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
@@ -769,6 +774,11 @@ export function Workbench({
 		root: view.shortcutScopeReference,
 		starts: agentStarts,
 	});
+	const setGitGraphAgents = fileBarView?.setGitGraphAgents;
+	React.useEffect(
+		() => setGitGraphAgents?.(agentPresentation.workspaceAgentOverviews),
+		[agentPresentation.workspaceAgentOverviews, setGitGraphAgents],
+	);
 	const conversationAgents = agentPresentation.presentationConversationAgents;
 	const agentCatalog = view.authority.agentCatalog;
 	const panelAgentStarts = React.useMemo(
@@ -1907,6 +1917,7 @@ export function Workbench({
 				platform={fileOverlayHost.platform}
 				ref={fileOverlayHost.reference}
 				renderBlame={fileBarView.renderBlame}
+				renderGitGraph={fileBarView.renderGitGraph}
 				replacePreviews={fileBarView.replacePreviews(fileOverlayHost.workspaceId)}
 				returnFocus={fileOverlayHost.returnFocus}
 				shortcutLabels={fileOverlayHost.shortcutLabels}
@@ -2285,7 +2296,11 @@ export function Workbench({
 	);
 	return (
 		<WorkbenchKeyboardScopeContext.Provider value={view.keyboardScopeRegistry}>
-			{workbench}
+			<FileContentIconContext.Provider
+				value={fileBarView?.readFileContentIcon ?? readNoFileContentIcon}
+			>
+				{workbench}
+			</FileContentIconContext.Provider>
 		</WorkbenchKeyboardScopeContext.Provider>
 	);
 }

@@ -1,0 +1,27 @@
+.root {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+	user-select: text;
+	white-space: pre-wrap;
+}
+
+.link {
+	padding: 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+	text-align: start;
+	white-space: inherit;
+}
+
+.link:hover {
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.link:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

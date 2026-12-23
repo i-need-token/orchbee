@@ -3,6 +3,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { decodeServerGitGraph } from '../decodeServerGitGraph';
 import {
 	FILES_FOLLOW_STREAM,
 	FILES_OPERATIONS,
@@ -51,6 +52,14 @@ const historyCorpus = z
 		requests: documents,
 	})
 	.parse(await readSchemaFile('files-history-conformance-v1.json'));
+const graphCorpus = z
+	.looseObject({
+		graphs: z.strictObject({ invalid: z.array(documentCase), valid: z.array(documentCase) }),
+		operations: z.array(z.looseObject({ op: z.string() })),
+		replies: documents,
+		requests: documents,
+	})
+	.parse(await readSchemaFile('files-graph-conformance-v1.json'));
 const searchCorpus = z
 	.looseObject({ replies: documents, requests: documents })
 	.parse(await readSchemaFile('files-search-conformance-v1.json'));
@@ -71,6 +80,7 @@ const ownDocument = ({ operations }: typeof editCorpus) => {
 };
 const editDocument = ownDocument(editCorpus);
 const historyDocument = ownDocument(historyCorpus);
+const graphDocument = ownDocument(graphCorpus);
 /** Every capability's documents, which the binding admits or refuses for the operations it binds. */
 const corpus = {
 	notices: {
@@ -82,6 +92,7 @@ const corpus = {
 			...filesCorpus.replies.invalid,
 			...editCorpus.replies.invalid.filter(editDocument),
 			...historyCorpus.replies.invalid.filter(historyDocument),
+			...graphCorpus.replies.invalid.filter(graphDocument),
 			...searchCorpus.replies.invalid,
 			...conversationCorpus.replies.invalid,
 		],
@@ -89,6 +100,7 @@ const corpus = {
 			...filesCorpus.replies.valid,
 			...editCorpus.replies.valid.filter(editDocument),
 			...historyCorpus.replies.valid.filter(historyDocument),
+			...graphCorpus.replies.valid.filter(graphDocument),
 			...searchCorpus.replies.valid,
 			...conversationCorpus.replies.valid,
 		],
@@ -98,6 +110,7 @@ const corpus = {
 			...filesCorpus.requests.invalid,
 			...editCorpus.requests.invalid.filter(editDocument),
 			...historyCorpus.requests.invalid.filter(historyDocument),
+			...graphCorpus.requests.invalid.filter(graphDocument),
 			...searchCorpus.requests.invalid,
 			...conversationCorpus.requests.invalid,
 		],
@@ -105,6 +118,7 @@ const corpus = {
 			...filesCorpus.requests.valid,
 			...editCorpus.requests.valid.filter(editDocument),
 			...historyCorpus.requests.valid.filter(historyDocument),
+			...graphCorpus.requests.valid.filter(graphDocument),
 			...searchCorpus.requests.valid,
 			...conversationCorpus.requests.valid,
 		],
@@ -186,8 +200,14 @@ const REQUIRED_FLAGS: ReadonlyMap<string, readonly string[]> = new Map([
 	['client.focus', ['focused']],
 	['git.commit', ['amend', 'noVerify', 'signoff']],
 	['git.fetch', ['background', 'prune']],
+	['git.merge-with', ['autostash', 'commit', 'squash']],
+	['git.pick', ['commit', 'recordOrigin']],
 	['git.pull', ['rebase']],
 	['git.push', ['setUpstream', 'tags']],
+	['git.push-refs', ['setUpstream']],
+	['git.rebase-onto', ['autostash']],
+	['git.revert', ['commit']],
+	['git.rewrite', ['autostash']],
 	['git.sync', ['rebase']],
 	['search.find-files', ['followSymlinks', 'useIgnoreFiles', 'useParentIgnoreFiles']],
 	['search.find-names', ['followSymlinks', 'useIgnoreFiles', 'useParentIgnoreFiles']],
@@ -240,6 +260,14 @@ describe('File Bar contract binding', () => {
 			expect(readNotice(document)).toBeNull();
 		},
 	);
+
+	it.each(graphCorpus.graphs.valid)('reads the graph $name', (document) => {
+		expect(decodeServerGitGraph(bodyOf(document))).not.toBeNull();
+	});
+
+	it.each(graphCorpus.graphs.invalid)('refuses the graph $name', (document) => {
+		expect(decodeServerGitGraph(bodyOf(document))).toBeNull();
+	});
 
 	// The corpus's text cases break the JSON rules every body follows, whatever it carries.
 	it.each(

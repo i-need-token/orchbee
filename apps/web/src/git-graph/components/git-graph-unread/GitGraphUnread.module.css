@@ -1,0 +1,24 @@
+.gone {
+	max-width: calc(var(--ob-ref-space-24) * 4);
+	margin: auto;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+	padding: var(--ob-ref-space-6);
+	text-align: center;
+}
+
+/* Most histories are there before anyone could read that they are being read. */
+.reading {
+	margin: auto;
+	animation: appear var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter) both;
+	animation-delay: calc(var(--ob-sys-motion-duration-fast) * 5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}

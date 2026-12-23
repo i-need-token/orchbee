@@ -4,7 +4,7 @@ import type { GitPort } from '../../file-session';
 import { followWindowFocus, isWindowFocused } from '../utils/window-focus';
 
 /**
- * Tells the backend whether the window has focus while Source Control follows the Workspace, as
+ * Tells the backend whether the window has focus while something follows the session's Git, as
  * VS Code waits for a focused window before an automatic status refresh. Every follower reports the
  * same window, so a later unmount leaves the last report in place for the others.
  */

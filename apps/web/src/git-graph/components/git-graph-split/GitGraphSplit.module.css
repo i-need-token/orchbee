@@ -1,0 +1,10 @@
+.pane {
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	flex-direction: column;
+}
+
+.edge {
+	background: var(--ob-sys-color-border-subtle);
+}

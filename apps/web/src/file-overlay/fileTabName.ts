@@ -1,6 +1,7 @@
 import {
 	fileOverlayMessages,
 	fileSearchMessages,
+	gitGraphMessages,
 	markdownPreviewMessages,
 	type IntlShape,
 } from '@orchbee/i18n';
@@ -28,8 +29,8 @@ interface NamedFileTab {
 
 /**
  * What a tab of the file named `fileName` is called: by its file, by what VS Code calls a search
- * editor, Git's output or the preview of its file, by the words of a new file's first line, or as its
- * opener titled it, as VS Code's Git titles the editors it opens.
+ * editor, Git's output or the preview of its file, as the graph it shows, by the words of a new file's
+ * first line, or as its opener titled it, as VS Code's Git titles the editors it opens.
  */
 export function fileTabName(
 	{ input, words }: NamedFileTab,
@@ -42,6 +43,8 @@ export function fileTabName(
 		case 'multi-diff':
 		case 'stash-diff':
 			return input.title;
+		case 'git-graph':
+			return input.title ?? intl.formatMessage(gitGraphMessages.title);
 		case 'git-output':
 			return intl.formatMessage(fileOverlayMessages.gitOutput);
 		case 'markdown-preview': {

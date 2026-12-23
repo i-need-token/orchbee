@@ -159,6 +159,7 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 				listFolderImages={() => Promise.resolve(null)}
 				platform='standard'
 				renderBlame={null}
+				renderGitGraph={null}
 				replacePreviews={null}
 				returnFocus={returnFocus}
 				shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}

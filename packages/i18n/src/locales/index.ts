@@ -18,6 +18,8 @@ export {
 	enUSFileOverlayMessages,
 	enUSFileSearchMessages,
 	enUSFileTimelineMessages,
+	enUSGitGraphMessages,
+	enUSGitGraphOperationsMessages,
 	enUSKeyboardShortcutMessages,
 	enUSMarkdownPreviewMessages,
 	enUSProjectedTerminalMessages,

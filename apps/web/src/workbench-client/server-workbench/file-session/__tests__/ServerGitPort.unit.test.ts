@@ -37,8 +37,7 @@ const PROMPT = {
 	text: "Password for 'https://dev@example.com': ",
 } as const;
 
-function obfb(kind: number, json: unknown): Uint8Array {
-	const body = encoder.encode(JSON.stringify(json));
+function obfb(kind: number, body: Uint8Array): Uint8Array {
 	const record = new Uint8Array(12 + body.byteLength);
 	const view = new DataView(record.buffer);
 	record.set([0x4f, 0x42, 0x46, 0x42]);
@@ -49,8 +48,19 @@ function obfb(kind: number, json: unknown): Uint8Array {
 	return record;
 }
 
-const result = (json: unknown): Uint8Array => obfb(2, json);
-const notice = (json: unknown): Uint8Array => obfb(3, json);
+const jsonBytes = (json: unknown): Uint8Array => encoder.encode(JSON.stringify(json));
+const result = (json: unknown): Uint8Array => obfb(2, jsonBytes(json));
+const notice = (json: unknown): Uint8Array => obfb(3, jsonBytes(json));
+
+/** The one chunk that holds everything a transfer reads. */
+function onlyChunk(transfer: unknown, data: Uint8Array): Uint8Array {
+	const body = new Uint8Array(18 + data.byteLength);
+	new DataView(body.buffer).setBigUint64(0, BigInt(z.string().parse(transfer)));
+	// The end flag, and a line ending that is none.
+	body.set([1, 1], 16);
+	body.set(data, 18);
+	return obfb(5, body);
+}
 
 function summary(revision: string): unknown {
 	return {
@@ -311,6 +321,91 @@ describe('ServerGitPort', () => {
 			paths.slice(0, 256),
 			paths.slice(256),
 		]);
+	});
+
+	it('asks again for the commits a full reply left out and answers in the order asked', async () => {
+		const { connection, git } = openGit();
+		const names = Array.from({ length: 300 }, (_, index) => index.toString(16).padStart(40, '0'));
+		const read = git.commits(
+			{ commits: names, repository: REPOSITORY },
+			new AbortController().signal,
+		);
+		await settle();
+		const [first, second] = [connection.take('git.commits'), connection.take('git.commits')];
+		const asked = [first.request['commits'], second.request['commits']];
+		expect(asked).toEqual([names.slice(0, 256), names.slice(256)]);
+		const settled = (commits: readonly string[], taken: number): Uint8Array =>
+			result({
+				commits: commits.map((commit) => ({
+					authorEmail: 'ada@example.com',
+					authorName: 'Ada Lovelace',
+					authorTime: 0,
+					commit,
+					commitTime: 0,
+					subject: 'Add a parser',
+				})),
+				taken,
+			});
+
+		// The later names answer first, and the repository does not hold the third one.
+		second.resolve(settled(names.slice(256), 44));
+		first.resolve(settled([...names.slice(0, 2), ...names.slice(3, 100)], 100));
+		await settle();
+		const rest = connection.take('git.commits');
+		expect(rest.request['commits']).toEqual(names.slice(100, 256));
+		rest.resolve(settled(names.slice(100, 256), 156));
+
+		const answer = await read;
+		expect(answer.kind === 'ok' && answer.value.map(({ commit }) => commit)).toEqual(
+			names.filter((_, index) => index !== 2),
+		);
+	});
+
+	it('reads the whole graph when what differs names a commit that neither holds', async () => {
+		const { connection, git } = openGit();
+		const { signal } = new AbortController();
+		const commit = (digit: string): string => digit.repeat(40);
+		const graph = (state: string, tip: string) => ({
+			head: { branch: 'refs/heads/main', commit: tip },
+			names: tip,
+			parents: [0],
+			refs: [{ commit: tip, name: 'refs/heads/main', time: 0 }],
+			refsTruncated: false,
+			remotes: [],
+			shallow: false,
+			stashes: [],
+			state,
+			times: [0],
+			visited: [],
+		});
+		const answer = async (json: unknown): Promise<unknown> => {
+			await settle();
+			const { request, resolve } = connection.take('git.graph');
+			const content = jsonBytes(json);
+			const { byteLength: size } = content;
+			resolve(result({ binary: false, bom: false, encoding: null, mtimeMs: 0, size }));
+			connection.take('fs.read-chunk').resolve(onlyChunk(request['transfer'], content));
+			return request['state'];
+		};
+		const request = { commits: 100, repository: REPOSITORY };
+		const first = git.graph(request, signal);
+		expect(await answer({ ...graph('one', commit('1')), kind: 'graph', more: false })).toBe(
+			undefined,
+		);
+		const previous = await first;
+		if (previous.kind !== 'ok' || previous.value.kind !== 'graph') throw new Error('Refused.');
+
+		const second = git.graph({ ...request, previous: previous.value }, signal);
+		const unheld = { ...graph('two', commit('2')), names: '', parents: [], times: [] };
+		expect(await answer({ ...unheld, base: 'one', kind: 'changes', removed: [] })).toBe('one');
+		expect(await answer({ ...graph('three', commit('3')), kind: 'graph', more: false })).toBe(
+			undefined,
+		);
+
+		expect(await second).toMatchObject({
+			kind: 'ok',
+			value: { commits: { count: 1 }, head: { commit: commit('3') }, state: 'three' },
+		});
 	});
 
 	it('tells focus once per change and again after the service restarts', async () => {

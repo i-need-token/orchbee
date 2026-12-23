@@ -9,13 +9,13 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
-import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import { AgentProviderIcon } from '../../../../../../../../../agent-provider-icon';
 import { AgentStateGlyph } from '../../../../../../../../../agent-state-glyph';
+import { WorkbenchFileContentIcon } from '../../../../../../../workbench-file-content-icon/WorkbenchFileContentIcon';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
@@ -56,7 +56,7 @@ function contentKindIcon(content: PanelContent): React.ReactNode {
 		case 'terminal':
 			return <ProductIcon name='terminal' />;
 		case 'file':
-			return <FileIcon name={content.label} path={content.path ?? content.label} />;
+			return <WorkbenchFileContentIcon content={content} />;
 		case 'web':
 			return <ProductIcon name='globe' />;
 	}

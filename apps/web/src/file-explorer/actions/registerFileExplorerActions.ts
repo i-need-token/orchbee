@@ -4,11 +4,17 @@ import {
 	type ActionAvailability,
 	type ActionAvailabilityContext,
 	type ActionDisposable,
+	type ActionExecutionContext,
 	type ActionResult,
 	type ActionScope,
 	type TypedActionRuntime,
 } from '@orchbee/actions';
-import { fileExplorerMessages, markdownPreviewMessages, workbenchMessages } from '@orchbee/i18n';
+import {
+	fileExplorerMessages,
+	gitGraphMessages,
+	markdownPreviewMessages,
+	workbenchMessages,
+} from '@orchbee/i18n';
 
 import {
 	FILE_EXPLORER_ACTION_IDS,
@@ -22,6 +28,7 @@ import {
 	relativeFilePath,
 	type DesktopLocalFileHost,
 	type FilePathRules,
+	type FileResource,
 	type FileWorkspaceSession,
 } from '../../file-session';
 import { isMarkdownPath } from '../../markdown-preview';
@@ -32,6 +39,7 @@ import type { ExplorerTree, ExplorerTreeState } from '../model/ExplorerTree';
 import { focusedExplorerItem } from '../model/focusedExplorerItem';
 import { hasExpandedFolder } from '../model/hasExpandedFolder';
 import type { ExplorerClipboard } from '../types/explorer-clipboard';
+import type { ExplorerOpenGitGraph } from '../types/explorer-open-git-graph';
 import type { ExplorerOpenTimeline } from '../types/explorer-open-timeline';
 import type { ExplorerTerminalPaths, ExplorerTerminals } from '../types/explorer-terminals';
 
@@ -51,6 +59,8 @@ interface FileExplorerActionsOptions {
 	readonly localFileHost: DesktopLocalFileHost | null;
 	/** Opens a file in the file overlay, where Open to the Side opens the files and Open Preview one. */
 	readonly openFile: FileOverlayOpenFile;
+	/** Shows an item's history in the Git graph; null offers none. */
+	readonly openGitGraph: ExplorerOpenGitGraph | null;
 	/** Shows and pins an item's timeline; null offers none. */
 	readonly openTimeline: ExplorerOpenTimeline | null;
 	/** The Explorer's own scope. */
@@ -129,6 +139,7 @@ export function registerFileExplorerActions({
 	findInFolders,
 	localFileHost,
 	openFile,
+	openGitGraph,
 	openTimeline,
 	scope,
 	session,
@@ -157,6 +168,19 @@ export function registerFileExplorerActions({
 		} catch {
 			return { failure: { code: 'clipboard-write-failed' }, kind: 'failed' };
 		}
+		return { kind: 'completed' };
+	};
+	/** Shows more of one item, the one the command was asked for on, whatever else is selected. */
+	const openItem = (
+		context: ActionExecutionContext,
+		show: (item: ExplorerItem, resource: FileResource) => void,
+	): ActionResult<void> => {
+		const shown = shownTree();
+		if (shown === null) return TREE_CHANGED;
+		const item = focusedExplorerItem(shown.model) ?? explorerContext(shown)[0];
+		if (item === undefined || !isNameable(item)) return { kind: 'unchanged' };
+		context.markCommitted();
+		show(item, { key: filePathKey(item.path, shown.rules), path: item.path });
 		return { kind: 'completed' };
 	};
 	const open = (item: ExplorerItem, shown: ShownTree, workspaceId: string, focus: boolean) =>
@@ -394,24 +418,34 @@ export function registerFileExplorerActions({
 				execution,
 				getAvailability: (context) => (openTimeline === null ? HIDDEN : rowAvailability(context)),
 				handler: {
-					// One item's, the one the command was asked for on, whatever else is selected.
-					execute: (context) => {
-						const shown = shownTree();
-						if (shown === null || openTimeline === null) return TREE_CHANGED;
-						const item = focusedExplorerItem(shown.model) ?? explorerContext(shown)[0];
-						if (item === undefined || !isNameable(item)) return { kind: 'unchanged' };
-						context.markCommitted();
-						openTimeline({
-							directory: item.directory,
-							resource: { key: filePathKey(item.path, shown.rules), path: item.path },
-						});
-						return { kind: 'completed' };
-					},
+					execute: (context) =>
+						openTimeline === null
+							? TREE_CHANGED
+							: openItem(context, ({ directory }, resource) =>
+									openTimeline({ directory, resource }),
+								),
 				},
 				// VS Code parity: files.openTimeline.
 				id: FILE_EXPLORER_ACTION_IDS.openTimeline,
 				input: noActionInput,
 				title: fileExplorerMessages.openTimeline,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: VIEW_CATEGORY,
+				execution,
+				getAvailability: (context) => (openGitGraph === null ? HIDDEN : rowAvailability(context)),
+				handler: {
+					execute: (context) =>
+						openGitGraph === null
+							? TREE_CHANGED
+							: openItem(context, (_, resource) => openGitGraph(resource)),
+				},
+				id: FILE_EXPLORER_ACTION_IDS.showInGitGraph,
+				input: noActionInput,
+				title: gitGraphMessages.showIn,
 			}),
 		),
 		typedRuntime.register(

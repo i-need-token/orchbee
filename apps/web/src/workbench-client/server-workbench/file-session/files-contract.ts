@@ -472,6 +472,13 @@ const gitRemoteTagsResultSchema = z
 /** A commit message's bound, past which the backend cuts it. */
 const MAXIMUM_LOG_MESSAGE_BYTES = 65_536;
 const logPatternSchema = textSchema(MAXIMUM_NAME_BYTES, 1);
+/** `/` and a path in the repository, an absolute path, or part of a path with `*` for any text. */
+const pathPatternSchema = textSchema(MAXIMUM_PATH_BYTES, 1);
+const gitStatisticsSchema = z.strictObject({
+	deletions: safeIntegerSchema,
+	files: safeIntegerSchema,
+	insertions: safeIntegerSchema,
+});
 const gitLogResultSchema = z
 	.strictObject({
 		commits: z
@@ -488,13 +495,7 @@ const gitLogResultSchema = z
 						parents: z.array(commitSchema).max(256),
 						path: pathSchema.optional(),
 						refs: z.array(textSchema(MAXIMUM_NAME_BYTES, 1)).max(256),
-						statistics: z
-							.strictObject({
-								deletions: safeIntegerSchema,
-								files: safeIntegerSchema,
-								insertions: safeIntegerSchema,
-							})
-							.optional(),
+						statistics: gitStatisticsSchema.optional(),
 					})
 					.transform(({ path, statistics, ...commit }) => ({
 						...commit,
@@ -521,12 +522,240 @@ const gitChangesResultSchema = z
 						path: pathSchema,
 						type: z.enum(['added', 'deleted', 'modified', 'renamed']),
 					})
-					.transform(({ original, path, type }) => ({ original: original ?? null, path, type })),
+					.transform(({ deletions, insertions, original, path, type }) => ({
+						deletions: deletions ?? null,
+						insertions: insertions ?? null,
+						original: original ?? null,
+						path,
+						type,
+					})),
 			)
 			.max(2000),
 		cursor: pageCursorSchema.optional(),
 	})
 	.transform(({ changes, cursor }) => ({ changes, cursor: cursor ?? null }));
+const gitCommitsResultSchema = z.strictObject({
+	commits: z
+		.array(
+			z
+				.strictObject({
+					authorEmail: textSchema(MAXIMUM_NAME_BYTES, 0),
+					authorName: textSchema(MAXIMUM_NAME_BYTES, 0),
+					authorTime: z.int(),
+					body: z.boolean().optional(),
+					commit: commitSchema,
+					commitTime: z.int(),
+					statistics: gitStatisticsSchema.optional(),
+					subject: textSchema(MAXIMUM_NAME_BYTES, 0),
+				})
+				.transform(({ authorTime, body, commitTime, statistics, ...commit }) => ({
+					...commit,
+					authorTimeMs: authorTime,
+					body: body === true,
+					commitTimeMs: commitTime,
+					statistics: statistics ?? null,
+				})),
+		)
+		.max(256),
+	taken: z.int().min(1).max(256),
+});
+const gitCommitDetailsResultSchema = z
+	.strictObject({
+		authorEmail: textSchema(MAXIMUM_NAME_BYTES, 0),
+		authorName: textSchema(MAXIMUM_NAME_BYTES, 0),
+		authorTime: z.int(),
+		commit: commitSchema,
+		commitTime: z.int(),
+		committerEmail: textSchema(MAXIMUM_NAME_BYTES, 0),
+		committerName: textSchema(MAXIMUM_NAME_BYTES, 0),
+		message: textSchema(MAXIMUM_LOG_MESSAGE_BYTES, 0),
+		messageTruncated: z.boolean().optional(),
+		notes: textSchema(MAXIMUM_MESSAGE_BYTES, 1).optional(),
+		parents: z.array(commitSchema).max(256),
+		statistics: gitStatisticsSchema.optional(),
+	})
+	.transform(({ authorTime, commitTime, messageTruncated, notes, statistics, ...commit }) => ({
+		...commit,
+		authorTimeMs: authorTime,
+		commitTimeMs: commitTime,
+		messageTruncated: messageTruncated === true,
+		notes: notes ?? null,
+		statistics: statistics ?? null,
+	}));
+const gitTagDetailsResultSchema = z
+	.strictObject({
+		commit: commitSchema,
+		message: textSchema(MAXIMUM_LOG_MESSAGE_BYTES, 0).optional(),
+		messageTruncated: z.boolean().optional(),
+		object: commitSchema,
+		taggerEmail: textSchema(MAXIMUM_NAME_BYTES, 0).optional(),
+		taggerName: textSchema(MAXIMUM_NAME_BYTES, 0).optional(),
+		time: z.int().optional(),
+	})
+	.transform(({ commit, message, messageTruncated, object, taggerEmail, taggerName, time }) => ({
+		commit,
+		message: message ?? null,
+		messageTruncated: messageTruncated === true,
+		object,
+		taggerEmail: taggerEmail ?? null,
+		taggerName: taggerName ?? null,
+		timeMs: time ?? null,
+	}));
+const gitFindCommitsResultSchema = z
+	.strictObject({ commits: z.array(commitSchema).max(2000), cursor: pageCursorSchema.optional() })
+	.transform(({ commits, cursor }) => ({ commits, cursor: cursor ?? null }));
+const gitPreviewMergeResultSchema = z.strictObject({
+	count: safeIntegerSchema,
+	paths: z.array(pathSchema).max(100),
+	state: z.enum(['clean', 'conflicts', 'unsupported']),
+});
+const gitReflogResultSchema = z
+	.strictObject({
+		entries: z
+			.array(
+				z
+					.strictObject({
+						commit: commitSchema,
+						message: textSchema(MAXIMUM_NAME_BYTES, 0),
+						time: z.int(),
+					})
+					.transform(({ commit, message, time }) => ({ commit, message, timeMs: time })),
+			)
+			.max(500),
+	})
+	.transform(({ entries }) => entries);
+const gitWorktreesResultSchema = z
+	.strictObject({
+		worktrees: z
+			.array(
+				z
+					.strictObject({
+						bare: z.boolean().optional(),
+						branch: gitNameSchema.optional(),
+						changes: z
+							.strictObject({
+								index: safeIntegerSchema,
+								merge: safeIntegerSchema,
+								untracked: safeIntegerSchema,
+								workingTree: safeIntegerSchema,
+							})
+							.optional(),
+						commit: commitSchema.optional(),
+						locked: z.boolean().optional(),
+						path: pathSchema,
+						prunable: z.boolean().optional(),
+					})
+					.transform(({ bare, branch, changes, commit, locked, path, prunable }) => ({
+						bare: bare === true,
+						branch: branch ?? null,
+						changes: changes ?? null,
+						commit: commit ?? null,
+						locked: locked === true,
+						path,
+						prunable: prunable === true,
+					})),
+			)
+			.max(100),
+	})
+	.transform(({ worktrees }) => worktrees);
+
+const gitGraphRefNameSchema = textSchema(MAXIMUM_NAME_BYTES, 1).regex(
+	/^refs\/(?:heads|remotes|tags)\/./su,
+);
+const gitGraphRefSchema = z
+	.strictObject({
+		commit: commitSchema,
+		gone: z.boolean().optional(),
+		name: gitGraphRefNameSchema,
+		object: commitSchema.optional(),
+		time: z.int(),
+		upstream: gitNameSchema.optional(),
+		worktree: pathSchema.optional(),
+	})
+	.transform(({ commit, gone, name, object, time, upstream, worktree }) => ({
+		commit,
+		gone: gone === true,
+		name,
+		object: object ?? null,
+		timeMs: time,
+		upstream: upstream ?? null,
+		worktree: worktree ?? null,
+	}));
+const gitGraphRemoteSchema = z
+	.strictObject({
+		fetchUrl: textSchema(MAXIMUM_PATH_BYTES, 1).optional(),
+		head: gitNameSchema.optional(),
+		name: gitNameSchema,
+		pushUrl: textSchema(MAXIMUM_PATH_BYTES, 1).optional(),
+	})
+	.transform(({ fetchUrl, head, name, pushUrl }) => ({
+		fetchUrl: fetchUrl ?? null,
+		head: head ?? null,
+		name,
+		pushUrl: pushUrl ?? null,
+	}));
+const gitGraphStashSchema = z
+	.strictObject({
+		base: commitSchema,
+		commit: commitSchema,
+		index: safeIntegerSchema,
+		message: textSchema(MAXIMUM_MESSAGE_BYTES, 0),
+		time: z.int(),
+		untracked: commitSchema.optional(),
+	})
+	.transform(({ time, untracked, ...stash }) => ({
+		...stash,
+		timeMs: time,
+		untracked: untracked ?? null,
+	}));
+
+/** What a graph says besides its commits, whether it is whole or a difference. */
+const gitGraphFacts = {
+	head: z
+		.strictObject({ branch: gitNameSchema.optional(), commit: commitSchema.optional() })
+		.refine(({ branch, commit }) => branch !== undefined || commit !== undefined)
+		.transform(({ branch, commit }) => ({ branch: branch ?? null, commit: commit ?? null })),
+	refs: z.array(gitGraphRefSchema).max(20_000),
+	refsTruncated: z.boolean(),
+	remotes: z.array(gitGraphRemoteSchema).max(256),
+	shallow: z.boolean(),
+	stashes: z.array(gitGraphStashSchema).max(1000),
+	state: tokenSchema,
+	visited: z
+		.array(
+			z
+				.strictObject({ name: gitGraphRefNameSchema.startsWith('refs/heads/'), time: z.int() })
+				.transform(({ name, time }) => ({ name, timeMs: time })),
+		)
+		.max(100),
+};
+/** A graph's commits, one entry of each list to a commit, up to a million of them. */
+const gitGraphRows = {
+	names: z.string(),
+	parents: z.custom<readonly unknown[]>((parents) => Array.isArray(parents)),
+	times: z.custom<readonly unknown[]>((times) => Array.isArray(times)),
+};
+/**
+ * What a `git.graph` transfer carries, as its content rather than a record's body: the whole graph, or
+ * what differs from the one whose `state` the request named. It leaves the rows to
+ * `decodeServerGitGraph`, which checks and converts them in one pass.
+ */
+export const gitGraphContentSchema = z.discriminatedUnion('kind', [
+	z.strictObject({ kind: z.literal('unchanged') }),
+	z.strictObject({
+		...gitGraphFacts,
+		...gitGraphRows,
+		kind: z.literal('graph'),
+		more: z.boolean(),
+	}),
+	z.strictObject({
+		...gitGraphFacts,
+		...gitGraphRows,
+		base: tokenSchema,
+		kind: z.literal('changes'),
+		removed: z.array(gitGraphRefNameSchema).max(20_000),
+	}),
+]);
 const gitBlameResultSchema = z
 	.strictObject({
 		commits: z
@@ -742,6 +971,47 @@ const gitStashApplyRequestSchema = <Op extends 'git.stash-apply' | 'git.stash-po
 		staged: flagSchema,
 		workspaceId: identitySchema,
 	});
+/** The revisions a walk starts from instead of every reference. */
+const gitRevisionsSchema = z.array(gitNameSchema).min(1).max(256).optional();
+/** The characters no reference name holds, besides a space and the control characters before it. */
+const UNNAMEABLE = new Set('~^:?*[\\\u007f');
+/** A reference's full name below one of these folders, and no revision such as `refs/heads/main@{1}`. */
+const gitFullNameSchema = (...folders: readonly string[]) =>
+	textSchema(MAXIMUM_NAME_BYTES, 1).refine(
+		(name) =>
+			folders.some((folder) => name.startsWith(folder) && name.length > folder.length) &&
+			!name.includes('@{') &&
+			[...name].every((character) => character > ' ' && !UNNAMEABLE.has(character)),
+	);
+const gitMessageSchema = textSchema(MAXIMUM_MESSAGE_BYTES, 1);
+/** The commits a revert or a pick applies, in this order, and a merge's parent they are taken against. */
+const gitAppliedFields = {
+	commit: z.boolean(),
+	commits: z.array(commitSchema).min(1).max(100),
+	mainline: z.int().min(1).max(64).optional(),
+};
+/** What every change of a graph names. */
+const gitGraphChangeFields = {
+	repository: pathSchema,
+	requestId: identitySchema,
+	workspaceId: identitySchema,
+};
+const gitPushedRefSchema = z.strictObject({
+	expected: commitSchema.optional(),
+	source: z.union([commitSchema, gitFullNameSchema('refs/heads/', 'refs/tags/')]).optional(),
+	target: gitFullNameSchema('refs/heads/', 'refs/tags/'),
+});
+/** A reword needs its message, and besides it only a squash may have one. */
+const gitRewriteStepSchema = z
+	.strictObject({
+		action: z.enum(['drop', 'fixup', 'pick', 'reword', 'squash']),
+		commit: commitSchema,
+		message: gitMessageSchema.optional(),
+	})
+	.refine(
+		({ action, message }) =>
+			action === 'squash' || (action === 'reword') === (message !== undefined),
+	);
 const gitPathRequestSchema = <Op extends 'git.init' | 'git.mark-safe'>(op: Op) =>
 	z.strictObject({
 		op: z.literal(op),
@@ -1202,7 +1472,45 @@ export const FILES_OPERATIONS = {
 		gitRemoteRefRequestSchema('git.branch-delete-remote'),
 		doneSchema,
 	),
+	'git.branch-fetch': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			branch: gitNameSchema,
+			into: gitNameSchema,
+			op: z.literal('git.branch-fetch'),
+			remote: gitNameSchema,
+		}),
+		doneSchema,
+	),
+	'git.branch-move': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			commit: commitSchema,
+			from: commitSchema,
+			name: gitNameSchema,
+			op: z.literal('git.branch-move'),
+		}),
+		doneSchema,
+	),
 	'git.branch-rename': requestOperation(gitNamedRequestSchema('git.branch-rename'), doneSchema),
+	'git.branch-rename-from': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			from: gitNameSchema,
+			op: z.literal('git.branch-rename-from'),
+			to: gitNameSchema,
+		}),
+		doneSchema,
+	),
+	'git.branch-track': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			name: gitNameSchema,
+			op: z.literal('git.branch-track'),
+			upstream: gitFullNameSchema('refs/remotes/').optional(),
+		}),
+		doneSchema,
+	),
 	'git.check-ignore': requestOperation(
 		z.strictObject({
 			op: z.literal('git.check-ignore'),
@@ -1255,6 +1563,15 @@ export const FILES_OPERATIONS = {
 		]),
 		gitCommitResultSchema,
 	),
+	'git.commit-details': requestOperation(
+		z.strictObject({
+			commit: commitSchema,
+			op: z.literal('git.commit-details'),
+			repository: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		gitCommitDetailsResultSchema,
+	),
 	'git.commit-template': requestOperation(
 		z.strictObject({
 			op: z.literal('git.commit-template'),
@@ -1263,6 +1580,27 @@ export const FILES_OPERATIONS = {
 		}),
 		gitCommitTemplateResultSchema,
 	),
+	'git.commits': requestOperation(
+		z.strictObject({
+			commits: z.array(commitSchema).min(1).max(256),
+			op: z.literal('git.commits'),
+			repository: pathSchema,
+			statistics: flagSchema,
+			workspaceId: identitySchema,
+		}),
+		gitCommitsResultSchema,
+	),
+	'git.compare': requestOperation(
+		z.strictObject({
+			cursor: pageCursorSchema.optional(),
+			from: commitSchema.optional(),
+			op: z.literal('git.compare'),
+			repository: pathSchema,
+			to: commitSchema.optional(),
+			workspaceId: identitySchema,
+		}),
+		gitChangesResultSchema,
+	),
 	'git.discard': requestOperation(gitPathsRequestSchema('git.discard'), doneSchema),
 	'git.fetch': requestOperation(
 		z.union([
@@ -1270,6 +1608,43 @@ export const FILES_OPERATIONS = {
 			z.strictObject({ ...fetchFields, all: flagSchema }),
 		]),
 		doneSchema,
+	),
+	'git.find-commits': requestOperation(
+		z
+			.strictObject({
+				author: logPatternSchema.optional(),
+				caseSensitive: flagSchema,
+				cursor: pageCursorSchema.optional(),
+				limit: z.int().min(1).max(2000),
+				op: z.literal('git.find-commits'),
+				path: pathPatternSchema.optional(),
+				quick: flagSchema,
+				regex: flagSchema,
+				repository: pathSchema,
+				revisions: gitRevisionsSchema,
+				since: z.int().optional(),
+				text: logPatternSchema.optional(),
+				until: z.int().optional(),
+				workspaceId: identitySchema,
+			})
+			.refine(({ author, path, since, text, until }) =>
+				[author, path, since, text, until].some((criterion) => criterion !== undefined),
+			),
+		gitFindCommitsResultSchema,
+	),
+	/** Its content follows as `fs.read-chunk` answers it, which `gitGraphContentSchema` states. */
+	'git.graph': requestOperation(
+		z.strictObject({
+			commits: z.int().min(1).max(1_000_000),
+			limit: safeIntegerSchema,
+			op: z.literal('git.graph'),
+			repository: pathSchema,
+			revisions: gitRevisionsSchema,
+			state: tokenSchema.optional(),
+			transfer: transferSchema,
+			workspaceId: identitySchema,
+		}),
+		readResultSchema,
 	),
 	'git.init': requestOperation(gitPathRequestSchema('git.init'), gitInitResultSchema),
 	'git.log': requestOperation(
@@ -1301,6 +1676,19 @@ export const FILES_OPERATIONS = {
 		}),
 		gitMergeBaseResultSchema,
 	),
+	'git.merge-with': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			autostash: z.boolean(),
+			commit: z.boolean(),
+			fastForward: z.enum(['allow', 'never', 'only']),
+			message: gitMessageSchema.optional(),
+			op: z.literal('git.merge-with'),
+			revision: gitNameSchema,
+			squash: z.boolean(),
+		}),
+		doneSchema,
+	),
 	'git.output': requestOperation(
 		z.strictObject({
 			cursor: counterSchema.optional(),
@@ -1308,6 +1696,26 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		gitOutputResultSchema,
+	),
+	'git.pick': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			...gitAppliedFields,
+			op: z.literal('git.pick'),
+			recordOrigin: z.boolean(),
+		}),
+		doneSchema,
+	),
+	'git.preview-merge': requestOperation(
+		z.strictObject({
+			base: gitNameSchema.optional(),
+			op: z.literal('git.preview-merge'),
+			ours: gitNameSchema,
+			repository: pathSchema,
+			theirs: gitNameSchema,
+			workspaceId: identitySchema,
+		}),
+		gitPreviewMergeResultSchema,
 	),
 	'git.pull': requestOperation(
 		z.strictObject({
@@ -1334,7 +1742,51 @@ export const FILES_OPERATIONS = {
 		}),
 		doneSchema,
 	),
+	'git.push-refs': requestOperation(
+		z
+			.strictObject({
+				...gitGraphChangeFields,
+				force: z.enum(['force', 'lease', 'none']),
+				op: z.literal('git.push-refs'),
+				refs: z.array(gitPushedRefSchema).min(1).max(100),
+				remote: gitNameSchema,
+				setUpstream: z.boolean(),
+			})
+			.refine(
+				({ force, refs }) =>
+					force === 'lease' || refs.every(({ expected }) => expected === undefined),
+			)
+			// Only a branch follows another.
+			.refine(
+				({ refs, setUpstream }) =>
+					!setUpstream ||
+					refs.every(({ source, target }) =>
+						[source, target].every((name) => name?.startsWith('refs/heads/') === true),
+					),
+			),
+		doneSchema,
+	),
 	'git.rebase': requestOperation(gitRevisionRequestSchema('git.rebase'), doneSchema),
+	'git.rebase-onto': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			autostash: z.boolean(),
+			onto: gitNameSchema,
+			op: z.literal('git.rebase-onto'),
+			upstream: gitNameSchema.optional(),
+		}),
+		doneSchema,
+	),
+	'git.reflog': requestOperation(
+		z.strictObject({
+			limit: z.int().min(1).max(500),
+			op: z.literal('git.reflog'),
+			reference: z.union([z.literal('HEAD'), gitFullNameSchema('refs/heads/')]),
+			repository: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		gitReflogResultSchema,
+	),
 	'git.refresh': requestOperation(repositoryRequestSchema('git.refresh'), emptyResultSchema),
 	'git.refs': requestOperation(
 		z.strictObject({
@@ -1368,6 +1820,54 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		gitRemoteTagsResultSchema,
+	),
+	'git.reset': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			commit: commitSchema,
+			head: commitSchema,
+			mode: z.enum(['hard', 'keep', 'mixed', 'soft']),
+			op: z.literal('git.reset'),
+		}),
+		doneSchema,
+	),
+	'git.revert': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			...gitAppliedFields,
+			op: z.literal('git.revert'),
+		}),
+		doneSchema,
+	),
+	'git.rewrite': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			autostash: z.boolean(),
+			base: commitSchema.optional(),
+			head: commitSchema,
+			op: z.literal('git.rewrite'),
+			// The first step that is kept has none before it to go into.
+			steps: z
+				.array(gitRewriteStepSchema)
+				.min(1)
+				.max(256)
+				.refine((steps) => {
+					const first = steps.find(({ action }) => action !== 'drop')?.action;
+					return first !== 'fixup' && first !== 'squash';
+				}),
+		}),
+		doneSchema,
+	),
+	'git.sequence': requestOperation(
+		z
+			.strictObject({
+				...gitGraphChangeFields,
+				action: z.enum(['abort', 'continue', 'skip']),
+				op: z.literal('git.sequence'),
+				operation: z.enum(['cherry-pick', 'merge', 'rebase', 'revert']),
+			})
+			.refine(({ action, operation }) => operation !== 'merge' || action !== 'skip'),
+		doneSchema,
 	),
 	'git.show': requestOperation(
 		z.strictObject({
@@ -1403,6 +1903,16 @@ export const FILES_OPERATIONS = {
 		doneSchema,
 	),
 	'git.stash-apply': requestOperation(gitStashApplyRequestSchema('git.stash-apply'), doneSchema),
+	'git.stash-branch': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			commit: commitSchema,
+			index: safeIntegerSchema,
+			name: gitNameSchema,
+			op: z.literal('git.stash-branch'),
+		}),
+		doneSchema,
+	),
 	'git.stash-clear': requestOperation(
 		z.strictObject({
 			op: z.literal('git.stash-clear'),
@@ -1433,6 +1943,15 @@ export const FILES_OPERATIONS = {
 			staged: flagSchema,
 			untracked: flagSchema,
 			workspaceId: identitySchema,
+		}),
+		doneSchema,
+	),
+	'git.stash-store': requestOperation(
+		z.strictObject({
+			...gitGraphChangeFields,
+			commit: commitSchema,
+			message: gitMessageSchema,
+			op: z.literal('git.stash-store'),
 		}),
 		doneSchema,
 	),
@@ -1478,6 +1997,15 @@ export const FILES_OPERATIONS = {
 		doneSchema,
 	),
 	'git.tag-delete': requestOperation(gitNamedRequestSchema('git.tag-delete'), doneSchema),
+	'git.tag-details': requestOperation(
+		z.strictObject({
+			name: gitFullNameSchema('refs/tags/'),
+			op: z.literal('git.tag-details'),
+			repository: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		gitTagDetailsResultSchema,
+	),
 	'git.tag-delete-remote': requestOperation(
 		gitRemoteRefRequestSchema('git.tag-delete-remote'),
 		doneSchema,
@@ -1500,6 +2028,15 @@ export const FILES_OPERATIONS = {
 			workspaceId: identitySchema,
 		}),
 		gitUserConfigResultSchema,
+	),
+	'git.worktrees': requestOperation(
+		z.strictObject({
+			changes: flagSchema,
+			op: z.literal('git.worktrees'),
+			repository: pathSchema,
+			workspaceId: identitySchema,
+		}),
+		gitWorktreesResultSchema,
 	),
 	'history.delete': requestOperation(
 		z.union([

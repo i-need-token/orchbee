@@ -23,6 +23,8 @@ import { zhCNFileExplorerMessages } from './file-explorer';
 import { zhCNFileOverlayMessages } from './file-overlay';
 import { zhCNFileSearchMessages } from './file-search';
 import { zhCNFileTimelineMessages } from './file-timeline';
+import { zhCNGitGraphMessages } from './git-graph';
+import { zhCNGitGraphOperationsMessages } from './git-graph-operations';
 import { zhCNKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { zhCNMarkdownPreviewMessages } from './markdown-preview';
 import { zhCNProjectedTerminalMessages } from './projected-terminal';
@@ -59,6 +61,8 @@ export const zhCNMessages = {
 	...zhCNFileOverlayMessages,
 	...zhCNFileSearchMessages,
 	...zhCNFileTimelineMessages,
+	...zhCNGitGraphMessages,
+	...zhCNGitGraphOperationsMessages,
 	...zhCNKeyboardShortcutMessages,
 	...zhCNMarkdownPreviewMessages,
 	...zhCNProjectedTerminalMessages,

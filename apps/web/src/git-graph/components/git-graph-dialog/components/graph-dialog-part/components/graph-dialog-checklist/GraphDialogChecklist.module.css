@@ -1,0 +1,79 @@
+.root {
+	display: flex;
+	max-block-size: calc(var(--ob-ref-size-control-md) * 11);
+	flex: none;
+	flex-direction: column;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+}
+
+/* A long list gives way first, so that the answers below it stay in sight. */
+.root[data-long='true'] {
+	min-block-size: calc(var(--ob-ref-size-control-md) * 4);
+	flex: 0 1 auto;
+}
+
+/* The box for all stays in place above the rows, in line with theirs. */
+.all {
+	display: flex;
+	flex: none;
+	align-items: center;
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	color: var(--ob-sys-color-text-secondary);
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+}
+
+.rows {
+	min-block-size: 0;
+	margin: 0;
+	list-style: none;
+	overflow-y: auto;
+	padding: var(--ob-ref-space-1);
+}
+
+.row {
+	display: grid;
+	align-items: center;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	column-gap: var(--ob-ref-space-2);
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+}
+
+.row:hover:not([data-disabled='true']) {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.name,
+.detail {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.time {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.detail {
+	color: var(--ob-sys-color-text-secondary);
+	grid-column: 2 / -1;
+}
+
+.detail[data-tone='busy'] {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.detail[data-tone='warning'] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.detail[data-tone='danger'] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.row[data-disabled='true'] .name,
+.row[data-disabled='true'] .detail {
+	color: var(--ob-sys-color-text-muted);
+}

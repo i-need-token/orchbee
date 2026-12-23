@@ -39,6 +39,7 @@ export function FileOverlayHost({
 	platform,
 	ref,
 	renderBlame,
+	renderGitGraph,
 	replacePreviews,
 	returnFocus,
 	shortcutLabels,
@@ -71,6 +72,7 @@ export function FileOverlayHost({
 			listFolderImages={listFolderImages}
 			platform={platform}
 			renderBlame={renderBlame}
+			renderGitGraph={renderGitGraph}
 			replacePreviews={replacePreviews}
 			returnFocus={returnFocus}
 			shortcutLabels={shortcutLabels}

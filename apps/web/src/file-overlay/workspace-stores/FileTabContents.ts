@@ -173,6 +173,7 @@ function tabViewStateKey({ id, input }: FileTab): string | null {
 		case 'search-file':
 			return codedViewStateKey(input.resource.key);
 		case 'commit-message':
+		case 'git-graph':
 		case 'git-output':
 		case 'search-editor':
 		case 'untitled':
@@ -1251,6 +1252,7 @@ export class FileTabContents {
 			case 'untitled':
 				return documents.openUntitled(input.name);
 			case 'commit-diff':
+			case 'git-graph':
 			case 'multi-diff':
 			case 'stash-diff':
 				return null;

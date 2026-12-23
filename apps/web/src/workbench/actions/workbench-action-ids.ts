@@ -13,6 +13,7 @@ import {
 import type { ExplorerCreateActionCatalog } from '../../file-explorer-actions';
 import type { FileOverlayActionCatalog, FileTabSelection } from '../../file-overlay';
 import type { SearchEditorOpenActionCatalog } from '../../file-search-actions';
+import type { GitGraphActionCatalog } from '../../git-graph-actions';
 import type { PanelFocusPosition } from '../components/workbench-panel-workspace/model/resolvePanelFocusByPosition';
 import { isWorkbenchWorktreeFailureCause } from '../model/workbench-worktree-failure';
 import {
@@ -686,11 +687,15 @@ export interface WorkbenchFileOverlayTabSelectInput extends WorkbenchFileOverlay
 export type WorkbenchNewUntitledFileInput = void | { readonly at: 'end' };
 
 /**
- * The Workbench's Actions, with the file overlay's, those that open a search editor and the
- * Explorer's New File and New Folder, which it registers for the shown Workspace.
+ * The Workbench's Actions, with the file overlay's, those that open a search editor or a Git graph
+ * and the Explorer's New File and New Folder, which it registers for the shown Workspace.
  */
 export interface WorkbenchActionCatalog
-	extends ExplorerCreateActionCatalog, FileOverlayActionCatalog, SearchEditorOpenActionCatalog {
+	extends
+		ExplorerCreateActionCatalog,
+		FileOverlayActionCatalog,
+		GitGraphActionCatalog,
+		SearchEditorOpenActionCatalog {
 	readonly [WORKBENCH_ACTION_IDS.setWorkspaceProject]: ActionSignature<WorkbenchWorkspaceProjectInput>;
 	readonly [WORKBENCH_ACTION_IDS.setWorkspaceMachine]: ActionSignature<WorkbenchWorkspaceMachineInput>;
 	readonly [WORKBENCH_ACTION_IDS.setTabMachine]: ActionSignature<WorkbenchTabMachineInput>;

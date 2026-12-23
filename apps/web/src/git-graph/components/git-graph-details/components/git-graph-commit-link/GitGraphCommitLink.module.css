@@ -1,0 +1,16 @@
+.root {
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-xs);
+	background: none;
+	color: var(--ob-sys-color-text-link);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.root:hover {
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

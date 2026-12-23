@@ -1,0 +1,61 @@
+/* The dialog hangs from its top edge, where a dialog of the default width squared would have it, so
+   that a list a choice brings in grows downwards and nothing moves from under the pointer. */
+.surface {
+	max-block-size: min(
+		calc(100% - var(--ob-ref-space-8)),
+		calc(50% + var(--ob-ref-size-dialog) / 2 - var(--ob-ref-space-4))
+	);
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	inset-block-start: max(var(--ob-ref-space-4), calc(50% - var(--ob-ref-size-dialog) / 2));
+	translate: -50% 0;
+}
+
+.header {
+	padding-inline-end: var(--ob-ref-space-6);
+}
+
+.title {
+	font: var(--ob-sys-typography-heading-xs);
+	overflow-wrap: anywhere;
+}
+
+.summary {
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}
+
+/* It reaches a little into the dialog's own inset, for the focus rings and the rows' hover. */
+.body {
+	display: flex;
+	min-block-size: 0;
+	flex-direction: column;
+	margin: calc(-1 * var(--ob-ref-space-1)) calc(-1 * var(--ob-ref-space-2));
+	font: var(--ob-sys-typography-body-sm);
+	gap: var(--ob-ref-space-4);
+	overflow-y: auto;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+}
+
+.footer {
+	flex-flow: row wrap;
+	justify-content: end;
+}
+
+.action {
+	max-inline-size: 100%;
+	font: var(--ob-sys-typography-control-sm);
+}
+
+.label {
+	overflow: hidden;
+	min-inline-size: 0;
+	text-overflow: ellipsis;
+}
+
+.key {
+	background: transparent;
+	color: currentColor;
+	font: var(--ob-sys-typography-label-sm);
+	opacity: var(--ob-sys-opacity-muted);
+}

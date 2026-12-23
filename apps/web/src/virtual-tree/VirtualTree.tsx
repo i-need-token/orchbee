@@ -3,7 +3,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
-import type { PointerDrag } from '../pointer-drag';
+import type { PointerDrag, PointerDragPoint } from '../pointer-drag';
 import { useWorkbenchKeyboardScope } from '../workbench-keyboard-scopes';
 
 import { VirtualTreeContent } from './components/virtual-tree-content/VirtualTreeContent';
@@ -267,8 +267,13 @@ export function VirtualTree<K, T>({
 			dragAndDrop?.over?.(drag, target) ?? null,
 	);
 	const dropOn = useMemoizedFn(
-		(drag: PointerDrag, target: VirtualTreeSegment<K, T> | null, side: VirtualTreeDropSide) => {
-			dragAndDrop?.drop?.(drag, target, side);
+		(
+			drag: PointerDrag,
+			target: VirtualTreeSegment<K, T> | null,
+			side: VirtualTreeDropSide,
+			point: PointerDragPoint,
+		) => {
+			dragAndDrop?.drop?.(drag, target, side, point);
 		},
 	);
 	const reorderRows = useMemoizedFn(

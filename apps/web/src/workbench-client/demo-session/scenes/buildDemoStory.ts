@@ -1,6 +1,7 @@
 import { websiteDemoMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import type { GitComparedChange } from '../../../file-session';
 import { BUILD_BOX, MAC_MINI, type DemoMachine } from '../demo-machines';
 import { demoAgentLook, type DemoAgent } from '../programs';
 import { demoTextWidth } from '../screen';
@@ -36,6 +37,7 @@ import {
 	type DemoPortCompileError,
 	type DemoPortModule,
 } from './tolva-port';
+import { tolvaHistory } from './tolvaHistory';
 
 /** One step of the tour: a short scene that ends standing still, in one of the chapters. */
 interface DemoStep {
@@ -234,7 +236,7 @@ export function buildDemoStory(
 		label: 'tolva',
 		path: `${code}/tolva`,
 		project: null,
-		repository: demoCheckout(TOLVA, 'main', { ahead: 0, behind: 0 }),
+		repository: demoCheckout({ ...TOLVA, history: tolvaHistory }, 'main', { ahead: 0, behind: 0 }),
 	});
 	const claude = session.agentTerminal(main, 'claude');
 	const claudePanel = session.panel(claude.presentation);
@@ -415,26 +417,35 @@ export function buildDemoStory(
 		};
 	};
 
-	/** The commit's summary: each module's new Rust where it forwarded to Zig, and the allocator's change. */
-	const commitSummary = (workspace: DemoWorldWorkspace, paths: readonly string[]): string => {
-		let insertions = 0;
-		let deletions = 0;
-		for (const module of DEMO_PORT_MODULES) {
-			for (const written of demoPortWrites(module)) {
-				if (!paths.includes(written.path)) continue;
-				const kept = session.files.read(`${workspace.path}/${written.path}`) ?? written.replace;
-				const claimed = written.lines ?? lineCount(written.replace);
-				insertions += claimed + lineCount(kept) - lineCount(written.replace);
-				deletions += written.find === '' ? 0 : lineCount(written.find);
+	/** What the commit changes: each module's new Rust where it forwarded to Zig, and the allocator. */
+	const commitChanges = (
+		workspace: DemoWorldWorkspace,
+		paths: readonly string[],
+	): GitComparedChange[] => {
+		const changes: GitComparedChange[] = [];
+		const change = (path: string, insertions: number, deletions: number): void => {
+			if (paths.includes(path)) {
+				changes.push({ deletions, insertions, original: null, path, type: 'modified' });
 			}
+		};
+		for (const written of DEMO_PORT_MODULES.flatMap(demoPortWrites)) {
+			const kept = session.files.read(`${workspace.path}/${written.path}`) ?? written.replace;
+			const claimed = written.lines ?? lineCount(written.replace);
+			const insertions = claimed + lineCount(kept) - lineCount(written.replace);
+			change(written.path, insertions, lineCount(written.find));
 		}
-		if (paths.includes(ALIGNED_ALLOCATOR.path)) {
-			const diff = diffDemoLines(ALIGNED_ALLOCATOR.find, ALIGNED_ALLOCATOR.replace, 1);
-			insertions += diff.filter((line) => line.sign === '+').length;
-			deletions += diff.filter((line) => line.sign === '-').length;
-		}
+		const { find, path, replace } = ALIGNED_ALLOCATOR;
+		const signs = diffDemoLines(find, replace, 1).map(({ sign }) => sign);
+		const [insertions, deletions] = ['+', '-'].map((side) => signs.filter((sign) => sign === side));
+		change(path, insertions?.length ?? 0, deletions?.length ?? 0);
+		return changes;
+	};
+
+	const commitSummary = (changes: readonly GitComparedChange[]): string => {
+		const insertions = changes.reduce((total, change) => total + (change.insertions ?? 0), 0);
+		const deletions = changes.reduce((total, change) => total + (change.deletions ?? 0), 0);
 		const deleted = deletions === 1 ? '1 deletion(-)' : `${deletions} deletions(-)`;
-		return ` ${paths.length} files changed, ${insertions} insertions(+), ${deleted}`;
+		return ` ${changes.length} files changed, ${insertions} insertions(+), ${deleted}`;
 	};
 
 	/**
@@ -486,12 +497,12 @@ export function buildDemoStory(
 				const paths = [...worktree.workspace.repository.changed.keys()].filter((path) =>
 					path.startsWith('crates/'),
 				);
-				const summary = commitSummary(worktree.workspace, paths);
-				session.commit(worktree.workspace, paths, COMMIT);
+				const changes = commitChanges(worktree.workspace, paths);
+				session.commit(worktree.workspace, paths, { ...COMMIT, changes });
 				session.push(worktree.workspace);
 				return [
 					`[${PORT_BRANCH} ${COMMIT.hash}] ${COMMIT.subject}`,
-					summary,
+					commitSummary(changes),
 					'remote: ',
 					`remote: Create a pull request for '${PORT_BRANCH}' on GitHub by visiting:`,
 					`remote:      https://github.com/${REPOSITORY}/pull/new/${PORT_BRANCH}`,
@@ -897,6 +908,7 @@ export function buildDemoStory(
 						commits: main.repository.commits,
 						commonDirectory: `${main.path}/.git`,
 						files: main.repository.files,
+						history: main.repository.history,
 					},
 				});
 				port = { panel: created.panel, tab: created.tab, workspace: created.workspace };

@@ -24,11 +24,14 @@ interface ScmRepositoryRowTool {
 
 /**
  * The repository's title Actions, which its row in Changes shows after its items, as VS Code's row
- * shows Git's title menu for the repository: Commit, held back while it cannot run, Refresh, and the
- * rest of the menu behind More Actions.
+ * shows Git's title menu for the repository: Commit, held back while it cannot run, Refresh, the
+ * repository's Git graph, where the Git Graph extension puts its button, and the rest of the menu
+ * behind More Actions.
  */
 export interface ScmRepositoryRowTools {
 	readonly commit: ScmRepositoryRowTool & { readonly disabled: boolean };
+	/** Opens the whole history as a graph; null where the window shows none. */
+	readonly graph: ScmRepositoryRowTool | null;
 	/** The More Actions menu's groups, resolved when it opens. */
 	readonly menu: () => readonly SourceControlMenuGroup[];
 	readonly refresh: ScmRepositoryRowTool;
@@ -197,6 +200,13 @@ export function ScmRepositoryRow({
 							label={tools.refresh.label}
 							onRun={tools.refresh.run}
 						/>
+						{tools.graph === null ? null : (
+							<VirtualTreeRowAction
+								icon='git-graph'
+								label={tools.graph.label}
+								onRun={tools.graph.run}
+							/>
+						)}
 						<ScmChangesMenu groups={tools.menu} />
 					</>
 				)}

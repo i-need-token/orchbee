@@ -47,6 +47,7 @@ export function fileBreadcrumbsPath(input: FileTabInput): FileBreadcrumbsPath | 
 		case 'search-file':
 			return { path: input.resource.path, whole: false };
 		case 'commit-diff':
+		case 'git-graph':
 		case 'git-output':
 		case 'markdown-preview':
 		case 'multi-diff':

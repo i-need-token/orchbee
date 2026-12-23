@@ -7,6 +7,7 @@ import type {
 	SourceControlQuestions,
 } from '../types/source-control-ports';
 import { gitRequestId } from '../utils/gitRequestId';
+import { holdsConflictMarkers } from '../utils/holdsConflictMarkers';
 import type { ScmCurrentChange } from './scm-discard';
 import { scmGitRun } from './scm-git-run';
 
@@ -32,13 +33,6 @@ interface ScmStaging {
 	): Promise<ActionResult<void>>;
 }
 
-/** What VS Code's Git takes a line for that a conflict left in a file. */
-const MARKER = /^<{7}\s|^={7}$|^>{7}\s/u;
-const LINE_BREAK = /\r\n|\r|\n/u;
-
-/** A file past this size is taken to hold conflicts rather than read for their markers. */
-const READ_LIMIT = 50 * 1024 * 1024;
-
 function isDeletion({ resource: { status } }: ScmCurrentChange): boolean {
 	return status === 'deleted-by-them' || status === 'deleted-by-us';
 }
@@ -51,16 +45,6 @@ export function scmStaging(options: ScmStagingOptions): ScmStaging {
 	const nameOf = ({ resource: { path } }: ScmCurrentChange): string =>
 		path.slice(path.lastIndexOf(separator()) + 1);
 
-	const holdsMarkers = async (path: string, signal: AbortSignal): Promise<boolean> => {
-		const read = await session.content.read(
-			{ forceText: true, limit: READ_LIMIT, mode: 'text', path },
-			signal,
-		);
-		// A file that cannot be read may hold markers, unless it is gone.
-		if (read.kind === 'error') return read.error.code !== 'not-found';
-		const { value } = read;
-		return value.kind === 'text' && value.text.split(LINE_BREAK).some((line) => MARKER.test(line));
-	};
 	const isUnresolved = async (
 		{ resource }: ScmCurrentChange,
 		signal: AbortSignal,
@@ -72,7 +56,7 @@ export function scmStaging(options: ScmStagingOptions): ScmStaging {
 				return true;
 			case 'both-added':
 			case 'both-modified':
-				return holdsMarkers(resource.path, signal);
+				return holdsConflictMarkers(session, resource.path, signal);
 			default:
 				return false;
 		}

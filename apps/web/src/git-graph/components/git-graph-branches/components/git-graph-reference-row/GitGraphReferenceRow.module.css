@@ -1,0 +1,29 @@
+.distance {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.gone {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.place {
+	display: inline-flex;
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-icon-muted);
+	padding-inline: var(--ob-ref-space-0-5);
+}
+
+.place:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}

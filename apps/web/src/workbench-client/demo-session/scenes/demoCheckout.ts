@@ -21,7 +21,7 @@ export interface DemoEdit {
 
 /** A checkout of `seed` on `branch`, with nothing changed yet. */
 export function demoCheckout(
-	seed: DemoRepositorySeed,
+	seed: DemoRepositorySeed & Pick<DemoWorldRepository, 'history'>,
 	branch: string,
 	divergence: { readonly ahead: number; readonly behind: number },
 ): DemoWorldRepository {
@@ -33,5 +33,6 @@ export function demoCheckout(
 		commits: seed.commits,
 		commonDirectory: null,
 		files: seed.files,
+		history: seed.history,
 	};
 }

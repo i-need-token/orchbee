@@ -1,0 +1,12 @@
+/* The trigger passes the room it has on to the list it wraps. */
+.trigger {
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+}
+
+.menu {
+	width: var(--ob-ref-size-menu-wide);
+}

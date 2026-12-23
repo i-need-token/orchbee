@@ -1,0 +1,27 @@
+.root {
+	min-width: 0;
+	height: var(--ob-ref-size-control-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
+}
+
+.lead {
+	padding-block: 0;
+	padding-inline-start: var(--ob-ref-space-1-5);
+}
+
+.input {
+	height: 100%;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.trail {
+	gap: var(--ob-ref-space-1);
+	padding-block: 0;
+	padding-inline-end: var(--ob-ref-space-1);
+}
+
+.clear {
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	margin-inline-end: 0;
+}

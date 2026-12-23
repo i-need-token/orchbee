@@ -1,0 +1,8 @@
+.root {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+	gap: var(--ob-ref-space-1);
+}

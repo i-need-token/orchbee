@@ -13,7 +13,9 @@ import {
 	type FileExplorerProps,
 } from '../../../file-explorer';
 import type { FileOverlayGitDecorations, FileOverlayOpenFile } from '../../../file-overlay';
+import type { FileResource } from '../../../file-session';
 import { FileTimeline, type FileTimelineFocus } from '../../../file-timeline';
+import { GIT_GRAPH_ACTION_IDS } from '../../../git-graph-actions';
 import {
 	OpenEditors,
 	openEditorsHeights,
@@ -210,6 +212,17 @@ export function FileBarExplorerView({
 			});
 		},
 	);
+	const openGitGraph = useMemoizedFn(({ path }: FileResource) => {
+		if (session === null) return;
+		const { terminal, workspaceId } = session;
+		reportActionOutcome('menu', () =>
+			actionRuntime.execute(
+				GIT_GRAPH_ACTION_IDS.open,
+				{ path, terminal, workspaceId },
+				{ scope: actionScope, source: 'menu' },
+			),
+		);
+	});
 	const openEditorsList = useOpenEditorsList(openEditors);
 	const openEditorsSizes = openEditorsHeights(useOpenEditorsCount(openEditorsList));
 	const openPressedFile = useMemoizedFn((...request: Parameters<FileOverlayOpenFile>) =>
@@ -301,6 +314,7 @@ export function FileBarExplorerView({
 					localFileHost={localFileHost}
 					notifications={notifications}
 					openFile={openFile}
+					openGitGraph={session?.capabilities.has('files-graph') === true ? openGitGraph : null}
 					openPressedFile={openPressedFile}
 					openTimeline={hasTimeline ? openTimeline : null}
 					platform={platform}

@@ -1,7 +1,8 @@
 import { ProductIcon } from '@orchbee/ui/components';
-import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
+import { WorkbenchFileContentIcon } from '../components/workbench-file-content-icon/WorkbenchFileContentIcon';
+import type { PanelFileContent } from '../components/workbench-panel-workspace/model/panel-layout-types';
 import { findPanel } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { PanelWorkspaceStore } from '../components/workbench-panel-workspace/model/PanelWorkspaceStore';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
@@ -11,16 +12,25 @@ const NO_PANEL_TABS: readonly [] = [];
 const WEB_PAGE_ICON = React.createElement(ProductIcon, { name: 'globe' });
 
 interface TabFileIcon {
+	readonly content: PanelFileContent;
 	readonly icon: React.ReactNode;
-	readonly label: string;
-	readonly path: string;
+}
+
+/** Whether two contents show the same, so that one's icon is the other's. */
+function showsSame(one: PanelFileContent, other: PanelFileContent): boolean {
+	return (
+		one.editor === other.editor &&
+		one.label === other.label &&
+		one.machine === other.machine &&
+		one.path === other.path
+	);
 }
 
 /**
  * The icon each Tab of an Area of Tabs draws, by its id: its Agent's where it has one, else, where
- * its focused Panel shows a file, that file's icon, and where it shows a web page, a globe; a Tab
- * with none of them draws the strip's terminal. A file's icon keeps its element while the Tab shows
- * that file, so the strip redraws only the Tabs that changed.
+ * its focused Panel shows a file, that file's icon or its view's own, and where it shows a web page, a
+ * globe; a Tab with none of them draws the strip's terminal. A file's icon keeps its element while the
+ * Tab shows that file, so the strip redraws only the Tabs that changed.
  */
 export function useWorkbenchTabIcons(
 	store: PanelWorkspaceStore | undefined,
@@ -42,16 +52,14 @@ export function useWorkbenchTabIcons(
 			if (agentIcons?.has(tab.tabId) === true) continue;
 			if (shown?.kind === 'web') pageIcons.push([tab.tabId, WEB_PAGE_ICON]);
 			if (shown?.kind !== 'file') continue;
-			const path = shown.path ?? shown.label;
 			const prior = lastFileIcons.current.get(tab.tabId);
 			fileIcons.set(
 				tab.tabId,
-				prior?.label === shown.label && prior.path === path
+				prior !== undefined && showsSame(prior.content, shown)
 					? prior
 					: {
-							icon: React.createElement(FileIcon, { name: shown.label, path }),
-							label: shown.label,
-							path,
+							content: shown,
+							icon: React.createElement(WorkbenchFileContentIcon, { content: shown }),
 						},
 			);
 		}

@@ -8,7 +8,7 @@ has the same result, as [Frontend Actions](../../../docs/frontend/actions.md) as
 from outside Orchbee arrive as the browser's own drag events, which it turns into the same drags for
 the targets that take them. The API and its contracts are the TSDoc of `startPointerDrag`,
 `carryPointerDrag`, `followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`,
-`registerSystemFileDropTarget`, `PointerDragCarrier`, `runningPointerDrags` and
+`registerSystemFileDropTarget`, `PointerDragCarrier`, `runningPointerDrags`, `dragScrollStep` and
 `pointer-drag-types.ts`. A drag that moves by its own pointer and draws its own label with
 `PointerDragLabel`, as a whole Panel's does, lets the targets hear it through a `PointerDragCarrier`
 without a label, and gives it the `aim` by which it finds the targets marked `byImage`; once it stops

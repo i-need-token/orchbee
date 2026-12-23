@@ -85,24 +85,42 @@ export type {
 	GitBlameCommit,
 	GitBlameRange,
 	GitCommitChange,
+	GitCommitDetails,
+	GitCommitSearch,
+	GitCommitSummary,
 	GitCommitTemplate,
+	GitComparedChange,
+	GitGraph,
+	GitGraphCommits,
+	GitGraphMutation,
+	GitGraphRef,
+	GitGraphStash,
 	GitLogCommit,
+	GitMergePreview,
 	GitMutation,
 	GitMutationOutput,
 	GitPort,
 	GitPrompt,
 	GitPromptAnswer,
+	GitPushedRef,
 	GitRef,
+	GitReflogEntry,
 	GitRelayEvent,
 	GitRemote,
 	GitRemoteTag,
 	GitRepositorySummary,
+	GitRewriteStep,
 	GitStash,
 	GitStatusEntry,
 	GitRequestOutcome,
 	GitSummary,
 	GitSummaryEvent,
+	GitTagDetails,
+	GitWorktree,
 } from './git-port';
 export type { LocalHistoryEntry, LocalHistoryPort } from './local-history-port';
 /** The deterministic backend for tests and the website demo; a Server's sessions come from the wire adapters. */
-export { MemoryFileSessionPort } from './memory';
+export { MemoryFileSessionPort, memoryCommitName } from './memory';
+/** @internal A graph read from a history that a test wrote down; no production code makes one. */
+export { memoryGitGraph } from './memory';
+export type { MemoryGitCommit, MemoryGitHistory } from './memory';

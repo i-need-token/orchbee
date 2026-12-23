@@ -10,9 +10,9 @@ type RepositoryTab = Parameters<FileOverlayChanges['git']>[0];
 /** How many stay known, with the session that showed each last, once no tab follows them. */
 const KNOWN_MOST = 100;
 
-/** The repository a tab lists or compares a version of, or else the file its editor shows. */
+/** The repository a tab lists, draws or compares a version of, or else the file its editor shows. */
 function subjectOf({ input }: RepositoryTab): WorkbenchTabRepositorySubject | null {
-	if (isFileTabChangeList(input)) return input.repository;
+	if (isFileTabChangeList(input) || input.kind === 'git-graph') return input.repository;
 	if (input.kind === 'file') return input.resource;
 	if (input.kind !== 'change') return null;
 	const version = [input.right, input.left].find((side) => side?.kind === 'git');
@@ -38,7 +38,7 @@ export class WorkbenchTabRepositories implements Pick<FileOverlayChanges, 'git' 
 	}
 
 	readonly git = (tab: RepositoryTab): WorkbenchTabRepository | null =>
-		isFileTabChangeList(tab.input) ? null : this.of(tab);
+		isFileTabChangeList(tab.input) || tab.input.kind === 'git-graph' ? null : this.of(tab);
 
 	readonly list = (tab: RepositoryTab): WorkbenchTabRepository | null =>
 		isFileTabChangeList(tab.input) ? this.of(tab) : null;

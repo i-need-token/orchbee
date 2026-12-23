@@ -1,0 +1,26 @@
+.root {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: start;
+	column-gap: var(--ob-ref-space-1);
+}
+
+/* Its first line stands level with the button's icon; one that names many things scrolls. */
+.command {
+	min-inline-size: 0;
+	max-block-size: calc(var(--ob-ref-size-control-md) * 2);
+	flex: 1;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+	overflow-wrap: anywhere;
+	overflow-y: auto;
+	padding-block: var(--ob-ref-space-1);
+	user-select: text;
+}
+
+.failure {
+	flex: 1 0 100%;
+	margin: 0;
+	color: var(--ob-sys-color-status-danger-text);
+}

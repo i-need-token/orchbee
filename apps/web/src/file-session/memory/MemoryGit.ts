@@ -20,7 +20,9 @@ import type {
 	GitSummaryEvent,
 } from '../git-port';
 import type { MemoryAnswering } from './MemoryAnswering';
+import { MemoryGitRepository } from './MemoryGitRepository';
 import { memoryVersion, readMemoryContent, type MemoryContent } from './memory-content';
+import type { MemoryGitHistory } from './memory-git-history';
 import type { MemorySessionState, MemoryStream } from './memory-session-state';
 
 /** A change that ran, in the order it ran. */
@@ -136,6 +138,8 @@ export class MemoryGit {
 	private readonly commitLogs = new Map<string, readonly GitLogCommit[]>();
 	private handler: MemoryGitHandler;
 	private readonly focuses = new Map<string, boolean>();
+	/** Each repository's history, or how to write it down once something reads it. */
+	private readonly histories = new Map<string, MemoryGitRepository | (() => MemoryGitHistory)>();
 	private readonly ignored = new Map<string, ReadonlySet<string>>();
 	private readonly mergeBases = new Map<string, string>();
 	private nextCursor = 1;
@@ -221,6 +225,17 @@ export class MemoryGit {
 	/** Sets the commits HEAD reaches, the newest first. */
 	public setLog(repository: string, commits: readonly GitLogCommit[]): void {
 		this.commitLogs.set(repository, commits);
+	}
+
+	/** Sets the history `files-graph` reads, or how to write it down once something reads it. */
+	public setHistory(
+		repository: string,
+		history: MemoryGitHistory | (() => MemoryGitHistory),
+	): void {
+		this.histories.set(
+			repository,
+			typeof history === 'function' ? history : new MemoryGitRepository(history),
+		);
 	}
 
 	/** Sets the common ancestor of two revisions, as they are named in either order. */
@@ -360,6 +375,24 @@ export class MemoryGit {
 				}),
 			checkRebased: (repository, signal) =>
 				this.answering.answer(session, signal, () => ok(this.rebased.has(repository))),
+			commitDetails: ({ commit, repository }, signal) =>
+				this.answering.answer(session, signal, () => this.historyOf(repository).details(commit)),
+			commits: (request, signal) =>
+				this.answering.answer(session, signal, () =>
+					this.historyOf(request.repository).summaries(request),
+				),
+			compare: (request, signal) =>
+				this.answering.answer(session, signal, () =>
+					this.historyOf(request.repository).compare(request),
+				),
+			findCommits: (request, signal) =>
+				this.answering.answer(session, signal, () =>
+					this.historyOf(request.repository).find(request),
+				),
+			graph: (request, signal) =>
+				this.answering.answer(session, signal, () =>
+					this.historyOf(request.repository).graph(request),
+				),
 			outcome: (requestId, signal) =>
 				this.answering.answer(session, signal, (): FileResult<GitRequestOutcome> => {
 					const recorded = this.recordedOf(workspaceId).get(requestId);
@@ -376,6 +409,12 @@ export class MemoryGit {
 					}
 					return ok({ cursor: String(text.length), dropped: 0, text: text.slice(offset) });
 				}),
+			previewMerge: ({ repository }, signal) =>
+				this.answering.answer(session, signal, () => ok(this.historyOf(repository).mergePreview())),
+			reflog: (request, signal) =>
+				this.answering.answer(session, signal, () =>
+					this.historyOf(request.repository).reflog(request),
+				),
 			// The status here is what a test last set, so there is nothing to read again.
 			refresh: (_repository, signal) => this.answering.answer(session, signal, () => ok(null)),
 			refs: (request, signal) =>
@@ -416,9 +455,15 @@ export class MemoryGit {
 				this.follow(session, session.relayStreams, listener, (stream) =>
 					this.startRelay(stream, workspaceId),
 				),
+			tagDetails: ({ name, repository }, signal) =>
+				this.answering.answer(session, signal, () => this.historyOf(repository).tag(name)),
 			userConfig: (repository, signal) =>
 				this.answering.answer(session, signal, () =>
 					ok(this.users.get(repository) ?? { email: null, name: null }),
+				),
+			worktrees: (request, signal) =>
+				this.answering.answer(session, signal, () =>
+					this.historyOf(request.repository).worktrees(request),
 				),
 		};
 	}
@@ -539,6 +584,15 @@ export class MemoryGit {
 				if (stream.ready) stream.listener(event);
 			}
 		}
+	}
+
+	/** A repository's history; one nobody wrote down has no commit yet. */
+	private historyOf(repository: string): MemoryGitRepository {
+		const history = this.histories.get(repository) ?? { commits: [] };
+		if (history instanceof MemoryGitRepository) return history;
+		const written = new MemoryGitRepository(typeof history === 'function' ? history() : history);
+		this.histories.set(repository, written);
+		return written;
 	}
 
 	private promptsOf(workspaceId: string): Map<string, GitPrompt> {

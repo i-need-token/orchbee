@@ -1,0 +1,42 @@
+/* The list scrolls natively, its header in place above the rows. */
+.root {
+	position: relative;
+	overflow: hidden auto;
+	min-width: 0;
+	min-height: 0;
+	flex: 1;
+	outline: none;
+	overflow-anchor: none;
+	overscroll-behavior: contain;
+	user-select: none;
+}
+
+.header {
+	position: sticky;
+	z-index: var(--ob-ref-layer-raised);
+	top: 0;
+	display: grid;
+	box-sizing: border-box;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-muted);
+	column-gap: var(--ob-ref-space-4);
+	font: var(--ob-sys-typography-label-xs);
+	grid-template-columns: var(--ob-comp-git-graph-columns);
+	padding-inline-end: var(--ob-ref-space-8);
+}
+
+.subject {
+	padding-inline-start: var(--ob-comp-git-graph-lines-size);
+}
+
+.content {
+	position: relative;
+	height: var(--ob-comp-git-graph-content-size);
+}
+
+.root:focus-visible .content > [data-active] {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}

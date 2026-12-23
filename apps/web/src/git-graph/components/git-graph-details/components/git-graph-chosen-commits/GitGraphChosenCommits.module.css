@@ -1,0 +1,29 @@
+.root {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	gap: var(--ob-ref-space-1-5);
+	list-style: none;
+}
+
+.commit {
+	display: flex;
+	min-width: 0;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+}
+
+.hash {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.subject {
+	overflow: hidden;
+	min-width: 0;
+	font: var(--ob-sys-typography-body-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

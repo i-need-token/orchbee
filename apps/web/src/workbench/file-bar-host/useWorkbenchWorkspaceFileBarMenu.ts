@@ -1,10 +1,11 @@
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileBarMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { fileBarMessages, gitGraphMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileBarViewId } from '../../file-bar';
 import type { FileWorkspaceSession } from '../../file-session';
+import { GIT_GRAPH_ACTION_IDS } from '../../git-graph-actions';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
 import { showFileBarViewActionId } from './file-bar-row-menu';
@@ -18,41 +19,46 @@ interface UseWorkbenchWorkspaceFileBarMenuOptions {
 	readonly activeWorkspaceId: string | null;
 	/** The file session the shown File Bar holds; null while it is hidden or holds none. */
 	readonly fileBarSession: FileWorkspaceSession | null;
+	/** Whether the Session's Server draws Git graphs. */
+	readonly graphs: boolean;
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 }
+
+/** What of a Workspace shows: a view of the File Bar, or its repository's graph. */
+type Revealed = FileBarViewId | 'git-graph';
 
 /** A reveal of another Workspace, waiting for it to become current and reach the File Bar. */
 interface PendingReveal {
 	/** The Workspace current as the item was chosen; becoming any other drops the reveal. */
 	readonly from: string | null;
-	readonly view: FileBarViewId;
+	readonly view: Revealed;
 	readonly workspaceId: string;
 }
 
 /**
- * Reveal in File Bar and View Changes in a Sidebar Workspace's menu, Orchbee's additions: each makes
- * the Workspace current without giving its terminal the keys, then shows the File Bar's Explorer or
- * Source Control with them as Show Explorer and Show Source Control do, over that Workspace's
- * directory. Absent where the File Bar cannot show, so a release offers neither.
+ * Reveal in File Bar, View Changes and Open Git Graph in a Sidebar Workspace's menu, Orchbee's
+ * additions: each makes the Workspace current without giving its terminal the keys, then shows the
+ * File Bar's Explorer or Source Control with them as Show Explorer and Show Source Control do, over
+ * that Workspace's directory, or its repository's graph. Absent where the File Bar cannot show, so a
+ * release offers none.
  */
 export function useWorkbenchWorkspaceFileBarMenu({
 	actionRuntime,
 	actionScope,
 	activeWorkspaceId,
 	fileBarSession,
+	graphs,
 	reportActionOutcome,
 }: UseWorkbenchWorkspaceFileBarMenuOptions): WorkspaceFileBarMenu {
 	const intl = useOrchbeeIntl();
 	const pending = React.useRef<PendingReveal | null>(null);
-	const showView = useMemoizedFn((view: FileBarViewId) => {
+	const showView = useMemoizedFn((view: Revealed) => {
+		const id = view === 'git-graph' ? GIT_GRAPH_ACTION_IDS.open : showFileBarViewActionId(view);
 		reportActionOutcome('context-menu', () =>
-			actionRuntime.execute(showFileBarViewActionId(view), undefined, {
-				scope: actionScope,
-				source: 'context-menu',
-			}),
+			actionRuntime.execute(id, undefined, { scope: actionScope, source: 'context-menu' }),
 		);
 	});
-	const reveal = useMemoizedFn((workspaceId: string, view: FileBarViewId) => {
+	const reveal = useMemoizedFn((workspaceId: string, view: Revealed) => {
 		if (workspaceId === activeWorkspaceId) {
 			pending.current = null;
 			showView(view);
@@ -89,6 +95,7 @@ export function useWorkbenchWorkspaceFileBarMenu({
 	}, [activeWorkspaceId, fileBarSession, showView]);
 	const revealLabel = intl.formatMessage(fileBarMessages.workspaceRevealInFileBar);
 	const viewChangesLabel = intl.formatMessage(fileBarMessages.workspaceViewChanges);
+	const openGraphLabel = intl.formatMessage(gitGraphMessages.open);
 	return React.useMemo(
 		() => ({
 			entries: (workspaceId) => [
@@ -106,8 +113,19 @@ export function useWorkbenchWorkspaceFileBarMenu({
 					label: viewChangesLabel,
 					onSelect: () => reveal(workspaceId, 'source-control'),
 				},
+				...(graphs
+					? ([
+							{
+								icon: 'git-graph',
+								id: 'open-git-graph',
+								kind: 'command',
+								label: openGraphLabel,
+								onSelect: () => reveal(workspaceId, 'git-graph'),
+							},
+						] as const)
+					: []),
 			],
 		}),
-		[reveal, revealLabel, viewChangesLabel],
+		[graphs, openGraphLabel, reveal, revealLabel, viewChangesLabel],
 	);
 }

@@ -22,6 +22,8 @@ import { enUSFileExplorerMessages } from './file-explorer';
 import { enUSFileOverlayMessages } from './file-overlay';
 import { enUSFileSearchMessages } from './file-search';
 import { enUSFileTimelineMessages } from './file-timeline';
+import { enUSGitGraphMessages } from './git-graph';
+import { enUSGitGraphOperationsMessages } from './git-graph-operations';
 import { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { enUSMarkdownPreviewMessages } from './markdown-preview';
 import { enUSProjectedTerminalMessages } from './projected-terminal';
@@ -58,6 +60,8 @@ export const enUSMessages = {
 	...enUSFileOverlayMessages,
 	...enUSFileSearchMessages,
 	...enUSFileTimelineMessages,
+	...enUSGitGraphMessages,
+	...enUSGitGraphOperationsMessages,
 	...enUSKeyboardShortcutMessages,
 	...enUSMarkdownPreviewMessages,
 	...enUSProjectedTerminalMessages,

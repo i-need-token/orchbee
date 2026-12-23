@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import {
+	dragScrollStep,
 	registerPointerDropTarget,
 	registerSystemFileDropTarget,
 	startPointerDrag,
@@ -10,7 +11,7 @@ import {
 	type PointerDragPoint,
 	type PointerDropTarget,
 } from '../../pointer-drag';
-import { dragScrollStep, HOVER_EXPAND_DELAY, rowsToDrag } from '../interaction/tree-drag';
+import { HOVER_EXPAND_DELAY, rowsToDrag } from '../interaction/tree-drag';
 import type { TreeDropTarget, TreeViewport } from '../layout/TreeViewport';
 import type { VirtualTreeRow, VirtualTreeSegment } from '../model/virtual-tree-types';
 import type { VirtualTreeDropReaction, VirtualTreeDropSide } from '../types/virtual-tree-drag';
@@ -34,6 +35,7 @@ interface TreeDragParts<K, T> {
 		drag: PointerDrag,
 		target: VirtualTreeSegment<K, T> | null,
 		side: VirtualTreeDropSide,
+		point: PointerDragPoint,
 	) => void;
 	readonly takes: ((drag: PointerDrag) => boolean) | null;
 }
@@ -162,7 +164,7 @@ export function useTreeDrag<K, T>(
 			drop(active, point) {
 				const place = placeAt(point);
 				clear();
-				drop(active, place?.target ?? null, place?.side ?? 'before');
+				drop(active, place?.target ?? null, place?.side ?? 'before', point);
 			},
 			leave: clear,
 			over(active, point) {

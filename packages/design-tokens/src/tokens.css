@@ -7,7 +7,8 @@
 	--ob-ref-color-agent-working-dark: #e5e5e5;
 	--ob-ref-color-agent-working-light: #383a42;
 	/* VS Code's Git decoration and source control graph colors; each -on-light value is its light
-	   theme's. */
+	   theme's. The graph's lanes differ from VS Code's, which has one set for both: each is as light as
+	   the others here, so that a thin line reads as well on either background. */
 	--ob-ref-color-git-added: #81b88b;
 	--ob-ref-color-git-added-on-light: #587c0c;
 	--ob-ref-color-git-conflicting: #e4676b;
@@ -17,11 +18,16 @@
 	--ob-ref-color-git-graph-base: #ea5c00;
 	--ob-ref-color-git-graph-current: #59a4f9;
 	--ob-ref-color-git-graph-current-on-light: #0063d3;
-	--ob-ref-color-git-graph-lane-1: #ffb000;
-	--ob-ref-color-git-graph-lane-2: #dc267f;
-	--ob-ref-color-git-graph-lane-3: #994f00;
-	--ob-ref-color-git-graph-lane-4: #40b0a6;
-	--ob-ref-color-git-graph-lane-5: #b66dff;
+	--ob-ref-color-git-graph-lane-1: #dca64b;
+	--ob-ref-color-git-graph-lane-1-on-light: #9c6900;
+	--ob-ref-color-git-graph-lane-2: #f28eab;
+	--ob-ref-color-git-graph-lane-2-on-light: #ae516f;
+	--ob-ref-color-git-graph-lane-3: #f19768;
+	--ob-ref-color-git-graph-lane-3-on-light: #ae5a2a;
+	--ob-ref-color-git-graph-lane-4: #26cac3;
+	--ob-ref-color-git-graph-lane-4-on-light: #008b85;
+	--ob-ref-color-git-graph-lane-5: #76c783;
+	--ob-ref-color-git-graph-lane-5-on-light: #378848;
 	--ob-ref-color-git-graph-remote: #b180d7;
 	--ob-ref-color-git-graph-remote-on-light: #652d90;
 	--ob-ref-color-git-ignored: #8c8c8c;
@@ -857,11 +863,11 @@
 	   the branch it is based on, and the colors the others take in turn. */
 	--ob-sys-color-git-graph-base: var(--ob-ref-color-git-graph-base);
 	--ob-sys-color-git-graph-current: var(--ob-ref-color-git-graph-current-on-light);
-	--ob-sys-color-git-graph-lane-1: var(--ob-ref-color-git-graph-lane-1);
-	--ob-sys-color-git-graph-lane-2: var(--ob-ref-color-git-graph-lane-2);
-	--ob-sys-color-git-graph-lane-3: var(--ob-ref-color-git-graph-lane-3);
-	--ob-sys-color-git-graph-lane-4: var(--ob-ref-color-git-graph-lane-4);
-	--ob-sys-color-git-graph-lane-5: var(--ob-ref-color-git-graph-lane-5);
+	--ob-sys-color-git-graph-lane-1: var(--ob-ref-color-git-graph-lane-1-on-light);
+	--ob-sys-color-git-graph-lane-2: var(--ob-ref-color-git-graph-lane-2-on-light);
+	--ob-sys-color-git-graph-lane-3: var(--ob-ref-color-git-graph-lane-3-on-light);
+	--ob-sys-color-git-graph-lane-4: var(--ob-ref-color-git-graph-lane-4-on-light);
+	--ob-sys-color-git-graph-lane-5: var(--ob-ref-color-git-graph-lane-5-on-light);
 	--ob-sys-color-git-graph-remote: var(--ob-ref-color-git-graph-remote-on-light);
 	--ob-sys-color-machine-cyan: var(--ob-ref-color-cyan-700);
 	--ob-sys-color-machine-teal: var(--ob-ref-color-teal-700);
@@ -1141,6 +1147,17 @@
 	--ob-comp-source-control-validation-inline-size: 0px;
 	--ob-comp-source-control-validation-inline-start: 0px;
 	--ob-comp-source-control-welcome-button-max-width: 300px;
+	/* The Git graph's runtime geometry: a row's height, how tall all rows are, where a row or a chunk
+	   of the lines starts, how wide the columns are, and how large the panes beside the list are. */
+	--ob-comp-git-graph-row-size: 0px;
+	--ob-comp-git-graph-content-size: 0px;
+	--ob-comp-git-graph-start: 0px;
+	--ob-comp-git-graph-lines-size: 0px;
+	--ob-comp-git-graph-columns: none;
+	--ob-comp-git-graph-branches-size: 0px;
+	--ob-comp-git-graph-details-size: 0px;
+	/* How far a commit stands from its place while a drag reorders the commits being edited. */
+	--ob-comp-git-graph-step-offset: 0px;
 	/* The code editor's multi-diff runtime geometry: each file sits at its own offset in the content,
 	   and its frame renders no taller than the view. The sideways scrollbar spans the view and reaches
 	   as far as the widest file in sight overflows it. A file's divider stands between its sides. */

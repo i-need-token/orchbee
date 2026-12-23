@@ -143,6 +143,7 @@ function renderOverlay(paths: readonly string[]) {
 				listFolderImages={() => Promise.resolve(null)}
 				platform='standard'
 				renderBlame={null}
+				renderGitGraph={null}
 				replacePreviews={null}
 				returnFocus={() => undefined}
 				shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}
@@ -246,6 +247,7 @@ describe('the file overlay focus request', () => {
 					platform='standard'
 					ref={reference}
 					renderBlame={null}
+					renderGitGraph={null}
 					replacePreviews={null}
 					returnFocus={() => undefined}
 					shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}

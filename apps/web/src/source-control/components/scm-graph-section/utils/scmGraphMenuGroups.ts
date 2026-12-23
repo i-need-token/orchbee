@@ -1,5 +1,11 @@
-import { sourceControlMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	gitGraphMessages,
+	sourceControlMessages,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 
+import { GIT_GRAPH_ACTION_IDS } from '../../../../git-graph-actions';
 import type {
 	ScmGraphGitCommandKind,
 	ScmGraphGitCommands,
@@ -32,8 +38,9 @@ function rows(list: readonly SourceControlMenuRow[]): readonly SourceControlMenu
 }
 
 /**
- * VS Code's menu of a commit in its graph. A submenu lists the references on the commit its command
- * acts on, and stays away without one; the incoming and outgoing changes have no menu.
+ * VS Code's menu of a commit in its graph, with a way to the commit in the Git graph. A submenu lists
+ * the references on the commit its command acts on, and stays away without one; the incoming and
+ * outgoing changes have no menu.
  */
 export function scmGraphMenuGroups({
 	commands,
@@ -95,9 +102,17 @@ export function scmGraphMenuGroups({
 		id: Parameters<ScmGraphCommands['entryRow']>[0],
 		title: MessageDescriptor,
 	): SourceControlMenuCommand => commands.entryRow(id, title, entry);
+	const showInGitGraph = commands.openGitGraph(repository, hash);
 	return [
 		...rows([
 			entryRow(SCM_GRAPH_ACTION_IDS.openChanges, sourceControlMessages.timelineOpenChanges),
+			...(showInGitGraph === null
+				? []
+				: [
+						commitRow(GIT_GRAPH_ACTION_IDS.open, gitGraphMessages.showIn, () =>
+							showInGitGraph('menu'),
+						),
+					]),
 			...(gitHub === null
 				? []
 				: [

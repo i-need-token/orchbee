@@ -2,8 +2,13 @@ import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 
-import { followReorderPress, type PointerDragCargo, type ReorderGesture } from '../../pointer-drag';
-import { dragScrollStep, rowsToDrag } from '../interaction/tree-drag';
+import {
+	dragScrollStep,
+	followReorderPress,
+	type PointerDragCargo,
+	type ReorderGesture,
+} from '../../pointer-drag';
+import { rowsToDrag } from '../interaction/tree-drag';
 import type { TreeViewport } from '../layout/TreeViewport';
 import type { VirtualTreeRow } from '../model/virtual-tree-types';
 import { hitTreeRow, TREE_ROW_CONTROLS, treePointerTarget } from '../utils/tree-row-hit';

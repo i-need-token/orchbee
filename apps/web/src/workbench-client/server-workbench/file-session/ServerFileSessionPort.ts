@@ -35,6 +35,7 @@ export interface ServerFileSessionOptions {
 const FILE_CAPABILITIES: readonly FileCapability[] = [
 	'files',
 	'files-edit',
+	'files-graph',
 	'files-history',
 	'files-search',
 	'files-terminal',

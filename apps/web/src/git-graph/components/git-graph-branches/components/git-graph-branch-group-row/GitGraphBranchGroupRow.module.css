@@ -1,0 +1,33 @@
+.root {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: baseline;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-1-5);
+	padding-inline-end: var(--ob-ref-space-2);
+}
+
+.root[data-hidden] {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.label {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.count {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.action {
+	display: flex;
+	align-self: center;
+	margin-inline-start: auto;
+}

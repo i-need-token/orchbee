@@ -1,0 +1,56 @@
+/* The rows reach into the dialog's inset with their hover, so that their marks stand level with its
+   text. */
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	margin: calc(-1 * var(--ob-ref-space-1-5)) calc(-1 * var(--ob-ref-space-2));
+	gap: var(--ob-ref-space-0-5);
+}
+
+.way {
+	display: grid;
+	align-items: center;
+	border-radius: var(--ob-ref-radius-ui-md);
+	column-gap: var(--ob-ref-space-2);
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	overflow-wrap: anywhere;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+	row-gap: var(--ob-ref-space-0-5);
+}
+
+.way:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.radio {
+	box-sizing: border-box;
+	inline-size: var(--ob-ref-size-icon-md);
+	block-size: var(--ob-ref-size-icon-md);
+	margin: 0;
+	appearance: none;
+	background: transparent;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-full);
+	outline: none;
+}
+
+.radio:checked {
+	background: var(--ob-sys-color-action-primary-text);
+	border: var(--ob-ref-space-1) solid var(--ob-sys-color-action-primary);
+}
+
+.radio:focus-visible {
+	outline: var(--ob-ref-border-width-strong) solid
+		color-mix(in srgb, var(--ob-sys-color-border-focus) 50%, transparent);
+	outline-offset: var(--ob-ref-border-width-default);
+}
+
+.term {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.detail {
+	color: var(--ob-sys-color-text-secondary);
+	grid-column: 2 / -1;
+}

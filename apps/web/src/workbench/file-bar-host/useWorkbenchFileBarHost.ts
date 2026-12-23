@@ -43,12 +43,14 @@ import { useWorkbenchFileTabPaths } from './useWorkbenchFileTabPaths';
 import { useWorkbenchFindHistory } from './useWorkbenchFindHistory';
 import { useWorkbenchFolderImages } from './useWorkbenchFolderImages';
 import { useWorkbenchFrameKeys } from './useWorkbenchFrameKeys';
+import { useWorkbenchGitGraphs } from './useWorkbenchGitGraphs';
 import { useWorkbenchGoneWorkspaces } from './useWorkbenchGoneWorkspaces';
 import { useWorkbenchHeldEdits } from './useWorkbenchHeldEdits';
 import { useWorkbenchListHovers } from './useWorkbenchListHovers';
 import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
 import { useWorkbenchOpenEditors } from './useWorkbenchOpenEditors';
+import { useWorkbenchOpenGitGraph } from './useWorkbenchOpenGitGraph';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchEditors } from './useWorkbenchSearchEditors';
@@ -64,7 +66,9 @@ import { useWorkbenchUnsavedFiles } from './useWorkbenchUnsavedFiles';
 import { useWorkbenchWatchNotices } from './useWorkbenchWatchNotices';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { listUnsavedFiles } from './listUnsavedFiles';
+import { readFileContentIcon } from './readFileContentIcon';
 import { standingTerminals } from './standingTerminals';
+import { THIS_COMPUTER } from './this-computer';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import { workbenchOpenTexts } from './workbenchOpenTexts';
 import type {
@@ -75,9 +79,6 @@ import { defaultWorkbenchScopedShortcutBindings } from './workbench-scoped-short
 import { WorkbenchGitSessions } from './WorkbenchGitSessions';
 import { WorkbenchTerminalPathDrops } from './WorkbenchTerminalPathDrops';
 import { WorkbenchTerminalSelections } from './WorkbenchTerminalSelections';
-
-/** How the Server names this computer among the machines that hold a Workspace's files. */
-const THIS_COMPUTER = 'local';
 
 /**
  * Everything of the File Bar a Workbench shows: the File Bar itself, each Workspace's file overlay
@@ -98,6 +99,7 @@ export function useWorkbenchFileBarHost({
 	machineMenu,
 	nameWebPages,
 	openExternal,
+	otherMachines,
 	projectWorkspaceRuntime,
 	scopedShortcutBindings,
 	shortcutBindings,
@@ -684,6 +686,7 @@ export function useWorkbenchFileBarHost({
 		actionScope: view.actionScope,
 		activeWorkspaceId: workspaceId,
 		fileBarSession: (fileBar.column ?? fileBar.overlay)?.session ?? null,
+		graphs: sessions?.capabilities.has('files-graph') === true,
 		reportActionOutcome: view.reportActionOutcome,
 	});
 	const renderBlame = useWorkbenchBlame({
@@ -703,6 +706,39 @@ export function useWorkbenchFileBarHost({
 		notifications: sourceControlNotifications,
 		projectWorkspaceRuntime,
 		view,
+	});
+	const {
+		goTo: goToInGitGraph,
+		renderGitGraph,
+		setAgents: setGitGraphAgents,
+	} = useWorkbenchGitGraphs({
+		actionRuntime,
+		fileOverlay,
+		gitSessions,
+		layoutStorage,
+		machineOf,
+		notifications: sourceControlNotifications,
+		openExternal,
+		otherMachines,
+		repositories: fileBar.gitSession?.repositories ?? null,
+		shortcutPlatform,
+		unsavedFiles,
+		view,
+		workspaceId,
+		worktrees,
+	});
+	useWorkbenchOpenGitGraph({
+		actionScope: view.actionScope,
+		fileOverlay,
+		goTo: goToInGitGraph,
+		machineOf,
+		notifications,
+		quickInput,
+		sessions,
+		showSourceControl,
+		tabMachine,
+		terminal,
+		workspaceId,
 	});
 	const showInWorkspace = useWorkbenchShowIn({
 		activateWorkspace: view.activateWorkspace,
@@ -730,15 +766,18 @@ export function useWorkbenchFileBarHost({
 		QuestionDialog: WorkbenchQuestionDialog,
 		questions,
 		quickInput,
+		readFileContentIcon,
 		QuickInputSurface: WorkbenchQuickInputSurface,
 		recordStorage,
 		renderBlame,
+		renderGitGraph,
 		replacePreviews,
 		saveQuestion: saveQuestion.question,
 		searchEditors,
 		searchFiles,
 		searchGoToLine,
 		searchViews,
+		setGitGraphAgents,
 		sourceControlNotifications,
 		terminalFolders,
 		terminalPathDrops,

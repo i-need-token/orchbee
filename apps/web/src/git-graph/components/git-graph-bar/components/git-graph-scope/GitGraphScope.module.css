@@ -1,0 +1,73 @@
+/* A switch in one trough: what is chosen stands on it as a plate. */
+.root {
+	display: flex;
+	box-sizing: border-box;
+	min-width: 0;
+	height: var(--ob-ref-size-control-xs);
+	flex: 0 1 auto;
+	align-items: stretch;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-hovered);
+	padding: var(--ob-ref-space-0-5);
+}
+
+.choice {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-control-sm);
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2);
+	white-space: nowrap;
+}
+
+.choice:first-child {
+	flex: none;
+}
+
+.choice:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.choice:focus-visible,
+.end:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+}
+
+.choice[aria-pressed='true'],
+.picked {
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.picked {
+	composes: choice;
+	padding-inline-end: var(--ob-ref-space-0-5);
+}
+
+.name {
+	overflow: hidden;
+	min-width: 0;
+	max-width: calc(var(--ob-ref-space-24) * 2);
+	text-overflow: ellipsis;
+}
+
+.end {
+	display: inline-flex;
+	width: var(--ob-ref-space-4);
+	height: var(--ob-ref-space-4);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.end:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}

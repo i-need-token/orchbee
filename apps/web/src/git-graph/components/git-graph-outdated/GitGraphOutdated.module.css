@@ -1,0 +1,27 @@
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	background: var(--ob-sys-color-surface-subtle);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	font: var(--ob-sys-typography-body-sm);
+	gap: var(--ob-ref-space-4);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+}
+
+.words {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+}
+
+.detail {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	color: var(--ob-sys-color-text-secondary);
+	-webkit-line-clamp: 3;
+	user-select: text;
+}

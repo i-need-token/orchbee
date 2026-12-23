@@ -1,0 +1,142 @@
+import { gitGraphMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { useMemo, type ReactNode } from 'react';
+
+import type { GitCommitDetails, GitCommitSummary } from '../../../../../file-session';
+import type { GitGraphModel } from '../../../../model/GitGraphModel';
+import type { GraphReadState } from '../../../../model/GraphChangeReads';
+import { withGraphFilter } from '../../../../model/graph-find';
+import type { ShownHistory } from '../../../../model/shown-history';
+import { childrenShown } from '../../../../utils/childrenShown';
+import { messageBody } from '../../../../utils/commit-message';
+import { formatFullTime, formatGraphTime } from '../../../../utils/graph-time';
+import { GitGraphTool } from '../../../git-graph-tool/GitGraphTool';
+import { GitGraphCommitLink } from '../git-graph-commit-link/GitGraphCommitLink';
+import { GitGraphHolders } from '../git-graph-holders/GitGraphHolders';
+import { GitGraphMessage } from '../git-graph-message/GitGraphMessage';
+import { GitGraphTagFacts } from '../git-graph-tag-facts/GitGraphTagFacts';
+import styles from './GitGraphCommitFacts.module.css';
+
+interface GitGraphCommitFactsProps {
+	readonly commit: string;
+	/** Everything the commit says; null while it is read. */
+	readonly details: GitCommitDetails | null;
+	readonly history: ShownHistory;
+	readonly model: GitGraphModel;
+	readonly onOpenLink: ((url: string) => void) | null;
+	readonly parents: readonly string[];
+	/** What the list shows of it already. */
+	readonly summary: GitCommitSummary | undefined;
+	/** What the tags on it say. */
+	readonly tags: GraphReadState['tags'];
+}
+
+/** The committer GitHub writes on what people merge on its pages, which tells nobody anything. */
+const WEB_COMMITTER = 'noreply@github.com';
+
+/** What a commit says, who made it, and where it stands. */
+export function GitGraphCommitFacts({
+	commit,
+	details,
+	history,
+	model,
+	onOpenLink,
+	parents,
+	summary,
+	tags,
+}: GitGraphCommitFactsProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const children = useMemo(() => childrenShown(history, commit), [commit, history]);
+	const now = Date.now();
+	const body = details === null ? '' : messageBody(details.message);
+	const authorName = details?.authorName ?? summary?.authorName;
+	const authorTimeMs = details?.authorTimeMs ?? summary?.authorTimeMs;
+	const committed =
+		details !== null &&
+		details.committerEmail !== WEB_COMMITTER &&
+		details.committerEmail !== details.authorEmail &&
+		details.committerName !== details.authorName;
+	const subject = summary?.subject ?? details?.message.split('\n')[0];
+	const said = [subject, details?.message.trim()];
+	const saying = tags.filter(({ message }) => !said.includes(message?.trim()));
+	const links = (commits: readonly string[]): ReactNode =>
+		commits.map((name) => <GitGraphCommitLink commit={name} key={name} model={model} />);
+	return (
+		<div className={styles['root']}>
+			<h2 className={styles['subject']}>{subject}</h2>
+			{body === '' ? null : (
+				<GitGraphMessage history={history} model={model} text={body} onOpenLink={onOpenLink} />
+			)}
+			{details?.messageTruncated === true ? (
+				<p className={styles['quiet']}>{intl.formatMessage(gitGraphMessages.messageTruncated)}</p>
+			) : null}
+			{typeof details?.notes !== 'string' ? null : (
+				<section className={styles['notes']}>
+					<h3 className={styles['quiet']}>{intl.formatMessage(gitGraphMessages.notes)}</h3>
+					<GitGraphMessage
+						history={history}
+						model={model}
+						text={details.notes}
+						onOpenLink={onOpenLink}
+					/>
+				</section>
+			)}
+			<div className={styles['who']}>
+				<div className={styles['by']}>
+					<span className={styles['author']}>
+						{authorName}
+						{details === null ? null : (
+							<span className={styles['address']}>{details.authorEmail}</span>
+						)}
+					</span>
+					{authorName === undefined || authorName === '' ? null : (
+						<GitGraphTool
+							icon='list-filter'
+							inField
+							label={intl.formatMessage(gitGraphMessages.onlyAuthor, { author: authorName })}
+							onClick={() => model.findOnly(withGraphFilter('', 'author', authorName).text)}
+						/>
+					)}
+				</div>
+				{authorTimeMs === undefined ? null : (
+					<time className={styles['quiet']} dateTime={new Date(authorTimeMs).toISOString()}>
+						{formatFullTime(intl, authorTimeMs, now)}
+					</time>
+				)}
+				{committed ? (
+					<span className={styles['quiet']}>
+						{intl.formatMessage(gitGraphMessages.committedBy, {
+							name: details.committerName,
+							time: formatGraphTime(intl, details.commitTimeMs, now),
+						})}
+					</span>
+				) : null}
+			</div>
+			{saying.map((tag) => (
+				<GitGraphTagFacts
+					history={history}
+					key={tag.name}
+					model={model}
+					tag={tag}
+					onOpenLink={onOpenLink}
+				/>
+			))}
+			<GitGraphHolders commit={commit} history={history} model={model} />
+			{parents.length === 0 && children.length === 0 ? null : (
+				<div className={styles['family']}>
+					{parents.length === 0 ? null : (
+						<span className={styles['relatives']}>
+							{intl.formatMessage(gitGraphMessages.parents, { count: parents.length })}
+							{links(parents)}
+						</span>
+					)}
+					{children.length === 0 ? null : (
+						<span className={styles['relatives']}>
+							{intl.formatMessage(gitGraphMessages.children, { count: children.length })}
+							{links(children)}
+						</span>
+					)}
+				</div>
+			)}
+		</div>
+	);
+}

@@ -64,6 +64,7 @@ function comparedFile(tab: FileTab | undefined): WorkbenchComparedFile | null {
 		case 'untitled':
 			return { side: input };
 		case 'commit-diff':
+		case 'git-graph':
 		case 'git-output':
 		case 'markdown-preview':
 		case 'multi-diff':

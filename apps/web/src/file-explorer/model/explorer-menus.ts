@@ -1,5 +1,6 @@
 import {
 	fileExplorerMessages,
+	gitGraphMessages,
 	markdownPreviewMessages,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
@@ -18,7 +19,8 @@ import { FILE_EXPLORER_ACTION_IDS } from '../../file-explorer-actions';
  * `copyFilePath`, `copy-relative-path` is `copyRelativeFilePath`, `find-in-folder` is
  * `filesExplorer.findInFolder`, `rename` is `renameFile`, `delete`
  * is `moveFileToTrash`, `delete-permanently` is `deleteFile` and `reveal-in-os` is
- * `revealFileInOS`. `insert-paths`, Insert Path into Terminal, is Orchbee's own.
+ * `revealFileInOS`. `insert-paths`, Insert Path into Terminal, and `show-in-git-graph` are Orchbee's
+ * own.
  */
 export type ExplorerMenuCommand =
 	| 'compare-selected'
@@ -42,7 +44,8 @@ export type ExplorerMenuCommand =
 	| 'paste'
 	| 'rename'
 	| 'reveal-in-os'
-	| 'select-for-compare';
+	| 'select-for-compare'
+	| 'show-in-git-graph';
 
 /**
  * What a menu is for: a file's row, a folder's, or the empty space below the rows, which stands for
@@ -119,6 +122,10 @@ export const EXPLORER_MENU_COMMANDS = {
 		actionId: FILE_EXPLORER_ACTION_IDS.selectForCompare,
 		title: fileExplorerMessages.selectForCompare,
 	},
+	'show-in-git-graph': {
+		actionId: FILE_EXPLORER_ACTION_IDS.showInGitGraph,
+		title: gitGraphMessages.showIn,
+	},
 } as const satisfies Readonly<
 	Record<ExplorerMenuCommand, { readonly actionId: string; readonly title: MessageDescriptor }>
 >;
@@ -132,7 +139,7 @@ export const EXPLORER_MENU_COMMANDS = {
  * item and Paste for a folder or the root; Download in a Desktop window of another machine;
  * Copy Path and Copy Relative Path; then Rename and Delete for an item. VS Code sorts the
  * groups by its menu rule, `navigation` first and then by name. Insert Path into Terminal follows
- * VS Code's terminal commands in their group. With `alternative`, Alt held as the menu opens, or
+ * VS Code's terminal commands in their group, and Show in Git Graph Open Timeline. With `alternative`, Alt held as the menu opens, or
  * Shift off a Mac, Delete gives its place to Delete Permanently, VS Code's alternative command.
  */
 export function explorerMenu(
@@ -157,7 +164,7 @@ export function explorerMenu(
 	const groups: readonly (readonly ExplorerMenuCommand[])[] = [
 		navigation,
 		compareOrSearch,
-		['open-timeline'],
+		['open-timeline', 'show-in-git-graph'],
 		cutCopyPaste[target],
 		['download'],
 		copyPath,

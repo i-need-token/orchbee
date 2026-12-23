@@ -1,0 +1,11 @@
+.root {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+}
+
+.names {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}

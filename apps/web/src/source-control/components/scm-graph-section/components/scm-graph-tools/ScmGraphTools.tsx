@@ -1,4 +1,4 @@
-import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { gitGraphMessages, sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
 import { ViewSectionTool } from '../../../../../view-section';
@@ -19,7 +19,7 @@ interface ScmGraphToolsProps {
 	readonly state: ScmGraphState;
 }
 
-/** VS Code's graph title: what it shows, the branch's remote commands, and Refresh. */
+/** VS Code's graph title: what it shows, the branch's remote commands, Refresh, and the whole graph. */
 export function ScmGraphTools({
 	commands,
 	gitCommands,
@@ -92,6 +92,7 @@ export function ScmGraphTools({
 			}}
 		/>
 	);
+	const openGitGraph = repository === null ? null : commands.openGitGraph(repository);
 	return (
 		<>
 			{repositories.length > 1 && repositoryName !== undefined
@@ -115,6 +116,13 @@ export function ScmGraphTools({
 				icon: 'refresh',
 				label: intl.formatMessage(sourceControlMessages.refresh),
 			})}
+			{openGitGraph === null ? null : (
+				<ViewSectionTool
+					icon='git-graph'
+					label={intl.formatMessage(gitGraphMessages.open)}
+					onPress={() => openGitGraph('button')}
+				/>
+			)}
 			<ScmChangesMenu
 				groups={() => [
 					{

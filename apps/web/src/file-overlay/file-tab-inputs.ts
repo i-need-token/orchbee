@@ -220,14 +220,25 @@ export interface FileTabSearchFileInput {
 	readonly resource: FileResource;
 }
 
+/** A repository's whole history as a graph, whose view the Workbench gives the overlay. */
+export interface FileTabGitGraphInput {
+	readonly kind: 'git-graph';
+	/** The repository's toplevel path, which names it to Git. */
+	readonly repository: string;
+	/** What its tab is called where the files it opened from show several repositories. */
+	readonly title?: string | undefined;
+}
+
 /**
  * What a tab shows: a file's text, a new file's, a commit's message, Git's output, a Markdown preview, a
- * search editor, a change opened from Source Control or the Timeline, or two files compared.
+ * search editor, a repository's graph, a change opened from Source Control or the Timeline, or two
+ * files compared.
  */
 export type FileTabInput =
 	| FileTabChangeInput
 	| FileTabCommitMessageInput
 	| FileTabFileInput
+	| FileTabGitGraphInput
 	| FileTabGitOutputInput
 	| FileTabMarkdownPreviewInput
 	| FileTabSearchEditorInput
@@ -243,9 +254,9 @@ export type FileTabRestorableSide =
 
 /**
  * What a tab that a later run restores shows: a file's text, a Markdown preview, a search editor, a
- * group's or a commit's changes, or a change between a file and its versions in Git and its local
- * history. A new file's text is in memory alone, as Git's output is, a commit's message is its
- * commit's, and the other changes show what one run made, as a save conflict.
+ * repository's graph, a group's or a commit's changes, or a change between a file and its versions in
+ * Git and its local history. A new file's text is in memory alone, as Git's output is, a commit's
+ * message is its commit's, and the other changes show what one run made, as a save conflict.
  */
 export type FileTabRestorableInput =
 	| (Omit<FileTabChange, 'left' | 'right'> & {
@@ -254,6 +265,7 @@ export type FileTabRestorableInput =
 	  })
 	| FileTabChangeList
 	| FileTabFileInput
+	| FileTabGitGraphInput
 	| FileTabMarkdownPreviewInput
 	| FileTabSearchEditorInput
 	| FileTabSearchFileInput;

@@ -1,6 +1,11 @@
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileBarMessages, sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	fileBarMessages,
+	gitGraphMessages,
+	sourceControlMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import { ViewProgress, type ProductIconName } from '@orchbee/ui/components';
 import * as React from 'react';
@@ -299,7 +304,7 @@ export function SourceControl({
 		);
 		return [
 			...scmGitMenuGroups({ gitCommands, intl, quickInput, repositories, rowCommands, state }),
-			commands.gitOutput(),
+			commands.gitViews(repository),
 		];
 	});
 	const menus = useScmMenuGroups({
@@ -346,21 +351,27 @@ export function SourceControl({
 		[renderRepository],
 	);
 	// VS Code's repository row in Changes shows Git's title menu for the repository, as its title does
-	// for a lone one without the row: Commit and Refresh, then the rest behind More Actions.
-	const repositoryTools = useMemoizedFn(
-		(repository: string): ScmRepositoryRowTools => ({
+	// for a lone one without the row: Commit and Refresh, the Git Graph extension's button, then the
+	// rest behind More Actions.
+	const repositoryTools = useMemoizedFn((repository: string): ScmRepositoryRowTools => {
+		const openGraph = commands.openGitGraph(repository);
+		return {
 			commit: {
 				disabled: gitCommands.availability(repository, COMMIT) !== 'enabled',
 				label: intl.formatMessage(gitCommands.title(COMMIT)),
 				run: () => gitCommands.run(repository, COMMIT, 'button'),
 			},
+			graph:
+				openGraph === null
+					? null
+					: { label: intl.formatMessage(gitGraphMessages.open), run: () => openGraph('button') },
 			menu: () => gitMenu(repository),
 			refresh: {
 				label: intl.formatMessage(gitCommands.title(REFRESH)),
 				run: () => gitCommands.run(repository, REFRESH, 'button'),
 			},
-		}),
-	);
+		};
+	});
 	const renderChangesRepository = React.useMemo(
 		() =>
 			(repository: string): React.ReactNode =>

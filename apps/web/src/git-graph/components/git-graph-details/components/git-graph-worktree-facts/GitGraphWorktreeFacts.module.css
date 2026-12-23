@@ -1,0 +1,34 @@
+.root {
+	composes: root from '../git-graph-commit-facts/GitGraphCommitFacts.module.css';
+}
+
+.subject {
+	composes: subject from '../git-graph-commit-facts/GitGraphCommitFacts.module.css';
+}
+
+.quiet {
+	composes: quiet from '../git-graph-commit-facts/GitGraphCommitFacts.module.css';
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.agents {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	gap: var(--ob-ref-space-1);
+	list-style: none;
+}
+
+.agent {
+	display: flex;
+	align-items: center;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-1-5);
+}
+
+.go {
+	align-self: start;
+}

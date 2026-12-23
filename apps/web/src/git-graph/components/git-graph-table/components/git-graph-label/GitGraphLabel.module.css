@@ -1,0 +1,51 @@
+/* A branch or tag on its commit: quiet, with its line's color on the icon alone; the branch checked
+   out is filled with it, the one thing that stands out. */
+.root {
+	composes: colored from '../git-graph-lines/GitGraphLines.module.css';
+	display: inline-flex;
+	box-sizing: border-box;
+	min-width: 0;
+	max-width: calc(var(--ob-ref-space-24) * 2);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	font: var(--ob-sys-typography-label-xs);
+	padding-inline: var(--ob-ref-space-1);
+}
+
+.icon {
+	composes: colored from '../git-graph-lines/GitGraphLines.module.css';
+	display: inline-flex;
+	flex: none;
+}
+
+.name {
+	display: inline-flex;
+	overflow: hidden;
+	min-width: 0;
+	color: var(--ob-sys-color-text-primary);
+}
+
+.remote {
+	flex: none;
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	color: var(--ob-sys-color-text-muted);
+	padding-inline-start: var(--ob-ref-space-1);
+}
+
+.root[data-current] {
+	border-color: transparent;
+	background: currentcolor;
+}
+
+.root[data-current] > * {
+	color: var(--ob-sys-color-surface-canvas);
+}
+
+.root[data-drop-target] {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

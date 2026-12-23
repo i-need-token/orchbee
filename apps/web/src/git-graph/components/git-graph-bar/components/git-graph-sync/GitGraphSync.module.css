@@ -1,0 +1,14 @@
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+}
+
+.count {
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-selected);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+	padding-inline: var(--ob-ref-space-1-5);
+}

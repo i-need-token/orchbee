@@ -1,0 +1,50 @@
+.check,
+.said {
+	flex: none;
+}
+
+.check {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+}
+
+.label {
+	display: flex;
+	gap: var(--ob-ref-space-2);
+	overflow-wrap: anywhere;
+}
+
+/* It lines up with the label, past the box and its gap. */
+.hint {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	overflow-wrap: anywhere;
+	padding-inline-start: calc(var(--ob-ref-space-4) + var(--ob-ref-space-2));
+}
+
+.name,
+.trigger {
+	font: var(--ob-sys-typography-control-sm);
+}
+
+.trigger {
+	inline-size: 100%;
+}
+
+.note {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.note[data-tone='busy'] {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.note[data-tone='warning'] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.note[data-tone='danger'] {
+	color: var(--ob-sys-color-status-danger-text);
+}

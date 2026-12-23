@@ -31,6 +31,7 @@ function isReadonly({ editor, tab: { input } }: OpenEditorsMenuRow): boolean {
 		case 'change':
 			return input.right.kind !== 'file' && input.right.kind !== 'untitled';
 		case 'commit-diff':
+		case 'git-graph':
 		case 'git-output':
 		case 'markdown-preview':
 		case 'multi-diff':

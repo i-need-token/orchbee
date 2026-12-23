@@ -19,6 +19,8 @@ export { fileExplorerMessages } from './file-explorer';
 export { fileOverlayMessages } from './file-overlay';
 export { fileSearchMessages } from './file-search';
 export { fileTimelineMessages } from './file-timeline';
+export { gitGraphMessages } from './git-graph';
+export { gitGraphOperationsMessages } from './git-graph-operations';
 export { keyboardShortcutMessages } from './keyboard-shortcuts';
 export { markdownPreviewMessages } from './markdown-preview';
 export { projectedTerminalMessages } from './projected-terminal';

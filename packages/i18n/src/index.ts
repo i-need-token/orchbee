@@ -20,6 +20,8 @@ export {
 	fileOverlayMessages,
 	fileSearchMessages,
 	fileTimelineMessages,
+	gitGraphMessages,
+	gitGraphOperationsMessages,
 	keyboardShortcutMessages,
 	markdownPreviewMessages,
 	projectedTerminalMessages,

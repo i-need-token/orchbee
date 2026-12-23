@@ -1,0 +1,75 @@
+/* One chunk of the graph's lines, over the rows it belongs to: it takes no pointer but at the ends of
+   lines that were cut, which lead on. */
+.root {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: visible;
+	pointer-events: none;
+	transform: translateY(var(--ob-comp-git-graph-start));
+}
+
+/* The main branch is the ground the others stand out from. */
+.colored[data-color='base'] {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.colored[data-color='current'] {
+	color: var(--ob-sys-color-git-graph-current);
+}
+
+.colored[data-color='lane-1'] {
+	color: var(--ob-sys-color-git-graph-lane-1);
+}
+
+.colored[data-color='lane-2'] {
+	color: var(--ob-sys-color-git-graph-lane-2);
+}
+
+.colored[data-color='lane-3'] {
+	color: var(--ob-sys-color-git-graph-lane-3);
+}
+
+.colored[data-color='lane-4'] {
+	color: var(--ob-sys-color-git-graph-lane-4);
+}
+
+.colored[data-color='lane-5'] {
+	color: var(--ob-sys-color-git-graph-lane-5);
+}
+
+.colored[data-color='remote'] {
+	color: var(--ob-sys-color-git-graph-remote);
+}
+
+.colored[data-color='uncommitted'] {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.line {
+	composes: colored;
+	fill: none;
+	stroke: currentcolor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.dot {
+	composes: colored;
+	fill: currentcolor;
+}
+
+.ring {
+	composes: colored;
+	fill: none;
+	stroke: currentcolor;
+}
+
+.stub {
+	composes: colored;
+}
+
+.target {
+	fill: transparent;
+	pointer-events: auto;
+}

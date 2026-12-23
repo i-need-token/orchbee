@@ -12,6 +12,15 @@ import {
 	type Ref,
 } from 'react';
 
+import {
+	ChangedFileRow,
+	changedFilesRowName,
+	ChangedFilesTree,
+	changedFoldersOf,
+	type ChangedFilesItem,
+	type ChangedFilesRow,
+	type ChangedFilesTreeRow,
+} from '../../../../../../../../../../../../changed-files';
 import type { CodeEditorMultiDiffHandle } from '../../../../../../../../../../../../code-editor';
 import {
 	VirtualTree,
@@ -20,14 +29,7 @@ import {
 	type VirtualTreeRowState,
 } from '../../../../../../../../../../../../virtual-tree';
 import type { FileOverlayPlace } from '../../../../../../../../../../file-overlay-contract';
-import {
-	MultiDiffFileTree,
-	type MultiDiffFileItem,
-	type MultiDiffFileTreeRow,
-} from '../../model/MultiDiffFileTree';
 import type { MultiDiffEntry } from '../../types/multi-diff-entry';
-import type { MultiDiffFileRow as FileRow } from '../../utils/multi-diff-file-rows';
-import { MultiDiffFileRow } from '../multi-diff-file-row/MultiDiffFileRow';
 
 /** VS Code's file list row height. */
 const ROW_HEIGHT = 22;
@@ -47,21 +49,12 @@ interface MultiDiffFileListProps {
 	readonly place: FileOverlayPlace;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly ref: Ref<MultiDiffFileListHandle>;
-	readonly rows: readonly FileRow<MultiDiffEntry>[];
+	readonly rows: readonly ChangedFilesRow<MultiDiffEntry>[];
 	/** Whether a file shows its folder, as in a list without folder rows. */
 	readonly showsFolders: boolean;
 }
 
-function navigationLabel({ element, segments }: MultiDiffFileTreeRow): string {
-	if (element.kind === 'file') return element.file.name;
-	return segments.map(({ element: item }) => nameOf(item)).join('/');
-}
-
-function nameOf(item: MultiDiffFileItem): string {
-	return item.kind === 'folder' ? item.name : '';
-}
-
-function isFile({ element }: MultiDiffFileTreeRow): boolean {
+function isFile({ element }: ChangedFilesTreeRow<MultiDiffEntry>): boolean {
 	return element.kind === 'file';
 }
 
@@ -79,7 +72,7 @@ export function MultiDiffFileList({
 }: MultiDiffFileListProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const treeReference = useRef<HTMLDivElement>(null);
-	const [model] = useState(() => new MultiDiffFileTree());
+	const [model] = useState(() => new ChangedFilesTree<MultiDiffEntry>());
 	const current = useSyncExternalStore(
 		handle?.subscribe ?? subscribeToNothing,
 		() => handle?.currentKey() ?? null,
@@ -106,16 +99,19 @@ export function MultiDiffFileList({
 		[model],
 	);
 	const open = useMemoizedFn(
-		({ preserveFocus, row }: VirtualTreeOpenEvent<string, MultiDiffFileItem>) => {
+		({ preserveFocus, row }: VirtualTreeOpenEvent<string, ChangedFilesItem<MultiDiffEntry>>) => {
 			if (row.element.kind !== 'file') return;
 			handle?.open(row.element.file.key, { focus: !preserveFocus });
 		},
 	);
 	const renderRow = useMemo(
 		() =>
-			({ element, segments }: MultiDiffFileTreeRow, state: VirtualTreeRowState): ReactNode =>
+			(
+				{ element, segments }: ChangedFilesTreeRow<MultiDiffEntry>,
+				state: VirtualTreeRowState,
+			): ReactNode =>
 				element.kind === 'file' ? (
-					<MultiDiffFileRow
+					<ChangedFileRow
 						file={element.file}
 						place={place}
 						showsFolder={showsFolders}
@@ -123,7 +119,7 @@ export function MultiDiffFileList({
 					/>
 				) : (
 					<VirtualTreeSegments
-						names={segments.map(({ element: item }) => nameOf(item))}
+						names={changedFoldersOf(segments.map((segment) => segment.element))}
 						state={state}
 					/>
 				),
@@ -132,7 +128,7 @@ export function MultiDiffFileList({
 	return (
 		<VirtualTree
 			alignIconWithTwistie={isFile}
-			keyboardNavigationLabel={navigationLabel}
+			keyboardNavigationLabel={changedFilesRowName}
 			keyboardScope={{ widget: 'multi-diff-files' }}
 			label={intl.formatMessage(fileOverlayMessages.fileList)}
 			model={model.tree}

@@ -2,6 +2,7 @@ import {
 	type FileContent,
 	type FileReadOptions,
 	type FileResult,
+	type GitComparedChange,
 	type GitMutation,
 	type GitMutationOutput,
 	type GitPort,
@@ -16,7 +17,10 @@ import { FILES_OPERATIONS, type FilesReply } from './files-contract';
 import type { ServerFileChannel, ServerFileServiceFollower } from './ServerFileChannel';
 import { ServerGitRelayStream } from './ServerGitRelayStream';
 import { ServerGitSummaryStream } from './ServerGitSummaryStream';
+import { readServerGitCommits } from './readServerGitCommits';
+import { readServerGitGraph } from './readServerGitGraph';
 import { readServerTransfer } from './readServerTransfer';
+import { serverGitGraphChange } from './serverGitGraphChange';
 import { serverGitHistoryChange } from './serverGitHistoryChange';
 import { onServerLane, putServerData } from './server-file-upload';
 import { CANCELLED, fileFailure, untilAborted } from './server-file-exchange';
@@ -32,6 +36,8 @@ type PathsMutation = Extract<
  * change may wait behind a push or a commit whose message editor stays open for hours.
  */
 const MUTATION_DEADLINE_MILLISECONDS = 9 * 60 * 60 * 1000;
+/** Longer than the backend lets one search of a history take. */
+const SEARCH_DEADLINE_MILLISECONDS = 11 * 60 * 1000;
 /** The paths one `git.check-ignore` takes, by the backend's bound. */
 const PATHS_PER_CHECK_IGNORE = 1000;
 const REQUEST_ID = /^[0-9a-f]{32}$/;
@@ -222,6 +228,173 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 			operation.encode({
 				cursor: request.cursor,
 				op: 'git.stashes',
+				repository: request.repository,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
+	graph(
+		request: Parameters<GitPort['graph']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['graph']> {
+		return this.#run(signal, (combined) =>
+			readServerGitGraph(this.#channel, this.#workspaceId, request, combined),
+		);
+	}
+
+	commits(
+		request: Parameters<GitPort['commits']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['commits']> {
+		return this.#run(signal, (combined) =>
+			readServerGitCommits(this.#channel, this.#workspaceId, request, combined),
+		);
+	}
+
+	commitDetails(
+		request: Parameters<GitPort['commitDetails']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['commitDetails']> {
+		const operation = FILES_OPERATIONS['git.commit-details'];
+		return this.#read(
+			signal,
+			operation.encode({
+				commit: request.commit,
+				op: 'git.commit-details',
+				repository: request.repository,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
+	tagDetails(
+		request: Parameters<GitPort['tagDetails']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['tagDetails']> {
+		const operation = FILES_OPERATIONS['git.tag-details'];
+		return this.#read(
+			signal,
+			operation.encode({
+				name: request.name,
+				op: 'git.tag-details',
+				repository: request.repository,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
+	compare(
+		request: Parameters<GitPort['compare']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['compare']> {
+		const operation = FILES_OPERATIONS['git.compare'];
+		return this.#run(signal, async (combined) => {
+			const changes: GitComparedChange[] = [];
+			let cursor: string | undefined;
+			for (;;) {
+				const page = await this.#channel.request(
+					operation.encode({
+						cursor,
+						from: request.from ?? undefined,
+						op: 'git.compare',
+						repository: request.repository,
+						to: request.to ?? undefined,
+						workspaceId: this.#workspaceId,
+					}),
+					(record) => operation.decode(record),
+					{ signal: combined },
+				);
+				if (page.kind === 'error') return page;
+				changes.push(...page.value.changes);
+				if (page.value.cursor === null) return { kind: 'ok', value: changes };
+				cursor = page.value.cursor;
+			}
+		});
+	}
+
+	findCommits(
+		request: Parameters<GitPort['findCommits']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['findCommits']> {
+		const operation = FILES_OPERATIONS['git.find-commits'];
+		const record = operation.encode({
+			author: request.author,
+			caseSensitive: request.caseSensitive,
+			cursor: request.cursor,
+			limit: request.limit,
+			op: 'git.find-commits',
+			path: request.path,
+			quick: request.quick,
+			regex: request.regex,
+			repository: request.repository,
+			since: request.sinceMs,
+			text: request.text,
+			until: request.untilMs,
+			workspaceId: this.#workspaceId,
+		});
+		// Git may search for minutes, which it must not go on with once something else is typed.
+		return this.#run(signal, (combined) =>
+			onServerLane(this.#channel, combined, (laneId) =>
+				this.#channel.request(record, (answer) => operation.decode(answer), {
+					laneId,
+					signal: combined,
+					timeoutMilliseconds: SEARCH_DEADLINE_MILLISECONDS,
+				}),
+			),
+		);
+	}
+
+	previewMerge(
+		request: Parameters<GitPort['previewMerge']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['previewMerge']> {
+		const operation = FILES_OPERATIONS['git.preview-merge'];
+		return this.#read(
+			signal,
+			operation.encode({
+				base: request.base,
+				op: 'git.preview-merge',
+				ours: request.ours,
+				repository: request.repository,
+				theirs: request.theirs,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
+	reflog(
+		request: Parameters<GitPort['reflog']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['reflog']> {
+		const operation = FILES_OPERATIONS['git.reflog'];
+		return this.#read(
+			signal,
+			operation.encode({
+				limit: request.limit,
+				op: 'git.reflog',
+				reference: request.reference,
+				repository: request.repository,
+				workspaceId: this.#workspaceId,
+			}),
+			(record) => operation.decode(record),
+		);
+	}
+
+	worktrees(
+		request: Parameters<GitPort['worktrees']>[0],
+		signal: AbortSignal,
+	): ReturnType<GitPort['worktrees']> {
+		const operation = FILES_OPERATIONS['git.worktrees'];
+		return this.#read(
+			signal,
+			operation.encode({
+				changes: request.changes,
+				op: 'git.worktrees',
 				repository: request.repository,
 				workspaceId: this.#workspaceId,
 			}),
@@ -618,6 +791,23 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 					operation.encode({ op: 'git.mark-safe', path: mutation.path, requestId, workspaceId }),
 					(record) => operation.decode(record),
 				);
+			}
+			case 'branch-fetch':
+			case 'branch-move':
+			case 'branch-rename-from':
+			case 'branch-upstream':
+			case 'merge-with':
+			case 'pick':
+			case 'push-refs':
+			case 'rebase-onto':
+			case 'reset':
+			case 'revert':
+			case 'rewrite':
+			case 'sequence':
+			case 'stash-branch':
+			case 'stash-store': {
+				const { decode, record } = serverGitGraphChange(mutation, { requestId, workspaceId });
+				return send(record, decode);
 			}
 			default: {
 				const { decode, record } = serverGitHistoryChange(mutation, { requestId, workspaceId });
