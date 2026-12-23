@@ -557,6 +557,8 @@ export interface WorkbenchView {
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
 	/** Closes what the close key closes now, as a web page's own key does; whether it did. */
 	readonly closeShown: ReturnType<typeof useWorkbenchActions>['closeShown'];
+	/** Does what a menu's row is for once the menu has closed and given the keyboard back. */
+	readonly afterMenu: WorkbenchFocusRouting['afterMenu'];
 	/** Marks the terminal covered while the file overlay lies over it. */
 	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
 	/** Holds the keyboard's place for what the person asks to open, which takes it once it is there. */
@@ -2323,6 +2325,7 @@ export function useWorkbench({
 		sidebarFocusRequest: focusRouting.sidebarFocusRequest,
 		supplyFocusRegion: focusRouting.supplyRegion,
 		closeShown: actions.closeShown,
+		afterMenu: focusRouting.afterMenu,
 		coverTerminal: focusRouting.coverTerminal,
 		beginTerminalHandover: focusRouting.beginTerminalHandover,
 		returnKeyboard: focusRouting.returnKeyboard,

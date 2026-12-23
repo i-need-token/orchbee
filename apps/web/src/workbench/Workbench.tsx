@@ -567,15 +567,16 @@ export function Workbench({
 	// New File, which opens in the floating window, as a double click on its row's blank space does.
 	const filesOpen = fileOverlay !== undefined;
 	const newFloatingFile = filesOpen ? newUntitledFile : undefined;
+	const newFileFromMenu = useMemoizedFn(() => view.afterMenu(newUntitledFile));
 	const [newFileInWindow, newFileFromLayout] = React.useMemo(
 		() =>
 			filesOpen
 				? [
-						{ elsewhere: false, open: newUntitledFile },
-						{ elsewhere: true, open: newUntitledFile },
+						{ elsewhere: false, open: newFileFromMenu },
+						{ elsewhere: true, open: newFileFromMenu },
 					]
 				: [undefined, undefined],
-		[filesOpen, newUntitledFile],
+		[filesOpen, newFileFromMenu],
 	);
 	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them,
 	// and hands a Tab dragged out of it to the window, which carries it to the other Areas.

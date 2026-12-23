@@ -89,6 +89,8 @@ export function useWorkbenchFocusRouting({
 	const interactionSequenceReference = React.useRef(0);
 	/** The focus move made once a closing menu or dialog has given focus back. */
 	const pendingFocusReference = React.useRef<(() => void) | null>(null);
+	/** What was chosen in a menu that is still to close, in the order it was chosen. */
+	const chosenReference = React.useRef<(() => void)[]>([]);
 	/**
 	 * What of the terminal area had the keys as a Tab row was pressed, until the next press or key but
 	 * an Escape, with what covered the terminal then, and whether a menu or dialog has closed since. A
@@ -188,6 +190,10 @@ export function useWorkbenchFocusRouting({
 			},
 			held,
 		};
+	});
+	const afterMenu = useMemoizedFn((act: () => void): void => {
+		if (exclusiveSurfaceMounted) chosenReference.current.push(act);
+		else act();
 	});
 	/** Whether a row of the open command surface asks, so the move waits for it to close. */
 	const asksFromOpenCommandSurface = (invocation: WorkbenchFocusInvocation | undefined) =>
@@ -355,8 +361,8 @@ export function useWorkbenchFocusRouting({
 	}, [exclusiveSurfaceMounted, updateOwner]);
 	// A menu that a press in a Tab row opened leaves the keys where they were before the press: closed,
 	// it gives them to what was pressed, before or after it is gone, where nothing typed next would show.
-	// Each menu within it that closes along gives them there once more. What a choice opened over it, as
-	// New File opens the floating window, takes them instead.
+	// Each menu within it that closes along gives them there once more. What a choice opened over it by
+	// then takes them instead.
 	const returnThroughRow = useMemoizedFn((focused: Element | null): void => {
 		const held = heldThroughRowReference.current;
 		if (held?.due !== true || !isWorkbenchTabRowTarget(focused)) return;
@@ -394,6 +400,15 @@ export function useWorkbenchFocusRouting({
 		returnThroughRow(document.activeElement);
 	}, [exclusiveSurfaceMounted, returnThroughRow]);
 	React.useEffect(() => {
+		if (exclusiveSurfaceMounted || chosenReference.current.length === 0) return;
+		// The menu gives the keys back in a microtask it queued as it left, before this Effect.
+		queueMicrotask(() => {
+			// They are back where they were, and from here on they are the choice's to move.
+			heldThroughRowReference.current = null;
+			for (const act of chosenReference.current.splice(0)) act();
+		});
+	}, [exclusiveSurfaceMounted]);
+	React.useEffect(() => {
 		const countInteraction = (event: Event): void => {
 			interactionSequenceReference.current += 1;
 			pendingFocusReference.current = null;
@@ -418,6 +433,7 @@ export function useWorkbenchFocusRouting({
 	}, [terminalAreaHolder]);
 
 	return {
+		afterMenu,
 		beginTerminalHandover,
 		coverTerminal,
 		focus,

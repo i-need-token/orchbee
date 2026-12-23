@@ -165,6 +165,78 @@ function renderOverlay(paths: readonly string[]) {
 	return { reference, store, tabId };
 }
 
+/**
+ * The overlay where Panels show the Workspace's files, one of which is the active tab, with what this
+ * window alone holds in the floating window's `row`.
+ */
+function createWindowOverlay() {
+	vi.stubGlobal('ResizeObserver', TestResizeObserver);
+	const store = new FileOverlayRegistry().store('workspace-1');
+	store.dispatch({
+		closed: [],
+		contents: [
+			{
+				input: { kind: 'file', resource: { key: '/a.ts', path: '/a.ts' } },
+				machine: undefined,
+				terminal: undefined,
+			},
+		],
+		type: 'tabs-synced',
+	});
+	const panelTabId = store.state.getState().tabs.tabs[0]?.id ?? '';
+	store.dispatch({ id: panelTabId, type: 'tab-activated' });
+	const reference = createRef<FileOverlayHandle>();
+	const overlay = ({
+		panelViews = [],
+		row = null,
+	}: {
+		readonly panelViews?: readonly FileOverlayPanelView[];
+		readonly row?: HTMLElement | null;
+	}): ReactNode => (
+		<OrchbeeI18nProvider locale='en-US'>
+			<FileOverlayHost
+				breadcrumbs={NO_BREADCRUMBS}
+				changeDiffView={() => undefined}
+				changes={null}
+				commands={NO_COMMANDS}
+				contents={null}
+				diffView={DEFAULT_FILE_OVERLAY_DIFF_VIEW}
+				dispatch={(event) => {
+					store.dispatch(event);
+				}}
+				editor={NO_EDITOR}
+				focusTerminal={() => undefined}
+				frameDrop={null}
+				gitDecorations={null}
+				layout={{
+					front: row !== null,
+					kind: 'window',
+					panelViews,
+					slots: {
+						content: null,
+						count: 1,
+						pipTitle: null,
+						row,
+						titleActions: null,
+						titleActionsMost: 0,
+					},
+				}}
+				listFolderImages={async () => null}
+				platform='standard'
+				ref={reference}
+				renderBlame={null}
+				renderGitGraph={null}
+				replacePreviews={null}
+				returnFocus={() => undefined}
+				shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}
+				store={store}
+				workspaceId='workspace-1'
+			/>
+		</OrchbeeI18nProvider>
+	);
+	return { overlay, panelTabId, reference, store };
+}
+
 describe('the file overlay focus request', () => {
 	it('gives the keys to the tab an ask follows once the row shows it, and only for that ask', () => {
 		const { reference, store, tabId } = renderOverlay(['/a.ts', '/b.ts', '/c.ts']);
@@ -197,87 +269,51 @@ describe('the file overlay focus request', () => {
 	});
 
 	it('gives the keys to the view of the Panel whose tab is active once it shows, the overlay closed', () => {
-		vi.stubGlobal('ResizeObserver', TestResizeObserver);
-		const store = new FileOverlayRegistry().store('workspace-1');
-		store.dispatch({
-			closed: [],
-			contents: [
-				{
-					input: { kind: 'file', resource: { key: '/a.ts', path: '/a.ts' } },
-					machine: undefined,
-					terminal: undefined,
-				},
-			],
-			type: 'tabs-synced',
-		});
-		const tabId = store.state.getState().tabs.tabs[0]?.id ?? '';
-		store.dispatch({ id: tabId, type: 'tab-activated' });
+		const { overlay, panelTabId, reference, store } = createWindowOverlay();
 		const panel = document.body.appendChild(document.createElement('div'));
-		const reference = createRef<FileOverlayHandle>();
-		const overlay = (views: readonly FileOverlayPanelView[]): ReactNode => (
-			<OrchbeeI18nProvider locale='en-US'>
-				<FileOverlayHost
-					breadcrumbs={NO_BREADCRUMBS}
-					changeDiffView={() => undefined}
-					changes={null}
-					commands={NO_COMMANDS}
-					contents={null}
-					diffView={DEFAULT_FILE_OVERLAY_DIFF_VIEW}
-					dispatch={(event) => {
-						store.dispatch(event);
-					}}
-					editor={NO_EDITOR}
-					focusTerminal={() => undefined}
-					frameDrop={null}
-					gitDecorations={null}
-					layout={{
-						front: false,
-						kind: 'window',
-						panelViews: views,
-						slots: {
-							content: null,
-							count: 1,
-							pipTitle: null,
-							row: null,
-							titleActions: null,
-							titleActionsMost: 0,
-						},
-					}}
-					listFolderImages={async () => null}
-					platform='standard'
-					ref={reference}
-					renderBlame={null}
-					renderGitGraph={null}
-					replacePreviews={null}
-					returnFocus={() => undefined}
-					shortcutLabels={{ closeOverlay: undefined, toggleFull: undefined }}
-					store={store}
-					workspaceId='workspace-1'
-				/>
-			</OrchbeeI18nProvider>
-		);
-		const { rerender } = render(overlay([]));
+		const { rerender } = render(overlay({}));
 		act(() => {
 			reference.current?.focus();
 		});
 		expect(store.state.getState().mode.kind).toBe('closed');
 		rerender(
-			overlay([
-				{
-					actionScopeId: 'panel-file:content-1',
-					contentId: 'content-1',
-					element: panel,
-					heldElsewhere: false,
-					label: 'a.ts',
-					tabId,
-					titleActions: null,
-					titleActionsSize: 'icon-xs',
-				},
-			]),
+			overlay({
+				panelViews: [
+					{
+						actionScopeId: 'panel-file:content-1',
+						contentId: 'content-1',
+						element: panel,
+						heldElsewhere: false,
+						label: 'a.ts',
+						tabId: panelTabId,
+						titleActions: null,
+						titleActionsSize: 'icon-xs',
+					},
+				],
+			}),
 		);
 		expect(document.activeElement).toBe(
 			panel.querySelector('[data-slot="file-overlay-panel-view"]'),
 		);
 		panel.remove();
+	});
+
+	it('leaves in front what opens in the window while a file a Panel shows is the active one', () => {
+		const { overlay, panelTabId, reference, store } = createWindowOverlay();
+		const openNew = (name: string): void => {
+			store.dispatch({ input: { kind: 'untitled', name }, preview: false, type: 'file-opened' });
+		};
+		openNew('Untitled-1');
+		store.dispatch({ id: panelTabId, type: 'tab-activated' });
+		const row = document.body.appendChild(document.createElement('div'));
+		render(overlay({ row }));
+		act(() => {
+			openNew('Untitled-2');
+			reference.current?.focusRow();
+		});
+		const opened = screen.getByRole('tab', { name: 'Untitled-2' });
+		expect(document.activeElement).toBe(opened);
+		expect(opened.getAttribute('aria-selected')).toBe('true');
+		row.remove();
 	});
 });

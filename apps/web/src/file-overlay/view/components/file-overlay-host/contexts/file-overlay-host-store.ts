@@ -402,6 +402,22 @@ export function useFileOverlayHostRowView(): FileOverlayHostRowView | null {
 	);
 }
 
+/**
+ * Lets the tab the overlay's own row shows act, as the keys come to the row; nothing outside such a
+ * row. It takes the tab that shows as it is called: a tab that opens is given the keys before the row
+ * has rendered with it, and the one the row rendered last would come back to the front.
+ */
+export function useFileOverlayHostRowTakesAction(): () => void {
+	const whole = useContext(FileOverlayHostWholeContext);
+	const { dispatch, store } = useFileOverlayHostValue();
+	return useMemoizedFn(() => {
+		const { activeId } = store.state.getState().tabs;
+		if (whole === null || activeId === null) return;
+		if (whole.state.getState().tabs.activeId === activeId) return;
+		dispatch({ id: activeId, type: 'tab-activated' });
+	});
+}
+
 /** An ask nobody makes, for a view that does not act for the active tab. */
 const NO_FOCUS_REQUEST: FileOverlayFocusRequest = {
 	ask: () => undefined,

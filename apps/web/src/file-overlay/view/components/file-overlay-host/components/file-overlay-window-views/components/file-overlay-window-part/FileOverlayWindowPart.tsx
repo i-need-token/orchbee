@@ -6,9 +6,8 @@ import {
 	type WorkbenchKeyboardScope,
 } from '../../../../../../../../workbench-keyboard-scopes';
 import {
-	useFileOverlayHostDispatch,
 	useFileOverlayHostReturnFocus,
-	useFileOverlayHostRowView,
+	useFileOverlayHostRowTakesAction,
 } from '../../../../contexts/file-overlay-host-store';
 import styles from './FileOverlayWindowPart.module.css';
 
@@ -41,11 +40,9 @@ export function FileOverlayWindowPart({
 }: FileOverlayWindowPartProps): ReactNode {
 	const reference = useRef<HTMLDivElement | null>(null);
 	useWorkbenchKeyboardScope(reference, FILE_OVERLAY_KEYBOARD_SCOPE);
-	const row = useFileOverlayHostRowView();
-	const dispatch = useFileOverlayHostDispatch();
+	const rowTakesAction = useFileOverlayHostRowTakesAction();
 	const takeAction = useMemoizedFn(() => {
-		if (!front || row === null || row.acting || row.tabId === null) return;
-		dispatch({ id: row.tabId, type: 'tab-activated' });
+		if (front) rowTakesAction();
 	});
 	const giveBack = useFileOverlayHostReturnFocus();
 	const returnFocus = useMemoizedFn(() => giveBack());

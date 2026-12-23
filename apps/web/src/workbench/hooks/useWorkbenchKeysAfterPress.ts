@@ -13,6 +13,8 @@ interface Press {
 	/** The Area whose Tab row was pressed on a Tab, and that Tab, or on its blank part. */
 	readonly row: { readonly tabId: string | null; readonly terminalContextId: string } | null;
 	readonly before: Element | null;
+	/** Whether it landed in the window's root rather than over it, as beside an open menu. */
+	readonly inside: boolean;
 	readonly pointerId: number;
 	readonly target: Element;
 }
@@ -29,8 +31,9 @@ function keysNowhere(ownerDocument: Document): boolean {
  * what is typed next would be lost. So as the press ends, a Tab its Area shows already and the blank
  * part of a Tab row give them to what that Area shows, and a control of no region, as a column's
  * toggle, a button of a Tab row, as the floating window's Expand, and a blank place leave them where
- * they were, unless the button opened a menu. A press that selected text keeps its selection, and a
- * finger's press raises no keyboard.
+ * they were, unless the button opened a menu. A press beside an open menu closes it, and may then take
+ * away the keys the menu has just given back; they go to what the Area shows. A press that selected
+ * text keeps its selection, and a finger's press raises no keyboard.
  */
 export function useWorkbenchKeysAfterPress(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -47,11 +50,13 @@ export function useWorkbenchKeysAfterPress(
 			press = null;
 			const { target } = event;
 			if (event.button !== 0 || !event.isPrimary || event.pointerType === 'touch') return;
-			if (!(target instanceof Element) || !root.contains(target)) return;
+			if (!(target instanceof Element)) return;
+			const inside = root.contains(target);
 			const choosesSeveral = event.ctrlKey || event.metaKey || event.shiftKey;
 			const onControl = target.closest('button, input') !== null;
 			press = {
-				before: ownerDocument.activeElement,
+				before: inside ? ownerDocument.activeElement : null,
+				inside,
 				pointerId: event.pointerId,
 				row: choosesSeveral || onControl ? null : resolveWorkbenchTabRowFocus(target),
 				target,
@@ -61,7 +66,7 @@ export function useWorkbenchKeysAfterPress(
 			const ended = press;
 			if (ended === null || ended.pointerId !== event.pointerId) return;
 			press = null;
-			const { before, row, target } = ended;
+			const { before, inside, row, target } = ended;
 			if (row !== null) {
 				const tabs = runtime.getTerminalContext(row.terminalContextId)?.tabModel.getSnapshot();
 				// Another Tab hands the keys over by itself, once it shows.
@@ -70,6 +75,7 @@ export function useWorkbenchKeysAfterPress(
 			}
 			const { activeElement } = ownerDocument;
 			const onButton =
+				inside &&
 				activeElement !== null &&
 				activeElement.contains(target) &&
 				activeElement.closest('button') !== null;

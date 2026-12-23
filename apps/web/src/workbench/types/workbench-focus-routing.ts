@@ -73,6 +73,12 @@ export interface WorkbenchFocusInvocation {
 }
 
 export interface WorkbenchFocusRouting {
+	/**
+	 * Does what a menu's row is for once the menu has closed and given the keyboard back, or at once
+	 * without one open. A view it opens over the layout then keeps the keyboard, which the closing menu
+	 * would take from it and give to what it covers.
+	 */
+	readonly afterMenu: (act: () => void) => void;
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	/**
 	 * Marks the terminal covered until the returned function uncovers it. Meanwhile the terminal takes
