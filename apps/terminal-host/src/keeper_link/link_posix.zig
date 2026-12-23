@@ -141,12 +141,13 @@ fn awaitSpawn(link: *Link, call: SpawnCall) parent_module.Outcome {
 
 pub fn open(link: *Link) bool {
     link.connection = connect.open(link.keeper, link.own.socket_path.ptr, .host, core.hello_id, link.watch(), link.allocator) catch return false;
-    if (!link.connection.?.pty) return false;
+    const capabilities = link.connection.?.capabilities;
+    if (!capabilities.pty) return false;
     link.connection.?.events = .{ .context = link, .exited = parenting.onExited };
     link.mutex.lock();
     defer link.mutex.unlock();
-    link.own.parent = link.connection.?.parent;
-    link.own.programs = link.connection.?.programs;
+    link.own.parent = capabilities.parent;
+    link.own.programs = capabilities.programs;
     return true;
 }
 
@@ -213,6 +214,12 @@ pub fn exchange(connection: *Connection, arena: std.mem.Allocator, request: mess
 pub fn breakOff(link: *Link) void {
     for (link.held.items) |entry| recordOf(entry.gate).lostBy(link.serial);
     link.connection.?.closeStream();
+}
+
+/// Hands the Keeper a terminal's journal, whose descriptor moves with the request.
+pub fn keepJournal(link: *Link, holding: [16]u8, journal: posix.fd_t) core.Outcome {
+    defer platform.shared_memory.closeHandle(journal);
+    return link.callSending(.{ .keep_journal = .{ .holding = holding } }, &.{journal});
 }
 
 /// The Keeper answered a hold: it may parent the leader of `entry` still, from before this Host's

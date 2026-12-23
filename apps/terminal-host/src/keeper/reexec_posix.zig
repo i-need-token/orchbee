@@ -29,20 +29,10 @@ const program_path_bytes = 4096;
 
 extern "c" fn proc_pidpath(pid: c_int, buffer: [*]u8, size: u32) c_int;
 
-/// The capabilities a connection's `answer` listed.
-pub const Capabilities = struct {
-    recovery: bool = false,
-    programs: bool = false,
-    pty: bool = false,
-    parent: bool = false,
-    reexec: bool = false,
-};
-
 /// An admitted connection stopped for an update: what the next image needs to serve it on.
 pub const Parked = struct {
     socket: posix.fd_t,
     peer: state.Peer,
-    capabilities: Capabilities,
     used: []const [2]u32,
     /// The `reexec` this connection waits on.
     pending: ?u32 = null,
@@ -118,7 +108,7 @@ pub fn parkListener(table: *state.Table) void {
 /// Updates the Keeper in place from `program` for the Worker connection in `own_slot`, which `own`
 /// describes with its pending `reexec`. Returns only with the refusal that kept this image.
 pub fn run(table: *state.Table, arena: std.mem.Allocator, program: []const u8, own_slot: usize, own: Parked) error{OutOfMemory}!Body {
-    if (own.peer != .worker) return refused(.wrong_role);
+    if (own.peer.host != null) return refused(.wrong_role);
     const armed = endpoint orelse return refused(.exec_failed);
     const program_z = try arena.dupeZ(u8, program);
     const freeze = &table.extra.freeze;
@@ -229,6 +219,7 @@ fn snapshot(arena: std.mem.Allocator, table: *const state.Table, armed: Endpoint
                 .from = try saved.processText(arena, claimed.from),
                 .mark = try saved.idText(arena, claimed.mark),
             } else null,
+            .journal = holding.journal,
             .parented = parent.parented,
             .ended = if (parent.ended) |status| saved.exitText(status) else null,
             .reaped = parent.reaped,
@@ -248,16 +239,12 @@ fn snapshot(arena: std.mem.Allocator, table: *const state.Table, armed: Endpoint
     }
     var connections: std.ArrayList(saved.Connection) = .empty;
     for (table.extra.freeze.parked, 0..) |entry, index| if (entry) |parked| {
-        var names: std.ArrayList([]const u8) = .empty;
-        inline for (@typeInfo(Capabilities).@"struct".fields) |field| {
-            if (@field(parked.capabilities, field.name)) try names.append(arena, field.name);
-        }
         try connections.append(arena, .{
             .socket = parked.socket,
-            .role = @tagName(parked.peer),
+            .role = if (parked.peer.host == null) "worker" else "host",
             .pid = table.connections[index].pid,
-            .host = if (parked.peer == .host) try saved.processText(arena, parked.peer.host) else null,
-            .capabilities = names.items,
+            .host = if (parked.peer.host) |host| try saved.processText(arena, host) else null,
+            .capabilities = try parked.peer.capabilities.list(arena),
             .usedIds = parked.used,
             .pending = parked.pending,
         });
@@ -319,10 +306,13 @@ fn inheritAll(table: *const state.Table, armed: Endpoint, descriptor: posix.fd_t
     inherit(descriptor, on);
     inherit(armed.listener, on);
     inherit(armed.lock, on);
-    for (table.holdings[0..table.holding_count]) |*holding| switch (holding.content) {
-        .pty => |held| inherit(held.master, on),
-        .pipes => |held| for (held.streams) |stream| if (stream) |read_end| inherit(read_end, on),
-    };
+    for (table.holdings[0..table.holding_count]) |*holding| {
+        switch (holding.content) {
+            .pty => |held| inherit(held.master, on),
+            .pipes => |held| for (held.streams) |stream| if (stream) |read_end| inherit(read_end, on),
+        }
+        if (holding.journal) |journal| inherit(journal, on);
+    }
     for (table.extra.freeze.parked) |entry| if (entry) |parked| inherit(parked.socket, on);
 }
 

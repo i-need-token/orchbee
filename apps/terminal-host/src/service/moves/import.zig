@@ -60,7 +60,7 @@ pub const Import = struct {
     deadline_at: u64,
     phase: Phase = .receiving,
     /// The restore's build, which the creation pipeline references from `restoring` until it
-    /// settles.
+    /// settles. It keeps the journal a recovery was built from, which the claim outdates.
     job: restore_build.Job = undefined,
     terminal_id: core_module.TerminalId = undefined,
     /// From `restored`: what the claim needs.
@@ -68,7 +68,7 @@ pub const Import = struct {
     claim: keeper_link.moves.Body = undefined,
     keeper: Keeper = undefined,
     held_attachments: []core_module.AttachmentId = &.{},
-    /// From `restored`: the screen starts blank, so the claim asks its program to redraw.
+    /// From `restored`: the screen starts blank or behind, so the claim asks its program to redraw.
     redraw: bool = false,
     request: Request = undefined,
     requesting: bool = false,
@@ -239,9 +239,9 @@ fn committed(env: Env, slot: *?*Import) void {
     const facts = self.job.facts.?;
     self.job.facts = null;
     self.held_attachments = facts.held_attachments;
-    self.redraw = facts.screen.kept.blank();
+    self.redraw = facts.screen.redraw();
     if (facts.screen.dropped_by) |err| platform.diagnostic_log.moveScreenDropped(.{
-        .step = .restore,
+        .step = if (self.recovery == null) .restore else .recover,
         .kept = @tagName(facts.screen.kept),
         .cause = @errorName(err),
     });
@@ -380,11 +380,13 @@ fn completeClaim(env: Env, slot: *?*Import) void {
     self.runtime.claimRestored();
     for (self.held_attachments) |attachment_id| self.runtime.detachInput(attachment_id);
     env.aggregate.setHandover(self.terminal_id, .restored, .none);
-    // A recovered terminal, or a moved one whose screen did not restore, starts blank: a console
-    // resize makes the console repaint its screen and a full-screen program redraw. A failed nudge
-    // leaves the terminal as it is.
+    // The Keeper keeps this journal until it has this Host's own.
+    if (self.job.journal) |*region| terminal_engine.journal.cutNow(region);
+    // A recovered terminal whose journal does not tell its whole screen, or a moved one whose screen
+    // did not restore: a console resize makes the console repaint its screen and a full-screen
+    // program redraw. A failed nudge leaves the terminal as it is.
     if (self.redraw) self.runtime.nudgeConsole() catch |err|
-        std.log.warn("terminal Host could not resize a blank terminal's console: {s}", .{@errorName(err)});
+        std.log.warn("terminal Host could not resize the console of a terminal without its screen: {s}", .{@errorName(err)});
     switch (self.asker) {
         .claim => answerNamed(env, self.asked, MessageKind.claim_terminal, self.terminal_id),
         .discard => answerDiscarded(env, self.asked, .claimed),
@@ -487,6 +489,7 @@ pub fn finish(env: Env, slot: *?*Import) void {
     const self = slot.*.?;
     std.debug.assert(!self.requesting);
     if (self.phase == .restoring) std.debug.assert(self.job.outcome != .building);
+    if (self.phase != .receiving and self.phase != .complete) if (self.job.journal) |*region| region.close();
     env.allocator.free(self.held_attachments);
     env.allocator.free(self.record);
     if (self.recovery) |*request| request.deinit();

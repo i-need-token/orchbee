@@ -5,13 +5,14 @@
 //! safety-checked Host build any assertion that output reaches ends the process and every
 //! terminal on it. This harness feeds generated output, attachment resizes and projection
 //! captures to one terminal with a real PTY, and requires that each batch either commits or
-//! fences only that terminal.
+//! fences only that terminal, and that the journal the terminal keeps rebuilds it at any moment.
 //!
 //! The Debug gate runs a short fixed-seed pass under Ghostty's slow integrity checks. Volume
 //! belongs to `zig build test-output-fuzz -Doptimize=ReleaseSafe`, the release build mode, with
 //! `-Doutput-fuzz-seed` and `-Doutput-fuzz-batches`; README "Development" names the command.
 const builtin = @import("builtin");
 const harness = @import("runtime_harness.zig");
+const journal_fixture = @import("journal_fixture.zig");
 const std = harness.std;
 const ghostty_vt = harness.ghostty_vt;
 const protocol = harness.protocol;
@@ -58,6 +59,7 @@ const Totals = struct {
     batches: u64 = 0,
     fenced_terminals: u64 = 0,
     projections: u64 = 0,
+    rebuilds: u64 = 0,
     resizes: u64 = 0,
     terminals: u64 = 0,
 };
@@ -458,6 +460,7 @@ const Terminal = struct {
         self.runtime = try createRuntimeWithHooks(self.probe.hooks());
         self.probe.runtime = self.runtime;
         self.probe.ready.release();
+        self.runtime.keepJournal(true);
     }
 
     fn stop(self: *Terminal) void {
@@ -560,6 +563,18 @@ fn run(seed: u64, batch_budget: u64, totals: *Totals) !void {
             try terminal.project();
             totals.projections += 1;
         }
+        if (journal_fixture.ready(terminal.runtime)) switch (random.uintLessThan(u8, 12)) {
+            0 => journal_fixture.renew(terminal.runtime),
+            1 => {
+                try journal_fixture.expectRebuilds(terminal.runtime);
+                totals.rebuilds += 1;
+            },
+            else => {},
+        };
+    }
+    if (journal_fixture.ready(terminal.runtime)) {
+        try journal_fixture.expectRebuilds(terminal.runtime);
+        totals.rebuilds += 1;
     }
     try harness.subject.testing.checkInvariants(terminal.runtime);
 }
@@ -574,8 +589,8 @@ test "program output fuzz commits or fences one terminal and never ends the Host
     var timer = try harness.platform_boundary.monotonic.Timer.start();
     for (seeds) |seed| try run(seed, options.batches orelse default_batches, &totals);
     std.debug.print(
-        "program output fuzz: seeds {d} from {x}, {d} batches, {d} bytes, {d} resizes, {d} projections, {d} terminals, {d} fenced, {d} ms\n",
-        .{ seeds.len, seeds[0], totals.batches, totals.bytes, totals.resizes, totals.projections, totals.terminals, totals.fenced_terminals, timer.read() / std.time.ns_per_ms },
+        "program output fuzz: seeds {d} from {x}, {d} batches, {d} bytes, {d} resizes, {d} projections, {d} rebuilds, {d} terminals, {d} fenced, {d} ms\n",
+        .{ seeds.len, seeds[0], totals.batches, totals.bytes, totals.resizes, totals.projections, totals.rebuilds, totals.terminals, totals.fenced_terminals, timer.read() / std.time.ns_per_ms },
     );
 }
 

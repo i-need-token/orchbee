@@ -186,6 +186,8 @@ pub const RequestKind = enum {
     /// parent one, under `programs` (`spawn-program` also under `parent`).
     hold_pipes,
     spawn_program,
+    /// A Host's journal of a terminal it holds, under `journal`.
+    keep_journal,
 
     pub fn name(self: RequestKind) []const u8 {
         return wireName(self);
@@ -243,6 +245,15 @@ pub const Claim = struct {
     terminal: ?Terminal = null,
 };
 
+/// The journal of a terminal its owner holds, in place of the one before: the memory another Host
+/// rebuilds the terminal from.
+pub const KeepJournal = struct {
+    holding: RandomId,
+    /// The journal's section in the Host on Windows; on macOS and Linux it is null, and the message
+    /// carries the descriptor.
+    section: ?u32 = null,
+};
+
 pub const Request = struct {
     id: u32,
     body: Body,
@@ -272,32 +283,8 @@ pub const Request = struct {
         reexec: []const u8,
         hold_pipes: pty.HoldPipes,
         spawn_program: pty.SpawnProgram,
+        keep_journal: KeepJournal,
     };
-
-    /// Whether only a connection that negotiated `recovery` sends this request.
-    pub fn needsRecovery(kind: RequestKind) bool {
-        return kind == .assign or kind == .discard;
-    }
-
-    /// Whether only a connection that negotiated `programs` sends this request.
-    pub fn needsPrograms(kind: RequestKind) bool {
-        return kind == .hold_program or kind == .hold_pipes or kind == .spawn_program;
-    }
-
-    /// Whether only a connection that negotiated `pty` sends this request.
-    pub fn needsPty(kind: RequestKind) bool {
-        return kind == .hold_pty;
-    }
-
-    /// Whether only a connection that negotiated `parent` sends this request.
-    pub fn needsParent(kind: RequestKind) bool {
-        return kind == .spawn or kind == .reap or kind == .spawn_program;
-    }
-
-    /// Whether only a connection that negotiated `reexec` sends this request.
-    pub fn needsReexec(kind: RequestKind) bool {
-        return kind == .reexec;
-    }
 
     /// How many descriptors arrive with this request by `SCM_RIGHTS`.
     pub fn descriptorCount(body: Body) u8 {
@@ -306,6 +293,7 @@ pub const Request = struct {
             .spawn => |spawn| spawn.descriptorCount(),
             .hold_pipes => |hold| hold.capture.count(),
             .spawn_program => |spawn| 2 * spawn.capture.count(),
+            .keep_journal => |keep| @intFromBool(keep.section == null),
             else => 0,
         };
     }
@@ -332,6 +320,8 @@ pub const HoldingEntry = struct {
     /// The current mark's target, present exactly while a mark is current.
     target: ?Process = null,
     facts: HoldingFacts,
+    /// The Keeper keeps the terminal's journal; only a Worker that negotiated `journal` is told.
+    journal: bool = false,
 };
 
 pub const HostEntry = struct {
@@ -346,7 +336,8 @@ pub const StatusPage = struct {
     /// The last listed holding id, present exactly when more holdings follow.
     next: ?RandomId = null,
 
-    /// Holding ids ascend strictly, a `held` entry names no mark target, and a `quiesced` one does.
+    /// Holding ids ascend strictly, a `held` entry names no mark target, a `quiesced` one does, and
+    /// a program has no journal.
     pub fn valid(self: StatusPage) bool {
         if (self.holdings.len > maximum_status_entries) return false;
         if (self.hosts) |hosts| if (hosts.len > maximum_status_entries) return false;
@@ -357,6 +348,7 @@ pub const StatusPage = struct {
                 .quiesced => if (entry.target == null) return false,
                 .orphaned, .unknown => {},
             }
+            if (entry.journal and entry.facts == .program) return false;
         }
         return true;
     }
@@ -365,6 +357,8 @@ pub const StatusPage = struct {
 pub const Inspection = struct {
     handles: Handles,
     facts: Facts,
+    /// The section of the terminal's journal in the Keeper, while it keeps one, under `journal`.
+    journal: ?u32 = null,
 };
 
 pub const ProgramInspection = programs.ProgramInspection;
@@ -389,6 +383,7 @@ pub const Reply = struct {
         reap,
         reexec,
         hold_pipes,
+        keep_journal,
         /// `spawn-result`: the leader the Keeper started.
         spawn: Process,
         /// `spawn-program-result`: the program the Keeper started.
@@ -399,8 +394,8 @@ pub const Reply = struct {
         inspect: Inspection,
         /// `inspect-result` for a program holding.
         inspect_program: ProgramInspection,
-        /// `inspect-result` for a PTY holding, sent with its master.
-        inspect_pty: pty.PtyHolding,
+        /// `inspect-result` for a PTY holding, sent with its master and its terminal's journal.
+        inspect_pty: pty.PtyInspection,
         /// `inspect-result` for a pipes holding, sent with each captured stream's read end.
         inspect_pipes: pty.PipesHolding,
         refused: Reason,
@@ -426,6 +421,7 @@ pub const Reply = struct {
                 .reexec => kind == .reexec,
                 .spawn => kind == .spawn,
                 .hold_pipes => kind == .hold_pipes,
+                .keep_journal => kind == .keep_journal,
                 .spawn_program => kind == .spawn_program,
                 .status => kind == .status,
                 .@"resume" => kind == .@"resume",
@@ -437,7 +433,7 @@ pub const Reply = struct {
         /// How many descriptors leave with this reply by `SCM_RIGHTS`.
         pub fn descriptorCount(self: Body) u8 {
             return switch (self) {
-                .inspect_pty => 1,
+                .inspect_pty => |inspection| 1 + @as(u8, @intFromBool(inspection.journal)),
                 .inspect_pipes => |holding| holding.capture.count(),
                 else => 0,
             };

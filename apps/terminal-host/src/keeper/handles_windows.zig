@@ -85,6 +85,9 @@ pub fn pullProgram(host: Handle, handles: message.ProgramHandles) error{HandleFa
     });
 }
 
+/// Duplicates the section of a terminal's journal `value` names from `host` into the Keeper.
+pub const pullSection = shared.pullSection;
+
 /// Whether the Keeper's own duplicates of a program match `facts`: each object's type and access,
 /// the process identity, and its membership in the Job.
 pub fn programMatches(duplicates: ProgramDuplicates, facts: message.ProgramFacts) bool {

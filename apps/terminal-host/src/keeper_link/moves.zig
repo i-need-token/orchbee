@@ -63,6 +63,8 @@ pub const PtyInspected = struct {
     parented: bool,
     /// The parented leader ended; the Keeper keeps it until the owner's `reap`.
     ended: bool,
+    /// The terminal's journal, when the Keeper has one; the request's maker owns it.
+    journal: ?platform.shared_memory.Handle,
 
     pub fn slaveName(self: *const PtyInspected) []const u8 {
         return self.slave[0..self.slave_length];
@@ -80,6 +82,8 @@ const WindowsInspected = struct {
     launch_kind: platform.process.LaunchKind,
     /// This Host's duplicates in role order; the request's maker owns them.
     duplicates: if (is_windows) handles.Duplicates else void,
+    /// The terminal's journal, when the Keeper has one; the request's maker owns it.
+    journal: ?platform.shared_memory.Handle,
 };
 
 /// What `inspect` answered for a program holding and the handles this Host pulled after it.
@@ -239,7 +243,8 @@ fn make(link: *Link, body: Body) Result {
                 inspection.handles.signal, inspection.handles.reference, inspection.handles.input,
                 inspection.handles.output,
             };
-            const duplicates = handles.pull(link.connection.?.keeper_process, values) catch return .pull_failed;
+            const keeper = link.connection.?.keeper_process;
+            const duplicates = handles.pull(keeper, values) catch return .pull_failed;
             return .{ .inspected = .{
                 .terminal = inspection.facts.terminal,
                 .launch_kind = launchKind(inspection.facts.launch),
@@ -248,6 +253,7 @@ fn make(link: *Link, body: Body) Result {
                 .console_build = inspection.facts.console_build,
                 .signal_format = inspection.facts.signal_format,
                 .duplicates = duplicates,
+                .journal = if (inspection.journal) |section| handles.pullSection(keeper, section) catch null else null,
             } };
         },
         .inspect_program => |marked| {
@@ -304,14 +310,14 @@ fn callLink(link: *Link, body: message.Request.Body) link_core.Outcome {
     return link.call(body);
 }
 
-/// `inspect` of a PTY holding on macOS and Linux: the reply's facts, and the master it carried.
+/// `inspect` of a PTY holding on macOS and Linux: the reply's facts, and the master and the journal it
+/// carried.
 fn inspectPty(link: *Link, marked: message.Marked) Result {
     const reply = switch (callLink(link, .{ .inspect = marked })) {
         .reply => |reply| reply,
         else => |other| return unanswered(other),
     };
     const received = link.connection.?.takeReceived();
-    const master = received[0];
     const inspection = switch (reply) {
         .inspect_pty => |inspection| inspection,
         .refused => |reason| return .{ .refused = reason },
@@ -321,10 +327,11 @@ fn inspectPty(link: *Link, marked: message.Marked) Result {
             return .unsupported;
         },
     };
-    const facts = inspection.facts;
-    const descriptor = master orelse return .pull_failed;
+    const holding = inspection.holding;
+    const facts = holding.facts;
+    const master = received[0] orelse return .pull_failed;
     if (facts.slave.len > message.pty.maximum_slave_bytes) {
-        platform.posix_compat.close(descriptor);
+        closeReceived(received);
         return .pull_failed;
     }
     // The slave's name lives until the link's next request, so it is copied.
@@ -332,11 +339,12 @@ fn inspectPty(link: *Link, marked: message.Marked) Result {
         .terminal = facts.terminal,
         .program = facts.leader,
         .launch_kind = launchKind(facts.launch),
-        .master = descriptor,
+        .master = master,
         .slave = undefined,
         .slave_length = facts.slave.len,
-        .parented = inspection.parented,
-        .ended = inspection.ended != null,
+        .parented = holding.parented,
+        .ended = holding.ended != null,
+        .journal = received[1],
     };
     @memcpy(inspected.slave[0..facts.slave.len], facts.slave);
     return .{ .inspected = inspected };
@@ -466,7 +474,7 @@ fn forget(link: *Link, gate: *Gate) void {
 }
 
 fn adopt(link: *Link, gate: *Gate, holding: [16]u8) void {
-    gate.adopt(link.index, link.serial, link.wake, holding);
+    gate.adopt(link.index, link.serial, link.wake, holding, link.keepsJournals());
     link.held.appendAssumeCapacity(.{ .gate = gate, .holding = holding });
     // A claimed leader the Keeper parents is reaped through this link from now on.
     if (comptime posix_keeper) {

@@ -267,7 +267,20 @@ pub const WindowsPty = if (builtin.os.tag != .windows) void else struct {
 
     /// Reads one batch: `end` at end of output and once aborted, `paused` when a pause cancelled
     /// the read or, in `stop_at_pause` mode, stood before it started.
+    ///
+    /// It waits for output with a read of no bytes, which leaves the output in the pipe. Windows
+    /// gives output to a waiting read that asks for bytes even while this process stands still, and
+    /// ending the process then would lose it for the terminal's next Host.
     pub fn readPausable(self: *WindowsPty, buffer: []u8, mode: ReadMode) !Read {
+        return switch (try self.readOnce(buffer[0..0], mode)) {
+            .bytes => self.readOnce(buffer, mode),
+            .end => .end,
+            .paused => .paused,
+        };
+    }
+
+    /// One read as `readPausable` reports it. With an empty buffer, `bytes` means that output waits.
+    fn readOnce(self: *WindowsPty, buffer: []u8, mode: ReadMode) !Read {
         self.read_mutex.lock();
         while (self.reader_thread == null and !self.read_abort_requested) {
             self.read_condition.wait(&self.read_mutex);
@@ -299,7 +312,7 @@ pub const WindowsPty = if (builtin.os.tag != .windows) void else struct {
         self.read_condition.broadcast();
         self.read_mutex.unlock();
         const err = failure orelse
-            return if (read_bytes == 0) .end else .{ .bytes = read_bytes };
+            return if (read_bytes == 0 and buffer.len != 0) .end else .{ .bytes = read_bytes };
         return switch (err) {
             .BROKEN_PIPE, .HANDLE_EOF => .end,
             // A cancelled read returns no bytes; were it to, they would be lost, so only this

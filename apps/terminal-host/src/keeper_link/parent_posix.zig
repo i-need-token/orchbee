@@ -121,7 +121,7 @@ pub fn spawn(self: *Link, call: *SpawnCall) parent_module.Outcome {
         else => return .refused,
     };
     record.parentedBy(self.serial, .{ .pid = self.keeper.pid, .created = self.keeper.created }, leader.created);
-    record.gate.adopt(self.index, self.serial, self.wake, holding);
+    record.gate.adopt(self.index, self.serial, self.wake, holding, self.keepsJournals());
     self.held.appendAssumeCapacity(.{ .gate = &record.gate, .holding = holding });
     return .{ .started = @intCast(leader.pid) };
 }

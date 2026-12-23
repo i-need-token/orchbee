@@ -1,16 +1,16 @@
 //! One Keeper attachment and its link thread, shared by the platforms. The thread checks and
 //! connects to the Keeper, then holds each terminal the dispatch thread queues, releases each one
 //! that ends or that a detach gives back, makes the move requests the dispatch thread posts
-//! (`moves.zig`), and watches the Keeper process; its platform adds what only it does
-//! (`link_windows.zig`, `link_posix.zig`). Every request waits at most the Keeper's reply deadline;
+//! (`moves.zig`), hands on the journals of the terminals it holds, and watches the Keeper process;
+//! its platform adds what only it does (`link_windows.zig`, `link_posix.zig`). Every request waits at most the Keeper's reply deadline;
 //! after one miss the link fails every later request at once, so release first never waits on this
 //! Keeper again. The thread settles every gate slot it touched before it reports the attachment
 //! gone.
 //!
 //! `Link(P)` takes its platform `P` as a namespace: `Wake`, `createWake`, `signal`, `closeWake`,
 //! `Connection`, `Watch`, `Queued`, `Endpoint`, `Own`, `Sent`, `nothing_sent`, `queuedTerminal`,
-//! `unheldTerminal`, `open`, `serve`, `idle`, `hold`, `exchange`, and `breakOff`, and optionally
-//! `holds`, `released`, `lostHeld`, `settleLocked`, `afterDetach`, and `dropKept`, each documented
+//! `unheldTerminal`, `open`, `serve`, `idle`, `hold`, `keepJournal`, `exchange`, and `breakOff`, and
+//! optionally `holds`, `released`, `lostHeld`, `settleLocked`, `afterDetach`, and `dropKept`, each documented
 //! there.
 
 const std = @import("std");
@@ -272,6 +272,7 @@ pub fn Link(comptime P: type) type {
                 self.serveReleases(standing.detach);
                 self.serveLeft();
                 if (!self.keeperEnded()) P.serve(self, standing.detach);
+                if (!self.keeperEnded()) self.serveJournals();
                 if (self.keeperEnded()) return self.lose(standing.detach);
                 if (standing.detach) return self.detach();
                 if (self.woke) continue;
@@ -327,6 +328,29 @@ pub fn Link(comptime P: type) type {
             }
         }
 
+        /// Whether the Keeper keeps the journals of the terminals it holds.
+        pub fn keepsJournals(self: *const Self) bool {
+            return self.connection.?.capabilities.journal;
+        }
+
+        /// Hands the Keeper each journal it does not have yet, until something else wants this
+        /// thread. A marked terminal's is offered again after its move.
+        fn serveJournals(self: *Self) void {
+            for (self.held.items) |entry| {
+                if (self.failed or self.woke) return;
+                const journal = entry.gate.takeJournal(self.index) orelse continue;
+                const reply = switch (P.keepJournal(self, entry.holding, journal.handle)) {
+                    .reply => |reply| reply,
+                    else => return,
+                };
+                switch (reply) {
+                    .keep_journal => entry.gate.settleJournal(self.index, journal.number, true),
+                    .refused => |reason| if (reason != .marked) entry.gate.settleJournal(self.index, journal.number, false),
+                    else => entry.gate.settleJournal(self.index, journal.number, false),
+                }
+            }
+        }
+
         /// Records what the Keeper answered a hold; the room for a held entry is already taken.
         pub fn settleHold(self: *Self, item: P.Queued, outcome: Outcome, detaching: bool) void {
             if (outcome == .unanswered) {
@@ -338,7 +362,7 @@ pub fn Link(comptime P: type) type {
                 else => return item.gate.settle(self.index),
             };
             switch (reply) {
-                .hold, .hold_program, .hold_pty, .hold_pipes => if (item.gate.held(self.index, detaching)) {
+                .hold, .hold_program, .hold_pty, .hold_pipes => if (item.gate.held(self.index, .{ .release_now = detaching, .journals = self.keepsJournals() })) {
                     self.release(item.gate, item.holding);
                 } else {
                     const entry: Held = .{ .gate = item.gate, .holding = item.holding };

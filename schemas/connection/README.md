@@ -210,7 +210,7 @@ name, and the [frozen fixtures](#frozen-fixtures).
 | Member                  | Entries                                                                 | Entry members                                                        |
 | ----------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `negotiatedConnections` | `client-server`, `keeper`, `machine-hub`, `machine-link`, `worker-host` | `generations`, `superseded`, `capabilities`, and `fingerprintInputs` |
-| `frameFormats`          | `obhr`, `obkg`, `obpb`, `obrw`, `obtf`                                  | `generations` and `superseded`                                       |
+| `frameFormats`          | `obhr`, `obkg`, `obpb`, `obrw`, `obtf`, `obtj`                          | `generations` and `superseded`                                       |
 | `deliveries`            | `agent-hook`, `machine-route`                                           | `generations` and `superseded`                                       |
 | `frozenFixtures`        | One per fixture file that freezes                                       | `path`, and `sha256` once a release seals it                         |
 
@@ -242,7 +242,7 @@ under [Data boundaries](../../docs/ARCHITECTURE.md#data-boundaries), so every `s
 starts empty. From that release a superseded generation stays supported for at least 90 days after its
 `supersededOn`; a later release may then drop it by raising `lowest`. The Rust binding's registry
 test, judged on the day it runs, refuses a registry that drops a generation without a `superseded`
-entry or within those 90 days, and refuses any dropped `worker-host`, `keeper`, or `obhr`
+entry or within those 90 days, and refuses any dropped `worker-host`, `keeper`, `obhr`, or `obtj`
 generation, each of which stays supported in every 1.x release. The registry records no early end: a security fix that ends a
 generation sooner changes this check together with its own decision.
 

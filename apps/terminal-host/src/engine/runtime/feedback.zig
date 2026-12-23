@@ -30,7 +30,8 @@ pub fn privateApplicationSignalEffect(
             &self.terminal,
             self.generation,
             apc.content,
-            clock.wallTimeNanoseconds(self) orelse 0,
+            // When a replayed marker arrived is unknown.
+            if (self.replayed_since_ns != null) 0 else clock.wallTimeNanoseconds(self) orelse 0,
         ) catch {
             self.feedback_sequence_overflow_pending = true;
             return;
@@ -316,6 +317,12 @@ pub fn deinit(self: *state.State) void {
     self.command_observation.deinit(&self.terminal);
     self.prompt_gate.deinit(&self.terminal);
     abortReaderBatch(self);
+    dropUndelivered(self);
+}
+
+/// Drops every event that waits for a client, keeping its sequence, so the next one follows it.
+pub fn dropUndelivered(self: *state.State) void {
+    self.command_completion = null;
     for (0..self.application_signal_pending_count) |offset| {
         const index = (self.application_signal_pending_head + offset) %
             contracts.max_pending_application_signals;

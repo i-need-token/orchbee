@@ -82,14 +82,18 @@ pub const keeper = struct {
     pub const parent = "parent";
     /// Before the Worker may ask the Keeper to re-execute itself in place with `reexec`.
     pub const reexec = "reexec";
-    pub const declared_capabilities: []const []const u8 = &.{ parent, programs, pty, recovery, reexec };
+    /// Before a Host may give the Keeper a terminal's journal with `keep-journal`, `inspect` hands it
+    /// to the Host that takes the terminal over, and the Worker's `status` tells which terminals have
+    /// one.
+    pub const journal = "journal";
+    pub const declared_capabilities: []const []const u8 = &.{ journal, parent, programs, pty, recovery, reexec };
     /// What this build's Keeper serves and its Hosts offer: Windows holds handles and programs;
     /// macOS and Linux hold PTY masters and program pipes, parent leaders and programs, and
     /// re-execute in place.
     pub const capabilities: []const []const u8 = if (builtin.os.tag == .macos or builtin.os.tag == .linux)
-        &.{ parent, programs, pty, recovery, reexec }
+        &.{ journal, parent, programs, pty, recovery, reexec }
     else
-        &.{ programs, recovery };
+        &.{ journal, programs, recovery };
     pub const development_fingerprint: []const u8 = options.keeper_fingerprint;
 };
 

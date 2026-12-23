@@ -6,6 +6,7 @@ const contracts = @import("contracts.zig");
 const state = @import("state.zig");
 const completion_ops = @import("completion.zig");
 const failure_ops = @import("failure.zig");
+const journal_ops = @import("journal.zig");
 const metadata_ops = @import("metadata.zig");
 const mode_effects = @import("mode_effects.zig");
 const paste_events = @import("paste_events.zig");
@@ -66,6 +67,7 @@ pub fn applyTerminalControl(
     self.revision.store(revision, .release);
     if (operation == .reset) metadata_ops.commitResetLocked(self, revision, had_metadata);
     self.history.screenChanged(&self.terminal);
+    journal_ops.noteChangeLocked(self);
     const update: contracts.TerminalControlUpdate = .{
         .generation = self.generation,
         .revision = revision,
@@ -144,6 +146,7 @@ pub fn updateConfiguration(
         next_configuration.scrollback_bytes,
     );
     self.scrollback_bytes = next_configuration.scrollback_bytes;
+    journal_ops.noteChangeLocked(self);
     if (history_rows_evicted == 0) return .{
         .generation = self.generation,
         .history_rows_evicted = 0,

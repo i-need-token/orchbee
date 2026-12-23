@@ -15,9 +15,11 @@ pub fn monotonicTimeNanoseconds(self: *state.State) ?u64 {
     return null;
 }
 
-/// Samples real time as Unix nanoseconds for facts compared with other processes' clocks.
-/// Tests may replace the millisecond source.
+/// Samples real time as Unix nanoseconds for facts compared with other processes' clocks. What a
+/// replayed journal's output reported is no newer than its Host's end, so it counts from the
+/// journal's start. Tests may replace the millisecond source.
 pub fn wallTimeNanoseconds(self: *state.State) ?u64 {
+    if (self.replayed_since_ns) |since| return since;
     if (comptime target_builtin.is_test) {
         if (self.testing_hooks.wall_time_milliseconds) |read| {
             return std.math.mul(u64, read(self.testing_hooks.context.?), std.time.ns_per_ms) catch null;

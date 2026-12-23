@@ -175,7 +175,8 @@ pub const Keepers = struct {
     }
 
     /// Offers every running terminal to the attached Keepers, at most once per interval, and every
-    /// ending one, which an attachment that failed may have left with them.
+    /// ending one, which an attachment that failed may have left with them. A terminal keeps its
+    /// journal while a Keeper that takes journals holds it.
     pub fn offer(self: *Keepers, aggregate: *host_runtime_aggregate.HostRuntimeAggregate) void {
         if (comptime !platform.keeper.supported) return;
         if (self.stopped or !self.attachments.any()) return;
@@ -194,6 +195,7 @@ pub const Keepers = struct {
                 if (platform.keeper.gate(process)) |gate| self.attachments.offerEnded(gate);
                 if (!platform.keeper.heldUntilDisposed(process)) continue;
             }
+            if (platform.keeper.gate(process)) |gate| runtime.keepJournal(gate.keepsJournals());
             self.attachments.offer(process, .{
                 .creation_id = session.creation_id.bytes,
                 .host_epoch = epoch.bytes,

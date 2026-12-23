@@ -19,6 +19,8 @@ pub const handles = if (windows) @import("handles_windows.zig") else @import("ha
 pub const content = if (windows) @import("content_windows.zig") else @import("content_posix.zig");
 
 const message = keeper_protocol.message;
+const shared_memory = platform.shared_memory;
+const Capabilities = keeper_protocol.Capabilities;
 const Process = message.Process;
 const RandomId = message.RandomId;
 const Reason = message.Reason;
@@ -34,29 +36,25 @@ const host_slots = 2 * message.maximum_hosts;
 
 pub const Lifecycle = enum { ready, draining, stopping };
 
-/// Who sent a request: the Worker, or the registered Host whose connection it arrived on.
-pub const Peer = union(enum) {
-    worker: Worker,
-    host: Process,
-};
-
-pub const Worker = struct {
-    /// The Worker's connection negotiated `programs`, so `status` lists program holdings to it.
-    programs: bool = false,
-    /// The Worker's connection negotiated `pty`, so `status` lists PTY holdings to it.
-    pty: bool = false,
+/// Who sent a request, and what its connection negotiated.
+pub const Peer = struct {
+    /// The registered Host whose connection it arrived on, or null for the Worker.
+    host: ?Process,
+    capabilities: Capabilities,
 };
 
 /// What a request leaves for its caller to release after the lock: the duplicates of a released
-/// holding, the handle and wait of a forgotten Host, and the descriptors the request carried that
-/// it did not keep.
+/// holding, a journal no holding keeps any more, the handle and wait of a forgotten Host, and the
+/// descriptors the request carried that it did not keep.
 pub const Effects = struct {
     released: ?Content = null,
+    journal: ?shared_memory.Handle = null,
     host: ?HostRelease = null,
     descriptors: content.Descriptors = .{},
 
     pub fn release(self: *Effects) void {
         if (self.released) |*released| released.close();
+        if (self.journal) |journal| shared_memory.closeHandle(journal);
         if (self.host) |host| host.release(true);
         self.descriptors.release();
     }
@@ -75,7 +73,8 @@ pub const HostRelease = struct {
 };
 
 pub const Admission = union(enum) {
-    admitted: Peer,
+    /// The Host admitted, or null for the Worker.
+    admitted: ?Process,
     refused: Reason,
 };
 
@@ -104,6 +103,9 @@ pub const Holding = struct {
     mark: ?Mark = null,
     /// The Host this holding was claimed from and the mark that claim consumed.
     claimed: ?Claimed = null,
+    /// The journal of the terminal, which its owner writes and hands on: another Host rebuilds the
+    /// terminal from it once the owner is gone.
+    journal: ?shared_memory.Handle = null,
     /// The owner has ended.
     orphaned: bool = false,
 
@@ -208,7 +210,7 @@ pub const Table = struct {
                 self.settleIdle();
                 slot.kind = .worker;
                 self.pending_connections -= 1;
-                return .{ .admitted = .{ .worker = .{} } };
+                return .{ .admitted = null };
             },
             .host => {
                 const index = self.findHostByPid(slot.pid) orelse return .{ .refused = .not_registered };
@@ -219,7 +221,7 @@ pub const Table = struct {
                 self.host_connections += 1;
                 slot.kind = .host;
                 self.pending_connections -= 1;
-                return .{ .admitted = .{ .host = host.process } };
+                return .{ .admitted = host.process };
             },
             .unknown => return .{ .refused = .wrong_role },
         }
@@ -271,7 +273,10 @@ pub const Table = struct {
     /// Closing the last handle of a kill-on-close Job ends its programs, as at a confirmed stop.
     pub fn stop(self: *Table) void {
         self.lifecycle = .stopping;
-        for (self.holdings[0..self.holding_count]) |*holding| holding.content.close();
+        for (self.holdings[0..self.holding_count]) |*holding| {
+            holding.content.close();
+            if (holding.journal) |journal| shared_memory.closeHandle(journal);
+        }
         self.holding_count = 0;
         for (&self.connections) |*slot| if (slot.in_use) {
             slot.closing = true;

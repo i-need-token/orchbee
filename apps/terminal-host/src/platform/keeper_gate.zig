@@ -18,10 +18,15 @@
 //! A link whose Keeper missed its deadline settles its slots and leaves the holdings there, where
 //! they keep the terminal's console or PTY open. The next attachment holds a running terminal again
 //! under the same id, and releases that id for one that is ending (`leave`).
+//!
+//! The gate also hands on the terminal's journal, the memory another Host rebuilds it from: the
+//! terminal offers it, and each link whose Keeper keeps journals takes a handle to it while its slot
+//! holds the terminal.
 
 const std = @import("std");
 const builtin = @import("builtin");
 const output_wake = @import("output_wake.zig");
+const shared_memory = @import("shared_memory.zig");
 const thread_sync = @import("thread_sync.zig");
 
 /// A Host holds at most this many Keeper attachments.
@@ -58,6 +63,9 @@ pub const Gate = if (!supported) void else struct {
     /// holds the terminal under the same id.
     holding_id: ?[16]u8 = null,
     slots: [maximum_attachments]Slot = @splat(.{}),
+    /// The journal offered last, still open in the terminal's hands, and how many were offered.
+    journal: ?shared_memory.Handle = null,
+    journals_offered: u64 = 0,
 
     pub const State = enum {
         idle,
@@ -75,6 +83,9 @@ pub const Gate = if (!supported) void else struct {
         state: State = .idle,
         /// The link's wake, registered while the slot is active.
         wake: ?Wake = null,
+        /// Whether the slot's Keeper keeps journals, and which one of those offered it has.
+        keeps_journals: bool = false,
+        journal: u64 = 0,
 
         fn active(self: Slot) bool {
             return self.state != .idle;
@@ -148,13 +159,21 @@ pub const Gate = if (!supported) void else struct {
         return self.ending;
     }
 
+    pub const Hold = struct {
+        /// The hold must release again at once.
+        release_now: bool,
+        /// Whether the Keeper keeps journals.
+        journals: bool,
+    };
+
     /// Records a hold the Keeper answered. True when the slot must release now, because the
     /// terminal began ending or `release_now` asks for it.
-    pub fn held(self: *Gate, index: usize, release_now: bool) bool {
+    pub fn held(self: *Gate, index: usize, hold: Hold) bool {
         self.mutex.lock();
         defer self.mutex.unlock();
         std.debug.assert(self.slots[index].state == .holding);
-        if (self.ending or release_now) {
+        self.slots[index].keeps_journals = hold.journals;
+        if (self.ending or hold.release_now) {
             self.slots[index].state = .releasing;
             return true;
         }
@@ -282,12 +301,75 @@ pub const Gate = if (!supported) void else struct {
     }
 
     /// Records the holding a claim moved to this terminal: slot `index`, of the attachment
-    /// `serial`, holds it under the record's holding id. A restored terminal has no active slot.
-    pub fn adopt(self: *Gate, index: usize, serial: u64, wake: Wake, holding: [16]u8) void {
+    /// `serial`, holds it under the record's holding id, with a Keeper that keeps journals or not. A
+    /// restored terminal has no active slot.
+    pub fn adopt(self: *Gate, index: usize, serial: u64, wake: Wake, holding: [16]u8, journals: bool) void {
         self.mutex.lock();
         defer self.mutex.unlock();
         std.debug.assert(!self.ending and !self.anyActive());
         self.holding_id = holding;
-        self.slots[index] = .{ .serial = serial, .state = .held, .wake = wake };
+        self.slots[index] = .{ .serial = serial, .state = .held, .wake = wake, .keeps_journals = journals };
+    }
+
+    /// Whether a Keeper that keeps journals holds the terminal.
+    pub fn keepsJournals(self: *Gate) bool {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        for (self.slots) |slot| if (slot.state == .held and slot.keeps_journals) return true;
+        return false;
+    }
+
+    /// Offers `journal` to every Keeper that keeps journals, in place of the one before. The terminal
+    /// keeps it open until `withdrawJournal` or the next offer.
+    pub fn offerJournal(self: *Gate, journal: shared_memory.Handle) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        self.journal = journal;
+        self.journals_offered += 1;
+        for (self.slots) |slot| {
+            if (slot.state == .held and slot.keeps_journals) if (slot.wake) |wake| signal(wake);
+        }
+    }
+
+    pub fn withdrawJournal(self: *Gate) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        self.journal = null;
+    }
+
+    /// Whether every Keeper that keeps journals has the one offered last.
+    pub fn journalKept(self: *Gate) bool {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        for (self.slots) |slot| {
+            if (slot.state == .held and slot.keeps_journals and slot.journal != self.journals_offered) return false;
+        }
+        return true;
+    }
+
+    pub const JournalOffer = struct {
+        /// The link's own handle, which it closes.
+        handle: shared_memory.Handle,
+        number: u64,
+    };
+
+    /// The journal the slot's Keeper does not have yet, for its link to hand on; null when it has the
+    /// latest, keeps none, or no longer holds the terminal.
+    pub fn takeJournal(self: *Gate, index: usize) ?JournalOffer {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        const slot = &self.slots[index];
+        if (slot.state != .held or !slot.keeps_journals or slot.journal == self.journals_offered) return null;
+        const journal = self.journal orelse return null;
+        return .{ .handle = shared_memory.duplicate(journal) orelse return null, .number = self.journals_offered };
+    }
+
+    /// The Keeper's answer to the journal `number`. One it could not keep is its last: the terminal
+    /// then keeps a journal only for the other Keeper, if that one does.
+    pub fn settleJournal(self: *Gate, index: usize, number: u64, kept: bool) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        self.slots[index].journal = number;
+        self.slots[index].keeps_journals = kept;
     }
 };

@@ -412,6 +412,11 @@ pub const Fixture = struct {
         return host.open;
     }
 
+    /// Stops a process Host as a hang does: it keeps its handles and its reads but runs no thread.
+    pub fn freezeHost(self: *Fixture, side: Side) !void {
+        if (NtSuspendProcess(self.hosts[@intFromEnum(side)].?.handle) != .SUCCESS) return error.SuspendFailed;
+    }
+
     /// A process Host's fatal end: the process is terminated, so no teardown of its own runs.
     pub fn killHost(self: *Fixture, side: Side) void {
         const slot = &self.hosts[@intFromEnum(side)];
@@ -970,11 +975,11 @@ pub const Fixture = struct {
         return null;
     }
 
-    /// Waits until the Keeper holds the terminal for `owner` and no mark is current.
+    /// Waits until the Keeper holds the terminal and its journal for `owner` and no mark is current.
     pub fn awaitHolding(self: *Fixture, id: TerminalId, owner: message.Process, timeout_ms: u64) !message.HoldingEntry {
         const deadline = self.timer.read() + timeout_ms * ms;
         while (true) {
-            if (try self.holdingOf(id)) |entry| if (entry.owner.eql(owner) and entry.state == .held) return entry;
+            if (try self.holdingOf(id)) |entry| if (entry.owner.eql(owner) and entry.state == .held and entry.journal) return entry;
             if (self.timer.read() > deadline) return error.TerminalNotHeld;
             try self.idle(20);
         }

@@ -25,6 +25,7 @@ const protocol = @import("terminal-protocol");
 const terminal_stream = @import("../terminal_stream.zig");
 const media_files = @import("graphics_media_files.zig");
 const state = @import("state.zig");
+const journal_ops = @import("journal.zig");
 const output_ops = @import("output.zig");
 const program_status_feed = @import("program_status_feed.zig");
 
@@ -131,6 +132,8 @@ pub const Loaded = struct {
 pub fn takeEffect(handler: *terminal_stream.Handler, command: *Command) bool {
     const self = output_ops.runtimeFromHostHandler(handler);
     if (!readsMedium(&self.terminal, command)) return false;
+    // The lost Host read the medium, which is gone or another one by now.
+    if (self.replayed_since_ns != null) return true;
     // The handler frees the command's own data after this hook.
     var dropped = command.*;
     // Refused before anything opens it, in output replayed at creation too.
@@ -246,6 +249,8 @@ pub fn applyLocked(self: *state.State, loaded: *Loaded) void {
             // Ghostty copies a direct payload; the read keeps ownership of this one.
             command.data = media.data;
             self.stream.handler.runKittyGraphics(&command);
+            // The output only names the medium, which may be gone.
+            journal_ops.noteChangeLocked(self);
         },
     }
 }

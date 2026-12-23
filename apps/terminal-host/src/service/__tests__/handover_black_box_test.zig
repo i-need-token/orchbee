@@ -159,6 +159,11 @@ fn expectSameView(before: View, after: View) !void {
         report("the snapshot changed: {d} bytes before, {d} after, first difference at byte {d}", .{ before.frame.len, after.frame.len, at });
         return error.ScreenChanged;
     }
+    try expectSameText(before, after);
+}
+
+/// Requires the same lines on the screen and in the history of both views.
+fn expectSameText(before: View, after: View) !void {
     if (!std.mem.eql(u8, before.text, after.text)) {
         const at = std.mem.indexOfDiff(u8, before.text, after.text) orelse 0;
         const from = at -| 40;
@@ -559,15 +564,8 @@ test "ending the old Host right after the quiesce leaves the program running, he
 /// The launch profile a recovery names, as the Worker resolves it.
 const recovery_profile = "{\"colorScheme\":\"dark\",\"defaultBackgroundRgb\":0,\"defaultCursorRgb\":null,\"defaultForegroundRgb\":16777215,\"deviceAttributes\":{\"primaryConformanceLevel\":62,\"primaryFeatures\":[22],\"secondaryDeviceType\":1,\"secondaryFirmwareVersion\":0,\"secondaryRomCartridge\":0,\"tertiaryUnitId\":0},\"enquiryResponse\":\"\",\"palette\":[" ++ ("0," ** 255) ++ "0],\"versionResponse\":\"Orchbee test\"}";
 
-test "a program whose Host ended runs on and comes back on a recovery Host of the same epoch" {
-    var f = try Fixture.createWith(.process);
-    defer f.destroy();
-    const id = try f.createTerminalWith(.a, f.probe, &.{"screen"});
-    _ = try f.awaitTitle(.a, id, "screen-ready", false, 10_000);
-    const processes = try processesOf(f, id, .a);
-    const lost = f.identity(.a);
-    const epoch = f.epochOf(.a);
-    f.killHost(.a);
+/// Brings the program of `id` back on Host B after its Host, `lost`, ended.
+fn recover(f: *Fixture, id: TerminalId, lost: moves.message.Process) !void {
     const deadline = f.timer.read() + 5000 * ms;
     const orphan = while (true) {
         const entry = (try f.holdingOf(id)) orelse return error.TerminalNotHeld;
@@ -575,11 +573,6 @@ test "a program whose Host ended runs on and comes back on a recovery Host of th
         if (f.timer.read() > deadline) return error.HoldingNotOrphaned;
         try f.idle(20);
     };
-    try std.testing.expect(f.running(id));
-
-    // The recovery Host takes the lost Host's epoch, so the terminal keeps its identity.
-    f.killHost(.b);
-    try f.startHostWith(.b, epoch);
     var mark: [16]u8 = undefined;
     f.io.random(&mark);
     try f.assign(orphan.holding, f.identity(.b), mark);
@@ -589,14 +582,51 @@ test "a program whose Host ended runs on and comes back on a recovery Host of th
     const recovered = try f.call(.b, MessageKind.recover_terminal, .control_json, payload, 20_000);
     try expectKind(recovered, MessageKind.recover_terminal);
     try std.testing.expect((try moves.terminalIdOf(f.allocator, recovered.payload)).eql(id));
-    // The claim reads nothing before it: the program's screen comes back with the console's resize.
     try expectKind(try f.claim(.b, id), MessageKind.claim_terminal);
-    try expectProcesses(f, id, .b, processes);
-    _ = try f.awaitTitle(.b, id, "size-100x30", false, 20_000);
-    _ = try f.typeAndAwait(.b, id, "k", "key-k", false);
-    try resizeAndAwait(f, .b, id, 90, 28);
-    try close(f, .b, id);
-    report("the program outlived its Host in the Keeper, and a recovery Host of the same epoch claimed it under its identity: input, a resize, and closing acted there", .{});
+}
+
+test "programs whose Host stood still and ended come back with every line and their screens on a recovery Host of the same epoch" {
+    var f = try Fixture.createWith(.process);
+    defer f.destroy();
+    const lines = try f.createTerminalWith(.a, f.probe, &.{ "lines", "250" });
+    const screen = try f.createTerminalWith(.a, f.probe, &.{"screen"});
+    _ = try f.awaitTitle(.a, screen, "screen-ready", false, 10_000);
+    try f.idle(300);
+    const ids = [_]TerminalId{ lines, screen };
+    var processes: [ids.len]Processes = undefined;
+    for (ids, &processes) |id, *named| named.* = try processesOf(f, id, .a);
+    const shown = try capture(f, .a, screen, true);
+    const lost = f.identity(.a);
+    const epoch = f.epochOf(.a);
+    // The lines go on while the Host stands still, and it takes none of them with it. It stops right
+    // after a line, long before the next: only output it has taken and not yet recorded ends with it.
+    const rows = (try capture(f, .a, lines, false)).history_rows;
+    const deadline = f.timer.read() + 10_000 * ms;
+    while ((try capture(f, .a, lines, false)).history_rows == rows) {
+        if (f.timer.read() > deadline) return error.NoFurtherLine;
+        try f.idle(5);
+    }
+    try f.freezeHost(.a);
+    try f.idle(600);
+    f.killHost(.a);
+
+    // The recovery Host takes the lost Host's epoch, so each terminal keeps its identity.
+    f.killHost(.b);
+    try f.startHostWith(.b, epoch);
+    for (ids, processes) |id, named| {
+        try recover(f, id, lost);
+        try expectProcesses(f, id, .b, named);
+    }
+    // A recovered terminal counts its output anew, which the frames tell.
+    try expectSameText(shown, try capture(f, .b, screen, true));
+    const printed = try moves.titleNumber(try f.typeAndAwait(.b, lines, "x", "lines-end ", true));
+    try moves.expectNumberedLines((try capture(f, .b, lines, true)).text, printed);
+    for (ids) |id| {
+        _ = try f.typeAndAwait(.b, id, "k", "key-k", false);
+        try resizeAndAwait(f, .b, id, 90, 28);
+        try close(f, .b, id);
+    }
+    report("two programs outlived their Host in the Keeper, and a recovery Host of the same epoch claimed them under their identities with their screens and history: input, a resize, and closing acted there", .{});
 }
 
 /// One move whose steps are timed, from the quiesce request to the claim's answer, which bounds

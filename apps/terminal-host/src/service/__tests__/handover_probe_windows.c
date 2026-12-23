@@ -7,7 +7,8 @@
 /*
  * The programs that the handover black-box run moves between Hosts. The first argument names one:
  *
- *   lines         a numbered line, `line-N`, every timer tick
+ *   lines [MS]    a numbered line, `line-N`, every timer tick, or 40 at once and then one every MS
+ *                 milliseconds
  *   flood         colored numbered lines, `flood-N`, as fast as the console takes them
  *   fill COUNT    COUNT lines as wide as the screen, each in eight colored runs
  *   screen        a styled full screen on the alternate screen, with mouse and paste modes on
@@ -121,15 +122,16 @@ static int report_input(BOOL full_screen) {
     }
 }
 
-static int run_lines(void) {
+static int run_lines(DWORD pause_ms) {
+    const unsigned long at_once = pause_ms > 1 ? 40 : 0;
     char text[64];
     unsigned long number = 0;
     for (;;) {
         number += 1;
         const int length = snprintf(text, sizeof text, "line-%lu\r\n", number);
         if (!write_all(text, (size_t)length)) return 2;
-        /* The wait paces the lines at the timer's tick and takes the stop key. */
-        if (next_key(1) == L'x') break;
+        /* The wait paces the lines and takes the stop key. */
+        if (next_key(number < at_once ? 0 : pause_ms) == L'x') break;
     }
     snprintf(text, sizeof text, "lines-end %lu", number);
     if (!show(text, 0)) return 2;
@@ -218,7 +220,7 @@ int main(int argc, char **argv) {
         !SetConsoleMode(input_handle, ENABLE_WINDOW_INPUT)) {
         return 2;
     }
-    if (strcmp(argv[1], "lines") == 0) return run_lines();
+    if (strcmp(argv[1], "lines") == 0) return run_lines(argc == 3 ? strtoul(argv[2], NULL, 10) : 1);
     if (strcmp(argv[1], "flood") == 0) return run_flood();
     if (strcmp(argv[1], "fill") == 0 && argc == 3) return run_fill(strtoul(argv[2], NULL, 10));
     if (strcmp(argv[1], "screen") == 0) return run_screen();

@@ -4,12 +4,11 @@
 //! the seven duplicates, checks them against the record and the Keeper's facts, packs the console,
 //! and creates the threads behind the startup gate, which only the claim opens. A settled terminal
 //! needs none of that. A recovery has no record: it inspects first, checks the duplicates against
-//! the Keeper's facts and the identity the Worker named, and builds a fresh engine; on macOS the
-//! `inspect` carries the PTY master, which must still be its slave's, and the leader must still run
-//! or be kept ended by the Keeper, and a macOS restore checks them as well, against the record's
-//! terminal. The dispatch
-//! thread commits what it built, abandons what failed, and at teardown discards a built terminal
-//! without a `decline`.
+//! the Keeper's facts and the identity the Worker named, and builds the engine from the journal the
+//! `inspect` brought, or a fresh one; on macOS the `inspect` carries the PTY master, which must still
+//! be its slave's, and the leader must still run or be kept ended by the Keeper, and a macOS restore
+//! checks them as well, against the record's terminal. The dispatch thread commits what it built,
+//! abandons what failed, and at teardown discards a built terminal without a `decline`.
 //!
 //! The creator thread never makes a link request itself: the dispatch thread owns the Keeper
 //! attachments, so the build posts its `inspect` here and the dispatch thread hands it to the one
@@ -34,6 +33,7 @@ const Request = keeper_link.moves.Request;
 const Inspected = keeper_link.moves.Inspected;
 const Keeper = keeper_link.Keeper;
 const Details = host_response.FailureDetails;
+const Region = platform.shared_memory.Region;
 const handles = platform.keeper.handles;
 const builds = platform.keeper.builds;
 
@@ -74,6 +74,8 @@ pub const Job = struct {
     /// error behind `InvalidRecord`.
     cause: terminal_engine.runtime.HandoverCause = .{},
     facts: ?Facts = null,
+    /// The journal a recovery was built from, which stays the terminal's until its claim.
+    journal: ?Region = null,
     outcome: Outcome = .building,
 
     pub fn init(
@@ -109,12 +111,14 @@ pub const Job = struct {
         return runtime;
     }
 
-    /// A recovery: the claim checks against the Keeper's facts alone, then a fresh engine at the
-    /// Worker's size. The holding must name this Host's epoch and the terminal the Worker named.
+    /// A recovery: the claim checks against the Keeper's facts alone, then the engine from the
+    /// terminal's journal, or a fresh one at the Worker's size. The holding must name this Host's
+    /// epoch and the terminal the Worker named.
     fn recover(self: *Job, recovery: Recovery) !*TerminalRuntime {
         if (comptime !platform.process.recovery_supported) unreachable;
         if (comptime (builtin.os.tag == .macos or builtin.os.tag == .linux)) return self.recoverPty(recovery);
         var inspected = try self.inspect(recovery.holding, recovery.mark);
+        self.openJournal(inspected.journal);
         const build = builds.find(inspected.console_build);
         const known = if (build) |entry|
             entry.signal_format == inspected.signal_format and entry.signal_format == builds.own.signal_format
@@ -136,7 +140,7 @@ pub const Job = struct {
             .signal_format = inspected.signal_format,
             .program = .{ .pid = program.pid, .created = program.created },
             .console = .{ .pid = host.pid, .created = host.created },
-        }, inspected.launch_kind) catch |err| {
+        }, inspected.launch_kind, self.journalRegion()) catch |err| {
             handles.closeAll(&inspected.duplicates);
             return self.fail(startFailure(err), err);
         };
@@ -155,6 +159,7 @@ pub const Job = struct {
     /// keeps it until this Host's `reap`.
     fn recoverPty(self: *Job, recovery: Recovery) !*TerminalRuntime {
         const inspected = try self.inspect(recovery.holding, recovery.mark);
+        self.openJournal(inspected.journal);
         const leader = inspected.program;
         const native = platform.keeper.native;
         const kept = inspected.parented and inspected.ended;
@@ -165,7 +170,7 @@ pub const Job = struct {
             platform.posix_compat.close(inspected.master);
             return self.fail(refusal.failed("claim-check"), error.ClaimCheckFailed);
         }
-        var prepared = TerminalRuntime.prepareRecovery(self.allocator, recovery, null, inspected.launch_kind) catch |err| {
+        var prepared = TerminalRuntime.prepareRecovery(self.allocator, recovery, null, inspected.launch_kind, self.journalRegion()) catch |err| {
             platform.posix_compat.close(inspected.master);
             return self.fail(startFailure(err), err);
         };
@@ -179,6 +184,16 @@ pub const Job = struct {
         self.leader = leader;
         self.facts = prepared.facts;
         return runtime;
+    }
+
+    /// Maps the journal an `inspect` brought; one that does not map leaves the terminal without it.
+    fn openJournal(self: *Job, journal: ?platform.shared_memory.Handle) void {
+        const handle = journal orelse return;
+        self.journal = Region.open(handle) catch return platform.shared_memory.closeHandle(handle);
+    }
+
+    fn journalRegion(self: *const Job) ?*const Region {
+        return if (self.journal) |*region| region else null;
     }
 
     /// Whether the holding ran as the terminal the Worker named, under this Host's epoch.
@@ -209,6 +224,7 @@ pub const Job = struct {
         if (build.signal_format != console.signal_format or build.signal_format != builds.own.signal_format)
             return self.fail(refusal.ineligible("unknown-console-build"), error.UnknownConsoleBuild);
         const inspected = try self.inspect(holding, mark);
+        leaveJournal(inspected.journal);
         var duplicates = inspected.duplicates;
         const program: handles.Identity = .{ .pid = console.program.pid, .created = console.program.created };
         const host: handles.Identity = .{ .pid = console.console.pid, .created = console.console.created };
@@ -233,6 +249,7 @@ pub const Job = struct {
     /// ended under the Keeper that parents it.
     fn claimCheckPty(self: *Job, facts: *const Facts, holding: [16]u8, mark: [16]u8) !platform.process.Held {
         const inspected = try self.inspect(holding, mark);
+        leaveJournal(inspected.journal);
         const leader = inspected.program;
         const native = platform.keeper.native;
         const kept = inspected.parented and inspected.ended;
@@ -253,7 +270,13 @@ pub const Job = struct {
         };
     }
 
-    /// `inspect` through the one attached Keeper; the caller owns the duplicates it pulled.
+    /// A moved terminal's record tells more than its journal, which stays with the Keeper.
+    fn leaveJournal(journal: ?platform.shared_memory.Handle) void {
+        if (journal) |handle| platform.shared_memory.closeHandle(handle);
+    }
+
+    /// `inspect` through the one attached Keeper; the caller owns the duplicates and the journal it
+    /// pulled.
     fn inspect(self: *Job, holding: [16]u8, mark: [16]u8) !Inspected {
         var request: Request = .init(.{ .inspect = .{ .holding = holding, .mark = mark } });
         if (!self.post(&request)) return self.fail(refusal.failed("no-keeper"), error.KeeperUnavailable);

@@ -4,6 +4,7 @@ const fatal_record = @import("terminal-host-platform").fatal_record;
 const thread_sync = @import("terminal-host-platform").thread_sync;
 const completion_ops = @import("completion.zig");
 const failure_ops = @import("failure.zig");
+const journal_ops = @import("journal.zig");
 const scrollback_compression_ops = @import("scrollback_compression.zig");
 const state = @import("state.zig");
 
@@ -65,6 +66,7 @@ pub fn animationThread(self: *state.State) void {
     if (!self.startup.await()) return;
     self.terminal_mutex.lock();
     defer self.terminal_mutex.unlock();
+    defer journal_ops.dropLocked(self);
 
     while (true) {
         while ((self.reader_commit_in_progress or self.resize_effect_in_flight) and
@@ -74,6 +76,10 @@ pub fn animationThread(self: *state.State) void {
         }
         if (self.failure_fenced or self.output_abort_requested.load(.acquire)) return;
 
+        const journal_delay_ns = switch (journal_ops.maintainLocked(self)) {
+            .again => continue,
+            .after => |delay| delay,
+        };
         const timer = if (self.command_timer) |*value| value else {
             self.animation_condition.wait(&self.terminal_mutex);
             continue;
@@ -87,12 +93,15 @@ pub fn animationThread(self: *state.State) void {
             return;
         };
 
-        if (result.next_delay_milliseconds) |delay_ms| {
-            const delay_ns = std.math.mul(u64, delay_ms, nanoseconds_per_millisecond) catch
-                std.math.maxInt(u64);
+        const animation_delay_ns = if (result.next_delay_milliseconds) |delay_ms| delay_ms *| nanoseconds_per_millisecond else null;
+        if (earlier(animation_delay_ns, journal_delay_ns)) |delay_ns| {
             self.animation_condition.timedWait(&self.terminal_mutex, delay_ns) catch {};
         } else {
             self.animation_condition.wait(&self.terminal_mutex);
         }
     }
+}
+
+fn earlier(first: ?u64, second: ?u64) ?u64 {
+    return if (first) |one| @min(one, second orelse one) else second;
 }

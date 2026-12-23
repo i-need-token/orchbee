@@ -139,13 +139,23 @@ fn reap(table: *Table, requester: Process, id: RandomId) Body {
     return .reap;
 }
 
-/// The target's view of a quiesced holding; the reply carries a duplicate of the master, or of
-/// each captured stream's read end.
-pub fn inspect(holding: *Holding, arena: std.mem.Allocator, effects: *Effects) error{OutOfMemory}!Body {
+/// Keeps the descriptor of the journal the request carried.
+pub fn takeJournal(_: *Table, _: Process, keep: message.KeepJournal, effects: *Effects) error{ HandleFailed, IdentityMismatch }!posix.fd_t {
+    if (keep.section != null or effects.descriptors.count != 1) return error.HandleFailed;
+    if (!platform.shared_memory.isRegion(effects.descriptors.received[0])) return error.IdentityMismatch;
+    return effects.descriptors.take(0);
+}
+
+/// The target's view of a quiesced holding; the reply carries a duplicate of the master and of
+/// `journal`, or of each captured stream's read end. A journal that cannot be sent is left out.
+pub fn inspect(holding: *Holding, journal: ?posix.fd_t, arena: std.mem.Allocator, effects: *Effects) error{OutOfMemory}!Body {
     switch (holding.content) {
         .pty => |*held| {
             if (!effects.descriptors.sendDuplicate(held.master)) return refused(.handle_failed);
-            return .{ .inspect_pty = .{ .facts = try held.facts.view(arena), .parented = held.parent.parented, .ended = held.parent.ended } };
+            return .{ .inspect_pty = .{
+                .holding = .{ .facts = try held.facts.view(arena), .parented = held.parent.parented, .ended = held.parent.ended },
+                .journal = if (journal) |descriptor| effects.descriptors.sendDuplicate(descriptor) else false,
+            } };
         },
         .pipes => |*held| {
             for (held.streams) |stream| if (stream) |descriptor| if (!effects.descriptors.sendDuplicate(descriptor)) {
@@ -192,10 +202,7 @@ pub fn released(table: *Table, holding: *Holding) ?Reason {
 /// Runs a Host's `spawn` without the lock held; `descriptors` holds the master, the slave, and the
 /// standard input when sent. The Keeper keeps only the master.
 pub fn spawn(table: *Table, arena: std.mem.Allocator, peer: state.Peer, request: pty.Spawn, descriptors: *content.Descriptors) error{OutOfMemory}!Body {
-    const requester = switch (peer) {
-        .host => |process| process,
-        .worker => return refused(.wrong_role),
-    };
+    const requester = peer.host orelse return refused(.wrong_role);
     if (descriptors.count != request.descriptorCount()) return refused(.handle_failed);
     var stored = content.StoredPtyFacts.store(.{
         .terminal = request.facts.terminal,
@@ -230,10 +237,7 @@ pub fn spawn(table: *Table, arena: std.mem.Allocator, peer: state.Peer, request:
 /// read end and then its write end. The Keeper keeps the read ends, and the program's standard
 /// input is the null device.
 pub fn spawnProgram(table: *Table, arena: std.mem.Allocator, peer: state.Peer, request: pty.SpawnProgram, descriptors: *content.Descriptors) error{OutOfMemory}!Body {
-    const requester = switch (peer) {
-        .host => |process| process,
-        .worker => return refused(.wrong_role),
-    };
+    const requester = peer.host orelse return refused(.wrong_role);
     const count = request.capture.count();
     if (descriptors.count != 2 * count) return refused(.handle_failed);
     for (0..count) |stream| {

@@ -60,6 +60,11 @@ pub const Content = union(enum) {
         }
     }
 
+    /// Whether it is a terminal's, which alone has a journal.
+    pub fn isTerminal(self: *const Content) bool {
+        return self.* == .terminal;
+    }
+
     pub fn view(self: *const Content, arena: std.mem.Allocator) error{OutOfMemory}!message.HoldingFacts {
         return switch (self.*) {
             .terminal => |*terminal| .{ .terminal = try terminal.facts.view(arena) },
@@ -69,8 +74,8 @@ pub const Content = union(enum) {
 
     /// Whether a Worker's `status` lists it: a program holding only to a Worker that negotiated
     /// `programs`, since another reads every entry as a terminal's.
-    pub fn listedTo(self: *const Content, worker: anytype) bool {
-        return self.* != .program or worker.programs;
+    pub fn listedTo(self: *const Content, capabilities: keeper_protocol.Capabilities) bool {
+        return self.* != .program or capabilities.programs;
     }
 };
 

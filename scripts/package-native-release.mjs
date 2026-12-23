@@ -72,8 +72,9 @@ const components = [
 			file === `${stem}-terminal-host${executable}` ||
 			file.startsWith('conpty/') ||
 			file.startsWith('shell-integration/'),
-		// The Keeper runs as this executable, and the handover record's format is its own.
-		contracts: ['keeper', 'worker-host', 'obhr', ...frames],
+		// The Keeper runs as this executable, and the formats of the handover record and of a
+		// terminal's journal are its own.
+		contracts: ['keeper', 'worker-host', 'obhr', 'obtj', ...frames],
 	},
 	{
 		id: 'agent-observation-capsule',

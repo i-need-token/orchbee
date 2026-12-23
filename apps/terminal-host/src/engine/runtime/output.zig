@@ -12,6 +12,7 @@ const animation_ops = @import("animation.zig");
 const failure_ops = @import("failure.zig");
 const feedback_ops = @import("feedback.zig");
 const graphics_media = @import("graphics_media.zig");
+const journal_ops = @import("journal.zig");
 const process_io_ops = @import("process_io.zig");
 const metadata_ops = @import("metadata.zig");
 const mode_effects = @import("mode_effects.zig");
@@ -178,6 +179,8 @@ pub fn commitObservedReaderBatch(
     self: *state.State,
     bytes: []const u8,
 ) ObservedBatch {
+    journal_ops.noteRead(self, bytes);
+    defer journal_ops.noteBatchDone(self);
     graphics_media.releaseFinishedRead(self);
     var rest = bytes;
     var media: ?graphics_media.Loaded = null;
@@ -285,6 +288,7 @@ fn commitReaderSlice(
         media.* = null;
     }
     const consumed = graphics_media.feedLocked(self, bytes);
+    journal_ops.noteAppliedLocked(self, consumed);
     mode_effects.noteCursorVisibilityLocked(self, cursor_was_visible);
     const screen_reset = self.terminal.flags.dirty.clear;
     self.terminal.flags.dirty.clear = previous_clear or screen_reset;

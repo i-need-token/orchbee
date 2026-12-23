@@ -35,15 +35,17 @@ pub const Program = struct {
     facts: message.ProgramFacts,
 };
 
-/// The duplicates an unanswered hold named, which the Keeper may still pull.
+/// The duplicates a request names, which the Keeper may still pull while it is unanswered.
 pub const Retained = union(enum) {
     terminal: hold_snapshot.Snapshot,
     program: handles_module.ProgramDuplicates,
+    journal: HANDLE,
 
     pub fn close(self: *Retained) void {
         switch (self.*) {
             .terminal => |*snapshot| snapshot.close(),
             .program => |duplicates| duplicates.close(),
+            .journal => |journal| handles_module.close(journal),
         }
     }
 };

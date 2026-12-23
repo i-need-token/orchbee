@@ -26,6 +26,7 @@ pub const Transport = if (posix_keeper) platform.keeper.native.Stream else local
 
 const monotonic = platform.monotonic;
 const message = keeper_protocol.message;
+const Capabilities = keeper_protocol.Capabilities;
 
 /// How long a connection has for its `OBHS` frame, for `hello` after the answer, and for the rest
 /// of any frame once its first byte arrived.
@@ -53,12 +54,11 @@ pub fn run(context: Context) void {
     connection.end();
 }
 
-/// What a connection an earlier image admitted brings to this one, on macOS and Linux: its peer,
+/// What a connection an earlier image admitted brings to this one, on macOS and Linux: its peer with
 /// the capabilities its `answer` listed, the ids it used, and the `reexec` it waits on with its
 /// answer.
 pub const Resumed = if (posix_keeper) struct {
     peer: state.Peer,
-    capabilities: reexec.Capabilities,
     used: []const [2]u32,
     pending: ?struct { id: u32, body: message.Reply.Body } = null,
 } else void;
@@ -78,19 +78,6 @@ const Connection = struct {
     transport: Transport,
     slot: usize,
     wake: handles.Handle,
-    /// The `answer` listed `recovery`, so this connection may send its requests.
-    recovery: bool = false,
-    /// The `answer` listed `programs`: a Host may hold background programs, and a Worker's
-    /// `status` lists them.
-    programs: bool = false,
-    /// The `answer` listed `pty`: a Host may hold PTY masters, and a Worker's `status` lists them.
-    pty: bool = false,
-    /// The `answer` listed `parent`: a Host may spawn and reap leaders, and is sent `exited`.
-    parent: bool = false,
-    /// The `answer` listed `reexec`: the Worker may update the Keeper in place.
-    reexec: bool = false,
-    /// The Host this connection admitted.
-    host: ?message.Process = null,
     /// The admitted peer and the ids it used, while it sends requests.
     peer: ?state.Peer = null,
     used: ?*UsedIds = null,
@@ -113,12 +100,6 @@ const Connection = struct {
     }
 
     fn resumed(self: *Connection, value: Resumed) !void {
-        self.recovery = value.capabilities.recovery;
-        self.programs = value.capabilities.programs;
-        self.pty = value.capabilities.pty;
-        self.parent = value.capabilities.parent;
-        self.reexec = value.capabilities.reexec;
-        if (value.peer == .host) self.host = value.peer.host;
         var arena_state = std.heap.ArenaAllocator.init(self.allocator);
         defer arena_state.deinit();
         const arena = arena_state.allocator();
@@ -134,7 +115,6 @@ const Connection = struct {
         return .{
             .socket = self.transport.socket,
             .peer = self.peer.?,
-            .capabilities = .{ .recovery = self.recovery, .programs = self.programs, .pty = self.pty, .parent = self.parent, .reexec = self.reexec },
             .used = self.used.?.ranges.items,
         };
     }
@@ -167,23 +147,17 @@ const Connection = struct {
             .control_slot_free = true,
             .state = processState(lifecycle),
         });
-        switch (decision) {
-            .accept => |answer| {
-                for (answer.capabilities) |capability| {
-                    if (std.mem.eql(u8, capability, handshake.registry.keeper.recovery)) self.recovery = true;
-                    if (std.mem.eql(u8, capability, handshake.registry.keeper.programs)) self.programs = true;
-                    if (std.mem.eql(u8, capability, handshake.registry.keeper.pty)) self.pty = true;
-                    if (std.mem.eql(u8, capability, handshake.registry.keeper.parent)) self.parent = true;
-                    if (std.mem.eql(u8, capability, handshake.registry.keeper.reexec)) self.reexec = true;
-                }
+        const negotiated: Capabilities = switch (decision) {
+            .accept => |answer| negotiated: {
                 try self.write(try handshakeReply(arena, .{ .answer = answer }));
+                break :negotiated .of(answer.capabilities);
             },
             .reject => |rejection| return self.finish(try handshakeReply(arena, .{ .rejection = rejection })),
             .unsupported => |unsupported| return self.finish(try handshakeReply(arena, .{ .unsupported = unsupported })),
             .serve => |kind| return self.control(arena, kind, terminals),
-        }
+        };
         _ = arena_state.reset(.retain_capacity);
-        return self.hello(arena, &arena_state);
+        return self.hello(arena, &arena_state, negotiated);
     }
 
     /// Answers a control request and closes; `exit` ends the process after its reply.
@@ -232,7 +206,7 @@ const Connection = struct {
         }
     }
 
-    fn hello(self: *Connection, arena: std.mem.Allocator, arena_state: *std.heap.ArenaAllocator) !void {
+    fn hello(self: *Connection, arena: std.mem.Allocator, arena_state: *std.heap.ArenaAllocator, negotiated: Capabilities) !void {
         var source = self.frameSource(.within_deadline);
         const payload = keeper_protocol.frame.readPayload(arena, &source) catch return;
         const request = switch (keeper_protocol.decode.initiatorPayload(arena, payload) catch return) {
@@ -249,21 +223,13 @@ const Connection = struct {
         self.table.unlock();
         switch (admission) {
             .refused => |reason| return self.finish(try reply(arena, request.id, .{ .refused = reason })),
-            .admitted => |admitted| {
-                var peer = admitted;
-                switch (peer) {
-                    .worker => |*worker| {
-                        worker.programs = self.programs;
-                        worker.pty = self.pty;
-                    },
-                    .host => |process| self.host = process,
-                }
+            .admitted => |host| {
                 try self.write(try reply(arena, request.id, .hello));
                 var used: UsedIds = .{};
                 defer used.deinit(self.allocator);
                 _ = try used.insert(self.allocator, request.id);
                 _ = arena_state.reset(.retain_capacity);
-                return self.requests(arena, arena_state, peer, &used);
+                return self.requests(arena, arena_state, .{ .host = host, .capabilities = negotiated }, &used);
             },
         }
     }
@@ -308,12 +274,8 @@ const Connection = struct {
                 .request => |request| applied: {
                     // A request added under a capability reads as unknown where it was not negotiated.
                     const kind = std.meta.activeTag(request.body);
-                    if (message.Request.needsRecovery(kind) and !self.recovery) break :applied .{ .unsupported = kind.name() };
-                    if (message.Request.needsPrograms(kind) and !self.programs) break :applied .{ .unsupported = kind.name() };
-                    if (message.Request.needsPty(kind) and !self.pty) break :applied .{ .unsupported = kind.name() };
-                    if (message.Request.needsParent(kind) and !self.parent) break :applied .{ .unsupported = kind.name() };
-                    if (message.Request.needsReexec(kind) and !self.reexec) break :applied .{ .unsupported = kind.name() };
-                    if (!requests_module.held.serves(kind)) break :applied .{ .unsupported = kind.name() };
+                    if (!peer.capabilities.allow(kind) or !requests_module.held.serves(kind))
+                        break :applied .{ .unsupported = kind.name() };
                     if (!self.takeDescriptors(request.body, &effects)) break :applied .{ .refused = .handle_failed };
                     if (comptime posix_keeper) switch (request.body) {
                         // A spawn forks with the lock released, so it takes the lock itself.
@@ -384,8 +346,9 @@ const Connection = struct {
     /// sent, on a connection that negotiated `parent`.
     fn sendExits(self: *Connection) !void {
         if (comptime posix_keeper) {
-            if (!self.parent) return;
-            const owner = self.host orelse return;
+            const peer = self.peer orelse return;
+            const owner = peer.host orelse return;
+            if (!peer.capabilities.parent) return;
             while (true) {
                 var exits: [8]message.pty.Exited = undefined;
                 self.table.lock();

@@ -421,6 +421,10 @@ pub const PARENT: &str = "parent";
 /// another Terminal Host program with `reexec`.
 pub const REEXEC: &str = "reexec";
 
+/// The `keeper` capability before a Host may give the Keeper a terminal's journal with
+/// `keep-journal`, and the Worker's `status` tells which terminals have one.
+pub const JOURNAL: &str = "journal";
+
 /// A connection that starts with an `OBHS` offer.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ConnectionKind {
@@ -555,9 +559,9 @@ impl ConnectionKind {
             // and PTY holdings beside them elsewhere than Windows, where it updates the Keeper by
             // re-execution.
             #[cfg(windows)]
-            Self::Keeper => &[PROGRAMS, RECOVERY],
+            Self::Keeper => &[JOURNAL, PROGRAMS, RECOVERY],
             #[cfg(not(windows))]
-            Self::Keeper => &[PROGRAMS, PTY, RECOVERY, REEXEC],
+            Self::Keeper => &[JOURNAL, PROGRAMS, PTY, RECOVERY, REEXEC],
         };
         capability_set(names)
     }
@@ -636,7 +640,7 @@ impl ConnectionKind {
                 TERMINAL_LIFECYCLE_READ,
                 TERMINAL_PROCESSES,
             ]),
-            Self::Keeper => capability_set(&[PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),
+            Self::Keeper => capability_set(&[JOURNAL, PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),
             Self::MachineHub => capability_set(&[
                 CAPACITY,
                 CATALOG_PARTS,
@@ -684,11 +688,20 @@ pub enum FrameFormat {
     Obkg,
     /// A Windows terminal's handover record, `OBHR`, which a Terminal Host writes and imports.
     Obhr,
+    /// A terminal's journal, `OBTJ`, which a Terminal Host keeps and a recovery Host reads.
+    Obtj,
 }
 
 impl FrameFormat {
     /// Every frame format the registry declares.
-    pub const ALL: [Self; 5] = [Self::Obtf, Self::Obpb, Self::Obrw, Self::Obkg, Self::Obhr];
+    pub const ALL: [Self; 6] = [
+        Self::Obtf,
+        Self::Obpb,
+        Self::Obrw,
+        Self::Obkg,
+        Self::Obhr,
+        Self::Obtj,
+    ];
 
     /// The formats of terminal streams, which every Session process carries.
     pub const STREAMED: [Self; 4] = [Self::Obtf, Self::Obpb, Self::Obrw, Self::Obkg];
@@ -702,6 +715,7 @@ impl FrameFormat {
             Self::Obrw => "obrw",
             Self::Obkg => "obkg",
             Self::Obhr => "obhr",
+            Self::Obtj => "obtj",
         }
     }
 
@@ -709,7 +723,7 @@ impl FrameFormat {
     #[must_use]
     pub const fn supported_generations(self) -> GenerationRange {
         match self {
-            Self::Obtf | Self::Obpb | Self::Obrw | Self::Obkg | Self::Obhr => {
+            Self::Obtf | Self::Obpb | Self::Obrw | Self::Obkg | Self::Obhr | Self::Obtj => {
                 const { GenerationRange::declared(1, 1) }
             }
         }

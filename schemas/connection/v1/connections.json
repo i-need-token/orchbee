@@ -77,6 +77,7 @@
 			"generations": { "lowest": 1, "highest": 1 },
 			"superseded": [],
 			"capabilities": [
+				{ "name": "journal", "addedIn": "0.1.0-beta.35" },
 				{ "name": "parent", "addedIn": "0.1.0-beta.23" },
 				{ "name": "programs", "addedIn": "0.1.0-beta.23" },
 				{ "name": "pty", "addedIn": "0.1.0-beta.23" },
@@ -163,7 +164,8 @@
 		"obkg": { "generations": { "lowest": 1, "highest": 1 }, "superseded": [] },
 		"obpb": { "generations": { "lowest": 1, "highest": 1 }, "superseded": [] },
 		"obrw": { "generations": { "lowest": 1, "highest": 1 }, "superseded": [] },
-		"obtf": { "generations": { "lowest": 1, "highest": 1 }, "superseded": [] }
+		"obtf": { "generations": { "lowest": 1, "highest": 1 }, "superseded": [] },
+		"obtj": { "generations": { "lowest": 1, "highest": 1 }, "superseded": [] }
 	},
 	"deliveries": {
 		"agent-hook": { "generations": { "lowest": 1, "highest": 1 }, "superseded": [] },
@@ -172,6 +174,9 @@
 	"frozenFixtures": [
 		{
 			"path": "apps/terminal-host/src/engine/__tests__/fixtures/handover-record-1.obhr"
+		},
+		{
+			"path": "apps/terminal-host/src/engine/__tests__/fixtures/terminal-journal-1.obtj"
 		},
 		{
 			"path": "schemas/client-server/v1/client-server-conformance-v1.json",
@@ -234,6 +239,12 @@
 		},
 		{
 			"path": "schemas/keeper/v1/fixtures/claimant.json"
+		},
+		{
+			"path": "schemas/keeper/v1/fixtures/journal-sequences.json"
+		},
+		{
+			"path": "schemas/keeper/v1/fixtures/journal.json"
 		},
 		{
 			"path": "schemas/keeper/v1/fixtures/owner-sequences.json"

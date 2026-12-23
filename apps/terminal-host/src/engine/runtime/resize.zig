@@ -4,6 +4,7 @@ const terminal_geometry = @import("terminal-host-model").geometry;
 const state = @import("state.zig");
 const completion_ops = @import("completion.zig");
 const failure_ops = @import("failure.zig");
+const journal_ops = @import("journal.zig");
 const mode_effects = @import("mode_effects.zig");
 const terminal_resize = @import("terminal_resize.zig");
 
@@ -49,7 +50,10 @@ pub fn resizeGeometry(
         // A granted owner is required to submit one measured geometry. Even
         // when canonical geometry already matches, that successful request
         // replaces a stale viewport target left by DECCOLM.
-        self.viewport_geometry = next_geometry;
+        if (!terminal_geometry.eql(self.viewport_geometry, next_geometry)) {
+            self.viewport_geometry = next_geometry;
+            journal_ops.noteResizeLocked(self, next_geometry);
+        }
         const revision = self.revision.load(.acquire);
         self.terminal_mutex.unlock();
         return revision;
@@ -163,6 +167,7 @@ pub fn resizeGeometry(
     self.revision.store(revision, .release);
     self.history.generationChanged(&self.terminal, revision, self.generation);
     mode_effects.geometryCommittedLocked(self);
+    journal_ops.noteResizeLocked(self, next_geometry);
     finishResizeEffectLocked(self);
     self.terminal_mutex.unlock();
     completion_ops.markNormalCompletionReady(self);
@@ -238,6 +243,7 @@ pub fn resizePtyEffect(
             );
         }
     }
+    if (self.replayed_since_ns != null) return;
     try resizePtyWithRollback(&self.process, previous_geometry, next_geometry);
 }
 
@@ -255,6 +261,7 @@ pub fn restorePtyGeometry(
             );
         }
     }
+    if (self.replayed_since_ns != null) return;
     try self.process.resizePixels(
         previous_geometry.columns,
         previous_geometry.rows,

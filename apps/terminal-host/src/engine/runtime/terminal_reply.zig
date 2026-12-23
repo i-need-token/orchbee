@@ -17,9 +17,10 @@ pub fn enqueueLocked(self: *state.State, bytes: []const u8) void {
 ///
 /// A reply never fails the terminal. Like xterm, the Host drops a reply that does
 /// not fit the bounded reply queue or cannot be copied and counts it; a failed or
-/// exiting terminal has no program left to answer, so its replies are discarded.
+/// exiting terminal has no program left to answer, so its replies are discarded, and so are those of
+/// a replayed journal, which its program got already.
 pub fn enqueueInputLocked(self: *state.State, bytes: []const u8) void {
-    if (bytes.len == 0 or self.failure_fenced or self.writer_stop) return;
+    if (bytes.len == 0 or discardsLocked(self)) return;
     publish(self, bytes) catch noteDropped(self);
 }
 
@@ -36,10 +37,14 @@ pub fn enqueueBulkLocked(
     for (entries) |entry| std.debug.assert(std.mem.indexOfScalar(u8, entry, '\r') == null);
     self.input_mutex.lock();
     defer self.input_mutex.unlock();
-    if (self.failure_fenced or self.writer_stop) return;
+    if (discardsLocked(self)) return;
     try self.input_queue.publishBulkReply(entries);
     taken = true;
     self.input_condition.broadcast();
+}
+
+fn discardsLocked(self: *const state.State) bool {
+    return self.failure_fenced or self.writer_stop or self.replayed_since_ns != null;
 }
 
 /// Counts one reply that was produced but could not be queued.

@@ -102,9 +102,9 @@ pub fn ptyHolding(members: []const json.Member) PayloadError!pty.PtyHolding {
     };
 }
 
-pub fn inspection(object: Object) PayloadError!pty.PtyHolding {
-    try decode.closed(object.members, &.{ "type", "id", "facts", "parented", "ended", "extensions" });
-    return ptyHolding(object.members);
+pub fn inspection(object: Object) PayloadError!pty.PtyInspection {
+    try decode.closed(object.members, &.{ "type", "id", "facts", "parented", "ended", "journal", "extensions" });
+    return .{ .holding = try ptyHolding(object.members), .journal = try decode.present(object.get("journal")) };
 }
 
 pub fn exited(object: Object) PayloadError!pty.Exited {

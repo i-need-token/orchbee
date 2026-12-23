@@ -5,6 +5,7 @@ const engine_profile = @import("../profile.zig");
 const terminal_theme = @import("terminal-host-model").theme;
 const clock = @import("clock.zig");
 const completion_ops = @import("completion.zig");
+const journal_ops = @import("journal.zig");
 const process_io_ops = @import("process_io.zig");
 const state = @import("state.zig");
 const terminal_reply = @import("terminal_reply.zig");
@@ -65,10 +66,13 @@ pub fn advanceMouseInputEpochLocked(self: *state.State) bool {
 /// clicks into the line editor, and a hidden cursor, which no shell shows again. A foreground
 /// command or a failed process observation preserves canonical application state.
 pub fn recoverAtPromptLocked(self: *state.State) void {
+    if (self.replayed_since_ns != null) return;
     const mouse = mouseConfigurationActiveLocked(self);
     if (!mouse and self.terminal.modes.get(.cursor_visible)) return;
     if (process_io_ops.hasActiveCommand(self) catch return) return;
     self.terminal.modes.set(.cursor_visible, true);
+    // Only a look at the program's processes decided this, so the output alone does not repeat it.
+    journal_ops.noteChangeLocked(self);
     if (!mouse or !advanceMouseInputEpochLocked(self)) return;
     inline for (mouse_modes) |mode| self.terminal.modes.set(mode, false);
     self.terminal.flags.mouse_event = .none;

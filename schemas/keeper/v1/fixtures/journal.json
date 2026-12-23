@@ -1,0 +1,85 @@
+{
+	"valid": [
+		{
+			"name": "keep-journal",
+			"direction": "initiator",
+			"payload": "{\"type\":\"keep-journal\",\"id\":7,\"holding\":\"5f0c2d6e8a9b4c3d2e1f0a9b8c7d6e5f\"}"
+		},
+		{
+			"name": "keep-journal-section",
+			"direction": "initiator",
+			"payload": "{\"type\":\"keep-journal\",\"id\":7,\"holding\":\"5f0c2d6e8a9b4c3d2e1f0a9b8c7d6e5f\",\"journal\":\"0000000000000284\"}"
+		},
+		{
+			"name": "keep-journal-result",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"keep-journal-result\",\"id\":7}"
+		},
+		{
+			"name": "inspect-result-journal",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"inspect-result\",\"id\":12,\"handles\":{\"job\":\"00000000000001a4\",\"program\":\"00000000000001a8\",\"console\":\"00000000000001ac\",\"signal\":\"00000000000001b0\",\"reference\":\"00000000000001b4\",\"input\":\"00000000000001b8\",\"output\":\"00000000000001bc\"},\"facts\":{\"terminal\":{\"creationId\":\"33333333333333333333333333333333\",\"hostEpoch\":\"11111111111111111111111111111111\",\"terminalId\":\"44444444444444444444444444444444\"},\"program\":{\"pid\":5120,\"created\":\"01db3f0e5c7a2b40\"},\"console\":{\"pid\":5116,\"created\":\"01db3f0e5c7a2b38\"},\"consoleBuild\":\"3d66b23d0a71bb8eed2b77edc8b9df9bf54ce6c8fb74c863a30e760997f80586\",\"signalFormat\":1,\"launch\":\"managed-powershell\"},\"journal\":\"0000000000000284\"}"
+		},
+		{
+			"name": "inspect-result-pty-journal",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"inspect-result\",\"id\":12,\"facts\":{\"terminal\":{\"creationId\":\"33333333333333333333333333333333\",\"hostEpoch\":\"11111111111111111111111111111111\",\"terminalId\":\"44444444444444444444444444444444\"},\"leader\":{\"pid\":5120,\"created\":\"00062f1d3c4b5a69\"},\"slave\":\"/dev/ttys004\",\"launch\":\"managed-zsh\"},\"parented\":true,\"journal\":true}"
+		},
+		{
+			"name": "status-result-journals",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"status-result\",\"id\":3,\"holdings\":[{\"holding\":\"11111111111111111111111111111111\",\"owner\":{\"pid\":4200,\"created\":\"01db3f0e5c7a1b20\"},\"state\":\"held\",\"facts\":{\"terminal\":{\"creationId\":\"33333333333333333333333333333333\",\"hostEpoch\":\"11111111111111111111111111111111\",\"terminalId\":\"44444444444444444444444444444444\"},\"program\":{\"pid\":5120,\"created\":\"01db3f0e5c7a2b40\"},\"console\":{\"pid\":5116,\"created\":\"01db3f0e5c7a2b38\"},\"consoleBuild\":\"3d66b23d0a71bb8eed2b77edc8b9df9bf54ce6c8fb74c863a30e760997f80586\",\"signalFormat\":1,\"launch\":\"managed-powershell\"},\"journal\":true},{\"holding\":\"22222222222222222222222222222222\",\"owner\":{\"pid\":4200,\"created\":\"01db3f0e5c7a1b20\"},\"state\":\"held\",\"facts\":{\"terminal\":{\"creationId\":\"33333333333333333333333333333333\",\"hostEpoch\":\"11111111111111111111111111111111\",\"terminalId\":\"44444444444444444444444444444444\"},\"program\":{\"pid\":5120,\"created\":\"01db3f0e5c7a2b40\"},\"console\":{\"pid\":5116,\"created\":\"01db3f0e5c7a2b38\"},\"consoleBuild\":\"3d66b23d0a71bb8eed2b77edc8b9df9bf54ce6c8fb74c863a30e760997f80586\",\"signalFormat\":1,\"launch\":\"managed-powershell\"}},{\"holding\":\"33333333333333333333333333333333\",\"owner\":{\"pid\":4200,\"created\":\"01db3f0e5c7a1b20\"},\"state\":\"orphaned\",\"kind\":\"pty\",\"facts\":{\"terminal\":{\"creationId\":\"33333333333333333333333333333333\",\"hostEpoch\":\"11111111111111111111111111111111\",\"terminalId\":\"44444444444444444444444444444444\"},\"leader\":{\"pid\":5120,\"created\":\"00062f1d3c4b5a69\"},\"slave\":\"/dev/ttys004\",\"launch\":\"managed-zsh\"},\"parented\":false,\"journal\":true},{\"holding\":\"44444444444444444444444444444444\",\"owner\":{\"pid\":4200,\"created\":\"01db3f0e5c7a1b20\"},\"state\":\"held\",\"kind\":\"program\",\"facts\":{\"process\":{\"pid\":5120,\"created\":\"00062f1d3c4b5a69\"},\"programId\":\"00112233445566778899aabbccddeeff\",\"label\":\"eyJraW5kIjoiY29uZmlndXJlZCJ9\"}}],\"hosts\":[{\"process\":{\"pid\":4200,\"created\":\"01db3f0e5c7a1b20\"},\"ended\":false}]}"
+		}
+	],
+	"boundary": [
+		{
+			"name": "keep-journal-largest-section",
+			"direction": "initiator",
+			"payload": "{\"type\":\"keep-journal\",\"id\":4294967295,\"holding\":\"ffffffffffffffffffffffffffffffff\",\"journal\":\"00000000ffffffff\"}"
+		}
+	],
+	"invalid": [
+		{
+			"name": "keep-journal-missing-holding",
+			"direction": "initiator",
+			"payload": "{\"type\":\"keep-journal\",\"id\":7,\"journal\":\"0000000000000284\"}",
+			"layer": "schema"
+		},
+		{
+			"name": "keep-journal-boolean",
+			"direction": "initiator",
+			"payload": "{\"type\":\"keep-journal\",\"id\":7,\"holding\":\"5f0c2d6e8a9b4c3d2e1f0a9b8c7d6e5f\",\"journal\":true}",
+			"layer": "schema"
+		},
+		{
+			"name": "keep-journal-zero-section",
+			"direction": "initiator",
+			"payload": "{\"type\":\"keep-journal\",\"id\":7,\"holding\":\"5f0c2d6e8a9b4c3d2e1f0a9b8c7d6e5f\",\"journal\":\"0000000000000000\"}",
+			"layer": "decoder"
+		},
+		{
+			"name": "keep-journal-result-with-journal",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"keep-journal-result\",\"id\":7,\"journal\":true}",
+			"layer": "schema"
+		},
+		{
+			"name": "inspect-result-pty-journal-false",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"inspect-result\",\"id\":12,\"facts\":{\"terminal\":{\"creationId\":\"33333333333333333333333333333333\",\"hostEpoch\":\"11111111111111111111111111111111\",\"terminalId\":\"44444444444444444444444444444444\"},\"leader\":{\"pid\":5120,\"created\":\"00062f1d3c4b5a69\"},\"slave\":\"/dev/ttys004\",\"launch\":\"managed-zsh\"},\"parented\":true,\"journal\":false}",
+			"layer": "schema"
+		},
+		{
+			"name": "inspect-result-program-journal",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"inspect-result\",\"id\":12,\"handles\":{\"job\":\"00000000000001a4\",\"process\":\"00000000000001a8\"},\"facts\":{\"process\":{\"pid\":5120,\"created\":\"00062f1d3c4b5a69\"},\"programId\":\"00112233445566778899aabbccddeeff\",\"label\":\"eyJraW5kIjoiY29uZmlndXJlZCJ9\"},\"journal\":\"0000000000000284\"}",
+			"layer": "schema"
+		},
+		{
+			"name": "status-result-program-journal",
+			"direction": "acceptor",
+			"payload": "{\"type\":\"status-result\",\"id\":3,\"holdings\":[{\"holding\":\"5f0c2d6e8a9b4c3d2e1f0a9b8c7d6e5f\",\"owner\":{\"pid\":4200,\"created\":\"01db3f0e5c7a1b20\"},\"state\":\"held\",\"kind\":\"program\",\"facts\":{\"process\":{\"pid\":5120,\"created\":\"00062f1d3c4b5a69\"},\"programId\":\"00112233445566778899aabbccddeeff\",\"label\":\"eyJraW5kIjoiY29uZmlndXJlZCJ9\"},\"journal\":true}],\"hosts\":[]}",
+			"layer": "schema"
+		}
+	]
+}

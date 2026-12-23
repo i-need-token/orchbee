@@ -35,6 +35,8 @@ pub const Holding = struct {
     master: ?i32 = null,
     facts: ?Facts = null,
     pipes: ?Pipes = null,
+    /// The terminal's journal.
+    journal: ?i32 = null,
     parented: bool,
     ended: ?Exit = null,
     reaped: bool,
@@ -88,10 +90,10 @@ pub fn descriptorsOpen(value: State) bool {
     return true;
 }
 
-/// The descriptors a holding names: its master, or each captured stream's read end.
+/// The descriptors a holding names: its master and journal, or each captured stream's read end.
 pub fn descriptorsOf(holding: Holding) [2]?i32 {
     if (holding.pipes) |pipes| return .{ pipes.stdout, pipes.stderr };
-    return .{ holding.master, null };
+    return .{ holding.master, holding.journal };
 }
 
 fn open(descriptor: i32) bool {
@@ -121,6 +123,7 @@ fn valid(value: State) bool {
         }
         if ((holding.master == null) != (holding.facts == null)) return false;
         if ((holding.master == null) == (holding.pipes == null)) return false;
+        if (holding.journal != null and holding.pipes != null) return false;
         if (holding.facts) |facts| _ = toFacts(facts) catch return false;
         if (holding.pipes) |pipes| _ = toProgramFacts(pipes.facts) catch return false;
         if (holding.ended) |ended| _ = toExit(ended) catch return false;

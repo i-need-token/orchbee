@@ -42,11 +42,13 @@ side closes. The frame has no version field: the answer's generation selects thi
   reasons `spawn-failed` and `running` (see [PTY holdings](#pty-holdings)), and with `programs` the
   Host's `spawn-program` (see [Program pipes](#program-pipes)); `reexec` adds the Worker's `reexec`
   and the reasons `orphaned`, `busy`, `check-failed`, and `exec-failed` (see
-  [Re-execution](#re-execution)). The Keeper answers `assign`, `discard`, `hold-program`,
-  `hold-pipes`, `hold-pty`, `spawn`, `spawn-program`, `reap`, and `reexec` with `unsupported` on a
-  connection whose answer did not list their capabilities, and lists program and PTY holdings only
-  to a Worker whose answer listed `programs` or `pty`. A Windows Keeper serves `programs` and
-  `recovery`; a macOS or Linux Keeper serves `parent`, `programs`, `pty`, `recovery`, and `reexec`.
+  [Re-execution](#re-execution)); `journal` adds the Host's `keep-journal` and the member `journal`
+  of an `inspect-result` and of a `status` entry (see [Journals](#journals)). The Keeper answers
+  `assign`, `discard`, `hold-program`, `hold-pipes`, `hold-pty`, `spawn`, `spawn-program`, `reap`,
+  `reexec`, and `keep-journal` with `unsupported` on a connection whose answer did not list their
+  capabilities, and lists program and PTY holdings only to a Worker whose answer listed `programs`
+  or `pty`. A Windows Keeper serves `journal`, `programs`, and `recovery`; a macOS or Linux Keeper
+  serves `journal`, `parent`, `programs`, `pty`, `recovery`, and `reexec`.
 - **Control requests.** The Keeper answers `OBHS` control requests on a control slot. `query`
   reports one process entry of role `keeper` whose `terminals` counts its holdings and whose one
   connection entry is `keeper`. After `drain` it answers `register-host` and `hold` with `draining`
@@ -131,7 +133,7 @@ or `unsupported` with `request`, the requested type. One request is outstanding 
 | `hold-program`    | Host        | `holding`, program `handles` and `facts` | None                                                                 |
 | `mark`            | Owner       | `holding`, `for` (a process), `mark`     | None                                                                 |
 | `resume`          | Owner       | `holding`, `mark`                        | `outcome`: `resumed` or `claimed`                                    |
-| `inspect`         | Mark target | `holding`, `mark`                        | `handles` in the Keeper, `facts`, of the holding's kind              |
+| `inspect`         | Mark target | `holding`, `mark`                        | `handles` in the Keeper, `facts`, of the holding's kind; `journal`   |
 | `claim`           | Mark target | `holding`, `mark`, `program`, `terminal` | None                                                                 |
 | `decline`         | Mark target | `holding`, `mark`                        | `outcome`: `declined` or `claimed`                                   |
 | `release`         | Owner       | `holding`                                | None                                                                 |
@@ -143,6 +145,7 @@ or `unsupported` with `request`, the requested type. One request is outstanding 
 | `spawn-program`   | Host        | `holding`, `launch`, `facts`, `capture`  | `process`                                                            |
 | `reap`            | Owner       | `holding`                                | None                                                                 |
 | `reexec`          | Worker      | `program`, an absolute path              | None                                                                 |
+| `keep-journal`    | Owner       | `holding`, `journal` on Windows          | None                                                                 |
 
 | Reply         | Members besides `type`                              |
 | ------------- | --------------------------------------------------- |
@@ -278,7 +281,8 @@ that has not taken its reply within 2 seconds loses its connection.
 On macOS and Linux a holding keeps a terminal's PTY master. A descriptor never appears in a payload: it moves
 by `SCM_RIGHTS` with the frame of the message that carries it, at most 64 per message. `hold-pty`
 carries the master; `spawn` carries the master, the slave, and the standard input when `input` is
-true, in that order; a PTY holding's `inspect-result` carries the master. A receiver counts the
+true, in that order; a PTY holding's `inspect-result` carries the master, and then the terminal's
+journal when it has one; `keep-journal` carries the journal. A receiver counts the
 descriptors that arrived against what the message carries: a short count, or control data the
 kernel truncated, fails the request as `handle-failed` and closes what arrived.
 
@@ -338,6 +342,26 @@ On macOS and Linux a program holding keeps the read end of each stream its Host 
   a parented program ended, `ended`, and carries each captured stream's read end.
 - `claim` of a program holding names the program as `program` and no `terminal`.
 
+## Journals
+
+A Host tells a terminal it runs in a [journal](../../apps/terminal-host/docs/terminal-journal.md),
+memory it shares with the Keeper, from which another Host rebuilds the terminal once its own Host is
+gone. The Keeper keeps one for each terminal holding and hands it on; it checks that it is shared
+memory and never maps or reads it.
+
+- `keep-journal` gives the owner's journal of a terminal it holds, in place of the one before. On
+  Windows `journal` is the handle of its section in the requesting Host, which the Keeper duplicates;
+  on macOS and Linux the message carries its descriptor by `SCM_RIGHTS` and has no `journal`.
+- It needs the owner (`not-owner`) and gets `marked` while a mark is current, so what `inspect`
+  answered stays valid. A program holding, and a section or descriptor that is no shared memory, get
+  `identity-mismatch`; one that does not arrive gets `handle-failed`.
+- A terminal's `inspect-result` hands the journal on when the Keeper keeps one: `journal` is the
+  Keeper's own handle on Windows, and on macOS and Linux `true`, with the descriptor after the
+  master.
+- An orphaned holding keeps its journal, and so does a claimed one until its new owner gives its own.
+  A claim on a connection without `journal` closes it, as `release` and `discard` do.
+- A `status` entry has `journal`, `true`, exactly while the Keeper keeps that terminal's journal.
+
 ## Re-execution
 
 A macOS or Linux Keeper is updated in place, as the [Host handover](../../proposals/platform/host-handover.md#the-keeper-update-on-macos)
@@ -367,16 +391,16 @@ close-on-exec, so its registration, its parented leaders, and its connections st
 
 The state is one JSON object under the [payload rules](#payload), with these members:
 
-| Member        | Content                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `format`      | `1`                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `previous`    | The program the old image ran                                                                                                                                                                                                                                                                                                                                                                               |
-| `listener`    | The listening socket's descriptor                                                                                                                                                                                                                                                                                                                                                                           |
-| `lock`        | The endpoint's lifetime lock's descriptor                                                                                                                                                                                                                                                                                                                                                                   |
-| `hosts`       | Each registered Host as `{process, ended}`                                                                                                                                                                                                                                                                                                                                                                  |
-| `holdings`    | Each holding in ascending id order as `{holding, owner, claimed, master, facts, pipes, parented, ended, reaped, exitSent}`: `claimed` as `{from, mark}` when present; a PTY holding's `master`, its descriptor, and PTY `facts`, or a program holding's `pipes` as `{facts, stdout, stderr}`, its program `facts` and each captured stream's read end when present; and `ended` an exit status when present |
-| `released`    | The process ids of released parented leaders that still run                                                                                                                                                                                                                                                                                                                                                 |
-| `connections` | Each admitted connection as `{socket, role, pid, host, capabilities, usedIds, pending}`: `host` the process for a Host, `usedIds` ascending `[first, last]` ranges, and `pending` the id of the `reexec` it waits on, when present                                                                                                                                                                          |
+| Member        | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`      | `1`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `previous`    | The program the old image ran                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `listener`    | The listening socket's descriptor                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `lock`        | The endpoint's lifetime lock's descriptor                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `hosts`       | Each registered Host as `{process, ended}`                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `holdings`    | Each holding in ascending id order as `{holding, owner, claimed, master, facts, pipes, parented, ended, reaped, exitSent, journal}`: `claimed` as `{from, mark}` when present; a PTY holding's `master`, its descriptor, PTY `facts`, and its `journal`'s descriptor when it has one, or a program holding's `pipes` as `{facts, stdout, stderr}`, its program `facts` and each captured stream's read end when present; and `ended` an exit status when present |
+| `released`    | The process ids of released parented leaders that still run                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `connections` | Each admitted connection as `{socket, role, pid, host, capabilities, usedIds, pending}`: `host` the process for a Host, `usedIds` ascending `[first, last]` ranges, and `pending` the id of the `reexec` it waits on, when present                                                                                                                                                                                                                               |
 
 - A reader refuses a `format` it does not know, a member it does not know, a descriptor that is not
   open, and a table these rules do not allow.
@@ -417,6 +441,7 @@ seals none of them, so no bytes are sealed before a real Keeper and Host exercis
 | PTY      | `hold-pty`, `spawn`, `reap`, their results, `exited`, and PTY status entries and inspect results     | The change that makes a macOS Host offer `keeper`                |
 | Update   | `reexec`, its result, and the reasons `orphaned`, `busy`, `check-failed`, and `exec-failed`          | The change that makes a macOS Worker offer `reexec`              |
 | Pipes    | `hold-pipes`, `spawn-program`, their results, and program inspect results with `capture`             | The change that makes a macOS Worker offer `background-programs` |
+| Journal  | `keep-journal`, its result, and `journal` in status entries and inspect results                      | The change that makes a Host offer `journal`                     |
 
 A later Keeper answers an owner's `resume` of its current mark only with `resumed` or `claimed`.
 No release Session moves a terminal into a Host of the first release, so the claimant's requests
@@ -436,6 +461,8 @@ first meet another version with H2's Keeper, and the Worker's requests with H2's
 | [`pty.json`](v1/fixtures/pty.json)                               | Valid, boundary, and invalid cases of the PTY group      |
 | [`update.json`](v1/fixtures/update.json)                         | Valid, boundary, and invalid cases of the update group   |
 | [`pipes.json`](v1/fixtures/pipes.json)                           | Valid and invalid cases of the pipes group               |
+| [`journal.json`](v1/fixtures/journal.json)                       | Valid, boundary, and invalid cases of the journal group  |
+| [`journal-sequences.json`](v1/fixtures/journal-sequences.json)   | Which requests replace, keep, hand on, or drop a journal |
 
 - A message file holds `valid`, `boundary`, and `invalid` arrays. Message cases hold `name`,
   `direction` (`initiator`, or `acceptor` for the Keeper), and `payload`, the exact JSON text. A
@@ -455,8 +482,8 @@ first meet another version with H2's Keeper, and the Worker's requests with H2's
   `expect` gives the holdings after the last step as `status-result` entries without `facts`,
   naming the owner and the mark target by Host name.
 - A runner replaces each `hold`'s `handles` and `facts` with a real terminal's, and the `program`
-  and `terminal` of a `claim` with that terminal's program and the claimant's identity; it compares
-  an `inspect-result` without its handle values. The sequences hold no program, whose holding
-  follows the same rows.
+  and `terminal` of a `claim` with that terminal's program and the claimant's identity, and the
+  `journal` of a `keep-journal` with shared memory of that Host; it compares an `inspect-result`
+  without its handle values. The sequences hold no program, whose holding follows the same rows.
 - Every binding consumes every fixture. The Rust binding, which comes with the Worker in H2, also
   checks [`v1/keeper.schema.json`](v1/keeper.schema.json) against each case.

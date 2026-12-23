@@ -62,6 +62,9 @@ pub struct Holding {
     pub program: KeeperProcess,
     pub console: Option<KeeperProcess>,
     pub device: Option<PathBuf>,
+    /// Whether the Keeper keeps the terminal's journal, under `journal`, from which a recovery
+    /// brings back what the terminal showed.
+    pub journal: bool,
 }
 
 /// One background program a Host holds in the Keeper, under `programs`: the program's process and
@@ -450,6 +453,7 @@ fn holding(entry: &Value, pty: bool) -> io::Result<Holding> {
             .get("slave")
             .and_then(Value::as_str)
             .map(PathBuf::from),
+        journal: entry.get("journal").and_then(Value::as_bool) == Some(true),
     })
 }
 

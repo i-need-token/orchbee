@@ -95,7 +95,41 @@ pub fn exportSettledRecord(self: *state.State, allocator: std.mem.Allocator, inp
     return encodeLocked(self, allocator, inputs, .settled, cause, handover.max_page_memory_bytes);
 }
 
-const Kind = enum { running, settled };
+/// Whether `exportBaseLocked` could encode the terminal as it stands. The caller owns terminal_mutex.
+pub fn baseReadyLocked(self: *const state.State) bool {
+    return !self.failure_fenced and !self.resize_fenced.load(.acquire) and
+        !self.resize_effect_in_flight and !self.reader_commit_in_progress and
+        reader_pause.stoppableLocked(self);
+}
+
+/// Encodes the base of the terminal's journal while its program runs, with its newest history within
+/// `page_memory`. It names no terminal: the Host that reads it learns which one from the Keeper that
+/// kept it. The caller owns terminal_mutex and found `baseReadyLocked`.
+pub fn exportBaseLocked(self: *state.State, allocator: std.mem.Allocator, page_memory: usize) Error![]u8 {
+    self.input_mutex.lock();
+    defer self.input_mutex.unlock();
+    const no_id = [_]u8{0} ** 16;
+    const no_digest = [_]u8{0} ** 32;
+    return encodeLocked(self, allocator, .{
+        .terminal = .{
+            .identity = .{ .creation_id = no_id, .host_epoch = no_id, .terminal_id = no_id },
+            .lifecycle = .{ .running = .none },
+            .start_geometry = null,
+            .launch_fingerprint = no_digest,
+            .environment_overlay_digest = no_digest,
+        },
+        .configuration_revision = 0,
+        .theme = .{ .terminal = self.profile.themeDefaults(&self.terminal) },
+    }, .base, null, page_memory);
+}
+
+const Kind = enum {
+    running,
+    settled,
+    /// A running terminal's journal: what a client or the program was already told or sent is not in
+    /// it, since a Host that reads it cannot know how much of that happened.
+    base,
+};
 
 fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs, kind: Kind, cause: ?*Cause, page_memory: usize) Error![]u8 {
     var arena: std.heap.ArenaAllocator = .init(allocator);
@@ -131,7 +165,7 @@ fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs
         .images = try handover_images.exportScreens(self, arena.allocator(), uncut, &images_dropped),
         .unwritten_input = switch (kind) {
             .running => try handover_input.exportUnwritten(&self.input_queue, arena.allocator()),
-            .settled => &.{},
+            .settled, .base => &.{},
         },
     };
     var screen: std.Io.Writer.Allocating = .init(allocator);
@@ -224,7 +258,8 @@ fn engineState(self: *state.State, arena: std.mem.Allocator, kind: Kind) error{ 
     const profile = &self.profile;
     const features = try arena.alloc(u16, profile.device_primary_features.len);
     for (features, profile.device_primary_features) |*target, feature| target.* = @intFromEnum(feature);
-    const signals = try arena.alloc(handover.engine_section.ApplicationSignal, self.application_signal_pending_count);
+    const undelivered = kind != .base;
+    const signals = try arena.alloc(handover.engine_section.ApplicationSignal, if (undelivered) self.application_signal_pending_count else 0);
     for (signals, 0..) |*signal, offset| {
         const entry = self.application_signal_pending[
             (self.application_signal_pending_head + offset) % contracts.max_pending_application_signals
@@ -251,17 +286,17 @@ fn engineState(self: *state.State, arena: std.mem.Allocator, kind: Kind) error{ 
         .metadata_revision = self.metadata_revision.load(.monotonic),
         .progress = self.progress,
         .program_status = self.program_status,
-        .command_completion = self.command_completion,
+        .command_completion = if (undelivered) self.command_completion else null,
         .command_sequence = self.command_sequence,
         .command_elapsed_ns = if (self.command_started_at_ns) |started|
             if (now) |value| value -| started else null
         else
             null,
         .clipboard_sequence = self.clipboard_write_sequence,
-        .clipboard_pending = if (self.clipboard_write_pending) |pending|
+        .clipboard_pending = if (self.clipboard_write_pending) |pending| (if (undelivered)
             .{ .sequence = pending.sequence, .text = pending.text }
         else
-            null,
+            null) else null,
         .application_signal_sequence = self.application_signal_sequence,
         .application_signals = signals,
         .mouse_input_epoch = self.mouse_input_epoch,
@@ -269,12 +304,12 @@ fn engineState(self: *state.State, arena: std.mem.Allocator, kind: Kind) error{ 
         .typed_input_sequence = self.typed_input_sequence,
         .held_input = switch (kind) {
             .running => try handover_input.exportHeld(&self.input_ownership, arena),
-            .settled => &.{},
+            .settled, .base => &.{},
         },
         .prompt_gate = handover_shell.exportPromptGate(self, now),
         .command_observation = handover_shell.exportCommandObservation(self),
         .unfinished_output = switch (kind) {
-            .running => try unfinishedOutput(self, arena),
+            .running, .base => try unfinishedOutput(self, arena),
             .settled => "",
         },
         .synchronized_output_remaining_ns = remaining(self.synchronized_output_deadline_ns, now),

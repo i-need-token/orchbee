@@ -75,7 +75,7 @@ fn handshakeFixtureModule(builder: *std.Build) *std.Build.Module {
 /// The Keeper protocol fixtures, embedded the same way.
 fn keeperFixtureModule(builder: *std.Build) *std.Build.Module {
     const files = builder.addWriteFiles();
-    for ([_][]const u8{ "claimant", "claimant-sequences", "owner", "owner-sequences", "pipes", "pty", "recovery", "recovery-sequences", "update", "worker" }) |name| {
+    for ([_][]const u8{ "claimant", "claimant-sequences", "journal", "journal-sequences", "owner", "owner-sequences", "pipes", "pty", "recovery", "recovery-sequences", "update", "worker" }) |name| {
         _ = files.addCopyFile(.{ .cwd_relative = builder.pathFromRoot(builder.fmt(
             "../../schemas/keeper/v1/fixtures/{s}.json",
             .{name},
@@ -84,6 +84,8 @@ fn keeperFixtureModule(builder: *std.Build) *std.Build.Module {
     return builder.createModule(.{ .root_source_file = files.add("fixtures.zig",
         \\pub const claimant: []const u8 = @embedFile("claimant.json");
         \\pub const claimant_sequences: []const u8 = @embedFile("claimant-sequences.json");
+        \\pub const journal: []const u8 = @embedFile("journal.json");
+        \\pub const journal_sequences: []const u8 = @embedFile("journal-sequences.json");
         \\pub const owner: []const u8 = @embedFile("owner.json");
         \\pub const owner_sequences: []const u8 = @embedFile("owner-sequences.json");
         \\pub const pipes: []const u8 = @embedFile("pipes.json");
@@ -579,6 +581,8 @@ pub fn build(builder: *std.Build) void {
         .root_source_file = builder.path("src/engine/__tests__/engine_test.zig"),
         .target = target,
         .optimize = optimize,
+        // The release-mode output fuzz names the check that failed too.
+        .error_tracing = true,
     });
     engine_test_module.addImport("ghostty-vt", ghostty_vt_module);
     engine_test_module.addImport("terminal-protocol", protocol_module);
@@ -1240,6 +1244,10 @@ pub fn build(builder: *std.Build) void {
     paste_events_tests.root_module.link_libc = true;
     builder.step("test-paste-events", "Run kitty paste events and the clipboard read rule")
         .dependOn(&addTestRun(builder, paste_events_tests, test_home).step);
+    const journal_tests = builder.addTest(.{ .root_module = engine_test_module, .filters = &.{"journal:"} });
+    journal_tests.root_module.link_libc = true;
+    builder.step("test-journal", "Rebuild terminals from the journals they keep")
+        .dependOn(&addTestRun(builder, journal_tests, test_home).step);
     const input_tests = builder.addTest(.{
         .root_module = engine_test_module,
         .filters = &.{"programmatic key"},

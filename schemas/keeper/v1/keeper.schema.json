@@ -14,6 +14,7 @@
 		{ "$ref": "#/$defs/holdPipes" },
 		{ "$ref": "#/$defs/spawnProgram" },
 		{ "$ref": "#/$defs/reexec" },
+		{ "$ref": "#/$defs/keepJournal" },
 		{ "$ref": "#/$defs/markRequest" },
 		{ "$ref": "#/$defs/markedRequest" },
 		{ "$ref": "#/$defs/claim" },
@@ -348,6 +349,19 @@
 				"extensions": { "$ref": "#/$defs/extensions" }
 			}
 		},
+		"keepJournal": {
+			"description": "Under journal only: the owner's journal of a terminal it holds. On Windows journal names its section in the Host; on macOS and Linux the message carries its descriptor instead.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["type", "id", "holding"],
+			"properties": {
+				"type": { "const": "keep-journal" },
+				"id": { "$ref": "#/$defs/id" },
+				"holding": { "$ref": "#/$defs/randomId" },
+				"journal": { "$ref": "#/$defs/handle" },
+				"extensions": { "$ref": "#/$defs/extensions" }
+			}
+		},
 		"reexec": {
 			"description": "Under reexec only; the Worker's request that the Keeper re-execute itself in place from program, a Terminal Host executable.",
 			"type": "object",
@@ -442,6 +456,7 @@
 									"spawn-program",
 									"reap",
 									"reexec",
+									"keep-journal",
 									"refused",
 									"unsupported"
 								]
@@ -473,7 +488,8 @@
 						"hold-pty-result",
 						"hold-pipes-result",
 						"reap-result",
-						"reexec-result"
+						"reexec-result",
+						"keep-journal-result"
 					]
 				},
 				"id": { "$ref": "#/$defs/id" },
@@ -491,7 +507,8 @@
 						"owner": { "$ref": "#/$defs/process" },
 						"state": { "$ref": "#/$defs/holdingState" },
 						"for": { "$ref": "#/$defs/process" },
-						"facts": { "$ref": "#/$defs/facts" }
+						"facts": { "$ref": "#/$defs/facts" },
+						"journal": { "$ref": "#/$defs/kept" }
 					}
 				},
 				{
@@ -521,10 +538,15 @@
 						"kind": { "const": "pty" },
 						"facts": { "$ref": "#/$defs/ptyFacts" },
 						"parented": { "type": "boolean" },
-						"ended": { "$ref": "#/$defs/exitStatus" }
+						"ended": { "$ref": "#/$defs/exitStatus" },
+						"journal": { "$ref": "#/$defs/kept" }
 					}
 				}
 			]
+		},
+		"kept": {
+			"description": "The Keeper keeps the terminal's journal; sent only on a connection that negotiated journal.",
+			"const": true
 		},
 		"holdingState": {
 			"description": "held, quiesced, or orphaned; a receiver reads any other name as unknown.",
@@ -583,6 +605,7 @@
 				"id": { "$ref": "#/$defs/id" },
 				"handles": { "$ref": "#/$defs/handles" },
 				"facts": { "$ref": "#/$defs/facts" },
+				"journal": { "$ref": "#/$defs/handle" },
 				"extensions": { "$ref": "#/$defs/extensions" }
 			}
 		},
@@ -600,7 +623,7 @@
 			}
 		},
 		"inspectPtyResult": {
-			"description": "A PTY holding's inspect-result; the message carries the master by SCM_RIGHTS.",
+			"description": "A PTY holding's inspect-result; the message carries the master by SCM_RIGHTS, and after it the journal that journal announces.",
 			"type": "object",
 			"additionalProperties": false,
 			"required": ["type", "id", "facts", "parented"],
@@ -610,6 +633,7 @@
 				"facts": { "$ref": "#/$defs/ptyFacts" },
 				"parented": { "type": "boolean" },
 				"ended": { "$ref": "#/$defs/exitStatus" },
+				"journal": { "$ref": "#/$defs/kept" },
 				"extensions": { "$ref": "#/$defs/extensions" }
 			}
 		},

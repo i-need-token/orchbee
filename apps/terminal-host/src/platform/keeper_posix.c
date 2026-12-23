@@ -292,6 +292,15 @@ int orchbee_pipe_end(int descriptor, int write) {
     return (flags & O_ACCMODE) == (write ? O_WRONLY : O_RDONLY);
 }
 
+// Reads the size of a shared memory object. Answers 0, or an errno.
+int orchbee_shared_memory_size(int descriptor, uint64_t *size) {
+    struct stat info;
+    if (fstat(descriptor, &info) != 0) return errno;
+    if (info.st_size < 0) return EINVAL;
+    *size = (uint64_t)info.st_size;
+    return 0;
+}
+
 // Connects a close-on-exec Unix stream socket to `path`, which writes never turn into SIGPIPE.
 // Answers 0 with the socket in `socket_out`, or an errno.
 int orchbee_connect_local(const char *path, int *socket_out) {

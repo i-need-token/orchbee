@@ -38,14 +38,10 @@ pub const Connection = struct {
     keeper: message.Process,
     stream: ?native.Stream,
     events: ?Events = null,
-    /// The Keeper's answer listed `pty`, so it takes `hold-pty`.
-    pty: bool = false,
-    /// The Keeper's answer listed `parent`, so it takes `spawn` and `reap` and sends `exited`.
-    parent: bool = false,
-    /// The Keeper's answer listed `programs`, so it takes `hold-pipes` and `spawn-program`.
-    programs: bool = false,
+    /// What the Keeper's answer listed.
+    capabilities: keeper_protocol.Capabilities = .{},
     /// The descriptors an `inspect` reply carried, in order, until the request's maker takes them:
-    /// a PTY holding's master, or each captured stream's read end.
+    /// a PTY holding's master and journal, or each captured stream's read end.
     received: [2]?posix.fd_t = .{ null, null },
 
     pub fn close(self: *Connection) void {
@@ -253,11 +249,7 @@ pub fn open(
     const answer = connection.readFrame(arena, watch, &timer, handshake.frame.readPayload) catch
         return error.Unavailable;
     switch (handshake.decode.acceptorPayload(arena, answer) catch return error.Unavailable) {
-        .answer => |accepted| for (accepted.capabilities) |capability| {
-            if (std.mem.eql(u8, capability, handshake.registry.keeper.pty)) connection.pty = true;
-            if (std.mem.eql(u8, capability, handshake.registry.keeper.parent)) connection.parent = true;
-            if (std.mem.eql(u8, capability, handshake.registry.keeper.programs)) connection.programs = true;
-        },
+        .answer => |accepted| connection.capabilities = .of(accepted.capabilities),
         else => return error.Unavailable,
     }
     const hello: message.Request = .{ .id = hello_id, .body = .{ .hello = role } };

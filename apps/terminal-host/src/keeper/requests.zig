@@ -29,35 +29,32 @@ pub fn apply(
     request: message.Request.Body,
     effects: *Effects,
 ) error{OutOfMemory}!Body {
-    switch (peer) {
-        .worker => |worker| return switch (request) {
-            .register_host => |process| registerHost(table, process),
-            .unregister_host => |process| unregisterHost(table, process, effects),
-            .status => |after| status(table, arena, after, worker),
-            .assign => |assign| assignRequest(table, assign),
-            .discard => |holding| discardRequest(table, holding, effects),
-            else => refused(.wrong_role),
-        },
-        .host => |requester| {
-            switch (request) {
-                .mark, .@"resume", .inspect, .claim, .decline, .release => {},
-                else => if (!held.hostRequest(request)) return refused(.wrong_role),
-            }
-            // A Host that ended while its request was in flight only lets go: what it took over now
-            // would name an owner that never answers for it.
-            if (!liveHost(table, requester) and !(request == .release and table.findHost(requester) != null))
-                return refused(.not_registered);
-            return switch (request) {
-                .mark => |mark| markRequest(table, requester, mark),
-                .@"resume" => |marked| resumeRequest(table, requester, marked),
-                .inspect => |marked| try inspectRequest(table, arena, requester, marked, effects),
-                .claim => |claim| claimRequest(table, requester, claim, effects),
-                .decline => |marked| declineRequest(table, requester, marked),
-                .release => |holding| releaseRequest(table, requester, holding, effects),
-                else => try held.apply(table, arena, requester, request, effects),
-            };
-        },
+    const requester = peer.host orelse return switch (request) {
+        .register_host => |process| registerHost(table, process),
+        .unregister_host => |process| unregisterHost(table, process, effects),
+        .status => |after| status(table, arena, after, peer.capabilities),
+        .assign => |assign| assignRequest(table, assign),
+        .discard => |holding| discardRequest(table, holding, effects),
+        else => refused(.wrong_role),
+    };
+    switch (request) {
+        .mark, .@"resume", .inspect, .claim, .decline, .release, .keep_journal => {},
+        else => if (!held.hostRequest(request)) return refused(.wrong_role),
     }
+    // A Host that ended while its request was in flight only lets go: what it took over now would
+    // name an owner that never answers for it.
+    if (!liveHost(table, requester) and !(request == .release and table.findHost(requester) != null))
+        return refused(.not_registered);
+    return switch (request) {
+        .mark => |mark| markRequest(table, requester, mark),
+        .@"resume" => |marked| resumeRequest(table, requester, marked),
+        .inspect => |marked| try inspectRequest(table, arena, peer, marked, effects),
+        .claim => |claim| claimRequest(table, peer, claim, effects),
+        .decline => |marked| declineRequest(table, requester, marked),
+        .release => |holding| releaseRequest(table, requester, holding, effects),
+        .keep_journal => |keep| keepJournalRequest(table, requester, keep, effects),
+        else => try held.apply(table, arena, requester, request, effects),
+    };
 }
 
 fn registerHost(table: *Table, process: Process) Body {
@@ -99,7 +96,7 @@ fn unregisterHost(table: *Table, process: Process, effects: *Effects) Body {
 }
 
 /// One page of holdings after `after`, of the kinds the Worker's connection negotiated.
-fn status(table: *Table, arena: std.mem.Allocator, after: ?RandomId, worker: state.Worker) error{OutOfMemory}!Body {
+fn status(table: *Table, arena: std.mem.Allocator, after: ?RandomId, capabilities: keeper_protocol.Capabilities) error{OutOfMemory}!Body {
     var start: usize = 0;
     if (after) |last| {
         while (start < table.holding_count and
@@ -108,7 +105,7 @@ fn status(table: *Table, arena: std.mem.Allocator, after: ?RandomId, worker: sta
     var listed: std.ArrayList(message.HoldingEntry) = try .initCapacity(arena, message.maximum_status_entries);
     var more = false;
     for (table.holdings[start..table.holding_count]) |*holding| {
-        if (!holding.content.listedTo(worker)) continue;
+        if (!holding.content.listedTo(capabilities)) continue;
         if (listed.items.len == message.maximum_status_entries) {
             more = true;
             break;
@@ -119,6 +116,7 @@ fn status(table: *Table, arena: std.mem.Allocator, after: ?RandomId, worker: sta
             .state = holding.state(),
             .target = if (holding.mark) |mark| mark.target else null,
             .facts = try holding.content.view(arena),
+            .journal = capabilities.journal and holding.journal != null,
         });
     }
     const entries = listed.items;
@@ -196,17 +194,18 @@ fn resumeRequest(table: *Table, requester: Process, marked: message.Marked) Body
 fn inspectRequest(
     table: *Table,
     arena: std.mem.Allocator,
-    requester: Process,
+    peer: state.Peer,
     marked: message.Marked,
     effects: *Effects,
 ) error{OutOfMemory}!Body {
     const holding = table.find(marked.holding) orelse return refused(.unknown_holding);
     if (currentMark(holding, marked.mark) == null) return refused(.stale_mark);
-    if (!holding.mark.?.target.eql(requester)) return refused(.not_target);
-    return held.inspect(holding, arena, effects);
+    if (!holding.mark.?.target.eql(peer.host.?)) return refused(.not_target);
+    return held.inspect(holding, if (peer.capabilities.journal) holding.journal else null, arena, effects);
 }
 
-fn claimRequest(table: *Table, requester: Process, claim: message.Claim, effects: *Effects) Body {
+fn claimRequest(table: *Table, peer: state.Peer, claim: message.Claim, effects: *Effects) Body {
+    const requester = peer.host.?;
     const holding = table.find(claim.holding) orelse return refused(.unknown_holding);
     if (consumedBy(holding, claim.mark) != null and holding.owner.eql(requester)) return .claim;
     if (currentMark(holding, claim.mark) == null) return refused(.stale_mark);
@@ -217,8 +216,32 @@ fn claimRequest(table: *Table, requester: Process, claim: message.Claim, effects
     holding.claimed = .{ .from = previous, .mark = claim.mark };
     holding.mark = null;
     holding.orphaned = false;
+    // The journal stays until its claimant hands on its own, which takes a moment, and one that
+    // hands on none would leave an old one standing.
+    if (!peer.capabilities.journal) dropJournal(holding, effects);
     effects.host = table.forgetIfEndedAndUnnamed(previous);
     return .claim;
+}
+
+/// The owner's journal of a terminal it holds, in place of the one before. A marked holding stands
+/// still: its target pulls the journal by the value `inspect` named, which must name it until then.
+fn keepJournalRequest(table: *Table, requester: Process, keep: message.KeepJournal, effects: *Effects) Body {
+    const holding = table.find(keep.holding) orelse return refused(.unknown_holding);
+    if (!holding.owner.eql(requester)) return refused(.not_owner);
+    if (holding.mark != null) return refused(.marked);
+    if (!holding.content.isTerminal()) return refused(.identity_mismatch);
+    const journal = held.takeJournal(table, requester, keep, effects) catch |err| return refused(switch (err) {
+        error.HandleFailed => .handle_failed,
+        error.IdentityMismatch => .identity_mismatch,
+    });
+    dropJournal(holding, effects);
+    holding.journal = journal;
+    return .keep_journal;
+}
+
+fn dropJournal(holding: *Holding, effects: *Effects) void {
+    effects.journal = holding.journal;
+    holding.journal = null;
 }
 
 fn declineRequest(table: *Table, requester: Process, marked: message.Marked) Body {
@@ -242,14 +265,20 @@ fn releaseRequest(table: *Table, requester: Process, id: RandomId, effects: *Eff
     if (!holding.owner.eql(requester)) return refused(.not_owner);
     if (holding.mark != null) return refused(.marked);
     if (held.released(table, holding)) |reason| return refused(reason);
-    effects.released = holding.content;
+    remove(table, position.index, effects);
+    return .release;
+}
+
+/// Takes the holding at `index` out of the table and leaves what it held to `effects`.
+fn remove(table: *Table, index: usize, effects: *Effects) void {
+    effects.released = table.holdings[index].content;
+    dropJournal(&table.holdings[index], effects);
     std.mem.copyForwards(
         Holding,
-        table.holdings[position.index .. table.holding_count - 1],
-        table.holdings[position.index + 1 .. table.holding_count],
+        table.holdings[index .. table.holding_count - 1],
+        table.holdings[index + 1 .. table.holding_count],
     );
     table.holding_count -= 1;
-    return .release;
 }
 
 /// Recovery: the Worker names the live Host that may claim an orphaned holding, under a mark it
@@ -272,13 +301,7 @@ fn discardRequest(table: *Table, id: RandomId, effects: *Effects) Body {
     if (holding.mark) |current| if (liveHost(table, current.target)) return refused(.marked);
     if (held.released(table, holding)) |reason| return refused(reason);
     const owner = holding.owner;
-    effects.released = holding.content;
-    std.mem.copyForwards(
-        Holding,
-        table.holdings[position.index .. table.holding_count - 1],
-        table.holdings[position.index + 1 .. table.holding_count],
-    );
-    table.holding_count -= 1;
+    remove(table, position.index, effects);
     effects.host = table.forgetIfEndedAndUnnamed(owner);
     return .discard;
 }

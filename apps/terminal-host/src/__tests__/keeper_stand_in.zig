@@ -6,6 +6,7 @@
 //! The driver writes one command per line and reads one answer line:
 //! `terminal` starts cmd and answers `terminal` with its seven handle values, the program's and the
 //! console's pid and creation time, and the launch name; `connect` answers `connected <handle>`;
+//! `journal` creates a journal's shared memory and answers `journal <handle>`;
 //! `probe <n>` waits until terminal n's output is idle, starts a pipe query behind its pending read,
 //! and answers whether that query is still blocked; `probe-state <n>` answers the same again;
 //! `quit` ends the process.
@@ -86,6 +87,9 @@ pub fn run(allocator: std.mem.Allocator, io: std.Io, endpoint: []const u8) !void
                 .handle => |handle| try out.print("connected {d}\n", .{@intFromPtr(handle)}),
                 .failed => |code| try out.print("failed {d}\n", .{code}),
             }
+        } else if (std.mem.eql(u8, command, "journal")) {
+            const region = try platform.shared_memory.Region.create(platform.shared_memory.step_bytes);
+            try out.print("journal {d}\n", .{support.handleValue(region.handle)});
         } else if (std.mem.startsWith(u8, command, "probe ")) {
             const held = terminals.items[try std.fmt.parseInt(usize, command["probe ".len..], 10)];
             waitIdle(held);

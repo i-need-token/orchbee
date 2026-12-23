@@ -63,6 +63,7 @@ fn holding(host: u8, by: u32, state: HoldingState) -> Holding {
         program: owner(900),
         console: None,
         device: None,
+        journal: false,
     }
 }
 

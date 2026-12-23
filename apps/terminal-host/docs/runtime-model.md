@@ -185,11 +185,13 @@ The Host does not own:
 - product recovery choices, update timing, UI, rendering, platform clipboard contents or effects,
   external navigation, or localized product copy;
 - search queries or match ranking; clients search bounded text-detail rows;
-- durable PTY migration, Host-process crash recovery, or operating-system crash continuity; or
+- durable PTY migration, operating-system crash continuity, or the recovery of a terminal that no
+  [Keeper](#keeper) holds from a lost Host; or
 - a reusable native library API for another workspace.
 
-Desktop may reconnect to a surviving Host process. If the Host or operating system crashes, the
-contract does not promise that its PTYs or terminal processes can be recovered.
+Desktop may reconnect to a surviving Host process. If the operating system crashes, or a Host whose
+terminals no Keeper holds, the contract does not promise that its PTYs or terminal processes can be
+recovered.
 
 The current Desktop adapter remains one broker implementation. The unshipped Rust Worker is an
 additive implementation of the same single-broker role: only after Server admission, it performs
@@ -811,6 +813,38 @@ export and import as [moves between Hosts](#moves-between-hosts) describes: ther
 the console the Keeper holds once its duplicates pass their checks, while a test's import starts the
 launch its caller passes at the record's geometry.
 
+### Terminal journals
+
+While a Keeper that takes journals holds a terminal, its Host keeps the terminal's
+[journal](terminal-journal.md) there (`TH-035`). A Host that crashed, hangs, or refuses every move
+answers nothing more, so what rebuilds the screen and the history has to lie outside it beforehand.
+
+- **Log**: the reader adds each batch of output before it applies it, and a resize is noted at the
+  output it followed. Only a batch the reader has taken and not yet added ends with its Host. On
+  Windows the reader waits for output with a read of no bytes: a waiting read that asks for bytes is
+  given the next output even while the Host stands still, and neither the log nor the next Host
+  would ever get it. Applying the log through the ordinary output path gives the same screen and
+  history, since the same parser meets the same bytes at the same sizes. What follows from how the
+  output came in batches differs: revisions, the number of a hyperlink the program gave no id, and
+  how much of the oldest history one page more or less holds.
+- **Base**: a handover record made under the terminal's lock, so it carries only the newest history,
+  16 MiB of page memory or some 17,000 rows of 120 columns. Making it held the lock for 7 to 50 ms
+  on an M1, and packing it without the lock took 11 to 146 ms and left 0.2 to 1.1 MiB. Rejected:
+  the whole history, which would hold the lock ten times as long at a 100 MB scrollback.
+- **Next journal**: a new base is due once the log nears its end, and a second after a change that is
+  neither output nor a resize, such as a theme or a cleared screen, which only a base carries. One
+  journal at a time is made in a Host, and the pause before a terminal's next one is 50 times what
+  the last one cost, so journals take at most some 2% of one processor. A program that writes more
+  than the log holds within that pause leaves a journal that is cut before its newest output.
+- **Not in it**: what a client or the program was already told or sent, and input the program has not
+  read. A Host that reads the journal cannot know how much of that happened.
+- **Reading**: a recovery applies the whole journal. What ended the lost Host may be the output
+  itself, so each attempt is counted in the journal: the second Host applies only its base and the
+  third starts blank. A journal cut more than 60 seconds before is not used either, since the
+  program may have left the modes it tells, and wrong ones send the program input it does not expect,
+  such as mouse reports into a shell. A cut one that is younger leaves the terminal behind its
+  program, which its claim asks to draw again.
+
 ### Stable POSIX process identity (THCR-006)
 
 A numeric PID is never an effect authority. On Linux and macOS, a session-member scan acquires one
@@ -1413,10 +1447,11 @@ starting over when it would pass 256 KiB:
   `declined`), and `suppressed` (that step's failures since its previous line that were not
   written), at most once a minute per step. An export that refuses a terminal that cannot move, or
   cannot move yet, writes nothing.
-- `move-screen-dropped`: `step` (`export` or `restore`), `kept` (what of the terminal's screen the
-  record or the import kept: `whole`, which here lost only images, `screens`, which lost the oldest
-  history, `modes` or `nothing`), `error` (the Host's or Ghostty's own error name behind what was
-  dropped, such as `RecordTooLarge`, `ForeignPin` or the snapshot encode or decode error), and
+- `move-screen-dropped`: `step` (`export`, `restore` or `recover`), `kept` (what of the terminal's
+  screen the record or the import kept: `whole`, which here lost only images or a cut journal's
+  newest output, `screens`, which lost the oldest history, `modes` or `nothing`), `error` (the Host's
+  or Ghostty's own error name behind what was dropped, such as `RecordTooLarge`, `ForeignPin`,
+  `NoJournal`, `JournalCut` or the snapshot encode or decode error), and
   `suppressed` (that step's drops since its previous line that were not written), at most once a
   minute per step, when a move drops screen content rather than failing.
 - `connections-dropped`, the Keeper's only: `beyond_bounds` (connections closed at once beyond its
@@ -1695,12 +1730,13 @@ of either Host ends a program the other Host serves or may serve (`TH-033`).
   `handover`, and a Host started with `--host-epoch` serves that epoch, the lost Host's. `RecoverTerminal` starts an import with no
   record for a program the Keeper kept after its Host ended: its build has the Keeper `inspect` the
   holding first, requires the Keeper's facts to name the request's creation and terminal under this
-  Host's epoch and a known console build, checks the duplicates against those facts, builds an
-  empty engine at the request's size and profile, and continues as a restore, keeping the
-  terminal's identity. `ClaimTerminal`, `DiscardImport`, and the deadline then apply unchanged.
-  After its claim the Host resizes the console one row and back, so the console repaints its screen
-  and a full-screen program redraws; a failed resize leaves the terminal as it is. The claim of a
-  restore whose screens did not restore does the same.
+  Host's epoch and a known console build, checks the duplicates against those facts, builds the
+  engine from the [journal](#terminal-journals) that the `inspect` brought, or an empty one at the
+  request's size and profile when none reads, and continues as a restore, keeping the terminal's
+  identity. `ClaimTerminal`, `DiscardImport`, and the deadline then apply unchanged. After the claim
+  of a terminal that is blank or behind, the Host resizes the console one row and back, so the
+  console repaints its screen and a full-screen program redraws; a failed resize leaves the terminal
+  as it is. The claim of a restore whose screens did not restore does the same.
 - **macOS**: a terminal's record carries no `console` section, and the quiesce parks the reader by
   aborting its read. The Keeper's `inspect` reply carries the PTY master in place of the seven
   duplicates: a restore or recovery requires the facts to name the record's terminal, or for a
@@ -2594,6 +2630,7 @@ Stable claim identifiers are used by tests, models, and review findings.
 | `TH-032` | Only the Keeper's `claim` moves a terminal. Before its mark applies, any failure frees the record and the reader reads on; once marked, the old Host reads again only after `resumed` or the Worker's resume without that Keeper. A refused claim discards the import and a claim left unanswered leaves it restored, so neither lets the new Host read; whichever answer first shows the new Host `claimed`, to `claim` or to `decline`, completes the claim, and the old Host then answers `claimed-elsewhere` and only drops its copy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `TH-033` | No drop, discard, `exit`, or ordinary or fatal teardown of either Host ends or contains a program the other Host serves or may serve. A drop or a discard joins the terminal's threads with no I/O on its pipes and closes only the Host's own handles: never the pseudoconsole or the Job, with no signal, no input, and no `TerminalExited`. Every path that ends a Host's terminals resumes a quiesced one through the Keeper and ends it only after `resumed`, drops a moved one or one whose resume got any other answer or none, and discards a restored import. This narrows `TH-009` and THDD-001: a dropped or discarded terminal's process tree belongs to the Host that serves it, so leaving it uncontained orphans nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `TH-034` | The Keeper applies one request at a time across all its connections, under one lock held across no I/O and no wait, so a `claim` and a `resume` of one mark never both succeed. Nothing a peer sends or does ends the Keeper, and only the Worker's `discard` under `recovery` ends a holding: a peer that fails admission, sends an invalid or late frame, goes beyond a bound, or does not take its reply loses only its own connection; a process of another user or of a lower integrity level cannot send it a frame; a hold checks its own duplicates without reading, writing, or naming a pipe, so a blocked read of a held pipe cannot stall it; a Host's end orphans its holdings without closing them; `exit` closes only the Keeper's duplicates and terminates no Job or process; and the Keeper ends by itself only once drained with nothing held, or after 30 seconds without holdings, registered Hosts, or a Worker connection.                                                                                                                                                                                                                                                                                                                                                                |
+| `TH-035` | A journal tells its terminal as of the last output its Host added, at most one batch behind what the Host took from the program, or since when it does not. No work on a journal delays the terminal for longer than one base takes under its lock, and none fails the terminal, a move, or a recovery: a Host without memory for one runs on without it, and a recovery that cannot use one starts blank and has the program draw again. Output that ends the Host that applies it ends at most two more, so a journal never keeps a program from its next Host.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 ## Scenario decisions
 
@@ -2621,7 +2658,8 @@ Stable claim identifiers are used by tests, models, and review findings.
 | An accept fails while terminals are retained      | Record it, renew the endpoint, and retry after a bounded backoff while terminals stay maintained.                                                       |
 | A Worker request cannot be carried out            | Answer its correlation id with a typed failure before any commit; the session serves the next request.                                                  |
 | One runtime fails during Host shutdown            | Continue shutdown for all other runtimes, then report the aggregate failure.                                                                            |
-| Host or operating system crashes                  | PTY continuity and recovery are not promised; a Host fault leaves one closed fatal record. Platform cleanup still applies where the OS provides it.     |
+| Host crashes                                      | A terminal a Keeper holds is recovered by the next Host; the others end. A Host fault leaves one closed fatal record.                                   |
+| Operating system crashes                          | PTY continuity and recovery are not promised. Platform cleanup still applies where the OS provides it.                                                  |
 
 ## Required correctness evidence
 
@@ -2797,6 +2835,7 @@ and raw VT formats are rejected before runtime access.
 | `TH-032`           | `src/service/__tests__/handover_move_test.zig`, on Windows: the `KeeperMark`, `ClaimPreparation`, `KeeperClaim`, and `KeeperResume` seams of the [commit-seam fault matrix](#commit-seam-fault-matrix); a claim under a mark the old Host resumed refused as `stale-mark` and its import discarded; a claim left unanswered never letting the new Host read, settled by discarding the import once the Keeper is ended and resuming the old Host without it; a mark and a resume left unanswered leaving the terminal stopped until the Worker resumes it without the Keeper; and both deadlines                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `TH-033`           | `src/service/__tests__/handover_move_test.zig`, on Windows: a dropped copy on either Host ending neither the program nor OpenConsole and returning that Host's handle count to its baseline; Host B's `exit` dropping a moved copy, and Host A's teardown discarding a restored copy and dropping a moved one, while their programs run on the other Host; either Host killed mid-move ending no program the other serves; and a settled terminal's import ending settled without a second `TerminalExited`; `src/service/__tests__/handover_black_box_test.zig`, on Windows: the old Host killed once its record is read, the Keeper ended at every step, and the new Host killed before its claim, each leaving the program and OpenConsole running and every surviving process's handle count at its baseline; and the old Host killed right after its quiesce leaving the program and OpenConsole running in the Keeper's orphaned holding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `TH-034`           | `src/__tests__/keeper_black_box_test.zig`, on Windows: every sequence fixture of `schemas/keeper` against real handles; identity-mismatch refusals that keep nothing; a hold that completes while another process's synchronous read blocks the held pipe; a Worker that stops reading closed after the reply deadline while Host requests stay answered; 1,000 simultaneous `claim` and `resume` pairs of one mark, never both succeeding; every invalid fixture closing only its connection while a bystander is answered; immediate closes beyond the connection bounds and `capacity` beyond the Host, holding, and Host-connection bounds; the reply time at capacity under full processor load; an unregistered peer, the anonymous token, and a Low-integrity child; a Host's end orphaning its holdings; the `recovery` sequences, with a discarded holding's program ending, and `assign` and `discard` answered `unsupported` on a Worker connection that did not negotiate `recovery`; `drain`; `exit` ending no program; and the 30-second empty exit                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `TH-035`           | `src/engine/__tests__/journal_test.zig`: a terminal rebuilt from its journal equal to the original in the middle of a character and of a sequence, across resizes, and on both screens; a journal that ended a Host or misses output rebuilding less, never more; and generation 1's stored sample; `src/engine/__tests__/program_output_fuzz_test.zig`: the same equality at random moments of random output; `src/service/__tests__/handover_black_box_test.zig`, on Windows: programs whose Host stood still and was ended coming back on a recovery Host with every line written meanwhile, their screens, and their processes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 The deterministic commit-seam set is: creation preparation/spawn/admission; deferred-start spawn;
 control-reply

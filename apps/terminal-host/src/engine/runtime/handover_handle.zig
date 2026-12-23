@@ -7,6 +7,7 @@ const handover_export = @import("handover_export.zig");
 const handover_move = @import("handover_move.zig");
 const handover_restore = @import("handover_restore.zig");
 const handover_recover = @import("handover_recover.zig");
+const journal_ops = @import("journal.zig");
 const resize_ops = @import("resize.zig");
 const handover = @import("../handover/root.zig");
 const platform = @import("terminal-host-platform");
@@ -89,15 +90,21 @@ pub fn Type(comptime Runtime: type) type {
             return handover_restore.prepare(allocator, record, cause);
         }
 
-        /// Builds a recovered terminal's fresh engine, which runs no worker yet; `startImport`
-        /// then adopts the held console.
+        /// Builds a recovered terminal's engine from its lost Host's journal, or a fresh one without
+        /// it; it runs no worker yet, and `startImport` then adopts the held console.
         pub fn prepareRecovery(
             allocator: std.mem.Allocator,
             recovery: handover_recover.Recovery,
             console: ?handover.ConsoleFacts,
             launch_kind: platform.process.LaunchKind,
+            journal: ?*const platform.shared_memory.Region,
         ) !handover_restore.Prepared {
-            return handover_recover.prepare(allocator, recovery, console, launch_kind);
+            return handover_recover.prepare(allocator, recovery, console, launch_kind, journal);
+        }
+
+        /// Tells whether a Keeper that keeps journals holds the terminal, so it writes one or stops.
+        pub fn keepJournal(self: *Runtime, kept: bool) void {
+            journal_ops.want(stateFrom(self), kept);
         }
 
         /// Resizes a claimed terminal's console one row and back, so the console repaints its

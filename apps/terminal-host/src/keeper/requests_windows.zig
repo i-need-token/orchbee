@@ -3,12 +3,14 @@
 
 const std = @import("std");
 const keeper_protocol = @import("terminal-host-keeper-protocol");
+const platform = @import("terminal-host-platform");
 const content = @import("content_windows.zig");
 const handles = @import("handles_windows.zig");
 const requests = @import("requests.zig");
 const state = @import("state.zig");
 
 const message = keeper_protocol.message;
+const Journal = platform.shared_memory.Handle;
 const Process = message.Process;
 const Reason = message.Reason;
 const Body = message.Reply.Body;
@@ -98,24 +100,35 @@ fn holdProgramRequest(table: *Table, requester: Process, hold: message.HoldProgr
     return .hold_program;
 }
 
-/// The target's view of a quiesced holding: the value of each duplicate and the recorded facts.
-pub fn inspect(holding: *Holding, arena: std.mem.Allocator, _: *Effects) error{OutOfMemory}!Body {
+/// Pulls the journal's section from the Host that writes it.
+pub fn takeJournal(table: *Table, requester: Process, keep: message.KeepJournal, _: *Effects) error{ HandleFailed, IdentityMismatch }!Journal {
+    const host = table.hosts[table.findHost(requester).?].?;
+    return handles.pullSection(host.handle, keep.section orelse return error.HandleFailed);
+}
+
+/// The target's view of a quiesced holding: the value of each duplicate, of `journal`'s section, and
+/// the recorded facts.
+pub fn inspect(holding: *Holding, journal: ?Journal, arena: std.mem.Allocator, _: *Effects) error{OutOfMemory}!Body {
     switch (holding.content) {
         .terminal => |*terminal| {
             var values: [message.Handles.roles.len]u32 = undefined;
             for (terminal.duplicates, &values) |duplicate, *value| value.* = @intCast(@intFromPtr(duplicate));
-            return .{ .inspect = .{
-                .handles = .{
-                    .job = values[0],
-                    .program = values[1],
-                    .console = values[2],
-                    .signal = values[3],
-                    .reference = values[4],
-                    .input = values[5],
-                    .output = values[6],
+            return .{
+                .inspect = .{
+                    .handles = .{
+                        .job = values[0],
+                        .program = values[1],
+                        .console = values[2],
+                        .signal = values[3],
+                        .reference = values[4],
+                        .input = values[5],
+                        .output = values[6],
+                    },
+                    .facts = try terminal.facts.view(arena),
+                    // The pull checked that the value fits.
+                    .journal = if (journal) |section| @intCast(@intFromPtr(section)) else null,
                 },
-                .facts = try terminal.facts.view(arena),
-            } };
+            };
         },
         .program => |*program| {
             // The hold checked that every value fits.

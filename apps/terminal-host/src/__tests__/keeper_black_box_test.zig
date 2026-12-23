@@ -181,6 +181,13 @@ const StandIn = struct {
         };
     }
 
+    /// A journal's shared memory this Host keeps open, as its own handle's value.
+    fn journal(self: *StandIn, arena: std.mem.Allocator) ![]const u8 {
+        const answer = try self.command("journal");
+        if (!std.mem.startsWith(u8, answer, "journal ")) return error.JournalFailed;
+        return hex16(arena, try std.fmt.parseInt(u64, answer["journal ".len..], 10));
+    }
+
     /// Opens a Keeper connection as this Host and takes it over.
     fn connect(self: *StandIn) !Session {
         const answer = try self.command("connect");
@@ -358,7 +365,7 @@ const Driver = struct {
 
     fn sequences(self: *Driver) !void {
         var count: usize = 0;
-        for ([_][]const u8{ "owner-sequences.json", "claimant-sequences.json", "recovery-sequences.json" }) |file| {
+        for ([_][]const u8{ "owner-sequences.json", "claimant-sequences.json", "recovery-sequences.json", "journal-sequences.json" }) |file| {
             var document_arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
             defer document_arena.deinit();
             var document = try self.readFixture(document_arena.allocator(), file);
@@ -426,6 +433,7 @@ const Driver = struct {
                 host.terminal = terminal;
                 try realHold(arena, request, terminal, &processes, &texts);
             } else try substitute(arena, request, processes.items, texts.items);
+            if (request.object.getPtr("journal")) |value| value.* = .{ .string = try host.stand_in.journal(arena) };
             try substitute(arena, reply, processes.items, texts.items);
             const payload = try std.json.Stringify.valueAlloc(arena, request.*, .{});
             try compareReply(arena, name, payload, try host.session.sendPayload(arena, payload), reply.*);
@@ -1299,14 +1307,13 @@ fn compareReply(arena: std.mem.Allocator, name: []const u8, request: []const u8,
     var wanted = try support.decodeReply(arena, expected_payload);
     // Handle values are the Keeper's own, so an inspection is compared without them.
     const placeholder: message.Handles = .{ .job = 1, .program = 2, .console = 3, .signal = 4, .reference = 5, .input = 6, .output = 7 };
-    switch (actual.body) {
-        .inspect => |*inspection| inspection.handles = placeholder,
+    for ([_]*message.Reply{ &actual, &wanted }) |reply| switch (reply.body) {
+        .inspect => |*inspection| {
+            inspection.handles = placeholder;
+            if (inspection.journal) |*value| value.* = 8;
+        },
         else => {},
-    }
-    switch (wanted.body) {
-        .inspect => |*inspection| inspection.handles = placeholder,
-        else => {},
-    }
+    };
     if (!std.mem.eql(u8, try support.encodeReply(arena, actual), try support.encodeReply(arena, wanted)))
         return fail("{s}: {s}\n  expected {s}\n  received {s}", .{ name, request, expected_payload, payload });
 }

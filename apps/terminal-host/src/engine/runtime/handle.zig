@@ -68,6 +68,7 @@ pub const TerminalRuntime = opaque {
     pub const prepareImport = HandoverHandle.prepareImport;
     pub const startImport = HandoverHandle.startImport;
     pub const prepareRecovery = HandoverHandle.prepareRecovery;
+    pub const keepJournal = HandoverHandle.keepJournal;
     pub const nudgeConsole = HandoverHandle.nudgeConsole;
 
     pub fn create(

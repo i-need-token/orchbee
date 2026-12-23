@@ -3,6 +3,7 @@ const builtin = @import("builtin");
 pub const decodeGraphicsPng = @import("png_decoder.zig").decodeGraphicsPng;
 pub const handover = @import("handover/root.zig");
 pub const history = @import("history/root.zig");
+pub const journal = @import("journal.zig");
 pub const launch = @import("launch.zig");
 pub const output_seed = @import("output_seed.zig");
 pub const profile = @import("profile.zig");

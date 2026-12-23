@@ -54,6 +54,18 @@ pub const Tracker = struct {
         self.origin = .{ .pin = tracked, .screen_key = key, .screen_generation = generation };
     }
 
+    /// Counts the retained rows' origins on from `epoch`, or past the current one when that is
+    /// higher. A command whose rows still count from the current origin goes along.
+    pub fn renumber(self: *Tracker, epoch: u64) void {
+        const current = self.committed.output_epoch;
+        const next = @max(current +| 1, epoch);
+        if (self.committed.command) |*command| if (command.output_epoch == current) {
+            command.output_epoch = next;
+        };
+        self.committed.output_epoch = next;
+        self.staged = self.committed;
+    }
+
     pub fn begin(self: *Tracker) void {
         self.staged = self.committed;
     }

@@ -112,6 +112,7 @@ mod tests {
             program: process(pid),
             console: None,
             device: None,
+            journal: false,
         }
     }
 

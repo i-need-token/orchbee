@@ -16,6 +16,7 @@ const terminal_stream = @import("../terminal_stream.zig");
 const program_status = @import("../program_status.zig");
 const contracts = @import("contracts.zig");
 const graphics_media = @import("graphics_media.zig");
+const journal = @import("journal.zig");
 const paste_events = @import("paste_events.zig");
 const terminal_resize = @import("terminal_resize.zig");
 
@@ -166,6 +167,11 @@ pub const State = struct {
     stream_allocator: terminal_stream.BoundedAllocator,
     // Only the reader thread touches this between runtime start and the final worker join.
     graphics_media: graphics_media.State = .{},
+    journal: journal.Journal = .{},
+    /// Set while a lost Host's journal is replayed, before any worker runs or a program is adopted:
+    /// when that journal began, as Unix nanoseconds. The program already got every answer, so none
+    /// is sent, and nothing reaches its console, processes, or files.
+    replayed_since_ns: ?u64 = null,
     scrollback_bytes: usize,
     // terminal_mutex owns Ghostty's opaque compression activity observation,
     // the client-input/output interaction serial, the idle deadline, and the

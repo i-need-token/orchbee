@@ -67,8 +67,10 @@ pub fn run(allocator: std.mem.Allocator, options: service.Options, handover: Han
     for (value.connections) |entry| {
         defer slot += 1;
         const resumed: connection.Resumed = .{
-            .peer = peerOf(entry),
-            .capabilities = capabilitiesOf(entry.capabilities),
+            .peer = .{
+                .host = if (entry.host) |host| saved.toProcess(host) catch unreachable else null,
+                .capabilities = .of(entry.capabilities),
+            },
             .used = entry.usedIds,
             .pending = if (entry.pending) |id| .{ .id = id, .body = answer } else null,
         };
@@ -171,6 +173,7 @@ fn rebuild(table: *state.Table, value: saved.State) error{InvalidState}!void {
                 .parent = parent,
             } },
             .claimed = if (entry.claimed) |claimed| .{ .from = try saved.toProcess(claimed.from), .mark = try saved.toId(claimed.mark) } else null,
+            .journal = entry.journal,
         };
         if (entry.parented and entry.ended == null) handles.watchLeader(table.holdings[index].content.leader().pid);
     }
@@ -200,20 +203,4 @@ fn rebuild(table: *state.Table, value: saved.State) error{InvalidState}!void {
         };
     }
     table.settleIdle();
-}
-
-fn peerOf(entry: saved.Connection) state.Peer {
-    if (entry.host) |host| return .{ .host = saved.toProcess(host) catch unreachable };
-    const capabilities = capabilitiesOf(entry.capabilities);
-    return .{ .worker = .{ .programs = capabilities.programs, .pty = capabilities.pty } };
-}
-
-fn capabilitiesOf(names: []const []const u8) reexec.Capabilities {
-    var capabilities: reexec.Capabilities = .{};
-    inline for (@typeInfo(reexec.Capabilities).@"struct".fields) |field| {
-        for (names) |name| if (std.mem.eql(u8, name, field.name)) {
-            @field(capabilities, field.name) = true;
-        };
-    }
-    return capabilities;
 }

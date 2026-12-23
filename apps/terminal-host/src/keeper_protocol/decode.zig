@@ -102,6 +102,13 @@ pub fn initiatorPayload(arena: std.mem.Allocator, payload: []const u8) PayloadEr
                 else => .{ .reap = holding },
             };
         },
+        .keep_journal => blk: {
+            try closed(object.members, &.{ "type", "id", "holding", "journal", "extensions" });
+            break :blk .{ .keep_journal = .{
+                .holding = try randomId(try object.required("holding")),
+                .section = if (object.get("journal")) |section| try handleValue(section) else null,
+            } };
+        },
         .hold_pty => .{ .hold_pty = try decode_pty.holdPty(object) },
         .spawn => .{ .spawn = try decode_pty.spawn(arena, object) },
         .hold_pipes => .{ .hold_pipes = try decode_pty.holdPipes(object) },
@@ -178,16 +185,20 @@ fn resultBody(arena: std.mem.Allocator, object: Object, kind: message.RequestKin
             // a pipes holding's names what it captures.
             if (object.get("capture") != null) return .{ .inspect_pipes = try decode_pty.pipesInspection(object) };
             if (object.get("handles") == null) return .{ .inspect_pty = try decode_pty.inspection(object) };
-            try closed(object.members, &.{ "type", "id", "handles", "facts", "extensions" });
             const handles = try object.required("handles");
             // A program holding's handles name its process where a terminal's name its program.
-            if (lookup(try objectMembers(handles), "process") != null) return .{ .inspect_program = .{
-                .handles = try programHandlesValue(handles),
-                .facts = try programFactsValue(try object.required("facts")),
-            } };
+            if (lookup(try objectMembers(handles), "process") != null) {
+                try closed(object.members, &.{ "type", "id", "handles", "facts", "extensions" });
+                return .{ .inspect_program = .{
+                    .handles = try programHandlesValue(handles),
+                    .facts = try programFactsValue(try object.required("facts")),
+                } };
+            }
+            try closed(object.members, &.{ "type", "id", "handles", "facts", "journal", "extensions" });
             return .{ .inspect = .{
                 .handles = try handlesValue(handles),
                 .facts = try factsValue(try object.required("facts")),
+                .journal = if (object.get("journal")) |section| try handleValue(section) else null,
             } };
         },
         .spawn => {
@@ -198,7 +209,7 @@ fn resultBody(arena: std.mem.Allocator, object: Object, kind: message.RequestKin
             try closed(object.members, &.{ "type", "id", "process", "extensions" });
             return .{ .spawn_program = try processValue(try object.required("process")) };
         },
-        inline .hello, .register_host, .unregister_host, .hold, .mark, .claim, .release, .assign, .discard, .hold_program, .hold_pty, .reap, .reexec, .hold_pipes => |empty| {
+        inline .hello, .register_host, .unregister_host, .hold, .mark, .claim, .release, .assign, .discard, .hold_program, .hold_pty, .reap, .reexec, .hold_pipes, .keep_journal => |empty| {
             try closed(object.members, &.{ "type", "id", "extensions" });
             return @unionInit(message.Reply.Body, @tagName(empty), {});
         },
@@ -234,9 +245,9 @@ fn holdingEntry(value: json.Value) PayloadError!message.HoldingEntry {
     const kind: ?[]const u8 = if (lookup(members, "kind")) |kind| try name(kind) else null;
     const is_pty = if (kind) |text| std.mem.eql(u8, text, "pty") else false;
     if (is_pty) {
-        try closed(members, &.{ "holding", "owner", "state", "for", "kind", "facts", "parented", "ended" });
+        try closed(members, &.{ "holding", "owner", "state", "for", "kind", "facts", "parented", "ended", "journal" });
     } else {
-        try closed(members, &.{ "holding", "owner", "state", "for", "kind", "facts" });
+        try closed(members, &.{ "holding", "owner", "state", "for", "kind", "facts", "journal" });
     }
     const facts = try requiredMember(members, "facts");
     return .{
@@ -249,6 +260,15 @@ fn holdingEntry(value: json.Value) PayloadError!message.HoldingEntry {
             if (!std.mem.eql(u8, text, "program")) return error.Message;
             break :facts .{ .program = try programFactsValue(facts) };
         } else .{ .terminal = try factsValue(facts) },
+        .journal = try present(lookup(members, "journal")),
+    };
+}
+
+/// A member that is `true` or absent.
+pub fn present(value: ?json.Value) PayloadError!bool {
+    return switch (value orelse return false) {
+        .boolean => |flag| if (flag) true else error.Message,
+        else => error.Message,
     };
 }
 

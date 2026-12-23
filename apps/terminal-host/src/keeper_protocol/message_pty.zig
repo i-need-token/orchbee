@@ -118,6 +118,13 @@ pub const PtyHolding = struct {
     ended: ?ExitStatus = null,
 };
 
+/// A PTY holding as `inspect` shows it: its reply carries the master and then, when `journal` is set,
+/// the terminal's journal, which only a Host that negotiated `journal` is sent.
+pub const PtyInspection = struct {
+    holding: PtyHolding,
+    journal: bool = false,
+};
+
 /// The event `exited`: the parented leader of `holding` ended with `status`, and the Keeper keeps
 /// it unreaped until its owner's `reap`.
 pub const Exited = struct {

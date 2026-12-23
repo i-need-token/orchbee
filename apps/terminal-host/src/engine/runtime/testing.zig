@@ -208,6 +208,9 @@ pub const testing = if (builtin.is_test) struct {
         return handover_export.exportRecordWithin(handle.stateFrom(runtime), allocator, inputs, null, page_memory);
     }
 
+    pub const baseReadyLocked = handover_export.baseReadyLocked;
+    pub const exportBaseLocked = handover_export.exportBaseLocked;
+
     pub fn stateForTesting(runtime: *handle.TerminalRuntime) *state.State {
         return handle.stateFrom(runtime);
     }

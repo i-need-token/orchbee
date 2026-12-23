@@ -108,6 +108,11 @@ pub const Content = union(enum) {
         };
     }
 
+    /// Whether it is a terminal's, which alone has a journal.
+    pub fn isTerminal(self: *const Content) bool {
+        return self.* == .pty;
+    }
+
     pub fn view(self: *const Content, arena: std.mem.Allocator) error{OutOfMemory}!message.HoldingFacts {
         return switch (self.*) {
             .pty => |*held| .{ .pty = .{ .facts = try held.facts.view(arena), .parented = held.parent.parented, .ended = held.parent.ended } },
@@ -117,10 +122,10 @@ pub const Content = union(enum) {
 
     /// A Worker's `status` lists PTY holdings only to a Worker that negotiated `pty`, and pipes
     /// holdings, as program holdings, only to one that negotiated `programs`.
-    pub fn listedTo(self: *const Content, worker: anytype) bool {
+    pub fn listedTo(self: *const Content, capabilities: keeper_protocol.Capabilities) bool {
         return switch (self.*) {
-            .pty => worker.pty,
-            .pipes => worker.programs,
+            .pty => capabilities.pty,
+            .pipes => capabilities.programs,
         };
     }
 };

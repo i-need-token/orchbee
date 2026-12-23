@@ -9,6 +9,7 @@ comptime {
     _ = @import("history_selection_test.zig");
     _ = @import("input_ownership_test.zig");
     _ = @import("input_queue_test.zig");
+    _ = @import("journal_test.zig");
     _ = @import("launch_test.zig");
     _ = @import("output_seed_test.zig");
     _ = @import("paste_events_test.zig");

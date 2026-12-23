@@ -18,6 +18,7 @@ const PROCESS_DUP_HANDLE: DWORD = 0x0040;
 const PROCESS_QUERY_INFORMATION: DWORD = 0x0400;
 const PROCESS_QUERY_LIMITED_INFORMATION: DWORD = 0x1000;
 const JOB_OBJECT_QUERY: DWORD = 0x0004;
+const SECTION_MAP_READ_WRITE: DWORD = 0x0006;
 const FILE_READ_DATA: DWORD = 0x0001;
 const FILE_WRITE_DATA: DWORD = 0x0002;
 const DUPLICATE_SAME_ACCESS: DWORD = 0x0002;
@@ -58,7 +59,7 @@ comptime {
     if (builtin.os.tag == .windows) std.debug.assert(@sizeOf(BasicInformation) == basic_information_bytes);
 }
 
-const ObjectType = enum { job, process, file, other };
+const ObjectType = enum { job, process, file, section, other };
 
 const expected_types = [role_count]ObjectType{ .job, .process, .process, .file, .file, .file, .file };
 /// What each duplicate must grant for these checks and its pipe direction: the Job a membership
@@ -206,6 +207,18 @@ pub fn pullProgram(peer: Handle, source: ProgramValues) error{HandleFailed}!Prog
     return .{ .job = job, .process = process_handle, .streams = streams };
 }
 
+/// Duplicates the section `value` names from `peer` into this process, with its access and not
+/// inheritable. Its own value must fit the 32 bits in which a Keeper message names a handle.
+pub fn pullSection(peer: Handle, value: u32) error{ HandleFailed, IdentityMismatch }!Handle {
+    const section = try duplicate(peer, value);
+    errdefer close(section);
+    if (@intFromPtr(section) > std.math.maxInt(u32)) return error.HandleFailed;
+    const access = grantedAccess(section) orelse return error.IdentityMismatch;
+    if (objectType(section) != .section or access & SECTION_MAP_READ_WRITE != SECTION_MAP_READ_WRITE)
+        return error.IdentityMismatch;
+    return section;
+}
+
 /// Duplicates one of this process's own handles, with its access and not inheritable.
 pub fn duplicateOwn(handle: Handle) error{HandleFailed}!Handle {
     var target: Handle = undefined;
@@ -275,6 +288,7 @@ fn objectType(handle: Handle) ObjectType {
         .{ std.unicode.utf8ToUtf16LeStringLiteral("Job"), .job },
         .{ std.unicode.utf8ToUtf16LeStringLiteral("Process"), .process },
         .{ std.unicode.utf8ToUtf16LeStringLiteral("File"), .file },
+        .{ std.unicode.utf8ToUtf16LeStringLiteral("Section"), .section },
     };
     for (names) |entry| if (std.mem.eql(u16, text, entry[0])) return entry[1];
     return .other;

@@ -136,7 +136,7 @@ const Fixture = struct {
         const deadline = self.timer.read() + 5000 * ms;
         while (true) {
             if (connect.open(self.keeper.identity, self.socket_path.ptr, .worker, 1, self.watch(), self.allocator)) |value| {
-                if (!value.pty or !value.parent) return error.KeeperLacksPty;
+                if (!value.capabilities.pty or !value.capabilities.parent) return error.KeeperLacksPty;
                 return value;
             } else |_| {}
             if (self.timer.read() > deadline) return error.KeeperNotListening;

@@ -117,6 +117,8 @@ pub fn readableStateAvailable(self: *state.State) bool {
 }
 
 pub fn finishFailureFence(self: *state.State) void {
+    // A replayed terminal has no program yet; whoever replays it sees the fence.
+    if (self.replayed_since_ns != null) return;
     // The bounded fence and classification are already visible. External
     // PTY/process operations and fallible containment happen only after
     // both engine state locks have been released.

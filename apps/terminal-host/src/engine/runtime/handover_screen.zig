@@ -36,8 +36,17 @@ pub const Kept = enum {
 pub const ScreenRestore = struct {
     kept: Kept,
     /// The error behind what was dropped, such as Ghostty's snapshot decode error, `ForeignPin`, or
-    /// the image section's; null when nothing was. A recovery has no record and drops nothing.
+    /// the image section's, or for a recovery why it did not follow its journal to the end; null when
+    /// nothing was.
     dropped_by: ?anyerror = null,
+    /// Whether the program wrote or was resized since in a way the screen lacks, as after a journal
+    /// that was cut.
+    behind: bool = false,
+
+    /// Whether the program is asked to redraw.
+    pub fn redraw(self: ScreenRestore) bool {
+        return self.kept.blank() or self.behind;
+    }
 };
 
 /// What a blank screen starts with: the record's theme colors and profile.
