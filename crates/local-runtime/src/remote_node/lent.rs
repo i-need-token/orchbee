@@ -14,7 +14,6 @@ use orchbee_connection_handshake::{
     ReadError, RequestKind, RequestReply, conclude_request, encode_initiator_frame,
     read_acceptor_message,
 };
-use orchbee_local_ipc::LocalStream;
 use std::{
     io::{self, Write},
     path::Path,
@@ -133,11 +132,7 @@ pub fn lent_nodes(root: &DataRoot, deadline: Instant) -> io::Result<Vec<LentNode
 
 /// Asks the Host at `endpoint` how many terminals it holds and what it uses, before `deadline`.
 fn query(endpoint: &Path, deadline: Instant) -> io::Result<(u32, Option<HostUsage>)> {
-    #[cfg(windows)]
-    let mut stream = LocalStream::connect_before(endpoint, deadline)?;
-    // A Unix socket's connect completes or fails at once.
-    #[cfg(unix)]
-    let mut stream = LocalStream::connect(endpoint)?;
+    let mut stream = orchbee_local_ipc::connect_before(endpoint, deadline)?;
     let remaining = deadline
         .checked_duration_since(Instant::now())
         .filter(|remaining| !remaining.is_zero())

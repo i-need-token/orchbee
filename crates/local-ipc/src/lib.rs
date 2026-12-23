@@ -23,7 +23,20 @@ mod unix;
 #[cfg(unix)]
 pub use std::os::unix::net::{UnixListener as LocalListener, UnixStream as LocalStream};
 #[cfg(unix)]
-pub use unix::{ChildInputWriter, ChildOutputReader};
+pub use unix::{ChildInputWriter, ChildOutputReader, connect_before};
+
+/// Connects to the endpoint at `path` before `deadline`.
+///
+/// # Errors
+///
+/// `TimedOut` once `deadline` passed, or the connect's own failure.
+#[cfg(windows)]
+pub fn connect_before(
+    path: &std::path::Path,
+    deadline: std::time::Instant,
+) -> std::io::Result<LocalStream> {
+    LocalStream::connect_before(path, deadline)
+}
 
 mod polling;
 pub use polling::{AsLocalIo, LocalIo, PollFd, PollFlags, PollTimeout, poll};

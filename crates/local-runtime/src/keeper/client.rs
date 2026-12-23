@@ -110,11 +110,7 @@ impl KeeperClient {
     /// Returns an error when the Keeper cannot be reached by `deadline`, refuses the offer or the
     /// hello, or answers outside the contract.
     pub fn connect(endpoint: &Path, offer: &Offer, deadline: Instant) -> io::Result<(Self, bool)> {
-        #[cfg(windows)]
-        let mut stream = LocalStream::connect_before(endpoint, deadline)?;
-        // A Unix socket's connect completes or fails at once.
-        #[cfg(unix)]
-        let mut stream = LocalStream::connect(endpoint)?;
+        let mut stream = orchbee_local_ipc::connect_before(endpoint, deadline)?;
         let remaining = remaining(deadline)?;
         stream.set_read_timeout(Some(remaining))?;
         stream.set_write_timeout(Some(remaining))?;

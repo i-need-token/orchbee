@@ -20,5 +20,5 @@ all = { level = "deny", priority = -1 }
 wildcard_imports = "deny"
 
 [target.'cfg(unix)'.dependencies]
-nix = { workspace = true, features = ["poll"] }
+nix = { workspace = true, features = ["poll", "socket"] }
 rustix = { workspace = true }

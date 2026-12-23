@@ -1,11 +1,62 @@
-//! Unix child pipes over anonymous pipes, as a shell pipeline gives a child: a child may open
-//! `/dev/stderr` or probe its streams' type, which a socket would break. One nonblocking capture
-//! loop serves both platforms.
+//! A connect to a Unix socket within a deadline, and Unix child pipes over anonymous pipes, as a
+//! shell pipeline gives a child: a child may open `/dev/stderr` or probe its streams' type, which a
+//! socket would break. One nonblocking capture loop serves both platforms.
 use std::{
     io::{self, PipeReader, PipeWriter, Read, Write},
-    os::fd::{AsFd, BorrowedFd, OwnedFd},
+    os::{
+        fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd},
+        unix::net::UnixStream,
+    },
+    path::Path,
     process::Stdio,
+    time::Instant,
 };
+
+use nix::{
+    errno::Errno,
+    sys::socket::{AddressFamily, SockFlag, SockType, UnixAddr, connect, socket},
+};
+
+/// Connects a blocking stream to the socket at `path` before `deadline`. A listener that accepts
+/// nothing keeps a Linux connect waiting once its queue is full, for ever without the send timeout
+/// that bounds it here; macOS refuses such a connect at once.
+///
+/// # Errors
+///
+/// `TimedOut` once `deadline` passed, or the connect's own failure.
+pub fn connect_before(path: &Path, deadline: Instant) -> io::Result<UnixStream> {
+    let address = UnixAddr::new(path)?;
+    let stream = UnixStream::from(stream_socket()?);
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        stream.set_write_timeout(Some(remaining))?;
+        match connect(stream.as_raw_fd(), &address) {
+            Ok(()) => break,
+            Err(Errno::EAGAIN | Errno::EINTR) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    stream.set_write_timeout(None)?;
+    Ok(stream)
+}
+
+#[cfg(target_os = "linux")]
+fn stream_socket() -> io::Result<OwnedFd> {
+    let flags = SockFlag::SOCK_CLOEXEC;
+    Ok(socket(AddressFamily::Unix, SockType::Stream, flags, None)?)
+}
+
+/// macOS opens no socket close-on-exec.
+#[cfg(not(target_os = "linux"))]
+fn stream_socket() -> io::Result<OwnedFd> {
+    let flags = SockFlag::empty();
+    let socket = socket(AddressFamily::Unix, SockType::Stream, flags, None)?;
+    rustix::io::ioctl_fioclex(&socket)?;
+    Ok(socket)
+}
 
 /// A nonblocking reader for a child process's owned stdout or stderr.
 /// It grants no duplex or peer-authenticated protocol capability.
