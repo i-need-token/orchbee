@@ -1509,7 +1509,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "base64",
  "crossterm",
@@ -1638,7 +1638,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee-desktop-launcher"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "orchbee-release-records",
  "winsafe",
@@ -1646,7 +1646,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee-files"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -1690,7 +1690,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee-launcher"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "ctrlc",
  "orchbee-local-runtime",
@@ -1747,7 +1747,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee-local-runtime"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "exacl",
  "nix",
@@ -1807,7 +1807,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee-server"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "base64",
  "getrandom 0.3.4",
@@ -1853,7 +1853,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee-tui"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "orchbee-agent-integration",
  "orchbee-agent-observation-protocol",
@@ -1895,7 +1895,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee-workbench-client"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "apple-native-keyring-store",
  "async-io",
@@ -1954,7 +1954,7 @@ dependencies = [
 
 [[package]]
 name = "orchbee-worker"
-version = "0.1.0-beta.34"
+version = "0.1.0-beta.35"
 dependencies = [
  "getrandom 0.3.4",
  "nix",
