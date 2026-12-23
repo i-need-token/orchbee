@@ -26,7 +26,10 @@ use std::{
 use orchbee_files_protocol::{ConnectionId, WatchState, WorkspaceId};
 
 pub(crate) use self::service::Timing;
-use self::{runner::Context, service::Native};
+use self::{
+    runner::Context,
+    service::{Native, Repository},
+};
 use crate::{
     blocking::Helpers,
     git::ports,
@@ -72,9 +75,7 @@ enum Input {
     },
     WatchRepository {
         workspace: WorkspaceId,
-        tree: NativePath,
-        git_dir: Option<NativePath>,
-        report: ports::Report,
+        repository: Repository,
     },
     UnwatchRepository {
         workspace: WorkspaceId,
@@ -221,19 +222,22 @@ impl ports::Watches for RepositoryWatches {
         workspace: WorkspaceId,
         repository: &str,
         git_dir: &Path,
+        common_dir: &Path,
         report: ports::Report,
     ) {
         let (Some(service), Ok(tree)) = (&self.0, NativePath::parse(repository)) else {
             return;
         };
-        let git_dir = git_dir
-            .to_str()
-            .and_then(|git_dir| NativePath::parse(git_dir).ok());
+        let native = |path: &Path| path.to_str().and_then(|path| NativePath::parse(path).ok());
+        let repository = Repository {
+            tree,
+            git_dir: native(git_dir),
+            refs: native(&common_dir.join("refs")),
+            report,
+        };
         let _ = service.send(Input::WatchRepository {
             workspace,
-            tree,
-            git_dir,
-            report,
+            repository,
         });
     }
 

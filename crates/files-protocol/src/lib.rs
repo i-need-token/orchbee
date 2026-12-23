@@ -1,7 +1,7 @@
 //! The File Bar's wire contracts: OBFB, the records File Bar traffic carries inside the Client
-//! multiplex, with the strict JSON of every `files`, `files-edit`, `files-history` and
-//! `files-search` operation, and OBFL, the private link between a Server and the `orchbee-files`
-//! process it admitted. Values are validated at decoding, so a decoded value is valid wherever the
+//! multiplex, with the strict JSON of every `files`, `files-edit`, `files-graph`, `files-history`
+//! and `files-search` operation, and OBFL, the private link between a Server and the
+//! `orchbee-files` process it admitted. Values are validated at decoding, so a decoded value is valid wherever the
 //! protocol carries it. Callers own transport, deadlines, admission and scope; decoding a value
 //! grants no authority.
 
@@ -59,6 +59,11 @@ pub use reply::{
     FoundFile, SearchContextLine, SearchFile, SearchFindFilesResult, SearchFindNamesResult,
     SearchMatch, SearchNextResult, SearchRange, SearchSpan,
 };
+pub use reply::{
+    GitCommitDetailsResult, GitCommitSummary, GitCommitsResult, GitFindCommitsResult,
+    GitPreviewMergeResult, GitReflogEntry, GitReflogResult, GitTagDetailsResult, GitWorktree,
+    GitWorktreesResult, MergePreview,
+};
 pub use request::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
     GitChanges, GitCheckout, GitLog, GitMergeBase, GitMessage, GitNamed, GitRemoteAdd,
@@ -66,6 +71,15 @@ pub use request::{
     GitStashes, GitTagCreate, GitUndoCommit, HistoryDelete, HistoryFiles, HistoryLabel,
     HistoryLocate, HistoryRename, HistoryRestore, HistoryTarget, LogLimit, LogPattern,
     RepositoryMutation,
+};
+pub use request::{
+    AppliedCommits, CommitCriteria, FastForward, GitBranchFetch, GitBranchMove,
+    GitBranchRenameFrom, GitBranchTrack, GitCommitDetails, GitCommits, GitCompare, GitFindCommits,
+    GitGraph, GitMergeWith, GitPick, GitPreviewMerge, GitPushRefs, GitRebaseOnto, GitReflog,
+    GitReset, GitRevert, GitRevisions, GitRewrite, GitSequence, GitStashBranch, GitStashStore,
+    GitTagDetails, GitWorktrees, LoggedRefName, Mainline, PushRef, PushRefName, PushSource,
+    ResetMode, RewriteAction, RewriteStep, RewriteSteps, SequenceAction, SequenceOperation,
+    TagRefName, TrackedRefName,
 };
 pub use request::{
     ChunkLength, CleanMode, ClientFocus, CommitAll, CommitMessage, Conflict, CreateKind,

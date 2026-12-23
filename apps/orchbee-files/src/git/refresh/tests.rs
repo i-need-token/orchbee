@@ -49,6 +49,25 @@ fn changes_coalesce_into_one_status_after_the_debounce_and_the_cooldown() {
 }
 
 #[test]
+fn a_change_of_the_references_waits_less_whatever_else_changes() {
+    let mut refresh = settled();
+    assert_eq!(refresh.changed(at(100), Change::References), []);
+    // What a commit writes after its reference postpones nothing, and needs no status of its own.
+    assert_eq!(refresh.changed(at(200), Change::Content), []);
+    assert_eq!(run_until(&mut refresh, 4000), [(1500, Effect::Start(2))]);
+    assert_eq!(refresh.status_ended(at(4000), 2, Some(false)), []);
+    assert_eq!(run_until(&mut refresh, 20_000), []);
+
+    for ms in [20_000, 20_200] {
+        assert_eq!(refresh.changed(at(ms), Change::References), []);
+    }
+    assert_eq!(
+        run_until(&mut refresh, 30_000),
+        [(20_450, Effect::Start(3))]
+    );
+}
+
+#[test]
 fn a_change_during_a_status_runs_once_more_after_it() {
     let mut refresh = settled();
     assert_eq!(refresh.changed(at(6000), Change::Content), []);
@@ -117,7 +136,7 @@ fn agent_completion_skips_debounce_focus_and_cooldown_but_follows_running_work()
 }
 
 #[test]
-fn past_the_entry_limit_only_repository_changes_and_explicit_refreshes_run() {
+fn past_the_entry_limit_a_change_of_content_alone_refreshes_nothing() {
     let mut refresh = settled();
     assert_eq!(refresh.refresh(at(6000)), [Effect::Start(2)]);
     refresh.status_ended(at(6100), 2, Some(true));
@@ -132,5 +151,11 @@ fn past_the_entry_limit_only_repository_changes_and_explicit_refreshes_run() {
     refresh.status_ended(at(61_100), 3, None);
     refresh.changed(at(80_000), Change::Content);
     assert_eq!(run_until(&mut refresh, 90_000), []);
-    assert_eq!(refresh.refresh(at(90_000)), [Effect::Start(4)]);
+    refresh.changed(at(90_000), Change::References);
+    assert_eq!(
+        run_until(&mut refresh, 100_000),
+        [(90_250, Effect::Start(4))]
+    );
+    refresh.status_ended(at(100_100), 4, None);
+    assert_eq!(refresh.refresh(at(110_000)), [Effect::Start(5)]);
 }

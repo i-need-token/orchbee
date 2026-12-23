@@ -55,7 +55,17 @@ pub(super) fn join(toplevel: &str, relative: &str) -> String {
     path
 }
 
-/// Git's spelling of a path below the repository: `/` separators.
+/// An absolute path Git printed, as this machine spells it.
+pub(super) fn from_git(path: &str) -> String {
+    let path = composed(path);
+    if SEPARATOR == '/' {
+        path.into_owned()
+    } else {
+        path.replace('/', "\\")
+    }
+}
+
+/// Git's spelling of a native path: `/` separators.
 pub(super) fn git_relative(relative: &str) -> String {
     if SEPARATOR == '/' {
         relative.to_owned()

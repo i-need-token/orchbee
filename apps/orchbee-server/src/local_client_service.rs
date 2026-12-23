@@ -23,13 +23,14 @@ use orchbee_connection_handshake::{
     AGENT_NEW_CONVERSATION, AGENT_PROVIDER_DOUBAO, AGENT_START_CHOICES, AGENT_START_MESSAGE,
     AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE, CLIENT_KIND,
     CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName, CohortIdentity, ConnectionKind, Decision,
-    DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY,
-    FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, ProductVersion,
-    RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS,
-    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES,
-    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported,
-    WORKBENCH_AREAS, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL,
-    WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
+    DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES, FILES_EDIT, FILES_GRAPH,
+    FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED,
+    ProductVersion, RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN,
+    TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED,
+    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
+    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS, WORKBENCH_WEB_PAGES,
+    WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH, encode_acceptor_frame,
+    read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -132,13 +133,15 @@ impl ServerIdentity {
     }
 
     /// This identity for a Server that runs no File Bar, which therefore lists none of `files`,
-    /// `files-edit`, `files-history`, `files-search`, `files-terminal` and `agent-conversation`.
+    /// `files-edit`, `files-graph`, `files-history`, `files-search`, `files-terminal` and
+    /// `agent-conversation`.
     pub(crate) fn without_file_bar(mut self) -> Self {
         self.profile.capabilities = self
             .profile
             .capabilities
             .without(FILES)
             .without(FILES_EDIT)
+            .without(FILES_GRAPH)
             .without(FILES_HISTORY)
             .without(FILES_SEARCH)
             .without(FILES_TERMINAL)

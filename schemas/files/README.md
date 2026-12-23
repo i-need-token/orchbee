@@ -3,8 +3,8 @@
 ## Authority
 
 This directory is the language-neutral authority for the records a Client and a Server exchange
-for the File Bar under the `files`, `files-edit`, `files-history`, `files-search` and
-`files-terminal` capabilities, and for the record of an Agent conversation under
+for the File Bar under the `files`, `files-edit`, `files-graph`, `files-history`, `files-search`
+and `files-terminal` capabilities, and for the record of an Agent conversation under
 `agent-conversation`: OBFB, the record OBWP stream frames carry, and the JSON of every operation
 they add.
 
@@ -14,6 +14,7 @@ they add.
 | [`v1/files.schema.json`](v1/files.schema.json)                                                                   | JSON Schema 2020-12 of every request, result, error and notice         |
 | [`v1/files-conformance-v1.json`](v1/files-conformance-v1.json)                                                   | Operations, bounds, and valid and invalid records and documents        |
 | [`v1/files-edit-conformance-v1.json`](v1/files-edit-conformance-v1.json)                                         | The same for what `files-edit` adds                                    |
+| [`v1/files-graph-conformance-v1.json`](v1/files-graph-conformance-v1.json)                                       | The same for what `files-graph` adds, and samples of a graph           |
 | [`v1/files-history-conformance-v1.json`](v1/files-history-conformance-v1.json)                                   | The same for what `files-history` adds                                 |
 | [`v1/files-search-conformance-v1.json`](v1/files-search-conformance-v1.json)                                     | The same for what `files-search` adds                                  |
 | [`v1/agent-conversation-conformance-v1.json`](v1/agent-conversation-conformance-v1.json)                         | The same for what `agent-conversation` adds                            |
@@ -95,10 +96,11 @@ collapsed follow fold into the latest.
   request breaks the operation's rules with StreamClose InvalidRequest. A request that needs a
   capability the connection's handshake answer does not list closes as unsupported too: without
   `files-edit`, every `files-edit` operation, `fs.grant` with source `save-as` and `fs.read` of an
-  export; without `files-history`, every `files-history` operation and `fs.read` of a Local History
-  entry; without `files-search`, every `files-search` operation and `fs.stat` and `fs.grant` with
-  source `quick-open`; without `agent-conversation`, `fs.follow`. A Server without
-  `files-terminal` denies a request that names a terminal, as one naming a Workspace it never had.
+  export; without `files-graph`, every `files-graph` operation; without `files-history`, every
+  `files-history` operation and `fs.read` of a Local History entry; without `files-search`, every
+  `files-search` operation and `fs.stat` and `fs.grant` with source `quick-open`; without
+  `agent-conversation`, `fs.follow`. A Server without `files-terminal` denies a request that names
+  a terminal, as one naming a Workspace it never had.
 - A Client treats an error code it does not know as `failed`, a `reason` or `gitErrorCode` it does
   not know as absent, and a notice it cannot read as absent. `remote-disconnected` is the Client's
   own code and never crosses the wire.
@@ -106,7 +108,7 @@ collapsed follow fold into the latest.
 ## Corpus
 
 Each capability has one corpus, which names it as `capability` and holds `bounds`, `operations`,
-and `records`, `requests`, `replies` and `notices`, each with `valid` and `invalid` cases;
+and `records`, `requests`, `replies`, `notices` and `graphs`, each with `valid` and `invalid` cases;
 `requests` also lists `unsupported` cases. A corpus leaves out the sections its capability adds
 nothing to.
 
@@ -119,5 +121,8 @@ nothing to.
 - A document case holds `json`, a JSON value, or `text`, JSON text a value cannot hold, such as a
   repeated member. Reply and notice cases name their `op`, and notice cases their `kind`,
   `snapshot` or `update`.
+- A graph case holds, as `json`, the content a `git.graph` read transfer carries as UTF-8,
+  `gitGraphContent` in the schema. `orchbee-files` writes it and a Client reads it; the Rust binding
+  has no type for it.
 - A binding admits exactly the valid cases and encodes each decoded record to its bytes. The schema
   admits exactly the valid `json` cases, except those marked `"boundary": "binding"`.

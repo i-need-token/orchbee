@@ -483,6 +483,6 @@ impl Service {
     }
 }
 
-fn name(name: &GitName) -> String {
+pub(super) fn name(name: &GitName) -> String {
     name.as_str().to_owned()
 }

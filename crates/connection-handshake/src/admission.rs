@@ -5,9 +5,9 @@
 use crate::{
     AGENT_CONVERSATION, AcceptorMessage, Answer, Build, BuildEnvironment, CapabilitySet,
     ConnectionKind, DrainResult, EnvironmentName, ExitResult, Extensions, FILES, FILES_EDIT,
-    FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, GenerationRange, HandoverResult, InitiatorMessage,
-    Offer, ProcessState, ProductVersion, QueryResult, Rejection, RejectionReason, RequestKind,
-    STREAM_OUTCOME_UNKNOWN, Unsupported,
+    FILES_GRAPH, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, GenerationRange, HandoverResult,
+    InitiatorMessage, Offer, ProcessState, ProductVersion, QueryResult, Rejection, RejectionReason,
+    RequestKind, STREAM_OUTCOME_UNKNOWN, Unsupported,
 };
 
 /// What an acceptor knows about itself when it judges a frame.
@@ -157,6 +157,7 @@ impl AcceptorProfile {
         if !capabilities.contains(FILES) {
             capabilities = capabilities
                 .without(FILES_EDIT)
+                .without(FILES_GRAPH)
                 .without(FILES_HISTORY)
                 .without(FILES_SEARCH)
                 .without(FILES_TERMINAL);

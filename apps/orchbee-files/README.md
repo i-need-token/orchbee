@@ -125,7 +125,8 @@ whose bytes a Client reads again from offset 0.
 - The person's configuration, fsmonitor and untracked cache apply, and their credential helpers run
   before any prompt of the relay.
 - A Git that is killed can leave `index.lock` behind, so the repository's next change may fail as
-  locked.
+  locked. A service that is killed can leave the objects of a merge's preview behind, in an
+  `orchbee-merge-*` folder among the system's temporary files.
 - A secret typed into a prompt lives in memory until it is written to the helper; that memory is not
   zeroed. On a remote machine the relay and ssh run there, with that machine's `SSH_AUTH_SOCK`,
   because machine connections set `ForwardAgent=no`.

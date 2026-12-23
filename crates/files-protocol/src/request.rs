@@ -5,6 +5,7 @@
 //! `orchbee-files` when the operation starts.
 
 mod edit;
+mod graph;
 mod history;
 mod search;
 
@@ -13,6 +14,15 @@ pub use edit::{
     FsExportEntries, FsImportBegin, FsImportEnd, FsImportFile, FsImportItems, FsRename, FsRestore,
     FsTransfer, FsWrite, ImportItem, ImportKind, PickerList, PickerRequest, WriteHistory,
     WritePrecondition,
+};
+pub use graph::{
+    AppliedCommits, CommitCriteria, FastForward, GitBranchFetch, GitBranchMove,
+    GitBranchRenameFrom, GitBranchTrack, GitCommitDetails, GitCommits, GitCompare, GitFindCommits,
+    GitGraph, GitMergeWith, GitPick, GitPreviewMerge, GitPushRefs, GitRebaseOnto, GitReflog,
+    GitReset, GitRevert, GitRevisions, GitRewrite, GitSequence, GitStashBranch, GitStashStore,
+    GitTagDetails, GitWorktrees, LoggedRefName, Mainline, PushRef, PushRefName, PushSource,
+    ResetMode, RewriteAction, RewriteStep, RewriteSteps, SequenceAction, SequenceOperation,
+    TagRefName, TrackedRefName,
 };
 pub use history::{
     AbortOperation, GitAbort, GitBlame, GitBranchCreate, GitBranchDelete, GitBranchUpstream,
@@ -23,7 +33,7 @@ pub use history::{
     RepositoryMutation,
 };
 use orchbee_connection_handshake::{
-    AGENT_CONVERSATION, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH,
+    AGENT_CONVERSATION, FILES, FILES_EDIT, FILES_GRAPH, FILES_HISTORY, FILES_SEARCH,
 };
 pub use search::{
     SearchCloseCache, SearchFindFiles, SearchFindNames, SearchFolder, SearchGlob, SearchNameKind,
@@ -59,6 +69,9 @@ pub enum FilesCapability {
     /// `files-history`, batch ④: Local History, and the Git history, blame, branch, merge,
     /// rebase, cherry-pick, stash, tag and remote operations.
     FilesHistory,
+    /// `files-graph`: a repository's whole history as one snapshot, what a view of it reads of
+    /// commits, tags and comparisons, and the writes it starts from them.
+    FilesGraph,
 }
 
 impl FilesCapability {
@@ -71,6 +84,7 @@ impl FilesCapability {
             Self::FilesEdit => FILES_EDIT,
             Self::FilesSearch => FILES_SEARCH,
             Self::FilesHistory => FILES_HISTORY,
+            Self::FilesGraph => FILES_GRAPH,
         }
     }
 }
@@ -351,6 +365,56 @@ operations! {
     PickerList(PickerList) = "picker.list", FilesEdit, Request, TerminalCreate, false;
     /// Ends a picker session.
     PickerClose(PickerRequest) = "picker.close", FilesEdit, Request, TerminalCreate, false;
+    /// Opens a read transfer of the shape of a repository's whole history.
+    GitGraph(GitGraph) = "git.graph", FilesGraph, Request, TerminalCreate, false;
+    /// What a row says of each named commit.
+    GitCommits(GitCommits) = "git.commits", FilesGraph, Request, TerminalCreate, false;
+    /// Everything a commit says of itself.
+    GitCommitDetails(GitCommitDetails) = "git.commit-details", FilesGraph, Request,
+        TerminalCreate, false;
+    /// Who made a tag, and its message.
+    GitTagDetails(GitTagDetails) = "git.tag-details", FilesGraph, Request, TerminalCreate, false;
+    /// One page of the paths that differ between two versions.
+    GitCompare(GitCompare) = "git.compare", FilesGraph, Request, TerminalCreate, false;
+    /// One page of the commits that meet criteria.
+    GitFindCommits(GitFindCommits) = "git.find-commits", FilesGraph, Request, TerminalCreate,
+        false;
+    /// What a merge would conflict in.
+    GitPreviewMerge(GitPreviewMerge) = "git.preview-merge", FilesGraph, Request, TerminalCreate,
+        false;
+    /// Where HEAD or a branch was before.
+    GitReflog(GitReflog) = "git.reflog", FilesGraph, Request, TerminalCreate, false;
+    /// The repository's working trees.
+    GitWorktrees(GitWorktrees) = "git.worktrees", FilesGraph, Request, TerminalCreate, false;
+    /// Points the current branch at another commit.
+    GitReset(GitReset) = "git.reset", FilesGraph, Request, Lifecycle, false;
+    /// Reverts commits.
+    GitRevert(GitRevert) = "git.revert", FilesGraph, Request, Lifecycle, false;
+    /// Applies commits to the current branch.
+    GitPick(GitPick) = "git.pick", FilesGraph, Request, Lifecycle, false;
+    /// Merges a revision into the current branch in the way asked for.
+    GitMergeWith(GitMergeWith) = "git.merge-with", FilesGraph, Request, Lifecycle, false;
+    /// Rebases the current branch, or its last commits, onto a revision.
+    GitRebaseOnto(GitRebaseOnto) = "git.rebase-onto", FilesGraph, Request, Lifecycle, false;
+    /// Reorders, rewords, joins and drops commits of the current branch.
+    GitRewrite(GitRewrite) = "git.rewrite", FilesGraph, Request, Lifecycle, false;
+    /// Continues or ends a merge, rebase, cherry-pick or revert that stopped.
+    GitSequence(GitSequence) = "git.sequence", FilesGraph, Request, Lifecycle, false;
+    /// Points a branch no working tree has checked out at another commit.
+    GitBranchMove(GitBranchMove) = "git.branch-move", FilesGraph, Request, Lifecycle, false;
+    /// Renames a branch.
+    GitBranchRenameFrom(GitBranchRenameFrom) = "git.branch-rename-from", FilesGraph, Request,
+        Lifecycle, false;
+    /// Brings a branch that is not checked out forward to a remote's.
+    GitBranchFetch(GitBranchFetch) = "git.branch-fetch", FilesGraph, Request, Lifecycle, false;
+    /// Pushes branches, tags and commits to references of a remote, or deletes those.
+    GitPushRefs(GitPushRefs) = "git.push-refs", FilesGraph, Request, Lifecycle, false;
+    /// Sets the remote branch a branch follows, or that it follows none.
+    GitBranchTrack(GitBranchTrack) = "git.branch-track", FilesGraph, Request, Lifecycle, false;
+    /// Turns a stash into a branch.
+    GitStashBranch(GitStashBranch) = "git.stash-branch", FilesGraph, Request, Lifecycle, false;
+    /// Puts a dropped stash back.
+    GitStashStore(GitStashStore) = "git.stash-store", FilesGraph, Request, Lifecycle, false;
     /// One page of a repository's commits.
     GitLog(GitLog) = "git.log", FilesHistory, Request, TerminalCreate, false;
     /// One page of which commit last changed each line of a file.

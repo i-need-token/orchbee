@@ -28,7 +28,7 @@ const UPSTREAM_PARTS_VERSION: (u32, u32, u32) = (2, 16, 0);
 /// The most tags of a remote one list holds, which its request's identity keeps for its pages.
 const REMOTE_TAGS: usize = 10_000;
 /// The failures VS Code retries for a fetch, a pull and a sync.
-const REMOTE_RETRIES: [GitErrorCode; 3] = [
+pub(super) const REMOTE_RETRIES: [GitErrorCode; 3] = [
     GitErrorCode::RepositoryIsLocked,
     GitErrorCode::CantLockRef,
     GitErrorCode::CantRebaseMultipleBranches,

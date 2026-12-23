@@ -1889,7 +1889,7 @@ or terminal on that machine, reaching the node first when none serves. `file_bar
 `LocalTerminalService`, holds a `file_bar::FileBar` for each: this computer's starts with a managed
 Session before its Client listener opens, a machine's with its first call, and all stop with the
 Session's background jobs. An unmanaged Server lists none of the `files`, `files-edit`,
-`files-history`, `files-search` and `files-terminal` capabilities.
+`files-graph`, `files-history`, `files-search` and `files-terminal` capabilities.
 
 Each start binds a one-shot endpoint in the runtime directory, a pipe on Windows and a `0600`
 socket on macOS and Linux, and draws a fresh 256-bit token that reaches the process only through
@@ -1935,8 +1935,8 @@ scope's machine, and a Put to the bar of the write, import or staging request th
 transfer. A scope the Session no longer has goes to the machine it was last placed on, among the
 latest 256 placed on another machine, where the files its connections were granted stay readable
 and writable after it closes, as on this computer; any other goes to this computer's bar. A request that needs a capability the
-connection's answer does not list, `files-edit`, `files-history` or `files-search`, closes as
-unsupported. Reads need the connection's terminal-create grant, and mutations, Puts and prompt
+connection's answer does not list, `files-edit`, `files-graph`, `files-history` or `files-search`,
+closes as unsupported. Reads need the connection's terminal-create grant, and mutations, Puts and prompt
 answers its lifecycle grant as well; a call without them is answered `denied`. A connection holds at
 most 24 File Bar streams, 16 of them carrying Puts or read chunks, and closes one more with
 `capacity`; like the Client, it stops counting a stream once its Result is written, before its close

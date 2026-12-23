@@ -10,6 +10,8 @@
 //! cursor names the first value it left for the next page; a value too large for any page is left
 //! out. Git's times in seconds become milliseconds.
 
+pub(super) mod graph;
+
 use super::{
     blame::Blame,
     engine::{Done, Ended, Prompt, RelayEvent, ScmSummary},

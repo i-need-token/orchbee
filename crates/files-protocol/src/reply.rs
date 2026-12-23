@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 mod edit;
+mod graph;
 mod history;
 mod search;
 
@@ -13,6 +14,11 @@ pub use edit::{
     ExportEntry, ExportFacts, ExportKind, FsDeleteResult, FsEntryResult, FsExistsResult,
     FsExportEntriesResult, FsImportFileResult, FsImportResult, FsTransferResult, FsWriteResult,
     ImportOutcome, PickerListResult, PickerOpenResult, TransferItem,
+};
+pub use graph::{
+    GitCommitDetailsResult, GitCommitSummary, GitCommitsResult, GitFindCommitsResult,
+    GitPreviewMergeResult, GitReflogEntry, GitReflogResult, GitTagDetailsResult, GitWorktree,
+    GitWorktreesResult, MergePreview,
 };
 pub use history::{
     BlameCommit, BlameRange, GitBlameResult, GitChange, GitChangeKind, GitChangesResult,
@@ -809,7 +815,7 @@ pub enum FilesReply {
     FsStat(FsStatResult),
     /// `fs.grant`.
     FsGrant(FsGrantResult),
-    /// `fs.read` and `git.show`.
+    /// `fs.read`, `git.show` and `git.graph`.
     Read(ReadResult),
     /// `fs.guess-encoding`.
     GuessEncoding(GuessEncodingResult),
@@ -867,7 +873,7 @@ pub enum FilesReply {
     GitLog(GitLogResult),
     /// `git.blame`.
     GitBlame(GitBlameResult),
-    /// `git.changes`.
+    /// `git.changes` and `git.compare`.
     GitChanges(GitChangesResult),
     /// `git.merge-base`.
     GitMergeBase(GitMergeBaseResult),
@@ -875,6 +881,20 @@ pub enum FilesReply {
     GitStashes(GitStashesResult),
     /// `git.remote-tags`.
     GitRemoteTags(GitRemoteTagsResult),
+    /// `git.commits`.
+    GitCommits(GitCommitsResult),
+    /// `git.commit-details`.
+    GitCommitDetails(GitCommitDetailsResult),
+    /// `git.tag-details`.
+    GitTagDetails(GitTagDetailsResult),
+    /// `git.find-commits`.
+    GitFindCommits(GitFindCommitsResult),
+    /// `git.preview-merge`.
+    GitPreviewMerge(GitPreviewMergeResult),
+    /// `git.reflog`.
+    GitReflog(GitReflogResult),
+    /// `git.worktrees`.
+    GitWorktrees(GitWorktreesResult),
     /// `history.list`.
     HistoryList(HistoryListResult),
     /// `history.files`.
@@ -944,13 +964,29 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         | Operation::GitTagDeleteRemote
         | Operation::GitRemoteAdd
         | Operation::GitRemoteRemove
+        | Operation::GitReset
+        | Operation::GitRevert
+        | Operation::GitPick
+        | Operation::GitMergeWith
+        | Operation::GitRebaseOnto
+        | Operation::GitRewrite
+        | Operation::GitSequence
+        | Operation::GitBranchMove
+        | Operation::GitBranchRenameFrom
+        | Operation::GitBranchFetch
+        | Operation::GitPushRefs
+        | Operation::GitBranchTrack
+        | Operation::GitStashBranch
+        | Operation::GitStashStore
         | Operation::HistoryRestore
         | Operation::HistoryRename
         | Operation::HistoryDelete => read_object::<Empty>(json).map(|_| FilesReply::Empty)?,
         Operation::FsList => FilesReply::FsList(read_object(json)?),
         Operation::FsStat => FilesReply::FsStat(read_object(json)?),
         Operation::FsGrant => FilesReply::FsGrant(read_object(json)?),
-        Operation::FsRead | Operation::GitShow => FilesReply::Read(read_object(json)?),
+        Operation::FsRead | Operation::GitShow | Operation::GitGraph => {
+            FilesReply::Read(read_object(json)?)
+        }
         Operation::FsGuessEncoding => FilesReply::GuessEncoding(read_object(json)?),
         Operation::GitStatusPage => FilesReply::GitStatusPage(read_object(json)?),
         Operation::GitCheckIgnore => FilesReply::GitCheckIgnore(read_object(json)?),
@@ -981,10 +1017,17 @@ pub fn parse_reply(operation: Operation, json: &[u8]) -> Result<FilesReply, Inva
         Operation::SearchFindNames => FilesReply::SearchFindNames(read_object(json)?),
         Operation::GitLog => FilesReply::GitLog(read_object(json)?),
         Operation::GitBlame => FilesReply::GitBlame(read_object(json)?),
-        Operation::GitChanges => FilesReply::GitChanges(read_object(json)?),
+        Operation::GitChanges | Operation::GitCompare => FilesReply::GitChanges(read_object(json)?),
         Operation::GitMergeBase => FilesReply::GitMergeBase(read_object(json)?),
         Operation::GitStashes => FilesReply::GitStashes(read_object(json)?),
         Operation::GitRemoteTags => FilesReply::GitRemoteTags(read_object(json)?),
+        Operation::GitCommits => FilesReply::GitCommits(read_object(json)?),
+        Operation::GitCommitDetails => FilesReply::GitCommitDetails(read_object(json)?),
+        Operation::GitTagDetails => FilesReply::GitTagDetails(read_object(json)?),
+        Operation::GitFindCommits => FilesReply::GitFindCommits(read_object(json)?),
+        Operation::GitPreviewMerge => FilesReply::GitPreviewMerge(read_object(json)?),
+        Operation::GitReflog => FilesReply::GitReflog(read_object(json)?),
+        Operation::GitWorktrees => FilesReply::GitWorktrees(read_object(json)?),
         Operation::HistoryList => FilesReply::HistoryList(read_object(json)?),
         Operation::HistoryFiles => FilesReply::HistoryFiles(read_object(json)?),
         Operation::HistoryLocate => FilesReply::HistoryLocate(read_object(json)?),
@@ -1035,6 +1078,13 @@ pub fn encode_reply(reply: &FilesReply) -> Vec<u8> {
         FilesReply::GitMergeBase(result) => serde_json::to_vec(result),
         FilesReply::GitStashes(result) => serde_json::to_vec(result),
         FilesReply::GitRemoteTags(result) => serde_json::to_vec(result),
+        FilesReply::GitCommits(result) => serde_json::to_vec(result),
+        FilesReply::GitCommitDetails(result) => serde_json::to_vec(result),
+        FilesReply::GitTagDetails(result) => serde_json::to_vec(result),
+        FilesReply::GitFindCommits(result) => serde_json::to_vec(result),
+        FilesReply::GitPreviewMerge(result) => serde_json::to_vec(result),
+        FilesReply::GitReflog(result) => serde_json::to_vec(result),
+        FilesReply::GitWorktrees(result) => serde_json::to_vec(result),
         FilesReply::HistoryList(result) => serde_json::to_vec(result),
         FilesReply::HistoryFiles(result) => serde_json::to_vec(result),
         FilesReply::HistoryLocate(result) => serde_json::to_vec(result),

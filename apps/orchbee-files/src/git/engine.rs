@@ -11,6 +11,8 @@
 //! The engine reads no settings: autofetch is the Client's timer, and every request carries the
 //! options VS Code would read from its configuration.
 
+mod graph;
+
 use super::{
     blame::{self, Blame, BlameQuery},
     branching::{self, Branching},
@@ -18,6 +20,8 @@ use super::{
     consents::Consents,
     discovery::{self, Discovered, Found, Probe},
     errors::GitError,
+    graph::Memory,
+    graph_writes::{self, GraphWrite},
     history::{self, ChangesQuery, LogPage, LogQuery, Paged, Stash},
     mutations::{self, Cleaned, Commit, Context},
     native_paths,
@@ -135,11 +139,12 @@ pub(super) enum Mutation {
     },
     Push(Push),
     Branching(Branching),
+    Graph(GraphWrite),
 }
 
 impl Mutation {
-    /// What the summary shows running; a branching write shows nothing, since the summary's
-    /// operations are the closed set Clients already read.
+    /// What the summary shows running; a branching write and one of the graph show nothing, since
+    /// the summary's operations are the closed set Clients already read.
     const fn busy(&self) -> Option<BusyOperation> {
         Some(match self {
             Self::Stage(_) => BusyOperation::Stage,
@@ -152,7 +157,7 @@ impl Mutation {
             Self::Pull { .. } => BusyOperation::Pull,
             Self::Sync { .. } => BusyOperation::Sync,
             Self::Push(_) => BusyOperation::Push,
-            Self::Branching(_) => return None,
+            Self::Branching(_) | Self::Graph(_) => return None,
         })
     }
 
@@ -165,6 +170,7 @@ impl Mutation {
             | Self::Sync { .. }
             | Self::Push(_) => true,
             Self::Branching(branching) => branching.prompts(),
+            Self::Graph(write) => write.prompts(),
             _ => false,
         }
     }
@@ -194,6 +200,7 @@ impl Mutation {
             Self::Sync { .. } => ("sync", remote::DEADLINE, Some(remote::IDLE)),
             Self::Push(_) => ("push", remote::DEADLINE, Some(remote::IDLE)),
             Self::Branching(branching) => branching.limits(),
+            Self::Graph(write) => write.limits(),
         };
         Limits {
             kind,
@@ -244,8 +251,10 @@ type ReadRun = Box<dyn FnOnce(Result<Reading, GitError>) + Send>;
 pub(super) struct Git {
     sender: Sender<Message>,
     actor: Option<JoinHandle<()>>,
-    /// The content `git.show` keeps, which the engine's thread sweeps.
+    /// The content `git.show` keeps and the answers `git.graph` remembers, which the engine's
+    /// thread sweeps.
     shows: Arc<Mutex<Shows>>,
+    graphs: Arc<Mutex<Memory>>,
 }
 
 impl Git {
@@ -260,7 +269,8 @@ impl Git {
         let (sender, receiver) = mpsc::channel();
         let own = sender.clone();
         let shows = Arc::new(Mutex::new(Shows::new()));
-        let swept = Arc::clone(&shows);
+        let graphs = Arc::<Mutex<Memory>>::default();
+        let swept = (Arc::clone(&shows), Arc::clone(&graphs));
         let actor = thread::Builder::new()
             .name("orchbee-files-git".into())
             .spawn(move || {
@@ -270,6 +280,7 @@ impl Git {
             sender,
             actor: Some(actor),
             shows,
+            graphs,
         })
     }
 
@@ -646,7 +657,7 @@ impl Git {
     }
 
     /// A write to `repository`: stage, unstage, discard, content staging, clean, commit, fetch,
-    /// pull, sync, push or a branching write.
+    /// pull, sync, push, a branching write or one of the graph.
     pub(super) fn mutate(
         &self,
         call: Call,
@@ -1071,6 +1082,7 @@ struct Actor {
     /// The members last stated per Workspace; a Workspace without any is absent.
     stated_members: HashMap<WorkspaceId, Vec<String>>,
     shows: Arc<Mutex<Shows>>,
+    graphs: Arc<Mutex<Memory>>,
     next_sweep: Instant,
     spaces: HashMap<WorkspaceId, Space>,
     tokens: HashMap<Token, Operation>,
@@ -1086,7 +1098,7 @@ impl Actor {
         trash: Arc<dyn Trash>,
         watches: Box<dyn Watches>,
         members: Box<dyn Members>,
-        shows: Arc<Mutex<Shows>>,
+        (shows, graphs): (Arc<Mutex<Shows>>, Arc<Mutex<Memory>>),
     ) -> Self {
         let (program, version) = program();
         Self {
@@ -1102,6 +1114,7 @@ impl Actor {
             members,
             stated_members: HashMap::new(),
             shows,
+            graphs,
             next_sweep: Instant::now() + show::SWEEP_EVERY,
             spaces: HashMap::new(),
             tokens: HashMap::new(),
@@ -1137,6 +1150,7 @@ impl Actor {
             self.state_members();
             if now >= self.next_sweep {
                 show::lock(&self.shows).sweep(now);
+                show::lock(&self.graphs).sweep(now);
                 self.next_sweep = now + show::SWEEP_EVERY;
             }
         }
@@ -2055,8 +2069,13 @@ impl Actor {
                             let _ =
                                 sender.send(Message::Changed(workspace, watched.clone(), change));
                         });
-                        self.watches
-                            .watch(workspace, &repository, &shown.found.git_dir, report);
+                        self.watches.watch(
+                            workspace,
+                            &repository,
+                            &shown.found.git_dir,
+                            &shown.found.common_dir,
+                            report,
+                        );
                     }
                 }
                 Effect::Unwatch { repository } => self.watches.unwatch(workspace, &repository),
@@ -2453,6 +2472,9 @@ impl Mutation {
             Self::Push(push) => remote::push(found, &push, version, context).map(|()| Done::Empty),
             Self::Branching(branching) => {
                 branching::execute(found, &branching, context).map(|()| Done::Empty)
+            }
+            Self::Graph(write) => {
+                graph_writes::execute(found, &write, context).map(|()| Done::Empty)
             }
         }
     }

@@ -24,8 +24,9 @@
 //!   nothing, and a repository stays unwatched until it is watched again.
 //! - A Client may ask to watch its Workspace again: the restarts of the Workspace and of its
 //!   repositories count from none, and the watches refused to them for a limit are tried again.
-//! - A repository watches its working tree as a root is watched and the first level of its Git
-//!   directory, and reports to the Git engine once per batch of changes.
+//! - A repository watches its working tree as a root is watched, the first level of its Git
+//!   directory, and what references are written in below the Git directory its working trees share:
+//!   `refs` and the first level. It reports to the Git engine once per batch of changes.
 //! - A root reports to the Git engine that a `.git` which is no watched repository's appeared or
 //!   went away at the root or in a folder directly in it, where the engine looks for repositories,
 //!   or that such a change went unreported, as before its watch takes effect.
@@ -162,7 +163,17 @@ pub(super) struct Repository {
     /// The canonical toplevel.
     pub(super) tree: NativePath,
     pub(super) git_dir: Option<NativePath>,
+    /// The `refs` folder of the Git directory the repository's working trees share, which is
+    /// `git_dir` except for a linked one.
+    pub(super) refs: Option<NativePath>,
     pub(super) report: ports::Report,
+}
+
+impl Repository {
+    /// The Git directory the repository's working trees share.
+    fn common_dir(&self) -> Option<NativePath> {
+        self.refs.as_ref()?.parent()
+    }
 }
 
 /// The state of every watch.
@@ -672,9 +683,7 @@ impl Core {
             for change in &changes {
                 if let Some(kind) = classify(&watched.repository, change) {
                     let reported = reports.entry(id.clone()).or_insert(kind);
-                    if kind == ports::Change::Repository {
-                        *reported = kind;
-                    }
+                    *reported = kind.max(*reported);
                 }
             }
         }
@@ -914,7 +923,7 @@ fn requests(
 }
 
 /// The watches a repository requests: its working tree, unless no recursive watch may cover it,
-/// and the first level of its Git directory.
+/// the first level of its Git directory and of the shared one, and the references there.
 fn repository_requests(
     watched: &Watched,
     homes: &[NativePath],
@@ -925,11 +934,17 @@ fn repository_requests(
         return Vec::new();
     }
     let tree = (!special(&repository.tree, homes)).then(|| (repository.tree.clone(), Need::Tree));
-    let git_dir = repository
-        .git_dir
-        .as_ref()
-        .map(|git_dir| (git_dir.clone(), Need::Folder));
-    tree.into_iter().chain(git_dir).collect()
+    let folders = [repository.git_dir.clone(), repository.common_dir()];
+    let refs = repository.refs.clone().map(|refs| (refs, Need::Tree));
+    tree.into_iter()
+        .chain(
+            folders
+                .into_iter()
+                .flatten()
+                .map(|path| (path, Need::Folder)),
+        )
+        .chain(refs)
+        .collect()
 }
 
 /// A filesystem root, a drive root or the home directory, which no recursive watch covers.
@@ -1005,14 +1020,23 @@ fn overlaps(one: &NativePath, other: &NativePath) -> bool {
     one.is_within(other) || other.is_within(one)
 }
 
-/// Whether `path` overlaps `repository`'s working tree or Git directory.
+/// Whether `path` overlaps `repository`'s working tree or a folder it watches for its references
+/// or in its Git directory.
 fn touches(repository: &Repository, path: &NativePath) -> bool {
-    overlaps(&repository.tree, path)
-        || repository
-            .git_dir
-            .as_ref()
-            .is_some_and(|git_dir| overlaps(git_dir, path))
+    let common_dir = repository.common_dir();
+    [
+        Some(&repository.tree),
+        repository.git_dir.as_ref(),
+        common_dir.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|watched| overlaps(watched, path))
 }
+
+/// The files in a Git directory's first level that name references, remotes or where the history
+/// ends.
+const REFERENCE_FILES: [&str; 4] = ["HEAD", "config", "packed-refs", "shallow"];
 
 /// What `change` tells `repository`'s engine, if anything.
 fn classify(repository: &Repository, change: &Change) -> Option<ports::Change> {
@@ -1021,13 +1045,29 @@ fn classify(repository: &Repository, change: &Change) -> Option<ports::Change> {
     if key == repository.tree.key() || git_dir.is_some_and(|git_dir| git_dir.key() == key) {
         return Some(ports::Change::Repository);
     }
+    let name = change.path.name();
+    let common_dir = repository.common_dir();
+    for directory in [common_dir.as_ref(), git_dir].into_iter().flatten() {
+        let Some(mut below) = change.path.below(directory) else {
+            continue;
+        };
+        match (below.next(), below.next()) {
+            // The `reftable` folder holds the references of a repository in that format.
+            (Some("refs" | "reftable"), _) => {
+                return (!name.ends_with(".lock")).then_some(ports::Change::References);
+            }
+            (Some(file), None) if REFERENCE_FILES.contains(&file) => {
+                return Some(ports::Change::References);
+            }
+            _ => {}
+        }
+    }
     if let Some(git_dir) = git_dir
         && change
             .path
             .parent()
             .is_some_and(|parent| parent.key() == git_dir.key())
     {
-        let name = change.path.name();
         return (name != "index.lock" && !name.starts_with(".watchman-cookie-"))
             .then_some(ports::Change::Content);
     }

@@ -8,11 +8,11 @@ use super::{
     errors::{Classifier, GitError, GitErrorCode},
     gitmodules::{self, Submodules},
     output::GitOutput,
-    porcelain::{Entry, EntryKind, Progress, StatusReader},
+    porcelain::{Entry, EntryKind, Progress, Status, StatusReader},
     runner::{self, Flow, Limits},
 };
 use orchbee_files_protocol::{ErrorCode, RepositoryOperation};
-use std::{path::Path, sync::Mutex};
+use std::{fs, path::Path, process::Command, sync::Mutex};
 
 /// How long one status may run; a newer refresh cancels it sooner.
 pub(super) const DEADLINE: std::time::Duration = std::time::Duration::from_secs(120);
@@ -76,18 +76,7 @@ pub(super) fn status(
     }
     let mut command = repository.command(Access::Read, None);
     command.args(["status", "--porcelain=v2", "-z", "--branch", "-uall"]);
-    let mut reader = StatusReader::new(limit);
-    runner::stream(command, Vec::new(), limits, output, |bytes| {
-        match reader.read(bytes) {
-            Ok(Progress::More) => Flow::More,
-            Ok(Progress::Full) => Flow::Enough,
-            Err(_) => Flow::Malformed,
-        }
-    })?
-    .checked(Classifier::General)?;
-    let status = reader
-        .finish()
-        .map_err(|_| GitError::new(ErrorCode::Failed))?;
+    let status = read(command, limit, limits, output)?;
     let branch = status.branch;
     let head = Head {
         detached: branch.head.is_none(),
@@ -112,6 +101,43 @@ pub(super) fn status(
         truncated: status.truncated,
         submodules: gitmodules::read(&repository.toplevel),
     })
+}
+
+/// How many uncommitted changes the working tree at `toplevel` holds, counted as a status counts
+/// them. Git reads it only when the user trusts it, whichever repository asks.
+pub(super) fn uncommitted(
+    toplevel: &str,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<Counts, GitError> {
+    let toplevel = Path::new(toplevel);
+    if !discovery::holds_git(toplevel) {
+        return Err(GitError::git(GitErrorCode::NotAGitRepository));
+    }
+    let mut command = command::git(toplevel, Access::Read, None);
+    command.args(["status", "--porcelain=v2", "-z", "-uall"]);
+    read(command, ENTRY_LIMIT, limits, output).map(|status| counts(&status.entries))
+}
+
+/// Runs the status `command`, keeping at most `limit` entries.
+fn read(
+    command: Command,
+    limit: usize,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<Status, GitError> {
+    let mut reader = StatusReader::new(limit);
+    runner::stream(command, Vec::new(), limits, output, |bytes| {
+        match reader.read(bytes) {
+            Ok(Progress::More) => Flow::More,
+            Ok(Progress::Full) => Flow::Enough,
+            Err(_) => Flow::Malformed,
+        }
+    })?
+    .checked(Classifier::General)?;
+    reader
+        .finish()
+        .map_err(|_| GitError::new(ErrorCode::Failed))
 }
 
 /// The commit the branch that HEAD tracks is at.
@@ -152,8 +178,9 @@ pub(super) fn counts(entries: &[Entry]) -> Counts {
 }
 
 /// The operation the files in `git_dir` record; a rebase first, since one also leaves the files of
-/// the pick it stopped at.
-fn operation(git_dir: &Path) -> RepositoryOperation {
+/// the pick it stopped at. Between two of several commits to pick or to revert, only the list of
+/// those left tells, as `git status` reads it.
+pub(super) fn operation(git_dir: &Path) -> RepositoryOperation {
     let exists = |name: &str| git_dir.join(name).symlink_metadata().is_ok();
     if exists("rebase-merge") || exists("rebase-apply") {
         RepositoryOperation::Rebase
@@ -164,6 +191,11 @@ fn operation(git_dir: &Path) -> RepositoryOperation {
     } else if exists("REVERT_HEAD") {
         RepositoryOperation::Revert
     } else {
-        RepositoryOperation::None
+        let left = fs::read_to_string(git_dir.join("sequencer/todo")).unwrap_or_default();
+        match left.split_whitespace().next() {
+            Some("pick") => RepositoryOperation::CherryPick,
+            Some("revert") => RepositoryOperation::Revert,
+            _ => RepositoryOperation::None,
+        }
     }
 }

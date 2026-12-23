@@ -25,6 +25,7 @@
 				{ "name": "ended-before-restart", "addedIn": "0.1.0-beta.28" },
 				{ "name": "files", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-edit", "addedIn": "0.1.0-beta.27" },
+				{ "name": "files-graph", "addedIn": "0.1.0-beta.35" },
 				{ "name": "files-history", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-search", "addedIn": "0.1.0-beta.27" },
 				{ "name": "files-terminal", "addedIn": "0.1.0-beta.31" },
@@ -215,6 +216,9 @@
 		},
 		{
 			"path": "schemas/files/v1/files-edit-conformance-v1.json"
+		},
+		{
+			"path": "schemas/files/v1/files-graph-conformance-v1.json"
 		},
 		{
 			"path": "schemas/files/v1/files-history-conformance-v1.json"

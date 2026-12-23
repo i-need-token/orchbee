@@ -1,8 +1,8 @@
 //! The File Bar corpora against the Rust binding and `schemas/files/v1`: both admit exactly the
-//! valid documents, except cases marked as binding boundaries, which the schema's character
-//! counts admit and the binding's UTF-8 byte bounds refuse. Each corpus holds what its capability
-//! adds, and every valid request in it needs exactly that capability. The TypeScript binding reads
-//! the same corpora.
+//! valid documents, except cases marked as binding boundaries, which the schema admits and the
+//! binding refuses for its UTF-8 byte bounds or for a rule across values. Each corpus holds what
+//! its capability adds, and every valid request in it needs exactly that capability. The
+//! TypeScript binding reads the same corpora.
 
 use std::collections::HashMap;
 
@@ -389,5 +389,27 @@ fn notices_follow_the_corpus_in_binding_and_schema() {
             case.name
         );
         assert!(!admits(case, case.json.as_ref().unwrap()), "{}", case.name);
+    }
+}
+
+#[test]
+fn graph_samples_follow_the_schema() {
+    let mut schema = Schema::new();
+    for corpus in corpora() {
+        for case in &corpus.graphs.valid {
+            assert!(
+                schema.admits("gitGraphContent", case.json.as_ref().unwrap()),
+                "{}",
+                case.name
+            );
+        }
+        for case in &corpus.graphs.invalid {
+            assert_eq!(
+                schema.admits("gitGraphContent", case.json.as_ref().unwrap()),
+                case.binding_boundary(),
+                "{}",
+                case.name
+            );
+        }
     }
 }

@@ -2010,14 +2010,21 @@
 			"pattern": "^[^\\u0000]*$"
 		},
 		"logPattern": {
-			"description": "A pattern `git.log` matches: at most 1,024 UTF-8 bytes, no NUL.",
+			"description": "A pattern `git.log` or `git.find-commits` matches: at most 1,024 UTF-8 bytes, no NUL.",
 			"type": "string",
 			"minLength": 1,
 			"maxLength": 1024,
 			"pattern": "^[^\\u0000]*$"
 		},
+		"pathPattern": {
+			"description": "Which files `git.find-commits` looks at, as a person types it: a path from the repository's top folder on with a `/` in front of it, or an absolute one, is the file or folder there, and anything else is part of a path, in which `*` stands for any text. At most 4,096 UTF-8 bytes, no NUL.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 4096,
+			"pattern": "^[^\\u0000]*$"
+		},
 		"gitMessage": {
-			"description": "A stash or tag message: at most 16 KiB of UTF-8, no NUL.",
+			"description": "A stash, tag or commit message: at most 16 KiB of UTF-8, no NUL.",
 			"type": "string",
 			"minLength": 1,
 			"maxLength": 16384,
@@ -2758,6 +2765,940 @@
 			],
 			"additionalProperties": false
 		},
+		"gitTagRef": {
+			"description": "A tag's full name, `refs/tags/` and the tag, at most 1,024 UTF-8 bytes holding nothing that no reference name holds.",
+			"type": "string",
+			"maxLength": 1024,
+			"pattern": "^refs/tags/(?!.*@\\{)[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\]+$"
+		},
+		"gitPushName": {
+			"description": "A branch's or tag's full name, `refs/heads/` or `refs/tags/` and the rest, at most 1,024 UTF-8 bytes holding nothing that no reference name holds.",
+			"type": "string",
+			"maxLength": 1024,
+			"pattern": "^refs/(?:heads|tags)/(?!.*@\\{)[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\]+$"
+		},
+		"gitTrackedRef": {
+			"description": "A remote branch's full name here, `refs/remotes/` and the rest, at most 1,024 UTF-8 bytes holding nothing that no reference name holds.",
+			"type": "string",
+			"maxLength": 1024,
+			"pattern": "^refs/remotes/(?!.*@\\{)[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\]+$"
+		},
+		"gitLoggedRef": {
+			"description": "`HEAD`, or a branch's full name, `refs/heads/` and the rest, at most 1,024 UTF-8 bytes holding nothing that no reference name holds.",
+			"type": "string",
+			"maxLength": 1024,
+			"pattern": "^(?:HEAD|refs/heads/(?!.*@\\{)[^\\u0000-\\u0020\\u007f~^:?*\\[\\\\]+)$"
+		},
+		"gitRevisions": {
+			"description": "Where a walk starts; one that names no commit now is left out.",
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/gitName"
+			},
+			"minItems": 1,
+			"maxItems": 256
+		},
+		"gitMainline": {
+			"description": "The parent of a merge, numbered from 1, against which its change is taken; a merge needs it.",
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 64
+		},
+		"gitAppliedCommits": {
+			"description": "The commits, in the order they are applied.",
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/commit"
+			},
+			"minItems": 1,
+			"maxItems": 100
+		},
+		"gitGraphRequest": {
+			"description": "Opens a read transfer, as `git.show` does in `bytes` mode, of the shape of a repository's history as one snapshot: `gitGraphContent`, as UTF-8 JSON.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.graph"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"transfer": {
+					"$ref": "#/$defs/transfer"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"limit": {
+					"description": "The largest content the Client accepts, in bytes; a larger one is `too-large`.",
+					"$ref": "#/$defs/safeInteger"
+				},
+				"commits": {
+					"description": "The most commits the walk lists.",
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 1000000
+				},
+				"revisions": {
+					"description": "Walk from these alone; absent walks from HEAD, every reference the answer lists, and every stash's base.",
+					"$ref": "#/$defs/gitRevisions"
+				},
+				"state": {
+					"description": "An earlier answer's `state` for the same `commits` and `revisions`: the content is `unchanged` while they would read the same, and otherwise either what changed since or the whole graph.",
+					"$ref": "#/$defs/token"
+				}
+			},
+			"required": ["op", "workspaceId", "transfer", "repository", "limit", "commits"],
+			"additionalProperties": false
+		},
+		"gitCommitsRequest": {
+			"description": "What a row says of each of these commits. A request holds as many names as its own bound lets it.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.commits"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"commits": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/commit"
+					},
+					"minItems": 1,
+					"maxItems": 256
+				},
+				"statistics": {
+					"description": "Report how many files and lines each commit changed. Absent means false.",
+					"type": "boolean"
+				}
+			},
+			"required": ["op", "workspaceId", "repository", "commits"],
+			"additionalProperties": false
+		},
+		"gitCommitDetailsRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.commit-details"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"commit": {
+					"$ref": "#/$defs/commit"
+				}
+			},
+			"required": ["op", "workspaceId", "repository", "commit"],
+			"additionalProperties": false
+		},
+		"gitTagDetailsRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.tag-details"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"name": {
+					"$ref": "#/$defs/gitTagRef"
+				}
+			},
+			"required": ["op", "workspaceId", "repository", "name"],
+			"additionalProperties": false
+		},
+		"gitCompareRequest": {
+			"description": "One page of the paths that differ between two versions, renames detected; unlike `git.changes`, `from` itself is compared, never a merge base.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.compare"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"from": {
+					"description": "The earlier commit; absent compares with nothing, so everything is added.",
+					"$ref": "#/$defs/commit"
+				},
+				"to": {
+					"description": "The later commit; absent compares the working tree's tracked files.",
+					"$ref": "#/$defs/commit"
+				},
+				"cursor": {
+					"$ref": "#/$defs/pageCursor"
+				}
+			},
+			"required": ["op", "workspaceId", "repository"],
+			"additionalProperties": false
+		},
+		"gitFindCommitsRequest": {
+			"description": "One page of the commits that meet every given criterion, of which there is at least one, the newest first.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.find-commits"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"text": {
+					"description": "The message holds it.",
+					"$ref": "#/$defs/logPattern"
+				},
+				"author": {
+					"description": "The author's name or email address holds it.",
+					"$ref": "#/$defs/logPattern"
+				},
+				"path": {
+					"description": "The commit changes one of these files.",
+					"$ref": "#/$defs/pathPattern"
+				},
+				"since": {
+					"description": "It was committed at this time or later.",
+					"$ref": "#/$defs/timeMs"
+				},
+				"until": {
+					"description": "It was committed at this time or earlier.",
+					"$ref": "#/$defs/timeMs"
+				},
+				"regex": {
+					"description": "`text` and `author` are extended regular expressions. Absent means false.",
+					"type": "boolean"
+				},
+				"caseSensitive": {
+					"description": "`text`, `author` and a part of a `path` match case. Absent means false.",
+					"type": "boolean"
+				},
+				"quick": {
+					"description": "Look for part of a path only in the files the repository has now, and find nothing when none or a great many hold it: a first answer within a second or two where all of it takes long. Absent means false.",
+					"type": "boolean"
+				},
+				"revisions": {
+					"description": "Search from these alone, as `git.graph` walks.",
+					"$ref": "#/$defs/gitRevisions"
+				},
+				"limit": {
+					"description": "The most commits the page holds; fewer when they would pass the Result bound.",
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 2000
+				},
+				"cursor": {
+					"$ref": "#/$defs/pageCursor"
+				}
+			},
+			"required": ["op", "workspaceId", "repository", "limit"],
+			"anyOf": [
+				{
+					"required": ["text"]
+				},
+				{
+					"required": ["author"]
+				},
+				{
+					"required": ["path"]
+				},
+				{
+					"required": ["since"]
+				},
+				{
+					"required": ["until"]
+				}
+			],
+			"additionalProperties": false
+		},
+		"gitPreviewMergeRequest": {
+			"description": "What merging `theirs` into `ours` would conflict in, computed without the index, the working tree or a new object.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.preview-merge"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"ours": {
+					"$ref": "#/$defs/gitName"
+				},
+				"theirs": {
+					"$ref": "#/$defs/gitName"
+				},
+				"base": {
+					"description": "The base of a three-way merge, as a cherry-pick (its commit's parent) or a revert (its commit, with that one's parent as `theirs`) runs; absent takes the merge base.",
+					"$ref": "#/$defs/gitName"
+				}
+			},
+			"required": ["op", "workspaceId", "repository", "ours", "theirs"],
+			"additionalProperties": false
+		},
+		"gitReflogRequest": {
+			"description": "Where HEAD or a branch was before; nothing when Git keeps no log of it.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.reflog"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"reference": {
+					"$ref": "#/$defs/gitLoggedRef"
+				},
+				"limit": {
+					"description": "The most entries of the answer; fewer when they would pass the Result bound.",
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 500
+				}
+			},
+			"required": ["op", "workspaceId", "repository", "reference", "limit"],
+			"additionalProperties": false
+		},
+		"gitWorktreesRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.worktrees"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"changes": {
+					"description": "Count the uncommitted changes of each. Absent means false.",
+					"type": "boolean"
+				}
+			},
+			"required": ["op", "workspaceId", "repository"],
+			"additionalProperties": false
+		},
+		"gitResetRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.reset"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"commit": {
+					"description": "The commit the current branch names from now on.",
+					"$ref": "#/$defs/commit"
+				},
+				"mode": {
+					"description": "What becomes of the changes: `soft` keeps them staged, `mixed` keeps them unstaged, `keep` refuses to touch a file with uncommitted changes, and `hard` discards them.",
+					"enum": ["soft", "mixed", "keep", "hard"]
+				},
+				"head": {
+					"description": "The commit HEAD must still name; another is `stale-revision`.",
+					"$ref": "#/$defs/commit"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "commit", "mode", "head"],
+			"additionalProperties": false
+		},
+		"gitRevertRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.revert"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"commits": {
+					"$ref": "#/$defs/gitAppliedCommits"
+				},
+				"mainline": {
+					"$ref": "#/$defs/gitMainline"
+				},
+				"commit": {
+					"description": "Commit each revert; otherwise all of them stay as staged changes.",
+					"type": "boolean"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "commits", "commit"],
+			"additionalProperties": false
+		},
+		"gitPickRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.pick"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"commits": {
+					"$ref": "#/$defs/gitAppliedCommits"
+				},
+				"mainline": {
+					"$ref": "#/$defs/gitMainline"
+				},
+				"commit": {
+					"description": "Commit each of them; otherwise all of them stay as staged changes.",
+					"type": "boolean"
+				},
+				"recordOrigin": {
+					"description": "Name the original commit in each new message.",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"op",
+				"workspaceId",
+				"requestId",
+				"repository",
+				"commits",
+				"commit",
+				"recordOrigin"
+			],
+			"additionalProperties": false
+		},
+		"gitMergeWithRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.merge-with"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"revision": {
+					"$ref": "#/$defs/gitName"
+				},
+				"fastForward": {
+					"description": "Whether the branch may just move forward: when it can, only when it can, or never. A squash has no use for `never`.",
+					"enum": ["allow", "only", "never"]
+				},
+				"squash": {
+					"description": "Take the revision's changes as one ordinary commit instead of a merge.",
+					"type": "boolean"
+				},
+				"commit": {
+					"description": "Commit the result; otherwise it stays as staged changes, though a merge that moves the branch forward has nothing to commit.",
+					"type": "boolean"
+				},
+				"message": {
+					"description": "The new commit's message; absent takes the one Git writes.",
+					"$ref": "#/$defs/gitMessage"
+				},
+				"autostash": {
+					"description": "Stash uncommitted changes first and apply them again when the merge is committed or given up.",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"op",
+				"workspaceId",
+				"requestId",
+				"repository",
+				"revision",
+				"fastForward",
+				"squash",
+				"commit",
+				"autostash"
+			],
+			"additionalProperties": false
+		},
+		"gitRebaseOntoRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.rebase-onto"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"onto": {
+					"description": "What the commits are applied to.",
+					"$ref": "#/$defs/gitName"
+				},
+				"upstream": {
+					"description": "Only the commits after this one move; absent moves those `onto` lacks.",
+					"$ref": "#/$defs/gitName"
+				},
+				"autostash": {
+					"description": "Stash uncommitted changes first and apply them again after it.",
+					"type": "boolean"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "onto", "autostash"],
+			"additionalProperties": false
+		},
+		"gitRewriteStep": {
+			"type": "object",
+			"properties": {
+				"commit": {
+					"$ref": "#/$defs/commit"
+				},
+				"action": {
+					"description": "`pick` applies it as it is, `reword` with a new message, `squash` and `fixup` into the step kept before it, `fixup` without its message, and `drop` leaves it out.",
+					"enum": ["pick", "reword", "squash", "fixup", "drop"]
+				},
+				"message": {
+					"description": "A `reword`'s new message, or the message of a `squash` and what it joins; a `squash` without one keeps the messages of both.",
+					"$ref": "#/$defs/gitMessage"
+				}
+			},
+			"required": ["commit", "action"],
+			"allOf": [
+				{
+					"if": {
+						"properties": {
+							"action": {
+								"const": "reword"
+							}
+						}
+					},
+					"then": {
+						"required": ["message"]
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"action": {
+								"enum": ["pick", "fixup", "drop"]
+							}
+						}
+					},
+					"then": {
+						"not": {
+							"required": ["message"]
+						}
+					}
+				}
+			],
+			"additionalProperties": false
+		},
+		"gitRewriteRequest": {
+			"description": "An interactive rebase whose list is `steps` followed by a `pick` of each later commit.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.rewrite"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"head": {
+					"description": "The commit HEAD must still name; another is `stale-revision`.",
+					"$ref": "#/$defs/commit"
+				},
+				"base": {
+					"description": "The commit before the first one rewritten; absent rewrites from the root.",
+					"$ref": "#/$defs/commit"
+				},
+				"steps": {
+					"description": "The oldest commits after `base`, each once, in the order they are to be applied; another set of commits is `stale-revision`. The first one kept is neither a `squash` nor a `fixup`. A request holds as many as its own bound lets it.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/gitRewriteStep"
+					},
+					"minItems": 1,
+					"maxItems": 256
+				},
+				"autostash": {
+					"description": "Stash uncommitted changes first and apply them again after it.",
+					"type": "boolean"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "head", "steps", "autostash"],
+			"additionalProperties": false
+		},
+		"gitSequenceRequest": {
+			"description": "Goes on with an operation that stopped, or ends it. A merge has no `skip`.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.sequence"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"operation": {
+					"enum": ["merge", "rebase", "cherry-pick", "revert"]
+				},
+				"action": {
+					"enum": ["continue", "skip", "abort"]
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "operation", "action"],
+			"not": {
+				"properties": {
+					"operation": {
+						"const": "merge"
+					},
+					"action": {
+						"const": "skip"
+					}
+				}
+			},
+			"additionalProperties": false
+		},
+		"gitBranchMoveRequest": {
+			"description": "Points a branch that no working tree has checked out at another commit.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.branch-move"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"name": {
+					"$ref": "#/$defs/gitName"
+				},
+				"commit": {
+					"description": "The commit it names from now on.",
+					"$ref": "#/$defs/commit"
+				},
+				"from": {
+					"description": "The commit it must still name; another is `stale-revision`.",
+					"$ref": "#/$defs/commit"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "name", "commit", "from"],
+			"additionalProperties": false
+		},
+		"gitBranchRenameFromRequest": {
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.branch-rename-from"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"from": {
+					"$ref": "#/$defs/gitName"
+				},
+				"to": {
+					"$ref": "#/$defs/gitName"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "from", "to"],
+			"additionalProperties": false
+		},
+		"gitBranchFetchRequest": {
+			"description": "Brings a local branch that is not checked out forward to a remote's branch.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.branch-fetch"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"remote": {
+					"$ref": "#/$defs/gitName"
+				},
+				"branch": {
+					"description": "The branch on the remote.",
+					"$ref": "#/$defs/gitName"
+				},
+				"into": {
+					"description": "The local branch, which is created when there is none.",
+					"$ref": "#/$defs/gitName"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "remote", "branch", "into"],
+			"additionalProperties": false
+		},
+		"gitPushRef": {
+			"type": "object",
+			"properties": {
+				"source": {
+					"description": "What the remote's reference names from now on: a branch or tag here by its full name, or a commit. Absent deletes the remote's.",
+					"oneOf": [
+						{
+							"$ref": "#/$defs/gitPushName"
+						},
+						{
+							"$ref": "#/$defs/commit"
+						}
+					]
+				},
+				"target": {
+					"description": "The reference on the remote.",
+					"$ref": "#/$defs/gitPushName"
+				},
+				"expected": {
+					"description": "With `lease`, the object the remote's reference must still name; absent, it must not exist there.",
+					"$ref": "#/$defs/commit"
+				}
+			},
+			"required": ["target"],
+			"additionalProperties": false
+		},
+		"gitPushRefsRequest": {
+			"description": "One push of several references. Only `lease` takes an `expected`, and `setUpstream` only branches pushed to branches.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.push-refs"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"remote": {
+					"$ref": "#/$defs/gitName"
+				},
+				"refs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/gitPushRef"
+					},
+					"minItems": 1,
+					"maxItems": 100
+				},
+				"force": {
+					"description": "`none` moves a remote's reference only forward, `lease` moves or deletes one while it is where `expected` says, and `force` moves it in any case.",
+					"enum": ["none", "lease", "force"]
+				},
+				"setUpstream": {
+					"description": "Each branch pushed tracks its target from now on.",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"op",
+				"workspaceId",
+				"requestId",
+				"repository",
+				"remote",
+				"refs",
+				"force",
+				"setUpstream"
+			],
+			"allOf": [
+				{
+					"if": {
+						"properties": {
+							"force": {
+								"enum": ["none", "force"]
+							}
+						}
+					},
+					"then": {
+						"properties": {
+							"refs": {
+								"items": {
+									"not": {
+										"required": ["expected"]
+									}
+								}
+							}
+						}
+					}
+				},
+				{
+					"if": {
+						"properties": {
+							"setUpstream": {
+								"const": true
+							}
+						}
+					},
+					"then": {
+						"properties": {
+							"refs": {
+								"items": {
+									"properties": {
+										"source": {
+											"pattern": "^refs/heads/"
+										},
+										"target": {
+											"pattern": "^refs/heads/"
+										}
+									},
+									"required": ["source"]
+								}
+							}
+						}
+					}
+				}
+			],
+			"additionalProperties": false
+		},
+		"gitBranchTrackRequest": {
+			"description": "Sets the remote branch a branch follows, or that it follows none; unlike `git.branch-upstream`, by the remote branch's full name.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.branch-track"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"name": {
+					"$ref": "#/$defs/gitName"
+				},
+				"upstream": {
+					"description": "Absent makes it follow none.",
+					"$ref": "#/$defs/gitTrackedRef"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "name"],
+			"additionalProperties": false
+		},
+		"gitStashBranchRequest": {
+			"description": "Creates a branch at the commit a stash was made on, checks it out, applies the stash there and drops it.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.stash-branch"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"index": {
+					"description": "`n` of `stash@{n}`.",
+					"$ref": "#/$defs/safeInteger"
+				},
+				"commit": {
+					"description": "The commit the entry must still be; another is `stale-revision`.",
+					"$ref": "#/$defs/commit"
+				},
+				"name": {
+					"description": "The new branch.",
+					"$ref": "#/$defs/gitName"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "index", "commit", "name"],
+			"additionalProperties": false
+		},
+		"gitStashStoreRequest": {
+			"description": "Puts a stash's commit back on top of the list, as after it was dropped.",
+			"type": "object",
+			"properties": {
+				"op": {
+					"const": "git.stash-store"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/workspaceId"
+				},
+				"requestId": {
+					"$ref": "#/$defs/requestId"
+				},
+				"repository": {
+					"$ref": "#/$defs/path"
+				},
+				"commit": {
+					"$ref": "#/$defs/commit"
+				},
+				"message": {
+					"$ref": "#/$defs/gitMessage"
+				}
+			},
+			"required": ["op", "workspaceId", "requestId", "repository", "commit", "message"],
+			"additionalProperties": false
+		},
 		"request": {
 			"description": "A File Bar Request record's JSON body.",
 			"oneOf": [
@@ -3006,6 +3947,75 @@
 				},
 				{
 					"$ref": "#/$defs/historyDeleteRequest"
+				},
+				{
+					"$ref": "#/$defs/gitGraphRequest"
+				},
+				{
+					"$ref": "#/$defs/gitCommitsRequest"
+				},
+				{
+					"$ref": "#/$defs/gitCommitDetailsRequest"
+				},
+				{
+					"$ref": "#/$defs/gitTagDetailsRequest"
+				},
+				{
+					"$ref": "#/$defs/gitCompareRequest"
+				},
+				{
+					"$ref": "#/$defs/gitFindCommitsRequest"
+				},
+				{
+					"$ref": "#/$defs/gitPreviewMergeRequest"
+				},
+				{
+					"$ref": "#/$defs/gitReflogRequest"
+				},
+				{
+					"$ref": "#/$defs/gitWorktreesRequest"
+				},
+				{
+					"$ref": "#/$defs/gitResetRequest"
+				},
+				{
+					"$ref": "#/$defs/gitRevertRequest"
+				},
+				{
+					"$ref": "#/$defs/gitPickRequest"
+				},
+				{
+					"$ref": "#/$defs/gitMergeWithRequest"
+				},
+				{
+					"$ref": "#/$defs/gitRebaseOntoRequest"
+				},
+				{
+					"$ref": "#/$defs/gitRewriteRequest"
+				},
+				{
+					"$ref": "#/$defs/gitSequenceRequest"
+				},
+				{
+					"$ref": "#/$defs/gitBranchMoveRequest"
+				},
+				{
+					"$ref": "#/$defs/gitBranchRenameFromRequest"
+				},
+				{
+					"$ref": "#/$defs/gitBranchFetchRequest"
+				},
+				{
+					"$ref": "#/$defs/gitPushRefsRequest"
+				},
+				{
+					"$ref": "#/$defs/gitBranchTrackRequest"
+				},
+				{
+					"$ref": "#/$defs/gitStashBranchRequest"
+				},
+				{
+					"$ref": "#/$defs/gitStashStoreRequest"
 				}
 			]
 		},
@@ -4365,6 +5375,724 @@
 			},
 			"required": ["path"],
 			"additionalProperties": false
+		},
+		"gitCommitSummary": {
+			"type": "object",
+			"properties": {
+				"commit": {
+					"$ref": "#/$defs/commit"
+				},
+				"authorName": {
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"authorEmail": {
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"authorTime": {
+					"$ref": "#/$defs/timeMs"
+				},
+				"commitTime": {
+					"$ref": "#/$defs/timeMs"
+				},
+				"subject": {
+					"description": "The message's first paragraph as one line, cut at 1 KiB.",
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"body": {
+					"description": "The message has more than its subject. Absent means false.",
+					"type": "boolean"
+				},
+				"statistics": {
+					"description": "What the commit changed, when the request asked; a merge's are its first parent's diff.",
+					"$ref": "#/$defs/gitStatistics"
+				}
+			},
+			"required": ["commit", "authorName", "authorEmail", "authorTime", "commitTime", "subject"],
+			"additionalProperties": false
+		},
+		"gitCommitsResult": {
+			"type": "object",
+			"properties": {
+				"commits": {
+					"description": "In the request's order, without the names the repository holds no commit for.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/gitCommitSummary"
+					},
+					"maxItems": 256
+				},
+				"taken": {
+					"description": "How many of the request's names, from the first on, this answer settles; the Client asks again for the rest.",
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 256
+				}
+			},
+			"required": ["commits", "taken"],
+			"additionalProperties": false
+		},
+		"gitCommitDetailsResult": {
+			"type": "object",
+			"properties": {
+				"commit": {
+					"$ref": "#/$defs/commit"
+				},
+				"parents": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/commit"
+					},
+					"minItems": 0,
+					"maxItems": 256
+				},
+				"authorName": {
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"authorEmail": {
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"authorTime": {
+					"$ref": "#/$defs/timeMs"
+				},
+				"committerName": {
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"committerEmail": {
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"commitTime": {
+					"$ref": "#/$defs/timeMs"
+				},
+				"message": {
+					"description": "The raw message without its last line end.",
+					"type": "string",
+					"maxLength": 65536,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"messageTruncated": {
+					"description": "The message was longer and is cut. Absent means false.",
+					"type": "boolean"
+				},
+				"notes": {
+					"description": "What Git's notes say of the commit, cut at 16 KiB; absent without any.",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 16384,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"statistics": {
+					"description": "What the commit changed against its first parent; absent when Git cannot tell, as at a shallow clone's edge.",
+					"$ref": "#/$defs/gitStatistics"
+				}
+			},
+			"required": [
+				"commit",
+				"parents",
+				"authorName",
+				"authorEmail",
+				"authorTime",
+				"committerName",
+				"committerEmail",
+				"commitTime",
+				"message"
+			],
+			"additionalProperties": false
+		},
+		"gitTagDetailsResult": {
+			"description": "A lightweight tag has only `object` and `commit`, which are the same.",
+			"type": "object",
+			"properties": {
+				"object": {
+					"description": "The object the reference names.",
+					"$ref": "#/$defs/commit"
+				},
+				"commit": {
+					"description": "The commit it leads to.",
+					"$ref": "#/$defs/commit"
+				},
+				"taggerName": {
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"taggerEmail": {
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"time": {
+					"description": "When it was made.",
+					"$ref": "#/$defs/timeMs"
+				},
+				"message": {
+					"description": "The raw message without its signature and its last line end.",
+					"type": "string",
+					"maxLength": 65536,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"messageTruncated": {
+					"description": "The message was longer and is cut. Absent means false.",
+					"type": "boolean"
+				}
+			},
+			"required": ["object", "commit"],
+			"additionalProperties": false
+		},
+		"gitFindCommitsResult": {
+			"type": "object",
+			"properties": {
+				"commits": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/commit"
+					},
+					"minItems": 0,
+					"maxItems": 2000
+				},
+				"cursor": {
+					"$ref": "#/$defs/pageCursor"
+				}
+			},
+			"required": ["commits"],
+			"additionalProperties": false
+		},
+		"gitPreviewMergeResult": {
+			"type": "object",
+			"properties": {
+				"state": {
+					"description": "`unsupported` is a Git too old to tell: 2.38 can, and with a `base` 2.40.",
+					"enum": ["clean", "conflicts", "unsupported"]
+				},
+				"paths": {
+					"description": "The first of the paths that conflict.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/path"
+					},
+					"minItems": 0,
+					"maxItems": 100
+				},
+				"count": {
+					"description": "How many paths conflict.",
+					"$ref": "#/$defs/safeInteger"
+				}
+			},
+			"required": ["state", "paths", "count"],
+			"additionalProperties": false
+		},
+		"gitReflogEntry": {
+			"type": "object",
+			"properties": {
+				"commit": {
+					"description": "Where the reference was from then on.",
+					"$ref": "#/$defs/commit"
+				},
+				"time": {
+					"description": "When it got there.",
+					"$ref": "#/$defs/timeMs"
+				},
+				"message": {
+					"description": "What moved it, such as `rebase (finish): returning to refs/heads/main`, cut at 1 KiB.",
+					"type": "string",
+					"maxLength": 1024,
+					"pattern": "^[^\\u0000]*$"
+				}
+			},
+			"required": ["commit", "time", "message"],
+			"additionalProperties": false
+		},
+		"gitReflogResult": {
+			"type": "object",
+			"properties": {
+				"entries": {
+					"description": "Newest first.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/gitReflogEntry"
+					},
+					"maxItems": 500
+				}
+			},
+			"required": ["entries"],
+			"additionalProperties": false
+		},
+		"gitWorktree": {
+			"type": "object",
+			"properties": {
+				"path": {
+					"$ref": "#/$defs/path"
+				},
+				"commit": {
+					"description": "Absent when it has none yet, or is bare.",
+					"$ref": "#/$defs/commit"
+				},
+				"branch": {
+					"description": "The full name of the branch checked out there; absent when HEAD is detached.",
+					"$ref": "#/$defs/gitName"
+				},
+				"bare": {
+					"description": "The repository has no working tree of its own. Absent means false.",
+					"type": "boolean"
+				},
+				"locked": {
+					"description": "Git keeps it even when its folder is not there. Absent means false.",
+					"type": "boolean"
+				},
+				"prunable": {
+					"description": "Its folder is gone, so Git may forget it. Absent means false.",
+					"type": "boolean"
+				},
+				"changes": {
+					"description": "How many paths each group of its uncommitted changes holds, as `scmRepository.counts`; absent unless asked for, and when its status cannot be read.",
+					"type": "object",
+					"properties": {
+						"merge": {
+							"$ref": "#/$defs/safeInteger"
+						},
+						"index": {
+							"$ref": "#/$defs/safeInteger"
+						},
+						"workingTree": {
+							"$ref": "#/$defs/safeInteger"
+						},
+						"untracked": {
+							"$ref": "#/$defs/safeInteger"
+						}
+					},
+					"required": ["merge", "index", "workingTree", "untracked"],
+					"additionalProperties": false
+				}
+			},
+			"required": ["path"],
+			"additionalProperties": false
+		},
+		"gitWorktreesResult": {
+			"type": "object",
+			"properties": {
+				"worktrees": {
+					"description": "The main one first. At most 100, fewer when they would pass the Result bound.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/gitWorktree"
+					},
+					"maxItems": 100
+				}
+			},
+			"required": ["worktrees"],
+			"additionalProperties": false
+		},
+		"gitGraphHead": {
+			"description": "`branch` is the full name of the checked-out branch, absent when HEAD is detached; `commit` is absent while that branch has no commit yet.",
+			"type": "object",
+			"properties": {
+				"branch": {
+					"$ref": "#/$defs/gitName"
+				},
+				"commit": {
+					"$ref": "#/$defs/commit"
+				}
+			},
+			"minProperties": 1,
+			"additionalProperties": false
+		},
+		"gitGraphRefName": {
+			"description": "The full name of a branch, a remote branch or a tag.",
+			"type": "string",
+			"maxLength": 1024,
+			"pattern": "^refs/(?:heads|remotes|tags)/[^\\u0000]+$"
+		},
+		"gitGraphRef": {
+			"type": "object",
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/gitGraphRefName"
+				},
+				"commit": {
+					"description": "The commit it leads to.",
+					"$ref": "#/$defs/commit"
+				},
+				"time": {
+					"description": "When that commit was committed.",
+					"$ref": "#/$defs/timeMs"
+				},
+				"upstream": {
+					"description": "The full name of a local branch's upstream, when that exists.",
+					"$ref": "#/$defs/gitName"
+				},
+				"gone": {
+					"description": "The upstream a local branch is set to follow does not exist. Absent means false.",
+					"type": "boolean"
+				},
+				"object": {
+					"description": "An annotated tag's own object.",
+					"$ref": "#/$defs/commit"
+				},
+				"worktree": {
+					"description": "The working tree that has a local branch checked out.",
+					"$ref": "#/$defs/path"
+				}
+			},
+			"required": ["name", "commit", "time"],
+			"additionalProperties": false
+		},
+		"gitGraphRemotes": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"$ref": "#/$defs/gitName"
+					},
+					"fetchUrl": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 4096,
+						"pattern": "^[^\\u0000]*$"
+					},
+					"pushUrl": {
+						"type": "string",
+						"minLength": 1,
+						"maxLength": 4096,
+						"pattern": "^[^\\u0000]*$"
+					},
+					"head": {
+						"description": "The full name of the remote's default branch here, such as `refs/remotes/origin/main`.",
+						"$ref": "#/$defs/gitName"
+					}
+				},
+				"required": ["name"],
+				"additionalProperties": false
+			},
+			"maxItems": 256
+		},
+		"gitGraphStash": {
+			"type": "object",
+			"properties": {
+				"index": {
+					"description": "`n` of `stash@{n}`.",
+					"$ref": "#/$defs/safeInteger"
+				},
+				"commit": {
+					"$ref": "#/$defs/commit"
+				},
+				"base": {
+					"description": "The commit it was made on.",
+					"$ref": "#/$defs/commit"
+				},
+				"time": {
+					"$ref": "#/$defs/timeMs"
+				},
+				"message": {
+					"description": "The list's message of it, cut at 16 KiB.",
+					"type": "string",
+					"maxLength": 16384,
+					"pattern": "^[^\\u0000]*$"
+				},
+				"untracked": {
+					"description": "The commit that holds its untracked files, when it has any.",
+					"$ref": "#/$defs/commit"
+				}
+			},
+			"required": ["index", "commit", "base", "time", "message"],
+			"additionalProperties": false
+		},
+		"gitGraphStashes": {
+			"description": "The newest 1,000, newest first.",
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/gitGraphStash"
+			},
+			"maxItems": 1000
+		},
+		"gitGraphVisited": {
+			"description": "The local branches HEAD was on in this working tree and when it last came to each, the latest first, from HEAD's log. `state` does not cover them.",
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"$ref": "#/$defs/gitGraphRefName",
+						"pattern": "^refs/heads/"
+					},
+					"time": {
+						"$ref": "#/$defs/timeMs"
+					}
+				},
+				"required": ["name", "time"],
+				"additionalProperties": false
+			},
+			"maxItems": 100
+		},
+		"gitGraphNames": {
+			"description": "Every commit's full name, one after another, row by row.",
+			"type": "string",
+			"pattern": "^(?:(?:[0-9a-f]{40})*|(?:[0-9a-f]{64})*)$"
+		},
+		"gitGraphTime": {
+			"description": "When a row was committed, in seconds: since 1970 in the first row, since the row before it in the others.",
+			"type": "integer",
+			"minimum": -9007199254740,
+			"maximum": 9007199254740
+		},
+		"gitGraphOffset": {
+			"description": "The row of a parent, counted from the one it belongs to; negative above it.",
+			"type": "integer",
+			"minimum": -999999,
+			"maximum": 999999,
+			"not": {
+				"const": 0
+			}
+		},
+		"gitGraphParents": {
+			"description": "A commit's parents: 0 for none, a parent's row, null for one the walk did not reach, and an array of those for several, the first parent first.",
+			"oneOf": [
+				{
+					"const": 0
+				},
+				{
+					"$ref": "#/$defs/gitGraphOffset"
+				},
+				{
+					"type": "null"
+				},
+				{
+					"type": "array",
+					"items": {
+						"oneOf": [
+							{
+								"$ref": "#/$defs/gitGraphOffset"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"minItems": 2
+				}
+			]
+		},
+		"gitGraphNewParents": {
+			"description": "The parents of a commit in `changes`: 0 for none, a parent's row, the full name of one that is not among these rows, and an array of those for several, the first parent first.",
+			"oneOf": [
+				{
+					"const": 0
+				},
+				{
+					"$ref": "#/$defs/gitGraphOffset"
+				},
+				{
+					"$ref": "#/$defs/commit"
+				},
+				{
+					"type": "array",
+					"items": {
+						"oneOf": [
+							{
+								"$ref": "#/$defs/gitGraphOffset"
+							},
+							{
+								"$ref": "#/$defs/commit"
+							}
+						]
+					},
+					"minItems": 2
+				}
+			]
+		},
+		"gitGraphContent": {
+			"description": "The content of a `git.graph` transfer. HEAD, references, stashes and commits come from one listing of the references: the commits are those that HEAD, the references listed and the stashes' bases reach, or that `revisions` reach, up to the request's `commits`. They are newest first as far as their clocks agree, so a parent may stand above its child. Bindings also check that `names` holds one name for each of `parents` and of `times` and that no parent lies outside the rows.",
+			"oneOf": [
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "unchanged"
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "graph"
+						},
+						"state": {
+							"description": "Names what this answer covers, for the next request to compare.",
+							"$ref": "#/$defs/token"
+						},
+						"head": {
+							"$ref": "#/$defs/gitGraphHead"
+						},
+						"refs": {
+							"description": "Branches, remote branches and tags that lead to a commit, in name order, a remote's HEAD excepted.",
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/gitGraphRef"
+							},
+							"maxItems": 20000
+						},
+						"refsTruncated": {
+							"description": "There are more references, whose commits are older than these.",
+							"type": "boolean"
+						},
+						"remotes": {
+							"$ref": "#/$defs/gitGraphRemotes"
+						},
+						"stashes": {
+							"$ref": "#/$defs/gitGraphStashes"
+						},
+						"visited": {
+							"$ref": "#/$defs/gitGraphVisited"
+						},
+						"names": {
+							"$ref": "#/$defs/gitGraphNames"
+						},
+						"parents": {
+							"description": "The parents of each row.",
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/gitGraphParents"
+							},
+							"maxItems": 1000000
+						},
+						"times": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/gitGraphTime"
+							},
+							"maxItems": 1000000
+						},
+						"more": {
+							"description": "The request's `commits` cut the walk.",
+							"type": "boolean"
+						},
+						"shallow": {
+							"description": "The repository is a shallow clone, so history ends at its edge.",
+							"type": "boolean"
+						}
+					},
+					"required": [
+						"kind",
+						"state",
+						"head",
+						"refs",
+						"refsTruncated",
+						"remotes",
+						"stashes",
+						"visited",
+						"names",
+						"parents",
+						"times",
+						"more",
+						"shallow"
+					],
+					"additionalProperties": false
+				},
+				{
+					"description": "What differs from the answer that gave `base`. The commits are those its HEAD, references and stashes did not reach, whatever the request's `commits`; which of the earlier ones nothing reaches any more is for the Client to find. A list that is not about commits or references is whole.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "changes"
+						},
+						"base": {
+							"description": "The request's `state`.",
+							"$ref": "#/$defs/token"
+						},
+						"state": {
+							"description": "Names what the earlier answer and this one cover together.",
+							"$ref": "#/$defs/token"
+						},
+						"head": {
+							"$ref": "#/$defs/gitGraphHead"
+						},
+						"refs": {
+							"description": "Those added or changed in any member, in name order.",
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/gitGraphRef"
+							},
+							"maxItems": 20000
+						},
+						"removed": {
+							"description": "Those no longer listed, in name order.",
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/gitGraphRefName"
+							},
+							"maxItems": 20000
+						},
+						"refsTruncated": {
+							"description": "There are more references, whose commits are older than these.",
+							"type": "boolean"
+						},
+						"remotes": {
+							"$ref": "#/$defs/gitGraphRemotes"
+						},
+						"stashes": {
+							"$ref": "#/$defs/gitGraphStashes"
+						},
+						"visited": {
+							"$ref": "#/$defs/gitGraphVisited"
+						},
+						"names": {
+							"$ref": "#/$defs/gitGraphNames"
+						},
+						"parents": {
+							"description": "The parents of each row.",
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/gitGraphNewParents"
+							},
+							"maxItems": 50000
+						},
+						"times": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/gitGraphTime"
+							},
+							"maxItems": 50000
+						},
+						"shallow": {
+							"description": "The repository is a shallow clone, so history ends at its edge.",
+							"type": "boolean"
+						}
+					},
+					"required": [
+						"kind",
+						"base",
+						"state",
+						"head",
+						"refs",
+						"removed",
+						"refsTruncated",
+						"remotes",
+						"stashes",
+						"visited",
+						"names",
+						"parents",
+						"times",
+						"shallow"
+					],
+					"additionalProperties": false
+				}
+			]
 		},
 		"root": {
 			"oneOf": [

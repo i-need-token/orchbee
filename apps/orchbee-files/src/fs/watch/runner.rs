@@ -21,7 +21,7 @@ use orchbee_local_runtime::DataRoot;
 use super::{
     Input, Loads, States,
     native::Adapter,
-    service::{Core, Effects, Native, Notice, Repository, Timing},
+    service::{Core, Effects, Native, Notice, Timing},
     stream::{Holder, Interest},
 };
 use crate::{
@@ -97,17 +97,8 @@ fn run(context: &Context, timing: Timing, received: &Receiver<Input>, inputs: &S
             }) => core.polled(&path, exists, files, now),
             Some(Input::WatchRepository {
                 workspace,
-                tree,
-                git_dir,
-                report,
-            }) => core.watch_repository(
-                workspace,
-                Repository {
-                    tree,
-                    git_dir,
-                    report,
-                },
-            ),
+                repository,
+            }) => core.watch_repository(workspace, repository),
             Some(Input::UnwatchRepository { workspace, tree }) => {
                 core.unwatch_repository(workspace, &tree);
             }

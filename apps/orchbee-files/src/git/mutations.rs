@@ -402,7 +402,7 @@ pub(super) const fn commit_deadline(commit: &Commit) -> Duration {
 }
 
 /// A commit failure read again as VS Code reads it: a missing identity names itself.
-fn identity_failure(found: &Found, error: GitError, context: &Context<'_>) -> GitError {
+pub(super) fn identity_failure(found: &Found, error: GitError, context: &Context<'_>) -> GitError {
     let named = matches!(
         error.git_error_code,
         Some(GitErrorCode::UnmergedChanges | GitErrorCode::EmptyCommitMessage)

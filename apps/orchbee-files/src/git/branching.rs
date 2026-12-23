@@ -23,13 +23,13 @@ use orchbee_files_protocol::ErrorCode;
 use std::time::Duration;
 
 /// Checkouts, branch writes, aborts and stash writes may run a `post-checkout` hook.
-const WORKING_TREE_DEADLINE: Duration = Duration::from_secs(10 * 60);
+pub(super) const WORKING_TREE_DEADLINE: Duration = Duration::from_secs(10 * 60);
 /// Merges, rebases and cherry-picks may run commit hooks.
-const MERGE_DEADLINE: Duration = Duration::from_secs(30 * 60);
+pub(super) const MERGE_DEADLINE: Duration = Duration::from_secs(30 * 60);
 /// Undoing a commit, tags and remotes write a few references.
-const REFERENCE_DEADLINE: Duration = Duration::from_secs(60);
+pub(super) const REFERENCE_DEADLINE: Duration = Duration::from_secs(60);
 /// Git's answer to a stash push with nothing to stash, which exits successfully.
-const NOTHING_TO_STASH: &str = "No local changes to save";
+pub(super) const NOTHING_TO_STASH: &str = "No local changes to save";
 
 /// The operation an abort ends.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -342,7 +342,7 @@ pub(super) fn execute(
 }
 
 /// A name, revision or address Git reads as an argument, never as an option.
-fn name(value: &str) -> Result<&str, GitError> {
+pub(super) fn name(value: &str) -> Result<&str, GitError> {
     if value.is_empty() || value.starts_with('-') || value.contains('\0') {
         Err(GitError::new(ErrorCode::InvalidRequest))
     } else {
@@ -370,7 +370,7 @@ fn run(found: &Found, arguments: &[&str], context: &Context<'_>) -> Result<Ran, 
 }
 
 /// The commit `revision` names, or none.
-fn resolve(
+pub(super) fn resolve(
     found: &Found,
     revision: &str,
     context: &Context<'_>,
@@ -383,7 +383,7 @@ fn resolve(
 }
 
 /// Whether the run's output says `text`.
-fn mentions(ran: &Ran, text: &str) -> bool {
+pub(super) fn mentions(ran: &Ran, text: &str) -> bool {
     [&ran.stdout, &ran.stderr]
         .iter()
         .any(|output| String::from_utf8_lossy(output).contains(text))
@@ -463,7 +463,7 @@ fn undo_commit(found: &Found, commit: &str, context: &Context<'_>) -> Result<(),
 
 /// `stash@{index}` once it still names `commit`: `no-stash-found` without it, `stale-revision`
 /// when it names another commit.
-fn stash_entry(
+pub(super) fn stash_entry(
     found: &Found,
     index: u64,
     commit: &str,

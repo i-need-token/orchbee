@@ -242,6 +242,7 @@ fn watching_again_tries_what_a_limit_refused_and_starts_what_stopped() {
     let repository = Repository {
         tree: native("r"),
         git_dir: None,
+        refs: None,
         report: ports::Report::new(|_| {}),
     };
     core.watch_repository(workspace(), repository);
@@ -460,52 +461,108 @@ fn a_file_opened_before_its_watch_takes_effect_is_read_again_once_it_does() {
     );
 }
 
-#[test]
-fn a_repository_reports_its_working_tree_and_the_first_level_of_its_git_directory() {
+/// What the repository at `tree`, whose Git directory is `git_dir` and shared one `common_dir`,
+/// reports for each batch of changed paths, and the first order its watch gives.
+fn repository_reports(
+    [tree, git_dir, common_dir]: [&str; 3],
+    batches: &[&[&str]],
+) -> (Vec<Order>, Vec<Vec<ports::Change>>) {
     let mut core = Core::new(Timing::VS_CODE, Vec::new());
     let reported = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&reported);
     let repository = Repository {
-        tree: native("r"),
-        git_dir: Some(native("r/.git")),
+        tree: native(tree),
+        git_dir: Some(native(git_dir)),
+        refs: Some(native(&format!("{common_dir}/refs"))),
         report: ports::Report::new(move |change| sink.lock().unwrap().push(change)),
     };
     core.watch_repository(workspace(), repository);
-    assert_eq!(core.effects().orders, [order(&[("r", Need::Tree)], &[])]);
-    let batch = |paths: &[&str]| {
-        paths
+    let orders = core.effects().orders;
+    let mut kinds = Vec::new();
+    for paths in batches {
+        let batch = paths
             .iter()
             .map(|relative| Change {
                 kind: ChangeKind::Changed,
                 path: native(relative),
                 directory: false,
             })
-            .collect::<Vec<_>>()
-    };
-    let mut kinds = Vec::new();
-    for paths in [
-        &[
-            "r/.git/objects/ab/cd",
-            "r/.git/index.lock",
-            "r/sub/.git/HEAD",
-        ][..],
-        &["r/src/a.rs", "r/.git/objects/ab"],
-        &["r/.git/HEAD"],
-        &["r/src/b.rs", "r/.git"],
-    ] {
-        core.native(Native::Changes(batch(paths)), Instant::now());
+            .collect();
+        core.native(Native::Changes(batch), Instant::now());
         for (report, change) in core.effects().reports {
             report.changed(change);
         }
         kinds.push(std::mem::take(&mut *reported.lock().unwrap()));
     }
+    (orders, kinds)
+}
+
+#[test]
+fn a_repository_reports_its_working_tree_its_references_and_its_git_directorys_first_level() {
+    use ports::Change::{Content, References, Repository};
+    let (orders, kinds) = repository_reports(
+        ["r", "r/.git", "r/.git"],
+        &[
+            &[
+                "r/.git/objects/ab/cd",
+                "r/.git/index.lock",
+                "r/.git/refs/heads/topic.lock",
+                "r/sub/.git/HEAD",
+            ],
+            &["r/src/a.rs", "r/.git/objects/ab"],
+            &["r/.git/index"],
+            &["r/src/a.rs", "r/.git/refs/heads/topic", "r/src/b.rs"],
+            &["r/.git/HEAD"],
+            &["r/.git/packed-refs", "r/.git", "r/.git/refs/heads/topic"],
+        ],
+    );
+    assert_eq!(orders, [order(&[("r", Need::Tree)], &[])]);
     assert_eq!(
         kinds,
         [
             vec![],
-            vec![ports::Change::Content],
-            vec![ports::Change::Content],
-            vec![ports::Change::Repository],
+            vec![Content],
+            vec![Content],
+            vec![References],
+            vec![References],
+            vec![Repository],
+        ]
+    );
+}
+
+#[test]
+fn a_linked_working_tree_reports_the_references_of_its_repository_and_nothing_else_of_it() {
+    use ports::Change::{Content, References};
+    let (orders, kinds) = repository_reports(
+        ["linked", "r/.git/worktrees/linked", "r/.git"],
+        &[
+            &["r/.git/index", "r/.git/logs/HEAD", "r/src/a.rs"],
+            &["r/.git/refs/remotes/origin/topic"],
+            &["r/.git/packed-refs"],
+            &["r/.git/worktrees/linked/index"],
+            &["r/.git/worktrees/linked/HEAD"],
+        ],
+    );
+    assert_eq!(
+        orders,
+        [order(
+            &[
+                ("linked", Need::Tree),
+                ("r/.git", Need::Folder),
+                ("r/.git/refs", Need::Tree),
+                ("r/.git/worktrees/linked", Need::Folder),
+            ],
+            &[]
+        )]
+    );
+    assert_eq!(
+        kinds,
+        [
+            vec![],
+            vec![References],
+            vec![References],
+            vec![Content],
+            vec![References],
         ]
     );
 }
@@ -523,6 +580,7 @@ fn a_root_reports_a_git_directory_that_may_make_a_repository_where_discovery_loo
     let known = Repository {
         tree: native("w/known"),
         git_dir: Some(native("w/known/.git")),
+        refs: Some(native("w/known/.git/refs")),
         report: ports::Report::new(|_| {}),
     };
     core.watch_repository(workspace(), known);

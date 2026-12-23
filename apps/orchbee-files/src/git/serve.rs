@@ -3,8 +3,9 @@
 //! become its Snapshot and Update records. Each record is measured against its bound before it is
 //! queued, since the call queue ends the process for one over it; the engine's pages, summaries and
 //! prompts keep within the bound, so the measure only turns a defect into a failed call. The
-//! `files-history` operations are served in [`history`].
+//! `files-history` operations are served in [`history`], and those of `files-graph` in [`graph`].
 
+mod graph;
 mod history;
 
 use super::{

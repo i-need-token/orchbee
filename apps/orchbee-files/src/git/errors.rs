@@ -1,6 +1,7 @@
 //! The errors Git requests answer: the wire code, and for a failed Git command the `gitErrorCode`
 //! VS Code's Git extension would give it at ef5ca45, classified from what Git wrote. A specific
-//! classification of the command that failed wins over the general one, as there.
+//! classification of the command that failed wins over the general one, as there. The graph's writes
+//! go beyond what that extension runs, so they add codes where a Client must tell cases apart.
 
 use orchbee_files_protocol::{ErrorCode, FilesError, Text, Token};
 
@@ -93,7 +94,8 @@ pub(super) fn detail(stderr: &[u8]) -> Option<String> {
     text.get(start..).map(str::to_owned)
 }
 
-/// VS Code's `GitErrorCodes` this engine can meet, spelled in kebab case on the wire.
+/// VS Code's `GitErrorCodes` this engine can meet, and the codes marked as not its own, spelled in
+/// kebab case on the wire.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum GitErrorCode {
     AuthenticationFailed,
@@ -116,6 +118,10 @@ pub(super) enum GitErrorCode {
     InvalidBranchName,
     IsInSubmodule,
     LocalChangesOverwritten,
+    /// Not VS Code's: a merge was to be applied without the parent its change is taken against.
+    MainlineRequired,
+    /// Not VS Code's: a merge is among the commits to rewrite.
+    MergeCommitInRange,
     NoLocalChanges,
     NoPathFound,
     NoRemoteReference,
@@ -126,6 +132,10 @@ pub(super) enum GitErrorCode {
     NoUserNameConfigured,
     NotAGitRepository,
     NotASafeGitRepository,
+    /// Not VS Code's: what was to be applied or taken back changes nothing here.
+    NothingToCommit,
+    /// Not VS Code's: a merge, a rebase, a cherry-pick or a revert must end first.
+    OperationInProgress,
     /// Not VS Code's: standard output passed this engine's bound.
     OutputTooLarge,
     PermissionDenied,
@@ -133,6 +143,8 @@ pub(super) enum GitErrorCode {
     RemoteConnectionError,
     RepositoryIsLocked,
     RepositoryNotFound,
+    /// Not VS Code's: taking a commit back conflicts with what came after it.
+    RevertConflict,
     StashConflict,
     TagConflict,
     UnmergedChanges,
@@ -166,6 +178,8 @@ impl GitErrorCode {
             Self::InvalidBranchName => "invalid-branch-name",
             Self::IsInSubmodule => "is-in-submodule",
             Self::LocalChangesOverwritten => "local-changes-overwritten",
+            Self::MainlineRequired => "mainline-required",
+            Self::MergeCommitInRange => "merge-commit-in-range",
             Self::NoLocalChanges => "no-local-changes",
             Self::NoPathFound => "no-path-found",
             Self::NoRemoteReference => "no-remote-reference",
@@ -176,12 +190,15 @@ impl GitErrorCode {
             Self::NoUserNameConfigured => "no-user-name-configured",
             Self::NotAGitRepository => "not-a-git-repository",
             Self::NotASafeGitRepository => "not-a-safe-git-repository",
+            Self::NothingToCommit => "nothing-to-commit",
+            Self::OperationInProgress => "operation-in-progress",
             Self::OutputTooLarge => "output-too-large",
             Self::PermissionDenied => "permission-denied",
             Self::PushRejected => "push-rejected",
             Self::RemoteConnectionError => "remote-connection-error",
             Self::RepositoryIsLocked => "repository-is-locked",
             Self::RepositoryNotFound => "repository-not-found",
+            Self::RevertConflict => "revert-conflict",
             Self::StashConflict => "stash-conflict",
             Self::TagConflict => "tag-conflict",
             Self::UnmergedChanges => "unmerged-changes",
@@ -207,6 +224,28 @@ pub(super) enum Classifier {
     Rebase,
     CherryPick,
     Stash,
+    /// One of the graph's writes.
+    Graph(GraphStep),
+}
+
+/// Which of the graph's commands failed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum GraphStep {
+    /// Moving the current branch to another commit.
+    Reset,
+    /// Merging, and committing a squash.
+    Merge,
+    Rebase,
+    /// Applying commits.
+    Pick,
+    /// Taking commits back.
+    Revert,
+    /// Moving a branch that is not checked out.
+    BranchMove,
+    /// Fetching into a branch.
+    BranchFetch,
+    /// Taking a stash to a branch of its own.
+    StashBranch,
 }
 
 /// How a push overrides the remote, which decides how its rejection reads.
@@ -472,7 +511,90 @@ fn specific(classifier: Classifier, stdout: &str, stderr: &str) -> Option<GitErr
                 C::StashConflict,
             ),
         ],
+        Classifier::Graph(step) => return graph(step, stdout, stderr),
     };
+    rules
+        .into_iter()
+        .find_map(|(matched, code)| matched.then_some(code))
+}
+
+/// The classification of a write of the graph.
+fn graph(step: GraphStep, stdout: &str, stderr: &str) -> Option<GitErrorCode> {
+    use GitErrorCode as C;
+    let conflicted = match step {
+        GraphStep::Reset => {
+            return stderr
+                .contains(". Cannot merge.")
+                .then_some(C::LocalChangesOverwritten);
+        }
+        GraphStep::BranchMove => {
+            return stderr
+                .contains("cannot force update the branch")
+                .then_some(C::WorktreeBranchAlreadyUsed);
+        }
+        GraphStep::BranchFetch => {
+            let used = stderr.contains("refusing to fetch into branch");
+            let used = used.then_some(C::WorktreeBranchAlreadyUsed);
+            return used.or_else(|| specific(Classifier::Fetch, stdout, stderr));
+        }
+        GraphStep::StashBranch => {
+            return specific(Classifier::Branch, stdout, stderr)
+                .or_else(|| specific(Classifier::Stash, stdout, stderr));
+        }
+        GraphStep::Merge | GraphStep::Rebase => C::Conflict,
+        GraphStep::Pick => C::CherryPickConflict,
+        GraphStep::Revert => C::RevertConflict,
+    };
+    let rules = [
+        (
+            stderr.contains("is a merge but no -m option was given"),
+            C::MainlineRequired,
+        ),
+        (
+            stdout.lines().any(|line| line.starts_with("CONFLICT "))
+                || any(
+                    stderr,
+                    &["error: could not apply ", "error: could not revert "],
+                ),
+            conflicted,
+        ),
+        (
+            stderr.contains("because you have unmerged files")
+                || stdout.contains("You must edit all merge conflicts"),
+            C::UnmergedChanges,
+        ),
+        // Only a pick says so itself; the rest say it as `git status` does.
+        (
+            stderr.contains("The previous cherry-pick is now empty")
+                || stdout.lines().any(|line| {
+                    line.starts_with("nothing to commit")
+                        || line.starts_with("nothing added to commit")
+                        || line.starts_with("no changes added to commit")
+                }),
+            C::NothingToCommit,
+        ),
+        (
+            any(
+                stderr,
+                &[
+                    "your local changes would be overwritten by",
+                    "Please commit or stash them",
+                ],
+            ),
+            C::DirtyWorkTree,
+        ),
+        (
+            stderr.contains("Not possible to fast-forward"),
+            C::BranchFastForwardRejected,
+        ),
+        (
+            any(
+                stderr,
+                &["Please tell me who you are", "auto-detection is disabled"],
+            ),
+            C::NoUserNameConfigured,
+        ),
+    ];
     rules
         .into_iter()
         .find_map(|(matched, code)| matched.then_some(code))

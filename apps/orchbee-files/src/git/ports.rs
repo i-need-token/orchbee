@@ -11,15 +11,18 @@ use std::{
 };
 
 /// Where a reported change happened, which decides whether a repository past the status limit
-/// refreshes.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// refreshes: [`Change::Content`] alone does not. One report of several changes is of the greatest
+/// kind among them.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(crate) enum Change {
-    /// The repository's toplevel itself or its Git directory itself was created, deleted or
-    /// renamed. Such a change refreshes even a repository past the status limit.
-    Repository,
-    /// Anything else under the working tree or in the first level of the Git directory, and a
-    /// rescan after events were dropped.
+    /// Something under the working tree or in the first level of the Git directory that is
+    /// neither of the others, and a rescan after events were dropped.
     Content,
+    /// Something branches, tags, remotes or HEAD are written in, which the history shows.
+    References,
+    /// The repository's toplevel itself or its Git directory itself was created, deleted or
+    /// renamed.
+    Repository,
 }
 
 /// Where one watched repository's changes go. Clones report to the same place, from any thread;
@@ -33,8 +36,7 @@ impl Report {
     }
 
     /// Reports a change. The engine waits out a 1,000 ms debounce of its own, so one report per
-    /// delivery window is enough: [`Change::Repository`] when any event of the window was one,
-    /// else [`Change::Content`].
+    /// delivery window is enough.
     pub(crate) fn changed(&self, change: Change) {
         (self.0)(change);
     }
@@ -75,7 +77,17 @@ pub(crate) trait Watches: Send {
     /// - The first level of `git_dir`, which may lie outside the working tree, watched without
     ///   recursion. Events of `index.lock` and of `.watchman-cookie-*` names are dropped: Git's
     ///   own writes produce them and the change that follows reports the write.
-    fn watch(&mut self, workspace: WorkspaceId, repository: &str, git_dir: &Path, report: Report);
+    /// - What references are written in below `common_dir`, the Git directory a linked working tree
+    ///   shares with its repository's others, and `git_dir` in any other. Events of `*.lock` names
+    ///   are dropped there. What else changes in it is another working tree's.
+    fn watch(
+        &mut self,
+        workspace: WorkspaceId,
+        repository: &str,
+        git_dir: &Path,
+        common_dir: &Path,
+        report: Report,
+    );
 
     /// Stops the watch that `watch` started for the same Workspace and repository.
     fn unwatch(&mut self, workspace: WorkspaceId, repository: &str);
@@ -93,7 +105,7 @@ pub(crate) struct NoWatches;
 
 #[cfg(test)]
 impl Watches for NoWatches {
-    fn watch(&mut self, _: WorkspaceId, _: &str, _: &Path, _: Report) {}
+    fn watch(&mut self, _: WorkspaceId, _: &str, _: &Path, _: &Path, _: Report) {}
     fn unwatch(&mut self, _: WorkspaceId, _: &str) {}
     fn follow_roots(&mut self, _: RootReport) {}
 }

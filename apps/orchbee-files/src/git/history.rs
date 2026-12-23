@@ -3,7 +3,8 @@
 //! revisions a Client names or from HEAD, and the commits of one path, following a file through
 //! its renames with the path it had in each; the changes between two commits; their merge base;
 //! and the stash list. Each page lists afresh, so history that moves between pages may repeat or
-//! skip commits.
+//! skip commits. The comparison of any two commits, or of one with the working tree, is Orchbee's
+//! own.
 
 use super::{
     command::{self, Access},
@@ -29,7 +30,7 @@ pub(super) const NAME_LIMIT: usize = 1024;
 const LIST_LIMIT: usize = 256;
 /// Git 2.31 added `--diff-merges=first-parent`, which gives a merge the statistics of its first
 /// parent's diff.
-const FIRST_PARENT_VERSION: (u32, u32, u32) = (2, 31, 0);
+pub(super) const FIRST_PARENT_VERSION: (u32, u32, u32) = (2, 31, 0);
 /// One commit: a record separator, then the commit, its parents, the author's name and address,
 /// the author and committer times, the references and the raw message, which `-z` ends with NUL.
 /// Statistics follow the NUL.
@@ -38,10 +39,16 @@ const SEPARATOR: u8 = 0x1e;
 /// The empty tree, which Git knows without storing it, in each object format.
 const EMPTY_TREE_SHA1: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const EMPTY_TREE_SHA256: &str = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
-/// VS Code's default `git.similarityThreshold`.
-const RENAMES: &str = "--find-renames=50%";
+/// How a listing of changes is asked for, with VS Code's default `git.similarityThreshold`.
+const CHANGES: [&str; 5] = [
+    "--raw",
+    "--numstat",
+    "--diff-filter=ADMR",
+    "-z",
+    "--find-renames=50%",
+];
 /// Git reads `--skip` as an `int`; a page that starts past it starts past every commit.
-const SKIP_LIMIT: u64 = 2_147_483_647;
+pub(super) const SKIP_LIMIT: u64 = 2_147_483_647;
 
 /// What one log page lists.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -239,7 +246,7 @@ pub(super) fn log(
 }
 
 /// A revision Git reads from its standard input as one name, never as an option.
-fn walkable(revision: &str) -> bool {
+pub(super) fn walkable(revision: &str) -> bool {
     !revision.is_empty() && !revision.starts_with('-') && !revision.contains(['\n', '\r', '\0'])
 }
 
@@ -248,7 +255,7 @@ fn walkable(revision: &str) -> bool {
 /// malformed. A record is read field by field, never by searching for the next separator, since a
 /// message or a path may hold one: the message runs to NUL, which Git never writes in one, a
 /// `--shortstat` line holds only counts and words, and each `--numstat` entry ends with NUL.
-fn record(rest: &[u8], follow: bool) -> Option<(&[u8], &[u8], &[u8])> {
+pub(super) fn record(rest: &[u8], follow: bool) -> Option<(&[u8], &[u8], &[u8])> {
     let rest = rest.strip_prefix(&[SEPARATOR])?;
     let end = rest.iter().position(|byte| *byte == 0)?;
     let (fields, rest) = (&rest[..end], &rest[end + 1..]);
@@ -359,7 +366,7 @@ pub(super) fn cut(text: &str, limit: usize) -> (String, bool) {
 
 /// The statistics of a `--shortstat` line, as VS Code reads ` 2 files changed, 3 insertions(+),
 /// 1 deletion(-)`; none when Git wrote none.
-fn shortstat(tail: &[u8]) -> Option<Statistics> {
+pub(super) fn shortstat(tail: &[u8]) -> Option<Statistics> {
     let text = String::from_utf8_lossy(tail);
     let line = text.trim();
     if line.is_empty() {
@@ -465,27 +472,74 @@ pub(super) fn changes(
         return Err(GitError::new(ErrorCode::InvalidRequest));
     }
     let mut command = found.command(Access::Read, None);
-    let flags = ["--raw", "--numstat", "--diff-filter=ADMR", "-z", RENAMES];
     match from {
         Some(from) => {
             command
                 .arg("diff")
-                .args(flags)
+                .args(CHANGES)
                 .arg(format!("{from}...{to}"));
         }
         None => {
-            let empty = if to.len() == 64 {
-                EMPTY_TREE_SHA256
-            } else {
-                EMPTY_TREE_SHA1
-            };
             command
                 .args(["diff-tree", "-r"])
-                .args(flags)
-                .args([empty, to]);
+                .args(CHANGES)
+                .args([empty_tree(to), to]);
         }
     }
     command.arg("--");
+    let ran = runner::run(command, Vec::new(), limits, output)?.checked(Classifier::General)?;
+    Ok(parse_changes(&ran.stdout, &found.toplevel))
+}
+
+/// The empty tree in a repository that holds the object `name`.
+const fn empty_tree(name: &str) -> &'static str {
+    if name.len() == 64 {
+        EMPTY_TREE_SHA256
+    } else {
+        EMPTY_TREE_SHA1
+    }
+}
+
+/// The two states whose differences one `git.compare` lists.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub(super) struct CompareQuery {
+    /// The earlier commit; none compares with nothing, so that everything is added.
+    pub(super) from: Option<String>,
+    /// The later commit; none compares the working tree's tracked files.
+    pub(super) to: Option<String>,
+}
+
+/// `git.compare`: what differs between two commits themselves, wherever their histories meet, in
+/// the form `git.changes` lists it.
+pub(super) fn compare(
+    found: &Found,
+    query: &CompareQuery,
+    limits: &Limits,
+    output: &Mutex<GitOutput>,
+) -> Result<Vec<Change>, GitError> {
+    let named = [query.from.as_deref(), query.to.as_deref()];
+    if !named.into_iter().flatten().all(command::is_object_name) {
+        return Err(GitError::new(ErrorCode::InvalidRequest));
+    }
+    let from = match named {
+        [Some(from), _] => from.to_owned(),
+        [None, Some(to)] => empty_tree(to).to_owned(),
+        [None, None] => {
+            // Without a name, only Git knows which object format the repository has.
+            let mut command = found.command(Access::Read, None);
+            command.args(["hash-object", "-t", "tree", "--stdin"]);
+            let ran = runner::run(command, Vec::new(), limits, output)?;
+            let ran = ran.checked(Classifier::General)?;
+            String::from_utf8_lossy(&ran.stdout).trim_end().to_owned()
+        }
+    };
+    let mut command = found.command(Access::Read, None);
+    if query.to.is_some() {
+        command.args(["diff-tree", "-r"]);
+    } else {
+        command.arg("diff");
+    }
+    command.args(CHANGES).arg(from).args(&query.to).arg("--");
     let ran = runner::run(command, Vec::new(), limits, output)?.checked(Classifier::General)?;
     Ok(parse_changes(&ran.stdout, &found.toplevel))
 }

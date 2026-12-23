@@ -17,17 +17,17 @@ use super::{
 
 /// main: A adds `a.txt`; B renames it to `b.txt` and adds a line, tagged `v1`; D adds a line; M
 /// merges `side`, whose C adds `c.txt` on B. `other` holds E on A alone.
-struct History {
-    fixture: Fixture,
-    a: String,
-    b: String,
-    c: String,
-    d: String,
-    e: String,
-    m: String,
+pub(super) struct History {
+    pub(super) fixture: Fixture,
+    pub(super) a: String,
+    pub(super) b: String,
+    pub(super) c: String,
+    pub(super) d: String,
+    pub(super) e: String,
+    pub(super) m: String,
 }
 
-fn history() -> History {
+pub(super) fn history() -> History {
     let fixture = Fixture::new();
     fixture.repository("repo");
     fixture.write("repo/a.txt", "one\ntwo\n");
@@ -72,7 +72,7 @@ fn history() -> History {
     }
 }
 
-fn version(fixture: &Fixture) -> (u32, u32, u32) {
+pub(super) fn version(fixture: &Fixture) -> (u32, u32, u32) {
     command::version(fixture.git("", &["--version"]).as_bytes()).unwrap()
 }
 

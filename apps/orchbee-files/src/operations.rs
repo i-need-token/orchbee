@@ -21,7 +21,7 @@ use std::{
 use orchbee_files_protocol::{
     CallClose, CallId, ConnectionId, EncodingName, ErrorCode, FilePath, FilesError, FilesRecord,
     FilesReply, FilesRequest, FsList, FsRead, GitStageContent, GrantClass, HistoryEntryId, LaneId,
-    LinkRequest, ReadSource, RecordPlace, RequestError, ScopeUpdate, WorkspaceId,
+    LinkRequest, ReadMode, ReadSource, RecordPlace, RequestError, ScopeUpdate, WorkspaceId,
     decode_files_record, parse_request,
 };
 use orchbee_local_runtime::DataRoot;
@@ -514,6 +514,35 @@ impl Services {
             }
             FilesRequest::GitRemoteAdd(request) => self.git.remote_add(call, view, &request),
             FilesRequest::GitRemoteRemove(request) => self.git.remote_remove(call, view, &request),
+            FilesRequest::GitGraph(request) => self.git.graph(call, &request, |call| {
+                let (transfer, limit) = (request.transfer, request.limit.get());
+                self.files
+                    .show_read(call, transfer, ReadMode::Bytes, None, limit)
+            }),
+            FilesRequest::GitCommits(request) => self.git.commits(call, &request),
+            FilesRequest::GitCommitDetails(request) => self.git.commit_details(call, &request),
+            FilesRequest::GitTagDetails(request) => self.git.tag_details(call, &request),
+            FilesRequest::GitCompare(request) => self.git.compare(call, &request),
+            FilesRequest::GitFindCommits(request) => self.git.find_commits(call, &request),
+            FilesRequest::GitPreviewMerge(request) => self.git.preview_merge(call, &request),
+            FilesRequest::GitReflog(request) => self.git.reflog(call, &request),
+            FilesRequest::GitWorktrees(request) => self.git.worktrees(call, &request),
+            FilesRequest::GitReset(request) => self.git.reset(call, view, &request),
+            FilesRequest::GitRevert(request) => self.git.revert(call, view, &request),
+            FilesRequest::GitPick(request) => self.git.pick(call, view, &request),
+            FilesRequest::GitMergeWith(request) => self.git.merge_with(call, view, &request),
+            FilesRequest::GitRebaseOnto(request) => self.git.rebase_onto(call, view, &request),
+            FilesRequest::GitRewrite(request) => self.git.rewrite(call, view, &request),
+            FilesRequest::GitSequence(request) => self.git.sequence(call, view, &request),
+            FilesRequest::GitBranchMove(request) => self.git.branch_move(call, view, &request),
+            FilesRequest::GitBranchRenameFrom(request) => {
+                self.git.branch_rename_from(call, view, &request);
+            }
+            FilesRequest::GitBranchFetch(request) => self.git.branch_fetch(call, view, &request),
+            FilesRequest::GitPushRefs(request) => self.git.push_refs(call, view, &request),
+            FilesRequest::GitBranchTrack(request) => self.git.branch_track(call, view, &request),
+            FilesRequest::GitStashBranch(request) => self.git.stash_branch(call, view, &request),
+            FilesRequest::GitStashStore(request) => self.git.stash_store(call, view, &request),
             FilesRequest::HistoryList(request) => self.detach(call, move |services, call| {
                 services.history.list(call, &view, &request);
             }),

@@ -1,0 +1,4418 @@
+{
+	"contractVersion": 1,
+	"capability": "files-graph",
+	"bounds": {
+		"requestBytes": 16384,
+		"replyBytes": 131072,
+		"dataBytes": 131072,
+		"pathBytes": 4096
+	},
+	"operations": [
+		{
+			"op": "git.graph",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "readResult"
+		},
+		{
+			"op": "git.commits",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitCommitsResult"
+		},
+		{
+			"op": "git.commit-details",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitCommitDetailsResult"
+		},
+		{
+			"op": "git.tag-details",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitTagDetailsResult"
+		},
+		{
+			"op": "git.compare",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitChangesResult"
+		},
+		{
+			"op": "git.find-commits",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitFindCommitsResult"
+		},
+		{
+			"op": "git.preview-merge",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitPreviewMergeResult"
+		},
+		{
+			"op": "git.reflog",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitReflogResult"
+		},
+		{
+			"op": "git.worktrees",
+			"stream": "request",
+			"grant": "terminal-create",
+			"afterClose": false,
+			"result": "gitWorktreesResult"
+		},
+		{
+			"op": "git.reset",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.revert",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.pick",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.merge-with",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.rebase-onto",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.rewrite",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.sequence",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.branch-move",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.branch-rename-from",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.branch-fetch",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.push-refs",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.branch-track",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.stash-branch",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		},
+		{
+			"op": "git.stash-store",
+			"stream": "request",
+			"grant": "lifecycle",
+			"afterClose": false,
+			"result": "emptyResult"
+		}
+	],
+	"requests": {
+		"valid": [
+			{
+				"name": "git-graph",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1000000
+				}
+			},
+			{
+				"name": "git-graph-again",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1000000,
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd"
+				}
+			},
+			{
+				"name": "git-graph-of-revisions",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1,
+					"revisions": [
+						"refs/heads/main",
+						"refs/remotes/origin/main",
+						"3f786850e387550fdab836ed7e6dc881de23001b"
+					]
+				}
+			},
+			{
+				"name": "git-commits",
+				"json": {
+					"op": "git.commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"commits": [
+						"3f786850e387550fdab836ed7e6dc881de23001b",
+						"89e6c98d92887913cadf06b2adb97f26cde4849b"
+					]
+				}
+			},
+			{
+				"name": "git-commits-sha256-statistics",
+				"json": {
+					"op": "git.commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"commits": [
+						"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+						"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752"
+					],
+					"statistics": true
+				}
+			},
+			{
+				"name": "git-commit-details",
+				"json": {
+					"op": "git.commit-details",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-tag-details",
+				"json": {
+					"op": "git.tag-details",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"name": "refs/tags/release/1.0-β"
+				}
+			},
+			{
+				"name": "git-compare-commits",
+				"json": {
+					"op": "git.compare",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"from": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+					"to": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"cursor": "000102030405060708090a0b0c0d0e0f"
+				}
+			},
+			{
+				"name": "git-compare-working-tree",
+				"json": {
+					"op": "git.compare",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"from": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-compare-nothing-with-commit",
+				"json": {
+					"op": "git.compare",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"to": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-find-commits",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"text": "parser",
+					"limit": 500
+				}
+			},
+			{
+				"name": "git-find-commits-every-criterion",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"text": "fix(es)?",
+					"limit": 2000,
+					"author": "Ada",
+					"path": "/src/main.rs",
+					"since": 1788249600000,
+					"until": 1790841599999,
+					"regex": true,
+					"caseSensitive": true,
+					"revisions": ["refs/heads/main"],
+					"cursor": "000102030405060708090a0b0c0d0e0f"
+				}
+			},
+			{
+				"name": "git-find-commits-quick",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"path": "main",
+					"quick": true,
+					"limit": 50
+				}
+			},
+			{
+				"name": "git-find-commits-since",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"limit": 500,
+					"since": -86400000
+				}
+			},
+			{
+				"name": "git-preview-merge",
+				"json": {
+					"op": "git.preview-merge",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"ours": "HEAD",
+					"theirs": "refs/heads/feature/parser"
+				}
+			},
+			{
+				"name": "git-preview-merge-of-pick",
+				"json": {
+					"op": "git.preview-merge",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"ours": "HEAD",
+					"theirs": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"base": "89e6c98d92887913cadf06b2adb97f26cde4849b"
+				}
+			},
+			{
+				"name": "git-reflog-head",
+				"json": {
+					"op": "git.reflog",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"reference": "HEAD",
+					"limit": 500
+				}
+			},
+			{
+				"name": "git-reflog-branch",
+				"json": {
+					"op": "git.reflog",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"reference": "refs/heads/feature/解析",
+					"limit": 1
+				}
+			},
+			{
+				"name": "git-worktrees",
+				"json": {
+					"op": "git.worktrees",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project"
+				}
+			},
+			{
+				"name": "git-worktrees-changes",
+				"json": {
+					"op": "git.worktrees",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"changes": true
+				}
+			},
+			{
+				"name": "git-reset",
+				"json": {
+					"op": "git.reset",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+					"mode": "keep",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-revert",
+				"json": {
+					"op": "git.revert",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"commit": true
+				}
+			},
+			{
+				"name": "git-revert-merge-staged",
+				"json": {
+					"op": "git.revert",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": [
+						"3f786850e387550fdab836ed7e6dc881de23001b",
+						"89e6c98d92887913cadf06b2adb97f26cde4849b"
+					],
+					"commit": false,
+					"mainline": 1
+				}
+			},
+			{
+				"name": "git-pick",
+				"json": {
+					"op": "git.pick",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": [
+						"89e6c98d92887913cadf06b2adb97f26cde4849b",
+						"3f786850e387550fdab836ed7e6dc881de23001b"
+					],
+					"commit": true,
+					"recordOrigin": false
+				}
+			},
+			{
+				"name": "git-pick-recorded",
+				"json": {
+					"op": "git.pick",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"commit": true,
+					"recordOrigin": true,
+					"mainline": 64
+				}
+			},
+			{
+				"name": "git-merge-with",
+				"json": {
+					"op": "git.merge-with",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"revision": "refs/remotes/origin/feature/parser",
+					"fastForward": "allow",
+					"squash": false,
+					"commit": true,
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-merge-with-message",
+				"json": {
+					"op": "git.merge-with",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"revision": "refs/remotes/origin/feature/parser",
+					"fastForward": "never",
+					"squash": false,
+					"commit": true,
+					"autostash": false,
+					"message": "Merge branch 'feature/parser'\n\nCloses #7."
+				}
+			},
+			{
+				"name": "git-merge-with-squash-staged",
+				"json": {
+					"op": "git.merge-with",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"revision": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"fastForward": "only",
+					"squash": true,
+					"commit": false,
+					"autostash": true
+				}
+			},
+			{
+				"name": "git-rebase-onto",
+				"json": {
+					"op": "git.rebase-onto",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"onto": "origin/main",
+					"autostash": true
+				}
+			},
+			{
+				"name": "git-rebase-onto-after-upstream",
+				"json": {
+					"op": "git.rebase-onto",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"onto": "origin/main",
+					"upstream": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-rewrite",
+				"json": {
+					"op": "git.rewrite",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"base": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"steps": [
+						{
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"action": "pick"
+						},
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"action": "reword",
+							"message": "修正解析器\n\n说明原因。"
+						}
+					],
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-rewrite-root-every-action",
+				"json": {
+					"op": "git.rewrite",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"steps": [
+						{
+							"commit": "5f36b2ea290645ee34d943220a14b54ee5ea5be5",
+							"action": "drop"
+						},
+						{
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"action": "pick"
+						},
+						{
+							"commit": "9d5ed678fe57bcca610140957afab571d1b0a9a3",
+							"action": "squash"
+						},
+						{
+							"commit": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+							"action": "squash",
+							"message": "Read the parser table once"
+						},
+						{
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"action": "fixup"
+						}
+					],
+					"autostash": true
+				}
+			},
+			{
+				"name": "git-sequence-skip",
+				"json": {
+					"op": "git.sequence",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"operation": "rebase",
+					"action": "skip"
+				}
+			},
+			{
+				"name": "git-sequence-merge-continue",
+				"json": {
+					"op": "git.sequence",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"operation": "merge",
+					"action": "continue"
+				}
+			},
+			{
+				"name": "git-sequence-revert-abort",
+				"json": {
+					"op": "git.sequence",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"operation": "revert",
+					"action": "abort"
+				}
+			},
+			{
+				"name": "git-sequence-cherry-pick-continue",
+				"json": {
+					"op": "git.sequence",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"operation": "cherry-pick",
+					"action": "continue"
+				}
+			},
+			{
+				"name": "git-branch-move",
+				"json": {
+					"op": "git.branch-move",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "feature/parser",
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"from": "89e6c98d92887913cadf06b2adb97f26cde4849b"
+				}
+			},
+			{
+				"name": "git-branch-rename-from",
+				"json": {
+					"op": "git.branch-rename-from",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"from": "feature/parser",
+					"to": "feature/reader"
+				}
+			},
+			{
+				"name": "git-branch-fetch",
+				"json": {
+					"op": "git.branch-fetch",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"branch": "main",
+					"into": "main"
+				}
+			},
+			{
+				"name": "git-push-refs",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/feature/parser"
+						},
+						{
+							"source": "refs/tags/v1.0",
+							"target": "refs/tags/v1.0"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-leased",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/feature/parser",
+							"expected": "89e6c98d92887913cadf06b2adb97f26cde4849b"
+						},
+						{
+							"source": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"target": "refs/heads/up-to-here"
+						},
+						{
+							"target": "refs/tags/v0.9",
+							"expected": "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
+						}
+					],
+					"force": "lease",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-setting-upstream",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/ada/parser"
+						}
+					],
+					"force": "none",
+					"setUpstream": true
+				}
+			},
+			{
+				"name": "git-push-refs-forced-deletion",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"target": "refs/heads/old"
+						}
+					],
+					"force": "force",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-branch-track",
+				"json": {
+					"op": "git.branch-track",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "feature/parser",
+					"upstream": "refs/remotes/origin/feature/parser"
+				}
+			},
+			{
+				"name": "git-branch-track-none",
+				"json": {
+					"op": "git.branch-track",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "feature/parser"
+				}
+			},
+			{
+				"name": "git-stash-branch",
+				"json": {
+					"op": "git.stash-branch",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"index": 0,
+					"commit": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"name": "feature/from-stash"
+				}
+			},
+			{
+				"name": "git-stash-store",
+				"json": {
+					"op": "git.stash-store",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commit": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"message": "On main: before the rewrite"
+				}
+			}
+		],
+		"invalid": [
+			{
+				"name": "git-graph-without-transfer",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1000000
+				}
+			},
+			{
+				"name": "git-graph-without-limit",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"commits": 1000000
+				}
+			},
+			{
+				"name": "git-graph-without-commits",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456
+				}
+			},
+			{
+				"name": "git-graph-zero-commits",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 0
+				}
+			},
+			{
+				"name": "git-graph-commits-past-bound",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1000001
+				}
+			},
+			{
+				"name": "git-graph-order",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1000000,
+					"order": "topological"
+				}
+			},
+			{
+				"name": "git-graph-empty-revisions",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1000000,
+					"revisions": []
+				}
+			},
+			{
+				"name": "git-graph-revision-option",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1000000,
+					"revisions": ["--all"]
+				}
+			},
+			{
+				"name": "git-graph-upper-case-state",
+				"json": {
+					"op": "git.graph",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"transfer": "5",
+					"repository": "/home/dev/project",
+					"limit": 268435456,
+					"commits": 1000000,
+					"state": "G0A1"
+				}
+			},
+			{
+				"name": "git-commits-none",
+				"json": {
+					"op": "git.commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"commits": []
+				}
+			},
+			{
+				"name": "git-commits-abbreviated",
+				"json": {
+					"op": "git.commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"commits": ["3f78685"]
+				}
+			},
+			{
+				"name": "git-commit-details-name",
+				"json": {
+					"op": "git.commit-details",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"commit": "main"
+				}
+			},
+			{
+				"name": "git-tag-details-short-name",
+				"json": {
+					"op": "git.tag-details",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"name": "v1.0"
+				}
+			},
+			{
+				"name": "git-tag-details-branch",
+				"json": {
+					"op": "git.tag-details",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"name": "refs/heads/main"
+				}
+			},
+			{
+				"name": "git-tag-details-pattern",
+				"json": {
+					"op": "git.tag-details",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"name": "refs/tags/v*"
+				}
+			},
+			{
+				"name": "git-compare-name",
+				"json": {
+					"op": "git.compare",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"from": "main",
+					"to": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-compare-null-to",
+				"json": {
+					"op": "git.compare",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"from": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"to": null
+				}
+			},
+			{
+				"name": "git-find-commits-without-criterion",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"limit": 500
+				}
+			},
+			{
+				"name": "git-find-commits-only-flags",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"limit": 500,
+					"regex": true,
+					"caseSensitive": true
+				}
+			},
+			{
+				"name": "git-find-commits-empty-text",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"text": "",
+					"limit": 500
+				}
+			},
+			{
+				"name": "git-find-commits-fractional-time",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"text": "parser",
+					"limit": 500,
+					"since": 0.5
+				}
+			},
+			{
+				"name": "git-find-commits-without-limit",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"text": "parser"
+				}
+			},
+			{
+				"name": "git-find-commits-limit-past-bound",
+				"json": {
+					"op": "git.find-commits",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"text": "parser",
+					"limit": 2001
+				}
+			},
+			{
+				"name": "git-preview-merge-without-theirs",
+				"json": {
+					"op": "git.preview-merge",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"ours": "HEAD"
+				}
+			},
+			{
+				"name": "git-preview-merge-option",
+				"json": {
+					"op": "git.preview-merge",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"ours": "HEAD",
+					"theirs": "--stdin"
+				}
+			},
+			{
+				"name": "git-reflog-short-name",
+				"json": {
+					"op": "git.reflog",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"reference": "main",
+					"limit": 500
+				}
+			},
+			{
+				"name": "git-reflog-tag",
+				"json": {
+					"op": "git.reflog",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"reference": "refs/tags/v1.0",
+					"limit": 500
+				}
+			},
+			{
+				"name": "git-reflog-entry",
+				"json": {
+					"op": "git.reflog",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"reference": "refs/heads/main@{1}",
+					"limit": 500
+				}
+			},
+			{
+				"name": "git-reflog-without-limit",
+				"json": {
+					"op": "git.reflog",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"reference": "HEAD"
+				}
+			},
+			{
+				"name": "git-reflog-limit-past-bound",
+				"json": {
+					"op": "git.reflog",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"reference": "HEAD",
+					"limit": 501
+				}
+			},
+			{
+				"name": "git-worktrees-null-changes",
+				"json": {
+					"op": "git.worktrees",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"changes": null
+				}
+			},
+			{
+				"name": "git-reset-without-head",
+				"json": {
+					"op": "git.reset",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+					"mode": "keep"
+				}
+			},
+			{
+				"name": "git-reset-unknown-mode",
+				"json": {
+					"op": "git.reset",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+					"mode": "merge",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-reset-without-request-id",
+				"json": {
+					"op": "git.reset",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+					"mode": "keep",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-revert-none",
+				"json": {
+					"op": "git.revert",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": [],
+					"commit": true
+				}
+			},
+			{
+				"name": "git-revert-without-commit",
+				"json": {
+					"op": "git.revert",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": ["3f786850e387550fdab836ed7e6dc881de23001b"]
+				}
+			},
+			{
+				"name": "git-revert-zero-mainline",
+				"json": {
+					"op": "git.revert",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"commit": true,
+					"mainline": 0
+				}
+			},
+			{
+				"name": "git-revert-mainline-past-bound",
+				"json": {
+					"op": "git.revert",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"commit": true,
+					"mainline": 65
+				}
+			},
+			{
+				"name": "git-pick-without-record-origin",
+				"json": {
+					"op": "git.pick",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": [
+						"89e6c98d92887913cadf06b2adb97f26cde4849b",
+						"3f786850e387550fdab836ed7e6dc881de23001b"
+					],
+					"commit": true
+				}
+			},
+			{
+				"name": "git-pick-name",
+				"json": {
+					"op": "git.pick",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commits": ["feature/parser"],
+					"commit": true,
+					"recordOrigin": false
+				}
+			},
+			{
+				"name": "git-merge-with-option",
+				"json": {
+					"op": "git.merge-with",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"revision": "--abort",
+					"fastForward": "allow",
+					"squash": false,
+					"commit": true,
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-merge-with-unknown-fast-forward",
+				"json": {
+					"op": "git.merge-with",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"revision": "refs/remotes/origin/feature/parser",
+					"fastForward": "no",
+					"squash": false,
+					"commit": true,
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-merge-with-empty-message",
+				"json": {
+					"op": "git.merge-with",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"revision": "refs/remotes/origin/feature/parser",
+					"fastForward": "allow",
+					"squash": false,
+					"commit": true,
+					"autostash": false,
+					"message": ""
+				}
+			},
+			{
+				"name": "git-merge-with-without-autostash",
+				"json": {
+					"op": "git.merge-with",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"revision": "refs/remotes/origin/feature/parser",
+					"fastForward": "allow",
+					"squash": false,
+					"commit": true
+				}
+			},
+			{
+				"name": "git-rebase-onto-without-autostash",
+				"json": {
+					"op": "git.rebase-onto",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"onto": "origin/main"
+				}
+			},
+			{
+				"name": "git-rebase-onto-option",
+				"json": {
+					"op": "git.rebase-onto",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"onto": "--root",
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-rewrite-without-steps",
+				"json": {
+					"op": "git.rewrite",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"base": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"steps": [],
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-rewrite-unknown-action",
+				"json": {
+					"op": "git.rewrite",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"base": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"steps": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"action": "edit"
+						}
+					],
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-rewrite-reword-without-message",
+				"json": {
+					"op": "git.rewrite",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"base": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"steps": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"action": "reword"
+						}
+					],
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-rewrite-pick-with-message",
+				"json": {
+					"op": "git.rewrite",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"base": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"steps": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"action": "pick",
+							"message": "Read the parser table once"
+						}
+					],
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-rewrite-fixup-with-message",
+				"json": {
+					"op": "git.rewrite",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"base": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"steps": [
+						{
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"action": "pick"
+						},
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"action": "fixup",
+							"message": "Read the parser table once"
+						}
+					],
+					"autostash": false
+				}
+			},
+			{
+				"name": "git-sequence-merge-skip",
+				"json": {
+					"op": "git.sequence",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"operation": "merge",
+					"action": "skip"
+				}
+			},
+			{
+				"name": "git-sequence-unknown-operation",
+				"json": {
+					"op": "git.sequence",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"operation": "bisect",
+					"action": "skip"
+				}
+			},
+			{
+				"name": "git-branch-move-without-from",
+				"json": {
+					"op": "git.branch-move",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "feature/parser",
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-branch-move-option",
+				"json": {
+					"op": "git.branch-move",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "-D",
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"from": "89e6c98d92887913cadf06b2adb97f26cde4849b"
+				}
+			},
+			{
+				"name": "git-branch-rename-from-option",
+				"json": {
+					"op": "git.branch-rename-from",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"from": "-m",
+					"to": "main"
+				}
+			},
+			{
+				"name": "git-branch-fetch-option",
+				"json": {
+					"op": "git.branch-fetch",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "--upload-pack=touch",
+					"branch": "main",
+					"into": "main"
+				}
+			},
+			{
+				"name": "git-push-refs-none",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-name-alone",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": ["refs/heads/main"],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-without-target",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/main"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-short-target",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "main"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-remote-branch",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/remotes/origin/main",
+							"target": "refs/heads/feature/parser"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-short-source",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "main",
+							"target": "refs/heads/feature/parser"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-null-source",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": null,
+							"target": "refs/heads/feature/parser"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-other-destination",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/a:refs/heads/b"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-forced-source",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "+refs/heads/main",
+							"target": "refs/heads/feature/parser"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-entry-of-a-log",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/main@{1}",
+							"target": "refs/heads/feature/parser"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-unknown-force",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/feature/parser"
+						},
+						{
+							"source": "refs/tags/v1.0",
+							"target": "refs/tags/v1.0"
+						}
+					],
+					"force": "always",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-expected-without-lease",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/feature/parser",
+							"expected": "89e6c98d92887913cadf06b2adb97f26cde4849b"
+						}
+					],
+					"force": "none",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-expected-when-forced",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/feature/parser",
+							"expected": "89e6c98d92887913cadf06b2adb97f26cde4849b"
+						}
+					],
+					"force": "force",
+					"setUpstream": false
+				}
+			},
+			{
+				"name": "git-push-refs-without-set-upstream",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/feature/parser"
+						},
+						{
+							"source": "refs/tags/v1.0",
+							"target": "refs/tags/v1.0"
+						}
+					],
+					"force": "none"
+				}
+			},
+			{
+				"name": "git-push-refs-upstream-of-tag",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/heads/feature/parser"
+						},
+						{
+							"source": "refs/tags/v1.0",
+							"target": "refs/tags/v1.0"
+						}
+					],
+					"force": "none",
+					"setUpstream": true
+				}
+			},
+			{
+				"name": "git-push-refs-upstream-of-commit",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"target": "refs/heads/feature/parser"
+						}
+					],
+					"force": "none",
+					"setUpstream": true
+				}
+			},
+			{
+				"name": "git-push-refs-upstream-of-deletion",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"target": "refs/heads/old"
+						}
+					],
+					"force": "none",
+					"setUpstream": true
+				}
+			},
+			{
+				"name": "git-push-refs-upstream-to-tag",
+				"json": {
+					"op": "git.push-refs",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"remote": "origin",
+					"refs": [
+						{
+							"source": "refs/heads/feature/parser",
+							"target": "refs/tags/v1.0"
+						}
+					],
+					"force": "none",
+					"setUpstream": true
+				}
+			},
+			{
+				"name": "git-branch-track-short-name",
+				"json": {
+					"op": "git.branch-track",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "feature/parser",
+					"upstream": "origin/feature/parser"
+				}
+			},
+			{
+				"name": "git-branch-track-local-branch",
+				"json": {
+					"op": "git.branch-track",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "feature/parser",
+					"upstream": "refs/heads/main"
+				}
+			},
+			{
+				"name": "git-branch-track-null-upstream",
+				"json": {
+					"op": "git.branch-track",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "feature/parser",
+					"upstream": null
+				}
+			},
+			{
+				"name": "git-branch-track-option",
+				"json": {
+					"op": "git.branch-track",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"name": "--unset-upstream",
+					"upstream": "refs/remotes/origin/feature/parser"
+				}
+			},
+			{
+				"name": "git-stash-branch-without-commit",
+				"json": {
+					"op": "git.stash-branch",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"index": 0,
+					"name": "feature/from-stash"
+				}
+			},
+			{
+				"name": "git-stash-store-without-message",
+				"json": {
+					"op": "git.stash-store",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"commit": "2e65efe2a145dda7ee51d1741299f848e5bf752e"
+				}
+			},
+			{
+				"name": "git-tag-details-name-bytes",
+				"json": {
+					"op": "git.tag-details",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"repository": "/home/dev/project",
+					"name": "refs/tags/ββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββββ"
+				},
+				"boundary": "binding"
+			},
+			{
+				"name": "git-rewrite-first-kept-squash",
+				"json": {
+					"op": "git.rewrite",
+					"workspaceId": "0123456789abcdef0123456789abcdef",
+					"requestId": "fedcba9876543210fedcba9876543210",
+					"repository": "/home/dev/project",
+					"head": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"base": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"steps": [
+						{
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"action": "drop"
+						},
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"action": "squash"
+						}
+					],
+					"autostash": false
+				},
+				"boundary": "binding"
+			}
+		]
+	},
+	"replies": {
+		"valid": [
+			{
+				"name": "git-graph-opened",
+				"op": "git.graph",
+				"json": {
+					"size": 8392117,
+					"mtimeMs": 0,
+					"encoding": null,
+					"bom": false,
+					"binary": false
+				}
+			},
+			{
+				"name": "git-graph-too-large",
+				"op": "git.graph",
+				"json": {
+					"error": {
+						"code": "too-large"
+					}
+				}
+			},
+			{
+				"name": "git-commits",
+				"op": "git.commits",
+				"json": {
+					"commits": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"authorName": "Ada Lovelace",
+							"authorEmail": "ada@example.com",
+							"authorTime": 1790812800000,
+							"commitTime": 1790816400000,
+							"subject": "修正解析器",
+							"body": true,
+							"statistics": {
+								"files": 2,
+								"insertions": 10,
+								"deletions": 4
+							}
+						},
+						{
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"authorName": "",
+							"authorEmail": "ada@example.com",
+							"authorTime": -86400000,
+							"commitTime": 1790816400000,
+							"subject": ""
+						}
+					],
+					"taken": 3
+				}
+			},
+			{
+				"name": "git-commits-none-held",
+				"op": "git.commits",
+				"json": {
+					"commits": [],
+					"taken": 2
+				}
+			},
+			{
+				"name": "git-commit-details",
+				"op": "git.commit-details",
+				"json": {
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"authorName": "Ada Lovelace",
+					"authorEmail": "ada@example.com",
+					"authorTime": 1790812800000,
+					"commitTime": 1790816400000,
+					"parents": [
+						"89e6c98d92887913cadf06b2adb97f26cde4849b",
+						"2e65efe2a145dda7ee51d1741299f848e5bf752e"
+					],
+					"committerName": "Grace Hopper",
+					"committerEmail": "grace@example.com",
+					"message": "修正解析器\n\n说明原因。",
+					"messageTruncated": true,
+					"notes": "Reviewed-by: Grace Hopper",
+					"statistics": {
+						"files": 2,
+						"insertions": 10,
+						"deletions": 4
+					}
+				}
+			},
+			{
+				"name": "git-commit-details-root",
+				"op": "git.commit-details",
+				"json": {
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"authorName": "Ada Lovelace",
+					"authorEmail": "ada@example.com",
+					"authorTime": 1790812800000,
+					"commitTime": 1790816400000,
+					"parents": [],
+					"committerName": "Grace Hopper",
+					"committerEmail": "grace@example.com",
+					"message": ""
+				}
+			},
+			{
+				"name": "git-tag-details-annotated",
+				"op": "git.tag-details",
+				"json": {
+					"object": "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3",
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"taggerName": "Ada Lovelace",
+					"taggerEmail": "ada@example.com",
+					"time": 1790816400000,
+					"message": "Version 1.0\n\nThe first one."
+				}
+			},
+			{
+				"name": "git-tag-details-without-tagger",
+				"op": "git.tag-details",
+				"json": {
+					"object": "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3",
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"message": "Version 0.1",
+					"messageTruncated": true
+				}
+			},
+			{
+				"name": "git-tag-details-lightweight",
+				"op": "git.tag-details",
+				"json": {
+					"object": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			},
+			{
+				"name": "git-compare",
+				"op": "git.compare",
+				"json": {
+					"changes": [
+						{
+							"type": "renamed",
+							"path": "/home/dev/project/src/reader.rs",
+							"original": "/home/dev/project/src/parser.rs",
+							"insertions": 3,
+							"deletions": 1
+						},
+						{
+							"type": "added",
+							"path": "/home/dev/project/icon.png"
+						}
+					],
+					"cursor": "000102030405060708090a0b0c0d0e0f"
+				}
+			},
+			{
+				"name": "git-find-commits",
+				"op": "git.find-commits",
+				"json": {
+					"commits": [
+						"3f786850e387550fdab836ed7e6dc881de23001b",
+						"89e6c98d92887913cadf06b2adb97f26cde4849b"
+					],
+					"cursor": "000102030405060708090a0b0c0d0e0f"
+				}
+			},
+			{
+				"name": "git-find-commits-none",
+				"op": "git.find-commits",
+				"json": {
+					"commits": []
+				}
+			},
+			{
+				"name": "git-preview-merge-clean",
+				"op": "git.preview-merge",
+				"json": {
+					"state": "clean",
+					"paths": [],
+					"count": 0
+				}
+			},
+			{
+				"name": "git-preview-merge-conflicts",
+				"op": "git.preview-merge",
+				"json": {
+					"state": "conflicts",
+					"paths": ["/home/dev/project/src/main.rs"],
+					"count": 1
+				}
+			},
+			{
+				"name": "git-preview-merge-unsupported",
+				"op": "git.preview-merge",
+				"json": {
+					"state": "unsupported",
+					"paths": [],
+					"count": 0
+				}
+			},
+			{
+				"name": "git-reflog",
+				"op": "git.reflog",
+				"json": {
+					"entries": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"message": "rebase (finish): returning to refs/heads/main"
+						},
+						{
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000,
+							"message": ""
+						}
+					]
+				}
+			},
+			{
+				"name": "git-reflog-without-log",
+				"op": "git.reflog",
+				"json": {
+					"entries": []
+				}
+			},
+			{
+				"name": "git-worktrees",
+				"op": "git.worktrees",
+				"json": {
+					"worktrees": [
+						{
+							"path": "/home/dev/project",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"branch": "refs/heads/main"
+						},
+						{
+							"path": "/home/dev/project-worktrees/parser",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"locked": true,
+							"changes": {
+								"merge": 0,
+								"index": 2,
+								"workingTree": 1,
+								"untracked": 3
+							}
+						},
+						{
+							"path": "/home/dev/project-worktrees/old",
+							"commit": "2e65efe2a145dda7ee51d1741299f848e5bf752e",
+							"branch": "refs/heads/old",
+							"prunable": true
+						}
+					]
+				}
+			},
+			{
+				"name": "git-worktrees-bare-and-unborn",
+				"op": "git.worktrees",
+				"json": {
+					"worktrees": [
+						{
+							"path": "/srv/project.git",
+							"bare": true
+						},
+						{
+							"path": "/home/dev/project-worktrees/new",
+							"branch": "refs/heads/new"
+						}
+					]
+				}
+			},
+			{
+				"name": "git-reset",
+				"op": "git.reset",
+				"json": {}
+			},
+			{
+				"name": "git-reset-moved-head",
+				"op": "git.reset",
+				"json": {
+					"error": {
+						"code": "stale-revision"
+					}
+				}
+			},
+			{
+				"name": "git-revert-conflict",
+				"op": "git.revert",
+				"json": {
+					"error": {
+						"code": "git-failed",
+						"gitErrorCode": "revert-conflict",
+						"detail": "error: could not revert 3f78685... Read the table once"
+					}
+				}
+			},
+			{
+				"name": "git-revert-merge",
+				"op": "git.revert",
+				"json": {
+					"error": {
+						"code": "git-failed",
+						"gitErrorCode": "mainline-required"
+					}
+				}
+			},
+			{
+				"name": "git-pick-empty",
+				"op": "git.pick",
+				"json": {
+					"error": {
+						"code": "git-failed",
+						"gitErrorCode": "nothing-to-commit"
+					}
+				}
+			},
+			{
+				"name": "git-merge-with",
+				"op": "git.merge-with",
+				"json": {}
+			},
+			{
+				"name": "git-rebase-onto",
+				"op": "git.rebase-onto",
+				"json": {}
+			},
+			{
+				"name": "git-rewrite",
+				"op": "git.rewrite",
+				"json": {}
+			},
+			{
+				"name": "git-rewrite-across-merge",
+				"op": "git.rewrite",
+				"json": {
+					"error": {
+						"code": "git-failed",
+						"gitErrorCode": "merge-commit-in-range"
+					}
+				}
+			},
+			{
+				"name": "git-sequence",
+				"op": "git.sequence",
+				"json": {}
+			},
+			{
+				"name": "git-branch-move",
+				"op": "git.branch-move",
+				"json": {}
+			},
+			{
+				"name": "git-branch-rename-from",
+				"op": "git.branch-rename-from",
+				"json": {}
+			},
+			{
+				"name": "git-branch-fetch",
+				"op": "git.branch-fetch",
+				"json": {}
+			},
+			{
+				"name": "git-push-refs",
+				"op": "git.push-refs",
+				"json": {}
+			},
+			{
+				"name": "git-branch-track",
+				"op": "git.branch-track",
+				"json": {}
+			},
+			{
+				"name": "git-stash-branch",
+				"op": "git.stash-branch",
+				"json": {}
+			},
+			{
+				"name": "git-stash-store",
+				"op": "git.stash-store",
+				"json": {}
+			}
+		],
+		"invalid": [
+			{
+				"name": "git-graph-content-in-reply",
+				"op": "git.graph",
+				"json": {
+					"kind": "unchanged"
+				}
+			},
+			{
+				"name": "git-commits-without-taken",
+				"op": "git.commits",
+				"json": {
+					"commits": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"authorName": "Ada Lovelace",
+							"authorEmail": "ada@example.com",
+							"authorTime": 1790812800000,
+							"commitTime": 1790816400000,
+							"subject": "修正解析器"
+						}
+					]
+				}
+			},
+			{
+				"name": "git-commits-zero-taken",
+				"op": "git.commits",
+				"json": {
+					"commits": [],
+					"taken": 0
+				}
+			},
+			{
+				"name": "git-commits-null-statistics",
+				"op": "git.commits",
+				"json": {
+					"commits": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"authorName": "Ada Lovelace",
+							"authorEmail": "ada@example.com",
+							"authorTime": 1790812800000,
+							"commitTime": 1790816400000,
+							"subject": "修正解析器",
+							"statistics": null
+						}
+					],
+					"taken": 1
+				}
+			},
+			{
+				"name": "git-commits-without-subject",
+				"op": "git.commits",
+				"json": {
+					"commits": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"authorName": "Ada Lovelace",
+							"authorEmail": "ada@example.com",
+							"authorTime": 1790812800000,
+							"commitTime": 1790816400000
+						}
+					],
+					"taken": 1
+				}
+			},
+			{
+				"name": "git-commits-long-subject",
+				"op": "git.commits",
+				"json": {
+					"commits": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"authorName": "Ada Lovelace",
+							"authorEmail": "ada@example.com",
+							"authorTime": 1790812800000,
+							"commitTime": 1790816400000,
+							"subject": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+						}
+					],
+					"taken": 1
+				}
+			},
+			{
+				"name": "git-commit-details-without-parents",
+				"op": "git.commit-details",
+				"json": {
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"authorName": "Ada Lovelace",
+					"authorEmail": "ada@example.com",
+					"authorTime": 1790812800000,
+					"commitTime": 1790816400000,
+					"committerName": "Grace Hopper",
+					"committerEmail": "grace@example.com",
+					"message": "修正解析器\n\n说明原因。"
+				}
+			},
+			{
+				"name": "git-commit-details-empty-notes",
+				"op": "git.commit-details",
+				"json": {
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"authorName": "Ada Lovelace",
+					"authorEmail": "ada@example.com",
+					"authorTime": 1790812800000,
+					"commitTime": 1790816400000,
+					"parents": ["89e6c98d92887913cadf06b2adb97f26cde4849b"],
+					"committerName": "Grace Hopper",
+					"committerEmail": "grace@example.com",
+					"message": "修正解析器\n\n说明原因。",
+					"notes": ""
+				}
+			},
+			{
+				"name": "git-commit-details-null-notes",
+				"op": "git.commit-details",
+				"json": {
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"authorName": "Ada Lovelace",
+					"authorEmail": "ada@example.com",
+					"authorTime": 1790812800000,
+					"commitTime": 1790816400000,
+					"parents": ["89e6c98d92887913cadf06b2adb97f26cde4849b"],
+					"committerName": "Grace Hopper",
+					"committerEmail": "grace@example.com",
+					"message": "修正解析器\n\n说明原因。",
+					"notes": null
+				}
+			},
+			{
+				"name": "git-tag-details-without-commit",
+				"op": "git.tag-details",
+				"json": {
+					"object": "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
+				}
+			},
+			{
+				"name": "git-tag-details-null-tagger",
+				"op": "git.tag-details",
+				"json": {
+					"object": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"taggerName": null
+				}
+			},
+			{
+				"name": "git-compare-copied",
+				"op": "git.compare",
+				"json": {
+					"changes": [
+						{
+							"type": "copied",
+							"path": "/home/dev/project/src/reader.rs"
+						}
+					]
+				}
+			},
+			{
+				"name": "git-find-commits-null-cursor",
+				"op": "git.find-commits",
+				"json": {
+					"commits": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"cursor": null
+				}
+			},
+			{
+				"name": "git-find-commits-abbreviated",
+				"op": "git.find-commits",
+				"json": {
+					"commits": ["3f78685"]
+				}
+			},
+			{
+				"name": "git-preview-merge-unknown-state",
+				"op": "git.preview-merge",
+				"json": {
+					"state": "unknown",
+					"paths": [],
+					"count": 0
+				}
+			},
+			{
+				"name": "git-preview-merge-without-count",
+				"op": "git.preview-merge",
+				"json": {
+					"state": "clean",
+					"paths": []
+				}
+			},
+			{
+				"name": "git-reflog-without-time",
+				"op": "git.reflog",
+				"json": {
+					"entries": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"message": ""
+						}
+					]
+				}
+			},
+			{
+				"name": "git-reflog-long-message",
+				"op": "git.reflog",
+				"json": {
+					"entries": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"message": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+						}
+					]
+				}
+			},
+			{
+				"name": "git-worktrees-without-path",
+				"op": "git.worktrees",
+				"json": {
+					"worktrees": [
+						{
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"branch": "refs/heads/main"
+						}
+					]
+				}
+			},
+			{
+				"name": "git-worktrees-null-branch",
+				"op": "git.worktrees",
+				"json": {
+					"worktrees": [
+						{
+							"path": "/home/dev/project",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"branch": null
+						}
+					]
+				}
+			},
+			{
+				"name": "git-worktrees-some-counts",
+				"op": "git.worktrees",
+				"json": {
+					"worktrees": [
+						{
+							"path": "/home/dev/project",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"branch": "refs/heads/main",
+							"changes": {
+								"index": 1
+							}
+						}
+					]
+				}
+			},
+			{
+				"name": "git-reset-with-member",
+				"op": "git.reset",
+				"json": {
+					"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+				}
+			}
+		]
+	},
+	"graphs": {
+		"valid": [
+			{
+				"name": "unchanged",
+				"json": {
+					"kind": "unchanged"
+				}
+			},
+			{
+				"name": "linear",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "root-alone",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b",
+					"parents": [0],
+					"times": [1790816400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "merge",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752ed670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": [[1, 2], 2, 1, 0],
+					"times": [1790816400, -1, 0, -5],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "octopus-merge-of-several-roots",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752ed670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": [[1, 2, 3], 0, 0, 0],
+					"times": [1790816400, -1, -1, -1],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "unreached-parents",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b",
+					"parents": [[1, null], null],
+					"times": [1790816400, -1],
+					"more": true,
+					"shallow": false
+				}
+			},
+			{
+				"name": "parents-above-their-child",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b2e65efe2a145dda7ee51d1741299f848e5bf752ed670460b4b4aece5915caf5c68d12f560a9fe3e489e6c98d92887913cadf06b2adb97f26cde4849b",
+					"parents": [3, 1, 0, [-2, -1]],
+					"times": [1790816400, -60, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "detached",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "unborn",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main"
+					},
+					"refs": [],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "",
+					"parents": [],
+					"times": [],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "annotated-tag",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						},
+						{
+							"name": "refs/tags/nightly",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816400000
+						},
+						{
+							"name": "refs/tags/v1.0",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816400000,
+							"object": "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3"
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "gone-upstream",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/feature/parser",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816400000,
+							"gone": true
+						},
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "references-past-bound",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": true,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "stash-with-untracked-files",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [
+						{
+							"index": 0,
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"base": "9d5ed678fe57bcca610140957afab571d1b0a9a3",
+							"time": 1790816400000,
+							"message": "On main: before the rewrite",
+							"untracked": "5f36b2ea290645ee34d943220a14b54ee5ea5be5"
+						},
+						{
+							"index": 1,
+							"commit": "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3",
+							"base": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": -60000,
+							"message": ""
+						}
+					],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b9d5ed678fe57bcca610140957afab571d1b0a9a389e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [2, 1, 1, 0],
+					"times": [1790816400, -1, -1, -1],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "visited-branches",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [
+						{
+							"name": "refs/heads/main",
+							"time": 1790816400000
+						},
+						{
+							"name": "refs/heads/feature/parser",
+							"time": 1790812800000
+						}
+					],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "shallow",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b",
+					"parents": [1, 0],
+					"times": [1790816400, -1],
+					"more": false,
+					"shallow": true
+				}
+			},
+			{
+				"name": "times-of-wrong-clocks",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [9007199254740, -9007199254740, -1],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "sha256",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+							"time": 1790816400000
+						},
+						{
+							"name": "refs/tags/v1.0",
+							"commit": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+							"time": 1790816400000,
+							"object": "fd61a03af4f77d870fc21e05e7e80678095c92d808cfb3b5c279ee04c74aca13"
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [],
+					"stashes": [],
+					"visited": [],
+					"names": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a0860303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+					"parents": [1, 0],
+					"times": [1790816400, -1],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-commit",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"times": [1790816460],
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-merge",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e49d5ed678fe57bcca610140957afab571d1b0a9a3",
+					"parents": [
+						["3f786850e387550fdab836ed7e6dc881de23001b", 1],
+						["89e6c98d92887913cadf06b2adb97f26cde4849b", "5f36b2ea290645ee34d943220a14b54ee5ea5be5"]
+					],
+					"times": [1790816460, -30],
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-new-root-above-its-child",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e49d5ed678fe57bcca610140957afab571d1b0a9a3",
+					"parents": [0, -1],
+					"times": [1790816460, -30],
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-removed-references",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [],
+					"removed": ["refs/remotes/origin/feature/parser", "refs/tags/v1.0"],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "",
+					"parents": [],
+					"times": [],
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-stash-dropped-in-sha256",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"commit": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+					},
+					"refs": [],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+					"parents": ["9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"],
+					"times": [1790816460],
+					"shallow": false
+				}
+			}
+		],
+		"invalid": [
+			{
+				"name": "unchanged-with-state",
+				"json": {
+					"kind": "unchanged",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd"
+				}
+			},
+			{
+				"name": "unknown-kind",
+				"json": {
+					"kind": "whole",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "without-state",
+				"json": {
+					"kind": "graph",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "without-times",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "without-visited",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "empty-head",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "null-branch",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": null,
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "other-reference",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/notes/commits",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "null-upstream",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": null
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "abbreviated-name",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "mixed-name-lengths",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+					"parents": [1, 0],
+					"times": [1790816400, -1],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "no-parent-among-several",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [[1, 0], 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "single-parent-in-an-array",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [[1], 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "fractional-parent",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1.5, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "named-parent",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, "2e65efe2a145dda7ee51d1741299f848e5bf752e", 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "fractional-time",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -0.5, -1],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "null-time",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, null, -1],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "visited-remote-branch",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [
+						{
+							"name": "refs/remotes/origin/main",
+							"time": 1790816400000
+						}
+					],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "stash-without-base",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [
+						{
+							"index": 0,
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816400000,
+							"message": "WIP on main"
+						}
+					],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-without-base",
+				"json": {
+					"kind": "changes",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"times": [1790816460],
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-without-removed",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"times": [1790816460],
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-with-more",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"times": [1790816460],
+					"shallow": false,
+					"more": false
+				}
+			},
+			{
+				"name": "changes-unreached-parent",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": [null],
+					"times": [1790816460],
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-abbreviated-parent",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": ["3f78685"],
+					"times": [1790816460],
+					"shallow": false
+				}
+			},
+			{
+				"name": "changes-removed-short-name",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": ["main"],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"times": [1790816460],
+					"shallow": false
+				}
+			},
+			{
+				"name": "fewer-parents-than-names",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				},
+				"boundary": "binding"
+			},
+			{
+				"name": "more-parents-than-names",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 1, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				},
+				"boundary": "binding"
+			},
+			{
+				"name": "fewer-times-than-names",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, 0],
+					"times": [1790816400, -1],
+					"more": false,
+					"shallow": false
+				},
+				"boundary": "binding"
+			},
+			{
+				"name": "parent-past-the-last-row",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 2, 0],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				},
+				"boundary": "binding"
+			},
+			{
+				"name": "parent-above-the-first-row",
+				"json": {
+					"kind": "graph",
+					"state": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "3f786850e387550fdab836ed7e6dc881de23001b"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "3f786850e387550fdab836ed7e6dc881de23001b",
+							"time": 1790816400000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						},
+						{
+							"name": "refs/remotes/origin/main",
+							"commit": "89e6c98d92887913cadf06b2adb97f26cde4849b",
+							"time": 1790816340000
+						}
+					],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "3f786850e387550fdab836ed7e6dc881de23001b89e6c98d92887913cadf06b2adb97f26cde4849b2e65efe2a145dda7ee51d1741299f848e5bf752e",
+					"parents": [1, 1, -3],
+					"times": [1790816400, -60, -86400],
+					"more": false,
+					"shallow": false
+				},
+				"boundary": "binding"
+			},
+			{
+				"name": "changes-fewer-parents-than-names",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e49d5ed678fe57bcca610140957afab571d1b0a9a3",
+					"parents": ["3f786850e387550fdab836ed7e6dc881de23001b"],
+					"times": [1790816460],
+					"shallow": false
+				},
+				"boundary": "binding"
+			},
+			{
+				"name": "changes-parent-past-the-last-row",
+				"json": {
+					"kind": "changes",
+					"base": "g0a1b2c3d4e5f60718293a4b5c6d7e8f901234567890abcdef0123456789abcd",
+					"state": "gfedcba98765432100123456789abcdef01234567",
+					"head": {
+						"branch": "refs/heads/main",
+						"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+					},
+					"refs": [
+						{
+							"name": "refs/heads/main",
+							"commit": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+							"time": 1790816460000,
+							"upstream": "refs/remotes/origin/main",
+							"worktree": "/home/dev/project"
+						}
+					],
+					"removed": [],
+					"refsTruncated": false,
+					"remotes": [
+						{
+							"name": "origin",
+							"fetchUrl": "https://example.com/project.git",
+							"pushUrl": "git@example.com:project.git",
+							"head": "refs/remotes/origin/main"
+						}
+					],
+					"stashes": [],
+					"visited": [],
+					"names": "d670460b4b4aece5915caf5c68d12f560a9fe3e4",
+					"parents": [1],
+					"times": [1790816460],
+					"shallow": false
+				},
+				"boundary": "binding"
+			}
+		]
+	}
+}

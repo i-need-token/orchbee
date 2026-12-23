@@ -40,6 +40,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod graph;
 mod history;
 
 const WAIT: Duration = Duration::from_secs(60);

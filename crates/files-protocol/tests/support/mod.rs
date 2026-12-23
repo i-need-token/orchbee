@@ -4,7 +4,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 /// Each capability's corpus, in the order the registry lists the capabilities.
-const CORPORA: [(&str, &str); 5] = [
+const CORPORA: [(&str, &str); 6] = [
     (
         "agent-conversation",
         include_str!("../../../../schemas/files/v1/agent-conversation-conformance-v1.json"),
@@ -16,6 +16,10 @@ const CORPORA: [(&str, &str); 5] = [
     (
         "files-edit",
         include_str!("../../../../schemas/files/v1/files-edit-conformance-v1.json"),
+    ),
+    (
+        "files-graph",
+        include_str!("../../../../schemas/files/v1/files-graph-conformance-v1.json"),
     ),
     (
         "files-history",
@@ -40,6 +44,8 @@ pub struct Corpus {
     pub replies: DocumentCases,
     #[serde(default)]
     pub notices: DocumentCases,
+    #[serde(default)]
+    pub graphs: DocumentCases,
 }
 
 #[derive(Deserialize)]
@@ -128,7 +134,7 @@ impl Document {
     }
 
     /// Whether only a binding refuses the case, because the schema bounds characters where the
-    /// binding bounds UTF-8 bytes.
+    /// binding bounds UTF-8 bytes, or because the rule spans values a schema cannot relate.
     pub fn binding_boundary(&self) -> bool {
         match self.boundary.as_deref() {
             None => false,

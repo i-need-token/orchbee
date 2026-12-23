@@ -18,7 +18,7 @@ use crate::{
 /// How many commits one `git.log` page asks for: 1 to 1,000.
 pub type LogLimit = Integer<1, 1000>;
 
-/// A pattern `git.log` matches authors or messages against, at most 1 KiB.
+/// A pattern `git.log` or `git.find-commits` matches authors or messages against, at most 1 KiB.
 pub type LogPattern = Text<1, 1024>;
 
 /// `git.log`: one page of commits, walked from named revisions as VS Code's Graph walks them, or
@@ -365,7 +365,7 @@ pub struct GitUndoCommit {
     pub commit: CommitName,
 }
 
-/// A stash or tag message, at most 16 KiB.
+/// A stash, tag or commit message, at most 16 KiB.
 pub type GitMessage = Text<1, 16_384>;
 
 /// `git.stash-push`.

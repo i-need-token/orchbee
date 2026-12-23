@@ -197,6 +197,13 @@ pub const FILES_SEARCH: &str = "files-search";
 /// `files`, so an answer without that name never lists it.
 pub const FILES_HISTORY: &str = "files-history";
 
+/// The `client-server` capability before a Client may send the File Bar's graph operations, which
+/// `schemas/files` states beside the `files` ones: a repository's whole history as one snapshot,
+/// what a view of it reads of commits, tags and comparisons, and the resets, reverts, picks,
+/// merges, rebases, rewrites and branch, push and stash writes it starts. It requires `files`, so
+/// an answer without that name never lists it.
+pub const FILES_GRAPH: &str = "files-graph";
+
 /// The `client-server` capability before a Client may name one of the Session's terminals, by its
 /// Presentation, where a File Bar request names a Workspace: the request then reaches the files of
 /// the machine that runs that terminal, rooted at its working directory. It requires `files`, so
@@ -483,6 +490,7 @@ impl ConnectionKind {
                 ENDED_BEFORE_RESTART,
                 FILES,
                 FILES_EDIT,
+                FILES_GRAPH,
                 FILES_HISTORY,
                 FILES_SEARCH,
                 FILES_TERMINAL,
@@ -560,6 +568,7 @@ impl ConnectionKind {
                 ENDED_BEFORE_RESTART,
                 FILES,
                 FILES_EDIT,
+                FILES_GRAPH,
                 FILES_HISTORY,
                 FILES_SEARCH,
                 FILES_TERMINAL,
