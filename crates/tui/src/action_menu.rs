@@ -189,11 +189,11 @@ pub use crate::localization::{MenuHeading, MenuUnavailable};
 
 /// Copy selection leads; the child terminal rows form a group of their own, Start in new child
 /// terminal ▸ only where it lists more than the default; Zoom joins only beside another panel; Type
-/// here only while another window holds the size. Change machine ▸, which changes the main
-/// terminal's, joins only once another machine is saved and the Session changes machines, just
-/// before Close as at every level. Close acts on the terminal the menu opened on: Close panel… on
-/// the main terminal, and on a child terminal the drawer shows Close child terminal…, which closes
-/// that child alone.
+/// here only while another window holds the size. The Workspace's Ports & Processes follows. Change
+/// machine ▸, which changes the main terminal's, joins only once another machine is saved and the
+/// Session changes machines, just before Close as at every level. Close acts on the terminal the
+/// menu opened on: Close panel… on the main terminal, and on a child terminal the drawer shows
+/// Close child terminal…, which closes that child alone.
 pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::CopySelection,
     MenuAction::FindInTerminal,
@@ -206,6 +206,7 @@ pub(crate) const PANE_ACTIONS: &[MenuAction] = &[
     MenuAction::FloatPanel,
     MenuAction::Zoom,
     MenuAction::Takeover,
+    MenuAction::OpenProcesses,
     MenuAction::ChangeMachine,
     MenuAction::ClosePane,
     MenuAction::CloseChildTerminal,
@@ -228,6 +229,7 @@ pub(crate) const WORKSPACE_ACTIONS: &[MenuAction] = &[
     MenuAction::ChangeMachine,
     MenuAction::RenameWorkspace,
     MenuAction::WorkspaceWorktrees,
+    MenuAction::OpenProcesses,
     MenuAction::DeleteWorkspace,
     MenuAction::RemoveWorktree,
 ];
@@ -321,6 +323,7 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::NextWorkspace,
     MenuAction::PreviousWorkspace,
     MenuAction::RenameWorkspace,
+    MenuAction::OpenProcesses,
     MenuAction::ChangeMachine,
     MenuAction::CloseWorkspace,
     MenuAction::Detach,
@@ -764,6 +767,7 @@ fn global_menu_group(action: &MenuAction) -> GlobalMenuGroup {
         | MenuAction::NextWorkspace
         | MenuAction::PreviousWorkspace
         | MenuAction::RenameWorkspace
+        | MenuAction::OpenProcesses
         | MenuAction::ChangeMachine
         | MenuAction::CloseWorkspace => GlobalMenuGroup::Workspace,
         MenuAction::Detach => GlobalMenuGroup::Client,

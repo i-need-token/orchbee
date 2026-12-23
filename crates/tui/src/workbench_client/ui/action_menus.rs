@@ -173,6 +173,8 @@ struct RowFacts {
     content_moves: bool,
     /// The Session serves the Area commands.
     areas: bool,
+    /// The Session serves the Ports & Processes page.
+    processes: bool,
     /// What the row of a Ports & Processes page waits for, while its menu is open.
     processes_row: Option<Waits>,
 }
@@ -196,6 +198,22 @@ fn agents_elsewhere(state: Option<&WorkbenchClientState>, target: &Target) -> bo
             .machine()
             .is_some()
     })
+}
+
+/// The Workspace whose Ports & Processes page a row opens: the one a Workspace's menu names, else
+/// the one in use.
+fn processes_workspace(
+    state: Option<&WorkbenchClientState>,
+    target: &Target,
+) -> Option<orchbee_workbench_protocol::WorkbenchWorkspaceId> {
+    let location = match target {
+        Target::Workspace { location, .. } => location,
+        _ => state?.cache().location(),
+    };
+    match location {
+        ClientContextLocation::Workspace { workspace_id, .. } => Some(workspace_id.clone()),
+        _ => None,
+    }
 }
 
 fn action_availability(
@@ -240,6 +258,16 @@ fn action_availability(
                 (Some(_), Some(_)) => ActionAvailability::Enabled,
                 _ => ActionAvailability::Disabled(MenuUnavailable::FocusedPanelRequired),
             };
+        }
+        MenuAction::OpenProcesses => {
+            if !facts.processes {
+                return ActionAvailability::Hidden;
+            }
+            return ActionAvailability::from_disabled_reason(
+                processes_workspace(state, target)
+                    .is_none()
+                    .then_some(MenuUnavailable::WorkspaceRequired),
+            );
         }
         MenuAction::ProcessesAct(act) => {
             return ActionAvailability::from_disabled_reason(match facts.processes_row {
@@ -2178,6 +2206,7 @@ impl WorkbenchClientUi {
                 && self.serves_area_commands()
                 && self.focused_content().is_some(),
             areas: self.serves_area_commands(),
+            processes: self.serves_processes(),
             processes_row: match entry {
                 MenuTarget::ProcessesRow(drawn) => {
                     self.drawn_processes_row(drawn).map(|(_, row)| row.waits())
@@ -2338,6 +2367,7 @@ impl WorkbenchClientUi {
                         | MenuAction::ManageMachines
                         | MenuAction::WorkspaceAgents
                         | MenuAction::StartAgentInTab(_)
+                        | MenuAction::OpenProcesses
                 ) =>
             {
                 true
@@ -2525,6 +2555,7 @@ impl WorkbenchClientUi {
                                     | MenuAction::ManageMachines
                                     | MenuAction::WorkspaceAgents
                                     | MenuAction::StartAgentInTab(_)
+                                    | MenuAction::OpenProcesses
                             )
                         ) || self
                             .state
@@ -2947,6 +2978,18 @@ impl WorkbenchClientUi {
                     MenuAction::PutBackArea => self.put_back_area(),
                     _ => self.close_area(),
                 };
+                return None;
+            }
+            // The page opens in the Workspace it is of, wherever this window is.
+            MenuAction::OpenProcesses => {
+                let Some(workspace) = processes_workspace(self.state.as_ref(), intent.target())
+                else {
+                    self.fail_action_menu();
+                    return None;
+                };
+                self.menus.menu.take()?;
+                self.menus.end();
+                self.open_processes_page(workspace);
                 return None;
             }
             MenuAction::ProcessesAct(act) => {

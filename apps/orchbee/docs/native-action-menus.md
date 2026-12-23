@@ -199,7 +199,7 @@ machine's System shell alone, marked Default, without the section, as
 [group configuration owner](native-tab-groups.md#pointer-arrangement-and-menu-navigation).
 A pane menu, titled with the panel's name, leads with Copy for the focused panel, then holds
 Find in terminal, Clear terminal, Rename, Split right and Split down, Maximize / Restore only beside another panel and Type here only while another window
-holds that panel's size, where remote nodes run Change machine ▸ for the panel's main terminal, then the red Close. That Close acts on the terminal the menu opened on, as the GUI terminal menu's does: on the main terminal it closes the panel with every terminal it holds, as Close panel… does, and on a child terminal its drawer shows it closes that child alone, as Close child terminal… does, asking first only when it runs something; where the Session closes no child terminal alone, a child terminal's menu has no Close. Close panel… in the global menu and its key keep closing the whole panel while it shows a child terminal; dragging a divider resizes, keyboard resizing keeps its
+holds that panel's size, [Open Ports & Processes](native-ports-and-processes.md), where remote nodes run Change machine ▸ for the panel's main terminal, then the red Close. That Close acts on the terminal the menu opened on, as the GUI terminal menu's does: on the main terminal it closes the panel with every terminal it holds, as Close panel… does, and on a child terminal its drawer shows it closes that child alone, as Close child terminal… does, asking first only when it runs something; where the Session closes no child terminal alone, a child terminal's menu has no Close. Close panel… in the global menu and its key keep closing the whole panel while it shows a child terminal; dragging a divider resizes, keyboard resizing keeps its
 keys, and copy mode keeps its key and global menu row. The global menu also exposes the new-Tab submenu for keyboard
 users.
 
@@ -563,7 +563,7 @@ bounded preparation without timing optional human editing.
 
 Workspace menus lead with Start Agent ▸ while an Agent can start, then contain Move to Project ▸,
 Change machine ▸ where the TUI reaches saved machines, Rename Workspace (shown as Rename),
-Worktrees ▸ and a separated close section: Close Workspace… (shown as Close) and, where the Workspace directory is a
+Worktrees ▸, [Open Ports & Processes](native-ports-and-processes.md) and a separated close section: Close Workspace… (shown as Close) and, where the Workspace directory is a
 linked non-bare checkout, a destructive Close and Remove Worktree…, the one Remove entry, which asks
 first and then closes the Workspace and deletes its checkout. Start Agent ▸ lists the new-Tab menu's
 Agents, fixed when the menu opens; a row starts that Agent in a new Tab of the addressed Workspace,
@@ -648,8 +648,8 @@ Close Tab… is the current-Tab close request that `Ctrl+b x` makes, with that k
 rules: the Server decides whether closing asks first, as it does when terminals still run. Its
 Panel rows are Back to last focused panel, directional focus, split, move and resize, close, maximize,
 Find in terminal and copy mode; its Workspace rows are
-creation, Worktree actions, Next and Previous Workspace, Rename, Change machine ▸ for the current
-Workspace and Close Workspace; its other rows include
+creation, Worktree actions, Next and Previous Workspace, Rename, Open Ports & Processes and Change
+machine ▸ for the current Workspace, and Close Workspace; its other rows include
 the sidebar toggle, Focus sidebar, Next and Previous Agent, and Detach. Each configured command
 follows as Run configured command · its name, running the same command its key runs. A row whose keyboard action has the same
 meaning shows the current binding registry's shortcut and dispatches that same existing

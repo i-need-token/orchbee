@@ -354,6 +354,8 @@ pub enum MenuAction {
     WorkspaceWorktrees,
     /// Copies the whole address of the page a Tab that is one web page shows.
     CopyPageUrl,
+    /// Shows the Ports & Processes page of the addressed Workspace, a new one where it has none.
+    OpenProcesses,
     /// One thing a row of a Ports & Processes page offers, for the row its menu opened on.
     ProcessesAct(crate::processes_page::values::Act),
     /// A Workspace's Change machine submenu: the machines it can run on.
@@ -709,7 +711,8 @@ impl MenuAction {
             | Self::CloseArea
             // The menu's owner restores the held terminal through its placeholder's owner.
             | Self::ReopenTerminal
-            // The page's own owner acts on the row its menu opened on.
+            // The page's own owner opens it, and acts on the row its menu opened on.
+            | Self::OpenProcesses
             | Self::ProcessesAct(_)
             // The menu's owner sends these for the Agent its entry names.
             | Self::AgentConfirmations

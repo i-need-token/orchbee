@@ -40,6 +40,10 @@ mod alias {
     pub(super) const DETACH: Words = words("detach quit exit", "分离 退出 关闭");
     pub(super) const FLOATING: Words = words("floating window picture", "浮窗 画中画");
     pub(super) const AREA: Words = words("area", "区域");
+    pub(super) const PROCESSES: Words = words(
+        "servers services localhost forwarding task manager",
+        "服务 占用 转发 任务管理器",
+    );
 }
 
 const ACTIONS: &[Words] = &[alias::ACTIONS, alias::COMMANDS];
@@ -64,6 +68,7 @@ const MOUSE: &[Words] = &[alias::MOUSE];
 const DETACH: &[Words] = &[alias::DETACH];
 const NONE: &[Words] = &[];
 const COMMANDS: &[Words] = &[alias::COMMANDS];
+const PROCESSES: &[Words] = &[alias::PROCESSES];
 /// Key rows answer a search for help, which is where their keys were once listed.
 const KEYS: &[Words] = &[alias::HELP];
 const COPY_KEYS: &[Words] = &[alias::COPY, alias::HELP];
@@ -541,6 +546,11 @@ impl MenuAction {
             Self::CopyPageUrl => declared(
                 words("Copy URL", "复制网址"),
                 built_in("workbench.web-page.copy-url", C::Tab, COPY),
+            ),
+            // Shares the GUI's opening of the page, which shows the one the Workspace has.
+            Self::OpenProcesses => declared(
+                words("Open Ports & Processes", "打开端口与进程"),
+                built_in("workbench.processes-page.open", C::Workspace, PROCESSES),
             ),
             Self::ProcessesAct(act) => processes_act(*act),
             Self::ChangeMachine => declared(
