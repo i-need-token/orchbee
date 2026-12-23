@@ -86,11 +86,11 @@ export function WebPageServices({ contentId, host, shown }: WebPageServicesProps
 									<CutText text={service.program} />
 									{rowMark === null ? null : <WorkbenchMachineMarkText mark={rowMark} />}
 								</span>
-								<span className={styles['command']}>
-									<CutText text={command} />
-								</span>
 								<span className={styles['terminal']}>
 									<TerminalName terminal={terminal} />
+								</span>
+								<span className={styles['command']}>
+									<CutText text={command} />
 								</span>
 							</button>
 						))}

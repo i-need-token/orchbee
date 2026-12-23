@@ -3,7 +3,7 @@
 	min-width: 0;
 	flex: 1;
 	grid-template-columns:
-		var(--ob-ref-size-control-lg) minmax(0, 2fr) minmax(0, 5fr) minmax(0, 3fr)
+		var(--ob-ref-space-10) minmax(0, 2fr) minmax(0, 3fr) minmax(0, 3fr)
 		calc(3.5 * var(--ob-ref-size-control-xs));
 	grid-template-rows: var(--ob-ref-size-control-sm);
 	grid-auto-rows: var(--ob-ref-space-4);
@@ -35,6 +35,10 @@
 	align-items: center;
 }
 
+.detail[data-alone] {
+	grid-column: 3 / span 2;
+}
+
 /* A press on the row opens the port, which its number says under the pointer as a link does. */
 [role='treeitem']:hover .root[data-opens] .port {
 	text-decoration: var(--ob-sys-text-decoration-link-hover);
@@ -60,15 +64,21 @@
 
 /* A narrow page has no room for the columns: the terminal goes below what it runs. */
 .root[data-narrow] {
-	grid-template-columns:
-		var(--ob-ref-size-control-lg) fit-content(50%) minmax(0, 1fr)
-		auto;
+	grid-template-columns: var(--ob-ref-space-10) fit-content(50%) minmax(0, 1fr) auto;
+}
+
+.root[data-two-lines] {
 	grid-template-rows: var(--ob-ref-size-control-xs) var(--ob-ref-space-4);
 }
 
 .root[data-narrow] .terminal {
 	grid-column: 2 / -1;
 	grid-row: 2;
+}
+
+.root[data-narrow] .detail {
+	grid-column: 3;
+	grid-row: 1;
 }
 
 /* What holds a port and is no service stands back behind the services. */

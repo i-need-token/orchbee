@@ -56,7 +56,6 @@ export const zhCNProcessesPageMessages = {
 	'processesPage.others.browser': '浏览器自动化',
 	'processesPage.others.debugger': '调试器',
 	'processesPage.others.orchbee': 'Orchbee',
-	'processesPage.others.outside': 'Orchbee 之外',
 	'processesPage.others.private': '内部端口',
 	'processesPage.others.unnamed': '未知程序',
 	'processesPage.port': '端口 {port}',

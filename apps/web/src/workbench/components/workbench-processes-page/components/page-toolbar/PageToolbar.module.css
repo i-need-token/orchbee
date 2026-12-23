@@ -1,51 +1,76 @@
-/* The page's toolbar, as high as a web page's address bar beside it. */
+/* The page's toolbar. Git Graph's, which may be the next Tab of the same row, has the same height,
+   switch and field, so that nothing jumps between the two. */
 .root {
 	display: flex;
 	flex: none;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--ob-ref-space-2);
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
 	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
-/* A segmented control of two short labels, as a Panel's choice between conversation and terminal. */
+/* A switch in one trough: the shown category stands on it as a plate. */
 .categories {
 	display: flex;
+	box-sizing: border-box;
+	height: var(--ob-ref-size-control-xs);
 	flex: none;
-	align-items: center;
+	align-items: stretch;
 	padding: var(--ob-ref-space-0-5);
-	border-radius: var(--ob-ref-radius-ui-md);
-	background: var(--ob-sys-color-surface-subtle);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-hovered);
 }
 
 .category {
-	min-block-size: var(--ob-ref-size-control-xs);
-	padding: 0 var(--ob-ref-space-2-5);
+	padding: 0 var(--ob-ref-space-2);
 	border: none;
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-sm);
 	background: none;
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
+	font: var(--ob-sys-typography-control-sm);
 	white-space: nowrap;
 }
 
-.category:hover,
-.category[aria-pressed='true'] {
+.category:hover {
 	color: var(--ob-sys-color-text-primary);
 }
 
 .category[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-canvas);
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-primary);
 }
 
 .category:focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
 }
 
-.root .filter {
-	height: var(--ob-ref-size-control-sm);
+.field {
+	height: var(--ob-ref-size-control-xs);
 	min-width: 0;
 	flex: 0 1 calc(11 * var(--ob-ref-size-control-xs));
+	border-radius: var(--ob-ref-radius-ui-sm);
+}
+
+.lead {
+	padding-block: 0;
+	padding-inline-start: var(--ob-ref-space-1-5);
+}
+
+.filter {
+	height: 100%;
 	font: var(--ob-sys-typography-body-sm);
+}
+
+.trail {
+	padding-block: 0;
+	padding-inline-end: var(--ob-ref-space-1);
+}
+
+.clear {
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	margin-inline-end: 0;
 }

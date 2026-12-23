@@ -51,7 +51,7 @@
 	display: grid;
 	min-width: 0;
 	min-height: var(--ob-ref-size-control-md);
-	grid-template-columns: var(--ob-ref-size-control-lg) minmax(0, 2fr) minmax(0, 5fr) minmax(0, 3fr);
+	grid-template-columns: var(--ob-ref-space-10) minmax(0, 2fr) minmax(0, 3fr) minmax(0, 3fr);
 	align-items: center;
 	column-gap: var(--ob-ref-space-3);
 	padding-block: 0;
@@ -103,7 +103,7 @@
 /* A narrow page keeps what tells its services apart: the port, the program and the terminal. */
 @container (max-inline-size: 40rem) {
 	.service {
-		grid-template-columns: var(--ob-ref-size-control-lg) minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-columns: var(--ob-ref-space-10) minmax(0, 1fr) minmax(0, 1fr);
 	}
 
 	.command {

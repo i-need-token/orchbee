@@ -1,6 +1,15 @@
 import { processesPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Input } from '@orchbee/ui/components';
-import type * as React from 'react';
+import {
+	InputGroup,
+	InputGroupAddon,
+	InputGroupButton,
+	InputGroupInput,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@orchbee/ui/components';
+import * as React from 'react';
 
 import type { WorkbenchProcessesView } from '../../../../types/workbench-processes';
 import styles from './PageToolbar.module.css';
@@ -16,6 +25,7 @@ interface PageToolbarProps {
 /** The page's two categories side by side with the shown one filled, and the filter of its list. */
 export function PageToolbar({ filter, onFilter, onTurn, view }: PageToolbarProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
+	const input = React.useRef<HTMLInputElement>(null);
 	const categories = [
 		{ label: intl.formatMessage(processesPageMessages.categoryPorts), view: 'ports' },
 		{ label: intl.formatMessage(processesPageMessages.categoryProcesses), view: 'processes' },
@@ -23,6 +33,7 @@ export function PageToolbar({ filter, onFilter, onTurn, view }: PageToolbarProps
 	const placeholder = intl.formatMessage(
 		view === 'ports' ? processesPageMessages.filterPorts : processesPageMessages.filterProcesses,
 	);
+	const clear = intl.formatMessage(processesPageMessages.filterClear);
 	return (
 		<div className={styles['root']} data-slot='processes-page-toolbar'>
 			<div
@@ -42,20 +53,49 @@ export function PageToolbar({ filter, onFilter, onTurn, view }: PageToolbarProps
 					</button>
 				))}
 			</div>
-			<Input
-				aria-label={placeholder}
-				className={styles['filter']}
-				placeholder={placeholder}
-				type='search'
-				value={filter}
-				onChange={(event) => onFilter(event.currentTarget.value)}
-				onKeyDown={(event) => {
-					if (event.key !== 'Escape' || filter === '') return;
-					event.preventDefault();
-					event.stopPropagation();
-					onFilter('');
-				}}
-			/>
+			<InputGroup className={styles['field']}>
+				<InputGroupAddon className={styles['lead']}>
+					<ProductIcon name='search' />
+				</InputGroupAddon>
+				<InputGroupInput
+					aria-label={placeholder}
+					className={styles['filter']}
+					placeholder={placeholder}
+					ref={input}
+					spellCheck={false}
+					type='text'
+					value={filter}
+					onChange={(event) => onFilter(event.currentTarget.value)}
+					onKeyDown={(event) => {
+						if (event.key !== 'Escape' || filter === '') return;
+						event.preventDefault();
+						event.stopPropagation();
+						onFilter('');
+					}}
+				/>
+				{filter === '' ? null : (
+					<InputGroupAddon align='inline-end' className={styles['trail']}>
+						<Tooltip>
+							<TooltipTrigger
+								render={
+									<InputGroupButton
+										aria-label={clear}
+										className={styles['clear']}
+										size='icon-xs'
+										onClick={() => {
+											onFilter('');
+											input.current?.focus({ preventScroll: true });
+										}}
+									/>
+								}
+							>
+								<ProductIcon name='close' />
+							</TooltipTrigger>
+							<TooltipContent side='bottom'>{clear}</TooltipContent>
+						</Tooltip>
+					</InputGroupAddon>
+				)}
+			</InputGroup>
 		</div>
 	);
 }

@@ -49,6 +49,16 @@ export type ProcessesItem = ProcessItem | TerminalItem | typeof PROCESSES_ROOT;
 
 export const PROCESSES_ROOT = { key: '', kind: 'root' } as const;
 
+/** One percent of a core, below which a program idles: tasks that wake up for a moment use as much. */
+const IDLE_PROCESSOR = 10;
+/** What a change has to exceed to count: a percent of a core, and the last figure of the memory shown. */
+const NOISE: Readonly<Record<ProcessesColumn, number>> = {
+	memory: 1024 * 1024,
+	name: 0,
+	processor: IDLE_PROCESSOR,
+	time: 0,
+};
+
 interface ProcessRowsInput {
 	readonly filter: PageFilter | null;
 	/** Whether the rows keep their places, as while the pointer moves over them. */
@@ -85,8 +95,13 @@ export class ProcessRows {
 			this.#terminals.reset();
 			this.#processes.clear();
 		}
-		const order = { descending: sort.descending, held };
-		const listed: { item: TerminalItem; key: string; value: number | string | null }[] = [];
+		const order = { descending: sort.descending, held, noise: NOISE[sort.column] };
+		const listed: {
+			item: TerminalItem;
+			key: string;
+			value: number | string | null;
+			weight: number;
+		}[] = [];
 		const present = new Set<string>();
 		for (const { machine, presentationId, processes } of report.terminals) {
 			const terminal = terminals.get(presentationId);
@@ -124,6 +139,7 @@ export class ProcessRows {
 						} satisfies ProcessItem,
 						key: `${process.process.pid} ${process.process.created}`,
 						value: valueOf(sort.column, { ...process, name: process.program }),
+						weight: process.memory,
 					})),
 					order,
 				)
@@ -144,7 +160,12 @@ export class ProcessRows {
 				startedAt: Math.min(...processes.map(({ startedAt }) => startedAt)),
 				terminal,
 			};
-			listed.push({ item, key: item.key, value: valueOf(sort.column, { ...item, name }) });
+			listed.push({
+				item,
+				key: item.key,
+				value: valueOf(sort.column, { ...item, name }),
+				weight: item.memory,
+			});
 		}
 		for (const presentationId of this.#processes.keys()) {
 			if (!present.has(presentationId)) this.#processes.delete(presentationId);
@@ -153,7 +174,7 @@ export class ProcessRows {
 	}
 }
 
-/** What a row is sorted by; one that started earlier has run longer. */
+/** What a row is sorted by; one that started earlier has run longer, and idle ones are all alike. */
 function valueOf(
 	column: ProcessesColumn,
 	row: {
@@ -169,7 +190,7 @@ function valueOf(
 		case 'name':
 			return row.name;
 		case 'processor':
-			return row.processor;
+			return row.processor !== null && row.processor < IDLE_PROCESSOR ? 0 : row.processor;
 		case 'time':
 			return -row.startedAt;
 	}

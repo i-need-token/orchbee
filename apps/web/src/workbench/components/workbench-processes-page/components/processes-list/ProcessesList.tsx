@@ -24,7 +24,7 @@ import { RunningTime } from '../running-time/RunningTime';
 import { ProcessRow } from './components/process-row/ProcessRow';
 import { ProcessesColumns } from './components/processes-columns/ProcessesColumns';
 
-function isGroup(): boolean {
+function neverTwoLines(): boolean {
 	return false;
 }
 
@@ -80,7 +80,7 @@ export function ProcessesList({
 		const input = { activities, intl, machines };
 		return notesByRow<ProcessesItem>(rows, processRowsOf, (item) => processNotes(item, input));
 	}, [activities, intl, machines, rows]);
-	const rowHeight = useRowHeight<ProcessesItem>(notes, narrow, isGroup);
+	const rowHeight = useRowHeight<ProcessesItem>(notes, neverTwoLines);
 	const menu = usePageRowMenu<ProcessesItem>(treeReference, (item) =>
 		processCommands(item, commands, intl),
 	);

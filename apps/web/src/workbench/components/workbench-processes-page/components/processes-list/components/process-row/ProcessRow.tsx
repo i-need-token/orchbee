@@ -31,7 +31,7 @@ interface ProcessRowProps {
 
 /**
  * A terminal with what all its processes use, or one of them: its name, and in columns what it uses
- * and how long it has run. A narrow page writes the columns below the name.
+ * and how long it has run. A narrow page has narrower columns.
  */
 export function ProcessRow({
 	detail,

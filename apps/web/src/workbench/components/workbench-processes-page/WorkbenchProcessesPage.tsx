@@ -83,7 +83,11 @@ export function WorkbenchProcessesPage({
 	);
 
 	const focus = useMemoizedFn(() =>
-		(treeReference.current ?? rootReference.current)?.focus({ preventScroll: true }),
+		// No row is chosen yet, so nothing is marked until the first key.
+		(treeReference.current ?? rootReference.current)?.focus({
+			focusVisible: false,
+			preventScroll: true,
+		}),
 	);
 	React.useEffect(() => bindFocus(contentId, focus), [bindFocus, contentId, focus]);
 	const listShown = report !== null;

@@ -57,7 +57,6 @@ export const enUSProcessesPageMessages = {
 	'processesPage.others.browser': 'Browser automation',
 	'processesPage.others.debugger': 'Debugger',
 	'processesPage.others.orchbee': 'Orchbee',
-	'processesPage.others.outside': 'Outside Orchbee',
 	'processesPage.others.private': 'Internal port',
 	'processesPage.others.unnamed': 'Unknown program',
 	'processesPage.port': 'Port {port}',

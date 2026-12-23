@@ -12,7 +12,10 @@ import type { PageTerminal } from './pageTerminals';
 
 /** A service as its row says it. */
 export interface ServiceItem {
-	/** What was typed, without the program's name the row says already; empty for nothing more. */
+	/**
+	 * What was typed, without the program's name the row says already; empty for nothing more, and where
+	 * the terminal's title says it, as a shell's does while a command runs in it.
+	 */
 	readonly command: string;
 	readonly forward: WorkbenchPortForward | null;
 	readonly key: string;
@@ -123,7 +126,9 @@ export function portRows({
 		const nth = seen.get(name) ?? 0;
 		seen.set(name, nth + 1);
 		const item: ServiceItem = {
-			command: commandBeside(service.program, service.command),
+			command: terminal.name.includes(service.command)
+				? ''
+				: commandBeside(service.program, service.command),
 			forward,
 			key: nth === 0 ? name : `${name} ${nth}`,
 			kind: 'service',

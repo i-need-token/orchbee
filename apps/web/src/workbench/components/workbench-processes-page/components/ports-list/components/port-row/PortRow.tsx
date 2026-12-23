@@ -10,7 +10,7 @@ import { RowTerminal } from '../../../row-terminal/RowTerminal';
 import styles from './PortRow.module.css';
 
 interface PortRowProps {
-	/** What the row says of its program: what was typed, or what else the port is held for. */
+	/** What more the row says of its program: what was typed, or what else the port is held for. */
 	readonly detail: string;
 	/** What stands at the row's end at rest. */
 	readonly end: React.ReactNode;
@@ -35,8 +35,9 @@ interface PortRowProps {
 
 /**
  * A port with the program that holds it, in columns so that a list of them reads downwards: the port,
- * the program, what was typed, the terminal it runs in, and how long it has run. A narrow page writes
- * the terminal below them.
+ * the program, the terminal it runs in, what was typed there, and how long it has run. What runs in
+ * no terminal of the Session says why it holds the port instead. A narrow page writes the terminal
+ * below the program.
  */
 export function PortRow({
 	detail,
@@ -58,6 +59,7 @@ export function PortRow({
 		<div
 			className={styles['root']}
 			data-narrow={narrow ? '' : undefined}
+			data-two-lines={narrow && terminal !== null ? '' : undefined}
 			data-opens={opens ? '' : undefined}
 			data-quiet={quiet ? '' : undefined}
 			data-stale={stale ? '' : undefined}
@@ -67,11 +69,13 @@ export function PortRow({
 				{program === null ? null : <CutText text={program} />}
 				{mark === null ? null : <WorkbenchMachineMarkText mark={mark} />}
 			</span>
-			<span className={styles['detail']}>
+			{terminal === null ? null : (
+				<span className={styles['terminal']}>
+					<RowTerminal terminal={terminal} onGo={onGo} />
+				</span>
+			)}
+			<span className={styles['detail']} data-alone={terminal === null ? '' : undefined}>
 				<CutText text={detail} />
-			</span>
-			<span className={styles['terminal']}>
-				{terminal === null ? null : <RowTerminal terminal={terminal} onGo={onGo} />}
 			</span>
 			<RowEnd status={status} tools={tools}>
 				{end}

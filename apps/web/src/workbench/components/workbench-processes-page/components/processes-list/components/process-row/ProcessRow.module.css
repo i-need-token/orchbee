@@ -42,6 +42,12 @@
 	flex: none;
 }
 
+/* A terminal's Workspace tells it from its namesakes, so its title, which may be long, gives way first. */
+.root:not([data-process]) .detail {
+	max-width: 50%;
+	flex: none;
+}
+
 .ports {
 	flex: none;
 	color: var(--ob-sys-color-text-secondary);
@@ -77,14 +83,11 @@
 	color: var(--ob-sys-color-status-danger-text);
 }
 
-/* A narrow page has no room for the columns: what the row uses goes below its name. */
+/* A narrow page leaves the figures no more room than they need, and the names the rest. */
 .root[data-narrow] {
-	grid-template-columns: minmax(0, 1fr) auto auto auto;
-	grid-template-rows: var(--ob-ref-size-control-xs) var(--ob-ref-space-4);
-}
-
-.root[data-narrow] .what {
-	grid-column: 1 / -1;
+	grid-template-columns:
+		minmax(0, 1fr) calc(2 * var(--ob-ref-size-control-xs)) calc(2.5 * var(--ob-ref-size-control-xs))
+		calc(3 * var(--ob-ref-size-control-xs) + var(--ob-ref-space-3));
 }
 
 .root[data-stale] .name,

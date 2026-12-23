@@ -13,7 +13,9 @@
 }
 
 .root[data-narrow] {
-	grid-template-columns: minmax(0, 1fr) auto auto auto;
+	grid-template-columns:
+		minmax(0, 1fr) calc(2 * var(--ob-ref-size-control-xs)) calc(2.5 * var(--ob-ref-size-control-xs))
+		calc(3 * var(--ob-ref-size-control-xs));
 }
 
 .column {

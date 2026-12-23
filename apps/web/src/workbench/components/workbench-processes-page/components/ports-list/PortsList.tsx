@@ -26,17 +26,18 @@ import type { RowTools } from '../row-end/RowEnd';
 import { RunningTime } from '../running-time/RunningTime';
 import { PortRow } from './components/port-row/PortRow';
 
+/** What each holder's port is for; a program outside Orchbee is the usual one, of which nothing is said. */
 const HOLDER_KINDS: Readonly<
 	Record<
 		WorkbenchPortHolder['kind'],
-		(typeof processesPageMessages)[keyof typeof processesPageMessages]
+		(typeof processesPageMessages)[keyof typeof processesPageMessages] | null
 	>
 > = {
 	agent: processesPageMessages.othersAgent,
 	browser: processesPageMessages.othersBrowser,
 	debugger: processesPageMessages.othersDebugger,
 	orchbee: processesPageMessages.othersOrchbee,
-	outside: processesPageMessages.othersOutside,
+	outside: null,
 	private: processesPageMessages.othersPrivate,
 };
 
@@ -44,8 +45,14 @@ function ignoreMenu(): void {
 	// The ports keep their places: they are sorted by what never changes.
 }
 
-function isGroup(item: PortsItem): boolean {
-	return portRowsOf(item) !== null;
+/** A wide page writes every row in one line. */
+function neverTwoLines(): boolean {
+	return false;
+}
+
+/** On a narrow page, which writes a port's terminal below its program. */
+function hasTerminal(item: PortsItem): boolean {
+	return 'terminal' in item && item.terminal !== null;
 }
 
 interface PortsListProps {
@@ -102,7 +109,7 @@ export function PortsList({
 		const input = { activities, intl, machines };
 		return notesByRow(rows, portRowsOf, (item) => portNotes(item, input));
 	}, [activities, intl, machines, rows]);
-	const rowHeight = useRowHeight(notes, narrow, isGroup);
+	const rowHeight = useRowHeight(notes, narrow ? hasTerminal : neverTwoLines);
 	const menu = usePageRowMenu<PortsItem>(treeReference, (item) =>
 		portCommands(item, commands, intl),
 	);
@@ -178,11 +185,12 @@ export function PortsList({
 						);
 					case 'holder': {
 						const { kind, pid, port, program } = item.holder;
+						const purpose = HOLDER_KINDS[kind];
 						return (
 							<PortRow
 								key={item.key}
 								quiet
-								detail={intl.formatMessage(HOLDER_KINDS[kind])}
+								detail={purpose === null ? '' : intl.formatMessage(purpose)}
 								end={
 									pid === null
 										? null

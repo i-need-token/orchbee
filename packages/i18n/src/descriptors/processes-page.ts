@@ -98,10 +98,6 @@ export const processesPageMessages = defineMessages({
 	),
 	othersDebugger: message('processesPage.others.debugger'),
 	othersOrchbee: message('processesPage.others.orchbee'),
-	othersOutside: message(
-		'processesPage.others.outside',
-		'A program that no terminal of Orchbee started.',
-	),
 	othersPrivate: message(
 		'processesPage.others.private',
 		'A port a program opens for its own use, which is no service.',
