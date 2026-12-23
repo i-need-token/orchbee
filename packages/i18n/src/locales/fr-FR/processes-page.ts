@@ -1,0 +1,76 @@
+import type { ProcessesPageMessageId } from '../en-US';
+
+export const frFRProcessesPageMessages = {
+	'processesPage.category.label': 'Afficher',
+	'processesPage.category.ports': 'Ports',
+	'processesPage.category.processes': 'Processus',
+	'processesPage.column.memory': 'Mémoire',
+	'processesPage.column.name': 'Nom',
+	'processesPage.column.processor': 'CPU',
+	'processesPage.column.time': 'Durée d’exécution',
+	'processesPage.copyAddress': 'Copier l’adresse',
+	'processesPage.copyCommand': 'Copier la commande',
+	'processesPage.empty.ports': 'Aucun service en cours d’exécution.',
+	'processesPage.empty.ports.detail':
+		'Un serveur que vous ou un agent démarrez dans un terminal apparaît ici automatiquement.',
+	'processesPage.empty.processes': 'Aucun terminal en cours d’exécution.',
+	'processesPage.end': 'Terminer le processus',
+	'processesPage.end.agent': 'Il s’agit de l’agent lui-même. Son terminal reste ouvert.',
+	'processesPage.end.endsTerminal': 'Le terminal « {terminal} » se ferme avec lui.',
+	'processesPage.end.question':
+		'Il s’exécute dans « {terminal} », dans {workspace}. Tout ce qu’il n’a pas enregistré sera perdu.',
+	'processesPage.end.title': 'Terminer « {program} » ?',
+	'processesPage.ending': 'Fin en cours…',
+	'processesPage.failed.end': 'Impossible de le terminer.',
+	'processesPage.failed.forward': 'Impossible de transférer le port.',
+	'processesPage.failed.noPortFree':
+		'Impossible de transférer d’autres ports. Arrêtez d’abord un transfert dont vous n’avez plus besoin.',
+	'processesPage.failed.refused': 'Le système n’a pas permis à Orchbee de le terminer.',
+	'processesPage.failed.stop': 'Impossible de l’arrêter.',
+	'processesPage.failed.stopForwarding': 'Impossible d’arrêter le transfert du port.',
+	'processesPage.failed.stillRunning': 'Il est toujours en cours d’exécution.',
+	'processesPage.filter.clear': 'Effacer le filtre',
+	'processesPage.filter.none': 'Aucun résultat pour « {filter} ».',
+	'processesPage.filter.ports': 'Filtrer par port, programme ou espace de travail',
+	'processesPage.filter.portUnused': 'Rien n’utilise le port {port}.',
+	'processesPage.filter.processes': 'Filtrer par programme ou terminal',
+	'processesPage.forward': 'Transférer vers cet ordinateur',
+	'processesPage.forwarded': 'Transféré vers {address}',
+	'processesPage.forwarded.elsewhere':
+		'Transféré vers {address}, car le port {port} est déjà pris sur cet ordinateur',
+	'processesPage.forwarded.section': 'Ports transférés',
+	'processesPage.goToTerminal': 'Aller au terminal',
+	'processesPage.machine.connect': 'Connecter',
+	'processesPage.machine.connecting': 'Connexion…',
+	'processesPage.machine.partial':
+		'Certains terminaux sur {here, select, true {cet ordinateur} other {{machine}}} tournent encore avec une ancienne version et ne sont pas répertoriés.',
+	'processesPage.machine.reading':
+		'Lecture de ce qui s’exécute sur {here, select, true {cet ordinateur} other {{machine}}}…',
+	'processesPage.machine.tooOld':
+		'{here, select, true {Les terminaux de cet ordinateur tournent encore avec une ancienne version et ne sont pas répertoriés.} other {La version d’Orchbee sur {machine} est trop ancienne pour montrer ce qui s’y exécute. Mettez-la d’abord à jour.}}',
+	'processesPage.machine.unreachable':
+		'{machine} n’est pas connectée. La liste montre ce qui s’y exécutait auparavant.',
+	'processesPage.machine.unreachable.nothing': '{machine} n’est pas connectée.',
+	'processesPage.open': 'Ouvrir',
+	'processesPage.openInSystemBrowser': 'Ouvrir dans le navigateur système',
+	'processesPage.openPage': 'Ouvrir Ports et processus',
+	'processesPage.openPage.failed': 'Impossible d’ouvrir Ports et processus',
+	'processesPage.openPage.keywords':
+		'serveurs services localhost transfert redirection gestionnaire des tâches',
+	'processesPage.others': 'Autres programmes utilisant des ports',
+	'processesPage.others.agent': 'Utilisé par un agent',
+	'processesPage.others.browser': 'Automatisation de navigateur',
+	'processesPage.others.debugger': 'Débogueur',
+	'processesPage.others.orchbee': 'Orchbee',
+	'processesPage.others.private': 'Port interne',
+	'processesPage.others.unnamed': 'Programme inconnu',
+	'processesPage.processIdentifier': 'PID {pid}',
+	'processesPage.stop': 'Arrêter',
+	'processesPage.stop.question':
+		'« {command} » est ce qu’exécute le terminal « {terminal} » : le terminal se ferme donc aussi.',
+	'processesPage.stop.title': 'Arrêter ce service et son terminal ?',
+	'processesPage.stopForwarding': 'Arrêter le transfert',
+	'processesPage.stopping': 'Arrêt…',
+	'processesPage.title': 'Ports et processus',
+	'processesPage.webPage.running': 'Services en cours d’exécution',
+} as const satisfies Readonly<Partial<Record<ProcessesPageMessageId, string>>>;

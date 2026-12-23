@@ -162,9 +162,13 @@ export const jaJPWorkbenchMessages = {
 	'workbench.actions.unavailable': 'この操作は現在使用できません。',
 	'workbench.tabs.rename.notApplied': 'タブの名前を変更できませんでした。',
 	'workbench.tabs.move.notApplied': 'タブを移動できませんでした。',
+	'workbench.tabs.move.menu': '移動先',
+	'workbench.tabs.move.action': 'タブを指定先に移動…',
 	'workbench.tabs.switch.notApplied': 'タブを切り替えられませんでした。',
 	'workbench.panels.move.notApplied': 'パネルを移動できませんでした。',
 	'workbench.panels.split.notApplied': 'パネルを分割できませんでした。',
+	'workbench.panels.split.limit':
+		'分割の数が上限に達しているため、ここでは分割できませんでした。別の場所を選ぶか、新しいタブを使ってください。',
 	'workbench.terminal.paths.notInserted': 'ターミナルにパスを挿入できませんでした。',
 	'workbench.projects.rename.notApplied': 'プロジェクトの名前を変更できませんでした。',
 	'workbench.workspaces.rename.notApplied': 'ワークスペースの名前を変更できませんでした。',
@@ -428,11 +432,13 @@ export const jaJPWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'コマンド プロンプト',
 	'workbench.tabs.titles.loading': '読み込んでいます…',
 	'workbench.tabs.titles.new': '新しいタブ',
+	'workbench.tabs.titles.newConversation': '{agent}との新しい会話',
 	'workbench.tabs.titles.position': 'タブ{position}',
 	'workbench.tabs.titles.terminal': 'ターミナル',
 	'workbench.tabs.actions.new': '新しいタブ',
 	'workbench.tabs.actions.newCurrentDirectory': '現在のディレクトリで新しいタブ',
 	'workbench.tabs.actions.newBelow': '下に新しいタブ',
+	'workbench.tabs.actions.newFile': '新しいファイル',
 	'workbench.tabs.actions.newToRight': '右に新しいタブ',
 	'workbench.tabs.actions.close': '閉じる',
 	'workbench.tabs.actions.closeActive': 'タブを閉じる…',
@@ -517,6 +523,8 @@ export const jaJPWorkbenchMessages = {
 	'workbench.tabs.accessibility.groupTabTitle': '、•  {title}',
 	'workbench.tabs.accessibility.tabName':
 		'{title}{groupKind, select, named {、グループ「{groupTitle}」内} unnamed {、名前のないグループ内} other {}}{pinned, select, true {、ピン留め} other {}}{state, select, discarded {、非アクティブなタブ} other {}}',
+	'workbench.tabs.accessibility.preview': 'プレビュー',
+	'workbench.tabs.accessibility.unsaved': '未保存の変更あり',
 	'workbench.tabs.announcements.groupMembership':
 		'タブを{groupKind, select, named {グループ「{groupTitle}」} other {名前のないグループ}}{action, select, added {に追加しました} other {から除外しました}}、{contents}',
 	'workbench.worktrees.defaultLabel': 'ワークツリー{ordinal}',
@@ -679,10 +687,116 @@ export const jaJPWorkbenchMessages = {
 	'workbench.panels.childTerminals.notClosed': '子ターミナルを閉じられませんでした。',
 	'workbench.panels.childTerminals.overflow': '+{count}',
 	'workbench.panels.childTerminals.overflowLabel': 'ほか{count}個のターミナル',
+	'workbench.floating.label': 'フローティング ウィンドウ',
+	'workbench.floating.expand': '展開',
+	'workbench.floating.restore': '元に戻す',
+	'workbench.floating.close': 'フローティング ウィンドウを閉じる',
+	'workbench.floating.close.title': 'フローティング ウィンドウを閉じますか?',
+	'workbench.floating.closeCount': 'フローティング ウィンドウを閉じる（{count}個のタブ）',
+	'workbench.floating.pipCount': '· {count}個のタブ',
+	'workbench.floating.restorePip': '{name}を元に戻す',
+	'workbench.panels.contents.closeTitle': '{name}を閉じますか?',
+	'workbench.panels.contents.notClosed': 'コンテンツを閉じられませんでした。',
+	'workbench.contents.move.notApplied': 'コンテンツを移動できませんでした。',
+	'workbench.areas.merge.notApplied': 'エリアを結合できませんでした。',
+	'workbench.areas.stale': 'レイアウトが変わった直後のため、何も移動しませんでした。',
+	'workbench.areas.move.notApplied': 'エリアを移動できませんでした。',
+	'workbench.areas.resize.notApplied': 'エリアのサイズを変更できませんでした。',
+	'workbench.areas.menu': 'その他の操作…',
+	'workbench.areas.maximize': 'エリアを最大化',
+	'workbench.areas.restore': 'エリアを元に戻す',
+	'workbench.areas.maximizeToggle': 'エリアの最大化 / 元に戻す',
+	'workbench.areas.close': 'エリアを閉じる',
+	'workbench.areas.close.title': 'エリアを閉じますか?',
+	'workbench.areas.relocate': 'エリアを移動',
+	'workbench.areas.mergeAction': 'エリアを結合',
+	'workbench.areas.mergeInto':
+		'{side, select, right {右のエリアに結合} below {下のエリアに結合} left {左のエリアに結合} above {上のエリアに結合} other {レイアウトに結合}}',
+	'workbench.areas.splitResize': 'エリアのサイズ変更',
+	'workbench.contents.move.menu': '移動先',
+	'workbench.contents.move.action': 'コンテンツを指定先に移動…',
+	'workbench.contents.move.side': '{side, select, right {右} below {下} left {左} other {上}}',
+	'workbench.contents.move.newTab': '新しいタブ',
+	'workbench.contents.move.float': 'フローティング ウィンドウ',
+	'workbench.contents.move.intoTab': 'タブの中へ',
+	'workbench.contents.move.workspace': '他のワークスペース',
+	'workbench.contents.move.layout': 'レイアウト',
+	'workbench.contents.close.unsavedElsewhere':
+		'閉じられませんでした。別のウィンドウに未保存の変更があるファイルがあります。先にそのウィンドウで保存するか、変更を破棄してください。',
+	'workbench.contents.leave.unanswered':
+		'Webページが応答していないため、ページを離れられませんでした。何も変更していません。',
+	'workbench.areas.pinnedRefused':
+		'ピン留めされたタブの間に新しいタブは置けないため、何も移動しませんでした。',
+	'workbench.panels.actions.moveToNewTab': 'パネルを新しいタブに移動',
+	'workbench.panels.actions.moveToTab': 'パネルをタブに移動',
+	'workbench.floating.moveInto': 'フローティング ウィンドウに移動',
+	'workbench.floating.moveOut': 'フローティング ウィンドウから出す',
+	'workbench.floating.dock.back': '元の場所に戻す',
+	'workbench.floating.dock.right': '右側に移動',
+	'workbench.floating.dock.layout': 'レイアウトに移動',
+	'workbench.floating.newTerminal': 'フローティング ウィンドウに新しいターミナル',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'「{agent}」の{count}個のサブエージェントを非表示',
 	'workbench.workspaces.agents.actions.unfoldSubAgents':
 		'「{agent}」の{count}個のサブエージェントを表示',
 	'workbench.workspaces.agents.subAgentSummary': '{count}個のサブエージェント: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}、{location}',
+	'workbench.panels.agentView.label': '会話またはターミナルを表示',
+	'workbench.panels.agentView.conversation': '会話',
+	'workbench.panels.agentView.terminal': 'ターミナル',
+	'workbench.panels.actions.agentView': '会話とターミナルを切り替え',
+	'workbench.panels.conversation.locating': '会話を探しています…',
+	'workbench.panels.conversation.opening': '会話を開いています…',
+	'workbench.panels.conversation.notStarted': '会話はまだありません。',
+	'workbench.panels.conversation.notFound':
+		'{agent}がこの会話を保存している場所が見つかりませんでした。',
+	'workbench.panels.conversation.sharedDirectory':
+		'同じフォルダーで別の{agent}が実行されているため、どれがこのパネルの会話か判別できません。',
+	'workbench.panels.conversation.otherMachine':
+		'他のマシンのエージェントの会話は、まだここに表示できません。',
+	'workbench.panels.conversation.unsupportedAgent': 'Orchbeeは{agent}の会話を表示できません。',
+	'workbench.panels.conversation.noAgent': '現在、ここで実行中のエージェントはありません。',
+	'workbench.panels.conversation.unavailable': 'セッションからこの会話を読み取れませんでした。',
+	'workbench.panels.conversation.unreadable': 'この会話の記録を読み取れませんでした。',
+	'workbench.panels.conversation.showFailed': 'この会話を表示できませんでした。',
+	'workbench.panels.conversation.loadFailed': '会話ビューを読み込めませんでした。',
+	'workbench.panels.conversation.retry': '再試行',
+	'workbench.panels.conversation.notSendable': 'ここからは、まだ{agent}にメッセージを送れません',
+	'workbench.panels.conversation.typeDirectly': '{agent}に直接入力',
+	'workbench.panels.conversation.waitingUnshown':
+		'このビューではまだ表示できない内容について、{agent}が対応を待っています',
+	'workbench.panels.conversation.area.exited': '停止する前に{agent}が表示していた内容',
+	'workbench.panels.conversation.start.busy':
+		'Orchbeeがビジー状態です。少し待ってから、もう一度送信してください',
+	'workbench.panels.conversation.start.exited':
+		'{agent}はメッセージを受け取る前に停止しました。表示された内容を確認してから、もう一度送信してください',
+	'workbench.panels.conversation.start.exitedBlank':
+		'{agent}はメッセージを受け取る前に停止しました。もう一度送信すると、再び起動します',
+	'workbench.panels.conversation.start.failed':
+		'このフォルダーで{agent}を起動できませんでした。フォルダーがまだあることを確認してから、もう一度送信してください',
+	'workbench.panels.conversation.start.gone': 'この会話は、別の場所で開始されたか閉じられました',
+	'workbench.panels.conversation.start.late':
+		'{agent}はメッセージを受け取りましたが、Orchbeeはこの会話の記録をまだ見つけられていません',
+	'workbench.panels.conversation.start.notFound':
+		'このコンピューターには{agent}がありません。インストールしてもう一度送信するか、別のエージェントを選んでください',
+	'workbench.panels.conversation.start.notSent':
+		'Orchbeeの接続が切れました。接続が回復してから、もう一度送信してください',
+	'workbench.panels.conversation.start.promptUnconfirmed':
+		'{agent}の起動に時間がかかりすぎました。もう一度送信してください',
+	'workbench.panels.conversation.start.terminalTooOld':
+		'古いOrchbeeがまだバックグラウンドで実行中のため、{agent}を起動できませんでした。Orchbeeを再起動してから、もう一度送信してください',
+	'workbench.panels.conversation.start.unavailable':
+		'Orchbeeは現在{agent}を起動できません。少し待ってから、もう一度送信してください',
+	'workbench.panels.conversation.start.unknown':
+		'{agent}の起動中にOrchbeeの接続が切れました。{agent}が起動しない場合は、もう一度送信してください',
+	'workbench.panels.conversation.start.unsupportedShell':
+		'既定の起動プロファイルからは{agent}を起動できません。{place}で、PowerShell、bash、zshのいずれかのプロファイルの「{button}」を選んでから、もう一度送信してください',
+	'workbench.panels.conversation.area.input': '{agent}の入力欄',
+	'workbench.panels.conversation.area.keys': 'クリックするとキーボードで操作できます',
+	'workbench.panels.conversation.area.models': '{agent}のモデル一覧',
+	'workbench.panels.conversation.area.picking': '以前の会話を選択',
+	'workbench.panels.conversation.area.screen': '{agent}が現在表示している内容',
+	'workbench.panels.conversation.area.waiting': '{agent}があなたの対応を待っています',
+	'workbench.panels.conversation.island.collapse': '折りたたむ',
+	'workbench.panels.conversation.dealWithAbove': '先に上の操作を済ませてください',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

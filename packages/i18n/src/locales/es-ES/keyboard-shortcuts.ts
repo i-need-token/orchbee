@@ -24,6 +24,7 @@ export const esESKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.hints': 'Selección rápida',
 	'keyboard.shortcuts.actions.increaseTerminalFontSize': 'Aumentar tamaño de fuente del terminal',
 	'keyboard.shortcuts.actions.maximizePanel': 'Maximizar / Restaurar',
+	'keyboard.shortcuts.actions.switchAgentView': 'Cambiar entre conversación y terminal',
 	'keyboard.shortcuts.actions.movePanelDown': 'Mover panel activo hacia abajo',
 	'keyboard.shortcuts.actions.movePanelLeft': 'Mover panel activo a la izquierda',
 	'keyboard.shortcuts.actions.movePanelRight': 'Mover panel activo a la derecha',
@@ -36,6 +37,7 @@ export const esESKeyboardShortcutMessages = {
 		'Nuevo terminal en el directorio actual',
 	'keyboard.shortcuts.actions.newWorkspace': 'Nuevo espacio de trabajo',
 	'keyboard.shortcuts.actions.nextChildTerminal': 'Seleccionar terminal hijo siguiente',
+	'keyboard.shortcuts.actions.moveContent': 'Mover contenido o pestaña a…',
 	'keyboard.shortcuts.actions.nextTab': 'Seleccionar pestaña siguiente',
 	'keyboard.shortcuts.actions.nextPrompt': 'Desplazarse al siguiente símbolo del sistema del shell',
 	'keyboard.shortcuts.actions.paste': 'Pegar en el terminal',
@@ -65,6 +67,8 @@ export const esESKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Intercambiar panel visualmente',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Alternar barra lateral',
 	'keyboard.shortcuts.availability.activePanel': 'Cuando hay un panel de terminal activo',
+	'keyboard.shortcuts.availability.agentPanel':
+		'Cuando el panel activo ejecuta Claude Code, Codex o Antigravity CLI',
 	'keyboard.shortcuts.availability.activeTerminal': 'Cuando hay una pestaña de terminal activa',
 	'keyboard.shortcuts.availability.codeEditor': 'Cuando el foco está en el editor',
 	'keyboard.shortcuts.availability.directionalPanel':

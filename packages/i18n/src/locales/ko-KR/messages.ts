@@ -18,14 +18,18 @@ import { koKRFileExplorerMessages } from './file-explorer';
 import { koKRFileOverlayMessages } from './file-overlay';
 import { koKRFileSearchMessages } from './file-search';
 import { koKRFileTimelineMessages } from './file-timeline';
+import { koKRGitGraphMessages } from './git-graph';
+import { koKRGitGraphOperationsMessages } from './git-graph-operations';
 import { koKRKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { koKRMarkdownPreviewMessages } from './markdown-preview';
+import { koKRProcessesPageMessages } from './processes-page';
 import { koKRProjectedTerminalMessages } from './projected-terminal';
 import { koKRSessionConnectionMessages } from './session-connection';
 import { koKRSessionSwitcherMessages } from './session-switcher';
 import { koKRSourceControlMessages } from './source-control';
 
 import { koKRTerminalSettingsMessages } from './terminal-settings';
+import { koKRWebPagesMessages } from './web-pages';
 import { koKRWorkbenchMessages } from './workbench';
 
 export const koKRMessages = {
@@ -48,13 +52,17 @@ export const koKRMessages = {
 	...koKRFileOverlayMessages,
 	...koKRFileSearchMessages,
 	...koKRFileTimelineMessages,
+	...koKRGitGraphMessages,
+	...koKRGitGraphOperationsMessages,
 	...koKRKeyboardShortcutMessages,
 	...koKRMarkdownPreviewMessages,
+	...koKRProcessesPageMessages,
 	...koKRProjectedTerminalMessages,
 	...koKRSessionConnectionMessages,
 	...koKRSessionSwitcherMessages,
 	...koKRSourceControlMessages,
 
 	...koKRTerminalSettingsMessages,
+	...koKRWebPagesMessages,
 	...koKRWorkbenchMessages,
 } as const satisfies Readonly<Partial<Record<OrchbeeMessageId, string>>>;

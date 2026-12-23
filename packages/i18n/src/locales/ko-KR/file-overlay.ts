@@ -124,6 +124,7 @@ export const koKRFileOverlayMessages = {
 		'{configured, select, true {({id}) - 구성된 언어} other {({id})}}',
 	'fileOverlay.infoRow.languagePlaceholder': '언어 모드 선택',
 	'fileOverlay.infoRow.languages': '언어(식별자)',
+	'fileOverlay.infoRow.plainText': '일반 텍스트',
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {줄 {line}, 열 {column}({characters} 선택됨)} selections {선택 영역 {selections}개} selectionsRange {선택 영역 {selections}개(문자 {characters}개 선택됨)} other {줄 {line}, 열 {column}}}',
 	'fileOverlay.infoRow.readOnly': '활성 코드 편집기는 읽기 전용입니다.',
@@ -139,6 +140,8 @@ export const koKRFileOverlayMessages = {
 	'fileOverlay.loadFailed': '파일 오버레이를 로드할 수 없습니다.',
 	'fileOverlay.multiDiff.loading': '로드하는 중…',
 	'fileOverlay.multiDiff.noChangedFiles': '변경된 파일 없음',
+	'fileOverlay.multiDiff.repositoryGone':
+		'“{path}”의 Git 리포지토리는 이 작업 영역에서 더 이상 열려 있지 않습니다. 이 변경 내용을 다시 보려면 해당 위치에서 터미널을 여세요.',
 	'fileOverlay.openWith.active': '활성',
 	'fileOverlay.openWith.activeDefault': '활성 및 기본값',
 	'fileOverlay.openWith.default': '기본값',
@@ -150,6 +153,12 @@ export const koKRFileOverlayMessages = {
 	'fileOverlay.openWith.searchEditor': '검색 편집기',
 	'fileOverlay.openWith.textEditor': '텍스트 편집기',
 	'fileOverlay.openWith.videoPreview': '동영상 미리 보기',
+	'fileOverlay.panel.openFailed': '{name}을(를) 열 수 없습니다.',
+	'fileOverlay.panel.openRefused': '{name}은(는) 아직 패널에서 열 수 없습니다.',
+	'fileOverlay.panel.updateFailed': '패널을 {name}(으)로 전환할 수 없습니다.',
+	'fileOverlay.panel.heldElsewhere':
+		'다른 창에서 편집 중입니다. 그 창에서 저장하거나 변경 내용을 버릴 때까지 여기서는 읽기 전용입니다.',
+	'fileOverlay.panel.unreadable': '이 버전의 Orchbee에서는 {name}을(를) 표시할 수 없습니다.',
 	'fileOverlay.pip.restore': '파일 오버레이 복원',
 	'fileOverlay.revertError.failed': '“{name}”을(를) 되돌리지 못했습니다.',
 	'fileOverlay.saveAs.createFolder': '{name} 폴더가 없습니다. 만드시겠습니까?',

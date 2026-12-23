@@ -9,6 +9,7 @@ export const koKRProjectedTerminalMessages = {
 	'terminal.projected.action.findPrevious': '이전 일치 항목 찾기',
 	'terminal.projected.action.hintsOpen': '빠른 선택',
 	'terminal.projected.action.insertPaths': '경로 삽입',
+	'terminal.projected.action.insertText': '텍스트 삽입',
 	'terminal.projected.action.openLink': '링크 또는 파일 열기',
 	'terminal.projected.action.paste': '붙여넣기',
 	'terminal.projected.action.promptNext': '다음 셸 프롬프트로 스크롤',
@@ -72,6 +73,8 @@ export const koKRProjectedTerminalMessages = {
 		'프로그램은 계속 실행되지만 Orchbee에서 연결할 수 없습니다. 연결은 계속 시도합니다. 모든 세션 중지 후 종료를 선택하면 프로그램이 중지되며, 다음에 시작할 때 레이아웃이 다시 열립니다.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee가 터미널과 연결이 끊어져 다시 연결하는 중입니다. 프로그램은 계속 실행되지만, 그동안 입력한 내용은 전송되지 않습니다.',
+	'terminal.projected.control.busy':
+		'여기에 입력할 수 없습니다. Orchbee 창들에 동시에 표시된 터미널이 너무 많습니다. 표시하는 터미널을 줄인 후 다시 시도하세요.',
 	'terminal.projected.control.outcomeUnknown':
 		'완료되었는지 확실하지 않습니다. 확인한 후 다시 시도하세요.',
 	'terminal.projected.control.refused': '입력을 이 창으로 전환할 수 없습니다.',
@@ -135,13 +138,18 @@ export const koKRProjectedTerminalMessages = {
 	'terminal.projected.mobile.tab': 'Tab',
 	'terminal.projected.progress.label': '터미널 작업 진행률',
 	'terminal.projected.link.blocked': '링크를 열 수 없습니다. 이 종류의 링크는 차단되어 있습니다.',
+	'terminal.projected.link.copy': '링크 복사',
+	'terminal.projected.link.copyFailed': '링크를 복사할 수 없습니다.',
 	'terminal.projected.link.failed': '링크 또는 파일을 열 수 없습니다.',
 	'terminal.projected.link.fileMissing': '파일을 열 수 없습니다. 파일이 존재하지 않습니다.',
 	'terminal.projected.link.fileOutside':
 		'파일을 열 수 없습니다. 파일이 작업 영역의 현재 디렉터리 밖에 있습니다.',
 	'terminal.projected.link.folder': '폴더는 미리 볼 수 없습니다.',
+	'terminal.projected.link.onlyOn': '{machine}에서만 접속할 수 있음',
 	'terminal.projected.link.openEmail': '이메일 작성',
 	'terminal.projected.link.openFile': '파일 열기',
+	'terminal.projected.link.openInOrchbee': 'Orchbee에서 열기',
+	'terminal.projected.link.openInSystemBrowser': '시스템 브라우저에서 열기',
 	'terminal.projected.link.openUrl': '링크 열기',
 	'terminal.projected.link.shortcut': '{modifier} + 클릭',
 	'terminal.projected.link.stale': '대상을 열 수 없습니다. 대상이 변경되었습니다.',

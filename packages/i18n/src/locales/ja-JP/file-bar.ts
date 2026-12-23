@@ -17,6 +17,7 @@ export const jaJPFileBarMessages = {
 	'fileBar.loadFailed': 'ファイル バーを読み込めませんでした。',
 	'fileBar.machineDeleted': 'このワークスペースのマシンは削除されました。',
 	'fileBar.machineDeleted.move': '別のマシンに移動…',
+	'fileBar.menu': 'ファイル バーのメニュー',
 	'fileBar.openEditors.label': '開いているエディター',
 	'fileBar.openEditors.openUnsaved': '未保存のエディターを開く',
 	'fileBar.openEditors.section': '[開いているエディター] セクション',

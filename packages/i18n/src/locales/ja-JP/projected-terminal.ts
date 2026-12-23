@@ -9,6 +9,7 @@ export const jaJPProjectedTerminalMessages = {
 	'terminal.projected.action.findPrevious': '前の一致項目を検索',
 	'terminal.projected.action.hintsOpen': 'クイック選択',
 	'terminal.projected.action.insertPaths': 'パスを挿入',
+	'terminal.projected.action.insertText': 'テキストを挿入',
 	'terminal.projected.action.openLink': 'リンクまたはファイルを開く',
 	'terminal.projected.action.paste': '貼り付け',
 	'terminal.projected.action.promptNext': '次のシェル プロンプトまでスクロール',
@@ -73,6 +74,8 @@ export const jaJPProjectedTerminalMessages = {
 		'プログラムは引き続き動作していますが、Orchbeeから接続できません。接続は引き続き試みます。「すべてのセッションを停止して終了」でプログラムを停止できます。次回の起動時にレイアウトが再度開きます。',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbeeはターミナルとの通信が途絶えたため、再接続しています。プログラムは引き続き動作していますが、再接続するまでに入力した内容は送信されません。',
+	'terminal.projected.control.busy':
+		'ここに入力できませんでした。Orchbeeの各ウィンドウで同時に表示しているターミナルが多すぎます。表示数を減らしてから、もう一度お試しください。',
 	'terminal.projected.control.outcomeUnknown':
 		'完了したかどうかわかりません。確認してから、もう一度お試しください。',
 	'terminal.projected.control.refused': '入力先をこのウィンドウに切り替えられませんでした。',
@@ -139,13 +142,18 @@ export const jaJPProjectedTerminalMessages = {
 	'terminal.projected.progress.label': 'ターミナル タスクの進行状況',
 	'terminal.projected.link.blocked':
 		'リンクを開けませんでした: この種類のリンクはブロックされています。',
+	'terminal.projected.link.copy': 'リンクをコピー',
+	'terminal.projected.link.copyFailed': 'リンクをコピーできませんでした。',
 	'terminal.projected.link.failed': 'リンクまたはファイルを開けませんでした。',
 	'terminal.projected.link.fileMissing': 'ファイルを開けませんでした: ファイルが存在しません。',
 	'terminal.projected.link.fileOutside':
 		'ファイルを開けませんでした: ワークスペースの現在のディレクトリの外にあります。',
 	'terminal.projected.link.folder': 'フォルダーはプレビューできません。',
+	'terminal.projected.link.onlyOn': '{machine}上でのみアクセス可能',
 	'terminal.projected.link.openEmail': 'メールを作成',
 	'terminal.projected.link.openFile': 'ファイルを開く',
+	'terminal.projected.link.openInOrchbee': 'Orchbeeで開く',
+	'terminal.projected.link.openInSystemBrowser': 'システム ブラウザーで開く',
 	'terminal.projected.link.openUrl': 'リンクを開く',
 	'terminal.projected.link.shortcut': '{modifier} + クリック',
 	'terminal.projected.link.stale': '対象を開けませんでした: 対象が変更されました。',

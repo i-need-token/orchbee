@@ -9,6 +9,7 @@ export const esESProjectedTerminalMessages = {
 	'terminal.projected.action.findPrevious': 'Buscar coincidencia anterior',
 	'terminal.projected.action.hintsOpen': 'Selección rápida',
 	'terminal.projected.action.insertPaths': 'Insertar rutas',
+	'terminal.projected.action.insertText': 'Insertar texto',
 	'terminal.projected.action.openLink': 'Abrir vínculo o archivo',
 	'terminal.projected.action.paste': 'Pegar',
 	'terminal.projected.action.promptNext': 'Desplazarse al siguiente símbolo del sistema del shell',
@@ -74,6 +75,8 @@ export const esESProjectedTerminalMessages = {
 		'Los programas siguen ejecutándose, pero Orchbee no puede llegar a ellos y lo sigue intentando. Detener todas las sesiones y salir los detiene; el siguiente inicio vuelve a abrir tu diseño.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee ha perdido el contacto con sus terminales y está volviendo a conectarse. Los programas siguen ejecutándose; lo que escribas hasta entonces no se envía.',
+	'terminal.projected.control.busy':
+		'No se pudo escribir aquí: las ventanas de Orchbee muestran demasiados terminales a la vez. Muestra menos y vuelve a intentarlo.',
 	'terminal.projected.control.outcomeUnknown':
 		'No se sabe si ha terminado. Compruébalo y vuelve a intentarlo.',
 	'terminal.projected.control.refused': 'No se pudo pasar la escritura a esta ventana.',
@@ -140,13 +143,18 @@ export const esESProjectedTerminalMessages = {
 	'terminal.projected.progress.label': 'Progreso de la tarea del terminal',
 	'terminal.projected.link.blocked':
 		'No se pudo abrir el vínculo: los vínculos de este tipo están bloqueados.',
+	'terminal.projected.link.copy': 'Copiar vínculo',
+	'terminal.projected.link.copyFailed': 'No se pudo copiar el vínculo.',
 	'terminal.projected.link.failed': 'No se pudo abrir el vínculo o el archivo.',
 	'terminal.projected.link.fileMissing': 'No se pudo abrir el archivo: no existe.',
 	'terminal.projected.link.fileOutside':
 		'No se pudo abrir el archivo: está fuera del directorio actual del espacio de trabajo.',
 	'terminal.projected.link.folder': 'No se pueden previsualizar carpetas.',
+	'terminal.projected.link.onlyOn': 'Solo accesible en {machine}',
 	'terminal.projected.link.openEmail': 'Redactar correo',
 	'terminal.projected.link.openFile': 'Abrir archivo',
+	'terminal.projected.link.openInOrchbee': 'Abrir en Orchbee',
+	'terminal.projected.link.openInSystemBrowser': 'Abrir en el navegador del sistema',
 	'terminal.projected.link.openUrl': 'Abrir vínculo',
 	'terminal.projected.link.shortcut': '{modifier} + clic',
 	'terminal.projected.link.stale': 'No se pudo abrir el destino: ha cambiado.',

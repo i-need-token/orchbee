@@ -9,6 +9,7 @@ export const frFRProjectedTerminalMessages = {
 	'terminal.projected.action.findPrevious': 'Résultat précédent',
 	'terminal.projected.action.hintsOpen': 'Sélection rapide',
 	'terminal.projected.action.insertPaths': 'Insérer des chemins',
+	'terminal.projected.action.insertText': 'Insérer du texte',
 	'terminal.projected.action.openLink': 'Ouvrir le lien ou le fichier',
 	'terminal.projected.action.paste': 'Coller',
 	'terminal.projected.action.promptNext': 'Défiler jusqu’à l’invite du shell suivante',
@@ -73,6 +74,8 @@ export const frFRProjectedTerminalMessages = {
 		'Les programmes continuent de s’exécuter, mais Orchbee ne peut pas les joindre et continue d’essayer. Arrêter toutes les sessions et quitter les arrête ; le prochain démarrage rouvre votre disposition.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee a perdu le contact avec ses terminaux et tente de se reconnecter. Les programmes continuent de s’exécuter ; ce que vous tapez d’ici là n’est pas envoyé.',
+	'terminal.projected.control.busy':
+		'Impossible de saisir ici : les fenêtres d’Orchbee affichent trop de terminaux à la fois. Affichez-en moins, puis réessayez.',
 	'terminal.projected.control.outcomeUnknown':
 		'Impossible de savoir si l’opération a abouti. Vérifiez, puis réessayez.',
 	'terminal.projected.control.refused': 'Impossible de diriger la saisie vers cette fenêtre.',
@@ -142,13 +145,18 @@ export const frFRProjectedTerminalMessages = {
 	'terminal.projected.progress.label': 'Progression de la tâche du terminal',
 	'terminal.projected.link.blocked':
 		'Impossible d’ouvrir le lien : les liens de ce type sont bloqués.',
+	'terminal.projected.link.copy': 'Copier le lien',
+	'terminal.projected.link.copyFailed': 'Impossible de copier le lien.',
 	'terminal.projected.link.failed': 'Impossible d’ouvrir le lien ou le fichier.',
 	'terminal.projected.link.fileMissing': 'Impossible d’ouvrir le fichier : il n’existe pas.',
 	'terminal.projected.link.fileOutside':
 		'Impossible d’ouvrir le fichier : il se trouve en dehors du répertoire actuel de l’espace de travail.',
 	'terminal.projected.link.folder': 'Impossible d’afficher l’aperçu d’un dossier.',
+	'terminal.projected.link.onlyOn': 'Accessible uniquement sur {machine}',
 	'terminal.projected.link.openEmail': 'Rédiger un e-mail',
 	'terminal.projected.link.openFile': 'Ouvrir le fichier',
+	'terminal.projected.link.openInOrchbee': 'Ouvrir dans Orchbee',
+	'terminal.projected.link.openInSystemBrowser': 'Ouvrir dans le navigateur système',
 	'terminal.projected.link.openUrl': 'Ouvrir le lien',
 	'terminal.projected.link.shortcut': '{modifier} + clic',
 	'terminal.projected.link.stale': 'Impossible d’ouvrir la cible : elle a changé.',

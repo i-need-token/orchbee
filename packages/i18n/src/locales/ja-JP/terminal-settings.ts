@@ -314,6 +314,11 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '選択時にコピー',
 	'terminal.settings.page.copyOnSelect.aliases': 'クリップボード, clipboard',
 	'terminal.settings.page.copyOnSelect.description': 'テキストの選択を終えるとすぐにコピーします。',
+	'terminal.settings.page.openLinks.label': 'ターミナルのリンクの開き方',
+	'terminal.settings.page.openLinks.orchbee': 'Orchbeeで開く',
+	'terminal.settings.page.openLinks.localInOrchbee':
+		'ローカル アドレスはOrchbee、その他はシステム ブラウザーで開く',
+	'terminal.settings.page.openLinks.systemBrowser': 'システム ブラウザーで開く',
 	'terminal.settings.page.terminalHistory.label': 'ターミナルの履歴',
 	'terminal.settings.page.terminalHistory.aliases': 'スクロールバック, バッファー, scrollback',
 	'terminal.settings.page.terminalHistory.description':
@@ -367,6 +372,10 @@ export const jaJPTerminalSettingsMessages = {
 		'先頭が / または ! でない1行のテキストを入力してください。Enterキーを押すと保存されます。',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'先頭が / または ! でない、1,024 UTF-8バイト以内の空でないプロンプトを入力してください。',
+	'terminal.settings.page.groups.webPages': 'Webページ',
+	'terminal.settings.page.agentWebPages.label': 'エージェントによるWebページの使用を許可する',
+	'terminal.settings.page.agentWebPages.description':
+		'オフにすると、コマンド ラインからのページ操作コマンドとデバッグ接続は拒否され、実行中のものは終了します。Orchbeeで自分が使うページには影響しません。',
 	'terminal.settings.page.agentLaunch.group': '起動オプション',
 	'terminal.settings.page.agentLaunch.description': 'Orchbeeが開始する新しい会話に適用されます。',
 	'terminal.settings.page.agentLaunch.filter': 'エージェントを検索',
@@ -403,6 +412,8 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.sourceControl': 'ソース管理',
 	'terminal.settings.page.fileBar.position.label': '位置',
 	'terminal.settings.page.fileBar.position.aliases': 'サイド, 左, 右, side, left, right',
+	'terminal.settings.page.fileBar.position.description':
+		'新しいワークスペースで、ファイル バーをターミナル領域のどちら側にドッキングするかを指定します。開いているワークスペースは変わりません。',
 	'terminal.settings.page.fileBar.position.right': '右',
 	'terminal.settings.page.fileBar.position.left': '左',
 	'terminal.settings.page.fileBar.confirmDelete.label': '削除の確認',

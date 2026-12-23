@@ -10,11 +10,18 @@ export const ptBRMarkdownPreviewMessages = {
 	'markdownPreview.actions.reopenAsSource': 'Reabrir como arquivo de origem',
 	'markdownPreview.actions.togglePreview': 'Alternar Visualização',
 	'markdownPreview.actions.togglePreviewLocking': 'Alternar Bloqueio da Visualização',
+	'markdownPreview.content.copied': 'Copiado',
 	'markdownPreview.content.copyCodeBlock': 'Copiar bloco de código',
+	'markdownPreview.content.copyFailed': 'Não foi possível copiar',
 	'markdownPreview.content.disabled': 'Parte do conteúdo deste documento foi desabilitada',
 	'markdownPreview.content.frontMatter': 'Front matter',
 	'markdownPreview.content.label': 'Visualização de {name}',
 	'markdownPreview.content.notFound': 'Não foi possível encontrar {name}',
+	'markdownPreview.content.showAllLines':
+		'Mostrar tudo ({count, plural, one {# linha} other {# linhas}})',
+	'markdownPreview.content.showAllRows':
+		'Mostrar tudo ({count, plural, one {# linha} other {# linhas}})',
+	'markdownPreview.content.showLess': 'Mostrar menos',
 	'markdownPreview.find.close': 'Fechar',
 	'markdownPreview.find.label': 'Localizar',
 	'markdownPreview.find.next': 'Próxima Correspondência',

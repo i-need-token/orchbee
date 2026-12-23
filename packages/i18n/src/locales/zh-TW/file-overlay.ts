@@ -123,6 +123,7 @@ export const zhTWFileOverlayMessages = {
 		'{configured, select, true {({id}) - 已設定的語言} other {({id})}}',
 	'fileOverlay.infoRow.languagePlaceholder': '選取語言模式',
 	'fileOverlay.infoRow.languages': '語言 (識別碼)',
+	'fileOverlay.infoRow.plainText': '純文字',
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {第 {line} 行，第 {column} 欄 (已選取 {characters})} selections {{selections} 個選取項目} selectionsRange {{selections} 個選取項目 (已選取 {characters} 個字元)} other {第 {line} 行，第 {column} 欄}}',
 	'fileOverlay.infoRow.readOnly': '使用中的程式碼編輯器為唯讀。',
@@ -138,6 +139,8 @@ export const zhTWFileOverlayMessages = {
 	'fileOverlay.loadFailed': '無法載入檔案浮窗。',
 	'fileOverlay.multiDiff.loading': '正在載入…',
 	'fileOverlay.multiDiff.noChangedFiles': '沒有變更的檔案',
+	'fileOverlay.multiDiff.repositoryGone':
+		'此工作區已不再開啟位於「{path}」的 Git 存放庫。若要再次查看這些變更，請在那裡開啟終端機。',
 	'fileOverlay.openWith.active': '使用中',
 	'fileOverlay.openWith.activeDefault': '使用中和預設',
 	'fileOverlay.openWith.default': '預設',
@@ -149,6 +152,11 @@ export const zhTWFileOverlayMessages = {
 	'fileOverlay.openWith.searchEditor': '搜尋編輯器',
 	'fileOverlay.openWith.textEditor': '文字編輯器',
 	'fileOverlay.openWith.videoPreview': '影片預覽',
+	'fileOverlay.panel.openFailed': '無法開啟 {name}。',
+	'fileOverlay.panel.openRefused': '{name} 目前還無法在面板中開啟。',
+	'fileOverlay.panel.updateFailed': '無法將面板切換至 {name}。',
+	'fileOverlay.panel.heldElsewhere': '正在另一個視窗中編輯。在那裡儲存或捨棄變更之前，這裡為唯讀。',
+	'fileOverlay.panel.unreadable': '此版本的 Orchbee 無法顯示 {name}。',
 	'fileOverlay.pip.restore': '還原檔案浮窗',
 	'fileOverlay.revertError.failed': '無法還原「{name}」。',
 	'fileOverlay.saveAs.createFolder': '資料夾 {name} 不存在。要建立它嗎？',

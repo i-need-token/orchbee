@@ -41,7 +41,6 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.language.traditionalChinese': '繁體中文',
 	'terminal.settings.language.german': 'Deutsch',
 	'terminal.settings.language.french': 'Français',
-
 	'terminal.settings.categories.terminal': 'Terminal',
 	'terminal.settings.colors.background.invalid': 'Introduza uma cor no formato #RRGGBB.',
 	'terminal.settings.colors.foreground.invalid': 'Introduza uma cor no formato #RRGGBB.',
@@ -315,6 +314,11 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'área de transferência, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copia o texto assim que terminar de o selecionar.',
+	'terminal.settings.page.openLinks.label': 'Abrir ligações do terminal',
+	'terminal.settings.page.openLinks.orchbee': 'No Orchbee',
+	'terminal.settings.page.openLinks.localInOrchbee':
+		'Endereços locais no Orchbee, os restantes no browser do sistema',
+	'terminal.settings.page.openLinks.systemBrowser': 'No browser do sistema',
 	'terminal.settings.page.terminalHistory.label': 'Histórico do terminal',
 	'terminal.settings.page.terminalHistory.aliases': 'scrollback, deslocamento, histórico',
 	'terminal.settings.page.terminalHistory.description':
@@ -370,6 +374,10 @@ export const ptPTTerminalSettingsMessages = {
 		'Introduza uma linha de texto, sem / ou ! no início. Prima Enter para guardar.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Introduza um prompt não vazio com até 1024 bytes UTF-8, sem / ou ! no início.',
+	'terminal.settings.page.groups.webPages': 'Páginas Web',
+	'terminal.settings.page.agentWebPages.label': 'Permitir que os agentes usem páginas Web',
+	'terminal.settings.page.agentWebPages.description':
+		'Quando desativado, os comandos de páginas enviados pela linha de comandos e as ligações de depuração são recusados, e os que estão em curso terminam. As páginas que utiliza no Orchbee não são afetadas.',
 	'terminal.settings.page.agentLaunch.group': 'Opções de início',
 	'terminal.settings.page.agentLaunch.description':
 		'Aplica-se a novas conversas iniciadas pelo Orchbee.',
@@ -407,6 +415,8 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.sourceControl': 'Controlo de Código-Fonte',
 	'terminal.settings.page.fileBar.position.label': 'Posição',
 	'terminal.settings.page.fileBar.position.aliases': 'lado, esquerda, direita, side, left, right',
+	'terminal.settings.page.fileBar.position.description':
+		'O lado da área do terminal onde a barra de ficheiros fica ancorada num novo espaço de trabalho. Os espaços de trabalho abertos mantêm o que já têm.',
 	'terminal.settings.page.fileBar.position.right': 'Direita',
 	'terminal.settings.page.fileBar.position.left': 'Esquerda',
 	'terminal.settings.page.fileBar.confirmDelete.label': 'Confirmar eliminação',

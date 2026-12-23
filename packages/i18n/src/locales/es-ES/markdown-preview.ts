@@ -10,11 +10,18 @@ export const esESMarkdownPreviewMessages = {
 	'markdownPreview.actions.reopenAsSource': 'Volver a abrir como archivo de origen',
 	'markdownPreview.actions.togglePreview': 'Alternar vista previa',
 	'markdownPreview.actions.togglePreviewLocking': 'Alternar bloqueo de vista previa',
+	'markdownPreview.content.copied': 'Copiado',
 	'markdownPreview.content.copyCodeBlock': 'Copiar bloque de código',
+	'markdownPreview.content.copyFailed': 'No se pudo copiar',
 	'markdownPreview.content.disabled': 'Se ha deshabilitado parte del contenido de este documento',
 	'markdownPreview.content.frontMatter': 'Front matter',
 	'markdownPreview.content.label': 'Vista previa de {name}',
 	'markdownPreview.content.notFound': 'No se encuentra {name}',
+	'markdownPreview.content.showAllLines':
+		'Mostrar todo ({count, plural, one {# línea} other {# líneas}})',
+	'markdownPreview.content.showAllRows':
+		'Mostrar todo ({count, plural, one {# fila} other {# filas}})',
+	'markdownPreview.content.showLess': 'Mostrar menos',
 	'markdownPreview.find.close': 'Cerrar',
 	'markdownPreview.find.label': 'Buscar',
 	'markdownPreview.find.next': 'Coincidencia siguiente',

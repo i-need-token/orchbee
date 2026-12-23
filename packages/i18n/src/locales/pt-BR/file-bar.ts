@@ -17,6 +17,7 @@ export const ptBRFileBarMessages = {
 	'fileBar.loadFailed': 'Não foi possível carregar a barra de arquivos.',
 	'fileBar.machineDeleted': 'A máquina deste espaço de trabalho foi excluída.',
 	'fileBar.machineDeleted.move': 'Mover para outra máquina…',
+	'fileBar.menu': 'Menu da barra de arquivos',
 	'fileBar.openEditors.label': 'Editores Abertos',
 	'fileBar.openEditors.openUnsaved': 'Abrir Editor Não Salvo',
 	'fileBar.openEditors.section': 'Seção Editores Abertos',

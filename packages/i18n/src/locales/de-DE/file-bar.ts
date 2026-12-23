@@ -17,6 +17,7 @@ export const deDEFileBarMessages = {
 	'fileBar.loadFailed': 'Die Dateileiste konnte nicht geladen werden.',
 	'fileBar.machineDeleted': 'Die Maschine dieses Arbeitsbereichs wurde gelöscht.',
 	'fileBar.machineDeleted.move': 'Auf eine andere Maschine verschieben…',
+	'fileBar.menu': 'Menü der Dateileiste',
 	'fileBar.openEditors.label': 'Geöffnete Editoren',
 	'fileBar.openEditors.openUnsaved': 'Nicht gespeicherten Editor öffnen',
 	'fileBar.openEditors.section': 'Abschnitt „Geöffnete Editoren“',

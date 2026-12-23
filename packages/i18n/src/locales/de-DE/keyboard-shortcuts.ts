@@ -24,6 +24,7 @@ export const deDEKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.hints': 'Schnellauswahl',
 	'keyboard.shortcuts.actions.increaseTerminalFontSize': 'Terminalschrift vergrößern',
 	'keyboard.shortcuts.actions.maximizePanel': 'Maximieren / Wiederherstellen',
+	'keyboard.shortcuts.actions.switchAgentView': 'Zwischen Unterhaltung und Terminal wechseln',
 	'keyboard.shortcuts.actions.movePanelDown': 'Aktives Panel nach unten verschieben',
 	'keyboard.shortcuts.actions.movePanelLeft': 'Aktives Panel nach links verschieben',
 	'keyboard.shortcuts.actions.movePanelRight': 'Aktives Panel nach rechts verschieben',
@@ -36,6 +37,7 @@ export const deDEKeyboardShortcutMessages = {
 		'Neues Terminal im aktuellen Verzeichnis',
 	'keyboard.shortcuts.actions.newWorkspace': 'Neuer Arbeitsbereich',
 	'keyboard.shortcuts.actions.nextChildTerminal': 'Nächstes Unterterminal auswählen',
+	'keyboard.shortcuts.actions.moveContent': 'Inhalt oder Tab verschieben nach…',
 	'keyboard.shortcuts.actions.nextTab': 'Nächsten Tab auswählen',
 	'keyboard.shortcuts.actions.nextPrompt': 'Zur nächsten Shell-Eingabeaufforderung scrollen',
 	'keyboard.shortcuts.actions.paste': 'In Terminal einfügen',
@@ -64,6 +66,8 @@ export const deDEKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Panel visuell tauschen',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Seitenleiste umschalten',
 	'keyboard.shortcuts.availability.activePanel': 'Wenn ein aktives Terminal-Panel verfügbar ist',
+	'keyboard.shortcuts.availability.agentPanel':
+		'Wenn im aktiven Panel Claude Code, Codex oder Antigravity CLI läuft',
 	'keyboard.shortcuts.availability.activeTerminal': 'Wenn ein Terminal-Tab aktiv ist',
 	'keyboard.shortcuts.availability.codeEditor': 'Wenn der Fokus im Editor liegt',
 	'keyboard.shortcuts.availability.directionalPanel':

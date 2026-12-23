@@ -9,6 +9,7 @@ export const deDEProjectedTerminalMessages = {
 	'terminal.projected.action.findPrevious': 'Vorherige Übereinstimmung suchen',
 	'terminal.projected.action.hintsOpen': 'Schnellauswahl',
 	'terminal.projected.action.insertPaths': 'Pfade einfügen',
+	'terminal.projected.action.insertText': 'Text einfügen',
 	'terminal.projected.action.openLink': 'Link oder Datei öffnen',
 	'terminal.projected.action.paste': 'Einfügen',
 	'terminal.projected.action.promptNext': 'Zur nächsten Shell-Eingabeaufforderung scrollen',
@@ -73,6 +74,8 @@ export const deDEProjectedTerminalMessages = {
 		'Programme laufen weiter, aber Orchbee kann sie nicht erreichen und versucht es weiter. „Alle Sitzungen stoppen und beenden“ stoppt sie; beim nächsten Start wird Ihr Layout wieder geöffnet.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee hat den Kontakt zu seinen Terminals verloren und stellt die Verbindung wieder her. Programme laufen weiter, Ihre Eingaben werden bis dahin nicht gesendet.',
+	'terminal.projected.control.busy':
+		'Hier konnte nicht getippt werden: Die Fenster von Orchbee zeigen zu viele Terminals gleichzeitig an. Zeigen Sie weniger an und versuchen Sie es dann erneut.',
 	'terminal.projected.control.outcomeUnknown':
 		'Nicht sicher, ob der Vorgang abgeschlossen wurde. Prüfen Sie es und versuchen Sie es dann erneut.',
 	'terminal.projected.control.refused':
@@ -144,14 +147,19 @@ export const deDEProjectedTerminalMessages = {
 	'terminal.projected.progress.label': 'Fortschritt der Terminalaufgabe',
 	'terminal.projected.link.blocked':
 		'Der Link konnte nicht geöffnet werden: Links dieser Art sind blockiert.',
+	'terminal.projected.link.copy': 'Link kopieren',
+	'terminal.projected.link.copyFailed': 'Der Link konnte nicht kopiert werden.',
 	'terminal.projected.link.failed': 'Der Link oder die Datei konnte nicht geöffnet werden.',
 	'terminal.projected.link.fileMissing':
 		'Die Datei konnte nicht geöffnet werden: Sie ist nicht vorhanden.',
 	'terminal.projected.link.fileOutside':
 		'Die Datei konnte nicht geöffnet werden: Sie liegt außerhalb des aktuellen Verzeichnisses des Arbeitsbereichs.',
 	'terminal.projected.link.folder': 'Für Ordner ist keine Vorschau möglich.',
+	'terminal.projected.link.onlyOn': 'Nur auf {machine} erreichbar',
 	'terminal.projected.link.openEmail': 'E-Mail verfassen',
 	'terminal.projected.link.openFile': 'Datei öffnen',
+	'terminal.projected.link.openInOrchbee': 'In Orchbee öffnen',
+	'terminal.projected.link.openInSystemBrowser': 'Im Systembrowser öffnen',
 	'terminal.projected.link.openUrl': 'Link öffnen',
 	'terminal.projected.link.shortcut': '{modifier} + Klick',
 	'terminal.projected.link.stale': 'Das Ziel konnte nicht geöffnet werden: Es hat sich geändert.',

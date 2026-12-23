@@ -41,7 +41,6 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.language.traditionalChinese': '繁體中文',
 	'terminal.settings.language.german': 'Deutsch',
 	'terminal.settings.language.french': 'Français',
-
 	'terminal.settings.categories.terminal': 'Terminal',
 	'terminal.settings.colors.background.invalid': 'Saisissez une couleur au format #RRGGBB.',
 	'terminal.settings.colors.foreground.invalid': 'Saisissez une couleur au format #RRGGBB.',
@@ -318,6 +317,11 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'presse-papiers, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copie le texte dès que vous avez fini de le sélectionner.',
+	'terminal.settings.page.openLinks.label': 'Ouverture des liens du terminal',
+	'terminal.settings.page.openLinks.orchbee': 'Dans Orchbee',
+	'terminal.settings.page.openLinks.localInOrchbee':
+		'Adresses locales dans Orchbee, les autres dans le navigateur système',
+	'terminal.settings.page.openLinks.systemBrowser': 'Dans le navigateur système',
 	'terminal.settings.page.terminalHistory.label': 'Historique du terminal',
 	'terminal.settings.page.terminalHistory.aliases': 'défilement arrière, scrollback',
 	'terminal.settings.page.terminalHistory.description':
@@ -372,6 +376,10 @@ export const frFRTerminalSettingsMessages = {
 		'Saisissez une ligne de texte, sans / ni ! au début. Appuyez sur Enter pour enregistrer.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Saisissez une invite non vide de 1 024 octets UTF-8 au maximum, sans / ni ! au début.',
+	'terminal.settings.page.groups.webPages': 'Pages web',
+	'terminal.settings.page.agentWebPages.label': 'Autoriser les agents à utiliser les pages web',
+	'terminal.settings.page.agentWebPages.description':
+		'Si cette option est désactivée, les commandes de page envoyées depuis la ligne de commande et les connexions de débogage sont refusées, et celles en cours prennent fin. Les pages que vous utilisez vous-même dans Orchbee ne sont pas concernées.',
 	'terminal.settings.page.agentLaunch.group': 'Options de lancement',
 	'terminal.settings.page.agentLaunch.description':
 		'S’applique aux nouvelles conversations démarrées par Orchbee.',
@@ -410,6 +418,8 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.sourceControl': 'Contrôle de code source',
 	'terminal.settings.page.fileBar.position.label': 'Position',
 	'terminal.settings.page.fileBar.position.aliases': 'côté, gauche, droite, side, left, right',
+	'terminal.settings.page.fileBar.position.description':
+		'Côté de la zone des terminaux où la barre de fichiers est ancrée dans un nouvel espace de travail. Les espaces de travail ouverts conservent le leur.',
 	'terminal.settings.page.fileBar.position.right': 'Droite',
 	'terminal.settings.page.fileBar.position.left': 'Gauche',
 	'terminal.settings.page.fileBar.confirmDelete.label': 'Confirmer la suppression',

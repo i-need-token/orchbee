@@ -26,6 +26,7 @@ export const ptPTKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.increaseTerminalFontSize':
 		'Aumentar tamanho do tipo de letra do terminal',
 	'keyboard.shortcuts.actions.maximizePanel': 'Maximizar / Restaurar',
+	'keyboard.shortcuts.actions.switchAgentView': 'Alternar entre conversa e terminal',
 	'keyboard.shortcuts.actions.movePanelDown': 'Mover painel ativo para baixo',
 	'keyboard.shortcuts.actions.movePanelLeft': 'Mover painel ativo para a esquerda',
 	'keyboard.shortcuts.actions.movePanelRight': 'Mover painel ativo para a direita',
@@ -37,6 +38,7 @@ export const ptPTKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.newTerminalCurrentDirectory': 'Novo terminal no diretório atual',
 	'keyboard.shortcuts.actions.newWorkspace': 'Novo espaço de trabalho',
 	'keyboard.shortcuts.actions.nextChildTerminal': 'Selecionar o terminal filho seguinte',
+	'keyboard.shortcuts.actions.moveContent': 'Mover conteúdo ou separador para…',
 	'keyboard.shortcuts.actions.nextTab': 'Selecionar o separador seguinte',
 	'keyboard.shortcuts.actions.nextPrompt': 'Deslocar até ao prompt da shell seguinte',
 	'keyboard.shortcuts.actions.paste': 'Colar no terminal',
@@ -65,6 +67,8 @@ export const ptPTKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Trocar painel visualmente',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Alternar barra lateral',
 	'keyboard.shortcuts.availability.activePanel': 'Quando existe um painel de terminal ativo',
+	'keyboard.shortcuts.availability.agentPanel':
+		'Quando o painel ativo está a executar o Claude Code, o Codex ou o Antigravity CLI',
 	'keyboard.shortcuts.availability.activeTerminal': 'Quando um separador de terminal está ativo',
 	'keyboard.shortcuts.availability.codeEditor': 'Quando o foco está no editor',
 	'keyboard.shortcuts.availability.directionalPanel':

@@ -163,9 +163,13 @@ export const deDEWorkbenchMessages = {
 	'workbench.actions.unavailable': 'Das ist gerade nicht verfügbar.',
 	'workbench.tabs.rename.notApplied': 'Der Tab konnte nicht umbenannt werden.',
 	'workbench.tabs.move.notApplied': 'Der Tab konnte nicht verschoben werden.',
+	'workbench.tabs.move.menu': 'Verschieben nach',
+	'workbench.tabs.move.action': 'Tab verschieben nach…',
 	'workbench.tabs.switch.notApplied': 'Der Tab konnte nicht gewechselt werden.',
 	'workbench.panels.move.notApplied': 'Das Panel konnte nicht verschoben werden.',
 	'workbench.panels.split.notApplied': 'Das Panel konnte nicht geteilt werden.',
+	'workbench.panels.split.limit':
+		'Hier konnte nicht geteilt werden: Es gibt bereits zu viele Teilungen. Wählen Sie eine andere Stelle oder einen neuen Tab.',
 	'workbench.terminal.paths.notInserted':
 		'Die Pfade konnten nicht in das Terminal eingefügt werden.',
 	'workbench.projects.rename.notApplied': 'Das Projekt konnte nicht umbenannt werden.',
@@ -443,11 +447,13 @@ export const deDEWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'Eingabeaufforderung',
 	'workbench.tabs.titles.loading': 'Wird geladen…',
 	'workbench.tabs.titles.new': 'Neuer Tab',
+	'workbench.tabs.titles.newConversation': 'Neue Unterhaltung mit {agent}',
 	'workbench.tabs.titles.position': 'Tab {position}',
 	'workbench.tabs.titles.terminal': 'Terminal',
 	'workbench.tabs.actions.new': 'Neuer Tab',
 	'workbench.tabs.actions.newCurrentDirectory': 'Neuer Tab im aktuellen Verzeichnis',
 	'workbench.tabs.actions.newBelow': 'Neuer Tab darunter',
+	'workbench.tabs.actions.newFile': 'Neue Datei',
 	'workbench.tabs.actions.newToRight': 'Neuer Tab rechts',
 	'workbench.tabs.actions.close': 'Schließen',
 	'workbench.tabs.actions.closeActive': 'Tab schließen…',
@@ -537,6 +543,8 @@ export const deDEWorkbenchMessages = {
 	'workbench.tabs.accessibility.groupTabTitle': ', •  {title}',
 	'workbench.tabs.accessibility.tabName':
 		'{title}{groupKind, select, named {, in Gruppe {groupTitle}} unnamed {, in unbenannter Gruppe} other {}}{pinned, select, true {, angeheftet} other {}}{state, select, discarded {, inaktiver Tab} other {}}',
+	'workbench.tabs.accessibility.preview': 'Vorschau',
+	'workbench.tabs.accessibility.unsaved': 'nicht gespeicherte Änderungen',
 	'workbench.tabs.announcements.groupMembership':
 		'Tab {action, select, added {zu} other {aus}} {groupKind, select, named {Gruppe {groupTitle}} other {unbenannter Gruppe}} {action, select, added {hinzugefügt} other {entfernt}}, {contents}',
 	'workbench.worktrees.defaultLabel': 'Worktree {ordinal}',
@@ -702,6 +710,55 @@ export const deDEWorkbenchMessages = {
 	'workbench.panels.childTerminals.overflow': '+{count}',
 	'workbench.panels.childTerminals.overflowLabel':
 		'{count, plural, one {# weiteres Terminal} other {# weitere Terminals}}',
+	'workbench.floating.label': 'Schwebendes Fenster',
+	'workbench.floating.expand': 'Erweitern',
+	'workbench.floating.restore': 'Wiederherstellen',
+	'workbench.floating.close': 'Schwebendes Fenster schließen',
+	'workbench.floating.close.title': 'Schwebendes Fenster schließen?',
+	'workbench.floating.closeCount': 'Schwebendes Fenster schließen ({count} Tabs)',
+	'workbench.floating.pipCount': '· {count} Tabs',
+	'workbench.floating.restorePip': '{name} wiederherstellen',
+	'workbench.panels.contents.closeTitle': '{name} schließen?',
+	'workbench.panels.contents.notClosed': 'Der Inhalt konnte nicht geschlossen werden.',
+	'workbench.contents.move.notApplied': 'Der Inhalt konnte nicht verschoben werden.',
+	'workbench.areas.merge.notApplied': 'Der Bereich konnte nicht zusammengeführt werden.',
+	'workbench.areas.stale': 'Das Layout hat sich gerade geändert, daher wurde nichts verschoben.',
+	'workbench.areas.move.notApplied': 'Der Bereich konnte nicht verschoben werden.',
+	'workbench.areas.resize.notApplied': 'Die Größe der Bereiche konnte nicht geändert werden.',
+	'workbench.areas.menu': 'Weitere Aktionen…',
+	'workbench.areas.maximize': 'Bereich maximieren',
+	'workbench.areas.restore': 'Bereich wiederherstellen',
+	'workbench.areas.maximizeToggle': 'Bereich maximieren oder wiederherstellen',
+	'workbench.areas.close': 'Bereich schließen',
+	'workbench.areas.close.title': 'Bereich schließen?',
+	'workbench.areas.relocate': 'Bereich verschieben',
+	'workbench.areas.mergeAction': 'Bereich zusammenführen',
+	'workbench.areas.mergeInto':
+		'{side, select, right {Mit rechtem Bereich zusammenführen} below {Mit unterem Bereich zusammenführen} left {Mit linkem Bereich zusammenführen} above {Mit oberem Bereich zusammenführen} other {Mit dem Layout zusammenführen}}',
+	'workbench.areas.splitResize': 'Größe der Bereiche ändern',
+	'workbench.contents.move.menu': 'Verschieben nach',
+	'workbench.contents.move.action': 'Inhalt verschieben nach…',
+	'workbench.contents.move.side':
+		'{side, select, right {Rechts} below {Unten} left {Links} other {Oben}}',
+	'workbench.contents.move.newTab': 'Neuer Tab',
+	'workbench.contents.move.float': 'Schwebendes Fenster',
+	'workbench.contents.move.intoTab': 'In einen Tab',
+	'workbench.contents.move.workspace': 'Anderer Arbeitsbereich',
+	'workbench.contents.move.layout': 'Layout',
+	'workbench.contents.close.unsavedElsewhere':
+		'Schließen nicht möglich: Eine Datei hat in einem anderen Fenster nicht gespeicherte Änderungen. Speichern oder verwerfen Sie diese zuerst dort.',
+	'workbench.contents.leave.unanswered':
+		'Eine Webseite reagiert nicht und konnte daher nicht verlassen werden. Nichts wurde geändert.',
+	'workbench.areas.pinnedRefused':
+		'Ein neuer Tab kann nicht zwischen angehefteten Tabs liegen, daher wurde nichts verschoben.',
+	'workbench.panels.actions.moveToNewTab': 'Panel in neuen Tab verschieben',
+	'workbench.panels.actions.moveToTab': 'Panel in Tab verschieben',
+	'workbench.floating.moveInto': 'In schwebendes Fenster verschieben',
+	'workbench.floating.moveOut': 'Aus schwebendem Fenster herausnehmen',
+	'workbench.floating.dock.back': 'Zurückverschieben',
+	'workbench.floating.dock.right': 'Nach rechts verschieben',
+	'workbench.floating.dock.layout': 'Ins Layout verschieben',
+	'workbench.floating.newTerminal': 'Neues Terminal im schwebenden Fenster',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'{count, plural, one {# Subagent} other {# Subagenten}} von {agent} ausblenden',
 	'workbench.workspaces.agents.actions.unfoldSubAgents':
@@ -709,4 +766,68 @@ export const deDEWorkbenchMessages = {
 	'workbench.workspaces.agents.subAgentSummary':
 		'{count, plural, one {# Subagent} other {# Subagenten}}: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
+	'workbench.panels.agentView.label': 'Unterhaltung oder Terminal anzeigen',
+	'workbench.panels.agentView.conversation': 'Unterhaltung',
+	'workbench.panels.agentView.terminal': 'Terminal',
+	'workbench.panels.actions.agentView': 'Zwischen Unterhaltung und Terminal wechseln',
+	'workbench.panels.conversation.locating': 'Unterhaltung wird gesucht…',
+	'workbench.panels.conversation.opening': 'Unterhaltung wird geöffnet…',
+	'workbench.panels.conversation.notStarted': 'Noch keine Unterhaltung.',
+	'workbench.panels.conversation.notFound':
+		'Der Speicherort dieser Unterhaltung von {agent} wurde nicht gefunden.',
+	'workbench.panels.conversation.sharedDirectory':
+		'Eine weitere Instanz von {agent} läuft im selben Ordner, daher kann Orchbee nicht erkennen, welche Unterhaltung zu diesem Panel gehört.',
+	'workbench.panels.conversation.otherMachine':
+		'Unterhaltungen von Agenten auf anderen Maschinen können hier noch nicht angezeigt werden.',
+	'workbench.panels.conversation.unsupportedAgent':
+		'Orchbee kann Unterhaltungen von {agent} nicht anzeigen.',
+	'workbench.panels.conversation.noAgent': 'Hier läuft gerade kein Agent.',
+	'workbench.panels.conversation.unavailable':
+		'Diese Unterhaltung konnte nicht aus der Sitzung gelesen werden.',
+	'workbench.panels.conversation.unreadable':
+		'Die Aufzeichnung dieser Unterhaltung konnte nicht gelesen werden.',
+	'workbench.panels.conversation.showFailed': 'Diese Unterhaltung konnte nicht angezeigt werden.',
+	'workbench.panels.conversation.loadFailed':
+		'Die Unterhaltungsansicht konnte nicht geladen werden.',
+	'workbench.panels.conversation.retry': 'Erneut versuchen',
+	'workbench.panels.conversation.notSendable':
+		'Von hier aus können noch keine Nachrichten an {agent} gesendet werden',
+	'workbench.panels.conversation.typeDirectly': 'Direkt an {agent} tippen',
+	'workbench.panels.conversation.waitingUnshown':
+		'{agent} wartet auf etwas, das diese Ansicht noch nicht anzeigen kann',
+	'workbench.panels.conversation.area.exited': 'Was {agent} vor dem Beenden angezeigt hat',
+	'workbench.panels.conversation.start.busy':
+		'Orchbee ist beschäftigt. Senden Sie gleich noch einmal',
+	'workbench.panels.conversation.start.exited':
+		'{agent} wurde beendet, bevor Ihre Nachricht angenommen wurde. Sehen Sie sich die Anzeige an und senden Sie dann erneut',
+	'workbench.panels.conversation.start.exitedBlank':
+		'{agent} wurde beendet, bevor Ihre Nachricht angenommen wurde. Senden Sie erneut, um {agent} neu zu starten',
+	'workbench.panels.conversation.start.failed':
+		'Orchbee konnte {agent} in diesem Ordner nicht starten. Prüfen Sie, ob der Ordner noch vorhanden ist, und senden Sie dann erneut',
+	'workbench.panels.conversation.start.gone':
+		'Diese Unterhaltung wurde anderswo gestartet oder geschlossen',
+	'workbench.panels.conversation.start.late':
+		'{agent} hat Ihre Nachricht erhalten, aber Orchbee hat die Aufzeichnung dieser Unterhaltung noch nicht gefunden',
+	'workbench.panels.conversation.start.notFound':
+		'{agent} ist nicht auf diesem Computer. Installieren Sie das Programm und senden Sie erneut, oder wählen Sie einen anderen Agenten',
+	'workbench.panels.conversation.start.notSent':
+		'Orchbee hat die Verbindung verloren. Senden Sie erneut, sobald sie wieder besteht',
+	'workbench.panels.conversation.start.promptUnconfirmed':
+		'{agent} hat zum Starten zu lange gebraucht. Senden Sie erneut',
+	'workbench.panels.conversation.start.terminalTooOld':
+		'Im Hintergrund läuft noch ein älteres Orchbee, daher konnte {agent} nicht gestartet werden. Starten Sie Orchbee neu und senden Sie dann erneut',
+	'workbench.panels.conversation.start.unavailable':
+		'Orchbee kann {agent} gerade nicht starten. Senden Sie gleich noch einmal',
+	'workbench.panels.conversation.start.unknown':
+		'Orchbee hat beim Starten von {agent} die Verbindung verloren. Falls {agent} nicht startet, senden Sie erneut',
+	'workbench.panels.conversation.start.unsupportedShell':
+		'{agent} kann nicht mit Ihrem Standardstartprofil gestartet werden. Wählen Sie unter {place} bei einem Profil für PowerShell, bash oder zsh „{button}“ und senden Sie dann erneut',
+	'workbench.panels.conversation.area.input': 'Eingabefeld von {agent}',
+	'workbench.panels.conversation.area.keys': 'Klicken, um hier die Tastatur zu verwenden',
+	'workbench.panels.conversation.area.models': 'Modellliste von {agent}',
+	'workbench.panels.conversation.area.picking': 'Frühere Unterhaltung auswählen',
+	'workbench.panels.conversation.area.screen': 'Was {agent} gerade anzeigt',
+	'workbench.panels.conversation.area.waiting': '{agent} wartet auf Sie',
+	'workbench.panels.conversation.island.collapse': 'Reduzieren',
+	'workbench.panels.conversation.dealWithAbove': 'Erledigen Sie zuerst den Schritt oben',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

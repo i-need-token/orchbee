@@ -18,14 +18,18 @@ import { jaJPFileExplorerMessages } from './file-explorer';
 import { jaJPFileOverlayMessages } from './file-overlay';
 import { jaJPFileSearchMessages } from './file-search';
 import { jaJPFileTimelineMessages } from './file-timeline';
+import { jaJPGitGraphMessages } from './git-graph';
+import { jaJPGitGraphOperationsMessages } from './git-graph-operations';
 import { jaJPKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { jaJPMarkdownPreviewMessages } from './markdown-preview';
+import { jaJPProcessesPageMessages } from './processes-page';
 import { jaJPProjectedTerminalMessages } from './projected-terminal';
 import { jaJPSessionConnectionMessages } from './session-connection';
 import { jaJPSessionSwitcherMessages } from './session-switcher';
 import { jaJPSourceControlMessages } from './source-control';
 
 import { jaJPTerminalSettingsMessages } from './terminal-settings';
+import { jaJPWebPagesMessages } from './web-pages';
 import { jaJPWorkbenchMessages } from './workbench';
 
 export const jaJPMessages = {
@@ -48,13 +52,17 @@ export const jaJPMessages = {
 	...jaJPFileOverlayMessages,
 	...jaJPFileSearchMessages,
 	...jaJPFileTimelineMessages,
+	...jaJPGitGraphMessages,
+	...jaJPGitGraphOperationsMessages,
 	...jaJPKeyboardShortcutMessages,
 	...jaJPMarkdownPreviewMessages,
+	...jaJPProcessesPageMessages,
 	...jaJPProjectedTerminalMessages,
 	...jaJPSessionConnectionMessages,
 	...jaJPSessionSwitcherMessages,
 	...jaJPSourceControlMessages,
 
 	...jaJPTerminalSettingsMessages,
+	...jaJPWebPagesMessages,
 	...jaJPWorkbenchMessages,
 } as const satisfies Readonly<Partial<Record<OrchbeeMessageId, string>>>;

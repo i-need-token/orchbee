@@ -17,6 +17,7 @@ export const koKRFileBarMessages = {
 	'fileBar.loadFailed': '파일 표시줄을 로드할 수 없습니다.',
 	'fileBar.machineDeleted': '이 작업 영역의 머신이 삭제되었습니다.',
 	'fileBar.machineDeleted.move': '다른 머신으로 이동…',
+	'fileBar.menu': '파일 표시줄 메뉴',
 	'fileBar.openEditors.label': '열려 있는 편집기',
 	'fileBar.openEditors.openUnsaved': '저장되지 않은 편집기 열기',
 	'fileBar.openEditors.section': '열려 있는 편집기 섹션',

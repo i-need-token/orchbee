@@ -18,14 +18,18 @@ import { deDEFileExplorerMessages } from './file-explorer';
 import { deDEFileOverlayMessages } from './file-overlay';
 import { deDEFileSearchMessages } from './file-search';
 import { deDEFileTimelineMessages } from './file-timeline';
+import { deDEGitGraphMessages } from './git-graph';
+import { deDEGitGraphOperationsMessages } from './git-graph-operations';
 import { deDEKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { deDEMarkdownPreviewMessages } from './markdown-preview';
+import { deDEProcessesPageMessages } from './processes-page';
 import { deDEProjectedTerminalMessages } from './projected-terminal';
 import { deDESessionConnectionMessages } from './session-connection';
 import { deDESessionSwitcherMessages } from './session-switcher';
 import { deDESourceControlMessages } from './source-control';
 
 import { deDETerminalSettingsMessages } from './terminal-settings';
+import { deDEWebPagesMessages } from './web-pages';
 import { deDEWorkbenchMessages } from './workbench';
 
 export const deDEMessages = {
@@ -48,13 +52,17 @@ export const deDEMessages = {
 	...deDEFileOverlayMessages,
 	...deDEFileSearchMessages,
 	...deDEFileTimelineMessages,
+	...deDEGitGraphMessages,
+	...deDEGitGraphOperationsMessages,
 	...deDEKeyboardShortcutMessages,
 	...deDEMarkdownPreviewMessages,
+	...deDEProcessesPageMessages,
 	...deDEProjectedTerminalMessages,
 	...deDESessionConnectionMessages,
 	...deDESessionSwitcherMessages,
 	...deDESourceControlMessages,
 
 	...deDETerminalSettingsMessages,
+	...deDEWebPagesMessages,
 	...deDEWorkbenchMessages,
 } as const satisfies Readonly<Partial<Record<OrchbeeMessageId, string>>>;

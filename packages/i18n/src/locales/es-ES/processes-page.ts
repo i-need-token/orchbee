@@ -1,0 +1,76 @@
+import type { ProcessesPageMessageId } from '../en-US';
+
+export const esESProcessesPageMessages = {
+	'processesPage.category.label': 'Mostrar',
+	'processesPage.category.ports': 'Puertos',
+	'processesPage.category.processes': 'Procesos',
+	'processesPage.column.memory': 'Memoria',
+	'processesPage.column.name': 'Nombre',
+	'processesPage.column.processor': 'CPU',
+	'processesPage.column.time': 'Tiempo en ejecución',
+	'processesPage.copyAddress': 'Copiar dirección',
+	'processesPage.copyCommand': 'Copiar comando',
+	'processesPage.empty.ports': 'No hay servicios en ejecución.',
+	'processesPage.empty.ports.detail':
+		'Un servidor que inicies tú o un agente en un terminal aparece aquí automáticamente.',
+	'processesPage.empty.processes': 'No hay terminales en ejecución.',
+	'processesPage.end': 'Finalizar proceso',
+	'processesPage.end.agent': 'Este es el propio agente. Su terminal sigue abierto.',
+	'processesPage.end.endsTerminal': 'El terminal «{terminal}» termina con él.',
+	'processesPage.end.question':
+		'Se ejecuta en «{terminal}», en {workspace}. Se perderá todo lo que no haya guardado.',
+	'processesPage.end.title': '¿Finalizar «{program}»?',
+	'processesPage.ending': 'Finalizando…',
+	'processesPage.failed.end': 'No se pudo finalizar.',
+	'processesPage.failed.forward': 'No se pudo reenviar el puerto.',
+	'processesPage.failed.noPortFree':
+		'No se pueden reenviar más puertos. Detén primero un reenvío que ya no necesites.',
+	'processesPage.failed.refused': 'El sistema no ha permitido que Orchbee lo finalice.',
+	'processesPage.failed.stop': 'No se pudo detener.',
+	'processesPage.failed.stopForwarding': 'No se pudo detener el reenvío del puerto.',
+	'processesPage.failed.stillRunning': 'Sigue en ejecución.',
+	'processesPage.filter.clear': 'Borrar filtro',
+	'processesPage.filter.none': 'Nada coincide con «{filter}».',
+	'processesPage.filter.ports': 'Filtrar por puerto, programa o espacio de trabajo',
+	'processesPage.filter.portUnused': 'Nada usa el puerto {port}.',
+	'processesPage.filter.processes': 'Filtrar por programa o terminal',
+	'processesPage.forward': 'Reenviar a este equipo',
+	'processesPage.forwarded': 'Reenviado a {address}',
+	'processesPage.forwarded.elsewhere':
+		'Reenviado a {address}, porque el puerto {port} está ocupado en este equipo',
+	'processesPage.forwarded.section': 'Puertos reenviados',
+	'processesPage.goToTerminal': 'Ir al terminal',
+	'processesPage.machine.connect': 'Conectar',
+	'processesPage.machine.connecting': 'Conectando…',
+	'processesPage.machine.partial':
+		'Algunos terminales de {here, select, true {este equipo} other {{machine}}} siguen en una versión anterior y no aparecen.',
+	'processesPage.machine.reading':
+		'Leyendo lo que se ejecuta en {here, select, true {este equipo} other {{machine}}}…',
+	'processesPage.machine.tooOld':
+		'{here, select, true {Los terminales de este equipo siguen en una versión anterior y no aparecen.} other {El Orchbee de {machine} es demasiado antiguo para mostrar lo que se ejecuta allí. Actualízalo primero.}}',
+	'processesPage.machine.unreachable':
+		'No hay conexión con {machine}. La lista muestra lo que se ejecutaba allí antes.',
+	'processesPage.machine.unreachable.nothing': 'No hay conexión con {machine}.',
+	'processesPage.open': 'Abrir',
+	'processesPage.openInSystemBrowser': 'Abrir en el navegador del sistema',
+	'processesPage.openPage': 'Abrir Puertos y procesos',
+	'processesPage.openPage.failed': 'No se pudo abrir Puertos y procesos',
+	'processesPage.openPage.keywords':
+		'servidores servicios localhost reenvío administrador de tareas',
+	'processesPage.others': 'Otros programas que usan puertos',
+	'processesPage.others.agent': 'Usado por un agente',
+	'processesPage.others.browser': 'Automatización del navegador',
+	'processesPage.others.debugger': 'Depurador',
+	'processesPage.others.orchbee': 'Orchbee',
+	'processesPage.others.private': 'Puerto interno',
+	'processesPage.others.unnamed': 'Programa desconocido',
+	'processesPage.processIdentifier': 'PID {pid}',
+	'processesPage.stop': 'Detener',
+	'processesPage.stop.question':
+		'«{command}» es lo que ejecuta el terminal «{terminal}», así que el terminal termina con él.',
+	'processesPage.stop.title': '¿Detener este servicio y su terminal?',
+	'processesPage.stopForwarding': 'Detener reenvío',
+	'processesPage.stopping': 'Deteniendo…',
+	'processesPage.title': 'Puertos y procesos',
+	'processesPage.webPage.running': 'Servicios en ejecución',
+} as const satisfies Readonly<Partial<Record<ProcessesPageMessageId, string>>>;

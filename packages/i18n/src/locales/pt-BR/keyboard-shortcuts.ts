@@ -24,6 +24,7 @@ export const ptBRKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.hints': 'Seleção Rápida',
 	'keyboard.shortcuts.actions.increaseTerminalFontSize': 'Aumentar tamanho da fonte do terminal',
 	'keyboard.shortcuts.actions.maximizePanel': 'Maximizar / Restaurar',
+	'keyboard.shortcuts.actions.switchAgentView': 'Alternar entre conversa e terminal',
 	'keyboard.shortcuts.actions.movePanelDown': 'Mover painel ativo para baixo',
 	'keyboard.shortcuts.actions.movePanelLeft': 'Mover painel ativo para a esquerda',
 	'keyboard.shortcuts.actions.movePanelRight': 'Mover painel ativo para a direita',
@@ -35,6 +36,7 @@ export const ptBRKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.newTerminalCurrentDirectory': 'Novo terminal no diretório atual',
 	'keyboard.shortcuts.actions.newWorkspace': 'Novo espaço de trabalho',
 	'keyboard.shortcuts.actions.nextChildTerminal': 'Selecionar próximo terminal filho',
+	'keyboard.shortcuts.actions.moveContent': 'Mover conteúdo ou aba para…',
 	'keyboard.shortcuts.actions.nextTab': 'Selecionar próxima aba',
 	'keyboard.shortcuts.actions.nextPrompt': 'Rolar até o próximo prompt do shell',
 	'keyboard.shortcuts.actions.paste': 'Colar no terminal',
@@ -63,6 +65,8 @@ export const ptBRKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.swapPanelVisible': 'Trocar painel visualmente',
 	'keyboard.shortcuts.actions.toggleSidebar': 'Alternar barra lateral',
 	'keyboard.shortcuts.availability.activePanel': 'Quando há um painel de terminal ativo disponível',
+	'keyboard.shortcuts.availability.agentPanel':
+		'Quando o painel ativo executa o Claude Code, o Codex ou o Antigravity CLI',
 	'keyboard.shortcuts.availability.activeTerminal': 'Quando uma aba de terminal está ativa',
 	'keyboard.shortcuts.availability.codeEditor': 'Quando o foco está no editor',
 	'keyboard.shortcuts.availability.directionalPanel':

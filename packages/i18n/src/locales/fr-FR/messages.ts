@@ -18,14 +18,18 @@ import { frFRFileExplorerMessages } from './file-explorer';
 import { frFRFileOverlayMessages } from './file-overlay';
 import { frFRFileSearchMessages } from './file-search';
 import { frFRFileTimelineMessages } from './file-timeline';
+import { frFRGitGraphMessages } from './git-graph';
+import { frFRGitGraphOperationsMessages } from './git-graph-operations';
 import { frFRKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { frFRMarkdownPreviewMessages } from './markdown-preview';
+import { frFRProcessesPageMessages } from './processes-page';
 import { frFRProjectedTerminalMessages } from './projected-terminal';
 import { frFRSessionConnectionMessages } from './session-connection';
 import { frFRSessionSwitcherMessages } from './session-switcher';
 import { frFRSourceControlMessages } from './source-control';
 
 import { frFRTerminalSettingsMessages } from './terminal-settings';
+import { frFRWebPagesMessages } from './web-pages';
 import { frFRWorkbenchMessages } from './workbench';
 
 export const frFRMessages = {
@@ -48,13 +52,17 @@ export const frFRMessages = {
 	...frFRFileOverlayMessages,
 	...frFRFileSearchMessages,
 	...frFRFileTimelineMessages,
+	...frFRGitGraphMessages,
+	...frFRGitGraphOperationsMessages,
 	...frFRKeyboardShortcutMessages,
 	...frFRMarkdownPreviewMessages,
+	...frFRProcessesPageMessages,
 	...frFRProjectedTerminalMessages,
 	...frFRSessionConnectionMessages,
 	...frFRSessionSwitcherMessages,
 	...frFRSourceControlMessages,
 
 	...frFRTerminalSettingsMessages,
+	...frFRWebPagesMessages,
 	...frFRWorkbenchMessages,
 } as const satisfies Readonly<Partial<Record<OrchbeeMessageId, string>>>;

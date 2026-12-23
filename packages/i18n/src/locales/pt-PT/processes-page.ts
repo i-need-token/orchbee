@@ -1,0 +1,76 @@
+import type { ProcessesPageMessageId } from '../en-US';
+
+export const ptPTProcessesPageMessages = {
+	'processesPage.category.label': 'Mostrar',
+	'processesPage.category.ports': 'Portas',
+	'processesPage.category.processes': 'Processos',
+	'processesPage.column.memory': 'Memória',
+	'processesPage.column.name': 'Nome',
+	'processesPage.column.processor': 'CPU',
+	'processesPage.column.time': 'Tempo em execução',
+	'processesPage.copyAddress': 'Copiar endereço',
+	'processesPage.copyCommand': 'Copiar comando',
+	'processesPage.empty.ports': 'Não há serviços em execução.',
+	'processesPage.empty.ports.detail':
+		'Os servidores iniciados num terminal, por si ou por um agente, aparecem aqui automaticamente.',
+	'processesPage.empty.processes': 'Não há terminais em execução.',
+	'processesPage.end': 'Terminar processo',
+	'processesPage.end.agent': 'Este é o próprio agente. O respetivo terminal permanece aberto.',
+	'processesPage.end.endsTerminal': 'O terminal «{terminal}» termina com ele.',
+	'processesPage.end.question':
+		'Está em execução em «{terminal}», no espaço de trabalho {workspace}. Perde-se tudo o que não tenha sido guardado.',
+	'processesPage.end.title': 'Terminar «{program}»?',
+	'processesPage.ending': 'A terminar…',
+	'processesPage.failed.end': 'Não foi possível terminá-lo.',
+	'processesPage.failed.forward': 'Não foi possível reencaminhar a porta.',
+	'processesPage.failed.noPortFree':
+		'Não é possível reencaminhar mais portas. Pare primeiro um reencaminhamento de que já não precise.',
+	'processesPage.failed.refused': 'O sistema não deixou o Orchbee terminá-lo.',
+	'processesPage.failed.stop': 'Não foi possível pará-lo.',
+	'processesPage.failed.stopForwarding': 'Não foi possível parar o reencaminhamento da porta.',
+	'processesPage.failed.stillRunning': 'Continua em execução.',
+	'processesPage.filter.clear': 'Limpar filtro',
+	'processesPage.filter.none': 'Nada corresponde a «{filter}».',
+	'processesPage.filter.ports': 'Filtrar por porta, programa ou espaço de trabalho',
+	'processesPage.filter.portUnused': 'Nada usa a porta {port}.',
+	'processesPage.filter.processes': 'Filtrar por programa ou terminal',
+	'processesPage.forward': 'Reencaminhar para este computador',
+	'processesPage.forwarded': 'Reencaminhada para {address}',
+	'processesPage.forwarded.elsewhere':
+		'Reencaminhada para {address}, porque a porta {port} está ocupada neste computador',
+	'processesPage.forwarded.section': 'Portas reencaminhadas',
+	'processesPage.goToTerminal': 'Ir para o terminal',
+	'processesPage.machine.connect': 'Ligar',
+	'processesPage.machine.connecting': 'A ligar…',
+	'processesPage.machine.partial':
+		'Alguns terminais {here, select, true {neste computador} other {em {machine}}} ainda estão numa versão antiga e não são listados.',
+	'processesPage.machine.reading':
+		'A ler o que está em execução {here, select, true {neste computador} other {em {machine}}}…',
+	'processesPage.machine.tooOld':
+		'{here, select, true {Os terminais neste computador ainda estão numa versão antiga e não são listados.} other {O Orchbee em {machine} é demasiado antigo para mostrar o que lá está em execução. Atualize-o primeiro.}}',
+	'processesPage.machine.unreachable':
+		'A máquina {machine} não está ligada. A lista mostra o que lá estava em execução antes.',
+	'processesPage.machine.unreachable.nothing': 'A máquina {machine} não está ligada.',
+	'processesPage.open': 'Abrir',
+	'processesPage.openInSystemBrowser': 'Abrir no browser do sistema',
+	'processesPage.openPage': 'Abrir Portas e Processos',
+	'processesPage.openPage.failed': 'Não foi possível abrir Portas e Processos',
+	'processesPage.openPage.keywords':
+		'servidores serviços localhost reencaminhamento gestor de tarefas',
+	'processesPage.others': 'Outros programas a usar portas',
+	'processesPage.others.agent': 'Usada por um agente',
+	'processesPage.others.browser': 'Automatização do browser',
+	'processesPage.others.debugger': 'Depurador',
+	'processesPage.others.orchbee': 'Orchbee',
+	'processesPage.others.private': 'Porta interna',
+	'processesPage.others.unnamed': 'Programa desconhecido',
+	'processesPage.processIdentifier': 'PID {pid}',
+	'processesPage.stop': 'Parar',
+	'processesPage.stop.question':
+		'«{command}» é o que o terminal «{terminal}» está a executar, por isso o terminal termina com ele.',
+	'processesPage.stop.title': 'Parar este serviço e o respetivo terminal?',
+	'processesPage.stopForwarding': 'Parar reencaminhamento',
+	'processesPage.stopping': 'A parar…',
+	'processesPage.title': 'Portas e Processos',
+	'processesPage.webPage.running': 'Serviços em execução',
+} as const satisfies Readonly<Partial<Record<ProcessesPageMessageId, string>>>;

@@ -18,14 +18,18 @@ import { zhTWFileExplorerMessages } from './file-explorer';
 import { zhTWFileOverlayMessages } from './file-overlay';
 import { zhTWFileSearchMessages } from './file-search';
 import { zhTWFileTimelineMessages } from './file-timeline';
+import { zhTWGitGraphMessages } from './git-graph';
+import { zhTWGitGraphOperationsMessages } from './git-graph-operations';
 import { zhTWKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { zhTWMarkdownPreviewMessages } from './markdown-preview';
+import { zhTWProcessesPageMessages } from './processes-page';
 import { zhTWProjectedTerminalMessages } from './projected-terminal';
 import { zhTWSessionConnectionMessages } from './session-connection';
 import { zhTWSessionSwitcherMessages } from './session-switcher';
 import { zhTWSourceControlMessages } from './source-control';
 
 import { zhTWTerminalSettingsMessages } from './terminal-settings';
+import { zhTWWebPagesMessages } from './web-pages';
 import { zhTWWorkbenchMessages } from './workbench';
 
 export const zhTWMessages = {
@@ -48,13 +52,17 @@ export const zhTWMessages = {
 	...zhTWFileOverlayMessages,
 	...zhTWFileSearchMessages,
 	...zhTWFileTimelineMessages,
+	...zhTWGitGraphMessages,
+	...zhTWGitGraphOperationsMessages,
 	...zhTWKeyboardShortcutMessages,
 	...zhTWMarkdownPreviewMessages,
+	...zhTWProcessesPageMessages,
 	...zhTWProjectedTerminalMessages,
 	...zhTWSessionConnectionMessages,
 	...zhTWSessionSwitcherMessages,
 	...zhTWSourceControlMessages,
 
 	...zhTWTerminalSettingsMessages,
+	...zhTWWebPagesMessages,
 	...zhTWWorkbenchMessages,
 } as const satisfies Readonly<Partial<Record<OrchbeeMessageId, string>>>;

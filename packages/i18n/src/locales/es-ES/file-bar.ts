@@ -17,6 +17,7 @@ export const esESFileBarMessages = {
 	'fileBar.loadFailed': 'No se pudo cargar la barra de archivos.',
 	'fileBar.machineDeleted': 'Se eliminó la máquina de este espacio de trabajo.',
 	'fileBar.machineDeleted.move': 'Mover a otra máquina…',
+	'fileBar.menu': 'Menú de la barra de archivos',
 	'fileBar.openEditors.label': 'Editores abiertos',
 	'fileBar.openEditors.openUnsaved': 'Abrir editor no guardado',
 	'fileBar.openEditors.section': 'Sección Editores abiertos',

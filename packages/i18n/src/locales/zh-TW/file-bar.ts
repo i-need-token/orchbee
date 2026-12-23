@@ -17,6 +17,7 @@ export const zhTWFileBarMessages = {
 	'fileBar.loadFailed': '無法載入檔案列。',
 	'fileBar.machineDeleted': '此工作區所在的機器已刪除。',
 	'fileBar.machineDeleted.move': '移到另一台機器…',
+	'fileBar.menu': '檔案列功能表',
 	'fileBar.openEditors.label': '已開啟的編輯器',
 	'fileBar.openEditors.openUnsaved': '開啟未儲存的編輯器',
 	'fileBar.openEditors.section': '已開啟的編輯器區段',

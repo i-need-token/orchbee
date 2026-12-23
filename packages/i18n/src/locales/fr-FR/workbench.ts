@@ -47,7 +47,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {Fermer les espaces de travail ?} =1 {Fermer l’espace de travail ?} other {Fermer # espaces de travail ?}}',
 	'workbench.sidebar.items.newWorkspace': 'Nouvel espace de travail',
-
 	'workbench.projects.newFolder.title': 'Nouveau dossier',
 	'workbench.projects.newFolder.description':
 		'Crée un dossier dans le dossier parent sélectionné et l’ouvre en tant que projet.',
@@ -164,9 +163,13 @@ export const frFRWorkbenchMessages = {
 	'workbench.actions.unavailable': 'Cette action n’est pas disponible pour le moment.',
 	'workbench.tabs.rename.notApplied': 'Impossible de renommer l’onglet.',
 	'workbench.tabs.move.notApplied': 'Impossible de déplacer l’onglet.',
+	'workbench.tabs.move.menu': 'Déplacer vers',
+	'workbench.tabs.move.action': 'Déplacer l’onglet vers…',
 	'workbench.tabs.switch.notApplied': 'Impossible de changer d’onglet.',
 	'workbench.panels.move.notApplied': 'Impossible de déplacer le panneau.',
 	'workbench.panels.split.notApplied': 'Impossible de diviser le panneau.',
+	'workbench.panels.split.limit':
+		'Impossible de diviser ici : il y a déjà trop de divisions. Choisissez un autre emplacement ou un nouvel onglet.',
 	'workbench.terminal.paths.notInserted': 'Impossible d’insérer les chemins dans le terminal.',
 	'workbench.projects.rename.notApplied': 'Impossible de renommer le projet.',
 	'workbench.workspaces.rename.notApplied': 'Impossible de renommer l’espace de travail.',
@@ -439,11 +442,13 @@ export const frFRWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'Invite de commandes',
 	'workbench.tabs.titles.loading': 'Chargement…',
 	'workbench.tabs.titles.new': 'Nouvel onglet',
+	'workbench.tabs.titles.newConversation': 'Nouvelle conversation avec {agent}',
 	'workbench.tabs.titles.position': 'Onglet {position}',
 	'workbench.tabs.titles.terminal': 'Terminal',
 	'workbench.tabs.actions.new': 'Nouvel onglet',
 	'workbench.tabs.actions.newCurrentDirectory': 'Nouvel onglet dans le répertoire actuel',
 	'workbench.tabs.actions.newBelow': 'Nouvel onglet en dessous',
+	'workbench.tabs.actions.newFile': 'Nouveau fichier',
 	'workbench.tabs.actions.newToRight': 'Nouvel onglet à droite',
 	'workbench.tabs.actions.close': 'Fermer',
 	'workbench.tabs.actions.closeActive': 'Fermer l’onglet…',
@@ -534,6 +539,8 @@ export const frFRWorkbenchMessages = {
 	'workbench.tabs.accessibility.groupTabTitle': ', •  {title}',
 	'workbench.tabs.accessibility.tabName':
 		'{title}{groupKind, select, named {, dans le groupe {groupTitle}} unnamed {, dans un groupe sans nom} other {}}{pinned, select, true {, épinglé} other {}}{state, select, discarded {, onglet inactif} other {}}',
+	'workbench.tabs.accessibility.preview': 'aperçu',
+	'workbench.tabs.accessibility.unsaved': 'modifications non enregistrées',
 	'workbench.tabs.announcements.groupMembership':
 		'Onglet {action, select, added {ajouté au} other {retiré du}} {groupKind, select, named {groupe {groupTitle}} other {groupe sans nom}}, {contents}',
 	'workbench.worktrees.defaultLabel': 'Arbre de travail {ordinal}',
@@ -699,6 +706,55 @@ export const frFRWorkbenchMessages = {
 	'workbench.panels.childTerminals.overflow': '+{count}',
 	'workbench.panels.childTerminals.overflowLabel':
 		'{count, plural, one {# autre terminal} other {# autres terminaux}}',
+	'workbench.floating.label': 'Fenêtre flottante',
+	'workbench.floating.expand': 'Développer',
+	'workbench.floating.restore': 'Restaurer',
+	'workbench.floating.close': 'Fermer la fenêtre flottante',
+	'workbench.floating.close.title': 'Fermer la fenêtre flottante ?',
+	'workbench.floating.closeCount': 'Fermer la fenêtre flottante ({count} onglets)',
+	'workbench.floating.pipCount': '· {count} onglets',
+	'workbench.floating.restorePip': 'Restaurer {name}',
+	'workbench.panels.contents.closeTitle': 'Fermer {name} ?',
+	'workbench.panels.contents.notClosed': 'Impossible de fermer le contenu.',
+	'workbench.contents.move.notApplied': 'Impossible de déplacer le contenu.',
+	'workbench.areas.merge.notApplied': 'Impossible de fusionner la zone.',
+	'workbench.areas.stale': 'La disposition vient de changer, rien n’a donc été déplacé.',
+	'workbench.areas.move.notApplied': 'Impossible de déplacer la zone.',
+	'workbench.areas.resize.notApplied': 'Impossible de redimensionner les zones.',
+	'workbench.areas.menu': 'Plus d’actions…',
+	'workbench.areas.maximize': 'Agrandir la zone',
+	'workbench.areas.restore': 'Restaurer la zone',
+	'workbench.areas.maximizeToggle': 'Agrandir ou restaurer la zone',
+	'workbench.areas.close': 'Fermer la zone',
+	'workbench.areas.close.title': 'Fermer la zone ?',
+	'workbench.areas.relocate': 'Déplacer la zone',
+	'workbench.areas.mergeAction': 'Fusionner la zone',
+	'workbench.areas.mergeInto':
+		'{side, select, right {Fusionner avec la zone de droite} below {Fusionner avec la zone du dessous} left {Fusionner avec la zone de gauche} above {Fusionner avec la zone du dessus} other {Fusionner avec la disposition}}',
+	'workbench.areas.splitResize': 'Redimensionner les zones',
+	'workbench.contents.move.menu': 'Déplacer vers',
+	'workbench.contents.move.action': 'Déplacer le contenu vers…',
+	'workbench.contents.move.side':
+		'{side, select, right {À droite} below {En dessous} left {À gauche} other {Au-dessus}}',
+	'workbench.contents.move.newTab': 'Nouvel onglet',
+	'workbench.contents.move.float': 'Fenêtre flottante',
+	'workbench.contents.move.intoTab': 'Dans un onglet',
+	'workbench.contents.move.workspace': 'Autre espace de travail',
+	'workbench.contents.move.layout': 'Disposition',
+	'workbench.contents.close.unsavedElsewhere':
+		'Impossible de fermer : un fichier a des modifications non enregistrées dans une autre fenêtre. Enregistrez-les ou ignorez-les d’abord dans cette autre fenêtre.',
+	'workbench.contents.leave.unanswered':
+		'Une page web ne répond pas, il a donc été impossible de la quitter. Rien n’a changé.',
+	'workbench.areas.pinnedRefused':
+		'Un nouvel onglet ne peut pas se placer entre des onglets épinglés, rien n’a donc été déplacé.',
+	'workbench.panels.actions.moveToNewTab': 'Déplacer le panneau vers un nouvel onglet',
+	'workbench.panels.actions.moveToTab': 'Déplacer le panneau vers un onglet',
+	'workbench.floating.moveInto': 'Déplacer vers la fenêtre flottante',
+	'workbench.floating.moveOut': 'Sortir de la fenêtre flottante',
+	'workbench.floating.dock.back': 'Remettre en place',
+	'workbench.floating.dock.right': 'Déplacer à droite',
+	'workbench.floating.dock.layout': 'Déplacer dans la disposition',
+	'workbench.floating.newTerminal': 'Nouveau terminal dans la fenêtre flottante',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'Masquer {count, plural, one {# sous-agent} other {# sous-agents}} de {agent}',
 	'workbench.workspaces.agents.actions.unfoldSubAgents':
@@ -706,4 +762,67 @@ export const frFRWorkbenchMessages = {
 	'workbench.workspaces.agents.subAgentSummary':
 		'{count, plural, one {# sous-agent} other {# sous-agents}} : {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
+	'workbench.panels.agentView.label': 'Afficher la conversation ou le terminal',
+	'workbench.panels.agentView.conversation': 'Conversation',
+	'workbench.panels.agentView.terminal': 'Terminal',
+	'workbench.panels.actions.agentView': 'Basculer entre la conversation et le terminal',
+	'workbench.panels.conversation.locating': 'Recherche de la conversation…',
+	'workbench.panels.conversation.opening': 'Ouverture de la conversation…',
+	'workbench.panels.conversation.notStarted': 'Aucune conversation pour le moment.',
+	'workbench.panels.conversation.notFound':
+		'Impossible de trouver où {agent} conserve cette conversation.',
+	'workbench.panels.conversation.sharedDirectory':
+		'Un autre {agent} s’exécute dans le même dossier, Orchbee ne peut donc pas savoir quelle conversation est celle de ce panneau.',
+	'workbench.panels.conversation.otherMachine':
+		'Les conversations des agents d’autres machines ne peuvent pas encore s’afficher ici.',
+	'workbench.panels.conversation.unsupportedAgent':
+		'Orchbee ne peut pas afficher les conversations de {agent}.',
+	'workbench.panels.conversation.noAgent': 'Plus aucun agent ne s’exécute ici.',
+	'workbench.panels.conversation.unavailable':
+		'Impossible d’obtenir cette conversation depuis la session.',
+	'workbench.panels.conversation.unreadable':
+		'Impossible de lire l’enregistrement de cette conversation.',
+	'workbench.panels.conversation.showFailed': 'Impossible d’afficher cette conversation.',
+	'workbench.panels.conversation.loadFailed': 'Impossible de charger la vue de conversation.',
+	'workbench.panels.conversation.retry': 'Réessayer',
+	'workbench.panels.conversation.notSendable':
+		'Il n’est pas encore possible d’envoyer des messages à {agent} d’ici',
+	'workbench.panels.conversation.typeDirectly': 'Écrire directement à {agent}',
+	'workbench.panels.conversation.waitingUnshown':
+		'{agent} attend de vous quelque chose que cette vue ne peut pas encore afficher',
+	'workbench.panels.conversation.area.exited': 'Ce que {agent} a affiché avant de s’arrêter',
+	'workbench.panels.conversation.start.busy':
+		'Orchbee est occupé. Envoyez à nouveau dans un instant',
+	'workbench.panels.conversation.start.exited':
+		'{agent} s’est arrêté avant d’avoir reçu votre message. Regardez ce qu’il a affiché, puis envoyez à nouveau',
+	'workbench.panels.conversation.start.exitedBlank':
+		'{agent} s’est arrêté avant d’avoir reçu votre message. Envoyez à nouveau pour le redémarrer',
+	'workbench.panels.conversation.start.failed':
+		'Orchbee n’a pas pu démarrer {agent} dans ce dossier. Vérifiez que le dossier existe toujours, puis envoyez à nouveau',
+	'workbench.panels.conversation.start.gone':
+		'Cette conversation a été démarrée ou fermée ailleurs',
+	'workbench.panels.conversation.start.late':
+		'{agent} a bien reçu votre message, mais Orchbee n’a pas encore trouvé l’enregistrement de cette conversation',
+	'workbench.panels.conversation.start.notFound':
+		'{agent} n’est pas sur cet ordinateur. Installez-le et envoyez à nouveau, ou choisissez un autre agent',
+	'workbench.panels.conversation.start.notSent':
+		'Orchbee a perdu sa connexion. Envoyez à nouveau une fois qu’elle sera rétablie',
+	'workbench.panels.conversation.start.promptUnconfirmed':
+		'{agent} a mis trop de temps à démarrer. Envoyez à nouveau',
+	'workbench.panels.conversation.start.terminalTooOld':
+		'Une ancienne version d’Orchbee tourne encore en arrière-plan, {agent} n’a donc pas pu démarrer. Redémarrez Orchbee, puis envoyez à nouveau',
+	'workbench.panels.conversation.start.unavailable':
+		'Orchbee ne peut pas démarrer {agent} pour le moment. Envoyez à nouveau dans un instant',
+	'workbench.panels.conversation.start.unknown':
+		'Orchbee a perdu sa connexion pendant le démarrage de {agent}. Si {agent} ne démarre pas, envoyez à nouveau',
+	'workbench.panels.conversation.start.unsupportedShell':
+		'{agent} ne peut pas démarrer avec votre profil de lancement par défaut. Dans {place}, choisissez « {button} » pour un profil PowerShell, bash ou zsh, puis envoyez à nouveau',
+	'workbench.panels.conversation.area.input': 'Zone de saisie de {agent}',
+	'workbench.panels.conversation.area.keys': 'Cliquez pour utiliser le clavier ici',
+	'workbench.panels.conversation.area.models': 'Liste des modèles de {agent}',
+	'workbench.panels.conversation.area.picking': 'Choisissez une conversation précédente',
+	'workbench.panels.conversation.area.screen': 'Ce que {agent} affiche en ce moment',
+	'workbench.panels.conversation.area.waiting': '{agent} vous attend',
+	'workbench.panels.conversation.island.collapse': 'Réduire',
+	'workbench.panels.conversation.dealWithAbove': 'Traitez d’abord l’étape ci-dessus',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

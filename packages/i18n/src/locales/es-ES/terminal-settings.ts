@@ -318,6 +318,11 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'portapapeles, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Copia el texto en cuanto terminas de seleccionarlo.',
+	'terminal.settings.page.openLinks.label': 'Abrir vínculos del terminal',
+	'terminal.settings.page.openLinks.orchbee': 'En Orchbee',
+	'terminal.settings.page.openLinks.localInOrchbee':
+		'Direcciones locales en Orchbee, las demás en el navegador del sistema',
+	'terminal.settings.page.openLinks.systemBrowser': 'En el navegador del sistema',
 	'terminal.settings.page.terminalHistory.label': 'Historial del terminal',
 	'terminal.settings.page.terminalHistory.aliases': 'desplazamiento hacia atrás, búfer, scrollback',
 	'terminal.settings.page.terminalHistory.description':
@@ -374,6 +379,10 @@ export const esESTerminalSettingsMessages = {
 		'Escribe una línea de texto, sin / ni ! al principio. Pulsa Enter para guardar.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Escribe un mensaje no vacío de hasta 1024 bytes UTF-8, sin / ni ! al principio.',
+	'terminal.settings.page.groups.webPages': 'Páginas web',
+	'terminal.settings.page.agentWebPages.label': 'Permitir que los agentes usen páginas web',
+	'terminal.settings.page.agentWebPages.description':
+		'Si se desactiva, se rechazan los comandos de página de la línea de comandos y las conexiones de depuración, y los que estén en curso finalizan. Las páginas que uses tú en Orchbee no se ven afectadas.',
 	'terminal.settings.page.agentLaunch.group': 'Opciones de inicio',
 	'terminal.settings.page.agentLaunch.description':
 		'Se aplica a las conversaciones nuevas que inicia Orchbee.',
@@ -412,6 +421,8 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.sourceControl': 'Control de código fuente',
 	'terminal.settings.page.fileBar.position.label': 'Posición',
 	'terminal.settings.page.fileBar.position.aliases': 'lado, izquierda, derecha, side, left, right',
+	'terminal.settings.page.fileBar.position.description':
+		'En qué lado del área del terminal se acopla la barra de archivos en un espacio de trabajo nuevo. Los espacios de trabajo abiertos conservan el suyo.',
 	'terminal.settings.page.fileBar.position.right': 'Derecha',
 	'terminal.settings.page.fileBar.position.left': 'Izquierda',
 	'terminal.settings.page.fileBar.confirmDelete.label': 'Confirmar eliminación',

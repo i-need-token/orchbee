@@ -18,14 +18,18 @@ import { ptPTFileExplorerMessages } from './file-explorer';
 import { ptPTFileOverlayMessages } from './file-overlay';
 import { ptPTFileSearchMessages } from './file-search';
 import { ptPTFileTimelineMessages } from './file-timeline';
+import { ptPTGitGraphMessages } from './git-graph';
+import { ptPTGitGraphOperationsMessages } from './git-graph-operations';
 import { ptPTKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { ptPTMarkdownPreviewMessages } from './markdown-preview';
+import { ptPTProcessesPageMessages } from './processes-page';
 import { ptPTProjectedTerminalMessages } from './projected-terminal';
 import { ptPTSessionConnectionMessages } from './session-connection';
 import { ptPTSessionSwitcherMessages } from './session-switcher';
 import { ptPTSourceControlMessages } from './source-control';
 
 import { ptPTTerminalSettingsMessages } from './terminal-settings';
+import { ptPTWebPagesMessages } from './web-pages';
 import { ptPTWorkbenchMessages } from './workbench';
 
 export const ptPTMessages = {
@@ -48,13 +52,17 @@ export const ptPTMessages = {
 	...ptPTFileOverlayMessages,
 	...ptPTFileSearchMessages,
 	...ptPTFileTimelineMessages,
+	...ptPTGitGraphMessages,
+	...ptPTGitGraphOperationsMessages,
 	...ptPTKeyboardShortcutMessages,
 	...ptPTMarkdownPreviewMessages,
+	...ptPTProcessesPageMessages,
 	...ptPTProjectedTerminalMessages,
 	...ptPTSessionConnectionMessages,
 	...ptPTSessionSwitcherMessages,
 	...ptPTSourceControlMessages,
 
 	...ptPTTerminalSettingsMessages,
+	...ptPTWebPagesMessages,
 	...ptPTWorkbenchMessages,
 } as const satisfies Readonly<Partial<Record<OrchbeeMessageId, string>>>;

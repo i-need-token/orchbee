@@ -127,6 +127,7 @@ export const jaJPFileOverlayMessages = {
 		'{configured, select, true {（{id}）- 構成された言語} other {（{id}）}}',
 	'fileOverlay.infoRow.languagePlaceholder': '言語モードの選択',
 	'fileOverlay.infoRow.languages': '言語（識別子）',
+	'fileOverlay.infoRow.plainText': 'プレーンテキスト',
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {行{line}、列{column}（{characters}文字選択）} selections {{selections}個の選択項目} selectionsRange {{selections}個の選択項目（{characters}文字を選択）} other {行{line}、列{column}}}',
 	'fileOverlay.infoRow.readOnly': 'アクティブなコード エディターは読み取り専用です。',
@@ -142,6 +143,8 @@ export const jaJPFileOverlayMessages = {
 	'fileOverlay.loadFailed': 'ファイル オーバーレイを読み込めませんでした。',
 	'fileOverlay.multiDiff.loading': '読み込んでいます…',
 	'fileOverlay.multiDiff.noChangedFiles': '変更されたファイルはありません',
+	'fileOverlay.multiDiff.repositoryGone':
+		'「{path}」のGitリポジトリは、このワークスペースではもう開かれていません。これらの変更をもう一度表示するには、そこでターミナルを開いてください。',
 	'fileOverlay.openWith.active': 'アクティブ',
 	'fileOverlay.openWith.activeDefault': 'アクティブかつ既定',
 	'fileOverlay.openWith.default': '既定',
@@ -153,6 +156,12 @@ export const jaJPFileOverlayMessages = {
 	'fileOverlay.openWith.searchEditor': '検索エディター',
 	'fileOverlay.openWith.textEditor': 'テキスト エディター',
 	'fileOverlay.openWith.videoPreview': 'ビデオ プレビュー',
+	'fileOverlay.panel.openFailed': '{name}を開けませんでした。',
+	'fileOverlay.panel.openRefused': '{name}は、まだパネルで開けません。',
+	'fileOverlay.panel.updateFailed': 'パネルを{name}に切り替えられませんでした。',
+	'fileOverlay.panel.heldElsewhere':
+		'別のウィンドウで編集中です。そこで保存または破棄するまで、ここでは読み取り専用です。',
+	'fileOverlay.panel.unreadable': 'このバージョンのOrchbeeでは、{name}を表示できません。',
 	'fileOverlay.pip.restore': 'ファイル オーバーレイを元のサイズに戻す',
 	'fileOverlay.revertError.failed': '「{name}」を元に戻せませんでした。',
 	'fileOverlay.saveAs.createFolder': 'フォルダー{name}は存在しません。作成しますか？',

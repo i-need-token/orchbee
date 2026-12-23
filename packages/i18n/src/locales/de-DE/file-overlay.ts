@@ -131,6 +131,7 @@ export const deDEFileOverlayMessages = {
 		'{configured, select, true {({id}) – Konfigurierte Sprache} other {({id})}}',
 	'fileOverlay.infoRow.languagePlaceholder': 'Sprachmodus auswählen',
 	'fileOverlay.infoRow.languages': 'Sprachen (Bezeichner)',
+	'fileOverlay.infoRow.plainText': 'Nur-Text',
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {Zeile {line}, Spalte {column} ({characters} ausgewählt)} selections {{selections} Auswahlen} selectionsRange {{selections} Auswahlen ({characters} Zeichen ausgewählt)} other {Zeile {line}, Spalte {column}}}',
 	'fileOverlay.infoRow.readOnly': 'Der aktive Code-Editor ist schreibgeschützt.',
@@ -146,6 +147,8 @@ export const deDEFileOverlayMessages = {
 	'fileOverlay.loadFailed': 'Die Dateiüberlagerung konnte nicht geladen werden.',
 	'fileOverlay.multiDiff.loading': 'Wird geladen…',
 	'fileOverlay.multiDiff.noChangedFiles': 'Keine geänderten Dateien',
+	'fileOverlay.multiDiff.repositoryGone':
+		'Das Git-Repository unter „{path}“ ist in diesem Arbeitsbereich nicht mehr geöffnet. Um diese Änderungen wieder zu sehen, öffnen Sie dort ein Terminal.',
 	'fileOverlay.openWith.active': 'Aktiv',
 	'fileOverlay.openWith.activeDefault': 'Aktiv und Standard',
 	'fileOverlay.openWith.default': 'Standard',
@@ -157,6 +160,12 @@ export const deDEFileOverlayMessages = {
 	'fileOverlay.openWith.searchEditor': 'Such-Editor',
 	'fileOverlay.openWith.textEditor': 'Text-Editor',
 	'fileOverlay.openWith.videoPreview': 'Videovorschau',
+	'fileOverlay.panel.openFailed': '{name} konnte nicht geöffnet werden.',
+	'fileOverlay.panel.openRefused': '{name} kann noch nicht in einem Panel geöffnet werden.',
+	'fileOverlay.panel.updateFailed': 'Das Panel konnte nicht auf {name} umgestellt werden.',
+	'fileOverlay.panel.heldElsewhere':
+		'Wird in einem anderen Fenster bearbeitet. Hier schreibgeschützt, bis die Änderungen dort gespeichert oder verworfen werden.',
+	'fileOverlay.panel.unreadable': 'Diese Version von Orchbee kann {name} nicht anzeigen.',
 	'fileOverlay.pip.restore': 'Dateiüberlagerung wiederherstellen',
 	'fileOverlay.revertError.failed': '„{name}“ konnte nicht zurückgesetzt werden.',
 	'fileOverlay.saveAs.createFolder':

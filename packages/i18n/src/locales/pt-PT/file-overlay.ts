@@ -132,6 +132,7 @@ export const ptPTFileOverlayMessages = {
 		'{configured, select, true {({id}) - Linguagem configurada} other {({id})}}',
 	'fileOverlay.infoRow.languagePlaceholder': 'Selecionar modo de linguagem',
 	'fileOverlay.infoRow.languages': 'linguagens (identificador)',
+	'fileOverlay.infoRow.plainText': 'Texto simples',
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {Ln {line}, Col {column} ({characters} selecionados)} selections {{selections} seleções} selectionsRange {{selections} seleções ({characters} caracteres selecionados)} other {Ln {line}, Col {column}}}',
 	'fileOverlay.infoRow.readOnly': 'O editor de código ativo é só de leitura.',
@@ -147,6 +148,8 @@ export const ptPTFileOverlayMessages = {
 	'fileOverlay.loadFailed': 'Não foi possível carregar a sobreposição de ficheiros.',
 	'fileOverlay.multiDiff.loading': 'A carregar…',
 	'fileOverlay.multiDiff.noChangedFiles': 'Sem ficheiros alterados',
+	'fileOverlay.multiDiff.repositoryGone':
+		'O repositório Git em «{path}» já não está aberto neste espaço de trabalho. Para voltar a ver estas alterações, abra lá um terminal.',
 	'fileOverlay.openWith.active': 'Ativo',
 	'fileOverlay.openWith.activeDefault': 'Ativo e predefinido',
 	'fileOverlay.openWith.default': 'Predefinido',
@@ -158,6 +161,12 @@ export const ptPTFileOverlayMessages = {
 	'fileOverlay.openWith.searchEditor': 'Editor de pesquisa',
 	'fileOverlay.openWith.textEditor': 'Editor de texto',
 	'fileOverlay.openWith.videoPreview': 'Pré-visualização de vídeo',
+	'fileOverlay.panel.openFailed': 'Não foi possível abrir {name}.',
+	'fileOverlay.panel.openRefused': 'Ainda não é possível abrir {name} num painel.',
+	'fileOverlay.panel.updateFailed': 'Não foi possível mudar o painel para {name}.',
+	'fileOverlay.panel.heldElsewhere':
+		'Em edição noutra janela. Aqui é só de leitura até as alterações serem guardadas ou descartadas lá.',
+	'fileOverlay.panel.unreadable': 'Esta versão do Orchbee não consegue mostrar {name}.',
 	'fileOverlay.pip.restore': 'Restaurar sobreposição de ficheiros',
 	'fileOverlay.revertError.failed': 'Não foi possível reverter “{name}”.',
 	'fileOverlay.saveAs.createFolder': 'A pasta {name} não existe. Pretende criá-la?',

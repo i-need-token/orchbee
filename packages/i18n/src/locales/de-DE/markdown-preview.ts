@@ -10,11 +10,18 @@ export const deDEMarkdownPreviewMessages = {
 	'markdownPreview.actions.reopenAsSource': 'Als Quelldatei erneut öffnen',
 	'markdownPreview.actions.togglePreview': 'Vorschau umschalten',
 	'markdownPreview.actions.togglePreviewLocking': 'Vorschausperre umschalten',
+	'markdownPreview.content.copied': 'Kopiert',
 	'markdownPreview.content.copyCodeBlock': 'Codeblock kopieren',
+	'markdownPreview.content.copyFailed': 'Kopieren fehlgeschlagen',
 	'markdownPreview.content.disabled': 'Einige Inhalte in diesem Dokument wurden deaktiviert',
 	'markdownPreview.content.frontMatter': 'Front Matter',
 	'markdownPreview.content.label': 'Vorschau von {name}',
 	'markdownPreview.content.notFound': '{name} wurde nicht gefunden',
+	'markdownPreview.content.showAllLines':
+		'Alle anzeigen ({count, plural, one {# Zeile} other {# Zeilen}})',
+	'markdownPreview.content.showAllRows':
+		'Alle anzeigen ({count, plural, one {# Zeile} other {# Zeilen}})',
+	'markdownPreview.content.showLess': 'Weniger anzeigen',
 	'markdownPreview.find.close': 'Schließen',
 	'markdownPreview.find.label': 'Suchen',
 	'markdownPreview.find.next': 'Nächste Übereinstimmung',

@@ -135,6 +135,7 @@ export const frFRFileOverlayMessages = {
 		'{configured, select, true {({id}) - Langage configuré} other {({id})}}',
 	'fileOverlay.infoRow.languagePlaceholder': 'Sélectionner le mode de langage',
 	'fileOverlay.infoRow.languages': 'langages (identificateur)',
+	'fileOverlay.infoRow.plainText': 'Texte brut',
 	'fileOverlay.infoRow.position':
 		'{kind, select, range {Ln {line}, Col {column} ({characters} sélectionnés)} selections {{selections} sélections} selectionsRange {{selections} sélections ({characters} caractères sélectionnés)} other {Ln {line}, Col {column}}}',
 	'fileOverlay.infoRow.readOnly': 'L’éditeur de code actif est en lecture seule.',
@@ -151,6 +152,8 @@ export const frFRFileOverlayMessages = {
 	'fileOverlay.loadFailed': 'Impossible de charger la superposition de fichiers.',
 	'fileOverlay.multiDiff.loading': 'Chargement…',
 	'fileOverlay.multiDiff.noChangedFiles': 'Aucun fichier modifié',
+	'fileOverlay.multiDiff.repositoryGone':
+		'Le dépôt Git situé dans « {path} » n’est plus ouvert dans cet espace de travail. Pour revoir ces modifications, ouvrez-y un terminal.',
 	'fileOverlay.openWith.active': 'Actif',
 	'fileOverlay.openWith.activeDefault': 'Actif et par défaut',
 	'fileOverlay.openWith.default': 'Par défaut',
@@ -162,6 +165,12 @@ export const frFRFileOverlayMessages = {
 	'fileOverlay.openWith.searchEditor': 'Éditeur de recherche',
 	'fileOverlay.openWith.textEditor': 'Éditeur de texte',
 	'fileOverlay.openWith.videoPreview': 'Aperçu vidéo',
+	'fileOverlay.panel.openFailed': 'Impossible d’ouvrir {name}.',
+	'fileOverlay.panel.openRefused': '{name} ne peut pas encore s’ouvrir dans un panneau.',
+	'fileOverlay.panel.updateFailed': 'Impossible de faire passer le panneau à {name}.',
+	'fileOverlay.panel.heldElsewhere':
+		'Modification en cours dans une autre fenêtre. Lecture seule ici tant que les modifications n’y sont pas enregistrées ou ignorées.',
+	'fileOverlay.panel.unreadable': 'Cette version d’Orchbee ne peut pas afficher {name}.',
 	'fileOverlay.pip.restore': 'Restaurer la superposition de fichiers',
 	'fileOverlay.revertError.failed': 'Échec du rétablissement de « {name} ».',
 	'fileOverlay.saveAs.createFolder': 'Le dossier {name} n’existe pas. Voulez-vous le créer ?',

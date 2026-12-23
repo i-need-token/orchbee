@@ -10,11 +10,18 @@ export const frFRMarkdownPreviewMessages = {
 	'markdownPreview.actions.reopenAsSource': 'Rouvrir en tant que fichier source',
 	'markdownPreview.actions.togglePreview': 'Afficher/masquer l’aperçu',
 	'markdownPreview.actions.togglePreviewLocking': 'Activer/désactiver le verrouillage de l’aperçu',
+	'markdownPreview.content.copied': 'Copié',
 	'markdownPreview.content.copyCodeBlock': 'Copier le bloc de code',
+	'markdownPreview.content.copyFailed': 'Impossible de copier',
 	'markdownPreview.content.disabled': 'Du contenu a été désactivé dans ce document',
 	'markdownPreview.content.frontMatter': 'Métadonnées d’en-tête',
 	'markdownPreview.content.label': 'Aperçu de {name}',
 	'markdownPreview.content.notFound': '{name} est introuvable',
+	'markdownPreview.content.showAllLines':
+		'Tout afficher ({count, plural, one {# ligne} other {# lignes}})',
+	'markdownPreview.content.showAllRows':
+		'Tout afficher ({count, plural, one {# ligne} other {# lignes}})',
+	'markdownPreview.content.showLess': 'Afficher moins',
 	'markdownPreview.find.close': 'Fermer',
 	'markdownPreview.find.label': 'Rechercher',
 	'markdownPreview.find.next': 'Correspondance suivante',

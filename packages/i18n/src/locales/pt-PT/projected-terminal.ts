@@ -9,6 +9,7 @@ export const ptPTProjectedTerminalMessages = {
 	'terminal.projected.action.findPrevious': 'Localizar correspondência anterior',
 	'terminal.projected.action.hintsOpen': 'Seleção rápida',
 	'terminal.projected.action.insertPaths': 'Inserir caminhos',
+	'terminal.projected.action.insertText': 'Inserir texto',
 	'terminal.projected.action.openLink': 'Abrir ligação ou ficheiro',
 	'terminal.projected.action.paste': 'Colar',
 	'terminal.projected.action.promptNext': 'Deslocar para o prompt da shell seguinte',
@@ -73,6 +74,8 @@ export const ptPTProjectedTerminalMessages = {
 		'Os programas continuam a ser executados, mas o Orchbee não consegue aceder-lhes e continua a tentar. Parar todas as sessões e sair para-os; o próximo arranque reabre a disposição.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'O Orchbee perdeu o contacto com os respetivos terminais e está a restabelecer a ligação. Os programas continuam a ser executados; o que for escrito até lá não é enviado.',
+	'terminal.projected.control.busy':
+		'Não foi possível escrever aqui: as janelas do Orchbee mostram demasiados terminais ao mesmo tempo. Mostre menos e tente novamente.',
 	'terminal.projected.control.outcomeUnknown':
 		'Não é certo que tenha terminado. Verifique e tente novamente.',
 	'terminal.projected.control.refused': 'Não foi possível passar a escrita para esta janela.',
@@ -139,13 +142,18 @@ export const ptPTProjectedTerminalMessages = {
 	'terminal.projected.progress.label': 'Progresso da tarefa do terminal',
 	'terminal.projected.link.blocked':
 		'Não foi possível abrir a ligação: as ligações deste tipo estão bloqueadas.',
+	'terminal.projected.link.copy': 'Copiar ligação',
+	'terminal.projected.link.copyFailed': 'Não foi possível copiar a ligação.',
 	'terminal.projected.link.failed': 'Não foi possível abrir a ligação ou o ficheiro.',
 	'terminal.projected.link.fileMissing': 'Não foi possível abrir o ficheiro: não existe.',
 	'terminal.projected.link.fileOutside':
 		'Não foi possível abrir o ficheiro: está fora do diretório atual do espaço de trabalho.',
 	'terminal.projected.link.folder': 'Não é possível pré-visualizar pastas.',
+	'terminal.projected.link.onlyOn': 'Só acessível em {machine}',
 	'terminal.projected.link.openEmail': 'Escrever email',
 	'terminal.projected.link.openFile': 'Abrir ficheiro',
+	'terminal.projected.link.openInOrchbee': 'Abrir no Orchbee',
+	'terminal.projected.link.openInSystemBrowser': 'Abrir no browser do sistema',
 	'terminal.projected.link.openUrl': 'Abrir ligação',
 	'terminal.projected.link.shortcut': '{modifier} + clique',
 	'terminal.projected.link.stale': 'Não foi possível abrir o destino: mudou.',

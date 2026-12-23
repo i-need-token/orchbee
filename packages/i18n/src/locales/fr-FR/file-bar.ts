@@ -17,6 +17,7 @@ export const frFRFileBarMessages = {
 	'fileBar.loadFailed': 'Impossible de charger la barre de fichiers.',
 	'fileBar.machineDeleted': 'La machine de cet espace de travail a été supprimée.',
 	'fileBar.machineDeleted.move': 'Déplacer vers une autre machine…',
+	'fileBar.menu': 'Menu de la barre de fichiers',
 	'fileBar.openEditors.label': 'Éditeurs ouverts',
 	'fileBar.openEditors.openUnsaved': 'Ouvrir l’éditeur non enregistré',
 	'fileBar.openEditors.section': 'Section Éditeurs ouverts',

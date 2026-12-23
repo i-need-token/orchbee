@@ -38,7 +38,6 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.language.traditionalChinese': '繁體中文',
 	'terminal.settings.language.german': 'Deutsch',
 	'terminal.settings.language.french': 'Français',
-
 	'terminal.settings.categories.terminal': '終端機',
 	'terminal.settings.colors.background.invalid': '請輸入 #RRGGBB 格式的色彩。',
 	'terminal.settings.colors.foreground.invalid': '請輸入 #RRGGBB 格式的色彩。',
@@ -293,6 +292,11 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '選取時複製',
 	'terminal.settings.page.copyOnSelect.aliases': '剪貼簿, clipboard',
 	'terminal.settings.page.copyOnSelect.description': '選取完成後立即複製文字。',
+	'terminal.settings.page.openLinks.label': '終端機連結的開啟方式',
+	'terminal.settings.page.openLinks.orchbee': '在 Orchbee 中開啟',
+	'terminal.settings.page.openLinks.localInOrchbee':
+		'本機位址在 Orchbee 中開啟，其他使用系統瀏覽器',
+	'terminal.settings.page.openLinks.systemBrowser': '在系統瀏覽器中開啟',
 	'terminal.settings.page.terminalHistory.label': '終端機歷程記錄',
 	'terminal.settings.page.terminalHistory.aliases': '回捲, 捲動緩衝區, scrollback',
 	'terminal.settings.page.terminalHistory.description': '每個終端機保留多少輸出供向上捲動查看。',
@@ -343,6 +347,10 @@ export const zhTWTerminalSettingsMessages = {
 		'輸入一行文字，開頭不能是 / 或 !。按 Enter 儲存。',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'請輸入非空白的提示詞，最多 1,024 個 UTF-8 位元組，開頭不能是 / 或 !。',
+	'terminal.settings.page.groups.webPages': '網頁',
+	'terminal.settings.page.agentWebPages.label': '允許代理程式使用網頁',
+	'terminal.settings.page.agentWebPages.description':
+		'關閉後，來自命令列的網頁命令和偵錯連線會遭到拒絕，進行中的也會結束。你自己在 Orchbee 中使用網頁不受影響。',
 	'terminal.settings.page.agentLaunch.group': '啟動選項',
 	'terminal.settings.page.agentLaunch.description': '套用至 Orchbee 啟動的新對話。',
 	'terminal.settings.page.agentLaunch.filter': '尋找代理程式',
@@ -372,6 +380,8 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.sourceControl': '原始檔控制',
 	'terminal.settings.page.fileBar.position.label': '位置',
 	'terminal.settings.page.fileBar.position.aliases': '側邊, 左側, 右側, side, left, right',
+	'terminal.settings.page.fileBar.position.description':
+		'在新的工作區中，檔案列要停靠在終端機區域的哪一側。已開啟的工作區維持不變。',
 	'terminal.settings.page.fileBar.position.right': '右側',
 	'terminal.settings.page.fileBar.position.left': '左側',
 	'terminal.settings.page.fileBar.confirmDelete.label': '刪除前確認',

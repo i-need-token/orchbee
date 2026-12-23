@@ -39,7 +39,6 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.language.traditionalChinese': '繁體中文',
 	'terminal.settings.language.german': 'Deutsch',
 	'terminal.settings.language.french': 'Français',
-
 	'terminal.settings.categories.terminal': '터미널',
 	'terminal.settings.colors.background.invalid': '#RRGGBB 형식으로 색을 입력하세요.',
 	'terminal.settings.colors.foreground.invalid': '#RRGGBB 형식으로 색을 입력하세요.',
@@ -307,6 +306,11 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.label': '선택 시 복사',
 	'terminal.settings.page.copyOnSelect.aliases': 'clipboard, 클립보드',
 	'terminal.settings.page.copyOnSelect.description': '텍스트 선택을 마치는 즉시 복사합니다.',
+	'terminal.settings.page.openLinks.label': '터미널 링크 열기 방식',
+	'terminal.settings.page.openLinks.orchbee': 'Orchbee에서 열기',
+	'terminal.settings.page.openLinks.localInOrchbee':
+		'로컬 주소는 Orchbee, 그 외는 시스템 브라우저에서 열기',
+	'terminal.settings.page.openLinks.systemBrowser': '시스템 브라우저에서 열기',
 	'terminal.settings.page.terminalHistory.label': '터미널 기록',
 	'terminal.settings.page.terminalHistory.aliases': 'scrollback, 스크롤백, 버퍼',
 	'terminal.settings.page.terminalHistory.description':
@@ -360,6 +364,10 @@ export const koKRTerminalSettingsMessages = {
 		'/ 또는 !로 시작하지 않는 텍스트를 한 줄 입력하세요. Enter 키를 누르면 저장됩니다.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'/ 또는 !로 시작하지 않는, 비어 있지 않은 최대 1,024 UTF-8바이트의 프롬프트를 입력하세요.',
+	'terminal.settings.page.groups.webPages': '웹 페이지',
+	'terminal.settings.page.agentWebPages.label': '에이전트의 웹 페이지 사용 허용',
+	'terminal.settings.page.agentWebPages.description':
+		'끄면 명령줄에서 보내는 페이지 명령과 디버그 연결이 거부되고, 실행 중인 것도 종료됩니다. Orchbee에서 직접 사용하는 페이지에는 영향이 없습니다.',
 	'terminal.settings.page.agentLaunch.group': '시작 옵션',
 	'terminal.settings.page.agentLaunch.description': 'Orchbee가 시작하는 새 대화에 적용됩니다.',
 	'terminal.settings.page.agentLaunch.filter': '에이전트 찾기',
@@ -396,6 +404,8 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.sourceControl': '소스 제어',
 	'terminal.settings.page.fileBar.position.label': '위치',
 	'terminal.settings.page.fileBar.position.aliases': 'side, left, right, 측면, 왼쪽, 오른쪽',
+	'terminal.settings.page.fileBar.position.description':
+		'새 작업 영역에서 파일 표시줄이 터미널 영역의 어느 쪽에 도킹될지 정합니다. 열려 있는 작업 영역은 그대로 유지됩니다.',
 	'terminal.settings.page.fileBar.position.right': '오른쪽',
 	'terminal.settings.page.fileBar.position.left': '왼쪽',
 	'terminal.settings.page.fileBar.confirmDelete.label': '삭제 확인',

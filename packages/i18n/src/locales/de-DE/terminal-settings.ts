@@ -41,7 +41,6 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.language.traditionalChinese': '繁體中文',
 	'terminal.settings.language.german': 'Deutsch',
 	'terminal.settings.language.french': 'Français',
-
 	'terminal.settings.categories.terminal': 'Terminal',
 	'terminal.settings.colors.background.invalid': 'Geben Sie eine Farbe im Format #RRGGBB ein.',
 	'terminal.settings.colors.foreground.invalid': 'Geben Sie eine Farbe im Format #RRGGBB ein.',
@@ -318,6 +317,11 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.copyOnSelect.aliases': 'Zwischenablage, clipboard',
 	'terminal.settings.page.copyOnSelect.description':
 		'Kopiert Text, sobald Sie die Auswahl abgeschlossen haben.',
+	'terminal.settings.page.openLinks.label': 'Terminallinks öffnen',
+	'terminal.settings.page.openLinks.orchbee': 'In Orchbee',
+	'terminal.settings.page.openLinks.localInOrchbee':
+		'Lokale Adressen in Orchbee, andere im Systembrowser',
+	'terminal.settings.page.openLinks.systemBrowser': 'Im Systembrowser',
 	'terminal.settings.page.terminalHistory.label': 'Terminalverlauf',
 	'terminal.settings.page.terminalHistory.aliases': 'Scrollback, scrollback, Puffer, Verlauf',
 	'terminal.settings.page.terminalHistory.description':
@@ -373,6 +377,10 @@ export const deDETerminalSettingsMessages = {
 		'Geben Sie eine Textzeile ohne führendes / oder ! ein. Drücken Sie Enter zum Speichern.',
 	'terminal.settings.page.quotaResume.promptInvalid':
 		'Geben Sie einen nicht leeren Prompt mit höchstens 1.024 UTF-8-Byte ohne führendes / oder ! ein.',
+	'terminal.settings.page.groups.webPages': 'Webseiten',
+	'terminal.settings.page.agentWebPages.label': 'Agenten die Nutzung von Webseiten erlauben',
+	'terminal.settings.page.agentWebPages.description':
+		'Wenn deaktiviert, werden Seitenbefehle aus der Befehlszeile und Debugverbindungen abgelehnt, und laufende werden beendet. Seiten, die Sie selbst in Orchbee verwenden, sind nicht betroffen.',
 	'terminal.settings.page.agentLaunch.group': 'Startoptionen',
 	'terminal.settings.page.agentLaunch.description':
 		'Gilt für neue Unterhaltungen, die Orchbee startet.',
@@ -411,6 +419,8 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.fileBar.groups.sourceControl': 'Quellcodeverwaltung',
 	'terminal.settings.page.fileBar.position.label': 'Position',
 	'terminal.settings.page.fileBar.position.aliases': 'Seite, links, rechts, side, left, right',
+	'terminal.settings.page.fileBar.position.description':
+		'An welcher Seite des Terminalbereichs die Dateileiste in einem neuen Arbeitsbereich andockt. Geöffnete Arbeitsbereiche behalten ihre Seite.',
 	'terminal.settings.page.fileBar.position.right': 'Rechts',
 	'terminal.settings.page.fileBar.position.left': 'Links',
 	'terminal.settings.page.fileBar.confirmDelete.label': 'Löschen bestätigen',

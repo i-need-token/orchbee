@@ -47,7 +47,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.closeAll.title':
 		'{count, plural, =0 {작업 영역을 닫을까요?} =1 {작업 영역을 닫을까요?} other {작업 영역 #개를 닫을까요?}}',
 	'workbench.sidebar.items.newWorkspace': '새 작업 영역',
-
 	'workbench.projects.newFolder.title': '새 폴더',
 	'workbench.projects.newFolder.description': '선택한 상위 폴더에 폴더를 만들고 프로젝트로 엽니다.',
 	'workbench.projects.newFolder.parent': '상위 폴더',
@@ -160,9 +159,13 @@ export const koKRWorkbenchMessages = {
 	'workbench.actions.unavailable': '지금은 사용할 수 없습니다.',
 	'workbench.tabs.rename.notApplied': '탭 이름을 바꿀 수 없습니다.',
 	'workbench.tabs.move.notApplied': '탭을 이동할 수 없습니다.',
+	'workbench.tabs.move.menu': '이동 위치',
+	'workbench.tabs.move.action': '탭을 다음으로 이동…',
 	'workbench.tabs.switch.notApplied': '탭을 전환할 수 없습니다.',
 	'workbench.panels.move.notApplied': '패널을 이동할 수 없습니다.',
 	'workbench.panels.split.notApplied': '패널을 분할할 수 없습니다.',
+	'workbench.panels.split.limit':
+		'여기서 분할할 수 없습니다. 분할이 이미 너무 많습니다. 다른 위치나 새 탭을 선택하세요.',
 	'workbench.terminal.paths.notInserted': '터미널에 경로를 삽입할 수 없습니다.',
 	'workbench.projects.rename.notApplied': '프로젝트 이름을 바꿀 수 없습니다.',
 	'workbench.workspaces.rename.notApplied': '작업 영역 이름을 바꿀 수 없습니다.',
@@ -421,11 +424,13 @@ export const koKRWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': '명령 프롬프트',
 	'workbench.tabs.titles.loading': '로드하는 중…',
 	'workbench.tabs.titles.new': '새 탭',
+	'workbench.tabs.titles.newConversation': '{agent} 새 대화',
 	'workbench.tabs.titles.position': '탭 {position}',
 	'workbench.tabs.titles.terminal': '터미널',
 	'workbench.tabs.actions.new': '새 탭',
 	'workbench.tabs.actions.newCurrentDirectory': '현재 디렉터리에서 새 탭',
 	'workbench.tabs.actions.newBelow': '아래에 새 탭',
+	'workbench.tabs.actions.newFile': '새 파일',
 	'workbench.tabs.actions.newToRight': '오른쪽에 새 탭',
 	'workbench.tabs.actions.close': '닫기',
 	'workbench.tabs.actions.closeActive': '탭 닫기…',
@@ -510,6 +515,8 @@ export const koKRWorkbenchMessages = {
 	'workbench.tabs.accessibility.groupTabTitle': ', •  {title}',
 	'workbench.tabs.accessibility.tabName':
 		'{title}{groupKind, select, named {, {groupTitle} 그룹에 있음} unnamed {, 이름 없는 그룹에 있음} other {}}{pinned, select, true {, 고정됨} other {}}{state, select, discarded {, 비활성 탭} other {}}',
+	'workbench.tabs.accessibility.preview': '미리 보기',
+	'workbench.tabs.accessibility.unsaved': '저장되지 않은 변경 내용',
 	'workbench.tabs.announcements.groupMembership':
 		'탭을 {groupKind, select, named {{groupTitle} 그룹} other {이름 없는 그룹}}{action, select, added {에 추가했습니다} other {에서 제거했습니다}}, {contents}',
 	'workbench.worktrees.defaultLabel': '작업 트리 {ordinal}',
@@ -668,6 +675,55 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.childTerminals.notClosed': '하위 터미널을 닫을 수 없습니다.',
 	'workbench.panels.childTerminals.overflow': '+{count}',
 	'workbench.panels.childTerminals.overflowLabel': '{count, plural, other {터미널 #개 더 보기}}',
+	'workbench.floating.label': '플로팅 창',
+	'workbench.floating.expand': '확장',
+	'workbench.floating.restore': '복원',
+	'workbench.floating.close': '플로팅 창 닫기',
+	'workbench.floating.close.title': '플로팅 창을 닫을까요?',
+	'workbench.floating.closeCount': '플로팅 창 닫기(탭 {count}개)',
+	'workbench.floating.pipCount': '· 탭 {count}개',
+	'workbench.floating.restorePip': '{name} 복원',
+	'workbench.panels.contents.closeTitle': '{name}을(를) 닫을까요?',
+	'workbench.panels.contents.notClosed': '콘텐츠를 닫을 수 없습니다.',
+	'workbench.contents.move.notApplied': '콘텐츠를 이동할 수 없습니다.',
+	'workbench.areas.merge.notApplied': '구역을 병합할 수 없습니다.',
+	'workbench.areas.stale': '레이아웃이 방금 변경되어 아무것도 이동하지 않았습니다.',
+	'workbench.areas.move.notApplied': '구역을 이동할 수 없습니다.',
+	'workbench.areas.resize.notApplied': '구역 크기를 조정할 수 없습니다.',
+	'workbench.areas.menu': '기타 작업…',
+	'workbench.areas.maximize': '구역 최대화',
+	'workbench.areas.restore': '구역 복원',
+	'workbench.areas.maximizeToggle': '구역 최대화 또는 복원',
+	'workbench.areas.close': '구역 닫기',
+	'workbench.areas.close.title': '구역을 닫을까요?',
+	'workbench.areas.relocate': '구역 이동',
+	'workbench.areas.mergeAction': '구역 병합',
+	'workbench.areas.mergeInto':
+		'{side, select, right {오른쪽 구역에 병합} below {아래 구역에 병합} left {왼쪽 구역에 병합} above {위 구역에 병합} other {레이아웃에 병합}}',
+	'workbench.areas.splitResize': '구역 크기 조정',
+	'workbench.contents.move.menu': '이동 위치',
+	'workbench.contents.move.action': '콘텐츠를 다음으로 이동…',
+	'workbench.contents.move.side':
+		'{side, select, right {오른쪽} below {아래} left {왼쪽} other {위}}',
+	'workbench.contents.move.newTab': '새 탭',
+	'workbench.contents.move.float': '플로팅 창',
+	'workbench.contents.move.intoTab': '탭 안으로',
+	'workbench.contents.move.workspace': '다른 작업 영역',
+	'workbench.contents.move.layout': '레이아웃',
+	'workbench.contents.close.unsavedElsewhere':
+		'닫을 수 없습니다. 다른 창에서 저장하지 않은 변경 내용이 있는 파일이 있습니다. 먼저 그 창에서 저장하거나 변경 내용을 버리세요.',
+	'workbench.contents.leave.unanswered':
+		'웹 페이지가 응답하지 않아 나갈 수 없었습니다. 아무것도 변경되지 않았습니다.',
+	'workbench.areas.pinnedRefused':
+		'새 탭은 고정된 탭 사이에 둘 수 없으므로 아무것도 이동하지 않았습니다.',
+	'workbench.panels.actions.moveToNewTab': '패널을 새 탭으로 이동',
+	'workbench.panels.actions.moveToTab': '패널을 탭으로 이동',
+	'workbench.floating.moveInto': '플로팅 창으로 이동',
+	'workbench.floating.moveOut': '플로팅 창에서 꺼내기',
+	'workbench.floating.dock.back': '원래 위치로 이동',
+	'workbench.floating.dock.right': '오른쪽으로 이동',
+	'workbench.floating.dock.layout': '레이아웃으로 이동',
+	'workbench.floating.newTerminal': '플로팅 창에 새 터미널',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'{agent}의 하위 에이전트 {count, plural, other {#개}} 숨기기',
 	'workbench.workspaces.agents.actions.unfoldSubAgents':
@@ -675,4 +731,62 @@ export const koKRWorkbenchMessages = {
 	'workbench.workspaces.agents.subAgentSummary':
 		'하위 에이전트 {count, plural, other {#개}}: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
+	'workbench.panels.agentView.label': '대화 또는 터미널 표시',
+	'workbench.panels.agentView.conversation': '대화',
+	'workbench.panels.agentView.terminal': '터미널',
+	'workbench.panels.actions.agentView': '대화와 터미널 간 전환',
+	'workbench.panels.conversation.locating': '대화를 찾는 중…',
+	'workbench.panels.conversation.opening': '대화를 여는 중…',
+	'workbench.panels.conversation.notStarted': '아직 대화가 없습니다.',
+	'workbench.panels.conversation.notFound': '{agent}의 이 대화 저장 위치를 찾을 수 없습니다.',
+	'workbench.panels.conversation.sharedDirectory':
+		'같은 폴더에서 다른 {agent}도 실행 중이어서 Orchbee가 어느 대화가 여기의 것인지 구분할 수 없습니다.',
+	'workbench.panels.conversation.otherMachine':
+		'다른 머신에 있는 에이전트의 대화는 아직 여기에 표시할 수 없습니다.',
+	'workbench.panels.conversation.unsupportedAgent':
+		'Orchbee는 {agent}의 대화를 표시할 수 없습니다.',
+	'workbench.panels.conversation.noAgent': '지금 여기서 실행 중인 에이전트가 없습니다.',
+	'workbench.panels.conversation.unavailable': '세션에서 이 대화를 읽을 수 없습니다.',
+	'workbench.panels.conversation.unreadable': '이 대화의 기록을 읽을 수 없습니다.',
+	'workbench.panels.conversation.showFailed': '이 대화를 표시할 수 없습니다.',
+	'workbench.panels.conversation.loadFailed': '대화 보기를 로드할 수 없습니다.',
+	'workbench.panels.conversation.retry': '다시 시도',
+	'workbench.panels.conversation.notSendable': '아직 여기서는 {agent}에 메시지를 보낼 수 없습니다',
+	'workbench.panels.conversation.typeDirectly': '{agent}에 직접 입력',
+	'workbench.panels.conversation.waitingUnshown':
+		'{agent}에서 이 화면에 아직 표시할 수 없는 응답을 기다리고 있습니다',
+	'workbench.panels.conversation.area.exited': '{agent}이(가) 중지되기 전에 표시한 내용',
+	'workbench.panels.conversation.start.busy':
+		'Orchbee가 다른 작업을 처리 중입니다. 잠시 후 다시 보내세요',
+	'workbench.panels.conversation.start.exited':
+		'{agent}이(가) 메시지를 받기 전에 중지되었습니다. 표시된 내용을 확인한 후 다시 보내세요',
+	'workbench.panels.conversation.start.exitedBlank':
+		'{agent}이(가) 메시지를 받기 전에 중지되었습니다. 다시 보내면 새로 시작합니다',
+	'workbench.panels.conversation.start.failed':
+		'Orchbee가 이 폴더에서 {agent}을(를) 시작할 수 없었습니다. 폴더가 아직 있는지 확인한 후 다시 보내세요',
+	'workbench.panels.conversation.start.gone': '이 대화는 다른 곳에서 시작되었거나 닫혔습니다',
+	'workbench.panels.conversation.start.late':
+		'{agent}에 메시지가 전달되었지만 Orchbee가 아직 이 대화의 기록을 찾지 못했습니다',
+	'workbench.panels.conversation.start.notFound':
+		'이 컴퓨터에 {agent} 프로그램이 없습니다. 설치한 후 다시 보내거나 다른 에이전트를 선택하세요',
+	'workbench.panels.conversation.start.notSent':
+		'Orchbee의 연결이 끊겼습니다. 다시 연결되면 보내세요',
+	'workbench.panels.conversation.start.promptUnconfirmed':
+		'{agent} 시작에 시간이 너무 오래 걸렸습니다. 다시 보내세요',
+	'workbench.panels.conversation.start.terminalTooOld':
+		'이전 버전의 Orchbee가 아직 백그라운드에서 실행 중이어서 {agent}을(를) 시작할 수 없었습니다. Orchbee를 다시 시작한 후 다시 보내세요',
+	'workbench.panels.conversation.start.unavailable':
+		'지금은 Orchbee에서 {agent}을(를) 시작할 수 없습니다. 잠시 후 다시 보내세요',
+	'workbench.panels.conversation.start.unknown':
+		'{agent}을(를) 시작하는 중에 Orchbee의 연결이 끊겼습니다. {agent}이(가) 시작되지 않으면 다시 보내세요',
+	'workbench.panels.conversation.start.unsupportedShell':
+		'기본 시작 프로필에서는 {agent}을(를) 시작할 수 없습니다. {place}에서 PowerShell, bash 또는 zsh 프로필의 “{button}” 버튼을 선택한 후 다시 보내세요',
+	'workbench.panels.conversation.area.input': '{agent}의 입력창',
+	'workbench.panels.conversation.area.keys': '클릭하면 여기서 키보드 사용',
+	'workbench.panels.conversation.area.models': '{agent}의 모델 목록',
+	'workbench.panels.conversation.area.picking': '이전 대화 선택',
+	'workbench.panels.conversation.area.screen': '{agent}에 지금 표시된 내용',
+	'workbench.panels.conversation.area.waiting': '{agent}에서 사용자 응답 대기 중',
+	'workbench.panels.conversation.island.collapse': '축소',
+	'workbench.panels.conversation.dealWithAbove': '먼저 위의 단계를 처리하세요',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;
