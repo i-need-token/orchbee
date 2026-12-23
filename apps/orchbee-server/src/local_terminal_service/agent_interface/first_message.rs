@@ -44,7 +44,7 @@ const UNREAD: Duration = Duration::from_secs(2);
 /// that names no Agent is no proof alone: identification names none while the Agent runs beside
 /// a helper of its own that outlived its parent and reads as another Agent.
 const GONE: Duration = Duration::from_millis(1500);
-/// How many times a message that typed nothing tries again.
+/// How many times a message the Agent does not take yet goes in again.
 const ATTEMPTS: u8 = 8;
 /// How many times a message tries to pass the page that asks for agy's colors, which then waits for
 /// a person.
@@ -697,7 +697,8 @@ fn intent(kind: AgentMessageKind, text: &str) -> Option<Intent> {
     })
 }
 
-/// The state an attempt leaves the message in, or none when it typed nothing and may try again.
+/// The state an attempt leaves the message in, or none where it left nothing behind and the Agent
+/// may take the next one.
 fn settled(acted: Result<Outcome, Failure>) -> Option<(State, Option<Reason>)> {
     let outcome = match acted {
         Ok(outcome) => outcome,
@@ -718,8 +719,8 @@ fn settled(acted: Result<Outcome, Failure>) -> Option<(State, Option<Reason>)> {
         Stop::AgentGone => Reason::Exited,
         Stop::NotDelivered => Reason::NotDelivered,
         // Nothing went in yet: the screen moved on before the first key, which the next read
-        // shows.
-        _ if typed == 0 => return None,
+        // shows. Or the Agent does something first, and what went in was taken out again.
+        _ if typed == 0 || reason == Stop::TurnRunning => return None,
         _ => Reason::StateChanged,
     };
     Some((State::Failed, Some(reason)))

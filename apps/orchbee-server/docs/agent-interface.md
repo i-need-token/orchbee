@@ -163,10 +163,10 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   other message can overtake it.
 - **Failed for good.** A start that fails gives its own reason, and an Agent that exits before the
   message went in gives `exited`, once its terminal has run no process of it for a second and a
-  half. A script that stopped before its first key tries again on a later read, at most eight times
-  in all, then fails as `state-changed`; any other stop of the `send` script gives its own reason,
-  and one whose last key went in without its effect showing is `unsure`. Nothing types a failed
-  message again; the Client offers it to the person.
+  half. A script that stopped before its first key, or as `turn-running`, tries again on a later
+  read, at most eight times in all, then fails as `state-changed`; any other stop of the `send`
+  script gives its own reason, and one whose last key went in without its effect showing is
+  `unsure`. Nothing types a failed message again; the Client offers it to the person.
 - **Back to its draft.** A `send` start of an
   [Agent draft](../../../schemas/workbench/README.md#agent-drafts) that fails before its message
   went in, while no person typed, for its start's own reason or as `exited`, ends its terminal and
