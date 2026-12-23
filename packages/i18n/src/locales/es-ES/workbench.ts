@@ -793,10 +793,6 @@ export const esESWorkbenchMessages = {
 	'workbench.panels.conversation.retry': 'Reintentar',
 	'workbench.panels.conversation.notSendable':
 		'Todavía no se pueden enviar mensajes a {agent} desde aquí',
-	'workbench.panels.conversation.typeDirectly': 'Escribir directamente a {agent}',
-	'workbench.panels.conversation.waitingUnshown':
-		'{agent} está esperando algo que esta vista todavía no puede mostrar',
-	'workbench.panels.conversation.area.exited': 'Lo que mostró {agent} antes de detenerse',
 	'workbench.panels.conversation.start.busy':
 		'Orchbee está ocupado. Vuelve a enviarlo en un momento',
 	'workbench.panels.conversation.start.exited':
@@ -823,12 +819,4 @@ export const esESWorkbenchMessages = {
 		'Orchbee ha perdido la conexión mientras iniciaba {agent}. Si {agent} no se inicia, vuelve a enviar el mensaje',
 	'workbench.panels.conversation.start.unsupportedShell':
 		'{agent} no puede iniciarse con tu perfil de inicio predeterminado. En {place}, elige «{button}» en un perfil de PowerShell, zsh, bash o fish 3.1+ y vuelve a enviar el mensaje',
-	'workbench.panels.conversation.area.input': 'Cuadro de entrada de {agent}',
-	'workbench.panels.conversation.area.keys': 'Haz clic para usar aquí el teclado',
-	'workbench.panels.conversation.area.models': 'Lista de modelos de {agent}',
-	'workbench.panels.conversation.area.picking': 'Elige una conversación anterior',
-	'workbench.panels.conversation.area.screen': 'Lo que muestra {agent} ahora',
-	'workbench.panels.conversation.area.waiting': '{agent} te está esperando',
-	'workbench.panels.conversation.island.collapse': 'Contraer',
-	'workbench.panels.conversation.dealWithAbove': 'Resuelve primero el paso de arriba',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

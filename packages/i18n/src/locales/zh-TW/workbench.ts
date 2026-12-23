@@ -713,9 +713,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.panels.conversation.loadFailed': '無法載入對話檢視。',
 	'workbench.panels.conversation.retry': '重試',
 	'workbench.panels.conversation.notSendable': '目前還無法從這裡傳送訊息給 {agent}',
-	'workbench.panels.conversation.typeDirectly': '直接向 {agent} 輸入',
-	'workbench.panels.conversation.waitingUnshown': '{agent} 正在等你處理此檢視還無法顯示的事項',
-	'workbench.panels.conversation.area.exited': '{agent} 停止前顯示的內容',
 	'workbench.panels.conversation.start.busy': 'Orchbee 忙碌中。請稍後再傳送一次',
 	'workbench.panels.conversation.start.exited':
 		'{agent} 在收到你的訊息前就停止了。請查看它顯示的內容，然後再傳送一次',
@@ -738,12 +735,4 @@ export const zhTWWorkbenchMessages = {
 		'啟動 {agent} 時 Orchbee 的連線中斷了。如果 {agent} 沒有啟動，請再傳送一次',
 	'workbench.panels.conversation.start.unsupportedShell':
 		'無法從你的預設啟動設定檔啟動 {agent}。請在 {place} 中，為 PowerShell、zsh、bash 或 fish 3.1+ 的設定檔選擇「{button}」，然後再傳送一次',
-	'workbench.panels.conversation.area.input': '{agent} 的輸入框',
-	'workbench.panels.conversation.area.keys': '按一下即可在這裡使用鍵盤',
-	'workbench.panels.conversation.area.models': '{agent} 的模型清單',
-	'workbench.panels.conversation.area.picking': '選取先前的對話',
-	'workbench.panels.conversation.area.screen': '{agent} 目前顯示的內容',
-	'workbench.panels.conversation.area.waiting': '{agent} 正在等你處理',
-	'workbench.panels.conversation.island.collapse': '收合',
-	'workbench.panels.conversation.dealWithAbove': '請先處理上面的步驟',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

@@ -765,10 +765,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.conversation.loadFailed': '대화 보기를 로드할 수 없습니다.',
 	'workbench.panels.conversation.retry': '다시 시도',
 	'workbench.panels.conversation.notSendable': '아직 여기서는 {agent}에 메시지를 보낼 수 없습니다',
-	'workbench.panels.conversation.typeDirectly': '{agent}에 직접 입력',
-	'workbench.panels.conversation.waitingUnshown':
-		'{agent}에서 이 화면에 아직 표시할 수 없는 응답을 기다리고 있습니다',
-	'workbench.panels.conversation.area.exited': '{agent}이(가) 중지되기 전에 표시한 내용',
 	'workbench.panels.conversation.start.busy':
 		'Orchbee가 다른 작업을 처리 중입니다. 잠시 후 다시 보내세요',
 	'workbench.panels.conversation.start.exited':
@@ -794,12 +790,4 @@ export const koKRWorkbenchMessages = {
 		'{agent}을(를) 시작하는 중에 Orchbee의 연결이 끊겼습니다. {agent}이(가) 시작되지 않으면 다시 보내세요',
 	'workbench.panels.conversation.start.unsupportedShell':
 		'기본 시작 프로필에서는 {agent}을(를) 시작할 수 없습니다. {place}에서 PowerShell, zsh, bash 또는 fish 3.1+ 프로필의 “{button}” 버튼을 선택한 후 다시 보내세요',
-	'workbench.panels.conversation.area.input': '{agent}의 입력창',
-	'workbench.panels.conversation.area.keys': '클릭하면 여기서 키보드 사용',
-	'workbench.panels.conversation.area.models': '{agent}의 모델 목록',
-	'workbench.panels.conversation.area.picking': '이전 대화 선택',
-	'workbench.panels.conversation.area.screen': '{agent}에 지금 표시된 내용',
-	'workbench.panels.conversation.area.waiting': '{agent}에서 사용자 응답 대기 중',
-	'workbench.panels.conversation.island.collapse': '축소',
-	'workbench.panels.conversation.dealWithAbove': '먼저 위의 단계를 처리하세요',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

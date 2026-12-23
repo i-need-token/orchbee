@@ -776,10 +776,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.panels.conversation.loadFailed': '会話ビューを読み込めませんでした。',
 	'workbench.panels.conversation.retry': '再試行',
 	'workbench.panels.conversation.notSendable': 'ここからは、まだ{agent}にメッセージを送れません',
-	'workbench.panels.conversation.typeDirectly': '{agent}に直接入力',
-	'workbench.panels.conversation.waitingUnshown':
-		'このビューではまだ表示できない内容について、{agent}が対応を待っています',
-	'workbench.panels.conversation.area.exited': '停止する前に{agent}が表示していた内容',
 	'workbench.panels.conversation.start.busy':
 		'Orchbeeがビジー状態です。少し待ってから、もう一度送信してください',
 	'workbench.panels.conversation.start.exited':
@@ -805,12 +801,4 @@ export const jaJPWorkbenchMessages = {
 		'{agent}の起動中にOrchbeeの接続が切れました。{agent}が起動しない場合は、もう一度送信してください',
 	'workbench.panels.conversation.start.unsupportedShell':
 		'既定の起動プロファイルからは{agent}を起動できません。{place}で、PowerShell、zsh、bash、fish 3.1+のいずれかのプロファイルの「{button}」を選んでから、もう一度送信してください',
-	'workbench.panels.conversation.area.input': '{agent}の入力欄',
-	'workbench.panels.conversation.area.keys': 'クリックするとキーボードで操作できます',
-	'workbench.panels.conversation.area.models': '{agent}のモデル一覧',
-	'workbench.panels.conversation.area.picking': '以前の会話を選択',
-	'workbench.panels.conversation.area.screen': '{agent}が現在表示している内容',
-	'workbench.panels.conversation.area.waiting': '{agent}があなたの対応を待っています',
-	'workbench.panels.conversation.island.collapse': '折りたたむ',
-	'workbench.panels.conversation.dealWithAbove': '先に上の操作を済ませてください',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

@@ -32,6 +32,7 @@ const NOT_DOMAINS = new Set(['index.ts', 'messages.ts', 'monaco-editor.ts']);
 const NOT_IN_RELEASES = new Set([
 	'agent-conversation-composer.ts',
 	'agent-conversation-navigation.ts',
+	'agent-conversation-page.ts',
 	'agent-conversation-preview.ts',
 	'agent-conversation-requests.ts',
 	'agent-conversation.ts',
