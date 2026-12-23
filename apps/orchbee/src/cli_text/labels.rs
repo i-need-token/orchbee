@@ -1,6 +1,7 @@
 //! Localized labels shared by CLI text projections; machine field names remain unchanged.
 
 use super::Locale;
+use orchbee_workbench_protocol::TerminalRuntimeMachineState;
 
 // ---- text presentation labels --------------------------------------------
 
@@ -88,6 +89,22 @@ pub(crate) struct CliLabels {
     pub(crate) agent_pending_requests: &'static str,
     pub(crate) agent_none: &'static str,
     pub(crate) agent_headers: [&'static str; 3],
+}
+
+impl CliLabels {
+    /// How a machine stands whose remote node serves none of the Session's terminals.
+    pub(crate) const fn machine_state(&self, state: TerminalRuntimeMachineState) -> &'static str {
+        match state {
+            TerminalRuntimeMachineState::Reconnecting => self.status_terminals_reconnecting,
+            TerminalRuntimeMachineState::Disconnected => self.status_machine_disconnected,
+            TerminalRuntimeMachineState::GivenUp => self.status_terminals_given_up,
+            TerminalRuntimeMachineState::Updating => self.status_machine_updating,
+            TerminalRuntimeMachineState::NeedsUpdate => self.status_machine_needs_update,
+            TerminalRuntimeMachineState::LocalNeedsUpdate => self.status_machine_local_needs_update,
+            TerminalRuntimeMachineState::HeldBySession => self.status_machine_held,
+            TerminalRuntimeMachineState::HubElevated => self.status_machine_hub_elevated,
+        }
+    }
 }
 
 const EN_US_LABELS: CliLabels = CliLabels {

@@ -27,6 +27,9 @@ pub(crate) const TAB_MOVE_RESULT_ID: &str = "orchbee.tab.move";
 pub(crate) const LENT_FAILURE_ID: &str = "orchbee.cli.failure.lent";
 /// The `browser` commands' failure envelope: what only a page or a browser profile refuses.
 pub(crate) const BROWSER_FAILURE_ID: &str = "orchbee.cli.failure.browser";
+/// The `port` and `process` commands' failure envelope: what only a machine, a service or a process
+/// refuses.
+pub(crate) const PROCESSES_FAILURE_ID: &str = "orchbee.cli.failure.processes";
 pub(crate) const TAB_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.tab-move";
 /// Why a Panel move stopped, where its Client or a changed Workbench stopped it.
 pub(crate) const PANEL_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.panel-move";
@@ -261,6 +264,22 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
     (
         "orchbee.browser.open",
         include_str!("../../cli/schemas/orchbee.browser.open.json"),
+    ),
+    (
+        "orchbee.port.list",
+        include_str!("../../cli/schemas/orchbee.port.list.json"),
+    ),
+    (
+        "orchbee.port.get",
+        include_str!("../../cli/schemas/orchbee.port.get.json"),
+    ),
+    (
+        "orchbee.process.list",
+        include_str!("../../cli/schemas/orchbee.process.list.json"),
+    ),
+    (
+        PROCESSES_FAILURE_ID,
+        include_str!("../../cli/schemas/orchbee.cli.failure.processes.json"),
     ),
     (
         "orchbee.browser.list",

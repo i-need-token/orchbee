@@ -103,6 +103,20 @@ mapped_values!(NOTIFICATION_POSITIONS, notification_position, NotificationPositi
 mapped_values!(NOTIFICATION_SOUNDS, notification_sound, NotificationSound, {
     "none" => NotificationSound::None, "done" => NotificationSound::Done, "request" => NotificationSound::Request,
 });
+/// What `process list` orders the terminals, and the processes of each, by.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum ProcessSort {
+    Name,
+    Cpu,
+    #[default]
+    Memory,
+    /// How long each has run.
+    Time,
+}
+mapped_values!(PROCESS_SORTS, process_sort, ProcessSort, {
+    "name" => ProcessSort::Name, "cpu" => ProcessSort::Cpu,
+    "memory" => ProcessSort::Memory, "time" => ProcessSort::Time,
+});
 /// `browser open --placement`: beside the Panel, in a new Tab, in the floating window, or in a Peek.
 pub(crate) const BROWSER_PLACEMENTS: &[&str] = &["beside", "tab", "float", "peek"];
 /// `browser read --source`: the elements with their references, the visible text, or the console.

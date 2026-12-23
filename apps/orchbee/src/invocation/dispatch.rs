@@ -12,7 +12,7 @@ use super::{
     confirm_option_required, content, creation, diagnostics, events, grammar, label_option,
     layouts, lent, machine_change, machines, missing_command, missing_required, mutation,
     named_sessions, operation, pane_graphics, panel_agent, panel_metadata, panel_move_destination,
-    panel_relocation, panel_terminal_creation, parse_send_key, path_option, plugins,
+    panel_relocation, panel_terminal_creation, parse_send_key, path_option, plugins, ports,
     profile_name_option, profile_selector, project_id_option, query, reject_extras,
     reject_extras_scope, reject_filters, required, required_launch_option, resolve_help_path,
     schema_export, send_input, stop_command, tab_move_command, target, terminal_output,
@@ -47,6 +47,8 @@ pub(super) fn resolve_words(
         ["machine", ..] => machines::parse(words, options, envelope),
         ["lent", ..] => lent::parse(words, options, envelope),
         ["browser", ..] => browser::parse(words, options, envelope),
+        ["port", rest @ ..] => ports::parse_port(rest, options, envelope),
+        ["process", rest @ ..] => ports::parse_process(rest, options, envelope),
         ["client", ..]
         | ["layout", ..]
         | ["agent" | "terminal" | "content", "focus", ..]

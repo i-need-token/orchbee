@@ -128,6 +128,8 @@ mod notification;
 mod operation;
 mod pane_graphics;
 mod plugins;
+mod ports;
+pub(crate) use ports::MachineName;
 mod runtime_configuration;
 mod uninstall;
 mod update;

@@ -1,0 +1,409 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.port.get",
+	"title": "orchbee.port.get envelope",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"revision": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)$"
+		},
+		"snapshotSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "revision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "workbench-snapshot"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"revision": {
+					"$ref": "#/$defs/revision"
+				}
+			}
+		},
+		"machine": {
+			"description": "local for the Session's computer, else the machine's ID.",
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/id"
+				}
+			]
+		},
+		"machineLabel": {
+			"description": "The name this computer saved for that machine; null for the Session's computer or a machine it saved none for.",
+			"type": ["string", "null"]
+		},
+		"onThisComputer": {
+			"description": "Whether that is the computer the command ran on. In a terminal of another machine that is this machine, not the Session's computer.",
+			"type": "boolean"
+		},
+		"machineRow": {
+			"type": "object",
+			"required": ["machine", "machineLabel", "onThisComputer", "state", "reason", "partial"],
+			"additionalProperties": false,
+			"properties": {
+				"machine": {
+					"$ref": "#/$defs/machine"
+				},
+				"machineLabel": {
+					"$ref": "#/$defs/machineLabel"
+				},
+				"onThisComputer": {
+					"$ref": "#/$defs/onThisComputer"
+				},
+				"state": {
+					"description": "current: what is listed runs there now. reading: the machine did not answer in time. unreachable: it cannot be reached, for the reason given. unsupported: its Orchbee is too old to say what runs there. In every state but current, an empty list says nothing about what runs there.",
+					"enum": ["current", "reading", "unreachable", "unsupported"]
+				},
+				"reason": {
+					"description": "Why an unreachable machine cannot be reached, else null.",
+					"enum": [
+						null,
+						"reconnecting",
+						"disconnected",
+						"given-up",
+						"updating",
+						"needs-update",
+						"local-needs-update",
+						"held-by-session",
+						"hub-elevated"
+					]
+				},
+				"partial": {
+					"description": "Some of what runs there is not listed: a terminal an older Orchbee still runs, or more than the Session lists.",
+					"type": "boolean"
+				}
+			}
+		},
+		"port": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 65535
+		},
+		"addresses": {
+			"description": "The addresses it listens on.",
+			"type": "array",
+			"items": {
+				"type": "string",
+				"minLength": 1
+			}
+		},
+		"current": {
+			"description": "It runs now. false: it ran when its machine was last read, and may have ended since.",
+			"type": "boolean"
+		},
+		"pid": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 4294967295
+		},
+		"processId": {
+			"description": "What process end takes: the PID and the time the process was created, so it never names a later process with the same PID.",
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)-(0|[1-9a-z][0-9a-z]*)$"
+		},
+		"milliseconds": {
+			"description": "Unix milliseconds by the clock of the Session's computer.",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 9007199254740991
+		},
+		"terminal": {
+			"type": "object",
+			"required": ["terminalId", "presentationId", "handle", "title", "agent", "caller"],
+			"additionalProperties": false,
+			"properties": {
+				"terminalId": {
+					"description": "null for a terminal the Workbench does not show any more.",
+					"anyOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "#/$defs/id"
+						}
+					]
+				},
+				"presentationId": {
+					"$ref": "#/$defs/id"
+				},
+				"handle": {
+					"description": "How a command names it: its Panel's handle, or its own for a child terminal. null as for terminalId.",
+					"type": ["string", "null"],
+					"pattern": "^(panel|terminal):0x[0-9a-f]+$"
+				},
+				"title": {
+					"description": "Its title, else the program it was opened for; null while neither is known.",
+					"type": ["string", "null"]
+				},
+				"agent": {
+					"description": "The program of the Agent that runs in it, null for none, unknown when the Session's Agents could not be read.",
+					"type": ["string", "null"]
+				},
+				"caller": {
+					"description": "The command ran in it.",
+					"type": "boolean"
+				}
+			}
+		},
+		"workspace": {
+			"description": "The Workspace of that terminal; null for none.",
+			"oneOf": [
+				{
+					"type": "null"
+				},
+				{
+					"type": "object",
+					"required": ["workspaceId", "handle", "label"],
+					"additionalProperties": false,
+					"properties": {
+						"workspaceId": {
+							"$ref": "#/$defs/id"
+						},
+						"handle": {
+							"type": "string",
+							"pattern": "^workspace:0x[0-9a-f]+$"
+						},
+						"label": {
+							"type": "string"
+						}
+					}
+				}
+			]
+		},
+		"service": {
+			"type": "object",
+			"required": [
+				"kind",
+				"port",
+				"addresses",
+				"machine",
+				"machineLabel",
+				"onThisComputer",
+				"current",
+				"program",
+				"command",
+				"starter",
+				"startedMs",
+				"endsTerminal",
+				"processId",
+				"pid",
+				"terminal",
+				"workspace",
+				"localPort"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "service"
+				},
+				"port": {
+					"$ref": "#/$defs/port"
+				},
+				"addresses": {
+					"$ref": "#/$defs/addresses"
+				},
+				"machine": {
+					"$ref": "#/$defs/machine"
+				},
+				"machineLabel": {
+					"$ref": "#/$defs/machineLabel"
+				},
+				"onThisComputer": {
+					"$ref": "#/$defs/onThisComputer"
+				},
+				"current": {
+					"$ref": "#/$defs/current"
+				},
+				"program": {
+					"description": "The short name of the program, such as vite.",
+					"type": "string"
+				},
+				"command": {
+					"description": "What was started, such as npm run dev.",
+					"type": "string"
+				},
+				"starter": {
+					"description": "agent: the Agent that runs in the terminal started it. terminal: it was started in the terminal otherwise.",
+					"enum": ["terminal", "agent"]
+				},
+				"startedMs": {
+					"$ref": "#/$defs/milliseconds"
+				},
+				"endsTerminal": {
+					"description": "It is what its terminal runs, so the terminal closes when it is stopped.",
+					"type": "boolean"
+				},
+				"processId": {
+					"$ref": "#/$defs/processId"
+				},
+				"pid": {
+					"$ref": "#/$defs/pid"
+				},
+				"terminal": {
+					"$ref": "#/$defs/terminal"
+				},
+				"workspace": {
+					"$ref": "#/$defs/workspace"
+				},
+				"localPort": {
+					"description": "The port of the Session's computer it is forwarded to; null when it is not forwarded.",
+					"anyOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "#/$defs/port"
+						}
+					]
+				}
+			}
+		},
+		"holder": {
+			"type": "object",
+			"required": [
+				"kind",
+				"port",
+				"addresses",
+				"machine",
+				"machineLabel",
+				"onThisComputer",
+				"current",
+				"program",
+				"pid",
+				"terminal",
+				"workspace",
+				"forwards"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"description": "outside: a program outside the Session's terminals. agent: an Agent, or a tool it runs for itself. browser: a browser under automation. debugger: a debugger's port. orchbee: Orchbee itself, a forwarded port included. private: a port a service keeps for itself beside the one it serves.",
+					"enum": ["outside", "agent", "browser", "debugger", "orchbee", "private"]
+				},
+				"port": {
+					"$ref": "#/$defs/port"
+				},
+				"addresses": {
+					"$ref": "#/$defs/addresses"
+				},
+				"machine": {
+					"$ref": "#/$defs/machine"
+				},
+				"machineLabel": {
+					"$ref": "#/$defs/machineLabel"
+				},
+				"onThisComputer": {
+					"$ref": "#/$defs/onThisComputer"
+				},
+				"current": {
+					"$ref": "#/$defs/current"
+				},
+				"program": {
+					"description": "null where the machine does not name it.",
+					"type": ["string", "null"]
+				},
+				"pid": {
+					"description": "null where the machine does not say whose port it is.",
+					"anyOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "#/$defs/pid"
+						}
+					]
+				},
+				"terminal": {
+					"description": "The Session's terminal it runs in, else null.",
+					"anyOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "#/$defs/terminal"
+						}
+					]
+				},
+				"workspace": {
+					"$ref": "#/$defs/workspace"
+				},
+				"forwards": {
+					"description": "The machine's port this one forwards, for the port of a forward; else null.",
+					"oneOf": [
+						{
+							"type": "null"
+						},
+						{
+							"type": "object",
+							"required": ["machine", "machineLabel", "port"],
+							"additionalProperties": false,
+							"properties": {
+								"machine": {
+									"$ref": "#/$defs/id"
+								},
+								"machineLabel": {
+									"$ref": "#/$defs/machineLabel"
+								},
+								"port": {
+									"$ref": "#/$defs/port"
+								}
+							}
+						}
+					]
+				}
+			}
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.port.get"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"$ref": "#/$defs/snapshotSource"
+		},
+		"result": {
+			"type": "object",
+			"required": ["port", "machine", "holders"],
+			"additionalProperties": false,
+			"properties": {
+				"port": {
+					"$ref": "#/$defs/port"
+				},
+				"machine": {
+					"$ref": "#/$defs/machineRow"
+				},
+				"holders": {
+					"description": "Every program that holds the port, the services first. A port nothing holds is the failure not-found with the reason port-free.",
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"oneOf": [
+							{
+								"$ref": "#/$defs/service"
+							},
+							{
+								"$ref": "#/$defs/holder"
+							}
+						]
+					}
+				}
+			}
+		}
+	}
+}

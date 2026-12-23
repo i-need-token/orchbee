@@ -26,6 +26,8 @@ families! {
     Browser => ["browser"],
     BrowserProfile => ["browser", "profile"],
     BrowserCdp => ["browser", "cdp"],
+    Port => ["port"],
+    Process => ["process"],
     Terminal => ["terminal"],
     WorkbenchClient => ["terminal", "session"],
     Api => ["api"],

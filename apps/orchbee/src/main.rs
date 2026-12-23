@@ -206,6 +206,12 @@ fn main() -> ExitCode {
             Ok(invocation::Request::Browser { command, format }) => {
                 cli::browser::run(&command, format, locale)
             }
+            Ok(invocation::Request::Port { command, format }) => {
+                cli::ports::run_port(&command, format, locale)
+            }
+            Ok(invocation::Request::Process { command, format }) => {
+                cli::ports::run_process(&command, format, locale)
+            }
             Ok(invocation::Request::Version) => {
                 cli::process_result(present(Ok(Invocation::Version), locale), locale)
             }

@@ -30,11 +30,20 @@ pub(super) fn parse(
             unexpected_argument(context, operands[1], envelope)
         });
     };
+    terminal_or_panel(value, envelope)
+}
+
+/// The terminal `value` names, by its own ID or handle or by those of the Panel it is the main
+/// terminal of.
+pub(super) fn terminal_or_panel(
+    value: &str,
+    envelope: FailureEnvelope,
+) -> Result<Target, ParseFailure> {
     if claimed_resource(value) == Some(Resource::Panel) {
-        return target((*value).to_owned(), Resource::Panel, envelope);
+        return target(value.to_owned(), Resource::Panel, envelope);
     }
     Ok(
-        match target((*value).to_owned(), Resource::Terminal, envelope)? {
+        match target(value.to_owned(), Resource::Terminal, envelope)? {
             Target::Id(id) => Target::TerminalOrPanelId(id),
             other => other,
         },

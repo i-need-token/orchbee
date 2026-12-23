@@ -50,6 +50,8 @@ pub(crate) enum ExpectedValue {
     SshTarget,
     /// A `lent close` operand: the 64 lowercase hexadecimal digits `lent list` prints.
     LentNodeId,
+    /// The operand of `port get` and the commands that act on a port: 1 to 65535.
+    PortNumber,
     /// The `install` operand: a release version such as `0.1.0-beta.30`.
     ReleaseVersion,
     /// The operand of `--skill`: a topic of the Agent guide.

@@ -269,6 +269,21 @@ impl super::CliText {
                 "Side of the target Panel, or of the whole Tab, where the new Panel opens; default: right.",
                 "新面板位于目标面板或整个标签页的哪一侧；默认 right。",
             ),
+            (CommandPath::PortList, "--workspace") => (
+                "<target>",
+                "List only the services in this Workspace's terminals.",
+                "只列出这个工作区的终端里的服务。",
+            ),
+            (CommandPath::ProcessList, "--workspace") => (
+                "<target>",
+                "List only this Workspace's terminals.",
+                "只列出这个工作区的终端。",
+            ),
+            (CommandPath::ProcessList, "--terminal") => (
+                "<terminal>",
+                "List only this terminal, by its terminal: or panel: handle.",
+                "只列出这个终端，用 terminal: 或 panel: 句柄指定。",
+            ),
             (CommandPath::BrowserOpen, "--placement") => (
                 "<beside|tab|float|peek>",
                 "Where the page opens; default: beside the caller's Panel or --panel, else a new Tab.",
@@ -728,6 +743,16 @@ impl super::CliText {
                     "",
                     "Include ended Agent sessions.",
                     "包含已结束的 Agent 会话。",
+                ),
+                "--others" => (
+                    "",
+                    "Also list the programs that hold a port and are no service.",
+                    "同时列出占用端口但不是服务的程序。",
+                ),
+                "--sort" => (
+                    "<order>",
+                    "Order by name, or by cpu, memory or time with the most first.",
+                    "按名称排序，或按 CPU、内存、运行时间从多到少排序。",
                 ),
                 "--insert-index" => (
                     "<n>",

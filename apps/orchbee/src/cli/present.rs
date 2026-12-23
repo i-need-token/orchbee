@@ -10,8 +10,7 @@ use serde_json::Value;
 use orchbee_agent_observation_protocol::AgentListOutcome;
 use orchbee_agent_observation_protocol::{AgentGetOutcome, AgentSessionDetail};
 use orchbee_workbench_protocol::{
-    LaunchProfileEntry, TerminalRuntimeMachineState, TerminalRuntimeState, WorktreeEntry,
-    WorktreeEntryText,
+    LaunchProfileEntry, TerminalRuntimeState, WorktreeEntry, WorktreeEntryText,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -198,7 +197,7 @@ fn aligned(out: &mut Bounded, rows: &[(&str, String)]) -> Result<(), TooLarge> {
     Ok(())
 }
 
-fn field(out: &mut Bounded, name: &str, value: &str) -> Result<(), TooLarge> {
+pub(super) fn field(out: &mut Bounded, name: &str, value: &str) -> Result<(), TooLarge> {
     let padding = 14_usize.saturating_sub(display_width(name)).max(2);
     out.write(format_args!("{name}{}{value}\n", " ".repeat(padding)))
 }
@@ -1021,16 +1020,7 @@ fn status(
     }
     // Each machine whose node serves none of the Session's terminals, by its saved label.
     for machine in doc.terminal_machines.iter().flatten() {
-        let state = match machine.state {
-            TerminalRuntimeMachineState::Reconnecting => text.status_terminals_reconnecting,
-            TerminalRuntimeMachineState::Disconnected => text.status_machine_disconnected,
-            TerminalRuntimeMachineState::GivenUp => text.status_terminals_given_up,
-            TerminalRuntimeMachineState::Updating => text.status_machine_updating,
-            TerminalRuntimeMachineState::NeedsUpdate => text.status_machine_needs_update,
-            TerminalRuntimeMachineState::LocalNeedsUpdate => text.status_machine_local_needs_update,
-            TerminalRuntimeMachineState::HeldBySession => text.status_machine_held,
-            TerminalRuntimeMachineState::HubElevated => text.status_machine_hub_elevated,
-        };
+        let state = text.machine_state(machine.state);
         let name = machine
             .label
             .as_deref()

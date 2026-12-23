@@ -20,6 +20,8 @@ const ROOT_GROUPS: &[(HelpText, &[&str])] = &[
             "content",
             "terminal",
             "browser",
+            "port",
+            "process",
             "layout",
             "client",
         ],

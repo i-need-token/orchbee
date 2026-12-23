@@ -37,6 +37,7 @@ enum Argument {
     LentNode,
     Url,
     Page,
+    Port,
 }
 
 impl Argument {
@@ -57,6 +58,7 @@ impl Argument {
             Self::Session => &["--name"],
             Self::Url => &["--url"],
             Self::Page => &["--page", "--content"],
+            Self::Port => &["--port", "-p"],
             Self::Title => &["--title"],
             Self::Args
             | Self::Client
@@ -130,6 +132,8 @@ impl Argument {
             CommandPath::LentClose => &[Argument::LentNode],
             CommandPath::BrowserOpen => &[Argument::Url],
             CommandPath::BrowserList | CommandPath::BrowserProfileList => &[],
+            CommandPath::PortList | CommandPath::ProcessList => &[],
+            CommandPath::PortGet => &[Argument::Port],
             CommandPath::BrowserGet
             | CommandPath::BrowserSetMachine
             | CommandPath::BrowserSetProfile
@@ -291,6 +295,7 @@ impl super::CliText {
                 Argument::LentNode => ("<id>", "The ID orchbee lent list prints for the Session whose terminals to reclaim.", "orchbee lent list 为要收回其终端的会话输出的 ID。"),
                 Argument::Url => ("<url>", "Address to open: an http or https address, a host such as localhost:5173 or example.com, or a port alone.", "要打开的地址：http 或 https 地址、localhost:5173 或 example.com 这样的主机，或单独一个端口。"),
                 Argument::Page => ("<page>", "Page ID or content:0x<hex>; list pages with orchbee browser list.", "网页 ID 或 content:0x<hex>；使用 orchbee browser list 列出网页。"),
+                Argument::Port => ("<port>", "Port number.", "端口号。"),
                 Argument::Channel => ("<stable|preview>","Release channel to save and install.", "要保存并安装的发布频道。"),
                 Argument::Profile => ("<selector>", "Launch profile ID or an unambiguous saved name.", "启动配置 ID 或无歧义的保存名称。"),
                 Argument::Schema => ("[<schema-id>]", "Optional schema ID; omit to print the schema dictionary.", "可选 Schema ID；省略时输出结构字典。"),

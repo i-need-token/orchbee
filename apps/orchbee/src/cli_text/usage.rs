@@ -200,6 +200,8 @@ impl super::CliText {
             (Locale::ZhCn, ExpectedValue::LentNodeId) => {
                 "'orchbee lent list' 输出的 64 位小写十六进制 ID"
             }
+            (Locale::EnUs, ExpectedValue::PortNumber) => "a port number from 1 to 65535",
+            (Locale::ZhCn, ExpectedValue::PortNumber) => "1 到 65535 之间的端口号",
             (Locale::EnUs, ExpectedValue::ReleaseVersion) => {
                 "a release version such as 0.1.0-beta.30"
             }

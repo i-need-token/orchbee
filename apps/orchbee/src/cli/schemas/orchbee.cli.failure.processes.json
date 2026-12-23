@@ -1,0 +1,124 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.cli.failure.processes",
+	"title": "Port and process command failure",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"revision": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)$"
+		},
+		"snapshotSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "revision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "workbench-snapshot"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"revision": {
+					"$ref": "#/$defs/revision"
+				}
+			}
+		},
+		"machine": {
+			"description": "local for the Session's computer, else the machine's ID.",
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/id"
+				}
+			]
+		},
+		"machineLabel": {
+			"description": "The name this computer saved for that machine; null for the Session's computer or a machine it saved none for.",
+			"type": ["string", "null"]
+		},
+		"onThisComputer": {
+			"description": "Whether that is the computer the command ran on. In a terminal of another machine that is this machine, not the Session's computer.",
+			"type": "boolean"
+		},
+		"port": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 65535
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "failure"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.cli.failure.processes"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"$ref": "#/$defs/snapshotSource"
+		},
+		"failure": {
+			"type": "object",
+			"required": ["kind", "details"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"enum": ["not-found", "rejected", "service-unavailable", "incompatible", "timeout"]
+				},
+				"details": {
+					"type": "object",
+					"required": ["stage", "reason"],
+					"additionalProperties": false,
+					"properties": {
+						"stage": {
+							"const": "processes"
+						},
+						"reason": {
+							"description": "port-free: nothing holds the port. machine-not-read: the Session runs no terminal on the machine, so nothing there is read. machine-unreachable: the machine cannot be reached, as machineState says. machine-unsupported: the machine's Orchbee is too old to say what runs there. machine-reading: the machine did not answer in time.",
+							"enum": [
+								"port-free",
+								"machine-not-read",
+								"machine-unreachable",
+								"machine-unsupported",
+								"machine-reading"
+							]
+						},
+						"port": {
+							"$ref": "#/$defs/port"
+						},
+						"machine": {
+							"$ref": "#/$defs/machine"
+						},
+						"machineLabel": {
+							"$ref": "#/$defs/machineLabel"
+						},
+						"onThisComputer": {
+							"$ref": "#/$defs/onThisComputer"
+						},
+						"machineState": {
+							"description": "With machine-unreachable: why.",
+							"enum": [
+								"reconnecting",
+								"disconnected",
+								"given-up",
+								"updating",
+								"needs-update",
+								"local-needs-update",
+								"held-by-session",
+								"hub-elevated"
+							]
+						}
+					}
+				}
+			}
+		}
+	}
+}

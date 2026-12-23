@@ -40,6 +40,11 @@ pub(crate) use browser::{
     BrowserCommand, BrowserNavigation, BrowserOpen, BrowserOperation, BrowserPlace,
     BrowserPlacement, BrowserProfileChoice, PageCommand,
 };
+mod ports;
+pub(crate) mod process_id;
+pub(crate) use ports::{
+    MachinePort, PortCommand, PortList, ProcessCommand, ProcessList, ProcessSort,
+};
 mod creation;
 pub(crate) mod program;
 pub(crate) mod workspace_creation;
@@ -869,6 +874,16 @@ pub(crate) enum Request {
         command: BrowserCommand,
         format: OutputFormat,
     },
+    /// The services that listen on a port in the Session's terminals.
+    Port {
+        command: PortCommand,
+        format: OutputFormat,
+    },
+    /// What runs in the Session's terminals.
+    Process {
+        command: ProcessCommand,
+        format: OutputFormat,
+    },
     PanelAgent {
         command: PanelAgentCommand,
         format: OutputFormat,
@@ -1175,6 +1190,8 @@ struct Options {
     direction: Option<String>,
     order: Option<String>,
     terminal: Option<String>,
+    others: bool,
+    sort: Option<String>,
     insert_index: Option<String>,
     amount: Option<String>,
     ratio: Option<String>,

@@ -113,6 +113,9 @@ impl super::CliText {
         if failure.failure_schema == Some("orchbee.cli.failure.browser") {
             return self.cli_browser_failure(failure);
         }
+        if failure.failure_schema == Some("orchbee.cli.failure.processes") {
+            return self.cli_processes_failure(failure);
+        }
         if failure.failure_schema == Some("orchbee.cli.failure.client-query") {
             return self.cli_client_query_failure(failure.kind).to_owned();
         }
@@ -1056,6 +1059,15 @@ impl super::CliText {
                         "The running Session was started by an earlier Orchbee and cannot choose the machine a Tab or terminal runs on.\n"
                     }
                     Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法选择标签页或终端运行在哪台机器上。\n",
+                }
+                .to_owned();
+            }
+            Some("workbench-processes") => {
+                return match self.locale {
+                    Locale::EnUs => {
+                        "The running Session was started by an earlier Orchbee and cannot show or stop what runs in its terminals.\n"
+                    }
+                    Locale::ZhCn => "正在运行的会话由较早的 Orchbee 启动，无法显示或停止其终端里运行的程序。\n",
                 }
                 .to_owned();
             }

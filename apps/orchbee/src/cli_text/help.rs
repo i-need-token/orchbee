@@ -292,6 +292,25 @@ impl super::CliText {
                 "Open, read, operate and move the web pages Agents use.",
                 "打开、读取、操作和调整 Agent 使用的网页。",
             ),
+            HelpTopic::Family(Family::Port) => (
+                "See which services run in the Session's terminals and who holds a port.",
+                "查看会话的终端里运行着哪些服务，以及端口被谁占用。",
+            ),
+            HelpTopic::Command(CommandPath::PortList) => (
+                "List the services that listen on a port, with who started them.",
+                "列出监听端口的服务，以及由谁启动。",
+            ),
+            HelpTopic::Command(CommandPath::PortGet) => {
+                ("Show who holds a port.", "查看一个端口被谁占用。")
+            }
+            HelpTopic::Family(Family::Process) => (
+                "See what runs in the Session's terminals and what it uses.",
+                "查看会话的终端里运行着什么，以及占用多少资源。",
+            ),
+            HelpTopic::Command(CommandPath::ProcessList) => (
+                "List terminals and their processes with their CPU and memory.",
+                "列出终端和其中的进程，以及它们占用的 CPU 和内存。",
+            ),
             HelpTopic::Family(Family::BrowserProfile) => (
                 "See the browser profiles whose logins pages use.",
                 "查看网页使用其登录的浏览器身份。",

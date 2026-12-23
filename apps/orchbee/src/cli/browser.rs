@@ -11,11 +11,8 @@ mod operations;
 mod profiles;
 
 use super::{
-    Failure, FailureKind, Output,
-    caller_context::CallerTerminal,
-    command_interrupt::{ArmedSignals, Finish},
-    console_interrupt::SignalWatch,
-    execution, failure_output, output, query,
+    Failure, FailureKind, Output, caller_context::CallerTerminal, command_interrupt::ArmedSignals,
+    console_interrupt::SignalWatch, execution, output, query,
 };
 use crate::{
     cli_text::CliText,
@@ -53,54 +50,16 @@ fn answer(
     body: impl FnOnce(Instant, &mut ArmedSignals) -> Result<Value, Failure>,
     text: fn(CliText, &Value) -> String,
 ) -> Output {
-    if let Err(failure) = execution::admit(capability) {
-        return failure_output(failure, Some(format), locale);
-    }
-    let deadline = Instant::now() + budget;
-    let Ok(mut signals) = ArmedSignals::arm_interrupts() else {
-        return failure_output(
-            Failure::new(FailureKind::InternalFailure),
-            Some(format),
-            locale,
-        );
-    };
-    let result = body(deadline, &mut signals);
-    let mut finalization = None;
-    let result = match signals.finish() {
-        Ok(Finish::Clear) => result,
-        // What finished before the interrupt is reported: a page it opened stays open.
-        Ok(Finish::Cancelled {
-            finalization: owed, ..
-        }) => {
-            finalization = Some(owed);
-            result.map_err(|_| Failure::new(FailureKind::Cancelled))
-        }
-        Err(_) => Err(Failure::new(FailureKind::InternalFailure)),
-    };
-    let mut answer = match result {
-        Ok(document) => {
-            let encoded = match format {
-                OutputFormat::Json => output::encode_document(&document),
-                OutputFormat::Text => output::encode_text(&text(CliText::new(locale), &document)),
-            };
-            match encoded {
-                Ok(stdout) => Output {
-                    status: 0,
-                    stdout,
-                    stderr: String::new(),
-                    finalization: None,
-                },
-                Err(_) => failure_output(
-                    Failure::new(FailureKind::OutputTooLarge),
-                    Some(format),
-                    locale,
-                ),
-            }
-        }
-        Err(failure) => failure_output(failure, Some(format), locale),
-    };
-    answer.finalization = finalization;
-    answer
+    super::answer::run(
+        capability,
+        budget,
+        (format, locale),
+        body,
+        |document| match format {
+            OutputFormat::Json => output::encode_document(document),
+            OutputFormat::Text => output::encode_text(&text(CliText::new(locale), document)),
+        },
+    )
 }
 
 /// A refusal of the browser commands' own, for `reason`.

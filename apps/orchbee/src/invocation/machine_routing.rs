@@ -217,6 +217,20 @@ fn placed_on(
             open.machine = Some(selector);
             Ok(selected)
         }
+        // What holds a port or runs in a terminal is read on that machine.
+        Request::Port {
+            command:
+                super::PortCommand::List(super::PortList { machine, .. })
+                | super::PortCommand::Get(super::MachinePort { machine, .. }),
+            ..
+        }
+        | Request::Process {
+            command: super::ProcessCommand::List(super::ProcessList { machine, .. }),
+            ..
+        } => {
+            *machine = Some(selector);
+            Ok(selected)
+        }
         Request::Help(_) | Request::RootHelp | Request::Withheld(_) => Ok(selected),
         _ if crate::machines::names_this_computer(&selector) => Ok(selected),
         _ => Err(usage_with(

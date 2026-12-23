@@ -1161,6 +1161,8 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::WorktreeRemove,
             CommandPath::ContentMove,
             CommandPath::BrowserOpen,
+            CommandPath::PortList,
+            CommandPath::ProcessList,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1341,6 +1343,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::AgentSendKeys,
             CommandPath::AgentPrompt,
             CommandPath::AgentWait,
+            CommandPath::ProcessList,
         ],
         role: OptionRole::Business,
         value: Some("filter"),
@@ -1349,6 +1352,38 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |options, value, _| {
             options.terminal = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--others",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::PortList],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, _, _| {
+            options.others = true;
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--sort",
+        values: super::values::PROCESS_SORTS,
+        closed_values: true,
+        string_rule: None,
+        commands: &[CommandPath::ProcessList],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.sort = Some(value);
             Ok(())
         },
     },

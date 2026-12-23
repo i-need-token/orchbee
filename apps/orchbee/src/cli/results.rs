@@ -3034,7 +3034,7 @@ fn presentation_row(presentation: &Presentation) -> PresentationRow {
 }
 
 /// The program the Server committed with a Presentation's binding, else its failed launch's.
-fn launch_program(presentation: &Presentation) -> Option<String> {
+pub(super) fn launch_program(presentation: &Presentation) -> Option<String> {
     presentation
         .launch_program
         .as_ref()
