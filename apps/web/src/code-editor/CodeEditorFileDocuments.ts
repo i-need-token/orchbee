@@ -5,6 +5,7 @@ import {
 	readFilePathRules,
 	type FileChange,
 	type FileContent,
+	type FileError,
 	type FileGrantSource,
 	type FilePathRules,
 	type FileResource,
@@ -85,6 +86,28 @@ const UNTITLED_WRITE: FileResult<FileWritten> = {
 	error: { code: 'invalid-request' },
 	kind: 'error',
 };
+
+/** A version that Git reads only once the session shows its repository again. */
+const REPOSITORY_CLOSED: FileResult<never> = {
+	error: { code: 'repository-closed' },
+	kind: 'error',
+};
+
+/** How a grant is refused where no file is found at the path, though an earlier version had one. */
+const WITHOUT_FILE: ReadonlySet<FileError['code']> = new Set([
+	'is-directory',
+	'not-directory',
+	'not-found',
+	'permission-denied',
+]);
+
+/**
+ * Whether Git could not start in the repository's folder, as after a worktree was removed. On Unix
+ * that looks as though no Git were installed.
+ */
+function isWithoutFolder({ code, reason }: FileError): boolean {
+	return code === 'failed' || reason === 'git-missing';
+}
 
 /** A hold on the Workspace's file session, which stays open while any hold does. */
 export interface CodeEditorFileSessionLease {
@@ -442,7 +465,7 @@ export class CodeEditorFileDocuments<
 								{ ...options, mode: 'text', path, ref, repository },
 								signal,
 							),
-						undefined,
+						{ origin: { path, version: { ref, repository } } },
 						encoding,
 					),
 					holders: 0,
@@ -782,7 +805,7 @@ export class CodeEditorFileDocuments<
 		read: CodeEditorTextDocumentOptions<Model>['read'],
 		own?: Pick<
 			CodeEditorTextDocumentOptions<Model>,
-			'codec' | 'createFile' | 'exists' | 'guessEncoding' | 'size' | 'untitled' | 'write'
+			'codec' | 'createFile' | 'exists' | 'guessEncoding' | 'origin' | 'size' | 'untitled' | 'write'
 		>,
 		encoding?: string,
 		undoKey?: string,
@@ -804,6 +827,7 @@ export class CodeEditorFileDocuments<
 			// What edits are compared with stays beside them.
 			keepsUnserved: own?.write === undefined ? () => this.holdsUnsaved() : undefined,
 			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,
+			origin: own?.origin,
 			read,
 			size: own?.size,
 			untitled: own?.untitled,
@@ -934,6 +958,7 @@ export class CodeEditorFileDocuments<
 					? {
 							guessEncoding: async (signal: AbortSignal) =>
 								(await granted()).content.guessEncoding(path, signal),
+							origin: { path, version: null },
 							size: async (signal: AbortSignal) => fileSize((await granted()).tree, path, signal),
 						}
 					: {}),
@@ -1005,7 +1030,8 @@ export class CodeEditorFileDocuments<
 	 * Reads a file's version from Git. Of a repository the session does not list, as that of a diff
 	 * whose terminal has closed, Git reads the files the session was granted alone, so the version's is
 	 * asked for while it is read: as a Save As destination where the session saves, since the working
-	 * tree may no longer have it.
+	 * tree may no longer have it. With something else at its path, such as a folder, or without the
+	 * repository's folder, only a session that lists the repository reads it.
 	 */
 	private async showVersion(
 		{ capabilities, git, grants }: FileWorkspaceSession,
@@ -1018,10 +1044,13 @@ export class CodeEditorFileDocuments<
 		if (this.lists(repository)) return listed;
 		const source = capabilities.has('files-edit') ? 'save-as' : 'restored';
 		const grant = await grants.grant(path, source, signal);
-		if (grant.kind === 'error') return listed;
+		if (grant.kind === 'error') {
+			return WITHOUT_FILE.has(grant.error.code) ? REPOSITORY_CLOSED : grant;
+		}
 		try {
 			const shown = await git.show(request, signal);
-			if (shown.kind === 'ok' && !this.lists(repository)) this.unlisted.add(repository);
+			if (shown.kind === 'error') return isWithoutFolder(shown.error) ? REPOSITORY_CLOSED : shown;
+			if (!this.lists(repository)) this.unlisted.add(repository);
 			return shown;
 		} finally {
 			grants.ungrant([path]);

@@ -35,6 +35,13 @@ export interface CodeEditorTextCodec {
 	encode(text: string): string;
 }
 
+/** Where a document's text comes from, which tells the sides of a comparison apart. */
+export interface CodeEditorTextOrigin {
+	readonly path: string;
+	/** The version in Git and its repository's toplevel path; null for the file on disk. */
+	readonly version: { readonly ref: string; readonly repository: string } | null;
+}
+
 /** What a document needs of the model it shows; Monaco's text models have it. */
 export interface CodeEditorTextModel {
 	dispose(): void;
@@ -138,6 +145,8 @@ export interface CodeEditorTextDocumentOptions<Model> {
 	readonly keepsUnserved?: (() => boolean) | undefined;
 	/** The Client's ceiling in bytes before VS Code's large-file confirmation. */
 	readonly limit: number;
+	/** Where its text comes from; absent where that is neither a file on disk nor a version in Git. */
+	readonly origin?: CodeEditorTextOrigin | undefined;
 	/** Reads the file as text, as `FileContentPort.read` does with the document's path. */
 	readonly read: (
 		options: {
@@ -189,6 +198,8 @@ const SKIPPED: CodeEditorSaveOutcome = { kind: 'skipped' };
  * terminal serves the file here any more, text that matches it gives way to that failure.
  */
 export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
+	/** Where its text comes from; null where that is neither a file on disk nor a version in Git. */
+	public readonly origin: CodeEditorTextOrigin | null;
 	/** Whether no file holds the text until Save As writes one. */
 	public readonly untitled: boolean;
 	/** Whether the document saves, which every editor that shows it follows. */
@@ -227,6 +238,7 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		this.options = options;
 		this.encoding = options.encoding;
 		this.limit = options.limit;
+		this.origin = options.origin ?? null;
 		this.untitled = options.untitled === true;
 		this.writable = options.write !== undefined;
 		this.load();

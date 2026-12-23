@@ -115,8 +115,12 @@ export const ptBRCodeEditorMessages = {
 	'codeEditor.placeholder.notFound':
 		'Não foi possível abrir o editor porque o arquivo não foi encontrado.',
 	'codeEditor.placeholder.openAnyway': 'Abrir Mesmo Assim',
+	'codeEditor.placeholder.repositoryClosed':
+		'O repositório Git em “{path}” não está mais aberto neste espaço de trabalho. Para ver esta versão do arquivo, abra um terminal lá.',
 	'codeEditor.placeholder.retry': 'Tentar novamente',
 	'codeEditor.placeholder.revealFolder': 'Revelar Pasta',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {Não foi possível encontrar {name} no commit {commit}.} disk {Não foi possível encontrar {name} no disco.} head {Não foi possível encontrar {name} no HEAD.} index {Não foi possível encontrar {name} no índice.} other {Não foi possível encontrar {name} no Git.}}',
 	'codeEditor.placeholder.terminalClosed':
 		'Este arquivo não está mais disponível aqui porque o terminal pelo qual ele foi aberto foi fechado.',
 	'codeEditor.placeholder.tooLarge':

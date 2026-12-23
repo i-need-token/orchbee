@@ -115,8 +115,12 @@ export const esESCodeEditorMessages = {
 		'La vista previa no se muestra porque el archivo es muy grande ({size}).',
 	'codeEditor.placeholder.notFound': 'No se pudo abrir el editor porque no se encontró el archivo.',
 	'codeEditor.placeholder.openAnyway': 'Abrir de todos modos',
+	'codeEditor.placeholder.repositoryClosed':
+		'El repositorio de Git en «{path}» ya no está abierto en este espacio de trabajo. Para ver esta versión del archivo, abre allí un terminal.',
 	'codeEditor.placeholder.retry': 'Reintentar',
 	'codeEditor.placeholder.revealFolder': 'Mostrar carpeta',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {No se pudo encontrar {name} en la confirmación {commit}.} disk {No se pudo encontrar {name} en el disco.} head {No se pudo encontrar {name} en HEAD.} index {No se pudo encontrar {name} en el índice.} other {No se pudo encontrar {name} en Git.}}',
 	'codeEditor.placeholder.terminalClosed':
 		'Este archivo ya no está disponible aquí porque se cerró el terminal desde el que se abrió.',
 	'codeEditor.placeholder.tooLarge':

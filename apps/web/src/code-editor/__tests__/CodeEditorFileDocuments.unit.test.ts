@@ -156,7 +156,7 @@ function servingOutside() {
 	});
 	return {
 		granted,
-		/** Opens the version; the returned call gives what it shows. */
+		/** Opens the version; the returned call gives its text, or the code of what it failed with. */
 		open: (ref: string): (() => string) => {
 			const { document } = documents.openVersion({
 				ref,
@@ -165,6 +165,7 @@ function servingOutside() {
 			});
 			return () => {
 				const state = document.getState();
+				if (state.kind === 'error') return state.error.code;
 				return state.kind === 'text' ? state.model.text : state.kind;
 			};
 		},
@@ -292,14 +293,14 @@ describe('CodeEditorFileDocuments', () => {
 			service.shows = false;
 			const commit = open(COMMIT);
 			await settle();
-			expect(commit()).toBe('error');
+			expect(commit()).toBe('not-found');
 			await tell(left);
 			expect(commit()).toBe(COMMIT);
 
 			service.grants = false;
 			const parent = open(PARENT);
 			await settle();
-			expect(parent()).toBe('error');
+			expect(parent()).toBe('repository-closed');
 			service.shows = true;
 			await tell(listing(0));
 			expect(parent()).toBe(PARENT);

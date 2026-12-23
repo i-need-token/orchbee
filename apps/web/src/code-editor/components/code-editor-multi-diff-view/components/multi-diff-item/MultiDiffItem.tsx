@@ -304,6 +304,7 @@ export function MultiDiffItem({
 							/>
 						) : (
 							<CodeEditorDocumentPlaceholder
+								compared
 								document={refusing.document}
 								name={entry.name}
 								state={refusing.state}

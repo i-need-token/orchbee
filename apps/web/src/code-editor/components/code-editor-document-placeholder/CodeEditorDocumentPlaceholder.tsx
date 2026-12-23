@@ -1,14 +1,24 @@
 import { codeEditorMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
-import type { CodeEditorTextDocumentState } from '../../CodeEditorTextDocument';
+import type {
+	CodeEditorTextDocumentState,
+	CodeEditorTextOrigin,
+} from '../../CodeEditorTextDocument';
 import { fileSizeText } from '../../fileSizeText';
 import { CodeEditorErrorPlaceholder } from '../code-editor-error-placeholder/CodeEditorErrorPlaceholder';
 import { CodeEditorPlaceholder } from '../code-editor-placeholder/CodeEditorPlaceholder';
 
 interface CodeEditorDocumentPlaceholderProps {
-	/** The document's own recoveries, which the placeholder's buttons run. */
-	readonly document: { readonly creatable: boolean; openAnyway(): void; retry(): void };
+	/** Whether the document is a side of a comparison, so that a missing file is told by its name. */
+	readonly compared?: boolean | undefined;
+	/** The document's own recoveries, which the placeholder's buttons run, and where it comes from. */
+	readonly document: {
+		readonly creatable: boolean;
+		readonly origin: CodeEditorTextOrigin | null;
+		openAnyway(): void;
+		retry(): void;
+	};
 	/** The file's name, which a refusal quotes. */
 	readonly name: string;
 	/** Creates a file that was not found; absent where the view creates none. */
@@ -23,6 +33,7 @@ interface CodeEditorDocumentPlaceholderProps {
  * it loads and once it shows.
  */
 export function CodeEditorDocumentPlaceholder({
+	compared = false,
 	document,
 	name,
 	onCreateFile,
@@ -63,14 +74,18 @@ export function CodeEditorDocumentPlaceholder({
 					}
 				/>
 			);
-		case 'error':
+		case 'error': {
+			const { origin } = document;
 			return (
 				<CodeEditorErrorPlaceholder
 					error={state.error}
 					onCreateFile={document.creatable ? onCreateFile : undefined}
 					onRetry={() => document.retry()}
 					onRevealFolder={onRevealFolder}
+					// VS Code's sentence speaks of the one file an editor shows.
+					origin={compared || (origin?.version ?? null) !== null ? origin : null}
 				/>
 			);
+		}
 	}
 }

@@ -1,6 +1,7 @@
 /**
- * Why a File Bar request failed, by the backend's code. Two are the Client's own:
- * `remote-disconnected`, raised when the machine link drops, and `terminal-closed`, a terminal's
+ * Why a File Bar request failed, by the backend's code. Three are the Client's own:
+ * `remote-disconnected`, raised when the machine link drops, `repository-closed`, a version in Git
+ * that a session refuses while it does not show the repository, and `terminal-closed`, a terminal's
  * session refused once the Session no longer has the terminal. A code the Client does not know
  * arrives as `failed`.
  */
@@ -24,6 +25,7 @@ type FileErrorCode =
 	| 'permission-denied'
 	| 'read-only'
 	| 'remote-disconnected'
+	| 'repository-closed'
 	| 'stale-revision'
 	| 'terminal-closed'
 	| 'timeout'
@@ -41,6 +43,7 @@ type FileErrorCode =
 type FileUnavailableReason =
 	| 'build-mismatch'
 	| 'crashed-repeatedly'
+	| 'git-missing'
 	| 'restarting'
 	| 'search-binary'
 	| 'stuck-filesystem';

@@ -111,8 +111,12 @@ export const enUSCodeEditorMessages = {
 	'codeEditor.placeholder.notFound':
 		'The editor could not be opened because the file was not found.',
 	'codeEditor.placeholder.openAnyway': 'Open Anyway',
+	'codeEditor.placeholder.repositoryClosed':
+		'The Git repository at “{path}” is no longer open in this Workspace. To see this version of the file, open a terminal there.',
 	'codeEditor.placeholder.retry': 'Try Again',
 	'codeEditor.placeholder.revealFolder': 'Reveal Folder',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {Couldn’t find {name} in commit {commit}.} disk {Couldn’t find {name} on disk.} head {Couldn’t find {name} in HEAD.} index {Couldn’t find {name} in the index.} other {Couldn’t find {name} in Git.}}',
 	'codeEditor.placeholder.terminalClosed':
 		'This file is no longer available here because the terminal it was opened through has closed.',
 	'codeEditor.placeholder.tooLarge':

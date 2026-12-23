@@ -213,7 +213,8 @@ is 4 ms.
   session shows the repository no more, as after its terminal closed or went elsewhere, a list stays
   while another is looked for. With none, until a terminal shows the repository again, a list says that
   it is no longer open here, a file's tab has no Git, and the session that reads a diff's file reads
-  its versions for that one file, as Git stores them.
+  its versions for that one file, as Git stores them. Where that file cannot be asked for, as with a
+  folder now at its path, the diff says what a list does.
 - A tab is its file's machine and key, so the same path opened on two machines shows in two tabs, and
   what a tab opens, such as a link in its text, its Markdown preview or a side of its diff, opens on
   its machine. Reveal in File Explorer is there only for this computer's files. A search reads the

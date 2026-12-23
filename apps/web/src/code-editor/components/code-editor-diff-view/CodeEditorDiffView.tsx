@@ -106,6 +106,7 @@ export function CodeEditorDiffView({
 				/>
 			)}
 			<CodeEditorDocumentPlaceholder
+				compared
 				document={refusing.document}
 				name={name}
 				state={refusing.state}

@@ -113,8 +113,12 @@ export const jaJPCodeEditorMessages = {
 	'codeEditor.placeholder.notFound':
 		'ファイルが見つからなかったため、エディターを開けませんでした。',
 	'codeEditor.placeholder.openAnyway': 'このまま開く',
+	'codeEditor.placeholder.repositoryClosed':
+		'「{path}」のGitリポジトリは、このワークスペースではもう開かれていません。ファイルのこのバージョンを表示するには、そこでターミナルを開いてください。',
 	'codeEditor.placeholder.retry': '再試行',
 	'codeEditor.placeholder.revealFolder': 'フォルダーを表示',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {コミット{commit}に{name}が見つかりませんでした。} disk {ディスク上に{name}が見つかりませんでした。} head {HEADに{name}が見つかりませんでした。} index {インデックスに{name}が見つかりませんでした。} other {Gitに{name}が見つかりませんでした。}}',
 	'codeEditor.placeholder.terminalClosed':
 		'このファイルを開いたターミナルが閉じられたため、ここではこのファイルを使用できなくなりました。',
 	'codeEditor.placeholder.tooLarge':

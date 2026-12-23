@@ -29,8 +29,8 @@ const MAXIMUM_U64 = 18_446_744_073_709_551_615n;
 const MAXIMUM_GLOB_BYTES = 4096;
 
 /**
- * The error codes `schemas/files` names; `remote-disconnected` and `terminal-closed` are the
- * Client's own.
+ * The error codes `schemas/files` names; `remote-disconnected`, `repository-closed` and
+ * `terminal-closed` are the Client's own.
  */
 const FILES_ERROR_CODES = [
 	'busy',
@@ -68,6 +68,7 @@ const FILES_ERROR_CODES = [
 const FILES_UNAVAILABLE_REASONS = [
 	'build-mismatch',
 	'crashed-repeatedly',
+	'git-missing',
 	'restarting',
 	'search-binary',
 	'stuck-filesystem',

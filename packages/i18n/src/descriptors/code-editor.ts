@@ -308,6 +308,10 @@ export const codeEditorMessages = defineMessages({
 		'codeEditor.actions.replace',
 		'Action that opens the box that finds and replaces text in the file or diff the editor shows.',
 	),
+	repositoryClosed: message(
+		'codeEditor.placeholder.repositoryClosed',
+		'Shown in place of a comparison, or of one version of a file, that a Git repository holds which no terminal of the Workspace is in any more; {path} is the repository’s folder. The version shows by itself as soon as a terminal there is in front. No button follows.',
+	),
 	retry: message(
 		'codeEditor.placeholder.retry',
 		'Button that reads the file again after a failure.',
@@ -330,6 +334,10 @@ export const codeEditorMessages = defineMessages({
 	showWhitespaceDifferences: message(
 		'codeEditor.diff.showWhitespaceDifferences',
 		'Button over a diff that shows no change because only the spaces and tabs that lines start and end with changed. It makes every diff show such changes.',
+	),
+	sideNotFound: message(
+		'codeEditor.placeholder.sideNotFound',
+		'Shown in place of a comparison, or of one version of a file, when a file is missing on a side of it; {name} is the file’s name on that side. {place} is where it is missing: in the commit whose short hash is {commit}, on the disk, in the HEAD commit, in the index, or elsewhere in Git, such as on a side of a merge conflict.',
 	),
 	stickyScroll: message(
 		'codeEditor.menu.stickyScroll',

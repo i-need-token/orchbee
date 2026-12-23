@@ -111,8 +111,12 @@ export const koKRCodeEditorMessages = {
 		'파일이 너무 커서({size}) 미리 보기가 표시되지 않습니다.',
 	'codeEditor.placeholder.notFound': '파일을 찾을 수 없어 편집기를 열 수 없습니다.',
 	'codeEditor.placeholder.openAnyway': '그래도 열기',
+	'codeEditor.placeholder.repositoryClosed':
+		'“{path}”의 Git 리포지토리는 이 작업 영역에서 더 이상 열려 있지 않습니다. 파일의 이 버전을 보려면 해당 위치에서 터미널을 여세요.',
 	'codeEditor.placeholder.retry': '다시 시도',
 	'codeEditor.placeholder.revealFolder': '폴더 표시',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {커밋 {commit}에서 {name}을(를) 찾을 수 없습니다.} disk {디스크에서 {name}을(를) 찾을 수 없습니다.} head {HEAD에서 {name}을(를) 찾을 수 없습니다.} index {인덱스에서 {name}을(를) 찾을 수 없습니다.} other {Git에서 {name}을(를) 찾을 수 없습니다.}}',
 	'codeEditor.placeholder.terminalClosed':
 		'이 파일을 연 터미널이 닫혀서 이곳에서 더 이상 이 파일을 사용할 수 없습니다.',
 	'codeEditor.placeholder.tooLarge': '파일이 너무 커서 텍스트 편집기에 표시되지 않습니다.',

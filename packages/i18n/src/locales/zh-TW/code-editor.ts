@@ -109,8 +109,12 @@ export const zhTWCodeEditorMessages = {
 	'codeEditor.placeholder.mediaTooLargeSize': '檔案非常大 ({size})，因此未顯示預覽。',
 	'codeEditor.placeholder.notFound': '找不到檔案，因此無法開啟編輯器。',
 	'codeEditor.placeholder.openAnyway': '仍要開啟',
+	'codeEditor.placeholder.repositoryClosed':
+		'此工作區已不再開啟位於「{path}」的 Git 存放庫。若要查看檔案的這個版本，請在那裡開啟終端機。',
 	'codeEditor.placeholder.retry': '重試',
 	'codeEditor.placeholder.revealFolder': '顯示資料夾',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {無法在提交 {commit} 中找到 {name}。} disk {無法在磁碟上找到 {name}。} head {無法在 HEAD 中找到 {name}。} index {無法在索引中找到 {name}。} other {無法在 Git 中找到 {name}。}}',
 	'codeEditor.placeholder.terminalClosed': '開啟此檔案的終端機已關閉，因此這裡已無法再使用它。',
 	'codeEditor.placeholder.tooLarge': '檔案非常大，因此未在文字編輯器中顯示。',
 	'codeEditor.placeholder.tooLargeSize': '檔案非常大 ({size})，因此未在文字編輯器中顯示。',

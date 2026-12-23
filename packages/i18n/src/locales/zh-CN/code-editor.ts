@@ -108,8 +108,12 @@ export const zhCNCodeEditorMessages = {
 	'codeEditor.placeholder.mediaTooLargeSize': '这个文件非常大（{size}），所以没有显示预览。',
 	'codeEditor.placeholder.notFound': '找不到这个文件，所以没能打开编辑器。',
 	'codeEditor.placeholder.openAnyway': '仍然打开',
+	'codeEditor.placeholder.repositoryClosed':
+		'位于“{path}”的 Git 仓库已不在这个工作区中打开。在那里打开一个终端，就能看到文件的这个版本。',
 	'codeEditor.placeholder.retry': '重试',
 	'codeEditor.placeholder.revealFolder': '显示文件夹',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {没能在提交 {commit} 中找到 {name}。} disk {没能在磁盘上找到 {name}。} head {没能在 HEAD 中找到 {name}。} index {没能在索引中找到 {name}。} other {没能在 Git 中找到 {name}。}}',
 	'codeEditor.placeholder.terminalClosed': '打开此文件的终端已关闭，这里已无法再使用它。',
 	'codeEditor.placeholder.tooLarge': '这个文件非常大，所以没有在文本编辑器中显示。',
 	'codeEditor.placeholder.tooLargeSize': '这个文件非常大（{size}），所以没有在文本编辑器中显示。',

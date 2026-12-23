@@ -118,8 +118,12 @@ export const frFRCodeEditorMessages = {
 	'codeEditor.placeholder.notFound':
 		'Impossible d’ouvrir l’éditeur, car le fichier est introuvable.',
 	'codeEditor.placeholder.openAnyway': 'Ouvrir quand même',
+	'codeEditor.placeholder.repositoryClosed':
+		'Le dépôt Git situé dans « {path} » n’est plus ouvert dans cet espace de travail. Pour voir cette version du fichier, ouvrez-y un terminal.',
 	'codeEditor.placeholder.retry': 'Réessayer',
 	'codeEditor.placeholder.revealFolder': 'Afficher le dossier',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {Impossible de trouver {name} dans le commit {commit}.} disk {Impossible de trouver {name} sur le disque.} head {Impossible de trouver {name} dans HEAD.} index {Impossible de trouver {name} dans l’index.} other {Impossible de trouver {name} dans Git.}}',
 	'codeEditor.placeholder.terminalClosed':
 		'Ce fichier n’est plus disponible ici, car le terminal par lequel il a été ouvert s’est fermé.',
 	'codeEditor.placeholder.tooLarge':

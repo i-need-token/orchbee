@@ -116,8 +116,12 @@ export const deDECodeEditorMessages = {
 	'codeEditor.placeholder.notFound':
 		'Der Editor konnte nicht geöffnet werden, weil die Datei nicht gefunden wurde.',
 	'codeEditor.placeholder.openAnyway': 'Trotzdem öffnen',
+	'codeEditor.placeholder.repositoryClosed':
+		'Das Git-Repository unter „{path}“ ist in diesem Arbeitsbereich nicht mehr geöffnet. Um diese Version der Datei zu sehen, öffnen Sie dort ein Terminal.',
 	'codeEditor.placeholder.retry': 'Erneut versuchen',
 	'codeEditor.placeholder.revealFolder': 'Ordner anzeigen',
+	'codeEditor.placeholder.sideNotFound':
+		'{place, select, commit {{name} konnte im Commit {commit} nicht gefunden werden.} disk {{name} konnte auf dem Datenträger nicht gefunden werden.} head {{name} konnte in HEAD nicht gefunden werden.} index {{name} konnte im Index nicht gefunden werden.} other {{name} konnte in Git nicht gefunden werden.}}',
 	'codeEditor.placeholder.terminalClosed':
 		'Diese Datei ist hier nicht mehr verfügbar, weil das Terminal, über das sie geöffnet wurde, geschlossen wurde.',
 	'codeEditor.placeholder.tooLarge':
