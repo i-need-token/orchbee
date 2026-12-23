@@ -234,6 +234,9 @@ own files, read only for that request.
   machine the lookup is `unsupported`. A list holds the conversations the Agent's own files place in
   the folder, the one a terminal runs now included, without a subagent's or one the Agent marks
   internal, newest first; each title follows the [conversation title](#conversation-titles) rule.
+  Where one is open now is what the Session knows of its own terminals' runs, else, for agy on
+  Windows, that another program holds its presence lock; macOS and Linux do not tell such a lock from
+  one left behind, so there an agy outside Orchbee goes unmentioned.
   agy places a conversation by the last line of `~/.gemini/antigravity-cli/history.jsonl` that names
   it, else by `cache/last_conversations.json`, which names each folder's latest, and leaves out one
   that only its database places, one `cache/conversation_metadata.json` marks `is_internal`, and
@@ -552,6 +555,12 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   the run holds, and are confirmed once that is the conversation asked for, or another one than
   before. Where that cannot be told, as for a run on another machine, they end as `unsupported`
   before any key, and `resume` of the open conversation ends as `state-changed`.
+- Only the first agy that opens a conversation gets its presence lock. One that goes to a
+  conversation another agy has open lets go of its own and holds none from then on, and says above
+  its prompt box, until the next message, `⚠ Conversation already open`. So `resume` is also
+  confirmed by those words, or, once another agy holds the lock of the conversation asked for and
+  this run none, after a moment without them. The Server notes the run as in that conversation until
+  it holds a lock again. `/fork` there gives it a conversation, and a lock, of its own.
 - `open-conversations` runs `/resume`, which opens agy's own list of earlier conversations, and is
   confirmed once the list shows. It refuses beside work like `resume`, and need not know which
   conversation is open.

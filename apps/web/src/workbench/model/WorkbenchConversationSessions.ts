@@ -35,6 +35,7 @@ import type {
 	WorkbenchAgentStartProgress,
 	WorkbenchConversationAbsence,
 	WorkbenchConversationName,
+	WorkbenchConversationPlace,
 	WorkbenchConversationProvider,
 } from '../types/workbench-agent-conversations';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -77,6 +78,8 @@ export type WorkbenchConversationShown =
 			readonly conversation: LiveConversation;
 			/** What the person typed in the conversation's input box and has not sent. */
 			readonly draft: LiveConversationDraft;
+			/** Where another run of the Agent has the conversation open too; null for none. */
+			readonly elsewhere: WorkbenchConversationPlace | null;
 			readonly feed: LiveConversationFeed;
 			/** Where the conversation's views keep where the person reads it. */
 			readonly keep: ConversationViewKeep;
@@ -756,7 +759,9 @@ class WorkbenchConversationSession {
 		}
 		if (reading.kind === 'opening') return OPENING;
 		this.#readAgain = true;
-		return this.#shownAs(conversation, reading.feed, module);
+		// Nobody writes here while the Agent is away, so that another one has it open is no matter yet.
+		const elsewhere = followed.kind === 'located' && away === null ? followed.alsoOpenIn : null;
+		return this.#shownAs(conversation, reading.feed, module, elsewhere);
 	}
 
 	/** Has an open conversation show that its Agent is `away`, whose screen is nobody's then. */
@@ -783,7 +788,7 @@ class WorkbenchConversationSession {
 		const reading = conversation?.live.getSnapshot();
 		if (conversation !== null && reading?.kind === 'shown') {
 			this.#leave(conversation, away, was);
-			return this.#shownAs(conversation, reading.feed, module);
+			return this.#shownAs(conversation, reading.feed, module, null);
 		}
 		this.#endConversation();
 		// Its input box went with it.
@@ -802,6 +807,7 @@ class WorkbenchConversationSession {
 		conversation: OpenConversation,
 		feed: LiveConversationFeed,
 		module: AgentConversationLiveModule,
+		elsewhere: WorkbenchConversationPlace | null,
 	): WorkbenchConversationShown {
 		const { draft, id, keep, live } = conversation;
 		const previous = id === null ? this.#lastHere() : null;
@@ -809,6 +815,7 @@ class WorkbenchConversationSession {
 		const shown = this.#shown;
 		return shown.kind === 'shown' &&
 			shown.conversation === live &&
+			shown.elsewhere === elsewhere &&
 			shown.feed === feed &&
 			shown.previous === previous &&
 			shown.reopening === reopening
@@ -816,6 +823,7 @@ class WorkbenchConversationSession {
 			: {
 					conversation: live,
 					draft,
+					elsewhere,
 					feed,
 					keep,
 					kind: 'shown',

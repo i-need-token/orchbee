@@ -27,6 +27,7 @@ fn on(conversation: &str) -> AgentConversation {
         directory: None,
         agent_started_at: None,
         earlier: Vec::new(),
+        also_open_in: None,
     }
 }
 

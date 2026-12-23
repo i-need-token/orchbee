@@ -35,8 +35,8 @@ use crate::agent_interface::{
     StepKey, Stop, Target, Terminal, Typed, drive,
 };
 use crate::session_coordinator::{
-    AntigravityRun, HostAgentRun, ProcessObservationTarget, RunProbe, antigravity_deleted,
-    antigravity_open, antigravity_run,
+    AntigravityRun, FoundConversation, HostAgentRun, ProcessObservationTarget, RunProbe,
+    antigravity_deleted, antigravity_open, antigravity_run, antigravity_taken,
 };
 use crate::terminal_coordinator::BindingViewerTarget;
 use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
@@ -231,12 +231,23 @@ impl Terminal for HostTerminal<'_> {
         true
     }
 
-    fn open(&mut self) -> Open {
-        match self.probe.as_ref().map(antigravity_open) {
-            Some(Ok(Some(id))) => Open::Conversation(id),
-            Some(Ok(None)) => Open::Nothing,
-            Some(Err(_)) | None => Open::Untold,
+    fn open(&mut self, wanted: Option<&str>) -> Open {
+        let Some(probe) = &self.probe else {
+            return Open::Untold;
+        };
+        let Ok(open) = antigravity_open(probe) else {
+            return Open::Untold;
+        };
+        // The run holds the lock of its conversation, or is known to share this one.
+        let told = open.as_ref().is_some_and(|open| {
+            !open.shared || wanted == Some(open.conversation.conversation_id.as_str())
+        });
+        if !told && wanted.is_some_and(|wanted| antigravity_taken(wanted, &probe.others)) {
+            return Open::Beside;
         }
+        open.map_or(Open::Nothing, |open| {
+            Open::Conversation(open.conversation.conversation_id)
+        })
     }
 
     fn pause(&mut self) -> bool {
@@ -751,7 +762,7 @@ impl LocalTerminalService {
         };
         let mut displaced = Vec::new();
         if script.enters()
-            && matches!(terminal.open(), Open::Conversation(id) if antigravity_deleted(&id))
+            && matches!(terminal.open(None), Open::Conversation(id) if antigravity_deleted(&id))
         {
             let mut other = Script::new(Intent::NewConversation, room);
             let outcome = run(&mut other, &mut terminal);
@@ -766,6 +777,15 @@ impl LocalTerminalService {
             terminal.deadline = Instant::now() + STEP_TIME;
         }
         let outcome = run(&mut script, &mut terminal);
+        if outcome == Outcome::Confirmed
+            && let Some(wanted) = script.wanted()
+            && matches!(terminal.open(Some(wanted)), Open::Beside | Open::Nothing)
+            && let Some(probe) = &terminal.probe
+            && let Ok(mut coordinator) = self.coordinator.lock()
+        {
+            // Another agy had it open first, and none of this one's files will tell that it is in it.
+            coordinator.lead_conversation(probe.anchor, FoundConversation::shared(wanted));
+        }
         let reached = switches_to.filter(|_| outcome == Outcome::Confirmed);
         let untouched = matches!(outcome, Outcome::Refused { typed: 0, .. });
         // The mode key may have gone in where no screen told of it: a switch that stopped on its way

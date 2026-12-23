@@ -27,6 +27,7 @@ import { ReopenAgent } from './components/reopen-agent/ReopenAgent';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { useConversationSources } from '../../hooks/useConversationSources';
 import { useTitledHeading } from '../../hooks/useTitledHeading';
+import { conversationElsewhere } from '../../utils/conversationElsewhere';
 import { conversationStatusText } from '../../utils/conversationStatusText';
 import styles from './PanelConversation.module.css';
 
@@ -128,6 +129,12 @@ export function PanelConversation({
 		shownNow,
 	);
 	const conversation = shown.kind === 'shown' ? shown.conversation : null;
+	const { showConversation } = conversations;
+	const place = shown.kind === 'shown' ? shown.elsewhere : null;
+	const elsewhere = React.useMemo(
+		() => (place === null ? null : conversationElsewhere(place, showConversation)),
+		[place, showConversation],
+	);
 	const [viewed, setViewed] = React.useState<ShownConversation>({ conversation, serial: 0 });
 	if (viewed.conversation !== conversation) {
 		setViewed({ conversation, serial: viewed.serial + 1 });
@@ -230,6 +237,7 @@ export function PanelConversation({
 					conversation={shown.conversation}
 					draft={shown.draft}
 					earlier={earlier}
+					elsewhere={elsewhere}
 					feed={shown.feed}
 					findFiles={input.findFiles}
 					focusRequest={keysAsked?.conversation === conversation ? keysAsked.request : null}

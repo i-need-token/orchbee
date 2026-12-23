@@ -37,7 +37,8 @@ pub(crate) use answers::AnswerReader;
 pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
 pub(crate) use conversations::{SideReader, TitleReader, earlier as earlier_conversations};
 pub(crate) use records::{
-    RecordMemory, antigravity_deleted, antigravity_open, locate, locate_known, locates, name,
+    Found, Location, RecordMemory, antigravity_deleted, antigravity_open, antigravity_taken,
+    locate, locate_known, locates, name,
 };
 pub(crate) use session_stores::qoder_program;
 

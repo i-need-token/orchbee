@@ -251,9 +251,20 @@ export type ConversationControlResult =
 			readonly reason: string | null;
 	  };
 
+/** Another place a conversation is open in, where a run of the Agent has it. */
+export interface ConversationElsewhere {
+	/**
+	 * Shows the conversation there, answering whether it did, as that place may be gone by now; null
+	 * for a place the application cannot show, as where the Agent runs outside it.
+	 */
+	readonly show: (() => boolean) | null;
+}
+
 /** One of the Agent's earlier conversations in its folder. */
 export interface ConversationEarlier {
 	readonly id: string;
+	/** Where a run of the Agent has it open now; null where none has, or where nothing can tell. */
+	readonly open: ConversationElsewhere | null;
 	/** Its title; null for one without. */
 	readonly title: string | null;
 	/** When it was last active, in Unix milliseconds by the clock of the Agent's machine. */
@@ -295,6 +306,8 @@ export interface ConversationActions {
 	readonly goBackTo: (messageId: string, files: RewoundFiles) => Promise<ConversationActionResult>;
 	/** Has an idle Agent go back to the conversation it was in before this one; absent where it was in none. */
 	readonly previousConversation: () => Promise<ConversationActionResult>;
+	/** Has an idle Agent go on in a copy of this conversation, which then shows in this one's place. */
+	readonly copyConversation: () => Promise<ConversationActionResult>;
 	/**
 	 * Opens an Agent that exited again, in this conversation; done once it takes messages there. The
 	 * other ways to a conversation open it again too, each in its own.

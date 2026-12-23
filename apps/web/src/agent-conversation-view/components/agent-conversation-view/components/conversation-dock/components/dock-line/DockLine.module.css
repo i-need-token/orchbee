@@ -1,4 +1,5 @@
-/* A line as the dock's others, in the column of the input box, with its button at the end. */
+/* A line as the dock's others, in the column of the input box, with its buttons at the end, which go
+   below its words where both do not fit. */
 .column {
 	box-sizing: border-box;
 	inline-size: 100%;
@@ -9,10 +10,12 @@
 
 .line {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-1) var(--ob-ref-space-2);
 	box-sizing: border-box;
 	min-block-size: var(--ob-ref-size-control-md);
+	padding-block: var(--ob-ref-space-1);
 	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	border-radius: var(--ob-ref-radius-md);
@@ -22,7 +25,14 @@
 }
 
 .text {
-	flex: 1;
+	flex: 1 1 var(--ob-ref-container-3xs);
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-1);
+	margin-inline-start: auto;
 }

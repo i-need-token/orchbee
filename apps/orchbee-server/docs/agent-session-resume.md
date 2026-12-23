@@ -303,7 +303,9 @@ time it was written, is that process's creation time or later, so a record a dea
 behind never names a later process that reuses its id.
 
 Antigravity, Codex and Oh My Pi keep no such record. Each `agy` holds its conversation's empty lock
-file open for as long as it runs that conversation, and Oh My Pi 19.6.1 holds the transcript of the
+file open for as long as it runs that conversation, but for one that opened what another `agy` had
+open: it gets no lock and so no entry, also once the other has left, and a restart resumes the
+conversation only in the terminal that had it first. Oh My Pi 19.6.1 holds the transcript of the
 session it writes open from that session's first write until it leaves the session, its subagents'
 transcripts a level deeper. Codex 0.178.0 holds a lock file of its own for each thread it has open,
 but usually in the one server it keeps in the background for every run of the account: only a run

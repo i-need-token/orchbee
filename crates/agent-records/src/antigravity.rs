@@ -8,7 +8,7 @@
 //! is the one whose lock its own processes hold open: none before the first message, and nothing
 //! while they hold several. Its transcripts are in `brain/<id>/.system_generated/logs`.
 
-use crate::{RunAnchor, Unnamed, locks};
+use crate::{RunAnchor, Unnamed, is_conversation_id, locks};
 use std::path::{Path, PathBuf};
 
 /// The conversation whose presence lock in `root`, Antigravity's folder, one of `processes` holds
@@ -28,6 +28,14 @@ pub fn open_conversation(root: &Path, processes: &[RunAnchor]) -> Result<String,
         [id] => Ok(id.clone()),
         _ => Err(Unnamed::NotFound),
     }
+}
+
+/// Whether an Antigravity has the conversation `id` open now that holds its presence lock in `root`,
+/// Antigravity's folder: only the first of several that open one gets it. macOS and Linux tell it
+/// only of the processes `among`.
+#[must_use]
+pub fn taken(root: &Path, id: &str, among: &[RunAnchor]) -> bool {
+    is_conversation_id(id) && locks::taken(&root.join("presence").join(format!("{id}.lock")), among)
 }
 
 /// The transcripts of the conversation whose folder in `brain` is `folder`, the full one first.

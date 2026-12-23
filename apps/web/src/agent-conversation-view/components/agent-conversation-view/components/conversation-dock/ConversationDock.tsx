@@ -15,6 +15,7 @@ import { listedPoints, listsMessages, rewindLoss } from '../../../../../agent-co
 import type {
 	ConversationActions,
 	ConversationAnswerResult,
+	ConversationElsewhere,
 	ConversationHandedBack,
 	ConversationHindrance,
 	ConversationSnapshot,
@@ -24,6 +25,7 @@ import type { ConversationSwitches } from '../../types/conversation-switches';
 import { AgentPageCard } from './components/agent-page-card/AgentPageCard';
 import { BackgroundList } from './components/background-list/BackgroundList';
 import { Composer } from './components/composer/Composer';
+import { ElsewhereLine } from './components/elsewhere-line/ElsewhereLine';
 import { LastShown } from './components/last-shown/LastShown';
 import { PendingDock } from './components/pending-dock/PendingDock';
 import { ReviewsLine } from './components/reviews-line/ReviewsLine';
@@ -83,6 +85,8 @@ interface ConversationDockProps {
 	readonly revealItem: (itemId: string) => void;
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
+	/** Where another run of the Agent has the conversation open too; null for none. */
+	readonly elsewhere: ConversationElsewhere | null;
 	readonly switches: ConversationSwitches;
 	/** Takes the input box's place, as where the conversation is only read. */
 	readonly input?: ReactNode | undefined;
@@ -90,11 +94,13 @@ interface ConversationDockProps {
 
 /**
  * What stays below a conversation: what the Agent asks of the person on top, the plan it keeps, then
- * a page of the Agent's the person works in, the files to review, its background tasks and queued
- * messages, and the input box with the Agent's settings.
+ * a page of the Agent's the person works in, the files to review, that the conversation is open in
+ * another place too, its background tasks and queued messages, and the input box with the Agent's
+ * settings.
  */
 export const ConversationDock = memo(function ConversationDock({
 	actions,
+	elsewhere,
 	host,
 	input,
 	ref,
@@ -272,6 +278,13 @@ export const ConversationDock = memo(function ConversationDock({
 			)}
 			{reviews === 0 || send === undefined || agentPage !== null || agentScreenUnread ? null : (
 				<ReviewsLine count={reviews} onOpen={openReviews} />
+			)}
+			{elsewhere === null || send === undefined ? null : (
+				<ElsewhereLine
+					agent={agentName(intl, snapshot.conversation.source)}
+					copy={switches.copy}
+					elsewhere={elsewhere}
+				/>
 			)}
 			{start?.lastShown ? (
 				<LastShown agent={agentName(intl, start.agent)} rows={start.lastShown} />

@@ -15,6 +15,7 @@ import type {
 	ConversationActionResult,
 	ConversationActions,
 	ConversationAttachResult,
+	ConversationElsewhere,
 	ConversationOutgoingMessage,
 	ConversationSnapshot,
 	ConversationUnsentDraft,
@@ -427,14 +428,28 @@ export function scenarioConversations(
 	};
 }
 
-/** Made-up earlier conversations of the cart project, the newest first, as long ago as each says. */
+/**
+ * Made-up earlier conversations of the cart project, the newest first, as long ago as each says: one
+ * is open in another tab, which this page has none of to go to, and one outside the application.
+ */
 const EARLIER: readonly {
 	readonly id: string;
 	readonly title: string | null;
 	readonly ago: number;
+	readonly open?: ConversationElsewhere;
 }[] = [
-	{ ago: 5 * 60_000, id: 'earlier-coupons', title: 'Coupons that make the total negative' },
-	{ ago: 3 * 3_600_000, id: 'earlier-tax', title: 'Round the tax per line, not per order' },
+	{
+		ago: 5 * 60_000,
+		id: 'earlier-coupons',
+		open: { show: () => false },
+		title: 'Coupons that make the total negative',
+	},
+	{
+		ago: 3 * 3_600_000,
+		id: 'earlier-tax',
+		open: { show: null },
+		title: 'Round the tax per line, not per order',
+	},
 	{ ago: 26 * 3_600_000, id: 'earlier-untitled', title: null },
 	{ ago: 3 * 86_400_000, id: 'earlier-currency', title: 'Show prices in the shopper’s currency' },
 	{ ago: 9 * 86_400_000, id: 'earlier-tests', title: 'Speed up the checkout tests' },
@@ -463,8 +478,13 @@ export function scenarioEarlier(
 			const now = stage.now();
 			return stage.reply(CONFIRM_MS, {
 				conversations: [
-					{ id: current.id, lastActive: now, title: current.title },
-					...EARLIER.map(({ ago, id, title }) => ({ id, lastActive: now - ago, title })),
+					{ id: current.id, lastActive: now, open: null, title: current.title },
+					...EARLIER.map(({ ago, id, open = null, title }) => ({
+						id,
+						lastActive: now - ago,
+						open,
+						title,
+					})),
 				],
 				more: true,
 			});

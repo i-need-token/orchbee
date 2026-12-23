@@ -5,8 +5,9 @@
 //! open, and the Server answers only the asking connection.
 use crate::conversation_title::MAXIMUM_AGENT_CONVERSATION_TITLE_BYTES;
 use crate::{
-    AgentChoice, AgentModelId, AgentStartMode, AgentStartSelector, ContractError, ProtocolVersion,
-    SessionId, WorkbenchDirectoryPath, WorkbenchPlacement, WorkbenchRequestId,
+    AgentChoice, AgentConversationPlace, AgentModelId, AgentStartMode, AgentStartSelector,
+    ContractError, ProtocolVersion, SessionId, WorkbenchDirectoryPath, WorkbenchPlacement,
+    WorkbenchRequestId,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeSet;
@@ -147,6 +148,9 @@ pub struct AgentLookupConversation {
     pub title: Option<String>,
     /// Unix milliseconds by the clock of the Agent's machine.
     pub last_active: u64,
+    /// Where the Agent has it open now; absent where it has not, and where that cannot be told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_in: Option<AgentConversationPlace>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

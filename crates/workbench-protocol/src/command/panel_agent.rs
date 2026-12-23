@@ -22,8 +22,9 @@ pub use confirmation::{
 };
 pub use conversation::{
     AgentConversation, AgentConversationAbsence, AgentConversationEarlier, AgentConversationName,
-    AgentConversationPresence, AgentConversationProvider, MAXIMUM_AGENT_CONVERSATION_EARLIER,
-    MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
+    AgentConversationPlace, AgentConversationPresence, AgentConversationProvider,
+    MAXIMUM_AGENT_CONVERSATION_EARLIER, MAXIMUM_AGENT_CONVERSATION_ID_BYTES,
+    MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 pub use directories::PresentationDirectoryRow;
 pub use interface::{

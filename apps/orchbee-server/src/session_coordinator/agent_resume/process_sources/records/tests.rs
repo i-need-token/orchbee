@@ -1,16 +1,13 @@
 //! A subagent's record goes only with the conversation the Agent's own files tie it to, and an
-//! Antigravity run stays in its conversation while it exits.
-use super::super::super::RunAnchor;
-use super::{LEAVING, LastOpen, antigravity_subagent, deleted};
+//! Antigravity run stays in its conversation while it exits, and in one that another has open.
+use super::super::super::{RunAnchor, RunProbe};
+use super::{Found, LEAVING, LetGo, Stand, antigravity_subagent, deleted, stand};
+use orchbee_server::AgentResumeProvider;
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence as Presence,
     AgentConversationProvider as Provider,
 };
-use std::{
-    fs,
-    path::PathBuf,
-    time::{Duration, Instant},
-};
+use std::{fs, path::PathBuf, time::Instant};
 
 const MINE: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const SUBAGENT: &str = "1f8fad5b-d9cb-469f-a165-70867728950e";
@@ -76,6 +73,7 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
         directory: Some(home.brain().join(id).to_str().unwrap().to_owned()),
         agent_started_at: None,
         earlier: Vec::new(),
+        also_open_in: None,
     };
     // Another conversation's subagents, with records of their own, are not this conversation's.
     home.transcript(MINE);
@@ -137,27 +135,77 @@ fn an_antigravity_conversation_is_deleted_only_with_its_lock_left_and_all_else_g
 }
 
 #[test]
-fn an_antigravity_run_that_exits_stays_in_its_conversation_until_its_process_ends() {
+fn an_antigravity_run_is_where_its_lock_says_else_where_it_was_found() {
     let run = RunAnchor { pid: 7, created: 1 };
-    let none = || Err(Absence::NotStarted);
-    let start = Instant::now();
-    let mut last = LastOpen::default();
-    assert_eq!(last.conversation(run, none(), start), none());
-    for id in [MINE, THEIRS] {
-        assert_eq!(
-            last.conversation(run, Ok(id.to_owned()), start),
-            Ok(id.to_owned())
-        );
+    let own = Found {
+        shared: false,
+        ..Found::shared(MINE)
+    };
+    let is = |found: Option<&Found>, named: Option<&str>, held, taken| {
+        let probe = RunProbe {
+            provider: AgentResumeProvider::Antigravity,
+            anchor: run,
+            processes: vec![run],
+            directory: None,
+            named: named.map(str::to_owned),
+            returns: None,
+            found: found.cloned(),
+            shared_directory: false,
+            others: Vec::new(),
+        };
+        stand(&probe, held, taken)
+    };
+    let shares = |id: &str| Stand::In {
+        id: id.to_owned(),
+        shared: true,
+    };
+    let shared = Found::shared(MINE);
+    let (none, held) = (|| Ok(None), || Ok(Some(THEIRS.to_owned())));
+    // Its own lock tells, whatever was found of it before.
+    for found in [None, Some(&own), Some(&shared)] {
+        let holds = Stand::In {
+            id: THEIRS.to_owned(),
+            shared: false,
+        };
+        assert_eq!(is(found, Some(MINE), held(), Some(true)), holds);
     }
-    // It let go of its lock and still runs, for a while.
-    let gone = start + Duration::from_secs(1);
-    for at in [gone, gone + LEAVING / 2] {
-        assert_eq!(last.conversation(run, none(), at), Ok(THEIRS.to_owned()));
+    // Without one it shares the conversation it was started on with the one that holds its lock,
+    // also once that one has left, or it has yet to open it.
+    assert_eq!(is(None, Some(MINE), none(), Some(true)), shares(MINE));
+    for taken in [Some(true), Some(false), None] {
+        assert_eq!(is(Some(&shared), Some(THEIRS), none(), taken), shares(MINE));
     }
-    assert_eq!(last.conversation(run, none(), gone + LEAVING), none());
-    // Another run in its terminal is in no conversation of its.
-    let mut last = LastOpen::default();
-    last.conversation(run, Ok(MINE.to_owned()), start).unwrap();
+    assert_eq!(
+        is(None, Some(MINE), none(), Some(false)),
+        Stand::Opens(MINE.to_owned())
+    );
+    // One that is not there it does not open, and one started on none is in none.
+    assert_eq!(is(None, Some(MINE), none(), None), Stand::Nowhere);
+    assert_eq!(is(None, None, none(), None), Stand::Nowhere);
+    // It let go of the lock it had.
+    assert_eq!(
+        is(Some(&own), Some(MINE), none(), Some(true)),
+        Stand::LetGo(MINE.to_owned())
+    );
+    assert_eq!(
+        is(Some(&shared), None, Err(Absence::NotFound), None),
+        Stand::Untold
+    );
+}
+
+#[test]
+fn an_antigravity_run_that_let_go_of_its_lock_may_exit_for_a_while() {
+    let run = RunAnchor { pid: 7, created: 1 };
+    let gone = Instant::now();
+    let mut let_go = LetGo::default();
+    for (at, leaves) in [
+        (gone, true),
+        (gone + LEAVING / 2, true),
+        (gone + LEAVING, false),
+    ] {
+        assert_eq!(let_go.leaves(run, at), leaves);
+    }
+    // Another run in its terminal has a while of its own.
     let next = RunAnchor { pid: 8, created: 2 };
-    assert_eq!(last.conversation(next, none(), gone), none());
+    assert!(let_go.leaves(next, gone + LEAVING));
 }

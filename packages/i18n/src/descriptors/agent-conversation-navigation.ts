@@ -35,6 +35,10 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.conversation.continueFailed',
 		'Note above the input box, and in a Panel that shows only that the Agent has exited, when the Agent did not open again in the conversation; the reason follows it.',
 	),
+	copyConversationFailed: message(
+		'agentConversationNavigation.conversation.copyFailed',
+		'Said by the input box where the Agent did not go on in a copy of the conversation; a reason may follow.',
+	),
 	conversationGone: message(
 		'agentConversationNavigation.conversation.gone',
 		'Why the Agent did not go to an earlier conversation, behind previousConversationFailed or resumeConversationFailed and a colon.',
@@ -79,6 +83,14 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.earlier.older',
 		"Last line of the list of the Agent's earlier conversations when older ones were left out.",
 	),
+	earlierOpen: message(
+		'agentConversationNavigation.earlier.open',
+		'In the list of earlier conversations, beside how long ago one was active: it is open in another tab, and choosing it goes there.',
+	),
+	earlierOpenOutside: message(
+		'agentConversationNavigation.earlier.openOutside',
+		'In the list of earlier conversations, beside how long ago one was active: the Agent has it open in a terminal that is not Orchbee’s. Choosing it opens it here all the same.',
+	),
 	earlierSearch: message(
 		'agentConversationNavigation.earlier.search',
 		"Placeholder and accessible name of the field that searches the Agent's earlier conversations by their titles.",
@@ -86,6 +98,22 @@ export const agentConversationNavigationMessages = defineMessages({
 	earlierUntitled: message(
 		'agentConversationNavigation.earlier.untitled',
 		"Row of an earlier conversation that has no title, in the list of the Agent's earlier conversations.",
+	),
+	elsewhereCopy: message(
+		'agentConversationNavigation.elsewhere.copy',
+		'A button beside the line that the conversation is open in another place too: the Agent copies the conversation and goes on in the copy, which only this tab has.',
+	),
+	elsewhereOutside: message(
+		'agentConversationNavigation.elsewhere.outside',
+		"Above the input box, where the Agent has the conversation open in a terminal that is not Orchbee's too: two runs of the Agent, neither of which learns what the other is sent; agent is the Agent's name.",
+	),
+	elsewhereShow: message(
+		'agentConversationNavigation.elsewhere.show',
+		'A button beside the line that the conversation is open in another tab too, which goes to that tab.',
+	),
+	elsewhereTab: message(
+		'agentConversationNavigation.elsewhere.tab',
+		"Above the input box, where the Agent has the conversation open in another tab too: two runs of the Agent, neither of which learns what the other is sent; agent is the Agent's name.",
 	),
 	empty: message(
 		'agentConversationNavigation.empty',

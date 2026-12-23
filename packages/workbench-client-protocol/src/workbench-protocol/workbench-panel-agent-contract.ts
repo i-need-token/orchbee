@@ -145,6 +145,19 @@ const AgentConversationNameSchema = z
 	})
 	.readonly();
 /**
+ * Where an Agent has a conversation open: in the terminal of a Presentation, or on its way back into
+ * it there, or in a terminal the Session does not hold.
+ */
+export const AgentConversationPlaceSchema = z.discriminatedUnion('kind', [
+	z
+		.strictObject({
+			kind: z.literal('presentation'),
+			presentationId: TerminalPresentationIdSchema,
+		})
+		.readonly(),
+	z.strictObject({ kind: z.literal('outside') }).readonly(),
+]);
+/**
  * The record the Agent in a Presentation's terminal writes now, on the terminal's machine, or why
  * there is none; `directory` holds the record's parts, such as a subagent's own record.
  */
@@ -170,8 +183,15 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 			agentStartedAt: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable(),
 			/** The parts of other conversations' records it goes on from, the oldest first. */
 			earlier: z.array(EarlierConversationSchema).max(16).readonly(),
+			/**
+			 * Where another run of the same Agent has the conversation open too, which this one opened
+			 * after it: neither knows what the other is sent. Absent where none has, and where that cannot
+			 * be told.
+			 */
+			alsoOpenIn: AgentConversationPlaceSchema.optional(),
 		})
 		.refine(({ earlier, record }) => record !== null || earlier.length > 0)
+		.refine(({ agent, alsoOpenIn }) => alsoOpenIn === undefined || agent === 'here')
 		.readonly(),
 	z
 		.strictObject({
@@ -231,6 +251,8 @@ const MESSAGE_BYTES = 128 * 1024;
 const interfaceText = z.string().refine((value) => isWrittenText(value, MESSAGE_BYTES));
 /** What the Agent printed for a command of the person's. */
 const interfaceAnswer = z.string().refine((value) => isWrittenText(value, 16 * 1024));
+/** An answer as the Agent's model wrote it, in Markdown. */
+const interfaceWrittenAnswer = z.string().refine((value) => isWrittenText(value, 64 * 1024));
 /** The person's own texts: those the prompt box or the queue holds, or that came out of them. */
 const interfaceTexts = z
 	.array(interfaceText)
@@ -251,8 +273,6 @@ const interfaceCall = z
 	.refine((value) => isInterfaceField(value.replaceAll('\n', ' '), MESSAGE_BYTES));
 const interfaceOption = z.number().int().min(1).max(9);
 const interfaceTrusted = interfaceRows.refine((rows) => rows.length > 0);
-/** An answer as the Agent's model wrote it, in Markdown. */
-const interfaceWrittenAnswer = z.string().refine((value) => isWrittenText(value, 64 * 1024));
 /** A key as the Agent names it in a hint, such as `k` or `shift+a`. */
 const interfaceKey = z.string().regex(/^[!-~]{1,16}$/u);
 const interfaceAbove = z.number().int().min(0).max(65_535);
@@ -775,6 +795,16 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 				.max(16)
 				.readonly()
 				.optional(),
+			/**
+			 * The answer the Agent writes now, as far as it has come, 64 KiB at most, and its step, as the
+			 * Agent's own record of the conversation counts them, which holds it once it is whole. It
+			 * comes from the Agent's own files and not from its screen, and only while the same
+			 * connection has a `conversation` stream of the Presentation open. Absent while it writes none.
+			 */
+			reply: z
+				.strictObject({ step: interfaceNumber, text: interfaceWrittenAnswer })
+				.readonly()
+				.optional(),
 		})
 		.readonly(),
 	z
@@ -795,16 +825,6 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			index: interfaceCount.min(1),
 			total: interfaceCount.min(1),
 			question: interfaceField,
-			/**
-			 * The answer the Agent writes now, as far as it has come, 64 KiB at most, and its step, as the
-			 * Agent's own record of the conversation counts them, which holds it once it is whole. It
-			 * comes from the Agent's own files and not from its screen, and only while the same
-			 * connection has a `conversation` stream of the Presentation open. Absent while it writes none.
-			 */
-			reply: z
-				.strictObject({ step: interfaceNumber, text: interfaceWrittenAnswer })
-				.readonly()
-				.optional(),
 			/** It takes several of its options, as an `answer-many` names them. */
 			multiple: z.boolean(),
 			options: interfaceChoices.refine(numbered),

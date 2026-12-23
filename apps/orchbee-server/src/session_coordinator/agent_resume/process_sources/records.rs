@@ -33,21 +33,28 @@
 //!   older one. Every Antigravity process of the account shares these folders, so the conversation
 //!   is the one whose lock the run's own processes hold open, as session resume reads it: none
 //!   before the first message or side question, and nothing while they hold several; one a side
-//!   question started has no record until the first message. A run that exits lets go of its lock a
-//!   few seconds before its process ends, and still counts as in that conversation until then. One
-//!   that has open what the person deletes, which takes the conversation's database and folder and
-//!   leaves the lock, stays in it, and nothing can be sent there. As a
-//!   subagent starts, Antigravity notes it in its conversation's folder as
+//!   question started has no record until the first message.
+//!
+//!   Only the first of two runs that open the same conversation gets its lock. The other holds
+//!   none, neither once the first has left nor with its next message, though it writes on in the
+//!   same record. It is in the conversation it was last [`Found`] in, which its command line names
+//!   or a person's intent led it to, until it holds a lock again. A run that exits lets go of its
+//!   lock a few seconds before its process ends, and still counts as in that conversation until
+//!   then; one that goes on without a lock is in a conversation nothing names. One that has open
+//!   what the person deletes, which takes the conversation's database and folder and leaves the
+//!   lock, stays in it, and nothing can be sent there.
+//!
+//!   As a subagent starts, Antigravity notes it in its conversation's folder as
 //!   `.system_generated/subagents/<id>.json` and gives it a folder of its own beside the
 //!   conversation's, whose transcript is the subagent's record and which notes the subagents it
 //!   starts itself in the same way. A conversation forked from another comes with the parts of the
-//!   other's transcript it goes on from, as `forks` finds them, before its own first message too, and
-//!   the other's subagents are its own.
+//!   other's transcript it goes on from, as `forks` finds them, before its own first message too,
+//!   and the other's subagents are its own.
 
 use super::super::{RunAnchor, RunProbe};
 use super::forks::{self, Earlier, Forks};
 use super::{claude, codex, identity, listed, unix_milliseconds};
-use orchbee_agent_records::{Unnamed, antigravity::open_conversation};
+use orchbee_agent_records::{Unnamed, antigravity};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationEarlier,
@@ -73,12 +80,39 @@ const LEAVING: Duration = Duration::from_secs(10);
 /// started, before one that it cannot tell counts as none.
 const SETTLES: Duration = Duration::from_secs(5);
 
+/// The conversation an Agent run was found in.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Found {
+    pub(crate) conversation: AgentConversationName,
+    /// Another Antigravity had it open first and holds its lock, so no file tells that this run is in
+    /// it.
+    pub(crate) shared: bool,
+}
+
+impl Found {
+    /// In the Antigravity conversation `id`, which another one had open first.
+    pub(crate) fn shared(id: &str) -> Self {
+        Self {
+            conversation: antigravity_name(id.to_owned()),
+            shared: true,
+        }
+    }
+}
+
+/// What a run's conversation was located as.
+pub(crate) struct Location {
+    pub(crate) conversation: AgentConversation,
+    /// The conversation the run is in, also where that has no record yet; none for one that is in
+    /// none, comes back to one or cannot be told.
+    pub(crate) found: Option<Found>,
+}
+
 /// What one conversation stream keeps between two locations.
 #[derive(Debug, Default)]
 pub(crate) struct RecordMemory {
     codex: codex::Headers,
     forks: Forks,
-    antigravity: LastOpen,
+    let_go: LetGo,
     /// The transcript a conversation of Claude Code's was last found in by its identity.
     claude: Option<(String, PathBuf)>,
     last: Option<AgentConversationName>,
@@ -104,39 +138,70 @@ impl RecordMemory {
     }
 }
 
-/// The conversation an Antigravity run was last found in.
+/// Since when an Antigravity run holds no lock any more.
 #[derive(Debug, Default)]
-struct LastOpen {
-    held: Option<(RunAnchor, String)>,
-    /// Since when the run holds no conversation's lock.
-    let_go: Option<Instant>,
+struct LetGo(Option<(RunAnchor, Instant)>);
+
+impl LetGo {
+    /// Whether `run`, which let go of its conversation's lock and holds none at `now`, may only be on
+    /// its way out.
+    fn leaves(&mut self, run: RunAnchor, now: Instant) -> bool {
+        let since = match self.0 {
+            Some((left, since)) if left == run => since,
+            _ => now,
+        };
+        self.0 = Some((run, since));
+        now.saturating_duration_since(since) < LEAVING
+    }
 }
 
-impl LastOpen {
-    /// The conversation `run` is in at `now`, when it holds the lock of `open`.
-    fn conversation(
-        &mut self,
-        run: RunAnchor,
-        open: Result<String, Absence>,
-        now: Instant,
-    ) -> Result<String, Absence> {
-        match (open, &self.held) {
-            (Err(Absence::NotStarted), Some((held, last))) if *held == run => {
-                let since = *self.let_go.get_or_insert(now);
-                if now.saturating_duration_since(since) < LEAVING {
-                    Ok(last.clone())
-                } else {
-                    Err(Absence::NotStarted)
-                }
-            }
-            (open, _) => {
-                self.let_go = None;
-                if let Ok(id) = &open {
-                    self.held = Some((run, id.clone()));
-                }
-                open
+/// Where an Antigravity run is, as its own lock and what was found of it before tell.
+#[derive(Debug, Eq, PartialEq)]
+enum Stand {
+    /// In this conversation, whose lock another holds where it is `shared`.
+    In { id: String, shared: bool },
+    /// It let go of the lock of this one and took none since.
+    LetGo(String),
+    /// In none yet, but started to open this one.
+    Opens(String),
+    /// In none.
+    Nowhere,
+    /// Its locks cannot be read, or are several.
+    Untold,
+}
+
+/// Where the run `probe` is that holds the lock of `held`; `taken` tells whether another held that of
+/// the conversation its command line names, none where that one is not there.
+fn stand(probe: &RunProbe, held: Result<Option<String>, Absence>, taken: Option<bool>) -> Stand {
+    let Ok(held) = held else {
+        return Stand::Untold;
+    };
+    match (held, &probe.found, &probe.named) {
+        (Some(id), ..) => Stand::In { id, shared: false },
+        (
+            None,
+            Some(Found {
+                conversation,
+                shared,
+            }),
+            _,
+        ) => {
+            let id = conversation.conversation_id.clone();
+            if *shared {
+                Stand::In { id, shared: true }
+            } else {
+                Stand::LetGo(id)
             }
         }
+        (None, None, Some(named)) => match taken {
+            Some(true) => Stand::In {
+                id: named.clone(),
+                shared: true,
+            },
+            Some(false) => Stand::Opens(named.clone()),
+            None => Stand::Nowhere,
+        },
+        (None, None, None) => Stand::Nowhere,
     }
 }
 
@@ -147,10 +212,15 @@ pub(crate) fn locate(
     probe: &RunProbe,
     subagent: Option<&str>,
     memory: &mut RecordMemory,
-) -> AgentConversation {
+) -> Location {
     let Some(home) = std::env::home_dir() else {
-        return absent(Absence::NotFound);
+        return Location {
+            conversation: absent(Absence::NotFound),
+            found: None,
+        };
     };
+    let mut returns = probe.returns.as_ref().and_then(name);
+    let mut found = None;
     let conversation = match probe.provider {
         AgentResumeProvider::ClaudeCode => claude_code(probe),
         AgentResumeProvider::Codex => {
@@ -159,10 +229,32 @@ pub(crate) fn locate(
                 Err(reason) => absent(absence(reason)),
             }
         }
-        AgentResumeProvider::Antigravity => antigravity(&home, probe, memory),
+        AgentResumeProvider::Antigravity => {
+            let root = antigravity_root(&home);
+            match antigravity_stand(&root, probe) {
+                Stand::In { id, shared } => {
+                    let record = antigravity_record(&root, &id, memory);
+                    let conversation = antigravity_name(id);
+                    found = Some(Found {
+                        conversation,
+                        shared,
+                    });
+                    record
+                }
+                Stand::LetGo(id) if memory.let_go.leaves(probe.anchor, Instant::now()) => {
+                    antigravity_record(&root, &id, memory)
+                }
+                Stand::Opens(id) => {
+                    returns = returns.or(Some(antigravity_name(id)));
+                    absent(Absence::NotStarted)
+                }
+                Stand::Nowhere => absent(Absence::NotStarted),
+                Stand::LetGo(_) | Stand::Untold => absent(Absence::NotFound),
+            }
+        }
         _ => absent(Absence::UnsupportedAgent),
     };
-    match (&conversation, probe.returns.as_ref().and_then(name)) {
+    match (&conversation, returns) {
         (
             AgentConversation::Located {
                 provider,
@@ -171,9 +263,14 @@ pub(crate) fn locate(
             },
             _,
         ) => {
-            memory.last = Some(AgentConversationName {
+            let conversation = AgentConversationName {
                 provider: *provider,
                 conversation_id: conversation_id.clone(),
+            };
+            memory.last = Some(conversation.clone());
+            found.get_or_insert(Found {
+                conversation,
+                shared: false,
             });
         }
         (
@@ -181,20 +278,26 @@ pub(crate) fn locate(
                 reason: Absence::NotStarted | Absence::NotFound,
             },
             Some(back),
-        ) => {
-            return locate_known(&back, Presence::Returning, subagent, memory)
-                .unwrap_or(absent(Absence::Returning));
+        ) if found.is_none() => {
+            let known = locate_known(&back, Presence::Returning, subagent, memory);
+            return Location {
+                conversation: known.unwrap_or(absent(Absence::Returning)),
+                found,
+            };
         }
         (AgentConversation::Absent { .. }, _) => {}
     }
-    let mut part = part(&home, conversation, subagent, memory);
+    let mut conversation = part(&home, conversation, subagent, memory);
     if let AgentConversation::Located {
         agent_started_at, ..
-    } = &mut part
+    } = &mut conversation
     {
         *agent_started_at = unix_milliseconds(probe.anchor.created);
     }
-    part
+    Location {
+        conversation,
+        found,
+    }
 }
 
 /// The record of the conversation `known`, or that of the subagent `subagent` of it, while the Agent
@@ -332,6 +435,7 @@ fn located(
                 directory,
                 agent_started_at: None,
                 earlier,
+                also_open_in: None,
             }
         }
         _ => absent(Absence::NotFound),
@@ -382,12 +486,10 @@ fn antigravity_root(home: &Path) -> PathBuf {
     home.join(".gemini").join("antigravity-cli")
 }
 
-fn antigravity(home: &Path, probe: &RunProbe, memory: &mut RecordMemory) -> AgentConversation {
-    let root = antigravity_root(home);
-    let open = antigravity_conversation(&root, probe);
-    match (memory.antigravity).conversation(probe.anchor, open, Instant::now()) {
-        Ok(id) => antigravity_record(&root, &id, memory),
-        Err(reason) => absent(reason),
+const fn antigravity_name(conversation_id: String) -> AgentConversationName {
+    AgentConversationName {
+        provider: Provider::Antigravity,
+        conversation_id,
     }
 }
 
@@ -460,16 +562,26 @@ fn antigravity_started(brain: &Path, conversation: &str, subagent: &str) -> bool
 }
 
 /// The conversation the Antigravity run `probe` has open, which may have no record yet, and none
-/// before its first.
-pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<String>, Absence> {
+/// before its first or where nothing names it.
+pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<Found>, Absence> {
     let home = std::env::home_dir()
         .filter(|_| probe.provider == AgentResumeProvider::Antigravity)
         .ok_or(Absence::NotFound)?;
-    match antigravity_conversation(&antigravity_root(&home), probe) {
-        Ok(id) => Ok(Some(id)),
-        Err(Absence::NotStarted) => Ok(None),
-        Err(reason) => Err(reason),
+    match antigravity_stand(&antigravity_root(&home), probe) {
+        Stand::In { id, shared } => Ok(Some(Found {
+            conversation: antigravity_name(id),
+            shared,
+        })),
+        Stand::LetGo(_) | Stand::Opens(_) | Stand::Nowhere => Ok(None),
+        Stand::Untold => Err(Absence::NotFound),
     }
+}
+
+/// Whether an Antigravity has the conversation `id` open now that holds its lock: on macOS and Linux
+/// only one of the runs `among` counts.
+pub(crate) fn antigravity_taken(id: &str, among: &[RunAnchor]) -> bool {
+    std::env::home_dir()
+        .is_some_and(|home| identity(id) && antigravity::taken(&antigravity_root(&home), id, among))
 }
 
 /// Whether the person deleted the Antigravity conversation `id`.
@@ -487,7 +599,18 @@ fn deleted(root: &Path, id: &str) -> bool {
         && !there("brain", id)
 }
 
-/// The conversation whose presence lock the run's processes hold open.
-fn antigravity_conversation(root: &Path, probe: &RunProbe) -> Result<String, Absence> {
-    open_conversation(root, &probe.processes).map_err(absence)
+/// Where the Antigravity run `probe` is.
+fn antigravity_stand(root: &Path, probe: &RunProbe) -> Stand {
+    // Looked for before the run's own lock, so that one it takes meanwhile counts as its own.
+    let named = probe.named.as_deref().filter(|_| probe.found.is_none());
+    let taken = named.and_then(|id| {
+        let database = root.join("conversations").join(format!("{id}.db"));
+        (identity(id) && database.is_file()).then(|| antigravity::taken(root, id, &probe.others))
+    });
+    let held = match antigravity::open_conversation(root, &probe.processes) {
+        Ok(id) => Ok(Some(id)),
+        Err(Unnamed::NotStarted) => Ok(None),
+        Err(reason) => Err(absence(reason)),
+    };
+    stand(probe, held, taken)
 }

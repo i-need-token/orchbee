@@ -7,9 +7,9 @@ mod commands;
 mod models;
 
 use orchbee_workbench_protocol::{
-    AgentConversationProvider, AgentLookupFailure as Failure, AgentLookupKind,
-    AgentLookupOutcome as Outcome, AgentLookupRequest, AgentLookupResult, AgentStartOptions,
-    ProtocolVersion, WorkbenchPlacement,
+    AgentConversationName, AgentConversationProvider, AgentLookupFailure as Failure,
+    AgentLookupKind, AgentLookupOutcome as Outcome, AgentLookupRequest, AgentLookupResult,
+    AgentStartOptions, ProtocolVersion, WorkbenchPlacement,
 };
 
 use super::LocalTerminalService;
@@ -45,9 +45,20 @@ impl LocalTerminalService {
             // The records of an Agent's earlier conversations are read on this machine only.
             Some(true) if lookup.kind == AgentLookupKind::Conversations => {
                 match conversation_provider(agent).filter(|_| here) {
-                    Some(provider) => Outcome::Conversations {
-                        conversations: earlier_conversations(provider, lookup.folder.as_str()),
-                    },
+                    Some(provider) => {
+                        let mut list = earlier_conversations(provider, lookup.folder.as_str());
+                        let open = self.open_conversations();
+                        for row in &mut list.conversations {
+                            let conversation = AgentConversationName {
+                                provider,
+                                conversation_id: row.id.clone(),
+                            };
+                            row.open_in = open.place(&conversation, None);
+                        }
+                        Outcome::Conversations {
+                            conversations: list,
+                        }
+                    }
                     None => Outcome::Failed {
                         reason: Failure::Unsupported,
                     },

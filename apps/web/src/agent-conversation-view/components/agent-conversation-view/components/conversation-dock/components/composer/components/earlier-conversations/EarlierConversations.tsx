@@ -67,9 +67,10 @@ function matching(
 /**
  * The Agent's earlier conversations in its folder, above the input box, the newest first, each by its
  * title and how long ago it was active, to search by title and go to one. The search field takes the
- * keys: the arrow keys move the highlight, Enter goes to it, Escape closes the list. The last row
- * leads to the Agent's own page of them, where the person deletes one. While the Agent does something
- * that going would cut short, the list says so and goes nowhere.
+ * keys: the arrow keys move the highlight, Enter goes to it, Escape closes the list. One that is open
+ * already says so, and goes to where it shows. The last row leads to the Agent's own page of them,
+ * where the person deletes one. While the Agent does something that going would cut short, the list
+ * says so and goes only to those that show elsewhere.
  */
 export function EarlierConversations({
 	manage,
@@ -94,9 +95,14 @@ export function EarlierConversations({
 		picker.close();
 		onClosed();
 	});
-	const pick = useMemoizedFn((conversationId: string) => {
+	const pick = useMemoizedFn(({ id, open }: ConversationEarlier) => {
+		// The place it shows in takes the keys.
+		if (open?.show?.() === true) {
+			picker.close();
+			return;
+		}
 		if (held !== null) return;
-		picker.pick(conversationId);
+		picker.pick(id);
 		onClosed();
 	});
 	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLInputElement>) => {
@@ -107,7 +113,7 @@ export function EarlierConversations({
 		}
 		if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
 			event.preventDefault();
-			if (highlight !== null) pick(highlight.id);
+			if (highlight !== null) pick(highlight);
 			return;
 		}
 		let step = 0;
@@ -178,24 +184,33 @@ export function EarlierConversations({
 			</div>
 			{held === null ? null : <p className={styles['held']}>{held}</p>}
 			<ul aria-label={label} className={styles['list']} id={listId} role='listbox'>
-				{shown.map(({ id, lastActive, title }) => (
-					<li
-						key={id}
-						aria-disabled={held === null ? undefined : true}
-						aria-selected={highlight?.id === id}
-						className={styles['option']}
-						id={optionId(id)}
-						role='option'
-						onClick={() => pick(id)}
-						onPointerDown={(event) => event.preventDefault()}
-						onPointerMove={() => setChosen(id)}
-					>
-						<span className={styles['title']} data-untitled={title === null ? '' : undefined}>
-							{title ?? intl.formatMessage(messages.earlierUntitled)}
-						</span>
-						<span className={styles['time']}>{age(intl, lastActive, time)}</span>
-					</li>
-				))}
+				{shown.map((conversation) => {
+					const { id, lastActive, open, title } = conversation;
+					const shows = (open?.show ?? null) !== null;
+					return (
+						<li
+							key={id}
+							aria-disabled={held === null || shows ? undefined : true}
+							aria-selected={highlight?.id === id}
+							className={styles['option']}
+							id={optionId(id)}
+							role='option'
+							onClick={() => pick(conversation)}
+							onPointerDown={(event) => event.preventDefault()}
+							onPointerMove={() => setChosen(id)}
+						>
+							<span className={styles['title']} data-untitled={title === null ? '' : undefined}>
+								{title ?? intl.formatMessage(messages.earlierUntitled)}
+							</span>
+							{open === null ? null : (
+								<span className={styles['open']}>
+									{intl.formatMessage(shows ? messages.earlierOpen : messages.earlierOpenOutside)}
+								</span>
+							)}
+							<span className={styles['time']}>{age(intl, lastActive, time)}</span>
+						</li>
+					);
+				})}
 			</ul>
 			{status === null ? null : (
 				<p className={styles['status']} role='status'>

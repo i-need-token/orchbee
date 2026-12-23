@@ -20,7 +20,8 @@
 //! - Kimi: `~/.kimi-code/sessions/<folder>/<session>/presence/<pid>-<id>.json`, the one session the
 //!   process marks open, matched on the start it records.
 //! - Antigravity: `~/.gemini/antigravity-cli/presence/<conversation>.lock`, the one conversation
-//!   lock the process holds open.
+//!   lock the process holds open, else the conversation it is known to share with another one, which
+//!   holds that lock.
 //! - Codex: `~/.codex/thread-writer-locks/<thread>.lock`, which only a run without Codex's
 //!   background server holds itself: the thread the process opened or wrote last of those it holds.
 //! - Oh My Pi, on macOS and Linux: `~/.omp/agent/sessions/<folder>/<file>.jsonl`, the one session
@@ -31,6 +32,7 @@ use super::{
     directories_since, json_file, process_started, rfc3339_milliseconds, session, since, sole,
     text, unix_milliseconds, written_since,
 };
+use orchbee_agent_records::{Unnamed, antigravity::open_conversation};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use serde::Deserialize;
 use std::path::Path;
@@ -60,7 +62,7 @@ pub(super) fn read(home: &Path, probe: &RunProbe) -> Option<RetainedAgentSession
         P::GitHubCopilot => copilot(home, processes),
         P::Cline => cline(home, processes),
         P::Kimi => kimi(home, processes),
-        P::Antigravity => antigravity(home, processes),
+        P::Antigravity => antigravity(home, probe),
         P::Codex => session(
             probe.provider,
             &super::codex::held_session(home, processes)?,
@@ -222,9 +224,16 @@ fn kimi_marks(name: &str, path: &Path, processes: &[RunAnchor]) -> bool {
 /// Antigravity holds the presence lock of the conversation it runs, `presence/<id>.lock`, open for
 /// as long as it runs it, and the lock is empty; so the run's conversation is the one whose lock its
 /// processes hold.
-fn antigravity(home: &Path, processes: &[RunAnchor]) -> Option<RetainedAgentSession> {
+fn antigravity(home: &Path, probe: &RunProbe) -> Option<RetainedAgentSession> {
     let root = home.join(".gemini").join("antigravity-cli");
-    let id = orchbee_agent_records::antigravity::open_conversation(&root, processes).ok()?;
+    let id = match open_conversation(&root, &probe.processes) {
+        Ok(id) => id,
+        Err(Unnamed::NotStarted) => {
+            let found = probe.found.as_ref().filter(|found| found.shared)?;
+            found.conversation.conversation_id.clone()
+        }
+        Err(_) => return None,
+    };
     session(AgentResumeProvider::Antigravity, &id)
 }
 

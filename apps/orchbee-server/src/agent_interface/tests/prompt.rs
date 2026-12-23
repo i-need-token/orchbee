@@ -129,6 +129,10 @@ struct Agy {
     deleted: bool,
     unsent: usize,
     conversation: String,
+    /// Another agy has the earlier conversation open, and whether agy says so once it is there, which
+    /// `said_so` tells.
+    taken: Option<bool>,
+    said_so: bool,
     /// The box edits like Vim.
     vim: Option<Vim>,
     /// The text before the letter went into it that begins Vim's Insert mode.
@@ -175,6 +179,8 @@ impl Agy {
             deleted: false,
             unsent: 0,
             conversation: "the first".to_owned(),
+            taken: None,
+            said_so: false,
             vim: None,
             spare: None,
             mode: Mode::Default,
@@ -323,7 +329,10 @@ impl Agy {
             "/compact" => self.busy = true,
             "/clear" => "another".clone_into(&mut self.conversation),
             "/resume" => match argument {
-                Some(conversation) => self.conversation = conversation,
+                Some(conversation) => {
+                    self.conversation = conversation;
+                    self.said_so = self.taken == Some(true);
+                }
                 None => self.over = Some(Over::Conversations),
             },
             "/config" => self.over = Some(Over::Settings { searched: false }),
@@ -690,6 +699,14 @@ impl Agy {
                 format!("  ⎿  Failed to send message: trajectory not found: {EARLIER}"),
             ]);
         }
+        if self.said_so {
+            rows.extend([
+                String::new(),
+                "⚠ Conversation already open".to_owned(),
+                "  ⎿  When you opened this conversation it was already open in another CLI instance."
+                    .to_owned(),
+            ]);
+        }
         rows.push(String::new());
         if self.busy {
             rows.push(format!("{}  Generating...", SPINNER[spin % SPINNER.len()]));
@@ -1045,7 +1062,10 @@ impl Terminal for Host {
         true
     }
 
-    fn open(&mut self) -> Open {
+    fn open(&mut self, wanted: Option<&str>) -> Open {
+        if self.agy.taken.is_some() && wanted.is_some() {
+            return Open::Beside;
+        }
         Open::Conversation(self.agy.conversation.clone())
     }
 
@@ -1714,6 +1734,27 @@ fn a_conversation_is_left_only_at_rest() {
             }
             assert!(end.keeps(&agy.text), "{name}");
         }
+    }
+}
+
+/// No file tells that agy opened a conversation another one has open: it says so itself, also where it
+/// said it of the one it leaves, and has had the time to get there where it does not.
+#[test]
+fn a_conversation_that_another_has_open_is_opened_beside_it() {
+    let bench = Bench::new();
+    for (taken, said_so) in [(true, false), (true, true), (false, false)] {
+        let agy = Agy {
+            taken: Some(taken),
+            said_so,
+            ..Agy::idle()
+        };
+        let resume = Intent::Resume {
+            conversation: EARLIER.into(),
+        };
+        let end = bench.run(&agy, resume, make(), 3, Trouble::None);
+        assert_eq!(end.outcome, Outcome::Confirmed);
+        assert_eq!(end.agy.conversation, EARLIER);
+        assert_eq!(end.agy.ran.len(), 1);
     }
 }
 

@@ -456,6 +456,8 @@ pub(crate) struct Main {
     pub(crate) artifacts: usize,
     /// The last thing above the prompt box, where agy printed it for a command.
     pub(crate) said: Option<Said>,
+    /// The last thing above it is that another agy had the conversation open already.
+    pub(crate) elsewhere: bool,
     /// The commands in sight that a person ran in their shell, the last one last.
     pub(crate) shells: Vec<Shell>,
     /// The mode agy works in; none where the screen does not tell it.

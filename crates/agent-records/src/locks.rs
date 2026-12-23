@@ -5,6 +5,8 @@
 //! file, one file at a time, so there only the locks another handle holds locked now are asked
 //! about, each once for as long as the answer stands.
 
+#[cfg(unix)]
+use crate::files::holds_open;
 use crate::{
     RunAnchor,
     files::{listed, modified},
@@ -129,6 +131,18 @@ pub(crate) fn held(
             .map(|(id, _)| id)
             .collect(),
     )
+}
+
+/// Whether a process holds `file` locked now: macOS and Linux tell it only of the processes `among`.
+#[cfg(unix)]
+pub(crate) fn taken(file: &Path, among: &[RunAnchor]) -> bool {
+    among.iter().any(|process| holds_open(*process, file))
+}
+
+/// Whether a process holds `file` locked now, be it one of `among` or not.
+#[cfg(windows)]
+pub(crate) fn taken(file: &Path, _among: &[RunAnchor]) -> bool {
+    locked(file)
 }
 
 /// A process by its ID and creation time.

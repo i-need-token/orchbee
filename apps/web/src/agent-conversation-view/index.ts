@@ -5,6 +5,7 @@ export type {
 	ConversationAttachResult,
 	ConversationCommandTime,
 	ConversationEarlierList,
+	ConversationElsewhere,
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationHeading,

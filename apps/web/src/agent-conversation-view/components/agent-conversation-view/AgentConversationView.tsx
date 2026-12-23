@@ -21,6 +21,7 @@ import type { MarkdownMessagePorts } from '../../../markdown-preview';
 import type {
 	AgentConversationViewPorts,
 	ConversationActions,
+	ConversationElsewhere,
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationHindrance,
@@ -105,6 +106,8 @@ export interface AgentConversationViewProps {
 	readonly showInternalSteps: boolean;
 	/** For a subagent's conversation opened from its card, the way back; null for none. */
 	readonly trail: ConversationTrail | null;
+	/** Where another run of the Agent has the conversation open too; absent, or null, for none. */
+	readonly elsewhere?: ConversationElsewhere | null | undefined;
 	/**
 	 * What to bring into sight, once it shows: each new serial asks again. An item still being read
 	 * comes into sight once it is read.
@@ -192,6 +195,7 @@ interface ViewState {
  * Another conversation is another view: its parent keys it by the feed.
  */
 export function AgentConversationView({
+	elsewhere = null,
 	feed,
 	focusRequest = null,
 	hoverless,
@@ -590,6 +594,7 @@ export function AgentConversationView({
 				<ConversationDock
 					ref={dock}
 					actions={feed.actions}
+					elsewhere={elsewhere}
 					host={host}
 					input={input}
 					revealItem={revealItem}

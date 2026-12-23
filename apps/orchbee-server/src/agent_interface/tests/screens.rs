@@ -36,6 +36,7 @@ fn idle() -> Main {
         completing: false,
         artifacts: 0,
         said: None,
+        elsewhere: false,
         shells: Vec::new(),
         mode: None,
         model: None,
@@ -468,6 +469,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
         // agy says in full mode that a turn was interrupted too.
         "unsent" => main(Main {
             ended: Some(Ended::Unsent),
+            ..idle()
+        }),
+        // The run opened a conversation that another one had open.
+        "elsewhere" => main(Main {
+            elsewhere: true,
             ..idle()
         }),
         "subagent-working" => main(Main {

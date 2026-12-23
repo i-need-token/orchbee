@@ -242,6 +242,41 @@
 			}
 		},
 		{
+			"name": "conversations-listed-open",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversations",
+					"conversations": {
+						"conversations": [
+							{
+								"id": "c0ffee-0002",
+								"title": "Plan the release",
+								"lastActive": 1765000000000,
+								"openIn": {
+									"kind": "presentation",
+									"presentationId": "33333333333333333333333333333333"
+								}
+							},
+							{
+								"id": "c0ffee-0001",
+								"title": null,
+								"lastActive": 1764000000000,
+								"openIn": {
+									"kind": "outside"
+								}
+							}
+						],
+						"more": true
+					}
+				}
+			}
+		},
+		{
 			"name": "failed-unsupported",
 			"direction": "response",
 			"document": {
@@ -694,6 +729,40 @@
 							}
 						],
 						"more": false
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-open-in-an-unknown-place",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversations",
+					"conversations": {
+						"conversations": [
+							{
+								"id": "c0ffee-0002",
+								"title": "Plan the release",
+								"lastActive": 1765000000000,
+								"openIn": {
+									"kind": "elsewhere"
+								}
+							},
+							{
+								"id": "c0ffee-0001",
+								"title": null,
+								"lastActive": 1764000000000,
+								"openIn": {
+									"kind": "outside"
+								}
+							}
+						],
+						"more": true
 					}
 				}
 			}

@@ -14,6 +14,11 @@ import type {
 const BACK_MS = 15_000;
 /** How long an Agent that runs again may show nothing that reads before that shows as it is. */
 const BLANK_MS = 10_000;
+/**
+ * How long one that comes back may show its input box before it counts as there, though the Session
+ * has yet to see it in its conversation.
+ */
+const READY_MS = 3_000;
 
 const DONE: LiveActResult = { kind: 'done' };
 const BUSY: LiveActResult = { kind: 'refused', reason: 'busy' };
@@ -48,9 +53,13 @@ function agentPresence(
 	}
 }
 
-/** Whether the Agent asks something of the person before it shows a conversation, such as a sign-in. */
-function asksFirst(screen: LiveInterfaceReading | null): boolean {
-	return screen?.kind === 'read' && screen.surface.kind !== 'main';
+/**
+ * What an Agent that comes back shows: something it asks of the person before it shows a conversation,
+ * such as a sign-in, its input box, or nothing yet.
+ */
+function shownFirst(screen: LiveInterfaceReading | null): 'box' | 'question' | null {
+	if (screen?.kind !== 'read') return null;
+	return screen.surface.kind === 'main' ? 'box' : 'question';
 }
 
 /** What the window reads of the terminal beside the Session's word on its Agent. */
@@ -75,10 +84,14 @@ export class WorkbenchAgentExit {
 	#away = false;
 	/** Runs out where an Agent that runs again shows nothing that reads. */
 	#blank: ReturnType<typeof setTimeout> | null = null;
+	/** Whether one that comes back has shown its input box for long enough to take messages. */
+	#boxStands = false;
 	readonly #changed: () => void;
 	#opening: Opening | null = null;
 	/** Whether the Agent was seen running here at all, before which none is there yet. */
 	#ran = false;
+	/** Runs out once the input box of one that comes back has shown for a while. */
+	#ready: ReturnType<typeof setTimeout> | null = null;
 	#runs = false;
 
 	/** `act` types into the terminal; `changed` hears that what `look` answers may be another now. */
@@ -132,7 +145,7 @@ export class WorkbenchAgentExit {
 
 	/** Forgets it all, as where another Agent runs in the terminal now, or nothing shows it any more. */
 	reset(): void {
-		this.#endBlank();
+		this.#endWaits();
 		this.#away = false;
 		this.#ran = false;
 		this.#runs = false;
@@ -141,27 +154,40 @@ export class WorkbenchAgentExit {
 
 	#exited(left: boolean): void {
 		this.#runs = false;
-		this.#endBlank();
+		this.#endWaits();
 		if (this.#ran || left) this.#away = true;
 		// It came up and is gone again.
 		if (this.#opening?.ran === true) this.#opening.settle(false);
 	}
 
-	/** One comes to the terminal, and is there for the person once it asks them something. */
+	/**
+	 * One comes to the terminal, and is there for the person once it asks them something, or its input
+	 * box stands, as where the Session cannot see that it is in its conversation.
+	 */
 	#comes(screen: LiveInterfaceReading | null): void {
 		this.#ran = true;
 		this.#runs = true;
 		if (this.#opening !== null) this.#opening.ran = true;
-		if (asksFirst(screen)) this.#back();
-		else {
-			this.#endBlank();
-			this.#away = true;
+		const shown = shownFirst(screen);
+		if (shown !== 'box') this.#endReady();
+		if (shown === 'question' || this.#boxStands) {
+			this.#back();
+			return;
 		}
+		this.#endBlank();
+		this.#away = true;
+		if (shown === null) return;
+		this.#ready ??= setTimeout(() => {
+			this.#boxStands = true;
+			this.#back();
+			this.#changed();
+		}, READY_MS);
 	}
 
 	#runsAgain(followed: WorkbenchAgentConversationState, screen: LiveInterfaceReading | null): void {
 		this.#ran = true;
 		this.#runs = true;
+		this.#endReady();
 		if (!this.#away) return;
 		const opening = this.#opening;
 		if (opening !== null) opening.ran = true;
@@ -185,5 +211,16 @@ export class WorkbenchAgentExit {
 	#endBlank(): void {
 		if (this.#blank !== null) clearTimeout(this.#blank);
 		this.#blank = null;
+	}
+
+	#endReady(): void {
+		if (this.#ready !== null) clearTimeout(this.#ready);
+		this.#ready = null;
+		this.#boxStands = false;
+	}
+
+	#endWaits(): void {
+		this.#endBlank();
+		this.#endReady();
 	}
 }

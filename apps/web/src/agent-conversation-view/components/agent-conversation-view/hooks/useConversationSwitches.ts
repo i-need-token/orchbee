@@ -18,10 +18,11 @@ import type {
 import type { ConversationSwitches } from '../types/conversation-switches';
 import { agentName } from '../utils/agentName';
 
-type Way = 'fresh' | 'previous' | 'reopen' | 'resume';
+type Way = 'copy' | 'fresh' | 'previous' | 'reopen' | 'resume';
 
 const messages = agentConversationNavigationMessages;
 const FAILURES: Readonly<Record<Way, MessageDescriptor>> = {
+	copy: messages.copyConversationFailed,
 	fresh: messages.newConversationFailed,
 	previous: messages.previousConversationFailed,
 	reopen: messages.continueConversationFailed,
@@ -115,6 +116,7 @@ export function useConversationSwitches(
 						underWay: going === way,
 					};
 		return {
+			copy: wayBy('copy', actions.copyConversation, null),
 			earlier: lists
 				? {
 						held: switching ?? held,

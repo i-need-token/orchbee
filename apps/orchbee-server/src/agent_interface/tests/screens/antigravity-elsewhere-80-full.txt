@@ -1,0 +1,25 @@
+size=80x24 cursor=2,21
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+────────────────────────────────────────────────────────────
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+⚠ Conversation already open
+  ⎿  When you opened this conversation it was already open in another CLI
+     instance on this machine. Sending messages from both may cause conflicts.
+     Use /fork to continue here separately.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                           example/model-flash-01

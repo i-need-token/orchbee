@@ -50,6 +50,14 @@ export type WorkbenchConversationAbsence =
 export type WorkbenchConversationPresence = 'here' | 'left' | 'returning';
 
 /**
+ * Where another run of the Agent has a conversation open too: in the terminal of a Presentation, or
+ * in none the Session holds.
+ */
+export type WorkbenchConversationPlace =
+	| { readonly kind: 'outside' }
+	| { readonly kind: 'presentation'; readonly presentationId: TerminalPresentationId };
+
+/**
  * The record of a conversation as it stands: the file to read, how many bytes it holds, and the run
  * of the Agent that writes it.
  */
@@ -75,6 +83,11 @@ export type WorkbenchAgentConversationState =
 	| { readonly kind: 'unavailable' }
 	| {
 			readonly agent: WorkbenchConversationPresence;
+			/**
+			 * Where another run of the Agent had it open first and still has, so that neither knows what
+			 * the other is sent; null for none, and where that cannot be told.
+			 */
+			readonly alsoOpenIn: WorkbenchConversationPlace | null;
 			readonly kind: 'located';
 			readonly provider: WorkbenchConversationProvider;
 			/** Tells one conversation from the next, as when the person clears it or resumes another. */

@@ -120,6 +120,7 @@ fn earlier_in(
                 id: earlier.id,
                 title: earlier.title.map(|title| title.as_str().to_owned()),
                 last_active: earlier.last_active,
+                open_in: None,
             })
             .collect(),
         more,

@@ -173,6 +173,38 @@
 				}
 			}
 		},
+		"conversationPlace": {
+			"$comment": "In the terminal of a Presentation, or on its way back into the conversation there, or in a terminal the Session does not hold.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "presentationId"],
+					"properties": {
+						"kind": {
+							"const": "presentation"
+						},
+						"presentationId": {
+							"type": "string",
+							"pattern": "^[0-9a-f]{32}$",
+							"not": {
+								"const": "00000000000000000000000000000000"
+							}
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind"],
+					"properties": {
+						"kind": {
+							"const": "outside"
+						}
+					}
+				}
+			]
+		},
 		"conversation": {
 			"type": "object",
 			"additionalProperties": false,
@@ -200,6 +232,10 @@
 					"type": "integer",
 					"minimum": 1,
 					"maximum": 9007199254740991
+				},
+				"openIn": {
+					"$comment": "Where the Agent has it open now; absent where it has not, and where that cannot be told.",
+					"$ref": "#/$defs/conversationPlace"
 				}
 			}
 		},

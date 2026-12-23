@@ -102,6 +102,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "draft-long-words-48-normal",
     "edit-file-low-80-full",
     "edit-file-low-80-normal",
+    "elsewhere-80-full",
     "error-120-normal",
     "error-wrapped-48-full",
     "form-first-marked-80-full",

@@ -50,8 +50,8 @@ pub(crate) trait Terminal {
     /// Waits for a person who types in the terminal to pause, so that a key decided on what they
     /// left there may go in: false where the intent ends for them instead.
     fn quiet(&mut self) -> bool;
-    /// Which conversation agy has open now.
-    fn open(&mut self) -> Open;
+    /// Which conversation agy has open now, for a script that takes it to `wanted`.
+    fn open(&mut self, wanted: Option<&str>) -> Open;
     /// Waits before the next read: false once the current step has had its time.
     fn pause(&mut self) -> bool;
 }
@@ -91,7 +91,8 @@ pub(crate) fn drive(
             }
         };
         if script.moves() {
-            script.opened(terminal.open());
+            let open = terminal.open(script.wanted());
+            script.opened(open);
         }
         script.inputs(terminal.inputs());
         let next = match reading {

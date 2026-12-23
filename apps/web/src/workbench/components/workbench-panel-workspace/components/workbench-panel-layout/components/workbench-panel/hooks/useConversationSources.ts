@@ -32,14 +32,20 @@ export function useConversationSources(
 	provider: WorkbenchConversationProvider,
 	folder: string | null,
 ): ConversationSources {
-	const { lookups, storeFile: storeTerminalFile, terminalFolder } = conversations;
+	const { lookups, showConversation, storeFile: storeTerminalFile, terminalFolder } = conversations;
 	const findFiles = useConversationFiles(view, panelId, presentationId);
 	const readFolder = React.useMemo(
 		() =>
 			terminalFolder === undefined ? undefined : () => terminalFolder(panelId, presentationId),
 		[panelId, presentationId, terminalFolder],
 	);
-	const { commands, earlier } = useConversationLookups(lookups, provider, folder, readFolder);
+	const { commands, earlier } = useConversationLookups(
+		lookups,
+		provider,
+		folder,
+		readFolder,
+		showConversation,
+	);
 	return React.useMemo(
 		() => ({
 			earlier,

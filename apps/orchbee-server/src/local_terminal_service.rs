@@ -58,6 +58,7 @@ mod current_directory;
 mod file_bar;
 mod file_transfer;
 mod moves_report;
+mod open_conversations;
 pub(crate) use moves_report::MovesEnd;
 mod navigation_icons;
 mod operation_maintenance;
@@ -368,6 +369,7 @@ impl LocalTerminalService {
         crate::session_coordinator::antigravity_open(&probe)
             .ok()
             .flatten()
+            .map(|open| open.conversation.conversation_id)
     }
 
     /// The record of the conversation the Agent in `presentation`'s terminal is in, comes back to or
@@ -382,7 +384,7 @@ impl LocalTerminalService {
         memory: &mut crate::session_coordinator::RecordMemory,
     ) -> orchbee_workbench_protocol::AgentConversation {
         use crate::session_coordinator::{
-            ConversationAgent, comes_back, conversation_name, locate_conversation,
+            ConversationAgent, Location, comes_back, conversation_name, locate_conversation,
             locate_known_conversation,
         };
         use orchbee_workbench_protocol::{
@@ -399,12 +401,35 @@ impl LocalTerminalService {
         let settles = memory.settles(settled, Instant::now());
         match agent {
             Ok(ConversationAgent::Runs(probe)) => {
-                let conversation = locate_conversation(&probe, subagent, memory);
-                if probe.returns.is_some()
-                    && !comes_back(&conversation)
+                let Location {
+                    mut conversation,
+                    found,
+                } = locate_conversation(&probe, subagent, memory);
+                let returned = probe.returns.is_some() && !comes_back(&conversation);
+                let moved = found
+                    .as_ref()
+                    .filter(|found| probe.found.as_ref() != Some(*found));
+                if (returned || moved.is_some())
                     && let Ok(mut coordinator) = self.coordinator.lock()
                 {
-                    coordinator.agent_returned(presentation);
+                    if returned {
+                        coordinator.agent_returned(presentation);
+                    }
+                    if let Some(found) = moved {
+                        coordinator.find_conversation(
+                            probe.anchor,
+                            probe.found.as_ref(),
+                            found.clone(),
+                        );
+                    }
+                }
+                if let (None, Some(found), AgentConversation::Located { also_open_in, .. }) =
+                    (subagent, &found, &mut conversation)
+                    && found.shared
+                {
+                    *also_open_in = self
+                        .open_conversations()
+                        .place(&found.conversation, Some(presentation));
                 }
                 conversation
             }

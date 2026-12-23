@@ -235,7 +235,7 @@ impl Terminal for Agy {
         false
     }
 
-    fn open(&mut self) -> Open {
+    fn open(&mut self, _wanted: Option<&str>) -> Open {
         Open::Untold
     }
 

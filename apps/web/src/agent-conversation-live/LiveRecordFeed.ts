@@ -493,6 +493,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				clearInput: async () => answerResult(await driver.act({ kind: 'clear-input' })),
 				closeControl: (controlId) => controls.closeList(controlId),
 				compact: () => terminal.compact(),
+				copyConversation: takes.commands ? () => conversations.copy() : null,
 				dismiss: (requestId) => requests.dismiss(requestId),
 				editQueued: (messageId) => terminal.editQueued(messageId),
 				goBackTo: goingBack === null ? null : (id, files) => this.#goBackTo(goingBack, id, files),
@@ -565,8 +566,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	show(recorded: AgentConversation, unread: number): void {
 		this.#rewinds.read(recorded);
 		this.#conversation = this.#rewinds.conversation();
-		this.#terminal?.recorded(this.#conversation);
 		this.#reply.recorded(this.#conversation);
+		this.#terminal?.recorded(this.#conversation);
 		this.#requests?.recorded(this.#conversation);
 		this.#plans?.recorded(this.#conversation);
 		// More of the record's start is nothing new.
@@ -608,8 +609,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			if (models === null) this.#main = reading.surface;
 			this.#retry = nextTry(this.#retry, retry, this.now());
 			this.#endings.read(ended, busy);
-			this.#placeEnding();
 			this.#reply.read(reply, this.#conversation);
+			this.#placeEnding();
 		}
 		this.#settleActivity();
 		this.#pages?.read(reading);

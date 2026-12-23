@@ -74,6 +74,8 @@ pub(super) struct Prompt {
     /// one.
     before: Option<Said>,
     unsent: bool,
+    /// agy said then that another has its conversation open too.
+    elsewhere: bool,
     /// A turn ran as the text went.
     beside: bool,
     answer: Option<String>,
@@ -105,6 +107,7 @@ impl Prompt {
             gone: None,
             before: None,
             unsent: false,
+            elsewhere: false,
             beside: false,
             answer: None,
             ending: None,
@@ -313,6 +316,7 @@ impl Prompt {
         if self.enters == 0 {
             self.before.clone_from(&main.said);
             self.unsent = main.ended == Some(Ended::Unsent);
+            self.elsewhere = main.elsewhere;
             self.beside = main.busy();
         }
         self.press(StepKey::Key(SendRegionKey::Enter), Key::Enter)
@@ -353,6 +357,7 @@ impl Prompt {
             (Then::Stay, _) | (Then::Models, Surface::Models(_)) => Move::Done,
             (Then::Page(title), Surface::AgentPage(page)) if page.view.title == title => Move::Done,
             (Then::Move, _) if seen.there => Move::Done,
+            (Then::Move, Surface::Main(main)) if self.joined(main, seen) => Move::Done,
             // What it prints shows with the command, whenever it has ended.
             (Then::Send, _) if self.shell().is_some() => Move::Done,
             (Then::Send | Then::Run, Surface::Main(main)) => self.printed(main, seen),
@@ -360,6 +365,14 @@ impl Prompt {
             (_, Surface::Main(_)) => Move::Wait,
             _ => Move::Lose(Stop::StateChanged),
         }
+    }
+
+    /// Whether agy went on to a conversation that another has open. It says so once it is there, and
+    /// where it does not, no more can be told than that it had the time to.
+    fn joined(&self, main: &Main, seen: &Seen) -> bool {
+        let since = seen.reads - self.gone.unwrap_or_default();
+        let says = main.elsewhere && (!self.elsewhere || since >= REPRINTED);
+        seen.named && (says || (seen.beside && since >= LOST))
     }
 
     /// Waits for what agy prints for the text, unless it works on it already: that it could not send

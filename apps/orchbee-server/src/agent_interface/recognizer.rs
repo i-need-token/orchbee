@@ -83,6 +83,8 @@ const ERROR: &str = "⚠ ";
 const ERROR_NUMBER: &str = "Error ID: ";
 /// The row over the one that says why agy could not send a message.
 const UNSENT: &str = "⚠ Send Message Error";
+/// How agy begins what it says as it opens a conversation that another one has open.
+const ELSEWHERE: &str = "⚠ Conversation already open";
 /// The characters of a UUID.
 const UUID: usize = 36;
 /// How the row of a message starts that waits for the turn.
@@ -761,6 +763,7 @@ impl Recognizers {
                     )
                     .filter(|_| !last || range("stopped").is_some()),
                     said,
+                    elsewhere: keys.is_none() && elsewhere(block, start),
                     shells,
                     // The footer and the hint agree, unless agy is between two drawings.
                     mode: named
@@ -1646,7 +1649,7 @@ fn ended(block: &Block, start: usize, columns: u16) -> Option<Ended> {
     let last = above(start)?;
     let interrupted = block.row(last).starts_with(INTERRUPTED);
     let said = if interrupted { above(last) } else { Some(last) };
-    if said.is_some_and(|last| unsent(block, last)) {
+    if said.is_some_and(|last| told(block, last, UNSENT)) {
         return Some(Ended::Unsent);
     }
     if interrupted {
@@ -1674,13 +1677,20 @@ fn ended(block: &Block, start: usize, columns: u16) -> Option<Ended> {
     })
 }
 
-/// Whether the rows that end with row `last` say why agy could not send a message.
-fn unsent(block: &Block, last: usize) -> bool {
+/// Whether agy says right above the block that starts at row `start` that another has the
+/// conversation open.
+fn elsewhere(block: &Block, start: usize) -> bool {
+    let last = (0..start).rposition(|row| !block.row(row).is_empty());
+    last.is_some_and(|last| told(block, last, ELSEWHERE))
+}
+
+/// Whether the rows that end with row `last` are what agy says under the line `heading`.
+fn told(block: &Block, last: usize, heading: &str) -> bool {
     let first = (0..=last)
         .rev()
         .find(|&row| !block.row(row).starts_with(SAID_ON));
     first.is_some_and(|row| {
-        block.row(row).starts_with(SAID) && row > 0 && block.row(row - 1) == UNSENT
+        block.row(row).starts_with(SAID) && row > 0 && block.row(row - 1) == heading
     })
 }
 

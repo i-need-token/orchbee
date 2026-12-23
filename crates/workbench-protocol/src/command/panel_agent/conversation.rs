@@ -4,6 +4,7 @@
 //! answer lists `agent-conversation`, and only for one of the two: the answer names files on the
 //! terminal's machine, never their content.
 use super::nullable;
+use crate::TerminalPresentationId;
 use serde::{Deserialize, Serialize};
 
 /// The most UTF-8 bytes of a record's or a folder's path.
@@ -44,6 +45,23 @@ pub enum AgentConversationPresence {
 pub struct AgentConversationName {
     pub provider: AgentConversationProvider,
     pub conversation_id: String,
+}
+
+/// Where an Agent has a conversation open.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum AgentConversationPlace {
+    /// In the terminal of this Presentation, or on its way back into the conversation there.
+    Presentation {
+        presentation_id: TerminalPresentationId,
+    },
+    /// In a terminal the Session does not hold.
+    Outside {},
 }
 
 /// Why no record is named.
@@ -115,6 +133,11 @@ pub enum AgentConversation {
         /// What came before the record where the Agent keeps it in other conversations' records,
         /// the oldest first.
         earlier: Vec<AgentConversationEarlier>,
+        /// Where another run of the same Agent has the conversation open too, which this one opened
+        /// after it: neither knows what the other is sent. Absent where none has, and where that
+        /// cannot be told.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        also_open_in: Option<AgentConversationPlace>,
     },
     Absent {
         reason: AgentConversationAbsence,
@@ -141,13 +164,16 @@ impl AgentConversation {
         match self {
             Self::Located {
                 conversation_id,
+                agent,
                 record,
                 directory,
                 agent_started_at,
                 earlier,
+                also_open_in,
                 ..
             } => {
                 valid_id(conversation_id)
+                    && (also_open_in.is_none() || *agent == AgentConversationPresence::Here)
                     && (record.is_some() || !earlier.is_empty())
                     && record.as_deref().is_none_or(valid_path)
                     && directory.as_deref().is_none_or(valid_path)

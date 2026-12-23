@@ -42,6 +42,11 @@ export interface WorkbenchPanelAgentConversations {
 	readonly starts: WorkbenchPanelAgentStarts | undefined;
 	readonly shortcutPlatform: KeyboardShortcutPlatform;
 	/**
+	 * Brings the terminal of this Presentation to the front, with its Agent's conversation where its
+	 * Panel can show one; false where no Panel holds it any more.
+	 */
+	readonly showConversation: (presentationId: TerminalPresentationId) => boolean;
+	/**
 	 * Where the terminal a Panel shows stands, as the Session reads it now: the directory its shell
 	 * reported, else its process's, else its Workspace's; null without an answer. Absent where nothing
 	 * reads it.

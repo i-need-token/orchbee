@@ -1501,11 +1501,15 @@ parts of other conversations' records that a conversation forked from them goes 
 first: each the other conversation's ID, its record and folder, and the `bytes`, 1 to 2^53 − 1, that
 its record's start took when it was forked, whole lines. A conversation forked from another whose
 Agent keeps only its own steps in its record has them, and before its own first message its `record`
-is null; or `absent` with a closed reason: `no-agent`, `returning` while the Agent comes back to a
-conversation without a record, `unsettled` while the Server has yet to see whether an Agent runs
-there, `unsupported-agent`, `not-started` before the Agent's first message, `deleted` while the
-Agent stays in a conversation the person deleted, `not-found`, `shared-directory` while another run
-of the same Agent works in the same folder, and `other-machine`.
+is null. The optional `alsoOpenIn`, only while the Agent is `here`, says where another run of the
+same Agent that opened the conversation first has it open too, so that neither knows what the other
+is sent: `presentation` with its `presentationId`, or `outside` for a terminal the Session does not
+hold, where the machine's system tells of one. Else the outcome carries `absent` with a closed
+reason: `no-agent`, `returning` while the Agent comes back to a conversation without a record,
+`unsettled` while the Server has yet to see whether an Agent runs there, `unsupported-agent`,
+`not-started` before the Agent's first message, `deleted` while the Agent stays in a conversation
+the person deleted, `not-found`, `shared-directory` while another run of the same Agent works in the
+same folder, and `other-machine`.
 
 A located conversation's `agent` is `here` while the Agent runs in the terminal and is in the
 conversation; `returning` from the restart after which the Session
@@ -1857,9 +1861,10 @@ look this up for that Agent or machine).
 - `conversations`, after `agent-earlier-conversations`, answers the Agent's earlier conversations
   in that folder, newest first, the one a terminal runs now included: each `id`, which
   `agentChoices.conversationId` or the `resume` intent sends back, its `title` by the rule of a
-  Presentation's `conversationTitle`, or null, and `lastActive` in Unix milliseconds by the clock of
-  the Agent's machine; `more` says older ones were left out, or may have been, where some of the
-  Agent's records could not be read.
+  Presentation's `conversationTitle`, or null, `lastActive` in Unix milliseconds by the clock of the
+  Agent's machine, and the optional `openIn`, where the Agent has it open now, as a located
+  conversation's `alsoOpenIn` names it, a terminal whose Agent comes back to it included; `more` says
+  older ones were left out, or may have been, where some of the Agent's records could not be read.
 
 A title, a description and an argument hint carry words from the Agent's or the person's own files:
 the Server reads them only for a request, sends them only to the asking connection and logs none of

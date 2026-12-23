@@ -17,13 +17,14 @@
 //! revision. A run with no record yet, a conversation without a title yet, and one whose title no
 //! read has given yet name none; a record that cannot be read or located for a moment keeps the
 //! title its conversation had. A Presentation whose terminal no longer runs a run read here loses
-//! its title, as does one whose Agent the Session saw leave, at once. Only the titles are kept, in
-//! memory, by Presentation; nothing here logs, persists or notifies them.
+//! its title, as does one whose Agent the Session saw leave, at once. Which conversation each run
+//! was found in is noted with the run. Only the titles are kept here, in memory, by Presentation;
+//! nothing here logs, persists or notifies them.
 
 use super::{LocalTerminalService, Wake};
 use crate::session_coordinator::{
-    ConversationAgent, ConversationTitleReader, RecordMemory, comes_back, conversation_name,
-    locate_conversation, locate_known_conversation,
+    ConversationAgent, ConversationTitleReader, FoundConversation, RecordMemory, comes_back,
+    conversation_name, locate_conversation, locate_known_conversation,
 };
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence,
@@ -113,6 +114,15 @@ impl Conversation {
     }
 }
 
+/// What one read tells of the run besides its title.
+#[derive(Default)]
+struct Seen {
+    /// The Agent was found in a conversation it came back to.
+    returned: bool,
+    /// The conversation the run was found in, where it was looked for.
+    found: Option<FoundConversation>,
+}
+
 impl Run {
     fn new(binding: PresentationBinding) -> Self {
         Self {
@@ -126,8 +136,8 @@ impl Run {
     }
 
     /// Locates the record of the conversation `agent` is in or comes back to when that is due, and
-    /// reads its title. Whether the Agent was found in a conversation it came back to.
-    fn read(&mut self, agent: &ConversationAgent, home: &Path, now: Instant) -> bool {
+    /// reads its title.
+    fn read(&mut self, agent: &ConversationAgent, home: &Path, now: Instant) -> Seen {
         let anchor = anchor(agent);
         if self.anchor != anchor {
             self.anchor = anchor;
@@ -136,14 +146,14 @@ impl Run {
         let returns = match agent {
             ConversationAgent::Runs(probe) => probe.returns.is_some(),
             ConversationAgent::Returns(_) => true,
-            ConversationAgent::Left | ConversationAgent::Unsettled => return false,
+            ConversationAgent::Left | ConversationAgent::Unsettled => return Seen::default(),
         };
         let wait = if self.conversation.is_some() && !returns {
             RELOCATE_AFTER
         } else {
             INTERVAL
         };
-        let mut returned = false;
+        let mut seen = Seen::default();
         if self
             .located
             .is_none_or(|at| now.saturating_duration_since(at) >= wait)
@@ -151,7 +161,9 @@ impl Run {
             self.located = Some(now);
             let conversation = match agent {
                 ConversationAgent::Runs(probe) => {
-                    locate_conversation(probe, None, &mut self.memory)
+                    let location = locate_conversation(probe, None, &mut self.memory);
+                    seen.found = location.found;
+                    location.conversation
                 }
                 ConversationAgent::Returns(session) => conversation_name(session)
                     .and_then(|known| {
@@ -161,9 +173,9 @@ impl Run {
                     .unwrap_or(AgentConversation::Absent {
                         reason: Absence::Returning,
                     }),
-                ConversationAgent::Left | ConversationAgent::Unsettled => return false,
+                ConversationAgent::Left | ConversationAgent::Unsettled => return seen,
             };
-            returned = returns && anchor.is_some() && !comes_back(&conversation);
+            seen.returned = returns && anchor.is_some() && !comes_back(&conversation);
             match conversation {
                 AgentConversation::Located {
                     provider,
@@ -175,7 +187,7 @@ impl Run {
                     // A forked conversation goes by the first message of the one it starts in.
                     let first = earlier.into_iter().next().map(|part| part.record);
                     let Some(record) = first.or(record).map(PathBuf::from) else {
-                        return returned;
+                        return seen;
                     };
                     let same = self
                         .conversation
@@ -207,7 +219,7 @@ impl Run {
         {
             self.title = title;
         }
-        returned
+        seen
     }
 }
 
@@ -246,6 +258,7 @@ impl Titles {
         });
         let now = Instant::now();
         let mut returned = Vec::new();
+        let mut found = Vec::new();
         for (presentation, binding, agent) in &agents {
             if wake.stop.load(Ordering::Acquire) {
                 return;
@@ -257,8 +270,14 @@ impl Titles {
             if moved.contains(presentation) {
                 run.located = None;
             }
-            if run.read(agent, &home, now) {
+            let seen = run.read(agent, &home, now);
+            if seen.returned {
                 returned.push(presentation);
+            }
+            if let (ConversationAgent::Runs(probe), Some(conversation)) = (agent, seen.found)
+                && probe.found.as_ref() != Some(&conversation)
+            {
+                found.push((probe, conversation));
             }
         }
         let Ok(mut coordinator) = service.coordinator.lock() else {
@@ -266,6 +285,9 @@ impl Titles {
         };
         for presentation in returned {
             coordinator.agent_returned(presentation);
+        }
+        for (probe, conversation) in found {
+            coordinator.find_conversation(probe.anchor, probe.found.as_ref(), conversation);
         }
         for (presentation, binding) in coordinator.agent_conversation_titles() {
             if !self.runs.contains_key(&presentation) {

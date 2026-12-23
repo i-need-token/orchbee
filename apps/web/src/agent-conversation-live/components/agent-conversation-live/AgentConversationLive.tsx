@@ -104,7 +104,7 @@ function terminalActions(
 		reopening !== null && agentAway(feed.current().activity?.state ?? null)
 			? reopened(await reopening.elsewhere(conversationId))
 			: (conversationId === null ? acted : resumed)(await go());
-	const { cancelSideQuestion, goBackTo } = terminal;
+	const { cancelSideQuestion, copyConversation, goBackTo } = terminal;
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
 	/**
@@ -128,6 +128,9 @@ function terminalActions(
 				? { kind: 'failed', reason: intl.formatMessage(messages.compactNothing) }
 				: refused(result.reason);
 		},
+		...(copyConversation === null
+			? {}
+			: { copyConversation: async () => acted(await copyConversation()) }),
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
 		// The Agent's earlier conversations are picked from the view's own list of them, not from its own.
 		...(earlier === null
@@ -219,6 +222,7 @@ export function AgentConversationLive({
 	conversation,
 	draft,
 	earlier,
+	elsewhere,
 	feed,
 	findFiles,
 	focusRequest,
@@ -271,6 +275,7 @@ export function AgentConversationLive({
 	return (
 		<AgentConversationView
 			key='main'
+			elsewhere={elsewhere}
 			feed={viewFeed}
 			focusRequest={focusRequest}
 			hoverless={hoverless}

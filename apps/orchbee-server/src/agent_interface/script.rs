@@ -176,6 +176,9 @@ pub(crate) enum Open {
     /// None: agy opens the first one with its first message.
     Nothing,
     Conversation(String),
+    /// None that its files name, while another agy holds the one the script asks for: agy's files
+    /// tell a conversation only of the first that opens it.
+    Beside,
     /// The files do not tell, or name several while agy goes from one to another.
     Untold,
 }
@@ -291,6 +294,10 @@ struct Seen<'a> {
     person: bool,
     /// agy has the conversation open that the intent asks for.
     there: bool,
+    /// The intent asks for one conversation by its name.
+    named: bool,
+    /// Another agy has that one open, so no file tells whether this one does.
+    beside: bool,
     /// The files do not tell which conversation agy has open.
     untold: bool,
 }
@@ -556,6 +563,14 @@ impl Script {
         self.goal.is_some()
     }
 
+    /// The conversation agy is to open.
+    pub(crate) fn wanted(&self) -> Option<&str> {
+        match &self.goal {
+            Some(Goal::Named(wanted)) => Some(wanted),
+            Some(Goal::New) | None => None,
+        }
+    }
+
     /// Whether what the script types is for the conversation agy has open.
     pub(crate) fn enters(&self) -> bool {
         matches!(&self.flow, Flow::Prompt(prompt) if prompt.enters())
@@ -697,6 +712,8 @@ impl Script {
             inputs: self.inputs,
             person: self.inputs > self.inputs_before,
             there: self.there(),
+            named: self.wanted().is_some(),
+            beside: self.open == Open::Beside,
             untold: self.open == Open::Untold,
         };
         let main = match &reading.surface {

@@ -140,6 +140,61 @@
 			}
 		},
 		{
+			"name": "conversation-located-open-in-another-terminal-too",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "here",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": 1796083200000,
+						"earlier": [],
+						"alsoOpenIn": {
+							"kind": "presentation",
+							"presentationId": "44444444444444444444444444444444"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-located-open-outside-too",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "here",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": 1796083200000,
+						"earlier": [],
+						"alsoOpenIn": {
+							"kind": "outside"
+						}
+					}
+				}
+			}
+		},
+		{
 			"name": "conversation-located-while-the-agent-returns",
 			"direction": "response",
 			"document": {
@@ -1220,6 +1275,87 @@
 				}
 			},
 			"boundary": "schema"
+		},
+		{
+			"name": "conversation-located-open-elsewhere-after-the-agent-left",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "left",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": null,
+						"earlier": [],
+						"alsoOpenIn": {
+							"kind": "outside"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-located-open-in-an-unknown-place",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "here",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": 1796083200000,
+						"earlier": [],
+						"alsoOpenIn": {
+							"kind": "elsewhere"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-located-open-in-no-named-terminal",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "here",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": 1796083200000,
+						"earlier": [],
+						"alsoOpenIn": {
+							"kind": "presentation"
+						}
+					}
+				}
+			}
 		}
 	]
 }

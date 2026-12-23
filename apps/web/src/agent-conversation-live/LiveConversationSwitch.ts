@@ -10,9 +10,9 @@ const DONE: LiveActResult = { kind: 'done' };
 const NO_EFFECT: LiveActResult = { kind: 'refused', reason: 'no-effect' };
 
 /**
- * The person's ways from this conversation to another one of the same Agent: a new one, and an
- * earlier one by its ID, which they pick from the conversation's own list. The window ends this
- * conversation once it hears of the other one.
+ * The person's ways from this conversation to another one of the same Agent: a new one, a copy of
+ * this one, and an earlier one by its ID, which they pick from the conversation's own list. The
+ * window ends this conversation once it hears of the other one.
  */
 export class LiveConversationSwitch {
 	#disposed = false;
@@ -38,6 +38,11 @@ export class LiveConversationSwitch {
 	/** Has the Agent start another conversation, done once the window hears of it. */
 	start(): Promise<LiveActResult> {
 		return this.#go({ kind: 'new-conversation' });
+	}
+
+	/** Has the Agent go on in a copy of this conversation, done once the window hears of it. */
+	copy(): Promise<LiveActResult> {
+		return this.#go({ arguments: null, kind: 'command', name: 'fork' });
 	}
 
 	/** Has the Agent go back to an earlier conversation, done once the window hears of it. */

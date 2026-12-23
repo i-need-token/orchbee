@@ -87,6 +87,7 @@ const INPUT_BOX: LiveInterfaceReading = {
 		model: null,
 		models: null,
 		queued: [],
+		reply: null,
 		retry: null,
 		reviews: 0,
 		shells: [],
@@ -114,6 +115,7 @@ function located(
 ): WorkbenchAgentConversationState {
 	return {
 		agent,
+		alsoOpenIn: null,
 		conversationId,
 		forkedFrom: null,
 		kind: 'located',
@@ -454,15 +456,24 @@ describe('the conversation of an Agent this window never saw in it', () => {
 		},
 	);
 
-	it('has the person answer what an Agent that comes back asks before it opens it', async () => {
+	it('has the person answer what an Agent that comes back asks, and talk to it once its box stands', async () => {
 		const { goTo, setScreen } = await shownIn(located('first', 'returning'), undefined, KEPT);
 		setScreen(TRUST);
 		goTo(located('first', 'returning'), 'in the terminal');
 		expect(activity.shown).toBe('idle');
 
-		setScreen(INPUT_BOX);
-		goTo(located('first', 'returning'), 'in the terminal');
-		expect(activity.shown).toBe('opening');
+		vi.useFakeTimers();
+		try {
+			setScreen(INPUT_BOX);
+			goTo(located('first', 'returning'), 'in the terminal');
+			expect(activity.shown).toBe('opening');
+
+			// The Session has not seen it in the conversation, and may never.
+			vi.advanceTimersByTime(5_000);
+			expect(activity.shown).toBe('idle');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

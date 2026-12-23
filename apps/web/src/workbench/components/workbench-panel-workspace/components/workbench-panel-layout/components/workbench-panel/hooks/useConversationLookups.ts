@@ -9,6 +9,8 @@ import type {
 	WorkbenchAgentLookups,
 	WorkbenchConversationProvider,
 } from '../../../../../../../types/workbench-agent-conversations';
+import type { WorkbenchPanelAgentConversations } from '../../../../../../../types/workbench-panel-agent-conversations';
+import { conversationElsewhere } from '../utils/conversationElsewhere';
 
 /** What a conversation asks the Session of its Agent, each null where the Session lists none of it. */
 interface ConversationLookups {
@@ -24,13 +26,15 @@ const NONE: ConversationLookups = { commands: null, earlier: null };
  * conversation shows only for an Agent on this machine, so the Session looks there. Each list is
  * asked for only when the conversation needs it, and nothing keeps the answers. A terminal reports
  * its folder only while it shows, so where `folder` is null, as for a conversation shown from the
- * start, `readFolder` asks the Session where the terminal stands.
+ * start, `readFolder` asks the Session where the terminal stands. A conversation that is open in
+ * another terminal of the Session is gone to there, through `showConversation`.
  */
 export function useConversationLookups(
 	lookups: WorkbenchAgentLookups | undefined,
 	provider: WorkbenchConversationProvider,
 	folder: string | null,
 	readFolder: (() => Promise<string | null>) | undefined,
+	showConversation: WorkbenchPanelAgentConversations['showConversation'],
 ): ConversationLookups {
 	return React.useMemo(() => {
 		const reported = WorkbenchDirectoryPathSchema.safeParse(folder);
@@ -57,9 +61,19 @@ export function useConversationLookups(
 						const place = await where();
 						if (place === null) return null;
 						const outcome = await lookups.lookup({ ...place, kind: 'conversations' });
-						return outcome?.kind === 'conversations' ? outcome.conversations : null;
+						if (outcome?.kind !== 'conversations') return null;
+						const { conversations, more } = outcome.conversations;
+						return {
+							conversations: conversations.map(({ id, lastActive, openIn, title }) => ({
+								id,
+								lastActive,
+								open: openIn === undefined ? null : conversationElsewhere(openIn, showConversation),
+								title,
+							})),
+							more,
+						};
 					}
 				: null,
 		};
-	}, [folder, lookups, provider, readFolder]);
+	}, [folder, lookups, provider, readFolder, showConversation]);
 }

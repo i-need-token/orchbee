@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import { AgentCommandNameSchema } from './workbench-panel-agent-contract';
+import {
+	AgentCommandNameSchema,
+	AgentConversationPlaceSchema,
+} from './workbench-panel-agent-contract';
 import {
 	SessionIdSchema,
 	WORKBENCH_PROTOCOL_VERSION,
@@ -112,6 +115,8 @@ const AgentLookupConversationSchema = z
 		title: lookupText(512).nullable(),
 		/** Unix milliseconds by the clock of the Agent's machine. */
 		lastActive: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+		/** Where the Agent has it open now; absent where it has not, and where that cannot be told. */
+		openIn: AgentConversationPlaceSchema.optional(),
 	})
 	.readonly();
 const AgentConversationListSchema = z

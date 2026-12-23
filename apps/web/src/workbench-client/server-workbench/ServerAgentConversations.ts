@@ -10,6 +10,7 @@ import type {
 	WorkbenchAgentConversations,
 	WorkbenchAgentConversationState,
 	WorkbenchConversationName,
+	WorkbenchConversationPlace,
 	WorkbenchConversationPresence,
 	WorkbenchConversationSubagent,
 } from '../../workbench';
@@ -90,6 +91,8 @@ interface FollowedRecord {
 	agent: WorkbenchConversationPresence;
 	/** When the Agent that writes it started, which changes once it starts again on the same record. */
 	agentStartedAt: number | null;
+	/** Where another run of its Agent has it open too, which changes as that one leaves it. */
+	alsoOpenIn: WorkbenchConversationPlace | null;
 	readonly conversationId: string;
 	readonly earlier: readonly ServerEarlierRecord[];
 	readonly follow: ServerAgentRecordFollow;
@@ -109,6 +112,17 @@ function samePast(
 			return part?.path === path && part.bytes === bytes;
 		})
 	);
+}
+
+/** Whether two answers name the same place. */
+function samePlace(
+	one: WorkbenchConversationPlace | null,
+	other: WorkbenchConversationPlace | null,
+): boolean {
+	if (one?.kind !== 'presentation' || other?.kind !== 'presentation') {
+		return one?.kind === other?.kind;
+	}
+	return one.presentationId === other.presentationId;
 }
 
 /**
@@ -278,6 +292,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		const agent = conversation.agent === 'unsettled' ? 'returning' : conversation.agent;
 		const { conversationId, directory, provider, record: own } = conversation;
 		const agentStartedAt = agent === 'here' ? conversation.agentStartedAt : Infinity;
+		const alsoOpenIn = conversation.alsoOpenIn ?? null;
 		const subagent = this.#subagent;
 		if (subagent === null) this.#last = { conversationId, provider };
 		const path =
@@ -305,15 +320,23 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 				current.path = path;
 				current.follow.starts(path);
 			}
-			if (current.agent === agent && current.agentStartedAt === agentStartedAt) return;
+			if (
+				current.agent === agent &&
+				current.agentStartedAt === agentStartedAt &&
+				samePlace(current.alsoOpenIn, alsoOpenIn)
+			) {
+				return;
+			}
 			current.agent = agent;
 			current.agentStartedAt = agentStartedAt;
+			current.alsoOpenIn = alsoOpenIn;
 			const state = this.#state;
 			if (state.kind === 'located') {
 				const { record } = state;
 				this.#publish({
 					...state,
 					agent,
+					alsoOpenIn,
 					record: record === null ? null : { ...record, agentStartedAt },
 				});
 			}
@@ -323,7 +346,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		const followed: { record: FollowedRecord | null } = { record: null };
 		const forkedFrom = earlier.at(-1)?.conversationId ?? null;
 		const base = { conversationId, forkedFrom, kind: 'located', provider } as const;
-		this.#publish({ ...base, agent, record: null, unreadable: false });
+		this.#publish({ ...base, agent, alsoOpenIn, record: null, unreadable: false });
 		const follow = this.#followRecord({
 			changed: (state: ServerAgentRecordState) => {
 				const { record } = followed;
@@ -332,6 +355,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 					this.#publish({
 						...base,
 						agent: record.agent,
+						alsoOpenIn: record.alsoOpenIn,
 						record: {
 							agentStartedAt: record.agentStartedAt,
 							file: state.file,
@@ -343,6 +367,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 					this.#publish({
 						...base,
 						agent: record.agent,
+						alsoOpenIn: record.alsoOpenIn,
 						record: null,
 						unreadable: state.kind === 'unreadable',
 					});
@@ -354,7 +379,15 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			presentationId: this.#presentationId,
 			remote: this.#remote,
 		});
-		followed.record = { agent, agentStartedAt, conversationId, earlier, follow, path };
+		followed.record = {
+			agent,
+			agentStartedAt,
+			alsoOpenIn,
+			conversationId,
+			earlier,
+			follow,
+			path,
+		};
 		this.#record = followed.record;
 	}
 

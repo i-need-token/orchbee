@@ -17,6 +17,7 @@ import type {
 	AgentConversationViewPorts,
 	AgentConversationViewProps,
 	ConversationActions,
+	ConversationElsewhere,
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationEarlierList,
@@ -213,6 +214,11 @@ export interface LiveTerminalActions {
 	newConversation(): Promise<LiveActResult>;
 	/** Has the Agent go back to an earlier conversation, done once the window shows that one. */
 	resume(conversationId: string): Promise<LiveActResult>;
+	/**
+	 * Has the Agent go on in a copy of this conversation, done once the window shows that one; null
+	 * where the Session runs no commands.
+	 */
+	readonly copyConversation: (() => Promise<LiveActResult>) | null;
 	/** Takes a message that waits in the Agent's queue out of it, whose text then comes back to edit. */
 	editQueued(messageId: string): Promise<LiveActResult>;
 	removeQueued(messageId: string): Promise<LiveActResult>;
@@ -352,6 +358,8 @@ export interface AgentConversationLiveProps {
 	readonly conversation: LiveConversation;
 	/** The input box's draft, which only a conversation that sends through its terminal keeps. */
 	readonly draft: LiveConversationDraft;
+	/** Where another run of the Agent has the conversation open too; null for none. */
+	readonly elsewhere: ConversationElsewhere | null;
 	readonly feed: LiveConversationFeed;
 	/** Gives the conversation the keys: each new object asks again; null until one does. */
 	readonly focusRequest: ConversationFocusRequest | null;
