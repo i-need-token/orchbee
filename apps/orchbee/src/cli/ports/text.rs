@@ -569,21 +569,36 @@ fn handle_of(place: &Place) -> String {
 }
 
 /// What was typed to start `service`, less what its row says already: nothing where the terminal's
-/// title names the command, as a shell's does, and not the program's name where it begins with that.
+/// title names the command, as a shell's does.
 fn typed(service: &Service) -> String {
-    // The title cmd sets has two spaces after the program, and npm's leaves out a `--`.
-    let plain = |text: &str| {
-        let words = text.split_whitespace().filter(|word| *word != "--");
-        words.collect::<Vec<_>>().join(" ")
-    };
     let listed = &service.listed;
-    let name = service.place.name.as_deref().map(plain);
-    if name.is_some_and(|name| name.contains(&plain(&listed.command))) {
+    let name = service.place.name.as_deref();
+    if name.is_some_and(|name| says(name, &listed.command)) {
         return String::new();
     }
-    match listed.command.strip_prefix(&listed.program) {
-        Some(rest) if rest.is_empty() || rest.starts_with(' ') => rest.trim_start().to_owned(),
-        _ => listed.command.clone(),
+    beside(&listed.program, &listed.command).to_owned()
+}
+
+/// Whether `title` has every word of `command`, one after the other. The title cmd sets has two
+/// spaces after the program, and npm's leaves out a `--`.
+fn says(title: &str, command: &str) -> bool {
+    let words = |text| -> Vec<&str> {
+        str::split_whitespace(text)
+            .filter(|word| *word != "--")
+            .collect()
+    };
+    let command = words(command);
+    !command.is_empty()
+        && words(title)
+            .windows(command.len())
+            .any(|said| said == command)
+}
+
+/// `command` without the name of its `program` where it begins with that.
+fn beside<'a>(program: &str, command: &'a str) -> &'a str {
+    match command.strip_prefix(program) {
+        Some(rest) if rest.is_empty() || rest.starts_with(' ') => rest.trim_start(),
+        _ => command,
     }
 }
 

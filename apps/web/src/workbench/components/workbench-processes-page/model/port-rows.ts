@@ -9,6 +9,7 @@ import type {
 	WorkbenchService,
 } from '../../../types/workbench-processes';
 import { commandBeside } from '../utils/commandBeside';
+import { titleSays } from '../utils/titleSays';
 import { matchesFilter, type PageFilter } from './page-filter';
 import type { PageMachines } from './page-machines';
 import type { PageTerminal } from './pageTerminals';
@@ -129,7 +130,7 @@ export function portRows({
 		const nth = seen.get(name) ?? 0;
 		seen.set(name, nth + 1);
 		const item: ServiceItem = {
-			command: terminal.name.includes(service.command)
+			command: titleSays(terminal.name, service.command)
 				? ''
 				: commandBeside(service.program, service.command),
 			forward,

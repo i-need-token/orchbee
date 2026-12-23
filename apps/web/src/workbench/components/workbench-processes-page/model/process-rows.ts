@@ -4,6 +4,7 @@ import type {
 	WorkbenchProcessesReport,
 } from '../../../types/workbench-processes';
 import { commandBeside } from '../utils/commandBeside';
+import { titleSays } from '../utils/titleSays';
 import { matchesFilter, type PageFilter } from './page-filter';
 import type { PageMachines } from './page-machines';
 import type { PageTerminal } from './pageTerminals';
@@ -183,7 +184,7 @@ function commandOfShell(processes: readonly WorkbenchProcess[], title: string): 
 	const [shell, second] = processes.filter(({ parent }) => parent === null || !listed.has(parent));
 	if (shell === undefined || second !== undefined) return '';
 	const [running, more] = processes.filter(({ parent }) => parent === shell.process.pid);
-	if (running === undefined || more !== undefined || title.includes(running.command)) return '';
+	if (running === undefined || more !== undefined || titleSays(title, running.command)) return '';
 	return running.command;
 }
 
