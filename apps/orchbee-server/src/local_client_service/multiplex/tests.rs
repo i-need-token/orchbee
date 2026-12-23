@@ -983,33 +983,42 @@ fn terminal_output_wakes_value_streams_without_an_invalidation_hint() {
             None,
         )
     });
-    fn frame(peer: &mut LocalStream, expected: u64, kind: StreamFrameKind) -> Vec<u8> {
+    fn frame(peer: &mut LocalStream) -> (u64, StreamFrameKind, Vec<u8>) {
         let MultiplexMessage::StreamFrame {
             stream_id,
-            kind: found,
+            kind,
             record,
             ..
         } = read_multiplex_message(peer).unwrap()
         else {
             panic!("stream frame");
         };
-        assert_eq!((stream_id.value(), found), (expected, kind));
-        record
+        (stream_id.value(), kind, record)
     }
-    frame(&mut peer, 1, StreamFrameKind::Snapshot);
+    assert!(matches!(
+        frame(&mut peer),
+        (1, StreamFrameKind::Snapshot, _)
+    ));
     write_multiplex_message(&mut peer, &open(2, 1, StreamMode::State)).unwrap();
-    frame(&mut peer, 2, StreamFrameKind::Snapshot);
+    assert!(matches!(
+        frame(&mut peer),
+        (2, StreamFrameKind::Snapshot, _)
+    ));
     // Streams evaluate in identity order: reaching the value stream first proves the invalidation
     // stream was evaluated and had nothing to say.
     publisher.notify_output();
-    frame(&mut peer, 2, StreamFrameKind::Update);
+    assert!(matches!(frame(&mut peer), (2, StreamFrameKind::Update, _)));
+    // A pass already past the invalidation stream reports the commit on the value stream first.
     publisher.notify();
+    let mut commit = [frame(&mut peer), frame(&mut peer)];
+    commit.sort_by_key(|(stream, ..)| *stream);
+    let [hint, value] = commit;
     assert_eq!(
-        frame(&mut peer, 1, StreamFrameKind::Update),
-        1_u64.to_be_bytes(),
+        hint,
+        (1, StreamFrameKind::Update, 1_u64.to_be_bytes().to_vec()),
         "the hint counts commits, not output frames"
     );
-    frame(&mut peer, 2, StreamFrameKind::Update);
+    assert!(matches!(value, (2, StreamFrameKind::Update, _)));
     peer.shutdown(std::net::Shutdown::Both).unwrap();
     let _closed = task.join().unwrap();
 }
