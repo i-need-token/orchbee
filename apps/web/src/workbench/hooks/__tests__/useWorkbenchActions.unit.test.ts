@@ -115,7 +115,7 @@ function WorkbenchActionsHarness({
 	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());
 	const [floatingWindows] = React.useState(() => new WorkbenchFloatingWindows());
 	const [agentPanelViews] = React.useState(
-		() => new WorkbenchAgentPanelViews(undefined, () => false),
+		() => new WorkbenchAgentPanelViews(undefined, null, () => false),
 	);
 	const actions = useWorkbenchActions({
 		agentPanelViews,

@@ -71,6 +71,7 @@ import {
 	type ProjectedTerminalPlatformEffects,
 	type ServerWorkbenchRuntime,
 } from '../../workbench-client';
+import { forgetWorkbenchAgentPanels } from '../../workbench-layout-storage';
 import { bindDesktopBackgroundStatus, DesktopBackgroundStatusClient } from '../background-status';
 import {
 	DesktopMachineReturns,
@@ -325,7 +326,10 @@ async function run(
 	};
 	// Main closes its end where the build offers no Session switcher; then no list ever arrives and
 	// no switcher shows.
-	const sessionsClient = new DesktopSessionsClient(sessionsPort);
+	const sessionsClient = new DesktopSessionsClient(sessionsPort, (name) => {
+		// One made again under the name counts its Panels anew, and none of them is the old one's.
+		forgetWorkbenchAgentPanels(storage.preferences, name.toLowerCase());
+	});
 	targetWindow.addEventListener('unload', () => sessionsClient.dispose(), { once: true });
 	const sessions = sessionsAskingToLeave(sessionsClient, {
 		ask: (question) => fileHost.askToLeave(question),

@@ -29,6 +29,7 @@ const MALFORMED: WorkbenchSessionChangeAnswer = Object.freeze({
  * where the build offers no Session switcher, so no snapshot ever arrives and none shows.
  */
 export class DesktopSessionsClient implements WorkbenchSessions {
+	readonly #deleted: (name: string) => void;
 	#ended = false;
 	readonly #listeners = new Set<() => void>();
 	#nextRequest = 1;
@@ -36,7 +37,9 @@ export class DesktopSessionsClient implements WorkbenchSessions {
 	readonly #port: MessagePort;
 	#snapshot: WorkbenchSessionsSnapshot | null = null;
 
-	constructor(port: MessagePort) {
+	/** `deleted` hears the name of each Session this window had deleted, once that is done. */
+	constructor(port: MessagePort, deleted: (name: string) => void) {
+		this.#deleted = deleted;
 		this.#port = port;
 		port.addEventListener('message', ({ data }) => this.#receive(data));
 		port.addEventListener('close', () => this.#end());
@@ -80,7 +83,10 @@ export class DesktopSessionsClient implements WorkbenchSessions {
 		if (!message.success) return Promise.resolve(MALFORMED);
 		this.#nextRequest += 1;
 		return new Promise((settle) => {
-			this.#pending.set(this.#nextRequest - 1, settle);
+			this.#pending.set(this.#nextRequest - 1, (answer) => {
+				if (change.kind === 'delete' && answer.outcome === 'done') this.#deleted(change.name);
+				settle(answer);
+			});
 			this.#send(message.data);
 		});
 	};

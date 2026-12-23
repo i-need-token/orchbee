@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_client_server_protocol::SendPromptState;
-use orchbee_server::AgentResumeProvider;
+use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversationProvider, AgentInterfaceResult, AgentInterfaceStatus as Status,
     AgentInterfaceStop as Reason, PanelAgentFailure as Failure, PresentationBinding, SessionId,
@@ -150,8 +150,23 @@ impl LocalTerminalService {
         else {
             return Try::Never(refused(Reason::NotDelivered));
         };
-        let message = self.deliver_send(&request, |_, sent| *sent == place.target.target);
-        match prompt_line::answer(&message) {
+        let message = self.deliver_send(&request, |coordinator, sent| {
+            let admitted = *sent == place.target.target;
+            if admitted
+                && let Some(session) =
+                    conversation.and_then(|id| RetainedAgentSession::new(provider, id))
+            {
+                coordinator.expect_agent_return(&place.target, session);
+            }
+            admitted
+        });
+        let answer = prompt_line::answer(&message);
+        if !matches!(answer, Answer::Accepted)
+            && let Ok(mut coordinator) = self.coordinator.lock()
+        {
+            coordinator.drop_agent_return(&place.target);
+        }
+        match answer {
             Answer::Accepted => Try::Typed,
             // Only the person can say what becomes of what they typed there.
             Answer::Refused(SendPromptState::InputPending) => Try::Later(Reason::DraftPresent),

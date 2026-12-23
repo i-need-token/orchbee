@@ -93,6 +93,7 @@ fn watch(target: &str, conversation: Option<Option<String>>) -> Result<Vec<u8>, 
         action: match conversation {
             Some(subagent_id) => PanelAgentAction::Conversation {
                 presentation_id,
+                last: None,
                 subagent_id,
             },
             None => PanelAgentAction::Interface { presentation_id },

@@ -14,6 +14,11 @@
 //! on the same conversation writes on in the same record, which can still show as running what the
 //! earlier process took down with it.
 //!
+//! A conversation the Agent is not in is found by its own identity ([`locate_known`]): the one a
+//! resume brings the Agent back to, until a run is found in it, and the one an Agent that left was
+//! in. A run that a resume started counts as coming back while it has opened no conversation yet,
+//! as an Agent shows its prompt before it has read the one it was started on.
+//!
 //! - Claude Code: the transcript its run table entry names, and the folder beside it that holds its
 //!   subagents' records and large tool results; before the first message there is none.
 //! - Codex: the record of the thread `codex` names for the run, so the view follows `/new` and
@@ -43,14 +48,15 @@ use super::super::{RunAnchor, RunProbe};
 use super::forks::{self, Earlier, Forks};
 use super::{claude, codex, identity, listed, unix_milliseconds};
 use orchbee_agent_records::{Unnamed, antigravity::open_conversation};
-use orchbee_server::AgentResumeProvider;
+use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationEarlier,
+    AgentConversationName, AgentConversationPresence as Presence,
     AgentConversationProvider as Provider, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 use std::{
     collections::HashSet,
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -63,6 +69,9 @@ const MAXIMUM_SUBAGENT_DEPTH: usize = 8;
 /// How long an Antigravity run that let go of its conversation's lock still counts as in it. One
 /// that exits needs a few seconds until its process ends.
 const LEAVING: Duration = Duration::from_secs(10);
+/// How long the Session may take to see whether an Agent runs in a terminal, as after its Server
+/// started, before one that it cannot tell counts as none.
+const SETTLES: Duration = Duration::from_secs(5);
 
 /// What one conversation stream keeps between two locations.
 #[derive(Debug, Default)]
@@ -70,6 +79,29 @@ pub(crate) struct RecordMemory {
     codex: codex::Headers,
     forks: Forks,
     antigravity: LastOpen,
+    /// The transcript a conversation of Claude Code's was last found in by its identity.
+    claude: Option<(String, PathBuf)>,
+    last: Option<AgentConversationName>,
+    /// Since when the Session has not told whether an Agent runs in the terminal.
+    unsettled: Option<Instant>,
+}
+
+impl RecordMemory {
+    /// The conversation a run was last located in.
+    pub(crate) fn last(&self) -> Option<&AgentConversationName> {
+        self.last.as_ref()
+    }
+
+    /// Whether to wait at `now` for the Session to see whether an Agent runs in the terminal, which
+    /// it has when `settled`.
+    pub(crate) fn settles(&mut self, settled: bool, now: Instant) -> bool {
+        if settled {
+            self.unsettled = None;
+            return false;
+        }
+        let since = *self.unsettled.get_or_insert(now);
+        now.saturating_duration_since(since) < SETTLES
+    }
 }
 
 /// The conversation an Antigravity run was last found in.
@@ -109,23 +141,13 @@ impl LastOpen {
 }
 
 /// The record the published run `probe` writes now, or that of the subagent `subagent` of its
-/// conversation, or why none is named.
+/// conversation, or why none is named. A run that comes back to a conversation names that one until
+/// it has opened one.
 pub(crate) fn locate(
     probe: &RunProbe,
     subagent: Option<&str>,
     memory: &mut RecordMemory,
 ) -> AgentConversation {
-    let mut conversation = find(probe, subagent, memory);
-    if let AgentConversation::Located {
-        agent_started_at, ..
-    } = &mut conversation
-    {
-        *agent_started_at = unix_milliseconds(probe.anchor.created);
-    }
-    conversation
-}
-
-fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> AgentConversation {
     let Some(home) = std::env::home_dir() else {
         return absent(Absence::NotFound);
     };
@@ -140,6 +162,92 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
         AgentResumeProvider::Antigravity => antigravity(&home, probe, memory),
         _ => absent(Absence::UnsupportedAgent),
     };
+    match (&conversation, probe.returns.as_ref().and_then(name)) {
+        (
+            AgentConversation::Located {
+                provider,
+                conversation_id,
+                ..
+            },
+            _,
+        ) => {
+            memory.last = Some(AgentConversationName {
+                provider: *provider,
+                conversation_id: conversation_id.clone(),
+            });
+        }
+        (
+            AgentConversation::Absent {
+                reason: Absence::NotStarted | Absence::NotFound,
+            },
+            Some(back),
+        ) => {
+            return locate_known(&back, Presence::Returning, subagent, memory)
+                .unwrap_or(absent(Absence::Returning));
+        }
+        (AgentConversation::Absent { .. }, _) => {}
+    }
+    let mut part = part(&home, conversation, subagent, memory);
+    if let AgentConversation::Located {
+        agent_started_at, ..
+    } = &mut part
+    {
+        *agent_started_at = unix_milliseconds(probe.anchor.created);
+    }
+    part
+}
+
+/// The record of the conversation `known`, or that of the subagent `subagent` of it, while the Agent
+/// is not in it, as `presence` says; none for a conversation without a record.
+pub(crate) fn locate_known(
+    known: &AgentConversationName,
+    presence: Presence,
+    subagent: Option<&str>,
+    memory: &mut RecordMemory,
+) -> Option<AgentConversation> {
+    let id = known.conversation_id.as_str();
+    let home = std::env::home_dir().filter(|_| identity(id))?;
+    let conversation = match known.provider {
+        Provider::ClaudeCode => {
+            let kept = memory.claude.take();
+            let transcript = kept
+                .filter(|(of, transcript)| of == id && transcript.is_file())
+                .map(|(_, transcript)| transcript)
+                .or_else(|| claude::recorded(id))?;
+            memory.claude = Some((id.to_owned(), transcript.clone()));
+            claude_transcript(id, &transcript)
+        }
+        Provider::Codex => {
+            let record = codex::recorded(&home, id, &mut memory.codex)?;
+            located(Provider::Codex, id, Some(&record), None, &[])
+        }
+        Provider::Antigravity => antigravity_record(&antigravity_root(&home), id, memory),
+    };
+    if matches!(conversation, AgentConversation::Absent { .. }) {
+        return None;
+    }
+    let mut part = part(&home, conversation, subagent, memory);
+    if let AgentConversation::Located { agent, .. } = &mut part {
+        *agent = presence;
+    }
+    Some(part)
+}
+
+/// The conversation a retained `session` is, where this build locates its Agent's records.
+pub(crate) fn name(session: &RetainedAgentSession) -> Option<AgentConversationName> {
+    Some(AgentConversationName {
+        provider: recording(session.provider())?,
+        conversation_id: session.session_id().to_owned(),
+    })
+}
+
+/// `conversation`, or the record of its subagent `subagent` where one is asked for.
+fn part(
+    home: &Path,
+    conversation: AgentConversation,
+    subagent: Option<&str>,
+    memory: &mut RecordMemory,
+) -> AgentConversation {
     let Some(subagent) = subagent else {
         return conversation;
     };
@@ -152,13 +260,13 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
         } => {
             let earlier = earlier.iter().map(|part| part.conversation_id.as_str());
             let conversations: Vec<_> = earlier.chain([conversation_id.as_str()]).collect();
-            antigravity_subagent(&home, &conversations, subagent)
+            antigravity_subagent(home, &conversations, subagent)
         }
         AgentConversation::Located {
             provider: Provider::Codex,
             conversation_id,
             ..
-        } => match codex::subagent(&home, &conversation_id, subagent, &mut memory.codex) {
+        } => match codex::subagent(home, &conversation_id, subagent, &mut memory.codex) {
             Some(record) => located(Provider::Codex, subagent, Some(&record), None, &[]),
             None => absent(Absence::NotFound),
         },
@@ -172,12 +280,17 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
 
 /// Whether this build locates the records of `provider`.
 pub(crate) const fn locates(provider: AgentResumeProvider) -> bool {
-    matches!(
-        provider,
-        AgentResumeProvider::ClaudeCode
-            | AgentResumeProvider::Codex
-            | AgentResumeProvider::Antigravity
-    )
+    recording(provider).is_some()
+}
+
+/// The Agent whose records those of `provider` are, where this build locates them.
+const fn recording(provider: AgentResumeProvider) -> Option<Provider> {
+    match provider {
+        AgentResumeProvider::ClaudeCode => Some(Provider::ClaudeCode),
+        AgentResumeProvider::Codex => Some(Provider::Codex),
+        AgentResumeProvider::Antigravity => Some(Provider::Antigravity),
+        _ => None,
+    }
 }
 
 const fn absent(reason: Absence) -> AgentConversation {
@@ -193,8 +306,9 @@ const fn absence(reason: Unnamed) -> Absence {
     }
 }
 
-/// A located record, when its identity and paths are what the Panel Agent protocol carries;
-/// [`locate`] adds when the Agent started.
+/// A located record, when its identity and paths are what the Panel Agent protocol carries, of an
+/// Agent that is in it; [`locate`] adds when that Agent started, and [`locate_known`] where the
+/// Agent is instead.
 fn located(
     provider: Provider,
     id: &str,
@@ -213,6 +327,7 @@ fn located(
             AgentConversation::Located {
                 provider,
                 conversation_id: id.to_owned(),
+                agent: Presence::Here,
                 record,
                 directory,
                 agent_started_at: None,
@@ -248,34 +363,49 @@ fn claude_code(probe: &RunProbe) -> AgentConversation {
         claude::Held::Written {
             session,
             transcript,
-        } => located(
-            Provider::ClaudeCode,
-            &session,
-            Some(&transcript),
-            Some(&transcript.with_extension("")),
-            &[],
-        ),
+        } => claude_transcript(&session, &transcript),
     }
 }
 
+/// The conversation `id` of Claude Code, whose record is `transcript`.
+fn claude_transcript(id: &str, transcript: &Path) -> AgentConversation {
+    located(
+        Provider::ClaudeCode,
+        id,
+        Some(transcript),
+        Some(&transcript.with_extension("")),
+        &[],
+    )
+}
+
+fn antigravity_root(home: &Path) -> PathBuf {
+    home.join(".gemini").join("antigravity-cli")
+}
+
 fn antigravity(home: &Path, probe: &RunProbe, memory: &mut RecordMemory) -> AgentConversation {
-    let root = home.join(".gemini").join("antigravity-cli");
+    let root = antigravity_root(home);
     let open = antigravity_conversation(&root, probe);
-    let id = match (memory.antigravity).conversation(probe.anchor, open, Instant::now()) {
-        Ok(id) if deleted(&root, &id) => return absent(Absence::Deleted),
-        Ok(id) => id,
-        Err(reason) => return absent(reason),
-    };
-    let record = forks::transcript(&root, &id);
-    let earlier = memory.forks.before(&root, &id, record.as_deref());
+    match (memory.antigravity).conversation(probe.anchor, open, Instant::now()) {
+        Ok(id) => antigravity_record(&root, &id, memory),
+        Err(reason) => absent(reason),
+    }
+}
+
+/// The record of the conversation `id` under agy's folder `root`.
+fn antigravity_record(root: &Path, id: &str, memory: &mut RecordMemory) -> AgentConversation {
+    if deleted(root, id) {
+        return absent(Absence::Deleted);
+    }
+    let record = forks::transcript(root, id);
+    let earlier = memory.forks.before(root, id, record.as_deref());
     if record.is_none() && earlier.is_empty() {
         return absent(Absence::NotStarted);
     }
     located(
         Provider::Antigravity,
-        &id,
+        id,
         record.as_deref(),
-        Some(&root.join("brain").join(&id)),
+        Some(&root.join("brain").join(id)),
         &earlier,
     )
 }
@@ -283,7 +413,7 @@ fn antigravity(home: &Path, probe: &RunProbe, memory: &mut RecordMemory) -> Agen
 /// The record of `subagent` while the notes of an Antigravity conversation, or of one it was forked
 /// from, lead to it: `conversations` names them all.
 fn antigravity_subagent(home: &Path, conversations: &[&str], subagent: &str) -> AgentConversation {
-    let root = home.join(".gemini").join("antigravity-cli");
+    let root = antigravity_root(home);
     let brain = root.join("brain");
     if !identity(subagent)
         || conversations.contains(&subagent)
@@ -335,7 +465,7 @@ pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<String>, Absen
     let home = std::env::home_dir()
         .filter(|_| probe.provider == AgentResumeProvider::Antigravity)
         .ok_or(Absence::NotFound)?;
-    match antigravity_conversation(&home.join(".gemini").join("antigravity-cli"), probe) {
+    match antigravity_conversation(&antigravity_root(&home), probe) {
         Ok(id) => Ok(Some(id)),
         Err(Absence::NotStarted) => Ok(None),
         Err(reason) => Err(reason),
@@ -344,9 +474,7 @@ pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<String>, Absen
 
 /// Whether the person deleted the Antigravity conversation `id`.
 pub(crate) fn antigravity_deleted(id: &str) -> bool {
-    std::env::home_dir().is_some_and(|home| {
-        identity(id) && deleted(&home.join(".gemini").join("antigravity-cli"), id)
-    })
+    std::env::home_dir().is_some_and(|home| identity(id) && deleted(&antigravity_root(&home), id))
 }
 
 /// Whether the person deleted the conversation `id`: Antigravity makes a conversation's database and

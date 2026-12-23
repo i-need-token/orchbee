@@ -682,6 +682,8 @@ interface UseWorkbenchOptions {
 	readonly scopedShortcutBindings?: readonly WorkbenchScopedShortcutBinding[] | undefined;
 	readonly shortcutBindings: WorkbenchShortcutBindings;
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
+	/** The Session the window shows, by its name in lower case; null where the Client has none. */
+	readonly session: string | null;
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalSurfaceAvailable: boolean;
@@ -710,6 +712,7 @@ export function useWorkbench({
 	projectFolderAcquisition,
 	projectWorkspaceRuntime,
 	searchFilesOffered,
+	session,
 	scopedShortcutBindings = NO_SCOPED_SHORTCUT_BINDINGS,
 	shortcutBindings,
 	shortcutPlatform,
@@ -1255,7 +1258,7 @@ export function useWorkbench({
 	mobileLayout.current = sidebar.mobile;
 	const showsOneArea = useMemoizedFn(() => sidebar.mobile);
 	const [agentPanelViews] = React.useState(
-		() => new WorkbenchAgentPanelViews(storage, () => mobileLayout.current),
+		() => new WorkbenchAgentPanelViews(storage, session, () => mobileLayout.current),
 	);
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const [tabRowDrag] = React.useState(

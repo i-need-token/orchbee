@@ -204,6 +204,17 @@ impl SessionCoordinator {
         }
     }
 
+    /// Whether the terminal of the Presentation `presentation` did not start, as one a restore holds
+    /// for a person, so that none comes there by itself.
+    pub(crate) fn presentation_unstarted(&self, presentation: &str) -> bool {
+        self.workbench.as_ref().is_some_and(|workbench| {
+            matches!(
+                Scoped::find(workbench.snapshot(), presentation),
+                Some(Scoped::Terminal(_, presentation)) if presentation.launch_failure.is_some()
+            )
+        })
+    }
+
     /// The directory the creation of the terminal `binding` names started it in; none for one
     /// that started in its machine's home folder, and none for one adopted from a binding record.
     fn terminal_launch_directory(

@@ -4,6 +4,12 @@ export {
 } from './workbench-agent-panel-view-storage';
 export type { WorkbenchAgentPanelView } from './workbench-agent-panel-view-storage';
 export {
+	forgetWorkbenchAgentPanels,
+	readWorkbenchAgentPanels,
+	writeWorkbenchAgentPanel,
+} from './workbench-agent-panels-storage';
+export type { WorkbenchAgentPanelRecord } from './workbench-agent-panels-storage';
+export {
 	readWorkbenchAgentRecentCommands,
 	WORKBENCH_AGENT_RECENT_COMMANDS_LIMIT,
 	writeWorkbenchAgentRecentCommands,

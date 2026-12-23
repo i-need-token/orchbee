@@ -550,11 +550,13 @@ function projectTerminalLifecycle(
 	observedEnds: ObservedServerTerminalEnds,
 ): TerminalPresentationLifecycle {
 	// A restore's hold, for an unavailable directory or a terminal that had ended before the
-	// restart, has no binding, so it shows as unbound.
+	// restart, has no binding, so it shows as unbound and held.
 	if (presentation.launchFailure?.reason === 'terminal-create-failed') {
 		return { failure: { code: presentation.launchFailure.reason }, kind: 'launch-failed' };
 	}
-	if (presentation.binding === null) return { kind: 'unbound' };
+	if (presentation.binding === null) {
+		return { held: presentation.launchFailure !== undefined, kind: 'unbound' };
+	}
 	return observedServerTerminalEnd(presentation, observedEnds) ?? { kind: 'running' };
 }
 

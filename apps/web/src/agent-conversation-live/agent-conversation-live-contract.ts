@@ -63,7 +63,8 @@ export type LiveConversationReading =
 export interface LiveRecord {
 	/**
 	 * When the run of the Agent that writes it started, by the clock that times the record; null where
-	 * the Session cannot tell. What an earlier run left going on in the background ended with it.
+	 * the Session cannot tell, and infinite while no Agent is in the conversation. What an earlier run
+	 * left going on in the background ended with it.
 	 */
 	readonly agentStartedAt: number | null;
 	readonly file: LiveRecordFile;

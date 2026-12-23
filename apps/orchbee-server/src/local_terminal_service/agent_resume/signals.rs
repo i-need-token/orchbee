@@ -21,6 +21,8 @@ use std::{
 struct State {
     /// Notes are kept only between the driver's start and its end.
     active: bool,
+    /// The last run ended, so what is pending still stays so until the next one.
+    ended: bool,
     stop: bool,
     first_view: Option<Instant>,
     viewed: BTreeSet<ControlTarget>,
@@ -56,6 +58,7 @@ impl Signals {
     pub(super) fn activate(&self) -> bool {
         let mut state = self.state();
         state.active = !state.stop;
+        state.ended = state.stop;
         state.active
     }
 
@@ -69,8 +72,14 @@ impl Signals {
 
     fn end(state: &mut State) {
         state.active = false;
+        state.ended = true;
         state.viewed.clear();
         state.touched.clear();
+    }
+
+    /// Whether a run is still to attempt what is pending, also before the first one started.
+    pub(super) fn waiting(&self) -> bool {
+        !self.state().ended
     }
 
     /// Hands a retried candidate to the running driver, or starts keeping notes for a new run.
@@ -83,6 +92,7 @@ impl Signals {
             Offer::Queued
         } else {
             state.active = true;
+            state.ended = false;
             Offer::Start(candidate)
         }
     }

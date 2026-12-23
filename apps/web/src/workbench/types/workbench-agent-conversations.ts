@@ -20,11 +20,18 @@ export interface WorkbenchConversationAgent {
 	readonly state: WorkbenchAgentState | 'ended';
 }
 
+/** A conversation by its Agent and the ID that Agent knows it by. */
+export interface WorkbenchConversationName {
+	readonly conversationId: string;
+	readonly provider: WorkbenchConversationProvider;
+}
+
 /**
- * Why a Panel's Agent has no conversation to show: no Agent runs there, one whose records Orchbee
- * does not read, one that has no conversation yet, one that stays in a conversation the person
- * deleted, one whose record is not found, another run of the same Agent in the same folder that
- * leaves it unclear which record is this one's, or a terminal on another machine.
+ * Why a Panel's Agent has no conversation to show: no Agent runs there, one that comes back to a
+ * conversation no record is found of yet, one whose records Orchbee does not read, one that has no
+ * conversation yet, one that stays in a conversation the person deleted, one whose record is not
+ * found, another run of the same Agent in the same folder that leaves it unclear which record is this
+ * one's, or a terminal on another machine.
  */
 export type WorkbenchConversationAbsence =
 	| 'deleted'
@@ -32,28 +39,42 @@ export type WorkbenchConversationAbsence =
 	| 'not-found'
 	| 'not-started'
 	| 'other-machine'
+	| 'returning'
 	| 'shared-directory'
 	| 'unsupported-agent';
+
+/**
+ * Whether the Agent is in the conversation the Session names: it is `here`, comes back to it as after
+ * a restart, also while the Session has yet to see whether it runs, or `left` it as it exited.
+ */
+export type WorkbenchConversationPresence = 'here' | 'left' | 'returning';
 
 /**
  * The record of a conversation as it stands: the file to read, how many bytes it holds, and the run
  * of the Agent that writes it.
  */
 interface WorkbenchConversationRecord {
-	/** When the run started, by the clock that times the record; null where the Session cannot tell. */
+	/**
+	 * When the run started, by the clock that times the record; null where the Session cannot tell, and
+	 * infinite while none is in the conversation, as whatever its record leaves running ended.
+	 */
 	readonly agentStartedAt: number | null;
 	/** The same object while the same file holds the record; another file starts the reading over. */
 	readonly file: LiveRecordFile;
 	readonly size: number;
 }
 
-/** What the Session says of the conversation the Agent in a Presentation's terminal holds now. */
+/**
+ * What the Session says of the conversation the Agent in a Presentation's terminal holds now, comes
+ * back to, or held last.
+ */
 export type WorkbenchAgentConversationState =
 	| { readonly kind: 'locating' }
 	| { readonly kind: 'absent'; readonly reason: WorkbenchConversationAbsence }
 	/** The Session could not say, as when it refused to read the Agent's files. */
 	| { readonly kind: 'unavailable' }
 	| {
+			readonly agent: WorkbenchConversationPresence;
 			readonly kind: 'located';
 			readonly provider: WorkbenchConversationProvider;
 			/** Tells one conversation from the next, as when the person clears it or resumes another. */
@@ -89,10 +110,13 @@ export interface WorkbenchAgentConversations {
 	/**
 	 * Follows the conversation the Agent in a Presentation's terminal holds now, or that of a
 	 * `subagent` that works for it, whose record is found only among the files of that conversation.
+	 * `last` is the one the window knows its Agent held there last, which it follows while no Agent
+	 * runs there; null for none.
 	 */
 	follow(
 		presentationId: TerminalPresentationId,
 		subagent: WorkbenchConversationSubagent | null,
+		last: WorkbenchConversationName | null,
 	): WorkbenchAgentConversationFollow;
 }
 

@@ -14,6 +14,8 @@ import type { ConversationUnsentDraft } from '../../../agent-conversation-view';
 import type {
 	WorkbenchAgentConversations,
 	WorkbenchAgentConversationState,
+	WorkbenchConversationName,
+	WorkbenchConversationPresence,
 } from '../../types/workbench-agent-conversations';
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import { WorkbenchConversationSessions } from '../WorkbenchConversationSessions';
@@ -27,6 +29,8 @@ const person = vi.hoisted((): { act: LiveInterfaceAct | null; leaving: boolean }
 const agentBox = vi.hoisted((): { text: string | null } => ({ text: null }));
 /** The folders the conversations opened so far name their files from. */
 const folders = vi.hoisted((): (string | null)[] => []);
+/** What the conversation shows its Agent doing, the last of all it was told. */
+const activity = vi.hoisted((): { shown: LiveConversationActivity | null } => ({ shown: null }));
 /** The commands run in the conversation that shows, which it gives the window as it closes. */
 const ran = vi.hoisted((): { commands: readonly LiveKeptCommand[] } => ({ commands: [] }));
 
@@ -35,7 +39,14 @@ vi.mock('../../../agent-conversation-live', () => ({
 		Pick<AgentConversationLiveModule, 'openLiveConversation'>
 	> =>
 		Promise.resolve({
-			openLiveConversation: ({ act, commands, context, noteCommands }): LiveConversation => {
+			openLiveConversation: ({
+				act,
+				activity: first,
+				commands,
+				context,
+				noteCommands,
+			}): LiveConversation => {
+				activity.shown = first;
 				person.act = act;
 				ran.commands = commands;
 				folders.push(context.workspace);
@@ -47,7 +58,9 @@ vi.mock('../../../agent-conversation-live', () => ({
 					getSnapshot: () => reading,
 					leaving: () => person.leaving,
 					readContent: () => Promise.resolve({ kind: 'unreadable' }),
-					setActivity: () => undefined,
+					setActivity: (next) => {
+						activity.shown = next;
+					},
 					setInterface: () => undefined,
 					showFirstCommand: () => undefined,
 					subscribe: () => () => undefined,
@@ -82,6 +95,12 @@ const INPUT_BOX: LiveInterfaceReading = {
 	},
 };
 
+/** The Agent asks whether to trust its folder before it opens a conversation. */
+const TRUST: LiveInterfaceReading = {
+	kind: 'read',
+	surface: { kind: 'trust', options: [], subject: [] },
+};
+
 type Act = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
 
 /** Words of the person's own that stand for none of the Agent's box. */
@@ -89,8 +108,12 @@ function typed(text: string): ConversationUnsentDraft {
 	return { over: null, text };
 }
 
-function located(conversationId: string): WorkbenchAgentConversationState {
+function located(
+	conversationId: string,
+	agent: WorkbenchConversationPresence = 'here',
+): WorkbenchAgentConversationState {
 	return {
+		agent,
 		conversationId,
 		forkedFrom: null,
 		kind: 'located',
@@ -107,33 +130,62 @@ function located(conversationId: string): WorkbenchAgentConversationState {
 async function shownIn(
 	start: WorkbenchAgentConversationState,
 	readWorkspace?: () => Promise<string | null>,
+	/** What a window before this one kept of the terminal's Agent. */
+	kept?: WorkbenchConversationName,
 ) {
 	let state = start;
 	let changed = (): void => undefined;
+	const asked: (WorkbenchConversationName | null)[] = [];
 	const conversations: WorkbenchAgentConversations = {
-		follow: () => ({
-			close: () => undefined,
-			getSnapshot: () => state,
-			subscribe: (listener) => {
-				changed = listener;
-				return () => undefined;
-			},
-		}),
+		follow: (_terminal, _subagent, last) => {
+			asked.push(last);
+			return {
+				close: () => undefined,
+				getSnapshot: () => state,
+				subscribe: (listener) => {
+					changed = listener;
+					return () => undefined;
+				},
+			};
+		},
 	};
+	let screen = INPUT_BOX;
+	const keepConversation =
+		vi.fn<(terminal: string, agent: string, conversationId: string | null) => void>();
+	const panels = new Map(
+		kept === undefined
+			? []
+			: [
+					[
+						TERMINAL,
+						{
+							agent: kept.provider,
+							conversationId: kept.conversationId,
+							view: 'conversation',
+						},
+					] as const,
+				],
+	);
 	const act = vi.fn<Act>(() =>
 		Promise.resolve({ displaced: [], outcome: { answer: null, kind: 'confirmed' } }),
 	);
-	const sessions = new WorkbenchConversationSessions(conversations, act, {
-		watch: () => ({
-			close: () => undefined,
-			getSnapshot: () => INPUT_BOX,
-			getStart: () => null,
-			subscribe: () => () => undefined,
-		}),
-	});
-	const hold = (activity: LiveConversationActivity = 'idle') =>
+	const sessions = new WorkbenchConversationSessions(
+		conversations,
+		act,
+		{
+			watch: () => ({
+				close: () => undefined,
+				getSnapshot: () => screen,
+				getStart: () => null,
+				subscribe: () => () => undefined,
+			}),
+		},
+		undefined,
+		{ keepConversation, panels },
+	);
+	const hold = (does: LiveConversationActivity = 'idle') =>
 		sessions.hold(TERMINAL, {
-			activity,
+			activity: does,
 			provider: 'antigravity',
 			readWorkspace,
 			workspace: null,
@@ -149,6 +201,8 @@ async function shownIn(
 	};
 	return {
 		act,
+		/** The conversations the window named to the Session as those the Agent was in last. */
+		asked,
 		goTo: (next: WorkbenchAgentConversationState, how: 'from here' | 'in the terminal') => {
 			person.leaving = how === 'from here';
 			state = next;
@@ -157,6 +211,7 @@ async function shownIn(
 		},
 		/** What the person typed on the page the terminal's Agent started from. */
 		handDraft: (text: string) => sessions.handDraft(TERMINAL, text),
+		keepConversation,
 		/** What a view that takes the conversation over shows first. */
 		peek: () => sessions.peek(TERMINAL),
 		/** The Panel no longer shows the conversation, as the person switched it to the terminal or not. */
@@ -170,8 +225,12 @@ async function shownIn(
 			await Promise.resolve();
 			held = hold();
 		},
-		show: (activity?: LiveConversationActivity) => {
-			held = hold(activity);
+		/** What the Agent's screen shows from now on, which the Session's next answer reads. */
+		setScreen: (next: LiveInterfaceReading) => {
+			screen = next;
+		},
+		show: (does?: LiveConversationActivity) => {
+			held = hold(does);
 		},
 		shown,
 		/** What the Panel shows, where it shows no conversation too. */
@@ -372,6 +431,38 @@ describe('a conversation one view takes over from another', () => {
 		release('as its Tab closes');
 		await Promise.resolve();
 		expect(peek()).toBeNull();
+	});
+});
+
+describe('the conversation of an Agent this window never saw in it', () => {
+	const KEPT = { conversationId: 'first', provider: 'antigravity' } as const;
+
+	it.each([
+		['comes back to it', 'returning', 'opening'],
+		['exited', 'left', 'ended'],
+	] as const)(
+		'shows by the name an earlier window kept where the Agent %s, and goes on with it',
+		async (_, agent, shows) => {
+			const { asked, goTo, shown } = await shownIn(located('first', agent), undefined, KEPT);
+			const { conversation } = shown();
+			expect(asked).toEqual([KEPT]);
+			expect(activity.shown).toBe(shows);
+
+			goTo(located('first'), 'in the terminal');
+			expect(shown().conversation).toBe(conversation);
+			expect(activity.shown).toBe('idle');
+		},
+	);
+
+	it('has the person answer what an Agent that comes back asks before it opens it', async () => {
+		const { goTo, setScreen } = await shownIn(located('first', 'returning'), undefined, KEPT);
+		setScreen(TRUST);
+		goTo(located('first', 'returning'), 'in the terminal');
+		expect(activity.shown).toBe('idle');
+
+		setScreen(INPUT_BOX);
+		goTo(located('first', 'returning'), 'in the terminal');
+		expect(activity.shown).toBe('opening');
 	});
 });
 

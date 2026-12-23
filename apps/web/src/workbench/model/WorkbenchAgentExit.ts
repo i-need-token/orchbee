@@ -6,6 +6,7 @@ import type {
 } from '../../agent-conversation-live';
 import type {
 	WorkbenchAgentConversationState,
+	WorkbenchConversationPresence,
 	WorkbenchConversationProvider,
 } from '../types/workbench-agent-conversations';
 
@@ -31,23 +32,42 @@ interface Opening {
 	ran: boolean;
 }
 
-/** Whether an Agent runs in the terminal, as the Session says; null where it does not say. */
-function agentRuns(followed: WorkbenchAgentConversationState): boolean | null {
+/** Where the terminal's Agent is, as the Session says; null where it does not say. */
+function agentPresence(
+	followed: WorkbenchAgentConversationState,
+): WorkbenchConversationPresence | null {
 	switch (followed.kind) {
 		case 'absent':
-			return followed.reason !== 'no-agent';
+			if (followed.reason === 'no-agent') return 'left';
+			return followed.reason === 'returning' ? 'returning' : 'here';
 		case 'located':
-			return true;
+			return followed.agent;
 		case 'locating':
 		case 'unavailable':
 			return null;
 	}
 }
 
+/** Whether the Agent asks something of the person before it shows a conversation, such as a sign-in. */
+function asksFirst(screen: LiveInterfaceReading | null): boolean {
+	return screen?.kind === 'read' && screen.surface.kind !== 'main';
+}
+
+/** What the window reads of the terminal beside the Session's word on its Agent. */
+interface AgentTerminal {
+	/** Whether one ran there before this looked. */
+	readonly left: boolean;
+	/** What the Agent's screen shows; null where nothing reads it. */
+	readonly screen: LiveInterfaceReading | null;
+	/** Whether the Session starts one there now. */
+	readonly starts: boolean;
+}
+
 /**
  * Whether the Agent whose conversation shows still runs in its terminal, and the way to open it there
- * again once it exited. One that runs again counts as starting until its screen reads, since it shows
- * nothing for its first seconds, and one opened in a conversation until it is in that.
+ * again once it exited. One that runs again, or comes back by itself as after a restart, counts as
+ * starting until its screen reads, since it shows nothing for its first seconds, and one opened in a
+ * conversation until it is in that.
  */
 export class WorkbenchAgentExit {
 	readonly #act: LiveInterfaceAct;
@@ -72,19 +92,13 @@ export class WorkbenchAgentExit {
 		return this.#opening !== null;
 	}
 
-	/**
-	 * What the Session says of the terminal now: whether an Agent runs there, and what its screen
-	 * shows, null where nothing reads it. `left` says that one ran here before this looked. Null
-	 * where the Agent runs, or none has yet.
-	 */
-	look(
-		followed: WorkbenchAgentConversationState,
-		screen: LiveInterfaceReading | null,
-		left: boolean,
-	): AgentAway | null {
-		const runs = agentRuns(followed);
-		if (runs === false) this.#exited(left);
-		else if (runs === true) this.#runsAgain(followed, screen);
+	/** What the Session says of the terminal now; null where the Agent runs, or none has yet. */
+	look(followed: WorkbenchAgentConversationState, terminal: AgentTerminal): AgentAway | null {
+		const presence = agentPresence(followed);
+		if (presence === 'here') this.#runsAgain(followed, terminal.screen);
+		else if (presence === 'returning' || (presence === 'left' && terminal.starts)) {
+			this.#comes(terminal.screen);
+		} else if (presence === 'left') this.#exited(terminal.left || followed.kind === 'located');
 		if (!this.#away) return null;
 		return this.#runs || this.#opening !== null ? 'opening' : 'ended';
 	}
@@ -131,6 +145,18 @@ export class WorkbenchAgentExit {
 		if (this.#ran || left) this.#away = true;
 		// It came up and is gone again.
 		if (this.#opening?.ran === true) this.#opening.settle(false);
+	}
+
+	/** One comes to the terminal, and is there for the person once it asks them something. */
+	#comes(screen: LiveInterfaceReading | null): void {
+		this.#ran = true;
+		this.#runs = true;
+		if (this.#opening !== null) this.#opening.ran = true;
+		if (asksFirst(screen)) this.#back();
+		else {
+			this.#endBlank();
+			this.#away = true;
+		}
 	}
 
 	#runsAgain(followed: WorkbenchAgentConversationState, screen: LiveInterfaceReading | null): void {

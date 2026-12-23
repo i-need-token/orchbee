@@ -281,7 +281,7 @@ export function PanelAgentStart({
 		started: Promise<WorkbenchAgentStartEnd> | null,
 	): Promise<ConversationActionResult> => {
 		if (started === null) return NOT_DONE;
-		conversations.views.starts(presentationId);
+		if (source !== null) conversations.views.starts(presentationId, source);
 		const end = await started;
 		return end.kind === 'running'
 			? DONE

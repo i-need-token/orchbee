@@ -10,9 +10,10 @@ use crate::{
     machine_agents,
 };
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationAbsence, MAXIMUM_MULTIPLEX_STREAMS, PanelAgentAction,
-    PanelAgentOutcome, PanelAgentRequest, PresentationBinding, ProtocolVersion, StreamMode,
-    TerminalId, WorkbenchRequest, WorkbenchResponse, read_workbench_response,
+    AgentConversation, AgentConversationAbsence, AgentConversationPresence,
+    MAXIMUM_MULTIPLEX_STREAMS, PanelAgentAction, PanelAgentOutcome, PanelAgentRequest,
+    PresentationBinding, ProtocolVersion, StreamMode, TerminalId, WorkbenchRequest,
+    WorkbenchResponse, read_workbench_response,
 };
 use std::time::{Duration, Instant};
 
@@ -49,8 +50,8 @@ fn choose(
     let is_named = |binding: &PresentationBinding| Some(&binding.terminal_id) == named;
     let on: Vec<_> = (found.iter())
         .filter(|(_, answer)| {
-            matches!(answer, AgentConversation::Located { conversation_id, .. }
-                if conversation_id == conversation)
+            matches!(answer, AgentConversation::Located { conversation_id, agent, .. }
+                if conversation_id == conversation && *agent != AgentConversationPresence::Left)
         })
         .map(|(binding, _)| binding)
         .collect();
@@ -60,7 +61,9 @@ fn choose(
         // not be while the conversation of another terminal's Codex is not known. One that shows no
         // Codex may still be, as where another program there runs one.
         [] => !found.iter().any(|(binding, answer)| match answer {
-            AgentConversation::Located { .. } => is_named(binding),
+            AgentConversation::Located { agent, .. } => {
+                *agent != AgentConversationPresence::Left && is_named(binding)
+            }
             AgentConversation::Absent { reason } => {
                 !is_named(binding)
                     && matches!(
@@ -108,6 +111,7 @@ fn conversations(deadline: Instant) -> Option<Vec<(PresentationBinding, AgentCon
                     session_id: snapshot.session_id.clone(),
                     action: PanelAgentAction::Conversation {
                         presentation_id: placement.member.clone(),
+                        last: None,
                         subagent_id: None,
                     },
                 });

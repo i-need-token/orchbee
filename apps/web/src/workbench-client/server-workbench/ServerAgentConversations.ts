@@ -9,6 +9,8 @@ import type {
 	WorkbenchAgentConversationFollow,
 	WorkbenchAgentConversations,
 	WorkbenchAgentConversationState,
+	WorkbenchConversationName,
+	WorkbenchConversationPresence,
 	WorkbenchConversationSubagent,
 } from '../../workbench';
 import {
@@ -75,8 +77,6 @@ export type FollowServerAgentRecord = (
 
 /** A stream the Server closed for capacity is opened again after this long. */
 const CAPACITY_RETRY_MILLISECONDS = 5000;
-/** How long a Session that lost its Worker may take to see again which Agents run in its terminals. */
-const SEES_AGAIN_MILLISECONDS = 5000;
 
 /** The ID of one of Claude Code's subagents, which names a file and never a way to another folder. */
 const CLAUDE_CODE_SUBAGENT = /^[\w-]{1,128}$/u;
@@ -86,6 +86,8 @@ const UNAVAILABLE: WorkbenchAgentConversationState = { kind: 'unavailable' };
 
 /** The record a follow reads, and the follow of it. */
 interface FollowedRecord {
+	/** Whether its Agent is in the conversation, which changes as that one exits and comes back. */
+	agent: WorkbenchConversationPresence;
 	/** When the Agent that writes it started, which changes once it starts again on the same record. */
 	agentStartedAt: number | null;
 	readonly conversationId: string;
@@ -125,11 +127,11 @@ function claudeCodeRecord(directory: string | null, id: string): string | null {
  * record's file as the files process follows it. Nothing here keeps any of the record.
  */
 class ServerConversationFollow implements WorkbenchAgentConversationFollow {
-	/** Whether the answer was opened again and has yet to see an Agent in the terminal. */
-	#anew = false;
 	#closed = false;
 	readonly #connection: ConversationConnection;
 	readonly #followRecord: FollowServerAgentRecord;
+	/** The conversation the terminal's Agent held last, which the Session names once that one is gone. */
+	#last: WorkbenchConversationName | null;
 	readonly #listeners = new Set<() => void>();
 	readonly #onClose: () => void;
 	readonly #presentationId: TerminalPresentationId;
@@ -137,8 +139,6 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	readonly #remote: boolean;
 	#requestId = '';
 	#retry: ReturnType<typeof setTimeout> | null = null;
-	/** Runs out where the Session goes on seeing no Agent after the answer was opened again. */
-	#seesNone: ReturnType<typeof setTimeout> | null = null;
 	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
 	#state = LOCATING;
 	/** The subagent whose conversation this follows instead of the Agent's own; null for none. */
@@ -152,10 +152,12 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		remote: boolean,
 		presentationId: TerminalPresentationId,
 		subagent: WorkbenchConversationSubagent | null,
+		last: WorkbenchConversationName | null,
 		onClose: () => void,
 	) {
 		this.#connection = connection;
 		this.#followRecord = followRecord;
+		this.#last = last;
 		this.#onClose = onClose;
 		this.#presentationId = presentationId;
 		this.#remote = remote;
@@ -180,7 +182,6 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		this.#subscription = null;
 		if (this.#retry !== null) clearTimeout(this.#retry);
 		this.#retry = null;
-		this.#endSeesNone();
 		this.#endRecord();
 		this.#listeners.clear();
 		this.#onClose();
@@ -189,7 +190,6 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	/** Opens the Session's answer again where the Server closed it, as after replacing a Worker. */
 	reopenClosed(): void {
 		if (this.#closed || this.#subscription !== null || this.#retry !== null) return;
-		this.#anew = true;
 		this.#open();
 	}
 
@@ -199,6 +199,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		// The Session names the record of every Agent's subagent but Claude Code's, which lies in the
 		// folder it names for the conversation.
 		const named = this.#subagent?.provider === 'claude-code' ? null : this.#subagent;
+		const last = this.#last;
 		try {
 			this.#subscription = this.#connection.subscribe(
 				'state',
@@ -206,6 +207,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 					action: {
 						kind: 'conversation',
 						presentationId: this.#presentationId,
+						...(last === null ? {} : { last }),
 						...(named === null ? {} : { subagentId: named.id }),
 					},
 					kind: 'workbench.panel-agent',
@@ -251,7 +253,6 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	#closedBy(requestId: string, reason: string): void {
 		if (this.#closed || requestId !== this.#requestId) return;
 		this.#subscription = null;
-		this.#endSeesNone();
 		if (reason === 'capacity') {
 			this.#retry = setTimeout(() => {
 				this.#retry = null;
@@ -263,22 +264,22 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		if (reason !== 'stopping' && reason !== 'outcome-unknown') this.#fail();
 	}
 
+	/** Takes the answer; what an earlier one said stands while the Session sees no Agent for certain. */
 	#answer(conversation: AgentConversation): void {
-		this.#endSeesNone();
 		if (conversation.kind === 'absent') {
 			const { reason } = conversation;
-			// It says so of an Agent that went on running too, until it sees that one again.
-			if (this.#anew && reason === 'no-agent') {
-				this.#seesNone = setTimeout(() => {
-					this.#seesNone = null;
-					this.#absent(reason);
-				}, SEES_AGAIN_MILLISECONDS);
-			} else this.#absent(reason);
+			if (reason === 'unsettled') return;
+			this.#endRecord();
+			this.#publish({ kind: 'absent', reason });
 			return;
 		}
-		this.#anew = false;
-		const { agentStartedAt, conversationId, directory, provider, record: own } = conversation;
+		const unsettled = conversation.agent === 'unsettled';
+		if (unsettled && this.#state.kind !== 'locating') return;
+		const agent = conversation.agent === 'unsettled' ? 'returning' : conversation.agent;
+		const { conversationId, directory, provider, record: own } = conversation;
+		const agentStartedAt = agent === 'here' ? conversation.agentStartedAt : Infinity;
 		const subagent = this.#subagent;
+		if (subagent === null) this.#last = { conversationId, provider };
 		const path =
 			subagent?.provider === 'claude-code' ? claudeCodeRecord(directory, subagent.id) : own;
 		const earlier = conversation.earlier.map(
@@ -304,11 +305,17 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 				current.path = path;
 				current.follow.starts(path);
 			}
-			if (current.agentStartedAt === agentStartedAt) return;
+			if (current.agent === agent && current.agentStartedAt === agentStartedAt) return;
+			current.agent = agent;
 			current.agentStartedAt = agentStartedAt;
 			const state = this.#state;
-			if (state.kind === 'located' && state.record !== null) {
-				this.#publish({ ...state, record: { ...state.record, agentStartedAt } });
+			if (state.kind === 'located') {
+				const { record } = state;
+				this.#publish({
+					...state,
+					agent,
+					record: record === null ? null : { ...record, agentStartedAt },
+				});
 			}
 			return;
 		}
@@ -316,7 +323,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		const followed: { record: FollowedRecord | null } = { record: null };
 		const forkedFrom = earlier.at(-1)?.conversationId ?? null;
 		const base = { conversationId, forkedFrom, kind: 'located', provider } as const;
-		this.#publish({ ...base, record: null, unreadable: false });
+		this.#publish({ ...base, agent, record: null, unreadable: false });
 		const follow = this.#followRecord({
 			changed: (state: ServerAgentRecordState) => {
 				const { record } = followed;
@@ -324,6 +331,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 				if (state.kind === 'file') {
 					this.#publish({
 						...base,
+						agent: record.agent,
 						record: {
 							agentStartedAt: record.agentStartedAt,
 							file: state.file,
@@ -332,7 +340,12 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 						unreadable: false,
 					});
 				} else {
-					this.#publish({ ...base, record: null, unreadable: state.kind === 'unreadable' });
+					this.#publish({
+						...base,
+						agent: record.agent,
+						record: null,
+						unreadable: state.kind === 'unreadable',
+					});
 				}
 			},
 			connection: this.#connection,
@@ -341,25 +354,13 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 			presentationId: this.#presentationId,
 			remote: this.#remote,
 		});
-		followed.record = { agentStartedAt, conversationId, earlier, follow, path };
+		followed.record = { agent, agentStartedAt, conversationId, earlier, follow, path };
 		this.#record = followed.record;
 	}
 
-	#absent(reason: Extract<AgentConversation, { readonly kind: 'absent' }>['reason']): void {
-		this.#anew = false;
-		this.#endRecord();
-		this.#publish({ kind: 'absent', reason });
-	}
-
 	#fail(): void {
-		this.#endSeesNone();
 		this.#endRecord();
 		this.#publish(UNAVAILABLE);
-	}
-
-	#endSeesNone(): void {
-		if (this.#seesNone !== null) clearTimeout(this.#seesNone);
-		this.#seesNone = null;
 	}
 
 	#endRecord(): void {
@@ -404,6 +405,7 @@ export class ServerAgentConversations implements WorkbenchAgentConversations {
 	follow(
 		presentationId: TerminalPresentationId,
 		subagent: WorkbenchConversationSubagent | null,
+		last: WorkbenchConversationName | null,
 	): WorkbenchAgentConversationFollow {
 		const follow: ServerConversationFollow = new ServerConversationFollow(
 			this.#connection,
@@ -412,6 +414,7 @@ export class ServerAgentConversations implements WorkbenchAgentConversations {
 			this.#remote,
 			presentationId,
 			subagent,
+			last,
 			() => this.#follows.delete(follow),
 		);
 		this.#follows.add(follow);

@@ -2,9 +2,18 @@ import type { TerminalPresentation } from '../components/workbench-panel-workspa
 import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import type { WorkbenchAgentStarts } from '../model/WorkbenchAgentStarts';
 
-/** Whether the terminal behind a Presentation ended, or never ran. */
-export function terminalPresentationEnded({ kind }: TerminalPresentation['lifecycle']): boolean {
-	return kind === 'exited' || kind === 'failed' || kind === 'launch-failed';
+/** Whether the terminal behind a Presentation ended or never ran, and none comes by itself. */
+export function terminalPresentationEnded(lifecycle: TerminalPresentation['lifecycle']): boolean {
+	switch (lifecycle.kind) {
+		case 'exited':
+		case 'failed':
+		case 'launch-failed':
+			return true;
+		case 'running':
+			return false;
+		case 'unbound':
+			return lifecycle.held;
+	}
 }
 
 /**

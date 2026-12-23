@@ -23,12 +23,40 @@ pub enum AgentConversationProvider {
     Antigravity,
 }
 
+/// Where the Agent is while a conversation of its is named.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentConversationPresence {
+    /// It runs in the terminal and is in the conversation.
+    Here,
+    /// It comes back to the conversation, as the Session resumes it after a restart or a person had it
+    /// opened again there, and is not in it yet.
+    Returning,
+    /// It left the terminal, where no Agent runs now.
+    Left,
+    /// The Session has yet to see whether it runs there, as right after its Server started.
+    Unsettled,
+}
+
+/// A conversation by the Agent's own identity of it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentConversationName {
+    pub provider: AgentConversationProvider,
+    pub conversation_id: String,
+}
+
 /// Why no record is named.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AgentConversationAbsence {
     /// No Agent runs in the Presentation's terminal, or it has no terminal.
     NoAgent,
+    /// The Agent comes back to a conversation without a record, as the Session resumes it after a
+    /// restart or a person had it opened again there.
+    Returning,
+    /// The Session has yet to see whether an Agent runs there, and knows no conversation of one.
+    Unsettled,
     /// The Agent keeps no record Orchbee reads.
     UnsupportedAgent,
     /// The Agent's conversation has no record yet, as before its first message.
@@ -71,6 +99,7 @@ pub enum AgentConversation {
         provider: AgentConversationProvider,
         /// The Agent's own identity of the conversation.
         conversation_id: String,
+        agent: AgentConversationPresence,
         /// The absolute path of the record on the terminal's machine, as that machine spells it;
         /// null while a forked conversation has none of its own, which has `earlier`.
         #[serde(deserialize_with = "nullable")]
@@ -79,8 +108,8 @@ pub enum AgentConversation {
         #[serde(deserialize_with = "nullable")]
         directory: Option<String>,
         /// When the Agent's process started, in Unix milliseconds by the clock of the terminal's
-        /// machine, or null when it cannot be told: what the record still shows as running from
-        /// before then ended with an earlier process.
+        /// machine, or null when it cannot be told and while the Agent is not in the conversation:
+        /// what the record still shows as running from before then ended with an earlier process.
         #[serde(deserialize_with = "nullable")]
         agent_started_at: Option<u64>,
         /// What came before the record where the Agent keeps it in other conversations' records,
@@ -90,6 +119,12 @@ pub enum AgentConversation {
     Absent {
         reason: AgentConversationAbsence,
     },
+}
+
+impl AgentConversationName {
+    pub(super) fn valid(&self) -> bool {
+        valid_id(&self.conversation_id)
+    }
 }
 
 impl AgentConversationEarlier {

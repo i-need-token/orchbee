@@ -184,6 +184,13 @@ pub(super) struct AgentResume {
     handle: Mutex<Option<JoinHandle<()>>>,
 }
 
+impl AgentResume {
+    /// Whether the references a restart left are still to be typed.
+    pub(super) fn waits(&self) -> bool {
+        self.signals.waiting()
+    }
+}
+
 impl Drop for AgentResume {
     fn drop(&mut self) {
         // Session ownership is process-lifetime; dropping signals the thread and never joins.
@@ -310,6 +317,22 @@ impl LocalTerminalService {
     /// A Client viewer attached to `target`. The caller holds the coordinator lock.
     pub(super) fn note_client_view(&self, target: BindingViewerTarget) {
         self.agent_resume.signals.note_view(target);
+    }
+
+    /// A Client shows the conversation of `presentation` in its terminal's place, which counts as
+    /// viewing that terminal: its resume starts, before those nobody looks at. The caller holds no
+    /// registry or coordinator lock.
+    pub(super) fn note_conversation_view(&self, presentation: &TerminalPresentationId) {
+        let (Ok(workers), Ok(coordinator)) = (self.workers.lock(), self.coordinator.lock()) else {
+            return;
+        };
+        let current = |worker| super::serving_placement(&workers, worker);
+        if coordinator.has_pending_agent_session(presentation)
+            && let ResumeTarget::Started(target) =
+                coordinator.agent_resume_target(presentation, current)
+        {
+            self.note_client_view(target.target);
+        }
     }
 
     /// A Client's typed input, paste or send was admitted for `target`. The caller holds the
@@ -542,7 +565,12 @@ impl LocalTerminalService {
     ) -> Delivery {
         let refusal = match prompt_line::answer(message) {
             Answer::Accepted => return Delivery::Done(Outcome::Sent),
-            Answer::Failed => return Delivery::Done(Outcome::Skipped(Reason::SendFailed)),
+            Answer::Failed => {
+                if let Ok(mut coordinator) = self.coordinator.lock() {
+                    coordinator.drop_agent_return(target);
+                }
+                return Delivery::Done(Outcome::Skipped(Reason::SendFailed));
+            }
             refusal @ (Answer::Refused(_) | Answer::GateUnsupported) => refusal,
         };
         if let Ok(mut coordinator) = self.coordinator.lock() {

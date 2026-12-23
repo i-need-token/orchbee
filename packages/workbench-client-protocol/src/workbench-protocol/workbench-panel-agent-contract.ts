@@ -137,6 +137,13 @@ const EarlierConversationSchema = z
 export const AgentCommandNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/u);
 /** The Agent whose conversation it is. */
 const AgentConversationProviderSchema = z.enum(['claude-code', 'codex', 'antigravity']);
+/** A conversation by the Agent's own identity of it. */
+const AgentConversationNameSchema = z
+	.strictObject({
+		provider: AgentConversationProviderSchema,
+		conversationId: AgentConversationIdSchema,
+	})
+	.readonly();
 /**
  * The record the Agent in a Presentation's terminal writes now, on the terminal's machine, or why
  * there is none; `directory` holds the record's parts, such as a subagent's own record.
@@ -147,10 +154,19 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('located'),
 			provider: AgentConversationProviderSchema,
 			conversationId: AgentConversationIdSchema,
+			/**
+			 * Whether the Agent is in the conversation, comes back to it, as the Session resumes it after a
+			 * restart or a person had it opened again there, or left the terminal, where none runs now;
+			 * `unsettled` until the Session has seen which.
+			 */
+			agent: z.enum(['here', 'returning', 'left', 'unsettled']),
 			/** Null only while a forked conversation has none of its own. */
 			record: conversationPath.nullable(),
 			directory: conversationPath.nullable(),
-			/** Unix milliseconds by the clock of the terminal's machine, or null when it cannot be told. */
+			/**
+			 * Unix milliseconds by the clock of the terminal's machine; null when it cannot be told and
+			 * while the Agent is not in the conversation.
+			 */
 			agentStartedAt: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable(),
 			/** The parts of other conversations' records it goes on from, the oldest first. */
 			earlier: z.array(EarlierConversationSchema).max(16).readonly(),
@@ -162,6 +178,8 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('absent'),
 			reason: z.enum([
 				'no-agent',
+				'returning',
+				'unsettled',
 				'unsupported-agent',
 				'not-started',
 				'deleted',
@@ -1022,6 +1040,11 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 		.strictObject({
 			kind: z.literal('conversation'),
 			presentationId: TerminalPresentationIdSchema,
+			/**
+			 * The conversation this Client last knew the terminal's Agent to be in, which a stream that has
+			 * named none yet names while no Agent runs there.
+			 */
+			last: AgentConversationNameSchema.optional(),
 			subagentId: AgentConversationIdSchema.optional(),
 		})
 		.readonly(),

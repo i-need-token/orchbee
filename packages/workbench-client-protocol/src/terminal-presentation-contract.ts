@@ -34,7 +34,8 @@ export type TerminalPresentationLifecycle =
 			readonly failure: TerminalPresentationFailure;
 			readonly kind: 'launch-failed';
 	  }
-	| { readonly kind: 'unbound' };
+	/** No terminal runs yet; one that is `held` waits for a person to start it, as after a restart. */
+	| { readonly held: boolean; readonly kind: 'unbound' };
 
 /** @internal Builds presentation IDs for tests in this package and `apps/web`; production boundaries parse them with `TerminalPresentationIdSchema`. */
 export function terminalPresentationId(value: string): TerminalPresentationId {

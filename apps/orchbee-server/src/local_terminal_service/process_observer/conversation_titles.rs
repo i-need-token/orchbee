@@ -2,7 +2,9 @@
 //! the process observer's own so that a large or slow record never holds back a sample.
 //!
 //! Every two seconds the thread takes each published Agent run on this machine whose records this
-//! build locates, Claude Code, Codex and Antigravity, and locates the record the run writes now:
+//! build locates, Claude Code, Codex and Antigravity, and each such Agent that comes back to its
+//! conversation and does not run yet, and locates the record the run writes now, or that of the
+//! conversation the Agent comes back to:
 //! again every two seconds until there is one, then every ten, since a person can start another
 //! conversation in the same run, and at once where a Client that shows the conversation finds the
 //! run in another one. From the record and the Agent's own title file it reads only what
@@ -20,11 +22,12 @@
 
 use super::{LocalTerminalService, Wake};
 use crate::session_coordinator::{
-    ConversationTitleReader, RecordMemory, RunProbe, locate_conversation,
+    ConversationAgent, ConversationTitleReader, RecordMemory, comes_back, conversation_name,
+    locate_conversation, locate_known_conversation,
 };
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationAbsence, PresentationBinding,
-    PresentationConversationTitle, TerminalPresentationId,
+    AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence,
+    PresentationBinding, PresentationConversationTitle, TerminalPresentationId,
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -87,8 +90,8 @@ struct Titles {
 /// One Agent run's reads.
 struct Run {
     binding: PresentationBinding,
-    /// The run's process and its creation time.
-    anchor: (u32, u64),
+    /// The run's process and its creation time, or none while the Agent comes back.
+    anchor: Option<(u32, u64)>,
     memory: RecordMemory,
     located: Option<Instant>,
     conversation: Option<Conversation>,
@@ -111,10 +114,10 @@ impl Conversation {
 }
 
 impl Run {
-    fn new(binding: PresentationBinding, anchor: (u32, u64)) -> Self {
+    fn new(binding: PresentationBinding) -> Self {
         Self {
             binding,
-            anchor,
+            anchor: None,
             memory: RecordMemory::default(),
             located: None,
             conversation: None,
@@ -122,19 +125,46 @@ impl Run {
         }
     }
 
-    /// Locates the run's record when that is due and reads its title.
-    fn read(&mut self, probe: &RunProbe, home: &Path, now: Instant) {
-        let wait = if self.conversation.is_some() {
+    /// Locates the record of the conversation `agent` is in or comes back to when that is due, and
+    /// reads its title. Whether the Agent was found in a conversation it came back to.
+    fn read(&mut self, agent: &ConversationAgent, home: &Path, now: Instant) -> bool {
+        let anchor = anchor(agent);
+        if self.anchor != anchor {
+            self.anchor = anchor;
+            self.located = None;
+        }
+        let returns = match agent {
+            ConversationAgent::Runs(probe) => probe.returns.is_some(),
+            ConversationAgent::Returns(_) => true,
+            ConversationAgent::Left | ConversationAgent::Unsettled => return false,
+        };
+        let wait = if self.conversation.is_some() && !returns {
             RELOCATE_AFTER
         } else {
             INTERVAL
         };
+        let mut returned = false;
         if self
             .located
             .is_none_or(|at| now.saturating_duration_since(at) >= wait)
         {
             self.located = Some(now);
-            match locate_conversation(probe, None, &mut self.memory) {
+            let conversation = match agent {
+                ConversationAgent::Runs(probe) => {
+                    locate_conversation(probe, None, &mut self.memory)
+                }
+                ConversationAgent::Returns(session) => conversation_name(session)
+                    .and_then(|known| {
+                        let presence = AgentConversationPresence::Returning;
+                        locate_known_conversation(&known, presence, None, &mut self.memory)
+                    })
+                    .unwrap_or(AgentConversation::Absent {
+                        reason: Absence::Returning,
+                    }),
+                ConversationAgent::Left | ConversationAgent::Unsettled => return false,
+            };
+            returned = returns && anchor.is_some() && !comes_back(&conversation);
+            match conversation {
                 AgentConversation::Located {
                     provider,
                     conversation_id,
@@ -145,7 +175,7 @@ impl Run {
                     // A forked conversation goes by the first message of the one it starts in.
                     let first = earlier.into_iter().next().map(|part| part.record);
                     let Some(record) = first.or(record).map(PathBuf::from) else {
-                        return;
+                        return returned;
                     };
                     let same = self
                         .conversation
@@ -164,7 +194,7 @@ impl Run {
                 // Before its first message, a conversation has no record and no title, and none is left
                 // of one that was deleted.
                 AgentConversation::Absent {
-                    reason: AgentConversationAbsence::NotStarted | AgentConversationAbsence::Deleted,
+                    reason: Absence::NotStarted | Absence::Returning | Absence::Deleted,
                 } => {
                     self.conversation = None;
                     self.title = None;
@@ -177,6 +207,17 @@ impl Run {
         {
             self.title = title;
         }
+        returned
+    }
+}
+
+/// The process of the run `agent` is and its creation time.
+fn anchor(agent: &ConversationAgent) -> Option<(u32, u64)> {
+    match agent {
+        ConversationAgent::Runs(probe) => Some((probe.anchor.pid, probe.anchor.created)),
+        ConversationAgent::Returns(_) | ConversationAgent::Left | ConversationAgent::Unsettled => {
+            None
+        }
     }
 }
 
@@ -184,39 +225,48 @@ impl Titles {
     /// One pass: reads every Agent run's title and publishes each Presentation's.
     fn pass(&mut self, service: &LocalTerminalService, wake: &Wake) {
         let moved = wake.moves.take();
-        let probes = match service.coordinator.lock() {
-            Ok(coordinator) => coordinator.conversation_probes(),
+        let resuming = service.agent_resume.waits();
+        let agents = match service.coordinator.lock() {
+            Ok(coordinator) => coordinator.conversation_agents(resuming),
             Err(_) => None,
         };
-        let Some(probes) = probes else {
+        let Some(agents) = agents else {
             return;
         };
         let Some(home) = std::env::home_dir() else {
             return;
         };
+        // The run of an Agent that came back goes on with what was read of its conversation.
         self.runs.retain(|presentation, run| {
-            probes.iter().any(|(id, binding, probe)| {
+            agents.iter().any(|(id, binding, agent)| {
                 id == presentation
                     && *binding == run.binding
-                    && (probe.anchor.pid, probe.anchor.created) == run.anchor
+                    && (run.anchor.is_none() || run.anchor == anchor(agent))
             })
         });
         let now = Instant::now();
-        for (presentation, binding, probe) in &probes {
+        let mut returned = Vec::new();
+        for (presentation, binding, agent) in &agents {
             if wake.stop.load(Ordering::Acquire) {
                 return;
             }
-            let run = self.runs.entry(presentation.clone()).or_insert_with(|| {
-                Run::new(binding.clone(), (probe.anchor.pid, probe.anchor.created))
-            });
+            let run = self
+                .runs
+                .entry(presentation.clone())
+                .or_insert_with(|| Run::new(binding.clone()));
             if moved.contains(presentation) {
                 run.located = None;
             }
-            run.read(probe, &home, now);
+            if run.read(agent, &home, now) {
+                returned.push(presentation);
+            }
         }
         let Ok(mut coordinator) = service.coordinator.lock() else {
             return;
         };
+        for presentation in returned {
+            coordinator.agent_returned(presentation);
+        }
         for (presentation, binding) in coordinator.agent_conversation_titles() {
             if !self.runs.contains_key(&presentation) {
                 coordinator.name_agent_conversation(&presentation, &binding, None);

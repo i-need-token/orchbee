@@ -31,6 +31,43 @@
 			}
 		},
 		{
+			"name": "conversation-request-last",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"last": {
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e"
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-request-subagent-of-last",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"last": {
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e"
+					},
+					"subagentId": "8c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+				}
+			}
+		},
+		{
 			"name": "conversation-located-claude-code",
 			"direction": "response",
 			"document": {
@@ -43,6 +80,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "C:\\Users\\person\\.claude\\projects\\C--work-sample\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
@@ -66,6 +104,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "codex",
 						"conversationId": "019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6d",
 						"record": "/home/person/.codex/sessions/2026/12/16/rollout-2026-12-16T09-30-00-019b2c3d-4e5f-7a8b-9c0d-1e2f3a4b5c6d.jsonl",
@@ -89,11 +128,84 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "antigravity",
 						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
 						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
 						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
 						"agentStartedAt": 1796083200000,
+						"earlier": []
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-located-while-the-agent-returns",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "returning",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": null,
+						"earlier": []
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-located-before-the-agent-is-seen",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "unsettled",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": null,
+						"earlier": []
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-located-after-the-agent-left",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "left",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": null,
 						"earlier": []
 					}
 				}
@@ -112,6 +224,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "antigravity",
 						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
 						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
@@ -148,6 +261,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "antigravity",
 						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
 						"record": null,
@@ -178,6 +292,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -202,6 +317,42 @@
 					"conversation": {
 						"kind": "absent",
 						"reason": "no-agent"
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-absent-returning",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "absent",
+						"reason": "returning"
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-absent-unsettled",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "absent",
+						"reason": "unsettled"
 					}
 				}
 			}
@@ -392,6 +543,74 @@
 			}
 		},
 		{
+			"name": "conversation-request-last-unknown-provider",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"last": {
+						"provider": "gemini",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e"
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-request-last-without-conversation",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"last": {
+						"provider": "antigravity"
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-request-last-id-with-separator",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"last": {
+						"provider": "antigravity",
+						"conversationId": "../5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e"
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-request-last-null",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"last": null
+				}
+			}
+		},
+		{
 			"name": "conversation-located-without-directory-member",
 			"direction": "response",
 			"document": {
@@ -404,6 +623,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "codex",
 						"conversationId": "019b2c3d",
 						"record": "/r.jsonl",
@@ -427,6 +647,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "C:\\Users\\person\\.claude\\projects\\C--work-sample\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
@@ -436,6 +657,53 @@
 				}
 			},
 			"boundary": "schema"
+		},
+		{
+			"name": "conversation-located-without-the-agent",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": null,
+						"earlier": []
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-located-unknown-place-of-the-agent",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "located",
+						"agent": "away",
+						"provider": "antigravity",
+						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
+						"directory": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
+						"agentStartedAt": null,
+						"earlier": []
+					}
+				}
+			}
 		},
 		{
 			"name": "conversation-located-start-zero",
@@ -450,6 +718,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "C:\\Users\\person\\.claude\\projects\\C--work-sample\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
@@ -474,6 +743,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "gemini",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "C:\\Users\\person\\.claude\\projects\\C--work-sample\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
@@ -498,6 +768,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "",
 						"record": "C:\\Users\\person\\.claude\\projects\\C--work-sample\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
@@ -522,6 +793,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "../other",
 						"record": "C:\\Users\\person\\.claude\\projects\\C--work-sample\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
@@ -546,6 +818,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 						"record": "C:\\Users\\person\\.claude\\projects\\C--work-sample\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
@@ -570,6 +843,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "",
@@ -594,6 +868,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "/r\u0000.jsonl",
@@ -618,6 +893,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -642,6 +918,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "/éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
@@ -666,6 +943,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "claude-code",
 						"conversationId": "0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f",
 						"record": "C:\\Users\\person\\.claude\\projects\\C--work-sample\\0b5f3c1e-8d2a-4c7e-9f10-2a6b7c8d9e0f.jsonl",
@@ -747,6 +1025,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "antigravity",
 						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
 						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
@@ -770,6 +1049,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "antigravity",
 						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
 						"record": null,
@@ -794,6 +1074,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "antigravity",
 						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
 						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",
@@ -825,6 +1106,7 @@
 					"presentationId": "33333333333333333333333333333333",
 					"conversation": {
 						"kind": "located",
+						"agent": "here",
 						"provider": "antigravity",
 						"conversationId": "5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e",
 						"record": "C:\\Users\\person\\.gemini\\antigravity-cli\\brain\\5d6e7f80-91a2-4b3c-8d4e-5f6a7b8c9d0e\\.system_generated\\logs\\transcript_full.jsonl",

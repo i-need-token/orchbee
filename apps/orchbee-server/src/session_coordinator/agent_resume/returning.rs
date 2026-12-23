@@ -1,0 +1,290 @@
+//! The conversations Agents come back to: from the reference a restart left for a terminal, or the
+//! line that opens one there again, until the Agent that line started is in it. A Client shows that
+//! conversation meanwhile, and its title names the terminal. It decides neither what is typed nor
+//! what a checkpoint retains, which the carried reference does by stricter rules.
+
+use super::{super::SessionCoordinator, RunProbe, process_sources};
+use crate::session_coordinator::ProcessObservationTarget;
+use orchbee_agent_observation_protocol::{AgentProcessIdentity, AgentReportProvider};
+use orchbee_server::{RetainedAgentSession, TerminalAgentBinding};
+use orchbee_terminal_protocol::TerminalObservedCommand;
+use orchbee_workbench_protocol::{
+    AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence as Presence,
+    PresentationBinding, TerminalPresentationId,
+};
+use std::{
+    collections::BTreeMap,
+    time::{Duration, Instant},
+};
+#[cfg(test)]
+mod tests;
+
+/// How long an Agent's process may take to show once its line was typed.
+const STARTS: Duration = Duration::from_secs(20);
+/// How long after its line an Agent that runs may take to open its conversation, as one that first
+/// asks whether to trust the folder does.
+const OPENS: Duration = Duration::from_secs(60);
+
+/// A conversation a typed line opens again in one exact Terminal generation.
+pub(in crate::session_coordinator) struct Return {
+    terminal: TerminalAgentBinding,
+    session: RetainedAgentSession,
+    typed: Instant,
+    /// The latest command the shell had echoed before that line.
+    before: Option<[u8; 16]>,
+}
+
+/// Each terminal's return, keyed like process samples.
+pub(in crate::session_coordinator) type Returns = BTreeMap<(String, String), Return>;
+
+/// Where the Agent of a Presentation's terminal is.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum ConversationAgent {
+    /// It runs there, as this probe of its run says.
+    Runs(RunProbe),
+    /// It comes back to this conversation and does not run yet.
+    Returns(RetainedAgentSession),
+    /// None runs there.
+    Left,
+    /// The Session has yet to see whether one runs there.
+    Unsettled,
+}
+
+/// Whether `conversation` is one its Agent still comes back to.
+pub(crate) const fn comes_back(conversation: &AgentConversation) -> bool {
+    matches!(
+        conversation,
+        AgentConversation::Located {
+            agent: Presence::Returning,
+            ..
+        } | AgentConversation::Absent {
+            reason: Absence::Returning
+        }
+    )
+}
+
+impl Return {
+    /// Whether the Agent still comes back at `now`, while `run` is the Agent that runs in the
+    /// terminal and `latest` the shell's latest command.
+    fn comes(
+        &self,
+        run: Option<AgentReportProvider>,
+        latest: Option<TerminalObservedCommand>,
+        now: Instant,
+    ) -> bool {
+        let since = now.saturating_duration_since(self.typed);
+        match run {
+            Some(provider) => {
+                provider.native_provider_id() == self.session.provider().provider_id()
+                    && since < OPENS
+            }
+            // The line ended without an Agent: the shell found no such program, or it stopped.
+            None => {
+                since < STARTS
+                    && !latest
+                        .is_some_and(|command| command.completed && Some(command.id) != self.before)
+            }
+        }
+    }
+}
+
+impl SessionCoordinator {
+    /// Notes that a line typed into `target`'s exact Terminal generation opens `session` there.
+    pub(crate) fn expect_agent_return(
+        &mut self,
+        target: &ProcessObservationTarget,
+        session: RetainedAgentSession,
+    ) {
+        let terminal = TerminalAgentBinding {
+            binding: target.binding.clone(),
+            worker_generation: target.target.worker.generation,
+            identity: target.target.identity,
+        };
+        let typed = Instant::now();
+        self.agent_returns
+            .retain(|_, back| typed.saturating_duration_since(back.typed) < OPENS);
+        let before = self.latest_command(&terminal).map(|command| command.id);
+        self.agent_returns.insert(
+            target.key(),
+            Return {
+                terminal,
+                session,
+                typed,
+                before,
+            },
+        );
+    }
+
+    /// Forgets the return `target`'s terminal expects, whose line was not typed after all.
+    pub(crate) fn drop_agent_return(&mut self, target: &ProcessObservationTarget) {
+        self.agent_returns.remove(&target.key());
+    }
+
+    /// Ends the return `presentation`'s terminal expects: its Agent is in a conversation.
+    pub(crate) fn agent_returned(&mut self, presentation: &TerminalPresentationId) {
+        if let Some(terminal) = self.conversation_terminal(presentation) {
+            self.agent_returns
+                .remove(&super::super::process_observation::key(&terminal.binding));
+        }
+    }
+
+    /// The conversation the Agent in the terminal `physical` names comes back to by a typed line,
+    /// if any.
+    pub(super) fn agent_return(
+        &self,
+        physical: &TerminalAgentBinding,
+    ) -> Option<RetainedAgentSession> {
+        self.agent_returns
+            .get(&super::super::process_observation::key(&physical.binding))
+            .filter(|back| back.terminal == *physical)
+            .filter(|back| {
+                back.comes(
+                    self.published_run(physical).map(|run| run.provider),
+                    self.latest_command(physical),
+                    Instant::now(),
+                )
+            })
+            .map(|back| back.session.clone())
+    }
+
+    /// Where the Agent of `presentation`'s terminal is, or why no conversation of one can be told.
+    /// `resuming` says whether the references a restart left are still to be typed.
+    pub(crate) fn conversation_agent(
+        &self,
+        presentation: &TerminalPresentationId,
+        resuming: bool,
+    ) -> Result<ConversationAgent, Absence> {
+        match self.presentation_elsewhere(presentation.as_str()) {
+            None => return Err(Absence::NoAgent),
+            Some(true) => return Err(Absence::OtherMachine),
+            Some(false) => {}
+        }
+        let Some(terminal) = self.conversation_terminal(presentation) else {
+            // Its terminal is still to start, or the Host that runs it to be reached again.
+            return Ok(if self.presentation_unstarted(presentation.as_str()) {
+                ConversationAgent::Left
+            } else {
+                self.resumed_session(presentation, resuming)
+                    .map_or(ConversationAgent::Unsettled, ConversationAgent::Returns)
+            });
+        };
+        self.terminal_agent(
+            presentation,
+            &terminal,
+            &self.conversation_run_probes(),
+            resuming,
+        )
+    }
+
+    /// The probe of the run the Agent in `presentation`'s terminal is, for locating the record it
+    /// writes now, or why none is located: read under the Session lock, the record outside it.
+    pub(crate) fn conversation_probe(
+        &self,
+        presentation: &TerminalPresentationId,
+    ) -> Result<RunProbe, Absence> {
+        match self.conversation_agent(presentation, false)? {
+            ConversationAgent::Runs(probe) => Ok(probe),
+            ConversationAgent::Returns(_)
+            | ConversationAgent::Left
+            | ConversationAgent::Unsettled => Err(Absence::NoAgent),
+        }
+    }
+
+    /// Each Presentation on this machine whose Agent runs or comes back, with the binding it names,
+    /// for the titles of the conversations they hold: read under the Session lock, the records
+    /// outside it. One whose records this build does not locate is left out. `None` when the Agent
+    /// registrations cannot be read.
+    pub(crate) fn conversation_agents(
+        &self,
+        resuming: bool,
+    ) -> Option<
+        Vec<(
+            TerminalPresentationId,
+            PresentationBinding,
+            ConversationAgent,
+        )>,
+    > {
+        let facts = self.agent_registration_snapshot().ok()?;
+        let probes = self.conversation_run_probes();
+        Some(
+            facts
+                .into_iter()
+                .filter(|fact| {
+                    self.presentation_elsewhere(fact.presentation_id().as_str()) == Some(false)
+                })
+                .filter_map(|fact| {
+                    let terminal = TerminalAgentBinding {
+                        binding: fact.binding().clone(),
+                        worker_generation: fact.worker_generation(),
+                        identity: fact.identity(),
+                    };
+                    let agent = self
+                        .terminal_agent(fact.presentation_id(), &terminal, &probes, resuming)
+                        .ok()
+                        .filter(|agent| match agent {
+                            ConversationAgent::Runs(_) => true,
+                            ConversationAgent::Returns(session) => {
+                                process_sources::locates(session.provider())
+                            }
+                            ConversationAgent::Left | ConversationAgent::Unsettled => false,
+                        })?;
+                    Some((fact.presentation_id().clone(), terminal.binding, agent))
+                })
+                .collect(),
+        )
+    }
+
+    fn terminal_agent(
+        &self,
+        presentation: &TerminalPresentationId,
+        terminal: &TerminalAgentBinding,
+        probes: &[RunProbe],
+        resuming: bool,
+    ) -> Result<ConversationAgent, Absence> {
+        match self.agent_probe(terminal, probes) {
+            Ok(probe) => Ok(ConversationAgent::Runs(probe)),
+            Err(Absence::NoAgent) => Ok(
+                match self
+                    .agent_return(terminal)
+                    .or_else(|| self.resumed_session(presentation, resuming))
+                {
+                    Some(session) => ConversationAgent::Returns(session),
+                    None => match self.process_identity(terminal) {
+                        AgentProcessIdentity::Unknown(_) => ConversationAgent::Unsettled,
+                        AgentProcessIdentity::Agent { .. }
+                        | AgentProcessIdentity::None
+                        | AgentProcessIdentity::Unsupported(_) => ConversationAgent::Left,
+                    },
+                },
+            ),
+            Err(reason) => Err(reason),
+        }
+    }
+
+    /// The conversation a restart left for `presentation`, while the Session is still to resume it.
+    fn resumed_session(
+        &self,
+        presentation: &TerminalPresentationId,
+        resuming: bool,
+    ) -> Option<RetainedAgentSession> {
+        resuming
+            .then(|| self.pending_agent_session(presentation))
+            .flatten()
+    }
+
+    /// The exact Terminal generation `presentation` names, while it is registered.
+    fn conversation_terminal(
+        &self,
+        presentation: &TerminalPresentationId,
+    ) -> Option<TerminalAgentBinding> {
+        self.agent_registration_snapshot()
+            .ok()?
+            .into_iter()
+            .find(|fact| fact.presentation_id().as_str() == presentation.as_str())
+            .map(|fact| TerminalAgentBinding {
+                binding: fact.binding().clone(),
+                worker_generation: fact.worker_generation(),
+                identity: fact.identity(),
+            })
+    }
+}

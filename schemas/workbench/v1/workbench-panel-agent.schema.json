@@ -459,6 +459,21 @@
 						"presentationId": {
 							"$ref": "#/$defs/identity"
 						},
+						"last": {
+							"$comment": "The conversation the Client last knew the terminal's Agent to be in.",
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"provider": {
+									"enum": ["claude-code", "codex", "antigravity"]
+								},
+								"conversationId": {
+									"type": "string",
+									"pattern": "^[0-9A-Za-z_-]{1,128}$"
+								}
+							},
+							"required": ["provider", "conversationId"]
+						},
 						"subagentId": {
 							"type": "string",
 							"pattern": "^[0-9A-Za-z_-]{1,128}$"
@@ -2190,6 +2205,10 @@
 							"type": "string",
 							"pattern": "^[0-9A-Za-z_-]{1,128}$"
 						},
+						"agent": {
+							"$comment": "Whether the Agent is in the conversation, comes back to it, or left the terminal; `unsettled` until the Session has seen which.",
+							"enum": ["here", "returning", "left", "unsettled"]
+						},
 						"record": {
 							"$comment": "Null only while a forked conversation has none of its own.",
 							"anyOf": [
@@ -2220,7 +2239,7 @@
 							}
 						},
 						"agentStartedAt": {
-							"$comment": "Unix milliseconds by the clock of the terminal's machine.",
+							"$comment": "Unix milliseconds by the clock of the terminal's machine; null when it cannot be told and while the Agent is not in the conversation.",
 							"anyOf": [
 								{
 									"type": "integer",
@@ -2237,6 +2256,7 @@
 						"kind",
 						"provider",
 						"conversationId",
+						"agent",
 						"record",
 						"directory",
 						"agentStartedAt",
@@ -2269,6 +2289,8 @@
 						"reason": {
 							"enum": [
 								"no-agent",
+								"returning",
+								"unsettled",
 								"unsupported-agent",
 								"not-started",
 								"deleted",

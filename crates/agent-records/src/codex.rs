@@ -218,6 +218,15 @@ pub fn subagent(
         .map(|record| record.path)
 }
 
+/// The record of the person's thread `id`, the one written last where it has several.
+pub fn recorded(home: &Path, id: &str, headers: &mut Headers) -> Option<PathBuf> {
+    records(home, &HashSet::from([id]), None, headers)
+        .into_iter()
+        .filter(|Record { thread, .. }| thread.user && thread.id == id)
+        .max_by_key(|record| record.written)
+        .map(|record| record.path)
+}
+
 /// The records of the `wanted` threads, found by name in the day folders that can hold them, and
 /// every other one written since `started`, in the folders that gained one since.
 fn records(

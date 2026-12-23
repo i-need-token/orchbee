@@ -18,8 +18,8 @@ const NO_AGENTS: ReadonlyMap<string, WorkbenchConversationAgent> = new Map();
 /**
  * Names a terminal by its Agent's conversation while its Panel shows that, also once the Agent exited
  * there: by the title this window reads of it until the Session sends one, and before there is a title
- * as a new conversation, as its draft does. A Tab that shows a conversation never goes by the shell
- * its Agent runs in.
+ * as a new conversation, as its draft does, or by its Agent alone where that left one this window has
+ * yet to read. A Tab that shows a conversation never goes by the shell its Agent runs in.
  */
 export function useWorkbenchConversationTitles(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -38,10 +38,13 @@ export function useWorkbenchConversationTitles(
 		const names = new Map<string, ShownConversationName>();
 		for (const [presentationId, { provider }] of [...agents, ...(views?.left(agents) ?? [])]) {
 			if (views?.peek(presentationId) !== 'conversation') continue;
+			const agent = formatWorkbenchAgentProvider(intl, provider);
+			const kept = views.records.panels.get(presentationId)?.conversationId ?? null;
 			names.set(presentationId, {
-				untitled: intl.formatMessage(workbenchTabMessages.newConversationTitle, {
-					agent: formatWorkbenchAgentProvider(intl, provider),
-				}),
+				untitled:
+					kept === null || agents.has(presentationId)
+						? intl.formatMessage(workbenchTabMessages.newConversationTitle, { agent })
+						: agent,
 				title: views.titleOf(presentationId),
 			});
 		}

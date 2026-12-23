@@ -45,6 +45,8 @@ export function conversationStatusText(
 				case 'deleted':
 				case 'not-started':
 					return intl.formatMessage(workbenchMessages.panelConversationNotStarted);
+				case 'returning':
+					return intl.formatMessage(workbenchMessages.panelConversationOpening);
 				case 'other-machine':
 					return intl.formatMessage(workbenchMessages.panelConversationOtherMachine);
 				case 'shared-directory':

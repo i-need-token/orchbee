@@ -171,11 +171,12 @@ is more than a slash command, trimmed and cut at 120 characters; a command Claud
 is skipped with its arguments. It is one nonblank line of at most 512 UTF-8 bytes without a
 control, line or paragraph separator, bidirectional control or byte-order mark; the schema bounds it
 by characters and the Rust and TypeScript readers by bytes. It is present only while the Server can
-tell the conversation of an Agent that runs in that terminal and the conversation has a title: it is
-absent before the first message, while the record cannot be read, and once the Agent has left the
-terminal. A conversation the Server cannot read for a moment keeps its title; another conversation
-replaces it. Clients name the Presentation, and the Tab and Panel it names, by it after a custom
-label and ahead of `newConversation`, a title its terminal reports and its `launchProgram`, as the
+tell the conversation of an Agent that runs in that terminal, or comes back there after a restart or
+a `reopen`, and the conversation has a title: it is absent before the first message, while the
+record cannot be read, and once the Agent has left the terminal. A conversation the Server cannot
+read for a moment keeps its title; another conversation replaces it. Clients name the Presentation,
+and the Tab and Panel it names, by it after a custom label and ahead of `newConversation`, a title
+its terminal reports and its `launchProgram`, as the
 [Tab label rule](../../apps/orchbee/docs/native-tab-labels.md) orders them, in conversation mode and
 in terminal mode alike. Notifications and logs never carry it. A Server sends it only to a Client
 whose answer lists `agent-conversation-title`; any other Client reads the Presentation without it.
@@ -1492,30 +1493,46 @@ which a Client follows while it shows that conversation, and by which the CLI te
 command of the Agent runs in. The `conversation` outcome carries the Presentation ID and either
 `located`, with the provider (`claude-code`, `codex` or `antigravity`) whose record format it
 follows, the Agent's own conversation ID of 1 to 128 ASCII letters, digits, `-` and `_`, the
-record's absolute path on the terminal's machine, the folder that holds its parts or null, and
-`agentStartedAt`, the Unix milliseconds, 1 to 2^53 − 1, at which the Agent's process started by the
-clock of the terminal's machine, which also times the record, or null when the Server cannot tell,
-and `earlier`, up to 16 parts of other conversations' records that a conversation forked from them
-goes on from, the oldest first: each the other conversation's ID, its record and folder, and the
-`bytes`, 1 to 2^53 − 1, that its record's start took when it was forked, whole lines. A conversation
-forked from another whose Agent keeps only its own steps in its record has them, and before its own
-first message its `record` is null; or `absent` with a closed reason: `no-agent`,
-`unsupported-agent`, `not-started` before the Agent's first message, `deleted` while the Agent stays
-in a conversation the person deleted, `not-found`, `shared-directory` while another run of the same
-Agent works in the same folder, and `other-machine`. With
-`subagentId`, a conversation ID of the same form, the outcome names the record of that subagent of
-the conversation the Agent writes now instead, with the subagent's own ID and folder and the same
+record's absolute path on the terminal's machine, the folder that holds its parts or null, `agent`,
+which says where the Agent is, `agentStartedAt`, the Unix milliseconds, 1 to 2^53 − 1, at which the
+Agent's process started by the clock of the terminal's machine, which also times the record, or null
+when the Server cannot tell and while the Agent is not in the conversation, and `earlier`, up to 16
+parts of other conversations' records that a conversation forked from them goes on from, the oldest
+first: each the other conversation's ID, its record and folder, and the `bytes`, 1 to 2^53 − 1, that
+its record's start took when it was forked, whole lines. A conversation forked from another whose
+Agent keeps only its own steps in its record has them, and before its own first message its `record`
+is null; or `absent` with a closed reason: `no-agent`, `returning` while the Agent comes back to a
+conversation without a record, `unsettled` while the Server has yet to see whether an Agent runs
+there, `unsupported-agent`, `not-started` before the Agent's first message, `deleted` while the
+Agent stays in a conversation the person deleted, `not-found`, `shared-directory` while another run
+of the same Agent works in the same folder, and `other-machine`.
+
+A located conversation's `agent` is `here` while the Agent runs in the terminal and is in the
+conversation; `returning` from the restart after which the Session
+[resumes](../../apps/orchbee-server/docs/agent-session-resume.md) the conversation there, or the
+`reopen` intent that opens it again, until the Agent has opened it, also before anything was typed;
+`left` once the Agent left the terminal, while none runs there; and `unsettled` for the few seconds
+the Server may take to see which of them holds, as after it started, or after it lost the Worker of
+the terminal. A stream goes on naming the conversation it named last after the Agent left. One that
+has named none names the action's optional `last`, a `provider` and `conversationId` as an earlier
+outcome gave them, which a Client passes to show the conversation it last knew the terminal's Agent
+to be in; where that has no record any more, the outcome is `absent` with `no-agent`. What a Client
+showed before an `unsettled` answer stands until the next one. A Client that reads a `returning`
+answer for a Presentation whose resume waits for a Client to view its terminal counts as viewing it.
+
+With `subagentId`, a conversation ID of the same form, the outcome names the record of that subagent
+of the conversation the Agent writes now instead, with the subagent's own ID and folder and the same
 `agentStartedAt`, and only while the Agent's own files show that this conversation started it;
 otherwise it is `absent` with the conversation's reason, or `not-found`. Codex and Antigravity CLI
 keep a subagent's record apart, a subagent's own subagents included; Claude Code's lie in the
 conversation's folder. Each path is 1 to 4,096 UTF-8 bytes without NUL. The outcome carries no
-Workbench revision, so a State stream of it changes only when the Agent moves to another record, the
-Agent starts again or the reason changes. The Server answers it only on a stream that stays open,
-and only to a Client whose handshake answer lists the `client-server` capability
+Workbench revision, so a State stream of it changes only when the Agent moves to another record,
+leaves, comes back or starts again, or the reason changes. The Server answers it only on a stream
+that stays open, and only to a Client whose handshake answer lists the `client-server` capability
 `agent-conversation`; the answer names files and never carries their content. Rust and TypeScript
 enforce the byte bound in addition to JSON Schema. Shared conformance cases in
 `workbench-panel-agent-conversation-conformance-v1.json` cover the action, each provider, each
-reason, the bounds and the rejected shapes.
+`agent`, each reason, the bounds and the rejected shapes.
 
 `started-by` takes the Presentation ID of an Agent's terminal, the binding the Client expects and
 the Presentation ID of the terminal whose Agent started it, another one. `agent start` sends it, and

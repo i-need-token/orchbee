@@ -3,7 +3,8 @@
 use super::super::super::RunAnchor;
 use super::{LEAVING, LastOpen, antigravity_subagent, deleted};
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationAbsence as Absence, AgentConversationProvider as Provider,
+    AgentConversation, AgentConversationAbsence as Absence, AgentConversationPresence as Presence,
+    AgentConversationProvider as Provider,
 };
 use std::{
     fs,
@@ -70,6 +71,7 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
     let located = |id: &str, record: PathBuf| AgentConversation::Located {
         provider: Provider::Antigravity,
         conversation_id: id.to_owned(),
+        agent: Presence::Here,
         record: Some(record.to_str().unwrap().to_owned()),
         directory: Some(home.brain().join(id).to_str().unwrap().to_owned()),
         agent_started_at: None,

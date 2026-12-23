@@ -214,6 +214,8 @@ export type {
 	WorkbenchAgentInterfaceWatch,
 	WorkbenchAgentLookups,
 	WorkbenchAgentStartProgress,
+	WorkbenchConversationName,
+	WorkbenchConversationPresence,
 	WorkbenchConversationSubagent,
 } from './types/workbench-agent-conversations';
 export type {

@@ -154,6 +154,19 @@ fn transcript(projects: &Path, directory: &str, session: &str) -> Option<PathBuf
         .find(|path| path.is_file())
 }
 
+/// The transcript of the conversation `id`, in whichever project of whichever directory holds it.
+/// Call it with no lock held: it lists the projects of each directory Claude Code may use.
+#[must_use]
+pub fn recorded(id: &str) -> Option<PathBuf> {
+    let file = format!("{id}.jsonl");
+    roots()
+        .iter()
+        .flat_map(|root| listed(&root.join("projects")))
+        .filter(|(_, _, metadata)| metadata.is_dir())
+        .map(|(_, folder, _)| folder.join(&file))
+        .find(|path| path.is_file())
+}
+
 /// The folders of `projects` that may hold the transcripts of conversations in `directory`: the
 /// one its name gives, or for a name Claude Code cuts, each whose name starts with the cut.
 #[must_use]

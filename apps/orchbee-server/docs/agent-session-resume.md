@@ -597,10 +597,12 @@ stopping Server refuses the handover, and the final capture carries the referenc
 
 ### Gate, order and spacing
 
-- **Gate.** The first successful Client viewer attachment of this Server lifetime opens the gate;
-  the process observer's own viewers never do. The driver then waits one second so Clients can size
-  what they show. With no Client, nothing is typed and the references carry over.
-- **Order.** Terminals a Client viewer attached to go first, then the rest, each group in
+- **Gate.** The first successful Client viewer attachment of this Server lifetime opens the gate,
+  or the first `returning` answer to a Client that shows a conversation in its terminal's place and
+  so attaches no viewer; the process observer's own viewers never do. The driver then waits one
+  second so Clients can size what they show. With no Client, nothing is typed and the references
+  carry over.
+- **Order.** Terminals a Client viewed either way go first, then the rest, each group in
   restoration order. Deliveries are at least 250 ms apart.
 - **Readiness.** Each candidate's attempt has a 10-second deadline from its start. The driver reads
   the terminal every 250 ms through the process observer's on-demand lane, which keeps every
@@ -699,8 +701,15 @@ capture carries every reference not yet attempted.
 
 ### What Clients show
 
-A success shows nothing new: the Panel shows the typed line and the provider's own output or error,
-and sidebar Agent rows appear through ordinary hook observation once the Agent starts.
+In a Panel that shows its terminal a success shows nothing new: the Panel shows the typed line and
+the provider's own output or error. One that shows a conversation the Server locates never shows the
+shell: from the restart until the Agent is in its conversation the
+[`conversation`](../../../schemas/workbench/README.md) stream answers `returning` with that
+conversation's record, which the Client shows with the Agent starting, and the Presentation keeps
+the conversation's title. The answer ends early once the driver gives the reference up, the typed
+line ends without an Agent or another Agent runs there; with none, it is `left`, and the Client
+offers to open the Agent in the conversation again. Sidebar Agent rows appear through ordinary
+observation once the Agent starts.
 
 A give-up the person could not tell from the screen publishes a one-shot fact on the Presentation,
 `agentNotResumed { at, providerId, reason }` in the
@@ -753,7 +762,8 @@ installs its configuration reads as off. The
   ever sent ungated.
 - A give-up with a notice costs one Workbench revision; a quiet give-up, a refusal, a retry and a
   returned reference cost none. The notice names the provider and the reason, never the session.
-- Native session ids never reach the wire, logs or notices. They live only in the private
+- Native session ids never reach logs or notices, and no Client but one that asks for the
+  Presentation's conversation, whose ID the answer names. They live only in the private
   checkpoint store and in the line typed into the user's own Panel. Each attempt writes one
   diagnostic line, `component=agent-resume outcome=sent|skipped:<reason>|kept:<reason>`, with no
   id.

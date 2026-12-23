@@ -98,7 +98,10 @@ describe('projectServerSnapshot', () => {
 
 		expect(activeLeaf(runtime, 0).primaryPresentation.lifecycle.kind).toBe('running');
 		// Nothing is launching it, so it never reads as starting.
-		expect(activeLeaf(runtime, 1).primaryPresentation.lifecycle).toEqual({ kind: 'unbound' });
+		expect(activeLeaf(runtime, 1).primaryPresentation.lifecycle).toEqual({
+			held: false,
+			kind: 'unbound',
+		});
 		expect(activeLeaf(runtime, 2).primaryPresentation.lifecycle).toEqual({
 			failure: { code: 'terminal-create-failed' },
 			kind: 'launch-failed',

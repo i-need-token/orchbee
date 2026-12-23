@@ -21,8 +21,8 @@ pub use confirmation::{
     PresentationConfirmationRow,
 };
 pub use conversation::{
-    AgentConversation, AgentConversationAbsence, AgentConversationEarlier,
-    AgentConversationProvider, MAXIMUM_AGENT_CONVERSATION_EARLIER,
+    AgentConversation, AgentConversationAbsence, AgentConversationEarlier, AgentConversationName,
+    AgentConversationPresence, AgentConversationProvider, MAXIMUM_AGENT_CONVERSATION_EARLIER,
     MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 pub use directories::PresentationDirectoryRow;
@@ -232,9 +232,18 @@ pub enum PanelAgentAction {
     /// The record the Agent in the Presentation's terminal writes now, or with `subagent_id` the
     /// record of that subagent of the conversation, which a Client follows while it shows that
     /// conversation: a read the Server answers only while such a stream stays open, and whose
-    /// answer changes only when the Agent moves to another record.
+    /// answer changes only when the Agent moves to another record, leaves or comes back. An Agent
+    /// that left keeps the conversation the stream named last.
     Conversation {
         presentation_id: TerminalPresentationId,
+        /// The conversation the Client last knew the terminal's Agent to be in, which a stream that
+        /// has named none yet names while no Agent runs there.
+        #[serde(
+            default,
+            deserialize_with = "super::json_fields::deserialize_present",
+            skip_serializing_if = "Option::is_none"
+        )]
+        last: Option<AgentConversationName>,
         /// A subagent the Agent's conversation started, by its own conversation identity.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         subagent_id: Option<String>,
@@ -371,8 +380,12 @@ impl PanelAgentRequest {
                     Err(ContractError::InvalidDocument)
                 }
             }
-            PanelAgentAction::Conversation { subagent_id, .. } => {
-                if subagent_id.as_deref().is_none_or(conversation::valid_id) {
+            PanelAgentAction::Conversation {
+                last, subagent_id, ..
+            } => {
+                if subagent_id.as_deref().is_none_or(conversation::valid_id)
+                    && last.as_ref().is_none_or(AgentConversationName::valid)
+                {
                     Ok(())
                 } else {
                     Err(ContractError::InvalidDocument)
@@ -903,6 +916,7 @@ impl PanelAgentResult {
                 PanelAgentAction::Conversation {
                     presentation_id,
                     subagent_id,
+                    ..
                 } => {
                     matches!(&self.outcome, PanelAgentOutcome::Conversation {
                             presentation_id: actual,

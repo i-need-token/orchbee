@@ -370,23 +370,65 @@ impl LocalTerminalService {
             .flatten()
     }
 
-    /// The record the Agent in `presentation`'s terminal writes now, or that of the conversation's
-    /// subagent `subagent`, located with `memory`: the Session lock is held only to name the
-    /// Agent's run, and the record is located outside it.
+    /// The record of the conversation the Agent in `presentation`'s terminal is in, comes back to or
+    /// left, or that of the conversation's subagent `subagent`, located with `memory`: the Session
+    /// lock is held only to name the Agent's run, and the record is located outside it. `last` is
+    /// the conversation the Client knew there before `memory` held any.
     pub(crate) fn agent_conversation(
         &self,
         presentation: &orchbee_workbench_protocol::TerminalPresentationId,
         subagent: Option<&str>,
+        last: Option<&orchbee_workbench_protocol::AgentConversationName>,
         memory: &mut crate::session_coordinator::RecordMemory,
     ) -> orchbee_workbench_protocol::AgentConversation {
-        use orchbee_workbench_protocol::{AgentConversation, AgentConversationAbsence};
-        let probe = match self.coordinator.lock() {
-            Ok(coordinator) => coordinator.conversation_probe(presentation),
-            Err(_) => Err(AgentConversationAbsence::NotFound),
+        use crate::session_coordinator::{
+            ConversationAgent, comes_back, conversation_name, locate_conversation,
+            locate_known_conversation,
         };
-        match probe {
-            Ok(probe) => crate::session_coordinator::locate_conversation(&probe, subagent, memory),
-            Err(reason) => AgentConversation::Absent { reason },
+        use orchbee_workbench_protocol::{
+            AgentConversation, AgentConversationAbsence as Absence,
+            AgentConversationPresence as Presence,
+        };
+        let absent = |reason| AgentConversation::Absent { reason };
+        let resuming = self.agent_resume.waits();
+        let agent = match self.coordinator.lock() {
+            Ok(coordinator) => coordinator.conversation_agent(presentation, resuming),
+            Err(_) => Err(Absence::NotFound),
+        };
+        let settled = !matches!(agent, Ok(ConversationAgent::Unsettled));
+        let settles = memory.settles(settled, Instant::now());
+        match agent {
+            Ok(ConversationAgent::Runs(probe)) => {
+                let conversation = locate_conversation(&probe, subagent, memory);
+                if probe.returns.is_some()
+                    && !comes_back(&conversation)
+                    && let Ok(mut coordinator) = self.coordinator.lock()
+                {
+                    coordinator.agent_returned(presentation);
+                }
+                conversation
+            }
+            Ok(ConversationAgent::Returns(session)) => {
+                self.note_conversation_view(presentation);
+                conversation_name(&session).map_or(absent(Absence::UnsupportedAgent), |known| {
+                    locate_known_conversation(&known, Presence::Returning, subagent, memory)
+                        .unwrap_or(absent(Absence::Returning))
+                })
+            }
+            Ok(ConversationAgent::Left | ConversationAgent::Unsettled) => {
+                let (presence, absence) = if settles {
+                    (Presence::Unsettled, Absence::Unsettled)
+                } else {
+                    (Presence::Left, Absence::NoAgent)
+                };
+                memory
+                    .last()
+                    .or(last)
+                    .cloned()
+                    .and_then(|known| locate_known_conversation(&known, presence, subagent, memory))
+                    .unwrap_or(absent(absence))
+            }
+            Err(reason) => absent(reason),
         }
     }
 

@@ -22,6 +22,7 @@ fn on(conversation: &str) -> AgentConversation {
     AgentConversation::Located {
         provider: AgentConversationProvider::Codex,
         conversation_id: conversation.into(),
+        agent: AgentConversationPresence::Here,
         record: Some(format!("C:\\sessions\\rollout-{conversation}.jsonl")),
         directory: None,
         agent_started_at: None,

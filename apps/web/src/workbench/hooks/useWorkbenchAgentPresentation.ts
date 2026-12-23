@@ -94,6 +94,8 @@ interface UseWorkbenchAgentPresentationOptions {
 }
 
 interface WorkbenchAgentPresentationView {
+	/** Whether the Session answered for every terminal, before which an Agent can be missing here. */
+	readonly agentsComplete: boolean;
 	/**
 	 * The offer the status notice shows, from the Area of Tabs the keys act on: the focused Panel's
 	 * Agent first, then another Agent its active Tab shows, as the TUI picks its key's subject.
@@ -475,6 +477,7 @@ export function useWorkbenchAgentPresentation({
 	return React.useMemo(
 		() => ({
 			agentRows: overviewViews.rowsByPresentation,
+			agentsComplete: snapshot.complete,
 			confirmationOffer,
 			presentationAgentStatuses,
 			presentationConversationAgents,
@@ -490,6 +493,7 @@ export function useWorkbenchAgentPresentation({
 			overviewViews,
 			presentationAgentStatuses,
 			presentationConversationAgents,
+			snapshot.complete,
 			tabPresentation,
 			toggleMainAgentRow,
 			toggleWorkspaceAgents,
