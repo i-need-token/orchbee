@@ -52,16 +52,24 @@ pub enum SendRegionKey {
     Backspace,
     PageUp,
     PageDown,
+    ShiftLeft,
     ControlEnd,
     F2,
     F4,
     AltJ,
     AltM,
     AltRightBracket,
+    ControlA,
+    ControlB,
+    ControlC,
     ControlK,
+    ControlN,
+    ControlP,
     ControlR,
     ControlS,
     ControlU,
+    ControlRightBracket,
+    ControlSlash,
     Character(SendRegionCharacter),
 }
 
@@ -82,7 +90,7 @@ const SHIFT: u8 = 4;
 
 impl SendRegionKey {
     /// Every key of the fixed table, which leaves out the characters.
-    pub const TABLE: [Self; 22] = [
+    pub const TABLE: [Self; 30] = [
         Self::Enter,
         Self::Escape,
         Self::Tab,
@@ -95,16 +103,24 @@ impl SendRegionKey {
         Self::Backspace,
         Self::PageUp,
         Self::PageDown,
+        Self::ShiftLeft,
         Self::ControlEnd,
         Self::F2,
         Self::F4,
         Self::AltJ,
         Self::AltM,
         Self::AltRightBracket,
+        Self::ControlA,
+        Self::ControlB,
+        Self::ControlC,
         Self::ControlK,
+        Self::ControlN,
+        Self::ControlP,
         Self::ControlR,
         Self::ControlS,
         Self::ControlU,
+        Self::ControlRightBracket,
+        Self::ControlSlash,
     ];
 
     /// The key that types `value`, an ASCII digit or letter or `[`.
@@ -157,16 +173,24 @@ impl SendRegionKey {
             Self::Backspace => (SendStrokeKey::Named(SendKey::Backspace), 0),
             Self::PageUp => (SendStrokeKey::Named(SendKey::PageUp), 0),
             Self::PageDown => (SendStrokeKey::Named(SendKey::PageDown), 0),
+            Self::ShiftLeft => (SendStrokeKey::Named(SendKey::Left), SHIFT),
             Self::ControlEnd => (SendStrokeKey::Named(SendKey::End), CONTROL),
             Self::F2 => (SendStrokeKey::Function(2), 0),
             Self::F4 => (SendStrokeKey::Function(4), 0),
             Self::AltJ => (SendStrokeKey::Character('j'), ALT),
             Self::AltM => (SendStrokeKey::Character('m'), ALT),
             Self::AltRightBracket => (SendStrokeKey::Character(']'), ALT),
+            Self::ControlA => (SendStrokeKey::Character('a'), CONTROL),
+            Self::ControlB => (SendStrokeKey::Character('b'), CONTROL),
+            Self::ControlC => (SendStrokeKey::Character('c'), CONTROL),
             Self::ControlK => (SendStrokeKey::Character('k'), CONTROL),
+            Self::ControlN => (SendStrokeKey::Character('n'), CONTROL),
+            Self::ControlP => (SendStrokeKey::Character('p'), CONTROL),
             Self::ControlR => (SendStrokeKey::Character('r'), CONTROL),
             Self::ControlS => (SendStrokeKey::Character('s'), CONTROL),
             Self::ControlU => (SendStrokeKey::Character('u'), CONTROL),
+            Self::ControlRightBracket => (SendStrokeKey::Character(']'), CONTROL),
+            Self::ControlSlash => (SendStrokeKey::Character('/'), CONTROL),
             Self::Character(value) => (SendStrokeKey::Character(value.0), 0),
         }
     }

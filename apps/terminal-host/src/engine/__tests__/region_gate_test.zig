@@ -244,15 +244,18 @@ test "screen gate: region keys type what a person's keyboard types in the termin
     defer fixture.deinit();
 
     const legacy = [_]struct { protocol.RegionGatedKey, []const u8 }{
-        .{ one, "1" },              .{ .enter, "\r" },              .{ .escape, "\x1b" },
-        .{ .tab, "\t" },            .{ .shift_tab, "\x1b[Z" },      .{ .space, " " },
-        .{ .arrow_up, "\x1b[A" },   .{ .arrow_down, "\x1b[B" },     .{ .arrow_right, "\x1b[C" },
-        .{ .arrow_left, "\x1b[D" }, .{ .backspace, "\x7f" },        .{ .page_up, "\x1b[5~" },
-        .{ .page_down, "\x1b[6~" }, .{ .control_end, "\x1b[1;5F" }, .{ .f2, "\x1bOQ" },
-        .{ .f4, "\x1bOS" },         .{ .alt_j, "\x1bj" },           .{ .alt_m, "\x1bm" },
-        .{ .control_k, "\x0b" },    .{ .control_r, "\x12" },        .{ .control_s, "\x13" },
-        .{ .control_u, "\x15" },    .{ character('0'), "0" },       .{ .alt_right_bracket, "\x1b]" },
-        .{ character('z'), "z" },   .{ character('A'), "A" },       .{ character('!'), "!" },
+        .{ one, "1" },                       .{ .enter, "\r" },                   .{ .escape, "\x1b" },
+        .{ .tab, "\t" },                     .{ .shift_tab, "\x1b[Z" },           .{ .space, " " },
+        .{ .arrow_up, "\x1b[A" },            .{ .arrow_down, "\x1b[B" },          .{ .arrow_right, "\x1b[C" },
+        .{ .arrow_left, "\x1b[D" },          .{ .backspace, "\x7f" },             .{ .page_up, "\x1b[5~" },
+        .{ .page_down, "\x1b[6~" },          .{ .control_end, "\x1b[1;5F" },      .{ .f2, "\x1bOQ" },
+        .{ .f4, "\x1bOS" },                  .{ .alt_j, "\x1bj" },                .{ .alt_m, "\x1bm" },
+        .{ .control_k, "\x0b" },             .{ .control_r, "\x12" },             .{ .control_s, "\x13" },
+        .{ .control_u, "\x15" },             .{ character('0'), "0" },            .{ .alt_right_bracket, "\x1b]" },
+        .{ character('z'), "z" },            .{ character('A'), "A" },            .{ character('!'), "!" },
+        .{ .shift_arrow_left, "\x1b[1;2D" }, .{ .control_right_bracket, "\x1d" }, .{ .control_a, "\x01" },
+        .{ .control_b, "\x02" },             .{ .control_c, "\x03" },             .{ .control_n, "\x0e" },
+        .{ .control_p, "\x10" },             .{ .control_slash, "\x1f" },
     };
     for (legacy) |case| {
         try fixture.output("\x1b[20;1H.");
@@ -268,6 +271,8 @@ test "screen gate: region keys type what a person's keyboard types in the termin
     try fixture.output("\x1b[>11u");
     try fixture.output("\x1b[20;1H.");
     try fixture.expectTyped("\x1b[107;5u\x1b[107;5:3u", fixture.key(.control_k));
+    try fixture.output("\x1b[20;1H,");
+    try fixture.expectTyped("\x1b[47;5u\x1b[47;5:3u", fixture.key(.control_slash));
 }
 
 test "screen gate: region publication repeats the rules against output after preparation" {

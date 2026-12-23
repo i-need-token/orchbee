@@ -114,6 +114,14 @@ pub fn stroke(key: *const terminal_input.RegionGatedKey) key_tap.Stroke {
         .control_s => chord("s", .{ .control = true }),
         .control_u => chord("u", .{ .control = true }),
         .alt_right_bracket => chord("]", .{ .alt = true }),
+        .shift_arrow_left => .{ .name = "ArrowLeft", .modifiers = .{ .shift = true } },
+        .control_right_bracket => chord("]", .{ .control = true }),
+        .control_a => chord("a", .{ .control = true }),
+        .control_b => chord("b", .{ .control = true }),
+        .control_c => chord("c", .{ .control = true }),
+        .control_n => chord("n", .{ .control = true }),
+        .control_p => chord("p", .{ .control = true }),
+        .control_slash => chord("/", .{ .control = true }),
         _ => character(std.mem.asBytes(key)),
     };
 }
@@ -139,12 +147,13 @@ fn chord(text: *const [1]u8, modifiers: terminal_input.Modifiers) key_tap.Stroke
     };
 }
 
-/// The W3C code of the key that types an ASCII digit or letter, `[` or `]`.
+/// The W3C code of the key that types an ASCII digit or letter, `[`, `]` or `/`.
 fn codeName(value: u8) []const u8 {
     const digits = "Digit0Digit1Digit2Digit3Digit4Digit5Digit6Digit7Digit8Digit9";
     const letters = "KeyAKeyBKeyCKeyDKeyEKeyFKeyGKeyHKeyIKeyJKeyKKeyLKeyMKeyNKeyOKeyPKeyQKeyRKeySKeyTKeyUKeyVKeyWKeyXKeyYKeyZ";
     if (value == '[') return "BracketLeft";
     if (value == ']') return "BracketRight";
+    if (value == '/') return "Slash";
     if (std.ascii.isDigit(value)) return digits[@as(usize, value - '0') * 6 ..][0..6];
     return letters[@as(usize, std.ascii.toUpper(value) - 'A') * 4 ..][0..4];
 }

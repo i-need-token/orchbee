@@ -50,6 +50,14 @@ impl RegionGatedKey {
     pub const CONTROL_S: Self = Self(20);
     pub const CONTROL_U: Self = Self(21);
     pub const ALT_RIGHT_BRACKET: Self = Self(22);
+    pub const SHIFT_ARROW_LEFT: Self = Self(23);
+    pub const CONTROL_RIGHT_BRACKET: Self = Self(24);
+    pub const CONTROL_A: Self = Self(25);
+    pub const CONTROL_B: Self = Self(26);
+    pub const CONTROL_C: Self = Self(27);
+    pub const CONTROL_N: Self = Self(28);
+    pub const CONTROL_P: Self = Self(29);
+    pub const CONTROL_SLASH: Self = Self(30);
 
     /// The wire code, which for a character is its ASCII code; zero is a paste.
     #[must_use]
@@ -59,7 +67,7 @@ impl RegionGatedKey {
 
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
-        if matches!(code, 1..=22 | b'!' | b'[') || code.is_ascii_alphanumeric() {
+        if matches!(code, 1..=30 | b'!' | b'[') || code.is_ascii_alphanumeric() {
             Some(Self(code))
         } else {
             None

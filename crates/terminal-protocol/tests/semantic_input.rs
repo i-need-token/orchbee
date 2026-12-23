@@ -814,7 +814,7 @@ fn region_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>>
     let mut longer = REGION_GATED_KEY_FIXTURE.to_vec();
     longer.push(b'x');
     assert_payload_code(88, &longer, ProtocolErrorCode::LengthMismatch);
-    for key in [23, b' ', b'/', 0x7f, 0xff] {
+    for key in [31, b' ', b'/', 0x7f, 0xff] {
         let mut other_key = REGION_GATED_KEY_FIXTURE.to_vec();
         other_key[24] = key;
         assert_payload_code(88, &other_key, ProtocolErrorCode::InvalidField);

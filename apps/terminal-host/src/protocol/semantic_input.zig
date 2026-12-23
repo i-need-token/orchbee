@@ -229,10 +229,18 @@ pub const RegionGatedKey = enum(u8) {
     control_s = 20,
     control_u = 21,
     alt_right_bracket = 22,
+    shift_arrow_left = 23,
+    control_right_bracket = 24,
+    control_a = 25,
+    control_b = 26,
+    control_c = 27,
+    control_n = 28,
+    control_p = 29,
+    control_slash = 30,
     _,
 
     pub fn fromCode(code: u8) ?RegionGatedKey {
-        const known = (code >= 1 and code <= 22) or std.ascii.isAlphanumeric(code) or code == '!' or code == '[';
+        const known = (code >= 1 and code <= 30) or std.ascii.isAlphanumeric(code) or code == '!' or code == '[';
         return if (known) @enumFromInt(code) else null;
     }
 
