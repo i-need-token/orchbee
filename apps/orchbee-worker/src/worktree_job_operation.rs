@@ -71,14 +71,26 @@ pub(crate) fn execute(
             };
             (job_id, WorktreeJobOutcome::Start(outcome))
         }
-        WorktreeJobAction::StartRemovalFacts { directory, base } => {
+        WorktreeJobAction::StartRemovalFacts {
+            directory,
+            repository,
+            base,
+        } => {
             let job_id = JobId(request.operation_id.as_bytes());
             let outcome = if fenced {
                 WorktreeJobStartOutcome::RejectedFencing
             } else {
-                match directory_path(&directory) {
-                    Some(path) => map_start(slot.start_removal_facts(job_id, path, base)),
-                    None => WorktreeJobStartOutcome::InvalidDirectory,
+                match (
+                    directory_path(&directory),
+                    repository.as_deref().map(directory_path),
+                ) {
+                    (Some(path), None) => {
+                        map_start(slot.start_removal_facts(job_id, path, path, base))
+                    }
+                    (Some(path), Some(Some(repository))) => {
+                        map_start(slot.start_removal_facts(job_id, path, repository, base))
+                    }
+                    (None, _) | (_, Some(None)) => WorktreeJobStartOutcome::InvalidDirectory,
                 }
             };
             (job_id, WorktreeJobOutcome::Start(outcome))

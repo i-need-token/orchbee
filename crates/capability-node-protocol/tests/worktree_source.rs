@@ -149,18 +149,27 @@ fn counted_status_has_its_own_tags_and_an_optional_closed_count() {
 #[test]
 fn removal_facts_have_their_own_tags_and_closed_optional_parts() {
     let start = conformance(request(
-        WorktreeJobAction::start_removal_facts(b"C:/r".to_vec(), None).unwrap(),
+        WorktreeJobAction::start_removal_facts(b"C:/w".to_vec(), None, None).unwrap(),
     ));
-    assert_eq!(&start[49..], b"\x07\x00\x04C:/r\x00");
+    assert_eq!(&start[49..], b"\x07\x00\x04C:/w\x00\x00");
     let based = conformance(request(
         WorktreeJobAction::start_removal_facts(
-            b"C:/r".to_vec(),
+            b"C:/w".to_vec(),
+            Some(b"C:/r".to_vec()),
             Some(GitReference::new("origin/main").unwrap()),
         )
         .unwrap(),
     ));
-    assert_eq!(&based[49..], b"\x07\x00\x04C:/r\x01\x00\x0borigin/main");
-    assert!(WorktreeJobAction::start_removal_facts(b"relative".to_vec(), None).is_err());
+    assert_eq!(
+        &based[49..],
+        b"\x07\x00\x04C:/w\x01\x00\x04C:/r\x01\x00\x0borigin/main"
+    );
+    for (directory, repository) in [("relative", None), ("C:/w", Some("relative"))] {
+        let repository = repository.map(|path: &str| path.as_bytes().to_vec());
+        assert!(
+            WorktreeJobAction::start_removal_facts(directory.into(), repository, None).is_err()
+        );
+    }
     let tip = "0123456789abcdef0123456789abcdef01234567";
     let branch = WorktreeRemovalBranch {
         name: GitReference::new("topic/一").unwrap(),

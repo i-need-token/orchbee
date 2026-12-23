@@ -266,7 +266,7 @@ pub use command::{
 
 pub use directory::{
     MAXIMUM_DIRECTORY_PATH_BYTES, WorkbenchDirectoryPath, WorkbenchDirectoryPathError,
-    same_directory_spelling,
+    directory_spelling_within, same_directory_spelling,
 };
 mod worktree_path;
 pub use worktree_path::{

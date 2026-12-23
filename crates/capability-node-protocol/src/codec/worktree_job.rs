@@ -86,10 +86,17 @@ pub(super) fn encode_request(request: &WorktreeJobRequest) -> Vec<u8> {
             bytes.extend_from_slice(&(directory.len() as u16).to_be_bytes());
             bytes.extend_from_slice(directory);
         }
-        WorktreeJobAction::StartRemovalFacts { directory, base } => {
+        WorktreeJobAction::StartRemovalFacts {
+            directory,
+            repository,
+            base,
+        } => {
             bytes.push(ACTION_START_REMOVAL_FACTS);
-            bytes.extend_from_slice(&(directory.len() as u16).to_be_bytes());
-            bytes.extend_from_slice(directory);
+            write_field(&mut bytes, directory);
+            bytes.push(u8::from(repository.is_some()));
+            if let Some(repository) = repository {
+                write_field(&mut bytes, repository);
+            }
             bytes.push(u8::from(base.is_some()));
             if let Some(base) = base {
                 write_field(&mut bytes, base.as_str().as_bytes());
@@ -124,14 +131,18 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<WorktreeJobRequest, Protoco
             WorktreeJobAction::start_status_with_changes(reader.read_slice(length)?.to_vec())?
         }
         ACTION_START_REMOVAL_FACTS => {
-            let length = usize::from(reader.read_u16()?);
-            let directory = reader.read_slice(length)?.to_vec();
+            let directory = read_field(&mut reader)?.to_vec();
+            let repository = match reader.read_u8()? {
+                0 => None,
+                1 => Some(read_field(&mut reader)?.to_vec()),
+                _ => return Err(ProtocolError::InvalidPayload),
+            };
             let base = match reader.read_u8()? {
                 0 => None,
                 1 => Some(read_reference(&mut reader)?),
                 _ => return Err(ProtocolError::InvalidPayload),
             };
-            WorktreeJobAction::start_removal_facts(directory, base)?
+            WorktreeJobAction::start_removal_facts(directory, repository, base)?
         }
         ACTION_START => {
             let trust = match reader.read_u8()? {

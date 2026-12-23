@@ -2015,8 +2015,10 @@ for a Client whose handshake lists `worktree-branch-removal`. One settled Worker
 the Worker that would remove the checkout lists its uncommitted files and compares its branch with
 the repository's configured base, else `worktrees.base`, else the remote's default branch, else
 `main` or `master`,
-counting the commits no other branch, remote-tracking branch or tag reaches. It changes and fetches
-nothing and answers within six seconds. A Remove whose intent names `deleteBranch` hands that
+counting the commits no other branch, remote-tracking branch or tag reaches. A checkout that lost its
+`.git` or its folder is asked about in its repository, looked up as for a Remove: its branch is still
+told, and its uncommitted files are unknown until the Remove looks into what is left. The read changes
+and fetches nothing and answers within six seconds. A Remove whose intent names `deleteBranch` hands that
 branch and tip to the Worker once the checkout is gone; the Worker deletes only that local branch,
 and only while it still names the tip, and `Removed.branch` reports what became of it. A Client
 whose handshake did not name the capability receives `Removed` without it.
@@ -2030,7 +2032,7 @@ Project membership, so regrouping does not discard retained checkout facts.
 
 ## Read-only Worktree source queries
 
-`workbench.worktree.query` resolves an explicit Workspace or literal directory without requiring a Project. It captures the source and Worker incarnation under registry-to-Session gates, runs one bounded discovery job outside the gates, then rechecks before joining current Workspace labels/identities. Multiple associations stay explicit; no arbitrary first match, focus, Workspace creation or mutation receipt is involved. The shared porcelain parser accepts absolute Windows drive paths as well as its existing path forms. Source changes, Worker loss, malformed metadata and expired budgets produce typed failures. See the [owning contract](../orchbee/docs/windows-worktrees.md#source-based-discovery).
+`workbench.worktree.query` resolves an explicit Workspace or literal directory without requiring a Project. It captures the source and Worker incarnation under registry-to-Session gates, runs one bounded discovery job outside the gates, then rechecks before joining current Workspace labels/identities. A folder that lost its `.git`, as a removal that stopped halfway leaves it, is looked up in the same places as for a Remove, and answers as the checkout Git still lists there. Multiple associations stay explicit; no arbitrary first match, focus, Workspace creation or mutation receipt is involved. The shared porcelain parser accepts absolute Windows drive paths as well as its existing path forms. Source changes, Worker loss, malformed metadata and expired budgets produce typed failures. See the [owning contract](../orchbee/docs/windows-worktrees.md#source-based-discovery).
 
 ## Retained Workspace group Close
 

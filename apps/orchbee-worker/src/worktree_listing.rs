@@ -13,6 +13,8 @@ const UNFINISHED: &str = "initializing";
 pub(crate) struct Entry {
     pub(crate) path: AbsoluteCwd,
     pub(crate) branch: Option<GitReference>,
+    /// The commit that is checked out; none while the branch has no commit.
+    pub(crate) tip: Option<GitObjectId>,
     pub(crate) bare: bool,
     /// Why the worktree is locked; empty where whoever locked it gave no reason.
     pub(crate) lock: Option<String>,
@@ -123,6 +125,7 @@ fn record(fields: &[&[u8]]) -> Result<Entry, ()> {
     Ok(Entry {
         path,
         branch,
+        tip: head.filter(|commit| commit.as_str().bytes().any(|digit| digit != b'0')),
         bare,
         lock,
     })

@@ -38,7 +38,7 @@ pub enum WorktreeUncommittedFiles {
     },
     /// More files than one read holds: the checkout has uncommitted files.
     Many {},
-    /// Git did not list them in time.
+    /// Git could not list them, or not in time.
     Unknown {},
 }
 

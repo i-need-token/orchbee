@@ -54,10 +54,13 @@ pub enum WorktreeJobAction {
     },
     /// Reads what removing the checkout at `directory` would discard: its uncommitted files, and
     /// whether its branch's commits are already in the branch they merge into, the repository's
-    /// configured `base` considered first. A Worker that predates it answers the frame as
-    /// unreadable and does nothing.
+    /// configured `base` considered first. `repository`, any folder of the checkout's repository,
+    /// is where Git is asked when a checkout that lost its `.git` or its folder cannot say which
+    /// repository it belongs to. A Worker that predates it answers the frame as unreadable and does
+    /// nothing.
     StartRemovalFacts {
         directory: Vec<u8>,
+        repository: Option<Vec<u8>>,
         base: Option<GitReference>,
     },
     Poll {
@@ -94,10 +97,17 @@ impl WorktreeJobAction {
 
     pub fn start_removal_facts(
         directory: Vec<u8>,
+        repository: Option<Vec<u8>>,
         base: Option<GitReference>,
     ) -> Result<Self, ProtocolError> {
-        Self::start(directory.clone(), None)?;
-        Ok(Self::StartRemovalFacts { directory, base })
+        for path in std::iter::once(&directory).chain(&repository) {
+            Self::start(path.clone(), None)?;
+        }
+        Ok(Self::StartRemovalFacts {
+            directory,
+            repository,
+            base,
+        })
     }
 
     /// The directory must be an absolute, nonempty, NUL-free byte path before
@@ -169,7 +179,7 @@ pub enum WorktreeUncommittedFiles {
     },
     /// More files than one read holds: the checkout has uncommitted files.
     Many,
-    /// Git did not list them in time.
+    /// Git could not list them, or not in time.
     Unknown,
 }
 

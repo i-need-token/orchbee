@@ -1,12 +1,18 @@
-//! Reads what removing a linked checkout would discard once a removal-facts job has read its status
-//! headers: the files its uncommitted changes touch, and whether its branch's commits are already in
-//! the branch they merge into. Merged means the target or its upstream holds the work, as an
-//! ancestor or because merging the branch would change nothing; a fact Git cannot settle within
-//! the job's bounds stays unknown or unproven, never guessed in the direction that loses work.
+//! Reads what removing a linked checkout would discard once a removal-facts job has listed the
+//! repository's checkouts: the files its uncommitted changes touch, and whether its branch's commits
+//! are already in the branch they merge into. Merged means the target or its upstream holds the
+//! work, as an ancestor or because merging the branch would change nothing; a fact Git cannot settle
+//! within the job's bounds stays unknown or unproven, never guessed in the direction that loses
+//! work. The branch is read from the repository, which still tells it when a removal that was cut
+//! off took the checkout's `.git`.
 
 use super::{
     CommandSpec, JobOutcome, OwnerReport, Program, Stage, StageOutput, StageRun, TestHooks,
     owner_report, run_stage,
+};
+use crate::{
+    worktree_listing::{self, Entry},
+    worktree_records::{self, GitFile},
 };
 use orchbee_capability_node_protocol::{
     GitObjectId, GitReference, WorktreeRemovalBranch, WorktreeRemovalFacts,
@@ -32,21 +38,25 @@ const REMOTE_DEFAULT: &str = "refs/remotes/origin/HEAD";
 
 /// The reading part of a removal-facts job.
 pub(super) struct Removal {
+    /// The checkout.
     directory: PathBuf,
+    /// The folder in which Git finds the checkout's repository.
+    repository: PathBuf,
     base: Option<GitReference>,
 }
 
 impl Removal {
-    pub(super) fn new(directory: &Path, base: Option<GitReference>) -> Self {
+    pub(super) fn new(directory: &Path, repository: &Path, base: Option<GitReference>) -> Self {
         Self {
             directory: directory.to_owned(),
+            repository: repository.to_owned(),
             base,
         }
     }
 
-    fn git<'a>(&self, args: impl IntoIterator<Item = &'a str>) -> CommandSpec {
+    fn git<'a>(at: &Path, args: impl IntoIterator<Item = &'a str>) -> CommandSpec {
         CommandSpec {
-            git_context: Some((self.directory.clone(), false)),
+            git_context: Some((at.to_owned(), false)),
             // Status and merges can start filters and merge drivers, which may need the launcher's
             // search path.
             program: Program::Exact(orchbee_git_process::GIT_PROGRAM.into()),
@@ -64,16 +74,26 @@ impl Removal {
     }
 }
 
-/// Ends a removal-facts job whose status headers Git has read.
+/// Ends a removal-facts job once Git has listed the repository's checkouts. A repository that has
+/// none at the directory is as little help as a Git that fails.
 pub(super) fn run(
     removal: &Removal,
-    headers: &[u8],
+    listing: &[u8],
     cancel: &AtomicBool,
     deadline: Instant,
     hooks: Option<&TestHooks>,
 ) -> OwnerReport {
+    let entries = worktree_listing::parse(listing).unwrap_or_default();
+    let Some(index) = worktree_listing::position(&entries, &removal.directory) else {
+        return owner_report(JobOutcome::GitFailed {
+            stage: Stage::Probe,
+            status: Some(0),
+            stderr: Vec::new(),
+        });
+    };
     let reader = Reader {
         removal,
+        entries: &entries,
         cancel,
         hooks,
     };
@@ -81,33 +101,21 @@ pub(super) fn run(
         Ok(uncommitted) => uncommitted,
         Err(report) => return *report,
     };
-    let branch = match head(headers) {
-        Some((name, tip)) => match reader.branch(&name, tip, deadline) {
-            Ok(branch) => branch,
-            Err(report) => return *report,
-        },
-        None => None,
+    let checkout = &entries[index];
+    // A detached checkout has no branch, and one without a commit nothing to delete.
+    let branch = match (&checkout.branch, &checkout.tip) {
+        (Some(name), Some(tip)) if pattern_safe(name.as_str()) => {
+            match reader.branch(name, tip.clone(), deadline) {
+                Ok(branch) => Some(branch),
+                Err(report) => return *report,
+            }
+        }
+        _ => None,
     };
     owner_report(JobOutcome::RemovalFactsCompleted(WorktreeRemovalFacts {
         uncommitted,
         branch,
     }))
-}
-
-/// The branch named by `git status --porcelain=v2 --branch` headers and the commit it names; `None`
-/// for a detached checkout, a branch without a commit, or headers that form does not write.
-fn head(headers: &[u8]) -> Option<(GitReference, GitObjectId)> {
-    let text = std::str::from_utf8(headers).ok()?;
-    let (mut oid, mut head) = (None, None);
-    for line in text.lines() {
-        if let Some(value) = line.strip_prefix("# branch.oid ") {
-            oid = Some(value);
-        } else if let Some(value) = line.strip_prefix("# branch.head ") {
-            head = Some(value);
-        }
-    }
-    let head = head.filter(|head| *head != "(detached)" && pattern_safe(head))?;
-    Some((GitReference::new(head).ok()?, GitObjectId::new(oid?).ok()?))
 }
 
 /// Whether a name is matched only literally by Git's reference patterns. Git refuses these
@@ -130,6 +138,8 @@ enum Ran {
 
 struct Reader<'a> {
     removal: &'a Removal,
+    /// The repository's checkouts.
+    entries: &'a [Entry],
     cancel: &'a AtomicBool,
     hooks: Option<&'a TestHooks>,
 }
@@ -142,10 +152,11 @@ struct Listed {
 }
 
 impl Reader<'_> {
-    /// Runs one Git start to its exit. A cancelled job, or a start whose end is unproven, ends the
-    /// job with its report.
+    /// Runs one Git start in `at` to its exit. A cancelled job, or a start whose end is unproven,
+    /// ends the job with its report.
     fn git<'s>(
         &self,
+        at: &Path,
         args: impl IntoIterator<Item = &'s str>,
         budget: Instant,
     ) -> Result<Ran, Box<OwnerReport>> {
@@ -155,7 +166,7 @@ impl Reader<'_> {
             stdout_total: &mut stdout_total,
             stderr: &mut stderr,
         };
-        let spec = self.removal.git(args);
+        let spec = Removal::git(at, args);
         match run_stage(
             &spec,
             Stage::List,
@@ -180,13 +191,13 @@ impl Reader<'_> {
         }
     }
 
-    /// The standard output of a start that exited 0; `None` otherwise.
+    /// The standard output of a start in the repository that exited 0; `None` otherwise.
     fn output<'s>(
         &self,
         args: impl IntoIterator<Item = &'s str>,
         budget: Instant,
     ) -> Result<Option<Vec<u8>>, Box<OwnerReport>> {
-        Ok(match self.git(args, budget)? {
+        Ok(match self.git(&self.removal.repository, args, budget)? {
             Ran::Exited {
                 code: Some(0),
                 stdout,
@@ -198,7 +209,19 @@ impl Reader<'_> {
     /// The files `git worktree remove` would refuse to discard without `--force`, listed with the
     /// same submodule rule.
     fn uncommitted(&self, budget: Instant) -> Result<WorktreeUncommittedFiles, Box<OwnerReport>> {
+        let checkout = &self.removal.directory;
+        let begun = match worktree_records::git_file(checkout) {
+            // Git finds no checkout there. The removal looks into what is left by other means, and
+            // refuses changes that nobody was asked about.
+            Ok(GitFile::Absent) => return Ok(WorktreeUncommittedFiles::Unknown),
+            Ok(GitFile::Names(records)) => worktree_records::removal_began(&records),
+            _ => false,
+        };
+        if begun {
+            return self.uncommitted_in_the_rest(budget);
+        }
         let listing = self.git(
+            checkout,
             [
                 "status",
                 "--porcelain=v2",
@@ -222,12 +245,49 @@ impl Reader<'_> {
         })
     }
 
+    /// The uncommitted files of a checkout that an earlier removal had begun to delete, without the
+    /// files it deleted.
+    fn uncommitted_in_the_rest(
+        &self,
+        budget: Instant,
+    ) -> Result<WorktreeUncommittedFiles, Box<OwnerReport>> {
+        let changed = [
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--diff-filter=d",
+            "--ignore-submodules=none",
+            "HEAD",
+        ];
+        let untracked = ["ls-files", "--others", "--exclude-standard", "-z"];
+        let mut counts = [0; 2];
+        for (count, args) in counts.iter_mut().zip([&changed[..], &untracked[..]]) {
+            *count = match self.git(&self.removal.directory, args.iter().copied(), budget)? {
+                Ran::Exited {
+                    code: Some(0),
+                    stdout,
+                } => stdout.iter().fold(0u32, |names, byte| {
+                    names.saturating_add(u32::from(*byte == 0))
+                }),
+                Ran::Overran if Instant::now() < budget => {
+                    return Ok(WorktreeUncommittedFiles::Many);
+                }
+                Ran::Exited { .. } | Ran::Overran | Ran::Failed => {
+                    return Ok(WorktreeUncommittedFiles::Unknown);
+                }
+            };
+        }
+        let [changed, untracked] = counts;
+        Ok(WorktreeUncommittedFiles::Counted { changed, untracked })
+    }
+
     fn branch(
         &self,
         name: &GitReference,
         tip: GitObjectId,
         deadline: Instant,
-    ) -> Result<Option<WorktreeRemovalBranch>, Box<OwnerReport>> {
+    ) -> Result<WorktreeRemovalBranch, Box<OwnerReport>> {
         let local = format!("refs/heads/{}", name.as_str());
         let base = self.removal.base.as_ref().map(GitReference::as_str);
         let mut patterns: Vec<String> = [REMOTE_DEFAULT]
@@ -238,7 +298,7 @@ impl Reader<'_> {
             .chain(base.into_iter().flat_map(base_candidates))
             .collect();
         let Some(mut listed) = self.references(&patterns, deadline)? else {
-            return Ok(Some(kept(name, tip)));
+            return Ok(kept(name, tip));
         };
         // The remote's default branch, as its local branch when there is one.
         let default = listed
@@ -253,7 +313,7 @@ impl Reader<'_> {
             && !patterns.contains(reference)
         {
             let Some(more) = self.references(std::slice::from_ref(reference), deadline)? else {
-                return Ok(Some(kept(name, tip)));
+                return Ok(kept(name, tip));
             };
             listed.extend(more);
             patterns.push(reference.clone());
@@ -266,14 +326,14 @@ impl Reader<'_> {
             .chain(CONVENTIONAL_TARGETS.map(str::to_owned))
             .find(|reference| listed.contains_key(reference));
         let Some(target) = target else {
-            return self.untargeted(name, tip, &local, deadline);
+            return self.untargeted(name, tip, deadline);
         };
         let mut compared = vec![target.clone()];
         let upstream = listed[&target].upstream.clone();
         if !upstream.is_empty() && pattern_safe(&upstream) {
             if !patterns.contains(&upstream) {
                 let Some(more) = self.references(std::slice::from_ref(&upstream), deadline)? else {
-                    return Ok(Some(kept(name, tip)));
+                    return Ok(kept(name, tip));
                 };
                 listed.extend(more);
             }
@@ -289,18 +349,17 @@ impl Reader<'_> {
         };
         let merged = self.merged(&tip, &compared, &listed, deadline)?;
         let unique_commits = self.unique_commits(name, &tip, deadline)?;
-        let checked_out_elsewhere = self.checked_out_elsewhere(&local, deadline)?;
         let protected = target_name == local
             || remote_branch(&target_name) == Some(name.as_str())
             || default.as_deref() == Some(name.as_str());
-        Ok(Some(WorktreeRemovalBranch {
+        Ok(WorktreeRemovalBranch {
             name: name.clone(),
             tip,
             target: GitReference::new(abbreviated(&target_name)).ok(),
             merged,
             unique_commits,
-            deletable: !protected && checked_out_elsewhere == Some(false),
-        }))
+            deletable: !protected && !self.checked_out_elsewhere(name),
+        })
     }
 
     /// A branch in a repository with none of the candidate targets: nothing holds its work but the
@@ -309,19 +368,17 @@ impl Reader<'_> {
         &self,
         name: &GitReference,
         tip: GitObjectId,
-        local: &str,
         deadline: Instant,
-    ) -> Result<Option<WorktreeRemovalBranch>, Box<OwnerReport>> {
+    ) -> Result<WorktreeRemovalBranch, Box<OwnerReport>> {
         let unique_commits = self.unique_commits(name, &tip, deadline)?;
-        let checked_out_elsewhere = self.checked_out_elsewhere(local, deadline)?;
-        Ok(Some(WorktreeRemovalBranch {
+        Ok(WorktreeRemovalBranch {
             name: name.clone(),
             tip,
             target: None,
             merged: false,
             unique_commits,
-            deletable: checked_out_elsewhere == Some(false),
-        }))
+            deletable: !self.checked_out_elsewhere(name),
+        })
     }
 
     /// The references among `patterns` that exist, by their full names; `None` when Git could not
@@ -401,21 +458,13 @@ impl Reader<'_> {
         }))
     }
 
-    /// Whether a checkout besides this one has `local` checked out; `None` when Git could not say.
-    fn checked_out_elsewhere(
-        &self,
-        local: &str,
-        deadline: Instant,
-    ) -> Result<Option<bool>, Box<OwnerReport>> {
-        let listing = self.output(["worktree", "list", "--porcelain", "-z"], deadline)?;
-        Ok(listing.map(|listing| {
-            let line = format!("branch {local}");
-            listing
-                .split(|byte| *byte == 0)
-                .filter(|field| *field == line.as_bytes())
-                .count()
-                > 1
-        }))
+    /// Whether a checkout besides this one has the branch checked out.
+    fn checked_out_elsewhere(&self, name: &GitReference) -> bool {
+        self.entries
+            .iter()
+            .filter(|entry| entry.branch.as_ref() == Some(name))
+            .count()
+            > 1
     }
 }
 

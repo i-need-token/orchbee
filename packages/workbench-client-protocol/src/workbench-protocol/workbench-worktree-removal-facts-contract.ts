@@ -19,7 +19,7 @@ const WorktreeUncommittedFilesSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	/** More files than one read holds. */
 	z.strictObject({ kind: z.literal('many') }).readonly(),
-	/** Git did not list them in time. */
+	/** Git could not list them, or not in time. */
 	z.strictObject({ kind: z.literal('unknown') }).readonly(),
 ]);
 /** The branch a checkout has checked out, and what deleting it would discard. */

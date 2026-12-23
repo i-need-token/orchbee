@@ -77,6 +77,12 @@ fn facts_say_whether_a_branch_is_merged_what_only_it_holds_and_whether_it_may_go
             untracked: 1
         }
     );
+    // The files a removal had deleted when it was cut off are not among them.
+    let records = fixture.root.join("repo/.git/worktrees/open");
+    worktree_records::mark_removal(&records).unwrap();
+    fs::remove_file(fixture.root.join("open/open.txt")).unwrap();
+    let again = fixture.facts(6, "open", None);
+    assert_eq!(again.uncommitted, facts.uncommitted);
     let open = facts.branch.unwrap();
     assert!(!open.merged && open.deletable);
     assert_eq!(open.unique_commits, Some(1));
@@ -93,6 +99,45 @@ fn facts_say_whether_a_branch_is_merged_what_only_it_holds_and_whether_it_may_go
     let mainline = fixture.facts(5, "mainline", None).branch.unwrap();
     assert_eq!(mainline.name.as_str(), "main");
     assert!(!mainline.deletable);
+}
+
+/// A removal that was cut off can leave a folder without `.git`, or none. From there Git finds no
+/// repository, or only the one around it, whose own branch must never be taken for the checkout's.
+#[test]
+fn facts_about_what_is_left_of_a_checkout_come_from_its_repository() {
+    let fixture = Fixture::new();
+    for (branch, checkout) in [
+        ("stripped", "../stripped"),
+        ("gone", "../gone"),
+        ("nested", "nested"),
+    ] {
+        fixture.git(&["worktree", "add", "-b", branch, checkout]);
+    }
+    fs::remove_file(fixture.root.join("stripped/.git")).unwrap();
+    fs::remove_dir_all(fixture.root.join("gone")).unwrap();
+    fs::remove_file(fixture.root.join("repo/nested/.git")).unwrap();
+    for (job, checkout) in [(1, "stripped"), (2, "gone")] {
+        assert!(matches!(
+            fixture.outcome(job, checkout, checkout, None),
+            JobOutcome::GitFailed { .. } | JobOutcome::SpawnFailed { .. }
+        ));
+    }
+    for (job, checkout, repository, name) in [
+        (3, "stripped", "repo", "stripped"),
+        (4, "gone", "repo", "gone"),
+        (5, "repo/nested", "repo/nested", "nested"),
+    ] {
+        let JobOutcome::RemovalFactsCompleted(facts) =
+            fixture.outcome(job, checkout, repository, None)
+        else {
+            panic!("the repository lists {checkout}")
+        };
+        // Whether anything uncommitted is left is for the removal to find out.
+        assert_eq!(facts.uncommitted, WorktreeUncommittedFiles::Unknown);
+        let branch = facts.branch.unwrap();
+        assert_eq!(branch.name.as_str(), name);
+        assert!(branch.merged && branch.deletable, "{checkout}");
+    }
 }
 
 struct Fixture {
@@ -166,18 +211,31 @@ impl Fixture {
     }
 
     fn facts(&self, job: u8, checkout: &str, base: Option<GitReference>) -> WorktreeRemovalFacts {
-        let directory = self.root.join(checkout);
+        match self.outcome(job, checkout, checkout, base) {
+            JobOutcome::RemovalFactsCompleted(facts) => facts,
+            other => panic!("no removal facts for {checkout}: {other:?}"),
+        }
+    }
+
+    fn outcome(
+        &self,
+        job: u8,
+        checkout: &str,
+        repository: &str,
+        base: Option<GitReference>,
+    ) -> JobOutcome {
+        let [checkout, repository] = [checkout, repository].map(|folder| self.root.join(folder));
         assert_eq!(
             self.slot
-                .start_removal_facts(JobId([job; 16]), &directory, base),
+                .start_removal_facts(JobId([job; 16]), &checkout, &repository, base),
             StartOutcome::Accepted
         );
         let deadline = Instant::now() + Duration::from_secs(20);
         loop {
             match self.slot.poll(JobId([job; 16])) {
                 PollOutcome::Pending if Instant::now() < deadline => thread::sleep(POLL_SLICE),
-                PollOutcome::Completed(JobOutcome::RemovalFactsCompleted(facts)) => return facts,
-                other => panic!("removal facts for {checkout} did not settle: {other:?}"),
+                PollOutcome::Completed(outcome) => return outcome,
+                other => panic!("the job for {checkout:?} did not settle: {other:?}"),
             }
         }
     }

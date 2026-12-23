@@ -1076,14 +1076,18 @@ kind 42, having done nothing, and a Server then asks again with tag 5, so the re
 facts without counts.
 
 `StartRemovalFacts` action tag 7 reads what removing a linked checkout would discard. It carries
-the directory as tag 5 does, then a presence byte and, at 1, the repository's configured base
-branch as a u16-prefixed reference. Its job completes with poll tag 16 `RemovalFactsCompleted`:
+the checkout's directory as tag 5 does; a presence byte and, at 1, a folder of its repository in the
+same form; then a presence byte and, at 1, the repository's configured base branch as a u16-prefixed
+reference. Git is asked in the repository's folder where a checkout that lost its `.git` or its own
+folder cannot say whose it is. Its job completes with poll tag 16 `RemovalFactsCompleted`:
 uncommitted files as tag 1 `Counted` with `changed` and `untracked` big-endian u32, 2 `Many` when
-Git listed more than one read holds, or 3 `Unknown` when Git did not list them in time; then a
-presence byte and, at 1, the checked-out branch: name, tip object name, a presence byte and target
-reference, a `merged` boolean, a presence byte and big-endian u32 unique commit count, and a
-`deletable` boolean. Detached checkouts and branches without a commit carry no branch. A Worker that
-predates tag 7 answers it with kind 42, having done nothing.
+Git listed more than one read holds, or 3 `Unknown` when Git did not list them in time or finds no
+checkout in the directory any more; then a presence byte and, at 1, the checked-out branch: name, tip
+object name, a presence byte and target reference, a `merged` boolean, a presence byte and big-endian
+u32 unique commit count, and a `deletable` boolean. Detached checkouts and branches without a commit
+carry no branch. Where Git lists no checkout at the directory, the job ends as `GitFailed` does for a
+folder outside every repository. A Worker that predates tag 7 answers it with kind 42, having done
+nothing.
 
 ## Viewer selection and export controls
 

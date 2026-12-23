@@ -1,16 +1,75 @@
 //! Source discovery holds no Session/registry gate across the read-only Worker job.
 use super::{
     LocalTerminalService,
-    worktree_list::{discover_source, parse_worktree_listing},
+    worktree_list::{ObservedWorktrees, discover_source, parse_worktree_listing},
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchDirectoryPath, WorkbenchResponse, WorkbenchWorktreeListOutcome,
     WorkbenchWorktreeQuery, WorkbenchWorktreeQueryOutcome as Outcome, WorkbenchWorktreeQueryResult,
-    WorkerId, WorktreeEntryText, WorktreeListTooLargeOrigin, WorktreeListUnavailableReason,
-    WorktreeQueryFailure as Failure, WorktreeQuerySource, WorktreeSource,
-    serialize_workbench_response,
+    WorkerId, WorktreeEntry, WorktreeEntryText, WorktreeListTooLargeOrigin,
+    WorktreeListUnavailableReason, WorktreeQueryFailure as Failure, WorktreeQuerySource,
+    WorktreeSource, directory_spelling_within, serialize_workbench_response,
 };
 use std::time::{Duration, Instant};
+
+/// What Git says about the repository of a folder.
+pub(super) struct Repository {
+    common_directory: WorkbenchDirectoryPath,
+    pub(super) root: WorkbenchDirectoryPath,
+    /// The checkout the folder belongs to.
+    pub(super) checkout: WorkbenchDirectoryPath,
+    entries: Vec<WorktreeEntry>,
+}
+
+impl Repository {
+    /// Reads what Git answered about `folder`. The innermost checkout listed around it is the one it
+    /// belongs to, wherever Git was asked: from inside one that lost its `.git`, Git answers for the
+    /// repository around that checkout.
+    fn read(
+        observed: &ObservedWorktrees,
+        folder: &WorkbenchDirectoryPath,
+    ) -> Result<Self, Failure> {
+        let common_directory = git_path(&observed.common_directory)?;
+        let answering = git_path(
+            observed
+                .source_checkout
+                .as_deref()
+                .ok_or(Failure::MalformedListing {})?,
+        )?;
+        let entries =
+            parse_worktree_listing(&observed.listing).map_err(|()| Failure::MalformedListing {})?;
+        // This operation needs UTF-8 text operands; opaque path bytes cannot supply them.
+        let root = entries
+            .first()
+            .and_then(entry_path)
+            .ok_or(Failure::MalformedListing {})?;
+        Ok(Self {
+            common_directory,
+            root,
+            checkout: listed_around(&entries, folder).unwrap_or(answering),
+            entries,
+        })
+    }
+}
+
+fn entry_path(entry: &WorktreeEntry) -> Option<WorkbenchDirectoryPath> {
+    match &entry.path {
+        WorktreeEntryText::Utf8(path) => WorkbenchDirectoryPath::parse(path).ok(),
+        WorktreeEntryText::Bytes(_) => None,
+    }
+}
+
+/// The path of the innermost listed checkout that holds `folder`, as Git spells it.
+fn listed_around(
+    entries: &[WorktreeEntry],
+    folder: &WorkbenchDirectoryPath,
+) -> Option<WorkbenchDirectoryPath> {
+    entries
+        .iter()
+        .filter_map(entry_path)
+        .filter(|path| directory_spelling_within(folder.as_str(), path.as_str()))
+        .max_by_key(|path| path.as_str().len())
+}
 
 impl LocalTerminalService {
     pub(crate) fn execute_worktree_query(
@@ -77,33 +136,33 @@ impl LocalTerminalService {
             .map_err(query_failure)?;
         let generation = handle.generation();
         let worker = handle.worker_id();
-        let observed = discover_source(
+        let answer = discover_source(
             handle,
             base,
             target.path.as_str().as_bytes().to_vec(),
             request.trust_repository,
             deadline,
         )
-        .map_err(|failure| query_failure(*failure))?;
+        .map_err(|failure| query_failure(*failure));
+        let repository = match answer {
+            Ok(observed) => Repository::read(&observed, &target.path)?,
+            Err(
+                reason @ (Failure::GitFailed { .. }
+                | Failure::SpawnFailed { .. }
+                | Failure::SpawnUnavailable { .. }),
+            ) => self
+                .repository_around(
+                    &request.source,
+                    request.trust_repository,
+                    &target.path,
+                    deadline,
+                )
+                .ok_or(reason)?,
+            Err(reason) => return Err(reason),
+        };
         if Instant::now() >= deadline {
             return Err(Failure::Timeout {});
         }
-        let common_directory = git_path(&observed.common_directory)?;
-        let checkout_path = git_path(
-            observed
-                .source_checkout
-                .as_deref()
-                .ok_or(Failure::MalformedListing {})?,
-        )?;
-        let entries =
-            parse_worktree_listing(&observed.listing).map_err(|()| Failure::MalformedListing {})?;
-        let repository_root = match entries.first().map(|entry| &entry.path) {
-            Some(WorktreeEntryText::Utf8(path)) => {
-                WorkbenchDirectoryPath::parse(path).map_err(|_| Failure::MalformedListing {})?
-            }
-            // This operation needs UTF-8 text operands; opaque path bytes cannot supply them.
-            _ => return Err(Failure::MalformedListing {}),
-        };
         let workers = self.workers.lock().map_err(|_| busy())?;
         let mut coordinator = self.coordinator.lock().map_err(|_| busy())?;
         let handle = source_handle(&workers, &coordinator, &request.source)
@@ -123,8 +182,8 @@ impl LocalTerminalService {
         let entries = authority.worktree_query_entries(
             &target.worker_id,
             &request.source,
-            &checkout_path,
-            entries,
+            &repository.checkout,
+            repository.entries,
         )?;
         if Instant::now() >= deadline {
             return Err(Failure::Timeout {});
@@ -135,9 +194,9 @@ impl LocalTerminalService {
             worker_id: target.worker_id,
             source: WorktreeQuerySource {
                 requested_path: target.path,
-                repository_root,
-                common_directory,
-                checkout_path,
+                repository_root: repository.root,
+                common_directory: repository.common_directory,
+                checkout_path: repository.checkout,
                 workspace_id: match &request.source {
                     WorktreeSource::Workspace { workspace_id }
                     | WorktreeSource::WorkspaceDirectory { workspace_id, .. } => {
@@ -148,6 +207,65 @@ impl LocalTerminalService {
             },
             entries,
         })
+    }
+
+    /// The repository that lists the worktree around `folder`, where the Workspace of `source`
+    /// stands, when Git finds none from inside: a removal that stopped halfway took the worktree's
+    /// `.git` or left no folder.
+    pub(super) fn repository_around(
+        &self,
+        source: &WorktreeSource,
+        trust: bool,
+        folder: &WorkbenchDirectoryPath,
+        deadline: Instant,
+    ) -> Option<Repository> {
+        let (WorktreeSource::Workspace { workspace_id }
+        | WorktreeSource::WorkspaceDirectory { workspace_id, .. }) = source
+        else {
+            return None;
+        };
+        let neighbours = self
+            .coordinator
+            .lock()
+            .ok()?
+            .worktree_authority()?
+            .worktree_neighbours(workspace_id);
+        // The checkouts of the repositories that do not know the folder.
+        let mut others: Vec<WorkbenchDirectoryPath> = Vec::new();
+        for neighbour in neighbours {
+            if others
+                .iter()
+                .any(|other| directory_spelling_within(neighbour.as_str(), other.as_str()))
+            {
+                continue;
+            }
+            let (handle, base) = {
+                let workers = self.workers.lock().ok()?;
+                let mut coordinator = self.coordinator.lock().ok()?;
+                (
+                    source_handle(&workers, &coordinator, source)?,
+                    coordinator.allocate_identity_block(128)?,
+                )
+            };
+            // A neighbour outside every repository, or one Git refuses, only leaves the next.
+            let Ok(observed) = discover_source(
+                handle,
+                base,
+                neighbour.as_str().as_bytes().to_vec(),
+                trust,
+                deadline,
+            ) else {
+                continue;
+            };
+            let Ok(repository) = Repository::read(&observed, folder) else {
+                continue;
+            };
+            if listed_around(&repository.entries, folder).is_some() {
+                return Some(repository);
+            }
+            others.extend(repository.entries.iter().filter_map(entry_path));
+        }
+        None
     }
 }
 

@@ -216,7 +216,7 @@ struct JobCommands {
     status: bool,
     /// After the status, count what the checkout's uncommitted changes add and remove.
     count: Option<changes::Count>,
-    /// After the status headers, read what removing the checkout would discard.
+    /// After the listing of the repository's checkouts, read what removing one would discard.
     removal: Option<removal::Removal>,
     test_hooks: Option<TestHooks>,
 }
@@ -351,14 +351,26 @@ fn counted_status_commands(directory: &Path, memo: &Arc<Mutex<changes::Memo>>) -
     }
 }
 
-/// The job that reads what removing a checkout would discard, after the status headers.
+/// The job that reads what removing a checkout would discard, after the listing of the checkouts in
+/// `repository`.
 fn removal_commands(
     directory: &Path,
+    repository: &Path,
     base: Option<orchbee_capability_node_protocol::GitReference>,
 ) -> JobCommands {
+    let list = ["worktree", "list", "--porcelain", "-z"];
     JobCommands {
-        removal: Some(removal::Removal::new(directory, base)),
-        ..status_commands(directory)
+        source: false,
+        probe: CommandSpec {
+            git_context: Some((repository.to_owned(), false)),
+            program: Program::GitRead,
+            args: list.into_iter().map(OsString::from).collect(),
+        },
+        list: None,
+        status: false,
+        count: None,
+        removal: Some(removal::Removal::new(directory, repository, base)),
+        test_hooks: None,
     }
 }
 
@@ -458,12 +470,16 @@ impl WorktreeDiscoverySlot {
         &self,
         job_id: JobId,
         directory: &Path,
+        repository: &Path,
         base: Option<orchbee_capability_node_protocol::GitReference>,
     ) -> StartOutcome {
-        if !orchbee_git_process::is_admissible_path(directory) {
+        if ![directory, repository]
+            .into_iter()
+            .all(orchbee_git_process::is_admissible_path)
+        {
             return StartOutcome::InvalidDirectory;
         }
-        let commands = removal_commands(directory, base);
+        let commands = removal_commands(directory, repository, base);
         self.start_with(job_id, directory, JOB_TTL, commands)
     }
 
@@ -720,8 +736,8 @@ fn run_owner(commands: JobCommands, cancel: Arc<AtomicBool>, deadline: Instant) 
         }
     }
     if let Some(removal) = &commands.removal {
-        let headers = probe_stdout.unwrap_or_default();
-        return removal::run(removal, &headers, &cancel, deadline, hooks);
+        let listing = probe_stdout.unwrap_or_default();
+        return removal::run(removal, &listing, &cancel, deadline, hooks);
     }
     if commands.status {
         let status = probe_stdout.unwrap_or_default();

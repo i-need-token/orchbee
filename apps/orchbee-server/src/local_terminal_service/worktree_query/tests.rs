@@ -189,14 +189,15 @@ impl Fixture {
         .unwrap();
     }
     fn start(&mut self, path: &str) -> WorktreeJobRequest {
+        self.admit(WorktreeJobAction::Start {
+            directory: path.as_bytes().to_vec(),
+            trust_repository: Some(true),
+        })
+    }
+    /// Accepts the next job, which must be `action`, and returns its first poll.
+    fn admit(&mut self, action: WorktreeJobAction) -> WorktreeJobRequest {
         let request = self.receive();
-        assert_eq!(
-            request.action,
-            WorktreeJobAction::Start {
-                directory: path.as_bytes().to_vec(),
-                trust_repository: Some(true)
-            }
-        );
+        assert_eq!(request.action, action);
         // The read may wait for IPC only after both gates have been released.
         assert!(frees(|| self.service.workers.try_lock().is_ok()));
         assert!(frees(|| self.service.coordinator.try_lock().is_ok()));
@@ -211,8 +212,12 @@ impl Fixture {
         poll
     }
     fn complete(&mut self, request: &WorktreeJobRequest) {
+        self.complete_from(request, "C:/w");
+    }
+    /// Answers a job that ran in the checkout at `checkout`.
+    fn complete_from(&mut self, request: &WorktreeJobRequest, checkout: &str) {
         self.reply(request, WorktreeJobOutcome::Poll(WorktreeJobPollOutcome::source_completed(
-            b"C:/r/.git\n".to_vec(), b"C:/w\n".to_vec(),
+            b"C:/r/.git\n".to_vec(), format!("{checkout}\n").into_bytes(),
             format!("worktree C:/r\0HEAD {}\0branch refs/heads/main\0\0worktree C:/w\0HEAD {}\0branch refs/heads/feature\0\0", "a".repeat(40), "b".repeat(40)).into_bytes(), vec![],
         ).unwrap()));
     }
@@ -293,6 +298,120 @@ fn workspace_subdirectory_observation_joins_all_known_current_labels() {
             .iter()
             .any(|item| item.workspace_id == other && item.label.as_str() == "Fresh label")
     );
+}
+
+/// A removal that stopped halfway leaves a folder without its `.git`, from which Git finds no
+/// repository or, with the worktree inside one, only the repository around it. The Workspace still
+/// belongs to the worktree Git lists in that folder, or nothing could remove it again.
+#[test]
+fn a_folder_without_its_git_file_is_found_in_the_listing_of_its_repository() {
+    use orchbee_capability_node_protocol::WorktreeJobStage;
+    for asked_around in [false, true] {
+        let mut fixture = Fixture::new();
+        let project = fixture.project();
+        let workspace = fixture.workspace(&project, 10, "C:/w");
+        fixture.workspace(&project, 20, "C:/r/sub");
+        let read = fixture.spawn(WorktreeSource::Workspace {
+            workspace_id: workspace.clone(),
+        });
+        let mut poll = fixture.start("C:/w");
+        if asked_around {
+            for next in ["C:/", "C:/r/sub"] {
+                fixture.reply(
+                    &poll,
+                    WorktreeJobOutcome::Poll(
+                        WorktreeJobPollOutcome::git_failed(
+                            WorktreeJobStage::Probe,
+                            Some(128),
+                            vec![],
+                        )
+                        .unwrap(),
+                    ),
+                );
+                poll = fixture.start(next);
+            }
+        }
+        fixture.complete_from(&poll, "C:/r");
+        let result = read.join().unwrap();
+        assert!(result.validate().is_ok());
+        let Outcome::Found {
+            source, entries, ..
+        } = result.outcome
+        else {
+            panic!("found")
+        };
+        assert_eq!(source.requested_path.as_str(), "C:/w");
+        assert_eq!(source.checkout_path.as_str(), "C:/w");
+        assert!(
+            matches!(entries[1].workspaces.as_slice(), [known] if known.workspace_id == workspace)
+        );
+    }
+}
+
+/// The branch of such a worktree is still known, and a removal asked to delete it as well depends
+/// on that.
+#[test]
+fn the_facts_of_a_checkout_that_cannot_answer_are_read_in_its_repository() {
+    use orchbee_capability_node_protocol::{
+        GitObjectId, GitReference, WorktreeJobStage, WorktreeRemovalBranch, WorktreeRemovalFacts,
+        WorktreeUncommittedFiles as Uncommitted,
+    };
+    let mut fixture = Fixture::new();
+    let project = fixture.project();
+    let workspace = fixture.workspace(&project, 10, "C:/w");
+    fixture.workspace(&project, 20, "C:/r/sub");
+    let request = orchbee_workbench_protocol::WorktreeRemovalFactsRequest {
+        protocol_version: ProtocolVersion,
+        request_id: id(1000),
+        session_id: fixture.snapshot().session_id,
+        workspace_id: workspace,
+    };
+    let service = Arc::clone(&fixture.service);
+    let read = thread::spawn(move || service.execute_worktree_removal_facts(request));
+    let asked = |directory: &str, repository: Option<&str>| {
+        let repository = repository.map(|path| path.as_bytes().to_vec());
+        WorktreeJobAction::start_removal_facts(directory.into(), repository, None).unwrap()
+    };
+    let unknown_there = || {
+        WorktreeJobOutcome::Poll(
+            WorktreeJobPollOutcome::git_failed(WorktreeJobStage::Probe, Some(128), vec![]).unwrap(),
+        )
+    };
+    let around = |directory: &str| WorktreeJobAction::Start {
+        directory: directory.into(),
+        trust_repository: Some(false),
+    };
+    let poll = fixture.admit(asked("C:/w", None));
+    fixture.reply(&poll, unknown_there());
+    let poll = fixture.admit(around("C:/"));
+    fixture.reply(&poll, unknown_there());
+    let poll = fixture.admit(around("C:/r/sub"));
+    fixture.complete_from(&poll, "C:/r");
+    let poll = fixture.admit(asked("C:/w", Some("C:/r")));
+    fixture.reply(
+        &poll,
+        WorktreeJobOutcome::Poll(WorktreeJobPollOutcome::RemovalFactsCompleted(
+            WorktreeRemovalFacts {
+                uncommitted: Uncommitted::Unknown,
+                branch: Some(WorktreeRemovalBranch {
+                    name: GitReference::new("feature").unwrap(),
+                    tip: GitObjectId::new(&"b".repeat(40)).unwrap(),
+                    target: None,
+                    merged: false,
+                    unique_commits: Some(1),
+                    deletable: true,
+                }),
+            },
+        )),
+    );
+    let orchbee_workbench_protocol::WorktreeRemovalFactsOutcome::Observed {
+        branch: Some(branch),
+        ..
+    } = read.join().unwrap().outcome
+    else {
+        panic!("the repository knows the checkout's branch")
+    };
+    assert_eq!(branch.name.as_str(), "feature");
 }
 
 #[test]

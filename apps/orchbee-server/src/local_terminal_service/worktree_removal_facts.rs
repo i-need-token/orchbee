@@ -5,6 +5,7 @@ use super::{
     workspace_git::{Driver, Reply},
     worktree_list::{WORKTREE_JOB_MAXIMUM_REQUESTS, worktree_job_poll_pause},
 };
+use crate::worker_obcn_carrier::WorkerRequestHandle;
 use orchbee_capability_node_protocol as node;
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchResponse, WorkbenchWorktreeListOutcome, WorkerId,
@@ -58,7 +59,7 @@ impl LocalTerminalService {
         let source = WorktreeSource::Workspace {
             workspace_id: request.workspace_id.clone(),
         };
-        let (target, owner, handle, base, configured) = {
+        let (target, owner, handle, configured) = {
             let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
             let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
             // The local Worker removes a checkout, so it reads what that removal would discard.
@@ -97,10 +98,7 @@ impl LocalTerminalService {
                     .or_else(|| settings.worktree_base.clone())
                 })
                 .flatten();
-            let base = coordinator
-                .allocate_identity_block(128)
-                .ok_or(Failure::Unavailable)?;
-            (target, owner, handle, base, configured)
+            (target, owner, handle, configured)
         };
         let _permit =
             self.worktree_discovery
@@ -111,17 +109,19 @@ impl LocalTerminalService {
                 })?;
         let worker = handle.worker_id();
         let generation = handle.generation();
-        let mut driver = Driver {
-            worker: node::WorkerId::from_bytes(worker.as_bytes())
-                .map_err(|_| Failure::Unavailable)?,
-            generation: node::WorkerGeneration::new(generation),
-            handle,
-            base,
-            job: None,
-        };
         let base = configured.and_then(|base| node::GitReference::new(base.as_str()).ok());
-        let facts = read(&mut driver, target.path.as_str(), base, deadline)?;
-        let (uncommitted, branch) = observed(facts)?;
+        let checkout = target.path.as_str();
+        let mut facts = self.read(&handle, checkout, None, base.clone(), deadline)?;
+        if facts.is_none() {
+            // What a removal that stopped halfway left of a checkout cannot say whose it is.
+            let repository = self
+                .repository_around(&source, false, &target.path, deadline)
+                .ok_or(Failure::Unavailable)?;
+            let checkout = repository.checkout.as_str();
+            let root = Some(repository.root.as_str());
+            facts = self.read(&handle, checkout, root, base, deadline)?;
+        }
+        let (uncommitted, branch) = observed(facts.ok_or(Failure::Unavailable)?)?;
         let workers = self.workers.lock().map_err(|_| Failure::Unavailable)?;
         let mut coordinator = self.coordinator.lock().map_err(|_| Failure::Unavailable)?;
         let handle = workers
@@ -147,11 +147,42 @@ impl LocalTerminalService {
             branch,
         })
     }
+
+    /// Runs the job for `checkout`, whose repository Git finds from `repository` or, without it,
+    /// from the checkout itself; none where Git finds no such checkout.
+    fn read(
+        &self,
+        handle: &WorkerRequestHandle,
+        checkout: &str,
+        repository: Option<&str>,
+        base: Option<node::GitReference>,
+        deadline: Instant,
+    ) -> Result<Option<node::WorktreeRemovalFacts>, Failure> {
+        let identities = self
+            .coordinator
+            .lock()
+            .ok()
+            .and_then(|mut coordinator| coordinator.allocate_identity_block(128))
+            .ok_or(Failure::Unavailable)?;
+        let mut driver = Driver {
+            worker: node::WorkerId::from_bytes(handle.worker_id().as_bytes())
+                .map_err(|_| Failure::Unavailable)?,
+            generation: node::WorkerGeneration::new(handle.generation()),
+            handle: handle.clone(),
+            base: identities,
+            job: None,
+        };
+        let action = node::WorktreeJobAction::start_removal_facts(
+            checkout.as_bytes().to_vec(),
+            repository.map(|repository| repository.as_bytes().to_vec()),
+            base,
+        )
+        .map_err(|_| Failure::Unavailable)?;
+        settle(&mut driver, action, deadline)
+    }
 }
 
-fn worker_id(
-    handle: &crate::worker_obcn_carrier::WorkerRequestHandle,
-) -> Result<WorkerId, Failure> {
+fn worker_id(handle: &WorkerRequestHandle) -> Result<WorkerId, Failure> {
     WorkerId::parse(&format!(
         "{:032x}",
         u128::from_be_bytes(handle.worker_id().as_bytes())
@@ -167,14 +198,11 @@ fn failure(failure: WorkspaceGitFailure) -> Failure {
     }
 }
 
-fn read(
+fn settle(
     driver: &mut Driver,
-    directory: &str,
-    base: Option<node::GitReference>,
+    action: node::WorktreeJobAction,
     deadline: Instant,
-) -> Result<node::WorktreeRemovalFacts, Failure> {
-    let action = node::WorktreeJobAction::start_removal_facts(directory.as_bytes().to_vec(), base)
-        .map_err(|_| Failure::Unavailable)?;
+) -> Result<Option<node::WorktreeRemovalFacts>, Failure> {
     let job = match driver.call(action, deadline).map_err(failure)? {
         Reply::Result(result)
             if result.outcome
@@ -208,16 +236,19 @@ fn read(
                 node::WorktreeJobPollOutcome::RemovalFactsCompleted(facts),
             ) => {
                 driver.job = None;
-                return Ok(facts);
+                return Ok(Some(facts));
             }
             node::WorktreeJobOutcome::Poll(node::WorktreeJobPollOutcome::Timeout) => {
                 driver.job = None;
                 return Err(Failure::Timeout);
             }
-            // Outside a repository, or a Git that could not read it, there is nothing to tell.
-            node::WorktreeJobOutcome::Poll(node::WorktreeJobPollOutcome::GitFailed { .. }) => {
+            // Outside a repository, in one that has no such checkout, or in a folder that is gone.
+            node::WorktreeJobOutcome::Poll(
+                node::WorktreeJobPollOutcome::GitFailed { .. }
+                | node::WorktreeJobPollOutcome::SpawnFailed { .. },
+            ) => {
                 driver.job = None;
-                return Err(Failure::Unavailable);
+                return Ok(None);
             }
             // This read consumes its own job's receipt; any other answer proves nothing about it.
             _ => return Err(Failure::Unavailable),

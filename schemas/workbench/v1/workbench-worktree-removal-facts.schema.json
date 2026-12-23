@@ -19,7 +19,7 @@
 			"$comment": "Independent bindings additionally enforce the 1024-byte UTF-8 bound."
 		},
 		"uncommitted": {
-			"$comment": "counted: tracked files with staged or unstaged changes, conflicted files included, and files Git neither tracks nor ignores. many: more files than one read holds. unknown: Git did not list them in time.",
+			"$comment": "counted: tracked files with staged or unstaged changes, conflicted files included, and files Git neither tracks nor ignores. many: more files than one read holds. unknown: Git could not list them, or not in time.",
 			"oneOf": [
 				{
 					"type": "object",

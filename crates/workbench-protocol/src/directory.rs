@@ -23,6 +23,25 @@ pub fn same_directory_spelling(left: &str, right: &str) -> bool {
     same_windows_path_spelling(left, right)
 }
 
+/// Whether the admitted spelling `path` is `folder` or lies below it, under the two rules of
+/// [`same_directory_spelling`]. A dot component may climb out, so a path with one is not inside.
+#[must_use]
+pub fn directory_spelling_within(path: &str, folder: &str) -> bool {
+    let within = |path: &str, folder: &str| {
+        path.strip_prefix(folder.trim_end_matches('/'))
+            .is_some_and(|rest| {
+                rest.trim_end_matches('/').is_empty()
+                    || (rest.starts_with('/')
+                        && rest.split('/').all(|part| part != "." && part != ".."))
+            })
+    };
+    if path.starts_with('/') || folder.starts_with('/') {
+        return within(path, folder);
+    }
+    let spelled = |path: &str| path.replace('\\', "/").to_ascii_lowercase();
+    within(&spelled(path), &spelled(folder))
+}
+
 fn same_windows_path_spelling(left: &str, right: &str) -> bool {
     left.replace('\\', "/")
         .trim_end_matches('/')
