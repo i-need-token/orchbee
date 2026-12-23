@@ -136,7 +136,7 @@ function ScmRepositoryItem({
 /**
  * VS Code's repository row: the repository's icon and name, described when another shares it, then
  * its checkout and sync items, which show the branch with its marks and the commits to pull and push,
- * and in Changes the repository's title Actions, which keep their room while the items give theirs.
+ * and in Changes the repository's title Actions. Short of room the items keep only their icons.
  */
 export function ScmRepositoryRow({
 	checkout,
@@ -162,31 +162,33 @@ export function ScmRepositoryRow({
 			</span>
 			<span className={styles['name']}>{name}</span>
 			{description === null ? null : <span className={styles['description']}>{description}</span>}
-			<span className={styles['items']}>
-				<ScmRepositoryItem
-					disabled={busy}
-					icon={checkout.icon}
-					label={checkout.label}
-					spinning={checkout.icon === 'loading'}
-					tooltip={checkoutTooltip(intl, checkout, onCheckout !== null)}
-					onPress={onCheckout}
-				/>
-				{sync === null ? null : (
+			<span className={styles['buttons']}>
+				<span className={styles['items']}>
 					<ScmRepositoryItem
-						disabled={syncAction === null}
-						icon={sync.icon === 'syncing' ? 'sync' : sync.icon}
-						label={scmSyncLabelText(intl, sync.label)}
-						spinning={sync.icon === 'syncing'}
-						tooltip={scmSyncTooltipText(intl, sync.tooltip)}
-						onPress={
-							onSync === null || (syncAction === null && !busy)
-								? null
-								: () => {
-										if (syncAction !== null) onSync(syncAction);
-									}
-						}
+						disabled={busy}
+						icon={checkout.icon}
+						label={checkout.label}
+						spinning={checkout.icon === 'loading'}
+						tooltip={checkoutTooltip(intl, checkout, onCheckout !== null)}
+						onPress={onCheckout}
 					/>
-				)}
+					{sync === null ? null : (
+						<ScmRepositoryItem
+							disabled={syncAction === null}
+							icon={sync.icon === 'syncing' ? 'sync' : sync.icon}
+							label={scmSyncLabelText(intl, sync.label)}
+							spinning={sync.icon === 'syncing'}
+							tooltip={scmSyncTooltipText(intl, sync.tooltip)}
+							onPress={
+								onSync === null || (syncAction === null && !busy)
+									? null
+									: () => {
+											if (syncAction !== null) onSync(syncAction);
+										}
+							}
+						/>
+					)}
+				</span>
 				{tools === null ? null : (
 					<>
 						<VirtualTreeRowAction

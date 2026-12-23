@@ -1,5 +1,6 @@
-/* VS Code's provider row: the repo icon, the name and its quieter description, then the status
-   items at the far end, which give up their room before the name gives up any. */
+/* VS Code's provider row: the repo icon, the name and its quieter description, then the buttons at
+   the far end, whose words give up their room before the name gives up any. The name goes next; no
+   button gives up its place. */
 .root {
 	display: flex;
 	min-width: 0;
@@ -32,22 +33,30 @@
 	white-space: nowrap;
 }
 
-.items {
+.buttons {
 	display: flex;
-	min-width: var(--ob-ref-space-6);
 	flex: 1 100000 auto;
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--ob-ref-space-0-5);
 	margin-inline-end: var(--ob-ref-space-2);
-	overflow: hidden;
+}
+
+/* A column is never narrower than an item without its words: its icon between its paddings. */
+.items {
+	display: grid;
+	gap: var(--ob-ref-space-0-5);
+	grid-auto-columns: minmax(
+		calc(var(--ob-ref-size-icon-section-action) + 2 * var(--ob-ref-space-1)),
+		auto
+	);
+	grid-auto-flow: column;
 }
 
 .item {
 	display: inline-flex;
 	min-width: 0;
 	height: var(--ob-ref-size-control-2xs);
-	flex: 0 1 auto;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 	margin: 0;
