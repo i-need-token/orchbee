@@ -1237,8 +1237,9 @@ export const Composer = memo(function Composer({
 				<BackgroundList
 					host={host}
 					revealItem={revealItem}
-					showOutput={showOutput}
-					stopTask={actions.stopBackground ?? null}
+					// While something waits above, the Agent takes nothing else.
+					showOutput={waitsOn === null ? showOutput : null}
+					stopTask={waitsOn === null ? (actions.stopBackground ?? null) : null}
 					tasks={background}
 					onFocusLost={focus}
 					onShowFailed={showOutputFailed}

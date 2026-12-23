@@ -132,6 +132,28 @@ function opened(recorded = conversationWith('antigravity', [])) {
 	};
 }
 
+/** The Agent's page with this title and these choices, each with its value, the last one marked. */
+function choicesOn(
+	title: string,
+	choices: readonly (readonly [text: string, value: string | null])[],
+	window: AgentPage['window'] = null,
+): LiveInterfaceReading {
+	const reading = pageTitled(title);
+	if (reading.kind !== 'read' || reading.surface.kind !== 'page') return reading;
+	const rows = choices.map(([text, value], index) => ({
+		checked: null,
+		kind: 'choice' as const,
+		marked: index === choices.length - 1,
+		nested: false,
+		text,
+		value,
+	}));
+	return {
+		...reading,
+		surface: { ...reading.surface, page: { ...reading.surface.page, rows, window } },
+	};
+}
+
 /**
  * Antigravity CLI's list of the messages the conversation can go back to, which are `texts`, or the
  * last of them where `window` says it shows only those.
@@ -140,20 +162,8 @@ function messageList(
 	texts: readonly string[],
 	window: AgentPage['window'] = null,
 ): LiveInterfaceReading {
-	const reading = pageTitled('Rewind Conversation');
-	if (reading.kind !== 'read' || reading.surface.kind !== 'page') return reading;
-	const rows = [...texts, '(current)'].map((text) => ({
-		checked: null,
-		kind: 'choice' as const,
-		marked: text === '(current)',
-		nested: false,
-		text,
-		value: null,
-	}));
-	return {
-		...reading,
-		surface: { ...reading.surface, page: { ...reading.surface.page, rows, window } },
-	};
+	const choices = [...texts, '(current)'].map((text) => [text, null] as const);
+	return choicesOn('Rewind Conversation', choices, window);
 }
 
 /** `texts` as a conversation that went back to the message at `to` before the last of them went. */
@@ -197,6 +207,7 @@ describe('what a live conversation shows in the background', () => {
 			conversationWith('antigravity', [twice('earlier'), twice('later')]),
 		);
 		const stopping = terminal.stopBackground('earlier');
+		await vi.advanceTimersByTimeAsync(0);
 		// The Agent lists the latest first.
 		const intent = { above: 1, command: 'npm run dev', kind: 'stop-task' };
 		expect(act.mock.calls[0]?.[0]).toEqual(intent);
@@ -205,10 +216,41 @@ describe('what a live conversation shows in the background', () => {
 		expect(feed.current().background.map(({ id }) => id)).toEqual(['later']);
 	});
 
+	it('stops the schedule that was chosen, which the Agent lists by when it started', async () => {
+		const startedAt = Date.UTC(2026, 0, 5, 9, 0, 12);
+		vi.setSystemTime(startedAt + 3_600_000);
+		const { act, answer, feed, terminal } = opened(
+			conversationWith('antigravity', [
+				task('stopped by hand', 'schedule', startedAt),
+				task('chosen', 'schedule', startedAt + 20_000),
+				task('later', 'schedule', startedAt + 40_000),
+			]),
+		);
+		const stopping = terminal.stopBackground('chosen');
+		await vi.advanceTimersByTimeAsync(0);
+		await answer(reply(CONFIRMED));
+		// The clock of the Agent's computer may be that of another place.
+		feed.setInterface(
+			choicesOn('Tasks', [
+				['[14:30:52] cron (every hour)', 'running'],
+				['[14:30:32] cron (every hour)', 'running'],
+				['[14:30:12] cron (every hour)', 'cancelled'],
+			]),
+		);
+		await vi.advanceTimersByTimeAsync(0);
+		const row = { above: 0, text: '[14:30:32] cron (every hour)' };
+		const intent = { key: 'k', kind: 'press-key', page: 'Tasks', row };
+		expect(act.mock.calls[1]?.[0]).toEqual(intent);
+		await answer(reply(CONFIRMED));
+		await answer(reply(CONFIRMED));
+		await expect(stopping).resolves.toEqual({ kind: 'done' });
+		expect(feed.current().background.map(({ id }) => id)).toEqual(['later']);
+	});
+
 	it('drops what the record leaves going on once the Agent has counted none of it at rest for a while', async () => {
-		const server = task('server', 'command', 11);
+		const server = task('server', 'command', Date.now());
 		const { feed } = opened(
-			conversationWith('antigravity', [server, task('reviewer', 'subagent', 12)]),
+			conversationWith('antigravity', [server, task('reviewer', 'subagent', Date.now())]),
 		);
 		const after = async (counted: Parameters<typeof inputBox>[0]) => {
 			feed.setInterface(inputBox(counted));
@@ -226,8 +268,15 @@ describe('what a live conversation shows in the background', () => {
 		await expect(after({ atWork: { ...none, tasks: 1 } })).resolves.toEqual(['server']);
 		await expect(after({ atWork: none })).resolves.toEqual([]);
 		// The Agent sets the subagent to work again.
-		feed.show(conversationWith('antigravity', [server, task('reviewer', 'subagent', 30)]), 0);
+		const again = task('reviewer', 'subagent', Date.now());
+		feed.show(conversationWith('antigravity', [server, again]), 0);
 		await expect(after({ atWork: { ...none, subagents: 1 } })).resolves.toEqual(['reviewer']);
+	});
+
+	it('leaves out at once what was over before the conversation opened', () => {
+		const { feed } = opened(conversationWith('antigravity', [task('server', 'command', 11)]));
+		feed.setInterface(inputBox({ atWork: { subagents: 0, tasks: 0 } }));
+		expect(feed.current().background).toEqual([]);
 	});
 });
 

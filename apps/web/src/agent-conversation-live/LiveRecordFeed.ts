@@ -420,7 +420,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			);
 			plans.recorded(conversation);
 			const conversations = new LiveConversationSwitch(driver);
-			const background = new LiveBackground(driver, pages, changed);
+			const background = new LiveBackground(driver, {
+				changed,
+				lists: takes.commands,
+				tasks: () => this.#tasks(),
+			});
 			const goingBack = takes.commands
 				? new LiveGoingBack(driver, (point) => this.#wentBackTo(point))
 				: null;
@@ -432,8 +436,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 						() => this.#conversation.entries.at(-1)?.id ?? null,
 					)
 				: null;
-			const send = (message: ConversationOutgoingMessage): Promise<LiveSendResult> =>
-				sides?.ask(message) ?? terminal.send(message);
+			const send = (message: ConversationOutgoingMessage): Promise<LiveSendResult> => {
+				const goes = (): Promise<LiveSendResult> => sides?.ask(message) ?? terminal.send(message);
+				// Written now, it would close the list that a task is being stopped on.
+				return background.underWay?.then(goes) ?? goes();
+			};
 			this.#background = background;
 			this.#controls = controls;
 			this.#driver = driver;
@@ -459,7 +466,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					if (step.kind === 'go-back') return { kind: 'refused', reason: 'state-changed' };
 					const outcome = await driver.act(pageIntent(step));
 					if (outcome.kind === 'confirmed') {
-						background.stepped(step, page, this.#tasks());
 						if (point !== null) {
 							this.#wentBackTo(point);
 							await goingBack?.words(point);
@@ -489,8 +495,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
 				stop: () => terminal.stop(),
-				showBackground: (taskId) => background.show(taskId, this.#tasks()),
-				stopBackground: (taskId) => background.stop(taskId, this.#tasks()),
+				showBackground: (taskId) => background.show(taskId),
+				stopBackground: (taskId) => background.stop(taskId),
 				takeHandedBack: (id) => driver.take(id),
 			};
 		}
@@ -545,11 +551,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	show(recorded: AgentConversation, unread: number): void {
 		this.#rewinds.read(recorded);
 		this.#conversation = this.#rewinds.conversation();
-		this.#unread = unread;
 		this.#terminal?.recorded(this.#conversation);
 		this.#requests?.recorded(this.#conversation);
 		this.#plans?.recorded(this.#conversation);
-		this.#background?.recorded(this.now());
+		// More of the record's start is nothing new.
+		if (unread === this.#unread) this.#background?.recorded(this.now());
+		this.#unread = unread;
 		this.#placeEnding();
 		this.#settleActivity();
 		this.#changed();
@@ -848,16 +855,15 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		for (const task of this.#conversation.background) {
 			if (this.#ended(task, now)) continue;
 			if (task.endsAt !== null && task.endsAt <= now) continue;
-			if (task.kind === 'command' && task.state === 'running') {
-				tasks.push({ ...task, canStop: this.#terminal !== null });
-				continue;
-			}
 			const own = task.stepId === null ? undefined : this.#subagentStates.get(task.stepId);
 			if (task.kind !== 'subagent' || (own === undefined && task.state !== 'unknown')) {
 				tasks.push(task);
 			} else if (own === 'running') tasks.push({ ...task, state: 'running' });
 		}
-		return tasks;
+		const background = this.#background;
+		return background === null
+			? tasks
+			: tasks.map((task) => ({ ...task, canStop: background.stops(task) }));
 	}
 
 	/**

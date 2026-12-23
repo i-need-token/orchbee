@@ -1227,7 +1227,8 @@ export class AntigravityTranscript implements TranscriptReader {
 		step.backgroundId = task;
 		const title =
 			step.command === null ? (step.subject ?? '') : firstLine(step.command.commandLine);
-		const started = { startedAt: step.time, stepId: step.id, title };
+		// The call's own time is that of the answer that holds it, which may have begun long before.
+		const started = { startedAt: time ?? step.time, stepId: step.id, title };
 		if (step.action !== 'schedule') {
 			this.#background.start(task, { ...started, kind: 'command' });
 			return;

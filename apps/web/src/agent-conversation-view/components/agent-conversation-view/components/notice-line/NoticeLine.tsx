@@ -163,10 +163,13 @@ function noticeText(
 			return goalText(intl, notice, agent);
 		case 'message':
 			return intl.formatMessage(messages.triggerMessage);
-		case 'schedule':
+		case 'schedule': {
+			// To the words the schedule was set with, Antigravity CLI adds how often it fired.
+			const words = notice.task?.target?.name ?? firstLine(textAtHand(notice.text));
 			return intl.formatMessage(messages.triggerSchedule, {
-				task: withoutDirectionControls(firstLine(textAtHand(notice.text))),
+				task: withoutDirectionControls(words),
 			});
+		}
 		case 'system':
 		case 'task':
 			return withoutDirectionControls(firstLine(textAtHand(notice.text)));
