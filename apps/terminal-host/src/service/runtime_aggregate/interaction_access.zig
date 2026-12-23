@@ -1,6 +1,7 @@
 const core_module = @import("terminal-host-core").state;
 const terminal_runtime = @import("terminal-host-engine").runtime;
 const contracts = @import("contracts.zig");
+const process_table = @import("terminal-host-platform").process_table;
 
 const HistoryAccess = contracts.HistoryAccess;
 const InteractionAccessError = contracts.InteractionAccessError;
@@ -65,6 +66,26 @@ pub fn sampleUsage(self: anytype) @import("terminal-host-platform").process.Usag
         total.add(runtime.sampleUsage());
     }
     return total;
+}
+
+/// Adds every retained terminal that holds processes to `roster`.
+pub fn enrollTerminals(self: anytype, roster: *process_table.Roster) error{OutOfMemory}!void {
+    for (self.core_state.terminalValues()) |session| {
+        const runtime = self.runtimeFor(session.terminal_id) orelse continue;
+        try runtime.enroll(roster, session.terminal_id.bytes);
+    }
+}
+
+/// Ends one process of the terminal, or answers null when the Host retains no such terminal.
+pub fn endTerminalProcess(
+    self: anytype,
+    allocator: @import("std").mem.Allocator,
+    terminal_id: core_module.TerminalId,
+    identity: process_table.Identity,
+    force: bool,
+) ?process_table.Ended {
+    const runtime = self.runtimeFor(terminal_id) orelse return null;
+    return runtime.endProcess(allocator, identity, force);
 }
 
 pub fn historyAccess(

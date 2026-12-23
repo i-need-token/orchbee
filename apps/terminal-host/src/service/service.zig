@@ -15,6 +15,7 @@ const host_request_dispatch = @import("request_dispatch.zig");
 const host_runtime_aggregate = @import("runtime_aggregate/root.zig");
 const identifiers = @import("terminal-host-model").identifiers;
 const keepers_module = @import("keepers.zig");
+const process_table_module = @import("process_table/root.zig");
 const programs_module = @import("programs/root.zig");
 const moves_module = @import("moves/root.zig");
 const request_failure = @import("request_failure.zig");
@@ -57,6 +58,8 @@ pub const HostService = struct {
     lifecycle: ServiceLifecycle = .running,
     /// The moves between Hosts; teardown settles them before any terminal's release.
     moves: moves_module.Moves,
+    /// The terminals' processes and ports, read while a Worker asks; teardown ends the reading.
+    process_table: process_table_module.ProcessTable,
     /// The background programs the Host runs for its Worker; teardown ends them.
     programs: programs_module.Programs,
     /// The `drain` and `exit` lifecycle that queries report; only the dispatch thread changes it.
@@ -77,6 +80,7 @@ pub const HostService = struct {
             .allocator = allocator,
             .keepers = .init(allocator, options.endpoint_directory),
             .moves = .init(allocator),
+            .process_table = .init(allocator),
             .programs = .init(allocator),
             .runtime_aggregate = .initWithEpoch(allocator, options.terminal_defaults, options.host_epoch),
             .trace_interactions = options.trace_interactions,
@@ -105,6 +109,8 @@ pub const HostService = struct {
         // serves.
         self.moves.teardown(&self.runtime_aggregate, &self.creations, &self.keepers.attachments);
         self.programs.teardown(&self.keepers.attachments);
+        // A reading holds each terminal's Job open, whose last handle ends its processes.
+        self.process_table.teardown();
         self.keepers.releaseAll(&self.runtime_aggregate);
         try self.runtime_aggregate.deinitChecked(first_attempt);
         try self.finishTeardown();
@@ -177,6 +183,11 @@ pub const HostService = struct {
         self.programs.admit(negotiated);
     }
 
+    /// Whether the admitted Worker session negotiated `terminal-processes`.
+    pub fn admitProcessTable(self: *HostService, negotiated: bool) void {
+        self.process_table.admit(negotiated);
+    }
+
     /// Whether the admitted Worker session negotiated `spawn-failure-reason`, so a creation it
     /// asks for and that its working directory kept from starting says so.
     pub fn admitSpawnReasons(self: *HostService, negotiated: bool) void {
@@ -246,6 +257,7 @@ pub const HostService = struct {
         // Notices wait for a session's delivery, which may answer one of its requests.
         self.keepers.offer(&self.runtime_aggregate);
         self.moves.advance(&self.runtime_aggregate, &self.creations, &self.keepers.attachments);
+        self.process_table.settle();
         diagnostic_log.flush();
     }
 
@@ -298,6 +310,7 @@ pub const HostService = struct {
             .active => |active| .{ .connection_id = active.connection_id, .outgoing = &outgoing },
             .awaiting_hello, .closing => null,
         }, &self.keepers.attachments);
+        self.process_table.settle();
         return outgoing;
     }
 
@@ -338,6 +351,7 @@ pub const HostService = struct {
             self.keepers.forSession(),
             self.moves.access(&self.keepers.attachments),
             self.programs.forSession(),
+            self.process_table.forSession(),
             connection,
             record,
         );

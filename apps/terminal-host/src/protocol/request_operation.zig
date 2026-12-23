@@ -57,4 +57,7 @@ pub const RequestOperation = enum {
     dispose_program,
     list_programs,
     recover_program,
+    // Process tables, under the `terminal-processes` capability.
+    read_processes,
+    end_processes,
 };

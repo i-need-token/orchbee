@@ -964,6 +964,26 @@
 				"success_kind": 116
 			},
 			"response_encoding": "control-json"
+		},
+		{
+			"event_encoding": null,
+			"kind": 120,
+			"name": "ReadProcesses",
+			"request": {
+				"payload_encoding": "control-json",
+				"success_kind": 120
+			},
+			"response_encoding": "control-json"
+		},
+		{
+			"event_encoding": null,
+			"kind": 121,
+			"name": "EndProcesses",
+			"request": {
+				"payload_encoding": "control-json",
+				"success_kind": 121
+			},
+			"response_encoding": "control-json"
 		}
 	],
 	"protocol_limits": {

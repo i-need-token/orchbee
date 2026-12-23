@@ -141,7 +141,7 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
     /// Whether the session identifier still names the leader's session: a process keeps the ended
     /// leader, or the leader runs with its recorded start time. A recovered leader nobody parents,
     /// and one whose parent released it or ended, is reaped by another process once it ends.
-    fn sessionNamed(self: *Process) bool {
+    pub fn sessionNamed(self: *Process) bool {
         if (comptime !posix_keeper) return true;
         return self.keeper.keepsLeader(self.adopted) or self.keeper.leaderRuns(self.child_id);
     }

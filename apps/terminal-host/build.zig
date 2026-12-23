@@ -718,6 +718,10 @@ pub fn build(builder: *std.Build) void {
                     .file = builder.path("src/platform/process_usage_posix.c"),
                     .flags = authored_c_flags,
                 });
+                platform_module.addCSourceFile(.{
+                    .file = builder.path("src/platform/process_table_posix.c"),
+                    .flags = authored_c_flags,
+                });
             }
             const pty_c = builder.addTranslateC(.{
                 .root_source_file = ghostty.path("src/pty.c"),
@@ -783,6 +787,11 @@ pub fn build(builder: *std.Build) void {
                 .file = builder.path("src/platform/process_usage_windows.c"),
                 .flags = authored_c_flags,
             });
+            platform_module.addCSourceFile(.{
+                .file = builder.path("src/platform/process_table_windows.c"),
+                .flags = authored_c_flags,
+            });
+            platform_module.linkSystemLibrary("iphlpapi", .{});
             platform_module.addCSourceFile(.{
                 .file = builder.path("src/platform/program_windows.c"),
                 .flags = authored_c_flags,

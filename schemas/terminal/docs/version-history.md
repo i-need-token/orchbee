@@ -95,3 +95,7 @@ fixtures, not a compatibility artifact.
   offers: `RegionGatedKeyInput` (88) types one key of a fixed table, or one paste, a person asked
   for while the rows its sender decided on still read as they did, as
   [semantic input](../references/protocol.md#runtime-binding) describes. Generations stay at 1.
+- 0.1.0-beta.35: the wire protocol declares the capability `terminal-processes`, which Hosts on
+  Windows, macOS and Linux offer: `ReadProcesses` (120) and `EndProcesses` (121) read the
+  [processes and ports](../references/protocol.md#processes-and-ports) of a Host's terminals and end
+  one of those processes. Generations stay at 1.

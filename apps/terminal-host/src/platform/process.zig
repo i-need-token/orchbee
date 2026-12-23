@@ -3,6 +3,7 @@ const builtin = @import("builtin");
 
 const posix_process = @import("process_posix.zig");
 const process_common = @import("process_common.zig");
+const process_table = @import("process_table.zig");
 const process_types = @import("process_types.zig");
 const windows_process = @import("process_windows.zig");
 
@@ -44,6 +45,21 @@ pub fn sampleUsage(process: *Process) Usage {
         .linux, .macos => if (process.inert) .{} else process.sampleUsage(),
         else => .{},
     };
+}
+
+/// Adds the terminal `id` to `roster`, unless it holds no processes any more.
+pub fn enroll(process: *Process, roster: *process_table.Roster, id: [16]u8) error{OutOfMemory}!void {
+    if (comptime !process_table.supported) return;
+    if (process.inert) return;
+    try roster.terminals.ensureUnusedCapacity(roster.allocator, 1);
+    const held = process_table.hold(process) orelse return;
+    roster.terminals.appendAssumeCapacity(.{ .id = id, .root_pid = held.root_pid, .containment = held.containment });
+}
+
+/// Ends one of the terminal's processes as `process_table.end` does.
+pub fn endProcess(process: *Process, allocator: std.mem.Allocator, identity: process_table.Identity, force: bool) process_table.Ended {
+    if (comptime !process_table.supported) return .refused;
+    return if (process.inert) .gone else process_table.endMember(process, allocator, identity, force);
 }
 
 /// The exact prompt recipient still shares the PTY, and is in its foreground

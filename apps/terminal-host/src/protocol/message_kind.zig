@@ -102,4 +102,6 @@ pub const MessageKind = struct {
     pub const dispose_program: u16 = 114;
     pub const list_programs: u16 = 115;
     pub const recover_program: u16 = 116;
+    pub const read_processes: u16 = 120;
+    pub const end_processes: u16 = 121;
 };

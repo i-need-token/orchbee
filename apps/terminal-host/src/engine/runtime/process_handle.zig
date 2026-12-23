@@ -1,5 +1,6 @@
 const std = @import("std");
-const pty_process = @import("terminal-host-platform").process;
+const platform = @import("terminal-host-platform");
+const pty_process = platform.process;
 const contracts = @import("contracts.zig");
 const state = @import("state.zig");
 const completion_ops = @import("completion.zig");
@@ -15,6 +16,21 @@ pub fn Type(comptime Runtime: type) type {
         /// The processor time and memory of the processes the terminal contains.
         pub fn sampleUsage(self: *Runtime) pty_process.Usage {
             return pty_process.sampleUsage(&stateFrom(self).process);
+        }
+
+        /// Adds the terminal `id` to a process table's roster while it holds processes.
+        pub fn enroll(self: *Runtime, roster: *platform.process_table.Roster, id: [16]u8) error{OutOfMemory}!void {
+            return pty_process.enroll(&stateFrom(self).process, roster, id);
+        }
+
+        /// Ends one process of the terminal.
+        pub fn endProcess(
+            self: *Runtime,
+            allocator: std.mem.Allocator,
+            identity: platform.process_table.Identity,
+            force: bool,
+        ) platform.process_table.Ended {
+            return pty_process.endProcess(&stateFrom(self).process, allocator, identity, force);
         }
 
         /// How the Host started the root process; fixed for the runtime's life.

@@ -77,18 +77,18 @@ fn linuxBootNanoseconds() sample.Error!u64 {
     }
 }
 
-const Clock = struct {
+pub const Clock = struct {
     boot_ns: u64 = 0,
     ticks_per_second: u64 = 0,
 
-    fn read() sample.Error!Clock {
+    pub fn read() sample.Error!Clock {
         if (builtin.os.tag != .linux) return .{};
         const ticks = ob_posix_clock_ticks_per_second();
         if (ticks <= 0) return error.ProcessSampleUnavailable;
         return .{ .boot_ns = try linuxBootNanoseconds(), .ticks_per_second = @intCast(ticks) };
     }
 
-    fn creationTime(self: Clock, start: u64) ?u64 {
+    pub fn creationTime(self: Clock, start: u64) ?u64 {
         return if (builtin.os.tag == .linux)
             filetimeFromBootTicks(self.boot_ns, start, self.ticks_per_second)
         else
@@ -121,7 +121,7 @@ fn appendQuoted(allocator: std.mem.Allocator, out: *std.ArrayList(u8), argument:
 /// Trailing NULs are dropped because a program that rewrites its title pads the argv
 /// area with them; a trailing empty argument is lost with them. Text that is not UTF-8
 /// or exceeds the UTF-16 bound is unavailable, never truncated.
-fn commandLine(allocator: std.mem.Allocator, arguments: []const u8) error{OutOfMemory}!?[]const u8 {
+pub fn commandLine(allocator: std.mem.Allocator, arguments: []const u8) error{OutOfMemory}!?[]const u8 {
     const used = std.mem.trimEnd(u8, arguments, "\x00");
     if (!std.unicode.utf8ValidateSlice(used)) return null;
     var out: std.ArrayList(u8) = .empty;
@@ -297,6 +297,25 @@ fn collectMembers(allocator: std.mem.Allocator, session: std.posix.pid_t, scratc
     const processes = try allocator.realloc(rows, initialized);
     return .{ .allocator = allocator, .root_pid = root_pid, .processes = processes };
 }
+
+pub const Program = struct {
+    image: ?[]const u8,
+    command_line: ?[]const u8,
+};
+
+/// What the member `pid` of `session` that the kernel started at `start` runs, or null once no
+/// such member lives. `scratch` holds `argumentScratchBytes()`.
+pub fn program(allocator: std.mem.Allocator, session: i32, pid: i32, start: u64, scratch: []u8) error{OutOfMemory}!?Program {
+    var raw: RawFacts = undefined;
+    if (ob_posix_process_facts(session, pid, &raw, scratch.ptr, scratch.len) != facts_read or raw.start != start) return null;
+    const image_bytes = (rawText(&raw.image, raw.image_length) catch null) orelse return .{ .image = null, .command_line = null };
+    const image = try pathText(allocator, image_bytes, true);
+    errdefer if (image) |value| allocator.free(value);
+    const arguments = (rawText(&raw.arguments, raw.arguments_length) catch null) orelse return .{ .image = image, .command_line = null };
+    return .{ .image = image, .command_line = try commandLine(allocator, arguments) };
+}
+
+pub const argumentScratchBytes = ob_posix_argument_scratch_bytes;
 
 pub const testing = if (builtin.is_test) struct {
     pub const RawFactsType = RawFacts;

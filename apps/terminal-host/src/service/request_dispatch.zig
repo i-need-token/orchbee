@@ -182,6 +182,11 @@ pub const Dispatcher = struct {
             => if (self.context.programs) |programs| {
                 try programs.handle(&self.context, request_contract.operation, connection_id, envelope, correlation_id, outgoing);
             } else try self.notNegotiated(correlation_id, outgoing),
+            .read_processes,
+            .end_processes,
+            => if (self.context.process_table) |process_table| {
+                try process_table.handle(&self.context, request_contract.operation, envelope, correlation_id, outgoing);
+            } else try self.notNegotiated(correlation_id, outgoing),
             .recover_program => if (self.context.programs) |programs| if (self.context.moves) |moves| if (moves.recoveryNegotiated()) {
                 try programs.handle(&self.context, request_contract.operation, connection_id, envelope, correlation_id, outgoing);
             } else try self.notNegotiated(correlation_id, outgoing) else try self.notNegotiated(correlation_id, outgoing) else try self.notNegotiated(correlation_id, outgoing),

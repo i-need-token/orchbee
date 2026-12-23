@@ -138,6 +138,8 @@ pub const Reply = struct {
     recovery: bool = false,
     /// Whether an accepted session's answer lists `background-programs`.
     programs: bool = false,
+    /// Whether an accepted session's answer lists `terminal-processes`.
+    processes: bool = false,
     /// Whether an accepted session's answer lists `spawn-failure-reason`.
     spawn_reasons: bool = false,
 
@@ -220,6 +222,7 @@ pub fn respond(
         .handover = lists(negotiated, "handover"),
         .recovery = lists(negotiated, "recovery"),
         .programs = lists(negotiated, "background-programs"),
+        .processes = lists(negotiated, "terminal-processes"),
         .spawn_reasons = lists(negotiated, "spawn-failure-reason"),
     } };
 }

@@ -81,26 +81,35 @@ impl TerminalProcess {
     /// decides, since a terminal can run on another machine.
     #[must_use]
     pub fn host_system(&self) -> Option<TerminalHostSystem> {
-        self.image.as_deref().map(|image| {
-            if image.starts_with('/') {
-                TerminalHostSystem::Posix
-            } else {
-                TerminalHostSystem::Windows
-            }
-        })
+        self.image.as_deref().map(image_system)
     }
 
     /// The arguments its Host reported, or `None` for an opaque row, a blank line, one beyond the
     /// Host's bound, or one its Host could not have written.
     #[must_use]
     pub fn arguments(&self) -> Option<Vec<String>> {
-        let line = self.command_line.as_deref().filter(|line| {
-            !line.contains('\0') && line.encode_utf16().count() <= MAXIMUM_PROCESS_TEXT_UTF16_UNITS
-        })?;
-        match self.host_system()? {
-            TerminalHostSystem::Windows => split_windows_command_line(line),
-            TerminalHostSystem::Posix => split_posix_command_line(line),
-        }
+        process_arguments(self.image.as_deref(), self.command_line.as_deref())
+    }
+}
+
+fn image_system(image: &str) -> TerminalHostSystem {
+    if image.starts_with('/') {
+        TerminalHostSystem::Posix
+    } else {
+        TerminalHostSystem::Windows
+    }
+}
+
+/// The arguments of a process whose Host reported `image` and `command_line`, under the rules of
+/// [`TerminalProcess::arguments`].
+#[must_use]
+pub fn process_arguments(image: Option<&str>, command_line: Option<&str>) -> Option<Vec<String>> {
+    let line = command_line.filter(|line| {
+        !line.contains('\0') && line.encode_utf16().count() <= MAXIMUM_PROCESS_TEXT_UTF16_UNITS
+    })?;
+    match image_system(image?) {
+        TerminalHostSystem::Windows => split_windows_command_line(line),
+        TerminalHostSystem::Posix => split_posix_command_line(line),
     }
 }
 

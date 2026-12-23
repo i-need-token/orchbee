@@ -791,6 +791,55 @@ reason `no-keeper`.
 No release Worker offers `background-programs` before the release that moves configured commands
 into the Host, and these kinds freeze with it.
 
+## Processes and ports
+
+Kinds 120 and 121 let a Worker read what the programs of a Host's terminals are, what they use and
+which TCP ports they listen on, all from one observation, and end one of them. They belong to the
+`worker-host` capability `terminal-processes`, which Hosts on Windows, macOS and Linux offer, and
+fail with the non-retryable `not-negotiated` without it. The Worker is their only sender; the
+TypeScript control-request encoder refuses them.
+
+| Request         | Payload                                           | Successful answer      |
+| --------------- | ------------------------------------------------- | ---------------------- |
+| `ReadProcesses` | `{after?: {offset, sample}, known?, others}`      | `{next, rows, sample}` |
+| `EndProcesses`  | `{environment? or terminalId?, force, processes}` | `{outcomes}`           |
+
+`ReadProcesses` answers at once from the latest finished sample and never waits for the computer. A
+read without `after` also has the Host take another sample when the latest is half a second old or,
+with `others`, does not cover other programs' ports; a reader therefore asks again. `sample` is null
+until the first is finished, and otherwise `{clock, others, sequence, time}`: `sequence` grows with
+every sample, `time` is the machine's wall clock in 100 ns units since 1601, and `clock` a monotonic
+microsecond count for rates between two samples. `next` is the row offset the following page
+starts at, sent back in `after` with the sample's `sequence`, or null on the last page; the Host
+keeps the latest two samples, and a page of an older one starts the latest over. The Host reads
+nothing once ten seconds pass without a request.
+
+Each row is a positional array:
+
+| Row                                                                             | Meaning                                                                    |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `["t", terminalId, rootPid]`                                                    | A terminal with its first program                                          |
+| `["p", owner, pid, parentPid, creationTime, processor, memory, image, command]` | A process: processor time in microseconds, memory held for itself in bytes |
+| `["l", pid, port, address]`                                                     | A TCP port a listed process listens on                                     |
+| `["o", pid, port, address, name]`                                               | One a program outside the terminals does, only with `others`               |
+
+`owner` is the place of the process's terminal among the `t` rows. On macOS and Linux it is instead
+the 32 hexadecimal digits of `ORCHBEE_TERMINAL_ID` for a process that left its terminal's session,
+as a detached background command does, and whose environment still names that terminal; the reader
+decides whether it knows the identity. `image` and `command` hold at most 2 KiB each, a longer one
+ending in `…`, and are null when the process withholds them; a row ends before them when `known`, the
+sequence of the latest sample the reader has whole, already covered them, and a read without `after`
+gets no rows at all while `known` is still the latest. `pid` of an `l` or `o` row is null when the
+socket's process cannot be read.
+
+`EndProcesses` names 1 to 256 processes of one terminal, or of one inherited identity, each as
+`{creationTime, pid}`, and ends them in order. The Host confirms on the process itself that both
+match and that it still belongs to the owner, so a PID another process took is never ended. On
+Windows it terminates the process; on macOS and Linux it sends `SIGTERM`, and `SIGKILL` five seconds
+later to one that lives on, or at once with `force`. Each outcome is `ended`, `gone`, `foreign` for a
+process of another owner, or `refused` by the system. A `terminalId` the Host does not retain fails
+with `missing-resource`.
+
 ## Message registry
 
 | Range     | Group                                      | Kinds                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -805,6 +854,7 @@ into the Host, and these kinds freeze with it.
 | `79-88`   | Host services                              | `ReadProcessInfo=79`, `DecodeGraphicsPng=80`, `GraphicsPngDecoded=81`, `StageTerminalOutput=82`, `TerminalOutputStaged=83`, `PromptLineInput=84`, `ScreenGatedKeyInput=85`, `ReadTerminalLifecycle=86`, `PasteFileInput=87`, `RegionGatedKeyInput=88`                                                                                                                                                                             |
 | `90-106`  | Host handover                              | `AttachKeeper=90`, `DetachKeeper=91`, `KeeperLost=92`, `KeeperUnresponsive=93`, `TerminalUnheld=94`, `QuiesceTerminal=95`, `ReadHandoverRecord=96`, `HandoverRecordChunk=97`, `ResumeTerminal=98`, `DropTerminal=99`, `ImportTerminal=100`, `WriteHandoverRecord=101`, `HandoverRecordWritten=102`, `RestoreTerminal=103`, `ClaimTerminal=104`, `DiscardImport=105`, `RecoverTerminal=106`                                        |
 | `110-116` | Background programs                        | `StartProgram=110`, `ProgramExited=111`, `CancelProgram=112`, `ReadProgramOutput=113`, `DisposeProgram=114`, `ListPrograms=115`, `RecoverProgram=116`                                                                                                                                                                                                                                                                             |
+| `120-121` | Processes and ports                        | `ReadProcesses=120`, `EndProcesses=121`                                                                                                                                                                                                                                                                                                                                                                                           |
 
 Unlisted numbers are unassigned. Title and current-directory changes travel in terminal frames and
 the identity-scoped metadata event. Initial resize-lease authority is returned by attachment

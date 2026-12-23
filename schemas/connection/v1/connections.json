@@ -49,6 +49,7 @@
 				{ "name": "update-check", "addedIn": "0.1.0-beta.15" },
 				{ "name": "update-phases", "addedIn": "0.1.0-beta.26" },
 				{ "name": "workbench-areas", "addedIn": "0.1.0-beta.34" },
+				{ "name": "workbench-processes", "addedIn": "0.1.0-beta.35" },
 				{ "name": "workbench-web-pages", "addedIn": "0.1.0-beta.34" },
 				{ "name": "workspace-git-changes", "addedIn": "0.1.0-beta.30" },
 				{ "name": "workspace-idle", "addedIn": "0.1.0-beta.23" },
@@ -142,7 +143,8 @@
 				{ "name": "screen-gated-prompt", "addedIn": "0.1.0-beta.23" },
 				{ "name": "screen-gated-send", "addedIn": "0.1.0-beta.23" },
 				{ "name": "spawn-failure-reason", "addedIn": "0.1.0-beta.28" },
-				{ "name": "terminal-lifecycle-read", "addedIn": "0.1.0-beta.23" }
+				{ "name": "terminal-lifecycle-read", "addedIn": "0.1.0-beta.23" },
+				{ "name": "terminal-processes", "addedIn": "0.1.0-beta.35" }
 			],
 			"fingerprintInputs": [
 				"apps/terminal-host/src/control",

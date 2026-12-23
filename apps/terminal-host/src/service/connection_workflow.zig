@@ -8,6 +8,7 @@ const core_module = @import("terminal-host-core").state;
 const creation_pipeline = @import("creation_pipeline.zig");
 const host_failure = @import("failure.zig");
 const host_keepers = @import("keepers.zig");
+const host_process_table = @import("process_table/root.zig");
 const host_programs = @import("programs/root.zig");
 const host_moves = @import("moves/root.zig");
 const host_lifecycle = @import("host_lifecycle.zig");
@@ -86,6 +87,7 @@ pub const Workflow = struct {
         keepers: ?*host_keepers.Keepers,
         moves: ?host_moves.Access,
         programs: ?*host_programs.Programs,
+        process_table: ?*host_process_table.ProcessTable,
         connection: *ConnectionState,
         record: []const u8,
     ) !Outgoing {
@@ -232,6 +234,7 @@ pub const Workflow = struct {
         request_dispatcher.context.keepers = keepers;
         request_dispatcher.context.moves = moves;
         request_dispatcher.context.programs = programs;
+        request_dispatcher.context.process_table = process_table;
         try request_dispatcher.dispatch(
             request_contract,
             active_connection.connection_id,

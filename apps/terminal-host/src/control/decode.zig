@@ -30,6 +30,8 @@ pub const decodeDetachKeeper = keeper.decodeDetachKeeper;
 pub const handover = @import("decode_handover.zig");
 /// The `background-programs` capability's requests.
 pub const program = @import("decode_program.zig");
+/// The `terminal-processes` capability's requests.
+pub const processes = @import("decode_processes.zig");
 
 pub const CreateTerminal = terminal.CreateTerminal;
 pub const StartTerminal = terminal.StartTerminal;

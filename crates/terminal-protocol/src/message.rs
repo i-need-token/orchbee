@@ -819,6 +819,20 @@ pub const MESSAGE_CONTRACTS: &[MessageContract] = &[
         Some(request(PayloadEncoding::ControlJson, 116)),
         Some(PayloadEncoding::ControlJson)
     ),
+    contract!(
+        120,
+        "ReadProcesses",
+        None,
+        Some(request(PayloadEncoding::ControlJson, 120)),
+        Some(PayloadEncoding::ControlJson)
+    ),
+    contract!(
+        121,
+        "EndProcesses",
+        None,
+        Some(request(PayloadEncoding::ControlJson, 121)),
+        Some(PayloadEncoding::ControlJson)
+    ),
 ];
 
 const _: () = {

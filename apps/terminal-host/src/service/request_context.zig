@@ -7,6 +7,7 @@ const host_failure = @import("failure.zig");
 const host_keepers = @import("keepers.zig");
 const host_lifecycle = @import("host_lifecycle.zig");
 const host_moves = @import("moves/root.zig");
+const host_process_table = @import("process_table/root.zig");
 const host_programs = @import("programs/root.zig");
 const host_outgoing = @import("outgoing.zig");
 const host_response = @import("response.zig");
@@ -78,6 +79,8 @@ pub const Context = struct {
     moves: ?host_moves.Access = null,
     /// The background programs, present only for a session that negotiated `background-programs`.
     programs: ?*host_programs.Programs = null,
+    /// The process table, present only for a session that negotiated `terminal-processes`.
+    process_table: ?*host_process_table.ProcessTable = null,
 
     pub fn hostEpoch(self: *const Context) core_module.HostEpoch {
         return self.runtime_aggregate.hostEpoch();

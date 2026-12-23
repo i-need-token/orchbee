@@ -25,6 +25,11 @@ pub const SCREEN_GATED_SEND: &str = "screen-gated-send";
 /// The `worker-host` capability for reading one terminal's current lifecycle in one exchange.
 pub const TERMINAL_LIFECYCLE_READ: &str = "terminal-lifecycle-read";
 
+/// The `worker-host` capability for reading the processes and listening ports of a Host's terminals
+/// together and ending one of those processes. A terminal in a Host without it is listed without
+/// them.
+pub const TERMINAL_PROCESSES: &str = "terminal-processes";
+
 /// The `worker-host` capability before a Host may add `reason` to a `spawn-failed` typed failure:
 /// the terminal's working directory was missing, not a directory, or could not be opened. A Worker
 /// without it reads the failure without a reason, as its own release did.
@@ -321,6 +326,12 @@ pub const RECONNECT: &str = "reconnect";
 /// that lists it.
 pub const WORKBENCH_AREAS: &str = "workbench-areas";
 
+/// The `client-server` capability of a Client that reads the Ports & Processes page, a Panel's
+/// `processes` content, and before a Client may read a Session's services and processes, end one,
+/// or forward a machine's port. A Server leaves the page out of what a Client without it reads, as
+/// it leaves out web pages.
+pub const WORKBENCH_PROCESSES: &str = "workbench-processes";
+
 /// The `client-server` capability of a Client that reads web pages: Panels' `web` contents and the
 /// Session's browser profiles, with the commands over them, and the `checked-paste` semantic input
 /// that carries a reference to a page's element. A Server shows a Client that lists
@@ -514,6 +525,7 @@ impl ConnectionKind {
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,
+                WORKBENCH_PROCESSES,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,
@@ -527,6 +539,7 @@ impl ConnectionKind {
                 SCREEN_GATED_SEND,
                 SPAWN_FAILURE_REASON,
                 TERMINAL_LIFECYCLE_READ,
+                TERMINAL_PROCESSES,
             ],
             Self::MachineHub => &[CAPACITY, CATALOG_PARTS, FOLLOW, INSTALL, NODE, SESSIONS],
             Self::MachineLink => &[CAPACITY, INSTALL, NODE],
@@ -592,6 +605,7 @@ impl ConnectionKind {
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,
+                WORKBENCH_PROCESSES,
                 WORKBENCH_WEB_PAGES,
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
@@ -611,6 +625,7 @@ impl ConnectionKind {
                 SCREEN_GATED_SEND,
                 SPAWN_FAILURE_REASON,
                 TERMINAL_LIFECYCLE_READ,
+                TERMINAL_PROCESSES,
             ]),
             Self::Keeper => capability_set(&[PARENT, PROGRAMS, PTY, RECOVERY, REEXEC]),
             Self::MachineHub => capability_set(&[

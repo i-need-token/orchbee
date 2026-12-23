@@ -33,6 +33,7 @@ pub use output_staging::{
     decode_terminal_output_staged, encode_stage_terminal_output, encode_terminal_output_staged,
 };
 mod process_info;
+mod process_table;
 mod projection_buffer;
 mod projection_demand;
 mod projection_feedback;
@@ -151,7 +152,15 @@ pub use process_info::{
     EncodedProcessInfoControl, MAXIMUM_PROCESS_SAMPLE_ROWS, MAXIMUM_PROCESS_TEXT_UTF16_UNITS,
     ProcessInfoControl, READ_PROCESS_INFO_KIND, ReadProcessInfo, TerminalHostSystem,
     TerminalLaunchKind, TerminalProcess, TerminalProcessConsole, TerminalProcessInfo,
-    decode_process_info_control, encode_process_info_control, split_posix_command_line,
+    decode_process_info_control, encode_process_info_control, process_arguments,
+    split_posix_command_line,
+};
+pub use process_table::{
+    END_PROCESSES_KIND, EndProcesses, InheritedTerminal, MAXIMUM_ENDED_PROCESSES,
+    MAXIMUM_PROCESS_PAGE_BYTES, ProcessEnd, ProcessFacts, ProcessIdentity, ProcessOwner,
+    ProcessPage, ProcessPageCursor, ProcessProgram, ProcessRow, ProcessRowOwner,
+    ProcessSampleFacts, READ_PROCESSES_KIND, ReadProcesses, check_process_page,
+    decode_process_ends, decode_process_page, encode_end_processes, encode_read_processes,
 };
 pub use projection_buffer::{
     TerminalProjectionBuffer, TerminalProjectionCell, TerminalProjectionRow,

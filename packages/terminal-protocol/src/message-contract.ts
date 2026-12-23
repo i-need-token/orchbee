@@ -32,6 +32,8 @@ export const MessageKind = {
 	disposeProgram: 114,
 	listPrograms: 115,
 	recoverProgram: 116,
+	readProcesses: 120,
+	endProcesses: 121,
 	readProcessInfo: 79,
 	applyTerminalTheme: 77,
 	attachTerminal: 20,
@@ -340,6 +342,18 @@ export const MESSAGE_CONTRACTS = {
 		eventEncoding: null,
 		name: 'RecoverProgram',
 		request: { payloadEncoding: control, successKind: MessageKind.recoverProgram },
+		responseEncoding: control,
+	},
+	[MessageKind.readProcesses]: {
+		eventEncoding: null,
+		name: 'ReadProcesses',
+		request: { payloadEncoding: control, successKind: MessageKind.readProcesses },
+		responseEncoding: control,
+	},
+	[MessageKind.endProcesses]: {
+		eventEncoding: null,
+		name: 'EndProcesses',
+		request: { payloadEncoding: control, successKind: MessageKind.endProcesses },
 		responseEncoding: control,
 	},
 	[MessageKind.readProcessInfo]: {
@@ -789,6 +803,8 @@ const WORKER_ONLY_CONTROL_REQUEST_KINDS = [
 	MessageKind.disposeProgram,
 	MessageKind.listPrograms,
 	MessageKind.recoverProgram,
+	MessageKind.readProcesses,
+	MessageKind.endProcesses,
 ] as const;
 const workerOnlyControlRequestKinds: ReadonlySet<MessageKind> = new Set(
 	WORKER_ONLY_CONTROL_REQUEST_KINDS,
