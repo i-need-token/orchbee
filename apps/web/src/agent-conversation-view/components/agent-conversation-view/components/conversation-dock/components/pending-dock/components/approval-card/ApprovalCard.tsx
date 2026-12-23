@@ -13,6 +13,7 @@ import { firstLine } from '../../../../../../utils/conversation-format';
 import { approvalOptionWording } from '../../../../../../utils/option-wording';
 import { useArmed } from '../../../../hooks/useArmed';
 import { useSeenToEnd } from '../../hooks/useSeenToEnd';
+import { useTextsToRead } from '../../hooks/useTextsToRead';
 import type { RequestAnswering, RequestDraft } from '../../types/request-draft';
 import { agentName } from '../../utils/agentName';
 import { focusDigitOption, leavesCard } from '../../../../utils/card-keys';
@@ -51,7 +52,15 @@ export function ApprovalCard({
 }: ApprovalCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { approval } = request;
-	const content = useMemo(() => requestContentKey(request), [request]);
+	const texts = useMemo(
+		() => [approval.input, ...approval.changes.map(({ diff }) => diff)],
+		[approval],
+	);
+	const toRead = useTextsToRead(texts);
+	const content = useMemo(
+		() => `${requestContentKey(request)}:${String(toRead)}`,
+		[request, toRead],
+	);
 	const armed = useArmed(content);
 	const seen = useSeenToEnd(content);
 	const busy = request.state === 'submitting' || draft.sent !== null;

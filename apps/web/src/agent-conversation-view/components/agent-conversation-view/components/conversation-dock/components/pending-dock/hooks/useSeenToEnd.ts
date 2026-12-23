@@ -6,32 +6,33 @@ export interface SeenToEnd {
 	readonly body: RefObject<HTMLDivElement | null>;
 	/** A mark at the body's end. */
 	readonly end: RefObject<HTMLDivElement | null>;
-	/** Whether the body's end has been in sight since its content showed. */
+	/** Whether nothing of the content is left below that has yet to be in sight. */
 	readonly seen: boolean;
 	readonly scrollToEnd: () => void;
 }
 
 /**
  * Whether the person has had all of a card's content in sight, which answering it takes: at once for
- * content that fits, otherwise once they scrolled to its end. New content asks it again.
+ * content that fits, otherwise once they scrolled to its end. New content asks it again, so `content`
+ * changes with whatever makes the card longer by itself.
  */
 export function useSeenToEnd(content: string): SeenToEnd {
 	const body = useRef<HTMLDivElement>(null);
 	const end = useRef<HTMLDivElement>(null);
-	const [seen, setSeen] = useState<string | null>(null);
+	const [unseen, setUnseen] = useState<string | null>(null);
 	useLayoutEffect(() => {
 		const root = body.current;
 		const mark = end.current;
 		if (root === null || mark === null) return undefined;
-		// Content that fits is seen before it is drawn, so its buttons never change under the pointer.
-		if (mark.getBoundingClientRect().top <= root.getBoundingClientRect().bottom) {
-			setSeen(content);
-			return undefined;
-		}
+		// Looked at before it is drawn, so that a card's buttons never change under the pointer, and
+		// without the way down in its foot, which would take the room content needs to fit.
+		const fits = mark.getBoundingClientRect().top <= root.getBoundingClientRect().bottom;
+		setUnseen(fits ? null : content);
+		if (fits) return undefined;
 		const observer = new IntersectionObserver(
 			(entries) => {
 				if (!entries.some((entry) => entry.isIntersecting)) return;
-				setSeen(content);
+				setUnseen(null);
 				observer.disconnect();
 			},
 			{ root },
@@ -43,5 +44,5 @@ export function useSeenToEnd(content: string): SeenToEnd {
 		const root = body.current;
 		if (root !== null) root.scrollTop = root.scrollHeight;
 	});
-	return { body, end, scrollToEnd, seen: seen === content };
+	return { body, end, scrollToEnd, seen: unseen !== content };
 }
