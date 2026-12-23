@@ -36,7 +36,9 @@ repository, and its own deadlines and error vocabulary.
 
 `Run` starts one command its consumer built, with the program, arguments, working directory and
 environment that consumer chose. A Job on Windows and a new process group on Unix own its tree, as
-the [retained command](../local-runtime/README.md#retained-commands) owns it.
+the [retained command](../local-runtime/README.md#retained-commands) owns it. Where the consumer's
+process itself dies, the Job ends the tree with it. On Unix the command goes on until it next writes
+to an output that nobody reads any more; `ENDS_WITH_OWNER` tells a consumer that has to know.
 
 - The command reads the null device, or the bytes given to `input`, which are written without
   blocking as it takes them and then ended. A command that stops reading leaves the rest unwritten.

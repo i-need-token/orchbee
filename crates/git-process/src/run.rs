@@ -1,6 +1,7 @@
 //! One Git command run to its end under one process-tree owner, a process group on Unix and a Job
 //! on Windows, with its input fed and its output drained as they flow. Whatever ends a run early,
 //! the tree is settled before the run returns, or the run reports that it could not prove it.
+use crate::platform;
 use orchbee_local_ipc::{
     AsLocalIo, ChildInputWriter, ChildOutputReader, PollFd, PollFlags, PollTimeout, poll,
 };
@@ -165,7 +166,7 @@ impl Run {
             })
         };
         command.stdout(stdout).stderr(stderr);
-        let mut child = CommandChild::spawn(command).map_err(|failure| {
+        let mut child = platform::start(command).map_err(|failure| {
             if failure.created {
                 ObserveError::Unsettled
             } else {

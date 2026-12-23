@@ -15,5 +15,7 @@ use unix as platform;
 use windows as platform;
 
 pub use path::{CanonicalPath, CanonicalPathError, canonical_path};
-pub use platform::{GIT_PROGRAM, checkout_spelling, is_admissible_path, read_program};
+pub use platform::{
+    ENDS_WITH_OWNER, GIT_PROGRAM, checkout_spelling, is_admissible_path, read_program,
+};
 pub use run::{ObserveError, Observer, Output, OutputBounds, Run, RunError};

@@ -1,14 +1,19 @@
 //! Windows Git program and paths: the Git for Windows launcher's own Git for reads, and absolute
 //! drive paths only, compared without case or separator style.
+use orchbee_local_runtime::{CommandChild, CommandSpawnFailure};
 use std::{
     borrow::Cow,
     ffi::OsString,
     io,
     path::{Path, PathBuf},
+    process::Command,
 };
 
 /// The name process creation resolves to the first `git.exe` it finds.
 pub const GIT_PROGRAM: &str = "git.exe";
+
+/// Whether a command ends with the process that runs it, however that one ends.
+pub const ENDS_WITH_OWNER: bool = true;
 
 /// The folders a Git for Windows installation keeps its Git in, one per build architecture.
 const INSTALLATION_GIT_FOLDERS: [&str; 3] = ["mingw64", "clangarm64", "mingw32"];
@@ -23,6 +28,10 @@ pub fn read_program() -> OsString {
     searched_folders()
         .and_then(launcher_target)
         .map_or_else(|| GIT_PROGRAM.into(), PathBuf::into_os_string)
+}
+
+pub(crate) fn start(command: Command) -> Result<CommandChild, CommandSpawnFailure> {
+    CommandChild::spawn_contained(command)
 }
 
 /// The folders process creation searches for a bare program name, in its order, when the command
