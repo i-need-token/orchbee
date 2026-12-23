@@ -1693,7 +1693,7 @@ fn region_send_carries_its_flag_gate_and_one_table_input() -> Result<(), Box<dyn
     // digest.
     let characters = ('0'..='z').filter_map(SendRegionKey::character);
     for key in SendRegionKey::TABLE.into_iter().chain(characters) {
-        // A key that only moves or deletes goes in as often as there are records of it.
+        // A key that may repeat goes in as often as there are records of it.
         let count = if key.repeats() { 3 } else { 1 };
         let pressed = vec![key.record(); usize::from(count)];
         let records = SendRecords::new(pressed.clone())?;

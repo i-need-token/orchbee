@@ -814,12 +814,12 @@ fn region_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>>
     let mut longer = REGION_GATED_KEY_FIXTURE.to_vec();
     longer.push(b'x');
     assert_payload_code(88, &longer, ProtocolErrorCode::LengthMismatch);
-    for key in [b' ', b'/', 0x7f, 0xff] {
+    for key in [b' ', b'/', 0x7f, 0x81, 0xff] {
         let mut other_key = REGION_GATED_KEY_FIXTURE.to_vec();
         other_key[24] = key;
         assert_payload_code(88, &other_key, ProtocolErrorCode::InvalidField);
     }
-    // Only a key that moves or deletes is pressed more than once.
+    // Only a key that may repeat is pressed more than once.
     let down = RegionGatedKey::ARROW_DOWN.code();
     for (key, count) in [(b'2', 0), (b'2', 2), (down, 0), (down, 65)] {
         let mut pressed = REGION_GATED_KEY_FIXTURE.to_vec();

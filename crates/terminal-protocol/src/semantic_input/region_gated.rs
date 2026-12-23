@@ -1,6 +1,6 @@
 //! Encodes and validates the `RegionGatedKeyInput` payload: one key of a fixed set, pressed once or,
-//! where it only moves or deletes, several times, or one paste, that a person asked for, with the
-//! rows and frame the sender decided on. Whether the rows still hold is the Host's check.
+//! where it [repeats](RegionGatedKey::repeats), several times, or one paste, that a person asked for,
+//! with the rows and frame the sender decided on. Whether the rows still hold is the Host's check.
 
 use std::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64};
 
@@ -59,6 +59,7 @@ impl RegionGatedKey {
     pub const CONTROL_P: Self = Self(29);
     pub const CONTROL_SLASH: Self = Self(30);
     pub const ALT_ARROW_LEFT: Self = Self(31);
+    pub const SHIFT_ARROW_RIGHT: Self = Self(128);
 
     /// The wire code, which for a character is its ASCII code; zero is a paste.
     #[must_use]
@@ -68,7 +69,7 @@ impl RegionGatedKey {
 
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
-        if matches!(code, 1..=31 | b'!' | b'[') || code.is_ascii_alphanumeric() {
+        if matches!(code, 1..=31 | 128 | b'!' | b'[') || code.is_ascii_alphanumeric() {
             Some(Self(code))
         } else {
             None
@@ -84,7 +85,8 @@ impl RegionGatedKey {
             .ok_or_else(|| invalid_field("RegionGatedKeyInput types only digits, letters, ! and ["))
     }
 
-    /// Whether one input may press the key more than once: a key that only moves or deletes.
+    /// Whether one input may press the key more than once: a key that only moves, deletes or goes on
+    /// to the next of a few choices.
     #[must_use]
     pub fn repeats(self) -> bool {
         [
@@ -95,6 +97,8 @@ impl RegionGatedKey {
             Self::BACKSPACE,
             Self::PAGE_UP,
             Self::PAGE_DOWN,
+            Self::SHIFT_TAB,
+            Self::CONTROL_K,
             Self::CONTROL_U,
         ]
         .contains(&self)

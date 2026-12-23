@@ -133,6 +133,7 @@ pub fn stroke(key: *const terminal_input.RegionGatedKey) key_tap.Stroke {
         .control_p => chord("p", .{ .control = true }),
         .control_slash => chord("/", .{ .control = true }),
         .alt_arrow_left => .{ .name = "ArrowLeft", .modifiers = .{ .alt = true } },
+        .shift_arrow_right => .{ .name = "ArrowRight", .modifiers = .{ .shift = true } },
         _ => character(std.mem.asBytes(key)),
     };
 }

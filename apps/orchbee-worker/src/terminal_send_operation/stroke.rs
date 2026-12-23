@@ -140,6 +140,7 @@ pub(super) fn region_key(key: SendRegionKey) -> Result<RegionGatedKey, ProtocolE
         SendRegionKey::PageUp => RegionGatedKey::PAGE_UP,
         SendRegionKey::PageDown => RegionGatedKey::PAGE_DOWN,
         SendRegionKey::ShiftLeft => RegionGatedKey::SHIFT_ARROW_LEFT,
+        SendRegionKey::ShiftRight => RegionGatedKey::SHIFT_ARROW_RIGHT,
         SendRegionKey::AltLeft => RegionGatedKey::ALT_ARROW_LEFT,
         SendRegionKey::ControlEnd => RegionGatedKey::CONTROL_END,
         SendRegionKey::F2 => RegionGatedKey::F2,

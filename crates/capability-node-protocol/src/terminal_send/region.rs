@@ -53,6 +53,7 @@ pub enum SendRegionKey {
     PageUp,
     PageDown,
     ShiftLeft,
+    ShiftRight,
     AltLeft,
     ControlEnd,
     F2,
@@ -91,7 +92,7 @@ const SHIFT: u8 = 4;
 
 impl SendRegionKey {
     /// Every key of the fixed table, which leaves out the characters.
-    pub const TABLE: [Self; 31] = [
+    pub const TABLE: [Self; 32] = [
         Self::Enter,
         Self::Escape,
         Self::Tab,
@@ -105,6 +106,7 @@ impl SendRegionKey {
         Self::PageUp,
         Self::PageDown,
         Self::ShiftLeft,
+        Self::ShiftRight,
         Self::AltLeft,
         Self::ControlEnd,
         Self::F2,
@@ -144,7 +146,8 @@ impl SendRegionKey {
             .flatten()
     }
 
-    /// Whether one input may press the key more than once: a key that only moves or deletes.
+    /// Whether one input may press the key more than once: a key that only moves, deletes or goes on
+    /// to the next of a few choices.
     #[must_use]
     pub const fn repeats(self) -> bool {
         matches!(
@@ -156,6 +159,8 @@ impl SendRegionKey {
                 | Self::Backspace
                 | Self::PageUp
                 | Self::PageDown
+                | Self::ShiftTab
+                | Self::ControlK
                 | Self::ControlU
         )
     }
@@ -176,6 +181,7 @@ impl SendRegionKey {
             Self::PageUp => (SendStrokeKey::Named(SendKey::PageUp), 0),
             Self::PageDown => (SendStrokeKey::Named(SendKey::PageDown), 0),
             Self::ShiftLeft => (SendStrokeKey::Named(SendKey::Left), SHIFT),
+            Self::ShiftRight => (SendStrokeKey::Named(SendKey::Right), SHIFT),
             Self::AltLeft => (SendStrokeKey::Named(SendKey::Left), ALT),
             Self::ControlEnd => (SendStrokeKey::Named(SendKey::End), CONTROL),
             Self::F2 => (SendStrokeKey::Function(2), 0),
