@@ -81,13 +81,14 @@ fn capture(fixture: &Fixture, panel: &str, shell: &str, command: &str) -> (Optio
     (run.code, run.document["result"]["capture"].clone())
 }
 
-/// Waits until the terminal of the Panel shows `title`.
-fn assert_title(fixture: &Fixture, panel: &str, title: &str) {
+/// The title the terminal of the Panel shows, once it is one that `expected` accepts.
+fn title(fixture: &Fixture, panel: &str, expected: impl Fn(&str) -> bool) -> String {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         let list = fixture.run(&["terminal", "list", "--panel", panel]);
-        if list.document["result"]["terminals"][0]["observation"]["title"] == title {
-            return;
+        let shown = &list.document["result"]["terminals"][0]["observation"]["title"];
+        if let Some(shown) = shown.as_str().filter(|shown| expected(shown)) {
+            return shown.to_owned();
         }
         assert!(Instant::now() < deadline, "{list}");
         thread::sleep(Duration::from_millis(200));
@@ -103,9 +104,16 @@ fn captured_runs_return_each_commands_own_output_and_status() {
     let fixture = Fixture::new("orchbee-run-capture-", &[]);
 
     let cmd = open(&fixture, "cmd", &system_program("cmd.exe"), &["/D"]);
+    assert_eq!(
+        capture(&fixture, &cmd, "cmd", "title a ^& b ^| \"c\" (d) 100%"),
+        (Some(0), captured("cmd", 0, ""))
+    );
+    // An elevated console puts a prefix of its own before the title. Every later run, whatever its
+    // status, leaves both as they are.
+    let titled = title(&fixture, &cmd, |shown| {
+        shown.ends_with("a & b | \"c\" (d) 100%")
+    });
     for (command, exit, status, output) in [
-        // Every later run, whatever its status, leaves this title in place.
-        ("title a ^& b ^| \"c\" (d) 100%", 0, 0, ""),
         ("set \"TOOLS=C:\\Program Files (x86)\\Tools\"", 0, 0, ""),
         // A bare line keeps a `)` that a value expands to literal.
         ("echo %TOOLS%", 0, 0, "C:\\Program Files (x86)\\Tools\n"),
@@ -166,7 +174,7 @@ fn captured_runs_return_each_commands_own_output_and_status() {
         capture(&fixture, &cmd, "cmd", "echo next"),
         (Some(0), captured("cmd", 0, "next\n"))
     );
-    assert_title(&fixture, &cmd, "a & b | \"c\" (d) 100%");
+    title(&fixture, &cmd, |shown| shown == titled);
 
     let powershell = open(
         &fixture,
