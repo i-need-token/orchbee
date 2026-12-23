@@ -401,10 +401,10 @@ async function run(
 
 	// The File Bar's code loads before anything that lists its shortcuts, opens its sessions or shows
 	// it, so nothing ever shows part of it.
-	const conversationsServed = serverSessionServes(
-		bootstrap.negotiatedCapabilities,
-		'follow-agent-conversations',
-	);
+	// Release windows offer no conversation view until all of it ships.
+	const conversationsServed =
+		bootstrap.distribution !== 'release' &&
+		serverSessionServes(bootstrap.negotiatedCapabilities, 'follow-agent-conversations');
 	const [openFileSessions, fileBarHost, scopedShortcutRules, followAgentRecord] = await Promise.all(
 		[
 			loadServerFileSessions(),

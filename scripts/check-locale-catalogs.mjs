@@ -22,6 +22,19 @@ const LOCALES = 'packages/i18n/src/locales';
 const SOURCE = 'en-US';
 /** The files beside the message domains: two that only join them, and Monaco's own table. */
 const NOT_DOMAINS = new Set(['index.ts', 'messages.ts', 'monaco-editor.ts']);
+/**
+ * The domains of the conversation view, which no release window offers yet, and of its preview, a
+ * page of the development server. A release needs no translation of them. The change that offers the
+ * view in release windows (`conversationsServed` in `startDesktopServerWorkbench.ts`) removes all
+ * but the preview from this list.
+ */
+const NOT_IN_RELEASES = new Set([
+	'agent-conversation-composer.ts',
+	'agent-conversation-navigation.ts',
+	'agent-conversation-preview.ts',
+	'agent-conversation-requests.ts',
+	'agent-conversation.ts',
+]);
 
 const isDomain = (path) => path.endsWith('.ts') && !NOT_DOMAINS.has(basename(path));
 
@@ -98,7 +111,9 @@ try {
 	process.exit(2);
 }
 
-const source = await catalogNow(SOURCE);
+const source = new Map(
+	[...(await catalogNow(SOURCE))].filter(([, { file }]) => !NOT_IN_RELEASES.has(file)),
+);
 const locales = readdirSync(join(REPOSITORY_ROOT, LOCALES), { withFileTypes: true })
 	.filter((entry) => entry.isDirectory() && entry.name !== SOURCE)
 	.map((entry) => entry.name);
