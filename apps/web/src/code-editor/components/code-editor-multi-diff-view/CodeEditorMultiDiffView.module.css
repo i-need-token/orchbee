@@ -11,13 +11,16 @@
 /* The list scrolls natively up and down. Files sit at their own offsets in the content and keep their
    places as it scrolls; the controller moves the offset itself when a file above the view changes
    height, so the browser's own anchoring stays out. The files scroll sideways inside their editors,
-   so the list never does. */
+   so the list never does. The scrollbar's room is kept while there is none: a diff that turns inline
+   for the width a scrollbar takes can be short enough to need none, and would turn back and forth
+   without end. */
 .scroller {
 	position: relative;
 	height: 100%;
 	overflow-x: hidden;
 	overflow-y: auto;
 	overflow-anchor: none;
+	scrollbar-gutter: stable;
 }
 
 .content {
