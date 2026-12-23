@@ -20,6 +20,8 @@ impl LocalTerminalService {
 }
 pub(super) fn serve(service: &LocalTerminalService, wake: &Wake) {
     on_demand::serve(service, wake, &wake.directories, |job| {
-        service.sample_current_directory(&job.parameters, &job.cancelled)
+        wake.read_at(&job.parameters, || {
+            service.sample_current_directory(&job.parameters, &job.cancelled, Some(job.deadline))
+        })
     });
 }

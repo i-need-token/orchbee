@@ -75,12 +75,13 @@ impl LocalTerminalService {
         if before.2 != *target || before.1 < revision {
             return Err(Failure::SourceChanged);
         }
-        let mut pending = self.observer.claim(self).map_err(|cause| match cause {
+        let claim = self.observer.claim(self, target);
+        let mut pending = claim.map_err(|cause| match cause {
             super::observation::Failure::Busy => Failure::Busy,
             super::observation::Failure::PhysicalUnknown => Failure::PhysicalUnknown,
         })?;
         let mut captured = None;
-        *pending = self.with_observation_viewer(target, stop, |viewer, template| {
+        *pending = self.with_observation_viewer(target, stop, None, |viewer, template| {
             captured = Some(screen::event_capture(viewer, template, stop, read));
         });
         if pending.is_some() {

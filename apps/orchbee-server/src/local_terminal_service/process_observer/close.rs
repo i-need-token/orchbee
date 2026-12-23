@@ -90,8 +90,14 @@ pub(super) fn serve(service: &LocalTerminalService, wake: &Wake) {
             if job.cancelled.load(Ordering::Acquire) || Instant::now() >= job.deadline {
                 break;
             }
-            let pending = service.sample_close_facts(target, &job.cancelled, &mut |facts| {
-                read.publish(index, facts);
+            let (_, pending) = wake.read_at(target, || {
+                let pending = service.sample_close_facts(
+                    target,
+                    &job.cancelled,
+                    Some(job.deadline),
+                    &mut |facts| read.publish(index, facts),
+                );
+                (Some(()), pending)
             });
             if pending.is_some() {
                 // As with every on-demand read, a viewer whose cleanup is uncertain voids its read.

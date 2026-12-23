@@ -50,13 +50,11 @@ fn request(
         return sample.answer(&action);
     }
     let request_id = viewer.service.next_viewer_operation()?;
-    let result = viewer
-        .handle
-        .request(WorkerOperationRequest::Viewer(WorkerRequest {
-            request_id,
-            action,
-            ..template
-        }));
+    let result = viewer.ask(WorkerRequest {
+        request_id,
+        action,
+        ..template
+    });
     // Always consume Required completion, including cancellation that arrives during I/O.
     if stop.load(Ordering::Acquire) {
         return None;
@@ -780,7 +778,7 @@ fn bounded_text<'a>(rows: impl Iterator<Item = &'a str>) -> Option<String> {
     Some(text)
 }
 /// `needs` says what this sample reads of the screen, and holds the screen the last remote sample
-/// read; the screen this sample read comes back.
+/// read; the screen this sample read comes back. Nothing it read is older than `started`.
 pub(super) fn observe(
     viewer: &mut ViewerAttachment<'_>,
     template: WorkerRequest,
@@ -788,8 +786,8 @@ pub(super) fn observe(
     detector: &ScreenDetector,
     quota_resumes: Option<&mut QuotaResumes>,
     needs: &mut super::ScreenNeeds,
+    started: Instant,
 ) -> Option<SampledScreen> {
-    let started = Instant::now();
     // Bracket the same fresh projection used for lifecycle/directory observation. Sampling
     // it again after process-before adds latency and can miss a short Working footer entirely.
     let before = process(viewer, template, stop);

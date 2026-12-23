@@ -43,6 +43,7 @@ The lane follows producer semantics, not the wire variant alone:
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---- | -------------------------------------------------- |
 | `request()`, `submit_lifecycle()`, `submit_lifecycle_waking()`, `validate_terminal_cwd()` | CwdValidation, Lifecycle, Control (non-cleanup), Launch, Start, Send | high | try-admit; full or waiter-present → `Backpressure` |
 | `request()`                                                                               | Viewer (Attach/Poll/ReadRows/feedback/explicit Detach)               | low  | try-admit; full → `Backpressure`                   |
+| `admit_observation()`                                                                     | Viewer (Sample, and a read of a node's terminal with a time limit)   | low  | try-admit; full → `Backpressure`                   |
 | `feedback_in_background()`                                                                | A pushed viewer's frame feedback (FrameApplied, NeedSnapshot)        | low  | try-admit, 512 own places; full → `Backpressure`   |
 | `cleanup_control()`                                                                       | Control Release                                                      | high | FIFO wait; priority over try-admit                 |
 | `enqueue_detach()`                                                                        | Viewer Detach                                                        | high | FIFO wait; priority over try-admit                 |
@@ -60,9 +61,12 @@ producer try-admits and receives the existing typed `Backpressure` busy result. 
 AgentDrain request
 through the same worker/generation fence and receives a `PendingExchange` whose bounded
 `recv_deadline` wait keeps the attempt alive when it elapses, so the pump
-waits with its own deadline instead of `submit`'s blocking receive. The Server's title read pump
-admits its one outstanding change read the same way, with discardable completion, and so does the
-Agent catalog's probe pump with its one outstanding Agent probe exchange in the low lane.
+waits with its own deadline instead of `submit`'s blocking receive. The Agent catalog's probe pump
+admits its one outstanding Agent probe exchange in the low lane the same way, with discardable
+completion. The Server's title read pump admits one change read to each Worker and waits for none:
+its completion effect applies the answer. The process sampler asks a remote node's Worker for one
+sample at a time through `admit_observation()`, looks for the answer in its later turns, and may
+leave: a result nobody takes any more ends no carrier.
 
 ## Admission
 

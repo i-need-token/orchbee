@@ -1,16 +1,27 @@
-//! One temporary process/screen viewer; unsettled cleanup blocks the sampler's next attachment.
+//! Temporary process and screen viewers. A viewer whose end is not proven leaves a cleanup, and
+//! nothing else attaches at its Worker until that settles. This computer's Worker is waited for. A
+//! remote node's is asked and its answer looked for later, or waited for until the read's own time
+//! limit, so a machine whose link stands still holds up no other's terminals.
 use super::{
     BindingViewerTarget, ClientTerminalId, ClientWorkerId, IssuedViewer, LocalTerminalService,
-    ObcsSessionId, TargetLifecycle, WorkerOperationRequest, WorkerOperationResult, WorkerOutcome,
-    WorkerRequest, WorkerRequestError, WorkerRequestHandle,
+    ObcsSessionId, TargetLifecycle, ViewerOperationIdentities, WORKER_RESPONSE_BUDGET,
+    WorkerOperationRequest, WorkerOperationResult, WorkerOutcome, WorkerRequest,
+    WorkerRequestError, WorkerRequestHandle,
 };
 use crate::agent_screen::ScreenDetector;
 use crate::local_terminal_service::agent_quota_resume::QuotaResumes;
 use crate::session_coordinator::ProcessObservationTarget;
+use crate::worker_obcn_carrier::{ExchangeWait, PendingExchange};
 use orchbee_capability_node_protocol::{
-    OperationId, ViewerFrameVersion, ViewerSampleRows, ViewerSampleStep,
+    OperationId, ViewerRejection, ViewerSampleRows, ViewerSampleStep,
 };
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Instant,
+};
 pub(in crate::local_terminal_service) mod screen;
 pub(in crate::local_terminal_service) use screen::SampledScreen;
 
@@ -41,16 +52,18 @@ impl ScreenNeeds {
 /// The steps a remote node's Worker took for one sample after its Attach. Each request of the
 /// sampler takes the next step that took that very action, past steps it did not ask for, and
 /// none once they run out: a step the Worker did not take answers as a failed request would.
-pub(in crate::local_terminal_service) struct Replay(
-    std::cell::RefCell<std::vec::IntoIter<ViewerSampleStep>>,
-);
+pub(in crate::local_terminal_service) struct Replay {
+    steps: std::cell::RefCell<std::vec::IntoIter<ViewerSampleStep>>,
+    /// The sample's own last step detached its viewer.
+    detached: bool,
+}
 
 impl Replay {
     pub(in crate::local_terminal_service) fn answer(
         &self,
         action: &super::WorkerAction,
     ) -> Option<(OperationId, WorkerOutcome)> {
-        self.0
+        self.steps
             .borrow_mut()
             .find(|step| step.action == *action)
             .map(|step| (step.request_id, step.outcome))
@@ -58,13 +71,13 @@ impl Replay {
 }
 
 /// A sample's result as the result of its first step, the Attach, which names `attach`; then
-/// the steps after it, and whether its last step detached the viewer.
+/// the steps after it.
 fn split_sample(
     result: Result<WorkerOperationResult, WorkerRequestError>,
     attach: super::WorkerAction,
 ) -> (
     Result<WorkerOperationResult, WorkerRequestError>,
-    Option<(Replay, bool)>,
+    Option<Replay>,
 ) {
     let Ok(WorkerOperationResult::Viewer(mut result)) = result else {
         return (result, None);
@@ -84,8 +97,36 @@ fn split_sample(
     };
     (
         Ok(WorkerOperationResult::Viewer(result)),
-        Some((Replay(std::cell::RefCell::new(steps)), detached)),
+        Some(Replay {
+            steps: std::cell::RefCell::new(steps),
+            detached,
+        }),
     )
+}
+
+/// One observer sample a remote node's Worker was asked for. The sampler looks for its answer and
+/// does not wait for it.
+pub(in crate::local_terminal_service) struct NodeSample {
+    handle: WorkerRequestHandle,
+    target: BindingViewerTarget,
+    identities: ViewerOperationIdentities,
+    needs: ScreenNeeds,
+    /// Nothing the sample reads is older.
+    asked: Instant,
+    exchange: PendingExchange,
+}
+
+impl NodeSample {
+    /// The Worker's answer or the failure of its wire, if either has come.
+    pub(in crate::local_terminal_service) fn answer(
+        &self,
+    ) -> Option<Result<WorkerOperationResult, WorkerRequestError>> {
+        match self.exchange.recv_deadline(Instant::now()) {
+            ExchangeWait::Ready(result) => Some(*result),
+            ExchangeWait::Lost(error) => Some(Err(error)),
+            ExchangeWait::Elapsed => None,
+        }
+    }
 }
 
 pub(in crate::local_terminal_service) struct CapturedAgentExplanation {
@@ -96,11 +137,13 @@ pub(in crate::local_terminal_service) struct CapturedAgentExplanation {
     pub(in crate::local_terminal_service) input_row: Option<u16>,
 }
 
-/// Owned by the periodic sampler until exact Detach/Disposed, or matching Session shutdown proves Worker exit.
+/// Owned by the reader whose viewer it ends until exact Detach/Disposed, or matching Session shutdown proves Worker exit.
 pub(in crate::local_terminal_service) struct PendingCleanup {
     handle: WorkerRequestHandle,
     target: BindingViewerTarget,
     template: WorkerRequest,
+    /// The Detach a remote node's Worker has not answered yet.
+    detach: Option<PendingExchange>,
 }
 impl PendingCleanup {
     pub(in crate::local_terminal_service) fn matches_target(
@@ -116,6 +159,12 @@ impl PendingCleanup {
         self.handle.worker_id() == handle.worker_id()
             && self.handle.generation() == handle.generation()
     }
+    /// The Worker that owes this cleanup.
+    pub(in crate::local_terminal_service) fn worker(
+        &self,
+    ) -> orchbee_capability_node_protocol::WorkerId {
+        self.target.worker.worker_id
+    }
     /// Whether this cleanup is owed to a remote node's Worker rather than this computer's.
     pub(in crate::local_terminal_service) fn addresses_node(
         &self,
@@ -123,7 +172,14 @@ impl PendingCleanup {
     ) -> bool {
         service.viewer_worker_addresses_node(&self.handle)
     }
-    pub(in crate::local_terminal_service) fn settle(&self, service: &LocalTerminalService) -> bool {
+    /// Whether the viewer's end is proven. This computer's Worker is asked and waited for. A remote
+    /// node's is waited for until `until`; the next call then looks for the answer to the same
+    /// Detach, which that Worker gives once its link moves again.
+    pub(in crate::local_terminal_service) fn settle(
+        &mut self,
+        service: &LocalTerminalService,
+        until: Instant,
+    ) -> bool {
         if service.target_lifecycle(self.target) == Some(TargetLifecycle::Disposed) {
             return true;
         }
@@ -140,12 +196,46 @@ impl PendingCleanup {
         if !service.viewer_worker_is_current(&self.handle) {
             return false;
         }
-        let Some(request_id) = service.next_viewer_operation() else {
-            return false;
+        let answer = if self.addresses_node(service) {
+            let asked = self.detach.take().or_else(|| {
+                let detach = self.detach(service)?;
+                self.handle.admit_observation(detach, None).ok()
+            });
+            let Some(asked) = asked else {
+                return false;
+            };
+            match asked.recv_deadline(until) {
+                ExchangeWait::Ready(answer) => *answer,
+                ExchangeWait::Elapsed => {
+                    self.detach = Some(asked);
+                    return false;
+                }
+                ExchangeWait::Lost(_) => return false,
+            }
+        } else {
+            let Some(detach) = self.detach(service) else {
+                return false;
+            };
+            self.handle.request(WorkerOperationRequest::Viewer(detach))
         };
-        // Exact-viewer Detach is idempotent. Every attempt gets a new correlation and consumes its completion.
-        matches!(self.handle.request(WorkerOperationRequest::Viewer(WorkerRequest{request_id,..self.template})),
-            Ok(WorkerOperationResult::Viewer(result)) if result.outcome==WorkerOutcome::Detached)
+        // A Worker answers in the order it is asked. One that finds no such viewer therefore has
+        // none any more: a sample's own last step ended it, or an earlier Detach whose answer came
+        // too late to count.
+        matches!(
+            answer,
+            Ok(WorkerOperationResult::Viewer(result)) if matches!(
+                result.outcome,
+                WorkerOutcome::Detached
+                    | WorkerOutcome::Rejected(ViewerRejection::AttachmentUnavailable)
+            )
+        )
+    }
+    /// One more request to end the viewer, under a correlation of its own.
+    fn detach(&self, service: &LocalTerminalService) -> Option<WorkerRequest> {
+        Some(WorkerRequest {
+            request_id: service.next_viewer_operation()?,
+            ..self.template
+        })
     }
 }
 impl LocalTerminalService {
@@ -153,11 +243,12 @@ impl LocalTerminalService {
         &self,
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
+        until: Option<Instant>,
         detector: &ScreenDetector,
         provider: orchbee_agent_observation_protocol::AgentReportProvider,
     ) -> (Option<CapturedAgentExplanation>, Option<PendingCleanup>) {
         let mut explanation = None;
-        let pending = self.with_observation_viewer(target, stop, |viewer, template| {
+        let pending = self.with_observation_viewer(target, stop, until, |viewer, template| {
             explanation = screen::explain(viewer, template, stop, detector, provider);
         });
         (explanation, pending)
@@ -168,6 +259,7 @@ impl LocalTerminalService {
         &self,
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
+        until: Option<Instant>,
     ) -> (
         Option<(
             crate::agent_interface::Capture,
@@ -176,7 +268,7 @@ impl LocalTerminalService {
         Option<PendingCleanup>,
     ) {
         let mut screen = None;
-        let pending = self.with_observation_viewer(target, stop, |viewer, template| {
+        let pending = self.with_observation_viewer(target, stop, until, |viewer, template| {
             screen = screen::interface_screen(viewer, template, stop);
         });
         (screen, pending)
@@ -187,14 +279,15 @@ impl LocalTerminalService {
         &self,
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
+        until: Option<Instant>,
         publish: &mut dyn FnMut(crate::local_terminal_service::tab_close::evidence::CloseFacts),
     ) -> Option<PendingCleanup> {
-        self.with_observation_viewer(target, stop, |viewer, template| {
+        self.with_observation_viewer(target, stop, until, |viewer, template| {
             screen::close_facts(viewer, template, stop, publish);
         })
     }
-    /// One observer sample of `target`, which reads its screen as `needs` says and leaves there
-    /// what this sample found.
+    /// One observer sample of `target`, a terminal of this computer, which reads its screen as
+    /// `needs` says and leaves there what this sample found.
     pub(in crate::local_terminal_service) fn sample_process_target(
         &self,
         target: &ProcessObservationTarget,
@@ -203,16 +296,104 @@ impl LocalTerminalService {
         quota_resumes: Option<&mut QuotaResumes>,
         needs: &mut ScreenNeeds,
     ) -> Option<PendingCleanup> {
+        self.with_observation_viewer(target, stop, None, |viewer, template| {
+            let started = Instant::now();
+            screen::observe(
+                viewer,
+                template,
+                stop,
+                detector,
+                quota_resumes,
+                needs,
+                started,
+            );
+        })
+    }
+
+    /// Asks a remote node's Worker for one observer sample of `target`, which spares the link a
+    /// round trip for each step. It reads the rows `needs` names, and neither those nor the fresh
+    /// frame when that frame is of the screen the last sample read. `answered` runs once
+    /// [`NodeSample::answer`] has the answer. None when nothing was asked.
+    pub(in crate::local_terminal_service) fn ask_node_sample(
+        &self,
+        target: &ProcessObservationTarget,
+        needs: ScreenNeeds,
+        answered: Arc<dyn Fn() + Send + Sync>,
+    ) -> Option<NodeSample> {
+        let mut issued = self.issued_observation_viewer(target, None)?;
+        // Nothing owns an attachment before the Worker takes the sample.
+        let template = issued.viewer.cleanup.take()?;
+        if issued.viewer.target != target.target {
+            return None;
+        }
         let rows = needs.rows();
         let seen = needs
             .last
             .as_ref()
             .and_then(|last| last.seen(target.target.identity, rows));
-        self.observation_viewer(target, stop, Some((rows, seen)), |viewer, template| {
-            let screen = screen::observe(viewer, template, stop, detector, quota_resumes, needs);
-            // Only a remote node's sample names the screen it read as seen the next time.
-            needs.last = screen.filter(|_| viewer.sample.is_some());
+        let asked = Instant::now();
+        let request = WorkerRequest {
+            request_id: issued.request_id,
+            action: super::WorkerAction::Sample {
+                target: target.target.identity,
+                rows,
+                seen,
+            },
+            ..template
+        };
+        let exchange = (issued.viewer.handle)
+            .admit_observation(request, Some(answered))
+            .ok()?;
+        Some(NodeSample {
+            handle: issued.viewer.handle.clone(),
+            target: issued.viewer.target,
+            identities: ViewerOperationIdentities {
+                attachment: template.attachment_id,
+                request: issued.request_id,
+                cleanup: template.request_id,
+            },
+            needs,
+            asked,
+            exchange,
         })
+    }
+
+    /// Weighs the answer to `sample` and gives back what the terminal's next sample needs.
+    pub(in crate::local_terminal_service) fn take_node_sample(
+        &self,
+        sample: NodeSample,
+        answer: Result<WorkerOperationResult, WorkerRequestError>,
+        stop: &AtomicBool,
+        detector: &ScreenDetector,
+        quota_resumes: &mut QuotaResumes,
+    ) -> (ScreenNeeds, Option<PendingCleanup>) {
+        let NodeSample {
+            handle,
+            target,
+            identities,
+            mut needs,
+            asked,
+            exchange: _,
+        } = sample;
+        let Ok(mut issued) = self.build_issued_viewer(handle, target, identities) else {
+            return (needs, None);
+        };
+        let (attach, steps) = split_sample(answer, issued.action);
+        issued.viewer.sample = steps;
+        // A later turn looks for the end of a viewer the sample did not end itself.
+        issued.viewer.until = Some(Instant::now());
+        let pending = self.observe_attached(issued.viewer, attach, stop, |viewer, template| {
+            needs.last = screen::observe(
+                viewer,
+                template,
+                stop,
+                detector,
+                Some(quota_resumes),
+                &mut needs,
+                asked,
+            );
+        });
+        (needs, pending)
     }
 
     /// One terminal's prompt evidence on a temporary viewer, for a resume or an Agent start.
@@ -220,12 +401,13 @@ impl LocalTerminalService {
         &self,
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
+        until: Option<Instant>,
     ) -> (
         Option<crate::local_terminal_service::prompt_readiness::ResumeFacts>,
         Option<PendingCleanup>,
     ) {
         let mut facts = None;
-        let pending = self.with_observation_viewer(target, stop, |viewer, template| {
+        let pending = self.with_observation_viewer(target, stop, until, |viewer, template| {
             facts = Some(screen::resume_facts(viewer, template, stop));
         });
         (facts, pending)
@@ -238,7 +420,7 @@ impl LocalTerminalService {
         Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
         Option<PendingCleanup>,
     ) {
-        self.sample_current_directory(target, &AtomicBool::new(false))
+        self.sample_current_directory(target, &AtomicBool::new(false), None)
     }
 
     /// The directory `target`'s shell reported, else its root process's.
@@ -246,50 +428,48 @@ impl LocalTerminalService {
         &self,
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
+        until: Option<Instant>,
     ) -> (
         Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
         Option<PendingCleanup>,
     ) {
         let mut directory = None;
-        let pending = self.with_observation_viewer(target, stop, |viewer, template| {
+        let pending = self.with_observation_viewer(target, stop, until, |viewer, template| {
             directory = screen::directory(viewer, template, stop);
         });
         (directory, pending)
     }
 
+    /// Attaches a temporary viewer to `target`, has `observe` read through it, and ends it. A
+    /// remote node's Worker is waited for until `until` in all, or like this computer's without it.
     pub(in crate::local_terminal_service) fn with_observation_viewer(
         &self,
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
-        observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
-    ) -> Option<PendingCleanup> {
-        self.observation_viewer(target, stop, None, observe)
-    }
-
-    /// With `sample`, a remote node's Worker takes the whole sample in one request, which spares
-    /// the link a round trip for each step. It reads the rows `sample` names, and neither those
-    /// nor the fresh frame when that frame is of the version `sample` names as seen.
-    fn observation_viewer(
-        &self,
-        target: &ProcessObservationTarget,
-        stop: &AtomicBool,
-        sample: Option<(ViewerSampleRows, Option<ViewerFrameVersion>)>,
+        until: Option<Instant>,
         observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
     ) -> Option<PendingCleanup> {
         if stop.load(Ordering::Acquire) {
             return None;
         }
-        let (Ok(session), Ok(worker), Ok(terminal)) = (
-            ObcsSessionId::parse(target.session_id.as_str()),
-            ClientWorkerId::parse(target.binding.worker_id.as_str()),
-            ClientTerminalId::parse(target.binding.terminal_id.as_str()),
-        ) else {
-            return None;
-        };
-        let Ok(issued) = self.issue_binding_viewer(&session, &worker, &terminal) else {
-            return None;
-        };
-        self.with_issued_observation_viewer(target, stop, issued, sample, observe)
+        let mut issued = self.issued_observation_viewer(target, until)?;
+        issued.viewer.until =
+            until.filter(|_| self.viewer_worker_addresses_node(&issued.viewer.handle));
+        self.with_issued_observation_viewer(target, stop, issued, observe)
+    }
+
+    fn issued_observation_viewer(
+        &self,
+        target: &ProcessObservationTarget,
+        until: Option<Instant>,
+    ) -> Option<IssuedViewer<'_>> {
+        self.issue_binding_viewer(
+            &ObcsSessionId::parse(target.session_id.as_str()).ok()?,
+            &ClientWorkerId::parse(target.binding.worker_id.as_str()).ok()?,
+            &ClientTerminalId::parse(target.binding.terminal_id.as_str()).ok()?,
+            until,
+        )
+        .ok()
     }
 
     pub(in crate::local_terminal_service) fn with_reference_observation_viewer(
@@ -305,7 +485,7 @@ impl LocalTerminalService {
         let Ok(issued) = self.issue_viewer(reference) else {
             return None;
         };
-        self.with_issued_observation_viewer(target, stop, issued, None, observe)
+        self.with_issued_observation_viewer(target, stop, issued, observe)
     }
 
     fn with_issued_observation_viewer(
@@ -313,7 +493,6 @@ impl LocalTerminalService {
         target: &ProcessObservationTarget,
         stop: &AtomicBool,
         mut issued: IssuedViewer<'_>,
-        sample: Option<(ViewerSampleRows, Option<ViewerFrameVersion>)>,
         observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
     ) -> Option<PendingCleanup> {
         if issued.viewer.target != target.target || stop.load(Ordering::Acquire) {
@@ -322,30 +501,25 @@ impl LocalTerminalService {
             return None;
         }
         let template = issued.viewer.cleanup.expect("issued viewer cleanup");
-        let sample = sample.filter(|_| self.viewer_worker_addresses_node(&issued.viewer.handle));
-        let action = match sample {
-            Some((rows, seen)) => super::WorkerAction::Sample {
-                target: issued.viewer.target.identity,
-                rows,
-                seen,
-            },
-            None => issued.action,
-        };
-        let result = issued
-            .viewer
-            .handle
-            .request(WorkerOperationRequest::Viewer(WorkerRequest {
-                request_id: issued.request_id,
-                action,
-                ..template
-            }));
-        let (result, sample) = match sample {
-            Some(_) => split_sample(result, issued.action),
-            None => (result, None),
-        };
-        let detached = sample.as_ref().is_some_and(|(_, detached)| *detached);
-        issued.viewer.sample = sample.map(|(replay, _)| replay);
-        let attached = match result {
+        let answer = issued.viewer.ask(WorkerRequest {
+            request_id: issued.request_id,
+            action: issued.action,
+            ..template
+        });
+        self.observe_attached(issued.viewer, answer, stop, observe)
+    }
+
+    /// What follows the answer to a viewer's Attach: `observe` where it attached, then its end, and
+    /// the cleanup while that is not proven.
+    fn observe_attached(
+        &self,
+        mut viewer: super::ViewerAttachment<'_>,
+        answer: Result<WorkerOperationResult, WorkerRequestError>,
+        stop: &AtomicBool,
+        observe: impl FnOnce(&mut super::ViewerAttachment<'_>, WorkerRequest),
+    ) -> Option<PendingCleanup> {
+        let template = viewer.cleanup.expect("issued viewer cleanup");
+        let attached = match answer {
             Ok(WorkerOperationResult::Viewer(result))
                 if result.outcome == WorkerOutcome::Attached =>
             {
@@ -354,7 +528,7 @@ impl LocalTerminalService {
             Ok(WorkerOperationResult::Viewer(result))
                 if matches!(result.outcome, WorkerOutcome::Rejected(_)) =>
             {
-                issued.viewer.cleanup = None;
+                viewer.cleanup = None;
                 return None;
             }
             Err(
@@ -366,7 +540,7 @@ impl LocalTerminalService {
                 | WorkerRequestError::NotDelivered(_)
                 | WorkerRequestError::Declined,
             ) => {
-                issued.viewer.cleanup = None;
+                viewer.cleanup = None;
                 return None;
             }
             // Action/result admission belongs to the protocol; this step consumes only its requested viewer record or acknowledgment.
@@ -374,26 +548,23 @@ impl LocalTerminalService {
         };
         if attached
             && !stop.load(Ordering::Acquire)
-            && self.viewer_worker_is_current(&issued.viewer.handle)
-            && self.target_lifecycle(issued.viewer.target) == Some(TargetLifecycle::Unfenced)
+            && self.viewer_worker_is_current(&viewer.handle)
+            && self.target_lifecycle(viewer.target) == Some(TargetLifecycle::Unfenced)
         {
-            observe(&mut issued.viewer, template);
+            observe(&mut viewer, template);
         }
-        if detached {
-            // The sample's own last step detached the viewer.
-            issued.viewer.cleanup = None;
+        let cleanup = viewer.cleanup.take().expect("transfer owned cleanup");
+        if viewer.sample.as_ref().is_some_and(|sample| sample.detached) {
             return None;
         }
-        let pending = PendingCleanup {
-            handle: issued.viewer.handle.clone(),
-            target: issued.viewer.target,
-            template: issued
-                .viewer
-                .cleanup
-                .take()
-                .expect("transfer owned cleanup"),
+        let mut pending = PendingCleanup {
+            handle: viewer.handle.clone(),
+            target: viewer.target,
+            template: cleanup,
+            detach: None,
         };
         // The Attach attempt has settled before this cleanup; no Required receiver is abandoned.
-        (!pending.settle(self)).then_some(pending)
+        let until = (viewer.until).unwrap_or_else(|| Instant::now() + WORKER_RESPONSE_BUDGET);
+        (!pending.settle(self, until)).then_some(pending)
     }
 }

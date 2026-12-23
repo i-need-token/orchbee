@@ -31,6 +31,8 @@ impl LocalTerminalService {
 }
 pub(super) fn serve(service: &LocalTerminalService, wake: &Wake) {
     on_demand::serve(service, wake, &wake.interfaces, |job| {
-        service.sample_interface_screen(&job.parameters, &job.cancelled)
+        wake.read_at(&job.parameters, || {
+            service.sample_interface_screen(&job.parameters, &job.cancelled, Some(job.deadline))
+        })
     });
 }

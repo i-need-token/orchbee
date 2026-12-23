@@ -65,9 +65,9 @@ impl LocalTerminalConnection<'_> {
                 if !self.admit_viewer_slot() {
                     return unavailable(Unavailable::ServerBusy);
                 }
-                let issued = self
-                    .service
-                    .issue_binding_viewer(session_id, worker_id, terminal_id);
+                let issued =
+                    self.service
+                        .issue_binding_viewer(session_id, worker_id, terminal_id, None);
                 return self.attach(issued);
             }
             Action::Poll { .. }

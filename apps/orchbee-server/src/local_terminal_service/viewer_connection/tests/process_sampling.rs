@@ -22,13 +22,13 @@ fn explanation_process_refusal_releases_viewer_and_uncertain_detach_keeps_owners
     let provider = orchbee_agent_observation_protocol::AgentReportProvider::Codex;
     let (captured, pending) = fixture
         .service
-        .sample_agent_explanation(&target, &stop, &detector, provider);
+        .sample_agent_explanation(&target, &stop, None, &detector, provider);
     assert!(captured.is_none() && pending.is_none());
     assert!(fixture.barrier().unwrap().is_empty());
     stop.store(false, Ordering::Release);
     let (captured, pending) = fixture
         .service
-        .sample_agent_explanation(&target, &stop, &detector, provider);
+        .sample_agent_explanation(&target, &stop, None, &detector, provider);
     assert!(
         captured.is_none() && pending.is_none(),
         "failed process read cannot produce a guessed diagnostic"
@@ -48,10 +48,10 @@ fn explanation_process_refusal_releases_viewer_and_uncertain_detach_keeps_owners
     fixture.detach_refusals.store(1, Ordering::Release);
     let (captured, pending) = fixture
         .service
-        .sample_agent_explanation(&target, &stop, &detector, provider);
+        .sample_agent_explanation(&target, &stop, None, &detector, provider);
     assert!(captured.is_none());
-    let pending = pending.expect("uncertain detach transfers the exact cleanup obligation");
-    assert!(pending.settle(&fixture.service));
+    let mut pending = pending.expect("uncertain detach transfers the exact cleanup obligation");
+    assert!(pending.settle(&fixture.service, Instant::now()));
     let effects = fixture.barrier().unwrap();
     let [
         Effect::Attach(a, _),

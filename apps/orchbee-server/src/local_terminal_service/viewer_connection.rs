@@ -9,8 +9,8 @@ use crate::session_coordinator::{
 use crate::terminal_coordinator::{BindingViewerTarget, ViewerOperationIdentities};
 use crate::viewer_ready::{ConnectionViewerReady, ViewerReadyRoute};
 use crate::worker_obcn_carrier::{
-    WORKER_RESPONSE_BUDGET, WorkerOperationRequest, WorkerOperationResult, WorkerRequestError,
-    WorkerRequestHandle,
+    ExchangeWait, WORKER_RESPONSE_BUDGET, WorkerOperationRequest, WorkerOperationResult,
+    WorkerRequestError, WorkerRequestHandle, WorkerResponseFailure,
 };
 use orchbee_capability_node_protocol::{
     OperationId, TerminalViewerAction as WorkerAction, TerminalViewerOutcome as WorkerOutcome,
@@ -30,7 +30,7 @@ pub(in crate::local_terminal_service) mod process_sampling;
 mod routing;
 mod shown;
 pub(super) use process_sampling::{
-    CapturedAgentExplanation, PendingCleanup, SampledScreen, ScreenNeeds,
+    CapturedAgentExplanation, NodeSample, PendingCleanup, SampledScreen, ScreenNeeds,
 };
 pub(super) use shown::ShownTerminals;
 
@@ -59,6 +59,8 @@ pub(super) struct ViewerAttachment<'service> {
     ready_route: Option<ViewerReadyRoute>,
     /// The steps a remote node's Worker took for this sampler's viewer, which answer its requests.
     sample: Option<process_sampling::Replay>,
+    /// When an observation stops waiting for a remote node's Worker.
+    until: Option<Instant>,
     /// A Client's viewer counts its terminal as shown while it lasts; a sampling viewer never does.
     shown: Option<shown::Shown<'service>>,
 }
@@ -73,6 +75,22 @@ impl ViewerAttachment<'_> {
     /// The mailbox of a viewer whose Worker pushes its records.
     pub(super) fn pushed(&self) -> Option<&Arc<crate::viewer_ready::PushedViewer>> {
         self.ready_route.as_ref()?.pushed()
+    }
+
+    /// Sends one request of an observation and waits for its answer, as long as the wire does or
+    /// until `until`, after which nobody knows what became of it.
+    fn ask(&self, request: WorkerRequest) -> Result<WorkerOperationResult, WorkerRequestError> {
+        let Some(until) = self.until else {
+            return self.handle.request(WorkerOperationRequest::Viewer(request));
+        };
+        let exchange = self.handle.admit_observation(request, None)?;
+        match exchange.recv_deadline(until) {
+            ExchangeWait::Ready(answer) => *answer,
+            ExchangeWait::Lost(error) => Err(error),
+            ExchangeWait::Elapsed => Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
+                WorkerResponseFailure::TimedOut,
+            )),
+        }
     }
 }
 
@@ -398,6 +416,16 @@ impl LocalTerminalService {
             .is_ok_and(|workers| workers.addresses_node(handle))
     }
 
+    /// Whether `worker` is a remote node's rather than this computer's.
+    pub(super) fn is_node_worker(
+        &self,
+        worker: orchbee_capability_node_protocol::WorkerId,
+    ) -> bool {
+        self.workers
+            .lock()
+            .is_ok_and(|workers| workers.is_node(worker))
+    }
+
     /// Whether `handle` addresses a remote node's Worker whose carrier ended. Nothing reaches that
     /// Worker any more, and its viewers end with it: it exits once its channel ends, and the node's
     /// helper ends it before the node's next Worker adopts the Host.
@@ -450,15 +478,16 @@ impl LocalTerminalService {
     }
 
     /// Attaches the exact binding. Another Client's change can expose a terminal before its start
-    /// answers, so a terminal still starting is waited for, at most as long as its Worker has to
-    /// answer that start, and every check runs again each time.
+    /// answers, so a terminal still starting is waited for, until `until` or at most as long as its
+    /// Worker has to answer that start, and every check runs again each time.
     fn issue_binding_viewer(
         &self,
         session_id: &ObcsSessionId,
         worker_id: &ClientWorkerId,
         terminal_id: &ClientTerminalId,
+        until: Option<Instant>,
     ) -> Result<IssuedViewer<'_>, Outcome> {
-        let cap = Instant::now().checked_add(WORKER_RESPONSE_BUDGET);
+        let cap = until.or_else(|| Instant::now().checked_add(WORKER_RESPONSE_BUDGET));
         let (handle, prepared) = loop {
             match self.resolve_binding_viewer(session_id, worker_id, terminal_id) {
                 Err(BindingViewerPreparationError::Starting)
@@ -530,6 +559,7 @@ impl LocalTerminalService {
                 projection,
                 ready_route: None,
                 sample: None,
+                until: None,
                 shown: None,
                 cleanup: Some(WorkerRequest {
                     request_id: identities.cleanup,

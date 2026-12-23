@@ -25,6 +25,14 @@ impl LocalTerminalService {
 pub(super) fn serve(service: &LocalTerminalService, wake: &Wake, detector: &ScreenDetector) {
     on_demand::serve(service, wake, &wake.explanations, |job| {
         let (target, provider) = &job.parameters;
-        service.sample_agent_explanation(target, &job.cancelled, detector, *provider)
+        wake.read_at(target, || {
+            service.sample_agent_explanation(
+                target,
+                &job.cancelled,
+                Some(job.deadline),
+                detector,
+                *provider,
+            )
+        })
     });
 }

@@ -9,11 +9,20 @@
 //! instead, and starts a shell there once the person reopens it. A terminal the machine stopped for
 //! good, as a reclaim stops it, never starts there again, also after the Server starts from its
 //! checkpoint, and its Tab closes unasked. A node that answers late holds up no Close elsewhere. A
-//! viewer whose node went away before it answered holds back no observation. A Tab of a Workspace
-//! on this computer that names the machine starts on the node too, in the machine's home when the
-//! node lacks the Workspace's folder, and records the machine on the Tab and its terminal.
+//! viewer whose node went away before it answered holds back no observation, and neither does a
+//! node that has not answered a sample yet: this computer's terminals are read on, and the node's
+//! again once it answers. Titles are read on in the same way. A read with a time limit ends then
+//! whatever the node does. A Tab of a Workspace on this computer that names the machine starts on
+//! the node too, in the machine's home when the node lacks the Workspace's folder, and records the
+//! machine on the Tab and its terminal.
 use super::*;
-use orchbee_capability_node_protocol::{TerminalCwdValidationOutcome, TerminalCwdValidationResult};
+use orchbee_capability_node_protocol::{
+    TerminalCwdValidationOutcome, TerminalCwdValidationResult, TerminalTitleChangePage,
+    TerminalTitleChangesOutcome, TerminalTitleChangesResult, TerminalTitlesChanged,
+    TerminalViewerAction, TerminalViewerOutcome, TerminalViewerRequest, TerminalViewerResult,
+    ViewerRejection, ViewerSampleStep,
+};
+use std::time::{Duration, Instant};
 
 /// The machine whose node serves the fixture Workspace.
 const MACHINE: &str = "77777777777777777777777777777777";
@@ -135,13 +144,25 @@ fn create_tab_running(
     peer: &mut UnixStream,
     program: Option<(&str, &[&str])>,
 ) -> WorkbenchCommand {
+    create_tab_as(service, peer, 10, 5, program)
+}
+
+/// [`create_tab_running`] by the request `request`, whose terminal the Worker on `peer` starts as
+/// the Host terminal `terminal`.
+fn create_tab_as(
+    service: &Arc<LocalTerminalService>,
+    peer: &mut UnixStream,
+    request: u128,
+    terminal: u8,
+    program: Option<(&str, &[&str])>,
+) -> WorkbenchCommand {
     let snapshot = read_snapshot(service);
     let terminal_context_id = snapshot.navigation.workspaces[0]
         .terminal_context_id
         .clone();
     let create = WorkbenchCommand {
         protocol_version: ProtocolVersion,
-        request_id: id(10),
+        request_id: id(request),
         session_id: snapshot.session_id,
         expected_revision: snapshot.revision,
         action: WorkbenchAction::TabCreate {
@@ -166,7 +187,7 @@ fn create_tab_running(
     };
     let creator = Arc::clone(service);
     let creation = thread::spawn(move || creator.execute_terminal_tab_create(create));
-    let _launch = start_launch(peer, 5);
+    let _launch = start_launch(peer, terminal);
     let WorkbenchCommandOutcome::TabCreated { tab_id, .. } =
         creation.join().unwrap().unwrap().outcome
     else {
@@ -890,7 +911,7 @@ fn a_viewer_whose_node_went_away_before_it_answered_holds_back_no_observation() 
         let service = Arc::clone(&service);
         thread::spawn(move || {
             let stop = std::sync::atomic::AtomicBool::new(false);
-            service.sample_close_facts(&target, &stop, &mut |_| {})
+            service.sample_close_facts(&target, &stop, None, &mut |_| {})
         })
     };
     let CapabilityNodeMessage::TerminalViewerRequest(_) = read_message(&mut node.peer).unwrap()
@@ -900,9 +921,178 @@ fn a_viewer_whose_node_went_away_before_it_answered_holds_back_no_observation() 
     node.end();
     // The viewer ended with that Worker, so nothing waits for the node to return.
     let pending = sampler.join().unwrap();
-    assert!(pending.is_none_or(|cleanup| cleanup.settle(&service)));
+    assert!(pending.is_none_or(|mut cleanup| cleanup.settle(&service, Instant::now())));
 
     local.end();
+}
+
+/// The next request for a viewer the Worker on `peer` gets.
+fn viewer_request(peer: &mut UnixStream) -> TerminalViewerRequest {
+    let CapabilityNodeMessage::TerminalViewerRequest(request) = read_message(peer).unwrap() else {
+        panic!("only viewers are asked for")
+    };
+    request
+}
+
+fn answer_viewer(
+    peer: &mut UnixStream,
+    request: TerminalViewerRequest,
+    outcome: TerminalViewerOutcome,
+) {
+    let result = TerminalViewerResult {
+        request_id: request.request_id,
+        attachment_id: request.attachment_id,
+        outcome,
+    };
+    write_message(peer, &CapabilityNodeMessage::TerminalViewerResult(result)).unwrap();
+}
+
+#[test]
+fn a_node_that_has_not_answered_a_sample_holds_up_no_other_machines_observation() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let mut local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let (service, _close) = service_with_a_tab_elsewhere(&registry, &mut node.peer);
+    let _close = create_tab_as(&service, &mut local.peer, 11, 6, None);
+    let mut schedule = Default::default();
+    // Every terminal is due in each turn. The turn ends only once this computer's was read, whose
+    // Worker refuses the viewer here.
+    let mut turn = || {
+        thread::scope(|scope| {
+            let turn = scope.spawn(|| service.process_observer_turn_for_test(&mut schedule));
+            let attach = viewer_request(&mut local.peer);
+            assert!(matches!(attach.action, TerminalViewerAction::Attach { .. }));
+            let refused = TerminalViewerOutcome::Rejected(ViewerRejection::HostRejected);
+            answer_viewer(&mut local.peer, attach, refused);
+            turn.join().unwrap();
+        });
+    };
+
+    turn();
+    let sample = viewer_request(&mut node.peer);
+    let TerminalViewerAction::Sample { target, .. } = sample.action else {
+        panic!("a node's Worker takes a whole sample")
+    };
+    turn();
+
+    let step = |id: u8, action, outcome| ViewerSampleStep {
+        request_id: orchbee_capability_node_protocol::OperationId::from_bytes([id; 16]).unwrap(),
+        action,
+        outcome,
+    };
+    let attach = TerminalViewerAction::Attach {
+        host_epoch: target.host_epoch(),
+        terminal_id: target.terminal_id(),
+        delivery: orchbee_capability_node_protocol::ViewerDelivery::Hinted,
+    };
+    let steps = vec![
+        step(1, attach, TerminalViewerOutcome::Attached),
+        step(
+            2,
+            TerminalViewerAction::Detach,
+            TerminalViewerOutcome::Detached,
+        ),
+    ];
+    answer_viewer(
+        &mut node.peer,
+        sample,
+        TerminalViewerOutcome::Sampled(steps),
+    );
+    let next = thread::spawn(move || {
+        let next = viewer_request(&mut node.peer);
+        (next, node)
+    });
+    while !next.is_finished() {
+        turn();
+    }
+    let (next, node) = next.join().unwrap();
+    assert!(matches!(next.action, TerminalViewerAction::Sample { .. }));
+    assert_ne!(next.request_id, sample.request_id);
+
+    service.stop_close_maintenance();
+    local.end();
+    node.end();
+}
+
+#[test]
+fn a_node_that_has_not_answered_a_title_read_holds_up_no_other_machines_titles() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let mut local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let title_read = |peer: &mut UnixStream| {
+        let CapabilityNodeMessage::TerminalTitleChangesRequest(request) =
+            read_message(peer).unwrap()
+        else {
+            panic!("only titles are read")
+        };
+        request
+    };
+
+    service.start_title_reads().unwrap();
+    let _unanswered = title_read(&mut node.peer);
+    let request = title_read(&mut local.peer);
+    let nothing = TerminalTitleChangePage {
+        rows: Vec::new(),
+        next: request.after,
+        complete: true,
+    };
+    let answer = TerminalTitleChangesResult {
+        request,
+        outcome: TerminalTitleChangesOutcome::Page(nothing),
+    };
+    let answer = CapabilityNodeMessage::TerminalTitleChangesResult(answer);
+    write_message(&mut local.peer, &answer).unwrap();
+    let through = NonZeroU64::new(request.after + 1).unwrap();
+    let changed = CapabilityNodeMessage::TerminalTitlesChanged(TerminalTitlesChanged { through });
+    write_message(&mut local.peer, &changed).unwrap();
+    let next = title_read(&mut local.peer);
+    assert_ne!(next.request_id, request.request_id);
+
+    let stopped = service.stop_title_reads_before(Instant::now() + Duration::from_secs(5));
+    stopped.unwrap();
+    service.stop_close_maintenance();
+    local.end();
+    node.end();
+}
+
+#[test]
+fn a_read_ends_on_time_and_a_node_that_no_longer_has_its_viewer_owes_nothing() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let _close = create_tab(&service, &mut node.peer);
+    let target = service
+        .coordinator
+        .lock()
+        .unwrap()
+        .process_observation_targets()
+        .unwrap()
+        .remove(0);
+
+    // The node does not answer the Attach while the read lasts, so its viewer may be there.
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let started = Instant::now();
+    let until = started + Duration::from_millis(100);
+    let mut pending = service
+        .sample_close_facts(&target, &stop, Some(until), &mut |_| {})
+        .expect("the viewer's end is not proven");
+    assert!(started.elapsed() < Duration::from_secs(10));
+
+    // It answers later, and has no such viewer any more when it comes to the Detach.
+    let attach = viewer_request(&mut node.peer);
+    answer_viewer(&mut node.peer, attach, TerminalViewerOutcome::Attached);
+    let detach = viewer_request(&mut node.peer);
+    assert_eq!(detach.action, TerminalViewerAction::Detach);
+    assert_eq!(detach.attachment_id, attach.attachment_id);
+    let gone = TerminalViewerOutcome::Rejected(ViewerRejection::AttachmentUnavailable);
+    answer_viewer(&mut node.peer, detach, gone);
+    assert!(pending.settle(&service, Instant::now() + Duration::from_secs(5)));
+
+    service.stop_close_maintenance();
+    local.end();
+    node.end();
 }
 
 /// What the Session keeps once its Server ends: the checkpoint, and the binding record, read back

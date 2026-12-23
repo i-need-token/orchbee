@@ -1,15 +1,19 @@
-//! Session-owned periodic process observations with one retained viewer cleanup responsibility.
+//! Session-owned periodic process observations and the viewer cleanups they are owed. One thread
+//! serves every machine and waits for none but this computer: a remote node's Worker is asked for
+//! one sample at a time, and its answer, whenever it comes, brings the question for the next.
 use super::{
     LocalTerminalService,
     agent_quota_resume::QuotaResumes,
-    viewer_connection::{PendingCleanup, SampledScreen, ScreenNeeds},
+    viewer_connection::{NodeSample, PendingCleanup, SampledScreen, ScreenNeeds},
 };
 use crate::agent_screen::{ScreenDetector, updating};
 use crate::session_coordinator::ProcessObservationTarget;
+use orchbee_capability_node_protocol::WorkerId;
 use std::{
+    collections::BTreeMap,
     io,
     sync::{
-        Arc, Condvar, Mutex, Weak,
+        Arc, Condvar, Mutex, MutexGuard, PoisonError, Weak,
         atomic::{AtomicBool, Ordering},
     },
     thread::{self, JoinHandle},
@@ -35,6 +39,39 @@ pub(super) struct Schedule {
     /// The screen the last sample of each remote node's terminal read, which its next sample
     /// names as seen.
     screens: std::collections::BTreeMap<Cursor, SampledScreen>,
+    nodes: BTreeMap<WorkerId, NodeTurn>,
+}
+/// What the sampler asks one remote node's Worker for.
+#[derive(Default)]
+struct NodeTurn {
+    /// The one sample that Worker has not answered yet, and its terminal.
+    asked: Option<(Cursor, NodeSample)>,
+    /// The last sample asked for was of a known Agent.
+    agent: bool,
+    /// The terminals there that the last turn found due and no sample was asked for since, each
+    /// with whether it is a known Agent's.
+    due: Vec<(ProcessObservationTarget, bool)>,
+}
+impl Schedule {
+    /// What the next sample of the terminal `key` reads, by what earlier ones found.
+    fn needs(&mut self, key: &Cursor, agent: bool) -> ScreenNeeds {
+        ScreenNeeds {
+            agent,
+            styles: self.styled.contains(key),
+            last: self.screens.remove(key),
+        }
+    }
+    /// Keeps what a sample of the terminal `key` found for its next one.
+    fn found(&mut self, key: Cursor, needs: ScreenNeeds) {
+        if let Some(screen) = needs.last {
+            self.screens.insert(key.clone(), screen);
+        }
+        if needs.styles {
+            self.styled.insert(key);
+        } else {
+            self.styled.remove(&key);
+        }
+    }
 }
 mod agent_resume;
 mod close;
@@ -48,7 +85,11 @@ struct Wake {
     stop: AtomicBool,
     wait: Mutex<()>,
     changed: Condvar,
-    pending: Mutex<Option<PendingCleanup>>,
+    /// A node answered a sample that the sampler has not taken yet.
+    answered: AtomicBool,
+    /// The viewers whose end is not proven. Nothing attaches at a Worker that owes one, while the
+    /// other machines' terminals are read on.
+    pending: Mutex<Vec<PendingCleanup>>,
     closes: close::Requests,
     directories: directory::Requests,
     explanations: explanation::Requests,
@@ -64,6 +105,52 @@ impl Wake {
             || self.directories.waiting()
             || self.explanations.waiting()
             || self.interfaces.waiting()
+    }
+    fn pending(&self) -> MutexGuard<'_, Vec<PendingCleanup>> {
+        self.pending.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    /// Settles the cleanups whose viewers have provably ended.
+    fn settle(&self, service: &LocalTerminalService) {
+        let mut owed = std::mem::take(&mut *self.pending());
+        owed.retain_mut(|cleanup| !cleanup.settle(service, Instant::now()));
+        self.pending().extend(owed);
+    }
+    /// Whether the Worker of `target` owes the end of an earlier viewer.
+    fn owes(&self, target: &ProcessObservationTarget) -> bool {
+        let worker = target.target.worker.worker_id;
+        (self.pending().iter()).any(|cleanup| cleanup.worker() == worker)
+    }
+    /// What `read` reads of `target`, or nothing while its Worker owes the end of an earlier viewer.
+    fn read_at<T>(
+        &self,
+        target: &ProcessObservationTarget,
+        read: impl FnOnce() -> (Option<T>, Option<PendingCleanup>),
+    ) -> (Option<T>, Option<PendingCleanup>) {
+        if self.owes(target) {
+            return (None, None);
+        }
+        read()
+    }
+    /// Waits until `turn`, or less when something else asks for the sampler. Whether only a node's
+    /// answer did, which waits for no turn.
+    fn wait_for_answer(&self, turn: Instant) -> bool {
+        // Checked under the wait lock, a read queued or an answer that comes after this point still
+        // wakes the wait.
+        let waited = self.wait.lock().is_ok_and(|guard| {
+            self.reads_waiting() || self.answered.load(Ordering::Acquire) || {
+                let left = turn.saturating_duration_since(Instant::now());
+                let wait = left.max(Duration::from_millis(1));
+                self.changed.wait_timeout(guard, wait).is_ok()
+            }
+        });
+        if !waited {
+            self.stop.store(true, Ordering::Release);
+            thread::sleep(Duration::from_millis(10));
+        }
+        self.answered.swap(false, Ordering::AcqRel)
+            && !self.stop.load(Ordering::Acquire)
+            && !self.reads_waiting()
+            && Instant::now() < turn
     }
     /// A stopping observer serves no read, so none may keep its wait from sleeping.
     fn cancel_reads(&self) {
@@ -172,7 +259,9 @@ impl Drop for ProcessObserver {
     }
 }
 impl LocalTerminalService {
-    /// Clean stop reuses the observer's sole cleanup slot after its sampling thread has joined.
+    /// Clean stop reuses the observer's cleanups after its sampling thread has joined. The final
+    /// capture attaches at this computer's Worker only, so what a remote node owes never holds it
+    /// back.
     pub(super) fn settle_checkpoint_viewer(&self, new: Option<PendingCleanup>) -> io::Result<()> {
         let observer = &self.process_observer;
         if !observer.wake.stop.load(Ordering::Acquire)
@@ -184,30 +273,30 @@ impl LocalTerminalService {
         {
             return Err(io::ErrorKind::WouldBlock.into());
         }
-        let mut slot = observer
+        let mut owed = observer
             .wake
             .pending
             .lock()
             .map_err(|_| io::Error::other("observer cleanup poisoned"))?;
+        owed.retain(|cleanup| !cleanup.addresses_node(self));
         if let Some(new) = new {
             debug_assert!(
-                slot.is_none(),
+                owed.is_empty(),
                 "checkpoint cannot attach before prior cleanup"
             );
-            *slot = Some(new);
+            owed.push(new);
             return Err(io::Error::other("checkpoint viewer cleanup unconfirmed"));
         }
-        if let Some(pending) = slot.take()
-            && !pending.settle(self)
-        {
-            *slot = Some(pending);
-            return Err(io::Error::other("checkpoint viewer cleanup unconfirmed"));
+        owed.retain_mut(|cleanup| !cleanup.settle(self, Instant::now()));
+        if owed.is_empty() {
+            Ok(())
+        } else {
+            Err(io::Error::other("checkpoint viewer cleanup unconfirmed"))
         }
-        Ok(())
     }
 
     /// One turn a second after the last, when every terminal is due again.
-    #[cfg(all(test, windows))]
+    #[cfg(test)]
     pub(super) fn process_observer_turn_for_test(&self, schedule: &mut Schedule) {
         schedule.sampled.clear();
         turn(
@@ -232,7 +321,7 @@ impl LocalTerminalService {
     }
     #[cfg(all(test, windows))]
     pub(super) fn process_observer_pending_for_test(&self) -> bool {
-        self.process_observer.wake.pending.lock().unwrap().is_some()
+        !self.process_observer.wake.pending().is_empty()
     }
     /// Starts the sole periodic sampler; a stopped or already running owner cannot restart.
     /// `configuration` is the Server's single startup read. Revision zero, diagnostics, every
@@ -286,14 +375,14 @@ impl LocalTerminalService {
         // disposes that node's terminals or leaves them for the next start, and nothing attaches a
         // viewer after this.
         if pending
-            .as_ref()
-            .is_some_and(|p| !p.matches_worker(worker) && !p.addresses_node(self))
+            .iter()
+            .any(|p| !p.matches_worker(worker) && !p.addresses_node(self))
         {
             return Err(io::Error::other(
                 "Process observer cleanup belongs to another Worker",
             ));
         }
-        *pending = None;
+        pending.clear();
         Ok(())
     }
 }
@@ -312,32 +401,82 @@ fn select_turn(
         .map(|n| (start + n) % targets.len())
         .collect()
 }
+/// Weighs the samples that remote nodes' Workers have answered.
+fn take_node_samples(
+    service: &LocalTerminalService,
+    wake: &Wake,
+    schedule: &mut Schedule,
+    detector: &ScreenDetector,
+) {
+    let mut answered = Vec::new();
+    for node in schedule.nodes.values_mut() {
+        let answer = (node.asked.as_ref()).and_then(|(_, sample)| sample.answer());
+        if let Some(answer) = answer
+            && let Some((key, sample)) = node.asked.take()
+        {
+            answered.push((key, sample, answer));
+        }
+    }
+    for (key, sample, answer) in answered {
+        let (needs, pending) = service.take_node_sample(
+            sample,
+            answer,
+            &wake.stop,
+            detector,
+            &mut schedule.quota_resumes,
+        );
+        schedule.found(key, needs);
+        wake.pending().extend(pending);
+    }
+}
+/// Asks each remote node's Worker that has answered its last sample for that of another terminal
+/// due there: a known Agent's after an ordinary one and the other way round while both are due, so
+/// that neither kind waits for the other, and of a kind the one sampled longest ago.
+fn ask_nodes(service: &LocalTerminalService, wake: &Arc<Wake>, schedule: &mut Schedule) {
+    let mut nodes = std::mem::take(&mut schedule.nodes);
+    for node in nodes.values_mut().filter(|node| node.asked.is_none()) {
+        let next = (node.due.iter().enumerate()).min_by_key(|(_, (target, agent))| {
+            let sampled = schedule.sampled.get(&target.key()).copied();
+            (*agent == node.agent, sampled)
+        });
+        let Some(next) = next.map(|(index, _)| index) else {
+            continue;
+        };
+        let (target, agent) = node.due.swap_remove(next);
+        if wake.owes(&target) {
+            continue;
+        }
+        node.agent = agent;
+        let key = target.key();
+        schedule.sampled.insert(key.clone(), Instant::now());
+        let needs = schedule.needs(&key, agent);
+        let wake = Arc::clone(wake);
+        let answered = Arc::new(move || {
+            wake.answered.store(true, Ordering::Release);
+            if let Ok(_guard) = wake.wait.lock() {
+                wake.changed.notify_all();
+            }
+        });
+        let sample = service.ask_node_sample(&target, needs, answered);
+        node.asked = sample.map(|sample| (key, sample));
+    }
+    schedule.nodes = nodes;
+}
 /// One turn, reading the time from `clock`: the budget, which terminals are due, and when each was
 /// sampled.
 fn turn(
     service: &LocalTerminalService,
-    wake: &Wake,
+    wake: &Arc<Wake>,
     schedule: &mut Schedule,
     detector: &ScreenDetector,
     clock: impl Fn() -> Instant,
 ) -> Duration {
     let deadline = clock() + TURN_BUDGET;
-    let pending = match wake.pending.lock() {
-        Ok(mut p) => p.take(),
-        Err(_) => return DISCOVERY_INTERVAL,
-    };
-    if let Some(pending) = pending
-        && !pending.settle(service)
-    {
-        *wake
-            .pending
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(pending);
-        return DISCOVERY_INTERVAL;
-    }
+    wake.settle(service);
     if wake.stop.load(Ordering::Acquire) {
         return DISCOVERY_INTERVAL;
     }
+    take_node_samples(service, wake, schedule, detector);
     let (agents, discovery, begins): (Vec<_>, Vec<_>, Vec<_>) = {
         let Ok(mut coordinator) = service.coordinator.lock() else {
             return DISCOVERY_INTERVAL;
@@ -368,6 +507,12 @@ fn turn(
     };
     schedule.sampled.retain(|key, _| known(key));
     schedule.screens.retain(|key, _| known(key));
+    schedule.nodes.retain(|worker, node| {
+        node.due.clear();
+        node.asked.is_some()
+            || (agents.iter().chain(&discovery))
+                .any(|target| target.target.worker.worker_id == *worker)
+    });
     if agents.is_empty() {
         schedule.agents = None;
     }
@@ -380,25 +525,38 @@ fn turn(
     // appears and pressed its settle time later. So are one whose interface a conversation view
     // reads and one a message has just come to, whose turn may be over in a second. Any other
     // waits about a second.
-    let interval = if agents.is_empty() {
-        DISCOVERY_INTERVAL
-    } else {
-        INTERVAL
-    };
+    let known_agents = !agents.is_empty();
     let watched = service.watched_agent_confirmations();
     let now = clock();
     let due = |target: &ProcessObservationTarget| {
-        service.shown_terminals.contains(target.target)
-            || watched.contains(&target.target)
-            || service.reads_agent_interface(target.target)
-            || begins.contains(&target.key())
-            || schedule
-                .sampled
-                .get(&target.key())
-                .is_none_or(|at| now.saturating_duration_since(*at) >= UNSEEN_INTERVAL)
+        !wake.owes(target)
+            && (service.shown_terminals.contains(target.target)
+                || watched.contains(&target.target)
+                || service.reads_agent_interface(target.target)
+                || begins.contains(&target.key())
+                || schedule
+                    .sampled
+                    .get(&target.key())
+                    .is_none_or(|at| now.saturating_duration_since(*at) >= UNSEEN_INTERVAL))
     };
-    let agents: Vec<_> = agents.into_iter().filter(|target| due(target)).collect();
-    let discovery: Vec<_> = discovery.into_iter().filter(|target| due(target)).collect();
+    // Those due on this computer, once a remote node's went to that node.
+    let mut here = |targets: Vec<ProcessObservationTarget>, agent: bool| -> Vec<_> {
+        let (there, here): (Vec<_>, Vec<_>) = (targets.into_iter().filter(|target| due(target)))
+            .partition(|target| service.is_node_worker(target.target.worker.worker_id));
+        for target in there {
+            let node = schedule.nodes.entry(target.target.worker.worker_id);
+            node.or_default().due.push((target, agent));
+        }
+        here
+    };
+    let agents = here(agents, true);
+    let discovery = here(discovery, false);
+    ask_nodes(service, wake, schedule);
+    let interval = if known_agents {
+        INTERVAL
+    } else {
+        DISCOVERY_INTERVAL
+    };
     // Reserve one fair discovery sample, then return to known Agents. Ten idle shells must
     // not force a detected Agent to wait for an entire scan; discovery must not starve either.
     let discovery_limit = if agents.is_empty() {
@@ -433,11 +591,7 @@ fn turn(
         }
         let key = target.key();
         schedule.sampled.insert(key.clone(), clock());
-        let mut needs = ScreenNeeds {
-            agent: is_agent,
-            styles: schedule.styled.contains(&key),
-            last: schedule.screens.remove(&key),
-        };
+        let mut needs = schedule.needs(&key, is_agent);
         let pending = service.sample_process_target(
             target,
             &wake.stop,
@@ -445,25 +599,15 @@ fn turn(
             Some(&mut schedule.quota_resumes),
             &mut needs,
         );
-        if let Some(screen) = needs.last {
-            schedule.screens.insert(key.clone(), screen);
-        }
-        if needs.styles {
-            schedule.styled.insert(key);
-        } else {
-            schedule.styled.remove(&key);
-        }
+        schedule.found(key, needs);
         if let Some(pending) = pending {
-            *wake
-                .pending
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(pending);
+            wake.pending().push(pending);
             break;
         }
     }
     interval
 }
-fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>, mut detector: ScreenDetector) {
+fn run(weak: Weak<LocalTerminalService>, wake: Arc<Wake>, mut detector: ScreenDetector) {
     let _manifest_lifetime = manifests::Lifetime(&wake.manifests);
     let mut schedule = Schedule::default();
     let mut updates = manifests::Worker::default();
@@ -471,7 +615,7 @@ fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>, mut detector: Scree
     loop {
         let started = Instant::now();
         let mut interval = DISCOVERY_INTERVAL;
-        let service = service.upgrade();
+        let service = weak.upgrade();
         if service.is_none() {
             wake.stop.store(true, Ordering::Release);
         }
@@ -496,22 +640,14 @@ fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>, mut detector: Scree
             interval = turn(service, &wake, &mut schedule, &detector, Instant::now);
         }
         drop(service);
-        match wake.wait.lock() {
-            // Checked under the wait lock, a read queued after this point still wakes the wait.
-            Ok(_guard) if wake.reads_waiting() => {}
-            Ok(guard) => {
-                // Include sampling time in the cadence instead of adding a fixed wait to it.
-                let wait = interval
-                    .saturating_sub(started.elapsed())
-                    .max(Duration::from_millis(1));
-                if wake.changed.wait_timeout(guard, wait).is_err() {
-                    wake.stop.store(true, Ordering::Release);
-                }
-            }
-            Err(_) => {
-                wake.stop.store(true, Ordering::Release);
-                thread::sleep(Duration::from_millis(10));
-            }
+        // Include sampling time in the cadence instead of adding a fixed wait to it. What is left
+        // of it is also the nodes', whose terminals are read as fast as each link allows.
+        while wake.wait_for_answer(started + interval) {
+            let Some(service) = weak.upgrade() else {
+                break;
+            };
+            take_node_samples(&service, &wake, &mut schedule, &detector);
+            ask_nodes(&service, &wake, &mut schedule);
         }
     }
 }

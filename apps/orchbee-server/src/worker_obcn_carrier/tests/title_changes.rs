@@ -1,7 +1,10 @@
 //! Title change reads never go ahead of other work, notes reach the registry while idle and while a
 //! response is awaited, and a read's answer must echo its request.
 use super::*;
-use crate::terminal_titles::{NextRead, TerminalTitles};
+use crate::{
+    terminal_titles::{NextRead, TerminalTitles},
+    worker_obcn_carrier::CompletionEffect,
+};
 use orchbee_capability_node_protocol::{
     TerminalTitleChangePage, TerminalTitleChangesOutcome, TerminalTitleChangesRequest,
     TerminalTitleChangesResult, TerminalTitlesChanged, TerminalTitlesRequest,
@@ -16,6 +19,10 @@ fn read_request(value: u8, after: u64) -> TestResult<TerminalTitleChangesRequest
     })
 }
 
+fn unheard() -> CompletionEffect {
+    CompletionEffect::new(|_result| {})
+}
+
 fn note(through: u64) -> TestResult<CapabilityNodeMessage> {
     Ok(CapabilityNodeMessage::TerminalTitlesChanged(
         TerminalTitlesChanged {
@@ -27,10 +34,10 @@ fn note(through: u64) -> TestResult<CapabilityNodeMessage> {
 #[test]
 fn a_title_change_read_waits_until_both_lanes_are_empty() -> TestResult {
     let (handle, owner, _shutdown, _server, _worker) = test_carrier()?;
-    let _read = handle.admit_title_changes(read_request(1, 0)?)?;
+    let _read = handle.admit_title_changes(read_request(1, 0)?, unheard())?;
     // One read is outstanding at a time; another is backpressure, never a wait.
     assert!(matches!(
-        handle.admit_title_changes(read_request(2, 0)?),
+        handle.admit_title_changes(read_request(2, 0)?, unheard()),
         Err(WorkerRequestError::Backpressure)
     ));
     let _low = enqueue_request(
@@ -125,7 +132,7 @@ fn notes_reach_the_registry_while_idle_and_while_a_read_is_answered() -> TestRes
         Ok(worker)
     });
     assert_eq!(
-        handle.admit_title_changes(request)?.recv(),
+        handle.admit_title_changes(request, unheard())?.recv(),
         Ok(WorkerOperationResult::TitleChanges(answer))
     );
     let worker = worker_thread.join().map_err(|_panic| "worker panicked")??;

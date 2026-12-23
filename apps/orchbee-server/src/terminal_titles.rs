@@ -83,7 +83,8 @@ impl TerminalTitles {
         self.lock().next_read(now)
     }
 
-    /// Applies the answer to `request`, or its failure when `outcome` is `None`.
+    /// Applies the answer to `request`, or its failure when `outcome` is `None`, and wakes the pump
+    /// for the Worker's next read.
     pub(crate) fn apply(
         &self,
         request: &TerminalTitleChangesRequest,
@@ -91,6 +92,7 @@ impl TerminalTitles {
         now: Instant,
     ) {
         let changed = self.lock().apply(request, outcome, now);
+        self.pump.notify_all();
         self.publish(changed);
     }
 
@@ -131,10 +133,6 @@ impl TerminalTitles {
     pub(crate) fn stop(&self) {
         self.lock().stopped = true;
         self.pump.notify_all();
-    }
-
-    pub(crate) fn stopped(&self) -> bool {
-        self.lock().stopped
     }
 
     /// The published title of one physical terminal of one Worker generation.
@@ -287,6 +285,7 @@ impl State {
         else {
             return false;
         };
+        self.woken = true;
         current.in_flight = None;
         match outcome {
             Some(TerminalTitleChangesOutcome::Page(page)) => {

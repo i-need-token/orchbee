@@ -465,6 +465,12 @@ impl WorkerRegistry {
         self.local.is_some_and(|local| local != handle.worker_id())
     }
 
+    /// Whether `worker` is a remote node's Worker rather than the local one.
+    pub(crate) fn is_node(&self, worker: CapabilityWorkerId) -> bool {
+        self.local
+            .is_some_and(|local| local.as_bytes() != worker.as_bytes())
+    }
+
     /// Whether `handle` is the live carrier its Worker serves through now.
     pub(crate) fn is_current(&self, handle: &WorkerRequestHandle) -> bool {
         handle.is_active()

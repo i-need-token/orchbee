@@ -35,6 +35,7 @@ pub(super) fn viewer(
     ViewerAttachment {
         ready_route: None,
         sample: None,
+        until: None,
         shown: None,
         attachment_id: ViewerId::parse(&format!(
             "{:032x}",

@@ -475,6 +475,24 @@ impl WorkerRequestHandle {
             .map(drop)
     }
 
+    /// Admits a request of the Session's own observation of a remote node's terminal. Its
+    /// requester looks for the answer and may stop looking: the wire owner still validates and
+    /// consumes a later one. `answered` runs, on the wire owner's thread, once the exchange has the
+    /// answer or none can come any more; it must not block. Admission never waits.
+    pub(crate) fn admit_observation(
+        &self,
+        request: orchbee_capability_node_protocol::TerminalViewerRequest,
+        answered: Option<Arc<dyn Fn() + Send + Sync>>,
+    ) -> Result<PendingExchange, WorkerRequestError> {
+        let request = WorkerOperationRequest::Viewer(request);
+        let lane = request.lane();
+        let unheard = CompletionEffect::new(|_| {});
+        let (mut pending, exchange) = self.prepare(request, Admission::Try, Some(unheard))?;
+        pending._settled = answered.map(lifecycle::SettledNotice);
+        self.admitted(self.queue.try_admit(lane, pending))
+            .map(|()| exchange)
+    }
+
     /// Admits a pushed viewer's frame feedback, which the Server has answered itself, and returns
     /// without waiting, as [`request_in_background`](Self::request_in_background) does. It keeps
     /// its order in the low lane, but takes no place in the window: the feedback of terminals that
@@ -634,14 +652,16 @@ impl WorkerRequestHandle {
 
     /// A title change read waits in the idle lane until no other request or admission waiter is
     /// queued, so it never goes ahead of input or a viewer poll. Admission never waits; a second
-    /// outstanding read is backpressure.
+    /// outstanding read is backpressure. `answered` takes the result, so nobody waits for it.
     pub(crate) fn admit_title_changes(
         &self,
         request: orchbee_capability_node_protocol::TerminalTitleChangesRequest,
+        answered: CompletionEffect,
     ) -> Result<PendingExchange, WorkerRequestError> {
-        self.admit(
+        self.admit_with(
             WorkerOperationRequest::TitleChanges(request),
             Admission::Try,
+            Some(answered),
         )
     }
 

@@ -1,6 +1,8 @@
-//! Bounded on-demand reads share the sampler thread and its sole uncertain-viewer cleanup owner.
-//! Each kind of read keeps one active and one waiting request, so no kind waits behind another
-//! kind's queue, and a waiting read takes the sampler before its periodic work continues.
+//! Bounded on-demand reads share the sampler thread and its uncertain-viewer cleanups. Each kind of
+//! read keeps one active and one waiting request, so no kind waits behind another kind's queue, and
+//! a waiting read takes the sampler before its periodic work continues. A read of a remote node's
+//! terminal waits for that node until its requester stops waiting, and finds nothing while the node
+//! owes the end of an earlier viewer.
 use super::{LocalTerminalService, Wake};
 use crate::local_terminal_service::viewer_connection::PendingCleanup;
 use std::{
@@ -144,8 +146,8 @@ impl LocalTerminalService {
             .ok_or(Refusal::Unavailable)
     }
 }
-/// Serves the waiting read in `requests`: settles the retained cleanup first, then samples unless
-/// the read was cancelled or expired. An uncertain cleanup from the sample stays retained.
+/// Serves the waiting read in `requests`: settles the retained cleanups first, then samples unless
+/// the read was cancelled or expired. An uncertain cleanup from the sample is retained with them.
 pub(super) fn serve<P, T>(
     service: &LocalTerminalService,
     wake: &Wake,
@@ -156,25 +158,13 @@ pub(super) fn serve<P, T>(
         return;
     };
     let captured = (|| {
-        let pending = wake.pending.lock().ok()?.take();
-        if let Some(pending) = pending
-            && !pending.settle(service)
-        {
-            *wake
-                .pending
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(pending);
-            return None;
-        }
+        wake.settle(service);
         if job.cancelled.load(Ordering::Acquire) || Instant::now() >= job.deadline {
             return None;
         }
         let (captured, pending) = sample(&job);
         if let Some(pending) = pending {
-            *wake
-                .pending
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(pending);
+            wake.pending().push(pending);
             return None;
         }
         if job.cancelled.load(Ordering::Acquire) || Instant::now() >= job.deadline {

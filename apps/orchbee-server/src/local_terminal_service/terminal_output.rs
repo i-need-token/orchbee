@@ -6,6 +6,7 @@
 //! `crate::terminal_output`.
 
 use super::LocalTerminalService;
+use super::observation::Failure;
 use super::viewer_connection::process_sampling::screen::{ReplayCapture, replay_capture};
 use crate::localization::{self, Locale};
 use crate::session_coordinator::ProcessObservationTarget;
@@ -100,8 +101,9 @@ impl LocalTerminalService {
 
     /// Captures every live terminal's recent output before a background save, one temporary
     /// viewer at a time through the shared observer, this computer's terminals first and then each
-    /// remote node's through that node's Worker. A busy observer, a failed capture or the deadline
-    /// keeps that terminal's previous file.
+    /// remote node's through that node's Worker, which is waited for until the deadline at most. A
+    /// busy observer, a failed capture or the deadline keeps that terminal's previous file, and a
+    /// machine that owes the end of a viewer keeps those of its other terminals too.
     pub(crate) fn capture_terminal_output(&self, deadline: Instant) {
         let Some(output) = self.terminal_output() else {
             return;
@@ -109,15 +111,20 @@ impl LocalTerminalService {
         let Ok(targets) = self.output_targets() else {
             return;
         };
+        let mut owing = Vec::new();
         for (target, presentation) in targets {
+            let worker = target.target.worker.worker_id;
+            if owing.contains(&worker) {
+                continue;
+            }
             if Instant::now() >= deadline {
                 eprintln!(
                     "orchbee-server diagnostic component=checkpoint operation=terminal-output stage=capture cause=deadline"
                 );
                 return;
             }
-            if !self.capture_claimed(output, &target, &presentation) {
-                return;
+            if !self.capture_claimed(output, &target, &presentation, Some(deadline)) {
+                owing.push(worker);
             }
         }
     }
@@ -140,7 +147,7 @@ impl LocalTerminalService {
                 .find(|target| target.binding == *binding)
         });
         if let Some(target) = target {
-            self.capture_claimed(output, &target, presentation);
+            self.capture_claimed(output, &target, presentation, None);
         }
     }
 
@@ -168,20 +175,23 @@ impl LocalTerminalService {
     }
 
     /// Captures `target`'s recent output on a temporary viewer through the shared observer; a busy
-    /// observer or a failed capture keeps its previous file. Answers false once the viewer's
-    /// cleanup is uncertain, which the observer then retains and no later capture may run past.
+    /// observer or a failed capture keeps its previous file. Answers false while its Worker owes
+    /// the end of a viewer, which the observer retains and no later capture there may run past.
     fn capture_claimed(
         &self,
         output: &TerminalOutput,
         target: &ProcessObservationTarget,
         presentation: &TerminalPresentationId,
+        until: Option<Instant>,
     ) -> bool {
-        let Ok(mut pending) = self.observer.claim(self) else {
-            return true;
+        let mut pending = match self.observer.claim(self, target) {
+            Ok(pending) => pending,
+            Err(Failure::Busy) => return true,
+            Err(Failure::PhysicalUnknown) => return false,
         };
         let stop = AtomicBool::new(false);
         let mut captured = None;
-        *pending = self.with_observation_viewer(target, &stop, |viewer, template| {
+        *pending = self.with_observation_viewer(target, &stop, until, |viewer, template| {
             captured = Some(replay_capture(
                 viewer,
                 template,
@@ -208,7 +218,7 @@ impl LocalTerminalService {
         let presentation = presentation?;
         let stop = AtomicBool::new(false);
         let mut captured = None;
-        let pending = self.with_observation_viewer(target, &stop, |viewer, template| {
+        let pending = self.with_observation_viewer(target, &stop, None, |viewer, template| {
             captured = Some(replay_capture(
                 viewer,
                 template,

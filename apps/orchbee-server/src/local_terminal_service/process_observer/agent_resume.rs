@@ -1,6 +1,6 @@
 //! A terminal's prompt evidence read on demand through the sampler thread, for a restored shell's
 //! resume or a new shell's Agent start, which keeps every temporary viewer serialized with the
-//! periodic samples and the one retained cleanup.
+//! periodic samples and the retained cleanups.
 use super::{LocalTerminalService, ProcessObservationTarget, Wake, on_demand};
 use crate::local_terminal_service::prompt_readiness::ResumeFacts;
 use std::time::Duration;
@@ -23,6 +23,8 @@ impl LocalTerminalService {
 }
 pub(super) fn serve(service: &LocalTerminalService, wake: &Wake) {
     on_demand::serve(service, wake, &wake.resumes, |job| {
-        service.sample_resume_facts(&job.parameters, &job.cancelled)
+        wake.read_at(&job.parameters, || {
+            service.sample_resume_facts(&job.parameters, &job.cancelled, Some(job.deadline))
+        })
     });
 }

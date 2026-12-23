@@ -388,13 +388,14 @@ impl LocalTerminalService {
         if before.0.binding != source.binding {
             return Err(Failure::SourceChanged);
         }
-        let mut pending = self.observer.claim(self).map_err(|reason| match reason {
+        let claim = self.observer.claim(self, &before.2);
+        let mut pending = claim.map_err(|reason| match reason {
             super::observation::Failure::Busy => Failure::Busy,
             super::observation::Failure::PhysicalUnknown => Failure::PhysicalUnknown,
         })?;
         let stop = AtomicBool::new(false);
         let mut result = Err(Failure::SourceUnavailable);
-        *pending = self.with_observation_viewer(&before.2, &stop, |viewer, template| {
+        *pending = self.with_observation_viewer(&before.2, &stop, None, |viewer, template| {
             result = screen::graphics_png(viewer, template, png, width, height);
         });
         if pending.is_some() {

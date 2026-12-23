@@ -96,7 +96,8 @@ impl LocalTerminalService {
         target: &ProcessObservationTarget,
         reference: Option<&orchbee_client_server_protocol::RequestId>,
     ) -> Result<bool, Failure> {
-        let mut pending = self.observer.claim(self).map_err(|cause| match cause {
+        let claim = self.observer.claim(self, target);
+        let mut pending = claim.map_err(|cause| match cause {
             super::super::observation::Failure::Busy => Failure::Busy,
             super::super::observation::Failure::PhysicalUnknown => Failure::PhysicalUnknown,
         })?;
@@ -136,7 +137,7 @@ impl LocalTerminalService {
         *pending = if let Some(reference) = reference {
             self.with_reference_observation_viewer(target, reference, &stop, observe)
         } else {
-            self.with_observation_viewer(target, &stop, observe)
+            self.with_observation_viewer(target, &stop, None, observe)
         };
         // No settlement claim can escape while the observer still owns uncertain cleanup.
         if pending.is_some() {

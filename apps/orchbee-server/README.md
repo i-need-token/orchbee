@@ -373,7 +373,7 @@ samplers settle, freezes the Worker carrier to shutdown-only traffic (settling q
 shutdown request. Its budget is the attempt's remaining time, at most 45 seconds, which leaves at
 least 15 seconds of the attempt for the stages before and after it; the carrier waits for the
 reply for that budget plus five seconds, never less than its ordinary 20 seconds. At the 34–38 ms
-per terminal measured on Windows, 45 seconds dispose about 1,200 terminals. Uncertain sampler viewer cleanup remains owned until the matching Worker/Host stop and actual Worker exit. A known no-Host/Host-stopped result and exact Worker exit must precede stopping
+per terminal measured on Windows, 45 seconds dispose about 1,200 terminals. Uncertain sampler viewer cleanup at this computer's Worker remains owned until the matching Worker/Host stop and actual Worker exit, and what a remote node still owes holds nothing back. A known no-Host/Host-stopped result and exact Worker exit must precede stopping
 Agent observation and Client listeners, waking and joining retained Client handlers, and publishing
 the stopped activation record. An activation guard excludes concurrent restart during publication
 and lifetime-lock release. Pipe absence or lost replies cannot prove completion. Failed attempts
@@ -1761,7 +1761,9 @@ the note's own generation. One read pump, started by Session composition, reads 
 [physical title changes](../../crates/capability-node-protocol/README.md#physical-title-changes):
 at most one read starts per 250 ms for each Worker, an incomplete page continues at once, a reset
 rereads from 0, and a failed read retries 250 ms later. Each read waits in the carrier's idle lane,
-so it never goes ahead of input. The registry keeps, for this computer's Worker and the Worker of
+so it never goes ahead of input, and the pump asks one Worker while another still owes its answer,
+so a machine that does not answer holds up no other's titles. The registry keeps, for this
+computer's Worker and the Worker of
 each remote node, the last title of at most 1024 terminals of the generation that Worker serves,
 projected by `project_terminal_title`; registering a new generation of a Worker or retiring its
 carrier makes every title of that Worker unavailable until the next fresh read. `presentation-titles` answers each
@@ -2262,7 +2264,7 @@ Workspace without terminals, leaves the Workspace's own directory to answer. The
 terminal among the current unfenced observation targets, then releases the Session lock before
 sampling. The
 process observer samples that terminal on demand through the same temporary Viewer and
-sole pending-cleanup owner as its periodic samples: a valid terminal-reported directory, otherwise
+pending-cleanup owner as its periodic samples: a valid terminal-reported directory, otherwise
 the root process directory, never a child's. The answer drops a trailing separator except at a
 drive root. Without a sample the Workspace's own directory answers, and a Workspace without one
 answers `unavailable`.

@@ -69,7 +69,7 @@ impl PendingLifecycleResult {
 
 /// Tells a requester that does not wait that its request settled, by going with it: it is dropped
 /// once the answer was delivered, or none can come any more.
-pub(super) struct SettledNotice(Arc<dyn Fn() + Send + Sync>);
+pub(super) struct SettledNotice(pub(super) Arc<dyn Fn() + Send + Sync>);
 
 impl Drop for SettledNotice {
     fn drop(&mut self) {

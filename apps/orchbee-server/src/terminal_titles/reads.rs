@@ -1,21 +1,20 @@
-//! The read pump: one thread that exchanges the title change reads the registry asks for with the
-//! Worker each read names, this computer's or a remote node's. Each read is admitted to the carrier's idle lane, so it waits behind every
-//! queued input, viewer or Agent request, and the pump keeps at most one read outstanding.
+//! The read pump: one thread that asks the Worker each title change read names, this computer's or a
+//! remote node's. Each read is admitted to the carrier's idle lane, so it waits behind every queued
+//! input, viewer or Agent request. The pump waits for no answer: the registry has at most one read
+//! outstanding for each Worker and takes its answer as it comes, so a machine that does not answer
+//! holds up no other machine's titles.
 use super::{NextRead, TerminalTitles};
 use crate::{
-    worker_obcn_carrier::{ExchangeWait, WorkerOperationResult},
+    worker_obcn_carrier::{CompletionEffect, WorkerOperationResult, WorkerRequestError},
     worker_registry::WorkerRegistry,
 };
-use orchbee_capability_node_protocol::{TerminalTitleChangesOutcome, TerminalTitleChangesRequest};
+use orchbee_capability_node_protocol::TerminalTitleChangesRequest;
 use std::{
     io,
     sync::{Arc, Mutex, Weak},
     thread,
     time::{Duration, Instant},
 };
-
-/// How often a pump waiting on an exchange checks for a stop.
-const STOP_POLL: Duration = Duration::from_millis(100);
 
 impl TerminalTitles {
     /// Starts the read pump. Only Session composition starts it, once.
@@ -67,45 +66,43 @@ impl TerminalTitles {
         }
     }
 
-    fn run(&self, workers: &Weak<Mutex<WorkerRegistry>>) {
+    fn run(self: &Arc<Self>, workers: &Weak<Mutex<WorkerRegistry>>) {
         loop {
             match self.next_read(Instant::now()) {
                 NextRead::Stopped => return,
                 NextRead::Wait(deadline) => self.wait(deadline),
                 NextRead::Read(request) => {
-                    let outcome = self.exchange(workers, request);
-                    self.apply(&request, outcome, Instant::now());
+                    if self.ask(workers, request).is_none() {
+                        self.apply(&request, None, Instant::now());
+                    }
                 }
             }
         }
     }
 
-    /// `None` when the read could not be admitted or answered; the registry retries it later.
-    fn exchange(
-        &self,
+    /// Admits `request`, whose answer or failure the registry then takes on the wire owner's
+    /// thread; a carrier that ends fails every read it still holds. `None` when it was not
+    /// admitted.
+    fn ask(
+        self: &Arc<Self>,
         workers: &Weak<Mutex<WorkerRegistry>>,
         request: TerminalTitleChangesRequest,
-    ) -> Option<TerminalTitleChangesOutcome> {
+    ) -> Option<()> {
         let handle = {
             let workers = workers.upgrade()?;
             let workers = workers.lock().ok()?;
             workers.handle_at(request.worker_id, request.worker_generation)?
         };
-        let pending = handle.admit_title_changes(request).ok()?;
-        drop(handle);
-        // A retiring carrier completes every queued read, so this wait ends with the carrier.
-        loop {
-            match pending.recv_deadline(Instant::now() + STOP_POLL) {
-                ExchangeWait::Ready(result) => {
-                    return match *result {
-                        Ok(WorkerOperationResult::TitleChanges(result)) => Some(result.outcome),
-                        Ok(_) | Err(_) => None,
-                    };
-                }
-                ExchangeWait::Lost(_) => return None,
-                ExchangeWait::Elapsed if self.stopped() => return None,
-                ExchangeWait::Elapsed => {}
-            }
-        }
+        let titles = Arc::clone(self);
+        let answered = CompletionEffect::new(move |result| {
+            let result = std::mem::replace(result, Err(WorkerRequestError::Unavailable));
+            let outcome = match result {
+                Ok(WorkerOperationResult::TitleChanges(result)) => Some(result.outcome),
+                Ok(_) | Err(_) => None,
+            };
+            titles.apply(&request, outcome, Instant::now());
+        });
+        handle.admit_title_changes(request, answered).ok()?;
+        Some(())
     }
 }
