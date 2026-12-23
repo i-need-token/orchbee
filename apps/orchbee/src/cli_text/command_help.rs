@@ -318,9 +318,16 @@ impl super::CliText {
             (_, CommandPath::MachineConnect) => self.cli_machine_help(path),
             (_, CommandPath::MachineDisconnect) => self.cli_machine_help(path),
             (_, CommandPath::LentList | CommandPath::LentClose) => self.cli_lent_help(path),
-            (_, CommandPath::PortList | CommandPath::PortGet | CommandPath::ProcessList) => {
-                self.cli_port_help(path)
-            }
+            (
+                _,
+                CommandPath::PortList
+                | CommandPath::PortGet
+                | CommandPath::PortStop
+                | CommandPath::PortForward
+                | CommandPath::PortUnforward
+                | CommandPath::ProcessList
+                | CommandPath::ProcessEnd,
+            ) => self.cli_port_help(path),
             (
                 _,
                 CommandPath::BrowserOpen

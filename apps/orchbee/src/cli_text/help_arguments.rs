@@ -38,6 +38,7 @@ enum Argument {
     Url,
     Page,
     Port,
+    Process,
 }
 
 impl Argument {
@@ -59,6 +60,7 @@ impl Argument {
             Self::Url => &["--url"],
             Self::Page => &["--page", "--content"],
             Self::Port => &["--port", "-p"],
+            Self::Process => &["--id", "--pid", "--process"],
             Self::Title => &["--title"],
             Self::Args
             | Self::Client
@@ -133,7 +135,11 @@ impl Argument {
             CommandPath::BrowserOpen => &[Argument::Url],
             CommandPath::BrowserList | CommandPath::BrowserProfileList => &[],
             CommandPath::PortList | CommandPath::ProcessList => &[],
-            CommandPath::PortGet => &[Argument::Port],
+            CommandPath::PortGet
+            | CommandPath::PortStop
+            | CommandPath::PortForward
+            | CommandPath::PortUnforward => &[Argument::Port],
+            CommandPath::ProcessEnd => &[Argument::Process],
             CommandPath::BrowserGet
             | CommandPath::BrowserSetMachine
             | CommandPath::BrowserSetProfile
@@ -296,6 +302,7 @@ impl super::CliText {
                 Argument::Url => ("<url>", "Address to open: an http or https address, a host such as localhost:5173 or example.com, or a port alone.", "要打开的地址：http 或 https 地址、localhost:5173 或 example.com 这样的主机，或单独一个端口。"),
                 Argument::Page => ("<page>", "Page ID or content:0x<hex>; list pages with orchbee browser list.", "网页 ID 或 content:0x<hex>；使用 orchbee browser list 列出网页。"),
                 Argument::Port => ("<port>", "Port number.", "端口号。"),
+                Argument::Process => ("<id>", "Process ID as orchbee process list prints it, such as 4321-j7k2m9x4pq.", "orchbee process list 输出的进程 ID，例如 4321-j7k2m9x4pq。"),
                 Argument::Channel => ("<stable|preview>","Release channel to save and install.", "要保存并安装的发布频道。"),
                 Argument::Profile => ("<selector>", "Launch profile ID or an unambiguous saved name.", "启动配置 ID 或无歧义的保存名称。"),
                 Argument::Schema => ("[<schema-id>]", "Optional schema ID; omit to print the schema dictionary.", "可选 Schema ID；省略时输出结构字典。"),

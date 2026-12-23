@@ -52,6 +52,8 @@ pub(crate) enum ExpectedValue {
     LentNodeId,
     /// The operand of `port get` and the commands that act on a port: 1 to 65535.
     PortNumber,
+    ProcessId,
+    OtherMachine,
     /// The `install` operand: a release version such as `0.1.0-beta.30`.
     ReleaseVersion,
     /// The operand of `--skill`: a topic of the Agent guide.

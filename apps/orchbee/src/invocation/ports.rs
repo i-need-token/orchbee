@@ -5,8 +5,9 @@
 use super::{
     ExpectedValue, FailureEnvelope, Options, OutputFormat, ParseFailure, Request, Resource, Target,
     UsageContext, UsageReason, check_scope, grammar::values, missing_command, missing_required,
-    target, terminal_target, unexpected_argument, unknown_command, usage_with,
+    process_id, target, terminal_target, unexpected_argument, unknown_command, usage_with,
 };
+use orchbee_workbench_protocol::ProcessReference;
 use std::num::NonZeroU16;
 
 pub(crate) use values::ProcessSort;
@@ -15,6 +16,9 @@ pub(crate) use values::ProcessSort;
 pub(crate) enum PortCommand {
     List(PortList),
     Get(MachinePort),
+    Stop(PortStop),
+    Forward(MachinePort),
+    Unforward(MachinePort),
 }
 
 /// `port list`: the services, narrowed to a Workspace, to a machine or to both.
@@ -33,9 +37,29 @@ pub(crate) struct MachinePort {
     pub(crate) machine: Option<String>,
 }
 
+/// `port stop <port> --confirm`: a stop ends programs, so it is always confirmed.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct PortStop {
+    pub(crate) port: NonZeroU16,
+    pub(crate) workspace: Option<Target>,
+    pub(crate) machine: Option<String>,
+    /// The terminal may close with the service that is what it runs.
+    pub(crate) close_terminal: bool,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ProcessCommand {
     List(ProcessList),
+    End(ProcessEnd),
+}
+
+/// `process end <id> --confirm`, of a process as `process list` names it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ProcessEnd {
+    pub(crate) process: ProcessReference,
+    pub(crate) machine: Option<String>,
+    /// As [`PortStop::close_terminal`].
+    pub(crate) close_terminal: bool,
 }
 
 /// `process list`: the terminals, narrowed by each filter given, and the order they come in.
@@ -61,10 +85,24 @@ pub(super) fn parse_port(
                 others: options.others,
             })
         }
-        ["get", rest @ ..] => PortCommand::Get(MachinePort {
-            port: port(rest, options, UsageContext::Path("port get"), envelope)?,
-            machine: None,
-        }),
+        ["get", rest @ ..] => PortCommand::Get(machine_port(rest, options, "port get", envelope)?),
+        ["stop", rest @ ..] => {
+            let context = UsageContext::Path("port stop");
+            let port = port(rest, options, context, envelope)?;
+            confirmed(options, context, envelope)?;
+            PortCommand::Stop(PortStop {
+                port,
+                workspace: workspace(options, envelope)?,
+                machine: None,
+                close_terminal: options.close_terminal,
+            })
+        }
+        ["forward", rest @ ..] => {
+            PortCommand::Forward(machine_port(rest, options, "port forward", envelope)?)
+        }
+        ["unforward", rest @ ..] => {
+            PortCommand::Unforward(machine_port(rest, options, "port unforward", envelope)?)
+        }
         [verb, ..] => return Err(unknown_command(UsageContext::Path("port"), verb, envelope)),
         [] => return Err(missing_command(UsageContext::Path("port"), envelope)),
     };
@@ -92,6 +130,16 @@ pub(super) fn parse_process(
                     .transpose()?,
                 machine: None,
                 sort: sort(options, context, envelope)?,
+            })
+        }
+        ["end", rest @ ..] => {
+            let context = UsageContext::Path("process end");
+            let process = process(rest, options, context, envelope)?;
+            confirmed(options, context, envelope)?;
+            ProcessCommand::End(ProcessEnd {
+                process,
+                machine: None,
+                close_terminal: options.close_terminal,
             })
         }
         [verb, ..] => {
@@ -123,6 +171,67 @@ fn bare(
     }
 }
 
+fn confirmed(
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<(), ParseFailure> {
+    if options.confirm {
+        Ok(())
+    } else {
+        Err(missing_required(context, "'--confirm'", envelope))
+    }
+}
+
+/// The one operand of a command that takes exactly `name`.
+fn sole<'a>(
+    operands: &[&'a str],
+    name: &'static str,
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<&'a str, ParseFailure> {
+    check_scope(options, context, envelope)?;
+    match operands {
+        [] => Err(missing_required(context, name, envelope)),
+        [value] => Ok(value),
+        [_, extra, ..] => Err(unexpected_argument(context, extra, envelope)),
+    }
+}
+
+fn machine_port(
+    operands: &[&str],
+    options: &Options,
+    path: &'static str,
+    envelope: FailureEnvelope,
+) -> Result<MachinePort, ParseFailure> {
+    Ok(MachinePort {
+        port: port(operands, options, UsageContext::Path(path), envelope)?,
+        machine: None,
+    })
+}
+
+/// The process `operands` name, by its ID as `process list` prints it.
+fn process(
+    operands: &[&str],
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<ProcessReference, ParseFailure> {
+    let value = sole(operands, "<id>", options, context, envelope)?;
+    process_id::parse(value).ok_or_else(|| {
+        usage_with(
+            UsageReason::InvalidValue {
+                context,
+                option: "<id>",
+                value: value.to_owned(),
+                expected: ExpectedValue::ProcessId,
+            },
+            envelope,
+        )
+    })
+}
+
 /// The one port `operands` name.
 fn port(
     operands: &[&str],
@@ -130,12 +239,7 @@ fn port(
     context: UsageContext,
     envelope: FailureEnvelope,
 ) -> Result<NonZeroU16, ParseFailure> {
-    check_scope(options, context, envelope)?;
-    let value = match operands {
-        [] => return Err(missing_required(context, "<port>", envelope)),
-        [value] => *value,
-        [_, extra, ..] => return Err(unexpected_argument(context, extra, envelope)),
-    };
+    let value = sole(operands, "<port>", options, context, envelope)?;
     value
         .parse()
         .ok()

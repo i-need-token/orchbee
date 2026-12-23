@@ -33,6 +33,38 @@ impl CliText {
                     "显示命令所在电脑的一个端口被谁占用：会话终端里的服务会写明命令、启动它的终端或 Agent 以及工作区，其他程序写明类型和 PID。要在固定端口启动服务前，先用它查一下。没有程序占用时以 not-found 退出，退出码 3。\norchbee --machine <name-or-id> port get <port> 查询另一台运行着会话终端的机器。读不到的机器会报错，绝不当作端口空闲。JSON 输出 orchbee.port.get v1。"
                 },
             ),
+            CommandPath::PortStop => HelpDetails::new(
+                "orchbee port stop <port> --confirm [--workspace <workspace>] [--close-terminal] [--format text|json]",
+                if en {
+                    "Stop the service on a port, with what was started to run it, such as npm run dev around vite. --confirm is required. In an Orchbee terminal it stops only a service of your own Workspace; for one of another Workspace it prints the command that does, so a port number alone never stops someone else's server. --workspace names that Workspace, and orchbee --machine <name-or-id> port stop <port> the machine. Only a service that port list shows can be stopped.\nWhen the service is what its terminal runs, the terminal closes with it, which needs --close-terminal. The command answers once the processes are gone, within 45 seconds. JSON emits orchbee.port.stop v1."
+                } else {
+                    "停止一个端口上的服务，以及为运行它而启动的程序，例如 vite 外层的 npm run dev。必须加 --confirm。在 Orchbee 终端里只会停止你所在工作区的服务；如果服务属于另一个工作区，会给出停止它的命令，所以只写端口号绝不会停掉别人的服务。--workspace 指定那个工作区，orchbee --machine <name-or-id> port stop <port> 指定机器。只能停止 port list 列出的服务。\n如果服务就是终端运行的程序，终端会随之关闭，此时必须加 --close-terminal。进程都结束后命令才返回，最多 45 秒。JSON 输出 orchbee.port.stop v1。"
+                },
+            ),
+            CommandPath::PortForward => HelpDetails::new(
+                "orchbee port forward <port> [--format text|json]",
+                if en {
+                    "Make a port of another machine reachable on the Session's computer, at localhost and the same number, or the next free one when that is taken. The answer names the address. orchbee port forward <port> --machine <name-or-id> names the machine; in a terminal on another machine, a port of that machine is meant without it. A port that is forwarded already keeps its address. The forward stays until port unforward ends it; port list shows it. JSON emits orchbee.port.forward v1."
+                } else {
+                    "让会话所在的电脑能访问另一台机器的端口：地址是 localhost 加相同的端口号，该端口已被占用时使用下一个可用的。命令会返回这个地址。用 orchbee port forward <port> --machine <name-or-id> 指定机器；在另一台机器的终端里可以省略，表示那台机器的端口。已经转发的端口保持原来的地址。转发一直有效，直到用 port unforward 停止；port list 会列出它。JSON 输出 orchbee.port.forward v1。"
+                },
+            ),
+            CommandPath::PortUnforward => HelpDetails::new(
+                "orchbee port unforward <port> [--format text|json]",
+                if en {
+                    "Stop forwarding a port of another machine to the Session's computer. orchbee port unforward <port> --machine <name-or-id> names the machine; in a terminal on another machine, a port of that machine is meant without it. The service on that machine keeps running. JSON emits orchbee.port.forward v1."
+                } else {
+                    "停止把另一台机器的端口转发到会话所在的电脑。用 orchbee port unforward <port> --machine <name-or-id> 指定机器；在另一台机器的终端里可以省略，表示那台机器的端口。那台机器上的服务继续运行。JSON 输出 orchbee.port.forward v1。"
+                },
+            ),
+            CommandPath::ProcessEnd => HelpDetails::new(
+                "orchbee process end <id> --confirm [--close-terminal] [--format text|json]",
+                if en {
+                    "End one process in the Session's terminals, by the ID orchbee process list prints. The ID holds the PID and the time the process was created, so it never reaches a later process with the same PID; a PID alone is refused. --confirm is required: anything the process has not saved is lost. To stop a server with everything around it, use port stop.\nWhen the process is what its terminal runs, the terminal closes with it, which needs --close-terminal. The command answers once the process is gone, within 45 seconds. orchbee --machine <name-or-id> process end <id> looks on one machine only. JSON emits orchbee.process.end v1."
+                } else {
+                    "按 orchbee process list 输出的 ID，结束会话终端里的一个进程。ID 包含 PID 和进程的创建时间，所以绝不会结束后来使用同一 PID 的进程；单独的 PID 会被拒绝。必须加 --confirm：进程里尚未保存的内容会丢失。要停止一个服务及其外层程序，请用 port stop。\n如果进程就是终端运行的程序，终端会随之关闭，此时必须加 --close-terminal。进程结束后命令才返回，最多 45 秒。orchbee --machine <name-or-id> process end <id> 只在一台机器上查找。JSON 输出 orchbee.process.end v1。"
+                },
+            ),
             CommandPath::ProcessList => HelpDetails::new(
                 "orchbee process list [--workspace <workspace>] [--terminal <terminal>] [--sort name|cpu|memory|time] [--format text|json]",
                 if en {
@@ -306,6 +338,64 @@ impl CliText {
         }
     }
 
+    /// What `port stop` did with the service `name`: stopped it, or found it ended.
+    pub(crate) fn cli_port_stopped(self, name: &str, port: NonZeroU16, stopped: bool) -> String {
+        match (self.locale, stopped) {
+            (Locale::EnUs, true) => format!("Stopped {name} on port {port}."),
+            (Locale::ZhCn, true) => format!("已停止 {port} 端口的 {name}。"),
+            (Locale::EnUs, false) => format!("{name} on port {port} had already ended."),
+            (Locale::ZhCn, false) => format!("{port} 端口的 {name} 此前已经结束。"),
+        }
+    }
+
+    /// As [`Self::cli_port_stopped`], of `process end`.
+    pub(crate) fn cli_process_ended(self, id: &str, name: &str, ended: bool) -> String {
+        match (self.locale, ended) {
+            (Locale::EnUs, true) => format!("Ended {id}: {name}"),
+            (Locale::ZhCn, true) => format!("已结束 {id}：{name}"),
+            (Locale::EnUs, false) => format!("{id} had already ended: {name}"),
+            (Locale::ZhCn, false) => format!("{id} 此前已经结束：{name}"),
+        }
+    }
+
+    /// Of the terminal that ran what was ended.
+    pub(crate) fn cli_terminal_closed(self, title: Option<&str>) -> String {
+        match (self.locale, title.map(unquoted)) {
+            (Locale::EnUs, Some(title)) => format!("The terminal “{title}” closed with it."),
+            (Locale::ZhCn, Some(title)) => format!("终端“{title}”已随之关闭。"),
+            (Locale::EnUs, None) => "Its terminal closed with it.".to_owned(),
+            (Locale::ZhCn, None) => "它的终端已随之关闭。".to_owned(),
+        }
+    }
+
+    pub(crate) fn cli_port_forwarded(
+        self,
+        port: NonZeroU16,
+        machine: MachineName<'_>,
+        target: &str,
+    ) -> String {
+        let machine = self.name(machine);
+        match self.locale {
+            Locale::EnUs => format!("Port {port} of {machine} is reachable at {target}."),
+            Locale::ZhCn => format!("{machine} 的 {port} 端口已转发到 {target}。"),
+        }
+    }
+
+    pub(crate) fn cli_port_unforwarded(
+        self,
+        port: NonZeroU16,
+        machine: MachineName<'_>,
+        address: &str,
+    ) -> String {
+        let machine = self.name(machine);
+        match self.locale {
+            Locale::EnUs => {
+                format!("Port {port} of {machine} is no longer forwarded to {address}.")
+            }
+            Locale::ZhCn => format!("{machine} 的 {port} 端口不再转发到 {address}。"),
+        }
+    }
+
     /// Why what a machine lists is not all that runs there now; none for one that lists it all.
     /// `listed` says that rows of it from before are shown.
     pub(crate) fn cli_machine_standing(
@@ -436,10 +526,143 @@ impl CliText {
             (Locale::ZhCn, "port-free") => {
                 format!("{}没有程序占用 {port} 端口。", on.trim_start())
             }
+            (Locale::EnUs, "no-service") => format!(
+                "No service in the Session's terminals was found on port {port}. orchbee port get {port} shows who holds it."
+            ),
+            (Locale::ZhCn, "no-service") => format!(
+                "没有找到会话终端里使用 {port} 端口的服务。orchbee port get {port} 可查看它被谁占用。"
+            ),
+            (Locale::EnUs, "other-workspace") => {
+                format!("The service on port {port} runs in another Workspace. To stop it, run:")
+            }
+            (Locale::ZhCn, "other-workspace") => {
+                format!("{port} 端口的服务运行在另一个工作区。要停止它，请运行：")
+            }
+            (Locale::EnUs, "workspace-unknown") => format!(
+                "Orchbee cannot tell which Workspace this command runs in. To stop the service on port {port}, run:"
+            ),
+            (Locale::ZhCn, "workspace-unknown") => format!(
+                "Orchbee 无法判断这条命令在哪个工作区里运行。要停止 {port} 端口的服务，请运行："
+            ),
+            (Locale::EnUs, "several-services") => {
+                format!("Several services use port {port}. To stop one of them, run:")
+            }
+            (Locale::ZhCn, "several-services") => {
+                format!("有多个服务使用 {port} 端口。要停止其中一个，请运行：")
+            }
+            (Locale::EnUs, "no-process") => {
+                "No process with this ID runs in the Session's terminals. orchbee process list shows what does.".to_owned()
+            }
+            (Locale::ZhCn, "no-process") => {
+                "会话的终端里没有这个 ID 的进程。使用 orchbee process list 查看正在运行的进程。".to_owned()
+            }
+            (Locale::EnUs, "several-processes") => {
+                "Processes on several machines have this ID. Name one machine with --machine.".to_owned()
+            }
+            (Locale::ZhCn, "several-processes") => {
+                "多台机器上都有这个 ID 的进程。请用 --machine 指定一台机器。".to_owned()
+            }
+            (locale, "ends-terminal") => {
+                let command = unquoted(text("command").unwrap_or_default());
+                match (locale, text("terminalTitle").map(unquoted)) {
+                    (Locale::EnUs, Some(title)) => format!(
+                        "“{command}” is what the terminal “{title}” runs, so the terminal closes with it. Add --close-terminal to go on."
+                    ),
+                    (Locale::ZhCn, Some(title)) => format!(
+                        "终端“{title}”运行的就是“{command}”，停止后终端也会关闭。要继续，请加上 --close-terminal。"
+                    ),
+                    (Locale::EnUs, None) => format!(
+                        "“{command}” is what its terminal runs, so the terminal closes with it. Add --close-terminal to go on."
+                    ),
+                    (Locale::ZhCn, None) => format!(
+                        "它的终端运行的就是“{command}”，停止后终端也会关闭。要继续，请加上 --close-terminal。"
+                    ),
+                }
+            }
+            (Locale::EnUs, "not-stoppable") => {
+                "Orchbee ends only what runs in the Session's terminals.".to_owned()
+            }
+            (Locale::ZhCn, "not-stoppable") => "Orchbee 只能结束会话的终端里运行的程序。".to_owned(),
+            (Locale::EnUs, "refused") => "The system did not let Orchbee end it.".to_owned(),
+            (Locale::ZhCn, "refused") => "系统不允许 Orchbee 结束它。".to_owned(),
+            (Locale::EnUs, "still-running") => format!(
+                "{} was told to end but still runs. Look again with orchbee process list.",
+                unquoted(text("program").unwrap_or_default())
+            ),
+            (Locale::ZhCn, "still-running") => format!(
+                "已要求 {} 结束，但它仍在运行。请用 orchbee process list 再次查看。",
+                unquoted(text("program").unwrap_or_default())
+            ),
+            (Locale::EnUs, "outcome-unknown") => {
+                "The answer did not arrive, so this may or may not have taken effect. Look with orchbee port list or orchbee process list before you run it again.".to_owned()
+            }
+            (Locale::ZhCn, "outcome-unknown") => {
+                "没有收到答复，不确定是否已经生效。再次运行前，请先用 orchbee port list 或 orchbee process list 查看。".to_owned()
+            }
+            (Locale::EnUs, "no-port-free") => "No free port was found on this computer.".to_owned(),
+            (Locale::ZhCn, "no-port-free") => "本机没有可用的端口。".to_owned(),
+            (Locale::EnUs, "no-forward") => {
+                format!("Port {port} of {} is not forwarded.", self.name(machine))
+            }
+            (Locale::ZhCn, "no-forward") => {
+                format!("{} 的 {port} 端口没有转发。", self.name(machine))
+            }
+            (Locale::EnUs, "machine-required") => {
+                "Name the machine whose port to forward with --machine. orchbee machine list shows the machines.".to_owned()
+            }
+            (Locale::ZhCn, "machine-required") => {
+                "请用 --machine 指定要转发哪台机器的端口。使用 orchbee machine list 查看机器。".to_owned()
+            }
+            (Locale::EnUs, "machine-unreachable") => {
+                format!("{} cannot be reached.", self.name(machine))
+            }
+            (Locale::ZhCn, "machine-unreachable") => {
+                format!("无法连接 {}。", self.name(machine))
+            }
             (Locale::EnUs, _) => "The command was refused.".to_owned(),
             (Locale::ZhCn, _) => "命令被拒绝。".to_owned(),
         };
-        format!("{line}\n")
+        let candidates = detail("candidates")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice);
+        let more = detail("totalCount")
+            .and_then(Value::as_u64)
+            .unwrap_or_default()
+            .saturating_sub(candidates.len() as u64);
+        let mut out = format!("{line}\n");
+        for candidate in candidates {
+            out.push_str(&self.cli_stop_candidate(port, candidate));
+        }
+        if more > 0 {
+            out.push_str(&match self.locale {
+                Locale::EnUs => format!("  and {more} more\n"),
+                Locale::ZhCn => format!("  以及另外 {more} 个\n"),
+            });
+        }
+        out
+    }
+
+    /// A service `port stop` could mean, with the command that stops it alone.
+    fn cli_stop_candidate(self, port: u64, candidate: &Value) -> String {
+        let text = |name: &str| candidate[name].as_str();
+        let options: Option<Vec<&str>> = candidate["options"]
+            .as_array()
+            .map(|options| options.iter().filter_map(Value::as_str).collect());
+        let command = match options {
+            Some(options) => format!("orchbee port stop {port} {} --confirm", options.join(" ")),
+            None => format!(
+                "orchbee process end {} --confirm",
+                text("processId").unwrap_or_default()
+            ),
+        };
+        let place = text("workspaceLabel")
+            .into_iter()
+            .chain(text("machineLabel"))
+            .chain(text("program"))
+            .map(unquoted)
+            .collect::<Vec<_>>()
+            .join(" · ");
+        format!("  {place}\n    {command}\n")
     }
 }
 

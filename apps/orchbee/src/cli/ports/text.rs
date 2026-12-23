@@ -2,7 +2,9 @@
 //! commands give way, while a port, a process ID and a handle stay whole.
 
 use super::{
-    listing::{MachineRow, PortHolders, Ports, Processes, Service, Terminal},
+    listing::{
+        Ended, Forward, MachineRow, PortHolders, Ports, Processes, Service, Stopped, Terminal,
+    },
     places::{Agent, Machine, Place},
 };
 use crate::{
@@ -77,7 +79,7 @@ impl Writer {
                     forward.port.to_string(),
                     truncate_terminal_cell(forward.machine.name(), MAXIMUM_MACHINE),
                     self.text
-                        .cli_forward_address(forward.local_port, ports.viewer.with_session),
+                        .cli_forward_address(forward.local_port, forward.with_session),
                 ])
             })
             .collect();
@@ -389,6 +391,65 @@ impl Writer {
             })
             .collect();
         aligned(out, &headers, &[1, 2], &lines)
+    }
+
+    pub(super) fn stopped(self, out: &mut Bounded, done: &Stopped) -> Result<(), TooLarge> {
+        let service = &done.service;
+        let line = self.text.cli_port_stopped(
+            &self.program(service).whole(),
+            service.listed.port,
+            done.stopped,
+        );
+        out.write(format_args!("{line}\n"))?;
+        self.closed(
+            out,
+            &service.place,
+            done.stopped && service.listed.ends_terminal,
+        )
+    }
+
+    pub(super) fn ended(self, out: &mut Bounded, done: &Ended) -> Result<(), TooLarge> {
+        let process = &done.process.listed;
+        let line = self.text.cli_process_ended(
+            &process_id::print(process.process),
+            &Named::program(&process.program, &process.command).whole(),
+            done.ended,
+        );
+        out.write(format_args!("{line}\n"))?;
+        self.closed(
+            out,
+            &done.process.place,
+            done.ended && process.ends_terminal,
+        )
+    }
+
+    /// Says that a terminal closed with what it ran.
+    fn closed(self, out: &mut Bounded, place: &Place, closed: bool) -> Result<(), TooLarge> {
+        if !closed {
+            return Ok(());
+        }
+        let line = self.text.cli_terminal_closed(place.title.as_deref());
+        out.write(format_args!("{line}\n"))
+    }
+
+    pub(super) fn forwarded(self, out: &mut Bounded, forward: &Forward) -> Result<(), TooLarge> {
+        let target =
+            self.text
+                .cli_forward_target(forward.port, forward.local_port, forward.with_session);
+        let line = self
+            .text
+            .cli_port_forwarded(forward.port, name(&forward.machine), &target);
+        out.write(format_args!("{line}\n"))
+    }
+
+    pub(super) fn unforwarded(self, out: &mut Bounded, forward: &Forward) -> Result<(), TooLarge> {
+        let address = self
+            .text
+            .cli_forward_address(forward.local_port, forward.with_session);
+        let line = self
+            .text
+            .cli_port_unforwarded(forward.port, name(&forward.machine), &address);
+        out.write(format_args!("{line}\n"))
     }
 
     /// One line for each machine of which the list does not show all that runs there now.

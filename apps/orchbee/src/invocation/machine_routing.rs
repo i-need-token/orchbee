@@ -2,8 +2,8 @@
 use super::grammar::Availability;
 use super::{
     AgentStartPlace, ExpectedValue, FailureEnvelope, MutationCommand, OutputFormat, ParseFailure,
-    QueryCommand, Request, RuntimeStatusScope, SelectedRequest, TerminalSendInput, UsageContext,
-    UsageReason, format_envelope, plugins, scan, selection_envelope, usage_with,
+    PortCommand, QueryCommand, Request, RuntimeStatusScope, SelectedRequest, TerminalSendInput,
+    UsageContext, UsageReason, format_envelope, plugins, scan, selection_envelope, usage_with,
 };
 use orchbee_release_records::CrossBuildName;
 
@@ -217,15 +217,36 @@ fn placed_on(
             open.machine = Some(selector);
             Ok(selected)
         }
-        // What holds a port or runs in a terminal is read on that machine.
+        // A port of the Session's computer needs no forward to it.
+        Request::Port {
+            command: command @ (PortCommand::Forward(_) | PortCommand::Unforward(_)),
+            format,
+        } if crate::machines::names_this_computer(&selector) => Err(usage_with(
+            UsageReason::InvalidValue {
+                context: UsageContext::Path(match command {
+                    PortCommand::Forward(_) => "port forward",
+                    _ => "port unforward",
+                }),
+                option: "--machine",
+                value: selector,
+                expected: ExpectedValue::OtherMachine,
+            },
+            selection_envelope(Some(*format)),
+        )),
+        // What holds a port or runs in a terminal is read, ended and forwarded on that machine.
         Request::Port {
             command:
-                super::PortCommand::List(super::PortList { machine, .. })
-                | super::PortCommand::Get(super::MachinePort { machine, .. }),
+                PortCommand::List(super::PortList { machine, .. })
+                | PortCommand::Get(super::MachinePort { machine, .. })
+                | PortCommand::Stop(super::PortStop { machine, .. })
+                | PortCommand::Forward(super::MachinePort { machine, .. })
+                | PortCommand::Unforward(super::MachinePort { machine, .. }),
             ..
         }
         | Request::Process {
-            command: super::ProcessCommand::List(super::ProcessList { machine, .. }),
+            command:
+                super::ProcessCommand::List(super::ProcessList { machine, .. })
+                | super::ProcessCommand::End(super::ProcessEnd { machine, .. }),
             ..
         } => {
             *machine = Some(selector);

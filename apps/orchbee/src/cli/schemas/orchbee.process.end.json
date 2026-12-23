@@ -1,0 +1,266 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.process.end",
+	"title": "orchbee.process.end envelope",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"requestSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "requestId"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "processes-request"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"requestId": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		},
+		"machine": {
+			"description": "local for the Session's computer, else the machine's ID.",
+			"anyOf": [
+				{
+					"const": "local"
+				},
+				{
+					"$ref": "#/$defs/id"
+				}
+			]
+		},
+		"machineLabel": {
+			"description": "The name this computer saved for that machine; null for the Session's computer or a machine it saved none for.",
+			"type": ["string", "null"]
+		},
+		"onThisComputer": {
+			"description": "Whether that is the computer the command ran on. In a terminal of another machine that is this machine, not the Session's computer.",
+			"type": "boolean"
+		},
+		"port": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 65535
+		},
+		"pid": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 4294967295
+		},
+		"processId": {
+			"description": "What process end takes: the PID and the time the process was created, so it never names a later process with the same PID.",
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)-(0|[1-9a-z][0-9a-z]*)$"
+		},
+		"milliseconds": {
+			"description": "Unix milliseconds by the clock of the Session's computer.",
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 9007199254740991
+		},
+		"terminal": {
+			"type": "object",
+			"required": ["terminalId", "presentationId", "handle", "title", "agent", "caller"],
+			"additionalProperties": false,
+			"properties": {
+				"terminalId": {
+					"description": "null for a terminal the Workbench does not show any more.",
+					"anyOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "#/$defs/id"
+						}
+					]
+				},
+				"presentationId": {
+					"$ref": "#/$defs/id"
+				},
+				"handle": {
+					"description": "How a command names it: its Panel's handle, or its own for a child terminal. null as for terminalId.",
+					"type": ["string", "null"],
+					"pattern": "^(panel|terminal):0x[0-9a-f]+$"
+				},
+				"title": {
+					"description": "Its title, else the program it was opened for; null while neither is known.",
+					"type": ["string", "null"]
+				},
+				"agent": {
+					"description": "The program of the Agent that runs in it, null for none, unknown when the Session's Agents could not be read.",
+					"type": ["string", "null"]
+				},
+				"caller": {
+					"description": "The command ran in it.",
+					"type": "boolean"
+				}
+			}
+		},
+		"workspace": {
+			"description": "The Workspace of that terminal; null for none.",
+			"oneOf": [
+				{
+					"type": "null"
+				},
+				{
+					"type": "object",
+					"required": ["workspaceId", "handle", "label"],
+					"additionalProperties": false,
+					"properties": {
+						"workspaceId": {
+							"$ref": "#/$defs/id"
+						},
+						"handle": {
+							"type": "string",
+							"pattern": "^workspace:0x[0-9a-f]+$"
+						},
+						"label": {
+							"type": "string"
+						}
+					}
+				}
+			]
+		},
+		"cpuPercent": {
+			"description": "The processor time used lately, in percent of one core, so more than 100 for more than one core; unknown until it was read twice.",
+			"oneOf": [
+				{
+					"type": "number",
+					"minimum": 0
+				},
+				{
+					"const": "unknown"
+				}
+			]
+		},
+		"bytes": {
+			"type": "integer",
+			"minimum": 0,
+			"maximum": 9007199254740991
+		},
+		"process": {
+			"type": "object",
+			"required": [
+				"processId",
+				"pid",
+				"parentPid",
+				"program",
+				"command",
+				"cpuPercent",
+				"memoryBytes",
+				"startedMs",
+				"ports",
+				"agent",
+				"endsTerminal"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"processId": {
+					"$ref": "#/$defs/processId"
+				},
+				"pid": {
+					"$ref": "#/$defs/pid"
+				},
+				"parentPid": {
+					"description": "The process of this terminal that started it; null when that one ended or runs elsewhere.",
+					"anyOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "#/$defs/pid"
+						}
+					]
+				},
+				"program": {
+					"type": "string"
+				},
+				"command": {
+					"type": "string"
+				},
+				"cpuPercent": {
+					"$ref": "#/$defs/cpuPercent"
+				},
+				"memoryBytes": {
+					"description": "The memory it alone holds.",
+					"$ref": "#/$defs/bytes"
+				},
+				"startedMs": {
+					"$ref": "#/$defs/milliseconds"
+				},
+				"ports": {
+					"description": "The ports it listens on.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/port"
+					}
+				},
+				"agent": {
+					"description": "It is the terminal's Agent.",
+					"type": "boolean"
+				},
+				"endsTerminal": {
+					"description": "It is what its terminal runs, so the terminal closes when it ends.",
+					"type": "boolean"
+				}
+			}
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.process.end"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"$ref": "#/$defs/requestSource"
+		},
+		"result": {
+			"type": "object",
+			"required": [
+				"machine",
+				"machineLabel",
+				"onThisComputer",
+				"outcome",
+				"terminal",
+				"workspace",
+				"process"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"machine": {
+					"$ref": "#/$defs/machine"
+				},
+				"machineLabel": {
+					"$ref": "#/$defs/machineLabel"
+				},
+				"onThisComputer": {
+					"$ref": "#/$defs/onThisComputer"
+				},
+				"outcome": {
+					"description": "ended: it is gone. already-ended: it had ended before the command reached it.",
+					"enum": ["ended", "already-ended"]
+				},
+				"terminal": {
+					"$ref": "#/$defs/terminal"
+				},
+				"workspace": {
+					"$ref": "#/$defs/workspace"
+				},
+				"process": {
+					"description": "The process as it was.",
+					"$ref": "#/$defs/process"
+				}
+			}
+		}
+	}
+}

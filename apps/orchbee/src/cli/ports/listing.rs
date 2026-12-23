@@ -4,9 +4,9 @@
 use super::places::{Agent, Machine, Place, Places, Workspace};
 use crate::invocation::{ProcessSort, process_id};
 use orchbee_workbench_protocol::{
-    ListedPortHolder, ListedProcess, ListedService, PortForward, PortHolderKind, ProcessesMachine,
-    ProcessesMachineState, ProcessesReport, ServiceStarter, TerminalPresentationId,
-    TerminalProcesses, WorkbenchPlacement,
+    ListedPortHolder, ListedProcess, ListedService, PortForward, PortHolderKind, ProcessReference,
+    ProcessesMachine, ProcessesMachineState, ProcessesReport, ServiceStarter,
+    TerminalPresentationId, TerminalProcesses, WorkbenchPlacement,
 };
 use serde_json::{Map, Value, json};
 use std::{cmp::Reverse, collections::BTreeSet, num::NonZeroU16};
@@ -14,6 +14,8 @@ use std::{cmp::Reverse, collections::BTreeSet, num::NonZeroU16};
 /// Where the command that lists runs.
 #[derive(Clone, Debug)]
 pub(super) struct Viewer {
+    /// In an Orchbee terminal, though perhaps in one no Workspace shows.
+    pub(super) in_terminal: bool,
     /// The Workspace of its terminal.
     pub(super) workspace: Option<String>,
     /// On the Session's computer, whose `localhost` reaches a forwarded port.
@@ -23,6 +25,7 @@ pub(super) struct Viewer {
 impl Viewer {
     fn new(places: &Places) -> Self {
         Self {
+            in_terminal: places.in_terminal(),
             workspace: places.caller().map(|workspace| workspace.id.clone()),
             with_session: *places.here() == WorkbenchPlacement::Local,
         }
@@ -162,6 +165,8 @@ pub(super) struct Forward {
     pub(super) machine: Machine,
     pub(super) port: NonZeroU16,
     pub(super) local_port: NonZeroU16,
+    /// As [`Viewer::with_session`].
+    pub(super) with_session: bool,
 }
 
 impl Forward {
@@ -296,6 +301,31 @@ impl Forward {
     pub(super) fn is_of(&self, service: &Service) -> bool {
         self.machine.placement == service.listed.machine && self.port == service.listed.port
     }
+
+    /// The `result` of `port forward` and `port unforward`.
+    pub(super) fn answer(&self, outcome: &str) -> Value {
+        let mut result = object(self.document());
+        result.insert("outcome".to_owned(), json!(outcome));
+        Value::Object(result)
+    }
+}
+
+/// What `port stop` did.
+pub(super) struct Stopped {
+    /// The service as it was.
+    pub(super) service: Service,
+    /// Else it had ended before.
+    pub(super) stopped: bool,
+}
+
+impl Stopped {
+    /// The `result` of `port stop`.
+    pub(super) fn document(&self) -> Value {
+        json!({
+            "outcome": if self.stopped { "stopped" } else { "already-ended" },
+            "service": self.service.document(),
+        })
+    }
 }
 
 pub(super) fn forward(forward: &PortForward, places: &Places) -> Forward {
@@ -303,6 +333,7 @@ pub(super) fn forward(forward: &PortForward, places: &Places) -> Forward {
         machine: places.machine(&WorkbenchPlacement::Machine(forward.machine.clone())),
         port: forward.port,
         local_port: forward.local_port,
+        with_session: *places.here() == WorkbenchPlacement::Local,
     }
 }
 
@@ -423,6 +454,35 @@ impl Terminal {
     }
 }
 
+/// One process with the terminal it runs in.
+pub(super) struct Process {
+    pub(super) machine: Machine,
+    pub(super) place: Place,
+    pub(super) listed: ListedProcess,
+}
+
+/// What `process end` did.
+pub(super) struct Ended {
+    /// The process as it was.
+    pub(super) process: Process,
+    /// Else it had ended before.
+    pub(super) ended: bool,
+}
+
+impl Ended {
+    /// The `result` of `process end`.
+    pub(super) fn document(&self) -> Value {
+        let mut result = machine_fields(&self.process.machine);
+        result.extend(object(json!({
+            "outcome": if self.ended { "ended" } else { "already-ended" },
+            "terminal": terminal_document(&self.process.place),
+            "workspace": workspace_document(self.process.place.workspace.as_ref()),
+            "process": process_document(&self.process.listed),
+        })));
+        Value::Object(result)
+    }
+}
+
 /// What runs in the Session's terminals.
 pub(super) struct Processes {
     pub(super) viewer: Viewer,
@@ -471,6 +531,22 @@ impl Processes {
             machines: machine_rows(machines, places, scope),
             terminals,
         })
+    }
+
+    /// The process `reference` names, on each machine that lists one.
+    pub(super) fn named(&self, reference: ProcessReference) -> Vec<Process> {
+        let of = |terminal: &Terminal| {
+            let listed = terminal
+                .processes
+                .iter()
+                .find(|process| process.process == reference)?;
+            Some(Process {
+                machine: terminal.machine.clone(),
+                place: terminal.place.clone(),
+                listed: listed.clone(),
+            })
+        };
+        self.terminals.iter().filter_map(of).collect()
     }
 
     /// The `result` of `process list`.

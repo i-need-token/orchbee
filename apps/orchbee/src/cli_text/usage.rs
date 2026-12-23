@@ -202,6 +202,18 @@ impl super::CliText {
             }
             (Locale::EnUs, ExpectedValue::PortNumber) => "a port number from 1 to 65535",
             (Locale::ZhCn, ExpectedValue::PortNumber) => "1 到 65535 之间的端口号",
+            (Locale::EnUs, ExpectedValue::ProcessId) => {
+                "an ID that 'orchbee process list' prints, such as 4321-j7k2m9x4pq; a PID alone may name another process by now"
+            }
+            (Locale::ZhCn, ExpectedValue::ProcessId) => {
+                "'orchbee process list' 输出的 ID，例如 4321-j7k2m9x4pq；单独的 PID 可能已经属于另一个进程"
+            }
+            (Locale::EnUs, ExpectedValue::OtherMachine) => {
+                "a saved machine other than the Session's computer; 'orchbee machine list' shows them"
+            }
+            (Locale::ZhCn, ExpectedValue::OtherMachine) => {
+                "会话所在电脑以外的已保存机器；使用 'orchbee machine list' 查看"
+            }
             (Locale::EnUs, ExpectedValue::ReleaseVersion) => {
                 "a release version such as 0.1.0-beta.30"
             }

@@ -2,7 +2,7 @@
 //! deadline. Its first answer may come before a machine's first reading, so a read asks again
 //! while that is on its way and leaves enough of the deadline to name what it lists.
 
-use super::places::Places;
+use super::{places::Places, refusal};
 use crate::{
     agent_runtime::wait_backoff,
     cli::{
@@ -17,13 +17,16 @@ use orchbee_connection_handshake::WORKBENCH_PROCESSES;
 use orchbee_workbench_protocol::{
     ProcessesAction, ProcessesFailure, ProcessesMachineState, ProcessesOutcome, ProcessesReport,
     ProcessesRequest, ProcessesView, ProtocolVersion, Snapshot, TerminalPresentationId,
-    WorkbenchPlacement,
+    TerminalRuntimeMachineState, WorkbenchPlacement, WorkbenchRequestId,
 };
+use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
     time::{Duration, Instant},
 };
 
+/// The longest a command waits for the first readings of the machines it is about.
+const FIRST_READINGS: Duration = Duration::from_secs(12);
 /// The longest the Session keeps one read for its machines' readings, with its way there and back.
 const READING: Duration = Duration::from_millis(5_500);
 /// What a read leaves of the deadline for the names of what it lists.
@@ -91,20 +94,23 @@ impl<'a> Session<'a> {
         failure.source(results::snapshot_source(&self.snapshot))
     }
 
-    /// The report of `view`, asked again while a machine that `matters` has no first reading yet
-    /// and the deadline leaves time for one.
+    /// The report of `view`, asked again for up to [`FIRST_READINGS`] while a machine that `matters`
+    /// has no first reading yet.
     pub(super) fn report(
         &mut self,
         view: ProcessesView,
         others: bool,
         matters: impl Fn(&WorkbenchPlacement) -> bool,
     ) -> Result<ProcessesReport, Failure> {
+        let until = self.deadline.min(Instant::now() + FIRST_READINGS);
         let mut report = self.read(view, others)?;
         while report.machines().iter().any(|row| {
             matches!(row.state, ProcessesMachineState::Reading {}) && matters(&row.machine)
-        }) && Instant::now() + PAUSE + READING + NAMING <= self.deadline
+        }) && Instant::now() + PAUSE + READING + NAMING <= until
         {
-            self.pause(PAUSE)?;
+            if !self.pause()? {
+                break;
+            }
             match self.read(view, others) {
                 Ok(newer) => report = newer,
                 Err(failure) if failure.kind == FailureKind::Cancelled => return Err(failure),
@@ -121,17 +127,17 @@ impl<'a> Session<'a> {
         view: ProcessesView,
         others: bool,
     ) -> Result<ProcessesReport, Failure> {
-        let outcome = self
-            .ask(ProcessesAction::Read { view, others })?
-            .map_err(|error| {
-                Failure::new(match error {
-                    ProcessesExchangeError::Unavailable => FailureKind::ServiceUnavailable,
-                    ProcessesExchangeError::Encoding => FailureKind::InternalFailure,
-                    ProcessesExchangeError::Protocol => FailureKind::ProtocolInvalid,
-                    ProcessesExchangeError::Transport => FailureKind::TransportLoss,
-                    ProcessesExchangeError::Timeout => FailureKind::Timeout,
-                })
-            })?;
+        let (_, answer) = self.ask(ProcessesAction::Read { view, others })?;
+        self.signals.check_before(self.deadline)?;
+        let outcome = answer.map_err(|error| {
+            Failure::new(match error {
+                ProcessesExchangeError::Unavailable => FailureKind::ServiceUnavailable,
+                ProcessesExchangeError::Encoding => FailureKind::InternalFailure,
+                ProcessesExchangeError::Protocol => FailureKind::ProtocolInvalid,
+                ProcessesExchangeError::Transport => FailureKind::TransportLoss,
+                ProcessesExchangeError::Timeout => FailureKind::Timeout,
+            })
+        })?;
         match outcome {
             ProcessesOutcome::Current { report } if report.view() == view => Ok(report),
             ProcessesOutcome::Failed {
@@ -144,23 +150,75 @@ impl<'a> Session<'a> {
         }
     }
 
-    /// Sends `action` once. The outer failure is an interrupt or the deadline, before or after.
+    /// Submits the change `action` once, and answers with the request as the source of its outcome.
+    ///
+    /// # Errors
+    /// Once it is submitted, an answer that does not come leaves the outcome unknown.
+    pub(super) fn change(
+        &mut self,
+        action: ProcessesAction,
+    ) -> Result<(Value, ProcessesOutcome), Failure> {
+        let (request, answer) = self.ask(action)?;
+        let source = json!({
+            "kind": "processes-request",
+            "sessionId": self.snapshot.session_id,
+            "requestId": request,
+        });
+        match answer {
+            Ok(outcome) => Ok((source, outcome)),
+            Err(ProcessesExchangeError::Unavailable) => {
+                Err(Failure::new(FailureKind::ServiceUnavailable))
+            }
+            Err(ProcessesExchangeError::Encoding) => {
+                Err(Failure::new(FailureKind::InternalFailure))
+            }
+            Err(
+                ProcessesExchangeError::Protocol
+                | ProcessesExchangeError::Transport
+                | ProcessesExchangeError::Timeout,
+            ) => Err(refusal(FailureKind::OutcomeUnknown, "outcome-unknown").source(source)),
+        }
+    }
+
+    /// Why `machine` cannot be reached, when the Session says so.
+    pub(super) fn unreachable(
+        &mut self,
+        machine: &WorkbenchPlacement,
+    ) -> Option<TerminalRuntimeMachineState> {
+        let report = self.read(ProcessesView::Ports, false).ok()?;
+        let row = report
+            .machines()
+            .iter()
+            .find(|row| row.machine == *machine)?;
+        match row.state {
+            ProcessesMachineState::Unreachable { reason } => Some(reason),
+            _ => None,
+        }
+    }
+
+    /// Sends `action` once.
     fn ask(
         &mut self,
         action: ProcessesAction,
-    ) -> Result<Result<ProcessesOutcome, ProcessesExchangeError>, Failure> {
+    ) -> Result<
+        (
+            WorkbenchRequestId,
+            Result<ProcessesOutcome, ProcessesExchangeError>,
+        ),
+        Failure,
+    > {
         self.signals.check_before(self.deadline)?;
+        let request_id = query::request_id()?;
         let request = ProcessesRequest {
             protocol_version: ProtocolVersion,
-            request_id: query::request_id()?,
+            request_id: request_id.clone(),
             session_id: self.snapshot.session_id.clone(),
             action,
         };
         let result = self
             .client
             .processes(request, self.deadline, self.signals.poll_fd());
-        self.signals.check_before(self.deadline)?;
-        Ok(result.map(|result| result.outcome))
+        Ok((request_id, result.map(|result| result.outcome)))
     }
 
     /// Reads the names of `terminals`, from a newer snapshot when this one lacks a terminal that
@@ -195,11 +253,14 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
-    fn pause(&self, pause: Duration) -> Result<(), Failure> {
-        if wait_backoff(self.signals.poll_fd(), pause) {
+    /// Waits a moment before the next read. False when the deadline comes first.
+    pub(super) fn pause(&self) -> Result<bool, Failure> {
+        if Instant::now() + PAUSE >= self.deadline {
+            Ok(false)
+        } else if wait_backoff(self.signals.poll_fd(), PAUSE) {
             Err(Failure::new(FailureKind::Cancelled))
         } else {
-            Ok(())
+            Ok(true)
         }
     }
 }

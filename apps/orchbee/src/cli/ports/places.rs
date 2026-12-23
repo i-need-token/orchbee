@@ -86,6 +86,8 @@ struct Fallback {
 }
 
 pub(super) struct Places {
+    /// The command runs in an Orchbee terminal, whether or not the Workbench shows it.
+    in_terminal: bool,
     here: WorkbenchPlacement,
     labels: BTreeMap<String, String>,
     terminals: BTreeMap<TerminalPresentationId, (Place, Fallback)>,
@@ -99,6 +101,7 @@ impl Places {
         caller: Option<&CallerTerminal>,
     ) -> Result<Self, Failure> {
         let mut places = Self {
+            in_terminal: caller.is_some(),
             here: caller_context::machine(snapshot),
             labels: query::saved_machine_labels(),
             terminals: BTreeMap::new(),
@@ -206,6 +209,26 @@ impl Places {
             here: *placement == self.here,
             placement: placement.clone(),
         }
+    }
+
+    /// What names `machine` to `--machine` in a command to paste into any shell: its label, or its
+    /// ID where the label is no plain word or two machines have it. On another machine than the
+    /// Session's computer the option knows that computer alone.
+    pub(super) fn selector(&self, machine: &Machine) -> Option<String> {
+        if machine.placement != WorkbenchPlacement::Local && self.here != WorkbenchPlacement::Local
+        {
+            return None;
+        }
+        let alone = |label: &&String| {
+            handles::is_plain_name(label)
+                && self.labels.values().filter(|other| other == label).count() == 1
+        };
+        let label = machine.label.as_ref().filter(alone);
+        Some(label.map_or_else(|| machine.placement.as_str().to_owned(), String::clone))
+    }
+
+    pub(super) const fn in_terminal(&self) -> bool {
+        self.in_terminal
     }
 
     /// The machine the command runs on.

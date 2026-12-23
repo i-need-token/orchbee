@@ -293,8 +293,8 @@ impl super::CliText {
                 "打开、读取、操作和调整 Agent 使用的网页。",
             ),
             HelpTopic::Family(Family::Port) => (
-                "See which services run in the Session's terminals and who holds a port.",
-                "查看会话的终端里运行着哪些服务，以及端口被谁占用。",
+                "See which services run, who holds a port, and stop or forward a service.",
+                "查看正在运行的服务和端口被谁占用，停止或转发服务。",
             ),
             HelpTopic::Command(CommandPath::PortList) => (
                 "List the services that listen on a port, with who started them.",
@@ -303,9 +303,23 @@ impl super::CliText {
             HelpTopic::Command(CommandPath::PortGet) => {
                 ("Show who holds a port.", "查看一个端口被谁占用。")
             }
+            HelpTopic::Command(CommandPath::PortStop) => {
+                ("Stop the service on a port.", "停止一个端口上的服务。")
+            }
+            HelpTopic::Command(CommandPath::PortForward) => (
+                "Make a port of another machine reachable on this computer.",
+                "把另一台机器的端口转发到本机。",
+            ),
+            HelpTopic::Command(CommandPath::PortUnforward) => (
+                "Stop forwarding a port of another machine.",
+                "停止转发另一台机器的端口。",
+            ),
+            HelpTopic::Command(CommandPath::ProcessEnd) => {
+                ("End one process in a terminal.", "结束终端里的一个进程。")
+            }
             HelpTopic::Family(Family::Process) => (
-                "See what runs in the Session's terminals and what it uses.",
-                "查看会话的终端里运行着什么，以及占用多少资源。",
+                "See what runs in the Session's terminals and what it uses, and end it.",
+                "查看会话的终端里运行着什么、占用多少资源，并可结束进程。",
             ),
             HelpTopic::Command(CommandPath::ProcessList) => (
                 "List terminals and their processes with their CPU and memory.",

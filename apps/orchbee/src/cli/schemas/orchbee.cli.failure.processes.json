@@ -27,6 +27,22 @@
 				}
 			}
 		},
+		"requestSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "requestId"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "processes-request"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"requestId": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		},
 		"machine": {
 			"description": "local for the Session's computer, else the machine's ID.",
 			"anyOf": [
@@ -50,6 +66,70 @@
 			"type": "integer",
 			"minimum": 1,
 			"maximum": 65535
+		},
+		"processId": {
+			"description": "What process end takes: the PID and the time the process was created, so it never names a later process with the same PID.",
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)-(0|[1-9a-z][0-9a-z]*)$"
+		},
+		"candidate": {
+			"type": "object",
+			"required": [
+				"workspaceId",
+				"workspaceLabel",
+				"machine",
+				"machineLabel",
+				"program",
+				"command",
+				"processId",
+				"options"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"workspaceId": {
+					"anyOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "#/$defs/id"
+						}
+					]
+				},
+				"workspaceLabel": {
+					"type": ["string", "null"]
+				},
+				"machine": {
+					"$ref": "#/$defs/machine"
+				},
+				"machineLabel": {
+					"$ref": "#/$defs/machineLabel"
+				},
+				"program": {
+					"type": "string"
+				},
+				"command": {
+					"type": "string"
+				},
+				"processId": {
+					"$ref": "#/$defs/processId"
+				},
+				"options": {
+					"description": "The options that make port stop mean this service alone; null where none does, and process end with its processId does.",
+					"oneOf": [
+						{
+							"type": "null"
+						},
+						{
+							"type": "array",
+							"minItems": 1,
+							"items": {
+								"type": "string"
+							}
+						}
+					]
+				}
+			}
 		}
 	},
 	"type": "object",
@@ -63,7 +143,14 @@
 			"const": 1
 		},
 		"source": {
-			"$ref": "#/$defs/snapshotSource"
+			"oneOf": [
+				{
+					"$ref": "#/$defs/snapshotSource"
+				},
+				{
+					"$ref": "#/$defs/requestSource"
+				}
+			]
 		},
 		"failure": {
 			"type": "object",
@@ -71,7 +158,15 @@
 			"additionalProperties": false,
 			"properties": {
 				"kind": {
-					"enum": ["not-found", "rejected", "service-unavailable", "incompatible", "timeout"]
+					"enum": [
+						"not-found",
+						"rejected",
+						"service-unavailable",
+						"incompatible",
+						"timeout",
+						"ambiguous",
+						"outcome-unknown"
+					]
 				},
 				"details": {
 					"type": "object",
@@ -82,13 +177,27 @@
 							"const": "processes"
 						},
 						"reason": {
-							"description": "port-free: nothing holds the port. machine-not-read: the Session runs no terminal on the machine, so nothing there is read. machine-unreachable: the machine cannot be reached, as machineState says. machine-unsupported: the machine's Orchbee is too old to say what runs there. machine-reading: the machine did not answer in time.",
+							"description": "port-free: nothing holds the port. machine-not-read: the Session runs no terminal on the machine, so nothing there is read. machine-unreachable: the machine cannot be reached, as machineState says. machine-unsupported: the machine's Orchbee is too old for this. machine-reading: the machine did not answer in time. no-service: no service listens on the port. other-workspace: its service runs in another Workspace than the command, which --workspace has to name. workspace-unknown: nothing tells which Workspace the command runs in, so --workspace has to name one. several-services: several services listen on the port. no-process: no process of the Session's terminals has the ID. several-processes: processes on several machines have the ID. ends-terminal: the terminal would close with it, which --close-terminal allows. not-stoppable: it runs in no terminal of the Session. refused: the system did not let Orchbee end it. still-running: it was told to end and still runs. machine-required: the command needs --machine. no-forward: the port is not forwarded. no-port-free: the Session's computer has no port free for it. outcome-unknown: the change was submitted and its answer did not arrive.",
 							"enum": [
 								"port-free",
 								"machine-not-read",
 								"machine-unreachable",
 								"machine-unsupported",
-								"machine-reading"
+								"machine-reading",
+								"no-service",
+								"other-workspace",
+								"workspace-unknown",
+								"several-services",
+								"no-process",
+								"several-processes",
+								"ends-terminal",
+								"not-stoppable",
+								"refused",
+								"still-running",
+								"machine-required",
+								"no-forward",
+								"no-port-free",
+								"outcome-unknown"
 							]
 						},
 						"port": {
@@ -115,6 +224,35 @@
 								"held-by-session",
 								"hub-elevated"
 							]
+						},
+						"processId": {
+							"$ref": "#/$defs/processId"
+						},
+						"program": {
+							"description": "Of what was to end.",
+							"type": "string"
+						},
+						"command": {
+							"description": "Of what was to end.",
+							"type": "string"
+						},
+						"terminalTitle": {
+							"description": "Of the terminal it runs in.",
+							"type": ["string", "null"]
+						},
+						"candidates": {
+							"description": "The services on the port, at most eight.",
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 8,
+							"items": {
+								"$ref": "#/$defs/candidate"
+							}
+						},
+						"totalCount": {
+							"description": "How many there are.",
+							"type": "integer",
+							"minimum": 1
 						}
 					}
 				}

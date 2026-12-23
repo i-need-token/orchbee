@@ -274,6 +274,21 @@ impl super::CliText {
                 "List only the services in this Workspace's terminals.",
                 "只列出这个工作区的终端里的服务。",
             ),
+            (CommandPath::PortStop, "--workspace") => (
+                "<target>",
+                "Stop the service of this Workspace, which may be another than your own.",
+                "停止这个工作区的服务，可以不是你所在的工作区。",
+            ),
+            (CommandPath::PortStop, "--confirm") => (
+                "",
+                "Confirm that the service may be stopped.",
+                "确认停止该服务。",
+            ),
+            (CommandPath::ProcessEnd, "--confirm") => (
+                "",
+                "Confirm that the process may be ended.",
+                "确认结束该进程。",
+            ),
             (CommandPath::ProcessList, "--workspace") => (
                 "<target>",
                 "List only this Workspace's terminals.",
@@ -743,6 +758,11 @@ impl super::CliText {
                     "",
                     "Include ended Agent sessions.",
                     "包含已结束的 Agent 会话。",
+                ),
+                "--close-terminal" => (
+                    "",
+                    "Go on when the terminal closes with it.",
+                    "即使终端会随之关闭也继续。",
                 ),
                 "--others" => (
                     "",

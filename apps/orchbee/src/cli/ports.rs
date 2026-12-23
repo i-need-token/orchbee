@@ -1,6 +1,7 @@
 //! `port` and `process`: what listens on a port and what runs in the Session's terminals, on this
 //! computer and on every machine that runs one of them.
 
+mod change;
 mod listing;
 mod places;
 mod session;
@@ -22,13 +23,27 @@ use session::Session;
 use std::{num::NonZeroU16, time::Duration};
 use text::Writer;
 
-/// Twice the longest the Session takes for its machines' first readings, with the names after.
-const READ: Duration = Duration::from_secs(12);
+/// What a command may do, and how long it takes at most.
+type Allowance = (execution::Capability, Duration);
+
+/// The first readings of every machine, and the names after.
+const READ: Allowance = (
+    execution::Capability::WorkbenchInspection,
+    Duration::from_secs(12),
+);
+/// That, the readings a machine takes before it ends anything, and the time a program has to leave.
+const CHANGE: Allowance = (
+    execution::Capability::WorkbenchMutation,
+    Duration::from_secs(45),
+);
 
 pub(crate) fn run_port(command: &PortCommand, format: OutputFormat, locale: Locale) -> Output {
     match command {
         PortCommand::List(command) => list_ports(command, format, locale),
         PortCommand::Get(command) => get_port(command, format, locale),
+        PortCommand::Stop(command) => change::stop_port(command, format, locale),
+        PortCommand::Forward(command) => change::forward_port(command, format, locale),
+        PortCommand::Unforward(command) => change::unforward_port(command, format, locale),
     }
 }
 
@@ -39,34 +54,49 @@ pub(crate) fn run_process(
 ) -> Output {
     match command {
         ProcessCommand::List(command) => list_processes(command, format, locale),
+        ProcessCommand::End(command) => change::end_process(command, format, locale),
     }
 }
 
-/// A result with the snapshot its names came from.
+/// A result with what it came from: a snapshot, or the request that changed something.
 struct Answer<T> {
     source: Value,
     result: T,
 }
 
-/// Runs a command that only reads, on one connection to the Session.
+/// Runs a command that only reads.
 fn read<T>(
-    (format, locale): (OutputFormat, Locale),
+    options: (OutputFormat, Locale),
     schema: &str,
     body: impl FnOnce(&mut Session<'_>) -> Result<T, Failure>,
     document: impl FnOnce(&T) -> Value,
     render: impl FnOnce(Writer, &mut output::Bounded, &T) -> Result<(), output::TooLarge>,
 ) -> Output {
+    let body = |session: &mut Session<'_>| {
+        body(session).map(|result| Answer {
+            source: results::snapshot_source(&session.snapshot),
+            result,
+        })
+    };
+    run(READ, options, schema, body, document, render)
+}
+
+/// Runs one command on one connection to the Session.
+fn run<T>(
+    (capability, budget): Allowance,
+    (format, locale): (OutputFormat, Locale),
+    schema: &str,
+    body: impl FnOnce(&mut Session<'_>) -> Result<Answer<T>, Failure>,
+    document: impl FnOnce(&T) -> Value,
+    render: impl FnOnce(Writer, &mut output::Bounded, &T) -> Result<(), output::TooLarge>,
+) -> Output {
     answer::run(
-        execution::Capability::WorkbenchInspection,
-        READ,
+        capability,
+        budget,
         (format, locale),
         |deadline, signals| {
             let mut session = Session::open(deadline, signals)?;
-            let result = body(&mut session).map_err(|failure| session.sourced(failure))?;
-            Ok(Answer {
-                source: results::snapshot_source(&session.snapshot),
-                result,
-            })
+            body(&mut session).map_err(|failure| session.sourced(failure))
         },
         |answer| match format {
             OutputFormat::Json => output::encode_document(&json!({
@@ -83,7 +113,7 @@ fn read<T>(
 }
 
 fn list_ports(command: &PortList, format: OutputFormat, locale: Locale) -> Output {
-    let machine = match command.machine.as_deref().map(routing::listed).transpose() {
+    let machine = match machine_named(command.machine.as_deref()) {
         Ok(machine) => machine,
         Err(refusal) => return routing::refused(refusal, format, locale),
     };
@@ -110,7 +140,7 @@ fn list_ports(command: &PortList, format: OutputFormat, locale: Locale) -> Outpu
 }
 
 fn get_port(command: &MachinePort, format: OutputFormat, locale: Locale) -> Output {
-    let machine = match command.machine.as_deref().map(routing::listed).transpose() {
+    let machine = match machine_named(command.machine.as_deref()) {
         Ok(machine) => machine,
         Err(refusal) => return routing::refused(refusal, format, locale),
     };
@@ -163,7 +193,7 @@ fn holders(
 }
 
 fn list_processes(command: &ProcessList, format: OutputFormat, locale: Locale) -> Output {
-    let machine = match command.machine.as_deref().map(routing::listed).transpose() {
+    let machine = match machine_named(command.machine.as_deref()) {
         Ok(machine) => machine,
         Err(refusal) => return routing::refused(refusal, format, locale),
     };
@@ -188,6 +218,11 @@ fn list_processes(command: &ProcessList, format: OutputFormat, locale: Locale) -
         Processes::document,
         Writer::processes,
     )
+}
+
+/// The machine `--machine` names.
+fn machine_named(selector: Option<&str>) -> Result<Option<WorkbenchPlacement>, routing::Refusal> {
+    selector.map(routing::listed).transpose()
 }
 
 /// Why what `row` lists cannot stand for what runs there now, or none when it can.

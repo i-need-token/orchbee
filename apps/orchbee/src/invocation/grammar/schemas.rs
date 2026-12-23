@@ -274,8 +274,20 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../cli/schemas/orchbee.port.get.json"),
     ),
     (
+        "orchbee.port.stop",
+        include_str!("../../cli/schemas/orchbee.port.stop.json"),
+    ),
+    (
+        "orchbee.port.forward",
+        include_str!("../../cli/schemas/orchbee.port.forward.json"),
+    ),
+    (
         "orchbee.process.list",
         include_str!("../../cli/schemas/orchbee.process.list.json"),
+    ),
+    (
+        "orchbee.process.end",
+        include_str!("../../cli/schemas/orchbee.process.end.json"),
     ),
     (
         PROCESSES_FAILURE_ID,

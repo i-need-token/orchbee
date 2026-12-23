@@ -1162,6 +1162,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::ContentMove,
             CommandPath::BrowserOpen,
             CommandPath::PortList,
+            CommandPath::PortStop,
             CommandPath::ProcessList,
         ],
         role: OptionRole::Business,
@@ -1526,6 +1527,8 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::MachineRemove,
             CommandPath::LentClose,
             CommandPath::ContentClose,
+            CommandPath::PortStop,
+            CommandPath::ProcessEnd,
         ],
         role: OptionRole::Business,
         value: None,
@@ -1534,6 +1537,22 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |options, _, _| {
             options.confirm = true;
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--close-terminal",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::PortStop, CommandPath::ProcessEnd],
+        role: OptionRole::Business,
+        value: None,
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, _, _| {
+            options.close_terminal = true;
             Ok(())
         },
     },

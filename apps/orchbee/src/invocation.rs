@@ -43,7 +43,8 @@ pub(crate) use browser::{
 mod ports;
 pub(crate) mod process_id;
 pub(crate) use ports::{
-    MachinePort, PortCommand, PortList, ProcessCommand, ProcessList, ProcessSort,
+    MachinePort, PortCommand, PortList, PortStop, ProcessCommand, ProcessEnd, ProcessList,
+    ProcessSort,
 };
 mod creation;
 pub(crate) mod program;
@@ -1192,6 +1193,7 @@ struct Options {
     terminal: Option<String>,
     others: bool,
     sort: Option<String>,
+    close_terminal: bool,
     insert_index: Option<String>,
     amount: Option<String>,
     ratio: Option<String>,

@@ -1,6 +1,8 @@
 use super::{
+    change::choose,
     listing::{
-        Forward, Holder, MachineRow, PortHolders, Ports, Processes, Service, Terminal, Viewer,
+        Ended, Forward, Holder, MachineRow, PortHolders, Ports, Processes, Service, Stopped,
+        Terminal, Viewer,
     },
     of_machine,
     places::{Agent, Machine, Place, Workspace},
@@ -95,6 +97,7 @@ fn process(pid: u32) -> ProcessReference {
 
 fn viewer() -> Viewer {
     Viewer {
+        in_terminal: true,
         workspace: Some(format!("{:032x}", 1)),
         with_session: true,
     }
@@ -136,11 +139,13 @@ fn ports() -> Ports {
                 machine: mac.clone(),
                 port: port(5174),
                 local_port: port(5175),
+                with_session: true,
             },
             Forward {
                 machine: mac,
                 port: port(8080),
                 local_port: port(8080),
+                with_session: true,
             },
         ],
         others: Some(vec![
@@ -240,6 +245,49 @@ fn documents_match_their_schemas() {
             }),
         );
     }
+    let requests = [
+        (
+            "orchbee.port.stop",
+            Stopped {
+                service: ports().services.remove(1),
+                stopped: true,
+            }
+            .document(),
+        ),
+        (
+            "orchbee.process.end",
+            Ended {
+                process: processes().named(process(1201)).remove(0),
+                ended: false,
+            }
+            .document(),
+        ),
+        (
+            "orchbee.port.forward",
+            ports().forwards.remove(0).answer("forwarded"),
+        ),
+    ];
+    for (schema, result) in requests {
+        admits(
+            schema,
+            &json!({
+                "schema": schema,
+                "version": 1,
+                "source": {
+                    "kind": "processes-request",
+                    "sessionId": format!("{:032x}", 7),
+                    "requestId": format!("{:032x}", 8),
+                },
+                "result": result,
+            }),
+        );
+    }
+    let mut unclear = ports().services;
+    for service in &mut unclear {
+        service.place.workspace = Some(workspace(3, "feat-b", &machine(None)));
+    }
+    let unclear = choose(unclear, &viewer(), true).err().unwrap();
+    let unclear = unclear.failure(port(3000), false, |machine| Some(machine.name().to_owned()));
     let failures = ports()
         .machines
         .iter()
@@ -247,6 +295,7 @@ fn documents_match_their_schemas() {
         .chain([
             of_machine(FailureKind::Rejected, "machine-not-read", &machine(None)),
             of_machine(FailureKind::NotFound, "port-free", &machine(Some("mac"))),
+            unclear,
         ])
         .collect::<Vec<Failure>>();
     for failure in failures {
@@ -254,6 +303,46 @@ fn documents_match_their_schemas() {
         let document = serde_json::from_slice(&output.stdout).unwrap();
         admits(schemas::PROCESSES_FAILURE_ID, &document);
     }
+}
+
+/// In a terminal a port alone stops a service of the command's own Workspace, and never the server
+/// that another one runs.
+#[test]
+fn a_port_alone_never_means_the_service_of_another_workspace() {
+    let here = machine(None);
+    let (own, other) = (workspace(1, "own", &here), workspace(2, "other", &here));
+    let chosen = |running: &[&Workspace], caller: Option<Option<&Workspace>>, named| {
+        let services = running.iter().map(|workspace| {
+            let place = place(1, "ada", Agent::None, Some(workspace));
+            service(3000, "vite", "npm run dev", &place, &here)
+        });
+        let viewer = Viewer {
+            in_terminal: caller.is_some(),
+            workspace: caller.flatten().map(|workspace| workspace.id.clone()),
+            with_session: true,
+        };
+        choose(services.collect(), &viewer, named)
+            .map(|service| service.place.workspace.unwrap().label)
+            .map_err(|unclear| unclear.reason)
+    };
+    let in_own = Some(Some(&own));
+    assert_eq!(chosen(&[&other, &own], in_own, false).unwrap(), "own");
+    assert_eq!(chosen(&[&other], in_own, false), Err("other-workspace"));
+    assert_eq!(
+        chosen(&[&other], Some(None), false),
+        Err("workspace-unknown")
+    );
+    assert_eq!(
+        chosen(&[&own, &own], in_own, false),
+        Err("several-services")
+    );
+    assert_eq!(chosen(&[&other], in_own, true).unwrap(), "other");
+    assert_eq!(chosen(&[&other], None, false).unwrap(), "other");
+    assert_eq!(
+        chosen(&[&other, &own], None, false),
+        Err("several-services")
+    );
+    assert_eq!(chosen(&[], in_own, false), Err("no-service"));
 }
 
 fn admits(schema: &str, document: &Value) {

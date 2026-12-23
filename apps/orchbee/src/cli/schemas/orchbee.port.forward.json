@@ -1,0 +1,75 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.port.forward",
+	"title": "orchbee.port.forward envelope",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"requestSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "requestId"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "processes-request"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"requestId": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		},
+		"machineLabel": {
+			"description": "The name this computer saved for that machine; null for the Session's computer or a machine it saved none for.",
+			"type": ["string", "null"]
+		},
+		"port": {
+			"type": "integer",
+			"minimum": 1,
+			"maximum": 65535
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.port.forward"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"$ref": "#/$defs/requestSource"
+		},
+		"result": {
+			"type": "object",
+			"required": ["outcome", "machine", "machineLabel", "port", "localPort"],
+			"additionalProperties": false,
+			"properties": {
+				"outcome": {
+					"description": "forwarded: localPort reaches the machine's port, as it may have before. unforwarded: localPort reached it and does not any more.",
+					"enum": ["forwarded", "unforwarded"]
+				},
+				"machine": {
+					"$ref": "#/$defs/id"
+				},
+				"machineLabel": {
+					"$ref": "#/$defs/machineLabel"
+				},
+				"port": {
+					"description": "The machine's port.",
+					"$ref": "#/$defs/port"
+				},
+				"localPort": {
+					"description": "The port of the Session's computer that reaches it, on 127.0.0.1.",
+					"$ref": "#/$defs/port"
+				}
+			}
+		}
+	}
+}
