@@ -1,6 +1,7 @@
 comptime {
     _ = @import("codex_commands_test.zig");
     _ = @import("fatal_record_test.zig");
+    _ = @import("process_table_test.zig");
     _ = @import("process_test.zig");
     _ = @import("windows_launch_test.zig");
     _ = @import("windows_path_test.zig");
