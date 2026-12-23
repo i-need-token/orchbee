@@ -16,8 +16,9 @@ use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkerId};
 
 use super::{
     AttachedPane, AttachmentKey, ClientPhase, ControllerMode, CreateTerminalProvenance,
-    FrameIdentity, OperationDeadlines, PaneFault, PaneKey, PaneRecord, PaneRef, ReadyAttachment,
-    ReconcileTarget, SelectedTab, SetupEventDisposition, WorkbenchClientState,
+    FrameIdentity, OperationDeadlines, PaneFault, PaneKey, PaneRecord, PaneRef,
+    REFUSED_ATTACH_PAUSES, ReadyAttachment, ReconcileTarget, RefusalRetry, SelectedTab,
+    SetupEventDisposition, WorkbenchClientState,
 };
 use crate::workbench_projection::{
     ClientContextLocation, ClientPanel, ClientTab, ShownContent, project_native_context_tabs,
@@ -129,9 +130,16 @@ impl CompanionLane {
     }
 
     fn targets(&self) -> impl Iterator<Item = &PaneRecord> {
-        self.records
-            .iter()
-            .filter(|record| !record.departing && record.attachable() && record.retryable())
+        self.records.iter().filter(|record| Self::wants(record))
+    }
+
+    /// Whether the lane wants `record` attached now: a pane whose attach found nothing to serve its
+    /// terminal [waits for its next turn](Self::retry_unavailable).
+    fn wants(record: &PaneRecord) -> bool {
+        !record.departing
+            && record.attachable()
+            && record.retryable()
+            && record.fault != Some(PaneFault::AttachUnavailable)
     }
 
     fn tombstone(&mut self, key: PaneRef) {
@@ -164,11 +172,47 @@ impl CompanionLane {
             .deadlines
             .is_none_or(|deadlines| deadlines.total() <= sampled_at)
         {
-            self.deadlines = OperationDeadlines::from_sample(sampled_at);
-            for record in &mut self.records {
-                if record.fault == Some(PaneFault::ConvergenceExpired) {
-                    record.fault = None;
-                }
+            self.reattach(sampled_at);
+        }
+    }
+
+    /// Opens a new convergence episode in which the panes that found nothing to serve them, or not
+    /// in time, try again, and those that lost their viewer while they held the focus.
+    fn reattach(&mut self, sampled_at: Instant) {
+        self.deadlines = OperationDeadlines::from_sample(sampled_at);
+        for record in &mut self.records {
+            if matches!(
+                record.fault,
+                Some(
+                    PaneFault::ConvergenceExpired
+                        | PaneFault::AttachUnavailable
+                        | PaneFault::ViewerLost
+                )
+            ) {
+                record.fault = None;
+                record.refusal = RefusalRetry::default();
+            }
+        }
+    }
+
+    /// Has a pane whose attach found nothing to serve its terminal, as while its machine is away,
+    /// ask again after each of [`REFUSED_ATTACH_PAUSES`]. After them it parks like a pane the
+    /// episode did not attach, until something serves its terminal again.
+    fn retry_unavailable(&mut self, now: Instant) {
+        for record in &mut self.records {
+            if record.fault != Some(PaneFault::AttachUnavailable) {
+                continue;
+            }
+            let Some(pause) = REFUSED_ATTACH_PAUSES.get(record.refusal.spent) else {
+                record.fault = Some(PaneFault::ConvergenceExpired);
+                continue;
+            };
+            if now >= *record.refusal.due.get_or_insert(now + *pause) {
+                record.fault = None;
+                record.refusal = RefusalRetry {
+                    spent: record.refusal.spent + 1,
+                    due: None,
+                };
             }
         }
     }
@@ -545,6 +589,12 @@ impl WorkbenchClientState {
         true
     }
 
+    /// Has the lane's panes attach again once the Server or a machine serves its terminals again:
+    /// the outage parked them, and no change of the lane would return them.
+    pub(crate) fn reattach_companions(&mut self, sampled_at: Instant) {
+        self.companions.reattach(sampled_at);
+    }
+
     /// The terminal member `panel` of the Area at `location` shows in this window; `None` while
     /// it shows a file.
     fn companion_member<'p>(
@@ -565,6 +615,7 @@ impl WorkbenchClientState {
         &mut self,
         sampled_at: Instant,
     ) -> Option<CompanionReconcile> {
+        self.companions.retry_unavailable(sampled_at);
         // The focused Area's panes take their viewers first: while they claim room, the lane
         // keeps the viewers it holds and attaches none they would compete with.
         let claim = self.focus_room_claim();
@@ -579,11 +630,7 @@ impl WorkbenchClientState {
             .map(|target| target.pane_ref().clone())
             .collect();
         let pending = |record: &PaneRecord| {
-            !record.departing
-                && record.attachable()
-                && !record.attached()
-                && record.retryable()
-                && !claim.withholds(record)
+            CompanionLane::wants(record) && !record.attached() && !claim.withholds(record)
         };
         let owed = self
             .companions
@@ -652,7 +699,7 @@ impl WorkbenchClientState {
             Some(record) if !record.departing && !record.attached() => {
                 record.attachment = Some(AttachedPane::installed());
                 record.fault = None;
-                record.refusal.due = None;
+                record.refusal = RefusalRetry::default();
                 std::mem::take(&mut record.waits_for_room)
             }
             _ => {
@@ -726,8 +773,9 @@ impl WorkbenchClientState {
     }
 
     /// A companion viewer's fault. A lost viewer attaches again on the next reconcile, as a pane
-    /// the Area still draws; a lost grant leaves it view-only; an attach failure parks it, and one
-    /// the Server had no room for waits for room.
+    /// the Area still draws; a lost grant leaves it view-only; an attach failure parks it, but one
+    /// the Server had no room for waits for room, and one that found nothing to serve its terminal
+    /// for its next turn.
     pub(crate) fn settle_companion_fault(&mut self, key: &PaneRef, fault: PaneFault) {
         let Some(record) = self.companions.record_mut(key) else {
             return;
@@ -814,16 +862,12 @@ impl WorkbenchClientState {
             Some(record) if record.projected() => {
                 ClientPhase::Ready(ReadyAttachment::new(selected, record.mode()?.clone()))
             }
-            // A pane that waits for room takes its viewer through an ordinary selection, whose
-            // setup attaches the focus before any other pane.
-            Some(record) if record.waits_for_room => return None,
-            Some(record) if !record.attached() && !record.retryable() && record.attachable() => {
-                ClientPhase::RetryableAttachUnavailable(selected)
-            }
-            Some(record) if !record.attached() && !record.retryable() => {
+            Some(record) if !record.attached() && !record.retryable() && !record.attachable() => {
                 ClientPhase::SelectedWithoutAttachment(selected)
             }
-            // A pane still attaching hands over once its viewer is live.
+            // A pane without its viewer takes one through an ordinary selection, whose setup
+            // attaches the focus before any other pane; one still attaching hands over once its
+            // viewer is live.
             Some(_) => return None,
             // A Panel that shows a file or an unbound member holds no viewer to wait for.
             None if !shows_terminal => ClientPhase::SelectedWithoutAttachment(selected),
@@ -849,6 +893,9 @@ impl WorkbenchClientState {
         if let Some(old_anchor) = old_anchor {
             self.companions.areas.push((old_location, old_anchor));
         }
+        // A pane that lost its viewer waited in the focus lane for a switch, which nothing makes for
+        // it here: this lane's own reconcile attaches it.
+        self.companions.reattach(now);
         self.prepare_tab_groups();
         self.refresh_panel_leaving(&candidate);
         self.cache = candidate;

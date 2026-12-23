@@ -274,9 +274,10 @@ the behavior above.
   notice and never sent, and no automatic re-attach starts or spends its budget.
 - `serving` again: the Client re-attaches the shown Tab at once through the same switch, under fresh
   deadlines and without the pause, also when the focus kept its viewer but a sibling lost its own.
-  The automatic budget starts over, closed Agent and title streams reopen, and nothing announces the
-  return. A later serving revision counts as serving again even when the frames between never
-  arrived, since the revision advances only with a change.
+  The panes of the Areas it draws without the focus attach again as well, through the
+  [companion lane](workbench-client-runtime.md). The automatic budget starts over, closed Agent and
+  title streams reopen, and nothing announces the return. A later serving revision counts as serving
+  again even when the frames between never arrived, since the revision advances only with a change.
 - `given-up`: every running terminal shows `{label} · Can't reconnect` while the Server's attempts
   are spaced out, the status notice explains that Orchbee keeps trying, with the key that leaves the
   view, and Exit still leaves it.
@@ -346,9 +347,10 @@ sent, and no automatic re-attach starts or spends its budget. Closing a Tab, Pan
 there asks first, since the Server cannot read its terminals, and once confirmed closes at once; the
 programs end on the machine when its node serves again, before anything there re-attaches
 ([remote node loss](../../orchbee-server/README.md#remote-node-loss)). Once the node serves again,
-the shown Tab re-attaches at once through the same switch, and nothing announces the return. A
-terminal on this computer or on another machine is unaffected, and the Session's own state, when it
-is not serving, speaks over the machine's.
+the shown Tab re-attaches at once through the same switch, the panes of the Areas drawn without the
+focus as after a Worker replacement, and nothing announces the return. A terminal on this computer
+or on another machine is unaffected, and the Session's own state, when it is not serving, speaks
+over the machine's.
 
 ### Stopped terminal
 

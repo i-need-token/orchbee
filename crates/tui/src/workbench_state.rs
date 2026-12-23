@@ -367,8 +367,9 @@ pub(crate) struct PaneRecord {
     waits_for_room: bool,
 }
 
-/// The automatic attaches of a sibling the Server refused, spent per incarnation. The Server
-/// publishes a Panel before its terminal can take a viewer and refuses an attach until then.
+/// The automatic attaches of a sibling the Server refused, spent per incarnation, and of a pane of
+/// the companion lane that found nothing to serve it. The Server publishes a Panel before its
+/// terminal can take a viewer and refuses an attach until then.
 #[derive(Clone, Copy, Debug, Default)]
 struct RefusalRetry {
     spent: usize,
@@ -376,7 +377,7 @@ struct RefusalRetry {
     due: Option<Instant>,
 }
 
-/// The pause before each automatic attach of a refused sibling; their count bounds the attaches.
+/// The pause before each of those automatic attaches; their count bounds the attaches.
 const REFUSED_ATTACH_PAUSES: [Duration; 3] = [
     Duration::from_millis(300),
     Duration::from_secs(1),

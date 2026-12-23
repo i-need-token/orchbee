@@ -9,7 +9,8 @@
 //! so no attempt starts. When it serves again, the shown Tab re-attaches at once under a fresh
 //! recovery deadline, the attempt budget starts over, and the Agent streams the Server closed open
 //! again; nothing announces the return. The same holds while the focused terminal's machine serves
-//! none of its terminals: once its node serves again, the shown Tab re-attaches as it would. A
+//! none of its terminals: once its node serves again, the shown Tab re-attaches as it would. The
+//! terminals the window draws without the focus attach again with it, through the companion lane. A
 //! terminal a machine stopped for good never runs again, so its pane shows that stop and no attempt
 //! starts for it.
 //!
@@ -129,17 +130,28 @@ impl WorkbenchClientUi {
             self.terminal_stops = self.terminal_runtime.stops().to_vec();
         }
         if self.terminal_runtime.take_machine_returned() && state == TerminalRuntimeState::Serving {
-            self.runtime_reattach = true;
+            self.arm_runtime_reattach();
         }
         if previous == state && !served_again {
             return machines_changed;
         }
-        self.runtime_reattach = state == TerminalRuntimeState::Serving;
-        if self.runtime_reattach {
+        self.runtime_reattach = false;
+        if state == TerminalRuntimeState::Serving {
+            self.arm_runtime_reattach();
             self.agent_catalog.reopen_now(&self.clock);
             self.runtime_served = true;
         }
         true
+    }
+
+    /// Has everything the window draws attach again: the shown Tab once local work permits, and
+    /// the panes of the Areas without the focus on the companion lane's next reconcile.
+    fn arm_runtime_reattach(&mut self) {
+        self.runtime_reattach = true;
+        let now = self.clock.now();
+        if let Some(state) = &mut self.state {
+            state.reattach_companions(now);
+        }
     }
 
     /// Marks each pane whose terminal a machine stopped for good: nothing re-attaches it, and a

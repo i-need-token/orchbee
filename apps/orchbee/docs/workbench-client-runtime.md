@@ -476,21 +476,25 @@ input or resize regardless of any Workbench grant.
 
 While the Session serves the Area commands, an Area of Tabs this window shows at Full without the
 focus, one beside the focused Area in the layout, the layout beneath the focused box, or another
-box, keeps live panes too. Their records form
-a companion lane beside the focus lane: each pane of the Tab such an Area shows has a record under
-an anchor of that Area's own, minted at the mailbox's current attachment generation, and attaches,
-polls, resizes and fences as a focused pane does, but never takes input. The lane holds at most
-twelve panes, the layout's first, in its order, then the boxes in theirs. Its reconcile is a queued command
-of its own that runs all its detaches in one lease, then one attach per lease, and skips a step
-under the anchor the focus lane holds by then. A focus move onto such an Area while both lanes are
-quiet trades records: the target's become the focus lane's under its anchor, the left Area's join
-the companion lane, and nothing detaches or attaches. Otherwise the target's companion records
-detach first, queued ahead of the ordinary selection. A focus that lands on such an Area because the
-Session took the focused one away comes without a selection: the executor then detaches the Area's
-companion viewers itself before the focus lane's first attach there, since the Server gives a window
-one viewer of a terminal. A focus-lane epoch clear keeps the companion lane's projections. A
-controller refused at the machine's bound, `MAXIMUM_CONTROLLER_GRANTS` (eight on older Hosts), leaves
-the pane a live read-only one, as for a terminal another Client controls.
+box, keeps live panes too. Their records form a companion lane beside the focus lane: each pane of
+the Tab such an Area shows has a record under an anchor of that Area's own, minted at the mailbox's
+current attachment generation, and attaches, polls, resizes and fences as a focused pane does, but
+never takes input. The lane holds at most twelve panes, the layout's first, in its order, then the
+boxes in theirs. Its reconcile is a queued command of its own that runs all its detaches in one
+lease, then one attach per lease, and skips a step under the anchor the focus lane holds by then. An
+attach that finds nothing to serve its terminal, as while its machine is away, is asked again after
+0.3, 1 and 3 seconds and then parks the pane, as the setup deadline does; once the Server or a
+machine serves its terminals again, every pane without a viewer attaches under a fresh deadline. A
+focus move onto such an Area while both lanes are quiet and the pane it focuses is live trades
+records: the target's become the focus lane's under its anchor, the left Area's join the companion
+lane, where a pane that lost its viewer attaches again, and no live viewer detaches. Otherwise the
+target's companion records detach first, queued ahead of the ordinary selection. A focus that lands
+on such an Area because the Session took the focused one away comes without a selection: the
+executor then detaches the Area's companion viewers itself before the focus lane's first attach
+there, since the Server gives a window one viewer of a terminal. A focus-lane epoch clear keeps the
+companion lane's projections. A controller refused at the machine's bound,
+`MAXIMUM_CONTROLLER_GRANTS` (eight on older Hosts), leaves the pane a live read-only one, as for a
+terminal another Client controls.
 
 Both lanes share one Server lane, whose viewers `MAXIMUM_CONNECTION_VIEWERS` bounds, and the
 focused Area's panes claim its room first: the companion lane attaches no pane while a pane of the focused Area waits to

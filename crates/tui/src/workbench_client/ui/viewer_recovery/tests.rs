@@ -9,7 +9,7 @@ use crate::workbench_client::ui::tests::publication_hint::{
     split_survivor_snapshot, starting_split_ui,
 };
 use crate::workbench_state::{
-    ClientPhaseKind, ControllerMode, OPERATION_TOTAL, PaneFault, RefreshDecision,
+    ClientPhaseKind, ControllerMode, OPERATION_TOTAL, PaneFault, PaneRef, RefreshDecision,
 };
 use orchbee_client_server_protocol::ControllerId;
 use orchbee_workbench_protocol::WorkbenchSnapshotOutcome;
@@ -231,9 +231,213 @@ fn an_unreachable_machine_drops_typed_keys_and_its_return_reattaches_at_once() {
     assert!(ui.state.as_ref().unwrap().invariant_holds());
 }
 
-/// What is typed in a terminal its machine stopped for good is dropped, and no re-attach starts,
-/// also once the machine is no longer named, as after its person reclaimed the node. Both locales
-/// say that its machine stopped it.
+/// A window that draws two docked Areas of Tabs side by side, the first with the focus.
+struct TwoAreas {
+    ui: WorkbenchClientUi,
+    mailbox: Arc<CommandMailbox>,
+    clock: crate::time::TestClock,
+    elapsed: Arc<std::sync::atomic::AtomicU64>,
+}
+
+impl TwoAreas {
+    fn new(session: orchbee_workbench_protocol::Snapshot) -> Self {
+        let (ui, mailbox, clock, elapsed) =
+            crate::workbench_client::ui::tests::ready::ready_ui_with_snapshot(session);
+        let mut window = Self {
+            ui,
+            mailbox,
+            clock,
+            elapsed,
+        };
+        window.draws();
+        window
+    }
+
+    /// Observes a frame, which gives the Area without the focus its viewers.
+    fn draws(&mut self) {
+        let shell = crate::client_view::ClientView::new(220);
+        self.ui
+            .observe_layout_focus(&crate::tui_layout::project_shell_areas(
+                ratatui::layout::Rect::new(0, 0, 220, 36),
+                self.ui.view().sidebar_surface(shell.sidebar_surface()),
+            ));
+        let drawn = self.ui.view().companion_geometries(
+            crate::host_graphics::WindowDimensions {
+                columns: 220,
+                rows: 36,
+                pixel_width: 1760,
+                pixel_height: 576,
+            },
+            &shell,
+        );
+        self.ui.observe_companion_panes(&drawn);
+    }
+
+    /// What the companion lane asked the executor to attach since the last look.
+    fn asked(&self) -> Vec<PaneRef> {
+        let mut asked = Vec::new();
+        while let Some(lease) = self.mailbox.try_recv().unwrap() {
+            if let QueuedCommand::ReconcileCompanions(marker) = lease.record() {
+                asked.extend(marker.targets().iter().map(|pane| pane.pane_ref().clone()));
+            }
+            self.mailbox.finish_lease(lease).unwrap();
+        }
+        asked
+    }
+
+    fn fails(&mut self, key: &PaneRef, fault: PaneFault) {
+        let key = key.clone();
+        self.mailbox
+            .publish_notice_before(
+                WorkerEvent::PaneFailed { key, fault },
+                self.clock.now() + OPERATION_TOTAL,
+                &self.clock,
+            )
+            .block_on()
+            .unwrap();
+        self.ui.tick();
+    }
+
+    /// The machine of the Session's terminals goes away, or serves them again.
+    fn machine(&mut self, away: bool) {
+        use orchbee_workbench_protocol::{
+            TerminalRuntimeMachine, TerminalRuntimeMachineState, WorkbenchMachineId,
+        };
+        let away = away.then(|| TerminalRuntimeMachine {
+            machine: WorkbenchMachineId::parse(&format!("{:032x}", 4_003)).unwrap(),
+            state: TerminalRuntimeMachineState::Disconnected,
+            holder: None,
+        });
+        self.ui
+            .terminal_runtime
+            .observe_machines(away.into_iter().collect());
+    }
+
+    /// Moves the focus to the Area beside it, as a click into it does while it can keep the viewers.
+    fn focuses_beside(&mut self) -> bool {
+        let beside = crate::client_context::ClientContextLocation::Workspace {
+            workspace_id: self
+                .ui
+                .state
+                .as_ref()
+                .unwrap()
+                .cache()
+                .canonical_snapshot()
+                .navigation
+                .workspaces[0]
+                .workspace_id
+                .clone(),
+            terminal_context_id: crate::workbench_state::test_support::context_id(30),
+        };
+        self.ui.swap_area_focus(&beside).is_some()
+    }
+}
+
+/// The terminals this window draws without the focus lose their viewers with their machine, and
+/// nothing asks for them while it is away. Its return attaches all of them again, though nothing
+/// about the drawn Areas changed; a focus that moves onto one earlier takes its viewer through an
+/// ordinary selection.
+#[test]
+fn a_returned_machine_reattaches_the_terminals_without_the_focus() {
+    use crate::workbench_state::test_support::{terminal_id, two_docked_areas, worker_id};
+    use orchbee_workbench_protocol::PresentationBinding;
+    let mut session = two_docked_areas();
+    let mut terminals = 1_024..;
+    session.terminal_contexts[1].tabs[0]
+        .root
+        .visit_presentations_mut(&mut |presentation| {
+            presentation.binding = Some(PresentationBinding {
+                terminal_id: terminal_id(terminals.next().unwrap()),
+                worker_id: worker_id(1_003),
+            });
+        });
+    let mut window = TwoAreas::new(session);
+    let panes = window.asked();
+    let [lost, refused] = panes.as_slice() else {
+        panic!("the Area beside draws two terminals: {panes:?}");
+    };
+
+    // One had its viewer for longer than the lane's episode lasts, the other never got one.
+    let wait = window
+        .mailbox
+        .publish_event_before(
+            WorkerEvent::Attached {
+                key: lost.clone(),
+                projection: crate::terminal_projection::TerminalProjection::new(
+                    orchbee_terminal_protocol::AttachmentId::parse(&format!("{:032x}", 4_001))
+                        .unwrap(),
+                    orchbee_terminal_protocol::HostEpoch::parse(&format!("{:032x}", 4_002))
+                        .unwrap(),
+                ),
+            },
+            EventDeadline::Forward(window.clock.now() + OPERATION_TOTAL),
+            &window.clock,
+        )
+        .block_on()
+        .unwrap();
+    window.ui.tick();
+    assert!(
+        window
+            .mailbox
+            .take_deposited_reply(&wait)
+            .unwrap()
+            .is_some()
+    );
+    let episode = u64::try_from(OPERATION_TOTAL.as_millis()).unwrap();
+    window.elapsed.fetch_add(episode + 1, Ordering::SeqCst);
+    window.machine(true);
+    window.fails(lost, PaneFault::ViewerLost);
+    window.fails(refused, PaneFault::AttachUnavailable);
+    window.asked();
+    window.ui.tick();
+    assert!(
+        window.asked().is_empty(),
+        "nothing serves them while the machine is away"
+    );
+    // The one that found nothing asks again after a pause, and not on every tick.
+    window.elapsed.fetch_add(300, Ordering::SeqCst);
+    window.ui.tick();
+    assert_eq!(window.asked(), std::slice::from_ref(refused));
+    window.fails(refused, PaneFault::AttachUnavailable);
+    window.ui.tick();
+    assert!(window.asked().is_empty());
+    assert!(!window.focuses_beside());
+
+    window.machine(false);
+    window.ui.tick();
+    assert_eq!(window.asked(), panes);
+    assert!(window.ui.state.as_ref().unwrap().invariant_holds());
+}
+
+/// A terminal that lost its viewer with the focus on it, as when its machine goes away, shows again
+/// by itself after the focus moved to the Area beside it: at once where something serves it, and
+/// with its machine's return otherwise.
+#[test]
+fn a_terminal_the_focus_left_without_its_viewer_attaches_beside_it() {
+    let mut window = TwoAreas::new(crate::workbench_state::test_support::two_docked_areas());
+    let left = window.ui.state.as_ref().unwrap().focus_pane_ref().unwrap();
+    window.asked();
+    window.machine(true);
+    window.fails(&left, PaneFault::ViewerLost);
+    assert!(window.focuses_beside());
+    window.draws();
+    assert_eq!(window.asked(), std::slice::from_ref(&left));
+
+    // Nothing serves it until the machine is back, however often it asks.
+    let episode = u64::try_from(OPERATION_TOTAL.as_millis()).unwrap();
+    for _ in 0..=PAUSES.len() {
+        window.fails(&left, PaneFault::AttachUnavailable);
+        window.asked();
+        window.elapsed.fetch_add(episode + 1, Ordering::SeqCst);
+        window.ui.tick();
+    }
+    assert!(window.asked().is_empty());
+    window.machine(false);
+    window.ui.tick();
+    assert_eq!(window.asked(), [left]);
+    assert!(window.ui.state.as_ref().unwrap().invariant_holds());
+}
+
 #[test]
 fn a_terminal_its_machine_stopped_drops_typed_keys_and_never_reattaches() {
     use crate::localization::Locale;
