@@ -5,7 +5,7 @@
 //! only on a stream it keeps open while it shows that conversation, since the answer carries words
 //! the Agent's screen shows.
 use super::interface::{
-    AgentInterfaceDialog, AgentInterfaceMode, call_text, field, key_name, rows, text, words,
+    AgentInterfaceDialog, AgentInterfaceMode, answer, call_text, field, key_name, rows, text, words,
 };
 use super::nullable;
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,8 @@ use std::num::NonZeroU16;
 pub const MAXIMUM_AGENT_INTERFACE_OPTIONS: usize = 9;
 /// The most messages a surface names as waiting for the running turn.
 pub const MAXIMUM_AGENT_INTERFACE_QUEUED: usize = 16;
+/// The most commands for the person's shell a surface names.
+pub const MAXIMUM_AGENT_INTERFACE_SHELLS: usize = 16;
 /// The most models a surface lists.
 pub const MAXIMUM_AGENT_INTERFACE_MODELS: usize = 64;
 /// The most efforts a model offers.
@@ -430,6 +432,41 @@ pub struct AgentInterfaceAtWork {
     pub tasks: u16,
 }
 
+/// How a command for the person's shell stands.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentInterfaceShellState {
+    /// It runs, and what the person sends waits until it has ended.
+    Awaited,
+    /// It runs beside the conversation.
+    Running,
+    Ended,
+}
+
+/// A command the person ran in their own shell from the Agent's prompt box, as a `send` whose text
+/// starts with `!` does. The Agent neither tells its model of it nor keeps a record of it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceShell {
+    /// The command as it was typed, without the `!`.
+    pub command: String,
+    pub state: AgentInterfaceShellState,
+    /// What it printed, as far as the Agent shows it: empty until it has ended, and where that is
+    /// nothing.
+    pub output: String,
+    /// How many lines are left out before those.
+    pub hidden: u32,
+}
+
+impl AgentInterfaceShell {
+    fn valid(&self) -> bool {
+        let ended = self.state == AgentInterfaceShellState::Ended;
+        text(&self.command)
+            && (self.output.is_empty() || (ended && answer(&self.output)))
+            && (self.hidden == 0 || ended)
+    }
+}
+
 /// What the screen shows, read whole.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -446,13 +483,14 @@ pub enum AgentInterfaceSurface {
         /// The draft in the prompt box, or null.
         #[serde(deserialize_with = "nullable")]
         draft: Option<AgentInterfaceDraft>,
-        /// The messages waiting for the running turn, in the order drawn.
+        /// The messages waiting for the running turn, in the order drawn, and the commands for the
+        /// person's shell, which come first and are drawn without their `!`.
         queued: Vec<AgentInterfaceQueued>,
         /// How many files the Agent wrote for the person to review and has no answer about.
         reviews: u16,
         /// A sub-agent's request for approval, or null.
         #[serde(deserialize_with = "nullable")]
-        subagent: Option<AgentInterfaceSubagent>,
+        subagent: Option<Box<AgentInterfaceSubagent>>,
         /// The mode the Agent works in, or null where its screen does not tell it, as a narrow
         /// one may not.
         #[serde(deserialize_with = "nullable")]
@@ -482,6 +520,10 @@ pub enum AgentInterfaceSurface {
         /// its screen does not tell that.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at_work: Option<AgentInterfaceAtWork>,
+        /// The commands in sight that the person ran in their own shell, in the order they ran;
+        /// absent where there are none.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        shells: Vec<AgentInterfaceShell>,
     },
     /// A confirmation an intent may choose in, `title` as drawn, about `subject`, the rows the
     /// dialog shows it in, with `detail`, the rows it shows of it, such as the lines a file edit
@@ -626,6 +668,7 @@ impl AgentInterfaceSurface {
                 side_question,
                 ended,
                 retry,
+                shells,
                 ..
             } => {
                 queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
@@ -633,13 +676,15 @@ impl AgentInterfaceSurface {
                     && (draft.as_ref()).is_none_or(|draft| draft.text.as_deref().is_none_or(text))
                     && model.as_deref().is_none_or(field)
                     && models.as_ref().is_none_or(|models| models.valid())
-                    && (subagent.as_ref()).is_none_or(AgentInterfaceSubagent::valid)
+                    && (subagent.as_ref()).is_none_or(|request| request.valid())
                     && side_question.as_ref().is_none_or(|side| side.valid())
                     && ended.as_ref().is_none_or(|ended| match ended.as_ref() {
                         AgentInterfaceEnding::Interrupted {} => true,
                         AgentInterfaceEnding::Failed { text: error, .. } => text(error),
                     })
                     && retry.is_none_or(|retry| (1..=retry.attempts).contains(&retry.attempt))
+                    && shells.len() <= MAXIMUM_AGENT_INTERFACE_SHELLS
+                    && shells.iter().all(AgentInterfaceShell::valid)
             }
             Self::Dialog {
                 title,

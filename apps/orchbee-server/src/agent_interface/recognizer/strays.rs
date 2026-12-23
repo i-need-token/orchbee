@@ -97,9 +97,7 @@ fn without_one(
         .rev()
         .find(|&top| rows[top] == rule && stray.allowed_under(rows[top - 1]))?;
     let first = top + 1;
-    if !rows.get(first)?.starts_with('>') {
-        return None;
-    }
+    let sign = (rows.get(first)?.chars().next()).filter(|sign| matches!(sign, '>' | '!'))?;
     // The box's rows run to its bottom rule, which the line may have reached.
     let mut bottom = first + 1;
     let tail = loop {
@@ -117,7 +115,7 @@ fn without_one(
     };
     let last = bottom - 1;
     let content = if last == first {
-        let rest = rows[last].strip_prefix('>')?;
+        let rest = rows[last].strip_prefix(sign)?;
         rest.strip_prefix(' ').unwrap_or(rest)
     } else {
         rows[last].strip_prefix("  ")?
@@ -143,7 +141,7 @@ fn without_one(
         return None;
     }
     let mut cleaned: Vec<String> = rows.iter().map(|row| (*row).to_owned()).collect();
-    let marker = if last == first { ">" } else { " " };
+    let marker = if last == first { sign } else { ' ' };
     cleaned[last] = format!("{marker} {kept}").trim_end().to_owned();
     if tail.is_some() {
         cleaned[bottom] = rule.to_owned();

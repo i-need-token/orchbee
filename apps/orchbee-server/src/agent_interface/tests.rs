@@ -87,8 +87,6 @@ const RECORDED: &[(&str, &str)] = recorded![
     "create-file-80-full",
     "create-file-80-normal",
     "create-file-low-100-full",
-    "edit-file-low-80-normal",
-    "edit-file-low-80-full",
     "draft-120-full",
     "draft-120-normal",
     "draft-200-full",
@@ -102,6 +100,8 @@ const RECORDED: &[(&str, &str)] = recorded![
     "draft-long-80-normal",
     "draft-long-low-80-normal",
     "draft-long-words-48-normal",
+    "edit-file-low-80-full",
+    "edit-file-low-80-normal",
     "error-120-normal",
     "error-wrapped-48-full",
     "form-first-marked-80-full",
@@ -195,9 +195,9 @@ const RECORDED: &[(&str, &str)] = recorded![
     "question-80-full",
     "question-80-normal",
     "question-low-80-full",
-    "question-more-100-full",
     "question-marked-48-full",
     "question-marked-80-normal",
+    "question-more-100-full",
     "queued-120-full",
     "queued-120-normal",
     "queued-200-full",
@@ -215,6 +215,15 @@ const RECORDED: &[(&str, &str)] = recorded![
     "several-110-full",
     "several-marked-110-full",
     "several-write-in-110-full",
+    "shell-bare-120-full",
+    "shell-draft-48-normal",
+    "shell-draft-80-full",
+    "shell-held-120-full",
+    "shell-queued-48-normal",
+    "shell-queued-80-full",
+    "shell-ran-48-normal",
+    "shell-ran-80-full",
+    "shell-running-160-full",
     "side-answered-120-full",
     "side-answered-200-full",
     "side-answered-48-full",
@@ -477,6 +486,19 @@ const GREEN: TerminalTextStyle = TerminalTextStyle {
     ..BOLD
 };
 
+/// How agy draws a command the person ran in their shell.
+const COMMAND: TerminalTextStyle = TerminalTextStyle {
+    foreground: 0x0300_0004,
+    ..BOLD
+};
+
+/// How agy draws the mark of a command that runs.
+const YELLOW: TerminalTextStyle = TerminalTextStyle {
+    foreground: 0x0300_0003,
+    flags: 0,
+    ..BOLD
+};
+
 /// The conversation the `resume-typed` recordings name.
 const EARLIER: &str = "8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10";
 
@@ -486,8 +508,8 @@ fn long_answer() -> String {
 }
 
 /// A recording's screen: its first line is `size=CxR cursor=X,Y`, with `tab=X,Y,LENGTH`, `bold=`,
-/// `faint=` and `green=` for each run of cells a page draws as the current one of its tabs, bold,
-/// faint or green, then one line per row.
+/// `faint=`, `green=`, `command=` and `yellow=` for each run of cells agy draws as the current one of
+/// a page's tabs, bold, faint, green, a command of the person's or yellow, then one line per row.
 fn capture(text: &str) -> Capture {
     let mut lines = text.lines();
     let head = lines.next().unwrap_or_default();
@@ -509,6 +531,8 @@ fn capture(text: &str) -> Capture {
         ("bold=", BOLD),
         ("faint=", FAINT),
         ("green=", GREEN),
+        ("command=", COMMAND),
+        ("yellow=", YELLOW),
     ];
     for (key, style) in styles {
         for run in head.split(' ').filter_map(|part| part.strip_prefix(key)) {

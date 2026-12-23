@@ -90,13 +90,15 @@ tips = '(?P<tips>(?:└ [^\n]*\n)*)'
 # takes the prompt box's place. Above a question from the agent it stands right on the question.
 side = '(?:(?P<side>\n?(?P<side_question> ┃ /btw [^\n]*\n(?: ┃ [^\n]+\n)*?) ┃\n(?P<side_answer>(?: ┃(?:   [^\n]*)?\n)*?)(?:(?P<side_spinner> ┃ [\x{2800}-\x{28FF}] {1,2}[^\n]+ \((?P<side_cancel_key>\S+) to cancel\)\n)|(?P<side_hint> ┃ (?:\.\.\.(?: |\n ┃ )\(truncated\)(?: |\n ┃ )—(?: |\n ┃ )|↑/↓(?: |\n ┃ )to(?: |\n ┃ )scroll(?: |\n ┃ )\([0-9]+[-–][0-9]+(?: |\n ┃ )of(?: |\n ┃ )[0-9]+\)(?: |\n ┃ )—(?: |\n ┃ ))?(?:Tab(?: |\n ┃ )to(?: |\n ┃ )(?:expand|collapse)(?: |\n ┃ )·(?: |\n ┃ ))?(?:←/→(?: |\n ┃ )to(?: |\n ┃ )navigate(?: |\n ┃ )·(?: |\n ┃ ))?(?P<side_dismiss_key>\S+)(?: |\n ┃ )to(?: |\n ┃ )dismiss\n))))?'
 # Messages waiting for the turn to end, each in one row, and those agy is sending into it. The last
-# waiting one names the key that sends them all at once.
-queued = '(?P<queued>(?:(?:▸ [^\n]*\n)*▸ [^\n]* \((?P<send_key>\S+) to send immediately\)\n|(?:▸ [^\n]*\n)+  ⎿  Sending to agent\.\.\.\n)*)'
-# The prompt box, under a row that counts the files the agent wrote for the person to review. The
+# waiting one names the key that sends them all at once, but while a command for the person's shell
+# waits among them, which its row does not tell.
+queued = '(?P<queued>(?:(?:▸ [^\n]*\n)*▸ [^\n]* \((?P<send_key>\S+) to send immediately\)\n|(?:▸ [^\n]*\n)+  ⎿  Sending to agent\.\.\.\n)*(?:▸ [^\n]*\n)*)'
+# The prompt box, under a row that counts the files the agent wrote for the person to review. Its
+# sign is `!` while it takes a command for the person's shell, which agy runs without the model. The
 # rule below it may tell how much of the model's context window the conversation takes.
-composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*)(?:{rule}|─+ ctx \S+ ──)\n'
+composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rule}\n(?P<composer>[>!](?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*)(?:{rule}|─+ ctx \S+ ──)\n'
 badge = '(?:(?P<badge>-- [A-Z][A-Z-]* --) ?)?'
-footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?|(?: | {3,})(?P<setup_alone>\S[^\n]*))\n'
+footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel| activated bash mode · (?P<shell_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?|(?: | {3,})(?P<setup_alone>\S[^\n]*))\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # The rows above a command agy asks to run, and the hints below its options, which also name the key
 # that opens the files waiting for the person's review where there are any.

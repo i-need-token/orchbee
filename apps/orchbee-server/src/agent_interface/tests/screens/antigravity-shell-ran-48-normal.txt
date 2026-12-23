@@ -1,0 +1,25 @@
+size=48x24 cursor=2,21 green=0,3,2 command=2,3,6 command=2,5,8 green=0,8,2 command=2,8,44 command=0,9,44 command=0,10,9 green=0,15,2 command=2,15,10 command=0,16,11
+  example/model-flash-01
+  C:/work/demo-workspace/sample-application
+
+● ! true
+
+● ! exit 3
+  ⎿  exit status 3
+
+● ! echo 'a quiet parrot that likes the window
+seat, two grey herons, one small owl and the
+old crow'
+  ⎿  a quiet parrot that likes the window seat,
+     two grey herons, one small owl and the old
+     crow
+
+● ! echo tea
+echo coffee
+  ⎿  tea
+     coffee
+
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+? for shortcuts           example/model-flash-01

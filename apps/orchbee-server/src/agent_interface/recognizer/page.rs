@@ -353,7 +353,7 @@ fn asked(rows: &[&str], end: usize, columns: u16) -> Option<usize> {
 /// The first row under agy's prompt box, which stays above most of its pages.
 fn under_box(rows: &[&str], columns: u16) -> Option<usize> {
     (0..rows.len()).rev().find_map(|top| {
-        if !ruled(rows[top], columns) || !rows.get(top + 1)?.starts_with('>') {
+        if !ruled(rows[top], columns) || !rows.get(top + 1)?.starts_with(['>', '!']) {
             return None;
         }
         let bottom = (top + 2..rows.len()).find(|&row| ruled(&bare(rows[row]), columns))?;

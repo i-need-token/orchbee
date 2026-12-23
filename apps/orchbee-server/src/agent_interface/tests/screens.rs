@@ -3,7 +3,8 @@
 use super::super::{
     Anchor, AtWork, Choice, Composer, DialogKind, Draft, Editing, Efforts, Ended, Failure, Intent,
     Main, Meaning, Mode, Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry,
-    Side, SubagentPage, SubagentRequest, Surface, ToldSettings, interface, past_colors, takes_mark,
+    Shell, ShellState, Side, SubagentPage, SubagentRequest, Surface, ToldSettings, interface,
+    past_colors, takes_mark,
 };
 use super::{
     Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, screen, tall_message,
@@ -35,6 +36,7 @@ fn idle() -> Main {
         completing: false,
         artifacts: 0,
         said: None,
+        shells: Vec::new(),
         mode: None,
         model: None,
         background: false,
@@ -94,6 +96,7 @@ fn draft(text: &str, columns: u16) -> Composer {
 /// A one-row draft of `text`, with the cursor after it or not.
 fn drawn(text: &str, columns: u16, end: bool) -> Composer {
     Composer::Draft(Draft {
+        shell: false,
         above: 0,
         rows: vec![text.to_owned()],
         below: 0,
@@ -1253,6 +1256,90 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             };
             assert_eq!(reading.meanings(), known, "{name}");
         }
+        // Commands for the person's shell: in the box, where the sign alone tells one as it does over
+        // a queue, and above it, wrapped or of several lines, with what they printed. agy waits for
+        // one with a conversation open, and what the person sends then waits for it.
+        _ if surface.starts_with("shell-") => {
+            let Surface::Main(read) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            let command = |command: &str, state: ShellState, output: &str| Shell {
+                command: command.into(),
+                state,
+                output: output.into(),
+                hidden: 0,
+            };
+            let ended = |of: &str, output: &str| command(of, ShellState::Ended, output);
+            let parrot = "a quiet parrot that likes the window seat, two grey herons, one small \
+                          owl and the old crow";
+            let echo = format!("echo '{parrot}'");
+            let first = [ended("true", ""), ended("exit 3", "exit status 3")];
+            let then = [
+                ended(&echo, parrot),
+                ended("echo tea\necho coffee", "tea\ncoffee"),
+            ];
+            let shells = match surface {
+                "shell-bare" => Vec::new(),
+                "shell-draft" => first.to_vec(),
+                "shell-ran" => [first, then].concat(),
+                // The window begins after the start of the longer one here.
+                "shell-queued" => {
+                    let awaited = command("sleep 9; echo awake", ShellState::Awaited, "");
+                    let mut shells = then[usize::from(narrow)..].to_vec();
+                    shells.push(awaited);
+                    shells
+                }
+                "shell-held" => vec![command("sleep 14; echo awake", ShellState::Awaited, "")],
+                _ => ["sleep 25", "sleep 26"]
+                    .map(|of| command(of, ShellState::Running, ""))
+                    .to_vec(),
+            };
+            let busy = matches!(surface, "shell-bare" | "shell-queued" | "shell-held");
+            assert_eq!(read.busy(), busy, "{name}");
+            let waits = |text: &str| Queued {
+                text: text.into(),
+                cut: false,
+                sending: false,
+            };
+            main(Main {
+                composer: match (surface, draft("", capture.columns)) {
+                    ("shell-bare", Composer::Draft(draft)) => Composer::Draft(Draft {
+                        shell: true,
+                        ..draft
+                    }),
+                    ("shell-draft", Composer::Draft(drawn)) => {
+                        let Composer::Draft(draft) = &read.composer else {
+                            panic!("{name} holds {:?}", read.composer)
+                        };
+                        assert_eq!(draft.text(), Some(format!("!{echo}")), "{name}");
+                        let rows = draft.rows.clone();
+                        Composer::Draft(Draft {
+                            shell: true,
+                            rows,
+                            ..drawn
+                        })
+                    }
+                    _ => Composer::Empty,
+                },
+                activity: read.activity.clone(),
+                queued: match surface {
+                    "shell-bare" => vec![waits("Say second.")],
+                    "shell-queued" => vec![waits("echo behind"), waits("What comes after?")],
+                    "shell-held" => vec![waits("Say something meanwhile.")],
+                    _ => Vec::new(),
+                },
+                // agy names no key that sends a command into the turn, nor what waits behind one, but
+                // names it while one runs, when it has no effect.
+                send_key: matches!(surface, "shell-bare" | "shell-held").then(|| "alt+m".into()),
+                said: read.said.clone(),
+                shells,
+                // agy's opening lines name it where the footer has no room for it.
+                model: (capture.rows.iter())
+                    .any(|row| row.contains(MODEL))
+                    .then(|| MODEL.to_owned()),
+                ..idle()
+            });
+        }
         _ => panic!("recording {name} has no expectation"),
     }
 }
@@ -1386,6 +1473,61 @@ fn the_footer_tells_what_goes_on_in_the_background_where_it_has_room() {
 /// Where a status line of the person's has the place of agy's footer, agy answers with the model
 /// its other rows told last: those that open a conversation, until they scroll away, what it says of
 /// a change, and its list of models.
+/// A command runs as long as agy draws its mark in the yellow of its color scheme, or blinks it, and
+/// only what agy draws as a command is one: the model's words may read alike.
+#[test]
+fn a_command_runs_by_how_agy_draws_its_mark() {
+    /// The row where the third command starts.
+    const STARTS: usize = 10;
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let ran = recording("shell-ran-80-full");
+    let states = |capture: &Capture| -> Vec<ShellState> {
+        match read(&recognizers, capture, Some("1.6.2")).map(|reading| reading.surface) {
+            Some(Surface::Main(main)) => main.shells.iter().map(|shell| shell.state).collect(),
+            surface => panic!("reads {surface:?}"),
+        }
+    };
+    let drawn = |mark: &str, color: u32| {
+        let mut capture = ran.clone();
+        capture.rows[STARTS] = capture.rows[STARTS].replacen('●', mark, 1);
+        capture.looks[STARTS][0].1.foreground = color;
+        states(&capture)[2]
+    };
+    // The palette's, and those of the schemes that bring their own colors.
+    for color in [
+        0x0300_0003,
+        0x00e3_7400,
+        0x00b5_8900,
+        0x00e8_710a,
+        0x00fd_d663,
+        0x00f9_ab00,
+        0x00e0_af68,
+    ] {
+        assert_eq!(drawn("●", color), ShellState::Running, "{color:x}");
+    }
+    // Those of a command that ended, well or not.
+    for color in [
+        0x0300_0001,
+        0x0300_0002,
+        0x0018_8038,
+        0x00d9_3025,
+        0x0085_9900,
+        0x00dc_322f,
+        0x0019_67d2,
+        0x0081_c995,
+        0x00f2_8b82,
+        0x008a_b4f8,
+        0x009e_ce6a,
+        0x00f7_768e,
+    ] {
+        assert_eq!(drawn("●", color), ShellState::Ended, "{color:x}");
+        assert_eq!(drawn("○", color), ShellState::Running, "{color:x}");
+    }
+    let mut plain = ran.clone();
+    plain.looks.iter_mut().for_each(Vec::clear);
+    assert_eq!(states(&plain), []);
+}
+
 #[test]
 fn without_a_footer_the_model_told_last_stands() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");

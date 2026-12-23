@@ -65,7 +65,7 @@ pub enum SendRegionKey {
     Character(SendRegionCharacter),
 }
 
-/// An ASCII digit or letter, or `[`.
+/// An ASCII digit or letter, `!` or `[`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SendRegionCharacter(char);
 
@@ -110,7 +110,7 @@ impl SendRegionKey {
     /// The key that types `value`, an ASCII digit or letter or `[`.
     #[must_use]
     pub const fn character(value: char) -> Option<Self> {
-        if value.is_ascii_alphanumeric() || value == '[' {
+        if value.is_ascii_alphanumeric() || matches!(value, '!' | '[') {
             Some(Self::Character(SendRegionCharacter(value)))
         } else {
             None

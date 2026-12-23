@@ -287,6 +287,10 @@ impl Vim {
         else {
             return Some(next);
         };
+        // A command for the shell is edited as usual in every mode.
+        if matches!(&main.composer, Composer::Draft(draft) if draft.shell) {
+            return Some(next);
+        }
         let mode = self.mode(main);
         if *key == StepKey::Key(SendRegionKey::Enter) {
             self.entering = Some(main.composer.clone());
@@ -348,7 +352,12 @@ impl Vim {
                 Some(Editing::Insert),
                 StepKey::Paste(_)
                 | StepKey::Times(..)
-                | StepKey::Key(SendRegionKey::ControlEnd | SendRegionKey::Up | SendRegionKey::AltM),
+                | StepKey::Key(
+                    SendRegionKey::ControlEnd
+                    | SendRegionKey::Up
+                    | SendRegionKey::AltM
+                    | SendRegionKey::Character(_),
+                ),
             ) => return Some(next),
             (Some(_), _) => (SendRegionKey::Escape, Key::Out(taken(main))),
         };

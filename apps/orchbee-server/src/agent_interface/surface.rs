@@ -3,13 +3,15 @@ use orchbee_workbench_protocol::{
     AgentInterface, AgentInterfaceAtWork, AgentInterfaceDialog, AgentInterfaceDraft,
     AgentInterfaceEnding, AgentInterfaceMeaning, AgentInterfaceMode, AgentInterfaceModel,
     AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceRetry,
-    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSubagent,
-    AgentInterfaceSurface, MAXIMUM_AGENT_INTERFACE_QUEUED, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    AgentInterfaceShell, AgentInterfaceShellState, AgentInterfaceSideQuestion,
+    AgentInterfaceSideState, AgentInterfaceSubagent, AgentInterfaceSurface,
+    MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES, MAXIMUM_AGENT_INTERFACE_QUEUED,
+    MAXIMUM_AGENT_INTERFACE_SHELLS, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
 };
 
 use super::{
     Choice, Composer, DialogKind, Efforts, Ended, Main, Meaning, Mode, ModelList, OptionMeaning,
-    Reading, Side, SubagentPage, Surface, requests_in_part,
+    Reading, Shell, ShellState, Side, SubagentPage, Surface, requests_in_part,
 };
 
 impl From<Mode> for AgentInterfaceMode {
@@ -91,7 +93,8 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
                 name: request.name.clone(),
                 tool: request.tool.clone(),
                 call: request.call.clone(),
-            }),
+            })
+            .map(Box::new),
         mode: main.mode.map(Into::into),
         model: main.model.clone(),
         models,
@@ -106,6 +109,46 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
             subagents: counted.subagents,
             tasks: counted.tasks,
         }),
+        // The last ones, where there are more than the contract carries.
+        shells: main.shells[main
+            .shells
+            .len()
+            .saturating_sub(MAXIMUM_AGENT_INTERFACE_SHELLS)..]
+            .iter()
+            .map(shell)
+            .collect(),
+    }
+}
+
+/// A command for the person's shell as the contract carries it, which leaves out more of the first
+/// lines of a long output.
+fn shell(shell: &Shell) -> AgentInterfaceShell {
+    let output = shell.output.as_str();
+    let mut from = output
+        .len()
+        .saturating_sub(MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES);
+    while !output.is_char_boundary(from) {
+        from += 1;
+    }
+    if from > 0 {
+        from += output[from..].find('\n').map_or(0, |end| end + 1);
+    }
+    let before = u32::try_from(output[..from].matches('\n').count()).unwrap_or(u32::MAX);
+    let shown = &output[from..];
+    AgentInterfaceShell {
+        command: within(&shell.command, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES).to_owned(),
+        state: match shell.state {
+            ShellState::Awaited => AgentInterfaceShellState::Awaited,
+            ShellState::Running => AgentInterfaceShellState::Running,
+            ShellState::Ended => AgentInterfaceShellState::Ended,
+        },
+        // Blank lines alone show nothing.
+        output: if shown.trim().is_empty() {
+            String::new()
+        } else {
+            shown.to_owned()
+        },
+        hidden: shell.hidden.saturating_add(before),
     }
 }
 

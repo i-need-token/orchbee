@@ -11,6 +11,7 @@ mod agent_view;
 mod at_work;
 mod introduction;
 mod page;
+mod shells;
 mod status_line;
 mod strays;
 mod transcript;
@@ -27,8 +28,8 @@ use serde::Deserialize;
 use super::{
     AgentView, Answer, Choice, Composer, Dialog, DialogKind, Draft, Editing, Efforts, Ended,
     Failure, Main, Meaning, Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest,
-    Question, Queued, Reading, Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface,
-    Transcript,
+    Question, Queued, Reading, Retry, SHELL, Said, Screen, Side, SubagentPage, SubagentRequest,
+    Surface, Transcript,
 };
 use crate::agent_screen::Version;
 
@@ -65,7 +66,7 @@ const FRAME_MARGIN: usize = 5;
 const ASKS: &str = " needs approval for ";
 /// agy's names for its shell tool, whose calls are commands: its own, and its runtime's, which agy
 /// draws for a request that still waits once the turn that started the sub-agent was stopped.
-const SHELL: [&str; 2] = ["Bash", "RunCommand"];
+const SHELL_TOOLS: [&str; 2] = ["Bash", "RunCommand"];
 /// What agy says in the prompt box, before the draft it keeps, when it knows no such command.
 const UNKNOWN_COMMAND: &str = "Unknown command: ";
 /// How the first row starts that agy prints for a command, and the ones that continue it.
@@ -697,10 +698,14 @@ impl Recognizers {
                 });
                 let works = text("activity").is_some()
                     || (text("subagent").is_some() && text("stopped").is_none());
+                let above: Vec<&str> = (0..start).map(|row| block.row(row)).collect();
                 // What stands above the box in the transcript mode is any part of the conversation.
                 let said = said(block, start, screen.columns).filter(|_| keys.is_none());
+                let (shells, last) = match keys {
+                    Some(_) => (Vec::new(), false),
+                    None => shells::shells(&above, screen.looks, screen.columns, works),
+                };
                 let model = model.or_else(|| {
-                    let above: Vec<&str> = (0..start).map(|row| block.row(row)).collect();
                     introduction::model(&above, said.as_ref(), screen.columns, &self.efforts)
                 });
                 let main = Main {
@@ -718,7 +723,9 @@ impl Recognizers {
                         }),
                         None => None,
                     },
+                    // The key that leaves a shell command unrun cancels a turn too, while one runs.
                     cancel_key: text("cancel_key")
+                        .or_else(|| text("shell_key").filter(|_| works))
                         .or_else(|| (works && !footed).then_some(CANCEL))
                         .map(str::to_owned),
                     queued: queued(&lines("queued"))?,
@@ -746,12 +753,15 @@ impl Recognizers {
                     },
                     completing: matches!(surface.kind, Kind::SlashMenu | Kind::Completion),
                     artifacts: text("artifacts").map_or(Some(0), |count| count.parse().ok())?,
+                    // What a command printed may read like such a line.
                     ended: ended(
                         block,
                         range("stopped").map_or(start, |rows| rows.end),
                         screen.columns,
-                    ),
+                    )
+                    .filter(|_| !last || range("stopped").is_some()),
                     said,
+                    shells,
                     // The footer and the hint agree, unless agy is between two drawings.
                     mode: named
                         .or(drawn.mode)
@@ -1139,27 +1149,31 @@ impl Recognizers {
     /// The prompt box's rows read as empty, a placeholder or a draft, and the mode a placeholder
     /// names. A placeholder is one of agy's hints, whole or cut with `...`, with the cursor where
     /// the text would start. While the box says that agy knows no such command it shows no cursor,
-    /// and holds the command still.
+    /// and holds the command still. One that takes a command for the person's shell is never empty:
+    /// the sign it shows for that is a character of its text.
     fn composer(&self, raw: &[String], row: usize, screen: &Screen<'_>) -> Option<Drawn> {
         let (first, rest) = raw.split_first()?;
-        let first = first.strip_prefix('>')?;
+        let shell = first.starts_with(SHELL);
+        let first = first.strip_prefix(if shell { SHELL } else { ">" })?;
         let width = usize::from(screen.columns).saturating_sub(2);
+        let spaces = |count: usize| Draft {
+            shell,
+            above: 0,
+            rows: vec![" ".repeat(count)],
+            below: 0,
+            width,
+            end: true,
+        };
         if rest.is_empty() && first.is_empty() {
             let typed = (screen.cursor)
                 .filter(|(_, y)| usize::from(*y) == row)
                 .map_or(0, |(x, _)| usize::from(x).saturating_sub(2));
-            if typed == 0 {
+            if typed == 0 && !shell {
                 return Some(Drawn::empty());
             }
             // Only the cursor tells the spaces it stands behind.
             return Some(Drawn {
-                composer: Composer::Draft(Draft {
-                    above: 0,
-                    rows: vec![" ".repeat(typed)],
-                    below: 0,
-                    width,
-                    end: true,
-                }),
+                composer: Composer::Draft(spaces(typed)),
                 refused: false,
                 mode: None,
             });
@@ -1174,6 +1188,7 @@ impl Recognizers {
             let rest = rest.iter().map(|row| row.trim_start().to_owned());
             return Some(Drawn {
                 composer: Composer::Draft(Draft {
+                    shell,
                     above: 0,
                     rows: std::iter::once(command.to_owned()).chain(rest).collect(),
                     below: 0,
@@ -1200,7 +1215,10 @@ impl Recognizers {
         {
             // A hint cut so short that it could be another one names no mode.
             return Some(Drawn {
-                composer: Composer::Placeholder,
+                composer: match shell {
+                    true => Composer::Draft(spaces(0)),
+                    false => Composer::Placeholder,
+                },
                 refused: false,
                 mode: hinted.next().is_none().then_some(mode),
             });
@@ -1222,6 +1240,7 @@ impl Recognizers {
         });
         Some(Drawn {
             composer: Composer::Draft(Draft {
+                shell,
                 above: above.unwrap_or(0),
                 rows,
                 below: below.unwrap_or(0),
@@ -1385,7 +1404,7 @@ fn call(rows: &[String], tool: &str, columns: u16) -> Option<String> {
 /// What `tool` is to do as agy draws it, without the word that says of a file what the tool's name does.
 fn unlabelled<'a>(what: &'a str, tool: &str) -> &'a str {
     match what.split_once(": ") {
-        Some(("Read" | "Write", path)) if !SHELL.contains(&tool) => path,
+        Some(("Read" | "Write", path)) if !SHELL_TOOLS.contains(&tool) => path,
         _ => what,
     }
 }
@@ -1584,8 +1603,8 @@ fn models(rows: &[String], columns: u16) -> Option<(Vec<Model>, usize)> {
         .map(|marked| (models, marked))
 }
 
-/// The queue's rows, a message each: those waiting, the last of which names the key that sends
-/// them all, or those agy is sending, over the row that says so.
+/// The queue's rows, a message or a shell command each: those waiting, the last of which may name the
+/// key that sends them all, or those agy is sending, over the row that says so.
 fn queued(rows: &[String]) -> Option<Vec<Queued>> {
     let mut out: Vec<Queued> = Vec::new();
     let mut waiting = 0;

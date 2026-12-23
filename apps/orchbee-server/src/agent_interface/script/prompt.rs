@@ -4,10 +4,10 @@
 //! stops it for good but one that asks them something, or a draft that would be lost.
 use orchbee_capability_node_protocol::SendRegionKey;
 
-use super::super::{Anchor, Composer, Ended, Main, Said, Surface};
+use super::super::{Anchor, Composer, Ended, Main, SHELL, Said, Surface, shell_command};
 use super::text::{Held, begins, held};
 use super::way::{Way, Whose};
-use super::{LOST, Move, Room, Seen, StepKey, Stop};
+use super::{LOST, Move, Ready, Room, Seen, StepKey, Stop, hint};
 
 /// How many reads in a row the box must stay as it is before what a paste left in it counts as the
 /// whole of it: agy may draw a text otherwise than it was written.
@@ -43,6 +43,8 @@ pub(super) enum Then {
 /// The key of the flow's own named last, or the one that went in last.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Key {
+    /// The one that has the empty box take a command for the person's shell.
+    Sign,
     Paste,
     Enter,
 }
@@ -59,6 +61,7 @@ pub(super) struct Prompt {
     way: Way,
     last: Option<Key>,
     going: Option<Key>,
+    signs: usize,
     pastes: usize,
     /// How many inputs of a person had reached the terminal when the box last held the text alone.
     held_at: usize,
@@ -94,6 +97,7 @@ impl Prompt {
             way: Way::new(known),
             last: None,
             going: None,
+            signs: 0,
             pastes: 0,
             held_at: 0,
             enters: 0,
@@ -123,9 +127,14 @@ impl Prompt {
     }
 
     /// Whether the text is for the conversation agy has open: a message in it, or a command that
-    /// neither leaves it nor ends agy.
-    pub(super) const fn enters(&self) -> bool {
-        self.goes_in() && !self.leaves && !self.ends
+    /// neither leaves it nor ends agy. A command for the shell runs without one.
+    pub(super) fn enters(&self) -> bool {
+        self.goes_in() && !self.leaves && !self.ends && self.shell().is_none()
+    }
+
+    /// The command for the person's shell that the text is.
+    fn shell(&self) -> Option<&str> {
+        shell_command(&self.text)
     }
 
     /// Whether nothing else has to follow once the box let the text go.
@@ -142,6 +151,7 @@ impl Prompt {
     pub(super) fn typed(&mut self, inputs: usize) {
         self.last = self.going.take();
         match self.last {
+            Some(Key::Sign) => self.signs += 1,
             Some(Key::Paste) => self.pastes += 1,
             Some(Key::Enter) => self.enters += 1,
             None => {}
@@ -169,7 +179,7 @@ impl Prompt {
                 self.went(seen)
             }
             (Surface::Main(main), Some(Key::Paste)) => self.pasted(main, seen),
-            (Surface::Main(main), None) => self.room(main, seen),
+            (Surface::Main(main), Some(Key::Sign) | None) => self.room(main, seen),
             // agy asks the person something first.
             (Surface::Dialog(_) | Surface::Question(_), _) => Move::Refuse(Stop::StateChanged),
             (Surface::Survey(_), _) => self.way.leave(seen.surface, seen),
@@ -197,7 +207,7 @@ impl Prompt {
     /// Whether what the box holds is all the script's: the text went in, or stood there alone as
     /// Enter went in, and no input of a person came after it.
     const fn ours(&self, seen: &Seen) -> bool {
-        self.pastes + self.enters > 0 && self.held_at == seen.inputs
+        self.signs + self.pastes + self.enters > 0 && self.held_at == seen.inputs
     }
 
     /// Whether agy works for the conversation the text would leave.
@@ -222,13 +232,11 @@ impl Prompt {
         if self.then == Then::Move && seen.untold {
             return Move::Refuse(Stop::Unsupported);
         }
+        let shell = self.shell().is_some();
         let draft = match &main.composer {
-            Composer::Empty | Composer::Placeholder if self.pastes >= TRIES => {
-                return Move::Refuse(Stop::NoEffect);
-            }
-            Composer::Empty | Composer::Placeholder => {
-                return self.press(StepKey::Paste(self.text.clone()), Key::Paste);
-            }
+            Composer::Empty | Composer::Placeholder if shell => return self.sign(seen),
+            Composer::Empty | Composer::Placeholder => return self.paste(),
+            Composer::Draft(draft) if shell && draft.bare() => return self.paste(),
             Composer::Draft(draft) => draft,
         };
         match held(main, &self.text) {
@@ -239,6 +247,30 @@ impl Prompt {
             _ if self.keeps && !draft.blank() => Move::Refuse(Stop::DraftPresent),
             _ => self.way.clear(main, draft, Whose::Person, seen),
         }
+    }
+
+    /// Has the empty box take a command for the shell. Only typed does the sign do so: agy takes a
+    /// pasted one for the first character of a message.
+    fn sign(&mut self, seen: &Seen) -> Move {
+        if self.last == Some(Key::Sign) && seen.reads < LOST {
+            return Move::Wait;
+        }
+        if self.signs >= TRIES {
+            return Move::Refuse(Stop::NoEffect);
+        }
+        match hint(Some(SHELL), Anchor::Composer) {
+            Ready::Go(key, _) => self.press(key, Key::Sign),
+            Ready::Refuse(stop) => Move::Refuse(stop),
+        }
+    }
+
+    /// Puts the text into the box that is ready for it.
+    fn paste(&mut self) -> Move {
+        if self.pastes >= TRIES {
+            return Move::Refuse(Stop::NoEffect);
+        }
+        let text = self.shell().unwrap_or(&self.text).to_owned();
+        self.press(StepKey::Paste(text), Key::Paste)
     }
 
     /// Waits until the box holds the whole text.
@@ -268,7 +300,8 @@ impl Prompt {
         if self.waits(main) {
             return self.end(Stop::TurnRunning, seen);
         }
-        let opens = self.text.starts_with('/') || self.text.contains('@');
+        let opens =
+            self.shell().is_none() && (self.text.starts_with('/') || self.text.contains('@'));
         if opens && !main.completing && seen.still < OPENED {
             return Move::Wait;
         }
@@ -320,6 +353,8 @@ impl Prompt {
             (Then::Stay, _) | (Then::Models, Surface::Models(_)) => Move::Done,
             (Then::Page(title), Surface::AgentPage(page)) if page.view.title == title => Move::Done,
             (Then::Move, _) if seen.there => Move::Done,
+            // What it prints shows with the command, whenever it has ended.
+            (Then::Send, _) if self.shell().is_some() => Move::Done,
             (Then::Send | Then::Run, Surface::Main(main)) => self.printed(main, seen),
             (Then::Send | Then::Run, _) => Move::Done,
             (_, Surface::Main(_)) => Move::Wait,

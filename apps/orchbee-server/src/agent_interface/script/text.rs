@@ -1,6 +1,6 @@
 //! How much of a text a prompt box or an answer field holds. agy wraps and indents what it shows,
 //! folds a long paste into a mark, and scrolls a text taller than its box.
-use super::super::{Answer, Composer, Draft, Main, PASTED, PICTURE};
+use super::super::{Answer, Composer, Draft, Main, PASTED, PICTURE, shell_command};
 
 /// Text without its spacing: agy wraps and indents what it shows.
 pub(super) fn compact(text: &str) -> String {
@@ -30,13 +30,20 @@ fn folds(row: &str, text: &str) -> bool {
         })
 }
 
-/// The draft that reads `typed`, with the one of the texts `known` in the place of each mark that
-/// gives its size: none where a mark stands for another paste, or for a picture.
-pub(super) fn unfolded(typed: &str, known: &[String]) -> Option<String> {
+/// What `draft` reads, whose rows are `rows`, with the one of the texts `known` in the place of each
+/// mark that gives its size: none where a mark stands for another paste, or for a picture.
+pub(super) fn unfolded(draft: &Draft, rows: &[String], known: &[String]) -> Option<String> {
+    let typed = draft.typed(rows);
     if typed.contains(PICTURE) {
         return None;
     }
-    let (mut out, mut rest) = (String::new(), typed);
+    // The sign of a command for the shell stands in front once, and in no paste.
+    let pasted = |text: &'_ String| {
+        let command = shell_command(text).filter(|_| draft.shell);
+        command.unwrap_or(text).to_owned()
+    };
+    let known: Vec<String> = known.iter().map(pasted).collect();
+    let (mut out, mut rest) = (String::new(), typed.as_str());
     while let Some((before, marked)) = rest.find(PASTED).map(|at| rest.split_at(at)) {
         let (mark, after) = marked.split_at(marked.find(']')? + 1);
         let mut fitting = known.iter().filter(|text| folds(mark, text));
@@ -58,6 +65,14 @@ pub(super) fn held(main: &Main, text: &str) -> Held {
     let Composer::Draft(draft) = &main.composer else {
         return Held::Nothing;
     };
+    let command = shell_command(text);
+    if command.is_some() && draft.bare() {
+        return Held::Nothing;
+    }
+    if command.is_some() != draft.shell {
+        return Held::Other;
+    }
+    let text = command.unwrap_or(text);
     if matches!(draft.rows.as_slice(), [row] if folds(row, text)) {
         return Held::Whole;
     }
@@ -82,8 +97,10 @@ pub(super) fn held(main: &Main, text: &str) -> Held {
 
 /// Whether `draft` may still begin with `text`, whatever follows its first characters.
 pub(super) fn begins(draft: &Draft, text: &str) -> bool {
-    let start: String = compact(text).chars().take(8).collect();
-    draft.above > 0 || compact(&draft.rows.join("\n")).starts_with(&start)
+    let command = shell_command(text);
+    let start: String = (compact(command.unwrap_or(text)).chars().take(8)).collect();
+    command.is_some() == draft.shell
+        && (draft.above > 0 || compact(&draft.rows.join("\n")).starts_with(&start))
 }
 
 /// How much of `text` a question's answer field holds. A field with every row taken may have

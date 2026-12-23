@@ -10,8 +10,8 @@ use std::ops::Range;
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{
-    Capture, Intent, Mode, Open, Outcome, Recognizers, Room, Script, StepKey, Stop, Terminal,
-    ToldSettings, Typed, drive,
+    Capture, Intent, Mode, Open, Outcome, Recognizers, Room, SHELL, Script, StepKey, Stop,
+    Terminal, ToldSettings, Typed, drive,
 };
 use super::agent_view::{Keys, viewed};
 use super::screens::MODEL;
@@ -99,6 +99,8 @@ type Task = (&'static str, &'static str, bool);
 #[derive(Clone, Debug)]
 struct Agy {
     text: String,
+    /// The box takes a command for the shell, and shows its sign in the place of its usual one.
+    shell: bool,
     /// How much of the text is one long paste, which agy draws as a mark.
     folded: usize,
     /// The cursor stands after the text, or this many rows further up, where the box shows the rows
@@ -112,6 +114,7 @@ struct Agy {
     /// How many reads until the menu opens that the text asks for.
     opening: Option<u64>,
     busy: bool,
+    /// What waits, a command for the shell with its sign.
     queued: Vec<String>,
     side: Option<bool>,
     over: Option<Over>,
@@ -152,6 +155,7 @@ impl Agy {
     fn idle() -> Self {
         Self {
             text: String::new(),
+            shell: false,
             folded: 0,
             end: true,
             up: 0,
@@ -188,7 +192,7 @@ impl Agy {
 
     /// The menu the text asks for.
     fn asks(&self) -> Option<Menu> {
-        if self.folded > 0 || self.refused.is_some() {
+        if self.folded > 0 || self.refused.is_some() || self.shell {
             None
         } else if self.text.starts_with('/') && !self.text.contains([' ', '\n']) {
             Some(Menu::Command)
@@ -210,7 +214,7 @@ impl Agy {
     /// and which is none in Normal mode.
     fn letter(&mut self, late: u64) {
         let listed = (self.view).is_some_and(|(keys, _)| keys == Keys::List);
-        let types = self.vim.is_none_or(|vim| vim.inserts) && !listed;
+        let types = (self.shell || self.vim.is_none_or(|vim| vim.inserts)) && !listed;
         if self.over.is_none() && self.refused.is_none() && types {
             self.text.push('x');
             self.end = true;
@@ -219,7 +223,17 @@ impl Agy {
     }
 
     fn receive(&mut self, text: String) {
-        if self.deleted {
+        let commands = (self.queued.iter())
+            .take_while(|text| text.starts_with(SHELL))
+            .count();
+        if text.starts_with(SHELL) {
+            if self.busy {
+                // It goes before the messages.
+                self.queued.insert(commands, text);
+            } else {
+                self.ran.push(text);
+            }
+        } else if self.deleted {
             self.unsent += 1;
         } else if self.busy {
             self.queued.push(text);
@@ -227,6 +241,15 @@ impl Agy {
             self.sent.push(text);
             self.busy = true;
         }
+    }
+
+    /// Puts everything that waits back into the box, as one command where one is among it.
+    fn take_back(&mut self) {
+        self.shell = self.queued.iter().any(|text| text.starts_with(SHELL));
+        let texts: Vec<String> = (self.queued.drain(..))
+            .map(|text| text.strip_prefix(SHELL).unwrap_or(&text).to_owned())
+            .collect();
+        self.text = texts.join("\n");
     }
 
     /// One press of the key that empties the cursor's line, or joins an empty one to the one above.
@@ -243,6 +266,17 @@ impl Agy {
     }
 
     fn enter(&mut self) {
+        if self.shell {
+            assert!(!self.text.is_empty(), "Enter would only leave the mode");
+            let command = format!("{SHELL}{}", std::mem::take(&mut self.text));
+            (self.shell, self.folded) = (false, 0);
+            self.insert(true);
+            return self.receive(command);
+        }
+        assert!(
+            !self.text.starts_with(SHELL),
+            "the model would get the command"
+        );
         if self.menu == Some(Menu::File) {
             // It completes the word the menu is for, and sends nothing.
             self.text.push_str("-the-first-match ");
@@ -337,11 +371,15 @@ impl Agy {
                 if !self.text.is_empty() {
                     self.lost.push(std::mem::take(&mut self.text));
                 }
-                self.text = std::mem::take(&mut self.queued).join("\n");
+                self.take_back();
                 self.busy = false;
                 self.end = true;
             }
             None if self.busy => self.busy = false,
+            None if self.shell => {
+                self.shell = false;
+                self.lost.push(std::mem::take(&mut self.text));
+            }
             None if !self.text.is_empty() => {}
             // Where no footer names Vim's mode, the script may have to try the key.
             None if !self.line.is_empty() && !self.armed => self.armed = true,
@@ -399,7 +437,7 @@ impl Agy {
     }
 
     fn inserts(&self) -> bool {
-        self.over.is_none() && self.vim.is_some_and(|vim| vim.inserts)
+        self.over.is_none() && !self.shell && self.vim.is_some_and(|vim| vim.inserts)
     }
 
     fn insert(&mut self, inserts: bool) {
@@ -410,7 +448,7 @@ impl Agy {
 
     /// What the box makes of `key` as it edits like Vim: true where the key does nothing else.
     fn edits(&mut self, key: SendRegionKey, late: u64) -> bool {
-        let Some(vim) = self.vim.filter(|_| self.over.is_none()) else {
+        let Some(vim) = self.vim.filter(|_| self.over.is_none() && !self.shell) else {
             return false;
         };
         let letter = |letter| SendRegionKey::character(letter) == Some(key);
@@ -511,8 +549,17 @@ impl Agy {
                 );
                 self.sent.append(&mut self.queued);
             }
-            SendRegionKey::Up if self.text.is_empty() => {
-                self.text = std::mem::take(&mut self.queued).join("\n");
+            SendRegionKey::Up if self.text.is_empty() => self.take_back(),
+            key if SendRegionKey::character('!') == Some(key) => {
+                assert!(
+                    self.text.is_empty() && !self.shell,
+                    "the sign would go into the text"
+                );
+                self.shell = true;
+            }
+            SendRegionKey::Backspace if self.shell => {
+                assert!(self.text.is_empty(), "the key would only take a letter");
+                self.shell = false;
             }
             key if SendRegionKey::character('i') == Some(key) => {
                 self.text.extend(self.refused.take());
@@ -613,6 +660,11 @@ impl Agy {
             if !self.line.is_empty() {
                 return self.line.iter().map(|row| (*row).to_owned()).collect();
             }
+            let left = if self.shell && self.queued.is_empty() {
+                " activated bash mode · esc to cancel"
+            } else {
+                left
+            };
             let badge = if self.inserts() { "-- INSERT -- " } else { "" };
             let left = format!("{badge}{left}");
             let room = usize::from(COLUMNS) - left.len();
@@ -659,10 +711,12 @@ impl Agy {
                 rows.push(" ┃ ⣯  Working... (Enter/Esc to cancel)".to_owned());
             }
         }
+        let sends = !self.queued.iter().any(|text| text.starts_with(SHELL));
         for (at, message) in self.queued.iter().enumerate() {
             let line = message.lines().next().unwrap_or_default();
+            let line = line.strip_prefix(SHELL).unwrap_or(line);
             let more = if message.contains('\n') { "..." } else { "" };
-            let hint = if at + 1 == self.queued.len() {
+            let hint = if sends && at + 1 == self.queued.len() {
                 " (alt+m to send immediately)"
             } else {
                 ""
@@ -688,9 +742,10 @@ impl Agy {
             };
         }
         let below = drawn.len() - at;
+        let sign = if self.shell { SHELL } else { ">" };
         for (at, row) in drawn.iter().enumerate() {
-            let mark = if at == 0 { "> " } else { "  " };
-            rows.push(format!("{mark}{row}").trim_end().to_owned());
+            let mark = if at == 0 { sign } else { " " };
+            rows.push(format!("{mark} {row}").trim_end().to_owned());
         }
         rows.push(rule);
         let under = rows.len();
@@ -883,7 +938,7 @@ impl Host {
         match self.trouble {
             Trouble::Ends if self.agy.busy && self.agy.over.is_none() => {
                 self.agy.busy = false;
-                if !self.agy.queued.is_empty() {
+                while !self.agy.busy && !self.agy.queued.is_empty() {
                     let next = self.agy.queued.remove(0);
                     self.agy.receive(next);
                 }
@@ -1023,6 +1078,7 @@ impl End {
     fn keeps(&self, text: &str) -> bool {
         let agy = &self.agy;
         let kept: Vec<&str> = (agy.sent.iter())
+            .chain(&agy.ran)
             .chain(&agy.queued)
             .chain(&self.displaced)
             .chain([&agy.text])
@@ -1170,6 +1226,27 @@ fn shown() -> Vec<(&'static str, Agy, bool)> {
         ),
         ("a slash", draft(idle(), "/"), false),
         (
+            "a command for the shell",
+            Agy {
+                shell: true,
+                ..draft(busy(), "git status\ncat @list")
+            },
+            false,
+        ),
+        (
+            "a box ready for the shell",
+            Agy {
+                shell: true,
+                ..idle()
+            },
+            false,
+        ),
+        (
+            "a command for the shell waiting before a message",
+            queued(&["!echo later", WAITING]),
+            false,
+        ),
+        (
             "a file with its menu",
             draft(busy(), "look at @list"),
             false,
@@ -1230,8 +1307,8 @@ fn shown() -> Vec<(&'static str, Agy, bool)> {
     ]
 }
 
-/// What a person may send: a line, lines, one that ends in a file's name, a long paste, and one
-/// that only looks like a command.
+/// What a person may send: a line, lines, one that ends in a file's name, a long paste, one that
+/// only looks like a command, and commands for the shell.
 fn messages() -> Vec<String> {
     vec![
         "say the word done".into(),
@@ -1239,6 +1316,8 @@ fn messages() -> Vec<String> {
         "read @notes and @list".into(),
         ["Say only ok."; 20].join("\n"),
         "/not-a-command, but a message".into(),
+        "!git log @list".into(),
+        format!("{SHELL}{}", ["echo ok"; 20].join("\n")),
     ]
 }
 
@@ -1275,7 +1354,11 @@ fn a_message_reaches_agy_once_whatever_it_shows() {
                 } else {
                     assert_eq!(end.outcome, Outcome::Confirmed, "{named}");
                     assert_eq!(end.got(&message), 1, "{named}");
-                    assert_eq!(end.agy.text, "", "{named}");
+                    assert_eq!(
+                        (end.agy.text.as_str(), end.agy.shell),
+                        ("", false),
+                        "{named}"
+                    );
                 }
                 assert!(
                     end.keeps(&agy.text),
@@ -1299,7 +1382,7 @@ fn a_message_agy_could_not_send_does_not_count_as_sent() {
             unsent,
             ..Agy::idle()
         };
-        for message in messages() {
+        for message in (messages().into_iter()).filter(|text| !text.starts_with(SHELL)) {
             for seed in 0..3 {
                 let text = message.clone();
                 let end = bench.run(&agy, Intent::Send { text }, make(), seed, Trouble::None);
@@ -1422,8 +1505,17 @@ fn the_waiting_messages_go_at_once_or_come_back() {
             continue;
         }
         let sent = bench.run(&agy, Intent::SendNow, make(), 1, Trouble::None);
-        assert_eq!(sent.outcome, Outcome::Confirmed, "{name}");
-        assert_eq!(sent.agy.sent, agy.queued, "{name}");
+        if agy.queued.iter().any(|text| text.starts_with(SHELL)) {
+            // agy sends no message past a command that waits.
+            let expected = Outcome::Refused {
+                typed: 0,
+                reason: Stop::StateChanged,
+            };
+            assert_eq!((sent.outcome, &sent.agy.queued), (expected, &agy.queued));
+        } else {
+            assert_eq!(sent.outcome, Outcome::Confirmed, "{name}");
+            assert_eq!(sent.agy.sent, agy.queued, "{name}");
+        }
         assert!(sent.keeps(&agy.text), "{name}");
         let back = bench.run(&agy, Intent::TakeBack, make(), 1, Trouble::None);
         assert_eq!(back.outcome, Outcome::Confirmed, "{name}");
@@ -1554,7 +1646,7 @@ fn the_mode_told_last_is_the_one_agy_works_in() {
             let agy = &mut host.agy;
             let mut switched = step == 0 && opens;
             let mut acting = false;
-            let next = rng.below(9);
+            let next = rng.below(10);
             if !switched && next < 6 {
                 told.typed();
             }
@@ -1579,6 +1671,9 @@ fn the_mode_told_last_is_the_one_agy_works_in() {
                 7 if agy.text.is_empty() => agy.over = Some(Over::Settings { searched: false }),
                 8 if agy.over.is_none() && agy.text.is_empty() => {
                     (agy.names, acting) = (false, true);
+                }
+                9 if agy.over.is_none() && agy.text.is_empty() && !agy.shell => {
+                    press(agy, SendRegionKey::character('!').expect("a key"));
                 }
                 _ => {}
             }

@@ -252,7 +252,7 @@ test "screen gate: region keys type what a person's keyboard types in the termin
         .{ .f4, "\x1bOS" },         .{ .alt_j, "\x1bj" },           .{ .alt_m, "\x1bm" },
         .{ .control_k, "\x0b" },    .{ .control_r, "\x12" },        .{ .control_s, "\x13" },
         .{ .control_u, "\x15" },    .{ character('0'), "0" },       .{ .alt_right_bracket, "\x1b]" },
-        .{ character('z'), "z" },   .{ character('A'), "A" },
+        .{ character('z'), "z" },   .{ character('A'), "A" },       .{ character('!'), "!" },
     };
     for (legacy) |case| {
         try fixture.output("\x1b[20;1H.");

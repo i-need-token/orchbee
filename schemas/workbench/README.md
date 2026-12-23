@@ -1554,7 +1554,8 @@ the actions, their outcomes, each reason, the bound and the rejected shapes.
 `interface-act` takes one Presentation ID, the binding the Client expects, one `intent` of a person,
 which carries what the person saw when they decided, and optional `knownTexts`. The intents are:
 
-- **Messages**: `send` a `text`; `draft` a `text`, which takes the place of what the Agent's prompt
+- **Messages**: `send` a `text`, which one that starts with `/` or `!` makes a command of the Agent's
+  or one for the person's own shell; `draft` a `text`, which takes the place of what the Agent's prompt
   box holds and is not sent; `send-now`, which sends the waiting messages into the running turn,
   `take-back`, which takes them out of the queue again, `stop`, `compact` and `clear-input`, which
   empties the prompt box, nothing.
@@ -1637,7 +1638,8 @@ terminal room while no other Client controls it. A surface is one of:
   `text`, null where the box shows only part of it, and the one from before while an intent is under
   way there, whose own typing is none; up to 16 `queued` messages, each the `text` of its first line
   as far as it is drawn, whether the message is `cut` there and whether the Agent is `sending` it
-  now; `reviews`, how many files wait for the person's review; a `subagent`'s request as its `name`,
+  now, with the commands for the person's shell that wait too, which come first and are drawn without
+  their `!`; `reviews`, how many files wait for the person's review; a `subagent`'s request as its `name`,
   `tool` and `call`, or null; the Agent's `mode` and its `model` as drawn, each null where the
   screen does not tell it; its list of `models` while that is open, else null: 1 to 64 `choices` in
   the order drawn, each with a `label` of its own, a `description` or null, whether it is `current`
@@ -1648,9 +1650,14 @@ terminal room while no other Client controls it. A surface is one of:
   of an error and the `step` it ended the turn at, as the Agent's own record of the conversation
   counts steps, or null; and a `retry` while the Agent waits to ask its model again, whose service
   failed, with the `attempt` that failed last, the `attempts` after which it gives up, and the
-  `seconds` until the next, null where the screen has no room for them; and `atWork`, where the
+  `seconds` until the next, null where the screen has no room for them; `atWork`, where the
   screen tells it, how many `subagents` work on their own or wait for the person and how many
-  `tasks`, which are commands and repeating schedules, go on in the background.
+  `tasks`, which are commands and repeating schedules, go on in the background; and `shells`, where
+  there are any, the last 16 commands in sight that the person ran in their own shell from the prompt
+  box, each the `command` without its `!`, its `state`, which is `awaited` while it runs and what the
+  person sends waits for its end, `running` while it runs beside the conversation, or `ended`, and
+  once it has, up to 16 KiB of what it printed as its `output`, empty where that is nothing, with how
+  many lines are left out before it (`hidden`).
 - `dialog`, one of the kinds `choose` names, with its `title`, its `subject` and what it shows of it
   as `detail`, each 0 to 128 rows, the `question` it asks and its `options`.
 - `question`, `index` of `total`, both from 1 to 255 and `index` at most `total`, with its `question`

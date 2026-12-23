@@ -3760,6 +3760,40 @@
 								}
 							},
 							"required": ["subagents", "tasks"]
+						},
+						"shells": {
+							"$comment": "The commands in sight that the person ran in their own shell from the prompt box, each without its `!`. What it printed is empty until it has ended. Absent where there are none.",
+							"type": "array",
+							"maxItems": 16,
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"properties": {
+									"command": {
+										"$ref": "#/$defs/interfaceText"
+									},
+									"state": {
+										"enum": ["awaited", "running", "ended"]
+									},
+									"output": {
+										"anyOf": [
+											{
+												"const": ""
+											},
+											{
+												"$ref": "#/$defs/interfaceAnswer"
+											}
+										]
+									},
+									"hidden": {
+										"$comment": "How many lines are left out before those.",
+										"type": "integer",
+										"minimum": 0,
+										"maximum": 4294967295
+									}
+								},
+								"required": ["command", "state", "output", "hidden"]
+							}
 						}
 					},
 					"required": [

@@ -209,6 +209,8 @@ const isWrittenText = (value: string, bytes: number) =>
 const MESSAGE_BYTES = 128 * 1024;
 /** Text an intent sends or writes in. */
 const interfaceText = z.string().refine((value) => isWrittenText(value, MESSAGE_BYTES));
+/** What the Agent printed for a command of the person's. */
+const interfaceAnswer = z.string().refine((value) => isWrittenText(value, 16 * 1024));
 /** The person's own texts: those the prompt box or the queue holds, or that came out of them. */
 const interfaceTexts = z
 	.array(interfaceText)
@@ -662,7 +664,10 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			busy: z.boolean(),
 			/** The draft in the prompt box; its text is null where the box shows it only in part. */
 			draft: z.strictObject({ text: interfaceText.nullable() }).readonly().nullable(),
-			/** The waiting messages, each by the start of its first line, `cut` where it goes on. */
+			/**
+			 * The waiting messages, each by the start of its first line, `cut` where it goes on, and the
+			 * commands for the person's shell, which come first and are drawn without their `!`.
+			 */
 			queued: z
 				.array(
 					z
@@ -724,6 +729,30 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			 */
 			atWork: z
 				.strictObject({ subagents: interfaceAbove, tasks: interfaceAbove })
+				.readonly()
+				.optional(),
+			/**
+			 * The commands in sight that the person ran in their own shell from the prompt box, as a
+			 * `send` whose text starts with `!` does, each without the `!`: `awaited` while it runs and
+			 * what the person sends waits for its end, `running` while it runs beside the conversation.
+			 * Once it has `ended` they carry what it printed, as far as the Agent shows that, and how many
+			 * lines are left out before those (`hidden`). Absent where there are none.
+			 */
+			shells: z
+				.array(
+					z
+						.strictObject({
+							command: interfaceText,
+							state: z.enum(['awaited', 'running', 'ended']),
+							output: z.union([z.literal(''), interfaceAnswer]),
+							hidden: interfaceNumber,
+						})
+						.refine(
+							({ hidden, output, state }) => state === 'ended' || (hidden === 0 && output === ''),
+						)
+						.readonly(),
+				)
+				.max(16)
 				.readonly()
 				.optional(),
 		})
@@ -835,10 +864,7 @@ const AgentInterfaceStartSchema = z
 			.readonly()
 			.optional(),
 		/** What the Agent printed for a delivered message that was a command and opened nothing. */
-		answer: z
-			.string()
-			.refine((value) => isWrittenText(value, 16 * 1024))
-			.optional(),
+		answer: interfaceAnswer.optional(),
 	})
 	.refine(({ reason, state }) => (state === 'failed') === (reason !== null))
 	.refine(
@@ -1598,10 +1624,7 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			 */
 			displacedTexts: interfaceTexts,
 			/** What the Agent printed for a command that opened nothing. */
-			answer: z
-				.string()
-				.refine((value) => isWrittenText(value, 16 * 1024))
-				.nullable(),
+			answer: interfaceAnswer.nullable(),
 		})
 		.readonly(),
 	/** The interface the Presentation's Agent shows; `binding` is null only while it has no terminal. */

@@ -44,6 +44,8 @@ enum Key {
     Up { from: usize, to: usize },
     /// One that empties these rows of the box.
     Clear(Vec<String>),
+    /// The one that takes the sign of a command for the shell out of the box that holds no more.
+    Sign,
 }
 
 pub(super) struct Way {
@@ -140,6 +142,7 @@ impl Way {
                 self.clears += 1;
                 self.taken.extend(self.taking.take());
             }
+            Some(Key::Sign) => self.clears += 1,
             Some(Key::End | Key::Up { .. }) | None => {}
         }
     }
@@ -251,10 +254,16 @@ impl Way {
             Some(Key::Clear(rows)) if *rows == draft.rows && seen.reads < LOST => {
                 return Move::Wait;
             }
+            Some(Key::Sign) if draft.bare() && seen.reads < LOST => return Move::Wait,
             _ => {}
         }
         if self.clears >= CLEARS {
             return Move::Refuse(Stop::DraftPresent);
+        }
+        if draft.bare() {
+            // Esc would do it too, and cancel a turn.
+            let back = StepKey::Key(SendRegionKey::Backspace);
+            return self.press(back, Anchor::Composer, Key::Sign);
         }
         let whose = if draft.blank() { Whose::NoOne } else { whose };
         // What an earlier key left of a draft is part of what it took.
@@ -264,11 +273,11 @@ impl Way {
             let known = (self.known.iter()).find(|known| held(main, known) == Held::Whole);
             let text = if let Some(text) = known {
                 Some(text.clone())
-            } else if unfolded(&draft.typed(&draft.rows), &self.known).is_none() {
+            } else if unfolded(draft, &draft.rows, &self.known).is_none() {
                 None
             } else {
                 match self.whole(draft) {
-                    Some(rows) => unfolded(&draft.typed(&rows), &self.known),
+                    Some(rows) => unfolded(draft, &rows, &self.known),
                     None => return self.scroll(main, draft, seen),
                 }
             };

@@ -414,6 +414,76 @@
 			}
 		},
 		{
+			"name": "interface-shell-commands",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": true,
+							"draft": null,
+							"queued": [
+								{
+									"text": "npm run lint",
+									"cut": false,
+									"sending": false
+								}
+							],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"shells": [
+								{
+									"command": "git status --short",
+									"state": "ended",
+									"output": " M src/app.ts\n?? notes.txt",
+									"hidden": 0
+								},
+								{
+									"command": "touch notes.txt",
+									"state": "ended",
+									"output": "",
+									"hidden": 0
+								},
+								{
+									"command": "npm test",
+									"state": "ended",
+									"output": "Tests: 214 passed\nTime: 8.1 s",
+									"hidden": 175
+								},
+								{
+									"command": "npm run watch",
+									"state": "running",
+									"output": "",
+									"hidden": 0
+								},
+								{
+									"command": "sleep 20",
+									"state": "awaited",
+									"output": "",
+									"hidden": 0
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-subagent",
 			"direction": "response",
 			"document": {
@@ -2368,6 +2438,129 @@
 					}
 				}
 			}
+		},
+		{
+			"name": "interface-shell-command-of-no-words",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"shells": [
+								{
+									"command": "  ",
+									"state": "ended",
+									"output": "",
+									"hidden": 0
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "interface-running-shell-command-with-output",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"shells": [
+								{
+									"command": "npm test",
+									"state": "running",
+									"output": "Tests: 3 passed",
+									"hidden": 0
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "interface-running-shell-command-with-hidden-lines",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"shells": [
+								{
+									"command": "npm test",
+									"state": "awaited",
+									"output": "",
+									"hidden": 12
+								}
+							]
+						}
+					}
+				}
+			},
+			"boundary": "semantic"
 		},
 		{
 			"name": "interface-models-empty",

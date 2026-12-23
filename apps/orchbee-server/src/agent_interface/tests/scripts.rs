@@ -412,7 +412,7 @@ fn requested(capture: &Capture) -> String {
     ) {
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Main { subagent, .. },
-        } => subagent,
+        } => subagent.map(|request| *request),
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Subagent { request, .. },
         } => request,
@@ -2483,6 +2483,12 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
             Stop::Unsupported,
         );
     }
+    // agy sends nothing into a wait for a command, though it names the key.
+    refused(
+        recording("shell-held-120-full"),
+        Intent::SendNow,
+        Stop::StateChanged,
+    );
     // A sub-agent's request could take the key.
     let mode = Intent::Mode {
         mode: Mode::AcceptEdits,

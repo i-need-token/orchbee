@@ -379,6 +379,23 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   names Alt+M, which sends all of them into the running turn as `⎿  Sending to agent...`. With a draft
   in the box Alt+M sends that too, so `send-now` first takes it out. ↑ in an empty box takes every
   waiting message back into it, which `take-back` presses.
+- `!` typed into the empty prompt box, not pasted, has the box take a command for the person's shell
+  in a message's place; a pasted `!command` is an ordinary message. The box's sign turns from `>` into
+  `!`, which alone tells it: the footer's `activated bash mode · esc to cancel` gives way to a queue's
+  hint and to a status line of the person's. So `send` types the `!` that its text starts with,
+  pastes the rest and presses Enter, in Vim editing too, where every letter is text in this box.
+  Backspace on the empty box goes back to messages. Esc would too, but stops a turn under way.
+- agy runs such a command at once, or first of all that waits once the turn is over. The conversation
+  shows it as `● ! command` in bold, its mark yellow or blinking as long as it runs, and what it
+  printed under it once it has ended. With a conversation open agy waits for it as at work; Esc ends
+  that wait alone, and nothing in agy stops the command. Neither agy's record nor its model gets the
+  command or its output, so `main` carries both in `shells`: the last 16 on the screen, the last
+  16 KiB of each output, and how many lines are missing before those.
+- A command that waits stands before the messages in the queue, without its sign, and is drawn like
+  one. As long as one does, agy names no key that sends the queue into the turn, and while one runs
+  Alt+M has no effect, though agy names it, so `send-now` is refused in both. ↑ takes all of it back
+  into one box for a command, the messages too, so `take-back` and `stop` then return one text that
+  starts with `!`, a line or more for each.
 - A message that ends in the name of a file after `@`, or whose words stand for a command, opens a
   menu that takes the Enter: `send` closes the menu with Esc first. agy goes on to send exactly the
   text typed.

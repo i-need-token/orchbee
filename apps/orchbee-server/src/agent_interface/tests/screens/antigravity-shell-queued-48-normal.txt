@@ -1,0 +1,25 @@
+size=48x24 cursor=2,21 command=0,0,44 command=0,1,9 green=0,6,2 command=2,6,10 command=0,7,11 yellow=0,16,2 command=2,16,21
+seat, two grey herons, one small owl and the
+old crow'
+  ⎿  a quiet parrot that likes the window seat,
+     two grey herons, one small owl and the old
+     crow
+
+● ! echo tea
+echo coffee
+  ⎿  tea
+     coffee
+
+─────────────────────────────────────────────
+> Say hello.
+
+  Hello.
+
+○ ! sleep 9; echo awake
+⣷ Generating...
+▸ echo behind
+▸ What comes after?
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+  Press up to edit queued messages

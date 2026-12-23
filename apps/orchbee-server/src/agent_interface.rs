@@ -86,6 +86,9 @@ pub(crate) const PICTURE: &str = "[Image #";
 /// it, between a row that counts the rows above those shown and one that counts those below.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Draft {
+    /// It is a command for the person's shell, which agy runs without the model: the box shows `!`
+    /// before it, which is the first character of its text.
+    pub(crate) shell: bool,
     pub(crate) above: usize,
     /// The rows shown, without the prompt marker and indentation.
     pub(crate) rows: Vec<String>,
@@ -120,10 +123,49 @@ impl Draft {
                 || matches!(self.rows.as_slice(), [row] if answered(row)))
     }
 
+    /// Whether the box shows the sign of a command for the shell and no more.
+    pub(crate) fn bare(&self) -> bool {
+        self.shell
+            && self.above + self.below == 0
+            && matches!(self.rows.as_slice(), [row] if row.is_empty())
+    }
+
     /// What the box wrapped into `rows`, all those of the draft.
     pub(crate) fn typed(&self, rows: &[String]) -> String {
-        recognizer::rejoined(rows, self.width)
+        let sign = if self.shell { SHELL } else { "" };
+        format!("{sign}{}", recognizer::rejoined(rows, self.width))
     }
+}
+
+/// The character that makes the prompt box take a command for the person's shell, typed first.
+pub(crate) const SHELL: &str = "!";
+
+/// The command for the person's shell that `text` is; none where it is a message.
+pub(crate) fn shell_command(text: &str) -> Option<&str> {
+    text.strip_prefix(SHELL)
+        .filter(|command| !command.trim().is_empty())
+}
+
+/// A command that a person ran in their shell through agy's prompt box, as the conversation above the
+/// box shows it. agy neither tells the model of it nor records it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Shell {
+    /// The command, without the box's sign.
+    pub(crate) command: String,
+    pub(crate) state: ShellState,
+    /// What it printed, which agy shows once it has ended; empty where that is nothing.
+    pub(crate) output: String,
+    /// How many lines agy leaves out before those.
+    pub(crate) hidden: u32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ShellState {
+    /// It runs, and what a person sends waits until it has ended.
+    Awaited,
+    /// It runs beside the conversation.
+    Running,
+    Ended,
 }
 
 /// What agy does without asking, which its mode key cycles through.
@@ -393,7 +435,8 @@ pub(crate) struct Main {
     /// person's own status line stands in the footer's place.
     pub(crate) cancel_key: Option<String>,
     pub(crate) queued: Vec<Queued>,
-    /// The key agy names for sending the waiting messages into the running turn at once.
+    /// The key agy names for sending the waiting messages into the running turn at once, which it
+    /// does not while a command for the person's shell waits among them.
     pub(crate) send_key: Option<String>,
     /// How the last turn ended, while none runs; none where agy says nothing of it there.
     pub(crate) ended: Option<Ended>,
@@ -406,6 +449,8 @@ pub(crate) struct Main {
     pub(crate) artifacts: usize,
     /// The last thing above the prompt box, where agy printed it for a command.
     pub(crate) said: Option<Said>,
+    /// The commands in sight that a person ran in their shell, the last one last.
+    pub(crate) shells: Vec<Shell>,
     /// The mode agy works in; none where the screen does not tell it.
     pub(crate) mode: Option<Mode>,
     /// The model agy answers with, and its effort where it has one, as drawn; none where the

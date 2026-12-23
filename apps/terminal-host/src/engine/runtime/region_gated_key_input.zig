@@ -119,13 +119,14 @@ pub fn stroke(key: *const terminal_input.RegionGatedKey) key_tap.Stroke {
 }
 
 fn character(text: *const [1]u8) key_tap.Stroke {
-    const shift: terminal_input.Modifiers = .{ .shift = std.ascii.isUpper(text[0]) };
+    const unshifted: u8 = if (text[0] == '!') '1' else std.ascii.toLower(text[0]);
+    const shift: terminal_input.Modifiers = .{ .shift = unshifted != text[0] };
     return .{
-        .name = codeName(text[0]),
+        .name = codeName(unshifted),
         .text = text,
         .modifiers = shift,
         .consumed_modifiers = shift,
-        .unshifted_codepoint = std.ascii.toLower(text[0]),
+        .unshifted_codepoint = unshifted,
     };
 }
 

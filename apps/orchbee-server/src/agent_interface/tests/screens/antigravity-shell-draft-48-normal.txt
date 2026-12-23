@@ -1,0 +1,25 @@
+size=48x24 cursor=11,20 green=0,12,2 command=2,12,6 command=2,14,8
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.6.2
+  Gemini API key
+  example/model-flash-01
+  C:/work/demo-workspace/sample-application
+
+● ! true
+
+● ! exit 3
+  ⎿  exit status 3
+
+────────────────────────────────────────────────
+! echo 'a quiet parrot that likes the window
+  seat, two grey herons, one small owl and the
+  old crow'
+────────────────────────────────────────────────
+ activated bash mode · esc to cancel
+

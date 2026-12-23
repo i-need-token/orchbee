@@ -232,7 +232,7 @@ pub const RegionGatedKey = enum(u8) {
     _,
 
     pub fn fromCode(code: u8) ?RegionGatedKey {
-        const known = (code >= 1 and code <= 22) or std.ascii.isAlphanumeric(code) or code == '[';
+        const known = (code >= 1 and code <= 22) or std.ascii.isAlphanumeric(code) or code == '!' or code == '[';
         return if (known) @enumFromInt(code) else null;
     }
 

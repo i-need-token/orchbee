@@ -3,7 +3,9 @@
 //! empty the prompt box.
 use orchbee_capability_node_protocol::SendRegionKey;
 
-use super::super::{Anchor, Composer, DialogKind, Main, Meaning, Question, Reading, Surface};
+use super::super::{
+    Anchor, Composer, DialogKind, Main, Meaning, Question, Reading, ShellState, Surface,
+};
 use super::way::{Way, Whose};
 use super::{LOST, Move, Ready, Seen, StepKey, Stop, close_side, digit, hint};
 
@@ -193,9 +195,15 @@ impl Turn {
     }
 
     fn send_now(&mut self, main: &Main, seen: &Seen) -> Move {
-        if main.send_key.is_none() {
+        if !queues(main) {
             // The turn took them, or ended.
             return Move::Done;
+        }
+        // A command for the shell holds them back: one that waits with them, and one that runs, during
+        // which the key agy names has no effect.
+        let runs = (main.shells.iter()).any(|shell| shell.state == ShellState::Awaited);
+        if main.send_key.is_none() || runs {
+            return Move::Refuse(Stop::StateChanged);
         }
         if self.waits(seen) {
             return Move::Wait;
@@ -214,7 +222,7 @@ impl Turn {
     }
 
     fn take_back(&mut self, main: &Main, seen: &Seen) -> Move {
-        if main.send_key.is_none() {
+        if !queues(main) {
             return self.returned(main, seen);
         }
         if self.waits(seen) {
@@ -253,6 +261,11 @@ impl Turn {
             },
         }
     }
+}
+
+/// Whether messages or commands of the person's wait in `main` that agy has not begun to send.
+fn queues(main: &Main) -> bool {
+    main.queued.iter().any(|queued| !queued.sending)
 }
 
 /// Whether `main` leaves open that a turn runs: agy draws no spinner beside a sub-agent's request, and
