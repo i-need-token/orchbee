@@ -38,14 +38,15 @@ export const enUSProcessesPageMessages = {
 	'processesPage.forwarded.section': 'Forwarded ports',
 	'processesPage.goToTerminal': 'Go to Terminal',
 	'processesPage.machine.connect': 'Connect',
-	'processesPage.machine.connecting': 'Connecting to {machine}…',
+	'processesPage.machine.connecting': 'Connecting…',
 	'processesPage.machine.partial':
 		'Some terminals on {here, select, true {this computer} other {{machine}}} still run on an older version and are not listed.',
 	'processesPage.machine.reading':
 		'Reading what runs on {here, select, true {this computer} other {{machine}}}…',
 	'processesPage.machine.tooOld':
 		'{here, select, true {The terminals on this computer still run on an older version and are not listed.} other {The Orchbee on {machine} is too old to show what runs there. Update it first.}}',
-	'processesPage.machine.unreachable': "{machine} isn't connected. This is what ran there before.",
+	'processesPage.machine.unreachable':
+		"{machine} isn't connected. The list shows what ran there before.",
 	'processesPage.machine.unreachable.nothing': "{machine} isn't connected.",
 	'processesPage.open': 'Open',
 	'processesPage.openInSystemBrowser': 'Open in System Browser',

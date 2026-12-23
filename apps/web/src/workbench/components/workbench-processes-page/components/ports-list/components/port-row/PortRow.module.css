@@ -35,7 +35,8 @@
 	align-items: center;
 }
 
-.detail[data-alone] {
+.detail[data-alone],
+.terminal[data-alone] {
 	grid-column: 3 / span 2;
 }
 
@@ -96,6 +97,7 @@
 .root[data-stale] .port,
 .root[data-stale] .program,
 .root[data-stale] .detail,
+.root[data-stale] .note:not([data-problem]),
 .root[data-stale] .terminal button {
 	color: var(--ob-sys-color-text-muted);
 }

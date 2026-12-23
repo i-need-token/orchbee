@@ -145,11 +145,17 @@ export function WorkbenchProcessesPage({
 			<PageToolbar
 				filter={filters[view]}
 				view={view}
+				onEnterList={() => {
+					const rows = view === 'ports' ? model.ports : model.processes;
+					rows.enter(filters[view].trim() !== '');
+					treeReference.current?.focus({ preventScroll: true });
+				}}
 				onFilter={(text) => model.filter(view, text)}
 				onTurn={(next) => {
 					if (next !== view) commands.turn(contentId, next, 'button');
 				}}
 			/>
+			{list}
 			{report === null ? null : (
 				<PageNotices
 					connections={otherMachines?.connections}
@@ -158,7 +164,6 @@ export function WorkbenchProcessesPage({
 					nameOf={machines.nameOf}
 				/>
 			)}
-			{list}
 		</div>
 	);
 }

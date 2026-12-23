@@ -1,6 +1,8 @@
 import { VirtualTreeModel } from '../../../../virtual-tree';
 
 interface ProcessesPageListOptions<Item> {
+	/** Whether the keyboard coming from the filter passes a row, as a heading that does nothing itself. */
+	readonly passed: (item: Item) => boolean;
 	/** Whether a group starts folded, until the person turns it. */
 	readonly foldedAtFirst: (item: Item) => boolean;
 	/** Stands for the whole list, which has no row of its own. */
@@ -30,10 +32,12 @@ export class ProcessesPageList<Item extends { readonly key: string }> {
 	#known = new Map<string, KnownRow<Item>>();
 	#knownBefore: ReadonlyMap<string, KnownRow<Item>> = new Map();
 	readonly #listeners = new Set<() => void>();
+	readonly #passed: (item: Item) => boolean;
 	#rows: readonly Item[] = [];
 
-	constructor({ foldedAtFirst, root, rowsOf }: ProcessesPageListOptions<Item>) {
+	constructor({ foldedAtFirst, passed, root, rowsOf }: ProcessesPageListOptions<Item>) {
 		this.#foldedAtFirst = foldedAtFirst;
+		this.#passed = passed;
 		const listed = (expandedByDefault: (item: Item) => boolean): VirtualTreeModel<string, Item> =>
 			new VirtualTreeModel<string, Item>({
 				expandedByDefault,
@@ -68,6 +72,18 @@ export class ProcessesPageList<Item extends { readonly key: string }> {
 	/** The list to draw: what a filter found, or all of it. */
 	tree(filtered: boolean): VirtualTreeModel<string, Item> {
 		return filtered ? this.#found : this.#all;
+	}
+
+	/** Chooses the first row that does something, for the keyboard that comes from the filter. */
+	enter(filtered: boolean): void {
+		const tree = this.tree(filtered);
+		for (let index = 0; index < tree.rowCount; index += 1) {
+			const { element, key } = tree.rowAt(index);
+			if (!this.#passed(element)) {
+				tree.setFocus(key);
+				return;
+			}
+		}
 	}
 
 	show(rows: readonly Item[], filtered: boolean): void {

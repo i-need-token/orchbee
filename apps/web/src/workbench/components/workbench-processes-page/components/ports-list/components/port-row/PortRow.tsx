@@ -70,13 +70,15 @@ export function PortRow({
 				{mark === null ? null : <WorkbenchMachineMarkText mark={mark} />}
 			</span>
 			{terminal === null ? null : (
-				<span className={styles['terminal']}>
+				<span className={styles['terminal']} data-alone={detail === '' ? '' : undefined}>
 					<RowTerminal terminal={terminal} onGo={onGo} />
 				</span>
 			)}
-			<span className={styles['detail']} data-alone={terminal === null ? '' : undefined}>
-				<CutText text={detail} />
-			</span>
+			{terminal !== null && detail === '' ? null : (
+				<span className={styles['detail']} data-alone={terminal === null ? '' : undefined}>
+					<CutText text={detail} />
+				</span>
+			)}
 			<RowEnd status={status} tools={tools}>
 				{end}
 			</RowEnd>

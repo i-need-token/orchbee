@@ -1,4 +1,7 @@
-import type { WorkbenchMachineMark } from '../../../types/workbench-other-machines';
+import type {
+	WorkbenchMachineMark,
+	WorkbenchWorkspaceMachineMark,
+} from '../../../types/workbench-other-machines';
 import type {
 	WorkbenchPortForward,
 	WorkbenchPortHolder,
@@ -33,7 +36,7 @@ export interface WorkspaceItem {
 	readonly key: string;
 	readonly kind: 'workspace';
 	/** Its machine, where that is not this computer. */
-	readonly mark: WorkbenchMachineMark | null;
+	readonly mark: WorkbenchWorkspaceMachineMark | null;
 	readonly name: string;
 	readonly rows: readonly ServiceItem[];
 }

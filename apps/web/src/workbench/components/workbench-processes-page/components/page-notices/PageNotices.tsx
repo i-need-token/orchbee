@@ -68,21 +68,17 @@ function MachineNotice({
 		case 'unreachable':
 			break;
 	}
-	if (connection?.kind === 'connecting') {
-		return (
-			<PageNotice
-				text={intl.formatMessage(processesPageMessages.machineConnecting, { machine: name })}
-			/>
-		);
-	}
+	// Each new try keeps the line's shape, so nothing moves while the machine stays away.
+	const connecting = connection?.kind === 'connecting';
 	const away = connection?.kind === 'away' ? connection : null;
-	const offered = away?.action ?? null;
+	const offered = connecting ? ({ act: 'connect' } as const) : (away?.action ?? null);
 	return (
 		<PageNotice
 			action={
 				offered === null
 					? null
 					: {
+							disabled: connecting,
 							label:
 								offered.act === 'connect'
 									? intl.formatMessage(processesPageMessages.machineConnect)
@@ -90,7 +86,11 @@ function MachineNotice({
 							onPress: () => connections?.act(machine, offered.act),
 						}
 			}
-			reason={away?.reason ?? null}
+			reason={
+				connecting
+					? intl.formatMessage(processesPageMessages.machineConnecting)
+					: (away?.reason ?? null)
+			}
 			text={intl.formatMessage(
 				listed
 					? processesPageMessages.machineUnreachable

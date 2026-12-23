@@ -21,6 +21,13 @@
 	white-space: nowrap;
 }
 
+.away {
+	flex: none;
+	padding-inline-start: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-status-warning-text);
+	font: var(--ob-sys-typography-label-sm);
+}
+
 .count {
 	padding-inline-start: var(--ob-ref-space-1);
 	color: var(--ob-sys-color-text-muted);

@@ -7,6 +7,8 @@ import styles from './PageGroupRow.module.css';
 interface PageGroupRowProps {
 	/** How many rows a folded group holds, which it then says; null for one that shows them. */
 	readonly count: number | null;
+	/** Why nothing below is from now, as the sidebar says it of the Workspace; null where all is. */
+	readonly away?: string | null | undefined;
 	readonly mark: WorkbenchMachineMark | null;
 	readonly name: string;
 	/** Whether the group stands apart from the others, as what is no service of the person's. */
@@ -15,6 +17,7 @@ interface PageGroupRowProps {
 
 /** The heading of a group of rows: a Workspace's name, or what the rows have in common. */
 export function PageGroupRow({
+	away = null,
 	count,
 	mark,
 	name,
@@ -24,6 +27,7 @@ export function PageGroupRow({
 		<div className={styles['root']} data-quiet={quiet ? '' : undefined}>
 			<span className={styles['name']}>{name}</span>
 			{mark === null ? null : <WorkbenchMachineMarkText mark={mark} />}
+			{away === null ? null : <span className={styles['away']}>{away}</span>}
 			{count === null || count === 0 ? null : <span className={styles['count']}>{count}</span>}
 		</div>
 	);

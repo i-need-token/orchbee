@@ -10,7 +10,7 @@ import { RowEnd, type RowTools } from '../../../row-end/RowEnd';
 import styles from './ProcessRow.module.css';
 
 interface ProcessRowProps {
-	/** What stands lighter after the name: a terminal's Workspace, or what was typed. */
+	/** What stands last and lighter: what a terminal runs where its title does not say it, or what was typed. */
 	readonly detail: string;
 	/** What stands at the row's end at rest. */
 	readonly end: React.ReactNode;
@@ -21,6 +21,8 @@ interface ProcessRowProps {
 	readonly name: string;
 	readonly narrow: boolean;
 	readonly notes: readonly RowNote[];
+	/** A terminal's Workspace; absent for a process. */
+	readonly place?: string | undefined;
 	/** The ports a process listens on. */
 	readonly ports: readonly number[];
 	readonly processor: string;
@@ -42,6 +44,7 @@ export function ProcessRow({
 	name,
 	narrow,
 	notes,
+	place,
 	ports,
 	processor,
 	stale,
@@ -70,10 +73,16 @@ export function ProcessRow({
 				<span className={styles['name']}>
 					<CutText text={name} />
 				</span>
-				{mark === null ? null : <WorkbenchMachineMarkText besideGlyph mark={mark} />}
+				{mark === null ? null : <WorkbenchMachineMarkText mark={mark} />}
 				{ports.length === 0 ? null : (
 					<span className={styles['ports']}>{ports.map((port) => `:${port}`).join(' ')}</span>
 				)}
+				{place === undefined ? null : (
+					<span className={styles['place']}>
+						<CutText text={place} />
+					</span>
+				)}
+				{place === undefined || detail === '' ? null : <span className={styles['between']}>·</span>}
 				<span className={styles['detail']}>
 					<CutText text={detail} />
 				</span>

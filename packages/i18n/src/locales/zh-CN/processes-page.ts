@@ -37,14 +37,14 @@ export const zhCNProcessesPageMessages = {
 	'processesPage.forwarded.section': '已转发的端口',
 	'processesPage.goToTerminal': '转到终端',
 	'processesPage.machine.connect': '连接',
-	'processesPage.machine.connecting': '正在连接 {machine}…',
+	'processesPage.machine.connecting': '正在连接…',
 	'processesPage.machine.partial':
 		'{here, select, true {本机} other {{machine} }}上有些终端仍在旧版本里运行，没有列出。',
 	'processesPage.machine.reading':
 		'正在读取{here, select, true {本机} other { {machine} }}上运行的程序…',
 	'processesPage.machine.tooOld':
 		'{here, select, true {本机上的终端仍在旧版本里运行，没有列出。} other {{machine} 上的 Orchbee 版本太旧，无法显示那里运行的程序，请先更新。}}',
-	'processesPage.machine.unreachable': '{machine} 未连接，下面是之前在那里运行的程序。',
+	'processesPage.machine.unreachable': '{machine} 未连接，列表里是之前在那里运行的程序。',
 	'processesPage.machine.unreachable.nothing': '{machine} 未连接。',
 	'processesPage.open': '打开',
 	'processesPage.openInSystemBrowser': '在系统浏览器中打开',

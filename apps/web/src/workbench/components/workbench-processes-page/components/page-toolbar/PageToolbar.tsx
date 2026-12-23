@@ -17,13 +17,21 @@ import styles from './PageToolbar.module.css';
 interface PageToolbarProps {
 	/** What the filter of the shown category holds. */
 	readonly filter: string;
+	/** Moves the keyboard from the filter into the list. */
+	readonly onEnterList: () => void;
 	readonly onFilter: (filter: string) => void;
 	readonly onTurn: (view: WorkbenchProcessesView) => void;
 	readonly view: WorkbenchProcessesView;
 }
 
 /** The page's two categories side by side with the shown one filled, and the filter of its list. */
-export function PageToolbar({ filter, onFilter, onTurn, view }: PageToolbarProps): React.ReactNode {
+export function PageToolbar({
+	filter,
+	onEnterList,
+	onFilter,
+	onTurn,
+	view,
+}: PageToolbarProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const input = React.useRef<HTMLInputElement>(null);
 	const categories = [
@@ -67,10 +75,12 @@ export function PageToolbar({ filter, onFilter, onTurn, view }: PageToolbarProps
 					value={filter}
 					onChange={(event) => onFilter(event.currentTarget.value)}
 					onKeyDown={(event) => {
-						if (event.key !== 'Escape' || filter === '') return;
+						const leaves = event.key === 'ArrowDown';
+						if (!leaves && (event.key !== 'Escape' || filter === '')) return;
 						event.preventDefault();
 						event.stopPropagation();
-						onFilter('');
+						if (leaves) onEnterList();
+						else onFilter('');
 					}}
 				/>
 				{filter === '' ? null : (

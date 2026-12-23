@@ -1,9 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { processesPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { processesPageMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { VirtualTreeRow, VirtualTreeRowState } from '../../../../../virtual-tree';
 import { processActivityKey } from '../../../../processes-page/activity-keys';
+import type { WorkbenchWorkspaceMachineMark } from '../../../../types/workbench-other-machines';
 import type {
 	WorkbenchPortHolder,
 	WorkbenchPortsReport,
@@ -40,6 +41,17 @@ const HOLDER_KINDS: Readonly<
 	outside: null,
 	private: processesPageMessages.othersPrivate,
 };
+
+/** What the sidebar says of a Workspace whose machine is out of reach. */
+function awayWord({
+	blocked,
+}: WorkbenchWorkspaceMachineMark): (typeof workbenchMessages)[
+	| 'workspaceMachineBlocked'
+	| 'workspaceMachineDisconnected'] {
+	return blocked
+		? workbenchMessages.workspaceMachineBlocked
+		: workbenchMessages.workspaceMachineDisconnected;
+}
 
 function ignoreMenu(): void {
 	// The ports keep their places: they are sorted by what never changes.
@@ -127,6 +139,9 @@ export function PortsList({
 					case 'workspace':
 						return (
 							<PageGroupRow
+								away={
+									item.mark?.disconnected === true ? intl.formatMessage(awayWord(item.mark)) : null
+								}
 								count={collapsed ? item.rows.length : null}
 								mark={item.mark}
 								name={item.name}

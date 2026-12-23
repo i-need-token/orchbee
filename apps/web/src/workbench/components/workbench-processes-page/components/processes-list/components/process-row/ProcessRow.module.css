@@ -43,9 +43,15 @@
 }
 
 /* A terminal's Workspace tells it from its namesakes, so its title, which may be long, gives way first. */
-.root:not([data-process]) .detail {
+.place {
 	max-width: 50%;
 	flex: none;
+	color: var(--ob-sys-color-text-muted);
+}
+
+.between {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
 }
 
 .ports {

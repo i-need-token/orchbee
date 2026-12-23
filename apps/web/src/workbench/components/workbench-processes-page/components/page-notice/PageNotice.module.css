@@ -6,7 +6,7 @@
 	justify-content: space-between;
 	gap: var(--ob-ref-space-3);
 	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
-	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 }

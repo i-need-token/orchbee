@@ -32,11 +32,13 @@ export class ProcessesPageModel {
 	#look = FIRST_LOOK;
 	readonly ports = new ProcessesPageList<PortsItem>({
 		foldedAtFirst: ({ kind }) => kind === 'holders',
+		passed: (item) => portRowsOf(item) !== null,
 		root: PORTS_ROOT,
 		rowsOf: portRowsOf,
 	});
 	readonly processes = new ProcessesPageList<ProcessesItem>({
 		foldedAtFirst: () => true,
+		passed: () => false,
 		root: PROCESSES_ROOT,
 		rowsOf: processRowsOf,
 	});

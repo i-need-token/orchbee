@@ -106,7 +106,7 @@ export function ProcessesList({
 					return (
 						<ProcessRow
 							key={item.key}
-							detail={workspaceName}
+							detail={item.runs}
 							end={item.stale ? null : <RunningTime clock={clock} startedAt={item.startedAt} />}
 							lead={{ agent }}
 							mark={item.mark}
@@ -114,6 +114,7 @@ export function ProcessesList({
 							name={name}
 							narrow={narrow}
 							notes={[]}
+							place={workspaceName}
 							ports={[]}
 							processor={formatProcessor(intl, item.processor)}
 							stale={item.stale}

@@ -5,13 +5,17 @@ import styles from './PageNotice.module.css';
 
 interface PageNoticeProps {
 	/** What the person can do about it, where there is something. */
-	readonly action?: { readonly label: string; readonly onPress: () => void } | null;
+	readonly action?: {
+		readonly disabled: boolean;
+		readonly label: string;
+		readonly onPress: () => void;
+	} | null;
 	/** Why, where that says more. */
 	readonly reason?: string | null;
 	readonly text: string;
 }
 
-/** A line above the list, of what its rows cannot say. */
+/** A line below the list, where it moves no row, of what the rows cannot say. */
 export function PageNotice({
 	action = null,
 	reason = null,
@@ -24,7 +28,7 @@ export function PageNotice({
 				{reason === null ? null : <span className={styles['reason']}>{reason}</span>}
 			</span>
 			{action === null ? null : (
-				<Button size='xs' variant='outline' onClick={action.onPress}>
+				<Button disabled={action.disabled} size='xs' variant='outline' onClick={action.onPress}>
 					{action.label}
 				</Button>
 			)}

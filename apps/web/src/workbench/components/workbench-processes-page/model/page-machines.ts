@@ -2,6 +2,7 @@ import type {
 	WorkbenchMachineMark,
 	WorkbenchMachineMarks,
 	WorkbenchOtherMachinesSnapshot,
+	WorkbenchWorkspaceMachineMark,
 } from '../../../types/workbench-other-machines';
 import type { WorkbenchProcessesMachine } from '../../../types/workbench-processes';
 
@@ -16,7 +17,7 @@ export interface PageMachines {
 	readonly mark: (machine: string) => WorkbenchMachineMark | null;
 	/** The mark of a machine on a row under a Workspace that runs elsewhere; null on its own. */
 	readonly markBeside: (machine: string, workspaceId: string) => WorkbenchMachineMark | null;
-	readonly markOfWorkspace: (workspaceId: string) => WorkbenchMachineMark | null;
+	readonly markOfWorkspace: (workspaceId: string) => WorkbenchWorkspaceMachineMark | null;
 	/** What the window calls a machine; one no longer saved goes by the start of its identity. */
 	readonly nameOf: (machine: string) => string;
 }

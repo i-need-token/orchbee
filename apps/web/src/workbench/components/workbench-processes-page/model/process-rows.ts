@@ -39,6 +39,8 @@ export interface TerminalItem {
 	/** In tenths of a percent of one core; null before the second reading. */
 	readonly processor: number | null;
 	readonly rows: readonly ProcessItem[];
+	/** The one command its shell runs, where the terminal's title does not say it; empty otherwise. */
+	readonly runs: string;
 	readonly stale: boolean;
 	/** When the first of its processes started. */
 	readonly startedAt: number;
@@ -156,6 +158,7 @@ export class ProcessRows {
 				processor:
 					measured.length === 0 ? null : measured.reduce((sum, processor) => sum + processor, 0),
 				rows,
+				runs: terminal.agent === null ? commandOfShell(processes, name) : '',
 				stale,
 				startedAt: Math.min(...processes.map(({ startedAt }) => startedAt)),
 				terminal,
@@ -172,6 +175,16 @@ export class ProcessRows {
 		}
 		return this.#terminals.sort(listed, order).map(({ item }) => item);
 	}
+}
+
+/** What the first of a terminal's processes runs, where that is one command and `title` lacks it. */
+function commandOfShell(processes: readonly WorkbenchProcess[], title: string): string {
+	const listed = new Set(processes.map(({ process }) => process.pid));
+	const [shell, second] = processes.filter(({ parent }) => parent === null || !listed.has(parent));
+	if (shell === undefined || second !== undefined) return '';
+	const [running, more] = processes.filter(({ parent }) => parent === shell.process.pid);
+	if (running === undefined || more !== undefined || title.includes(running.command)) return '';
+	return running.command;
 }
 
 /** What a row is sorted by; one that started earlier has run longer, and idle ones are all alike. */
