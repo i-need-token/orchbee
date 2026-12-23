@@ -1459,6 +1459,35 @@ TypeScript enforce the byte bound in addition to JSON Schema. Shared conformance
 `workbench-panel-agent-conversation-conformance-v1.json` cover the action, each provider, each
 reason, the bounds and the rejected shapes.
 
+`started-by` takes the Presentation ID of an Agent's terminal, the binding the Client expects and
+the Presentation ID of the terminal whose Agent started it, another one. `agent start` sends it, and
+the started Agent may not be seen yet. The `start-recorded` outcome carries the Presentation ID and
+its binding. It fails `not-found` where no Agent runs in the starter's terminal, `unbound` for a
+Presentation without a terminal, and `binding-changed` for another terminal than the expected one.
+The Session keeps the start until either Agent leaves its terminal.
+
+`last-answer` takes the same two Presentation IDs and gives the starter what the Agent it started
+answered last. The `last-answer` outcome carries the Presentation ID and either `given`, with the
+`text` of the message the Agent's last finished turn ended with, 1 to 65,536 UTF-8 bytes as the
+Agent wrote it, and `omittedBytes`, how much of its end was past that bound; or `absent` with a
+closed reason: `not-starter` where the Session knows of no such start, `unsupported-agent` where
+nothing reads that Agent's own record, which is so for all but Claude Code, Codex and Antigravity
+CLI, `unfinished` while its last turn goes on, was stopped or failed, `not-found` where no record or
+answer is found, and `unreachable` where the terminal's machine did not answer within ten seconds.
+The Server reads the record only for this request, in no stream, and keeps nothing of it.
+
+`message-arrived` takes the Presentation ID of the terminal whose Agent runs a wait, and its outcome
+of the same name carries that ID and `arrived`: whether a message came to that Agent within the last
+20 seconds that no such answer told of yet. A message is text that a `terminal.send` typed and
+submitted while the Agent worked. One that comes to an Agent at rest begins its next turn, and
+Claude Code and Oh My Pi read one while their command goes on, so neither is told. The Server keeps
+the time of the last one alone.
+
+A Client sends any of the three only after the Server's handshake answer lists the `client-server`
+capability `agent-orchestration`. Rust and TypeScript enforce the byte bound in addition to JSON
+Schema. Shared conformance cases in `workbench-panel-agent-orchestration-conformance-v1.json` cover
+the actions, their outcomes, each reason, the bound and the rejected shapes.
+
 `interface-act` takes one Presentation ID, the binding the Client expects and one `intent` of a
 person, which carries what the person saw when they decided: `send` and `send-now` a `text`, `stop`
 and `compact` nothing, `answer` a `question`, an `option` from 1 to 9 and its `label`, `write-in` a

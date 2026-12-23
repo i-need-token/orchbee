@@ -31,7 +31,7 @@ use crate::cli::caller_context::CallerTerminal;
 use crate::cli::command_interrupt::{ArmedSignals, Finish};
 use crate::cli::results::{AgentWaitDoc, AgentWaitHistory, Projection, agent_source};
 use crate::cli::wait_deadline::WaitDeadline;
-use crate::cli::{Failure, FailureKind, agent_request, agent_screen};
+use crate::cli::{Failure, FailureKind, agent_answer, agent_request, agent_screen};
 use crate::cli_outcome::{AgentDisplay, WaitDisplay};
 use crate::invocation::{AgentWaitCondition, AgentWaitTimeout, OutputFormat};
 use crate::local_client::{AgentExchangeError, AgentExchangeFailure, AgentReadOperation};
@@ -47,8 +47,9 @@ use super::query::{AgentJournal, JournalError};
 /// `agent wait`: the armed span owns the whole wait — one admitted Client
 /// Session held across every poll, one absolute deadline covering
 /// admission, all Gets, and all backoff. The decisive Get's request
-/// identity is the emitted document's only honest source. In `text` a match
-/// also shows the end of its Agent's terminal.
+/// identity is the emitted document's only honest source. A match carries
+/// what its Agent answered last, where the Session gives that to the caller;
+/// in `text` it otherwise shows the end of that Agent's terminal.
 pub(crate) fn agent_wait(
     target: &crate::invocation::AgentTarget,
     until: Option<&[AgentWaitCondition]>,
@@ -64,7 +65,7 @@ pub(crate) fn agent_wait(
         crate::cli::execution::admit(crate::cli::execution::Capability::AgentProjection)
             .map_err(AgentQueryError::Admission)?;
     }
-    let caller = own_terminal(until).map_err(AgentQueryError::Admission)?;
+    let own = Own::read(until).map_err(AgentQueryError::Admission)?;
     let until = agent_request::wait_conditions(until);
     let timeout_ms = agent_request::wait_timeout(timeout);
     let start = Instant::now();
@@ -76,7 +77,7 @@ pub(crate) fn agent_wait(
         start,
         AGENT_TOTAL_BUDGET,
         target,
-        caller.as_ref(),
+        Some(&own),
         until,
         after_revision,
         timeout_ms,
@@ -85,20 +86,48 @@ pub(crate) fn agent_wait(
         agent_session_until,
     )?;
     let mut answer = classify_wait_attempt(attempt)?;
-    if let (OutputFormat::Text, Projection::AgentTerminalWait(matched)) = (format, &mut answer.1)
+    if let Projection::AgentTerminalWait(matched) = &mut answer.1
         && let Some(shown) = &mut matched.shown
     {
-        shown.agent.agent.screen = agent_screen::after(shown.agent.state, &shown.terminal);
+        let own = matched.read.observation.binding.presentation_id.as_str();
+        let waited = &mut shown.agent;
+        waited.answer = agent_answer::last(&[(waited.state, own)]).pop().flatten();
+        if format == OutputFormat::Text && waited.answer.is_none() {
+            waited.agent.screen = agent_screen::after(waited.state, &shown.terminal);
+        }
     }
     Ok(answer)
 }
 
-/// The terminal the command runs in, where a wait for its Agent would never end: that Agent works
-/// for as long as the command runs. None where `until` was given, which may name that very state.
-fn own_terminal(until: Option<&[AgentWaitCondition]>) -> Result<Option<CallerTerminal>, Failure> {
-    match until {
-        Some(_) => Ok(None),
-        None => CallerTerminal::read_optional(|name| std::env::var_os(name)),
+/// The terminal a wait runs in, if any, whose Agent may be the one that waits.
+pub(in crate::cli) struct Own {
+    terminal: Option<CallerTerminal>,
+    refused: bool,
+}
+
+impl Own {
+    fn read(until: Option<&[AgentWaitCondition]>) -> Result<Self, Failure> {
+        let terminal = CallerTerminal::read_optional(|name| std::env::var_os(name));
+        Ok(match until {
+            None => Self {
+                terminal: terminal?,
+                refused: true,
+            },
+            Some(_) => Self {
+                terminal: terminal.unwrap_or_default(),
+                refused: false,
+            },
+        })
+    }
+
+    const fn terminal(&self) -> Option<&CallerTerminal> {
+        self.terminal.as_ref()
+    }
+
+    /// It, where a wait for the Agent there would never end: that Agent works for as long as the
+    /// command runs. None where `--until` was given, which may name that very state.
+    fn refused(&self) -> Option<&CallerTerminal> {
+        self.terminal().filter(|_| self.refused)
     }
 }
 
@@ -153,7 +182,7 @@ fn agent_wait_finish(
     start: Instant,
     read_budget: Duration,
     target: &crate::invocation::AgentTarget,
-    caller: Option<&CallerTerminal>,
+    own: Option<&Own>,
     until: &[AgentWaitCondition],
     after_revision: Option<AgentSafeInteger>,
     timeout_ms: Option<u32>,
@@ -167,7 +196,7 @@ fn agent_wait_finish(
             start,
             read_budget,
             target,
-            caller,
+            own,
             until,
             after_revision,
             timeout_ms,
@@ -250,7 +279,7 @@ fn agent_wait_span(
     start: Instant,
     read_budget: Duration,
     target: &crate::invocation::AgentTarget,
-    caller: Option<&CallerTerminal>,
+    own: Option<&Own>,
     until: &[AgentWaitCondition],
     after_revision: Option<AgentSafeInteger>,
     timeout_ms: Option<u32>,
@@ -324,7 +353,7 @@ fn agent_wait_span(
                             terminal::Options {
                                 selected,
                                 target,
-                                caller,
+                                own,
                                 binding: &binding,
                                 until,
                                 after_revision,

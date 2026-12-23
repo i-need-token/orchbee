@@ -153,6 +153,32 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 ]);
 const encodedBytes = (value: string) => new TextEncoder().encode(value).length;
+/** What an Agent answered last, exactly as it wrote it, or why that is not given. */
+const AgentLastAnswerSchema = z.discriminatedUnion('kind', [
+	z
+		.strictObject({
+			kind: z.literal('given'),
+			text: z.string().refine((value) => value.length > 0 && encodedBytes(value) <= 64 * 1024),
+			/** How many UTF-8 bytes of the answer's end `text` leaves out. */
+			omittedBytes: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('absent'),
+			reason: z.enum([
+				'not-starter',
+				'unsupported-agent',
+				'unfinished',
+				'not-found',
+				'unreachable',
+			]),
+		})
+		.readonly(),
+]);
+/** No Agent starts itself. */
+const startsAnother = (action: { presentationId: string; starterPresentationId: string }) =>
+	action.presentationId !== action.starterPresentationId;
 /**
  * Text an intent sends or writes in: not blank, well formed, and no control character but a tab or
  * a line break.
@@ -589,6 +615,32 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 	/** The interface the Agent in the Presentation's terminal shows, read only while it is shown. */
 	z
 		.strictObject({ kind: z.literal('interface'), presentationId: TerminalPresentationIdSchema })
+		.readonly(),
+	/** Records that the Agent in the starter's terminal started the one in the Presentation's. */
+	z
+		.strictObject({
+			kind: z.literal('started-by'),
+			presentationId: TerminalPresentationIdSchema,
+			expectedBinding: WorkbenchPresentationBindingSchema,
+			starterPresentationId: TerminalPresentationIdSchema,
+		})
+		.refine(startsAnother)
+		.readonly(),
+	/** An Agent's last answer, for the Agent in the starter's terminal that started it. */
+	z
+		.strictObject({
+			kind: z.literal('last-answer'),
+			presentationId: TerminalPresentationIdSchema,
+			starterPresentationId: TerminalPresentationIdSchema,
+		})
+		.refine(startsAnother)
+		.readonly(),
+	/** Whether a message has just come to the Agent there while it worked, for a wait it runs. */
+	z
+		.strictObject({
+			kind: z.literal('message-arrived'),
+			presentationId: TerminalPresentationIdSchema,
+		})
 		.readonly(),
 ]);
 /** Server-owned completion acknowledgement, independent of provider status and Client unread state. */
@@ -1129,6 +1181,27 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			({ binding, interface: read }) =>
 				binding !== null || (read.kind !== 'read' && read.kind !== 'unknown'),
 		)
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('start-recorded'),
+			presentationId: TerminalPresentationIdSchema,
+			binding: WorkbenchPresentationBindingSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('last-answer'),
+			presentationId: TerminalPresentationIdSchema,
+			answer: AgentLastAnswerSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('message-arrived'),
+			presentationId: TerminalPresentationIdSchema,
+			arrived: z.boolean(),
+		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('failed'), reason: PanelAgentFailureSchema }).readonly(),
 ]);

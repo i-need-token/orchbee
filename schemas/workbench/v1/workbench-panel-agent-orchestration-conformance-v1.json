@@ -1,0 +1,481 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "started-by-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "started-by",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"starterPresentationId": "55555555555555555555555555555555"
+				}
+			}
+		},
+		{
+			"name": "start-recorded",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-recorded",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"starterPresentationId": "55555555555555555555555555555555"
+				}
+			}
+		},
+		{
+			"name": "last-answer-given",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "given",
+						"text": "Four files changed:\n\n- `a.rs` 🐝\n- 二\n",
+						"omittedBytes": 0
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-given-cut",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "given",
+						"text": "Four files changed:\n\n- `a.rs` 🐝\n- 二\n",
+						"omittedBytes": 1200
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-absent-not-starter",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "absent",
+						"reason": "not-starter"
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-absent-unsupported-agent",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "absent",
+						"reason": "unsupported-agent"
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-absent-unfinished",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "absent",
+						"reason": "unfinished"
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-absent-not-found",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "absent",
+						"reason": "not-found"
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-absent-unreachable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "absent",
+						"reason": "unreachable"
+					}
+				}
+			}
+		},
+		{
+			"name": "message-arrived-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "message-arrived",
+					"presentationId": "33333333333333333333333333333333"
+				}
+			}
+		},
+		{
+			"name": "message-arrived",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "message-arrived",
+					"presentationId": "33333333333333333333333333333333",
+					"arrived": true
+				}
+			}
+		},
+		{
+			"name": "message-arrived-none",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "message-arrived",
+					"presentationId": "33333333333333333333333333333333",
+					"arrived": false
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "started-by-itself",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "started-by",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"starterPresentationId": "33333333333333333333333333333333"
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "started-by-without-binding",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "started-by",
+					"presentationId": "33333333333333333333333333333333",
+					"starterPresentationId": "55555555555555555555555555555555"
+				}
+			}
+		},
+		{
+			"name": "started-by-unknown-member",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "started-by",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"starterPresentationId": "55555555555555555555555555555555",
+					"name": "docs"
+				}
+			}
+		},
+		{
+			"name": "last-answer-of-itself",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"starterPresentationId": "33333333333333333333333333333333"
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "last-answer-without-starter",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333"
+				}
+			}
+		},
+		{
+			"name": "start-recorded-null-binding",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-recorded",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": null
+				}
+			}
+		},
+		{
+			"name": "last-answer-empty",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "given",
+						"text": "",
+						"omittedBytes": 0
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-without-omitted-bytes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "given",
+						"text": "Four files changed:\n\n- `a.rs` 🐝\n- 二\n"
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-negative-omitted-bytes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "given",
+						"text": "Four files changed:\n\n- `a.rs` 🐝\n- 二\n",
+						"omittedBytes": -1
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-unknown-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "absent",
+						"reason": "no-agent"
+					}
+				}
+			}
+		},
+		{
+			"name": "last-answer-absent-with-text",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "last-answer",
+					"presentationId": "33333333333333333333333333333333",
+					"answer": {
+						"kind": "absent",
+						"reason": "not-found",
+						"text": "a"
+					}
+				}
+			}
+		},
+		{
+			"name": "message-arrived-without-presentation",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "message-arrived"
+				}
+			}
+		},
+		{
+			"name": "message-arrived-unknown-member",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "message-arrived",
+					"presentationId": "33333333333333333333333333333333",
+					"text": "hello"
+				}
+			}
+		},
+		{
+			"name": "message-arrived-without-answer",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "message-arrived",
+					"presentationId": "33333333333333333333333333333333"
+				}
+			}
+		},
+		{
+			"name": "message-arrived-null-answer",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "message-arrived",
+					"presentationId": "33333333333333333333333333333333",
+					"arrived": null
+				}
+			}
+		}
+	]
+}

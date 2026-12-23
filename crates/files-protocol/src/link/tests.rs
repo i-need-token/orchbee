@@ -81,6 +81,46 @@ fn every_kind() -> Vec<LinkMessage> {
         },
         LinkMessage::Drain(DrainReason::Session),
         LinkMessage::Activity { holds: true },
+        LinkMessage::Answer {
+            call: call(15),
+            run: AgentRun {
+                provider: "codex".to_owned(),
+                processes: vec![
+                    RunProcess {
+                        process_id: 16,
+                        created: 134_388_423_375_879_211,
+                    };
+                    2
+                ],
+                directory: Some("C:\\Users\\person\\project".to_owned()),
+                named: Some("0f8fad5b-d9cb-469f-a165-70867728950e".to_owned()),
+                shared_directory: true,
+            },
+        },
+        LinkMessage::Answer {
+            call: call(17),
+            run: AgentRun {
+                provider: "claude-code".to_owned(),
+                processes: vec![RunProcess {
+                    process_id: 18,
+                    created: 1,
+                }],
+                directory: None,
+                named: None,
+                shared_directory: false,
+            },
+        },
+        LinkMessage::Answered {
+            call: call(19),
+            answer: RunAnswer::Given {
+                text: "Fertig – é".to_owned(),
+                omitted: 20,
+            },
+        },
+        LinkMessage::Answered {
+            call: call(21),
+            answer: RunAnswer::Unfinished,
+        },
     ]
 }
 

@@ -19,7 +19,9 @@ use orchbee_files_protocol::{DrainReason, LinkMessage, LinkSide, read_link_messa
 use orchbee_local_ipc::LocalStream;
 use orchbee_local_runtime::DataRoot;
 
-use crate::{calls::Calls, exit::Stage, operations::Services, outbound::Outbound};
+use crate::{
+    answers::Answers, calls::Calls, exit::Stage, operations::Services, outbound::Outbound,
+};
 
 /// How long one frame may take to reach a Server that stopped reading.
 const WRITE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -98,10 +100,11 @@ fn start(
             }
         })?;
     let services = Arc::clone(services);
+    let answers = Answers::new(Arc::clone(outbound));
     thread::Builder::new()
         .name("orchbee-files-reader".into())
         .spawn(move || {
-            let _ = ends.send(read(reader, &services));
+            let _ = ends.send(read(reader, &services, &answers));
         })?;
     Ok(())
 }
@@ -120,7 +123,7 @@ fn unless_shut(set: io::Result<()>) -> io::Result<()> {
 }
 
 /// Applies the Server's frames until one ends the link.
-fn read(mut reader: BufReader<LocalStream>, services: &Arc<Services>) -> End {
+fn read(mut reader: BufReader<LocalStream>, services: &Arc<Services>, answers: &Answers) -> End {
     loop {
         let message = match read_link_message(&mut reader, LinkSide::Server) {
             Ok(message) => message,
@@ -138,6 +141,7 @@ fn read(mut reader: BufReader<LocalStream>, services: &Arc<Services>) -> End {
             LinkMessage::ConnectionLost { connection } => services.connection_lost(connection),
             LinkMessage::Scope(update) => services.scope(update),
             LinkMessage::AgentSettled { workspace } => services.agent_settled(workspace),
+            LinkMessage::Answer { call, run } => answers.read(call, run),
             LinkMessage::Drain(reason) => return End::Drained(reason),
             // Admission is over, and the codec refuses this process's own kinds.
             LinkMessage::Admitted
@@ -145,7 +149,8 @@ fn read(mut reader: BufReader<LocalStream>, services: &Arc<Services>) -> End {
             | LinkMessage::Hello(_)
             | LinkMessage::Frame(_)
             | LinkMessage::Close { .. }
-            | LinkMessage::Activity { .. } => {
+            | LinkMessage::Activity { .. }
+            | LinkMessage::Answered { .. } => {
                 return End::Failed(Stage::Read, io::ErrorKind::InvalidData);
             }
         }

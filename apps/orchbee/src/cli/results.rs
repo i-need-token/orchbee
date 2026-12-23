@@ -1569,7 +1569,7 @@ impl Projection {
                 }
                 result
             }
-            Self::AgentTerminalWait(doc) => doc.document(),
+            Self::AgentTerminalWait(doc) => doc.waited_document(),
             Self::Status(doc) => {
                 let mut result = json!({
                 "session": {

@@ -243,6 +243,9 @@ fn terminal_explanation(
         | PanelAgentOutcome::Conversation { .. }
         | PanelAgentOutcome::InterfaceActed { .. }
         | PanelAgentOutcome::Interface { .. }
+        | PanelAgentOutcome::StartRecorded { .. }
+        | PanelAgentOutcome::LastAnswer { .. }
+        | PanelAgentOutcome::MessageArrived { .. }
         | PanelAgentOutcome::CompletionAcknowledged { .. }
         | PanelAgentOutcome::Identified { .. }
         | PanelAgentOutcome::PresentationsRead { .. }

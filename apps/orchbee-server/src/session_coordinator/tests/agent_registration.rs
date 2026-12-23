@@ -964,6 +964,43 @@ mod process_samples {
             there.sequence.value() + 1
         );
     }
+    /// An Agent reads a message only once the command it runs has ended, so the wait it may run hears
+    /// of one that came while it worked: once, and soon after. At rest it begins its next turn with
+    /// one, and nothing is held up.
+    #[test]
+    fn a_message_is_told_once_and_only_where_it_came_to_an_agent_at_work() {
+        use crate::agent_screen::Detection;
+        let (mut session, target, mut sample) = fixture();
+        sample.processes[1].image = Some("C:/tools/codex.exe".into());
+        sample.processes[1].command_line = Some("codex.exe".into());
+        let now = Instant::now();
+        let after = |seconds| now + Duration::from_secs(seconds);
+        let own = session.agent_registration_snapshot().unwrap()[0]
+            .presentation_id()
+            .clone();
+        let show = |session: &mut SessionCoordinator, at, state| {
+            let shown = Detection {
+                state,
+                skip: false,
+                visible_working: state == PanelAgentState::Working,
+                visible_idle: state == PanelAgentState::Idle,
+                visible_blocker: false,
+            };
+            assert!(session.observe_host_screen(target, &sample, Some(shown), at, at));
+        };
+        assert!(session.observe_host_process(target, &sample, now - SETTLE, now - SETTLE));
+        show(&mut session, now, PanelAgentState::Working);
+        assert_eq!(session.agent_message_arrived(&own, after(1)), Ok(false));
+        session.note_agent_message(&target, after(2));
+        assert_eq!(session.agent_message_arrived(&own, after(3)), Ok(true));
+        assert_eq!(session.agent_message_arrived(&own, after(4)), Ok(false));
+        // It has gone on for a minute since, and with that has read it.
+        session.note_agent_message(&target, after(5));
+        assert_eq!(session.agent_message_arrived(&own, after(65)), Ok(false));
+        show(&mut session, after(66), PanelAgentState::Idle);
+        session.note_agent_message(&target, after(67));
+        assert_eq!(session.agent_message_arrived(&own, after(68)), Ok(false));
+    }
     #[test]
     fn screen_grace_idle_hold_missing_samples_and_generation_reset() {
         use crate::agent_screen::Detection;

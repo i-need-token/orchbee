@@ -44,7 +44,7 @@ pub(super) struct Peer {
     pub(super) state: PanelAgentState,
     pub(super) terminal: String,
     pub(super) machine: WorkbenchPlacement,
-    presentation: String,
+    pub(super) presentation: String,
 }
 
 /// The Agent in the terminal a command runs in.

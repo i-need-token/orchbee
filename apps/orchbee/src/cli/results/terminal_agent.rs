@@ -8,7 +8,7 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::{Value, json};
 
-use crate::cli_outcome::WaitedAgent;
+use crate::cli_outcome::{LastAnswer, WaitedAgent};
 use crate::invocation::AgentWaitCondition;
 
 /// One exact semantic read of a physical Agent terminal at the report revision it came from.
@@ -24,13 +24,21 @@ impl TerminalAgentRead {
     }
 }
 
+/// What an Agent answered last as a document holds it, null where the wait has no answer.
+pub(in crate::cli) fn answer_document(answer: Option<&LastAnswer>) -> Value {
+    answer.map_or(
+        Value::Null,
+        |answer| json!({"text": answer.text, "omittedBytes": answer.omitted_bytes}),
+    )
+}
+
 /// A physical match retains the latest read separately from a transient matched change.
 #[derive(Debug)]
 pub(crate) struct Matched {
     pub(in crate::cli) client_view: Option<ClientAttention>,
     /// The Agent as a text shows it, resolved from the snapshot of the
     /// matching read; absent when that read came from a caller without one.
-    /// Text only: JSON keeps the binding.
+    /// JSON takes only its answer from here and keeps the binding.
     pub(in crate::cli) shown: Option<Shown>,
     pub(in crate::cli) read: TerminalAgentRead,
     pub(in crate::cli) conditions: Vec<AgentWaitCondition>,
@@ -58,6 +66,17 @@ impl Matched {
             .client_view
             .as_ref()
             .map_or(Value::Null, |view| view.document());
+        result
+    }
+
+    /// The match as `agent wait` gives it, with what its Agent answered last.
+    pub(in crate::cli) fn waited_document(&self) -> Value {
+        let mut result = self.document();
+        let answer = self
+            .shown
+            .as_ref()
+            .and_then(|shown| shown.agent.answer.as_ref());
+        result["answer"] = answer_document(answer);
         result
     }
 }

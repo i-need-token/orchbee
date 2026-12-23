@@ -11,7 +11,8 @@
 //! SHA-256 digest of that process's command line, so an adopting Server keeps recognising an Agent
 //! whose image an updater renamed while that process reads with the same command line. An `agents`
 //! member this build cannot use reads as none. The remote ports forwarded to this computer ride
-//! there under `forwards` the same way, each with the machine, its port and the port here.
+//! there under `forwards` the same way, each with the machine, its port and the port here, and the
+//! starts of Agents by other Agents under `starts`.
 
 use std::{
     collections::BTreeSet,
@@ -32,6 +33,9 @@ use orchbee_workbench_protocol::{
     PortForward, PresentationLaunchProgram, TerminalPresentationId, WorkbenchMachineId,
 };
 use serde::{Deserialize, Serialize};
+
+mod starts;
+pub(crate) use starts::{RecordedRun, RecordedStart};
 
 const VERSION: u8 = 1;
 /// The most Hosts one record names: a Session's four slots, and as many that ended.
@@ -65,6 +69,8 @@ pub(crate) struct BindingRecord {
     pub(crate) agents: Vec<RecordedAgent>,
     /// The remote ports forwarded to this computer, kept in `extensions` under `forwards`.
     pub(crate) forwards: Vec<PortForward>,
+    /// The starts of Agents by other Agents, kept in `extensions` under `starts`.
+    pub(crate) starts: Vec<RecordedStart>,
     /// Members a later release added, kept unread and written back unchanged.
     pub(crate) extensions: serde_json::Map<String, serde_json::Value>,
 }
@@ -236,6 +242,8 @@ pub(crate) struct Capture {
     pub(crate) agents: Vec<RecordedAgent>,
     /// The remote ports forwarded to this computer.
     pub(crate) forwards: Vec<PortForward>,
+    /// The starts of Agents by other Agents.
+    pub(crate) starts: Vec<RecordedStart>,
 }
 
 impl Capture {
@@ -280,6 +288,7 @@ impl BindingRecord {
             nodes,
             agents,
             forwards,
+            starts,
         } = capture;
         let known: Vec<HostEpoch> = hosts.iter().filter_map(|host| host.epoch).collect();
         let mut others = terminals
@@ -329,6 +338,7 @@ impl BindingRecord {
                 nodes,
                 agents,
                 forwards,
+                starts,
                 extensions,
             },
             mixed,
@@ -357,8 +367,9 @@ impl BindingRecord {
         self.next_identity.checked_add(ADOPTION_IDENTITY_MARGIN)
     }
 
-    /// The same record without the explicit programs the terminals launched and the Agent
-    /// recognitions, which are the only large members; a record over the bound is written this way.
+    /// The same record without the explicit programs the terminals launched, the Agent recognitions
+    /// and the starts of Agents by other Agents, which are the only large members; a record over the
+    /// bound is written this way.
     pub(crate) fn without_large_members(&self) -> Self {
         let mut record = self.clone();
         let nodes = record.nodes.iter_mut().flat_map(|node| &mut node.terminals);
@@ -366,6 +377,7 @@ impl BindingRecord {
             terminal.launch_selection = None;
         }
         record.agents.clear();
+        record.starts.clear();
         record
     }
 }
@@ -583,6 +595,9 @@ impl From<&BindingRecord> for Stored {
         {
             extensions.insert(FORWARDS.to_owned(), forwards);
         }
+        if let Some(starts) = starts::store(&record.starts) {
+            extensions.insert(starts::STARTS.to_owned(), starts);
+        }
         Self {
             version: VERSION,
             extensions,
@@ -746,6 +761,7 @@ impl Stored {
         let nodes = self.extensions.remove(NODES);
         let agents = self.extensions.remove(AGENTS);
         let forwards = self.extensions.remove(FORWARDS);
+        let starts = self.extensions.remove(starts::STARTS);
         if self.version != VERSION
             || self.hosts.len() > MAXIMUM_HOSTS
             || self.terminals.len() > MAXIMUM_TERMINALS
@@ -791,6 +807,7 @@ impl Stored {
             nodes: Vec::new(),
             agents: agents.and_then(admit_agents).unwrap_or_default(),
             forwards: forwards.and_then(admit_forwards).unwrap_or_default(),
+            starts: starts.and_then(starts::admit).unwrap_or_default(),
             extensions: self.extensions,
         })?;
         record.nodes = nodes

@@ -343,7 +343,7 @@ fn physical_wait_documents_reject_fabricated_fields_and_incomplete_client_views(
     let options = super::super::Options {
         selected: None,
         target: &target,
-        caller: None,
+        own: None,
         binding: &initial.observation.binding.clone(),
         until: &[AgentWaitCondition::Idle],
         after_revision: None,
@@ -357,7 +357,7 @@ fn physical_wait_documents_reject_fabricated_fields_and_incomplete_client_views(
         .initial_match(&initial)
         .unwrap();
     let matched = super::super::matched_result(&options, initial, matched, 1, None);
-    let mut doc = json!({"schema":"orchbee.agent.wait","version":1,"source":matched.read.source,"result":matched.document()});
+    let mut doc = json!({"schema":"orchbee.agent.wait","version":1,"source":matched.read.source,"result":matched.waited_document()});
     let schema: serde_json::Value =
         serde_json::from_str(include_str!("../../../schemas/orchbee.agent.wait.json")).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
@@ -374,8 +374,10 @@ fn physical_wait_documents_reject_fabricated_fields_and_incomplete_client_views(
         },
     )
     .document();
+    let mut prompted = matched.document();
+    prompted["clientView"] = doc["result"]["clientView"].clone();
     let mut prompt = json!({"schema":"orchbee.agent.prompt","version":1,"source":receipt["source"],
-        "result":{"target":doc["result"]["target"],"submission":receipt,"wait":doc["result"]}});
+        "result":{"target":doc["result"]["target"],"submission":receipt,"wait":prompted}});
     let prompt_schema: serde_json::Value =
         serde_json::from_str(include_str!("../../../schemas/orchbee.agent.prompt.json")).unwrap();
     let prompt_validator = jsonschema::validator_for(&prompt_schema).unwrap();

@@ -1089,12 +1089,16 @@
 				"matchedConditions",
 				"matchedChange",
 				"wait",
-				"clientView"
+				"clientView",
+				"answer"
 			],
 			"additionalProperties": false,
 			"properties": {
 				"kind": {
 					"const": "terminal-matched"
+				},
+				"answer": {
+					"$ref": "#/$defs/lastAnswer"
 				},
 				"target": {
 					"$ref": "#/$defs/terminalTarget"
@@ -1179,15 +1183,50 @@
 				}
 			}
 		},
+		"lastAnswer": {
+			"description": "What the Agent answered last, as it wrote it, for the Agent that started it. null for any other caller, for an Agent that is not at rest, and where its record gives no answer.",
+			"anyOf": [
+				{
+					"type": "null"
+				},
+				{
+					"type": "object",
+					"required": ["text", "omittedBytes"],
+					"additionalProperties": false,
+					"properties": {
+						"text": {
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 65536
+						},
+						"omittedBytes": {
+							"$ref": "#/$defs/safeInteger",
+							"description": "How much of its end was too long to give."
+						}
+					}
+				}
+			]
+		},
 		"waitedAgents": {
 			"type": "array",
 			"minItems": 1,
 			"maxItems": 64,
 			"items": {
 				"type": "object",
-				"required": ["name", "handle", "provider", "terminalId", "state", "matchedConditions"],
+				"required": [
+					"name",
+					"handle",
+					"provider",
+					"terminalId",
+					"state",
+					"matchedConditions",
+					"answer"
+				],
 				"additionalProperties": false,
 				"properties": {
+					"answer": {
+						"$ref": "#/$defs/lastAnswer"
+					},
 					"name": {
 						"type": ["string", "null"],
 						"maxLength": 512

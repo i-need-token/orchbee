@@ -3,7 +3,7 @@
 //! re-resolve an admitted target, replay partial and unknown input effects, or retry an
 //! unconfirmed prompt; the Worker owns the prompt gate's capability check.
 
-use std::num::NonZeroU64;
+use std::{num::NonZeroU64, time::Instant};
 
 use orchbee_capability_node_protocol::{
     SendPrecondition as WorkerPrecondition, SendProgress as WorkerProgress,
@@ -150,11 +150,14 @@ impl LocalTerminalService {
             Ok(_) => unreachable!("send request returned another operation result"),
             Err(error) => carrier_outcome(error),
         };
-        if acknowledges_records(
-            request.records().as_slice(),
-            outcome.progress().records_accepted() as usize,
-        ) && let Ok(mut coordinator) = self.coordinator.lock()
+        let records = request.records().as_slice();
+        let accepted = outcome.progress().records_accepted() as usize;
+        if acknowledges_records(records, accepted)
+            && let Ok(mut coordinator) = self.coordinator.lock()
         {
+            if submits_text(records, accepted) {
+                coordinator.note_agent_message(&prepared.target, Instant::now());
+            }
             coordinator.acknowledge_terminal_input(prepared.target);
         }
         send_result(&request_id, Some(target), outcome)
@@ -430,6 +433,30 @@ fn acknowledges_records(
         orchbee_client_server_protocol::SendRecord::Text(_)
         | orchbee_client_server_protocol::SendRecord::Stroke(_)
         | orchbee_client_server_protocol::SendRecord::Paste { .. } => true,
+    })
+}
+
+/// Whether the `accepted` ones of `records` type a text and press Enter after it, as every command
+/// that sends an Agent a message does.
+fn submits_text(records: &[orchbee_client_server_protocol::SendRecord], accepted: usize) -> bool {
+    use orchbee_client_server_protocol::{SendKey, SendRecord, SendStrokeKey};
+    let mut text = false;
+    records.iter().take(accepted).any(|record| match record {
+        SendRecord::Text(input) => {
+            text = true;
+            input.enter()
+        }
+        SendRecord::Paste { .. } => {
+            text = true;
+            false
+        }
+        SendRecord::Bytes { bytes } => {
+            text = true;
+            bytes.as_bytes().ends_with(b"\r")
+        }
+        SendRecord::Stroke(stroke) => {
+            text && stroke.key() == SendStrokeKey::Named(SendKey::Enter) && stroke.modifiers() == 0
+        }
     })
 }
 

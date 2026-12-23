@@ -92,25 +92,28 @@ impl FileBars {
 
     /// The bar of `scope`'s machine, made when that machine has none yet.
     pub(super) fn of(&self, scope: WorkspaceId) -> Arc<FileBar> {
+        // Once the Session stops, this computer's bar refuses the call as its end.
+        self.of_machine(scope)
+            .unwrap_or_else(|| Arc::clone(&self.local))
+    }
+
+    /// The bar of the machine where `scope`'s files are, and no other: `None` where that machine's
+    /// cannot start, or the Session stops.
+    pub(super) fn of_machine(&self, scope: WorkspaceId) -> Option<Arc<FileBar>> {
         let placement = (self.place)(scope);
         let mut machines = self.lock();
         let Some(machine) = machines.machine_of(scope, placement) else {
-            return Arc::clone(&self.local);
+            return Some(Arc::clone(&self.local));
         };
         if machines.stopped {
-            // This computer's bar refuses it as the Session's end.
-            return Arc::clone(&self.local);
+            return None;
         }
         if let Some(bar) = machines.bars.get(&machine) {
-            return Arc::clone(bar);
+            return Some(Arc::clone(bar));
         }
-        match (self.make)(&machine) {
-            Ok(bar) => {
-                machines.bars.insert(machine, Arc::clone(&bar));
-                bar
-            }
-            Err(_) => Arc::clone(&self.local),
-        }
+        let bar = (self.make)(&machine).ok()?;
+        machines.bars.insert(machine, Arc::clone(&bar));
+        Some(bar)
     }
 
     /// Stops every bar for the Session's end, each draining its process within `deadline`.

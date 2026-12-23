@@ -98,6 +98,11 @@ less. A task that was submitted without the Agent being seen to act on it is `re
 `not-given`, and `agent send` can give it once the Agent is ready. When the Agent runs and only the
 submission of its task failed, the reason is `task-not-delivered` and `cause` names that failure.
 
+A start that an Agent runs also tells the Session which Agent that is, once the new one has its task
+or runs, so that [its waits](native-cli-query.md#waiting-for-agents) give it the last answer of the
+Agent it started. A Session that cannot be told does not fail the start; those waits then show the
+Agent's screen.
+
 A new Tab, split or child terminal is created with the TUI's Server operations, `tab.create`,
 `panel.split` or `panel.create-terminal`, under one stale-view-retried request identity. A start
 with no arguments is exactly the catalog command: the creation carries its `agentStart`

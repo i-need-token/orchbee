@@ -321,14 +321,15 @@ orchbee agent start claude --name ada --task "Find where the login fails"
 orchbee agent start codex --name ben --machine <machine> --cwd <dir> --task "Run the tests there"
 orchbee agent send ben "Skip the slow ones"
 orchbee agent wait ada ben                  # until both have finished, or one asks something
-orchbee agent read ada --lines 300          # more than the end that the wait printed
+orchbee agent read ada --lines 300          # what else its terminal shows
 ```
 
 `<agent>` is the Agent's name, which is the title of its terminal; its `panel:` or `terminal:`
 handle; or its program, such as `codex`, where only one Agent runs it. `agent list` shows all
 three. The Agents may run in any Project, Workspace, Tab, Panel or child terminal of the Session,
 and on any of its computers; the commands are the same everywhere, for the Agent that was started
-too. A message says who wrote it and how to answer, so an answer arrives as a message as well.
+too. A message says who wrote it and how to answer, so an answer arrives as a message as well. The
+wait prints the whole last answer of an Agent that the caller started, on any of these computers.
 
 What one Agent does shows without waiting:
 

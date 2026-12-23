@@ -477,7 +477,10 @@ terminals and recorded stops it holds, for a stopped Session's Delete confirmati
   each Agent recognition the Server proved, for a successor to keep reading an Agent whose image an
   updater renamed: the Worker id and product Terminal ID of its terminal, the process id and creation
   time of the process the Agent runs as, the provider, the image that named it, and the SHA-256
-  digest of that process's command line.
+  digest of that process's command line. `extensions.starts` holds each start of an Agent by another,
+  for a successor to keep giving the started Agent's
+  [last answer](../README.md#file-bar) to its starter alone: for each of the two, the Worker id and
+  product Terminal ID of its terminal, and the process id and creation time of the process it runs as.
 - **What is left out.** Popups, which no Presentation shows; a binding whose launch or start is in
   flight, unknown or unavailable, as a Worker replacement leaves them out; and a binding no
   Presentation shows, which stays in the coordinator only for replay. A Host's epoch is the one its
@@ -490,15 +493,16 @@ terminals and recorded stops it holds, for a stopped Session's Delete confirmati
   nothing restores it from a backup. It is not a versioned record of the
   [persisted data versions](../../../crates/local-runtime/README.md#persisted-data-versions) rules: it
   never migrates, and a reader that cannot use it (another version, an unknown member outside
-  `extensions`, or contents that contradict each other) treats it as absent. `nodes` and `agents`
-  are the members of `extensions` this build reads and writes itself: one it cannot use, by its
-  shape, its bound, or entries that contradict each other or the rest of the record, reads as no
-  node or no recognition, leaves the rest of the record usable, and is not written back. Every
+  `extensions`, or contents that contradict each other) treats it as absent. `nodes`, `agents` and
+  `starts` are the members of `extensions` this build reads and writes itself: one it cannot use, by
+  its shape, its bound, or entries that contradict each other or the rest of the record, reads as no
+  node, no recognition or no start, leaves the rest of the record usable, and is not written back. Every
   publication passes the same decoder first, and its nodes must decode back. A record over the
-  bound is written without the launch selections and the Agent recognitions, with a diagnostic; one
+  bound is written without the launch selections, the Agent recognitions and the starts, with a
+  diagnostic; one
   still over it is not written.
 - **When it is written.** The saver looks at the settled bindings, their fences, geometry and Closes
-  in flight, the Agent recognitions, and the Workbench revision on every poll; it writes 500 ms after the first change it
+  in flight, the Agent recognitions, the starts, and the Workbench revision on every poll; it writes 500 ms after the first change it
   has not written, without restarting that wait for later changes, and skips bytes identical to the
   last ones it wrote. While the Host is starting or cannot be observed, the write waits one second.
   On Windows the Server's [move turns](../README.md#managed-worker-replacement) write it before

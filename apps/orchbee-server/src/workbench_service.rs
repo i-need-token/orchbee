@@ -212,12 +212,15 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::Confirmations { .. } => self.policy.read,
                 // Following the record it names needs terminal creation on the File Bar.
                 orchbee_workbench_protocol::PanelAgentAction::Conversation { .. } => self.policy.read && self.policy.create_terminal,
-                orchbee_workbench_protocol::PanelAgentAction::Interface { .. } => self.policy.read,
+                orchbee_workbench_protocol::PanelAgentAction::Interface { .. } | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. } => self.policy.read,
+                // It reads the same record.
+                orchbee_workbench_protocol::PanelAgentAction::LastAnswer { .. } => self.policy.read && self.policy.create_terminal,
                 orchbee_workbench_protocol::PanelAgentAction::Report { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ReportPresentation { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationChoose { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::ConfirmationDecline { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::StartedBy { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. } => self.policy.manage_navigation,
             },
             WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) => self.policy.read,

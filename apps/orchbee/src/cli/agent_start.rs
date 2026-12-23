@@ -5,7 +5,7 @@
 //! after the early check, or with `--wait-ready` once the Agent is idle; a canonical Session that an
 //! existing hook reports still confirms readiness. `--task` gives the Agent its first message once
 //! it is ready, and `--name` then titles the terminal, by which the Agent commands name its Agent,
-//! so no message sent to that name comes before the task.
+//! so no message sent to that name comes before the task. The Session learns which Agent started it.
 //! A name that a running Agent has, or a provider the Session's Server does not know, is refused
 //! before anything is created or typed. Every failure retains the independently known effects,
 //! including a Panel or child terminal this invocation created, which stays. A focus that misses it,
@@ -19,8 +19,8 @@ use crate::cli_text::CliText;
 use crate::{
     agent_start::Request,
     cli::{
-        agent_message, agent_peer, agent_projection, agent_screen,
-        caller_context::{self, PanelTarget},
+        agent_answer, agent_message, agent_peer, agent_projection, agent_screen,
+        caller_context::{self, CallerTerminal, PanelTarget},
         command_interrupt::{ArmedSignals, Finish},
         stale_retry::{Ended, StaleRetry},
     },
@@ -229,6 +229,11 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
         }
     };
     let launched = report.completed();
+    if let Some(terminal) = &report.terminal
+        && (launched || placed.created)
+    {
+        tell_starter(task.as_ref(), terminal, deadline, &armed);
+    }
     if task.is_none() {
         title(command, launched, &mut placed, deadline, &mut armed);
     }
@@ -301,6 +306,26 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
     // boundary and keep the workflow's own settlement time.
     report.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     project(report, &placed, format, locale, finalization)
+}
+
+/// Tell the Session that the Agent which runs this command started the one in `terminal`, whose
+/// last answer a later wait then gives it.
+fn tell_starter(
+    task: Option<&task::Prepared>,
+    terminal: &TerminalId,
+    deadline: Instant,
+    armed: &ArmedSignals,
+) {
+    let read = if task.is_none() {
+        CallerTerminal::read_optional(|name| std::env::var_os(name))
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
+    if let Some(caller) = task.and_then(task::Prepared::caller).or(read.as_ref()) {
+        agent_answer::started(caller, terminal.as_str(), deadline, armed);
+    }
 }
 
 /// Give the Panel of the start the title `--name` gives: a new Panel whatever became of its Agent,

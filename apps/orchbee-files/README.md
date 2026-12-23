@@ -6,7 +6,8 @@ Server asks, and it then talks only to that Server, over the private OBFL link t
 [`orchbee-files-protocol`](../../crates/files-protocol/README.md) defines. It accepts no Client
 connection, reads no Orchbee setting and runs no command a Client names. Scope and containment are
 checked here, against the Workspace roots only the Server sends; the Server relays File Bar records
-without reading their paths.
+without reading their paths. For the Server itself it does one thing more: it reads
+[the last answer of an Agent](#the-last-answer-of-an-agent) on its machine.
 
 ## Executable interface
 
@@ -39,7 +40,7 @@ would leave Client streams open; the Server restarts it on the next demand.
 A connection that may use the File Bar may also create terminals, so it can already run any command
 as the person. These rules keep the service narrow and explicit and are no sandbox against such a
 Client: its operations are a closed, typed set, none lets a Client add arguments to Git or rg, and
-only Clients reach it, no CLI command, plugin or Agent, while the Worker gains no file or Git
+only Clients reach them, no CLI command, plugin or Agent, while the Worker gains no file or Git
 authority.
 
 They are the contract a Client builds on; no single declaration holds them.
@@ -119,6 +120,16 @@ Windows updates a directory's entry of such a file late, so a directory watch wo
 growth late or never, while the file's own metadata is current; the cost is one metadata read per
 followed file per period. A file that shrank, or another file in its place, starts a new `epoch`,
 whose bytes a Client reads again from offset 0.
+
+## The last answer of an Agent
+
+The Server's ask names one Agent run by its processes and the folder it was sampled in, never a file.
+[`orchbee-agent-records`](../../crates/agent-records/README.md) finds the record that run writes and
+the last answer in it, and the answer goes back over the link without a copy or a log line here. An
+Agent may show the end of its turn before its record holds it, so a turn that has not ended there is
+read again for two seconds. The owner decided on 2026-12-22 that an Agent's last answer may go to
+the Agent that started it, read only while that one asks for it and stored nowhere; which Agent that
+is, the Server decides before it asks.
 
 ## Git
 

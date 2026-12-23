@@ -181,6 +181,16 @@ pub(crate) struct AgentDisplay {
 pub(crate) struct WaitedAgent {
     pub(crate) agent: AgentDisplay,
     pub(crate) state: WaitedState,
+    /// What it answered last, where the Session gives that to the Agent that runs the command.
+    pub(crate) answer: Option<LastAnswer>,
+}
+
+/// What an Agent answered last, as it wrote it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct LastAnswer {
+    pub(crate) text: String,
+    /// How much of its end was too long to give.
+    pub(crate) omitted_bytes: u64,
 }
 
 /// What an Agent did as the wait for it ended.

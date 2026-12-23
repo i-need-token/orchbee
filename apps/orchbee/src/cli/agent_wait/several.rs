@@ -6,17 +6,18 @@
 use super::{condition, terminal, wait_backoff};
 use crate::{
     cli::{
-        Failure, FailureKind, Output,
+        Failure, FailureKind, Output, agent_answer,
+        agent_inbox::Inbox,
         agent_peer::{Agents, Caller, Peer},
         agent_request, agent_screen,
-        caller_context::CallerTerminal,
         command_interrupt::{ArmedSignals, Finish},
         execution, failure_output, output,
         query::{self, agent_read_details, terminal_agent},
+        results::terminal_agent::answer_document,
         stale_retry::{Ended, StaleRetry, stale},
         wait_deadline::WaitDeadline,
     },
-    cli_outcome::{WaitDisplay, WaitedAgent, WaitedState},
+    cli_outcome::{LastAnswer, WaitDisplay, WaitedAgent, WaitedState},
     cli_text::CliText,
     invocation::{AgentTarget, AgentWaitCondition, AgentWaitTimeout, OutputFormat},
     local_client::{AgentReadOperation, LocalClient},
@@ -56,6 +57,7 @@ struct Waited {
     source: Value,
     agents: Vec<Awaited>,
     observations: u64,
+    inbox: Inbox,
 }
 
 struct Wait<'a> {
@@ -80,9 +82,9 @@ pub(in crate::cli) fn run(
     let timeout_ms = agent_request::wait_timeout(timeout);
     let conditions = agent_request::wait_conditions(until);
     let prepared = terminal::admit(conditions)
-        .and_then(|()| super::own_terminal(until))
-        .and_then(|caller| Ok((caller, WaitDeadline::new(start, timeout_ms)?)));
-    let (caller, total) = match prepared {
+        .and_then(|()| super::Own::read(until))
+        .and_then(|own| Ok((own, WaitDeadline::new(start, timeout_ms)?)));
+    let (own, total) = match prepared {
         Ok(prepared) => prepared,
         Err(failure) => return failed(failure),
     };
@@ -95,7 +97,7 @@ pub(in crate::cli) fn run(
     let Ok(signals) = ArmedSignals::arm_interrupts() else {
         return failed(Failure::new(FailureKind::InternalFailure));
     };
-    let waited = wait.run(targets, caller.as_ref(), &signals);
+    let waited = wait.run(targets, &own, &signals);
     let finalization = match signals.finish() {
         Ok(Finish::Clear) => None,
         Ok(Finish::Cancelled { finalization }) => Some(finalization),
@@ -118,10 +120,10 @@ impl Wait<'_> {
     fn run(
         &self,
         targets: &[AgentTarget],
-        caller: Option<&CallerTerminal>,
+        own: &super::Own,
         signals: &ArmedSignals,
     ) -> Result<Waited, Failure> {
-        let (mut client, mut waited) = self.find(targets, caller, signals)?;
+        let (mut client, mut waited) = self.find(targets, own, signals)?;
         // When the Session last answered, when the states were last read, and since when every
         // read has shown states that end the wait.
         let mut answered = Instant::now();
@@ -146,8 +148,18 @@ impl Wait<'_> {
                 }
                 // The workbench changed under the read, which showed nothing.
                 Err(failure) if stale(&failure) => answered = Instant::now(),
-                Err(failure) if passing(&failure) && answered.elapsed() < PATIENCE => over = None,
+                Err(failure) if passing(&failure) && answered.elapsed() < PATIENCE => {
+                    over = None;
+                    continue;
+                }
                 Err(failure) => return Err(failure),
+            }
+            let deadline = self.total.step(Instant::now(), READ)?;
+            let ends = waited
+                .inbox
+                .ends_wait(&mut client, deadline, signals.poll_fd());
+            if ends && over.is_none() {
+                return Err(self.timeout("message-arrived", Some(&waited)));
             }
         }
     }
@@ -156,13 +168,13 @@ impl Wait<'_> {
     fn find(
         &self,
         targets: &[AgentTarget],
-        caller: Option<&CallerTerminal>,
+        own: &super::Own,
         signals: &ArmedSignals,
     ) -> Result<(LocalClient, Waited), Failure> {
         let mut retry = StaleRetry::<()>::new(true);
         loop {
             let deadline = self.total.step(Instant::now(), query::ADMITS)?;
-            match self.find_once(targets, caller, deadline, signals) {
+            match self.find_once(targets, own, deadline, signals) {
                 Err(failure) if retry.reread(Ended::resolution(&failure)) => {}
                 Err(failure) if failure.kind == FailureKind::Timeout => {
                     let expired = self.total.expired(Instant::now());
@@ -181,14 +193,15 @@ impl Wait<'_> {
     fn find_once(
         &self,
         targets: &[AgentTarget],
-        caller: Option<&CallerTerminal>,
+        own: &super::Own,
         deadline: Instant,
         signals: &ArmedSignals,
     ) -> Result<(LocalClient, Waited), Failure> {
         let wake = signals.poll_fd();
         let (mut client, snapshot) = query::stream_snapshot(deadline, wake)?;
+        let inbox = Inbox::of(own.terminal(), &snapshot);
         let agents = Agents::read(&mut client, snapshot, deadline, wake)?;
-        let own = agents.caller(caller);
+        let own = agents.caller(own.refused());
         let mut awaited: Vec<Awaited> = Vec::with_capacity(targets.len());
         for target in targets {
             let peer = agents.named(&mut client, target, deadline, wake)?;
@@ -207,6 +220,7 @@ impl Wait<'_> {
             source: agents.source(),
             agents: awaited,
             observations: 1,
+            inbox,
         };
         Ok((client, waited))
     }
@@ -261,7 +275,10 @@ impl Wait<'_> {
             json!(waited.map_or(0, |waited| waited.observations)),
         );
         if waited.is_some() {
-            details.insert("agents".into(), documents(agents));
+            details.insert(
+                "agents".into(),
+                agents.iter().map(Awaited::document).collect(),
+            );
         }
         failure.wait_display(WaitDisplay {
             until: self.until.to_vec(),
@@ -269,7 +286,7 @@ impl Wait<'_> {
                 .then(|| u64::try_from(query::ADMITS.as_millis()).unwrap_or(u64::MAX)),
             agents: agents
                 .iter()
-                .map(|agent| agent.display(Vec::new()))
+                .map(|agent| agent.display(Vec::new(), None))
                 .collect(),
         })
     }
@@ -279,6 +296,12 @@ impl Wait<'_> {
     }
 
     fn outcome(&self, waited: &Waited, format: OutputFormat, locale: Locale) -> Output {
+        let asked: Vec<_> = waited
+            .agents
+            .iter()
+            .map(|agent| (agent.state(), agent.peer.presentation.as_str()))
+            .collect();
+        let answered = waited.agents.iter().zip(agent_answer::last(&asked));
         let encoded = match format {
             OutputFormat::Json => output::encode_document(&json!({
                 "schema": "orchbee.agent.wait",
@@ -286,7 +309,13 @@ impl Wait<'_> {
                 "source": waited.source,
                 "result": {
                     "kind": "agents-settled",
-                    "agents": documents(&waited.agents),
+                    "agents": answered
+                        .map(|(agent, answer)| {
+                            let mut document = agent.document();
+                            document["answer"] = answer_document(answer.as_ref());
+                            document
+                        })
+                        .collect::<Value>(),
                     "wait": {
                         "until": self.until.iter().map(|c| c.as_str()).collect::<Vec<_>>(),
                         "timeoutMs": self.timeout_ms,
@@ -296,12 +325,13 @@ impl Wait<'_> {
                 },
             })),
             OutputFormat::Text => {
-                let shown = waited
-                    .agents
-                    .iter()
-                    .map(|agent| {
-                        let screen = agent_screen::after(agent.state(), &agent.peer.terminal);
-                        agent.display(screen)
+                let shown = answered
+                    .map(|(agent, answer)| {
+                        let screen = match &answer {
+                            Some(_) => Vec::new(),
+                            None => agent_screen::after(agent.state(), &agent.peer.terminal),
+                        };
+                        agent.display(screen, answer)
                     })
                     .collect::<Vec<_>>();
                 output::encode_text(&CliText::new(locale).cli_agents_waited(&shown))
@@ -347,31 +377,27 @@ impl Awaited {
         }
     }
 
-    fn display(&self, screen: Vec<String>) -> WaitedAgent {
+    fn display(&self, screen: Vec<String>, answer: Option<LastAnswer>) -> WaitedAgent {
         WaitedAgent {
             agent: self.peer.display(screen),
             state: self.state(),
+            answer,
         }
     }
-}
 
-fn documents(agents: &[Awaited]) -> Value {
-    agents
-        .iter()
-        .map(|agent| {
-            let mut document = agent.peer.document();
-            document["state"] = json!(match agent.now {
-                Now::Runs(_) => agent.peer.status(),
-                Now::Ended => "ended",
-                Now::Unseen(_) => "unknown",
-            });
-            document["matchedConditions"] = match &agent.now {
-                Now::Runs(met) => met.iter().map(|c| c.as_str()).collect(),
-                Now::Ended | Now::Unseen(_) => json!([]),
-            };
-            document
-        })
-        .collect()
+    fn document(&self) -> Value {
+        let mut document = self.peer.document();
+        document["state"] = json!(match self.now {
+            Now::Runs(_) => self.peer.status(),
+            Now::Ended => "ended",
+            Now::Unseen(_) => "unknown",
+        });
+        document["matchedConditions"] = match &self.now {
+            Now::Runs(met) => met.iter().map(|c| c.as_str()).collect(),
+            Now::Ended | Now::Unseen(_) => json!([]),
+        };
+        document
+    }
 }
 
 /// Whether the Session may still answer after `failure`: the workbench outran the read, or the

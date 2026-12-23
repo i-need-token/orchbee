@@ -423,6 +423,7 @@
 								"read-failed",
 								"read-deadline",
 								"wait-deadline",
+								"message-arrived",
 								"effect-deadline",
 								"interrupted",
 								"client-observation-unavailable",

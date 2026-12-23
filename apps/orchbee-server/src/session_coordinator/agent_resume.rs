@@ -173,6 +173,16 @@ pub(crate) fn select(
     }
 }
 
+/// The conversation the command line of a run of `provider` names, given the arguments after its
+/// program.
+pub(super) fn named_conversation(
+    provider: AgentResumeProvider,
+    arguments: &[String],
+) -> Option<String> {
+    conversation_ids::command_line_session(provider, arguments)
+        .map(|session| session.session_id().to_owned())
+}
+
 /// A delivered reference carried forward. It stays capturable while, and only while, the process
 /// its delivery started lives in the Terminal generation the delivery reached.
 #[derive(Clone, Debug, Eq, PartialEq)]

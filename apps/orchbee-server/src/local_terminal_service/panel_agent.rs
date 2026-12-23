@@ -4,6 +4,7 @@ use orchbee_workbench_protocol::{
     PanelAgentFailure, PanelAgentOutcome, PanelAgentRequest, PanelAgentResult, ProtocolVersion,
 };
 mod explanation;
+mod orchestration;
 mod presentation_titles;
 mod titles;
 impl LocalTerminalService {
@@ -39,6 +40,14 @@ impl LocalTerminalService {
             orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. }
         ) {
             return self.execute_agent_interface(&request);
+        }
+        if matches!(
+            request.action,
+            orchbee_workbench_protocol::PanelAgentAction::StartedBy { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::LastAnswer { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. }
+        ) {
+            return self.execute_agent_orchestration(&request);
         }
         if matches!(
             request.action,
@@ -122,7 +131,10 @@ impl LocalTerminalService {
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::Conversation { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. }
-                | orchbee_workbench_protocol::PanelAgentAction::Interface { .. } => {
+                | orchbee_workbench_protocol::PanelAgentAction::Interface { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::StartedBy { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::LastAnswer { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. } => {
                     return unavailable;
                 }
             };

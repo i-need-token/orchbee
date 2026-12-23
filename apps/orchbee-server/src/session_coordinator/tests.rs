@@ -16,6 +16,8 @@ use orchbee_workbench_protocol::{
 use std::num::NonZeroU64;
 
 mod agent_registration;
+#[cfg(windows)]
+mod agent_starts;
 mod checkpoint_restore;
 mod exit_close;
 mod failed_launch_close;

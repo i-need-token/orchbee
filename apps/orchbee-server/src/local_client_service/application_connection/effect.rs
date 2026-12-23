@@ -220,12 +220,15 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             | PanelAgentAction::Read { .. }
             | PanelAgentAction::Confirmations { .. }
             | PanelAgentAction::Conversation { .. }
-            | PanelAgentAction::Interface { .. } => Read,
+            | PanelAgentAction::Interface { .. }
+            | PanelAgentAction::LastAnswer { .. }
+            | PanelAgentAction::MessageArrived { .. } => Read,
             PanelAgentAction::ReportPresentation { .. }
             | PanelAgentAction::Report { .. }
             | PanelAgentAction::ConfirmationChoose { .. }
             | PanelAgentAction::ConfirmationDecline { .. }
             | PanelAgentAction::CompletionAcknowledge { .. }
+            | PanelAgentAction::StartedBy { .. }
             | PanelAgentAction::InterfaceAct { .. } => Intent,
         },
         WorkbenchRequest::PanelMetadata(request) => {

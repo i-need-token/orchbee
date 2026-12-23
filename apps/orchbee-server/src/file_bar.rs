@@ -2,9 +2,10 @@
 //! File Bar call, admits the process's one link, relays every connection's File Bar streams over
 //! it, states each Workspace's scope from the Session's Navigation, passes on each Agent
 //! completion, and drains the process after ten idle minutes or when the Session stops. Each
-//! machine whose Workspaces it serves has a bar of its own, whose process runs on that machine. A
-//! build for the release environment never starts the process.
+//! machine whose Workspaces it serves has a bar of its own, whose process runs on that machine. The
+//! Server's own asks for an Agent run's last answer take the same way.
 
+mod answers;
 mod bars;
 mod completion;
 mod launch;
@@ -19,6 +20,7 @@ pub(crate) use mailbox::Outbound;
 pub(crate) use relay::{FollowAdmission, Relay};
 
 use crate::worker_obcn_carrier::WorkerRequestHandle;
+use answers::Ask;
 use lifecycle::{Demand, Lifecycle, Refusal, StartFailure, Step};
 use link::{Event, Link, Route};
 use mailbox::Mailbox;
@@ -122,6 +124,8 @@ struct State {
     lifecycle: Lifecycle,
     /// Calls that wait for a start.
     pending: VecDeque<Call>,
+    /// The Server's own asks that wait for a start.
+    asks: Vec<Ask>,
     /// Calls a start took from `pending` that are not on the link yet.
     flushing: HashSet<CallId>,
     /// Calls of `flushing` whose Client closed their stream meanwhile.
@@ -165,6 +169,7 @@ impl FileBar {
             state: Mutex::new(State {
                 lifecycle: Lifecycle::new(),
                 pending: VecDeque::new(),
+                asks: Vec::new(),
                 flushing: HashSet::new(),
                 cancelled: HashSet::new(),
                 link: None,
@@ -195,6 +200,7 @@ impl FileBar {
         let (link, pending) = {
             let mut state = self.lock();
             state.stopping = true;
+            state.asks.clear();
             let draining = state.lifecycle.stop();
             let link = state
                 .link
@@ -397,7 +403,7 @@ impl FileBar {
                 if state.stopping {
                     return;
                 }
-                let wanted = !state.pending.is_empty();
+                let wanted = !state.pending.is_empty() || !state.asks.is_empty();
                 (state.lifecycle.step(now, wanted), state.link.clone())
             };
             let wait = match step {
@@ -508,6 +514,10 @@ impl FileBar {
                         state.lifecycle.demand(now);
                         state.flushing.insert(call.id);
                     }
+                    for ask in std::mem::take(&mut state.asks) {
+                        state.lifecycle.demand(now);
+                        state.send_ask(&link, ask);
+                    }
                     drop(state);
                     for call in pending {
                         self.route(&link, call);
@@ -524,6 +534,7 @@ impl FileBar {
             Err(failure) => state.lifecycle.start_failed(now, failure),
         };
         let pending = std::mem::take(&mut state.pending);
+        state.asks.clear();
         drop(state);
         if refusal == Refusal::CrashedRepeatedly {
             log(

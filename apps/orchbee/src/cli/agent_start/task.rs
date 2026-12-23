@@ -49,6 +49,13 @@ pub(super) struct Prepared {
     caller: Option<CallerTerminal>,
 }
 
+impl Prepared {
+    /// The terminal the command runs in.
+    pub(super) const fn caller(&self) -> Option<&CallerTerminal> {
+        self.caller.as_ref()
+    }
+}
+
 /// Why a task was not read.
 pub(super) enum NotRead {
     /// As its source, or the terminal the command runs in, tells.

@@ -280,6 +280,7 @@ impl LocalTerminalService {
     ) -> io::Result<(Self, CheckpointRestore)> {
         let worker = placement(Some(handle)).ok_or_else(|| io::Error::other("invalid Worker"))?;
         let recognitions = kept.map_or(&[][..], |record| record.agents.as_slice());
+        let starts = kept.map_or(&[][..], |record| record.starts.as_slice());
         let owner = WorkerId::parse(&format!(
             "{:032x}",
             u128::from_be_bytes(worker.worker_id.as_bytes())
@@ -431,6 +432,7 @@ impl LocalTerminalService {
         coordinator.hold_ended_node_terminals(&owner)?;
         // The Agents its writer recognised keep their recognition here while each runs on.
         coordinator.carry_agent_recognitions(recognitions);
+        coordinator.carry_agent_starts(starts);
         reach_to_reopen(coordinator, &registry, &mut nodes)?;
         Ok((
             service,

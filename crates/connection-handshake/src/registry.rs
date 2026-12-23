@@ -272,6 +272,13 @@ pub const AGENT_CONVERSATION: &str = "agent-conversation";
 /// Client without it leaves a finished turn to typed input.
 pub const AGENT_COMPLETION_ACKNOWLEDGE: &str = "agent-completion-acknowledge";
 
+/// The `client-server` capability before a Client may send the Panel Agent actions of an Agent that
+/// works with others: `started-by`, which records which Agent started another, `last-answer`, which
+/// gives an Agent's last answer to the Agent that started it, and `message-arrived`, which tells the
+/// wait an Agent runs of a message to that Agent. A CLI whose Server lacks it shows the end of the
+/// screen, and its waits go on.
+pub const AGENT_ORCHESTRATION: &str = "agent-orchestration";
+
 /// The `client-server` capability that marks a Server giving every new Project a random identity,
 /// unique across machines, and taking one a Client names in `project.create`'s `projectId`. A
 /// Client sends `projectId` only to a Server that lists it, and joins Projects of different Sessions
@@ -489,6 +496,7 @@ impl ConnectionKind {
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
                 AGENT_NEW_CONVERSATION,
+                AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
@@ -569,6 +577,7 @@ impl ConnectionKind {
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
                 AGENT_NEW_CONVERSATION,
+                AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,

@@ -10,6 +10,7 @@ mod confirmation;
 mod conversation;
 mod explanation;
 mod interface;
+mod last_answer;
 pub(super) mod manifest;
 mod start;
 mod surface;
@@ -28,6 +29,7 @@ pub use interface::{
     MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS,
     MAXIMUM_AGENT_INTERFACE_TEXT_BYTES, agent_command_line, agent_command_name,
 };
+pub use last_answer::{AgentLastAnswer, AgentLastAnswerAbsence, MAXIMUM_AGENT_ANSWER_BYTES};
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
 };
@@ -237,6 +239,27 @@ pub enum PanelAgentAction {
     Interface {
         presentation_id: TerminalPresentationId,
     },
+    /// Records that the Agent in the starter's terminal started the one in the Presentation's, which
+    /// may take a moment to be seen there. The record ends when either leaves its terminal. Sent
+    /// only to a Server whose handshake answer lists `agent-orchestration`.
+    StartedBy {
+        presentation_id: TerminalPresentationId,
+        expected_binding: PresentationBinding,
+        starter_presentation_id: TerminalPresentationId,
+    },
+    /// The last answer of the Agent in the Presentation's terminal, for the Agent in the starter's
+    /// terminal that started it: a read that waits on the terminal's machine. Sent only to a Server
+    /// whose handshake answer lists `agent-orchestration`.
+    LastAnswer {
+        presentation_id: TerminalPresentationId,
+        starter_presentation_id: TerminalPresentationId,
+    },
+    /// Whether a message has just come to the Agent in the Presentation's terminal while it worked,
+    /// for a wait which that Agent runs and which holds the message up. Each message is told once.
+    /// Sent only to a Server whose handshake answer lists `agent-orchestration`.
+    MessageArrived {
+        presentation_id: TerminalPresentationId,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -322,12 +345,29 @@ impl PanelAgentRequest {
             PanelAgentAction::ConfirmationChoose { .. }
             | PanelAgentAction::ConfirmationDecline { .. }
             | PanelAgentAction::CompletionAcknowledge { .. }
-            | PanelAgentAction::Interface { .. } => Ok(()),
+            | PanelAgentAction::Interface { .. }
+            | PanelAgentAction::MessageArrived { .. } => Ok(()),
             PanelAgentAction::InterfaceAct { intent, .. } => {
                 if intent.valid() {
                     Ok(())
                 } else {
                     Err(ContractError::InvalidDocument)
+                }
+            }
+            // No Agent starts itself.
+            PanelAgentAction::StartedBy {
+                presentation_id,
+                starter_presentation_id,
+                ..
+            }
+            | PanelAgentAction::LastAnswer {
+                presentation_id,
+                starter_presentation_id,
+            } => {
+                if presentation_id == starter_presentation_id {
+                    Err(ContractError::InvalidDocument)
+                } else {
+                    Ok(())
                 }
             }
         }
@@ -532,6 +572,21 @@ pub enum PanelAgentOutcome {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         start: Option<AgentInterfaceStart>,
     },
+    /// The Presentation's terminal, whose Agent the Server now knows the starter of.
+    StartRecorded {
+        presentation_id: TerminalPresentationId,
+        binding: PresentationBinding,
+    },
+    /// What the requested Presentation's Agent answered last, or why that is not given.
+    LastAnswer {
+        presentation_id: TerminalPresentationId,
+        answer: AgentLastAnswer,
+    },
+    /// Whether a message has come to the requested Presentation's Agent that no answer told of yet.
+    MessageArrived {
+        presentation_id: TerminalPresentationId,
+        arrived: bool,
+    },
     Failed {
         reason: PanelAgentFailure,
     },
@@ -643,9 +698,11 @@ impl PanelAgentResult {
                     && (binding.is_some() || !interface.needs_terminal())
                     && start.as_ref().is_none_or(AgentInterfaceStart::valid)
             }
-            PanelAgentOutcome::CompletionAcknowledged { .. } | PanelAgentOutcome::Failed { .. } => {
-                true
-            }
+            PanelAgentOutcome::LastAnswer { answer, .. } => answer.valid(),
+            PanelAgentOutcome::CompletionAcknowledged { .. }
+            | PanelAgentOutcome::StartRecorded { .. }
+            | PanelAgentOutcome::MessageArrived { .. }
+            | PanelAgentOutcome::Failed { .. } => true,
         };
         if valid {
             Ok(())
@@ -785,6 +842,33 @@ impl PanelAgentResult {
                 }
                 PanelAgentAction::Interface { presentation_id } => {
                     matches!(&self.outcome, PanelAgentOutcome::Interface {
+                            presentation_id: actual,
+                            ..
+                        } if presentation_id == actual)
+                        || shared_failure
+                }
+                PanelAgentAction::StartedBy {
+                    presentation_id,
+                    expected_binding,
+                    ..
+                } => {
+                    matches!(&self.outcome, PanelAgentOutcome::StartRecorded {
+                            presentation_id: actual,
+                            binding,
+                        } if presentation_id == actual && expected_binding == binding)
+                        || shared_failure
+                }
+                PanelAgentAction::LastAnswer {
+                    presentation_id, ..
+                } => {
+                    matches!(&self.outcome, PanelAgentOutcome::LastAnswer {
+                            presentation_id: actual,
+                            ..
+                        } if presentation_id == actual)
+                        || shared_failure
+                }
+                PanelAgentAction::MessageArrived { presentation_id } => {
+                    matches!(&self.outcome, PanelAgentOutcome::MessageArrived {
                             presentation_id: actual,
                             ..
                         } if presentation_id == actual)

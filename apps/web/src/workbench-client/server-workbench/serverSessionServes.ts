@@ -60,6 +60,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A Panel keeps its new conversation's name while the Agent its start ran goes on only where it
 	// is listed; elsewhere the Session sends no such Agent, and the Panel follows its terminal's title.
 	['agent-new-conversation', []],
+	// Only the CLI tells the Session which Agent started which, and asks for the last answer of one
+	// and for messages that came during a wait.
+	['agent-orchestration', []],
 	// A new conversation offers the Agent's models and modes before it starts only where it is listed;
 	// elsewhere the Agent starts as its launch settings say.
 	['agent-start-choices', ['choose-agent-start']],

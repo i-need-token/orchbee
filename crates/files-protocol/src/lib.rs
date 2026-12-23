@@ -20,11 +20,12 @@ pub use identity::{
     SearchId, SessionId, StashId, TransferId, WorkspaceId,
 };
 pub use link::{
-    BuildIdentity, CallClose, DrainReason, FrameKind, GrantClass, LINK_MAGIC, LINK_VERSION,
-    LinkError, LinkFrame, LinkHello, LinkMessage, LinkRefusal, LinkRequest, LinkSide,
-    MAXIMUM_ENVIRONMENT_BYTES, MAXIMUM_LINK_PAYLOAD_BYTES, MAXIMUM_ROOT_BYTES,
-    MAXIMUM_VERSION_BYTES, ScopeUpdate, WorkspaceScope, decode_link_message, encode_link_message,
-    read_link_message, write_link_message,
+    AgentRun, BuildIdentity, CallClose, DrainReason, FrameKind, GrantClass, LINK_MAGIC,
+    LINK_VERSION, LinkError, LinkFrame, LinkHello, LinkMessage, LinkRefusal, LinkRequest, LinkSide,
+    MAXIMUM_ANSWER_BYTES, MAXIMUM_ENVIRONMENT_BYTES, MAXIMUM_LINK_PAYLOAD_BYTES,
+    MAXIMUM_ROOT_BYTES, MAXIMUM_RUN_PROCESSES, MAXIMUM_VERSION_BYTES, RunAnswer, RunProcess,
+    ScopeUpdate, WorkspaceScope, decode_link_message, encode_link_message, read_link_message,
+    write_link_message,
 };
 pub use notice::{
     BusyOperation, Change, ChangeKind, FilesNotice, FollowState, FsSnapshot, FsUpdate, GitProgram,

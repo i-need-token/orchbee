@@ -185,10 +185,12 @@ impl ApplicationRequest {
                 request.action,
                 orchbee_workbench_protocol::ProcessesAction::Watch { .. }
             ),
-            // Keys typed for a person wait for each screen they are decided on.
+            // Keys typed for a person wait for each screen they are decided on, and an Agent's last
+            // answer for the machine that holds its record.
             Some(WorkbenchRequest::PanelAgent(request)) => matches!(
                 request.action,
                 orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. }
+                    | orchbee_workbench_protocol::PanelAgentAction::LastAnswer { .. }
             ),
             _ => false,
         }

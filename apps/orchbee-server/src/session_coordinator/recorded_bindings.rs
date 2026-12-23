@@ -17,14 +17,16 @@ use orchbee_workbench_protocol::{PortForward, WorkbenchMachineId, WorkbenchRevis
 
 use super::{SessionCoordinator, presentation_binding};
 use crate::{
-    binding_record::{Capture, RecordedAgent, RecordedNode, RecordedNodeStop, RecordedTerminal},
+    binding_record::{
+        Capture, RecordedAgent, RecordedNode, RecordedNodeStop, RecordedStart, RecordedTerminal,
+    },
     terminal_coordinator::{LaunchCapture, RecordedBinding, RecordedState, WorkerPlacement},
 };
 
 /// Everything the binding record says that can change while the Session runs, short of what a
 /// terminal fixed at creation: the Workbench revision covers the Presentations, each settled
-/// binding and Close in flight covers the bindings, and the Agent recognitions and the forwarded
-/// ports, which the coordinator does not keep, cover themselves.
+/// binding and Close in flight covers the bindings, and the Agent recognitions and starts and the
+/// forwarded ports, which the coordinator does not keep, cover themselves.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct BindingObservation {
     revision: Option<WorkbenchRevision>,
@@ -37,6 +39,7 @@ pub(crate) struct BindingObservation {
     )>,
     agents: Vec<RecordedAgent>,
     pub(crate) forwards: Vec<PortForward>,
+    starts: Vec<RecordedStart>,
 }
 
 impl SessionCoordinator {
@@ -54,6 +57,7 @@ impl SessionCoordinator {
                 .unwrap_or_default(),
             agents: self.agent_recognitions(),
             forwards: Vec::new(),
+            starts: self.agent_starts.recorded(),
         }
     }
 
@@ -165,6 +169,7 @@ impl SessionCoordinator {
             nodes,
             agents: self.agent_recognitions(),
             forwards: Vec::new(),
+            starts: self.agent_starts.recorded(),
         }
     }
 }

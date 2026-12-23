@@ -135,7 +135,8 @@ every failure kind and terminal result to exactly one code, and the mapping is t
   `\uXXXX` escapes; other Unicode is preserved.
 - Terminal text excerpts and unquoted path cells preserve printable backslashes, quotes, and
   Unicode for copying. They still escape the same control and formatting characters; row separators
-  come from the renderer. JSON encoding and explicit raw exports retain their own contracts.
+  come from the renderer. What an Agent answered is such an excerpt and keeps its tabs too, which
+  belong to the code in it. JSON encoding and explicit raw exports retain their own contracts.
 - Tables truncate only display columns of labels and folders to a declared width with an ellipsis,
   keeping the escapes and closing quote intact. A label loses its end and a folder its start, because
   the end of a path names it. Identifiers are never truncated, and `get` output is complete.

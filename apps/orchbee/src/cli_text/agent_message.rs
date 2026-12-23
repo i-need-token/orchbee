@@ -78,13 +78,13 @@ impl super::CliText {
             Locale::EnUs => {
                 let name = name.map_or_else(String::new, |name| format!(" as \"{name}\""));
                 format!(
-                    "[Orchbee: the Agent {sender} started you{name} for the task below and reads your last message as the result. To write to it while you work, run: orchbee agent send {address} \"<message>\"; its answer arrives here. orchbee agent list shows the other Agents.]"
+                    "[Orchbee: the Agent {sender} started you{name} for the task below and reads your last message as the result, so give the result again if you write anything after it. To write to it while you work, run: orchbee agent send {address} \"<message>\"; its answer arrives here. orchbee agent list shows the other Agents.]"
                 )
             }
             Locale::ZhCn => {
                 let name = name.map_or_else(String::new, |name| format!("，给你的名字是“{name}”"));
                 format!(
-                    "[Orchbee：Agent {sender}为下面的任务启动了你{name}，会把你的最后一条消息当作结果来读。工作中要给它写消息，请运行：orchbee agent send {address} \"<消息>\"，它的回复会出现在这里。orchbee agent list 会列出其他 Agent。]"
+                    "[Orchbee：Agent {sender}为下面的任务启动了你{name}，会把你的最后一条消息当作结果来读；给出结果后如果又写了别的，请再给一次结果。工作中要给它写消息，请运行：orchbee agent send {address} \"<消息>\"，它的回复会出现在这里。orchbee agent list 会列出其他 Agent。]"
                 )
             }
         }

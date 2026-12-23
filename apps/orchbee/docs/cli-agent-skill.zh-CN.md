@@ -15,8 +15,8 @@ orchbee agent send ben "<消息>"
 
 - **启动。** 每个新 Agent 都在你旁边的标签页中打开，目录是工作区的目录；`--cwd current` 让它在你所在的目录启动。它不了解你们的对话，所以任务里要写明做什么、在哪里做、回答什么。Agent 拿到任务后命令就返回。Agent 自己程序的选项写在最后：`-- --model <模型>`。
 - **另一台电脑。** `--machine <机器>` 让 Agent 在那台机器上启动，目录是那里的主目录，或 `--cwd` 指定的目录，例如 `"~/shop"`。`orchbee machine list` 列出机器。下面这些对它同样适用。
-- **等待。** `agent wait` 等到列出的每个 Agent 都已完成，或其中一个提出问题，然后输出各自屏幕的末尾。它没有时限，可以代替一切轮询。被打断后再运行一次即可。
-- **回答。** 很多 Agent 会占满整个屏幕，这时只能读到回答的最后一屏。请让它最后用一条简短的消息写出你需要的全部内容；内容较长时，让它写进文件。
+- **等待。** `agent wait` 等到列出的每个 Agent 都已完成，或其中一个提出问题，然后输出各自的最后一次回答。它没有时限，可以代替一切轮询。如果有发给你的消息因为这个等待而读不到，它也会结束：先处理消息，再重新等待。被打断后，或想再看一遍回答时，也再运行一次即可。
+- **回答。** Agent 的最后一条消息就是它的结果，所以请让它在最后用一条消息写出你需要的全部内容。你启动的 Claude Code、Codex 和 Antigravity（`agy`），这条消息会完整交给你。其他 Agent 只能看到屏幕的末尾：请让它回答得简短，或写进文件。
 - **消息。** `agent send` 可以写给任何 Agent，它正在工作或还在启动时也行。它会读到是谁写的、怎样回答，它的回答会作为一条新消息送到你这里：结束你这一轮，或运行 `agent wait`。需要互相商量的 Agent 可以直接互相写消息，所以在各自的任务里写上对方的名字。
 - **名字。** `orchbee agent list` 列出每个 Agent 的名字、程序、状态和机器，并用 `*` 标出你自己。名字就是 Agent 所在终端的标题。旁边的句柄（例如 `panel:0x9`）可以代替名字。
 - **提问。** Agent 提问后会停在自己的终端里等待。用 `orchbee agent read ada` 查看，用 `orchbee agent send-keys ada down enter` 回答，然后重新等待。
@@ -73,7 +73,9 @@ JSON 中，`place`、`panelId` 以及子终端的 `terminalId` 指明 Agent 在�
 
 ## 等待 Agent
 
-`agent wait <agent>...` 等到列出的每个 Agent 在同一时刻都已完成这一轮，或其中一个提出问题，然后输出每个 Agent 的状态和终端末尾，它的最后回答就在那里。除非用 `--timeout` 设置毫秒数，否则没有时限。它只观察，更新 Orchbee 也不会中断它，因此被打断的等待可以重新运行。取消等待不会停止任何 Agent。
+`agent wait <agent>...` 等到列出的每个 Agent 在同一时刻都已完成这一轮，或其中一个提出问题，然后输出每个 Agent 的状态和它说了什么：你启动的 Claude Code、Codex 或 Antigravity，输出完整的最后一次回答；其他 Agent 输出终端末尾。JSON 中的 `answer` 就是这个最后回答，没有时为 null。除非用 `--timeout` 设置毫秒数，否则没有时限。它只观察，更新 Orchbee 也不会中断它，因此被打断的等待可以重新运行。取消等待不会停止任何 Agent。
+
+等待期间发给你的消息不会一直读不到。Claude Code 和 Oh My Pi（`omp`）会立刻读到它，等待在后台继续；对其他 Agent，等待会在几秒后结束，退出码为 7（JSON 中为 `reason: "message-arrived"`）。所以你正在等的 Agent 可以用 `agent send` 问你问题，互相等待的两个 Agent 也不会卡住对方。先处理消息；如果等待已经结束，再重新运行同一个等待。
 
 `--until <条件>` 指定其他结束条件：`idle` 表示停在提示符前，刚完成一轮也算；`done` 表示完成了一轮；`blocked` 表示提出了问题；`working` 表示正在工作。把工作交给别人的 Agent 可能先于它们结束自己这一轮：把它们也列进等待，或让它等全部完成后再回答。
 
@@ -81,7 +83,7 @@ JSON 中，`place`、`panelId` 以及子终端的 `terminalId` 指明 Agent 在�
 
 ## 读取 Agent
 
-`agent read <agent>` 输出它的终端末尾，不打扰它；默认最近 80 行，用 `--lines` 改变行数。像 Claude Code 这样占满整个屏幕的 Agent，屏幕上方没有保留内容，要更多行也读不到。已经滚走的内容，用 `agent send` 向它要。
+`agent read <agent>` 输出它的终端末尾，不打扰它；默认最近 80 行，用 `--lines` 改变行数。像 Claude Code 这样占满整个屏幕的 Agent，屏幕上方没有保留内容，要更多行也读不到。你启动的 Agent，它的最后一次回答由 `agent wait` 给出；其他已经滚走的内容，用 `agent send` 向它要。
 
 `agent get <agent>` 显示一个 Agent；`agent get --format json` 还说明 Orchbee 为什么认为它处于这个状态，在 `result.explanation` 或 `result.detection` 中，另一项为 null。`agent list` 加 `--client <id>` 会补充那个窗口显示过每个 Agent 的什么，状态不变。每页 1–100 行，默认 50 行；游标原样传回，收到 `cursor-restart` 时从第一页重新开始。
 
@@ -376,7 +378,8 @@ orchbee workspace list --format json | ConvertFrom-Json
 
 - 新增：`agent start <程序> --name <名字> --task "<文字>"` 给 Agent 命名并交给它第一个任务，`--machine <机器>` 让它在另一台电脑上启动。启动后不再需要 `agent prompt`。
 - 新增：`agent send <agent> "<文字>"` 给 Agent 写消息，它会读到是谁写的、怎样回答。`agent prompt` 仍然原样输入文字。
-- `agent wait` 可以等待多个 Agent，并输出各自屏幕的末尾。`--until idle` 在 Agent 刚完成一轮时也会结束。
+- `agent wait` 可以等待多个 Agent，并完整输出你启动的 Claude Code、Codex 或 Antigravity 的最后一次回答，因此不必再让它们把回答写进文件。其他 Agent 输出屏幕末尾。`--until idle` 在 Agent 刚完成一轮时也会结束。
+- 你正在等的 Agent 可以问你问题：如果发给你的消息因为 `agent wait` 而读不到，等待会结束。
 - 每条 `agent` 命令都接受 Agent 的名字，也就是它所在终端的标题。
 - 输出的句柄不再带 `@`，例如 `panel:0x1`，因为 PowerShell 会丢掉未加引号、以 `@` 开头的词。旧写法仍可使用。
 - `agent start`、`tab create`、`panel split` 和 `panel create-terminal` 的 `--cwd` 也接受相对路径和以 `~` 开头的路径。`~` 是新终端所在电脑上的主目录。

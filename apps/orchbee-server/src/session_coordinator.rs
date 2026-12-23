@@ -19,6 +19,9 @@ use orchbee_workbench_protocol::{
 
 mod agent_start;
 pub(crate) use agent_start::AgentStartLaunch;
+mod agent_answers;
+mod agent_messages;
+mod agent_starts;
 mod checkpoint_restore;
 mod configured_command;
 mod exit_close;
@@ -104,6 +107,10 @@ pub(crate) struct SessionCoordinator {
     agent_catalog: Option<std::sync::Arc<crate::agent_catalog::AgentCatalog>>,
     /// Delivered Agent session references carried forward to later captures.
     carried_agent_sessions: agent_resume::CarriedSessions,
+    /// Which Agent started which.
+    agent_starts: agent_starts::Starts,
+    /// The messages that came to Agents at work.
+    agent_messages: agent_messages::Messages,
 }
 
 #[cfg(test)]
@@ -121,6 +128,8 @@ impl SessionCoordinator {
             agents: None,
             agent_catalog: None,
             carried_agent_sessions: agent_resume::CarriedSessions::new(),
+            agent_starts: agent_starts::Starts::new(),
+            agent_messages: agent_messages::Messages::new(),
         }
     }
 
@@ -263,9 +272,18 @@ impl SessionCoordinator {
         &mut self,
         target: crate::terminal_coordinator::BindingViewerTarget,
     ) {
-        let Ok(facts) = self.terminal_agent_bindings() else {
-            return;
-        };
+        if let Some(terminal) = self.input_binding(&target)
+            && let Some(workbench) = self.workbench.as_mut()
+        {
+            let _ = workbench.acknowledge_terminal_agent_input(&terminal);
+        }
+    }
+
+    /// The terminal that input to `target` reached, as the workbench knows the Agent in it.
+    fn input_binding(
+        &self,
+        target: &crate::terminal_coordinator::BindingViewerTarget,
+    ) -> Option<orchbee_server::TerminalAgentBinding> {
         let terminal = format!(
             "{:032x}",
             u128::from_be_bytes(target.terminal_id.as_bytes())
@@ -274,15 +292,15 @@ impl SessionCoordinator {
             "{:032x}",
             u128::from_be_bytes(target.worker.worker_id.as_bytes())
         );
-        if let Some(fact) = facts.iter().find(|fact| {
-            fact.identity == target.identity
-                && fact.worker_generation == target.worker.generation
-                && fact.binding.terminal_id.as_str() == terminal
-                && fact.binding.worker_id.as_str() == worker
-        }) && let Some(workbench) = self.workbench.as_mut()
-        {
-            let _ = workbench.acknowledge_terminal_agent_input(fact);
-        }
+        self.terminal_agent_bindings()
+            .ok()?
+            .into_iter()
+            .find(|fact| {
+                fact.identity == target.identity
+                    && fact.worker_generation == target.worker.generation
+                    && fact.binding.terminal_id.as_str() == terminal
+                    && fact.binding.worker_id.as_str() == worker
+            })
     }
 
     fn terminal_agent_bindings(

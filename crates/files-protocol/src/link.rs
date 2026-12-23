@@ -23,12 +23,17 @@ pub const MAXIMUM_ENVIRONMENT_BYTES: usize = 64;
 pub const MAXIMUM_VERSION_BYTES: usize = 64;
 /// The longest Workspace root a scope update carries, in UTF-8 bytes.
 pub const MAXIMUM_ROOT_BYTES: usize = 4096;
+/// The most processes an Agent run names.
+pub const MAXIMUM_RUN_PROCESSES: usize = 32;
+/// The longest last answer an [`LinkMessage::Answered`] carries, in UTF-8 bytes.
+pub const MAXIMUM_ANSWER_BYTES: usize = 64 * 1024;
 
 const HEADER_BYTES: usize = 12;
 const COMMIT_BYTES: usize = 20;
 const FINGERPRINT_BYTES: usize = 32;
 const TOKEN_BYTES: usize = 32;
 const WORKSPACE_BYTES: usize = 16;
+const PROCESS_BYTES: usize = 4 + 8;
 
 const HELLO: u16 = 1;
 const ADMITTED: u16 = 2;
@@ -43,6 +48,8 @@ const LANE_CLOSED: u16 = 10;
 const AGENT_SETTLED: u16 = 11;
 const DRAIN: u16 = 12;
 const ACTIVITY: u16 = 13;
+const ANSWER: u16 = 14;
+const ANSWERED: u16 = 15;
 
 /// Which end sent a frame. Each kind has one sender; a frame from the other end is malformed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -216,6 +223,49 @@ pub struct ScopeUpdate {
     pub scope: WorkspaceScope,
 }
 
+/// One process: its id, and its creation time in 100 ns units since 1601, which tells it from a
+/// later process with the same id.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RunProcess {
+    /// The process id.
+    pub process_id: u32,
+    /// Its creation time.
+    pub created: u64,
+}
+
+/// One Agent run of the machine the process serves, as the Server's samples of its terminal
+/// describe it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AgentRun {
+    /// The Agent's canonical provider id, 1–255 bytes.
+    pub provider: String,
+    /// The run and the processes descending from it, the run first; at most
+    /// [`MAXIMUM_RUN_PROCESSES`].
+    pub processes: Vec<RunProcess>,
+    /// The run's own current directory, if known, at most [`MAXIMUM_ROOT_BYTES`].
+    pub directory: Option<String>,
+    /// The conversation its command line names, if any, at most 255 bytes.
+    pub named: Option<String>,
+    /// Whether another run of the same Agent on the machine has the same directory.
+    pub shared_directory: bool,
+}
+
+/// What an Agent run's own record holds as its last answer.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RunAnswer {
+    /// The message its last turn ended with.
+    Given {
+        /// The message, or its first [`MAXIMUM_ANSWER_BYTES`] at most.
+        text: String,
+        /// How many bytes of the message follow `text`.
+        omitted: u64,
+    },
+    /// Its last turn has not ended with a message.
+    Unfinished,
+    /// No record of the run was found.
+    NotFound,
+}
+
 /// Why a Server asks the process to end.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DrainReason {
@@ -277,6 +327,20 @@ pub enum LinkMessage {
         /// True while such work exists.
         holds: bool,
     },
+    /// Server → Files: read the last answer of an Agent run.
+    Answer {
+        /// The Server's number for this ask, one of its calls'.
+        call: CallId,
+        /// The run.
+        run: AgentRun,
+    },
+    /// Files → Server: what an ask found; it ends the ask.
+    Answered {
+        /// The ask.
+        call: CallId,
+        /// What was found.
+        answer: RunAnswer,
+    },
 }
 
 impl LinkMessage {
@@ -284,9 +348,11 @@ impl LinkMessage {
     #[must_use]
     pub const fn sender(&self) -> LinkSide {
         match self {
-            Self::Hello(_) | Self::Frame(_) | Self::Close { .. } | Self::Activity { .. } => {
-                LinkSide::Files
-            }
+            Self::Hello(_)
+            | Self::Frame(_)
+            | Self::Close { .. }
+            | Self::Activity { .. }
+            | Self::Answered { .. } => LinkSide::Files,
             Self::Admitted
             | Self::Refused(_)
             | Self::Request(_)
@@ -295,7 +361,8 @@ impl LinkMessage {
             | Self::ConnectionLost { .. }
             | Self::LaneClosed { .. }
             | Self::AgentSettled { .. }
-            | Self::Drain(_) => LinkSide::Server,
+            | Self::Drain(_)
+            | Self::Answer { .. } => LinkSide::Server,
         }
     }
 }
@@ -342,8 +409,8 @@ impl From<LinkError> for io::Error {
 ///
 /// # Errors
 ///
-/// [`LinkError::InvalidLength`] for a record that is empty or does not fit one frame, or a root
-/// that is empty or longer than [`MAXIMUM_ROOT_BYTES`].
+/// [`LinkError::InvalidLength`] for a record that is empty or does not fit one frame, a root that is
+/// empty or longer than [`MAXIMUM_ROOT_BYTES`], or an Agent run or answer outside its bounds.
 pub fn encode_link_message(message: &LinkMessage) -> Result<Vec<u8>, LinkError> {
     let mut body = Vec::new();
     let kind = match message {
@@ -454,6 +521,27 @@ pub fn encode_link_message(message: &LinkMessage) -> Result<Vec<u8>, LinkError> 
             body.push(u8::from(*holds));
             ACTIVITY
         }
+        LinkMessage::Answer { call, run } => {
+            body.extend_from_slice(&call.get().to_be_bytes());
+            encode_run(run, &mut body)?;
+            ANSWER
+        }
+        LinkMessage::Answered { call, answer } => {
+            body.extend_from_slice(&call.get().to_be_bytes());
+            match answer {
+                RunAnswer::NotFound => body.push(0),
+                RunAnswer::Unfinished => body.push(1),
+                RunAnswer::Given { text, omitted } => {
+                    if text.is_empty() || text.len() > MAXIMUM_ANSWER_BYTES {
+                        return Err(LinkError::InvalidLength);
+                    }
+                    body.push(2);
+                    body.extend_from_slice(&omitted.to_be_bytes());
+                    body.extend_from_slice(text.as_bytes());
+                }
+            }
+            ANSWERED
+        }
     };
     if body.len() > MAXIMUM_LINK_PAYLOAD_BYTES {
         return Err(LinkError::InvalidLength);
@@ -469,6 +557,31 @@ pub fn encode_link_message(message: &LinkMessage) -> Result<Vec<u8>, LinkError> 
     );
     frame.extend_from_slice(&body);
     Ok(frame)
+}
+
+fn encode_run(run: &AgentRun, body: &mut Vec<u8>) -> Result<(), LinkError> {
+    let directory = run.directory.as_deref().unwrap_or_default();
+    let processes = 1..=MAXIMUM_RUN_PROCESSES;
+    if run.provider.is_empty()
+        || run.named.as_deref() == Some("")
+        || run.directory.as_deref() == Some("")
+        || directory.len() > MAXIMUM_ROOT_BYTES
+        || !processes.contains(&run.processes.len())
+    {
+        return Err(LinkError::InvalidLength);
+    }
+    body.push(u8::from(run.shared_directory));
+    for text in [&run.provider, run.named.as_deref().unwrap_or_default()] {
+        body.push(u8::try_from(text.len()).map_err(|_| LinkError::InvalidLength)?);
+        body.extend_from_slice(text.as_bytes());
+    }
+    body.push(u8::try_from(run.processes.len()).map_err(|_| LinkError::InvalidLength)?);
+    for process in &run.processes {
+        body.extend_from_slice(&process.process_id.to_be_bytes());
+        body.extend_from_slice(&process.created.to_be_bytes());
+    }
+    body.extend_from_slice(directory.as_bytes());
+    Ok(())
 }
 
 /// Writes `message` as one frame and flushes it.
@@ -553,6 +666,16 @@ fn admit_header(header: &[u8], sender: LinkSide) -> Result<(u16, usize), LinkErr
         LANE_CLOSED => (LinkSide::Server, 16..=16),
         AGENT_SETTLED => (LinkSide::Server, WORKSPACE_BYTES..=WORKSPACE_BYTES),
         ACTIVITY => (LinkSide::Files, 1..=1),
+        ANSWER => (
+            LinkSide::Server,
+            8 + 1 + 2 + 1 + 1 + PROCESS_BYTES
+                ..=8 + 1
+                    + 2 * (1 + 255)
+                    + 1
+                    + MAXIMUM_RUN_PROCESSES * PROCESS_BYTES
+                    + MAXIMUM_ROOT_BYTES,
+        ),
+        ANSWERED => (LinkSide::Files, 9..=9 + 8 + MAXIMUM_ANSWER_BYTES),
         _ => return Err(LinkError::UnexpectedKind),
     };
     if expected != sender {
@@ -679,6 +802,23 @@ fn decode_body(kind: u16, body: &[u8]) -> Result<LinkMessage, LinkError> {
                 _ => return Err(LinkError::InvalidBody),
             },
         },
+        ANSWER => LinkMessage::Answer {
+            call: CallId::new(reader.u64()?).ok_or(LinkError::InvalidBody)?,
+            run: decode_run(&mut reader)?,
+        },
+        ANSWERED => LinkMessage::Answered {
+            call: CallId::new(reader.u64()?).ok_or(LinkError::InvalidBody)?,
+            answer: match reader.byte()? {
+                0 => RunAnswer::NotFound,
+                1 => RunAnswer::Unfinished,
+                2 => {
+                    let omitted = reader.u64()?;
+                    let text = reader.rest_text()?.ok_or(LinkError::InvalidBody)?;
+                    RunAnswer::Given { text, omitted }
+                }
+                _ => return Err(LinkError::InvalidBody),
+            },
+        },
         _ => return Err(LinkError::UnexpectedKind),
     };
     if reader.0.is_empty() {
@@ -686,6 +826,42 @@ fn decode_body(kind: u16, body: &[u8]) -> Result<LinkMessage, LinkError> {
     } else {
         Err(LinkError::InvalidBody)
     }
+}
+
+fn decode_run(reader: &mut Body<'_>) -> Result<AgentRun, LinkError> {
+    let shared_directory = match reader.byte()? {
+        0 => false,
+        1 => true,
+        _ => return Err(LinkError::InvalidBody),
+    };
+    let provider = reader.short_text()?.to_owned();
+    let named = Some(reader.short_text()?.to_owned()).filter(|named| !named.is_empty());
+    let count = usize::from(reader.byte()?);
+    if provider.is_empty() || !(1..=MAXIMUM_RUN_PROCESSES).contains(&count) {
+        return Err(LinkError::InvalidBody);
+    }
+    let processes = (0..count)
+        .map(|_| {
+            Ok(RunProcess {
+                process_id: reader.array().map(u32::from_be_bytes)?,
+                created: reader.u64()?,
+            })
+        })
+        .collect::<Result<_, LinkError>>()?;
+    let directory = reader.rest_text()?;
+    if directory
+        .as_ref()
+        .is_some_and(|directory| directory.len() > MAXIMUM_ROOT_BYTES)
+    {
+        return Err(LinkError::InvalidBody);
+    }
+    Ok(AgentRun {
+        provider,
+        processes,
+        directory,
+        named,
+        shared_directory,
+    })
 }
 
 fn nonempty_record(record: &[u8]) -> Result<(), LinkError> {
@@ -742,6 +918,12 @@ impl<'a> Body<'a> {
 
     fn rest(&mut self) -> &'a [u8] {
         std::mem::take(&mut self.0)
+    }
+
+    /// The rest as UTF-8 text; `None` when nothing is left.
+    fn rest_text(&mut self) -> Result<Option<String>, LinkError> {
+        let text = std::str::from_utf8(self.rest()).map_err(|_| LinkError::InvalidBody)?;
+        Ok(Some(text.to_owned()).filter(|text| !text.is_empty()))
     }
 }
 

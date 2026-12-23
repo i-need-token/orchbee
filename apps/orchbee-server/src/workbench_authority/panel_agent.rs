@@ -8,7 +8,7 @@ use orchbee_capability_node_protocol::{HostTerminalIdentity, WorkerGeneration};
 use orchbee_workbench_protocol::{
     PanelAgentAction as Action, PanelAgentFailure as Failure, PanelAgentOutcome as Outcome,
     PanelAgentReport as Report, PanelAgentRequest, PanelAgentResult, PanelAgentRow,
-    PresentationAgentRow, PresentationBinding, ProtocolVersion, WorkbenchRequest,
+    PanelAgentState, PresentationAgentRow, PresentationBinding, ProtocolVersion, WorkbenchRequest,
     WorkbenchResponse, WorkbenchRevision, serialize_workbench_request,
     serialize_workbench_response,
 };
@@ -381,7 +381,8 @@ impl WorkbenchAuthority {
             // Host diagnostics and physical titles are composed by LocalTerminalService, never by
             // the canonical owner. Identity results belong to the Session's process observation,
             // a conversation's record to the Client connection that shows it, and keys typed into
-            // an Agent's interface, and its screen read as one, to the terminal service.
+            // an Agent's interface, its screen read as one, and what Agents that work with each other
+            // ask to the terminal service.
             Action::Explain { .. }
             | Action::Titles { .. }
             | Action::PresentationTitles { .. }
@@ -391,7 +392,10 @@ impl WorkbenchAuthority {
             | Action::ConfirmationDecline { .. }
             | Action::Conversation { .. }
             | Action::InterfaceAct { .. }
-            | Action::Interface { .. } => Err(Failure::Unavailable),
+            | Action::Interface { .. }
+            | Action::StartedBy { .. }
+            | Action::LastAnswer { .. }
+            | Action::MessageArrived { .. } => Err(Failure::Unavailable),
             Action::CompletionAcknowledge {
                 presentation_id,
                 expected_binding,
@@ -521,7 +525,10 @@ impl WorkbenchAuthority {
                     | Action::CompletionAcknowledge { .. }
                     | Action::Conversation { .. }
                     | Action::InterfaceAct { .. }
-                    | Action::Interface { .. } => None,
+                    | Action::Interface { .. }
+                    | Action::StartedBy { .. }
+                    | Action::LastAnswer { .. }
+                    | Action::MessageArrived { .. } => None,
                 };
                 let binding = if let Some(id) = presentation_id {
                     if membership.owners.get(id) != Some(panel_id) {
@@ -674,6 +681,18 @@ impl WorkbenchAuthority {
             .get(&key(&target.binding))
             .filter(|r| &r.physical == target)
             .map_or(0, |r| r.explicit_revision)
+    }
+    /// The state of the Agent in `target`; none while no Agent is known there.
+    #[must_use]
+    pub fn terminal_agent_state(&self, target: &TerminalAgentBinding) -> Option<PanelAgentState> {
+        let view = self
+            .panel_agent
+            .resources
+            .get(&key(&target.binding))
+            .filter(|r| &r.physical == target)?
+            .reports
+            .view();
+        view.agent.map(|_| view.state)
     }
     /// Commits a trusted sample and its metadata cleanup together after all capacity/revision checks.
     /// `target` must still match an exact retained fact and committed primary or child membership.

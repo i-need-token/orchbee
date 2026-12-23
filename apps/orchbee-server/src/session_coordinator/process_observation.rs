@@ -1,5 +1,5 @@
 //! Commit a complete Host Job sample after physical-generation validation; never infer exit from failure.
-use super::SessionCoordinator;
+use super::{SessionCoordinator, agent_starts::Sampled};
 use crate::agent_screen::{Detection, Stability};
 use crate::binding_record::RecordedAgent;
 use crate::terminal_coordinator::{
@@ -48,6 +48,13 @@ impl Selected {
     /// The process creation time in sample row units.
     pub(crate) fn created(self) -> u64 {
         self.created
+    }
+
+    pub(super) fn anchor(self) -> RunAnchor {
+        RunAnchor {
+            pid: self.pid,
+            created: self.created,
+        }
     }
 
     pub(crate) fn created_unix_milliseconds(self) -> Option<u64> {
@@ -604,6 +611,12 @@ impl SessionCoordinator {
             workbench.end_new_conversation(&physical.binding);
         }
         self.observe_name_owner(&physical.binding, released);
+        let sampled = Sampled {
+            before: old.map(Selected::anchor),
+            run: retained.map(Selected::anchor),
+            ended: departed.is_some(),
+        };
+        self.agent_starts.follow(&key, &sampled, now);
         if let Some(agent) = first_published.and_then(|run| {
             orchbee_workbench_protocol::AgentStartSelector::parse(run.provider.native_provider_id())
         }) {
@@ -841,6 +854,20 @@ impl SessionCoordinator {
         carried.retain(|terminal, _| retains(terminals, terminal));
     }
 
+    /// The published run of each tracked terminal of the Worker `worker`, so on one machine, with
+    /// the run's processes as its latest sample gave them, if read.
+    pub(super) fn machine_run_processes(
+        &self,
+        worker: &str,
+    ) -> impl Iterator<Item = (&(String, String), Selected, Option<&RunProcesses>)> {
+        self.process_samples
+            .iter()
+            .filter(move |(terminal, _)| terminal.0 == worker)
+            .filter_map(|(terminal, sample)| {
+                Some((terminal, sample.published()?, sample.run_processes.as_ref()))
+            })
+    }
+
     /// Takes up the proofs a binding record kept, which the Server that wrote it made, for the
     /// Terminals this Server adopted from it: each one recognises its anchor for the Terminal's
     /// first generation here while that anchor reads with the same command line.
@@ -1070,6 +1097,8 @@ impl SessionCoordinator {
             self.carried_recognitions.clear();
             self.terminal_observations.clear();
             self.carried_agent_sessions.clear();
+            self.agent_messages.clear();
+            self.agent_starts.clear();
             return Ok(ProcessObservationScan {
                 targets: vec![],
                 retained: BTreeSet::new(),
@@ -1120,6 +1149,11 @@ impl SessionCoordinator {
         self.terminal_observations
             .retain(|_, s| retained.contains(&s.physical));
         self.retain_carried_agent_sessions(&retained);
+        let terminals = &self.terminals;
+        self.agent_messages
+            .retain(|terminal| retains(terminals, terminal));
+        self.agent_starts
+            .retain(|terminal| retains(terminals, terminal));
         Ok(ProcessObservationScan {
             targets: targets.into_values().collect(),
             retained: retained_ids,

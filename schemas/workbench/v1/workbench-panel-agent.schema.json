@@ -455,6 +455,54 @@
 						}
 					},
 					"required": ["kind", "presentationId"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "started-by"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"expectedBinding": {
+							"$ref": "#/$defs/binding"
+						},
+						"starterPresentationId": {
+							"$ref": "#/$defs/identity"
+						}
+					},
+					"required": ["kind", "presentationId", "expectedBinding", "starterPresentationId"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "last-answer"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"starterPresentationId": {
+							"$ref": "#/$defs/identity"
+						}
+					},
+					"required": ["kind", "presentationId", "starterPresentationId"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "message-arrived"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						}
+					},
+					"required": ["kind", "presentationId"]
 				}
 			]
 		},
@@ -939,6 +987,54 @@
 						}
 					},
 					"required": ["kind", "presentationId", "binding", "interface"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "start-recorded"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"binding": {
+							"$ref": "#/$defs/binding"
+						}
+					},
+					"required": ["kind", "presentationId", "binding"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "last-answer"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"answer": {
+							"$ref": "#/$defs/lastAnswer"
+						}
+					},
+					"required": ["kind", "presentationId", "answer"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "message-arrived"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"arrived": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "presentationId", "arrived"]
 				}
 			]
 		},
@@ -1948,6 +2044,44 @@
 								"shared-directory",
 								"other-machine"
 							]
+						}
+					},
+					"required": ["kind", "reason"]
+				}
+			]
+		},
+		"lastAnswer": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "given"
+						},
+						"text": {
+							"$comment": "Rust and TypeScript also bound it to 65,536 UTF-8 bytes.",
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 65536
+						},
+						"omittedBytes": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 9007199254740991
+						}
+					},
+					"required": ["kind", "text", "omittedBytes"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "absent"
+						},
+						"reason": {
+							"enum": ["not-starter", "unsupported-agent", "unfinished", "not-found", "unreachable"]
 						}
 					},
 					"required": ["kind", "reason"]

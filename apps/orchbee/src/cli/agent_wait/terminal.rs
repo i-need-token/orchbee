@@ -7,8 +7,8 @@ use orchbee_agent_observation_protocol::{AgentLaunchBinding, AgentNameTarget, Ag
 use orchbee_workbench_protocol::{PanelAgentState, Snapshot, WorkbenchRevision};
 use serde_json::json;
 
-use crate::cli::agent_wait::condition;
-use crate::cli::caller_context::CallerTerminal;
+use crate::cli::agent_inbox::Inbox;
+use crate::cli::agent_wait::{Own, condition};
 use crate::cli::console_interrupt::SignalWatch;
 use crate::cli::query::terminal_agent::{self, failure as error};
 use crate::cli::results::terminal_agent::{Matched, Shown, TerminalAgentRead};
@@ -29,8 +29,9 @@ const OUTRUN_PAUSE: Duration = Duration::from_millis(50);
 pub(in crate::cli) struct Options<'a> {
     pub selected: Option<&'a orchbee_workbench_protocol::WorkbenchClientId>,
     pub target: &'a AgentTarget,
-    /// The terminal the command runs in, whose Agent the wait refuses to wait for.
-    pub caller: Option<&'a CallerTerminal>,
+    /// Where the wait runs, whose Agent it refuses to wait for and for whose messages it ends; none
+    /// within another command.
+    pub own: Option<&'a Own>,
     pub binding: &'a AgentLaunchBinding,
     pub until: &'a [AgentWaitCondition],
     pub after_revision: Option<AgentSafeInteger>,
@@ -92,6 +93,7 @@ pub(in crate::cli) fn observe(
     let mut effect = options.total.step(Instant::now(), options.acts_within)?;
     let mut observations = 0_u64;
     let mut seen = None;
+    let mut inbox = Inbox::default();
     let first = match initial {
         Some(read) => read,
         None => loop {
@@ -106,8 +108,10 @@ pub(in crate::cli) fn observe(
                 Ok((snapshot, read)) => {
                     observations += 1;
                     seen = shown(&snapshot, &read);
+                    inbox = Inbox::of(options.own.and_then(Own::terminal), &snapshot);
                     let own = options
-                        .caller
+                        .own
+                        .and_then(Own::refused)
                         .and_then(|caller| caller.presentation(&snapshot));
                     if own.as_deref() == Some(options.binding.presentation_id.as_str()) {
                         return Err(super::own_agent(seen.map(|own| own.agent.agent)));
@@ -286,6 +290,9 @@ pub(in crate::cli) fn observe(
         if let Some(rest) = rest.take_if(|rest| now >= rest.since + condition::LASTS) {
             return Ok(rest.result);
         }
+        if inbox.ends_wait(client, deadline, signals.poll_fd()) && rest.is_none() {
+            return Err(timeout(&options, "message-arrived", observations, seen));
+        }
         let mut pause = options.total.backoff(now, backoff);
         if prompt && !state.active {
             pause = pause.min(effect.saturating_duration_since(now));
@@ -393,6 +400,7 @@ fn shown(snapshot: &Snapshot, read: &TerminalAgentRead) -> Option<Shown> {
                 screen: Vec::new(),
             },
             state: WaitedState::Is(view.state),
+            answer: None,
         },
     })
 }

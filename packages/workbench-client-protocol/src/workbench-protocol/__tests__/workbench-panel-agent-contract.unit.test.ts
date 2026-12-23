@@ -16,6 +16,7 @@ const corpusFiles = [
 	'workbench-panel-agent-conversation-conformance-v1.json',
 	'workbench-panel-agent-interface-conformance-v1.json',
 	'workbench-panel-agent-interface-surface-conformance-v1.json',
+	'workbench-panel-agent-orchestration-conformance-v1.json',
 	'workbench-panel-agent-start-conformance-v1.json',
 ];
 describe('Panel Agent reports', () => {

@@ -1957,6 +1957,14 @@ them: a relayed answer completes, a mutation's outcome is unknown, an unanswered
 transfers in each process the connection used, and the end of its connection ends everything the
 connection held there, opened-file grants included.
 
+Beside these calls the Server asks a machine's process for one thing of its own, the last answer of
+an Agent there, on behalf of the Agent that started it. `agent start` states who started whom, and
+the Session keeps that for the two terminals and the process each Agent runs as, through an update
+too, until either Agent leaves its terminal; nobody else is given an answer. An ask starts the
+process as a call does, waits at most ten seconds, holds no lock meanwhile, and goes only to the bar
+of the Agent's own machine: another machine's could find another conversation in a folder of the same
+path. The answer passes through the Server's memory once and reaches no log, checkpoint or stream.
+
 ## Verification
 
 Run from the repository root:

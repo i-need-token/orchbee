@@ -536,6 +536,11 @@ application policy may then produce a device-scoped notification command.
   the files process's `fs.follow`, as the owner decided on 2026-12-16. That path is not
   observation: the canonical model, Agent state, notifications and Sidebar rows still carry no
   transcript path or content, and nothing here takes either from it.
+- An Agent that started another is given that Agent's last answer, as the owner decided on
+  2026-12-22: the files process of the started Agent's machine reads it from that Agent's own record
+  only when the starter asks, as `agent wait` does once the Agent is at rest, and the Server passes
+  it on without keeping or logging it. No other Agent, Client, notification or Sidebar row gets it,
+  and it is not observation either.
 
 ## Claims and evidence
 

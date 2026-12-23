@@ -31,7 +31,8 @@ link. A version change therefore replaces the link atomically with the cohort.
 Every kind has exactly one sender, so the codec is asked which end sent a frame and refuses a kind
 the other end owns. The link never carries a path the Server built from a Client record: relayed
 File Bar records travel unchanged inside the envelope, and the only paths the Server sends are the
-Workspace roots its own Navigation holds.
+Workspace roots its own Navigation holds and, when it asks for an Agent run's last answer, the
+directory it sampled that run in.
 
 The hello token is compared in constant time because the endpoint is reachable by any process of
 the same user while the start is pending. The token is a capability for one start only; it is never

@@ -82,6 +82,9 @@ fn panel_agent_shared_corpus_and_carrier_bounds() {
             "../../../schemas/workbench/v1/workbench-panel-agent-interface-surface-conformance-v1.json"
         ),
         include_str!(
+            "../../../schemas/workbench/v1/workbench-panel-agent-orchestration-conformance-v1.json"
+        ),
+        include_str!(
             "../../../schemas/workbench/v1/workbench-panel-agent-start-conformance-v1.json"
         ),
     ]

@@ -509,6 +509,9 @@ impl super::CliText {
             .collect::<Vec<_>>()
             .join(separator);
         let reason = detail("reason").and_then(serde_json::Value::as_str);
+        if reason == Some("message-arrived") {
+            return self.cli_agent_wait_left(wait);
+        }
         match (wait.step_budget_ms, timeout_ms) {
             // The activity gate after a prompt: `agent prompt` names it
             // `prompt-stalled` for a session and `effect-deadline` for a

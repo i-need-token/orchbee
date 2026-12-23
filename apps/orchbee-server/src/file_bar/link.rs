@@ -12,7 +12,7 @@ use super::{
 };
 use orchbee_capability_node_protocol::FilesProcessIdentity;
 use orchbee_files_protocol::{
-    CallClose, CallId, FrameKind, LinkFrame, LinkMessage, LinkSide, RecordPlace,
+    CallClose, CallId, FrameKind, LinkFrame, LinkMessage, LinkSide, RecordPlace, RunAnswer,
     check_files_record, encode_link_message, read_link_message,
 };
 use orchbee_local_ipc::LocalStream;
@@ -22,7 +22,7 @@ use std::{
     io::{self, BufReader, Write},
     net::Shutdown,
     num::NonZeroU64,
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc::Sender},
     thread,
     time::Duration,
 };
@@ -83,6 +83,9 @@ impl Route {
 #[derive(Default)]
 struct Routes {
     calls: HashMap<CallId, Route>,
+    /// Where the answer to each of the Server's own asks goes. Dropping one tells its asker that
+    /// none comes.
+    asks: HashMap<CallId, Sender<RunAnswer>>,
     highest: u64,
     closed: bool,
 }
@@ -202,6 +205,22 @@ impl Link {
         self.lock_routes().calls.remove(&call).is_some()
     }
 
+    /// Routes what the ask `call` finds to `answer`; false once the link ended.
+    pub(super) fn ask(&self, call: CallId, answer: Sender<RunAnswer>) -> bool {
+        let mut routes = self.lock_routes();
+        if routes.closed {
+            return false;
+        }
+        routes.highest = routes.highest.max(call.get());
+        routes.asks.insert(call, answer);
+        true
+    }
+
+    /// Stops routing the ask `call`; true when the link routed it.
+    pub(super) fn forget(&self, call: CallId) -> bool {
+        self.lock_routes().asks.remove(&call).is_some()
+    }
+
     /// Whether the link ended, so it routes nothing more.
     pub(super) fn ended(&self) -> bool {
         self.lock_routes().closed
@@ -251,6 +270,7 @@ impl Link {
             let relayed = match read_link_message(&mut reader, LinkSide::Files) {
                 Ok(LinkMessage::Frame(frame)) => self.relay_frame(frame),
                 Ok(LinkMessage::Close { call, reason }) => self.relay_close(call, reason),
+                Ok(LinkMessage::Answered { call, answer }) => self.relay_answer(call, answer),
                 Ok(LinkMessage::Activity { holds }) => {
                     (self.events)(self.id, Event::Activity(holds));
                     Ok(())
@@ -331,10 +351,26 @@ impl Link {
         Ok(())
     }
 
+    fn relay_answer(&self, call: CallId, answer: RunAnswer) -> Result<(), ()> {
+        let mut routes = self.lock_routes();
+        if call.get() > routes.highest {
+            return Err(());
+        }
+        let Some(asker) = routes.asks.remove(&call) else {
+            // The asker stopped waiting first.
+            return Ok(());
+        };
+        drop(routes);
+        let _ = asker.send(answer);
+        (self.events)(self.id, Event::CallEnded);
+        Ok(())
+    }
+
     fn fail_routes(&self) {
         let routes = {
             let mut routes = self.lock_routes();
             routes.closed = true;
+            routes.asks.clear();
             std::mem::take(&mut routes.calls)
         };
         for route in routes.into_values() {
