@@ -1,6 +1,7 @@
 //! What is a service, and what a stop may end: never a shell that goes on, an Agent, a sibling
 //! command, or a process that was given an identifier another one had.
 
+use super::program::Program;
 use super::{HostTable, MachineTable, SessionTerminal, StopRefusal};
 use orchbee_capability_node_protocol::HostEpoch;
 use orchbee_terminal_protocol::{
@@ -265,4 +266,32 @@ fn ending_the_first_program_says_it_ends_the_terminal() {
     let (ended, ends_terminal) = table.stop(SHELL, 100, 3000).expect("a plan");
     assert_eq!(ended, vec![SHELL]);
     assert!(ends_terminal);
+}
+
+#[test]
+fn a_program_that_wrote_a_title_over_its_arguments_goes_by_it() {
+    let read = |image: &str, command: &str| {
+        let program = Program::read(&ProcessProgram {
+            image: Some(image.to_owned()),
+            command: Some(command.to_owned()),
+        });
+        (program.name, program.command)
+    };
+    let named = |name: &str, command: &str| (name.to_owned(), command.to_owned());
+    assert_eq!(
+        read("/opt/node/bin/node", "'npm run dev'"),
+        named("npm", "npm run dev")
+    );
+    assert_eq!(read("/opt/node/bin/node", "gulp"), named("gulp", "gulp"));
+    assert_eq!(
+        read("/usr/sbin/nginx", "'nginx: worker process'"),
+        named("nginx", "nginx worker process")
+    );
+    // What names the program itself is no title, also with spaces in its path.
+    assert_eq!(read("/bin/zsh", "-zsh"), named("zsh", "zsh"));
+    let chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+    assert_eq!(
+        read(chrome, &format!("'{chrome}'")),
+        named("Google Chrome", "Google Chrome")
+    );
 }

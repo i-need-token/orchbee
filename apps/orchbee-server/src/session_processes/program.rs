@@ -66,9 +66,11 @@ impl Program {
             .unwrap_or_default();
         let lower = image.to_ascii_lowercase();
         let script = script(&lower, rest);
-        let (name, shown) = match &script {
-            Some(script) => (script.name.clone(), &rest[script.after..]),
-            None => (image.to_owned(), rest),
+        let title = title(text.image.as_deref(), &lower, arguments.as_deref());
+        let (name, shown) = match (&script, title.as_deref().and_then(<[_]>::split_first)) {
+            (Some(script), _) => (script.name.clone(), &rest[script.after..]),
+            (None, Some((name, words))) => (name.trim_end_matches(':').to_owned(), words),
+            (None, None) => (image.to_owned(), rest),
         };
         let recognized = classify_agent_process(text.image.as_deref(), arguments.as_deref());
         Self {
@@ -110,6 +112,18 @@ pub(super) fn base_name(path: &str) -> &str {
     }
 }
 
+/// The words of the title a program on macOS or Linux wrote over its own arguments, which leaves one:
+/// npm says the command it was given (`npm run dev`), Postgres what each of its processes is for.
+fn title(path: Option<&str>, image: &str, arguments: Option<&[String]>) -> Option<Vec<String>> {
+    let [title] = arguments? else { return None };
+    let own_name = base_name(title).trim_start_matches('-');
+    if !path?.starts_with('/') || title.starts_with('/') || own_name.eq_ignore_ascii_case(image) {
+        return None;
+    }
+    let words: Vec<String> = title.split_whitespace().map(str::to_owned).collect();
+    (words.len() > 1 || interpreter_options(image).is_some()).then_some(words)
+}
+
 /// The script an interpreter runs: its name and how many arguments it and the options before it
 /// take.
 struct Script {
@@ -117,13 +131,20 @@ struct Script {
     after: usize,
 }
 
-fn script(interpreter: &str, arguments: &[String]) -> Option<Script> {
-    let python = interpreter.strip_prefix("python").is_some_and(|version| {
+fn is_python(image: &str) -> bool {
+    image.strip_prefix("python").is_some_and(|version| {
         version
             .bytes()
             .all(|byte| byte.is_ascii_digit() || byte == b'.')
-    });
-    let (valued, inline): (&[&str], &[&str]) = match interpreter {
+    })
+}
+
+type Options = &'static [&'static str];
+
+/// The options of `interpreter` that take a value, and those that hold the program itself; none for
+/// a program that runs no scripts.
+fn interpreter_options(interpreter: &str) -> Option<(Options, Options)> {
+    Some(match interpreter {
         "node" | "nodejs" | "electron" => (
             &[
                 "-r",
@@ -156,15 +177,20 @@ fn script(interpreter: &str, arguments: &[String]) -> Option<Script> {
         ),
         "dotnet" => (&[], &[]),
         "py" | "pythonw" => (&["-W", "-X"], &["-c"]),
-        _ if python => (&["-W", "-X"], &["-c"]),
+        _ if is_python(interpreter) => (&["-W", "-X"], &["-c"]),
         _ => return None,
-    };
+    })
+}
+
+fn script(interpreter: &str, arguments: &[String]) -> Option<Script> {
+    let (valued, inline) = interpreter_options(interpreter)?;
+    let python = is_python(interpreter) || matches!(interpreter, "py" | "pythonw");
     let mut index = 0;
     while let Some(argument) = arguments.get(index) {
         if inline.contains(&argument.as_str()) {
             return None;
         }
-        if (python || matches!(interpreter, "py" | "pythonw")) && argument == "-m" {
+        if python && argument == "-m" {
             let module = arguments.get(index + 1)?;
             return Some(Script {
                 name: module.clone(),
