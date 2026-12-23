@@ -350,17 +350,21 @@ test "any input or screen change after the input start refuses" {
             try fixture.expectAccepted(line, "echo hi\r");
         }
     }
-    {
-        // A narrower window cuts what an ended program left behind the prompt. Type-ahead there is no
-        // such rest, wherever the cursor stands.
+    // A narrower window cuts what an ended program left behind the prompt, or the end of the prompt
+    // too, where the cursor then stands at what is left. Type-ahead is no such rest.
+    for ([_][]const u8{ "C:\\>==\x1b[2D", "C:\x1b[D" }) |left| {
         var fixture: Fixture = .{};
         try fixture.init();
         defer fixture.deinit();
         try fixture.output("\x1b[5G====\r" ++ prompt);
-        try fixture.output("dir\x1b[3D");
         fixture.after(100 * ms);
-        try fixture.expectRefused(error.PromptChanged);
-        try fixture.output("\x1b[2J\x1b[3;1HC:\\>==\x1b[2D");
+        for ([_][]const u8{ "C:\\>dir\x1b[3D", "C:x\x1b[D", "C:\x1b[2D" }) |typed| {
+            try fixture.output("\x1b[2J\x1b[3;1H");
+            try fixture.output(typed);
+            try fixture.expectRefused(error.PromptChanged);
+        }
+        try fixture.output("\x1b[2J\x1b[3;1H");
+        try fixture.output(left);
         try fixture.expectAccepted(line, "echo hi\r");
     }
     {

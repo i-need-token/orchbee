@@ -1074,8 +1074,8 @@ modes, restore the X10 mouse format, advance the epoch, and turn off those encod
 foreground command preserves them so a prompt emitted inside Zellij, SSH, or another nested shell
 cannot reset its owner; an observation failure also preserves them. Parser order remains
 authoritative: a later action on one of these modes in the same reader batch wins. Other modes stay:
-zsh and bash set bracketed paste and their own keyboard protocol around the marker, and leaving the
-alternate screen would discard a prompt already drawn on it.
+zsh, bash and fish set bracketed paste and their own keyboard protocol around the marker, and leaving
+the alternate screen would discard a prompt already drawn on it.
 Without OSC 133 integration, prompt recovery is unavailable and ordinary child-emitted mode reset
 remains the only automatic recovery path.
 
@@ -2991,22 +2991,22 @@ of the digest: a resize adds or removes them, and the pinned bundle and system C
 resized cells empty rather than repainting them. Every written character counts, a space included.
 A console host draws its screen anew after a resize and may put the prompt in another row than
 Ghostty did, wrap it elsewhere, leave its spaces unwritten, or, on an alternate screen a crashed
-program left to the shell, cut what that program left behind the prompt. The anchor therefore also
-keeps the prompt's logical line, in which a space reads as an empty cell: the number and a digest of
-its cells before the cursor, and what its next cells read. Preparation and a handover export first
-move the pin to the cursor where the cells before it agree and those behind it read as kept, or as
-the start of that. An idle prompt so stays confirmable after a resize, and type-ahead in its line
-still refuses. A command start or
-end, a newer prompt start, a continuation or secondary prompt, or an input start without a
-candidate leaves the prompt; a right prompt before the input start does not. fish draws its right
-prompt after the input start: the anchor stays while the text behind it is the anchored text or
-none, the gate refuses as not at the prompt until that right prompt's own input start, and that
-mark takes the right prompt into the digest and starts the quiet period again. fish cuts a prompt
-wider than the terminal to its width, and after one that fills its line it takes the input on the
-line below; the anchor holds at the start of that line too while the line is empty. fish also draws
-its prompt again over a line being typed, after a resize or when an asynchronous prompt asks for it,
-so in managed fish an input start with text marked as input behind or below it anchors nothing.
-Every transition advances a serial, and all but a right prompt's release the previous pin.
+program left to the shell, cut the end of its row. The anchor therefore also keeps the first cells
+of the prompt's logical line, in which a space reads as an empty cell, and how many of them lie
+before the cursor. Preparation and a handover export first move the pin to the cursor where the line
+there reads as that one or as a start of it, with the cursor in the same place or, where a window
+narrower than the prompt cut that too, at the last cell left. An idle prompt so stays confirmable
+after a resize, and type-ahead in its line still refuses. A command start or end, a newer prompt
+start, a continuation or secondary prompt, or an input start without a candidate leaves the prompt;
+a right prompt before the input start does not. fish draws its right prompt after the input start:
+the anchor stays while the text behind it is the anchored text or none, the gate refuses as not at
+the prompt until that right prompt's own input start, and that mark takes the right prompt into the
+line and the digest and starts the quiet period again. fish cuts a prompt wider than the terminal to
+its width, and after one that fills its line it takes the input on the line below; the anchor holds
+at the start of that line too while the line is empty. fish also draws its prompt again over a line
+being typed, after a resize or when an asynchronous prompt asks for it, so in managed fish an input
+start with text marked as input behind or below it anchors nothing. Every transition advances a
+serial, and all but a right prompt's release the previous pin.
 
 Client input facts are a published-input sequence and the count of client queue entries reserved
 or not yet written. The sequence advances when any client entry other than a focus report is

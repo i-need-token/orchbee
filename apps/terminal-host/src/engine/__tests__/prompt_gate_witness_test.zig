@@ -152,12 +152,16 @@ fn witnessOnePowerShell(executable: []const u8) !void {
     try session.idle(run_marker ++ "'resize-' + 'ok-6'", "resize-ok-6");
 
     // A program that crashed on the alternate screen leaves it to the shell, with its rows behind
-    // the prompt, which a narrower window cuts there.
+    // the prompt, which a narrower window cuts there, and one narrower than the prompt cuts that.
     try session.typeLine(run_marker ++ "[Console]::Write(\"$([char]27)[?1049h\" + '=' * 160 + \"`r\")\r");
     try std.testing.expect(session.waitForMarks(step_timeout_ns));
     session.prompts = 0;
     try session.resize(130, 40);
     try session.idle(run_marker ++ "'cut-' + 'ok-7'", "cut-ok-7");
+    try session.resize(8, 40);
+    try session.resize(130, 40);
+    session.prompts = 0;
+    try session.idle(run_marker ++ "'short-' + 'ok-8'", "short-ok-8");
     try session.expectAbsent(&.{ "wrong-2", "wrong-3", "wrong-4" });
 }
 

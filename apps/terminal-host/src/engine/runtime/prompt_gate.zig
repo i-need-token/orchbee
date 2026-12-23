@@ -147,8 +147,8 @@ pub const Tracker = struct {
     /// Moves the anchor to the cursor while that stands behind the same prompt
     /// in another place. A console host draws its screen anew after a resize and
     /// may put the prompt in another row than Ghostty did, wrap it elsewhere, or
-    /// cut what an ended program left behind it. Text typed ahead, or drawn there
-    /// since, makes it another line. The caller holds terminal_mutex.
+    /// cut the end of its row on the alternate screen. Text typed ahead, or drawn
+    /// there since, makes it another line. The caller holds terminal_mutex.
     pub fn follow(self: *Tracker, terminal: *ghostty_vt.Terminal) void {
         const anchor = if (self.anchor) |*anchor| anchor else return;
         const key = terminal.screens.active_key;
@@ -270,23 +270,21 @@ fn anchorHolds(terminal: *ghostty_vt.Terminal, anchor: Anchor) bool {
 /// wraps the line elsewhere and changes none of this. A console host that draws it anew
 /// may leave its spaces unwritten, so a space reads as an empty cell.
 const Line = struct {
-    /// How many of its cells lie before the cursor, and what they read.
+    /// How many of its cells lie before the cursor.
     before: usize,
-    before_digest: u64,
-    /// What its cells behind the cursor read, up to the last with text and no
-    /// further than fits here: text typed there starts at the cursor.
-    behind: [256]u21 = @splat(0),
-    behind_count: usize = 0,
+    /// What its cells read, up to the last with text and no further than fits here.
+    cells: [512]u21 = @splat(0),
+    count: usize = 0,
 
-    /// Whether nothing changed since the line was `earlier` but that its end behind
-    /// the cursor is gone.
+    /// Whether nothing changed since the line was `earlier` but that its end is gone:
+    /// what stood behind the cursor or, where a window was narrower than the prompt, the
+    /// prompt's own too, so that the cursor stands at the last cell left.
     fn remainsOf(self: *const Line, earlier: *const Line) bool {
-        return self.before == earlier.before and self.before_digest == earlier.before_digest and
-            std.mem.startsWith(
-                u21,
-                earlier.behind[0..earlier.behind_count],
-                self.behind[0..self.behind_count],
-            );
+        // Text typed ahead starts at the cursor, so the cells read must reach it.
+        if (self.before > earlier.before or earlier.before >= earlier.cells.len) return false;
+        const left = @max(self.before, self.count);
+        return std.mem.eql(u21, self.cells[0..left], earlier.cells[0..left]) and
+            (self.before == earlier.before or (self.count != 0 and self.count <= self.before + 1));
     }
 };
 
@@ -301,14 +299,13 @@ fn lineAt(screen: *ghostty_vt.Screen, point: ghostty_vt.Pin, pending_wrap: bool)
         for (start.cells(.all)) |*cell| before += @intFromBool(cell.wide != .spacer_head);
     }
     start.x = 0;
+    var line: Line = .{ .before = before };
     var cells: LineCells = .from(start);
-    var line: Line = .{ .before = before, .before_digest = lineDigest(&cells, before, .as_empty) };
-    var at: usize = 0;
-    while (cells.next()) |cell| : (at += 1) {
-        if (at == line.behind.len) break;
+    for (&line.cells, 1..) |*read, count| {
+        const cell = cells.next() orelse break;
         if (!cell.hasText() or cell.codepoint() == ' ') continue;
-        line.behind[at] = cell.codepoint();
-        line.behind_count = at + 1;
+        read.* = cell.codepoint();
+        line.count = count;
     }
     return line;
 }
@@ -341,17 +338,15 @@ const LineCells = struct {
     }
 };
 
-/// What the next `count` cells read. Trailing cells without text do not count: a
-/// width change adds or removes them, and a console host leaves resized cells empty
-/// rather than repainting them. A written character always counts, and a space
-/// unless told otherwise.
-fn lineDigest(cells: *LineCells, count: usize, spaces: enum { as_empty, count }) u64 {
+/// What a line reads from `start` to its end. Trailing cells without text do not count:
+/// a width change adds or removes them, and a console host leaves resized cells empty
+/// rather than repainting them. A written character always counts, also a space.
+fn restDigest(start: ghostty_vt.Pin) u64 {
     var hasher = std.hash.Wyhash.init(0);
+    var cells: LineCells = .from(start);
     var pending_blanks: usize = 0;
-    for (0..count) |_| {
-        const cell = cells.next() orelse break;
-        const empty = !cell.hasText() or (spaces == .as_empty and cell.codepoint() == ' ');
-        if (empty and cell.wide == .narrow) {
+    while (cells.next()) |cell| {
+        if (!cell.hasText() and cell.wide == .narrow) {
             pending_blanks += 1;
             continue;
         }
@@ -360,12 +355,6 @@ fn lineDigest(cells: *LineCells, count: usize, spaces: enum { as_empty, count })
         hashCell(&hasher, cells.row, cell);
     }
     return hasher.final();
-}
-
-/// What a line reads from `start` to its end.
-fn restDigest(start: ghostty_vt.Pin) u64 {
-    var cells: LineCells = .from(start);
-    return lineDigest(&cells, std.math.maxInt(usize), .count);
 }
 
 const blank_cell: ghostty_vt.Cell = .{};
