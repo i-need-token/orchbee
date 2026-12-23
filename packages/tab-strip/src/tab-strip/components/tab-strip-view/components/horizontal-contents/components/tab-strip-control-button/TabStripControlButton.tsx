@@ -12,7 +12,8 @@ interface TabStripControlButtonProps {
 	tabIndex?: number;
 	onClick?: MouseEventHandler<HTMLButtonElement>;
 	onContextMenu?: MouseEventHandler<HTMLButtonElement>;
-	onPointerDown?: PointerEventHandler<HTMLButtonElement>;
+	/** Hears a press before an open menu does, which closes with it. */
+	onPointerDownCapture?: PointerEventHandler<HTMLButtonElement>;
 	icon?: ReactNode;
 	label?: ReactNode;
 	variantClass?: keyof typeof styles;
@@ -32,7 +33,7 @@ export function TabStripControlButton({
 	tabIndex = -1,
 	onClick,
 	onContextMenu,
-	onPointerDown,
+	onPointerDownCapture,
 	variantClass,
 	inlineStart,
 }: TabStripControlButtonProps): ReactNode {
@@ -46,7 +47,7 @@ export function TabStripControlButton({
 			tabIndex={tabIndex}
 			onClick={onClick}
 			onContextMenu={onContextMenu}
-			onPointerDown={onPointerDown}
+			onPointerDownCapture={onPointerDownCapture}
 			className={joinClassNames(
 				styles['ct-tab-strip-control-button'],
 				variantClass === undefined ? undefined : styles[variantClass],

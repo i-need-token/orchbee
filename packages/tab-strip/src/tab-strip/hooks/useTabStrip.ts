@@ -149,6 +149,8 @@ function insertionGapTaken(
 
 /** Chromium's kVerticalDetachMagnetism: how far across the strip a drag strays and stays in it. */
 const DETACH_MAGNETISM = 15;
+/** The strip's button whose menu is open, which its next press closes. */
+const OPEN_MENU_BUTTON = '[aria-haspopup="menu"][aria-expanded="true"]';
 const NO_TABS: ReadonlySet<string> = new Set();
 
 interface DragPointerUpdate {
@@ -604,6 +606,8 @@ export function useTabStrip(
 				target.closest('[data-slot="context-menu-content"], [data-slot="context-menu-sub-content"]')
 			)
 				return;
+			// The menu closes by itself with a press on its button, which must still find it open.
+			if (target instanceof Element && target.closest(OPEN_MENU_BUTTON) !== null) return;
 			const header =
 				target instanceof Element ? target.closest<HTMLElement>('[data-group-id]') : null;
 			if (menu.kind === 'group' && header?.dataset['groupId'] === menu.id) {

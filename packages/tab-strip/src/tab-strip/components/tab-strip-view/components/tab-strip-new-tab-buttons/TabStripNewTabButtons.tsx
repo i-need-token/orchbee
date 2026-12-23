@@ -60,7 +60,7 @@ export function TabStripNewTabButtons({
 						icon={<ProductIcon name='chevron-down' />}
 						tabIndex={0}
 						variantClass='ct-new-tab-menu'
-						onPointerDown={() => {
+						onPointerDownCapture={() => {
 							openAtPress.current = open;
 						}}
 						onClick={(event) => {
@@ -82,16 +82,19 @@ export function TabStripNewTabButtons({
 					/>
 				) : null}
 			</ContextMenuTrigger>
-			<ContextMenuContent aria-label={messages.newTabMenu}>
-				<TabStripNewTabMenu
-					messages={messages}
-					sections={sections}
-					onChoose={(choice) => {
-						choice.select();
-						setOpen(false);
-					}}
-				/>
-			</ContextMenuContent>
+			{/* It leaves at once, as the strip's does: the keys a press beside it takes can then go back. */}
+			{open ? (
+				<ContextMenuContent aria-label={messages.newTabMenu}>
+					<TabStripNewTabMenu
+						messages={messages}
+						sections={sections}
+						onChoose={(choice) => {
+							choice.select();
+							setOpen(false);
+						}}
+					/>
+				</ContextMenuContent>
+			) : null}
 		</ContextMenu>
 	);
 }

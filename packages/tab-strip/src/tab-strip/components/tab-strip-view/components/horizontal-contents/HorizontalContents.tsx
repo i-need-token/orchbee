@@ -612,7 +612,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 					icon={<ProductIcon name='chevron-down' />}
 					frameCondensed={horizontalFrameCondensed}
 					tabIndex={0}
-					onPointerDown={() => {
+					onPointerDownCapture={() => {
 						newTabMenuOpenAtPress.current = newTabMenuOpen;
 					}}
 					onClick={(event) => {
