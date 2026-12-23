@@ -13,7 +13,7 @@ use orchbee_workbench_protocol::{
 };
 #[derive(Debug)]
 enum Observation {
-    Server(PanelAgentResult),
+    Server(Box<PanelAgentResult>),
     Unknown(&'static str),
 }
 #[derive(Debug)]
@@ -30,7 +30,7 @@ impl Answer {
     fn document(&self) -> serde_json::Value {
         let observation = match &self.observation {
             Observation::Server(reply) => {
-                serde_json::json!({"kind":"server", "reply":WorkbenchResponse::PanelAgent(reply.clone())})
+                serde_json::json!({"kind":"server", "reply":WorkbenchResponse::PanelAgent((**reply).clone())})
             }
             Observation::Unknown(reason) => serde_json::json!({"kind":"unknown", "reason":reason}),
         };

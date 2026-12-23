@@ -76,7 +76,7 @@ fn submit(
     let result = client.panel_agent(request.clone(), deadline, signals.poll_fd());
     // After handoff, never replace a receipt or unknown outcome with timeout/cancellation.
     let observation = match result {
-        Ok(reply) => Observation::Server(reply),
+        Ok(reply) => Observation::Server(Box::new(reply)),
         Err(error) if error.submitted => Observation::Unknown(error.reason.as_str()),
         Err(error) => {
             signals.check_before(deadline)?;

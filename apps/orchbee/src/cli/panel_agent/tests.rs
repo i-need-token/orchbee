@@ -16,7 +16,7 @@ fn panel_agent_receipts_survive_late_interrupt_and_validate_the_public_schema() 
     let validator = jsonschema::draft202012::new(&schema).unwrap();
     assert_eq!(answer.exit_code(), 8);
     assert!(validator.is_valid(&answer.document()));
-    answer.observation = Observation::Server(PanelAgentResult {
+    answer.observation = Observation::Server(Box::new(PanelAgentResult {
         protocol_version: ProtocolVersion,
         request_id: answer.request_id.clone(),
         session_id: answer.session_id.clone(),
@@ -40,7 +40,7 @@ fn panel_agent_receipts_survive_late_interrupt_and_validate_the_public_schema() 
                 message: None,
             }),
         },
-    });
+    }));
     assert_eq!(answer.exit_code(), 1);
     answer.cleanup_failed = false;
     assert_eq!(answer.exit_code(), 0);
