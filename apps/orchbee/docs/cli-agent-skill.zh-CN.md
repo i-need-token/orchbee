@@ -249,6 +249,8 @@ orchbee panel resize --current --direction right --amount 0.05
 
 你自己在另一台机器上运行时，`orchbee` 操作的也是这个会话，名字都一样。你启动的 Agent 和创建的工作区也在你那台机器上；`--machine local` 则放到用户的电脑上，`--machine <机器>` 放到其他任意一台。`machine list` 列出全部机器，并标出你所在的那台。其余 `machine` 命令只能在用户的电脑上运行。
 
+机器不在线时，`agent list` 会在它的名字后标出状态，例如 `mac (无响应)`。那里的 Agent 仍在工作，但要等机器恢复才能读取它们或给它们发消息，它们那一行显示的是最后一次收到的情况。
+
 ## 在机器上运行
 
 `agent start`、`workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 加上 `--machine <名称、ID 或 local>`，新建的内容就在那台机器上运行；`local` 是用户自己的电脑。不写时，后三条命令开在它们的工作区、标签页或主终端所在的机器上。这时 `--cwd` 是那台机器上的目录：绝对路径，或从它的主目录写起的路径，例如 `"~/shop"`，要加引号，否则你的 Shell 会换成你自己的主目录；`current` 和相对路径会被拒绝，除非你自己就在那台机器上。`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时，只列出在那台机器上运行的内容。

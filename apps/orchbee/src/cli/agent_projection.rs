@@ -15,6 +15,7 @@ use crate::{
     localization::Locale,
 };
 use orchbee_agent_observation_protocol::{AgentNameTarget, AgentSessionId};
+use orchbee_machine_protocol::hub::MachineStateName;
 use orchbee_workbench_protocol::{Snapshot, WorkbenchClientId, WorkbenchPlacement};
 use serde_json::{Value, json};
 use std::time::Instant;
@@ -29,13 +30,22 @@ pub(crate) struct Item {
     pub(super) name: Option<String>,
     /// The Agent runs in the terminal this command runs in.
     pub(super) caller: bool,
-    /// The machine its terminal runs on, by its token and the label the Session saved for it;
-    /// none for an Agent that stands in no terminal.
-    pub(super) machine: Option<(String, Option<String>)>,
+    /// The machine its terminal runs on; none for an Agent that stands in no terminal.
+    pub(super) machine: Option<ItemMachine>,
     /// The name of the Workspace its terminal is in.
     pub(super) workspace: Option<String>,
     pub(super) cwd: Option<String>,
     pub(super) client: Option<Value>,
+}
+/// The machine a listed Agent's terminal runs on.
+#[derive(Debug)]
+pub(super) struct ItemMachine {
+    /// `local`, or its ID.
+    pub(super) token: String,
+    /// The name the Session saved for it.
+    pub(super) label: Option<String>,
+    /// How the Session reaches it, where it is not the Session's own computer.
+    pub(super) state: Option<MachineStateName>,
 }
 #[derive(Debug)]
 pub(crate) struct List {
@@ -57,9 +67,11 @@ impl List {
                 row["name"] = json!(i.name);
                 row["handle"] = json!(i.handle);
                 row["caller"] = json!(i.caller);
-                row["machine"] = json!(i.machine.as_ref().map(|(machine, _)| machine));
-                row["machineLabel"] =
-                    json!(i.machine.as_ref().and_then(|(_, label)| label.as_ref()));
+                let machine = i.machine.as_ref();
+                row["machine"] = json!(machine.map(|machine| &machine.token));
+                row["machineLabel"] = json!(machine.and_then(|machine| machine.label.as_ref()));
+                row["machineState"] =
+                    json!(machine.and_then(|machine| Some(machine.state?.as_str())));
                 row["workspaceLabel"] = json!(i.workspace);
                 row
             })

@@ -1,11 +1,12 @@
 use crate::agent_projection::tests::{rows, state, summary};
 use crate::cli::{
-    agent_projection::{Item, List},
+    agent_projection::{Item, ItemMachine, List},
     results::Projection,
 };
 use crate::invocation::{OutputFormat, QueryCommand};
 use crate::localization::Locale;
 use orchbee_agent_observation_protocol::{AgentAttachmentGeneration, AgentSafeInteger};
+use orchbee_machine_protocol::hub::MachineStateName;
 use orchbee_workbench_protocol::{WorkbenchClientId, WorkbenchRevision};
 use serde_json::{Map, Value, json};
 
@@ -27,7 +28,11 @@ fn listed(rows: Vec<crate::agent_projection::Row>, with_client: bool) -> Value {
             row,
             name: (index == 0).then(|| "修复 login".to_owned()),
             caller: index == 0,
-            machine: Some((format!("{:032x}", 0x77), Some("mac".to_owned()))),
+            machine: Some(ItemMachine {
+                token: format!("{:032x}", 0x77),
+                label: Some("mac".to_owned()),
+                state: Some(MachineStateName::Unresponsive),
+            }),
             workspace: Some("修复 login".to_owned()),
             cwd: None,
             client: with_client.then(|| json!({"canonical":null,"terminal":null})),

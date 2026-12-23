@@ -17,6 +17,18 @@ impl super::CliText {
                 .startup_failure(&crate::local_startup::StartupFailure::ElevatedSession)
                 .into_owned();
         }
+        // A terminal nothing reaches names the machine it is on, whatever the command and its kind.
+        if let Some(machine) = failure.away_machine() {
+            let machine = crate::cli_text::escape::unquoted(machine);
+            return match self.locale {
+                Locale::EnUs => format!(
+                    "{machine} is not online right now, so its terminals can be neither read nor written to. They go on running there. `orchbee machine list` shows when it is back.\n"
+                ),
+                Locale::ZhCn => format!(
+                    "{machine} 目前不在线，因此无法读取或写入那里的终端。它们仍在那里运行。`orchbee machine list` 会显示它何时恢复。\n"
+                ),
+            };
+        }
         // A caller terminal that is gone names where the command found it, since the caller never
         // typed that ID, and what to name instead.
         if let Some(codex) = failure.stale_caller_of_codex() {

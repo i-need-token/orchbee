@@ -148,6 +148,9 @@ pub(crate) enum FailureDisplay {
     /// machine that is not connected, it means the Workspace has used no folder there yet, since
     /// one it used would have taken it all the same; the machine document keeps the reason alone.
     WorkspaceMachine(String),
+    /// The machine whose terminal a command could not reach, because it is not online; the machine
+    /// document keeps the kind and stage alone.
+    MachineAway(String),
     /// The kind of each Client a Client selection failure names, in candidate order, where the
     /// Session reported it; the machine document keeps their identifiers.
     ClientKinds(Vec<Option<orchbee_workbench_protocol::ClientKind>>),
@@ -504,6 +507,21 @@ impl Failure {
             self.display = Some(Box::new(FailureDisplay::WorkspaceMachine(name.to_owned())));
         }
         self
+    }
+
+    /// Name the machine whose terminal the command could not reach, because it is not online.
+    pub(crate) fn machine_away(mut self, name: String) -> Self {
+        if self.display.is_none() {
+            self.display = Some(Box::new(FailureDisplay::MachineAway(name)));
+        }
+        self
+    }
+
+    pub(crate) fn away_machine(&self) -> Option<&str> {
+        match self.display.as_deref() {
+            Some(FailureDisplay::MachineAway(name)) => Some(name),
+            _ => None,
+        }
     }
 
     pub(crate) fn machine_name(&self) -> Option<&str> {

@@ -799,6 +799,29 @@
 					"description": "The name the Session saved for the machine.",
 					"type": ["string", "null"]
 				},
+				"machineState": {
+					"description": "The state of that machine, as machine list shows it; null for the Session's computer and where the Session does not say. While a machine is not online, its Agents go on there and their rows say what was last heard of them.",
+					"enum": [
+						null,
+						"disabled",
+						"connecting",
+						"online",
+						"reconnecting",
+						"offline",
+						"unresponsive",
+						"needs-login",
+						"login-failed",
+						"untrusted",
+						"key-changed",
+						"not-installed",
+						"installing",
+						"unsupported",
+						"needs-update",
+						"local-needs-update",
+						"incompatible",
+						"unknown"
+					]
+				},
 				"workspaceLabel": {
 					"description": "The name of the Workspace the Agent's terminal is in.",
 					"type": ["string", "null"]

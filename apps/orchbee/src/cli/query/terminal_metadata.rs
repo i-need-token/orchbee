@@ -2,7 +2,7 @@
 use super::{
     BorrowedFd, Failure, FailureKind, Instant, LocalClient, Snapshot, Target, TerminalViewerAction,
     TerminalViewerRequest, attach_viewer_cancellable, obcs_request_id,
-    poll_terminal_frame_cancellable, process_info,
+    poll_terminal_frame_cancellable, process_info, viewer_unavailable,
 };
 use crate::{
     cli::terminal_observation::{Metadata, Read},
@@ -17,6 +17,11 @@ pub(in crate::cli) fn read(
     deadline: Instant,
     wake: Option<BorrowedFd<'_>>,
 ) -> Result<Read, Failure> {
+    // Every row of a list would otherwise wait for a machine that does not answer.
+    let row = crate::cli::results::terminal_select(snapshot, target)?;
+    if crate::cli::session_machines::away(snapshot, &row.presentation_id).is_some() {
+        return Err(viewer_unavailable());
+    }
     let (row, viewer, attachment, epoch, projection) =
         attach_viewer_cancellable(client, deadline, snapshot, target, wake)?;
     let result = (|| {

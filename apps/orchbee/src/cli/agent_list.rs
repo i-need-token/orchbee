@@ -3,7 +3,9 @@
 //! attention per row. It asks no other machine, so one that does not answer holds nothing up.
 use super::{
     Failure, FailureKind, Output, agent_answer, agent_name,
-    agent_projection::{Item, List, classify, confirm, failure, handle, name, read, source},
+    agent_projection::{
+        Item, ItemMachine, List, classify, confirm, failure, handle, name, read, source,
+    },
     caller_context::{self, CallerTerminal},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
@@ -228,13 +230,13 @@ fn read_folders(
     }
 }
 
-/// The machine a listed Agent's terminal runs on, with the label the Session saved for it;
-/// `labels` is read once, and only for an Agent on another machine.
+/// The machine a listed Agent's terminal runs on, with what the Session knows of it; `labels` is
+/// read once, and only for an Agent on another machine.
 fn machine(
     snapshot: &Snapshot,
     row: &Row,
     labels: &mut Option<BTreeMap<String, String>>,
-) -> Option<(String, Option<String>)> {
+) -> Option<ItemMachine> {
     let placement = agent_name::machine(snapshot, &row.placement.as_ref()?.presentation)?;
     let label = placement.machine().and_then(|id| {
         labels
@@ -242,7 +244,11 @@ fn machine(
             .get(id.as_str())
             .cloned()
     });
-    Some((placement.as_str().to_owned(), label))
+    Some(ItemMachine {
+        token: placement.as_str().to_owned(),
+        label,
+        state: placement.machine().and_then(session_machines::state),
+    })
 }
 
 /// The name of the Workspace a listed Agent's terminal is in.

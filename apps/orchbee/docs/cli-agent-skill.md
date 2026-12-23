@@ -249,6 +249,8 @@ The terminals and Agents on a saved machine belong to the Session on the user's 
 
 When you run on another machine yourself, `orchbee` works in that same Session, with the same names. An Agent you start and a Workspace you create are on your machine too; `--machine local` puts them on the user's computer, and `--machine <machine>` on any other one. `machine list` shows them all and marks yours. The other `machine` commands run only on the user's computer.
 
+While a machine is not online, `agent list` shows its state beside its name, such as `mac (unresponsive)`. Its Agents go on working there, but nobody can read or write to them until it is back, and their rows show what was last heard of them.
+
 ## Put something on a machine
 
 `--machine <name-or-id|local>` on `agent start`, `workspace create`, `tab create`, `panel split` and `panel create-terminal --child` runs what they make on that machine; `local` is the user's own computer. Without it, the last three open where their Workspace, Tab or main terminal is. `--cwd` then names a folder on that machine: an absolute path there, or one from its home folder, such as `"~/shop"`, quoted so that your shell does not put in your own; `current` and relative paths are refused unless you are on it yourself. `workspace list`, `tab list`, `panel list` and `terminal list` with `--machine` list only what runs there.

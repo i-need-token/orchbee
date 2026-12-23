@@ -8,6 +8,7 @@ use crate::{
     cli::{
         output::{Bounded, TooLarge},
         present::{table_rows, truncate_folder_cell, truncate_terminal_cell},
+        session_machines::is_away,
     },
     invocation::QueryCommand,
     localization::Locale,
@@ -41,7 +42,7 @@ pub(in crate::cli) fn render_list(
         .items
         .iter()
         .filter_map(|item| item.machine.as_ref())
-        .any(|(machine, _)| machine != list.here.as_str());
+        .any(|machine| machine.token != list.here.as_str());
     let [name, handle, agent, state, machine, workspace, cwd] = text.cli_projection_headers();
     let name = mark(false, name);
     let mut headers = vec![name.as_str(), handle, agent, state];
@@ -59,12 +60,20 @@ pub(in crate::cli) fn render_list(
                 text.cli_projection_status(item.row.status()).to_owned(),
             ];
             cells.extend(elsewhere.then(|| {
-                let machine = item
-                    .machine
-                    .as_ref()
-                    .filter(|(machine, _)| machine != list.here.as_str())
-                    .map(|(machine, label)| label.as_deref().unwrap_or(machine));
-                truncate_terminal_cell(machine.unwrap_or("-"), MAXIMUM_LABEL_WIDTH)
+                let machine = item.machine.as_ref();
+                let Some(machine) = machine.filter(|on| on.token != list.here.as_str()) else {
+                    return "-".to_owned();
+                };
+                let named = machine.label.as_deref().unwrap_or(&machine.token);
+                let named = truncate_terminal_cell(named, MAXIMUM_LABEL_WIDTH);
+                // What the row says of an Agent there is what was last heard of it.
+                match machine.state.filter(|state| is_away(*state)) {
+                    Some(_) => {
+                        let state = text.cli_machine_hub_machine_state(machine.state);
+                        format!("{named} ({state})")
+                    }
+                    None => named,
+                }
             }));
             cells
         })
@@ -143,9 +152,17 @@ mod tests {
     use super::*;
     use crate::{
         agent_projection::tests::{rows, state},
-        cli::agent_projection::Item,
+        cli::agent_projection::{Item, ItemMachine},
     };
     use orchbee_workbench_protocol::WorkbenchPlacement;
+
+    fn local() -> ItemMachine {
+        ItemMachine {
+            token: "local".into(),
+            label: None,
+            state: None,
+        }
+    }
 
     #[test]
     fn list_text_and_json_share_global_number_provider_state_and_nullable_directory() {
@@ -157,7 +174,7 @@ mod tests {
                 handle: Some("panel:0xb".into()),
                 name: Some("reviewer".into()),
                 caller: true,
-                machine: Some(("local".into(), None)),
+                machine: Some(local()),
                 workspace: Some("shop".into()),
                 cwd: Some("C:\\项目\\very-long-directory-which-is-clipped\\at-its-start".into()),
                 client: None,
@@ -232,7 +249,7 @@ mod tests {
             row,
             name: None,
             caller: false,
-            machine: Some(("local".into(), None)),
+            machine: Some(local()),
             workspace: Some(format!("shop {index}")),
             cwd: Some("C:\\work\\a-directory-too-long-to-sit-beside-a-terminal-handle".into()),
             client: None,

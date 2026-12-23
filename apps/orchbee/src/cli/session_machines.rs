@@ -3,17 +3,20 @@
 //! the Session's Server names them in its `query` answer, with their states and the home folder on
 //! each. A Server of an earlier release names none, which leaves such a command only `local`.
 
-use super::server_query;
+use super::{agent_name, server_query};
 use crate::{
     local_activation,
     machines::{Error, Store, named},
 };
 use orchbee_connection_handshake::QueryResult;
 use orchbee_machine_protocol::hub::MachineStateName;
-use orchbee_workbench_protocol::{WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement};
+use orchbee_workbench_protocol::{
+    Snapshot, WorkbenchDirectoryPath, WorkbenchMachineId, WorkbenchPlacement,
+};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
+    sync::OnceLock,
     time::{Duration, Instant},
 };
 
@@ -100,6 +103,31 @@ pub(super) fn labels() -> BTreeMap<String, String> {
         .into_iter()
         .map(|saved| (saved.machine.as_str().to_owned(), saved.label))
         .collect()
+}
+
+/// What the Session's Server says of `machine`, which a command asks once.
+fn said(machine: &WorkbenchMachineId) -> Option<&'static SessionMachine> {
+    static SAID: OnceLock<SessionMachines> = OnceLock::new();
+    let said = SAID.get_or_init(|| elsewhere().unwrap_or_default());
+    said.machines.iter().find(|saved| saved.machine == *machine)
+}
+
+/// The state of `machine`, where the Session's Server says one.
+pub(super) fn state(machine: &WorkbenchMachineId) -> Option<MachineStateName> {
+    said(machine)?.state()
+}
+
+/// Whether nothing reaches a machine in `state` now. Its terminals go on there.
+pub(super) fn is_away(state: MachineStateName) -> bool {
+    use MachineStateName::{Installing, Online, Unknown};
+    !matches!(state, Online | Installing | Unknown)
+}
+
+/// The name of the machine the terminal `presentation` runs on, where nothing reaches it now.
+pub(super) fn away(snapshot: &Snapshot, presentation: &str) -> Option<String> {
+    let placement = agent_name::machine(snapshot, presentation)?;
+    let saved = said(placement.machine()?)?;
+    is_away(saved.state()?).then(|| saved.label.clone())
 }
 
 impl SessionMachines {

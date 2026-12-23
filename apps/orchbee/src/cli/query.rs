@@ -1169,7 +1169,18 @@ pub(super) fn attach_viewer_cancellable_with_host(
     .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
     let attachment =
         crate::agent_runtime::startup::processes::attach(client, deadline, &binding, wake)
-            .map_err(classify_process)?;
+            .map_err(|error| {
+                let failure = classify_process(error);
+                match failure.kind {
+                    FailureKind::ServiceUnavailable | FailureKind::Timeout => {
+                        match super::session_machines::away(snapshot, &row.presentation_id) {
+                            Some(machine) => failure.machine_away(machine),
+                            None => failure,
+                        }
+                    }
+                    _ => failure,
+                }
+            })?;
     Ok((
         row,
         attachment.viewer,
@@ -2061,8 +2072,13 @@ pub(super) fn classify_viewer(error: SubmissionError) -> Failure {
             Failure::new(FailureKind::TransportLoss).details(stage_details("viewer"))
         }
         SubmissionError::OutcomeUnknown { reason, .. } => match reason {
-            OutcomeUnknownReason::Write(_) | OutcomeUnknownReason::Read(_) => {
-                Failure::new(FailureKind::TransportLoss).details(stage_details("viewer"))
+            OutcomeUnknownReason::Write(error) | OutcomeUnknownReason::Read(error) => {
+                Failure::new(if error.kind() == std::io::ErrorKind::TimedOut {
+                    FailureKind::Timeout
+                } else {
+                    FailureKind::TransportLoss
+                })
+                .details(stage_details("viewer"))
             }
             OutcomeUnknownReason::CorrelationMismatch { .. } => {
                 Failure::new(FailureKind::ProtocolInvalid)
