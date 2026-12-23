@@ -11,8 +11,8 @@ export interface WorkbenchNamedTerminal {
 	readonly agent: WorkbenchWorkspaceAgentRowView | null;
 	readonly destination: WorkbenchAgentDestination;
 	/**
-	 * An Agent's title, else the Agent, as its sidebar row names it; else the Tab's name when it is the
-	 * Tab's only terminal, as the Tab strip shows it; else the terminal's own, as its Panel names it.
+	 * An Agent's title, else the Agent, as its sidebar row names it; else the Tab's name when it is all
+	 * the Tab holds, as the Tab strip shows it; else the terminal's own, as its Panel names it.
 	 */
 	readonly name: string;
 }
@@ -22,16 +22,9 @@ export function nameWorkbenchTerminals(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	agentRows: ReadonlyMap<string, WorkbenchWorkspaceAgentRowView>,
 ): readonly WorkbenchNamedTerminal[] {
-	const destinations = collectWorkbenchTerminalDestinations(runtime);
-	const tabKey = ({ tabId, terminalContextId }: WorkbenchAgentDestination): string =>
-		`${terminalContextId} ${tabId}`;
-	const perTab = new Map<string, number>();
-	for (const destination of destinations) {
-		perTab.set(tabKey(destination), (perTab.get(tabKey(destination)) ?? 0) + 1);
-	}
-	return destinations.map((destination) => {
+	return collectWorkbenchTerminalDestinations(runtime).map((destination) => {
 		const agent = agentRows.get(destination.presentationId) ?? null;
-		let name = perTab.get(tabKey(destination)) === 1 ? destination.tabTitle : '';
+		let name = destination.soleInTab ? destination.tabTitle : '';
 		if (agent !== null) name = agent.titleLabel === '' ? agent.agentLabel : agent.titleLabel;
 		return { agent, destination, name: name === '' ? destination.terminalTitle : name };
 	});

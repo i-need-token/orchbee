@@ -24,6 +24,8 @@ export interface WorkbenchAgentDestination {
 	readonly panelPosition: number;
 	readonly presentationId: TerminalPresentationId;
 	readonly projectId: string | null;
+	/** Whether its Tab holds nothing else, so that the Tab's title names this terminal. */
+	readonly soleInTab: boolean;
 	readonly tabId: string;
 	readonly tabTitle: string;
 	readonly terminalContextId: string;
@@ -264,7 +266,8 @@ function collectAreaDestinations(
 	for (const tab of context.tabModel.getSnapshot().tabs) {
 		const panelTab = panelTabs.get(tab.id);
 		if (panelTab === undefined) continue;
-		for (const [panelIndex, panel] of collectPanelLeaves(panelTab.root).entries()) {
+		const panels = collectPanelLeaves(panelTab.root);
+		for (const [panelIndex, panel] of panels.entries()) {
 			const location = {
 				panelId: panel.id,
 				panelPosition: panelIndex + 1,
@@ -277,9 +280,11 @@ function collectAreaDestinations(
 			};
 			const content = panelTerminal(panel);
 			if (content === null) continue;
+			const soleInTab = panels.length === 1 && content.childPresentations.length === 0;
 			destinations.push({
 				...location,
 				presentationId: content.primaryPresentation.presentationId,
+				soleInTab,
 				terminalNames: content.primaryPresentation,
 				terminalPosition: { kind: 'primary' },
 				terminalTitle: getTerminalDisplayTitle(content.primaryPresentation),
@@ -288,6 +293,7 @@ function collectAreaDestinations(
 				destinations.push({
 					...location,
 					presentationId: child.presentationId,
+					soleInTab,
 					terminalNames: child,
 					terminalPosition: { kind: 'child', position: childIndex + 1 },
 					terminalTitle: getTerminalDisplayTitle(child),
