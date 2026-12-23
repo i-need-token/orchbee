@@ -1,5 +1,6 @@
 import type {
 	TerminalPresentationId,
+	WorkbenchAgentChoices,
 	WorkbenchAgentDraft,
 	WorkbenchAgentStartProvider,
 } from '@orchbee/workbench-client-protocol';
@@ -163,6 +164,7 @@ type StartRead =
 	  }
 	| { readonly kind: 'stays'; readonly refusal: LiveInterfaceRefusal | null };
 
+const NO_CHOICES: WorkbenchAgentChoices = { conversationId: null, mode: null, model: null };
 const NO_REQUESTS: readonly PendingRequest[] = [];
 const EMPTY: WorkbenchAgentStartView = {
 	agentPage: null,
@@ -389,8 +391,9 @@ export class WorkbenchAgentStarts {
 	}
 
 	/**
-	 * Starts the draft in the Agent's earlier conversation `conversationId`, by the Agent's own command
-	 * to go to one, which the page shows nothing of; null where a start is under way already.
+	 * Starts the draft in the Agent's earlier conversation `conversationId`, which takes over from the
+	 * page once the terminal runs and shows while its Agent starts; null where a start is under way
+	 * already. One that never ran leaves the draft without that conversation.
 	 */
 	resume(
 		presentationId: TerminalPresentationId,
@@ -398,8 +401,14 @@ export class WorkbenchAgentStarts {
 		conversationId: string,
 		typing: () => boolean,
 	): Promise<WorkbenchAgentStartEnd> | null {
-		const message = { kind: 'send', text: `/resume ${conversationId}` } as const;
-		return this.#run(presentationId, draft, null, message, typing);
+		const choices = { ...(draft.choices ?? NO_CHOICES), conversationId };
+		const started = this.#run(presentationId, { ...draft, choices }, null, null, typing);
+		return (
+			started?.then((end) => {
+				if (end.kind === 'back') void this.#drafts.update(presentationId, draft);
+				return end;
+			}) ?? null
+		);
 	}
 
 	/**
@@ -558,6 +567,8 @@ export class WorkbenchAgentStarts {
 			this.#back(place, run, started.kind === 'gone' ? 'gone' : started.reason, null, false);
 		} else if (message?.kind === 'send' && this.#interfaces !== undefined) {
 			this.#follow(presentationId, place, run, this.#interfaces);
+		} else if ((run.draft.choices?.conversationId ?? null) !== null) {
+			this.#handOver(presentationId, place, run);
 		} else {
 			this.#end(place, run);
 		}
@@ -667,8 +678,7 @@ export class WorkbenchAgentStarts {
 	 * The Agent took the first message, which stays on the page until the conversation it writes holds
 	 * it, and the page says so where that takes longer than it usually does. Its record may hold
 	 * nothing of a command: the conversation is given one it answered, or that runs in the person's own
-	 * shell, and for any other it takes over after a moment all the same, as it does for an earlier
-	 * conversation that has nothing in it to show.
+	 * shell, and for any other it takes over after a moment all the same.
 	 */
 	#taken(
 		presentationId: TerminalPresentationId,
@@ -693,7 +703,7 @@ export class WorkbenchAgentStarts {
 				run.late = true;
 				this.#update(place);
 			},
-			run.command && run.first !== null ? COMMAND_RECORD_MS : LOCATE_MS,
+			run.command ? COMMAND_RECORD_MS : LOCATE_MS,
 		);
 		this.#update(place);
 	}

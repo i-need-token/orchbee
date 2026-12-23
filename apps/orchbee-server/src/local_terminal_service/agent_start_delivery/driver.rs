@@ -258,7 +258,8 @@ impl LocalTerminalService {
     }
 
     /// Hands a settled creation's Agent start to the thread as one candidate for the terminal it
-    /// started, and its first message to the holder, which this thread steps too. The caller holds
+    /// started, and its first message to the holder, which this thread steps too; an earlier
+    /// conversation it opens shows from then on, as one its Agent comes back to. The caller holds
     /// the registry and coordinator locks the creation settled under, so notes about that terminal
     /// start before any Client input can reach it.
     pub(in crate::local_terminal_service) fn deliver_agent_start(
@@ -279,6 +280,9 @@ impl LocalTerminalService {
         };
         if let Some((message, session)) = message {
             self.hold_first_message(session, launch, message, true);
+        }
+        if let Some(conversation) = launch.conversation() {
+            coordinator.expect_agent_return(&target, conversation);
         }
         let now = Instant::now();
         let candidate = Candidate {

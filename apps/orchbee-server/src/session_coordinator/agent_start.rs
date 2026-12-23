@@ -8,6 +8,7 @@ use crate::agent_catalog::AgentCatalog;
 use orchbee_capability_node_protocol::{
     AgentStartCommand, CapabilityNodeMessage, ProtocolError, WorkerId,
 };
+use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::{
     AgentChoices, AgentDraft, AgentMessage, AgentStartFailureReason, AgentStartSelector,
     PresentationBinding, TerminalPresentationId, WorkbenchPlacement,
@@ -32,6 +33,18 @@ pub(crate) struct AgentStartLaunch {
     /// The draft the start began from, which a start of one goes back to when its Agent does not
     /// start.
     pub(crate) draft: Option<Box<AgentDraft>>,
+}
+
+impl AgentStartLaunch {
+    /// The earlier conversation of the Agent's that its line opens, where the draft it began from
+    /// names one.
+    pub(crate) fn conversation(&self) -> Option<RetainedAgentSession> {
+        let choices = self.draft.as_ref()?.choices.as_ref()?;
+        RetainedAgentSession::new(
+            AgentResumeProvider::from_provider_id(self.provider.agent().id())?,
+            choices.conversation_id.as_deref()?,
+        )
+    }
 }
 
 /// The start `selector` named, as the launch `command` attached it; nothing when the creation

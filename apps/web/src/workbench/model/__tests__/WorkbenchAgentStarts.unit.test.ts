@@ -34,10 +34,17 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 	const returned: LiveReturnedMessage[] = [];
 	const handed: string[] = [];
 	const answered: LiveFirstCommand[] = [];
+	const drafts: { readonly draft: WorkbenchAgentDraft; readonly kind: 'start' | 'update' }[] = [];
 	const starts = new WorkbenchAgentStarts(
 		{
-			start: () => Promise.resolve(started),
-			update: () => Promise.resolve({ kind: 'updated' }),
+			start: (_presentationId, draft) => {
+				drafts.push({ draft, kind: 'start' });
+				return Promise.resolve(started);
+			},
+			update: (_presentationId, draft) => {
+				drafts.push({ draft, kind: 'update' });
+				return Promise.resolve({ kind: 'updated' });
+			},
 		},
 		{
 			handDraft: (_presentationId, text) => handed.push(text),
@@ -62,7 +69,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 		start = { answer: null, kind: 'send', reason: null, rows: null, state: 'starting', ...next };
 		heard();
 	};
-	return { answered, handed, report, returned, starts };
+	return { answered, drafts, handed, report, returned, starts };
 }
 
 describe('WorkbenchAgentStarts', () => {
@@ -172,6 +179,28 @@ describe('WorkbenchAgentStarts', () => {
 		seen.starts.handOver(TERMINAL);
 		await expect(seenEnded).resolves.toEqual({ kind: 'running' });
 		expect(seen.answered).toEqual(given);
+	});
+
+	it('opens an earlier conversation at once, and a draft that never started forgets it again', async () => {
+		const conversationId = '0f8fad5b-d9cb-469f-a165-70867728950e';
+		const opens = { ...DRAFT, choices: { conversationId, mode: null, model: null } };
+		const opened = startedDraft({ kind: 'started' });
+		opened.starts.writeText(TERMINAL, 'And the tax line.');
+		await expect(opened.starts.resume(TERMINAL, DRAFT, conversationId, TYPING)).resolves.toEqual({
+			kind: 'running',
+		});
+		expect(opened.starts.shows(TERMINAL)).toBe(false);
+		expect(opened.handed).toEqual(['And the tax line.']);
+		expect(opened.starts.takeKeys(TERMINAL)).toBe(true);
+		expect(opened.drafts).toEqual([{ draft: opens, kind: 'start' }]);
+
+		// The next first message begins a new conversation, as the page says.
+		const kept = startedDraft({ kind: 'not-started', reason: 'busy' });
+		await kept.starts.resume(TERMINAL, DRAFT, conversationId, TYPING);
+		expect(kept.drafts).toEqual([
+			{ draft: opens, kind: 'start' },
+			{ draft: DRAFT, kind: 'update' },
+		]);
 	});
 
 	it('keeps the draft where its terminal never started', async () => {

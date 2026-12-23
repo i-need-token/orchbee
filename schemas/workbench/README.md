@@ -1509,8 +1509,9 @@ of the same Agent works in the same folder, and `other-machine`.
 
 A located conversation's `agent` is `here` while the Agent runs in the terminal and is in the
 conversation; `returning` from the restart after which the Session
-[resumes](../../apps/orchbee-server/docs/agent-session-resume.md) the conversation there, or the
-`reopen` intent that opens it again, until the Agent has opened it, also before anything was typed;
+[resumes](../../apps/orchbee-server/docs/agent-session-resume.md) the conversation there, the
+`reopen` intent that opens it again, or the start of a draft whose `choices` name it, until the
+Agent has opened it, also before anything was typed;
 `left` once the Agent left the terminal, while none runs there; and `unsettled` for the few seconds
 the Server may take to see which of them holds, as after it started, or after it lost the Worker of
 the terminal. A stream goes on naming the conversation it named last after the Agent left. One that
