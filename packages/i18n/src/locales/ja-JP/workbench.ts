@@ -96,6 +96,8 @@ export const jaJPWorkbenchMessages = {
 		'Orchbee {version}に切り替えます。ターミナルは実行されたままです。',
 	'workbench.sidebar.items.updateSessionTooltip':
 		'セッションをOrchbee {version}に更新します。ターミナルは実行されたままです。',
+	'workbench.repository.star': 'GitHubでStarする',
+	'workbench.repository.starButton': 'Starする',
 	'workbench.update.unavailable': '現在、更新するものはありません。',
 	'workbench.update.installing': '更新をインストールしています…',
 	'workbench.update.installFailed':

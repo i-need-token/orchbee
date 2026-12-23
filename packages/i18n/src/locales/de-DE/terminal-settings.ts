@@ -213,6 +213,8 @@ export const deDETerminalSettingsMessages = {
 		'Verfügbar, sobald die Sitzung aktualisiert ist. Oder installieren Sie von orchbee.com – Terminals und Agenten laufen weiter.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'Für diese Installation nicht verfügbar.',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description': 'Ein Stern hilft anderen, Orchbee zu finden.',
 	'terminal.settings.page.groups.worktreeLocation': 'Speicherort',
 	'terminal.settings.page.worktrees.path.label': 'Speicherort für Worktrees',
 	'terminal.settings.page.worktrees.path.aliases':

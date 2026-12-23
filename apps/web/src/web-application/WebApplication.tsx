@@ -4,6 +4,7 @@ import {
 	WorkbenchTerminalsLeftChannel,
 	findActiveTerminalFocusTarget,
 	invokeWorkbenchClientUpdate,
+	invokeWorkbenchRepositoryStar,
 	type WorkbenchAgentNameSource,
 	type WorkbenchAgentNavigationSubscription,
 	type WorkbenchAgentSource,
@@ -181,7 +182,8 @@ export const WebApplication = React.memo(function WebApplication({
 		terminalSettingsController,
 	});
 	const intl = useOrchbeeIntl();
-	// Settings sits beside the Workbench, so Update registers in this scope, which both reach.
+	// Settings sits beside the Workbench, so Update and Star on GitHub register in this scope, which
+	// both reach.
 	const hostActionScope = React.useMemo(
 		() => actionRuntime.createScope('web-application'),
 		[actionRuntime],
@@ -205,6 +207,10 @@ export const WebApplication = React.memo(function WebApplication({
 			downloadInstaller:
 				openExternal === undefined ? undefined : () => openExternal(ORCHBEE_INSTALL_URL),
 			offer: clientUpdate,
+			starRepository:
+				openExternal === undefined
+					? undefined
+					: () => invokeWorkbenchRepositoryStar(actionRuntime, hostActionScope),
 			terminalsLeft,
 			update: () =>
 				invokeWorkbenchClientUpdate(actionRuntime, hostActionScope, {

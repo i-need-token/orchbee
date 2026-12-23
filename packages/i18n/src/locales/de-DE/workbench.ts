@@ -96,6 +96,8 @@ export const deDEWorkbenchMessages = {
 		'Zu Orchbee {version} wechseln. Terminals laufen weiter.',
 	'workbench.sidebar.items.updateSessionTooltip':
 		'Die Sitzung auf Orchbee {version} aktualisieren. Terminals laufen weiter.',
+	'workbench.repository.star': 'Auf GitHub einen Stern geben',
+	'workbench.repository.starButton': 'Stern geben',
 	'workbench.update.unavailable': 'Derzeit gibt es nichts zu aktualisieren.',
 	'workbench.update.installing': 'Update wird installiert…',
 	'workbench.update.installFailed':

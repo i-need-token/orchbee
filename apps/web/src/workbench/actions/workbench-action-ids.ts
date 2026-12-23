@@ -134,6 +134,7 @@ export const WORKBENCH_ACTION_IDS = {
 	openSetting: 'workbench.settings.open-setting',
 	openShortcuts: 'workbench.shortcuts.open',
 	updateClient: 'workbench.client.update',
+	starRepository: 'workbench.repository.star',
 	removeProject: 'workbench.project.dissolve',
 	resetTerminalFontSize: 'workbench.terminal.font-size.reset',
 	resizeActivePanelDown: 'workbench.panel.active.resize-down',
@@ -851,6 +852,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.openSetting]: ActionSignature<WorkbenchSettingOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.openShortcuts]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.updateClient]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.starRepository]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.removeProject]: ActionSignature<WorkbenchProjectInput>;
 	readonly [WORKBENCH_ACTION_IDS.resetTerminalFontSize]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.resizeActivePanelDown]: ActionSignature<void>;

@@ -196,6 +196,8 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.about.updates.unavailableSession':
 		'会话更新后可用。也可以从 orchbee.com 下载安装最新版本——运行中的终端和 Agent 不会中断。',
 	'terminal.settings.page.about.updates.unavailableInstallation': '此安装不支持检查更新。',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description': '点个 Star，能让更多人知道 Orchbee。',
 	'terminal.settings.page.groups.worktreeLocation': '位置',
 	'terminal.settings.page.worktrees.path.label': '工作树位置',
 	'terminal.settings.page.worktrees.path.aliases':

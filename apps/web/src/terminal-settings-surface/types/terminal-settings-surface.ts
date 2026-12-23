@@ -107,6 +107,8 @@ export interface TerminalSettingsAbout {
 					| undefined;
 		  }
 		| undefined;
+	/** Runs Star on GitHub, as Search does; absent where no external browser port is wired. */
+	readonly starRepository?: (() => void) | undefined;
 	/**
 	 * The terminals left on an older Host as the Workbench says them: its status line's notice and
 	 * how many it names, null while none is left, and Show terminals, which opens its list; absent

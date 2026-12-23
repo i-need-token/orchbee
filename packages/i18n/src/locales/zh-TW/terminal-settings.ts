@@ -196,6 +196,8 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.about.updates.unavailableSession':
 		'工作階段更新後即可使用。也可以從 orchbee.com 安裝；終端機和代理程式會繼續執行。',
 	'terminal.settings.page.about.updates.unavailableInstallation': '此安裝無法使用。',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description': '按個 Star，能讓更多人認識 Orchbee。',
 	'terminal.settings.page.groups.worktreeLocation': '位置',
 	'terminal.settings.page.worktrees.path.label': '工作樹位置',
 	'terminal.settings.page.worktrees.path.aliases':

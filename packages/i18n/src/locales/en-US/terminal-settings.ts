@@ -204,6 +204,8 @@ export const enUSTerminalSettingsMessages = {
 		'Available once the Session updates. Or install from orchbee.com—terminals and Agents keep running.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'Not available for this installation.',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description': 'A star helps others find Orchbee.',
 	'terminal.settings.page.groups.worktreeLocation': 'Location',
 	'terminal.settings.page.worktrees.path.label': 'Worktree location',
 	'terminal.settings.page.worktrees.path.aliases':

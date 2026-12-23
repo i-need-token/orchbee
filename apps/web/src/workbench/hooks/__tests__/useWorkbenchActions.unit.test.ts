@@ -406,6 +406,8 @@ describe('useWorkbenchActions', () => {
 						actionId !== WORKBENCH_ACTION_IDS.resetTerminalFontSize &&
 						// Only a host that offers a newer Client version registers Update.
 						actionId !== WORKBENCH_ACTION_IDS.updateClient &&
+						// Only a window whose host opens a browser registers Star on GitHub.
+						actionId !== WORKBENCH_ACTION_IDS.starRepository &&
 						// Only a window that offers the File Bar registers its Actions, its trees', the file
 						// overlay's and Quick Open's.
 						!actionId.startsWith('workbench.file-bar.') &&

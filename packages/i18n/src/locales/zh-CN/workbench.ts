@@ -90,6 +90,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.sidebar.items.update': '更新',
 	'workbench.sidebar.items.updateTooltip': '切换到 Orchbee {version}，终端继续运行。',
 	'workbench.sidebar.items.updateSessionTooltip': '将会话更新到 Orchbee {version}，终端继续运行。',
+	'workbench.repository.star': '在 GitHub 上点个 Star',
+	'workbench.repository.starButton': '点个 Star',
 	'workbench.update.unavailable': '目前没有需要更新的内容。',
 	'workbench.update.installing': '正在安装更新…',
 	'workbench.update.installFailed': '无法安装更新。请重试，或运行 orchbee update。',

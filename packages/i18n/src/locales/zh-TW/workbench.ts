@@ -89,6 +89,8 @@ export const zhTWWorkbenchMessages = {
 	'workbench.sidebar.items.updateTooltip': '切換至 Orchbee {version}。終端機會繼續執行。',
 	'workbench.sidebar.items.updateSessionTooltip':
 		'將工作階段更新至 Orchbee {version}。終端機會繼續執行。',
+	'workbench.repository.star': '在 GitHub 上按 Star',
+	'workbench.repository.starButton': '按個 Star',
 	'workbench.update.unavailable': '目前沒有可更新的內容。',
 	'workbench.update.installing': '正在安裝更新…',
 	'workbench.update.installFailed': '無法安裝更新。請再試一次，或執行 orchbee update。',

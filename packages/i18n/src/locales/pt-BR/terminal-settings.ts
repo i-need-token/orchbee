@@ -211,6 +211,9 @@ export const ptBRTerminalSettingsMessages = {
 		'Disponível quando a sessão for atualizada. Ou instale pelo orchbee.com; os terminais e os agentes continuam em execução.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'Não disponível para esta instalação.',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description':
+		'Uma estrela ajuda outras pessoas a encontrar o Orchbee.',
 	'terminal.settings.page.groups.worktreeLocation': 'Local',
 	'terminal.settings.page.worktrees.path.label': 'Local das árvores de trabalho',
 	'terminal.settings.page.worktrees.path.aliases':

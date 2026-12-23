@@ -94,6 +94,7 @@ import { useWorkbenchTerminalsLeft } from './hooks/useWorkbenchTerminalsLeft';
 import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessionAgentNotifications';
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
 import { useWorkbenchMachineMenu } from './hooks/useWorkbenchMachineMenu';
+import { useWorkbenchRepositoryStar } from './hooks/useWorkbenchRepositoryStar';
 import { useWorkbenchRowContentActions } from './hooks/useWorkbenchRowContentActions';
 import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
@@ -408,6 +409,11 @@ export function Workbench({
 		() => subscribeAgentNavigation?.(navigateAgent),
 		[subscribeAgentNavigation, navigateAgent],
 	);
+	useWorkbenchRepositoryStar({
+		openExternal,
+		registrationScope: hostActionScope ?? view.actionScope,
+		runtime: actionRuntime,
+	});
 	const terminalContext = view.terminalContext;
 	const tabListShown = view.tabListOpen && terminalContext !== null;
 	// The Session switcher follows the sidebar button, from the end of the button's place: in the

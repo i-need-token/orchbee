@@ -36,6 +36,7 @@ export type {
 export { WorkbenchUpdateCheckModel } from './model/WorkbenchUpdateCheckModel';
 export { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftChannel';
 export { invokeWorkbenchClientUpdate } from './actions/invokeWorkbenchClientUpdate';
+export { invokeWorkbenchRepositoryStar } from './actions/invokeWorkbenchRepositoryStar';
 export type { WorkbenchEnvironmentMarker } from './types/workbench-environment-marker';
 export type {
 	WorkbenchMachineAct,

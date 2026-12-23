@@ -97,6 +97,8 @@ export const ptPTWorkbenchMessages = {
 		'Mudar para o Orchbee {version}. Os terminais continuam em execução.',
 	'workbench.sidebar.items.updateSessionTooltip':
 		'Atualizar a sessão para o Orchbee {version}. Os terminais continuam em execução.',
+	'workbench.repository.star': 'Dar uma estrela no GitHub',
+	'workbench.repository.starButton': 'Dar uma estrela',
 	'workbench.update.unavailable': 'De momento, não há nada para atualizar.',
 	'workbench.update.installing': 'A instalar a atualização…',
 	'workbench.update.installFailed':

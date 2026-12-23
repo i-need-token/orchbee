@@ -211,6 +211,9 @@ export const esESTerminalSettingsMessages = {
 		'Disponible cuando se actualice la sesión. También puedes instalar desde orchbee.com; los terminales y los agentes siguen en ejecución.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'No está disponible para esta instalación.',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description':
+		'Una estrella ayuda a que otros descubran Orchbee.',
 	'terminal.settings.page.groups.worktreeLocation': 'Ubicación',
 	'terminal.settings.page.worktrees.path.label': 'Ubicación de los árboles de trabajo',
 	'terminal.settings.page.worktrees.path.aliases':

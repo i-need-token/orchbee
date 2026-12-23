@@ -210,6 +210,9 @@ export const jaJPTerminalSettingsMessages = {
 		'セッションが更新されると利用可能になります。またはorchbee.comからインストールしてください。ターミナルとエージェントは実行されたままです。',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'このインストールでは利用できません。',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description':
+		'Starは、ほかの人がOrchbeeを見つける助けになります。',
 	'terminal.settings.page.groups.worktreeLocation': '場所',
 	'terminal.settings.page.worktrees.path.label': 'ワークツリーの場所',
 	'terminal.settings.page.worktrees.path.aliases':

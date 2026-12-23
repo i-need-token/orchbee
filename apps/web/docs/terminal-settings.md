@@ -394,7 +394,7 @@ The categories keep a stable product-outcome order instead of exposing implement
 | Keyboard      | Window and panel shortcuts                                                             |
 | Agents        | Allow routine confirmations: one switch per Agent type; Web pages: the Agents' switch  |
 | Machines      | This computer and the saved machines (unnamed card); Lent; a machine's page            |
-| About         | Version; Updates; Automatic updates (unnamed card)                                     |
+| About         | Version; Updates; Automatic updates; GitHub (unnamed card)                             |
 
 Machines appears only where the host reports saved machines, which today is the desktop window
 once its machines process sends a first view; its rows and every sentence about a machine are the
@@ -431,8 +431,9 @@ controller, File Bar needs a window that offers the File Bar, and the Agents' We
 Selection and keys' Open terminal links need a Session whose handshake lists `workbench-web-pages`. Roadmap-only controls remain
 absent: a File Bar row shows only once the settings registry marks its key for the page, which the
 key's feature does when it ships.
-About holds the version and the update control, which are information, and the Automatic updates
-setting, so it has no settings-file row and search lists only Automatic updates from it. Every
+About holds the version, the update control and the way to Orchbee's repository, which set nothing,
+and the Automatic updates setting, so it has no settings-file row and search lists only Automatic
+updates from it. Every
 composition that hands the page its build shows the version and Updates rows; a served Web Client shows
 its Updates row unavailable for this installation and leaves Version out, because it knows neither.
 
@@ -443,7 +444,7 @@ Settings and `config.toml` edit them.
 
 ## About and Check for updates
 
-About is the last category, as Warp places it. One unnamed card holds three rows, in the TUI's
+About is the last category, as Warp places it. One unnamed card holds four rows, in the TUI's
 words:
 
 - **Version** shows the version the window runs, which Main states in the document's bootstrap, and
@@ -472,6 +473,8 @@ words:
   running.” in a neutral tone, with the same Get installer.
 - **Automatic updates** is the `update.automatic` switch of the
   [Automatic updates preference](#automatic-updates-preference).
+- **GitHub** asks for a star and runs `workbench.repository.star`, which Search lists too. Only a
+  composition that supplies `openExternal` shows either.
 
 Check for updates asks the Session Server to run its scheduled automatic-update job now, through the
 `workbench.update-check` request; the client never starts `orchbee update` itself.

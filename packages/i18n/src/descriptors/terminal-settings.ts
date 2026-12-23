@@ -219,6 +219,8 @@ export const terminalSettingsMessages = defineMessages({
 	pageAboutUpdatesUnavailableInstallation: message(
 		'terminal.settings.page.about.updates.unavailableInstallation',
 	),
+	pageAboutGithubLabel: message('terminal.settings.page.about.github.label'),
+	pageAboutGithubDescription: message('terminal.settings.page.about.github.description'),
 	pageGroupWorktreeLocation: message('terminal.settings.page.groups.worktreeLocation'),
 	pageWorktreePathLabel: message('terminal.settings.page.worktrees.path.label'),
 	pageWorktreePathAliases: message('terminal.settings.page.worktrees.path.aliases'),

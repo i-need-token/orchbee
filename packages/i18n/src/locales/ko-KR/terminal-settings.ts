@@ -206,6 +206,9 @@ export const koKRTerminalSettingsMessages = {
 		'세션이 업데이트되면 사용할 수 있습니다. 또는 orchbee.com에서 설치하세요. 터미널과 에이전트는 계속 실행됩니다.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'이 설치에서는 사용할 수 없습니다.',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description':
+		'Star는 다른 사람들이 Orchbee를 찾는 데 도움이 됩니다.',
 	'terminal.settings.page.groups.worktreeLocation': '위치',
 	'terminal.settings.page.worktrees.path.label': '작업 트리 위치',
 	'terminal.settings.page.worktrees.path.aliases':

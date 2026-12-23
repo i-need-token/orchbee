@@ -1555,6 +1555,18 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Tooltip of the Update button while the Session still runs an older Orchbee than this window and could not move by itself; version is this window's version, which the Session moves to while terminals keep running.",
 	},
+	starRepository: {
+		id: 'workbench.repository.star',
+		defaultMessage: enUSWorkbenchMessages['workbench.repository.star'],
+		description:
+			"Action, listed by Search, that opens Orchbee's repository on GitHub in the browser, where the person can give it a star.",
+	},
+	starRepositoryButton: {
+		id: 'workbench.repository.starButton',
+		defaultMessage: enUSWorkbenchMessages['workbench.repository.starButton'],
+		description:
+			'Button that runs the same Action beside text that already names GitHub, so it stays short.',
+	},
 	updateSessionUpdating: {
 		id: 'workbench.update.session.updating',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.session.updating'],

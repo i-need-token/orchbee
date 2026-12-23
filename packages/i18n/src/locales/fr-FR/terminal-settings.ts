@@ -212,6 +212,9 @@ export const frFRTerminalSettingsMessages = {
 		'Disponible une fois la session mise à jour. Ou installez depuis orchbee.com : les terminaux et les agents continuent de s’exécuter.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'Non disponible pour cette installation.',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description':
+		'Une étoile aide d’autres personnes à découvrir Orchbee.',
 	'terminal.settings.page.groups.worktreeLocation': 'Emplacement',
 	'terminal.settings.page.worktrees.path.label': 'Emplacement des arbres de travail',
 	'terminal.settings.page.worktrees.path.aliases':

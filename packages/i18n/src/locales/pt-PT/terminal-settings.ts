@@ -211,6 +211,9 @@ export const ptPTTerminalSettingsMessages = {
 		'Disponível quando a sessão for atualizada. Em alternativa, instale a partir de orchbee.com — os terminais e os agentes continuam em execução.',
 	'terminal.settings.page.about.updates.unavailableInstallation':
 		'Não disponível para esta instalação.',
+	'terminal.settings.page.about.github.label': 'GitHub',
+	'terminal.settings.page.about.github.description':
+		'Uma estrela ajuda outras pessoas a encontrar o Orchbee.',
 	'terminal.settings.page.groups.worktreeLocation': 'Localização',
 	'terminal.settings.page.worktrees.path.label': 'Localização das árvores de trabalho',
 	'terminal.settings.page.worktrees.path.aliases':
