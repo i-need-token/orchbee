@@ -120,6 +120,20 @@ test "a reading gives each program and port to its owner, and an end reaches onl
     defer quiet.deinit();
     for (quiet.listeners) |found| try std.testing.expect(!found.outside);
 
+    // Whoever reads the samples forgets a program that one of them leaves out, so the next that lists
+    // it has to describe it again, and only it.
+    sequence += 1;
+    roster.terminals.items.len = 1;
+    var without = try reader.read(allocator, &roster, false, sequence);
+    without.deinit();
+    roster.terminals.items.len = 2;
+    sequence += 1;
+    var again = try reader.read(allocator, &roster, false, sequence);
+    defer again.deinit();
+    for (again.processes) |found| {
+        if (found.owner == .terminal) try std.testing.expectEqual(found.owner.terminal == 1, found.first_sample == sequence);
+    }
+
     const first: subject.Claim = .{ .terminal = &roster.terminals.items[0].containment };
     const second: subject.Claim = .{ .terminal = &roster.terminals.items[1].containment };
     var later = programs[0];

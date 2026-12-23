@@ -101,7 +101,7 @@ pub const Reader = struct {
             if (terminal == null and row.own == 0) continue;
             const text = try self.textOf(texts, row, identity, terminal == null, sample);
             if (!codex_commands.named(nameText(&row.name) orelse continue)) continue;
-            if (!text.described) try self.describe(texts, text, row, sample.sequence);
+            if (!text.described) try self.describe(texts, text, row);
             try self.locate(texts, text, row);
             try codex.note(arena, identity.pid, terminal, text);
         }
@@ -121,7 +121,7 @@ pub const Reader = struct {
                 continue;
             }
             const known = texts.entries.getPtr(process.identity).?;
-            if (!known.described) try self.describe(texts, known, row, sample.sequence);
+            if (!known.described) try self.describe(texts, known, row);
             try holders.append(arena, row.pid);
             try processes.append(arena, .{
                 .owner = owner.?,
@@ -129,7 +129,7 @@ pub const Reader = struct {
                 .parent_pid = if (row.parent_pid > 0) @intCast(row.parent_pid) else null,
                 .processor_us = row.processor_us,
                 .memory_bytes = row.memory_bytes,
-                .first_sample = known.first_sample,
+                .first_sample = texts.list(known, sample.sequence),
                 .image = if (known.image) |value| try arena.dupe(u8, value) else null,
                 .command = if (known.command) |value| try arena.dupe(u8, value) else null,
             });
@@ -154,7 +154,7 @@ pub const Reader = struct {
                 texts.entries.getPtr(holder.identity).?
             else
                 try self.textOf(texts, holder.row, holder.identity, true, sample);
-            if (!text.described) try self.describe(texts, text, holder.row, sample.sequence);
+            if (!text.described) try self.describe(texts, text, holder.row);
             listener.image = if (text.image) |value| try arena.dupe(u8, value) else null;
             listener.command = if (text.command) |value| try arena.dupe(u8, value) else null;
         }
@@ -237,7 +237,7 @@ pub const Reader = struct {
 
     /// Gives a program whose file the system no longer names, as one an update replaced, the kernel's
     /// own name for it, so no row is blank.
-    fn describe(self: *Reader, texts: *table.Texts, text: *table.Text, row: RawProcess, sequence: u64) !void {
+    fn describe(self: *Reader, texts: *table.Texts, text: *table.Text, row: RawProcess) !void {
         const allocator = texts.allocator;
         var program = try query.program(allocator, row.session, row.pid, row.start, self.scratch) orelse
             query.Program{ .image = null, .command_line = null };
@@ -256,7 +256,7 @@ pub const Reader = struct {
         const command_line = program.command_line;
         program.command_line = null;
         program.command_line = try table.bounded(allocator, command_line);
-        texts.describe(text, sequence, program.image, program.command_line);
+        texts.describe(text, program.image, program.command_line);
     }
 };
 

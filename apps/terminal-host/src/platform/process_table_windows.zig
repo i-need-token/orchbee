@@ -92,7 +92,7 @@ pub const Reader = struct {
     }
 
     pub fn read(self: *Reader, texts: *table.Texts, arena: std.mem.Allocator, roster: *const table.Roster, sample: *table.Sample) !void {
-        var reading: Reading = .{ .arena = arena, .live = try self.snapshot() };
+        var reading: Reading = .{ .arena = arena, .texts = texts, .sequence = sample.sequence, .live = try self.snapshot() };
         try reading.by_pid.ensureTotalCapacity(arena, @intCast(reading.live.len));
         for (reading.live, 0..) |row, index| reading.by_pid.putAssumeCapacity(row.pid, @intCast(index));
 
@@ -105,7 +105,7 @@ pub const Reader = struct {
                 const row = &reading.live[reading.by_pid.get(pid) orelse continue];
                 if (row.creation_time == 0) continue;
                 const text = try texts.of(row.identity(), sample.sequence);
-                if (!text.described and !try self.describe(texts, text, terminal.containment, row.identity(), sample.sequence)) continue;
+                if (!text.described and !try self.describe(texts, text, terminal.containment, row.identity())) continue;
                 try reading.list(row, @intCast(index), text);
                 if (!runsCodex(row)) continue;
                 try self.locate(texts, text, row.identity());
@@ -115,11 +115,11 @@ pub const Reader = struct {
         for (reading.live) |*row| {
             if (reading.listed.contains(row.pid) or !runsCodex(row)) continue;
             const text = try texts.of(row.identity(), sample.sequence);
-            if (!text.described and !try self.describe(texts, text, null, row.identity(), sample.sequence)) continue;
+            if (!text.described and !try self.describe(texts, text, null, row.identity())) continue;
             try self.locate(texts, text, row.identity());
             try codex.note(arena, row.pid, null, text);
         }
-        if (codex.served) try self.listCommands(texts, roster, &reading, &codex, sample.sequence);
+        if (codex.served) try self.listCommands(texts, roster, &reading, &codex);
         sample.processes = reading.processes.items;
 
         var listeners: std.ArrayList(table.Listener) = .empty;
@@ -136,7 +136,7 @@ pub const Reader = struct {
             if (outside) if (reading.by_pid.get(socket.pid)) |index| {
                 const row = &reading.live[index];
                 const text = try texts.of(row.identity(), sample.sequence);
-                if (!text.described) _ = try self.describe(texts, text, null, row.identity(), sample.sequence);
+                if (!text.described) _ = try self.describe(texts, text, null, row.identity());
                 listener.image = try imageOf(arena, row, text);
                 listener.command = if (text.command) |value| try arena.dupe(u8, value) else null;
             };
@@ -146,12 +146,12 @@ pub const Reader = struct {
     }
 
     /// Lists what Codex's server runs, which no Job contains, under the terminals of its windows.
-    fn listCommands(self: *Reader, texts: *table.Texts, roster: *const table.Roster, reading: *Reading, codex: *codex_commands.Reading, sequence: u64) !void {
+    fn listCommands(self: *Reader, texts: *table.Texts, roster: *const table.Roster, reading: *Reading, codex: *codex_commands.Reading) !void {
         for (reading.live) |*row| {
             const contained = reading.listed.contains(row.pid);
             try codex.see(reading.arena, row.identity(), reading.parentOf(row), contained);
             if (contained) continue;
-            const text = try texts.of(row.identity(), sequence);
+            const text = try texts.of(row.identity(), reading.sequence);
             if (text.codex != null) continue;
             const process = ob_windows_table_open(row.pid, row.creation_time);
             defer if (process) |handle| {
@@ -166,7 +166,7 @@ pub const Reader = struct {
             const place = codex.placeOf(roster, asked);
             if (place != .terminal) continue;
             const text = texts.entries.getPtr(row.identity()).?;
-            if (!text.described and !try self.describe(texts, text, null, row.identity(), sequence)) continue;
+            if (!text.described and !try self.describe(texts, text, null, row.identity())) continue;
             try reading.list(row, place.terminal, text);
         }
     }
@@ -224,14 +224,14 @@ pub const Reader = struct {
 
     /// Reads the image and command line of a member of `job`, or without one of any process, that no
     /// earlier sample saw, and answers false when it ended or left the Job meanwhile.
-    fn describe(self: *Reader, texts: *table.Texts, text: *table.Text, job: ?windows.HANDLE, identity: table.Identity, sequence: u64) !bool {
+    fn describe(self: *Reader, texts: *table.Texts, text: *table.Text, job: ?windows.HANDLE, identity: table.Identity) !bool {
         var raw: RawText = undefined;
         if (ob_windows_table_text(job, identity.pid, identity.creation_time, self.scratch.ptr, @intCast(self.scratch.len), &raw) != 1) return false;
         const allocator = texts.allocator;
         const image = try table.bounded(allocator, if (raw.image_length == absent) null else try utf8(allocator, raw.image[0..@min(raw.image_length, text_units)]));
         errdefer if (image) |value| allocator.free(value);
         const command = try table.bounded(allocator, if (raw.command_length == absent) null else try utf8(allocator, raw.command[0..@min(raw.command_length, text_units)]));
-        texts.describe(text, sequence, image, command);
+        texts.describe(text, image, command);
         return true;
     }
 };
@@ -239,12 +239,14 @@ pub const Reader = struct {
 /// One reading so far, in the memory of its sample.
 const Reading = struct {
     arena: std.mem.Allocator,
+    texts: *const table.Texts,
+    sequence: u64,
     live: []const RawProcess,
     by_pid: std.AutoHashMapUnmanaged(u32, u32) = .empty,
     listed: std.AutoHashMapUnmanaged(u32, void) = .empty,
     processes: std.ArrayList(table.Process) = .empty,
 
-    fn list(self: *Reading, row: *const RawProcess, terminal: u16, text: *const table.Text) !void {
+    fn list(self: *Reading, row: *const RawProcess, terminal: u16, text: *table.Text) !void {
         if (self.processes.items.len == table.max_processes) return;
         try self.listed.put(self.arena, row.pid, {});
         try self.processes.append(self.arena, .{
@@ -253,7 +255,7 @@ const Reading = struct {
             .parent_pid = self.parentOf(row),
             .processor_us = row.processor_us,
             .memory_bytes = row.memory_bytes,
-            .first_sample = text.first_sample,
+            .first_sample = self.texts.list(text, self.sequence),
             .image = try imageOf(self.arena, row, text),
             .command = if (text.command) |value| try self.arena.dupe(u8, value) else null,
         });

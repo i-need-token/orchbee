@@ -74,7 +74,7 @@ pub const Process = struct {
     parent_pid: ?u32,
     processor_us: u64,
     memory_bytes: u64,
-    /// The sample that first listed the process with this image and command.
+    /// Every sample since this one listed the process with this image and command.
     first_sample: u64,
     image: ?[]const u8,
     command: ?[]const u8,
@@ -146,7 +146,9 @@ pub const Text = struct {
     known: bool = false,
     described: bool = false,
     settled: bool = false,
+    /// As `Process.first_sample`, up to the sample `listed`; zero while none listed it with these.
     first_sample: u64 = 0,
+    listed: u64 = 0,
     seen: u64,
 
     fn deinit(self: Text, allocator: std.mem.Allocator) void {
@@ -159,6 +161,8 @@ pub const Text = struct {
 pub const Texts = struct {
     allocator: std.mem.Allocator,
     entries: std.AutoHashMapUnmanaged(Identity, Text) = .empty,
+    /// The last finished sample.
+    finished: u64 = 0,
 
     pub fn deinit(self: *Texts) void {
         var values = self.entries.valueIterator();
@@ -184,15 +188,24 @@ pub const Texts = struct {
 
     /// Gives `text` an image and command this owner's allocator holds, or frees them when they are
     /// what it has.
-    pub fn describe(self: *Texts, text: *Text, sequence: u64, image: ?[]const u8, command: ?[]const u8) void {
-        const next: Text = .{ .image = image, .command = command, .seen = sequence };
+    pub fn describe(self: *Texts, text: *Text, image: ?[]const u8, command: ?[]const u8) void {
+        const next: Text = .{ .image = image, .command = command, .seen = 0 };
         text.described = true;
-        if (text.first_sample != 0 and same(text.image, image) and same(text.command, command)) return next.deinit(self.allocator);
+        if (same(text.image, image) and same(text.command, command)) return next.deinit(self.allocator);
         if (text.image) |value| self.allocator.free(value);
         if (text.command) |value| self.allocator.free(value);
         text.image = image;
         text.command = command;
-        text.first_sample = sequence;
+        text.first_sample = 0;
+    }
+
+    /// Notes that the sample `sequence` lists the process, and answers its `Process.first_sample`. A
+    /// reader forgets a process that a sample leaves out, and none has told it of one that was only
+    /// described as a program outside the terminals.
+    pub fn list(self: *const Texts, text: *Text, sequence: u64) u64 {
+        if (text.first_sample == 0 or text.listed != self.finished) text.first_sample = sequence;
+        text.listed = sequence;
+        return text.first_sample;
     }
 
     fn same(left: ?[]const u8, right: ?[]const u8) bool {
@@ -200,8 +213,9 @@ pub const Texts = struct {
         return std.mem.eql(u8, a, right orelse return false);
     }
 
-    /// Drops the texts of the processes the sample `sequence` did not see.
-    fn prune(self: *Texts, sequence: u64) void {
+    /// Ends the sample `sequence` and drops the texts of the processes it did not see.
+    fn finish(self: *Texts, sequence: u64) void {
+        self.finished = sequence;
         while (true) {
             var stale: [64]Identity = undefined;
             var count: usize = 0;
@@ -261,7 +275,7 @@ pub const Reader = struct {
         for (roots, roster.terminals.items) |*root, terminal| root.* = .{ .id = terminal.id, .pid = terminal.root_pid };
         sample.terminals = roots;
         try self.platform.read(&self.texts, arena, roster, &sample);
-        self.texts.prune(sequence);
+        self.texts.finish(sequence);
         return sample;
     }
 };
