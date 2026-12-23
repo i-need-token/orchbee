@@ -516,12 +516,15 @@ impl Processes {
             })
             .collect();
         match sort {
-            // One without a title comes last.
+            // One without a name comes last.
             ProcessSort::Name => terminals.sort_by_cached_key(|terminal| {
-                let title = terminal.place.title.as_deref().map(folded);
-                (title.is_none(), title)
+                let name = terminal.place.name.as_deref().map(folded);
+                (name.is_none(), name)
             }),
-            ProcessSort::Cpu => terminals.sort_by_key(|terminal| Reverse(terminal.processor())),
+            ProcessSort::Cpu => {
+                terminals
+                    .sort_by_key(|terminal| Reverse((terminal.processor(), terminal.memory())));
+            }
             ProcessSort::Memory => terminals.sort_by_key(|terminal| Reverse(terminal.memory())),
             ProcessSort::Time => terminals.sort_by_key(Terminal::started_at),
         }
@@ -568,7 +571,9 @@ fn terminal(
     let mut processes = listed.processes;
     match sort {
         ProcessSort::Name => processes.sort_by_cached_key(|process| folded(&process.program)),
-        ProcessSort::Cpu => processes.sort_by_key(|process| Reverse(process.processor)),
+        ProcessSort::Cpu => {
+            processes.sort_by_key(|process| Reverse((process.processor, process.memory)));
+        }
         ProcessSort::Memory => processes.sort_by_key(|process| Reverse(process.memory)),
         ProcessSort::Time => processes.sort_by_key(|process| process.started_at),
     }

@@ -2,7 +2,10 @@
 //! of what they list, and their own refusals.
 
 use super::{CliText, HelpDetails, escape::unquoted};
-use crate::{cli_outcome::Failure, invocation::CommandPath, localization::Locale};
+use crate::{
+    cli_outcome::Failure, invocation::CommandPath, localization::Locale,
+    terminal_title::display_name,
+};
 use orchbee_workbench_protocol::{
     PortHolderKind, ProcessesMachineState, TerminalRuntimeMachineState,
 };
@@ -36,9 +39,9 @@ impl CliText {
             CommandPath::PortStop => HelpDetails::new(
                 "orchbee port stop <port> --confirm [--workspace <workspace>] [--close-terminal] [--format text|json]",
                 if en {
-                    "Stop the service on a port, with what was started to run it, such as npm run dev around vite. --confirm is required. In an Orchbee terminal it stops only a service of your own Workspace; for one of another Workspace it prints the command that does, so a port number alone never stops someone else's server. --workspace names that Workspace, and orchbee --machine <name-or-id> port stop <port> the machine. Only a service that port list shows can be stopped.\nWhen the service is what its terminal runs, the terminal closes with it, which needs --close-terminal. The command answers once the processes are gone, within 45 seconds. JSON emits orchbee.port.stop v1."
+                    "Stop the service on a port, with what was started to run it, such as npm run dev around vite. --confirm is required. In an Orchbee terminal it stops only a service of your own Workspace; for one of another Workspace it prints the command that does, so a port number alone never stops someone else's server. --workspace names that Workspace, and orchbee --machine <name-or-id> port stop <port> the machine. Only a service that port list shows can be stopped.\nWhen the service is what its terminal runs, the terminal ends with it, which needs --close-terminal. The command answers once the processes are gone, within 45 seconds. JSON emits orchbee.port.stop v1."
                 } else {
-                    "停止一个端口上的服务，以及为运行它而启动的程序，例如 vite 外层的 npm run dev。必须加 --confirm。在 Orchbee 终端里只会停止你所在工作区的服务；如果服务属于另一个工作区，会给出停止它的命令，所以只写端口号绝不会停掉别人的服务。--workspace 指定那个工作区，orchbee --machine <name-or-id> port stop <port> 指定机器。只能停止 port list 列出的服务。\n如果服务就是终端运行的程序，终端会随之关闭，此时必须加 --close-terminal。进程都结束后命令才返回，最多 45 秒。JSON 输出 orchbee.port.stop v1。"
+                    "停止一个端口上的服务，以及为运行它而启动的程序，例如 vite 外层的 npm run dev。必须加 --confirm。在 Orchbee 终端里只会停止你所在工作区的服务；如果服务属于另一个工作区，会给出停止它的命令，所以只写端口号绝不会停掉别人的服务。--workspace 指定那个工作区，orchbee --machine <name-or-id> port stop <port> 指定机器。只能停止 port list 列出的服务。\n如果服务就是终端运行的程序，终端会随之结束，此时必须加 --close-terminal。进程都结束后命令才返回，最多 45 秒。JSON 输出 orchbee.port.stop v1。"
                 },
             ),
             CommandPath::PortForward => HelpDetails::new(
@@ -60,9 +63,9 @@ impl CliText {
             CommandPath::ProcessEnd => HelpDetails::new(
                 "orchbee process end <id> --confirm [--close-terminal] [--format text|json]",
                 if en {
-                    "End one process in the Session's terminals, by the ID orchbee process list prints. The ID holds the PID and the time the process was created, so it never reaches a later process with the same PID; a PID alone is refused. --confirm is required: anything the process has not saved is lost. To stop a server with everything around it, use port stop.\nWhen the process is what its terminal runs, the terminal closes with it, which needs --close-terminal. The command answers once the process is gone, within 45 seconds. orchbee --machine <name-or-id> process end <id> looks on one machine only. JSON emits orchbee.process.end v1."
+                    "End one process in the Session's terminals, by the ID orchbee process list prints. The ID holds the PID and the time the process was created, so it never reaches a later process with the same PID; a PID alone is refused. --confirm is required: anything the process has not saved is lost. To stop a server with everything around it, use port stop.\nWhen the process is what its terminal runs, the terminal ends with it, which needs --close-terminal. The command answers once the process is gone, within 45 seconds. orchbee --machine <name-or-id> process end <id> looks on one machine only. JSON emits orchbee.process.end v1."
                 } else {
-                    "按 orchbee process list 输出的 ID，结束会话终端里的一个进程。ID 包含 PID 和进程的创建时间，所以绝不会结束后来使用同一 PID 的进程；单独的 PID 会被拒绝。必须加 --confirm：进程里尚未保存的内容会丢失。要停止一个服务及其外层程序，请用 port stop。\n如果进程就是终端运行的程序，终端会随之关闭，此时必须加 --close-terminal。进程结束后命令才返回，最多 45 秒。orchbee --machine <name-or-id> process end <id> 只在一台机器上查找。JSON 输出 orchbee.process.end v1。"
+                    "按 orchbee process list 输出的 ID，结束会话终端里的一个进程。ID 包含 PID 和进程的创建时间，所以绝不会结束后来使用同一 PID 的进程；单独的 PID 会被拒绝。必须加 --confirm：进程里尚未保存的内容会丢失。要停止一个服务及其外层程序，请用 port stop。\n如果进程就是终端运行的程序，终端会随之结束，此时必须加 --close-terminal。进程结束后命令才返回，最多 45 秒。orchbee --machine <name-or-id> process end <id> 只在一台机器上查找。JSON 输出 orchbee.process.end v1。"
                 },
             ),
             CommandPath::ProcessList => HelpDetails::new(
@@ -85,17 +88,18 @@ impl CliText {
     }
 
     /// The heading row of `port list`.
-    pub(crate) const fn cli_service_headers(self) -> [&'static str; 6] {
+    pub(crate) const fn cli_service_headers(self) -> [&'static str; 7] {
         match self.locale {
             Locale::EnUs => [
                 "PORT",
                 "SERVICE",
                 "STARTED BY",
+                "COMMAND",
                 "RUNNING",
                 "MACHINE",
                 "HANDLE",
             ],
-            Locale::ZhCn => ["端口", "服务", "启动者", "已运行", "机器", "句柄"],
+            Locale::ZhCn => ["端口", "服务", "启动者", "命令", "已运行", "机器", "句柄"],
         }
     }
 
@@ -253,9 +257,11 @@ impl CliText {
         match (self.locale, here && port != local_port) {
             (_, false) => address,
             (Locale::EnUs, true) => {
-                format!("{address} (port {port} is taken on this computer)")
+                format!("{address}, as port {port} is taken on this computer")
             }
-            (Locale::ZhCn, true) => format!("{address}（本机的 {port} 端口已被占用）"),
+            (Locale::ZhCn, true) => {
+                format!("{address}，因为本机的 {port} 端口已被占用")
+            }
         }
     }
 
@@ -263,7 +269,7 @@ impl CliText {
     pub(crate) fn cli_forwarded(self, target: &str) -> String {
         match self.locale {
             Locale::EnUs => format!("Forwarded to {target}"),
-            Locale::ZhCn => format!("已转发到 {target}"),
+            Locale::ZhCn => format!("已转发到{}{target}", gap(target)),
         }
     }
 
@@ -300,6 +306,7 @@ impl CliText {
                 kind: "Kind",
                 addresses: "Listens on",
                 starter: "Started by",
+                command: "Command",
                 terminal: "Terminal",
                 handle: "Handle",
                 workspace: "Workspace",
@@ -316,6 +323,7 @@ impl CliText {
                 kind: "类型",
                 addresses: "监听地址",
                 starter: "启动者",
+                command: "命令",
                 terminal: "终端",
                 handle: "句柄",
                 workspace: "工作区",
@@ -329,12 +337,11 @@ impl CliText {
         }
     }
 
-    /// What `port` of the machine `name` is, for the listener of a forward.
-    pub(crate) fn cli_forward_origin(self, port: NonZeroU16, name: &str) -> String {
-        let name = unquoted(name);
+    /// The `port` of `machine` that the listener of a forward serves.
+    pub(crate) fn cli_forward_origin(self, port: NonZeroU16, machine: MachineName<'_>) -> String {
         match self.locale {
-            Locale::EnUs => format!("port {port} of {name}"),
-            Locale::ZhCn => format!("{name} 的 {port} 端口"),
+            Locale::EnUs => format!("port {port} of {}", self.name(machine)),
+            Locale::ZhCn => format!("{}的 {port} 端口", self.start(machine)),
         }
     }
 
@@ -358,13 +365,13 @@ impl CliText {
         }
     }
 
-    /// Of the terminal that ran what was ended.
-    pub(crate) fn cli_terminal_closed(self, title: Option<&str>) -> String {
-        match (self.locale, title.map(unquoted)) {
-            (Locale::EnUs, Some(title)) => format!("The terminal “{title}” closed with it."),
-            (Locale::ZhCn, Some(title)) => format!("终端“{title}”已随之关闭。"),
-            (Locale::EnUs, None) => "Its terminal closed with it.".to_owned(),
-            (Locale::ZhCn, None) => "它的终端已随之关闭。".to_owned(),
+    /// Of the terminal that ran what was ended. Its Panel stays, with what was printed there.
+    pub(crate) fn cli_terminal_ended(self, name: Option<&str>) -> String {
+        match (self.locale, name.map(unquoted)) {
+            (Locale::EnUs, Some(name)) => format!("The terminal “{name}” ended with it."),
+            (Locale::ZhCn, Some(name)) => format!("终端“{name}”已随之结束。"),
+            (Locale::EnUs, None) => "Its terminal ended with it.".to_owned(),
+            (Locale::ZhCn, None) => "它的终端已随之结束。".to_owned(),
         }
     }
 
@@ -374,10 +381,18 @@ impl CliText {
         machine: MachineName<'_>,
         target: &str,
     ) -> String {
-        let machine = self.name(machine);
         match self.locale {
-            Locale::EnUs => format!("Port {port} of {machine} is reachable at {target}."),
-            Locale::ZhCn => format!("{machine} 的 {port} 端口已转发到 {target}。"),
+            Locale::EnUs => {
+                format!(
+                    "Port {port} of {} is reachable at {target}.",
+                    self.name(machine)
+                )
+            }
+            Locale::ZhCn => format!(
+                "{}的 {port} 端口已转发到{}{target}。",
+                self.start(machine),
+                gap(target)
+            ),
         }
     }
 
@@ -387,12 +402,16 @@ impl CliText {
         machine: MachineName<'_>,
         address: &str,
     ) -> String {
-        let machine = self.name(machine);
         match self.locale {
-            Locale::EnUs => {
-                format!("Port {port} of {machine} is no longer forwarded to {address}.")
-            }
-            Locale::ZhCn => format!("{machine} 的 {port} 端口不再转发到 {address}。"),
+            Locale::EnUs => format!(
+                "Port {port} of {} is no longer forwarded to {address}.",
+                self.name(machine)
+            ),
+            Locale::ZhCn => format!(
+                "{}的 {port} 端口不再转发到{}{address}。",
+                self.start(machine),
+                gap(address)
+            ),
         }
     }
 
@@ -406,36 +425,42 @@ impl CliText {
         listed: bool,
     ) -> Option<String> {
         let on = self.on(machine);
+        let start = self.start(machine);
         Some(match (self.locale, state) {
-            (Locale::EnUs, ProcessesMachineState::Unreachable { reason }) => format!(
-                "{} · {} ({})",
-                self.name(machine),
-                self.cli_labels().machine_state(*reason),
-                if listed {
-                    "what is listed there is from before"
+            (Locale::EnUs, ProcessesMachineState::Unreachable { reason }) => {
+                let reason = self.cli_labels().machine_state(*reason);
+                let before = if listed {
+                    " This is what ran there before."
                 } else {
-                    "what runs there is not known"
-                }
-            ),
-            (Locale::ZhCn, ProcessesMachineState::Unreachable { reason }) => format!(
-                "{} · {}（{}）",
-                self.name(machine),
-                self.cli_labels().machine_state(*reason),
-                if listed {
-                    "列出的是之前的情况"
+                    ""
+                };
+                format!("{start} isn't connected ({reason}).{before}")
+            }
+            (Locale::ZhCn, ProcessesMachineState::Unreachable { reason }) => {
+                let reason = self.cli_labels().machine_state(*reason);
+                let before = if listed {
+                    "，下面是之前在那里运行的程序"
                 } else {
-                    "不知道那里运行着什么"
+                    ""
+                };
+                format!("{start}未连接（{reason}）{before}。")
+            }
+            (Locale::EnUs, ProcessesMachineState::Unsupported {}) => match machine {
+                MachineName::Other(_) => {
+                    format!("The Orchbee {on} is too old to show what runs there. Update it first.")
                 }
-            ),
-            (Locale::EnUs, ProcessesMachineState::Unsupported {}) => {
-                format!("The Orchbee {on} is too old to show what runs there. Update it first.")
-            }
-            (Locale::ZhCn, ProcessesMachineState::Unsupported {}) => {
-                format!(
-                    "{}的 Orchbee 版本太旧，无法显示那里运行的程序，请先更新。",
-                    on.trim_start()
-                )
-            }
+                MachineName::Here | MachineName::Session => {
+                    format!("The terminals {on} still run on an older version and are not listed.")
+                }
+            },
+            (Locale::ZhCn, ProcessesMachineState::Unsupported {}) => match machine {
+                MachineName::Other(_) => {
+                    format!("{start}上的 Orchbee 版本太旧，无法显示那里运行的程序，请先更新。")
+                }
+                MachineName::Here | MachineName::Session => {
+                    format!("{start}上的终端仍在旧版本里运行，没有列出。")
+                }
+            },
             (Locale::EnUs, ProcessesMachineState::Reading {}) => {
                 format!("Still reading what runs {on}. Try again in a moment.")
             }
@@ -446,7 +471,7 @@ impl CliText {
                 format!("Some terminals {on} still run on an older version and are not listed.")
             }
             (Locale::ZhCn, ProcessesMachineState::Current {}) if partial => {
-                format!("{}有些终端仍在旧版本里运行，没有列出。", on.trim_start())
+                format!("{start}上有些终端仍在旧版本里运行，没有列出。")
             }
             (Locale::EnUs | Locale::ZhCn, ProcessesMachineState::Current {}) => return None,
         })
@@ -463,22 +488,38 @@ impl CliText {
         }
     }
 
-    /// `on mac` in English; in Chinese `mac 上`, which starts a sentence or follows a verb. A
-    /// Latin name keeps a space from the Chinese around it.
+    /// `on mac`, or in Chinese ` mac 上` after other words.
     fn on(self, machine: MachineName<'_>) -> String {
+        let name = self.name(machine);
+        match self.locale {
+            Locale::EnUs => format!("on {name}"),
+            Locale::ZhCn => format!("{}{}上", gap(&name), self.start(machine)),
+        }
+    }
+
+    /// `machine` at the start of a sentence, in Chinese with the space that a Latin name keeps from
+    /// the word after it.
+    fn start(self, machine: MachineName<'_>) -> String {
         match (self.locale, machine) {
-            (Locale::EnUs, machine) => format!("on {}", self.name(machine)),
-            (Locale::ZhCn, MachineName::Here | MachineName::Session) => {
-                format!("{}上", self.name(machine))
+            (Locale::EnUs, MachineName::Here) => "This computer".to_owned(),
+            (Locale::EnUs, MachineName::Session) => "The Session's computer".to_owned(),
+            (Locale::EnUs, MachineName::Other(_)) => self.name(machine),
+            (Locale::ZhCn, _) => {
+                let name = self.name(machine);
+                let after = if name.ends_with(|last: char| last.is_ascii()) {
+                    " "
+                } else {
+                    ""
+                };
+                format!("{name}{after}")
             }
-            (Locale::ZhCn, MachineName::Other(_)) => format!(" {} 上", self.name(machine)),
         }
     }
 
     fn name(self, machine: MachineName<'_>) -> String {
         match (self.locale, machine) {
             (Locale::EnUs, MachineName::Here) => "this computer".to_owned(),
-            (Locale::ZhCn, MachineName::Here) => "这台电脑".to_owned(),
+            (Locale::ZhCn, MachineName::Here) => "本机".to_owned(),
             (Locale::EnUs, MachineName::Session) => "the Session's computer".to_owned(),
             (Locale::ZhCn, MachineName::Session) => "会话所在的电脑".to_owned(),
             (_, MachineName::Other(name)) => unquoted(name),
@@ -517,6 +558,12 @@ impl CliText {
         {
             return format!("{line}\n");
         }
+        let candidates = detail("candidates")
+            .and_then(Value::as_array)
+            .map_or(&[][..], Vec::as_slice);
+        let total = detail("totalCount")
+            .and_then(Value::as_u64)
+            .unwrap_or_default();
         let here = machine == MachineName::Here;
         let on = self.on(machine);
         let line = match (self.locale, reason) {
@@ -524,7 +571,7 @@ impl CliText {
             (Locale::ZhCn, "port-free") if here => format!("没有程序占用 {port} 端口。"),
             (Locale::EnUs, "port-free") => format!("Nothing uses port {port} {on}."),
             (Locale::ZhCn, "port-free") => {
-                format!("{}没有程序占用 {port} 端口。", on.trim_start())
+                format!("{}上没有程序占用 {port} 端口。", self.start(machine))
             }
             (Locale::EnUs, "no-service") => format!(
                 "No service in the Session's terminals was found on port {port}. orchbee port get {port} shows who holds it."
@@ -532,6 +579,12 @@ impl CliText {
             (Locale::ZhCn, "no-service") => format!(
                 "没有找到会话终端里使用 {port} 端口的服务。orchbee port get {port} 可查看它被谁占用。"
             ),
+            (Locale::EnUs, "other-workspace") if total > 1 => format!(
+                "The services on port {port} run in other Workspaces. To stop one of them, run:"
+            ),
+            (Locale::ZhCn, "other-workspace") if total > 1 => {
+                format!("{port} 端口的服务都运行在其他工作区。要停止其中一个，请运行：")
+            }
             (Locale::EnUs, "other-workspace") => {
                 format!("The service on port {port} runs in another Workspace. To stop it, run:")
             }
@@ -564,7 +617,8 @@ impl CliText {
             }
             (locale, "ends-terminal") => {
                 let command = unquoted(text("command").unwrap_or_default());
-                match (locale, text("terminalTitle").map(unquoted)) {
+                let title = text("terminalTitle").and_then(|title| display_name(title, locale));
+                match (locale, title.as_deref().map(unquoted)) {
                     (Locale::EnUs, Some(title)) => format!(
                         "“{command}” is what the terminal “{title}” runs, so the terminal closes with it. Add --close-terminal to go on."
                     ),
@@ -585,14 +639,12 @@ impl CliText {
             (Locale::ZhCn, "not-stoppable") => "Orchbee 只能结束会话的终端里运行的程序。".to_owned(),
             (Locale::EnUs, "refused") => "The system did not let Orchbee end it.".to_owned(),
             (Locale::ZhCn, "refused") => "系统不允许 Orchbee 结束它。".to_owned(),
-            (Locale::EnUs, "still-running") => format!(
-                "{} was told to end but still runs. Look again with orchbee process list.",
-                unquoted(text("program").unwrap_or_default())
-            ),
-            (Locale::ZhCn, "still-running") => format!(
-                "已要求 {} 结束，但它仍在运行。请用 orchbee process list 再次查看。",
-                unquoted(text("program").unwrap_or_default())
-            ),
+            (Locale::EnUs, "still-running") => {
+                "It is still running. orchbee process list shows what is left of it.".to_owned()
+            }
+            (Locale::ZhCn, "still-running") => {
+                "它还在运行。使用 orchbee process list 查看仍在运行的进程。".to_owned()
+            }
             (Locale::EnUs, "outcome-unknown") => {
                 "The answer did not arrive, so this may or may not have taken effect. Look with orchbee port list or orchbee process list before you run it again.".to_owned()
             }
@@ -605,7 +657,7 @@ impl CliText {
                 format!("Port {port} of {} is not forwarded.", self.name(machine))
             }
             (Locale::ZhCn, "no-forward") => {
-                format!("{} 的 {port} 端口没有转发。", self.name(machine))
+                format!("{}的 {port} 端口没有转发。", self.start(machine))
             }
             (Locale::EnUs, "machine-required") => {
                 "Name the machine whose port to forward with --machine. orchbee machine list shows the machines.".to_owned()
@@ -614,21 +666,15 @@ impl CliText {
                 "请用 --machine 指定要转发哪台机器的端口。使用 orchbee machine list 查看机器。".to_owned()
             }
             (Locale::EnUs, "machine-unreachable") => {
-                format!("{} cannot be reached.", self.name(machine))
+                format!("{} isn't connected.", self.start(machine))
             }
             (Locale::ZhCn, "machine-unreachable") => {
-                format!("无法连接 {}。", self.name(machine))
+                format!("{}未连接。", self.start(machine))
             }
             (Locale::EnUs, _) => "The command was refused.".to_owned(),
             (Locale::ZhCn, _) => "命令被拒绝。".to_owned(),
         };
-        let candidates = detail("candidates")
-            .and_then(Value::as_array)
-            .map_or(&[][..], Vec::as_slice);
-        let more = detail("totalCount")
-            .and_then(Value::as_u64)
-            .unwrap_or_default()
-            .saturating_sub(candidates.len() as u64);
+        let more = total.saturating_sub(candidates.len() as u64);
         let mut out = format!("{line}\n");
         for candidate in candidates {
             out.push_str(&self.cli_stop_candidate(port, candidate));
@@ -666,6 +712,15 @@ impl CliText {
     }
 }
 
+/// What stands between Chinese words and `text` after them: a space before a Latin letter or digit.
+fn gap(text: &str) -> &'static str {
+    if text.starts_with(|first: char| first.is_ascii()) {
+        " "
+    } else {
+        ""
+    }
+}
+
 /// The names of what `port get` says of a holder.
 pub(crate) struct HolderFields {
     pub(crate) service: &'static str,
@@ -673,6 +728,7 @@ pub(crate) struct HolderFields {
     pub(crate) kind: &'static str,
     pub(crate) addresses: &'static str,
     pub(crate) starter: &'static str,
+    pub(crate) command: &'static str,
     pub(crate) terminal: &'static str,
     pub(crate) handle: &'static str,
     pub(crate) workspace: &'static str,

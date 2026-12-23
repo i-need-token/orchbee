@@ -71,16 +71,24 @@ pub(super) struct Place {
     pub(super) presentation: TerminalPresentationId,
     pub(super) terminal_id: Option<String>,
     pub(super) handle: Option<String>,
+    /// The name its Panel was given, else the title its program set. Documents carry it, since it is
+    /// the same in every language.
     pub(super) title: Option<String>,
+    /// What text calls it.
+    pub(super) name: Option<String>,
     pub(super) agent: Agent,
     /// The command runs in it.
     pub(super) caller: bool,
     pub(super) workspace: Option<Workspace>,
 }
 
-/// What names a terminal while it has no title of its own.
+/// What names a terminal beside the title it sets itself.
 struct Fallback {
+    /// A person named its Panel.
     named: bool,
+    /// The name a person gave the Tab that holds it and nothing else, which is its own unless an
+    /// Agent runs in it.
+    tab: Option<String>,
     conversation: Option<AgentStartSelector>,
     program: Option<String>,
 }
@@ -133,19 +141,23 @@ impl Places {
                         .copied()
                         .unwrap_or(usize::MAX),
                 });
-            for presentation in context
-                .tabs
-                .iter()
-                .flat_map(|tab| tab.root.panels())
-                .flat_map(|panel| panel.presentations())
-            {
-                let id = &presentation.presentation_id;
-                let caller = caller.as_deref() == Some(id.as_str());
-                if caller {
-                    places.caller.clone_from(&workspace);
+            for tab in &context.tabs {
+                let panels = tab.root.panels();
+                let presentations: Vec<_> = panels
+                    .iter()
+                    .flat_map(|panel| panel.presentations())
+                    .collect();
+                let alone = panels.len() == 1 && presentations.len() == 1;
+                let tab = (alone && !tab.automatic_label).then_some(tab.label.as_str());
+                for presentation in presentations {
+                    let id = &presentation.presentation_id;
+                    let caller = caller.as_deref() == Some(id.as_str());
+                    if caller {
+                        places.caller.clone_from(&workspace);
+                    }
+                    let named = named(snapshot, presentation, tab, caller, workspace.clone());
+                    places.terminals.insert(id.clone(), named);
                 }
-                let named = named(snapshot, presentation, caller, workspace.clone());
-                places.terminals.insert(id.clone(), named);
             }
         }
         Ok(places)
@@ -183,13 +195,6 @@ impl Places {
             let Some((place, fallback)) = self.terminals.get_mut(&id) else {
                 continue;
             };
-            if !fallback.named {
-                place.title = fallback
-                    .conversation
-                    .map(|agent| conversation_name(agent, locale))
-                    .or_else(|| display_name(titles.get(&id)?, locale))
-                    .or_else(|| program_name(fallback.program.as_deref()?, locale));
-            }
             place.agent = agents.as_ref().map_or(Agent::Unknown, |agents| {
                 agents
                     .rows
@@ -197,6 +202,18 @@ impl Places {
                     .find(|row| row.in_presentation(id.as_str()))
                     .map_or(Agent::None, |row| Agent::Runs(row.provider().to_owned()))
             });
+            if !fallback.named {
+                place.title = titles.remove(&id);
+            }
+            let tab = fallback
+                .tab
+                .clone()
+                .filter(|_| !matches!(place.agent, Agent::Runs(_)));
+            place.name = tab
+                .or_else(|| place.title.clone().filter(|_| fallback.named))
+                .or_else(|| Some(conversation_name(fallback.conversation?, locale)))
+                .or_else(|| display_name(place.title.as_deref()?, locale))
+                .or_else(|| program_name(fallback.program.as_deref()?, locale));
         }
     }
 
@@ -252,6 +269,7 @@ impl Places {
                 terminal_id: None,
                 handle: None,
                 title: None,
+                name: None,
                 agent: Agent::Unknown,
                 caller: false,
                 workspace: None,
@@ -264,6 +282,7 @@ impl Places {
 fn named(
     snapshot: &Snapshot,
     presentation: &Presentation,
+    tab: Option<&str>,
     caller: bool,
     workspace: Option<Workspace>,
 ) -> (Place, Fallback) {
@@ -274,6 +293,7 @@ fn named(
         .map(|label| label.as_str().to_owned());
     let fallback = Fallback {
         named: title.is_some(),
+        tab: tab.map(str::to_owned),
         conversation: presentation
             .agent_draft
             .as_ref()
@@ -288,6 +308,7 @@ fn named(
             .as_ref()
             .map(|binding| binding.terminal_id.as_str().to_owned()),
         handle: results::presentation_handle(snapshot, id.as_str()),
+        name: tab.map(str::to_owned).or_else(|| title.clone()),
         title,
         agent: Agent::Unknown,
         caller,

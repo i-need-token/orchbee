@@ -61,6 +61,7 @@ fn place(number: u8, title: &str, agent: Agent, workspace: Option<&Workspace>) -
         terminal_id: Some(format!("{number:032x}")),
         handle: Some(format!("panel:0x{number:x}")),
         title: Some(title.to_owned()),
+        name: Some(title.to_owned()),
         agent,
         caller: number == 1,
         workspace: workspace.cloned(),

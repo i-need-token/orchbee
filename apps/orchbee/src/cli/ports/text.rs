@@ -64,6 +64,14 @@ impl Writer {
             let line = self.text.cli_machine_without_terminals(name(machine));
             return out.write(format_args!("{line}\n"));
         }
+        self.standings(out, &ports.machines, |machine| {
+            ports.services.iter().any(|row| row.machine == *machine)
+                || ports
+                    .others
+                    .iter()
+                    .flatten()
+                    .any(|row| row.machine == *machine)
+        })?;
         if ports.services.is_empty() {
             let whole = ports.machines.iter().all(MachineRow::whole);
             out.write(format_args!("{}\n", self.text.cli_no_services(whole)))?;
@@ -95,79 +103,76 @@ impl Writer {
                 self.others(out, ports)?;
             }
         }
-        self.standings(out, &ports.machines, |machine| {
-            ports.services.iter().any(|row| row.machine == *machine)
-                || ports
-                    .others
-                    .iter()
-                    .flatten()
-                    .any(|row| row.machine == *machine)
-        })
+        Ok(())
     }
 
     /// The services under their Workspaces.
     fn services(self, out: &mut Bounded, ports: &Ports) -> Result<(), TooLarge> {
-        let elsewhere = ports.services.iter().any(|it| apart(it).is_some());
-        let [port, service, starter, running, machine, handle] = self.text.cli_service_headers();
-        let mut headers = vec![port, service, starter, running];
-        headers.extend(elsewhere.then_some(machine));
-        headers.push(handle);
+        const STARTER: usize = 2;
+        const COMMAND: usize = 3;
+        const HANDLE: usize = 6;
         let names: Vec<_> = ports
             .services
             .iter()
-            .map(|it| (self.program(it), starter_name(&it.place)))
+            .map(|it| (starter_name(&it.place), typed(it)))
             .collect();
-        let mut rows: Vec<Vec<String>> = ports
+        let mut rows: Vec<[String; HANDLE + 1]> = ports
             .services
             .iter()
             .map(|it| {
-                let mut cells = vec![
+                [
                     it.listed.port.to_string(),
+                    truncate_terminal_cell(&it.listed.program, MAXIMUM_TITLE),
                     String::new(),
                     String::new(),
                     self.running(it.listed.started_at, it.current),
-                ];
-                cells.extend(elsewhere.then(|| {
-                    apart(it).map_or_else(
-                        || NONE.to_owned(),
-                        |machine| truncate_terminal_cell(machine.name(), MAXIMUM_MACHINE),
-                    )
-                }));
-                cells.push(handle_of(&it.place));
-                cells
+                    apart(it).map_or_else(String::new, |machine| {
+                        truncate_terminal_cell(machine.name(), MAXIMUM_MACHINE)
+                    }),
+                    handle_of(&it.place),
+                ]
             })
             .collect();
-        let widest = |column: usize, cells: &mut dyn Iterator<Item = usize>| {
-            cells.fold(display_width(headers[column]), usize::max)
-        };
-        let taken: usize = (0..headers.len())
-            .filter(|column| ![1, 2].contains(column))
-            .map(|column| {
-                let mut cells = rows.iter().map(|cells| {
-                    let width = display_width(&cells[column]);
-                    if column + 1 == headers.len() && width > MAXIMUM_HANDLE {
-                        0
-                    } else {
-                        width
-                    }
-                });
-                widest(column, &mut cells)
-            })
-            .sum();
-        let room = WIDTH.saturating_sub(MARK + taken + GAP * (headers.len() - 1));
-        let (programs, starters) = share(
-            room,
-            widest(1, &mut names.iter().map(|(program, _)| program.width())),
-            widest(2, &mut names.iter().map(|(_, starter)| starter.width())),
-        );
-        for (cells, (program, starter)) in rows.iter_mut().zip(&names) {
-            cells[1] = program.within(programs);
-            cells[2] = starter.within(starters);
+        let mut widths = self.text.cli_service_headers().map(display_width);
+        for (cells, (starter, command)) in rows.iter().zip(&names) {
+            for (width, cell) in widths.iter_mut().zip(cells) {
+                *width = display_width(cell).max(*width);
+            }
+            widths[STARTER] = widths[STARTER].max(starter.width());
+            widths[COMMAND] = widths[COMMAND].max(display_width(&unquoted(command)));
         }
+        if widths[HANDLE] > MAXIMUM_HANDLE {
+            widths[HANDLE] = 0;
+        }
+        // A column no row has a word for is left out.
+        let commanded = names.iter().any(|(_, command)| !command.is_empty());
+        let shown: Vec<_> = (0..=HANDLE)
+            .filter(|&column| match column {
+                COMMAND => commanded,
+                STARTER => true,
+                _ => rows.iter().any(|cells| !cells[column].is_empty()),
+            })
+            .collect();
+        let taken: usize = shown
+            .iter()
+            .filter(|column| ![STARTER, COMMAND].contains(column))
+            .map(|&column| widths[column])
+            .sum();
+        let (starters, commands) = share(
+            WIDTH.saturating_sub(MARK + taken + GAP * (shown.len() - 1)),
+            widths[STARTER],
+            if commanded { widths[COMMAND] } else { 0 },
+        );
+        for (cells, (starter, command)) in rows.iter_mut().zip(&names) {
+            cells[STARTER] = starter.within(starters);
+            cells[COMMAND] = truncate_terminal_cell(command, commands);
+        }
+        let headers = self.text.cli_service_headers();
+        let headers: Vec<_> = shown.iter().map(|&column| headers[column]).collect();
 
         let mut lines = Vec::new();
         let mut above = None;
-        for (service, cells) in ports.services.iter().zip(rows) {
+        for (service, cells) in ports.services.iter().zip(&rows) {
             let workspace = service.place.workspace.as_ref();
             let id = workspace.map(|workspace| workspace.id.as_str());
             if above != Some(id) {
@@ -185,7 +190,7 @@ impl Writer {
             }
             lines.push(Line::Row {
                 own: service.place.caller,
-                cells,
+                cells: shown.iter().map(|&column| cells[column].clone()).collect(),
             });
             if let Some(local_port) = service.local_port {
                 let target = self.text.cli_forward_target(
@@ -244,26 +249,26 @@ impl Writer {
             if !std::mem::take(&mut first) {
                 out.push("\n")?;
             }
-            field(out, words.service, &self.program(service).whole())?;
-            field(out, words.addresses, &addresses(&service.listed.addresses))?;
+            let listed = &service.listed;
+            field(out, words.service, &unquoted(&listed.program))?;
             field(out, words.starter, &starter_name(&service.place).whole())?;
-            self.place(out, &service.place, &service.machine)?;
+            if listed.command != listed.program {
+                field(out, words.command, &unquoted(&listed.command))?;
+            }
             field(
                 out,
                 words.running,
-                &self.running(service.listed.started_at, service.current),
+                &self.running(listed.started_at, service.current),
             )?;
+            self.place(out, &service.place, &service.machine)?;
+            field(out, words.addresses, &addresses(&listed.addresses))?;
             if let Some(local_port) = service.local_port {
                 let target =
                     self.text
                         .cli_forward_target(found.port, local_port, found.viewer.with_session);
                 field(out, words.forwarded, &target)?;
             }
-            field(
-                out,
-                words.process,
-                &process_id::print(service.listed.process),
-            )?;
+            field(out, words.process, &process_id::print(listed.process))?;
         }
         for holder in &found.others {
             if !std::mem::take(&mut first) {
@@ -280,17 +285,17 @@ impl Writer {
                 words.kind,
                 self.text.cli_holder_kind(holder.listed.kind),
             )?;
-            field(out, words.addresses, &addresses(&holder.listed.addresses))?;
-            if let Some((machine, port)) = &holder.forwards {
-                let origin = self.text.cli_forward_origin(*port, machine.name());
-                field(out, words.forwards, &origin)?;
-            }
             match &holder.place {
                 Some(place) => {
                     field(out, words.terminal, &starter_name(place).whole())?;
                     self.place(out, place, &holder.machine)?;
                 }
                 None => self.machine(out, &holder.machine)?,
+            }
+            field(out, words.addresses, &addresses(&holder.listed.addresses))?;
+            if let Some((machine, port)) = &holder.forwards {
+                let origin = self.text.cli_forward_origin(*port, name(machine));
+                field(out, words.forwards, &origin)?;
             }
             let pid = holder.listed.pid;
             field(
@@ -302,14 +307,14 @@ impl Writer {
         Ok(())
     }
 
-    /// Where a holder runs: its terminal's handle, its Workspace and its machine.
+    /// Where a holder runs: its Workspace, its machine and its terminal's handle.
     fn place(self, out: &mut Bounded, place: &Place, machine: &Machine) -> Result<(), TooLarge> {
         let words = self.text.cli_holder_fields();
-        field(out, words.handle, &handle_of(place))?;
         if let Some(workspace) = &place.workspace {
             field(out, words.workspace, &unquoted(&workspace.label))?;
         }
-        self.machine(out, machine)
+        self.machine(out, machine)?;
+        field(out, words.handle, &handle_of(place))
     }
 
     fn machine(self, out: &mut Bounded, machine: &Machine) -> Result<(), TooLarge> {
@@ -325,15 +330,14 @@ impl Writer {
             let line = self.text.cli_machine_without_terminals(name(machine));
             return out.write(format_args!("{line}\n"));
         }
-        if listed.terminals.is_empty() {
-            let whole = listed.machines.iter().all(MachineRow::whole);
-            out.write(format_args!("{}\n", self.text.cli_no_terminals(whole)))?;
-        } else {
-            self.terminals(out, &listed.terminals)?;
-        }
         self.standings(out, &listed.machines, |machine| {
             listed.terminals.iter().any(|row| row.machine == *machine)
-        })
+        })?;
+        if listed.terminals.is_empty() {
+            let whole = listed.machines.iter().all(MachineRow::whole);
+            return out.write(format_args!("{}\n", self.text.cli_no_terminals(whole)));
+        }
+        self.terminals(out, &listed.terminals)
     }
 
     /// Each terminal with its totals, and its processes under it.
@@ -401,7 +405,7 @@ impl Writer {
             done.stopped,
         );
         out.write(format_args!("{line}\n"))?;
-        self.closed(
+        self.terminal_ended(
             out,
             &service.place,
             done.stopped && service.listed.ends_terminal,
@@ -416,19 +420,19 @@ impl Writer {
             done.ended,
         );
         out.write(format_args!("{line}\n"))?;
-        self.closed(
+        self.terminal_ended(
             out,
             &done.process.place,
             done.ended && process.ends_terminal,
         )
     }
 
-    /// Says that a terminal closed with what it ran.
-    fn closed(self, out: &mut Bounded, place: &Place, closed: bool) -> Result<(), TooLarge> {
-        if !closed {
+    /// Says that a terminal ended with what it ran.
+    fn terminal_ended(self, out: &mut Bounded, place: &Place, ended: bool) -> Result<(), TooLarge> {
+        if !ended {
             return Ok(());
         }
-        let line = self.text.cli_terminal_closed(place.title.as_deref());
+        let line = self.text.cli_terminal_ended(place.name.as_deref());
         out.write(format_args!("{line}\n"))
     }
 
@@ -452,24 +456,25 @@ impl Writer {
         out.write(format_args!("{line}\n"))
     }
 
-    /// One line for each machine of which the list does not show all that runs there now.
+    /// Above a list, one line for each machine of which it does not show all that runs there now.
     fn standings(
         self,
         out: &mut Bounded,
         machines: &[MachineRow],
         listed: impl Fn(&Machine) -> bool,
     ) -> Result<(), TooLarge> {
-        let mut above = "\n";
+        let mut said = false;
         for row in machines {
             let listed = listed(&row.machine);
             if let Some(line) =
                 self.text
                     .cli_machine_standing(name(&row.machine), &row.state, row.partial, listed)
             {
-                out.write(format_args!("{}{line}\n", std::mem::take(&mut above)))?;
+                out.write(format_args!("{line}\n"))?;
+                said = true;
             }
         }
-        Ok(())
+        if said { out.push("\n") } else { Ok(()) }
     }
 
     /// How long something runs that started at `started_at`, or that it is from before.
@@ -547,10 +552,10 @@ impl Named {
     }
 }
 
-/// The terminal a program runs in, by its title and the Agent in it.
+/// The terminal a program runs in, by its name and the Agent in it.
 fn starter_name(place: &Place) -> Named {
     Named {
-        name: place.title.clone().unwrap_or_else(|| NONE.to_owned()),
+        name: place.name.clone().unwrap_or_else(|| NONE.to_owned()),
         detail: match &place.agent {
             Agent::Runs(provider) => Some(provider.clone()),
             Agent::None | Agent::Unknown => None,
@@ -561,6 +566,25 @@ fn starter_name(place: &Place) -> Named {
 
 fn handle_of(place: &Place) -> String {
     place.handle.clone().unwrap_or_else(|| NONE.to_owned())
+}
+
+/// What was typed to start `service`, less what its row says already: nothing where the terminal's
+/// title names the command, as a shell's does, and not the program's name where it begins with that.
+fn typed(service: &Service) -> String {
+    // The title cmd sets has two spaces after the program, and npm's leaves out a `--`.
+    let plain = |text: &str| {
+        let words = text.split_whitespace().filter(|word| *word != "--");
+        words.collect::<Vec<_>>().join(" ")
+    };
+    let listed = &service.listed;
+    let name = service.place.name.as_deref().map(plain);
+    if name.is_some_and(|name| name.contains(&plain(&listed.command))) {
+        return String::new();
+    }
+    match listed.command.strip_prefix(&listed.program) {
+        Some(rest) if rest.is_empty() || rest.starts_with(' ') => rest.trim_start().to_owned(),
+        _ => listed.command.clone(),
+    }
 }
 
 /// The machine of a service that runs on another than its Workspace's.

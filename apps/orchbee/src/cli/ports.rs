@@ -197,6 +197,11 @@ fn list_processes(command: &ProcessList, format: OutputFormat, locale: Locale) -
         Ok(machine) => machine,
         Err(refusal) => return routing::refused(refusal, format, locale),
     };
+    // A document sorted by name has the same order in every language.
+    let names = match format {
+        OutputFormat::Text => locale,
+        OutputFormat::Json => Locale::EnUs,
+    };
     read(
         (format, locale),
         "orchbee.process.list",
@@ -211,7 +216,7 @@ fn list_processes(command: &ProcessList, format: OutputFormat, locale: Locale) -
             let report = session.report(ProcessesView::Processes, false, |machine| {
                 scope.machine(machine)
             })?;
-            session.name(&Ports::terminals(&report), locale)?;
+            session.name(&Ports::terminals(&report), names)?;
             Processes::new(report, &session.places, scope, command.sort)
                 .ok_or_else(|| Failure::new(FailureKind::ProtocolInvalid))
         },

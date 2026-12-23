@@ -761,8 +761,8 @@ impl super::CliText {
                 ),
                 "--close-terminal" => (
                     "",
-                    "Go on when the terminal closes with it.",
-                    "即使终端会随之关闭也继续。",
+                    "Go on when the terminal ends with it.",
+                    "即使终端会随之结束也继续。",
                 ),
                 "--others" => (
                     "",

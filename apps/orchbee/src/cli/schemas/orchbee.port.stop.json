@@ -100,7 +100,7 @@
 					"pattern": "^(panel|terminal):0x[0-9a-f]+$"
 				},
 				"title": {
-					"description": "Its title, else the program it was opened for; null while neither is known.",
+					"description": "The name its Panel was given, else the title its program set; null for neither.",
 					"type": ["string", "null"]
 				},
 				"agent": {
