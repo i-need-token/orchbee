@@ -163,6 +163,17 @@ fn presses_button(event: super::MouseEvent) -> bool {
         )
 }
 
+/// Whether `item` is the person typing, pasting or pressing a button, which releases, movements and
+/// the outer terminal's own reports are not.
+fn person_acts(item: &DecodedItem) -> bool {
+    match &item.kind {
+        DecodedKind::Key(event) => event.kind != KeyKind::Release,
+        DecodedKind::Mouse(event) => presses_button(*event),
+        DecodedKind::Paste { .. } | DecodedKind::ImagePaste(_) => true,
+        _ => false,
+    }
+}
+
 /// Adapts one decoded item to the confirmation port's decision vocabulary. Only
 /// legal single keys convert; every other complete item (modified keys,
 /// navigation keys, paste runs, non-decision sequences) maps to `Other` so an
@@ -1661,6 +1672,9 @@ impl InputDispatcher {
         after_layout: &mut impl FnMut(&mut ClientView, &mut Port) -> Result<bool, Error>,
         mode: &mut impl FnMut(ModeRequest) -> Result<(), Error>,
     ) -> Result<DispatchOutcome, Error> {
+        if person_acts(&item) {
+            view.one_time_hints.record_use();
+        }
         let fenced = self.packet_fenced();
         let pointer = matches!(item.kind, DecodedKind::Mouse(_));
         let outcome = self.route_item(view, port, now, item, after_layout, mode)?;
@@ -2329,6 +2343,13 @@ impl InputDispatcher {
                                             // The control and the menu row switch alike.
                                             crate::tui_hit_map::GlobalChromeAction::Update => {
                                                 Some(ClientAction::Update)
+                                            }
+                                            crate::tui_hit_map::GlobalChromeAction::OpenHintPage(
+                                                hint,
+                                            ) => Some(ClientAction::OpenHintPage(hint)),
+                                            crate::tui_hit_map::GlobalChromeAction::CloseHint => {
+                                                view.one_time_hints.close();
+                                                None
                                             }
                                             crate::tui_hit_map::GlobalChromeAction::Sessions => {
                                                 Some(ClientAction::OpenSessions)

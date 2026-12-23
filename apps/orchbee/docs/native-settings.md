@@ -22,7 +22,7 @@ list; the list the current appearance paints is tagged in use, and System follow
 that only applies in some state, such as custom colors outside Custom or the reminder threshold while
 reminders are off, is hidden until it applies. Terminal's After a restart group holds one switch,
 `terminal.restore_after_restart`, which resumes supported Agents and replays every other terminal's
-kept output. About's unnamed group ends with Automatic updates (`update.automatic`) under the
+kept output. About's unnamed group holds Automatic updates (`update.automatic`) under the
 Updates row; it shows only while the settings registry marks that key for the page, which the
 [automatic updates proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with
 its slice 1 switch, and a search lists it alone. Agents holds the Allow routine confirmations group: a
@@ -152,11 +152,11 @@ the row reads Reclaiming… and Enter does nothing on it.
 ## About
 
 About closes the category list and shows no settings-file line. Its unnamed group holds Version,
-which names this Client's version and its build kind (release, test or development), Updates, and
-the Automatic updates switch; search lists only that switch, and Version and Updates never reach the
-Server's settings. Version has
-nothing to activate, so the status line names no primary key on it, nor on Updates while a run is
-under way or none can.
+which names this Client's version and its build kind (release, test or development), Updates, the
+Automatic updates switch, Desktop app, while this computer could run the desktop app and has none,
+and GitHub; search lists only that switch, and the other rows never reach the Server's settings.
+Version has nothing to activate, so the status line names no primary key on it, nor on Updates while
+a run is under way or none can.
 
 Updates ends in a button drawn by the shared button control: Check for updates, or the Update
 control's Update while Update is offered, for a staged version to install, the version the TUI

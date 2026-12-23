@@ -50,6 +50,8 @@ pub struct DrawReceipt {
     panel_views: Vec<crate::read_only_view::ReadOnlyTarget>,
     /// The Ports & Processes pages the frame showed.
     processes: Vec<crate::processes_page::Drawn>,
+    /// Whether a one-time hint could have shown on the frame.
+    hint_room: bool,
 }
 
 impl DrawReceipt {
@@ -168,7 +170,15 @@ impl DrawReceipt {
             pictures: Vec::new(),
             panel_views: Vec::new(),
             processes: Vec::new(),
+            hint_room: false,
         }
+    }
+    pub(crate) const fn with_hint_room(mut self, room: bool) -> Self {
+        self.hint_room = room;
+        self
+    }
+    pub(crate) const fn hint_room(&self) -> bool {
+        self.hint_room
     }
     pub(crate) const fn with_rename(
         mut self,

@@ -1,7 +1,8 @@
 //! The narrow tier, page admission and the inline text field's projection of raw text.
 use crate::{
     localization::Locale,
-    native_settings::{Category, Control, Edit, Editor, Group, Pane, Row, View},
+    native_settings::{Category, Control, Edit, Editor, Group, PageRoute, Pane, Row, View},
+    one_time_hint::OneTimeHint,
     tui_hit_map::HitMapBuilder,
     tui_presentation::ModalPresentation,
     tui_theme::Theme,
@@ -387,5 +388,23 @@ fn the_restore_action_leaves_a_changed_rows_description_whole() {
                 );
             }
         }
+    }
+}
+
+/// A remote login reaches no browser, a route nobody sees at the desk: About then shows the whole
+/// address of each page, beside a copy action where the clipboard can be reached.
+#[test]
+fn without_a_browser_about_shows_the_address_of_each_page() {
+    for (route, copies) in [(PageRoute::Copy, 2), (PageRoute::Show, 0)] {
+        let mut editor = Editor::new(true, true, route);
+        editor.configure_desktop_app(true);
+        let token = editor.open().unwrap();
+        assert!(editor.loaded(token, &snapshot()));
+        editor.edit(Edit::Select(Row::HintPage(OneTimeHint::Star)));
+        let page = paint(&mut editor, (80, 24), Locale::EnUs);
+        for hint in [OneTimeHint::DesktopApp, OneTimeHint::Star] {
+            assert!(has(&page, hint.address()), "{route:?} {hint:?}");
+        }
+        assert_eq!(page.matches("CopyURL").count(), copies, "{route:?}");
     }
 }

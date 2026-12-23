@@ -63,6 +63,19 @@ pub fn remote_login() -> bool {
     super::remote_login(|name| std::env::var_os(name))
 }
 
+/// Whether this session shows on a desktop of this computer's own, where the desktop app could
+/// open; a remote login and a Linux text console have none.
+pub fn desktop_session() -> bool {
+    #[cfg(windows)]
+    {
+        !remote_login()
+    }
+    #[cfg(not(windows))]
+    {
+        super::unix::facts().desktop
+    }
+}
+
 /// Whether the outer terminal is one known to print a capability query it cannot parse. Such a
 /// host receives no graphics probe and no DECRQM query; each capability keeps the value an
 /// unanswered probe settles to.

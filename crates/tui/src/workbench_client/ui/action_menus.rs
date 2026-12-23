@@ -13,6 +13,7 @@ use crate::action_menu::{
 use crate::action_projection::ActionAvailability;
 use crate::client_view::KeyEvent;
 use crate::localization::SearchFilter;
+use crate::one_time_hint::OneTimeHint;
 use crate::processes_page::values::Waits;
 use crate::tui_presentation::GeometrySettlement;
 use crate::workbench_projection::{
@@ -1388,6 +1389,10 @@ impl WorkbenchClientUi {
         if self.update_version.is_none() {
             // The switch exists only while a newer version is active.
             actions.retain(|action| *action != MenuAction::Update);
+        }
+        if !self.settings.editor.desktop_app_offered() {
+            // Nobody is offered a desktop app this computer has or could not run.
+            actions.retain(|action| *action != MenuAction::OpenHintPage(OneTimeHint::DesktopApp));
         }
         if !self.left_list_offered() {
             // The list exists only while terminals the moves left on older Hosts run.

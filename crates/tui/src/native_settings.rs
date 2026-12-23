@@ -3,6 +3,7 @@
 
 // module-layer: state
 
+use crate::one_time_hint::OneTimeHint;
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 use orchbee_workbench_protocol::{
@@ -11,9 +12,11 @@ use orchbee_workbench_protocol::{
 };
 mod about;
 use about::About;
+pub(crate) use about::PageRoute;
 mod appearance;
 pub(crate) use appearance::AppearancePreview;
 mod catalog;
+use catalog::Offers;
 pub(crate) use catalog::{Category, Entry, Group, shown_name};
 mod changes;
 mod choices;
@@ -321,10 +324,7 @@ pub(crate) struct Editor {
     /// The host saves machines, so the page lists Machines.
     saved_machines: bool,
     reduced_color: bool,
-    /// Only tests set it, to show the rows the settings registry keeps off the page.
-    unlisted: bool,
-    /// The Session serves web pages, whose settings show only then.
-    web_pages: bool,
+    offers: Offers,
     /// About's mirror of the update state, followed while Settings is closed.
     about: About,
     /// Settings › Machines' mirror of the TUI's machine facts and the request made there.
@@ -345,10 +345,15 @@ pub(crate) struct Editor {
     latest: Option<Confirmed>,
 }
 impl Editor {
-    pub(crate) fn new(login_shell_supported: bool, saved_machines: bool) -> Self {
+    pub(crate) fn new(
+        login_shell_supported: bool,
+        saved_machines: bool,
+        page_route: PageRoute,
+    ) -> Self {
         Self {
             login_shell_supported,
             saved_machines,
+            about: About::new(page_route),
             ..Self::default()
         }
     }
@@ -377,12 +382,30 @@ impl Editor {
     /// The web page settings show only while the Session serves web pages. Returns whether a
     /// visible page needs a new paint.
     pub(crate) fn configure_web_pages(&mut self, offered: bool) -> bool {
-        if self.web_pages == offered {
+        self.offer(Offers {
+            web_pages: offered,
+            ..self.offers
+        })
+    }
+    /// About offers the desktop app only while this computer has none. Returns whether a visible
+    /// page needs a new paint.
+    pub(crate) fn configure_desktop_app(&mut self, missing: bool) -> bool {
+        self.offer(Offers {
+            desktop_app: missing,
+            ..self.offers
+        })
+    }
+    /// Whether About offers the desktop app, which this computer does not have.
+    pub(crate) const fn desktop_app_offered(&self) -> bool {
+        self.offers.desktop_app
+    }
+    fn offer(&mut self, offers: Offers) -> bool {
+        if self.offers == offers {
             return false;
         }
-        self.web_pages = offered;
+        self.offers = offers;
         if let State::Open(page) = &mut self.state {
-            page.web_pages = offered;
+            page.offers = offers;
             page.settle_focus();
         }
         self.redraw();
@@ -410,6 +433,12 @@ impl Editor {
     pub(crate) fn open_at(&mut self, category: Category) -> Option<Token> {
         let token = self.open()?;
         self.landing = Some((category, None));
+        Some(token)
+    }
+    /// Opens on About with the row of the page `hint` leads to in focus.
+    pub(crate) fn open_at_page(&mut self, hint: OneTimeHint) -> Option<Token> {
+        let token = self.open()?;
+        self.landing = Some((Category::About, Some(Row::HintPage(hint))));
         Some(token)
     }
     /// Opens on the setting Search lists at `place`, its row in focus: Search goes to a setting
@@ -440,8 +469,7 @@ impl Editor {
             login_shell_supported: self.login_shell_supported,
             saved_machines: self.saved_machines,
             reduced_color: self.reduced_color,
-            unlisted: self.unlisted,
-            web_pages: self.web_pages,
+            offers: self.offers,
             token,
             values: confirmed.values.clone(),
             confirmed,
@@ -630,14 +658,7 @@ impl Editor {
     ) -> Vec<crate::client_actions::SearchEntry> {
         self.latest
             .as_ref()
-            .map(|confirmed| {
-                search::entries(
-                    confirmed,
-                    (self.unlisted, self.web_pages),
-                    self.saved_machines,
-                    locale,
-                )
-            })
+            .map(|confirmed| search::entries(confirmed, self.offers, self.saved_machines, locale))
             .unwrap_or_default()
     }
     /// The appearance the page shows: the confirmed or requested values, with an open list's
@@ -803,6 +824,11 @@ impl Editor {
     /// What the last press on About's Updates row asked for, once.
     pub(crate) fn take_update_request(&mut self) -> Option<crate::update_status::UpdateRequest> {
         self.about.take_request()
+    }
+
+    /// The page the last press on one of About's rows asked for, once.
+    pub(crate) const fn take_page(&mut self) -> Option<OneTimeHint> {
+        self.about.take_page()
     }
 
     /// Whether About shows: its category is open and no search replaces it.

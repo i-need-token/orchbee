@@ -54,6 +54,12 @@ impl<'a> WorkbenchClientView<'a> {
         ))
     }
 
+    /// Whether `draw`, which a frame made from this view, put an image on it.
+    pub(crate) fn drew_image(&self, draw: &PaneGraphicsDraw) -> bool {
+        self.graphics
+            .is_some_and(|graphics| graphics.drew_image(draw))
+    }
+
     /// The Kitty images the program in this Panel printed, one canvas per Host placement, for
     /// the surface the Panel paints: the live screen's current set, or a history window's own
     /// set. A loading or recovering history surface, a reading stand-in and a revealed tail show

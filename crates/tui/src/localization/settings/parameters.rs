@@ -137,4 +137,6 @@ pub(crate) enum SettingsHintLabel {
     Check,
     /// About's Update control.
     Update,
+    /// A page's address, where no browser opens from here.
+    Copy,
 }

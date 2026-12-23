@@ -310,6 +310,8 @@ pub fn draw_measured_surface<B: Backend + ResizableBackend>(
     dispatcher.synchronize_host_background(&theme, &mut |request| {
         mode(request).map_err(LoopFailure::Input)
     })?;
+    view.one_time_hints
+        .drawn(receipt.hint_room() && !panel_held);
     if panel_held {
         // Keep Panel targets held while the previous pane stays visible; freshly drawn
         // Strip and Chrome targets around it stay clickable without minting a panel draw receipt.

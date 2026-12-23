@@ -48,6 +48,7 @@ pub(crate) use machines::SidebarActionLabel;
 pub(crate) use machines::SidebarPlacementLabel;
 mod navigator;
 mod notification;
+mod one_time_hints;
 pub(crate) use notification::NotificationTerminal;
 mod panel_contents;
 pub(crate) use panel_contents::{

@@ -2,7 +2,7 @@
 //! window's order, each with what it is set to. A theme list is the one setting that names the
 //! theme in use. Search goes to a setting and changes nothing.
 
-use super::catalog::{Category, Filter, Group, found_by};
+use super::catalog::{Category, Filter, Group, Offers, found_by};
 use super::text::setting_value;
 use super::{Confirmed, Row};
 use crate::client_actions::{SearchEntry, SearchRow};
@@ -22,8 +22,9 @@ fn catalog(saved_machines: bool) -> impl Iterator<Item = (Category, Group, Row)>
                     group => group.rows(),
                 };
                 rows.into_iter()
-                    // About's version and update control are facts, which Search does not list.
-                    .filter(|row| !matches!(row, Row::Version | Row::Updates))
+                    // About's version, update control and pages are no settings; Search lists the
+                    // pages among the Actions.
+                    .filter(|row| !matches!(row, Row::Version | Row::Updates | Row::HintPage(_)))
                     .map(move |row| (*category, *group, row))
             })
         })
@@ -51,17 +52,11 @@ const fn named_after_agent(row: Row) -> bool {
 /// The settings `confirmed` shows now, as Search lists them in `locale`.
 pub(super) fn entries(
     confirmed: &Confirmed,
-    (unlisted, web_pages): (bool, bool),
+    offers: Offers,
     saved_machines: bool,
     locale: Locale,
 ) -> Vec<SearchEntry> {
-    let filter = Filter::of(
-        "",
-        locale,
-        &confirmed.values,
-        (unlisted, web_pages),
-        &confirmed.published,
-    );
+    let filter = Filter::of("", locale, &confirmed.values, offers, &confirmed.published);
     let categories = Category::all(saved_machines);
     catalog(saved_machines)
         .enumerate()

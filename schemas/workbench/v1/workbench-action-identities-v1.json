@@ -45,6 +45,7 @@
 			"workbench.project.close-all",
 			"workbench.project.dissolve",
 			"workbench.project.rename",
+			"workbench.repository.star",
 			"workbench.search.open",
 			"workbench.service.copy-address",
 			"workbench.service.open",

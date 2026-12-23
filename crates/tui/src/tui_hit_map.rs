@@ -263,6 +263,10 @@ pub enum HitTarget {
     SidebarHideButton,
     ShortcutsButton,
     UpdateButton,
+    /// The one-time hint's action.
+    HintPageButton(crate::one_time_hint::OneTimeHint),
+    /// The one-time hint's close control.
+    HintCloseButton,
     TabListButton,
     TabListCloseButton,
     Popup {
@@ -452,6 +456,10 @@ pub enum GlobalChromeAction {
     Shortcuts,
     /// The Update control on the Settings row while a newer version is active: the Update action.
     Update,
+    /// The one-time hint's action: the page it leads to, as its menu row opens it.
+    OpenHintPage(crate::one_time_hint::OneTimeHint),
+    /// The one-time hint's close control, which takes it away for good.
+    CloseHint,
     /// The Session switcher's control: the switcher, as `Ctrl+b s` opens it.
     Sessions,
     /// The stopped Session's Start, as `Enter` on its page.

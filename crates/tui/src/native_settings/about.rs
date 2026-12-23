@@ -1,9 +1,22 @@
-//! The About category's version and update control, which hold no setting and never reach the
+//! The About category's version, update control and pages, which hold no setting and never reach the
 //! Server's settings; Automatic updates beside them is an ordinary setting row. What the Updates row
 //! shows mirrors the release update state the host's TUI owns, and a press only records what it
-//! asks for, which that TUI takes.
+//! asks for, which that TUI takes, or the UI where it asks for a page.
 use crate::environment_marker::MarkedEnvironment;
+use crate::one_time_hint::OneTimeHint;
 use crate::update_status::{UpdateCheck, UpdateRequest};
+
+/// How a press on the row of a web page reaches the page from this session.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum PageRoute {
+    /// The system browser opens it.
+    Open,
+    /// No browser opens from here: the row shows the address, and a press copies it.
+    Copy,
+    /// Nothing copies from here either: the row only shows the address.
+    #[default]
+    Show,
+}
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct About {
@@ -14,9 +27,36 @@ pub(crate) struct About {
     request: Option<UpdateRequest>,
     /// This build's environment, none for a release build, which the Version row names.
     environment: Option<MarkedEnvironment>,
+    page_route: PageRoute,
+    /// The page the last press asked for, until the UI takes it.
+    page: Option<OneTimeHint>,
 }
 
 impl About {
+    pub(super) fn new(page_route: PageRoute) -> Self {
+        Self {
+            page_route,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) const fn page_route(&self) -> PageRoute {
+        self.page_route
+    }
+
+    /// A press on the row of the page `hint` leads to; false where no press reaches it from here.
+    pub(super) fn press_page(&mut self, hint: OneTimeHint) -> bool {
+        if self.page_route == PageRoute::Show {
+            return false;
+        }
+        self.page = Some(hint);
+        true
+    }
+
+    pub(super) const fn take_page(&mut self) -> Option<OneTimeHint> {
+        self.page.take()
+    }
+
     pub(crate) fn update(&self) -> Option<&str> {
         self.update.as_deref()
     }

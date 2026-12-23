@@ -14,6 +14,7 @@ mod copy;
 use crate::terminal_events::keys;
 pub mod navigator;
 pub mod notifications;
+pub mod one_time_hints;
 pub mod sessions;
 pub(crate) mod tab_list;
 
@@ -206,6 +207,8 @@ pub struct ClientView {
     pub notifications: notifications::State,
     /// The Session switcher; the shell reads and changes the Sessions it shows.
     pub sessions: sessions::Switcher,
+    /// The one-time hint this window shows; the shell counts the days of use and claims one first.
+    pub one_time_hints: one_time_hints::OneTimeHints,
     pub window_title: Option<orchbee_workbench_protocol::WindowTitleSnapshot>,
     notice: Option<Notice>,
     notice_timer: crate::transient_notice::NoticeTimer<Notice>,
@@ -258,6 +261,7 @@ impl ClientView {
             no_color: false,
             notifications: notifications::State::default(),
             sessions: sessions::Switcher::default(),
+            one_time_hints: one_time_hints::OneTimeHints::default(),
             window_title: None,
             notice: None,
             notice_timer: Default::default(),
@@ -777,6 +781,12 @@ impl ClientView {
         self.notice = Some(notice);
     }
 
+    /// Whether an Agent this window knows of, in any Session of this computer, waits for the
+    /// person's answer.
+    pub(crate) fn agent_waits(&self) -> bool {
+        self.machines.agent_waits() || self.sessions.agent_waits()
+    }
+
     /// Follows the newest settings snapshot's file status.
     pub fn settings_file(&mut self, file: &orchbee_workbench_protocol::SettingsFile) {
         use orchbee_workbench_protocol::SettingsFile;
@@ -810,6 +820,7 @@ impl ClientView {
         next.pointer_released = self.pointer_released;
         next.wide_sidebar_visible = self.wide_sidebar_visible;
         next.sessions = self.sessions.switched(current);
+        next.one_time_hints = self.one_time_hints;
         next
     }
     /// Takes on what `older`, the view this one replaces, learned of the host terminal: the
@@ -1044,6 +1055,15 @@ impl ClientView {
                 self.dismiss_focus_modes();
                 (action, ShellCommand::None)
             }
+            // Without a browser the page's address shows in Settings, which takes the keyboard.
+            ClientAction::OpenHintPage(_)
+                if !self
+                    .capabilities
+                    .supports(crate::tui_capabilities::Capability::Browser) =>
+            {
+                self.dismiss_focus_modes();
+                (action, ShellCommand::None)
+            }
             ClientAction::FocusBusinessSidebar => {
                 let was_active = self.machines.sidebar_navigation_active();
                 self.dismiss_focus_modes();
@@ -1118,6 +1138,10 @@ impl ClientView {
         // A new Tab becomes the current one, so the list closes on it as on a chosen row.
         if transition.action == Some(ClientAction::CreateTab) {
             next.close_tab_list();
+        }
+        // The prefix's own way out takes the hint away too, as it does the notices that stay.
+        if transition.action == Some(ClientAction::DismissPrefix) {
+            next.one_time_hints.close();
         }
         if disposition == ClientActionDisposition::DismissNavigator
             && next.overlay == Some(Overlay::WorkbenchNavigator)

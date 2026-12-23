@@ -7,6 +7,7 @@ use crate::client_actions::{ContentMove, PrefixAction};
 use crate::client_view::{
     Binding, ClientAction, KeyCode, KeyEvent, KeyKind, Modifiers, PanelDirection,
 };
+use crate::one_time_hint::OneTimeHint;
 use crate::terminal_text::line_editor::{LengthLimit, LineEditor, LineKey};
 use crate::tui_presentation::{GeometrySettlement, PresentationPhase};
 
@@ -330,6 +331,8 @@ pub(crate) const GLOBAL_ACTIONS: &[MenuAction] = &[
     MenuAction::Settings,
     MenuAction::Update,
     MenuAction::ShowLeftTerminals,
+    MenuAction::OpenHintPage(OneTimeHint::DesktopApp),
+    MenuAction::OpenHintPage(OneTimeHint::Star),
     MenuAction::OpenSearch,
     MenuAction::Machines,
     MenuAction::BrowseMachines,

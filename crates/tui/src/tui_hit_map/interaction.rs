@@ -153,6 +153,8 @@ impl InteractionTarget {
                 super::GlobalChromeAction::HideSidebar => HitTarget::SidebarHideButton,
                 super::GlobalChromeAction::Shortcuts => HitTarget::ShortcutsButton,
                 super::GlobalChromeAction::Update => HitTarget::UpdateButton,
+                super::GlobalChromeAction::OpenHintPage(hint) => HitTarget::HintPageButton(*hint),
+                super::GlobalChromeAction::CloseHint => HitTarget::HintCloseButton,
                 super::GlobalChromeAction::Sessions => HitTarget::SessionsButton,
                 super::GlobalChromeAction::StartSession => HitTarget::SessionStartButton,
                 super::GlobalChromeAction::OpenTabList => HitTarget::TabListButton,

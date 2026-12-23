@@ -5,11 +5,11 @@
 use super::{WorkbenchClientNotice, WorkbenchClientUi};
 use crate::{
     terminal_content::SnapshotMember,
-    terminal_link_activation::{PaintedLinkSource, WebRoute},
+    terminal_link_activation::{Admission, PaintedLinkSource, WebRoute},
     tui_capabilities::Capability,
     workbench_client::input::{PaneAdmission, PointerSelectionCell},
 };
-use orchbee_workbench_protocol::WorkbenchPlacement;
+use orchbee_workbench_protocol::{WebContentUrl, WorkbenchPlacement};
 
 impl WorkbenchClientUi {
     /// Revalidate and admit one pointer-owned source without changing focus or terminal control.
@@ -33,15 +33,15 @@ impl WorkbenchClientUi {
             return PaneAdmission::Rejected;
         }
         match self.links.admit(source, (cell.column, cell.row), web) {
-            crate::terminal_link_activation::Admission::Accepted => {
+            Admission::Accepted => {
                 self.clear_synchronous_link_notice();
                 PaneAdmission::Admitted
             }
-            crate::terminal_link_activation::Admission::Busy => {
+            Admission::Busy => {
                 self.report_link_notice(WorkbenchClientNotice::LinkBusy);
                 PaneAdmission::Busy
             }
-            crate::terminal_link_activation::Admission::Unavailable => {
+            Admission::Unavailable => {
                 self.report_link_notice(WorkbenchClientNotice::LinkFailed);
                 PaneAdmission::Rejected
             }
@@ -64,6 +64,18 @@ impl WorkbenchClientUi {
             remote,
             browser: self.capabilities.supports(Capability::Browser),
         }
+    }
+
+    /// Opens `address` in the system browser, or says why not; true once the browser was asked.
+    pub(super) fn browse(&mut self, address: &str) -> bool {
+        let admission = WebContentUrl::parse(address)
+            .map_or(Admission::Unavailable, |url| self.links.admit_browser(url));
+        match admission {
+            Admission::Accepted => self.clear_synchronous_link_notice(),
+            Admission::Busy => self.report_link_notice(WorkbenchClientNotice::LinkBusy),
+            Admission::Unavailable => self.report_link_notice(WorkbenchClientNotice::LinkFailed),
+        }
+        admission == Admission::Accepted
     }
 
     pub(super) fn report_link_notice(&mut self, notice: WorkbenchClientNotice) {

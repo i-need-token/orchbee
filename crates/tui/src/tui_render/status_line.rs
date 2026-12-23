@@ -1072,7 +1072,7 @@ fn notice_width(notice: StatusNotice<'_>, theme: &Theme) -> usize {
 }
 
 /// The cells a notice's severity marker and the space after it take.
-fn notice_marker_width(theme: &Theme) -> usize {
+pub(super) fn notice_marker_width(theme: &Theme) -> usize {
     display_width(theme.glyphs.status_bullet).saturating_add(1)
 }
 

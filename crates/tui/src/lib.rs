@@ -49,6 +49,7 @@ pub mod machine_updates;
 pub mod machines;
 pub mod native_settings;
 pub mod notifications;
+pub mod one_time_hint;
 pub mod pane_canvas;
 pub mod peek_box;
 pub mod processes_page;

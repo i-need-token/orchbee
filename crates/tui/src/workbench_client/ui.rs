@@ -1986,6 +1986,8 @@ pub struct WorkbenchClientUi {
     links: crate::terminal_link_activation::Driver,
     /// Where the link setting sends clicked web addresses.
     link_opening: crate::link_opening::LinkOpening,
+    /// The hint whose page the person opened, until composition hands it to the view.
+    opened_hint_page: Option<crate::one_time_hint::OneTimeHint>,
     peek_boxes: peek_box::PeekBoxes,
     processes: processes_page::ProcessesPages,
     copy_mode: super::copy_episode::CopyModeEpisodes,
@@ -2063,6 +2065,7 @@ mod content_moves;
 pub mod control_steps;
 mod desktop_show;
 mod floating_areas;
+mod hint_pages;
 mod independent_popup;
 mod input_capture;
 mod input_routing;
@@ -2200,6 +2203,7 @@ impl WorkbenchClientUi {
             settings: settings::Coordinator::new(
                 capabilities.login_shell,
                 capabilities.supports(crate::tui_capabilities::Capability::SavedMachines),
+                hint_pages::page_route(capabilities),
             ),
             duplication: tab_duplication::Duplication::default(),
             held_restore: held_restore::HeldRestore::default(),
@@ -2226,6 +2230,7 @@ impl WorkbenchClientUi {
             overlays: None,
             links: crate::terminal_link_activation::Driver::new(clock.clone()),
             link_opening: crate::link_opening::LinkOpening::default(),
+            opened_hint_page: None,
             peek_boxes: peek_box::PeekBoxes::default(),
             processes: processes_page::ProcessesPages::default(),
             copy_mode: super::copy_episode::CopyModeEpisodes::default(),
@@ -3980,6 +3985,7 @@ impl WorkbenchClientUi {
                 ClientActionDisposition::KeepNavigator
             }
             ClientAction::OpenSettings => self.request_settings(),
+            ClientAction::OpenHintPage(hint) => self.open_hint_page(hint),
             ClientAction::OpenMachines => self.request_machine_settings(),
             // The input dispatcher opens the machine picker, which it owns.
             ClientAction::BrowseMachines

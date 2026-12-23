@@ -13,7 +13,6 @@ use crate::processes_page::values::{
 };
 use crate::processes_page::{Connect, Ending, EndsWith, Question, QuestionToken};
 use crate::terminal_content::SnapshotMember;
-use crate::terminal_link_activation::Admission;
 use crate::tui_capabilities::Capability;
 use crate::tui_presentation::{GeometrySettlement, ModalPresentation};
 use crate::workbench_projection::ClientMemberTarget;
@@ -184,7 +183,9 @@ impl WorkbenchClientUi {
             return;
         }
         match (service.machine.machine(), service.forwarded) {
-            (None, _) => self.browse(&service_address(service)),
+            (None, _) => {
+                self.browse(&service_address(service));
+            }
             (Some(_), Some(port)) => self.browse_forwarded(port),
             (Some(machine), None) => {
                 let action = ProcessesAction::Forward {
@@ -199,16 +200,6 @@ impl WorkbenchClientUi {
     /// Opens `port` of this computer in the system browser.
     pub(super) fn browse_forwarded(&mut self, port: NonZeroU16) {
         self.browse(&local_address(port));
-    }
-
-    fn browse(&mut self, address: &str) {
-        let admission = WebContentUrl::parse(address)
-            .map_or(Admission::Unavailable, |url| self.links.admit_browser(url));
-        match admission {
-            Admission::Accepted => self.clear_synchronous_link_notice(),
-            Admission::Busy => self.report_link_notice(WorkbenchClientNotice::LinkBusy),
-            Admission::Unavailable => self.report_link_notice(WorkbenchClientNotice::LinkFailed),
-        }
     }
 
     fn copy_from_processes(&mut self, text: String) {

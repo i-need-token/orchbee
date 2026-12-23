@@ -10,6 +10,45 @@ use orchbee_workbench_protocol::{PaneGraphicsLayer, PaneGraphicsPlacement, Workb
 use ratatui::style::Color;
 
 #[test]
+fn a_one_time_hint_finds_room_on_a_quiet_frame_and_none_over_an_image() {
+    let (mut ui, _, _, _) = controlling_ui();
+    install_projection(&mut ui, Some((9, false, 24)), 0);
+    let theme = Theme::orchbee_dark();
+    let room = |ui: &WorkbenchClientUi| draw(ui, 120, 40, Locale::EnUs, &theme).0.hint_room();
+    assert!(room(&ui));
+    let source = {
+        let view = ui.view();
+        let panel = view.tab(0).unwrap().panel(0).unwrap();
+        Source::capture(panel, view.selected_presentation(panel).unwrap())
+    };
+    ui.after_close_draw(draw(&ui, 120, 40, Locale::EnUs, &theme).0);
+    let layer = Layer::new(
+        PaneGraphicsLayer {
+            layer_id: "primary".into(),
+            z_index: 0,
+            width: 1,
+            height: 1,
+            placement: PaneGraphicsPlacement {
+                grid_columns: 2,
+                grid_rows: 1,
+                ..Default::default()
+            },
+            resource_revision: WorkbenchRevision::new(1),
+            stream_id: None,
+        },
+        vec![255, 0, 0, 255],
+    )
+    .unwrap();
+    // The Session answers a Panel without images with a canvas that has no layers.
+    for (layers, expected) in [(Vec::new(), true), (vec![layer], false)] {
+        ui.graphics.install_for_test(
+            PaneGraphicsCanvas::new(source.clone(), WorkbenchRevision::new(1), layers).unwrap(),
+        );
+        assert_eq!(room(&ui), expected);
+    }
+}
+
+#[test]
 fn actual_shell_paints_installed_canvas_but_acknowledges_only_a_successful_uncovered_draw() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
         for theme in [

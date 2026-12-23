@@ -5,8 +5,8 @@ use crate::{
     client_view::Binding,
     localization::Locale,
     native_settings::{
-        Category, Choice, Control, Entry, Group, Measure, Page, PageView, Pane, Row, SettingsDraw,
-        View, footer_bindings, shown_name,
+        Category, Choice, Control, Entry, Group, Measure, Page, PageRoute, PageView, Pane, Row,
+        SettingsDraw, View, footer_bindings, shown_name,
     },
     search_match::{MatchRange, SearchMatch},
     terminal_text::{
@@ -912,10 +912,10 @@ fn render_row(
     let end = rect.right().saturating_sub(END_INSET);
     let pending = page.waits(row);
     let available = usize::from(end.saturating_sub(name_x));
-    // About's update action is a labeled button: the shared control paints it whole at the row's
+    // An action of About is a labeled button: the shared control paints it whole at the row's
     // end, and the name gives up cells to it. Where it cannot fit beside the least a name needs,
     // the row shows no button and stays an ordinary row.
-    let button = update_action_label(row, page, locale)
+    let button = about_action_label(row, page, locale)
         .filter(|_| first_drawn)
         .and_then(|label| {
             let rest = update_action_spec(label, enabled && !pending, ProjectedPointer::Rest);
@@ -1173,6 +1173,11 @@ fn render_row(
                 // Update control's tooltip is.
                 let update = page.about().update().map(sanitize_terminal_text);
                 locale.about_updates(update.as_deref(), page.about().check())
+            } else if let Row::HintPage(hint) = row
+                && page.about().page_route() != PageRoute::Open
+            {
+                // The address reaches the person where no browser opens from here.
+                hint.address().to_owned()
             } else if let Row::AgentCommand(provider) = row {
                 let agent = provider.agent();
                 let mut arguments: Vec<String> = agent
@@ -1325,9 +1330,19 @@ fn about_control(row: Row, page: PageView<'_>) -> Option<AboutControl> {
     })
 }
 
-/// The label of the button About's Updates row offers: the Update control's switch while a newer
-/// version is offered, otherwise Check for updates.
-fn update_action_label(row: Row, page: PageView<'_>, locale: Locale) -> Option<&'static str> {
+/// The label of the button a row of About offers: a page's own action, or copying its address where
+/// no browser opens from here; the Update control's switch while a newer version is offered,
+/// otherwise Check for updates.
+fn about_action_label(row: Row, page: PageView<'_>, locale: Locale) -> Option<&'static str> {
+    if let Row::HintPage(hint) = row {
+        return match page.about().page_route() {
+            PageRoute::Open => Some(locale.one_time_hint_action(hint)),
+            PageRoute::Copy => {
+                Some(locale.content_card_label(crate::localization::ContentCardLabel::CopyUrl))
+            }
+            PageRoute::Show => None,
+        };
+    }
     matches!(about_control(row, page), Some(AboutControl::Action)).then(|| {
         if page.about().update().is_some() {
             locale.update_control()
@@ -1399,7 +1414,7 @@ fn control_text(
         // way it gives way to the pending glyph and the longest form of the run's stage that fits;
         // the version downloading comes from the Server, so it is sanitized as the offered version
         // is.
-        Row::Updates => plain(match update_action_label(row, page, locale) {
+        Row::Updates => plain(match about_action_label(row, page, locale) {
             Some(label) => label.to_owned(),
             None => {
                 let forms: Vec<String> = locale

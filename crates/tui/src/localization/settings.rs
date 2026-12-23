@@ -245,6 +245,7 @@ impl Locale {
             SettingsHintLabel::Restore => self.setting("restore", "恢复默认"),
             SettingsHintLabel::Check => self.setting("check", "检查"),
             SettingsHintLabel::Update => self.setting("update", "更新"),
+            SettingsHintLabel::Copy => self.setting("copy", "复制"),
         }
     }
     pub(crate) fn settings_pending(self) -> &'static str {

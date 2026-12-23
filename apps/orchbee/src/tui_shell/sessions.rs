@@ -6,7 +6,7 @@
 //! nothing shows that Session or opens it; the stopped page's Start, whose point is starting its
 //! Session, keeps the Session it started.
 
-use super::{SurfaceSlot, TerminalSurface, machines, terminal_geometry};
+use super::{SurfaceSlot, TerminalSurface, job::Job, machines, terminal_geometry};
 use crate::{
     background_thread::BackgroundThread,
     client_view::{
@@ -25,7 +25,6 @@ use std::{
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc,
     },
     time::{Duration, Instant},
 };
@@ -36,40 +35,6 @@ use std::{
 const READ_EVERY: Duration = Duration::from_millis(1500);
 /// How long a switch may take, from starting the Session to the first frame it can show.
 const SWITCH: Duration = Duration::from_secs(30);
-
-/// One background step and the value it ends with.
-struct Job<T> {
-    task: BackgroundThread,
-    result: mpsc::Receiver<T>,
-}
-
-impl<T: Send + 'static> Job<T> {
-    /// Delivers the value before waking the loop, which has no other reason to look soon.
-    fn spawn(
-        name: &str,
-        wakeup: UiWakeup,
-        body: impl FnOnce() -> T + Send + 'static,
-    ) -> io::Result<Self> {
-        let (sender, result) = mpsc::sync_channel(1);
-        let task = BackgroundThread::spawn(name, move || {
-            // An abandoned step's owner may already have dropped the receiver.
-            let _delivered = sender.send(body());
-            wakeup.signal();
-        })?;
-        Ok(Self { task, result })
-    }
-}
-
-impl<T> Job<T> {
-    /// The value once the step ended, or `Some(None)` when it ended without one.
-    fn settled(&self) -> Option<Option<T>> {
-        match self.result.try_recv() {
-            Ok(value) => Some(Some(value)),
-            Err(mpsc::TryRecvError::Empty) => None,
-            Err(mpsc::TryRecvError::Disconnected) => Some(None),
-        }
-    }
-}
 
 /// Ends a stop's wait once this TUI leaves, which then waits for nothing longer than its exit
 /// allows.

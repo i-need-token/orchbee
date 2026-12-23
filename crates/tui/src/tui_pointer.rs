@@ -2353,6 +2353,8 @@ impl PointerState {
                 | HitTarget::SidebarHideButton
                 | HitTarget::ShortcutsButton
                 | HitTarget::UpdateButton
+                | HitTarget::HintPageButton(_)
+                | HitTarget::HintCloseButton
                 | HitTarget::SessionsButton
                 | HitTarget::SessionStartButton
                 | HitTarget::TabListButton

@@ -112,6 +112,7 @@ pub(crate) use modal::{OverlayFrame, overlay_surface, titled_overlay};
 use modal::{overlay_block, overlay_heading, overlay_title};
 use terminal_cells::Caret;
 mod navigator;
+mod one_time_hint;
 mod pane_graphics;
 mod pane_titles;
 mod panel_close;
@@ -1220,6 +1221,31 @@ pub fn render_terminal_shell_with_resize<'a>(
             status_surfaces.push(surface);
         }
     }
+    // A one-time hint comes last of all the status line shows: it waits for every notice, question,
+    // gesture and waiting Agent, and never covers a placed image, which would end at its edge.
+    let hint_row = (!status_visible
+        && !status_replaced
+        && capture_owner.is_none()
+        && view.overlay().is_none()
+        && *resize == crate::tui_layout::ResizeProjection::Canonical
+        && !workbench_client
+            .as_ref()
+            .is_some_and(|native| graphics_draws.iter().any(|draw| native.drew_image(draw)))
+        && view.notifications.empty()
+        && !view.sessions.stopped()
+        && !view.agent_waits())
+    .then_some(chip_area);
+    let caret_cell = pane_cursor.map(|caret| caret.position);
+    let hint_room = hint_row
+        .is_some_and(|row| one_time_hint::fits(frame.area(), row, caret_cell, locale, theme));
+    if let Some(row) = hint_row
+        && let Some(hint) = view.one_time_hints.shown()
+        && let Some(surface) =
+            one_time_hint::render(frame, row, caret_cell, hint, locale, theme, hits)
+    {
+        hits.record(HitLayer::Status, surface, HitTarget::OverlaySurface);
+        status_surfaces.push(surface);
+    }
     // A pointer tooltip explains persistent chrome only while nothing else owns the screen. Its
     // box hides what lies beneath: a press there reaches nothing.
     if tier != ViewportTier::TooSmall
@@ -1278,7 +1304,8 @@ pub fn render_terminal_shell_with_resize<'a>(
         .with_setup(setup)
         .with_agent_board(board_draw)
         .with_copy_crop(copy_crop)
-        .with_hidden_caret(hidden_caret);
+        .with_hidden_caret(hidden_caret)
+        .with_hint_room(hint_room);
     let receipt = receipt.with_worktree(worktree);
     let receipt = receipt.with_attention(match workbench_client.as_ref() {
         Some(native)
@@ -1455,6 +1482,17 @@ pub fn render_terminal_shell_with_resize<'a>(
             )
         });
         let deferred = login_deferred(view, locale);
+        // A page About could not open, or an address it could not copy, answers here as well.
+        let page_failure = native
+            .notice()
+            .filter(|notice| {
+                use crate::localization::WorkbenchClientNotice as N;
+                matches!(
+                    notice,
+                    N::LinkBusy | N::LinkFailed | N::LinkUnknown | N::CopyFailed
+                )
+            })
+            .map(|notice| locale.native_notice(notice));
         // How the person's last request on Settings › Machines ended, until the next input; one
         // that ended as asked shows only in place.
         let machine_notice = match settings {
@@ -1481,6 +1519,7 @@ pub fn render_terminal_shell_with_resize<'a>(
                 native.settings_pending(),
                 native.settings_notice().is_some()
                     || machine_notice.is_some()
+                    || page_failure.is_some()
                     || update_notice.is_some()
                     || deferred.is_some(),
                 locale,
@@ -1532,6 +1571,11 @@ pub fn render_terminal_shell_with_resize<'a>(
                 machine_notice
                     .as_ref()
                     .map(|(text, role)| (text.as_str(), Vec::new(), *role))
+            })
+            .or_else(|| {
+                page_failure
+                    .as_deref()
+                    .map(|text| (text, Vec::new(), Role::StatusError))
             })
             .or_else(|| {
                 update_notice

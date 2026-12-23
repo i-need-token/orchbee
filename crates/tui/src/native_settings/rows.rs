@@ -3,6 +3,7 @@ use super::metadata::{
     SettingAvailability, SettingControl, SettingEffect, SettingMetadata, SettingUnit,
 };
 use crate::localization::{Locale, Words, words};
+use crate::one_time_hint::OneTimeHint;
 use orchbee_color_themes::Polarity;
 use orchbee_user_settings::values::UserSettingsField;
 use orchbee_workbench_protocol::{
@@ -82,6 +83,8 @@ pub enum Row {
     Version,
     /// About: Check for updates, or the Update control while a newer version is offered.
     Updates,
+    /// About: the page this hint leads to, which its button opens.
+    HintPage(OneTimeHint),
     /// Settings › Machines: opens Add Machine.
     AddMachine,
     /// Settings › Machines: filters the list, past the threshold.
@@ -486,6 +489,14 @@ impl Row {
             Self::Updates => row("Updates", "更新").described(
                 "Orchbee also checks every hour while automatic updates are on.",
                 "自动更新开启时，Orchbee 也会每小时检查一次。",
+            ),
+            Self::HintPage(OneTimeHint::DesktopApp) => row("Desktop app", "桌面端").described(
+                "The same terminals, with files and Git.",
+                "还是这些终端和 Agent，旁边多了文件和 Git。",
+            ),
+            Self::HintPage(OneTimeHint::Star) => row("GitHub", "GitHub").described(
+                "A star helps others find Orchbee.",
+                "点个 Star，能让更多人知道 Orchbee。",
             ),
             // Settings › Machines edits no setting; a machine's facts describe the other rows.
             Self::AgentLaunchProvider(_) => row("Launch options", "启动选项"),

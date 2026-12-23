@@ -308,6 +308,14 @@ impl Switcher {
         &self.rows
     }
 
+    /// Whether an Agent of any Session of this computer waits for the person's answer.
+    pub(crate) fn agent_waits(&self) -> bool {
+        self.rows
+            .iter()
+            .flat_map(|row| &row.agents)
+            .any(|agent| agent.state == PanelAgentState::Blocked)
+    }
+
     pub(crate) fn current_row(&self) -> Option<&Row> {
         self.rows.iter().find(|row| row.name == self.current)
     }

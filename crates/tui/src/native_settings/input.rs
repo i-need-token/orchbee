@@ -1,6 +1,6 @@
 //! One key map serves dispatch and the hints line: text editing owns printable keys, and the
 //! hints name the keys the focused row answers.
-use super::{Edit, Page, PageView, Pane, Row, SettingControl, View};
+use super::{Edit, Page, PageRoute, PageView, Pane, Row, SettingControl, View};
 use crate::client_view::{Binding, KeyCode, KeyEvent, KeyKind, Modifiers};
 use crate::terminal_text::line_editor::LineKey;
 
@@ -137,6 +137,10 @@ fn primary_label(page: PageView<'_>, row: Row) -> SettingsHintLabel {
         Row::ThemeOption(_) => SettingsHintLabel::Select,
         Row::Updates if page.about().update().is_some() => SettingsHintLabel::Update,
         Row::Updates => SettingsHintLabel::Check,
+        Row::HintPage(_) => match page.about().page_route() {
+            PageRoute::Copy => SettingsHintLabel::Copy,
+            PageRoute::Open | PageRoute::Show => SettingsHintLabel::Open,
+        },
         row if page.checked(row).is_some() => SettingsHintLabel::Toggle,
         row if row
             .setting()
@@ -191,6 +195,7 @@ pub(crate) fn footer_bindings(view: View<'_>) -> Vec<SettingsFooterBinding> {
         | Row::AgentCommand(_) => false,
         Row::AgentYolo(_) => page.enabled(selected),
         Row::Updates => page.about().actionable(),
+        Row::HintPage(_) => page.about().page_route() != PageRoute::Show,
         Row::MachineName
         | Row::MachineColor
         | Row::MachineUpdates

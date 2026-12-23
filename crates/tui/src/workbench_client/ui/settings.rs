@@ -62,18 +62,24 @@ pub(super) struct Coordinator {
     pub(super) pending: bool,
     notice: crate::workbench_client::settings_notice::SettingsNotice,
 }
-/// Where Settings opens: on its first category, on another, or on one setting's row.
+/// Where Settings opens: on its first category, on another, on one setting's row, or on About's row
+/// of the page a hint leads to.
 #[derive(Clone, Copy)]
-enum Landing {
+pub(super) enum Landing {
     First,
     Category(crate::native_settings::Category),
     Setting(u16),
+    HintPage(crate::one_time_hint::OneTimeHint),
 }
 
 impl Coordinator {
-    pub(super) fn new(login_shell_supported: bool, saved_machines: bool) -> Self {
+    pub(super) fn new(
+        login_shell_supported: bool,
+        saved_machines: bool,
+        page_route: crate::native_settings::PageRoute,
+    ) -> Self {
         Self {
-            editor: Editor::new(login_shell_supported, saved_machines),
+            editor: Editor::new(login_shell_supported, saved_machines, page_route),
             ..Self::default()
         }
     }
@@ -189,6 +195,10 @@ impl WorkbenchClientUi {
         let offered = self.serves_web_pages();
         self.settings.editor.configure_web_pages(offered)
     }
+    /// Settings and the action menu offer the desktop app while this computer has none.
+    pub(in crate::workbench_client) fn configure_desktop_app(&mut self, missing: bool) -> bool {
+        self.settings.editor.configure_desktop_app(missing)
+    }
     pub fn apply_user_preferences(
         &mut self,
         values: &orchbee_workbench_protocol::UserSettingsValues,
@@ -214,7 +224,7 @@ impl WorkbenchClientUi {
     pub(super) fn request_setting(&mut self, place: u16) -> ClientActionDisposition {
         self.request_settings_at(Landing::Setting(place))
     }
-    fn request_settings_at(&mut self, landing: Landing) -> ClientActionDisposition {
+    pub(super) fn request_settings_at(&mut self, landing: Landing) -> ClientActionDisposition {
         self.settings.clear_notice();
         let busy = self.modal_owns_input();
         let busy = busy
@@ -233,6 +243,7 @@ impl WorkbenchClientUi {
             Landing::First => self.settings.editor.open(),
             Landing::Category(category) => self.settings.editor.open_at(category),
             Landing::Setting(place) => self.settings.editor.open_at_setting(place),
+            Landing::HintPage(hint) => self.settings.editor.open_at_page(hint),
         };
         let Some(token) = opened else {
             self.settings.note(Notice::Busy);
@@ -370,7 +381,8 @@ impl WorkbenchClientUi {
             }
         }
     }
-    /// Submits what a key or click asked for and names a request the page could not keep.
+    /// Submits what a key or click asked for, names a request the page could not keep, and opens the
+    /// page one of About's rows was pressed for.
     fn submit_settings_change(&mut self, submission: Option<Submission>) {
         if let Some(submission) = submission {
             self.submit_settings(submission);
@@ -378,6 +390,7 @@ impl WorkbenchClientUi {
         if let Some(notice) = self.settings.editor.take_notice() {
             self.settings.note(notice);
         }
+        self.follow_about_press();
     }
     fn finish_settings(&mut self, token: Token, outcome: SettingsOutcome) {
         match outcome {

@@ -10,9 +10,9 @@ impl Editor {
     /// it does; a page already open shows them at its next frame.
     #[cfg(test)]
     pub(crate) fn show_unlisted(&mut self) {
-        self.unlisted = true;
+        self.offers.unlisted = true;
         if let State::Open(page) = &mut self.state {
-            page.unlisted = true;
+            page.offers.unlisted = true;
         }
     }
 

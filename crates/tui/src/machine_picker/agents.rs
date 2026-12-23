@@ -36,6 +36,14 @@ impl Picker {
                 _ => None,
             })
     }
+    /// Whether an Agent of any listed machine waits for the person's answer.
+    pub(crate) fn agent_waits(&self) -> bool {
+        self.agent_observations.iter().any(|(_, observation)| {
+            matches!(observation, Agents::Ready(checkpoint) if checkpoint.rows.iter().any(|row| {
+                row.display_state() == orchbee_workbench_protocol::MetadataState::Blocked
+            }))
+        })
+    }
     /// The current Session's Agent rows as last observed; empty until they are ready.
     pub fn current_agent_rows(&self) -> &[crate::machine_agents::checkpoint::Row] {
         self.agent_observations

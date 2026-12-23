@@ -2,6 +2,7 @@
 //! search, or a child page lists. Values only decide which dependent rows show.
 use super::{Choice, Page, Row};
 use crate::localization::{Locale, Words, words};
+use crate::one_time_hint::OneTimeHint;
 use crate::search_match::{SearchItem, SearchMatch, match_search_item, search_terms};
 use orchbee_workbench_protocol::{
     AgentStartSelector, CompletionReminderMode, TerminalDisplayAppearance,
@@ -21,7 +22,7 @@ pub enum Category {
     Agents,
     /// The computers that run Workspaces: this one and the saved machines; it holds no setting.
     Machines,
-    /// This Client's version, the update control, and Automatic updates.
+    /// This Client's version, the update control, Automatic updates, and Orchbee's own web pages.
     About,
 }
 
@@ -310,7 +311,13 @@ impl Group {
             ],
             Self::QuotaResume => vec![Row::QuotaResumeEnabled, Row::QuotaResumePrompt],
             Self::WebPages => vec![Row::AgentWebPages],
-            Self::About => vec![Row::Version, Row::Updates, Row::AutomaticUpdates],
+            Self::About => vec![
+                Row::Version,
+                Row::Updates,
+                Row::AutomaticUpdates,
+                Row::HintPage(OneTimeHint::DesktopApp),
+                Row::HintPage(OneTimeHint::Star),
+            ],
             // The saved machines' own rows come from the facts the TUI reports.
             Self::MachineList => vec![Row::AddMachine, Row::FindMachine, Row::ThisComputer],
             Self::Machine => vec![
@@ -367,6 +374,18 @@ pub(crate) enum Entry {
     NoResults,
 }
 
+/// The rows that show only while a fact outside the settings holds, each named by that fact.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct Offers {
+    /// Rows whose key the settings registry does not yet mark for the page show anyway; only
+    /// tests set it.
+    pub(super) unlisted: bool,
+    /// The Session serves web pages, whose settings show only then.
+    pub(super) web_pages: bool,
+    /// This computer could run the desktop app and has none, so About offers it.
+    pub(super) desktop_app: bool,
+}
+
 /// What decides which entries show: dependent rows hide until their setting applies.
 #[derive(Clone, Copy)]
 pub(super) struct Filter<'a> {
@@ -377,10 +396,7 @@ pub(super) struct Filter<'a> {
     pub(super) completion_reminders: bool,
     /// The keys of rows the Server must publish to show that it does publish.
     pub(super) published: &'a [&'static str],
-    /// Rows whose key the settings registry does not yet mark for the page show anyway.
-    pub(super) unlisted: bool,
-    /// The Session serves web pages, whose settings show only then.
-    pub(super) web_pages: bool,
+    pub(super) offers: Offers,
 }
 
 impl Filter<'_> {
@@ -388,7 +404,7 @@ impl Filter<'_> {
         query: &'a str,
         locale: Locale,
         values: &orchbee_workbench_protocol::UserSettingsValues,
-        (unlisted, web_pages): (bool, bool),
+        offers: Offers,
         published: &'a [&'static str],
     ) -> Filter<'a> {
         Filter {
@@ -397,8 +413,7 @@ impl Filter<'_> {
             custom_colors: values.terminal_display_theme == TerminalDisplayAppearance::Custom,
             completion_reminders: values.completion_reminder_mode != CompletionReminderMode::Never,
             published,
-            unlisted,
-            web_pages,
+            offers,
         }
     }
 
@@ -420,16 +435,19 @@ impl Filter<'_> {
                 self.publishes("agents.quota_resume.enabled")
                     && self.publishes("agents.quota_resume.prompt")
             }
-            Row::AutomaticUpdates => self.unlisted || on_page("update.automatic"),
+            Row::AutomaticUpdates => self.offers.unlisted || on_page("update.automatic"),
             // As the Desktop shows them: only while the Session serves web pages.
             Row::OpenLinks | Row::AgentWebPages => {
-                self.web_pages
-                    && row
-                        .key()
-                        .is_some_and(|key| self.publishes(key) && (self.unlisted || on_page(key)))
+                self.offers.web_pages
+                    && row.key().is_some_and(|key| {
+                        self.publishes(key) && (self.offers.unlisted || on_page(key))
+                    })
             }
-            // A search lists settings; About's version and update control are information.
-            Row::Version | Row::Updates => self.query.split_whitespace().next().is_none(),
+            Row::HintPage(OneTimeHint::DesktopApp) if !self.offers.desktop_app => false,
+            // A search lists settings; About's version, update control and pages are information.
+            Row::Version | Row::Updates | Row::HintPage(_) => {
+                self.query.split_whitespace().next().is_none()
+            }
             _ => true,
         }
     }

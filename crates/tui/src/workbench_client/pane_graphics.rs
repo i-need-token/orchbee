@@ -187,6 +187,15 @@ impl Driver {
             .get(panel.panel_id())
             .filter(|row| row.source == source)
     }
+    /// Whether `draw` put an image on the frame. A Panel whose canvas has no layers reports its
+    /// draw too; the program's own images report one only when they were drawn.
+    pub(super) fn drew_image(&self, draw: &Draw) -> bool {
+        draw.source.lane == crate::pane_canvas::Lane::Terminal
+            || self
+                .rows
+                .get(&draw.source.target.panel_id)
+                .is_some_and(|row| row.matches_draw(draw) && !row.layers.is_empty())
+    }
     pub(super) fn tick(&mut self, state: Option<&WorkbenchClientState>) -> bool {
         let now = self.clock.now();
         if self

@@ -493,7 +493,8 @@ impl<H: ClientHost> WorkbenchClient<H> {
             return false;
         };
         let repaint = native.configure_reduced_color(!view.named_themes_available())
-            | native.configure_web_pages();
+            | native.configure_web_pages()
+            | native.configure_desktop_app(view.one_time_hints.desktop_app_missing());
         if let Some(snapshot) = native.take_settings_snapshot() {
             // ClientView is the single writer of confirmed preferences; the UI receives the
             // owner's values in the same settlement, before any input or paint observes them.
@@ -533,6 +534,10 @@ impl<H: ClientHost> WorkbenchClient<H> {
                 }
                 view.settle_copy_mode(native.copy_mode_active());
                 view.settle_find_bar(native.find_bar_active());
+                if let Some(hint) = native.take_opened_hint_page() {
+                    view.one_time_hints.open(hint);
+                    configuration_changed = true;
+                }
                 if self.configuration.is_none()
                     && let Some(port) = &self.lanes
                     && let Some((session, _)) = native.control_observation(false)

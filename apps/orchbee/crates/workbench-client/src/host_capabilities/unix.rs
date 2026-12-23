@@ -41,6 +41,8 @@ pub(crate) struct Facts {
     /// The outer terminal is one whose notification sequence the terminal port can frame.
     pub(crate) terminal_notifications: bool,
     pub(crate) window_title: bool,
+    /// A desktop of this computer's own shows this session, so an application's window could open.
+    pub(crate) desktop: bool,
     /// The outer terminal prints a query it cannot parse, so it receives no capability probe.
     pub(crate) query_echo: bool,
     /// The outer terminal keeps no title stack, so the pop on exit cannot restore its title.
@@ -157,6 +159,7 @@ impl Facts {
             notifier,
             terminal_notifications,
             window_title,
+            desktop,
             query_echo,
             title_stack_ignored,
         }

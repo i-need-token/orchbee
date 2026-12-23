@@ -7,6 +7,7 @@
 // module-layer: values
 
 use crate::localization::{BackendAction, PanelDirection, SearchKind, SearchVerb, Words};
+use crate::one_time_hint::OneTimeHint;
 
 /// Plain Client view intent; executable menu captures and their proofs remain with Workbench.
 // Not `Copy`: `FocusPanel` carries a `WorkbenchPanelId` (heap identity).
@@ -25,6 +26,8 @@ pub enum ClientAction {
     /// Switches this TUI to the newer version the release store names active, keeping every
     /// terminal; only offered while the Update control is Ready.
     Update,
+    /// Opens the web page this hint leads to.
+    OpenHintPage(OneTimeHint),
     ConfiguredCommand(String),
     EnterCopyMode,
     /// Opens the Find bar over the focused Panel.
@@ -121,7 +124,7 @@ impl ClientAction {
     pub(crate) fn backend_action(&self) -> Option<BackendAction> {
         match self {
             Self::OpenActionMenu | Self::OpenSearch | Self::FocusBusinessSidebar => None,
-            Self::OpenSettings | Self::Update => None,
+            Self::OpenSettings | Self::Update | Self::OpenHintPage(_) => None,
             Self::EnterCopyMode
             | Self::FindInTerminal
             | Self::CopySelection
@@ -385,6 +388,8 @@ pub enum MenuAction {
     /// Terminal Hosts run and no Update is offered; opens their list, where each restarts on this
     /// computer's current Host.
     ShowLeftTerminals,
+    /// Opens the web page this hint leads to; the desktop app's only while this computer has none.
+    OpenHintPage(OneTimeHint),
     /// Opens Search on All.
     OpenSearch,
     Machines,
@@ -635,6 +640,7 @@ impl MenuAction {
             Self::OpenWorktree => ClientAction::RequestWorktreeOpen,
             Self::Settings => ClientAction::OpenSettings,
             Self::Update => ClientAction::Update,
+            Self::OpenHintPage(hint) => ClientAction::OpenHintPage(*hint),
             Self::OpenSearch => ClientAction::OpenSearch,
             Self::Machines => ClientAction::OpenMachines,
             Self::BrowseMachines => ClientAction::BrowseMachines,

@@ -336,11 +336,18 @@ impl Editor {
         let State::Open(page) = &mut self.state else {
             return None;
         };
-        // About's rows hold no setting: only Updates acts, and the TUI takes what it asked for.
+        // About's rows hold no setting: the TUI takes what Updates asked for, and the UI opens a
+        // page.
         match row {
             Row::Version => return None,
             Row::Updates => {
                 if self.about.press() {
+                    self.redraw();
+                }
+                return None;
+            }
+            Row::HintPage(hint) => {
+                if self.about.press_page(hint) {
                     self.redraw();
                 }
                 return None;

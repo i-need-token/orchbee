@@ -9,6 +9,7 @@ use orchbee_workbench_protocol::TabGroupColor;
 use super::{ActionCategory, ActionIdentity, ActionMetadata, ActionTone};
 use crate::client_actions::{KeyRow, MenuAction, SearchRow};
 use crate::localization::{ConfirmationAnswer, Locale, PanelDirection, PrefixDesc, Words, words};
+use crate::one_time_hint::OneTimeHint;
 use crate::processes_page::values::Act;
 
 /// The words a search finds an action by, beyond its title and its key.
@@ -44,6 +45,9 @@ mod alias {
         "servers services localhost forwarding task manager",
         "服务 占用 转发 任务管理器",
     );
+    pub(super) const DESKTOP_APP: Words =
+        words("download install website gui", "安装 官网 客户端 图形界面");
+    pub(super) const REPOSITORY: Words = words("repository source code", "仓库 源码 开源");
 }
 
 const ACTIONS: &[Words] = &[alias::ACTIONS, alias::COMMANDS];
@@ -69,6 +73,8 @@ const DETACH: &[Words] = &[alias::DETACH];
 const NONE: &[Words] = &[];
 const COMMANDS: &[Words] = &[alias::COMMANDS];
 const PROCESSES: &[Words] = &[alias::PROCESSES];
+const DESKTOP_APP: &[Words] = &[alias::DESKTOP_APP];
+const REPOSITORY: &[Words] = &[alias::REPOSITORY];
 /// Key rows answer a search for help, which is where their keys were once listed.
 const KEYS: &[Words] = &[alias::HELP];
 const COPY_KEYS: &[Words] = &[alias::COPY, alias::HELP];
@@ -634,6 +640,18 @@ impl MenuAction {
             Self::ShowLeftTerminals => declared(
                 words("Terminals on the old version…", "仍在旧版本上的终端…"),
                 built_in("orchbee.native.update.left-terminals.open", C::Client, NONE),
+            ),
+            Self::OpenHintPage(OneTimeHint::DesktopApp) => declared(
+                words("Get the desktop app", "下载桌面端"),
+                built_in(
+                    "orchbee.native.desktop-app.get",
+                    C::Application,
+                    DESKTOP_APP,
+                ),
+            ),
+            Self::OpenHintPage(OneTimeHint::Star) => declared(
+                words("Star on GitHub", "在 GitHub 上点个 Star"),
+                built_in("workbench.repository.star", C::Application, REPOSITORY),
             ),
             Self::OpenSearch => declared(
                 words("Search", "搜索"),

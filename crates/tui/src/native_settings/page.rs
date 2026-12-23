@@ -5,7 +5,7 @@ pub(super) mod machines;
 use super::{
     About, Adjustment, Category, Choice, ChoicePicker, Confirmed, Entry, FileState, Group, Page,
     Row, SettingAvailability, SettingControl, SettingsDraw, Token,
-    catalog::{self, Filter},
+    catalog::{self, Filter, Offers},
     changes::Changes,
     rows::KeyControl,
 };
@@ -59,10 +59,7 @@ pub(super) struct PageState {
     /// The host saves machines, so the page lists Machines.
     pub(super) saved_machines: bool,
     pub(super) reduced_color: bool,
-    /// Shows the rows whose key the settings registry does not yet mark for the page.
-    pub(super) unlisted: bool,
-    /// The Session serves web pages, whose settings show only then.
-    pub(super) web_pages: bool,
+    pub(super) offers: Offers,
     pub(super) token: Token,
     pub(super) confirmed: Confirmed,
     pub(super) file: FileState,
@@ -116,7 +113,7 @@ impl PageState {
                 self.filter.text(),
                 self.locale,
                 &self.values,
-                (self.unlisted, self.web_pages),
+                self.offers,
                 &self.confirmed.published,
             ),
             self.picker
@@ -524,7 +521,7 @@ impl PageState {
             return enabled;
         }
         match row {
-            Row::Version => return true,
+            Row::Version | Row::HintPage(_) => return true,
             Row::Updates => return about.enabled(),
             Row::Back | Row::LaunchProfiles => return true,
             Row::AgentCommand(_) => return false,
