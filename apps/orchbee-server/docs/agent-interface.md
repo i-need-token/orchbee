@@ -149,9 +149,10 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   same script without its Enter. No Client waits for a text to come back, so a draft already in the
   prompt box stays there and fails the message as `draft-present`.
   Every gate holds, and no key goes in once a person typed in the terminal since the start: that
-  ends the message as `person-typed`, whenever it happens before the message went in. A `send`
-  text that starts with `/` goes in as the `command` intent types a command; a `draft` one is
-  `unsupported`.
+  ends the message as `person-typed`, whenever it happens before the message went in. In cmd the
+  Host types the start's own line and counts it as a person's input, so there the first key waits
+  out the quiet time after that line. A `send` text that starts with `/` goes in as the `command`
+  intent types a command; a `draft` one is `unsupported`.
 - **What a command answered.** What agy printed for a first message that was a command and opened
   nothing comes with the `delivered` start as its `answer`. It stays in memory beside the start, and
   goes nowhere but into the stream.

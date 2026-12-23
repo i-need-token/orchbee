@@ -35,6 +35,43 @@ const NO_AGENT: AgentInterface = AgentInterface::Absent {
     reason: AgentInterfaceAbsence::NoAgent,
 };
 
+/// The Host counts the line it types to start an Agent in cmd as a person's input. A key that goes
+/// in within the quiet time after it, or counts from before it, is refused as one beside a person.
+#[test]
+fn the_line_that_started_the_agent_keeps_no_message_back() {
+    let main = AgentInterface::Read {
+        surface: serde_json::from_value(serde_json::json!({
+            "kind": "main", "busy": false, "draft": null, "queued": [], "reviews": 0,
+            "subagent": null, "mode": null, "model": null, "models": null,
+        }))
+        .unwrap(),
+    };
+    let start = Instant::now();
+    let typed = start + PAUSE;
+    let mut waiting = held(start);
+    waiting.line_typed(typed);
+    let mut now = typed;
+    while !matches!(next(&mut waiting, &main, Some(true), now), Next::Type) {
+        now += PAUSE;
+        assert!(now < start + QUIET * 2, "the message goes in");
+    }
+    assert!(now >= typed + QUIET && waiting.began >= typed + QUIET);
+
+    // What a person types meanwhile reaches the Server, and still keeps the message back.
+    let messages = FirstMessages::default();
+    let terminal = [4; 16];
+    let mut waiting = held(start);
+    waiting.line_typed(typed);
+    messages.held().insert(terminal, waiting);
+    messages.note_input(terminal);
+    let messages = messages.held();
+    let ended = messages.get(&terminal).unwrap();
+    assert_eq!(
+        (ended.state, ended.reason),
+        (State::Failed, Some(Reason::PersonTyped))
+    );
+}
+
 /// Live agy runs helpers whose parent ends before them and that read as another Agent, so no run
 /// is named for seconds while agy runs: that is no exit, however long it lasts.
 #[test]

@@ -15,7 +15,9 @@ use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextRow};
+use orchbee_terminal_protocol::{
+    SCREEN_GATE_QUIET_MILLISECONDS, TerminalTextFrame, TerminalTextRow,
+};
 use orchbee_workbench_protocol::{
     AgentDraft, AgentInterface, AgentInterfaceAbsence, AgentInterfaceStart, AgentInterfaceSurface,
     AgentMessage, AgentMessageKind, AgentStartState as State, AgentStartStop as Reason,
@@ -33,6 +35,8 @@ const PAUSE: Duration = Duration::from_millis(250);
 /// How long agy's main screen must stand idle with an empty prompt box before the message goes in,
 /// and a page the message passes before the key that goes on from it.
 const SETTLE: Duration = Duration::from_millis(500);
+/// How long after a person's input the Host takes no gated key.
+const QUIET: Duration = Duration::from_millis(SCREEN_GATE_QUIET_MILLISECONDS);
 /// How long a screen the Server does not read must stand before the message waits on it.
 const UNREAD: Duration = Duration::from_secs(2);
 /// How long a terminal that ran the Agent must run no process of it before the Agent counts as
@@ -63,7 +67,8 @@ struct Held {
     text: Option<String>,
     state: State,
     reason: Option<Reason>,
-    /// When the start was accepted.
+    /// Since when a person's input keeps the message's keys back; none goes in before. When the
+    /// start was accepted, or later as [`Held::line_typed`] tells.
     began: Instant,
     /// When the message ended.
     ended: Option<Instant>,
@@ -89,6 +94,18 @@ struct Held {
 }
 
 impl Held {
+    /// The Host typed the line that starts the Agent, by `now`. It counts that line as a person's
+    /// input, which would keep every key back that counts from before it.
+    fn line_typed(&mut self, now: Instant) {
+        self.began = now + QUIET;
+    }
+
+    /// Whether a screen that takes the next key has stood long enough for it.
+    fn stands(&mut self, now: Instant) -> bool {
+        let since = *self.ready.get_or_insert(now);
+        now >= self.began.max(since + SETTLE)
+    }
+
     fn end(&mut self, state: State, reason: Option<Reason>) {
         self.state = state;
         self.reason = reason;
@@ -233,6 +250,22 @@ impl LocalTerminalService {
             && held.state != State::Typing
         {
             held.end(State::Failed, Some(reason));
+        }
+    }
+
+    /// The Host just typed the line that starts the Agent in `binding`'s terminal.
+    pub(in crate::local_terminal_service) fn note_start_line(&self, binding: &PresentationBinding) {
+        let Some(terminal) = terminal_key(binding) else {
+            return;
+        };
+        if let Some(held) = self
+            .agent_interfaces
+            .first_messages
+            .held()
+            .get_mut(&terminal)
+            && held.binding == *binding
+        {
+            held.line_typed(Instant::now());
         }
     }
 
@@ -610,8 +643,7 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
             subagent: None,
             ..
         } => {
-            let since = *held.ready.get_or_insert(now);
-            if now.duration_since(since) >= SETTLE {
+            if held.stands(now) {
                 Next::Type
             } else {
                 Next::Wait(State::Starting)
@@ -627,8 +659,7 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
                 held.ready = None;
                 return Next::Wait(State::Waiting);
             };
-            let since = *held.ready.get_or_insert(now);
-            if now.duration_since(since) >= SETTLE {
+            if held.stands(now) {
                 Next::Pass(intent)
             } else {
                 Next::Wait(State::Starting)

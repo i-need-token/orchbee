@@ -6,13 +6,14 @@
 //! so input either precedes a send's admission or follows its send. The state lock is a leaf:
 //! nothing is acquired while it is held. Every wait runs on this thread, which holds no lock while
 //! it waits.
-use super::model::{Command, Delivery, Event, Observation, Prompt, Refusal};
+use super::model::{Command, Delivery, Event, Observation, Prompt, Refusal, StartCommand};
 use crate::local_terminal_service::{
     LocalTerminalService,
     controller_connection::ControlTarget,
     prompt_line::{self, Answer},
     prompt_readiness::{MarkedShell, Readiness, Refusal as Unready, ResumeFacts, readiness},
     serving_placement,
+    tab_close::evidence::ShellReport,
 };
 use crate::{
     session_coordinator::{
@@ -23,7 +24,7 @@ use crate::{
 };
 use orchbee_agent_observation_protocol::{ShellRoot, idle_shell_only};
 use orchbee_client_server_protocol::SendPromptState;
-use orchbee_terminal_protocol::MAXIMUM_PROCESS_SAMPLE_ROWS;
+use orchbee_terminal_protocol::{MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalLaunchKind};
 use orchbee_workbench_protocol::{
     AgentStartFailureReason, AgentStartSelector, AgentStartStop, PanelAgentFailure,
     PresentationBinding, TerminalPresentationId,
@@ -52,12 +53,14 @@ enum Source {
 }
 
 /// One start: what it starts, the terminal and generation it starts in, where it came from, its
-/// decision, and when it is next due.
+/// decision, its command, and when it is next due.
 struct Candidate {
     launch: AgentStartLaunch,
     target: ProcessObservationTarget,
     source: Source,
     delivery: Delivery,
+    /// A creation's own command as its shell marked it, the first it marks.
+    command: Option<[u8; 16]>,
     due: Instant,
 }
 
@@ -68,9 +71,9 @@ struct State {
     stop: bool,
     /// Candidates offered since the thread last took them.
     offered: Vec<Candidate>,
-    /// Each live candidate's terminal, and whether Client input reached it since the candidate
-    /// was offered.
-    touched: BTreeMap<ControlTarget, bool>,
+    /// Each live candidate's terminal, and when Client input last reached it since the candidate was
+    /// offered.
+    inputs: BTreeMap<ControlTarget, Option<Instant>>,
 }
 
 #[derive(Default)]
@@ -95,10 +98,10 @@ impl Signals {
             return false;
         }
         let target = ControlTarget::from(candidate.target.target);
-        if candidate.source == Source::Running && state.touched.contains_key(&target) {
+        if candidate.source == Source::Running && state.inputs.contains_key(&target) {
             return false;
         }
-        state.touched.insert(target, false);
+        state.inputs.insert(target, None);
         state.offered.push(candidate);
         self.changed.notify_all();
         true
@@ -109,21 +112,22 @@ impl Signals {
     }
 
     fn note_input(&self, target: BindingViewerTarget) {
-        if let Some(touched) = self.state().touched.get_mut(&ControlTarget::from(target)) {
-            *touched = true;
+        if let Some(input) = self.state().inputs.get_mut(&ControlTarget::from(target)) {
+            *input = Some(Instant::now());
         }
     }
 
-    fn touched(&self, target: BindingViewerTarget) -> bool {
+    /// When Client input last reached the terminal of a live candidate; none where none did.
+    fn input(&self, target: BindingViewerTarget) -> Option<Instant> {
         self.state()
-            .touched
+            .inputs
             .get(&ControlTarget::from(target))
             .copied()
-            .unwrap_or(false)
+            .flatten()
     }
 
     fn release(&self, target: BindingViewerTarget) {
-        self.state().touched.remove(&ControlTarget::from(target));
+        self.state().inputs.remove(&ControlTarget::from(target));
     }
 
     fn stop(&self) {
@@ -165,7 +169,7 @@ impl Signals {
     fn finish(&self) -> usize {
         let mut state = self.state();
         state.running = false;
-        state.touched.clear();
+        state.inputs.clear();
         std::mem::take(&mut state.offered).len()
     }
 }
@@ -185,9 +189,11 @@ impl Drop for AgentStartDelivery {
 
 /// How a guard found the candidate's terminal before a read.
 enum Guard {
-    /// The Presentation keeps the launch's binding and generation.
+    /// The Presentation keeps the start's binding and generation; `input` is when Client input
+    /// last reached the terminal, and `touched` whether it or a shell command did.
     Kept {
         target: ProcessObservationTarget,
+        input: Option<Instant>,
         touched: bool,
     },
     /// It left, rebound, or its terminal stopped answering.
@@ -290,6 +296,7 @@ impl LocalTerminalService {
             target,
             source: Source::Creation,
             delivery: Delivery::new(now),
+            command: None,
             due: now,
         };
         if !self.agent_start_delivery.signals.offer(candidate) {
@@ -344,6 +351,7 @@ impl LocalTerminalService {
             target,
             source: Source::Running,
             delivery: Delivery::in_running_terminal(now),
+            command: None,
             due: now,
         };
         if self.agent_start_delivery.signals.offer(candidate) {
@@ -363,24 +371,61 @@ impl LocalTerminalService {
         self.agent_start_delivery.signals.note_input(target);
     }
 
-    /// One due step of `candidate`: its guards and a read, then the send its decision asks for.
-    /// True when the candidate ended.
+    /// One due step of `candidate`: its guards and a read, whose news go to a creation's first
+    /// message, then the send its decision asks for. True when the candidate ended.
     fn advance_agent_start(&self, signals: &Signals, candidate: &mut Candidate) -> bool {
+        let created = candidate.source == Source::Creation;
+        let mut screen = None;
         // The marked shell this step's read names, which the line of a send in this step is for.
         let mut shell = None;
         let event = match self.guard_agent_start(signals, candidate) {
             Guard::Refuted => Event::Refuted,
-            Guard::Kept { target, touched } => {
+            Guard::Kept {
+                target,
+                input,
+                touched,
+            } => {
                 let facts = self.request_resume_facts(target).unwrap_or_default();
-                let (observation, marked) = observe(&facts, candidate.launch.provider.agent().id());
+                // A shell that already ran marked other commands before, so its marks tell nothing of
+                // a typed start's own.
+                let command = if created {
+                    let marked = facts.marks.and_then(|marks| marks.command);
+                    candidate.command = candidate.command.or(marked.map(|marked| marked.id));
+                    start_command(&facts, candidate.command)
+                } else {
+                    StartCommand::Untold
+                };
+                let (observation, marked) =
+                    observe(&facts, candidate.launch.provider.agent().id(), command);
                 shell = marked;
+                screen = facts.screen;
                 Event::Read {
                     observation,
                     touched,
+                    input,
+                    awaited: created && self.first_message_waits(&candidate.launch.binding),
                 }
             }
         };
         let mut command = candidate.delivery.step(event, Instant::now());
+        // A read without a sample tells nothing new, and what the last one told stays in sight
+        // until a start that ended went back to its draft.
+        if created
+            && let Event::Read {
+                observation: Some(observation),
+                ..
+            } = event
+            && !matches!(command, Command::End(_) | Command::Leave(_))
+        {
+            let preparing = !observation.provider && observation.command == StartCommand::Runs;
+            let overdue = !observation.provider && candidate.delivery.overdue();
+            self.note_start_command(
+                &candidate.launch.binding,
+                preparing,
+                screen.filter(|_| preparing || overdue),
+                overdue,
+            );
+        }
         loop {
             match command {
                 Command::ReadAt(due) => {
@@ -392,6 +437,12 @@ impl LocalTerminalService {
                     command = candidate.delivery.step(event, Instant::now());
                 }
                 Command::End(reason) => {
+                    self.end_agent_start(candidate, reason);
+                    return true;
+                }
+                Command::Leave(reason) => {
+                    // The message fails for the person's typing first, which keeps their terminal.
+                    self.fail_first_message(&candidate.launch.binding, AgentStartStop::PersonTyped);
                     self.end_agent_start(candidate, reason);
                     return true;
                 }
@@ -413,10 +464,15 @@ impl LocalTerminalService {
                 if target.binding == candidate.target.binding
                     && target.target == candidate.target.target =>
             {
-                let touched = signals.touched(target.target)
+                let input = signals.input(target.target);
+                let touched = input.is_some()
                     || (candidate.source == Source::Creation
                         && coordinator.agent_resume_command_observed(&target));
-                Guard::Kept { target, touched }
+                Guard::Kept {
+                    target,
+                    input,
+                    touched,
+                }
             }
             ResumeTarget::Started(_) | ResumeTarget::Unavailable(_) | ResumeTarget::Gone => {
                 Guard::Refuted
@@ -467,7 +523,7 @@ impl LocalTerminalService {
                         && target.target == candidate.target.target
                         && target.target == *sent =>
                 {
-                    if signals.touched(target.target)
+                    if signals.input(target.target).is_some()
                         || (candidate.source == Source::Creation
                             && coordinator.agent_resume_command_observed(&target))
                     {
@@ -493,21 +549,28 @@ impl LocalTerminalService {
             Admission::Touched => return Event::Touched,
             Admission::Admitted => {}
         }
-        match prompt_line::answer(&message) {
+        let event = match prompt_line::answer(&message) {
+            Answer::Refused(state) => {
+                return Event::Refused(match state {
+                    SendPromptState::Settling => Refusal::Settling,
+                    SendPromptState::Unmarked => Refusal::Unmarked,
+                    SendPromptState::NotShell
+                    | SendPromptState::Busy
+                    | SendPromptState::FullScreen
+                    | SendPromptState::NotAtPrompt
+                    | SendPromptState::InputPending
+                    | SendPromptState::Changed => Refusal::Unconfirmed,
+                });
+            }
+            Answer::GateUnsupported => return Event::GateUnsupported,
             Answer::Accepted => Event::Accepted,
-            Answer::Refused(state) => Event::Refused(match state {
-                SendPromptState::Settling => Refusal::Settling,
-                SendPromptState::Unmarked => Refusal::Unmarked,
-                SendPromptState::NotShell
-                | SendPromptState::Busy
-                | SendPromptState::FullScreen
-                | SendPromptState::NotAtPrompt
-                | SendPromptState::InputPending
-                | SendPromptState::Changed => Refusal::Unconfirmed,
-            }),
-            Answer::GateUnsupported => Event::GateUnsupported,
+            // Part of the line may have gone in.
             Answer::Failed => Event::Failed,
+        };
+        if candidate.source == Source::Creation {
+            self.note_start_line(&candidate.launch.binding);
         }
+        event
     }
 
     /// Ends the candidate: publishes its fact on the Presentation still bound as the start found
@@ -573,8 +636,13 @@ enum Admission {
 }
 
 /// What one read showed, or nothing when it held no process sample, and the marked shell the
-/// readiness rule names as worth the Host's gate.
-fn observe(facts: &ResumeFacts, provider: &str) -> (Option<Observation>, Option<MarkedShell>) {
+/// readiness rule names as worth the Host's gate; `command` is what the same read tells of the
+/// start's command.
+fn observe(
+    facts: &ResumeFacts,
+    provider: &str,
+    command: StartCommand,
+) -> (Option<Observation>, Option<MarkedShell>) {
     let (prompt, shell) = match readiness(facts, None) {
         Readiness::Try(shell) => (Prompt::Marked, Some(shell)),
         Readiness::Silent(shell) => (Prompt::Silent, Some(shell)),
@@ -584,11 +652,16 @@ fn observe(facts: &ResumeFacts, provider: &str) -> (Option<Observation>, Option<
             Unready::UnsupportedShell | Unready::TerminalTooOld | Unready::DirectoryMismatch,
         ) => (Prompt::Unknown, None),
     };
-    (observation(facts, provider, prompt), shell)
+    (observation(facts, provider, prompt, command), shell)
 }
 
-/// The process sample of one read, with what the readiness rule made of that read.
-fn observation(facts: &ResumeFacts, provider: &str, prompt: Prompt) -> Option<Observation> {
+/// The process sample of one read, with what the readiness rule and the shell's marks made of it.
+fn observation(
+    facts: &ResumeFacts,
+    provider: &str,
+    prompt: Prompt,
+    command: StartCommand,
+) -> Option<Observation> {
     let sample = facts.sample.as_ref()?;
     let others = sample
         .processes
@@ -608,7 +681,29 @@ fn observation(facts: &ResumeFacts, provider: &str, prompt: Prompt) -> Option<Ob
         idle,
         provider: names_provider(sample, provider),
         prompt,
+        command,
     })
+}
+
+/// What one read's shell marks tell of a creation's command; `own` is that command as its shell
+/// marked it, once it did.
+fn start_command(facts: &ResumeFacts, own: Option<[u8; 16]>) -> StartCommand {
+    let kind = facts.sample.as_ref().and_then(|sample| sample.launch_kind);
+    let marked = facts.marks.and_then(|marks| marks.command);
+    match (kind, marked, facts.report) {
+        // Without a frame nothing is told, and the next read has one.
+        (_, _, None) => StartCommand::Runs,
+        (_, Some(marked), _) if Some(marked.id) != own => StartCommand::Followed,
+        (_, Some(marked), _) if marked.completed => StartCommand::Ended,
+        (_, Some(_), Some(ShellReport::AtPrompt)) => StartCommand::Ended,
+        (_, Some(_), _) => StartCommand::Runs,
+        // cmd marks only its prompt, which it showed before it took the line, and the others mark
+        // nothing at all before their first command.
+        (Some(TerminalLaunchKind::Cmd), None, Some(ShellReport::Running)) => StartCommand::Runs,
+        (Some(TerminalLaunchKind::Cmd), None, _) => StartCommand::Untold,
+        (_, None, Some(ShellReport::Silent)) => StartCommand::Runs,
+        (_, None, _) => StartCommand::Untold,
+    }
 }
 
 /// The closed diagnostic kind; it carries no id.
