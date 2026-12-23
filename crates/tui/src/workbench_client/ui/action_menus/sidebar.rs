@@ -1,8 +1,8 @@
 //! Sidebar composition projects exact typed organization choices, never labels as identity.
 use super::episode::{Answer, DiscoveryState};
 use super::{
-    ClientContextLocation, Discovery, MenuAction, MenuContextSource, MenuTarget, RowFacts, Stage,
-    Target, WorkbenchClientState, WorkbenchClientUi, intent_availability, visible_unavailable,
+    ClientContextLocation, Discovery, MenuAction, MenuContextSource, MenuTarget, Stage, Target,
+    WorkbenchClientState, WorkbenchClientUi, intent_availability, visible_unavailable,
 };
 use crate::client_actions::ProjectFolder;
 use crate::workbench_client::worktree_port::Action;
@@ -480,15 +480,18 @@ impl WorkbenchClientUi {
     }
 
     fn recompose_sidebar_menu(&mut self) -> bool {
-        let state = self.state.as_ref();
-        // Only Workspace, Project, and Create entries recompose here; none names a Pane, so the
-        // Pane-only Copy selection row stays hidden.
-        let facts = RowFacts {
-            machine_placement: self.machine_placement_offered(),
-            ..RowFacts::NONE
+        let Some(intent) = self
+            .menus
+            .intent()
+            .filter(|intent| matches!(intent.stage(), Stage::Open))
+        else {
+            return false;
         };
+        // The facts the menu opened with, read again, so no row leaves because Git answered.
+        let facts = self.row_facts(intent.target());
+        let state = self.state.as_ref();
         let (menu, intent, discovery) = self.menus.menu_with_facts();
-        let Some(intent) = intent.filter(|intent| matches!(intent.stage(), Stage::Open)) else {
+        let Some(intent) = intent else {
             return false;
         };
         // A Change machine list keeps its rows and their names; Git's answer only says whether a

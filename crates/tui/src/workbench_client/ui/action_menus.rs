@@ -174,22 +174,6 @@ struct RowFacts {
     areas: bool,
 }
 
-impl RowFacts {
-    /// For entries without Pane or global Panel rows.
-    const NONE: Self = Self {
-        copy: CopyReadiness::Hidden,
-        last_panel: None,
-        disconnected: false,
-        find_ready: false,
-        child_terminal_actions: false,
-        child_choices: false,
-        machine_placement: false,
-        reopen: None,
-        content_moves: false,
-        areas: false,
-    };
-}
-
 /// Whether `target`'s Agent rows start in a new Tab on another machine than this computer: a
 /// Workspace row's in that Workspace, any other's in the current one.
 fn agents_elsewhere(state: Option<&WorkbenchClientState>, target: &Target) -> bool {
