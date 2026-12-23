@@ -251,7 +251,7 @@ pub enum PanelAgentAction {
     },
     /// Carries out one intent on the interface of the Agent in the Presentation's terminal, typing
     /// each key only while the screen still shows what it was decided on. Sent only to a Server
-    /// whose handshake answer lists `agent-interface-actions`.
+    /// whose handshake answer lists `agent-interface`.
     InterfaceAct {
         presentation_id: TerminalPresentationId,
         expected_binding: PresentationBinding,
@@ -264,7 +264,7 @@ pub enum PanelAgentAction {
     /// The interface the Agent in the Presentation's terminal shows now, which a Client draws
     /// while it shows that conversation: a read the Server answers only while such a stream stays
     /// open, and whose answer changes only when what the screen shows does. Sent only to a Server
-    /// whose handshake answer lists `agent-interface-surface`.
+    /// whose handshake answer lists `agent-interface`.
     Interface {
         presentation_id: TerminalPresentationId,
     },

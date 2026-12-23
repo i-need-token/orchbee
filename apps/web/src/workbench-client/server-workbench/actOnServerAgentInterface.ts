@@ -93,7 +93,7 @@ function namable(known: readonly string[]): readonly string[] {
  * Asks the Server to carry out one intent of the person on the screen of the Agent in a Presentation's
  * terminal, while that terminal is still the one they saw. `known` are texts this window holds that
  * the Agent's input box or queue may hold too. Only a Session whose handshake lists
- * `agent-interface-actions` takes it. An answer lost on the way leaves the outcome unknown, and
+ * `agent-interface` takes it. An answer lost on the way leaves the outcome unknown, and
  * nothing asks again.
  */
 export async function actOnServerAgentInterface(

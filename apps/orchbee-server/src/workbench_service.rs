@@ -1487,8 +1487,8 @@ impl WorkbenchClientConnection<'_> {
     /// The record of the conversation the Agent of a Presentation is in, comes back to or left, or
     /// that of the conversation's subagent `subagent`, for this connection's conversation stream
     /// `request`, whose Client last knew `last` there: only a Client whose answer lists
-    /// `agent-conversation` and that may create terminals, as following it on the File Bar needs,
-    /// reads one.
+    /// `agent-conversation-record` and that may create terminals, as following it on the File Bar
+    /// needs, reads one.
     fn agent_conversation(
         &self,
         request: &orchbee_workbench_protocol::PanelAgentRequest,
@@ -1499,7 +1499,7 @@ impl WorkbenchClientConnection<'_> {
         use orchbee_workbench_protocol::{
             PanelAgentFailure as Failure, PanelAgentOutcome as Outcome, PanelAgentResult,
         };
-        let outcome = if !self.named.agent_conversation {
+        let outcome = if !self.named.agent_conversation_record {
             Outcome::Failed {
                 reason: Failure::Unavailable,
             }
@@ -1538,7 +1538,7 @@ impl WorkbenchClientConnection<'_> {
         }
     }
     /// The interface the Agent of a Presentation shows now, for this connection's interface
-    /// stream `request`: only a Client whose answer lists `agent-interface-surface` reads one.
+    /// stream `request`: only a Client whose answer lists `agent-interface` reads one.
     fn agent_interface(
         &self,
         request: &orchbee_workbench_protocol::PanelAgentRequest,
@@ -1547,7 +1547,7 @@ impl WorkbenchClientConnection<'_> {
         use orchbee_workbench_protocol::{
             PanelAgentFailure as Failure, PanelAgentOutcome as Outcome, PanelAgentResult,
         };
-        let answer = if !self.named.agent_interface_surface {
+        let answer = if !self.named.agent_interface {
             Err(Failure::Unavailable)
         } else if !self.service.policy.read {
             Err(Failure::Denied)
@@ -2209,11 +2209,11 @@ pub(crate) struct Naming {
     pub(crate) workbench_web_pages: bool,
     /// `workbench-processes`: the processes content and what runs in the Session's terminals.
     pub(crate) workbench_processes: bool,
-    /// `agent-conversation`: the Panel Agent `conversation` stream, whose records the connection
-    /// follows on its File Bar.
-    pub(crate) agent_conversation: bool,
-    /// `agent-interface-surface`: the Panel Agent `interface` stream.
-    pub(crate) agent_interface_surface: bool,
+    /// `agent-conversation-record`: the Panel Agent `conversation` stream, whose records the
+    /// connection follows on its File Bar.
+    pub(crate) agent_conversation_record: bool,
+    /// `agent-interface`: the Panel Agent `interface` stream.
+    pub(crate) agent_interface: bool,
     /// `agent-start-choices`: the `start-options` Agent lookup.
     pub(crate) agent_start_choices: bool,
     /// `agent-start-message`: how the first message of an Agent's start stands, in the

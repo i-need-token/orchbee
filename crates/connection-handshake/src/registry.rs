@@ -49,25 +49,32 @@ pub const PASTE_EVENTS: &str = "paste-events";
 /// The additional `worker-host` capability for a screen-gated prompt line.
 pub const SCREEN_GATED_PROMPT: &str = "screen-gated-prompt";
 
+/// The `worker-host` capability of the Hosts of 0.1.0-beta.35, whose `RegionGatedKeyInput` numbers
+/// its keys otherwise: Enter there types a 1. No Worker offers this name and no later Host lists
+/// it; it stays declared so that no other contract takes it.
+pub const REGION_GATED_INPUT: &str = "region-gated-input";
+
 /// The `worker-host` capability before a Worker may send a `RegionGatedKeyInput`: the Host types
 /// one key of its fixed set, or one bracketed paste, only while the rows it names still read as
 /// they did, on a frame drawn after the last gated key, for the same process, and with no person's
 /// input since the request began. A Host without it gets no such key and no ungated fallback.
-pub const REGION_GATED_INPUT: &str = "region-gated-input";
+pub const REGION_GATED_SEND: &str = "region-gated-send";
 
 /// The `client-server` capability before a Client may ask physical Explain to place the Agent's
 /// input area. A Server without it never receives the flag.
 pub const AGENT_INPUT_AREA: &str = "agent-input-area";
 
-/// The `client-server` capability before a Client may send the `interface-act` Panel Agent
-/// action, which carries out one intent of a person, such as sending a message or answering a
-/// question, on the interface of the Agent in a Presentation's terminal, and answers how far it got.
-/// A Client without it offers no such action.
-pub const AGENT_INTERFACE_ACTIONS: &str = "agent-interface-actions";
+/// The `client-server` capability before a Client may work with the interface the Agent in a
+/// Presentation's terminal shows. The `interface` Panel Agent stream carries it as a surface while
+/// the Client shows that conversation, and the `interface-act` action carries out one intent of a
+/// person on it, such as sending a message or answering a question, and answers how that ended. A
+/// Client without it reads no surface and offers no such action.
+pub const AGENT_INTERFACE: &str = "agent-interface";
 
-/// The `client-server` capability before a Client may open the `interface` Panel Agent stream,
-/// which carries the interface the Agent in a Presentation's terminal shows now, read as a
-/// surface, while the Client shows that conversation. A Client without it reads no surface.
+/// The names under which the Servers of 0.1.0-beta.35 serve `interface-act` and the `interface`
+/// stream in an earlier shape, which no window of that release used. No build lists them since;
+/// they stay declared so that no other contract takes them.
+pub const AGENT_INTERFACE_ACTIONS: &str = "agent-interface-actions";
 pub const AGENT_INTERFACE_SURFACE: &str = "agent-interface-surface";
 
 /// The `client-server` capability before a Client may send `agentChoices` beside an Agent start,
@@ -77,9 +84,11 @@ pub const AGENT_INTERFACE_SURFACE: &str = "agent-interface-surface";
 pub const AGENT_START_CHOICES: &str = "agent-start-choices";
 
 /// The `client-server` capability before a Client may send `agentMessage` beside an Agent start,
-/// the person's first message, which the Server holds in memory and types once the Agent takes
-/// it; the `interface` stream then tells how it stands in `start`, and the `trust` intent answers
-/// a folder trust prompt. A Client without it sends the first message itself.
+/// the person's first message, which the Server holds in memory and types once the Agent takes it;
+/// under [`AGENT_INTERFACE`] the `interface` stream then tells how it stands in `start`, and the
+/// `trust` intent answers a folder trust prompt. A Client without it sends the first message
+/// itself. A message of more than 6,144 bytes goes only to a Server that lists [`AGENT_INTERFACE`]
+/// too: the Servers of 0.1.0-beta.35 refuse it.
 pub const AGENT_START_MESSAGE: &str = "agent-start-message";
 
 /// The `client-server` capability before a Client may send the `commands` `workbench.agent-lookup`
@@ -306,6 +315,11 @@ pub const AGENT_CONFIRMATION: &str = "agent-confirmation";
 /// record a Presentation's Agent writes now and the folder its parts sit in, and the File Bar's
 /// `fs.follow` follows that record's growth on the machine that runs the terminal, where `fs.read`
 /// then reads it. It requires `files-terminal`, so an answer without that name never lists it.
+pub const AGENT_CONVERSATION_RECORD: &str = "agent-conversation-record";
+
+/// The name under which the Servers of 0.1.0-beta.35 serve the same read in an earlier shape, which
+/// does not tell whether the Agent still runs. No build lists it since; it stays declared so that
+/// no other contract takes it.
 pub const AGENT_CONVERSATION: &str = "agent-conversation";
 
 /// The `client-server` capability before a Client may send the `completion-acknowledge` Panel
@@ -535,13 +549,12 @@ impl ConnectionKind {
                 AGENT_COMMAND_LIST,
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
-                AGENT_CONVERSATION,
+                AGENT_CONVERSATION_RECORD,
                 AGENT_CONVERSATION_TITLE,
                 AGENT_DRAFTS,
                 AGENT_EARLIER_CONVERSATIONS,
                 AGENT_INPUT_AREA,
-                AGENT_INTERFACE_ACTIONS,
-                AGENT_INTERFACE_SURFACE,
+                AGENT_INTERFACE,
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
@@ -595,7 +608,7 @@ impl ConnectionKind {
                 MANAGED_FISH,
                 PASTE_EVENTS,
                 PROMPT_GATED_INPUT,
-                REGION_GATED_INPUT,
+                REGION_GATED_SEND,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,
                 SPAWN_FAILURE_REASON,
@@ -625,10 +638,12 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
+                AGENT_CONVERSATION_RECORD,
                 AGENT_CONVERSATION_TITLE,
                 AGENT_DRAFTS,
                 AGENT_EARLIER_CONVERSATIONS,
                 AGENT_INPUT_AREA,
+                AGENT_INTERFACE,
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
                 AGENT_NEW_CONVERSATION,
@@ -690,6 +705,7 @@ impl ConnectionKind {
                 PROMPT_GATED_INPUT,
                 RECOVERY,
                 REGION_GATED_INPUT,
+                REGION_GATED_SEND,
                 SCREEN_GATED_INPUT,
                 SCREEN_GATED_PROMPT,
                 SCREEN_GATED_SEND,

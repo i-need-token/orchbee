@@ -226,6 +226,8 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.refused.personTyped': '同时有别的输入送到了 {agent}，所以停下了',
 	'agentConversationComposer.refused.stateChanged': '{agent} 那边刚变了，再试一次',
 	'agentConversationComposer.refused.terminalChanged': '这里的 {agent} 已经换了',
+	'agentConversationComposer.refused.terminalTooOld':
+		'{agent} 的终端还在旧版 Orchbee 上运行，重启这个终端后才能在这里操作',
 	'agentConversationComposer.refused.tooLong': '它超过 128 KB，一次发不过去，分几次发',
 	'agentConversationComposer.refused.turnRunning': '{agent} 还在忙，等它做完再试',
 	'agentConversationComposer.refused.unknownCommand': '{agent} 没有这个命令',

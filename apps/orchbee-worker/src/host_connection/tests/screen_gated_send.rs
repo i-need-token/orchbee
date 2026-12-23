@@ -3,7 +3,7 @@
 //! leaves the attachment detached and serves the next send; a hold is accepted with zero bytes;
 //! and a Host without `screen-gated-send` is refused before any record reaches it. A `Region`
 //! request is one Host `RegionGatedKeyInput` carrying its key and rows, and a Host without
-//! `region-gated-input` gets nothing.
+//! `region-gated-send` gets nothing.
 use super::super::*;
 use orchbee_capability_node_protocol::{
     HostCreationId, HostTerminalId, HostTerminalIdentity, OperationId, SendCleanupStatus, SendKey,
@@ -46,7 +46,7 @@ fn host(screen_gated_send: bool) -> TestResult<(HostBrokerConnection, UnixStream
             terminal_processes: false,
             screen_gated_send,
             screen_gated_prompt: false,
-            region_gated_input: false,
+            region_gated_send: false,
             keeper: crate::host_connection::KeeperTerms::default(),
             keeper_events: std::cell::Cell::default(),
             background_programs: false,
@@ -455,7 +455,7 @@ fn region_send_types_one_region_key_and_needs_the_host_gate() -> TestResult {
     }
 
     let (mut host, mut peer) = host(true)?;
-    host.region_gated_input = true;
+    host.region_gated_send = true;
     let served = thread::spawn(move || serve_one_send(&mut peer, |input| accept(input, 2)));
     assert_eq!(
         execute(request, &host)?,

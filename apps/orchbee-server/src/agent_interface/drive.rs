@@ -28,8 +28,8 @@ pub(crate) enum Typed {
     Changed,
     /// A person typed or moved the pointer into the terminal: nothing was typed.
     Person,
-    /// The Host cannot gate a key on rows: nothing was typed.
-    Unsupported,
+    /// The terminal's Host or Worker is an older one that gates no key on rows: nothing was typed.
+    TooOld,
     /// The Host did not find the process, which may be gone: nothing was typed.
     Gone,
     /// The key did not leave the Server: nothing was typed.
@@ -119,7 +119,7 @@ pub(crate) fn drive(
                     Typed::Changed => Stop::StateChanged,
                     Typed::Person if terminal.quiet() => Stop::PersonTyped,
                     Typed::Person => return script.stopped(Stop::PersonTyped),
-                    Typed::Unsupported => return script.stopped(Stop::Unsupported),
+                    Typed::TooOld => return script.stopped(Stop::TerminalTooOld),
                     // The next read tells whether it is gone, or the computer had no time to look.
                     Typed::Gone => Stop::UnknownScreen,
                     Typed::NotSent => return script.stopped(Stop::NotDelivered),

@@ -715,7 +715,8 @@ fn settled(acted: Result<Outcome, Failure>) -> Option<(State, Option<Reason>)> {
     let reason = match reason {
         Stop::PersonTyped => Reason::PersonTyped,
         Stop::DraftPresent => Reason::DraftPresent,
-        Stop::Unsupported | Stop::UnknownCommand => Reason::Unsupported,
+        // The Agent runs, so it is no start that an older Orchbee could not carry out.
+        Stop::Unsupported | Stop::UnknownCommand | Stop::TerminalTooOld => Reason::Unsupported,
         Stop::AgentGone => Reason::Exited,
         Stop::NotDelivered => Reason::NotDelivered,
         // Nothing went in yet: the screen moved on before the first key, which the next read

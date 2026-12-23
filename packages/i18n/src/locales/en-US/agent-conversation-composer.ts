@@ -251,6 +251,8 @@ export const enUSAgentConversationComposerMessages = {
 		'other typing reached {agent} at the same time, so it stopped',
 	'agentConversationComposer.refused.stateChanged': '{agent} had just moved on; try again',
 	'agentConversationComposer.refused.terminalChanged': '{agent} here has changed',
+	'agentConversationComposer.refused.terminalTooOld':
+		'{agent}’s terminal still runs on an older Orchbee; restart that terminal to use it here',
 	'agentConversationComposer.refused.tooLong':
 		'it’s over 128 KB, too long to send at once; send it in parts',
 	'agentConversationComposer.refused.turnRunning':

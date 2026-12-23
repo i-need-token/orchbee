@@ -31,7 +31,7 @@ fn host(row_window_bytes: u32) -> TestResult<(HostBrokerConnection, UnixStream)>
             terminal_processes: false,
             screen_gated_send: true,
             screen_gated_prompt: false,
-            region_gated_input: false,
+            region_gated_send: false,
             keeper: crate::host_connection::KeeperTerms::default(),
             keeper_events: std::cell::Cell::default(),
             background_programs: false,

@@ -1304,11 +1304,12 @@ invalid payload.
 
 With the capability `agent-start-message`, the same places accept `agentMessage` beside a non-null
 `agentStart`: the person's first message, a `kind` and a `text` with the bounds of a Panel Agent
-interface text. `send` sends the text once the Agent takes a message, and `draft` puts it in the
-Agent's prompt box and sends nothing. The Server holds the text in memory only, types it with every
-check of the `interface-act` intent `send`, and tells how it stands in the Panel Agent `interface`
-stream; for an Agent whose screens it does not read, the command fails as an invalid payload.
-In launch options an explicit null equals omission; in a Worktree Create intent, as for its
+interface text, of which a Server that does not list `agent-interface`, one of 0.1.0-beta.35, takes
+at most 6,144 bytes. `send` sends the text once the Agent takes a message, and `draft` puts it in
+the Agent's prompt box and sends nothing. The Server holds the text in memory only, types it with
+every check of the `interface-act` intent `send`, and tells how it stands in the Panel Agent
+`interface` stream; for an Agent whose screens it does not read, the command fails as an invalid
+payload. In launch options an explicit null equals omission; in a Worktree Create intent, as for its
 `agentStart`, an explicit null is invalid. Either field without `agentStart` is invalid, and a
 Worktree Create that reuses a Workspace starts nothing and drops both. The
 [Server](../../apps/orchbee-server/docs/agent-interface.md#agent-starts) owns each Agent's option
@@ -1538,8 +1539,8 @@ conversation's folder. Each path is 1 to 4,096 UTF-8 bytes without NUL. The outc
 Workbench revision, so a State stream of it changes only when the Agent moves to another record,
 leaves, comes back or starts again, or the reason changes. The Server answers it only on a stream
 that stays open, and only to a Client whose handshake answer lists the `client-server` capability
-`agent-conversation`; the answer names files and never carries their content. Rust and TypeScript
-enforce the byte bound in addition to JSON Schema. Shared conformance cases in
+`agent-conversation-record`; the answer names files and never carries their content. Rust and
+TypeScript enforce the byte bound in addition to JSON Schema. Shared conformance cases in
 `workbench-panel-agent-conversation-conformance-v1.json` cover the action, each provider, each
 `agent`, each reason, the bounds and the rejected shapes.
 
@@ -1629,7 +1630,8 @@ shows what it was decided on, and the `interface-acted` outcome carries the Pres
 binding and a `result`: a `status` of `confirmed`, `refused` (the key that settles the intent was not
 typed) or `unknown` (it may have been typed and its effect did not show), and a closed `reason` that
 is null exactly when the intent was confirmed: `unknown-screen`, `state-changed`, `draft-present`,
-`unsupported`, `person-typed`, `agent-gone`, `not-delivered`, `no-effect`, `busy`, `turn-running` or
+`unsupported`, `terminal-too-old` (the terminal still runs on an older Orchbee, which types no key
+this way), `person-typed`, `agent-gone`, `not-delivered`, `no-effect`, `busy`, `turn-running` or
 `unknown-command`. It also carries `displacedTexts`, the person's own texts the intent took out of
 the prompt box or the queue, whatever its result, under the bounds of `knownTexts`, and `answer`,
 what the Agent printed for a command that opened nothing, 1 to 16,384 UTF-8 bytes, or null. `reopen`
@@ -1644,7 +1646,7 @@ Client that sent the intent, keeps them nowhere and logs none of them.
 
 A Presentation without a terminal fails `unbound`, and another terminal than the expected one
 `binding-changed`. A Client sends the action only after the Server's handshake answer lists the
-`client-server` capability `agent-interface-actions`. Rust and TypeScript enforce the byte bounds and
+`client-server` capability `agent-interface`. Rust and TypeScript enforce the byte bounds and
 the result's agreement with its status in addition to JSON Schema. Shared conformance cases in
 `workbench-panel-agent-interface-conformance-v1.json` cover each intent, each status, the bounds and
 the rejected shapes.
@@ -1734,7 +1736,7 @@ while it stays open, keeps nothing of it and logs none of it.
 
 The answer carries words from the Agent's screen: the Server answers it only on a stream that stays
 open, only to a Client whose handshake answer lists the `client-server` capability
-`agent-interface-surface`, reads the screen only while such a stream is open and logs none of it.
+`agent-interface`, reads the screen only while such a stream is open and logs none of it.
 Rust and TypeScript enforce the byte bounds, the numbering, the one mark of a list or a page and the
 binding rule in addition to JSON Schema. Shared conformance cases in
 `workbench-panel-agent-interface-surface-conformance-v1.json` cover the action, each surface and

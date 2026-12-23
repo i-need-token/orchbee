@@ -2,11 +2,11 @@
 
 ## Authority
 
-This directory is the language-neutral authority for the records a Client and a Server exchange
-for the File Bar under the `files`, `files-edit`, `files-graph`, `files-history`, `files-search`
-and `files-terminal` capabilities, and for the record of an Agent conversation under
-`agent-conversation`: OBFB, the record OBWP stream frames carry, and the JSON of every operation
-they add.
+This directory is the language-neutral authority for the records a Client and a Server exchange for
+the File Bar under the `files`, `files-edit`, `files-graph`, `files-history`, `files-search` and
+`files-terminal` capabilities, and for the record of an Agent conversation under
+`agent-conversation-record`: OBFB, the record OBWP stream frames carry, and the JSON of every
+operation they add.
 
 | File                                                                                                             | Content                                                                |
 | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -17,7 +17,7 @@ they add.
 | [`v1/files-graph-conformance-v1.json`](v1/files-graph-conformance-v1.json)                                       | The same for what `files-graph` adds, and samples of a graph           |
 | [`v1/files-history-conformance-v1.json`](v1/files-history-conformance-v1.json)                                   | The same for what `files-history` adds                                 |
 | [`v1/files-search-conformance-v1.json`](v1/files-search-conformance-v1.json)                                     | The same for what `files-search` adds                                  |
-| [`v1/agent-conversation-conformance-v1.json`](v1/agent-conversation-conformance-v1.json)                         | The same for what `agent-conversation` adds                            |
+| [`v1/agent-conversation-conformance-v1.json`](v1/agent-conversation-conformance-v1.json)                         | The same for what `agent-conversation-record` adds                     |
 | [`workbench-multiplex-files-conformance-v1.json`](../workbench/v1/workbench-multiplex-files-conformance-v1.json) | OBWP stream messages that carry OBFB records, valid only under `files` |
 
 `crates/files-protocol` is the Rust binding, which `orchbee-server`, `orchbee-files` and the Rust
@@ -79,16 +79,16 @@ Presentation, which then stands for a Workspace of its own: its files are those 
 runs the terminal, its root is the terminal's working directory, and a terminal the Session no
 longer has is a Workspace that closed. It adds no record, operation or JSON, so it has no corpus.
 
-Under `agent-conversation`, which requires `files-terminal`, `fs.follow` names a terminal and the
-record its Agent keeps of the conversation, as the connection's Panel Agent `conversation` stream
-names it, or a file in the folder that stream names. Its Snapshot and each Update state the file as
-it is now: `epoch`, `size` and `mtimeMs`. `epoch` counts the files the path held since the follow
-started, from 0, and grows when the file shrank or another file took its place, whose bytes then
-count from offset 0. While the follow stays open, `fs.read` of its path reads that file on the
-terminal's machine, wherever the terminal's root is; a read transfer opened that way serves no
-chunk once the follow ended. The Server relays `fs.follow` only while that `conversation` stream
-stays open and ends the follow when the stream closes or names another record. Updates of a
-collapsed follow fold into the latest.
+Under `agent-conversation-record`, which requires `files-terminal`, `fs.follow` names a terminal and
+the record its Agent keeps of the conversation, as the connection's Panel Agent `conversation`
+stream names it, or a file in the folder that stream names. Its Snapshot and each Update state the
+file as it is now: `epoch`, `size` and `mtimeMs`. `epoch` counts the files the path held since the
+follow started, from 0, and grows when the file shrank or another file took its place, whose bytes
+then count from offset 0. While the follow stays open, `fs.read` of its path reads that file on the
+terminal's machine, wherever the terminal's root is; a read transfer opened that way serves no chunk
+once the follow ended. The Server relays `fs.follow` only while that `conversation` stream stays
+open and ends the follow when the stream closes or names another record. Updates of a collapsed
+follow fold into the latest.
 
 ## Compatibility
 
@@ -99,8 +99,8 @@ collapsed follow fold into the latest.
   export; without `files-graph`, every `files-graph` operation; without `files-history`, every
   `files-history` operation and `fs.read` of a Local History entry; without `files-search`, every
   `files-search` operation and `fs.stat` and `fs.grant` with source `quick-open`; without
-  `agent-conversation`, `fs.follow`. A Server without `files-terminal` denies a request that names
-  a terminal, as one naming a Workspace it never had.
+  `agent-conversation-record`, `fs.follow`. A Server without `files-terminal` denies a request that
+  names a terminal, as one naming a Workspace it never had.
 - A Client treats an error code it does not know as `failed`, a `reason` or `gitErrorCode` it does
   not know as absent, and a notice it cannot read as absent. `remote-disconnected` is the Client's
   own code and never crosses the wire.

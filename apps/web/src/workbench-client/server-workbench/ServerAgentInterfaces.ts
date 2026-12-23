@@ -262,7 +262,7 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 /**
  * What this Session reads of the screens of the Agents in its terminals, for a conversation view to
  * show what they ask of the person, while the view shows. Only a Session whose handshake lists
- * `agent-interface-surface` serves it, so the window's composition creates this only there.
+ * `agent-interface` serves it, so the window's composition creates this only there.
  */
 export class ServerAgentInterfaces implements WorkbenchAgentInterfaces {
 	readonly #connection: InterfaceConnection;

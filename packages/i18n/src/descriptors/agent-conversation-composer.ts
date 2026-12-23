@@ -893,6 +893,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.refused.terminalChanged',
 		"Why Orchbee did not do what the person asked of the Agent: the Panel now holds another Agent, or none; agent is the Agent's name.",
 	),
+	refusedTerminalTooOld: message(
+		'agentConversationComposer.refused.terminalTooOld',
+		"Why Orchbee did not do what the person asked of the Agent: its terminal could not move to the new version at an update and is listed under 'Terminals on the old version', where Restart moves it; agent is the Agent's name.",
+	),
 	refusedTooLong: message(
 		'agentConversationComposer.refused.tooLong',
 		'Why a message was not sent: it is longer than the Agent takes at once.',

@@ -1,7 +1,7 @@
 //! The interface the Agent in one Presentation's terminal shows now, as the Server reads it: what
 //! a Client that shows the conversation draws as a card, with one button for each option the Agent
 //! draws, in the same order, and the words an `interface-act` intent names. A Client asks with the
-//! `interface` action only a Server whose handshake answer lists `agent-interface-surface`, and
+//! `interface` action only a Server whose handshake answer lists `agent-interface`, and
 //! only on a stream it keeps open while it shows that conversation, since the answer carries words
 //! the Agent's screen shows.
 use super::interface::{

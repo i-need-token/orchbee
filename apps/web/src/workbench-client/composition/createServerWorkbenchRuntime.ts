@@ -274,22 +274,18 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	readonly agentConfirmations?: boolean | undefined;
 	/**
 	 * Follows Agents' records where the Session's Server reads the conversations of its Agents, as
-	 * its handshake answer lists `agent-conversation`. Without it, no Panel offers a conversation.
+	 * its handshake answer lists `agent-conversation-record`. Without it, no Panel offers a
+	 * conversation.
 	 */
 	readonly agentConversations?:
 		| { readonly followRecord: FollowServerAgentRecord; readonly remote: boolean }
 		| undefined;
 	/**
-	 * Whether the Session's Server acts on its Agents' screens for the person, as its handshake answer
-	 * lists `agent-interface-actions`. Without it, a conversation is only read.
+	 * Whether the Session's Server reads its Agents' screens for a conversation view and acts on them
+	 * for the person, as its handshake answer lists `agent-interface`. Without it, a conversation is
+	 * only read, and shows what the Agent's record holds.
 	 */
-	readonly agentInterfaceActions?: boolean | undefined;
-	/**
-	 * Whether the Session's Server reads its Agents' screens for a conversation view, as its handshake
-	 * answer lists `agent-interface-surface`. Without it, a conversation shows only what the Agent's
-	 * record holds.
-	 */
-	readonly agentInterfaceSurface?: boolean | undefined;
+	readonly agentInterfaces?: boolean | undefined;
 	/**
 	 * What the Session's Server offers a conversation view of an Agent's start and its commands, as
 	 * its handshake answer lists `agent-start-choices`, `agent-start-message`, `agent-command-list`
@@ -360,8 +356,7 @@ export function createServerWorkbenchRuntime({
 	navigationIcons = false,
 	agentConfirmations = false,
 	agentConversations,
-	agentInterfaceActions = false,
-	agentInterfaceSurface = false,
+	agentInterfaces = false,
 	agentOffers = NO_AGENT_OFFERS,
 	applicationLocaleSource,
 	connection,
@@ -544,7 +539,7 @@ export function createServerWorkbenchRuntime({
 					agentConversations.followRecord,
 					agentConversations.remote,
 				);
-	const interfaces = agentInterfaceSurface
+	const interfaces = agentInterfaces
 		? new ServerAgentInterfaces(connection, session, (presentationId, binding, geometry) =>
 				projectionClient.resizeUnshown(
 					presentationId,
@@ -576,7 +571,7 @@ export function createServerWorkbenchRuntime({
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,
-		actOnAgentInterface: agentInterfaceActions
+		actOnAgentInterface: agentInterfaces
 			? (presentationId, intent, known) =>
 					actOnServerAgentInterface(session, presentationId, intent, known)
 			: undefined,
@@ -587,8 +582,10 @@ export function createServerWorkbenchRuntime({
 		agentCatalog,
 		agentConfirmations: confirmations,
 		agentConversations: conversations,
-		// The Session lists drafts only beside a start's choices and first message, which drafts use.
-		agentDrafts: agentOffers.drafts && agentOffers.startChoices && agentOffers.startMessage,
+		// The Session lists drafts only beside a start's choices and first message, which drafts use, and
+		// the Agent's interface tells how that message stands.
+		agentDrafts:
+			agentInterfaces && agentOffers.drafts && agentOffers.startChoices && agentOffers.startMessage,
 		agentInterfaces: interfaces,
 		agentInterfaceIntents: {
 			commands: agentOffers.commandList,

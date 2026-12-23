@@ -429,8 +429,8 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
  * The conversations of the Agents in this Session's terminals, which a Panel reads only while its
  * conversation view shows: the Session locates the record the Agent writes now on the terminal's
  * machine, and the files process there follows it and serves its bytes for as long as the view
- * stays open. Only a Session whose handshake lists `agent-conversation` serves it, so the window's
- * composition creates this only there.
+ * stays open. Only a Session whose handshake lists `agent-conversation-record` serves it, so the
+ * window's composition creates this only there.
  */
 export class ServerAgentConversations implements WorkbenchAgentConversations {
 	readonly #connection: ConversationConnection;

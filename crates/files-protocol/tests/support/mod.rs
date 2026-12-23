@@ -6,7 +6,7 @@ use serde_json::Value;
 /// Each capability's corpus, in the order the registry lists the capabilities.
 const CORPORA: [(&str, &str); 6] = [
     (
-        "agent-conversation",
+        "agent-conversation-record",
         include_str!("../../../../schemas/files/v1/agent-conversation-conformance-v1.json"),
     ),
     (

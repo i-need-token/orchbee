@@ -87,7 +87,7 @@ fn choose(
 /// time.
 fn conversations(deadline: Instant) -> Option<Vec<(PresentationBinding, AgentConversation)>> {
     let (mut client, snapshot) = query::multiplexed_snapshot(deadline).ok()?;
-    if !client.server_serves(orchbee_connection_handshake::AGENT_CONVERSATION) {
+    if !client.server_serves(orchbee_connection_handshake::AGENT_CONVERSATION_RECORD) {
         return None;
     }
     let states =

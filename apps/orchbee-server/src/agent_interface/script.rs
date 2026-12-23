@@ -202,6 +202,8 @@ pub(crate) enum Stop {
     DraftPresent,
     /// The intent needs what this version does not do, such as a key the Host's gate does not know.
     Unsupported,
+    /// The terminal still runs on an older Orchbee, which types no key this way.
+    TerminalTooOld,
     /// agy knows no such command.
     UnknownCommand,
     /// A person typed or moved the pointer into the terminal.

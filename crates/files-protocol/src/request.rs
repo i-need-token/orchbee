@@ -33,7 +33,7 @@ pub use history::{
     RepositoryMutation,
 };
 use orchbee_connection_handshake::{
-    AGENT_CONVERSATION, FILES, FILES_EDIT, FILES_GRAPH, FILES_HISTORY, FILES_SEARCH,
+    AGENT_CONVERSATION_RECORD, FILES, FILES_EDIT, FILES_GRAPH, FILES_HISTORY, FILES_SEARCH,
 };
 pub use search::{
     SearchCloseCache, SearchFindFiles, SearchFindNames, SearchFolder, SearchGlob, SearchNameKind,
@@ -55,8 +55,8 @@ use crate::{
 /// must list before the Server relays its requests.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum FilesCapability {
-    /// `agent-conversation`: following the record an Agent keeps of the conversation a Client
-    /// shows, which the Server names on the connection's Panel Agent `conversation` stream.
+    /// `agent-conversation-record`: following the record an Agent keeps of the conversation a
+    /// Client shows, which the Server names on the connection's Panel Agent `conversation` stream.
     AgentConversation,
     /// `files`, batch ①: browsing, reads, opened files, watching, source control and outcomes.
     Files,
@@ -79,7 +79,7 @@ impl FilesCapability {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Self::AgentConversation => AGENT_CONVERSATION,
+            Self::AgentConversation => AGENT_CONVERSATION_RECORD,
             Self::Files => FILES,
             Self::FilesEdit => FILES_EDIT,
             Self::FilesSearch => FILES_SEARCH,

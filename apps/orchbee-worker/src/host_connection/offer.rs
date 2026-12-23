@@ -12,7 +12,7 @@ use std::{
 use orchbee_connection_handshake::{
     BACKGROUND_PROGRAMS, Build, CapabilityName, CapabilitySet, ConnectionKind, EnvironmentName,
     HANDOVER, InitiatorMessage, KEEPER, Offer, OfferFailure, PASTE_EVENTS, PROMPT_GATED_INPUT,
-    ProductVersion, RECOVERY, REGION_GATED_INPUT, ReadError, RejectionReason, SCREEN_GATED_PROMPT,
+    ProductVersion, RECOVERY, REGION_GATED_SEND, ReadError, RejectionReason, SCREEN_GATED_PROMPT,
     SCREEN_GATED_SEND, SourceCommit, TERMINAL_LIFECYCLE_READ, TERMINAL_PROCESSES, conclude_offer,
     encode_initiator_frame, read_acceptor_message,
 };
@@ -44,9 +44,9 @@ pub(super) struct Answer {
     /// The Host can queue a whole prompt with the screen gate (`screen-gated-prompt`).
     pub(super) screen_gated_prompt: bool,
     /// The Host types one key of a fixed set, or one paste, only while the rows its sender read
-    /// still read as they did (`region-gated-input`). Without it such a key is refused, never
+    /// still read as they did (`region-gated-send`). Without it such a key is refused, never
     /// sent ungated.
-    pub(super) region_gated_input: bool,
+    pub(super) region_gated_send: bool,
     pub(super) terminal_lifecycle_read: bool,
     /// Whether the Host reads the processes and ports of its terminals and ends one
     /// (`terminal-processes`).
@@ -145,7 +145,7 @@ pub(super) fn exchange(
             prompt_gated_input: answer.capabilities.contains(PROMPT_GATED_INPUT),
             screen_gated_send: answer.capabilities.contains(SCREEN_GATED_SEND),
             screen_gated_prompt: answer.capabilities.contains(SCREEN_GATED_PROMPT),
-            region_gated_input: answer.capabilities.contains(REGION_GATED_INPUT),
+            region_gated_send: answer.capabilities.contains(REGION_GATED_SEND),
             terminal_lifecycle_read: answer.capabilities.contains(TERMINAL_LIFECYCLE_READ),
             terminal_processes: answer.capabilities.contains(TERMINAL_PROCESSES),
             keeper: super::KeeperTerms {

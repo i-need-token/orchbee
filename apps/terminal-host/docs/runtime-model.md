@@ -3115,7 +3115,7 @@ capability names for it: `screen-gated-input`, which the Hosts of 0.1.0-beta.22 
 name a Worker sends the key under. A prompt also requires the `screen-gated-prompt` capability,
 a process that still takes the terminal's input, and active bracketed-paste mode.
 
-`RegionGatedKeyInput`, under the `region-gated-input` capability, types one key of a fixed set,
+`RegionGatedKeyInput`, under the `region-gated-send` capability, types one key of a fixed set,
 pressed several times where it only moves or deletes, or one bracketed paste through the same check with a region in place of the whole frame: the
 frame's geometry must still match and the named rows must still hash to the sender's digest, and
 the revision may have moved on. It names the age of the person's request instead of a first-seen

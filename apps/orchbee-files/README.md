@@ -88,7 +88,7 @@ They are the contract a Client builds on; no single declaration holds them.
   name any path, as a terminal link may.
 - Links inside are followed for reading, as VS Code follows them. A change also needs the real
   location it touches inside, and is `link-target-outside` otherwise.
-- `fs.follow` under `agent-conversation` names the record an Agent keeps of a conversation a
+- `fs.follow` under `agent-conversation-record` names the record an Agent keeps of a conversation a
   Client shows, wherever it lies: the Server relays it only for the record, or a file in the
   folder, that the connection's Panel Agent `conversation` stream names, and only while that stream
   stays open. While the follow is open, `fs.read` of its path reads the file for that connection in

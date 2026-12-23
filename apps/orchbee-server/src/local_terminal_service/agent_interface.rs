@@ -313,7 +313,7 @@ fn typed(result: Result<WorkerOperationResult, WorkerRequestError>) -> Typed {
                     SendScreenState::PersonInput | SendScreenState::PersonRecent => Typed::Person,
                     SendScreenState::AgentGone => Typed::Gone,
                 },
-                SendRejection::HostScreenGateUnsupported => Typed::Unsupported,
+                SendRejection::HostScreenGateUnsupported => Typed::TooOld,
                 // Every other rejection proves the record did not reach the Host's queue.
                 SendRejection::WrongWorker
                 | SendRejection::StaleWorkerGeneration
@@ -337,7 +337,7 @@ fn typed(result: Result<WorkerOperationResult, WorkerRequestError>) -> Typed {
         },
         Ok(_) | Err(WorkerRequestError::PostDeliveryOutcomeUnknown(_)) => Typed::Uncertain,
         // A Worker that does not read the region gate declines the request before any effect.
-        Err(WorkerRequestError::Declined) => Typed::Unsupported,
+        Err(WorkerRequestError::Declined) => Typed::TooOld,
         Err(
             WorkerRequestError::Unavailable
             | WorkerRequestError::Backpressure
@@ -486,6 +486,7 @@ fn stop(reason: Stop) -> AgentInterfaceStop {
         Stop::StateChanged => AgentInterfaceStop::StateChanged,
         Stop::DraftPresent => AgentInterfaceStop::DraftPresent,
         Stop::Unsupported => AgentInterfaceStop::Unsupported,
+        Stop::TerminalTooOld => AgentInterfaceStop::TerminalTooOld,
         Stop::UnknownCommand => AgentInterfaceStop::UnknownCommand,
         Stop::PersonTyped => AgentInterfaceStop::PersonTyped,
         Stop::AgentGone => AgentInterfaceStop::AgentGone,

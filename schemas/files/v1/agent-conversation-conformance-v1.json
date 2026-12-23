@@ -1,6 +1,6 @@
 {
 	"contractVersion": 1,
-	"capability": "agent-conversation",
+	"capability": "agent-conversation-record",
 	"bounds": {
 		"requestBytes": 16384,
 		"replyBytes": 131072,

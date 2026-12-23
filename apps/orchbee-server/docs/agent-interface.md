@@ -66,6 +66,8 @@ block, so the Agent's own animation does not refuse it.
 - A key that went in is given time to show its effect. One whose effect never shows counts as lost,
   and the script decides anew on the screen as it is.
 - A key the Host refuses is decided again on the next screen for as long as its step has time.
+- A terminal that an update had to leave on an older Orchbee takes no key this way: there an intent
+  ends as `terminal-too-old`, with nothing typed.
 - A person who types in the terminal has the terminal: the runner waits for them to pause, reads what
   they left and goes on where the intent still stands. Where their typing changed what the person in
   the conversation view decided on, the intent ends as `person-typed`.
@@ -85,7 +87,7 @@ writes the Agent's own settings; a Client words the rest by their labels.
   screen into a surface only when the frame changed, and drops the reading with the last stream
   that holds the terminal, whether that stream closed or its connection ended.
 - **Only to Clients that ask for it.** A Client whose handshake answer does not list
-  `agent-interface-surface` is answered `unavailable`.
+  `agent-interface` is answered `unavailable`.
 - **Nothing logged.** A surface carries words from the Agent's screen, which is conversation
   content: it stays in memory, reaches only the connection that holds the stream, and no
   diagnostic names it.

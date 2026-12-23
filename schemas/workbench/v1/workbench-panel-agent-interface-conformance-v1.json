@@ -1190,6 +1190,30 @@
 			}
 		},
 		{
+			"name": "interface-acted-refused-for-an-older-terminal",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "refused",
+						"reason": "terminal-too-old"
+					},
+					"displacedTexts": [],
+					"answer": null
+				}
+			}
+		},
+		{
 			"name": "interface-acted-unknown",
 			"direction": "response",
 			"document": {

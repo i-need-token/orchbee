@@ -92,7 +92,7 @@ fixtures, not a compatibility artifact.
   [paste events extension](../references/protocol.md#paste-events-extension), kind 8. Generations
   stay at 1.
 - 0.1.0-beta.35: the wire protocol declares the capability `region-gated-input`, which every Host
-  offers: `RegionGatedKeyInput` (88) types one key of a fixed set, or one paste, a person asked
+  offers: `RegionGatedKeyInput` (88) types one key of a fixed table, or one paste, a person asked
   for while the rows its sender decided on still read as they did, as
   [semantic input](../references/protocol.md#runtime-binding) describes. Generations stay at 1.
 - 0.1.0-beta.35: the wire protocol declares the capability `terminal-processes`, which Hosts on
@@ -103,3 +103,8 @@ fixtures, not a compatibility artifact.
   the `launchKind` of `ReadProcessInfo` (79) then names a fish given the managed startup
   `managed-fish` instead of `other`, and a decoder reads a name it does not know as `other`.
   Generations stay at 1.
+- 0.1.0-beta.36: the wire protocol declares the capability `region-gated-send`, which every Host
+  offers in place of `region-gated-input`: `RegionGatedKeyInput` (88) numbers its keys anew, takes
+  more of them, digits and letters included, and presses one that only moves or deletes up to 64
+  times, as [semantic input](../references/protocol.md#runtime-binding) describes. Under the older
+  name a number means another key, so no Worker offers that name any more. Generations stay at 1.

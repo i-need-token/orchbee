@@ -1,8 +1,8 @@
 //! The record an Agent keeps of the conversation in one Presentation's terminal, which a Client
 //! follows while it shows that conversation, and by which the CLI tells the terminal a command of
 //! the Agent runs in. A Client sends the `conversation` action only to a Server whose handshake
-//! answer lists `agent-conversation`, and only for one of the two: the answer names files on the
-//! terminal's machine, never their content.
+//! answer lists `agent-conversation-record`, and only for one of the two: the answer names files on
+//! the terminal's machine, never their content.
 use super::nullable;
 use crate::TerminalPresentationId;
 use serde::{Deserialize, Serialize};

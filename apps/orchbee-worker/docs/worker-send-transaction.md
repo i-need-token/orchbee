@@ -11,7 +11,7 @@
   stale epoch, disposed terminal, an idle-prompt request whose Host did not
   negotiate `prompt-gated-input`, a screen-gated request whose Host did not
   negotiate `screen-gated-send`, a region-gated request whose Host did not
-  negotiate `region-gated-input`, negotiated-limit excess) is a declared
+  negotiate `region-gated-send`, negotiated-limit excess) is a declared
   exclusion: it is a deterministic local decision that emits zero Host bytes
   and contains no interleaving, so its evidence stays with the scripted fence
   test (`send_fence_rejections_never_reach_the_host`). The model starts at the
@@ -242,7 +242,7 @@ the one-exchange key and prompt, the six refusals, the hold, and the fence refus
 
 A region-gated request carries one key of its set, as one record for each time it is pressed, or one paste, and the Worker sends it as one
 Host `RegionGatedKeyInput` carrying the gate's process, frame, request age and rows. It follows the screen-gated
-rules above: a Host whose handshake lacked `region-gated-input` is refused in the fence as
+rules above: a Host whose handshake lacked `region-gated-send` is refused in the fence as
 `HostScreenGateUnsupported` with no Host bytes, and the same `screen-*` refusals map to
 `ScreenRefused(state)` with zero progress. The same scripted Host witnesses the key it carries and
 the fence refusal.

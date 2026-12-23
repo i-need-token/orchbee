@@ -17,6 +17,7 @@ const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	'person-typed': messages.refusedPersonTyped,
 	'state-changed': messages.refusedStateChanged,
 	'terminal-changed': messages.refusedTerminalChanged,
+	'terminal-too-old': messages.refusedTerminalTooOld,
 	'too-long': messages.refusedTooLong,
 	'turn-running': messages.refusedTurnRunning,
 	unavailable: messages.refusedUnreachable,

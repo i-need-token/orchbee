@@ -474,7 +474,7 @@ pub enum SendRejection {
     /// The Host refused a screen-gated key and typed nothing; the state names its first unmet rule.
     ScreenRefused(SendScreenState),
     /// The terminal's Host did not negotiate the capability the gate needs, `screen-gated-send`
-    /// for a screen gate or `region-gated-input` for a region gate, so the send was refused before
+    /// for a screen gate or `region-gated-send` for a region gate, so the send was refused before
     /// any attachment.
     HostScreenGateUnsupported,
 }

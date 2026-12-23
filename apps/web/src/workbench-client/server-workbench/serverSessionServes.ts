@@ -8,7 +8,6 @@
 /** A window action that only a Session listing a certain capability can serve. */
 type ServerSessionAction =
 	| 'acknowledge-agent-completion'
-	| 'act-on-agent-interfaces'
 	| 'change-machine'
 	| 'check-for-updates'
 	| 'check-worktree-removals'
@@ -20,7 +19,6 @@ type ServerSessionAction =
 	| 'place-worktrees-by-rule'
 	| 'follow-agent-confirmations'
 	| 'follow-agent-conversations'
-	| 'follow-agent-interfaces'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
 	| 'hold-agent-drafts'
@@ -32,6 +30,7 @@ type ServerSessionAction =
 	| 'show-processes'
 	| 'start-agents-in-terminals'
 	| 'transfer-terminal-files'
+	| 'use-agent-interfaces'
 	| 'use-web-pages';
 
 /** Every capability this build's `client-server` offer lists, with the window actions that need it. */
@@ -41,7 +40,7 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// The window reads and changes how the Server answers Agent confirmations only where it is listed.
 	['agent-confirmation', ['follow-agent-confirmations']],
 	// A Panel running an Agent offers its conversation view only where it is listed.
-	['agent-conversation', ['follow-agent-conversations']],
+	['agent-conversation-record', ['follow-agent-conversations']],
 	// Panels, their Tabs and the Agent lists name an Agent's terminal by its conversation's title only
 	// where it is listed; elsewhere the Session sends no title, and they name it as before.
 	['agent-conversation-title', []],
@@ -56,12 +55,10 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-earlier-conversations', ['list-earlier-conversations']],
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],
-	// A conversation sends to its Agent, answers it and works in its pages only where it is listed;
-	// elsewhere the conversation is only read.
-	['agent-interface-actions', ['act-on-agent-interfaces']],
-	// A conversation shows what its Agent's screen asks of the person, and the pages it opens, only
-	// where it is listed; elsewhere it shows only what the Agent's record holds.
-	['agent-interface-surface', ['follow-agent-interfaces']],
+	// A conversation shows what its Agent's screen asks of the person and the pages it opens, sends to
+	// the Agent, answers it and works in its pages only where it is listed; elsewhere it is only read,
+	// and shows what the Agent's record holds.
+	['agent-interface', ['use-agent-interfaces']],
 	// A Panel keeps its new conversation's name while the Agent its start ran goes on only where it
 	// is listed; elsewhere the Session sends no such Agent, and the Panel follows its terminal's title.
 	['agent-new-conversation', []],

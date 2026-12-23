@@ -225,7 +225,7 @@ fn gated_input_rejection(
         Gate::Region(_) if records.region_input().is_none() => {
             Some(SendRejection::HostInputInvalid)
         }
-        Gate::Region(_) if !host.region_gated_input() => {
+        Gate::Region(_) if !host.region_gated_send() => {
             Some(SendRejection::HostScreenGateUnsupported)
         }
         Gate::None | Gate::IdlePrompt | Gate::Screen(_) | Gate::ScreenHold | Gate::Region(_) => {

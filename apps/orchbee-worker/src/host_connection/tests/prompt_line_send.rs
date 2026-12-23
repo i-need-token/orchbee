@@ -45,7 +45,7 @@ fn host(prompt_gated_input: bool) -> TestResult<(HostBrokerConnection, UnixStrea
             terminal_processes: false,
             screen_gated_send: prompt_gated_input,
             screen_gated_prompt: false,
-            region_gated_input: false,
+            region_gated_send: false,
             keeper: crate::host_connection::KeeperTerms::default(),
             keeper_events: std::cell::Cell::default(),
             background_programs: false,

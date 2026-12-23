@@ -513,7 +513,7 @@ Session, for at most two seconds, which conversation the Codex in each terminal 
   same folder. When several do, it is the caller only if it is one of them. A caller nothing tells is
   refused as a stale one, `not-found`, and the text says why and what to name instead.
 - Otherwise the two variables decide, as they do when the Session does not answer or does not list
-  the capability `agent-conversation`.
+  the capability `agent-conversation-record`.
 
 A Session that a command of Codex started passes `CODEX_SESSION_ID` to no terminal, so a command
 typed in one is not taken for one of Codex.

@@ -386,6 +386,7 @@ export type LiveInterfaceRefusal =
 	| 'person-typed'
 	| 'state-changed'
 	| 'terminal-changed'
+	| 'terminal-too-old'
 	| 'too-long'
 	| 'turn-running'
 	| 'unavailable'

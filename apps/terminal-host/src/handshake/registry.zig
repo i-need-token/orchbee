@@ -17,10 +17,12 @@ pub const worker_host = struct {
     const spawn_failure_reason = "spawn-failure-reason";
     const managed_fish = "managed-fish";
     const paste_events = "paste-events";
-    const region_gated_input = "region-gated-input";
+    const region_gated_send = "region-gated-send";
     const terminal_processes = "terminal-processes";
-    /// Every capability the registry declares for `worker-host`, in its order.
-    pub const declared_capabilities: []const []const u8 = &.{ "background-programs", "handover", "keeper", managed_fish, paste_events, "prompt-gated-input", "recovery", region_gated_input, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes };
+    /// Every capability the registry declares for `worker-host`, in its order. `region-gated-input`
+    /// is the name the Hosts of 0.1.0-beta.35 list, whose `RegionGatedKeyInput` numbers its keys
+    /// otherwise; this Host types none of those and does not list it.
+    pub const declared_capabilities: []const []const u8 = &.{ "background-programs", "handover", "keeper", managed_fish, paste_events, "prompt-gated-input", "recovery", "region-gated-input", region_gated_send, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes };
     /// The declared capabilities this Host implements and offers. `background-programs`, on Windows,
     /// macOS and Linux: this Host runs programs without a terminal for its Worker. `keeper`, on
     /// Windows, macOS and Linux: this Host attaches Keepers, holds its running terminals there, and
@@ -31,7 +33,7 @@ pub const worker_host = struct {
     /// leaves no person's input, which the Hosts of 0.1.0-beta.22 recorded; a Worker sends a gated
     /// key only under this name.
     /// `screen-gated-prompt`: applies the screen gate to a bracketed paste and Enter together.
-    /// `region-gated-input`: types a `RegionGatedKeyInput`, one key of its fixed set or one
+    /// `region-gated-send`: types a `RegionGatedKeyInput`, one key of its fixed set or one
     /// bracketed paste, only while the rows it names still hash to its digest.
     /// `terminal-lifecycle-read`: looks up the current state of one terminal.
     /// `terminal-processes`, on Windows, macOS and Linux: reads the processes and listening ports of
@@ -44,18 +46,18 @@ pub const worker_host = struct {
     /// `recovery`, on macOS and Linux: this Host recovers a terminal or a program the Keeper kept
     /// after its Host ended.
     pub const capabilities: []const []const u8 = if (builtin.os.tag == .windows)
-        &.{ "background-programs", "keeper", managed_fish, paste_events, "prompt-gated-input", region_gated_input, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes }
+        &.{ "background-programs", "keeper", managed_fish, paste_events, "prompt-gated-input", region_gated_send, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes }
     else if (builtin.os.tag == .macos or builtin.os.tag == .linux)
-        &.{ "background-programs", "keeper", managed_fish, paste_events, "prompt-gated-input", "recovery", region_gated_input, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes }
+        &.{ "background-programs", "keeper", managed_fish, paste_events, "prompt-gated-input", "recovery", region_gated_send, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes }
     else
-        &.{ managed_fish, paste_events, "prompt-gated-input", region_gated_input, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read };
+        &.{ managed_fish, paste_events, "prompt-gated-input", region_gated_send, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read };
     /// `capabilities` with `handover` and `recovery`, on Windows, macOS and Linux: this Host moves
     /// running terminals to and from another Host through the Keeper, and recovers a program the
     /// Keeper kept after its Host ended. Each works without the other.
     pub const capabilities_with_handover: []const []const u8 = if (builtin.os.tag == .windows)
-        &.{ "background-programs", "handover", "keeper", managed_fish, paste_events, "prompt-gated-input", "recovery", region_gated_input, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes }
+        &.{ "background-programs", "handover", "keeper", managed_fish, paste_events, "prompt-gated-input", "recovery", region_gated_send, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes }
     else if (builtin.os.tag == .macos or builtin.os.tag == .linux)
-        &.{ "background-programs", "handover", "keeper", managed_fish, paste_events, "prompt-gated-input", "recovery", region_gated_input, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes }
+        &.{ "background-programs", "handover", "keeper", managed_fish, paste_events, "prompt-gated-input", "recovery", region_gated_send, "screen-gated-input", "screen-gated-prompt", "screen-gated-send", spawn_failure_reason, terminal_lifecycle_read, terminal_processes }
     else
         capabilities;
 

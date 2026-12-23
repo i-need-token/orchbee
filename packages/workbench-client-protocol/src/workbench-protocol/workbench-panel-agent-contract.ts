@@ -510,6 +510,7 @@ const AgentInterfaceResultSchema = z
 				'state-changed',
 				'draft-present',
 				'unsupported',
+				'terminal-too-old',
 				'person-typed',
 				'agent-gone',
 				'not-delivered',

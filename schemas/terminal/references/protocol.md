@@ -596,9 +596,13 @@ kind records the content revision the screen showed when it was typed. Like a sc
 region-gated input is not a person's input, and a refusal is the same non-retryable `TypedFailure`
 naming the first rule that failed, with the same codes in the same order.
 
-A Host that serves `RegionGatedKeyInput` lists the capability `region-gated-input` in its
-`worker-host` handshake answer. A Worker whose Host answer lacks it refuses the request before
-attachment.
+A Host that serves `RegionGatedKeyInput` as this section describes lists the capability
+`region-gated-send` in its `worker-host` handshake answer. A Worker whose Host answer lacks it
+refuses the request before attachment.
+
+`region-gated-input` is the name the Hosts of 0.1.0-beta.35 list. They number the keys of the same
+record otherwise, `1` to `9` for the digits and `10` for Enter, and take none more than once. No
+Worker offers that name or sends a key under it, and no later Host lists it.
 
 ## Host handover
 

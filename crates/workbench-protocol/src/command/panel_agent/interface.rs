@@ -2,7 +2,7 @@
 //! turns the intent into keys typed one at a time, each only while the screen still shows what it
 //! was decided on, and answers how it ended, with the person's own texts it took out of the
 //! Agent's prompt box and what the Agent printed for a command. A Client sends this action only to
-//! a Server whose handshake answer lists `agent-interface-actions`.
+//! a Server whose handshake answer lists `agent-interface`.
 use super::conversation::{AgentConversationProvider, valid_id};
 use super::nullable;
 use serde::{Deserialize, Serialize};
@@ -401,6 +401,8 @@ pub enum AgentInterfaceStop {
     DraftPresent,
     /// Orchbee cannot carry this intent out on this screen.
     Unsupported,
+    /// The terminal still runs on an older Orchbee, which types no key this way.
+    TerminalTooOld,
     /// A person typed or moved the pointer into the terminal.
     PersonTyped,
     /// The terminal runs no Agent this applies to, or the Agent changed.
