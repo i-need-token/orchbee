@@ -40,8 +40,8 @@ use crate::{
     terminal_authorization::InventoryTerminal,
 };
 
-/// The size a recovered terminal starts at; a Client that reattaches resizes it, and the console's
-/// resize after the claim makes a full-screen program redraw.
+/// The size of a recovered terminal whose journal the Keeper does not keep; a Client that reattaches
+/// resizes it, and the console's resize after the claim makes a full-screen program redraw.
 const RECOVERY_GEOMETRY: TerminalPixelGeometry = TerminalPixelGeometry {
     cell_pixel_height: 0,
     cell_pixel_width: 0,

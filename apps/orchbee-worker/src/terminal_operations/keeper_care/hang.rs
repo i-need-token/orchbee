@@ -18,8 +18,9 @@ use super::{Cared, END_BOUND, LOOK_GAP};
 use crate::{diagnostic_events, host_connection::PROBE_BOUND, session_keeper::SessionKeeper};
 
 /// How long a count that has not grown, or a Host that has not answered, counts as hung. Ending a
-/// Host costs its terminals their screens and history, and one that only is slow comes back, so
-/// this is longer than a busy computer has been seen to hold one up.
+/// Host interrupts the whole Session and costs each terminal without a journal its screens and
+/// history, and one that only is slow comes back, so this is longer than a busy computer has been
+/// seen to hold one up.
 const HANG_BOUND: Duration = Duration::from_secs(20);
 
 /// Reads the Host's `dispatch-progress` and ends a Host hung for [`HANG_BOUND`] once the Keeper
@@ -46,7 +47,7 @@ pub(super) fn probe(host: &mut Cared<'_>, keeper: &mut Option<SessionKeeper>) {
 /// Ends a hung Host once the Keeper holds every terminal it runs; a Host left running is recorded
 /// once per stall.
 fn end_hung(host: &mut Cared<'_>, keeper: &mut Option<SessionKeeper>, stalled: Duration) {
-    if end_held(host, keeper) {
+    if end_held(host, keeper, Kept::Program) {
         diagnostic_events::host_hung(true, stalled);
         // The Worker learns of the Host's end from its connection, as after a crash.
         host.watch.turned = Instant::now();
@@ -59,10 +60,20 @@ fn end_hung(host: &mut Cared<'_>, keeper: &mut Option<SessionKeeper>, stalled: D
     }
 }
 
-/// Ends the Host if the Keeper holds every program it runs; whether it ended.
+/// What the Keeper must keep of each terminal a Host runs before the Worker ends that Host.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(in crate::terminal_operations) enum Kept {
+    /// Its program, which runs on.
+    Program,
+    /// Its journal as well, which brings back what it showed.
+    Journal,
+}
+
+/// Ends the Host if the Keeper keeps what `needed` says of every terminal it runs; whether it ended.
 pub(in crate::terminal_operations) fn end_held(
     host: &mut Cared<'_>,
     keeper: &mut Option<SessionKeeper>,
+    needed: Kept,
 ) -> bool {
     let (Some(bound), Ok(process)) = (host.bound.as_deref(), host.managed.host_identity()) else {
         return false;
@@ -70,11 +81,26 @@ pub(in crate::terminal_operations) fn end_held(
     let Some(Ok(status)) = keeper.as_mut().map(SessionKeeper::status) else {
         return false;
     };
-    let running = bound
-        .iter()
-        .filter(|terminal| !host.connection.has_ended(terminal.terminal_id()));
-    holds_every_program(process, running, &status)
+    let running = || {
+        bound
+            .iter()
+            .filter(|terminal| !host.connection.has_ended(terminal.terminal_id()))
+    };
+    holds_every_program(process, running(), &status)
+        && (needed == Kept::Program || keeps_every_journal(running(), &status))
         && host.managed.end_host(Instant::now() + END_BOUND).is_ok()
+}
+
+/// Whether the Keeper of `status` keeps the journal of each of the terminals `running`.
+fn keeps_every_journal<'a>(
+    mut running: impl Iterator<Item = &'a HostTerminalIdentity>,
+    status: &KeeperStatus,
+) -> bool {
+    running.all(|terminal| {
+        status.holdings.iter().any(|holding| {
+            holding.journal && holding.terminal.creation_id == terminal.creation_id().as_bytes()
+        })
+    })
 }
 
 /// Whether the Keeper of `status` holds every program the Host `process` runs, so ending that Host

@@ -8,10 +8,10 @@
 //! No refusal is final. A refused move leaves only its terminal where it runs, to be tried again
 //! after a growing wait (`held`), while the others keep moving; a program that stopped inside an
 //! escape sequence, which an older Host cannot move, has that sequence cancelled (`cancel`); and
-//! once nothing on an older Host moves for [`PATIENCE`], or a copy keeps it from moving anything,
-//! the Host is ended and its programs are recovered from the Keeper without their screens
-//! (`take_over`). Only a terminal the Keeper does not hold, or whose program leaves its input
-//! unread, stays there meanwhile, and a turn then answers `Stopped`, so a person learns of it.
+//! once nothing on an older Host moves for minutes, or a copy keeps it from moving anything,
+//! the Host is ended and its programs are recovered from the Keeper (`take_over`), each with what
+//! its journal there tells. Only a terminal the Keeper does not hold, or whose program leaves its
+//! input unread, stays there meanwhile, and a turn then answers `Stopped`, so a person learns of it.
 //!
 //! What a move leaves in its old Host, the copy of a terminal that moved or a terminal whose move
 //! could not be undone, stays noted on that Host's connection, where an adoption notes what the

@@ -46,7 +46,7 @@ mod hung;
 mod stale;
 mod update;
 
-pub(super) use hang::{end_held, holds_every_program};
+pub(super) use hang::{Kept, end_held, holds_every_program};
 pub(super) use stale::runs_nothing;
 
 /// How often the Worker cares for the Keeper and reads each Host's `dispatch-progress`.
@@ -210,16 +210,21 @@ impl KeeperCare {
 
     /// Has each Host attach the Session's Keeper at once, starting it when none runs, as the care
     /// does but outside its schedule: for a macOS or Linux Host the Worker just started for a
-    /// request, so the Keeper parents that request's terminal. A Keeper that ended or left the
-    /// Worker unanswered, or a start not yet allowed, stays with the care.
+    /// request, so the Keeper parents that request's terminal. A due update comes first, since a
+    /// Host that attaches before it gets only what the Keeper's older program offers for as long as
+    /// that link lasts. A Keeper that ended or left the Worker unanswered, or a start not yet
+    /// allowed, stays with the care.
     #[cfg(unix)]
     pub(super) fn attach_now(&mut self, hosts: &mut [Cared<'_>], mut keepers: Keepers<'_>) {
         if self.replacing || self.silent.is_some() {
             return;
         }
-        match keepers.keeper.as_mut() {
-            None => self.start(hosts, &mut keepers),
-            Some(keeper) => attach(hosts, keeper),
+        if keepers.keeper.is_none() {
+            return self.start(hosts, &mut keepers);
+        }
+        self.update.run(hosts, &mut keepers);
+        if let Some(keeper) = keepers.keeper.as_mut() {
+            attach(hosts, keeper);
         }
     }
 

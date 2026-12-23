@@ -648,16 +648,20 @@ impl HostSet<'_> {
 }
 
 impl HostSet<'_> {
-    /// Ends the Host at `index` for `reason`, if the Keeper holds every program it runs, so the
-    /// Worker's replacement recovers them into a Host of its own version. Returns whether it ended.
+    /// Ends the Host at `index` for `reason`, if the Keeper keeps what `needed` says of every
+    /// terminal it runs, so the Worker's replacement recovers them into a Host of its own version.
+    /// Returns whether it ended.
     pub(super) fn take_over(
         &mut self,
         index: usize,
         kernel: &AuthorizedHostOperationKernel,
         reason: &'static str,
+        needed: super::keeper_care::Kept,
     ) -> bool {
         let ended = self
-            .with_held(index, kernel, super::keeper_care::end_held)
+            .with_held(index, kernel, |host, keeper| {
+                super::keeper_care::end_held(host, keeper, needed)
+            })
             .unwrap_or(false);
         if ended {
             crate::diagnostic_events::host_taken_over(self.hosts[index].slot.index(), reason);
