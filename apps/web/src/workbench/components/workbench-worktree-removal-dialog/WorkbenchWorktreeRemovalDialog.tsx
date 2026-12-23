@@ -46,7 +46,7 @@ function discarded(
 /** Which of the hint's sentences describes what deleting the branch would lose. */
 function branchState(branch: WorkbenchWorktreeRemovalBranch): string {
 	if (branch.merged) return 'merged';
-	const untargeted = branch.target === null ? '-untargeted' : '';
+	const untargeted = branch.target === null ? 'Untargeted' : '';
 	if (branch.uniqueCommits === null) return `unknown${untargeted}`;
 	return `${branch.uniqueCommits === 0 ? 'held' : 'unique'}${untargeted}`;
 }

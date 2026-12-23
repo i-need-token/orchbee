@@ -564,7 +564,7 @@ export const koKRWorkbenchMessages = {
 		'{kind, select, changed {체크 아웃에 변경된 파일이 {changed, plural, other {#개}} 있으며, 이 파일은 손실됩니다.} untracked {체크 아웃에 추적되지 않는 파일이 {untracked, plural, other {#개}} 있으며, 이 파일은 손실됩니다.} both {체크 아웃에 변경된 파일 {changed, plural, other {#개}}와 추적되지 않는 파일 {untracked, plural, other {#개}}가 있으며, 이 파일은 손실됩니다.} many {체크 아웃에 커밋되지 않은 파일이 많이 있으며, 이 파일은 손실됩니다.} other {체크 아웃에 커밋되지 않은 변경 내용이 있으며, 이 내용은 손실됩니다.}}',
 	'workbench.worktrees.removeDeleteBranch': '{branch} 분기도 삭제',
 	'workbench.worktrees.removeBranchState':
-		'{state, select, merged {{target}에 병합되었습니다.} unique {커밋 {count, plural, other {#개}}가 {target}에 없으며, 분기를 삭제하면 손실됩니다.} unique-untargeted {커밋 {count, plural, other {#개}}가 이 분기에만 있으며, 분기를 삭제하면 손실됩니다.} held {{target}에 병합되지 않았지만, 커밋이 다른 분기나 태그에도 있습니다.} held-untargeted {커밋이 다른 분기나 태그에도 있습니다.} unknown {{target}에 병합되지 않았습니다. 분기를 삭제하면 커밋이 손실될 수 있습니다.} other {분기를 삭제하면 커밋이 손실될 수 있습니다.}}',
+		'{state, select, merged {{target}에 병합되었습니다.} unique {커밋 {count, plural, other {#개}}가 {target}에 없으며, 분기를 삭제하면 손실됩니다.} uniqueUntargeted {커밋 {count, plural, other {#개}}가 이 분기에만 있으며, 분기를 삭제하면 손실됩니다.} held {{target}에 병합되지 않았지만, 커밋이 다른 분기나 태그에도 있습니다.} heldUntargeted {커밋이 다른 분기나 태그에도 있습니다.} unknown {{target}에 병합되지 않았습니다. 분기를 삭제하면 커밋이 손실될 수 있습니다.} other {분기를 삭제하면 커밋이 손실될 수 있습니다.}}',
 	'workbench.worktrees.branchMoved':
 		'작업 트리를 제거했습니다. 확인 후 {branch} 분기가 변경되어 분기는 유지되었습니다.',
 	'workbench.worktrees.branchFailed':

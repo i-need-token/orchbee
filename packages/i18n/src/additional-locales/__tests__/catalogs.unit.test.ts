@@ -1,3 +1,4 @@
+import { createIntl } from 'react-intl';
 import { describe, expect, it } from 'vitest';
 
 import { enUSMessages, zhCNMessages } from '../../locales';
@@ -54,6 +55,26 @@ function collectVariables(message: string): ReadonlySet<string> {
 }
 
 describe('locale catalogs', () => {
+	it('hold only messages the formatter can read, which it would show as raw patterns otherwise', () => {
+		const catalogs = {
+			...additionalOrchbeeCatalogs,
+			'en-US': enUSMessages,
+			'zh-CN': zhCNMessages,
+		};
+		const unreadable = Object.entries(catalogs).flatMap(([locale, catalog]) => {
+			const { formatters } = createIntl({ locale });
+			return Object.entries(catalog).flatMap(([messageId, message]) => {
+				try {
+					formatters.getMessageFormat(message, locale);
+					return [];
+				} catch {
+					return [`${locale}: ${messageId}`];
+				}
+			});
+		});
+		expect(unreadable).toEqual([]);
+	});
+
 	it('keep IDs and variables aligned with the English source catalog', () => {
 		const sourceMessages: Readonly<Record<string, string>> = enUSMessages;
 		expect(new Set(Object.keys(zhCNMessages))).toEqual(new Set(Object.keys(sourceMessages)));

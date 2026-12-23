@@ -574,7 +574,7 @@ export const jaJPWorkbenchMessages = {
 		'{kind, select, changed {チェックアウトに変更されたファイルが{changed}個あり、失われます。} untracked {チェックアウトに追跡されていないファイルが{untracked}個あり、失われます。} both {チェックアウトに変更されたファイルが{changed}個、追跡されていないファイルが{untracked}個あり、失われます。} many {チェックアウトにコミットされていないファイルが多数あり、失われます。} other {チェックアウトにコミットされていない変更があり、失われます。}}',
 	'workbench.worktrees.removeDeleteBranch': 'ブランチ{branch}も削除する',
 	'workbench.worktrees.removeBranchState':
-		'{state, select, merged {{target}にマージ済みです。} unique {{count}個のコミットが{target}になく、ブランチを削除すると失われます。} unique-untargeted {{count}個のコミットがこのブランチにのみあり、ブランチを削除すると失われます。} held {{target}にマージされていませんが、そのコミットはほかのブランチまたはタグにもあります。} held-untargeted {そのコミットはほかのブランチまたはタグにもあります。} unknown {{target}にマージされていません。ブランチを削除すると、そのコミットが失われる可能性があります。} other {ブランチを削除すると、そのコミットが失われる可能性があります。}}',
+		'{state, select, merged {{target}にマージ済みです。} unique {{count}個のコミットが{target}になく、ブランチを削除すると失われます。} uniqueUntargeted {{count}個のコミットがこのブランチにのみあり、ブランチを削除すると失われます。} held {{target}にマージされていませんが、そのコミットはほかのブランチまたはタグにもあります。} heldUntargeted {そのコミットはほかのブランチまたはタグにもあります。} unknown {{target}にマージされていません。ブランチを削除すると、そのコミットが失われる可能性があります。} other {ブランチを削除すると、そのコミットが失われる可能性があります。}}',
 	'workbench.worktrees.branchMoved':
 		'ワークツリーを削除しました。確認後にブランチ{branch}が変更されたため、ブランチは保持されました。',
 	'workbench.worktrees.branchFailed':

@@ -539,7 +539,7 @@ export const zhCNWorkbenchMessages = {
 		'{kind, select, changed {检出目录有 {changed} 个已修改文件，移除后无法恢复。} untracked {检出目录有 {untracked} 个未跟踪文件，移除后无法恢复。} both {检出目录有 {changed} 个已修改文件、{untracked} 个未跟踪文件，移除后无法恢复。} many {检出目录有大量未提交的文件，移除后无法恢复。} other {检出目录有未提交的改动，移除后无法恢复。}}',
 	'workbench.worktrees.removeDeleteBranch': '同时删除分支 {branch}',
 	'workbench.worktrees.removeBranchState':
-		'{state, select, merged {已合入 {target}。} unique {有 {count} 个提交未合入 {target}，删除分支后无法恢复。} unique-untargeted {有 {count} 个提交只在这个分支上，删除分支后无法恢复。} held {未合入 {target}，但其他分支或标签上也有它的提交。} held-untargeted {其他分支或标签上也有它的提交。} unknown {未合入 {target}，删除分支后其中的提交可能无法恢复。} other {删除分支后其中的提交可能无法恢复。}}',
+		'{state, select, merged {已合入 {target}。} unique {有 {count} 个提交未合入 {target}，删除分支后无法恢复。} uniqueUntargeted {有 {count} 个提交只在这个分支上，删除分支后无法恢复。} held {未合入 {target}，但其他分支或标签上也有它的提交。} heldUntargeted {其他分支或标签上也有它的提交。} unknown {未合入 {target}，删除分支后其中的提交可能无法恢复。} other {删除分支后其中的提交可能无法恢复。}}',
 	'workbench.worktrees.branchMoved': '工作树已移除。分支 {branch} 在你确认后有了变化，因此已保留。',
 	'workbench.worktrees.branchFailed': '工作树已移除，但 Git 没能删除分支 {branch}。',
 	'workbench.worktrees.branchUnknown':

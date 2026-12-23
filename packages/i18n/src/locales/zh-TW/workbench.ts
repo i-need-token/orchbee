@@ -539,7 +539,7 @@ export const zhTWWorkbenchMessages = {
 		'{kind, select, changed {簽出目錄中有 {changed, plural, other {# 個已變更的檔案}}，移除後將會遺失。} untracked {簽出目錄中有 {untracked, plural, other {# 個未追蹤的檔案}}，移除後將會遺失。} both {簽出目錄中有 {changed, plural, other {# 個已變更的檔案}}和 {untracked, plural, other {# 個未追蹤的檔案}}，移除後將會遺失。} many {簽出目錄中有許多尚未提交的檔案，移除後將會遺失。} other {簽出目錄中有尚未提交的變更，移除後將會遺失。}}',
 	'workbench.worktrees.removeDeleteBranch': '同時刪除分支 {branch}',
 	'workbench.worktrees.removeBranchState':
-		'{state, select, merged {已合併至 {target}。} unique {有 {count, plural, other {# 個提交}}不在 {target} 中，刪除分支後將會遺失。} unique-untargeted {有 {count, plural, other {# 個提交}}只在這個分支上，刪除分支後將會遺失。} held {尚未合併至 {target}，但其他分支或標籤上也有它的提交。} held-untargeted {其他分支或標籤上也有它的提交。} unknown {尚未合併至 {target}。刪除分支後，其中的提交可能會遺失。} other {刪除分支後，其中的提交可能會遺失。}}',
+		'{state, select, merged {已合併至 {target}。} unique {有 {count, plural, other {# 個提交}}不在 {target} 中，刪除分支後將會遺失。} uniqueUntargeted {有 {count, plural, other {# 個提交}}只在這個分支上，刪除分支後將會遺失。} held {尚未合併至 {target}，但其他分支或標籤上也有它的提交。} heldUntargeted {其他分支或標籤上也有它的提交。} unknown {尚未合併至 {target}。刪除分支後，其中的提交可能會遺失。} other {刪除分支後，其中的提交可能會遺失。}}',
 	'workbench.worktrees.branchMoved': '工作樹已移除。分支 {branch} 在你確認後有所變更，因此已保留。',
 	'workbench.worktrees.branchFailed': '工作樹已移除，但 Git 無法刪除分支 {branch}。',
 	'workbench.worktrees.branchUnknown': '工作樹已移除。不確定分支 {branch} 是否已刪除，請檢查一下。',
