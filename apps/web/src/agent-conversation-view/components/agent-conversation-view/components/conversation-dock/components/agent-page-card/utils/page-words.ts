@@ -124,6 +124,7 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['add rule', messages.addRule],
 	['approve', messages.approve],
 	['approve all', messages.approveAll],
+	['back', messages.back],
 	['complete path', messages.completePath],
 	['configure mcp servers...', messages.setupOpen],
 	['confirm', messages.confirm],
