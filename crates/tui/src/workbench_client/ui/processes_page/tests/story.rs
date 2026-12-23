@@ -4,14 +4,20 @@
 use super::super::super::test_support::snapshot;
 use super::super::super::tests::no_server::NoServer;
 use super::super::super::{DrawReceipt, WorkbenchClientUi};
-use crate::client_view::ClientView;
+use crate::client_view::{ClientActionDisposition, ClientView, Modifiers};
 use crate::localization::Locale;
 use crate::machine_overview::{Context, Observation};
 use crate::machine_picker::Choice;
 use crate::machines::{Draft, Profile, ProfileId};
+use crate::terminal_input::{
+    MouseAction, MouseButton, MouseEvent, PointerProbe, SurfaceAction, TabAction,
+    TerminalInputPort, TerminalInputUnavailable,
+};
 use crate::time::{Clock, TestClock};
-use crate::tui_hit_map::HitMapBuilder;
+use crate::tui_hit_map::{FrameHitMap, HitMapBuilder, HitTarget};
+use crate::tui_pointer::PointerState;
 use crate::tui_theme::Theme;
+use crate::workbench_client::input::{TabDragSource, TabDrop};
 use crate::workbench_client::mailbox::test_support::BlockOn;
 use crate::workbench_client::mailbox::{CommandMailbox, EventDeadline};
 use crate::workbench_client::ui::WorkerEvent;
@@ -516,9 +522,15 @@ pub(super) fn processes(states: [ProcessesMachineState; 2]) -> ProcessesReport {
     }
 }
 
+/// The Area of Tabs the layout holds under the floating window.
+pub(super) fn layout_area() -> WorkbenchTerminalContextId {
+    WorkbenchTerminalContextId::parse(&id(101)).unwrap()
+}
+
 /// What a frame showed.
 pub(super) struct Frame {
     pub(super) terminal: Terminal<TestBackend>,
+    map: FrameHitMap,
 }
 
 impl Frame {
@@ -537,6 +549,33 @@ impl Frame {
             text.push('\n');
         }
         text
+    }
+}
+
+/// The window as a drag of the page's Tab meets it, which keeps where the Tab would go.
+struct DropPort<'a> {
+    ui: &'a mut WorkbenchClientUi,
+    place: Option<TabDrop>,
+}
+
+impl TerminalInputPort for DropPort<'_> {
+    fn forward(&mut self, _: &[u8]) -> Result<(), TerminalInputUnavailable> {
+        panic!("a drag types nothing")
+    }
+
+    fn pointer_probe(&mut self) -> PointerProbe {
+        self.ui.pointer_probe()
+    }
+
+    fn tab_drag_source(&mut self) -> Option<TabDragSource> {
+        self.ui.tab_drag_source()
+    }
+
+    fn surface_action(&mut self, action: SurfaceAction<'_>) -> Option<ClientActionDisposition> {
+        if let SurfaceAction::Tabs(TabAction::Relocate { destination, .. }) = action {
+            self.place = Some(destination.clone());
+        }
+        None
     }
 }
 
@@ -588,6 +627,11 @@ impl Story {
             .unwrap();
         ui.tick();
         assert!(mailbox.take_deposited_reply(&wait).unwrap().is_some());
+        if place == Place::Floating {
+            // The box a window shows the floating Area in, once it has taken the layout on.
+            let state = ui.state.as_mut().unwrap();
+            state.inherit_floating_memory(Default::default());
+        }
         ui.set_agent_board_origin(Rc::new(NoServer::serving(&[
             orchbee_connection_handshake::WORKBENCH_AREAS,
             orchbee_connection_handshake::WORKBENCH_WEB_PAGES,
@@ -761,8 +805,53 @@ impl Story {
                 .unwrap();
             self.ui.after_close_draw(receipt);
             self.ui.drive_processes_pages();
-            last = Some(Frame { terminal });
+            last = Some(Frame {
+                terminal,
+                map: hits.finish(),
+            });
         }
         last.unwrap()
+    }
+
+    /// Where the page goes when its Tab, as `frame` drew it, is dragged onto `(column, row)`.
+    pub(super) fn drag_page(
+        &mut self,
+        frame: &Frame,
+        (column, row): (u16, u16),
+    ) -> Option<TabDrop> {
+        let page = WorkbenchTabId::parse(&id(402)).unwrap();
+        let tab = frame
+            .map
+            .regions
+            .iter()
+            .find(|region| region.target == HitTarget::Tab(page.clone()))
+            .expect("the page's Tab is drawn")
+            .rect;
+        let mut pointer = PointerState::default();
+        pointer.set_capture(true);
+        pointer.publish(frame.map.clone());
+        let mut port = DropPort {
+            ui: &mut self.ui,
+            place: None,
+        };
+        for (action, column, row) in [
+            (MouseAction::Press, tab.x, tab.y),
+            (MouseAction::Motion, column, row),
+            (MouseAction::Release, column, row),
+        ] {
+            pointer.event(
+                &mut self.view,
+                &mut port,
+                self.clock.now(),
+                MouseEvent {
+                    action,
+                    button: MouseButton::Left,
+                    mods: Modifiers::NONE,
+                    column,
+                    row,
+                },
+            );
+        }
+        port.place
     }
 }

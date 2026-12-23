@@ -2,9 +2,10 @@
 
 mod story;
 
-use crate::localization::Locale;
+use crate::localization::{Locale, PanelDirection};
 use crate::tui_render::test_capture::capture_screen;
 use crate::tui_theme::{ColorLevel, Theme, ThemeName};
+use crate::workbench_client::input::TabDrop;
 use orchbee_workbench_protocol::{
     ProcessesMachineState, ProcessesView, TerminalRuntimeMachineState,
 };
@@ -142,5 +143,37 @@ fn a_machine_that_cannot_be_read_leaves_the_others_listed() {
                 );
             }
         }
+    }
+}
+
+/// Out of its floating window the page goes beside the terminal under it or among the Tabs there,
+/// also where the layout holds that one Area alone.
+#[test]
+fn the_page_leaves_its_floating_window_for_the_one_area_under_it() {
+    let (_, theme) = &themes()[0];
+    let mut story = Story::new(ProcessesView::Ports, Place::Floating);
+    story.resize(120, 36);
+    story.report(story::ports(current()));
+    let frame = story.draw(Locale::EnUs, theme);
+    let beside = |direction| {
+        Some(TabDrop::NewArea {
+            beside: story::layout_area(),
+            direction,
+        })
+    };
+    assert_eq!(
+        story.drag_page(&frame, (34, 18)),
+        beside(PanelDirection::Left)
+    );
+    assert_eq!(
+        story.drag_page(&frame, (60, 33)),
+        beside(PanelDirection::Down)
+    );
+    for onto in [(56, 14), (60, 0)] {
+        let place = story.drag_page(&frame, onto);
+        assert!(
+            matches!(&place, Some(TabDrop::Area { area, .. }) if *area == story::layout_area()),
+            "{onto:?}: {place:?}"
+        );
     }
 }

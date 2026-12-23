@@ -375,12 +375,13 @@ pub fn render_terminal_shell_with_resize<'a>(
     let docked_layout = workbench_client
         .as_ref()
         .and_then(|native| native.docked_layout(&areas));
+    let docked_frames = workbench_client
+        .as_ref()
+        .map_or_else(Vec::new, |native| native.docked_frames(&areas));
     let layout_shown = live_box.is_some()
-        || docked_layout.as_ref().is_some_and(|layout| {
-            shown_area
-                .as_ref()
-                .is_some_and(|shown| layout.place(shown).is_some())
-        });
+        || docked_frames
+            .iter()
+            .any(|(area, _)| Some(area) == shown_area.as_ref());
     // The focused Area's Tab row takes the focus color while other Areas stand beside it.
     let layout_beside = live_box.is_none()
         && layout_shown
@@ -567,25 +568,20 @@ pub fn render_terminal_shell_with_resize<'a>(
                 // A Tab dragged off its row lands on the Areas of the layout as painted here,
                 // beneath the boxes painted after them.
                 if native.content_drags() {
-                    let areas = docked_layout.as_ref().filter(|_| layout_shown).map_or_else(
-                        Vec::new,
-                        |layout| {
-                            layout
-                                .places
-                                .iter()
-                                .map(|(area, frame)| crate::tui_hit_map::AreaDrop {
-                                    area: area.clone(),
-                                    frame: *frame,
-                                    name: native
-                                        .area_named(area, locale)
-                                        .map(|summary| summary.name)
-                                        .unwrap_or_default(),
-                                    row: None,
-                                    shown: None,
-                                })
-                                .collect()
-                        },
-                    );
+                    let areas = docked_frames
+                        .iter()
+                        .filter(|_| layout_shown)
+                        .map(|(area, frame)| crate::tui_hit_map::AreaDrop {
+                            area: area.clone(),
+                            frame: *frame,
+                            name: native
+                                .area_named(area, locale)
+                                .map(|summary| summary.name)
+                                .unwrap_or_default(),
+                            row: None,
+                            shown: None,
+                        })
+                        .collect();
                     hits.record_area_drops(crate::tui_hit_map::AreaDrops {
                         areas,
                         own: shown_area.clone().filter(|_| !native.shows_floating_area()),

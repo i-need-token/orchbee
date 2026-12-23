@@ -16,6 +16,7 @@ use crate::{
         self, CompanionPlace, PaneArrangement, PaneFrame, ShellAreas, TabPanes, ViewportTier,
     },
     workbench_client::{ClientPanel, ClientPanelTree},
+    workbench_projection::DockedNode,
     workbench_state::{CompanionArea, CompanionLeaves},
 };
 use ratatui::layout::Rect;
@@ -79,32 +80,13 @@ impl WorkbenchClientView<'_> {
     }
 
     fn layout_in(&self, areas: &ShellAreas, maximized: bool) -> Option<tui_layout::DockedLayout> {
+        let region = self.layout_region(areas)?;
         let state = self.state.as_ref()?;
-        if !matches!(areas.tier, ViewportTier::Full | ViewportTier::Compact)
-            || self
-                .workspace_creation_preview()
-                .is_some_and(|preview| preview.replaces_content())
-        {
-            return None;
-        }
         let tree = state.docked_tree()?;
         let held = tree.areas();
-        // The Tab row may give its first columns to the hidden sidebar's controls: the layout
-        // takes the Panel's columns, and the Tab rows on its first row start after them.
-        if held.len() < 2
-            || areas.tabs.height != 1
-            || areas.tabs.x < areas.panel.x
-            || areas.tabs.right() != areas.panel.right()
-            || areas.tabs.bottom() != areas.panel.y
-        {
+        if held.len() < 2 {
             return None;
         }
-        let region = Rect::new(
-            areas.panel.x,
-            areas.tabs.y,
-            areas.panel.width,
-            areas.tabs.height + areas.panel.height,
-        );
         // An Area this window maximized covers the others.
         if let Some(maximized) = state
             .maximized_area()
@@ -116,6 +98,51 @@ impl WorkbenchClientView<'_> {
             });
         }
         Some(tui_layout::dock_areas(&tree, region))
+    }
+
+    /// The cells the current Workspace's layout takes in `areas`, its Tab row included, while each
+    /// of its Areas of Tabs may stand in its own place there: at Full and Compact, where their Tab
+    /// rows have room.
+    fn layout_region(&self, areas: &ShellAreas) -> Option<Rect> {
+        // The Tab row may give its first columns to the hidden sidebar's controls: the layout
+        // takes the Panel's columns, and the Tab rows on its first row start after them.
+        if !matches!(areas.tier, ViewportTier::Full | ViewportTier::Compact)
+            || self
+                .workspace_creation_preview()
+                .is_some_and(|preview| preview.replaces_content())
+            || areas.tabs.height != 1
+            || areas.tabs.x < areas.panel.x
+            || areas.tabs.right() != areas.panel.right()
+            || areas.tabs.bottom() != areas.panel.y
+        {
+            return None;
+        }
+        Some(Rect::new(
+            areas.panel.x,
+            areas.tabs.y,
+            areas.panel.width,
+            areas.tabs.height + areas.panel.height,
+        ))
+    }
+
+    /// The cells of each Area of Tabs of the current Workspace's layout in `areas`, its Tab row
+    /// included, where a dragged Tab or Panel may land: one Area alone takes the whole layout.
+    pub(crate) fn docked_frames(
+        &self,
+        areas: &ShellAreas,
+    ) -> Vec<(orchbee_workbench_protocol::WorkbenchTerminalContextId, Rect)> {
+        if let Some(layout) = self.docked_layout(areas) {
+            return layout.places;
+        }
+        let alone = self
+            .state
+            .as_ref()
+            .and_then(|state| state.docked_tree())
+            .and_then(|tree| match tree {
+                DockedNode::Area(area) => Some(area),
+                DockedNode::Split { .. } => None,
+            });
+        alone.zip(self.layout_region(areas)).into_iter().collect()
     }
 
     /// The Areas of Tabs of the current Workspace's layout that stand in their place in `areas`,
