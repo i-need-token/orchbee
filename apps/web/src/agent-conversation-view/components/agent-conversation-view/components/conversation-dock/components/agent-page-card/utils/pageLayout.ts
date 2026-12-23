@@ -37,6 +37,8 @@ const TITLE_OF_ALL =
 /** What Antigravity CLI puts before what a task printed once it ended, how long it took first. */
 const TASK_ENDED =
 	/^(?:Duration: (\S+)\s+)?(?:Command exited with code -?\d+\.\s*)?(?:Command output:[^\S\n]*\n+|No output from the command\.$)?/u;
+/** What it says while one that goes on has printed nothing. */
+const NO_OUTPUT = '(no output)';
 /**
  * What the title of the page already asks in Orchbee's words, a key the card does without, and that
  * a plugin's servers take what is saved.
@@ -281,7 +283,8 @@ function taskEntries(rows: readonly string[], width: number, scrolled: boolean):
 		parts.push({ facts: [{ label: 'Duration', value: took }], key: 'took', kind: 'facts' });
 	}
 	const text = printed.slice(ended.length);
-	if (text !== '') parts.push({ key: 'output', kind: 'output', text });
+	if (text === NO_OUTPUT) parts.push({ key: 'output', kind: 'text', lines: [text] });
+	else if (text !== '') parts.push({ key: 'output', kind: 'output', text });
 	return withFactsJoined(parts);
 }
 

@@ -95,6 +95,7 @@ const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^The (\S+) MCP server requires configuration parameters\b/u, messages.setupServer],
 	[/^⚠ Hooks run local commands automatically\b/u, messages.hooksWarning],
 	[/^⚠ Hooks run shell commands with your full permissions\.$/u, messages.hooksPermissions],
+	[/^\(no output\)$/u, agentConversationMessages.noOutput],
 ];
 
 /**
@@ -278,6 +279,8 @@ const STATES: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['completed', messages.stateFinished],
 	['done', messages.stateFinished],
 	['failed', messages.stateFailed],
+	// A subagent just stopped, before the page counts how long it worked.
+	['Killed', messages.stateStopped],
 	['running', messages.stateRunning],
 ]);
 
@@ -582,14 +585,17 @@ const SUBAGENT = /^(\S.*?) · (worked )?(\S+)$/u;
 /** What one is at that waits for the person. */
 const BLOCKED = /^(?:Blocked\b|Blo\w*\.{3}$)/u;
 
-/** How a subagent stands; what it does at the moment is in the conversation. */
+/**
+ * How a subagent stands. What it does at the moment is in the conversation, and how long it has worked
+ * so far is left out, as the page does not count on.
+ */
 function subagentText(intl: IntlShape, value: string): string | null {
 	const [, said = '', worked, took = ''] = SUBAGENT.exec(value) ?? [];
 	const duration = durationText(intl, took);
 	if (duration === null) return null;
 	const { foldWorked, subagentRunning, subagentWaiting } = agentConversationMessages;
 	if (worked === undefined) {
-		return `${intl.formatMessage(BLOCKED.test(said) ? subagentWaiting : subagentRunning)} · ${duration}`;
+		return intl.formatMessage(BLOCKED.test(said) ? subagentWaiting : subagentRunning);
 	}
 	// It counts no time for one that failed or was stopped.
 	if (said.startsWith('E')) return intl.formatMessage(messages.stateFailed);
