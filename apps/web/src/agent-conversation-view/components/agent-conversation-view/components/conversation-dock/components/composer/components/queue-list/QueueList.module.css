@@ -1,7 +1,7 @@
 /* A quiet line above the input box that opens to the queued messages, one row each: the message's
    start cut to the row, how it reaches the Agent, then the actions. Where there is a pointer and the
-   column has room, the actions wait for the pointer on the row's own line; otherwise they show, and
-   wrap below the text on a narrow column. */
+   column has room, the actions wait for the pointer on the row's own line, and what the rows hold
+   lines up; otherwise they show, and wrap below the text on a narrow column. */
 .root {
 	display: flex;
 	flex-direction: column;
@@ -66,6 +66,10 @@
 	white-space: nowrap;
 }
 
+.text[data-code] {
+	font: var(--ob-sys-typography-code-sm);
+}
+
 .delivery,
 .work {
 	flex: none;
@@ -88,8 +92,19 @@
 
 @media (hover: hover) {
 	@container (min-inline-size: 24rem) {
+		.list {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto auto;
+		}
+
 		.message {
-			flex-wrap: nowrap;
+			display: grid;
+			grid-column: 1 / -1;
+			grid-template-columns: subgrid;
+		}
+
+		.actions {
+			margin-inline-start: 0;
 		}
 
 		.message:not(:hover, :focus-within, [data-touch] *) > .actions {

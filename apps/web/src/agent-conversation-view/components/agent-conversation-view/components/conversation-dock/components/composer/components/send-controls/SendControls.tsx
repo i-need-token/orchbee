@@ -102,8 +102,9 @@ function IconAction({
  * Sending and stopping, at the input box's bottom end. An idle Agent's box sends; a busy Agent's
  * empty box stops it. A busy Agent's filled box sends its default way, which the button names, with
  * the other ways it takes a message beside it, the common one with the keys that send it, and stopping
- * shrinks to an icon. One that waits for the person's own command takes a message only after that. A
- * stop the Agent has not answered says so in place of the stop button.
+ * shrinks to an icon. A stop the Agent has not answered says so in place of the stop button. One that
+ * waits for the person's own command takes a message only after that, and leaving off to wait stops
+ * nothing, so the button only takes no second click until the Agent has answered.
  */
 export function SendControls({
 	awaitsCommand,
@@ -122,7 +123,7 @@ export function SendControls({
 	const stopLabel = intl.formatMessage(awaitsCommand ? messages.stopWaiting : messages.stop);
 	const otherWays = intl.formatMessage(messages.otherWays);
 	let stop: ReactNode = null;
-	if (busy && stopping) {
+	if (busy && stopping && !awaitsCommand) {
 		stop = (
 			<span className={styles['stopping']} role='status'>
 				<BusyIcon />
@@ -132,7 +133,7 @@ export function SendControls({
 	} else if (busy && canStop) {
 		stop = (
 			<IconAction
-				disabled={false}
+				disabled={stopping}
 				icon='stop'
 				keys={stopKeys}
 				label={stopLabel}

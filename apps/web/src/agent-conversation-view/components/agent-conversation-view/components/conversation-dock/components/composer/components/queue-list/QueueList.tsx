@@ -2,7 +2,10 @@ import { agentConversationComposerMessages, useOrchbeeIntl } from '@orchbee/i18n
 import { Button, ProductIcon } from '@orchbee/ui/components';
 import { memo, useId, type ReactNode } from 'react';
 
-import type { QueuedMessage } from '../../../../../../../../../agent-conversation-model';
+import {
+	takesShellCommand,
+	type QueuedMessage,
+} from '../../../../../../../../../agent-conversation-model';
 import type { ConversationClock } from '../../../../../../../../ConversationClock';
 import { SendingNote } from '../../../../../sending-note/SendingNote';
 import { firstLine } from '../../../../../../utils/conversation-format';
@@ -24,6 +27,8 @@ interface QueueListProps {
 	readonly open: boolean;
 	/** Whether they wait for a command the person runs to end, and not for a turn. */
 	readonly afterCommand: boolean;
+	/** Whether the Agent runs commands for the person's own shell, which can wait among them. */
+	readonly shellCommands: boolean;
 	readonly onToggle: () => void;
 	readonly work: ReadonlyMap<string, QueueWork>;
 	/** Whether the input box holds text, which taking a message back to edit would replace. */
@@ -53,6 +58,7 @@ export const QueueList = memo(function QueueList({
 	messages,
 	onToggle,
 	open,
+	shellCommands,
 	work,
 }: QueueListProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -124,7 +130,11 @@ export const QueueList = memo(function QueueList({
 							}
 							return (
 								<li key={message.id} className={styles['message']}>
-									<span className={styles['text']} dir='auto'>
+									<span
+										className={styles['text']}
+										data-code={shellCommands && takesShellCommand(message.text) ? '' : undefined}
+										dir='auto'
+									>
 										{firstLine(message.text)}
 									</span>
 									<span className={styles['delivery']}>

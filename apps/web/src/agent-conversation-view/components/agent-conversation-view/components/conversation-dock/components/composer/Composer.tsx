@@ -1278,6 +1278,7 @@ export const Composer = memo(function Composer({
 					<QueueList
 						actions={queueActions}
 						afterCommand={awaitsCommand}
+						shellCommands={capabilities.shellCommands}
 						clock={host.clock}
 						editBlocked={text !== ''}
 						messages={shownQueue}
@@ -1291,7 +1292,7 @@ export const Composer = memo(function Composer({
 					clock={host.clock}
 					notes={shownNotes}
 					stoppedQueue={stoppedQueue === 'shown' ? shownQueue.length : 0}
-					stoppingSince={busy ? stopRequest.since : null}
+					stoppingSince={busy && !awaitsCommand ? stopRequest.since : null}
 					waitingFiles={attachments.waiting}
 					onDismiss={dismissNote}
 					onStopAgain={stopAgain}
