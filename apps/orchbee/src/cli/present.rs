@@ -16,8 +16,8 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use super::output::{Bounded, TooLarge};
 use super::results::{
-    AgentWaitDoc, ContentRow, ContextRef, LaunchProfileCatalogSelection, PanelDoc, PresentationRow,
-    Projection, StatusDoc, TerminalRow, local_report::CheckReport,
+    AgentWaitDoc, ContentRow, ContextRef, LaunchProfileCatalogSelection, PanelDoc, PanelRow,
+    PresentationRow, Projection, StatusDoc, TerminalRow, local_report::CheckReport,
 };
 use crate::cli_text::escape::{
     display_width, escape, quoted, table_label, table_label_width, unquoted,
@@ -584,7 +584,7 @@ pub(crate) fn render(
         Projection::PanelList(rows) => table(out, &text.panel_headers, rows, |row| {
             vec![
                 row.panel_id.clone(),
-                table_label(&row.display_label),
+                table_label(panel_label(row, locale)),
                 row.workspace_id.clone(),
                 row.tab_id.clone(),
                 terminal_cell(
@@ -1075,6 +1075,17 @@ fn status(
     )
 }
 
+/// The label text names a Panel by. The page of ports and processes has none in the documents, since
+/// each Client names it in its own language.
+pub(super) fn panel_label(panel: &PanelRow, locale: Locale) -> &str {
+    match panel.content {
+        ContentRow::Processes { .. } => CliText::new(locale).cli_processes_page_name(),
+        ContentRow::Terminal { .. } | ContentRow::File { .. } | ContentRow::Web { .. } => {
+            &panel.display_label
+        }
+    }
+}
+
 /// `panel get`: the Panel's name, where it sits and its terminal, then each child
 /// terminal a restore held, which has no terminal for `terminal list` to list, with
 /// why, or the file or page it holds instead. The split position and the other members stay
@@ -1084,7 +1095,7 @@ fn panel_doc(out: &mut Bounded, doc: &PanelDoc, locale: Locale) -> Result<(), To
     let text = cli.cli_labels();
     let mut fields = vec![
         (text.id, doc.row.panel_id.clone()),
-        (text.name, quoted(&doc.row.display_label)),
+        (text.name, quoted(panel_label(&doc.row, locale))),
         (text.workspace, workspace_text(&doc.context)),
         (text.tab, doc.row.tab_id.clone()),
         (

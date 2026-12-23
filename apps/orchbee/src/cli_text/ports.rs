@@ -500,7 +500,7 @@ impl CliText {
             (Locale::EnUs, ProcessesMachineState::Unreachable { reason }) => {
                 let reason = self.cli_labels().machine_state(*reason);
                 let before = if listed {
-                    " This is what ran there before."
+                    " The list shows what ran there before."
                 } else {
                     ""
                 };
@@ -509,7 +509,7 @@ impl CliText {
             (Locale::ZhCn, ProcessesMachineState::Unreachable { reason }) => {
                 let reason = self.cli_labels().machine_state(*reason);
                 let before = if listed {
-                    "，下面是之前在那里运行的程序"
+                    "，列表里是之前在那里运行的程序"
                 } else {
                     ""
                 };

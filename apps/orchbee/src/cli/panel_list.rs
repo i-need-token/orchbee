@@ -153,7 +153,7 @@ pub(super) fn read(
 
 /// The Panel list TITLE: the Panel's own label, else the new conversation of a draft or its
 /// start, else the primary terminal's title named by the shared terminal title rule, then its
-/// launched program, else the Presentation label.
+/// launched program, else the label of what it holds.
 pub(super) fn panel_title(
     panel: &PanelRow,
     terminal_title: Option<&str>,
@@ -174,7 +174,7 @@ pub(super) fn panel_title(
                 .as_deref()
                 .and_then(|program| program_name(program, locale))
         })
-        .unwrap_or_else(|| panel.display_label.clone())
+        .unwrap_or_else(|| super::present::panel_label(panel, locale).to_owned())
 }
 
 impl Document {
