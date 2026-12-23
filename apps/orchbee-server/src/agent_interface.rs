@@ -130,10 +130,17 @@ impl Draft {
             && matches!(self.rows.as_slice(), [row] if row.is_empty())
     }
 
-    /// What the box wrapped into `rows`, all those of the draft.
+    /// What the box wrapped into `rows`, all those of the draft. A message that starts with the sign
+    /// of a command for the shell, as one pasted may, has a space before it, so that it stays one.
     pub(crate) fn typed(&self, rows: &[String]) -> String {
-        let sign = if self.shell { SHELL } else { "" };
-        format!("{sign}{}", recognizer::rejoined(rows, self.width))
+        let text = recognizer::rejoined(rows, self.width);
+        if self.shell {
+            format!("{SHELL}{text}")
+        } else if text.starts_with(SHELL) {
+            format!(" {text}")
+        } else {
+            text
+        }
     }
 }
 

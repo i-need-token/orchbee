@@ -1814,6 +1814,21 @@ fn what_was_decided_on_files_is_never_forgotten() {
     }
 }
 
+/// A message in agy's box that only starts like a command for the shell never comes back as one.
+#[test]
+fn a_message_that_starts_like_a_command_comes_back_as_a_message() {
+    let agy = Agy {
+        text: "!important: read the notes".into(),
+        ..Agy::idle()
+    };
+    let send = Intent::Send {
+        text: "say the word done".into(),
+    };
+    let end = Bench::new().run(&agy, send, make(), 4, Trouble::None);
+    assert_eq!(end.outcome, Outcome::Confirmed);
+    assert_eq!(end.displaced, [" !important: read the notes"]);
+}
+
 /// The end of a terminal's answer, which agy takes for typing as it starts, is nobody's to have back.
 #[test]
 fn what_a_terminal_answered_is_no_draft() {

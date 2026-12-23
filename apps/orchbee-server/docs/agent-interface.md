@@ -384,7 +384,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   `!`, which alone tells it: the footer's `activated bash mode · esc to cancel` gives way to a queue's
   hint and to a status line of the person's. So `send` types the `!` that its text starts with,
   pastes the rest and presses Enter, in Vim editing too, where every letter is text in this box.
-  Backspace on the empty box goes back to messages. Esc would too, but stops a turn under way.
+  Backspace on the empty box goes back to messages. Esc would too, but stops a turn under way. A
+  message in the box that starts with `!` reads, and comes back, with a space before it: a text that
+  does is a message for `send` too.
 - agy runs such a command at once, or first of all that waits once the turn is over. The conversation
   shows it as `● ! command` in bold, its mark yellow or blinking as long as it runs, and what it
   printed under it once it has ended. With a conversation open agy waits for it as at work; Esc ends
