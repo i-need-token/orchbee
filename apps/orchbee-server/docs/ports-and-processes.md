@@ -47,8 +47,9 @@ goes by that argument.
 A stop ends the process that holds the port, everything it started, and the parents that were
 started only to run it, so `npm run dev` does not stay behind or start its server again. It stops
 climbing at a shell that goes on, the Agent, a browser, an application, a daemon or Orchbee, and at
-a parent that runs something else as well. Ending only the listening process was rejected for the
-script runners it leaves, and ending the terminal's foreground job for what an Agent runs beside it.
+a parent that runs something else as well or is a service itself. Ending only the listening process
+was rejected for the script runners it leaves, and ending the terminal's foreground job for what an
+Agent runs beside it.
 
 Where the climb reaches the terminal's first program, as in a terminal opened to run one command,
 the terminal ends with it, so the request has to say so.

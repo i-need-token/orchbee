@@ -412,11 +412,14 @@ impl TerminalTable {
     }
 
     /// The outermost process that was started only to run `member`: a parent joins while it goes
-    /// away with its command and runs nothing else.
-    fn started_for(&self, member: usize) -> usize {
+    /// away with its command, runs nothing else and is none of `serving`.
+    fn started_for(&self, member: usize, serving: &HashSet<usize>) -> usize {
         let mut root = member;
         for parent in self.ancestors(member) {
-            if self.stays(parent) || self.children(parent).nth(1).is_some() {
+            if self.stays(parent)
+                || serving.contains(&parent)
+                || self.children(parent).nth(1).is_some()
+            {
                 break;
             }
             root = parent;
@@ -511,7 +514,7 @@ impl TerminalTable {
                     port: listener.port,
                     addresses: vec![listener.address],
                     holder,
-                    root: self.started_for(holder),
+                    root: holder,
                 }),
             }
         }
@@ -520,12 +523,16 @@ impl TerminalTable {
             .iter()
             .zip(&kinds)
             .filter(|(used, kind)| kind.is_none() && !unasked(used))
-            .map(|(used, _)| used.root)
+            .map(|(used, _)| used.holder)
             .collect();
+        let command = |holder: usize| self.started_for(holder, &HashSet::new());
+        let commands: HashSet<usize> = serving.iter().map(|holder| command(*holder)).collect();
         uses.into_iter()
             .zip(kinds)
-            .map(|(used, kind)| {
-                let private = kind.is_none() && unasked(&used) && serving.contains(&used.root);
+            .map(|(mut used, kind)| {
+                used.root = self.started_for(used.holder, &serving);
+                let private =
+                    kind.is_none() && unasked(&used) && commands.contains(&command(used.holder));
                 (
                     used,
                     if private {

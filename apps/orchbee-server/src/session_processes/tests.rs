@@ -203,6 +203,30 @@ fn a_stop_leaves_the_agent_and_what_else_a_command_runs() {
 #[test]
 fn a_reused_identifier_makes_no_parent_and_is_never_ended() {
     let table = dev_server().runs(23, 20, 150, "python.exe -m http.server");
+#[test]
+fn a_stop_leaves_a_parent_that_serves_a_port_of_its_own() {
+    let table = Terminal::new()
+        .runs(30, SHELL, 200, "python.exe gateway.py")
+        .runs(31, 30, 201, "node.exe web.js")
+        .listens(30, 6130)
+        .listens(31, 6131)
+        .listens(31, 51000);
+    assert_eq!(
+        table.ports().0,
+        vec![6130, 6131],
+        "the port the system chose is part of the command that serves"
+    );
+    assert_eq!(table.stop(31, 201, 6131), Ok((vec![31], false)));
+    assert_eq!(table.stop(30, 200, 6130), Ok((vec![30, 31], false)));
+    // A debugger's port alone does not keep the script that would start the server again.
+    let script = Terminal::new()
+        .runs(30, SHELL, 200, "node.exe --inspect dev.js")
+        .runs(31, 30, 201, "node.exe web.js")
+        .listens(30, 9229)
+        .listens(31, 3000);
+    assert_eq!(script.stop(31, 201, 3000), Ok((vec![30, 31], false)));
+}
+
     let (ended, _) = table.stop(22, 202, 5173).expect("a plan");
     assert!(!ended.contains(&23));
     assert_eq!(table.stop(22, 999, 5173), Err(StopRefusal::Gone));
