@@ -118,7 +118,17 @@ impl WorkbenchAuthority {
         if self.retired || !owner_available {
             return unavailable(Unavailable::ServiceUnavailable);
         }
-        if self.workspace_group_close_active() || self.worktrees_pending() {
+        let project = match &action {
+            Action::Start { project_id, .. } => Some(project_id),
+            Action::Read { .. } | Action::Resume { .. } => self
+                .workspace_groups
+                .records
+                .get(&id)
+                .map(|record| &record.plan.project_id),
+        };
+        if self.workspace_group_close_active()
+            || project.is_some_and(|project| self.worktree_pending_in(project))
+        {
             return unavailable(Unavailable::Busy);
         }
         match action {

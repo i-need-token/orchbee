@@ -3,12 +3,13 @@ use super::{
     WorkbenchAuthority, WorkbenchGrant,
     retained_operations::{RetainedOperation, RetainedOperations},
 };
+use orchbee_capability_node_protocol::MAXIMUM_RUNNING_WORKTREE_MUTATIONS;
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchProjectId, WorkbenchRequestId, WorkbenchWorkspaceId,
-    WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeRequest,
-    WorkbenchWorktreeResult, WorkerId, WorktreeAdmissionFailure, WorktreeGitEffect, WorktreeIntent,
-    WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress, WorktreeSource,
-    WorktreeWorkspaceDisposition,
+    ProtocolVersion, WorkbenchDirectoryPath, WorkbenchProjectId, WorkbenchRequestId,
+    WorkbenchWorkspaceId, WorkbenchWorktreeAction, WorkbenchWorktreeOutcome,
+    WorkbenchWorktreeRequest, WorkbenchWorktreeResult, WorkerId, WorktreeAdmissionFailure,
+    WorktreeGitEffect, WorktreeIntent, WorktreeOperationPhase, WorktreeOperationStatus,
+    WorktreeProgress, WorktreeSource, WorktreeWorkspaceDisposition, directory_spelling_within,
 };
 use std::num::NonZeroU64;
 
@@ -63,11 +64,42 @@ impl WorktreeOperations {
 }
 
 impl WorkbenchAuthority {
-    pub(super) fn worktrees_pending(&self) -> bool {
+    fn pending_worktrees(&self) -> impl Iterator<Item = &WorktreeOperationPlan> {
         self.worktrees
             .records
             .iter()
-            .any(|record| matches!(record.status, WorktreeOperationStatus::Pending { .. }))
+            .filter(|record| matches!(record.status, WorktreeOperationStatus::Pending { .. }))
+            .map(|record| &record.plan)
+    }
+
+    pub(super) fn worktrees_pending(&self) -> bool {
+        self.pending_worktrees().next().is_some()
+    }
+
+    /// Whether a pending operation works from a Workspace of `project` or puts one there.
+    pub(super) fn worktree_pending_in(&self, project: &WorkbenchProjectId) -> bool {
+        let navigation = &self.snapshot().navigation;
+        self.pending_worktrees().any(|plan| {
+            plan.project_id.as_ref() == Some(project)
+                || plan
+                    .source_workspace_id
+                    .as_ref()
+                    .and_then(|workspace_id| navigation.workspace(workspace_id))
+                    .is_some_and(|workspace| workspace.project_id.as_ref() == Some(project))
+        })
+    }
+
+    /// Whether an operation has to wait: the Worker runs no more of them at once, or the removal
+    /// of a Workspace meets another operation that works from the same one.
+    fn worktree_must_wait(&self, intent: &WorktreeIntent) -> bool {
+        let removes = |intent: &WorktreeIntent| matches!(intent, WorktreeIntent::Remove { .. });
+        let workspace = intent_workspace(intent);
+        self.pending_worktrees().count() >= MAXIMUM_RUNNING_WORKTREE_MUTATIONS
+            || self.pending_worktrees().any(|plan| {
+                workspace.is_some()
+                    && intent_workspace(&plan.intent) == workspace
+                    && (removes(intent) || removes(&plan.intent))
+            })
     }
 
     /// Every request is pure under this gate; the retained owner claims accepted work separately.
@@ -144,7 +176,16 @@ impl WorkbenchAuthority {
         if self.retired || !owner_available {
             return unavailable(WorktreeAdmissionFailure::ServiceUnavailable);
         }
-        if self.worktrees_pending() || self.workspace_group_close_active() {
+        let must_wait = match &action {
+            WorkbenchWorktreeAction::Start { intent, .. } => self.worktree_must_wait(intent),
+            WorkbenchWorktreeAction::Resume { .. } => self
+                .worktrees
+                .records
+                .get(&id)
+                .is_some_and(|record| self.worktree_must_wait(&record.plan.intent)),
+            WorkbenchWorktreeAction::Read { .. } => false,
+        };
+        if must_wait || self.workspace_group_close_active() {
             return unavailable(WorktreeAdmissionFailure::Busy);
         }
         let Some((worker_id, generation)) = worker else {
@@ -630,10 +671,22 @@ impl WorkbenchAuthority {
             if self.workspace_holds_unsaved(workspace_id))
     }
 
-    pub(super) fn worktree_removal_active(&self) -> bool {
+    /// Whether a pending removal closes `workspace_id`.
+    pub(super) fn worktree_removal_closes(&self, workspace_id: &WorkbenchWorkspaceId) -> bool {
+        self.pending_worktrees().any(|plan| {
+            matches!(&plan.intent, WorktreeIntent::Remove { workspace_id: removed, .. }
+                if removed == workspace_id)
+        })
+    }
+
+    /// Whether a pending removal deletes the folder at `path` with its checkout.
+    pub fn worktree_removal_deletes(&self, path: &WorkbenchDirectoryPath) -> bool {
         self.worktrees.records.iter().any(|record| {
             matches!(record.plan.intent, WorktreeIntent::Remove { .. })
-                && matches!(record.status, WorktreeOperationStatus::Pending { .. })
+                && matches!(&record.status, WorktreeOperationStatus::Pending { progress, .. }
+                if progress.path.as_ref().is_some_and(|checkout| {
+                    directory_spelling_within(path.as_str(), checkout.as_str())
+                }))
         })
     }
 }
@@ -655,6 +708,18 @@ impl Record {
             attempt: self.plan.attempt,
             status: Box::new(self.status.clone()),
         }
+    }
+}
+/// The Workspace an operation works from, which a removal takes away.
+fn intent_workspace(intent: &WorktreeIntent) -> Option<&WorkbenchWorkspaceId> {
+    match intent {
+        WorktreeIntent::Create { source, .. } | WorktreeIntent::Open { source, .. } => match source
+        {
+            WorktreeSource::Workspace { workspace_id }
+            | WorktreeSource::WorkspaceDirectory { workspace_id, .. } => Some(workspace_id),
+            WorktreeSource::Directory { .. } => None,
+        },
+        WorktreeIntent::Remove { workspace_id, .. } => Some(workspace_id),
     }
 }
 fn initial_phase(intent: &WorktreeIntent) -> WorktreeOperationPhase {

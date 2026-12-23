@@ -200,18 +200,22 @@ impl LocalTerminalService {
             plugin_hooks: plugins::PluginHooks::default(),
             worktree_maintenance: operation_maintenance::OperationMaintenance::new(
                 "orchbee-worktree-operations",
+                orchbee_capability_node_protocol::MAXIMUM_RUNNING_WORKTREE_MUTATIONS,
                 Self::worktree_turn,
             ),
             group_close_maintenance: operation_maintenance::OperationMaintenance::new(
                 "orchbee-workspace-group-close",
+                1,
                 Self::workspace_group_close_turn,
             ),
             tab_set_maintenance: operation_maintenance::OperationMaintenance::new(
                 "orchbee-tab-set-close",
+                1,
                 Self::tab_set_close_turn,
             ),
             tab_duplicate_maintenance: operation_maintenance::OperationMaintenance::new(
                 "orchbee-tab-duplicate",
+                1,
                 Self::tab_duplicate_turn,
             ),
             worktree_discovery: worktree_list::DiscoveryGate::default(),

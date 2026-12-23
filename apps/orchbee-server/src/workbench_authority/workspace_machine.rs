@@ -90,7 +90,11 @@ impl WorkbenchAuthority {
         };
         // A Close or a worktree removal decides over the Workspace's terminals and folder first,
         // and a creation still settling records its terminal's machine against the Workspace's.
-        if self.worktree_removal_active()
+        if self.worktree_removal_closes(&change.workspace_id)
+            || change
+                .last_folder
+                .as_ref()
+                .is_some_and(|folder| self.worktree_removal_deletes(folder))
             || change.terminal_contexts.iter().any(|context| {
                 self.open_close_fences_context(context)
                     || self.pending_terminal_covers_context(context)

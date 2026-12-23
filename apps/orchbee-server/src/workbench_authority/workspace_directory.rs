@@ -31,7 +31,9 @@ impl WorkbenchAuthority {
         if let Some(response) = self.command_preflight(command) {
             return Some(response);
         }
-        if self.worktree_removal_active() {
+        if matches!(&command.action, WorkbenchAction::WorkspacePrimaryDirectoryAccept { path, .. }
+            if self.worktree_removal_deletes(path))
+        {
             return Some(result(
                 command,
                 unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),

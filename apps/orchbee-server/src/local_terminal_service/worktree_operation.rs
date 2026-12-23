@@ -80,13 +80,17 @@ impl LocalTerminalService {
     }
 
     pub(super) fn worktree_turn(&self, stop: &std::sync::atomic::AtomicBool) {
-        let plan = self.coordinator.lock().ok().and_then(|mut coordinator| {
-            coordinator.worktree_authority()?.claim_worktree_operation()
-        });
-        let Some(mut plan) = plan else {
-            return;
+        let claim = || {
+            self.coordinator
+                .lock()
+                .ok()?
+                .worktree_authority()?
+                .claim_worktree_operation()
         };
-        driver::run(self, &mut plan, stop);
+        // One turn may answer several announcements, so it takes all that is left.
+        while let Some(mut plan) = claim() {
+            driver::run(self, &mut plan, stop);
+        }
     }
 }
 

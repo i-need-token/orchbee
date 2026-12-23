@@ -125,6 +125,9 @@ impl Driver<'_> {
             if !authority.worktree_source_matches(self.plan) {
                 return Err(Failure::SourceChanged {});
             }
+            if authority.worktree_removal_deletes(&checkout.path) {
+                return Err(Failure::CheckoutInUse {});
+            }
             let existing =
                 authority.checkout_workspaces(&checkout.path, &self.plan.source.worker_id);
             if let [workspace_id] = existing.as_slice() {

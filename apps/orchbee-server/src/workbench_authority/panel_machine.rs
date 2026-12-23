@@ -315,7 +315,7 @@ impl WorkbenchAuthority {
             .filter(|presentation| presentation.agent_draft.is_none())
             .ok_or_else(|| reject(WorkbenchRejectionReason::PanelUnavailable))?;
         // A Close that removes this terminal, or a creation still settling, decides first.
-        if self.worktree_removal_active()
+        if self.worktree_removal_closes(&workspace.workspace_id)
             || self.open_close_covers_panel(terminal_context_id, tab_id, panel_id)
             || self.open_close_names_child(&presentation.presentation_id)
             || self.pending_terminal_covers_context(terminal_context_id)

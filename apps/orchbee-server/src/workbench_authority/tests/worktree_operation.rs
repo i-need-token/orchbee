@@ -107,12 +107,6 @@ fn read_is_pure_replay_is_retained_and_changed_intent_cannot_mutate() {
         apply(&mut authority, Some(&grant), changed, true),
         Outcome::Conflict {}
     );
-    assert_eq!(
-        apply(&mut authority, Some(&grant), start(&project, 41), true),
-        Outcome::Unavailable {
-            reason: WorktreeAdmissionFailure::Busy
-        }
-    );
     let plan = authority.claim_worktree_operation().unwrap();
     assert!(plan.source.directory_id.is_none());
     assert_eq!(plan.source.path.as_str(), "C:/repo/subdir");
@@ -128,6 +122,121 @@ fn read_is_pure_replay_is_retained_and_changed_intent_cannot_mutate() {
         matches!(apply(&mut authority, Some(&grant), action, false), Outcome::Available { status, .. } if matches!(*status, Status::Failed { .. }))
     );
 }
+
+/// The Worker runs a bounded number of operations at once, and a removal has its Workspace alone:
+/// neither may begin while the other still works from there.
+#[test]
+fn operations_run_side_by_side_except_past_the_bound_and_around_a_removal() {
+    let (mut authority, grant, project) = setup();
+    let workspace_id = workspace_at(&mut authority, &grant, &project, "C:/w");
+    let busy = Outcome::Unavailable {
+        reason: WorktreeAdmissionFailure::Busy,
+    };
+    let from_workspace = |id| {
+        let mut action = start(&project, id);
+        let Action::Start {
+            intent: WorktreeIntent::Create { source, .. },
+            ..
+        } = &mut action
+        else {
+            unreachable!()
+        };
+        *source = WorktreeSource::Workspace {
+            workspace_id: workspace_id.clone(),
+        };
+        action
+    };
+    let remove = |id| Action::Start {
+        operation_id: WorkbenchRequestId::parse(&identity(id)).unwrap(),
+        project_id: None,
+        intent: WorktreeIntent::Remove {
+            workspace_id: workspace_id.clone(),
+            force: false,
+            trust_repository: false,
+            delete_branch: None,
+            leave_confirmed: false,
+        },
+    };
+    let fail = |authority: &mut WorkbenchAuthority| {
+        let plan = authority.claim_worktree_operation().unwrap();
+        assert!(authority.publish_worktree_operation(
+            &plan,
+            Status::Failed {
+                reason: Failure::WorkerBusy {},
+                progress: plan.progress.clone(),
+                resumable: true
+            }
+        ));
+    };
+    let admitted = |authority: &mut WorkbenchAuthority, action| {
+        matches!(
+            apply(authority, Some(&grant), action, true),
+            Outcome::Available { attempt: 1, .. }
+        )
+    };
+    assert!(admitted(&mut authority, from_workspace(40)));
+    assert_eq!(apply(&mut authority, Some(&grant), remove(41), true), busy);
+    fail(&mut authority);
+    assert!(admitted(&mut authority, remove(41)));
+    assert_eq!(
+        apply(&mut authority, Some(&grant), from_workspace(42), true),
+        busy
+    );
+    assert!(authority.worktree_removal_deletes(&WorkbenchDirectoryPath::parse("C:/w/a").unwrap()));
+    assert!(!authority.worktree_removal_deletes(&WorkbenchDirectoryPath::parse("C:/w2").unwrap()));
+    for id in 43..46 {
+        assert!(admitted(&mut authority, start(&project, id)));
+    }
+    assert_eq!(
+        apply(&mut authority, Some(&grant), start(&project, 46), true),
+        busy
+    );
+    fail(&mut authority);
+    assert!(admitted(&mut authority, start(&project, 46)));
+}
+
+/// Gives `project` a Workspace whose own folder is `path`.
+fn workspace_at(
+    authority: &mut WorkbenchAuthority,
+    grant: &WorkbenchGrant,
+    project: &WorkbenchProjectId,
+    path: &str,
+) -> orchbee_workbench_protocol::WorkbenchWorkspaceId {
+    use orchbee_workbench_protocol::{WorkbenchAction, WorkbenchCommandOutcome, WorkbenchLabel};
+    let created = submit(
+        authority,
+        grant,
+        command(
+            11,
+            1,
+            WorkbenchAction::WorkspaceCreate {
+                project_id: Some(project.clone()),
+                label: WorkbenchLabel::parse("main").unwrap(),
+            },
+        ),
+    );
+    let WorkbenchCommandOutcome::WorkspaceCreated { workspace_id, .. } = created.outcome else {
+        panic!("workspace");
+    };
+    let result = authority.accept_workspace_directory(
+        Some(grant),
+        command(
+            12,
+            2,
+            WorkbenchAction::WorkspacePrimaryDirectoryAccept {
+                workspace_id: workspace_id.clone(),
+                path: WorkbenchDirectoryPath::parse(path).unwrap(),
+            },
+        ),
+        WorkerId::parse(&identity(20)).unwrap(),
+    );
+    assert!(matches!(
+        result.outcome,
+        WorkbenchCommandOutcome::WorkspacePrimaryDirectoryAccepted { .. }
+    ));
+    workspace_id
+}
+
 #[test]
 fn an_old_attempt_or_generation_cannot_publish_into_the_one_that_goes_on() {
     let (mut authority, grant, project) = setup();
@@ -289,42 +398,9 @@ fn wrong_session_denies_even_existing_receipts_and_missing_source_never_admits()
 
 #[test]
 fn observed_source_subdirectory_keeps_checkout_membership_until_directory_changes() {
-    use orchbee_workbench_protocol::{
-        WorkbenchAction, WorkbenchCommandOutcome, WorkbenchLabel, WorktreeCheckoutFacts,
-    };
+    use orchbee_workbench_protocol::WorktreeCheckoutFacts;
     let (mut authority, grant, project) = setup();
-    let created = submit(
-        &mut authority,
-        &grant,
-        command(
-            11,
-            1,
-            WorkbenchAction::WorkspaceCreate {
-                project_id: Some(project.clone()),
-                label: WorkbenchLabel::parse("main").unwrap(),
-            },
-        ),
-    );
-    let WorkbenchCommandOutcome::WorkspaceCreated { workspace_id, .. } = created.outcome else {
-        panic!("workspace");
-    };
-    let worker = WorkerId::parse(&identity(20)).unwrap();
-    let result = authority.accept_workspace_directory(
-        Some(&grant),
-        command(
-            12,
-            2,
-            WorkbenchAction::WorkspacePrimaryDirectoryAccept {
-                workspace_id: workspace_id.clone(),
-                path: WorkbenchDirectoryPath::parse("C:/repo/subdir").unwrap(),
-            },
-        ),
-        worker.clone(),
-    );
-    assert!(matches!(
-        result.outcome,
-        WorkbenchCommandOutcome::WorkspacePrimaryDirectoryAccepted { .. }
-    ));
+    let workspace_id = workspace_at(&mut authority, &grant, &project, "C:/repo/subdir");
     let mut intent = intent();
     let WorktreeIntent::Create { source, .. } = &mut intent else {
         unreachable!()
