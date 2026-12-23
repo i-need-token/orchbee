@@ -35,7 +35,7 @@ import {
 	type QuestionCall,
 	type QuestionsSettled,
 } from './recorded-requests';
-import { ReviewedPlans, type WrittenDocument } from './ReviewedPlans';
+import { ReviewedPlans, type TextEdit, type WrittenDocument } from './ReviewedPlans';
 import {
 	antigravityAnswerText,
 	antigravityCommand,
@@ -45,10 +45,11 @@ import {
 	antigravityPlanned,
 	antigravityOutputText,
 	createdText,
+	diffCounts,
+	editText,
 	encodeContentToken,
 	encodePartToken,
 	inlineText,
-	replacementText,
 	type AntigravityHandedOn,
 	type TextLimits,
 } from './transcript-content';
@@ -179,6 +180,8 @@ const optionalCount = z
 
 const toolArguments = z.object({
 	Action: optionalString,
+	/** Whether a file that is written keeps what it holds, before what the call adds to its end. */
+	Append: z.boolean().optional().catch(undefined),
 	/** What a tool of an MCP server is called with. */
 	Arguments: z.unknown().optional(),
 	/** What the Agent says of a document it writes for the person, as a plan. */
@@ -191,6 +194,11 @@ const toolArguments = z.object({
 	ConversationIds: z.unknown().optional(),
 	CronExpression: optionalString,
 	DurationSeconds: optionalCount,
+	/** Several places of a file to change at once, instead of `Target` and `Replacement`. */
+	Edits: z
+		.array(z.object({ Replacement: z.string(), Target: z.string() }))
+		.optional()
+		.catch(undefined),
 	EndLine: optionalCount,
 	MaxIterations: optionalCount,
 	Message: optionalString,
@@ -241,6 +249,18 @@ function documentIn({ ArtifactMetadata, Path }: ToolArguments): WrittenDocument 
 	if (Path === undefined || !/\.md$/iu.test(Path)) return null;
 	if (ArtifactMetadata === undefined && !OWN_DOCUMENT.test(Path)) return null;
 	return ArtifactMetadata?.RequestFeedback === false ? 'informs' : 'asks';
+}
+
+/** What a call to edit a file asks to change in it, one place or several; none where it names none. */
+function askedEdits(args: ToolArguments): readonly TextEdit[] {
+	if (args.Edits !== undefined && args.Edits.length > 0) {
+		return args.Edits.map(({ Replacement, Target }) => ({
+			replacement: Replacement,
+			target: Target,
+		}));
+	}
+	const { Replacement: replacement, Target: target } = args;
+	return replacement === undefined || target === undefined ? [] : [{ replacement, target }];
 }
 
 const listedSubagents = z.array(
@@ -1255,34 +1275,39 @@ export class AntigravityTranscript implements TranscriptReader {
 	): void {
 		const path = args.Path;
 		if (path === undefined) return;
-		if (name === 'edit_file' && args.Target !== undefined && args.Replacement !== undefined) {
-			const { Replacement: replacement, Target: target } = args;
-			this.#plans.changes(step, { document, kind: 'edit', path, replacement, target });
-			const diff = replacementText({ Replacement: args.Replacement, Target: args.Target });
+		const edits = name === 'edit_file' ? askedEdits(args) : [];
+		const content = name === 'write_file' ? args.Content : undefined;
+		const appended = args.Append === true ? content : undefined;
+		if (edits.length > 0 || appended !== undefined) {
+			this.#plans.changes(
+				step,
+				appended === undefined
+					? { document, edits, kind: 'edit', path }
+					: { content: appended, document, kind: 'append', path },
+			);
+			const diff = editText(args);
 			step.changes = [
 				{
-					added: lineCount(args.Replacement),
+					...diffCounts(diff),
 					change: 'edited',
-					diff: lineText(line, diff, argsPath, 'replace', TEXT_LIMITS.diff),
+					diff: lineText(line, diff, argsPath, 'edit', TEXT_LIMITS.diff),
 					movedTo: null,
 					path,
-					removed: lineCount(args.Target),
 				},
 			];
 			return;
 		}
-		if (name === 'write_file' && args.Content !== undefined) {
+		if (content !== undefined) {
 			const overwrite = args.Overwrite === true;
-			const { Content: whole } = args;
-			const text = lineText(line, whole, [...argsPath, 'Content'], 'text', TEXT_LIMITS.reply);
-			this.#plans.changes(step, { document, kind: 'write', path, text, whole });
+			const text = lineText(line, content, [...argsPath, 'Content'], 'text', TEXT_LIMITS.reply);
+			this.#plans.changes(step, { document, kind: 'write', path, text, whole: content });
 			step.changes = [
 				{
-					added: lineCount(args.Content),
+					added: lineCount(content),
 					change: overwrite ? 'edited' : 'created',
 					diff: lineText(
 						line,
-						createdText(args.Content),
+						createdText(content),
 						[...argsPath, 'Content'],
 						'created',
 						TEXT_LIMITS.diff,

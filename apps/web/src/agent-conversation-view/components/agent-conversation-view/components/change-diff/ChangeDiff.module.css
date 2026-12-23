@@ -64,6 +64,11 @@
 	user-select: none;
 }
 
+/* Without the numbers the marks stand first. */
+.mark:first-child {
+	margin-inline-start: var(--ob-ref-space-2);
+}
+
 .code {
 	padding-inline-end: var(--ob-ref-space-3);
 	color: var(--ob-sys-color-text-primary);

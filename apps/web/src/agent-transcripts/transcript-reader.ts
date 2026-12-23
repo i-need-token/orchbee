@@ -49,7 +49,7 @@ export interface TranscriptContext {
 
 /** How much of each kind of text a model holds before the rest is read when someone asks. */
 export const TEXT_LIMITS = {
-	diff: { head: 0, inline: 2_048 },
+	diff: { head: 400, inline: 2_048 },
 	input: { head: 200, inline: 1_024 },
 	notice: { head: 400, inline: 2_048 },
 	output: { head: 200, inline: 1_024, tail: 400 },

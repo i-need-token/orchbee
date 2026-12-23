@@ -34,7 +34,7 @@ import type {
 } from './agent-conversation-live-contract';
 import { actResult } from './actResult';
 import { answerResult } from './answerResult';
-import { stepsAskedAbout, withArguments, withAwaitedStep } from './awaited-step';
+import { calledSubject, stepsAskedAbout, withAwaitedStep, withCalls } from './awaited-step';
 import { endedInRecord } from './endedInRecord';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import type {
@@ -58,7 +58,7 @@ import { LiveSettingsLines } from './LiveSettingsLines';
 import { LiveSideQuestions } from './LiveSideQuestions';
 import { LiveTerminal } from './LiveTerminal';
 import { LiveTurnEnds } from './LiveTurnEnds';
-import type { UnshownCommand } from './SubagentCommand';
+import type { SubagentOwnCall } from './SubagentCall';
 import { pageIntent } from './pageIntent';
 import { withoutSpace } from './withoutSpace';
 
@@ -603,9 +603,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#settleActivity();
 	}
 
-	/** The command a subagent's request on the Agent's screen leaves out; null for none to tell. */
-	setUnshownCommand(command: UnshownCommand | null): void {
-		this.#requests?.setUnshownCommand(command);
+	/** What the Agent's screen leaves out of a subagent's request; null for nothing to tell. */
+	setSubagentCall(call: SubagentOwnCall | null): void {
+		this.#requests?.setSubagentCall(call);
 	}
 
 	/** How the subagents stand whose states the record leaves open, as their own records say. */
@@ -773,10 +773,19 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const turn = this.#conversation.entries.filter((entry) => entry.kind === 'turn').at(-1);
 		if (turn === undefined) return;
 		const { origin, request } = record;
-		const own = request.kind === 'approval' && origin.kind === 'main';
-		const asked = own ? stepsAskedAbout(turn, request.subject).at(-1) : undefined;
-		const afterItem = (asked ?? turn.items.at(-1))?.id ?? null;
-		this.#lines = [...this.#lines, { afterItem, record, turn: turn.id }];
+		let left = record;
+		let after = turn.items.at(-1);
+		if (request.kind === 'approval' && origin.kind === 'main') {
+			const asked = stepsAskedAbout(turn, request.subject).at(-1);
+			if (asked !== undefined) {
+				after = asked;
+				left = {
+					...record,
+					request: { ...request, subject: calledSubject(request.subject, asked) },
+				};
+			}
+		}
+		this.#lines = [...this.#lines, { afterItem: after?.id ?? null, record: left, turn: turn.id }];
 		this.#changed();
 	}
 
@@ -913,7 +922,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
 			handedBack: this.#driver?.handedBack(),
-			pending: withArguments(requests, conversation),
+			pending: withCalls(requests, conversation),
 			queue: terminal.queued(),
 			reviews: runs ? (this.#plans?.untold() ?? 0) : 0,
 			sideQuestions: this.#sides?.asked(),

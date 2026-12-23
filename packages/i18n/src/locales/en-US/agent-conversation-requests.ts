@@ -8,6 +8,8 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.approval.invisibleCount':
 		'{count, plural, one {# hidden character is marked} other {# hidden characters are marked}}',
 	'agentConversationRequests.approval.outsideWorkspace': 'Outside the workspace: {path}',
+	'agentConversationRequests.approval.replacesWhole':
+		'If the file already exists, all of it is replaced with this',
 	'agentConversationRequests.approval.runEdited': 'Run the edited command',
 	'agentConversationRequests.approval.workingDirectory': 'Runs in {path}',
 	'agentConversationRequests.asked.options': 'Options: {options}',

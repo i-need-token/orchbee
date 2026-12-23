@@ -2,11 +2,12 @@ import { z } from 'zod';
 
 import type { ConversationContent, ConversationText } from '../agent-conversation-model';
 import { readJsonlLine } from './jsonl-lines';
+import { lineDiff, textLines } from './text-lines';
 
 /**
  * How a token turns the value it names into what the view shows: the text as it is, any value as
  * indented JSON, Claude Code's patch hunks as a unified diff, a new file as a diff that adds every
- * line, a replacement as a diff of its two texts, Antigravity's message without the tags around it,
+ * line, an edit as a diff of what it changes, Antigravity's message without the tags around it,
  * its tool output without its time lines or what a command it ran printed without the lines that
  * frame it, what one Codex Agent told another without the lines before it, an image as a `data:`
  * address, the record itself, or the line as the file has it.
@@ -24,6 +25,7 @@ export type ContentMode =
 	| 'agy-output'
 	| 'codex-message'
 	| 'created'
+	| 'edit'
 	| 'image'
 	| 'json'
 	| 'json-field'
@@ -31,7 +33,6 @@ export type ContentMode =
 	| 'pasted'
 	| 'patch'
 	| 'record'
-	| 'replace'
 	| 'tag'
 	| 'text';
 
@@ -61,6 +62,7 @@ const MODES: ReadonlySet<string> = new Set<ContentMode>([
 	'agy-output',
 	'codex-message',
 	'created',
+	'edit',
 	'image',
 	'json',
 	'json-field',
@@ -68,16 +70,12 @@ const MODES: ReadonlySet<string> = new Set<ContentMode>([
 	'pasted',
 	'patch',
 	'record',
-	'replace',
 	'tag',
 	'text',
 ]);
 
 /** The most of a record or line the view shows, in UTF-16 code units. */
 const RECORD_LIMIT = 100_000;
-
-const LINE_BREAK = /\r?\n/u;
-const LAST_LINE_BREAK = /\r?\n$/u;
 
 function isContentMode(value: string): value is ContentMode {
 	return MODES.has(value);
@@ -242,38 +240,46 @@ export function patchText(value: unknown): string {
 		.join('\n');
 }
 
-function markedLines(text: string, mark: '+' | '-'): string[] {
-	if (text === '') return [];
-	return text
-		.replace(LAST_LINE_BREAK, '')
-		.split(LINE_BREAK)
-		.map((line) => `${mark}${line}`);
-}
-
 /** A new file's content as a diff that adds each of its lines. */
 export function createdText(content: string): string {
-	const added = markedLines(content, '+');
+	const added = textLines(content).map((line) => `+${line}`);
 	if (added.length === 0) return '';
 	return [`@@ -0,0 +1,${String(added.length)} @@`, ...added].join('\n');
 }
 
-const replacement = z.union([
-	z.object({ new_string: z.string(), old_string: z.string() }),
-	z.object({ Replacement: z.string(), Target: z.string() }),
+/** What an edit's call puts in the place of what, one text for another. */
+interface Replaced {
+	readonly after: string;
+	readonly before: string;
+}
+
+const antigravityReplacement = z
+	.object({ Replacement: z.string(), Target: z.string() })
+	.transform(({ Replacement: after, Target: before }): Replaced => ({ after, before }));
+const edit = z.union([
+	z
+		.object({ new_string: z.string(), old_string: z.string() })
+		.transform(({ new_string: after, old_string: before }): readonly Replaced[] => [
+			{ after, before },
+		]),
+	z.object({ Edits: z.array(antigravityReplacement).min(1) }).transform(({ Edits }) => Edits),
+	antigravityReplacement.transform((replaced): readonly Replaced[] => [replaced]),
+	z
+		.object({ Append: z.literal(true), Content: z.string() })
+		.transform(({ Content: after }): readonly Replaced[] => [{ after, before: '' }]),
 ]);
 
-/** A replacement of one text by another, as an edit records it, written as a diff of the two. */
-export function replacementText(value: unknown): string {
-	const parsed = replacement.safeParse(value);
-	if (!parsed.success) return '';
-	const [before, after] =
-		'old_string' in parsed.data
-			? [parsed.data.old_string, parsed.data.new_string]
-			: [parsed.data.Target, parsed.data.Replacement];
-	const removed = markedLines(before, '-');
-	const added = markedLines(after, '+');
-	const header = `@@ -1,${String(removed.length)} +1,${String(added.length)} @@`;
-	return [header, ...removed, ...added].join('\n');
+/**
+ * What an edit changes, as its call records it: one text or several of a file, each by another, or
+ * what goes to the file's end. A call doesn't say at which lines of the file that is.
+ */
+export function editText(call: unknown): string {
+	const replaced = edit.safeParse(call);
+	if (!replaced.success) return '';
+	return replaced.data
+		.map(({ after, before }) => lineDiff(before, after))
+		.filter((diff) => diff !== '')
+		.join('\n');
 }
 
 const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@/u;
@@ -555,6 +561,8 @@ function contentText(value: unknown, mode: ContentMode): string {
 			return codexAgentMessage(plainText(value)).content;
 		case 'created':
 			return createdText(plainText(value));
+		case 'edit':
+			return editText(value);
 		case 'image': {
 			// A bare string is an image's own data: an address already, or a PNG's base64.
 			if (typeof value === 'string') {
@@ -573,8 +581,6 @@ function contentText(value: unknown, mode: ContentMode): string {
 			return patchText(value);
 		case 'record':
 			return JSON.stringify(value, null, 2).slice(0, RECORD_LIMIT);
-		case 'replace':
-			return replacementText(value);
 		case 'text':
 			return plainText(value);
 	}

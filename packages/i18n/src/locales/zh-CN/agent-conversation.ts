@@ -55,6 +55,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.diff.deletedWhole': '删除了整个文件',
 	'agentConversation.diff.noContent': '没有保存这次改动的内容',
 	'agentConversation.diff.renamedTo': '改名为 {name}',
+	'agentConversation.diff.unshown': '还有 {count} 行没显示',
 	'agentConversation.divider.compaction': '更早的内容已压缩，{agent} 现在只记得摘要',
 	'agentConversation.divider.fork': '从这里起是副本',
 	'agentConversation.divider.forkBack': '回到原来的对话',

@@ -410,6 +410,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.record.void',
 		'Record of an approval that went unhandled because the turn ended or was interrupted; {subject} says what.',
 	),
+	replacesWhole: message(
+		'agentConversationRequests.approval.replacesWhole',
+		'Stands above the whole content an Agent asks to write to a file. The Agent doesn’t say whether the file exists; if it does, nothing of what it holds is kept.',
+	),
 	runEdited: message(
 		'agentConversationRequests.approval.runEdited',
 		'Button that allows the command as the person changed it.',

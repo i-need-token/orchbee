@@ -7,7 +7,6 @@ import type {
 	ConversationTurn,
 } from '../agent-conversation-model';
 import { OWN_AGENT, recordedOption } from './recorded-requests';
-import { TEXT_LIMITS } from './transcript-reader';
 
 /** What the person decided on a file the Agent asked them to review, by the file's name. */
 interface PlanDecision {
@@ -18,21 +17,31 @@ interface PlanDecision {
 /** A document the Agent writes for the person: one it asks them to review, or one to read only. */
 export type WrittenDocument = 'asks' | 'informs';
 
+/** A text of a file that an edit puts another in the place of, wherever the file has it. */
+export interface TextEdit {
+	readonly replacement: string;
+	readonly target: string;
+}
+
 /** A change a call makes to a file, and what document for the person the file is; null for none. */
 type FileChange = {
 	readonly document: WrittenDocument | null;
 	readonly path: string;
-} & (
-	| { readonly kind: 'edit'; readonly replacement: string; readonly target: string }
-	/** `text` is `whole` as the conversation carries it. */
-	| { readonly kind: 'write'; readonly text: ConversationText; readonly whole: string }
-);
+} &
+	/** `content` goes to the file's end, on a line of its own. */
+	(
+		| { readonly content: string; readonly kind: 'append' }
+		| { readonly edits: readonly TextEdit[]; readonly kind: 'edit' }
+		/** `text` is `whole` as the conversation carries it. */
+		| { readonly kind: 'write'; readonly text: ConversationText; readonly whole: string }
+	);
 
 /** A document as a call wrote it. */
 interface WrittenPlan {
 	readonly document: WrittenDocument;
 	readonly path: string;
-	readonly text: ConversationText;
+	/** Null where a call changed a text that is not at hand, so that no plan can show it. */
+	readonly text: ConversationText | null;
 	/** The plan as it showed last, which stays the same while nothing about it changes. */
 	shown: ConversationPlan | null;
 }
@@ -41,6 +50,29 @@ type PlanReview = ConversationPlan['review'];
 
 /** A line of the message Antigravity CLI writes for the person as they decided on such files. */
 const DECISION = /^\[(Approved|Rejected)\] (\S.*)$/u;
+
+/**
+ * `text` with all of `edits` made, each of which names what it replaces as `text` has it; null where
+ * it lacks one of them, or two would change the same part.
+ */
+function editedText(text: string, edits: readonly TextEdit[]): string | null {
+	const parts: { readonly at: number; readonly edit: TextEdit }[] = [];
+	for (const edit of edits) {
+		const { target } = edit;
+		let at = target === '' ? -1 : text.indexOf(target);
+		if (at < 0) return null;
+		for (; at >= 0; at = text.indexOf(target, at + target.length)) parts.push({ at, edit });
+	}
+	parts.sort((one, other) => one.at - other.at);
+	let edited = '';
+	let from = 0;
+	for (const { at, edit } of parts) {
+		if (at < from) return null;
+		edited += text.slice(from, at) + edit.replacement;
+		from = at + edit.target.length;
+	}
+	return edited + text.slice(from);
+}
 
 /** The decisions a message from the person consists of; none where it says anything else. */
 function decisionsIn(text: string): readonly PlanDecision[] {
@@ -72,8 +104,8 @@ export class ReviewedPlans {
 	readonly #decisions = new Map<ConversationItem, PlanDecision>();
 	/** The files the calls wrote, by their steps. */
 	readonly #plans = new Map<ConversationItem, WrittenPlan>();
-	/** The whole text of each file as it stands, which an edit names only a part of. */
-	readonly #texts = new Map<string, string>();
+	/** The whole text of each file as it stands, which an edit names only a part of; null for one unknown. */
+	readonly #texts = new Map<string, string | null>();
 
 	/** `step` is a call that is to change a file. */
 	changes(step: ConversationItem, change: FileChange): void {
@@ -86,17 +118,13 @@ export class ReviewedPlans {
 		this.#changes.delete(step);
 		if (change === undefined || !worked) return;
 		const { document, path } = change;
-		const whole = change.kind === 'write' ? change.whole : this.#edited(change);
-		// An edit of a text that is not at hand leaves the file's text unknown, and shows as the step.
-		if (whole === null) this.#texts.delete(path);
-		else this.#texts.set(path, whole);
-		if (whole === null || document === null) return;
-		if (change.kind === 'write') {
-			this.#plans.set(step, { document, path, shown: null, text: change.text });
-		} else if (whole.length <= TEXT_LIMITS.reply.inline) {
-			const text: ConversationText = { kind: 'inline', text: whole };
-			this.#plans.set(step, { document, path, shown: null, text });
-		}
+		const whole = this.#textAfter(change);
+		this.#texts.set(path, whole);
+		if (document === null) return;
+		let text: ConversationText | null = null;
+		if (change.kind === 'write') text = change.text;
+		else if (whole !== null) text = { kind: 'inline', text: whole };
+		this.#plans.set(step, { document, path, shown: null, text });
 	}
 
 	/**
@@ -147,15 +175,16 @@ export class ReviewedPlans {
 	}
 
 	/** The file's text after `change`; null where the text it changes is not at hand. */
-	#edited({
-		path,
-		replacement,
-		target,
-	}: Extract<FileChange, { readonly kind: 'edit' }>): string | null {
-		const text = this.#texts.get(path);
-		if (text === undefined || target === '') return null;
-		const at = text.indexOf(target);
-		return at < 0 ? null : text.slice(0, at) + replacement + text.slice(at + target.length);
+	#textAfter(change: FileChange): string | null {
+		if (change.kind === 'write') return change.whole;
+		const text = this.#texts.get(change.path);
+		if (change.kind === 'edit') {
+			return text === undefined || text === null ? null : editedText(text, change.edits);
+		}
+		// A document no call wrote yet is not there, as its folder is the conversation's own.
+		if (text === undefined) return change.content;
+		if (text === null) return null;
+		return `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${change.content}`;
 	}
 
 	/**
@@ -185,12 +214,18 @@ export class ReviewedPlans {
 				}
 				const plan = this.#plans.get(item);
 				if (plan === undefined) continue;
-				const { document, path } = plan;
+				const { document, path, text } = plan;
 				const before = last.get(path);
 				if (before !== undefined) {
 					const review = reviews.get(before) ?? null;
 					if (written.has(path)) reviews.delete(before);
 					else if (review === null || review === 'awaiting') reviews.set(before, 'superseded');
+				}
+				if (text === null) {
+					// The call shows as its step, and what the file held before is no longer up for review.
+					last.delete(path);
+					written.delete(path);
+					continue;
 				}
 				last.set(path, item);
 				written.add(path);
@@ -206,8 +241,9 @@ export class ReviewedPlans {
 		const plan = this.#plans.get(item);
 		const review = reviews.get(item);
 		if (plan === undefined || review === undefined) return item;
+		const { document, path, text } = plan;
+		if (text === null) return item;
 		if (plan.shown === null || plan.shown.review !== review) {
-			const { document, path, text } = plan;
 			plan.shown = {
 				asked: document === 'asks',
 				id: item.id,

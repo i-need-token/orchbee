@@ -37,7 +37,7 @@ interface PageEntriesProps {
 
 /** The changes of one file, all of its lines or the first of them. */
 function PageChanges({
-	diff: { added, diff, removed },
+	diff: { added, diff, removed, unshown },
 	path,
 }: {
 	readonly diff: EditDiff;
@@ -51,6 +51,7 @@ function PageChanges({
 		movedTo: null,
 		path,
 		removed,
+		unshown,
 	};
 	return <ChangeDiff all={all} change={change} onShowAll={setAll} />;
 }

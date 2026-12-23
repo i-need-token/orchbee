@@ -61,6 +61,8 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.diff.deletedWhole': 'Deleted the whole file',
 	'agentConversation.diff.noContent': 'This change’s content wasn’t saved',
 	'agentConversation.diff.renamedTo': 'Renamed to {name}',
+	'agentConversation.diff.unshown':
+		'{count, plural, one {# more line isn’t shown} other {# more lines aren’t shown}}',
 	'agentConversation.divider.compaction':
 		'Earlier messages were compacted; {agent} now remembers only a summary',
 	'agentConversation.divider.fork': 'A copy from here on',

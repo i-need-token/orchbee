@@ -2,6 +2,7 @@ import type {
 	AgentConversation,
 	ApprovalOption,
 	ConversationApproval,
+	ConversationFileChange,
 	ConversationQuestion,
 	ConversationRequestRecord,
 	PendingApproval,
@@ -11,6 +12,7 @@ import type {
 import { editDiff, subagentName } from '../agent-conversation-policy';
 import type { PendingAnswer } from '../agent-conversation-view';
 import type { LiveAnswerResult } from './agent-conversation-live-contract';
+import { subjectOf } from './drawn-files';
 import type {
 	LiveInterfaceIntent,
 	LiveInterfaceOption,
@@ -22,7 +24,8 @@ import type {
 import type { LiveDriver } from './LiveDriver';
 import type { LivePageWatch } from './LivePageWatch';
 import { LiveWaits } from './LiveWaits';
-import type { UnshownCommand } from './SubagentCommand';
+import type { SubagentOwnCall } from './SubagentCall';
+import { subagentRequestWords } from './subagentRequestWords';
 import { withoutSpace } from './withoutSpace';
 
 const NONE: readonly PendingRequest[] = [];
@@ -159,6 +162,23 @@ function wholeCommand(shown: string, open: readonly string[]): string {
 }
 
 /**
+ * What the Agent's screen shows of a change to the file at `path`: the lines it has room for, each
+ * numbered within the change alone. None where it shows none of them.
+ */
+function shownChange(
+	rows: readonly string[],
+	path: string,
+	change: 'created' | 'edited',
+): readonly ConversationFileChange[] {
+	const lines = editDiff(rows, 'change');
+	if (lines === null) return [];
+	const { added, diff, removed, unshown } = lines;
+	return [
+		{ added, change, diff: { kind: 'inline', text: diff }, movedTo: null, path, removed, unshown },
+	];
+}
+
+/**
  * What a confirmation asks to allow, in the words a card has for it, else in the Agent's own; `open`
  * are the commands its record says wait.
  */
@@ -172,25 +192,15 @@ function dialogFacts(
 		case 'command':
 			return { subject: { command: wholeCommand(subject.join('\n'), open), kind: 'command' } };
 		case 'file-write':
-			return { subject: { kind: 'create', path: name } };
-		case 'file-edit': {
-			const lines = editDiff(detail);
-			if (lines === null) return { subject: { kind: 'edit', path: name } };
-			const { added, diff, removed } = lines;
 			return {
-				changes: [
-					{
-						added,
-						change: 'edited',
-						diff: { kind: 'inline', text: diff },
-						movedTo: null,
-						path: name,
-						removed,
-					},
-				],
+				changes: shownChange(detail, name, 'created'),
+				subject: { kind: 'create', path: name },
+			};
+		case 'file-edit':
+			return {
+				changes: shownChange(detail, name, 'edited'),
 				subject: { kind: 'edit', path: name },
 			};
-		}
 		case 'file-access': {
 			const [, access = '', path = name] = ACCESS.exec(name) ?? [];
 			const reads = READS.test(access);
@@ -350,23 +360,25 @@ const SUBAGENT_OPTIONS = [
 const SUBAGENT_UNSHOWN = [subagentOption('inspect', 'inspect'), subagentOption('deny', 'reject')];
 
 /**
- * What a subagent waits to do, in the words a card has for it, else in the Agent's own. Antigravity
- * CLI draws a call by the tool's name with what it takes in brackets, or, since 1.6, as the bare
- * command and as `Read: ` or `Write: ` before a file; once the main turn is over, it has other names
- * for the same tools.
+ * What a subagent waits to do, in the words a card has for it, else in the Agent's own, which has
+ * other names for the same tools once the main turn is over; `change` is what an edit or a new file
+ * would change by the subagent's own record, where that tells it.
  */
-function subagentFacts({ call, tool }: LiveInterfaceSubagentRequest): ApprovalFacts {
-	const named = call.startsWith(`${tool}(`) && call.endsWith(')');
-	const about = named ? call.slice(tool.length + 1, -1) : call;
-	const path = about.replace(/^(?:Read|Write): /u, '');
+function subagentFacts(
+	asked: LiveInterfaceSubagentRequest,
+	change: ConversationFileChange | null,
+): ApprovalFacts {
+	const { call, tool } = asked;
+	const { command, path } = subagentRequestWords(asked);
 	switch (tool) {
 		case 'Bash':
 		case 'RunCommand':
-			return { subject: { command: about, kind: 'command' } };
+			return { subject: { command, kind: 'command' } };
 		case 'Create':
-			return { subject: { kind: 'create', path } };
 		case 'Edit':
-			return { subject: { kind: 'edit', path } };
+			return change === null
+				? { subject: { kind: tool === 'Create' ? 'create' : 'edit', path } }
+				: { changes: [change], subject: subjectOf(change, path) };
 		case 'Read':
 		case 'ReadFile':
 			return { subject: { kind: 'access', path, reads: true } };
@@ -380,19 +392,19 @@ function subagentFacts({ call, tool }: LiveInterfaceSubagentRequest): ApprovalFa
 
 /**
  * What a subagent waits for the person to approve or refuse. Antigravity CLI sometimes draws a call
- * without what it would do: `command` is what the subagent's own record then says, and where that
- * does not tell either, the card offers to look before anyone decides.
+ * without what it would do: `own` is what the subagent's own record then says, and where that does
+ * not tell a command either, the card offers to look before anyone decides.
  */
-function subagentAsked(asked: LiveInterfaceSubagentRequest, command: UnshownCommand | null): Asked {
+function subagentAsked(asked: LiveInterfaceSubagentRequest, own: SubagentOwnCall | null): Asked {
 	const { call, name, tool } = asked;
 	const bare = call.endsWith('()');
-	const known = bare && command !== null ? command.command : null;
+	const known = bare && own?.kind === 'command' ? own.command : null;
 	const deny: Deed = { intent: { call, kind: 'deny', name } };
 	const open: LiveInterfaceIntent = { call, kind: 'open-request', name };
 	let facts: ApprovalFacts;
 	if (known !== null) facts = { subject: { command: known, kind: 'command' } };
 	else if (bare) facts = { subject: { kind: 'tool', name: tool, server: null } };
-	else facts = subagentFacts(asked);
+	else facts = subagentFacts(asked, own?.kind === 'change' ? own.change : null);
 	return {
 		answer: ({ optionId }) => {
 			switch (optionId) {
@@ -489,8 +501,6 @@ type Known = Extract<LiveInterfaceReading, { kind: 'none' | 'read' }>;
  */
 export class LiveRequests {
 	readonly #changed: () => void;
-	/** The command a subagent waits with where the Agent's screen names only the tool. */
-	#command: UnshownCommand | null = null;
 	#current: Shown | null = null;
 	#disposed = false;
 	readonly #driver: LiveDriver;
@@ -503,6 +513,8 @@ export class LiveRequests {
 	/** The last reading that said what the screen asks, which stands until another does. */
 	#reading: Known = { kind: 'none' };
 	#serial = 0;
+	/** What a subagent waits with by its own record, where the Agent's screen leaves it out. */
+	#subagentCall: SubagentOwnCall | null = null;
 	/** Whether the Session takes an answer to the Agent's question whether to trust its folder. */
 	readonly #trust: boolean;
 	/** What waits for the page of a subagent to read. */
@@ -550,9 +562,9 @@ export class LiveRequests {
 		this.#changed();
 	}
 
-	/** Takes the command a subagent waits with where the Agent's screen leaves it out; null for none told. */
-	setUnshownCommand(command: UnshownCommand | null): void {
-		this.#command = command;
+	/** Takes what a subagent waits with where the Agent's screen leaves it out; null for nothing told. */
+	setSubagentCall(call: SubagentOwnCall | null): void {
+		this.#subagentCall = call;
 		if (this.#disposed) return;
 		this.#take();
 		this.#changed();
@@ -611,7 +623,7 @@ export class LiveRequests {
 			case 'main':
 			case 'subagent': {
 				const request = subagentOn(surface);
-				return request === null ? null : subagentAsked(request, this.#command);
+				return request === null ? null : subagentAsked(request, this.#subagentCall);
 			}
 			case 'page':
 				return null;

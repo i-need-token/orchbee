@@ -9,6 +9,8 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.approval.feedbackSend': '拒绝并发送',
 	'agentConversationRequests.approval.invisibleCount': '标出了 {count} 个看不见的字符',
 	'agentConversationRequests.approval.outsideWorkspace': '在工作区外面：{path}',
+	'agentConversationRequests.approval.replacesWhole':
+		'如果文件已经存在，里面的内容会全部换成下面这些',
 	'agentConversationRequests.approval.runEdited': '运行改过的命令',
 	'agentConversationRequests.approval.workingDirectory': '在 {path} 里运行',
 	'agentConversationRequests.asked.options': '选项：{options}',

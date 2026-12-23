@@ -197,6 +197,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.diff.renamedTo',
 		'Mark beside a file the Agent renamed.',
 	),
+	diffUnshown: message(
+		'agentConversation.diff.unshown',
+		'Says under the lines of a change to a file how many more lines it has, which only the Agent’s own screen would show.',
+	),
 	dividerFork: message(
 		'agentConversation.divider.fork',
 		'In a line across a conversation the person had the Agent copy, as its /fork command does: what is above it came from the original conversation, what is below it is only in this copy. A button that goes back to the original follows it.',

@@ -48,13 +48,14 @@ import {
 } from './recorded-requests';
 import {
 	createdText,
+	diffCounts,
+	editText,
 	detached,
 	encodeContentToken,
 	inlineText,
 	pastedBlocks,
 	patchText,
 	plainText,
-	replacementText,
 } from './transcript-content';
 import {
 	errorItem,
@@ -1640,14 +1641,13 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		input: ToolInput,
 	): ConversationFileChange {
 		if (input.old_string !== undefined && input.new_string !== undefined) {
-			const diff = replacementText({ new_string: input.new_string, old_string: input.old_string });
+			const diff = editText(input);
 			return {
-				added: lineCount(input.new_string),
+				...diffCounts(diff),
 				change: 'edited',
-				diff: lineText(line, diff, inputPath, 'replace', TEXT_LIMITS.diff),
+				diff: lineText(line, diff, inputPath, 'edit', TEXT_LIMITS.diff),
 				movedTo: null,
 				path,
-				removed: lineCount(input.old_string),
 			};
 		}
 		if (input.content !== undefined) {

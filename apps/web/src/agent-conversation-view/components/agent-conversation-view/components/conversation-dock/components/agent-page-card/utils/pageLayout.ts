@@ -345,7 +345,10 @@ function hookEntries(rows: readonly string[], width: number): PageEntry[] {
 /** A page that holds only text. */
 function writtenEntries(page: AgentPage, rows: readonly string[], width: number): PageEntry[] {
 	if (page.note !== null && FILE_CHANGES.test(page.note)) {
-		const diff = editDiff(rows.map((row) => row.replace(/^>/u, ' ')));
+		const diff = editDiff(
+			rows.map((row) => row.replace(/^>/u, ' ')),
+			'file',
+		);
 		if (diff !== null) return [{ diff, key: 'changes', kind: 'changes' }];
 	}
 	if (page.title === 'Task Details') {

@@ -5,8 +5,10 @@ import type {
 	AgentConversationSource,
 	AgentPage,
 	BackgroundTask,
+	ConversationFileChange,
 	ConversationPlan,
 	ConversationSeparator,
+	ConversationToolStep,
 } from '../../agent-conversation-model';
 import type {
 	LiveInterfaceAct,
@@ -16,7 +18,7 @@ import type {
 import { LiveRecordFeed } from '../LiveRecordFeed';
 import { record, shownMessages, turn } from './live-record-harness';
 import { confirmation, CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
-import { ownRecord, runs } from './subagent-record-harness';
+import { ownRecord, runs, step as underWay } from './subagent-record-harness';
 
 const TAKES = { commands: true, trust: false };
 
@@ -417,6 +419,72 @@ describe('the call a confirmation asks about', () => {
 		expect(items()).toEqual(['running', 'request', 'awaiting-approval']);
 		feed.setInterface(inputBox({ busy: true }));
 		expect(items()).toEqual(['running', 'request', 'running', 'request']);
+	});
+});
+
+describe('a change to a file the Agent asks to make', () => {
+	const PATH = 'C:\\work\\notes.txt';
+	/** What agy asks where it has room for the first two changed lines alone. */
+	const asks = (
+		rows: readonly string[],
+		dialog: 'file-edit' | 'file-write',
+	): LiveInterfaceReading => {
+		const reading = confirmation('');
+		if (reading.kind !== 'read' || reading.surface.kind !== 'dialog') throw new Error('No dialog.');
+		return { ...reading, surface: { ...reading.surface, detail: rows, dialog, subject: [PATH] } };
+	};
+	const CUT = ['', '  1  -  one', '  1  +  uno', '  … 2 more lines (f for full diff)', ''];
+	const changes = (diff: string, about: Partial<ConversationFileChange> = {}) =>
+		underWay(diff, {
+			action: 'edit',
+			changes: [
+				{
+					added: 3,
+					change: 'edited',
+					diff: { kind: 'inline', text: diff },
+					movedTo: null,
+					path: 'C:/work/notes.txt',
+					removed: 1,
+					...about,
+				},
+			],
+			toolName: 'edit_file',
+		});
+	const asked = (recorded: readonly ConversationToolStep[], reading: LiveInterfaceReading) => {
+		const { feed } = opened(ownRecord('unfinished', recorded));
+		feed.setInterface(reading);
+		const [request] = feed.current().pending;
+		if (request?.kind !== 'approval') return null;
+		const { changes: onCard, subject } = request.approval;
+		return [
+			subject.kind,
+			...onCard.map(({ diff, unshown }) => [diff?.kind === 'inline' && diff.text, unshown]),
+		];
+	};
+
+	it('shows whole, as its call has it, and else says how much of it is missing', () => {
+		const whole = '@@ -0,1 +0,3 @@\n-one\n+uno\n+dos\n+tres';
+		const other = '@@ -0,1 +0,1 @@\n-two\n+dos';
+		const screen = ['@@ -0,1 +0,1 @@\n-one\n+uno', 2];
+		expect(asked([changes(whole)], asks(CUT, 'file-edit'))).toEqual(['edit', [whole, undefined]]);
+		// The record lags behind the screen, and holds another call that changes the same file.
+		expect(asked([changes(other)], asks(CUT, 'file-edit'))).toEqual(['edit', screen]);
+		expect(asked([], asks(CUT, 'file-edit'))).toEqual(['edit', screen]);
+	});
+
+	it('is one to change the file where its call only adds to it, though the Agent asks to create it', () => {
+		const added = '@@ -0,0 +0,1 @@\n+more';
+		expect(asked([changes(added)], asks(['', '  1  +  more', ''], 'file-write'))).toEqual([
+			'edit',
+			[added, undefined],
+		]);
+		const created = '@@ -0,0 +1,1 @@\n+more';
+		expect(
+			asked(
+				[changes(created, { change: 'created' })],
+				asks(['', '  1  +  more', ''], 'file-write'),
+			),
+		).toEqual(['create', [created, undefined]]);
 	});
 });
 

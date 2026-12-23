@@ -431,9 +431,15 @@ export interface ConversationFileChange {
 	/** The new path of a moved file. */
 	readonly movedTo: string | null;
 	readonly added: number | null;
+	/** Null where the record does not say, as when all of a file is written anew. */
 	readonly removed: number | null;
-	/** A unified diff of the change, where the record holds one. */
+	/**
+	 * A unified diff of the change, where the record holds one. A hunk that has lines and yet starts at
+	 * line 0 does not say where in the file it is.
+	 */
 	readonly diff: ConversationText | null;
+	/** How many more lines the change has than `diff`, of which only the Agent's screen is at hand. */
+	readonly unshown?: number;
 }
 
 /** A plan the Agent wrote for the person to read before it works, as its card shows it. */

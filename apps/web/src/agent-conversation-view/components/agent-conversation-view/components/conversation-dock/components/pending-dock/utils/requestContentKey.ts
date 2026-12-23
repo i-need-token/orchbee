@@ -12,6 +12,10 @@ export function requestContentKey(request: PendingRequest): string {
 			approval.subject,
 			approval.explanation,
 			approval.workingDirectory,
+			approval.changes.map(({ diff, unshown }) => [
+				diff?.kind === 'deferred' ? diff.reference.token : diff?.text,
+				unshown,
+			]),
 			approval.options.map(({ id, original }) => [id, original]),
 		]);
 	}

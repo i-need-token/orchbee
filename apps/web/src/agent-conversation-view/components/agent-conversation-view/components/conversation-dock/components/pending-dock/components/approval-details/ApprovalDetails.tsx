@@ -1,8 +1,11 @@
 import { agentConversationRequestsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 
-import type { ConversationApproval } from '../../../../../../../../../agent-conversation-model';
+import type {
+	ConversationApproval,
+	ConversationFileChange,
+} from '../../../../../../../../../agent-conversation-model';
 import {
 	markedInvisibles,
 	outsideFolder,
@@ -23,6 +26,11 @@ interface ApprovalDetailsProps {
 }
 
 const NONE_SHOWN: ReadonlySet<number> = new Set();
+
+/** Whether the change gives all that the file is to hold, whatever it holds now, if it is there. */
+function writesOver({ change, diff, removed }: ConversationFileChange): boolean {
+	return change === 'edited' && diff !== null && removed === null;
+}
 
 /**
  * What a person needs to decide on an approval: the Agent's own words beyond its title, the command
@@ -98,12 +106,18 @@ export function ApprovalDetails({ approval, editing, onEdit }: ApprovalDetailsPr
 			) : null}
 			{subject.kind === 'move' ? <p className={styles['path']}>→ {subject.destination}</p> : null}
 			{approval.changes.map((change, index) => (
-				<ChangeDiff
-					key={change.path}
-					all={shown.has(index)}
-					change={change}
-					onShowAll={(all) => showAll(index, all)}
-				/>
+				<Fragment key={change.path}>
+					{writesOver(change) ? (
+						<p className={styles['fact']}>
+							{intl.formatMessage(agentConversationRequestsMessages.replacesWhole)}
+						</p>
+					) : null}
+					<ChangeDiff
+						all={shown.has(index)}
+						change={change}
+						onShowAll={(all) => showAll(index, all)}
+					/>
+				</Fragment>
 			))}
 			{input?.kind === 'read' ? <ToolArguments input={input.text} /> : null}
 		</>

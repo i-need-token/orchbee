@@ -1,18 +1,15 @@
 import type {
 	AgentConversation,
+	ConversationApproval,
 	ConversationApprovalSubject,
+	ConversationFileChange,
 	ConversationToolStep,
 	ConversationTurn,
 	PendingRequest,
 } from '../agent-conversation-model';
+import { textAtHand } from '../agent-conversation-policy';
+import { changingFile, sameFile, subjectOf } from './drawn-files';
 import { withoutSpace } from './withoutSpace';
-
-/** Whether both name one file, which the Agent writes whole on its screen and as it likes in a call. */
-function sameFile(left: string, right: string): boolean {
-	const [one, other] = [left, right].map((path) => path.replaceAll('\\', '/').toLowerCase());
-	if (one === undefined || other === undefined) return false;
-	return one.endsWith(other) || other.endsWith(one);
-}
 
 /** Whether a confirmation of `subject` may ask about `step`: one in the Agent's own words may of any. */
 function asksAbout(subject: ConversationApprovalSubject, step: ConversationToolStep): boolean {
@@ -47,16 +44,75 @@ export function stepsAskedAbout(
 	turn: ConversationTurn,
 	subject: ConversationApprovalSubject,
 ): readonly ConversationToolStep[] {
-	return turn.items.flatMap((item) =>
-		item.kind === 'tool' && item.subagent === null && asksAbout(subject, item) ? [item] : [],
+	const steps = turn.items.flatMap((item) =>
+		item.kind === 'tool' && item.subagent === null ? [item] : [],
 	);
+	return subject.kind === 'create' || subject.kind === 'edit'
+		? changingFile(steps, subject.path)
+		: steps.filter((step) => asksAbout(subject, step));
+}
+
+/** What a confirmation of `subject` asks to do, in the words of the call it is about, `step`. */
+export function calledSubject(
+	subject: ConversationApprovalSubject,
+	{ changes }: ConversationToolStep,
+): ConversationApprovalSubject {
+	const [change] = changes;
+	return change !== undefined && (subject.kind === 'create' || subject.kind === 'edit')
+		? subjectOf(change, subject.path)
+		: subject;
+}
+
+/** The lines a diff removes and adds, without their white space, which a screen draws its own way. */
+function changedLines(diff: string): readonly string[] {
+	return diff
+		.split('\n')
+		.filter((line) => /^[-+].*\S/u.test(line))
+		.map(withoutSpace);
 }
 
 /**
- * The requests with what a tool would be called with, which the Agent's screen leaves out: the call
- * that waits in `conversation` holds it.
+ * Whether `shown`, what the Agent's screen has room for of a change to a file, is a part of `whole`,
+ * the change a call of its record asks for: another call may change the same file.
  */
-export function withArguments(
+function isPartOf(shown: ConversationFileChange, whole: ConversationFileChange): boolean {
+	if (shown.diff === null || whole.diff === null) return false;
+	const drawn = changedLines(textAtHand(shown.diff));
+	const recorded = changedLines(textAtHand(whole.diff));
+	/** The start of a long diff ends anywhere in its last line. */
+	const cut = whole.diff.kind === 'deferred' ? recorded.at(-1) : undefined;
+	const same = (row: string, line: string): boolean =>
+		line.startsWith(row) || (line === cut && row.startsWith(line));
+	return (
+		drawn.every((row) => recorded.some((line) => same(row, line))) ||
+		(recorded.length > 0 && recorded.every((line) => drawn.some((row) => same(row, line))))
+	);
+}
+
+/** `approval` with all of what `step` asks for, the call it is about. */
+function withCall(
+	approval: ConversationApproval,
+	step: ConversationToolStep,
+): ConversationApproval {
+	const { changes, input, subject } = approval;
+	if (subject.kind === 'tool')
+		return input === null ? { ...approval, input: step.input } : approval;
+	const [whole] = step.changes;
+	const [shown] = changes;
+	if (whole === undefined || (subject.kind !== 'create' && subject.kind !== 'edit')) {
+		return approval;
+	}
+	return shown === undefined || isPartOf(shown, whole)
+		? { ...approval, changes: [whole], subject: calledSubject(subject, step) }
+		: approval;
+}
+
+/**
+ * The requests with what the Agent's screen leaves out or cuts short, which the call that waits in
+ * `conversation` holds: what a tool would be called with, and all of a change to a file, since nobody
+ * should allow one they were shown only a part of.
+ */
+export function withCalls(
 	requests: readonly PendingRequest[],
 	conversation: AgentConversation,
 ): readonly PendingRequest[] {
@@ -65,14 +121,11 @@ export function withArguments(
 		(item) => item.kind === 'tool' && item.status === 'awaiting-approval',
 	);
 	if (awaited?.kind !== 'tool') return requests;
-	const { input } = awaited;
-	return requests.map((request) => {
-		if (request.kind !== 'approval' || request.origin.kind !== 'main') return request;
-		const { approval } = request;
-		return approval.subject.kind === 'tool' && approval.input === null
-			? { ...request, approval: { ...approval, input } }
-			: request;
-	});
+	return requests.map((request) =>
+		request.kind === 'approval' && request.origin.kind === 'main'
+			? { ...request, approval: withCall(request.approval, awaited) }
+			: request,
+	);
 }
 
 /**

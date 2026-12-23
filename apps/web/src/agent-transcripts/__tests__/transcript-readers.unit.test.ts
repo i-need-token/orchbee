@@ -708,6 +708,86 @@ describe('Antigravity transcripts', () => {
 		]);
 	});
 
+	it('shows what a call changes in a file, in each of its places and with the lines around it', async () => {
+		const lines = (...words: string[]): string => words.map((word) => `${word}\n`).join('');
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', { content: '<USER_REQUEST>\nfix it\n</USER_REQUEST>' }),
+				record(1, 'PLANNER_RESPONSE', {
+					tool_calls: [
+						{
+							args: {
+								Edits: [
+									{
+										Replacement: lines('a', 'b', 'c', 'd', 'E', 'f', 'g', 'h', 'i', 'j'),
+										Target: lines('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'k', 'j'),
+									},
+									{ Replacement: '', Target: lines('gone') },
+								],
+								Path: 'C:/work/a.txt',
+							},
+							name: 'edit_file',
+						},
+						{
+							args: { Append: true, Content: lines('one', 'two'), Path: 'C:/work/a.txt' },
+							name: 'write_file',
+						},
+						// Only the line break after it is new.
+						{
+							args: { Path: 'C:/work/a.txt', Replacement: 'x\n', Target: 'x' },
+							name: 'edit_file',
+						},
+					],
+				}),
+			]),
+		);
+		const changes = stepsOf(turnsOf(conversation.entries)[0]).flatMap((step) => step.changes);
+		expect(
+			changes.map(({ added, change, diff, removed }) => [change, added, removed, text(diff)]),
+		).toEqual([
+			[
+				'edited',
+				1,
+				3,
+				'@@ -0,10 +0,9 @@\n b\n c\n d\n-e\n+E\n f\n g\n h\n i\n-k\n j\n@@ -0,1 +0,0 @@\n-gone',
+			],
+			['edited', 2, 0, '@@ -0,0 +0,2 @@\n+one\n+two'],
+			['edited', 2, 1, '@@ -0,1 +0,2 @@\n-x\n+x\n+'],
+		]);
+	});
+
+	it('asks for a review of a document as its last change left it, and of no text it no longer holds', async () => {
+		const path = 'C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\c1\\a.md';
+		const call = (name: string, args: object): object => ({ args: { ...args, Path: path }, name });
+		const done = (step: number): object => record(step, 'GENERIC', { content: 'Done.' });
+		const plansOf = async (calls: readonly object[]) => {
+			const conversation = await read(
+				new AntigravityTranscript(CONTEXT),
+				transcript([
+					record(0, 'USER_INPUT', { content: '<USER_REQUEST>\nplan it\n</USER_REQUEST>' }),
+					record(1, 'PLANNER_RESPONSE', { tool_calls: calls }),
+					...calls.map((_, index) => done(index + 2)),
+				]),
+			);
+			return turnsOf(conversation.entries).flatMap(({ items }) =>
+				items.map((item) => (item.kind === 'plan' ? [text(item.text), item.review] : item.kind)),
+			);
+		};
+		const wrote = call('write_file', { Content: 'to do: a, a\nend' });
+		const edited = call('edit_file', {
+			Edits: [
+				{ Replacement: 'over', Target: 'end' },
+				{ Replacement: 'do', Target: 'a' },
+			],
+		});
+		expect(await plansOf([wrote, edited])).toEqual(['tool', ['to do: do, do\nover', 'awaiting']]);
+		const added = call('write_file', { Append: true, Content: 'more' });
+		expect(await plansOf([added, added])).toEqual(['tool', ['more\nmore', 'awaiting']]);
+		const unknown = call('edit_file', { Replacement: 'b', Target: 'not there' });
+		expect(await plansOf([wrote, unknown, added])).toEqual(['tool', 'tool', 'tool']);
+	});
+
 	it('knows the files agy wrote for the person to review, and what they decided on each', async () => {
 		const folder = 'C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\c1';
 		// The Agent may leave out what it says of a file, which agy asks about all the same.

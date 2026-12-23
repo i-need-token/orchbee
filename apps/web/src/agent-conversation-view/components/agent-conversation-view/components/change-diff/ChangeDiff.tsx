@@ -24,29 +24,23 @@ const MARKS: Readonly<Record<Exclude<DiffLine['kind'], 'hunk'>, string>> = {
 	removed: '−',
 };
 
-function lineView(line: DiffLine, index: number): ReactNode {
-	if (line.kind === 'hunk') {
-		return (
-			<div key={index} className={styles['line']} data-kind='hunk'>
-				<span className={styles['number']} />
-				<span className={styles['mark']} />
-				<span className={styles['code']}>⋯</span>
-			</div>
-		);
-	}
-	return (
+/** `numbered` is whether the change says which lines of the file it is about. */
+function lineViews(lines: readonly DiffLine[], numbered: boolean): ReactNode {
+	return lines.map((line, index) => (
+		// The lines of a change never reorder.
 		<div key={index} className={styles['line']} data-kind={line.kind}>
-			<span className={styles['number']}>{line.number ?? ''}</span>
-			<span className={styles['mark']}>{MARKS[line.kind]}</span>
-			<span className={styles['code']}>{line.text}</span>
+			{numbered ? <span className={styles['number']}>{line.number ?? ''}</span> : null}
+			<span className={styles['mark']}>{line.kind === 'hunk' ? '' : MARKS[line.kind]}</span>
+			<span className={styles['code']}>{line.kind === 'hunk' ? '⋯' : line.text}</span>
 		</div>
-	);
+	));
 }
 
 /**
- * One change to a file, read once it shows: its lines with line numbers, added lines on green and
- * removed ones on red, the first of a long change until someone shows all of it. A deleted file says
- * only that, and a change the record kept no lines of says so.
+ * One change to a file, read once it shows: its lines with their numbers where the change tells them,
+ * added lines on green and removed ones on red, the first of a long change until someone shows all of
+ * it. A deleted file says only that, a change the record kept no lines of says so, and so does one
+ * that has more lines than there are to show.
  */
 export function ChangeDiff({ all, change, onShowAll }: ChangeDiffProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -88,6 +82,8 @@ export function ChangeDiff({ all, change, onShowAll }: ChangeDiffProps): ReactNo
 		change.change === 'created'
 			? CONVERSATION_LIMITS.createdFileLines
 			: CONVERSATION_LIMITS.diffLines;
+	const numbered = lines.some(({ number }) => number !== null);
+	const unshown = change.unshown ?? 0;
 	const foldable = lines.length > limit;
 	const shown = all || !foldable ? lines : lines.slice(0, limit);
 	const viewer = all && lines.length > CONVERSATION_LIMITS.diffInPlace;
@@ -104,11 +100,11 @@ export function ChangeDiff({ all, change, onShowAll }: ChangeDiffProps): ReactNo
 					blocks.map((block, blockIndex) => (
 						// The blocks are fixed slices of the same lines, which never reorder.
 						<div key={blockIndex} className={styles['block']}>
-							{block.map((line, lineIndex) => lineView(line, lineIndex))}
+							{lineViews(block, numbered)}
 						</div>
 					))
 				) : (
-					<div className={styles['lines']}>{shown.map(lineView)}</div>
+					<div className={styles['lines']}>{lineViews(shown, numbered)}</div>
 				)}
 			</div>
 			{foldable ? (
@@ -119,6 +115,11 @@ export function ChangeDiff({ all, change, onShowAll }: ChangeDiffProps): ReactNo
 					)}
 				</button>
 			) : null}
+			{unshown === 0 ? null : (
+				<p className={styles['status']}>
+					{intl.formatMessage(agentConversationMessages.diffUnshown, { count: unshown })}
+				</p>
+			)}
 		</div>
 	);
 }
