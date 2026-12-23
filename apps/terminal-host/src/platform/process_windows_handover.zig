@@ -76,6 +76,7 @@ pub fn drop(self: *Process) void {
         self.* = undefined;
         return;
     }
+    self.reads.deinit();
     self.pty.drop();
     _ = windows.CloseHandle(self.process_handle);
     _ = windows.CloseHandle(self.job_handle);

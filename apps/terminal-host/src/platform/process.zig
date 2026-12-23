@@ -25,13 +25,10 @@ pub const prepareWindowsTerminalChildren = windows_process.prepareTerminalChildr
 /// rows later output is placed. A POSIX PTY keeps none: output goes wherever the cursor is.
 pub const keeps_console_screen = builtin.os.tag == .windows;
 
+/// Samples the terminal's processes, waiting for at most 250 ms; see `process_reads.zig`.
 pub fn sampleProcesses(process: *Process, allocator: @import("std").mem.Allocator) @import("process_sample.zig").Error!ProcessSample {
     return switch (builtin.os.tag) {
-        .windows => if (process.inert)
-            error.ProcessSampleUnavailable
-        else
-            @import("process_query_windows.zig").collect(allocator, process.job_handle, process.process_handle),
-        .linux, .macos => if (process.inert)
+        .windows, .linux, .macos => if (process.inert)
             error.ProcessSampleUnavailable
         else
             process.sampleProcesses(allocator),
@@ -139,6 +136,7 @@ pub const testing = if (builtin.is_test) struct {
     pub const powershellArgumentsFn = @import("powershell_integration.zig").arguments;
     pub const process_query = @import("process_query_windows.zig").testing;
     pub const posix_process_query = @import("process_query_posix.zig").testing;
+    pub const process_reads = @import("process_reads.zig").testing;
     pub const foregroundCommandActiveFn = posix_process.foregroundCommandActive;
     pub const posixExecutableCandidatesFn = posix_process.executableCandidatesForTesting;
     pub const PosixProcessType = posix_process.Process;

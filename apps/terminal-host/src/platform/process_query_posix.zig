@@ -220,29 +220,38 @@ fn lessPid(_: void, left: sample.Process, right: sample.Process) bool {
     return left.pid < right.pid;
 }
 
-/// The argument reads' buffer that a terminal keeps from its first sample until it ends. On macOS
-/// it is as large as the system's argument limit, a megabyte, which a sample would otherwise fill
-/// and free every time; elsewhere it stays empty.
-pub const Scratch = struct {
-    allocator: std.mem.Allocator,
-    kept: *[]u8,
+/// What a sample reads with: the session, and the argument reads' buffer, which a terminal keeps
+/// from its first sample until it ends. On macOS that buffer is as large as the system's argument
+/// limit, a megabyte, which a sample would otherwise fill and free every time; elsewhere it stays
+/// empty.
+pub const Subject = struct {
+    session: std.posix.pid_t = 0,
+    /// Owns `scratch`.
+    allocator: std.mem.Allocator = undefined,
+    scratch: []u8 = &.{},
 
-    fn bytes(self: Scratch, size: usize) error{OutOfMemory}![]u8 {
-        if (self.kept.len < size) {
+    pub fn collect(self: *Subject, allocator: std.mem.Allocator) sample.Error!sample.Sample {
+        const size = ob_posix_argument_scratch_bytes();
+        if (self.scratch.len < size) {
             const grown = try self.allocator.alloc(u8, size);
-            self.allocator.free(self.kept.*);
-            self.kept.* = grown;
+            self.deinit();
+            self.scratch = grown;
         }
-        return self.kept.*[0..size];
+        return collectMembers(allocator, self.session, self.scratch[0..size]);
+    }
+
+    pub fn deinit(self: *Subject) void {
+        if (self.scratch.len != 0) self.allocator.free(self.scratch);
+        self.scratch = &.{};
     }
 };
 
 /// Samples the members of the session the root leads, the containment domain the Host
-/// signals and drains. The caller holds the session identity fence, so the root is not
-/// reaped and its session key cannot name another session during the scan. Each row is a
+/// signals and drains. Only while the root is not reaped does its session key name this session,
+/// so the caller keeps a sample only when the root still was not at its end. Each row is a
 /// member that was live when read; one that exits or leaves meanwhile is omitted, and
 /// one whose identity cannot be read fails the sample rather than being hidden.
-pub fn collect(allocator: std.mem.Allocator, session: std.posix.pid_t, kept_scratch: Scratch) sample.Error!sample.Sample {
+fn collectMembers(allocator: std.mem.Allocator, session: std.posix.pid_t, scratch: []u8) sample.Error!sample.Sample {
     const timer = monotonic.Timer.start() catch return error.ProcessSampleUnavailable;
     const root_pid = std.math.cast(u32, session) orelse return error.ProcessSampleUnavailable;
     if (root_pid == 0) return error.ProcessSampleUnavailable;
@@ -264,7 +273,6 @@ pub fn collect(allocator: std.mem.Allocator, session: std.posix.pid_t, kept_scra
     if (std.mem.indexOfScalar(i32, candidates, session)) |index| {
         std.mem.swap(i32, &candidates[0], &candidates[index]);
     }
-    const scratch = try kept_scratch.bytes(ob_posix_argument_scratch_bytes());
     const rows = try allocator.alloc(sample.Process, candidates.len);
     var initialized: usize = 0;
     errdefer {

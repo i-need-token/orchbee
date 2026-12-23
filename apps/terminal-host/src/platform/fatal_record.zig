@@ -68,6 +68,7 @@ pub const ThreadKind = enum {
     @"terminal-signals",
     @"terminal-creation",
     @"terminal-media",
+    @"terminal-processes",
     @"keeper-listener",
     @"keeper-connection",
     other,

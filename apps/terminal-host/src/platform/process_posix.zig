@@ -3,6 +3,7 @@ const builtin = @import("builtin");
 
 const fork_launch = @import("fork_launch_posix.zig");
 const process_common = @import("process_common.zig");
+const process_reads = @import("process_reads.zig");
 const process_sample = @import("process_sample.zig");
 const process_usage = @import("process_usage.zig");
 const posix_compat = @import("posix_compat.zig");
@@ -55,9 +56,9 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
     // it is safe to pass to the session signaler only while the leader is
     // retained (see SessionIdentityState).
     identity: SessionIdentityState = .{},
-    /// The process samples' argument buffer, owned with `allocator`; see
-    /// `process_query_posix.Scratch`. Only a sample inside the identity fence uses it.
-    argument_scratch: []u8 = &.{},
+    reads: process_reads.Reads = .{},
+    /// What the reads read with, kept for its argument buffer; a late read takes it along.
+    sampled: process_reads.Subject = .{},
 
     /// A terminal that moves here or leaves; see `process_posix_handover.zig`.
     pub const Held = handover.Held;
@@ -153,8 +154,9 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
         // Reaping is a fallible ownership transition and must have completed in
         // TerminalRuntime.shutdown before this infallible resource destructor.
         std.debug.assert(self.exit_reaped);
+        self.reads.deinit();
+        self.sampled.deinit();
         if (comptime posix_keeper) self.keeper.destroy(self.allocator);
-        self.allocator.free(self.argument_scratch);
         self.pty.deinit();
         self.* = undefined;
     }
@@ -221,25 +223,24 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
         );
     }
 
-    /// Samples the session the root leads, inside the identity fence. Once the
-    /// leader is reaped its session identifier may name a later session, so the
-    /// sample keeps the root PID and lists no members.
+    /// Samples the session the root leads. Once the leader is reaped its session identifier may
+    /// name a later session, so the sample keeps the root PID and lists no members. The read holds
+    /// no identity fence, which signals and the reaping wait for, so the leader is looked at again
+    /// after it.
     pub fn sampleProcesses(self: *Process, allocator: std.mem.Allocator) process_sample.Error!process_sample.Sample {
-        const query = @import("process_query_posix.zig");
-        const Sampler = struct {
-            allocator: std.mem.Allocator,
-            scratch: query.Scratch,
-            pub fn observe(sampler: @This(), session_id: posix.pid_t) process_sample.Error!process_sample.Sample {
-                return query.collect(sampler.allocator, session_id, sampler.scratch);
-            }
-        };
         const root_pid = std.math.cast(u32, self.child_id) orelse return error.ProcessSampleUnavailable;
-        if (!self.sessionNamed()) return .{ .allocator = allocator, .root_pid = root_pid, .processes = &.{} };
-        return try self.identity.observe(process_sample.Sample, self.child_id, Sampler{
-            .allocator = allocator,
-            .scratch = .{ .allocator = self.allocator, .kept = &self.argument_scratch },
-        }) orelse
-            .{ .allocator = allocator, .root_pid = root_pid, .processes = &.{} };
+        if (self.leaderRetained()) {
+            self.sampled.session = self.child_id;
+            self.sampled.allocator = self.allocator;
+            var sampled = self.reads.sample(allocator, &self.sampled);
+            if (self.leaderRetained()) return sampled;
+            if (sampled) |*unnamed| unnamed.deinit() else |_| {}
+        }
+        return .{ .allocator = allocator, .root_pid = root_pid, .processes = &.{} };
+    }
+
+    fn leaderRetained(self: *Process) bool {
+        return !self.identity.isReleased() and self.sessionNamed();
     }
 
     /// The usage of the session the root leads, read inside the identity fence; none once the

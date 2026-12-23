@@ -1,5 +1,6 @@
 const std = @import("std");
 const windows = std.os.windows;
+const keeper_handles = @import("keeper_handles_windows.zig");
 const monotonic = @import("monotonic.zig");
 const sample = @import("process_sample.zig");
 const windows_api = @import("windows_api.zig");
@@ -136,10 +137,36 @@ fn lessPid(_: void, left: sample.Process, right: sample.Process) bool {
     return left.pid < right.pid;
 }
 
+/// What a sample reads with: its own handles to the terminal's Job and root, which stay open when
+/// the terminal closes its own.
+pub const Subject = struct {
+    job: ?windows.HANDLE = null,
+    root: ?windows.HANDLE = null,
+
+    pub fn of(job: windows.HANDLE, root: windows.HANDLE) sample.Error!Subject {
+        var subject: Subject = .{};
+        errdefer subject.deinit();
+        subject.job = keeper_handles.duplicateOwn(job) catch return error.ProcessSampleUnavailable;
+        subject.root = keeper_handles.duplicateOwn(root) catch return error.ProcessSampleUnavailable;
+        return subject;
+    }
+
+    pub fn collect(self: *Subject, allocator: std.mem.Allocator) sample.Error!sample.Sample {
+        return collectMembers(allocator, self.job.?, self.root.?);
+    }
+
+    pub fn deinit(self: *Subject) void {
+        for ([_]?windows.HANDLE{ self.job, self.root }) |held| {
+            if (held) |handle| windows.CloseHandle(handle);
+        }
+        self.* = .{};
+    }
+};
+
 /// Each row is a member that was live when it was read. A member that exits during
 /// the sample is omitted rather than failing the sample, and a member that denies
 /// limited rights is an explicit opaque row rather than a hidden one.
-pub fn collect(allocator: std.mem.Allocator, job: windows.HANDLE, root: windows.HANDLE) sample.Error!sample.Sample {
+fn collectMembers(allocator: std.mem.Allocator, job: windows.HANDLE, root: windows.HANDLE) sample.Error!sample.Sample {
     const timer = monotonic.Timer.start() catch return error.ProcessSampleUnavailable;
     const root_pid = GetProcessId(root);
     if (root_pid == 0) return error.ProcessSampleUnavailable;

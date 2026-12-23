@@ -3,6 +3,8 @@ const builtin = @import("builtin");
 
 const bash_resize = @import("bash_resize_windows.zig");
 const process_common = @import("process_common.zig");
+const process_reads = @import("process_reads.zig");
+const process_sample = @import("process_sample.zig");
 const process_types = @import("process_types.zig");
 const pty_module = @import("pty.zig");
 const termination_module = @import("process_windows_termination.zig");
@@ -40,6 +42,7 @@ pub const Process = if (builtin.os.tag != .windows) void else struct {
     pending_resize: bash_resize.Pending = .{},
     termination: termination_module.Termination = .{},
     console: ConsoleTree = .{},
+    reads: process_reads.Reads = .{},
     /// Manual-reset: wakes the wait thread without the program's end, so a terminal that moved to
     /// another Host stops being watched here without any step of its end.
     stop_event: windows.HANDLE,
@@ -196,6 +199,7 @@ pub const Process = if (builtin.os.tag != .windows) void else struct {
             self.* = undefined;
             return;
         }
+        self.reads.deinit();
         _ = windows.CloseHandle(self.stop_event);
         // Release first: no Keeper still holds the handles closed below; after a shutdown, at once.
         self.termination.keepers.pass();
@@ -205,6 +209,12 @@ pub const Process = if (builtin.os.tag != .windows) void else struct {
         self.console.deinit();
         self.pty.deinit();
         self.* = undefined;
+    }
+
+    pub fn sampleProcesses(self: *Process, allocator: std.mem.Allocator) process_sample.Error!process_sample.Sample {
+        var subject = try process_reads.Subject.of(self.job_handle, self.process_handle);
+        defer subject.deinit();
+        return self.reads.sample(allocator, &subject);
     }
 
     pub fn read(self: *Process, buffer: []u8) !usize {

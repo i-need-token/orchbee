@@ -54,8 +54,9 @@ pub fn drop(self: *Process) void {
         self.* = undefined;
         return;
     }
+    self.reads.deinit();
+    self.sampled.deinit();
     self.keeper.destroy(self.allocator);
-    self.allocator.free(self.argument_scratch);
     self.pty.deinit();
     self.* = undefined;
 }
