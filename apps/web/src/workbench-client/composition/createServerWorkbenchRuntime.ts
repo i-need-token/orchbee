@@ -77,6 +77,7 @@ import {
 	ServerTerminalEndObserver,
 	ServerTerminalLastLines,
 	ServerTerminalProjectionClient,
+	ServerProcesses,
 	ServerTerminalRuntime,
 	ServerTerminalTitleSource,
 	type FollowServerAgentRecord,
@@ -248,6 +249,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly webPageCommands?: boolean | undefined;
 	/**
+	 * Whether the Session lists what runs in its terminals and keeps the page that shows it, as its
+	 * handshake answer lists `workbench-processes`.
+	 */
+	readonly showsProcesses?: boolean | undefined;
+	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
 	 * `agent-confirmation`. Without it, the window neither reads nor changes them.
 	 */
@@ -333,6 +339,7 @@ export function createServerWorkbenchRuntime({
 	worktreesPath = false,
 	worktreeRemovalFacts = false,
 	webPageCommands = false,
+	showsProcesses = false,
 	agentConfirmations = false,
 	agentConversations,
 	agentInterfaceActions = false,
@@ -525,6 +532,7 @@ export function createServerWorkbenchRuntime({
 	const terminalRuntimeSource = terminalRuntime
 		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
 		: undefined;
+	const processes = showsProcesses ? new ServerProcesses(connection, session) : undefined;
 	const authority = createServerWorkbenchAuthority({
 		areaCommands,
 		childTerminalActions,
@@ -533,6 +541,7 @@ export function createServerWorkbenchRuntime({
 		worktreesPath,
 		worktreeRemovalFacts,
 		pagesConfirmingLeave,
+		processes,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,
@@ -678,6 +687,7 @@ export function createServerWorkbenchRuntime({
 		confirmations?.reopenClosed();
 		conversations?.reopenClosed();
 		interfaces?.reopenClosed();
+		processes?.reopenClosed();
 		titleSource.reopenClosed();
 	});
 	const windowTitle =
@@ -882,6 +892,7 @@ export function createServerWorkbenchRuntime({
 					() => agentNameSource.dispose(),
 					() => stopTerminalRuntimeObservation?.(),
 					() => terminalRuntimeSource?.dispose(),
+					() => processes?.dispose(),
 					() => agentObservationSource.dispose(),
 					() => confirmations?.dispose(),
 					() => conversations?.dispose(),

@@ -23,6 +23,7 @@ export { gitGraphMessages } from './git-graph';
 export { gitGraphOperationsMessages } from './git-graph-operations';
 export { keyboardShortcutMessages } from './keyboard-shortcuts';
 export { markdownPreviewMessages } from './markdown-preview';
+export { processesPageMessages } from './processes-page';
 export { projectedTerminalMessages } from './projected-terminal';
 export { sessionConnectionMessages, sessionPathRefusalMessages } from './session-connection';
 export { sessionSwitcherMessages } from './session-switcher';

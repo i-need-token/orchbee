@@ -59,6 +59,8 @@ function contentKindIcon(content: PanelContent): React.ReactNode {
 			return <WorkbenchFileContentIcon content={content} />;
 		case 'web':
 			return <ProductIcon name='globe' />;
+		case 'processes':
+			return <ProductIcon name='plug' />;
 	}
 }
 

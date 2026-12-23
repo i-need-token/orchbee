@@ -575,6 +575,7 @@ async function run(
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),
 		webPageCommands: serverSessionServes(bootstrap.negotiatedCapabilities, 'use-web-pages'),
+		showsProcesses: serverSessionServes(bootstrap.negotiatedCapabilities, 'show-processes'),
 		worktreeRemovalFacts: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'check-worktree-removals',

@@ -28,6 +28,7 @@ type ServerSessionAction =
 	| 'release-machines'
 	| 'report-client-kind'
 	| 'send-agent-first-message'
+	| 'show-processes'
 	| 'transfer-terminal-files'
 	| 'use-web-pages';
 
@@ -95,6 +96,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['update-phases', ['follow-update-phases']],
 	// The Area commands ask serverServesAreaCommands, which reads it itself.
 	['workbench-areas', []],
+	// The page of ports and processes opens, and lists what runs, only where it is listed; elsewhere
+	// each Workspace shows without it.
+	['workbench-processes', ['show-processes']],
 	// Without it, each Workspace shows without its web pages, closing what holds one is refused, and
 	// Settings shows no page setting. Release builds offer it only once their switch says so.
 	['workbench-web-pages', ['use-web-pages']],

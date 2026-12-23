@@ -27,6 +27,7 @@ import { zhCNGitGraphMessages } from './git-graph';
 import { zhCNGitGraphOperationsMessages } from './git-graph-operations';
 import { zhCNKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { zhCNMarkdownPreviewMessages } from './markdown-preview';
+import { zhCNProcessesPageMessages } from './processes-page';
 import { zhCNProjectedTerminalMessages } from './projected-terminal';
 import { zhCNSessionConnectionMessages } from './session-connection';
 import { zhCNSessionSwitcherMessages } from './session-switcher';
@@ -65,6 +66,7 @@ export const zhCNMessages = {
 	...zhCNGitGraphOperationsMessages,
 	...zhCNKeyboardShortcutMessages,
 	...zhCNMarkdownPreviewMessages,
+	...zhCNProcessesPageMessages,
 	...zhCNProjectedTerminalMessages,
 	...zhCNSessionConnectionMessages,
 	...zhCNSessionSwitcherMessages,

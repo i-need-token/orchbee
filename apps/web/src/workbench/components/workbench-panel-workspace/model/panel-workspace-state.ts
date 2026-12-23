@@ -14,6 +14,7 @@ import type {
 export type {
 	PanelContent,
 	PanelFileContent,
+	PanelProcessesContent,
 	PanelLayoutNode,
 	PanelLeaf,
 	PanelSplit,
@@ -454,7 +455,7 @@ export function panelContentId(content: PanelContent): string {
 		: content.contentId;
 }
 
-/** What names a content: a terminal's title, a file's label, a page's title, else its address. */
+/** What names a content: a terminal's title, a file's label, a web page's title, else its address. */
 export function panelContentTitle(content: PanelContent): string {
 	switch (content.kind) {
 		case 'terminal':
@@ -463,6 +464,8 @@ export function panelContentTitle(content: PanelContent): string {
 			return content.label;
 		case 'web':
 			return content.title === '' ? webPageAddress(content.url ?? '') : content.title;
+		case 'processes':
+			return content.title;
 	}
 }
 

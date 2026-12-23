@@ -453,6 +453,7 @@ export function useWorkbenchAuthorityNotice(
 			childTerminalActions: authority.childTerminalActions,
 			machinePlacement: authority.machinePlacement,
 			webContents: authority.webContents,
+			processes: authority.processes,
 			acknowledgeAgentCompletion: authority.acknowledgeAgentCompletion,
 			// What comes of each intent shows in the conversation that asked, so it needs no notice here.
 			actOnAgentInterface: authority.actOnAgentInterface,

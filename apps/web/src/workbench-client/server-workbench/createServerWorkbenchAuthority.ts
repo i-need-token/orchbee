@@ -17,6 +17,7 @@ import type {
 	WorkbenchAreaChangeReceipt,
 	WorkbenchFileContentOpened,
 	WorkbenchFocusedPanel,
+	WorkbenchProcesses,
 	WorkbenchProjectCreationReceipt,
 } from '../../workbench';
 import type {
@@ -99,6 +100,8 @@ interface ServerWorkbenchAuthorityOptions {
 	 * confirmed it.
 	 */
 	readonly pagesConfirmingLeave?: Pick<ServerPagesConfirmingLeave, 'watch'> | undefined;
+	/** What runs in the Session's terminals, where the Session lists it. */
+	readonly processes?: WorkbenchProcesses | undefined;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** Absent where the Session does not act on its Agents' screens for the person. */
@@ -420,6 +423,7 @@ export function createServerWorkbenchAuthority({
 	machineHome = false,
 	machinePlacement = false,
 	pagesConfirmingLeave,
+	processes,
 	session,
 	terminalStopped,
 	worktreeRemovalFacts = false,
@@ -497,6 +501,7 @@ export function createServerWorkbenchAuthority({
 		...(pagesConfirmingLeave === undefined
 			? {}
 			: { webContents: createServerWebContents(session, pagesConfirmingLeave) }),
+		...(processes === undefined ? {} : { processes }),
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(actOnAgentInterface === undefined ? {} : { actOnAgentInterface }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),

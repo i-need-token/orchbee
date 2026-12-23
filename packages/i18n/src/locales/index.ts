@@ -22,6 +22,7 @@ export {
 	enUSGitGraphOperationsMessages,
 	enUSKeyboardShortcutMessages,
 	enUSMarkdownPreviewMessages,
+	enUSProcessesPageMessages,
 	enUSProjectedTerminalMessages,
 	enUSMessages,
 	enUSSessionConnectionMessages,

@@ -30,6 +30,7 @@ import type {
 	WorkbenchContentDestination,
 	WorkbenchTabDestination,
 } from '../types/workbench-authority';
+import type { WorkbenchProcessesView } from '../types/workbench-processes';
 import type { WorkbenchWebContentProfileChoice } from '../types/workbench-web-contents';
 import type { WorkbenchWebPageLogins, WorkbenchWebPagePicked } from '../types/workbench-web-pages';
 
@@ -80,6 +81,16 @@ export const WORKBENCH_ACTION_IDS = {
 	goForwardWebPage: 'workbench.web-page.go-forward',
 	moveWebPeek: 'workbench.web-peek.move',
 	openWebPageInSystemBrowser: 'workbench.web-page.open-in-system-browser',
+	openProcessesPage: 'workbench.processes-page.open',
+	turnProcessesPage: 'workbench.processes-page.turn',
+	openService: 'workbench.service.open',
+	openServiceInSystemBrowser: 'workbench.service.open-in-system-browser',
+	copyServiceAddress: 'workbench.service.copy-address',
+	stopService: 'workbench.service.stop',
+	forwardPort: 'workbench.port.forward',
+	stopForwardingPort: 'workbench.port.stop-forwarding',
+	copyProcessCommand: 'workbench.process.copy-command',
+	endProcess: 'workbench.process.end',
 	reloadWebPage: 'workbench.web-page.reload',
 	resetWebPageZoom: 'workbench.web-page.zoom.reset',
 	sendWebPageReference: 'workbench.web-page.reference.send',
@@ -557,6 +568,31 @@ export interface WorkbenchWebPageProfileInput extends WorkbenchWebPageInput {
 	readonly profile: WorkbenchWebContentProfileChoice;
 }
 
+/** The Workspace whose page of ports and processes to show; absent, the one the window shows. */
+export type WorkbenchProcessesPageOpenInput = void | { readonly workspaceId: string };
+
+/** A page of ports and processes, by its content, and the category to turn it to. */
+export interface WorkbenchProcessesPageTurnInput {
+	readonly contentId: string;
+	readonly view: WorkbenchProcessesView;
+}
+
+/** A port of a machine: `local`, or a saved machine. */
+export interface WorkbenchPortInput {
+	readonly machine: string;
+	readonly port: number;
+}
+
+/** A process on a machine: its identifier and when it was created, which name no other process. */
+export interface WorkbenchProcessInput {
+	readonly created: string;
+	readonly machine: string;
+	readonly pid: number;
+}
+
+/** A service in a terminal, by the port it serves and the process that listens on it. */
+export interface WorkbenchServiceInput extends WorkbenchPortInput, WorkbenchProcessInput {}
+
 /** A name for a new browser profile of the Session. */
 export interface WorkbenchBrowserProfileCreateInput {
 	readonly name: string;
@@ -754,6 +790,16 @@ export interface WorkbenchActionCatalog
 	/** Moves the page of the window's Peek into the shown Workspace, as the Peek's buttons do. */
 	readonly [WORKBENCH_ACTION_IDS.moveWebPeek]: ActionSignature<WorkbenchWebPeekMoveInput>;
 	readonly [WORKBENCH_ACTION_IDS.openWebPageInSystemBrowser]: ActionSignature<WorkbenchWebPageInput>;
+	readonly [WORKBENCH_ACTION_IDS.openProcessesPage]: ActionSignature<WorkbenchProcessesPageOpenInput>;
+	readonly [WORKBENCH_ACTION_IDS.turnProcessesPage]: ActionSignature<WorkbenchProcessesPageTurnInput>;
+	readonly [WORKBENCH_ACTION_IDS.openService]: ActionSignature<WorkbenchServiceInput>;
+	readonly [WORKBENCH_ACTION_IDS.openServiceInSystemBrowser]: ActionSignature<WorkbenchServiceInput>;
+	readonly [WORKBENCH_ACTION_IDS.copyServiceAddress]: ActionSignature<WorkbenchServiceInput>;
+	readonly [WORKBENCH_ACTION_IDS.stopService]: ActionSignature<WorkbenchServiceInput>;
+	readonly [WORKBENCH_ACTION_IDS.forwardPort]: ActionSignature<WorkbenchPortInput>;
+	readonly [WORKBENCH_ACTION_IDS.stopForwardingPort]: ActionSignature<WorkbenchPortInput>;
+	readonly [WORKBENCH_ACTION_IDS.copyProcessCommand]: ActionSignature<WorkbenchProcessInput>;
+	readonly [WORKBENCH_ACTION_IDS.endProcess]: ActionSignature<WorkbenchProcessInput>;
 	readonly [WORKBENCH_ACTION_IDS.reloadWebPage]: ActionSignature<WorkbenchWebPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.resetWebPageZoom]: ActionSignature<WorkbenchWebPageInput>;
 	/**
@@ -1689,6 +1735,69 @@ export const workbenchWebPageCreateInput: ActionInputValidation<WorkbenchWebPage
 			};
 		}
 		return { success: false, code: 'expected-web-page-create-input' };
+	},
+};
+
+export const workbenchProcessesPageOpenInput: ActionInputValidation<WorkbenchProcessesPageOpenInput> =
+	{
+		name: 'WorkbenchProcessesPageOpenInput',
+		parse: (input) => {
+			if (input === undefined) return { success: true, data: undefined };
+			return isRecord(input) && isId(input['workspaceId'])
+				? { success: true, data: { workspaceId: input['workspaceId'] } }
+				: { success: false, code: 'expected-processes-page-open-input' };
+		},
+	};
+
+export const workbenchProcessesPageTurnInput: ActionInputValidation<WorkbenchProcessesPageTurnInput> =
+	{
+		name: 'WorkbenchProcessesPageTurnInput',
+		parse: (input) => {
+			const { contentId, view } = isRecord(input) ? input : {};
+			return isId(contentId) && (view === 'ports' || view === 'processes')
+				? { success: true, data: { contentId, view } }
+				: { success: false, code: 'expected-processes-page-turn-input' };
+		},
+	};
+
+/** The numbers of the ports a program can listen on. */
+function isPort(value: unknown): value is number {
+	return typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= 65_535;
+}
+
+export const workbenchPortInput: ActionInputValidation<WorkbenchPortInput> = {
+	name: 'WorkbenchPortInput',
+	parse: (input) => {
+		const { machine, port } = isRecord(input) ? input : {};
+		return isId(machine) && isPort(port)
+			? { success: true, data: { machine, port } }
+			: { success: false, code: 'expected-port-input' };
+	},
+};
+
+export const workbenchProcessInput: ActionInputValidation<WorkbenchProcessInput> = {
+	name: 'WorkbenchProcessInput',
+	parse: (input) => {
+		const { created, machine, pid } = isRecord(input) ? input : {};
+		return typeof created === 'string' &&
+			/^\d+$/u.test(created) &&
+			isId(machine) &&
+			typeof pid === 'number' &&
+			Number.isSafeInteger(pid) &&
+			pid > 0
+			? { success: true, data: { created, machine, pid } }
+			: { success: false, code: 'expected-process-input' };
+	},
+};
+
+export const workbenchServiceInput: ActionInputValidation<WorkbenchServiceInput> = {
+	name: 'WorkbenchServiceInput',
+	parse: (input) => {
+		const port = workbenchPortInput.parse(input);
+		const process = workbenchProcessInput.parse(input);
+		return port.success && process.success
+			? { success: true, data: { ...port.data, ...process.data } }
+			: { success: false, code: 'expected-service-input' };
 	},
 };
 

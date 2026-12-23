@@ -387,6 +387,11 @@ describe('useWorkbenchActions', () => {
 						!actionId.startsWith('workbench.browser-profile.') &&
 						// Only a window whose Desktop shows a Peek registers the Peek's Actions.
 						!actionId.startsWith('workbench.web-peek.') &&
+						// The page of ports and processes registers its own, where the Session serves it.
+						!actionId.startsWith('workbench.processes-page.') &&
+						!actionId.startsWith('workbench.service.') &&
+						!actionId.startsWith('workbench.port.') &&
+						!actionId.startsWith('workbench.process.') &&
 						// Only an authority whose Server changes the machine each level runs on offers these.
 						actionId !== WORKBENCH_ACTION_IDS.setWorkspaceMachine &&
 						actionId !== WORKBENCH_ACTION_IDS.setTabMachine &&

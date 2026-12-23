@@ -4,6 +4,8 @@ import type {
 	WorkbenchAgentDraft,
 } from '@orchbee/workbench-client-protocol';
 
+import type { WorkbenchProcessesView } from '../../../types/workbench-processes';
+
 export type PanelSplitDirection = 'above' | 'below' | 'left' | 'right';
 export type PanelSplitOrientation = 'horizontal' | 'vertical';
 
@@ -89,12 +91,25 @@ export interface PanelWebContent {
 	readonly url: string | null;
 }
 
-export type PanelContent = PanelFileContent | PanelTerminalContent | PanelWebContent;
+/** The page of what runs in the Session's terminals, which has a category for ports and processes. */
+export interface PanelProcessesContent {
+	readonly contentId: string;
+	readonly kind: 'processes';
+	/** The page's name, in the person's language. */
+	readonly title: string;
+	readonly view: WorkbenchProcessesView;
+}
+
+export type PanelContent =
+	| PanelFileContent
+	| PanelProcessesContent
+	| PanelTerminalContent
+	| PanelWebContent;
 
 export interface PanelLeaf {
 	/**
-	 * What the Panel holds, as every Client shares it: a terminal with its children, a file, or a web
-	 * page.
+	 * What the Panel holds, as every Client shares it: a terminal with its children, a file, a web page,
+	 * or the page of ports and processes.
 	 */
 	readonly content: PanelContent;
 	readonly id: string;

@@ -136,6 +136,17 @@ export type {
 	WorkbenchTabDuplicationStop,
 } from './types/workbench-authority';
 export type {
+	WorkbenchPortsReport,
+	WorkbenchProcessEnd,
+	WorkbenchProcessReference,
+	WorkbenchProcesses,
+	WorkbenchProcessesContentOpened,
+	WorkbenchProcessesFailure,
+	WorkbenchProcessesReading,
+	WorkbenchProcessesReport,
+	WorkbenchProcessesView,
+} from './types/workbench-processes';
+export type {
 	WorkbenchBrowserProfile,
 	WorkbenchBrowserProfiles,
 	WorkbenchWebContentOpened,

@@ -27,6 +27,7 @@ import { gitGraphMessages } from '../git-graph';
 import { gitGraphOperationsMessages } from '../git-graph-operations';
 import { keyboardShortcutMessages } from '../keyboard-shortcuts';
 import { markdownPreviewMessages } from '../markdown-preview';
+import { processesPageMessages } from '../processes-page';
 import { projectedTerminalMessages } from '../projected-terminal';
 import { sessionConnectionMessages, sessionPathRefusalMessages } from '../session-connection';
 import { sessionSwitcherMessages } from '../session-switcher';
@@ -69,6 +70,7 @@ const descriptorCollections: readonly (readonly [
 	['git graph operations', gitGraphOperationsMessages],
 	['keyboard shortcuts', keyboardShortcutMessages],
 	['Markdown preview', markdownPreviewMessages],
+	['ports and processes', processesPageMessages],
 	['projected terminal', projectedTerminalMessages],
 	['Session connection', sessionConnectionMessages],
 	['Session path refusal', sessionPathRefusalMessages],

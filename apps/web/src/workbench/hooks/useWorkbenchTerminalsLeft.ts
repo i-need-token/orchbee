@@ -3,6 +3,10 @@ import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
+	nameWorkbenchTerminals,
+	type WorkbenchNamedTerminal,
+} from '../model/nameWorkbenchTerminals';
+import {
 	collectWorkbenchTerminalDestinations,
 	type WorkbenchAgentDestination,
 	type WorkbenchAgentNavigationInput,
@@ -69,10 +73,7 @@ interface UseWorkbenchTerminalsLeftOptions {
 /** A restart asked for: running or waiting its turn, done, or failed. */
 type RestartState = 'failed' | 'restarted' | 'restarting';
 
-interface LeftTerminal {
-	readonly destination: WorkbenchAgentDestination;
-	/** Whether it is its Tab's only terminal, which the Tab strip names. */
-	readonly soleInTab: boolean;
+interface LeftTerminal extends WorkbenchNamedTerminal {
 	readonly state: RestartState | undefined;
 	readonly terminalId: string;
 }
@@ -137,20 +138,12 @@ export function useWorkbenchTerminalsLeft({
 			if (presentationId !== null) byPresentation.set(presentationId, terminalId);
 		}
 		if (byPresentation.size > 0) {
-			const destinations = collectWorkbenchTerminalDestinations(projectWorkspaceRuntime);
-			const tabKey = (destination: WorkbenchAgentDestination): string =>
-				`${destination.terminalContextId} ${destination.tabId}`;
-			const perTab = new Map<string, number>();
-			for (const destination of destinations) {
-				perTab.set(tabKey(destination), (perTab.get(tabKey(destination)) ?? 0) + 1);
-			}
-			for (const destination of destinations) {
-				const terminalId = byPresentation.get(destination.presentationId);
+			for (const terminal of nameWorkbenchTerminals(projectWorkspaceRuntime, agentRows)) {
+				const terminalId = byPresentation.get(terminal.destination.presentationId);
 				if (terminalId === undefined) continue;
 				const state = restarts.get(terminalId);
 				if (state === 'restarted') continue;
-				const soleInTab = perTab.get(tabKey(destination)) === 1;
-				terminals.push({ destination, soleInTab, state, terminalId });
+				terminals.push({ ...terminal, state, terminalId });
 			}
 		}
 	}
@@ -268,13 +261,12 @@ export function useWorkbenchTerminalsLeft({
 	});
 
 	const toRow = (terminal: LeftTerminal): WorkbenchTerminalLeftRow => {
-		const { destination, state, terminalId } = terminal;
-		const agent = agentRows.get(destination.presentationId) ?? null;
+		const { agent, destination, name, state, terminalId } = terminal;
 		return {
 			agent,
 			goTo: () => goTo(destination),
 			key: terminalId,
-			name: terminalName(agent, terminal),
+			name,
 			restart: state === 'restarting' ? null : () => restart([terminalId]),
 			state: state === 'restarting' || state === 'failed' ? state : null,
 			workspaceName: destination.workspaceName,
@@ -317,17 +309,4 @@ export function useWorkbenchTerminalsLeft({
 						open,
 					},
 	};
-}
-
-/**
- * The name the person finds the terminal by: an Agent's title, else the Agent, as its sidebar row
- * names it; else the Tab's name when it is the Tab's only terminal, as the Tab strip shows it; else
- * the terminal's own, as its Panel names it.
- */
-function terminalName(
-	agent: WorkbenchWorkspaceAgentRowView | null,
-	{ destination, soleInTab }: LeftTerminal,
-): string {
-	if (agent !== null) return agent.titleLabel === '' ? agent.agentLabel : agent.titleLabel;
-	return soleInTab ? destination.tabTitle : destination.terminalTitle;
 }

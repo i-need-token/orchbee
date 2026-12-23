@@ -26,6 +26,7 @@ import { enUSGitGraphMessages } from './git-graph';
 import { enUSGitGraphOperationsMessages } from './git-graph-operations';
 import { enUSKeyboardShortcutMessages } from './keyboard-shortcuts';
 import { enUSMarkdownPreviewMessages } from './markdown-preview';
+import { enUSProcessesPageMessages } from './processes-page';
 import { enUSProjectedTerminalMessages } from './projected-terminal';
 import { enUSSessionConnectionMessages } from './session-connection';
 import { enUSSessionSwitcherMessages } from './session-switcher';
@@ -64,6 +65,7 @@ export const enUSMessages = {
 	...enUSGitGraphOperationsMessages,
 	...enUSKeyboardShortcutMessages,
 	...enUSMarkdownPreviewMessages,
+	...enUSProcessesPageMessages,
 	...enUSProjectedTerminalMessages,
 	...enUSSessionConnectionMessages,
 	...enUSSessionSwitcherMessages,

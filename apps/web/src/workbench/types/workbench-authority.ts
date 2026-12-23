@@ -22,6 +22,7 @@ import type { WorkbenchAgentCatalogSource, WorkbenchAgentDrafts } from './workbe
 import type { WorkbenchConfiguredCommands } from './workbench-configured-commands';
 import type { WorkbenchFocusedPanel, WorkbenchPanelTerminal } from './workbench-focused-panel';
 import type { WorkbenchProjectCreationReceipt } from './workbench-project-folder-acquisition';
+import type { WorkbenchProcesses } from './workbench-processes';
 import type { WorkbenchWebContents } from './workbench-web-contents';
 import type { WorkbenchWorktrees } from './workbench-worktrees';
 
@@ -638,6 +639,8 @@ export interface WorkbenchAuthority {
 	 * govern pages.
 	 */
 	readonly webContents?: WorkbenchWebContents | undefined;
+	/** What runs in the Session's terminals and the page that lists it, where the Session does. */
+	readonly processes?: WorkbenchProcesses | undefined;
 	/** The smallest share either side of a split can hold, out of 100. */
 	readonly minimumSplitPercent: number;
 	/**
