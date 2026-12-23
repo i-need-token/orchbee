@@ -1,0 +1,29 @@
+.root {
+	display: flex;
+	min-width: 0;
+	flex: 1;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline-end: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.root[data-quiet] {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.count {
+	padding-inline-start: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}

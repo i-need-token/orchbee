@@ -65,6 +65,8 @@ function HookProjection({
 		terminalMenuEntries: () => [],
 		webPageMenu: () => [],
 		webPages: null,
+		processesPages: null,
+		processesPageRow: undefined,
 	});
 	return createElement(
 		'div',
@@ -107,6 +109,8 @@ function InteractiveHarness({
 		terminalMenuEntries: () => [],
 		webPageMenu: () => [],
 		webPages: null,
+		processesPages: null,
+		processesPageRow: undefined,
 	});
 	capture(view);
 	return null;

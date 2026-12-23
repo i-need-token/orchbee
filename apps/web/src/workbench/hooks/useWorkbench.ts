@@ -786,14 +786,14 @@ export function useWorkbench({
 	// there is none.
 	const resolveContentFocusTarget = useMemoizedFn((): string | null => {
 		const shown = focusedPanelContent();
-		return shown?.kind === 'file' || shown?.kind === 'web' ? shown.contentId : null;
+		return shown === null || shown.kind === 'terminal' ? null : shown.contentId;
 	});
 	const focusFileContent = useMemoizedFn((contentId: string): void => {
 		projectWorkspaceRuntime.claimFileContentInputFocus()?.(contentId);
 	});
 	const focusContent = useMemoizedFn((contentId: string): void => {
-		if (focusedPanelContent()?.kind === 'web') projectWorkspaceRuntime.focusWebPage(contentId);
-		else focusFileContent(contentId);
+		if (focusedPanelContent()?.kind === 'file') focusFileContent(contentId);
+		else projectWorkspaceRuntime.focusPage(contentId);
 	});
 	const contentFocusTarget = React.useMemo(
 		() => ({ focus: focusContent, resolve: resolveContentFocusTarget }),
@@ -828,12 +828,11 @@ export function useWorkbench({
 	const claimTerminalInputFocus = useMemoizedFn(() => {
 		if (!document.hasFocus() || hasWorkbenchExclusiveFocusSurface(document)) return undefined;
 		const handover = focusRouting.beginTerminalHandover();
-		return (presentationId: string): void => {
-			if (
-				resolveTerminalFocusTarget() === presentationId &&
-				document.hasFocus() &&
-				!hasWorkbenchExclusiveFocusSurface(document)
-			) {
+		return (asked: string): void => {
+			const content = focusedPanelContent();
+			const shown =
+				content?.kind === 'processes' ? content.contentId : resolveTerminalFocusTarget();
+			if (shown === asked && document.hasFocus() && !hasWorkbenchExclusiveFocusSurface(document)) {
 				handover.complete();
 			}
 		};

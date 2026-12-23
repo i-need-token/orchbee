@@ -1,0 +1,21 @@
+.root {
+	display: flex;
+	min-height: var(--ob-ref-size-control-lg);
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.text {
+	min-width: 0;
+}
+
+.reason {
+	display: block;
+	color: var(--ob-sys-color-text-muted);
+}

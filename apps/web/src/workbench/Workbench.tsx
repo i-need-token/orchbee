@@ -13,7 +13,7 @@ import {
 	useOrchbeeIntl,
 	webPageMessages,
 } from '@orchbee/i18n';
-import type { ActionRuntime, ActionScope } from '@orchbee/actions';
+import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
 import {
 	TabStripNewTabButtons,
 	type TabStripChangeCallback,
@@ -59,6 +59,7 @@ import { WorkbenchColumnToggle } from './components/workbench-column-toggle/Work
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
 import { WorkbenchMachineMarkText } from './components/workbench-machine-mark-text/WorkbenchMachineMarkText';
+import type { WorkspaceFileBarMenu } from './components/workbench-sidebar/types/workbench-sidebar-types';
 import { WorkbenchSidebar } from './components/workbench-sidebar/WorkbenchSidebar';
 import type { WorkbenchOtherMachines } from './types/workbench-other-machines';
 import { WorkbenchProjectCreation } from './components/workbench-project-creation/WorkbenchProjectCreation';
@@ -162,6 +163,7 @@ import {
 } from './utils/workbench-shortcuts';
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
 import { subscribeToNothing } from './utils/subscribeToNothing';
+import { useWorkbenchProcessesPages } from './processes-page/useWorkbenchProcessesPages';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
 import { useWebPageNames } from './web-pages/useWebPageNames';
 import { useWebPageProfiles } from './web-pages/useWebPageProfiles';
@@ -944,6 +946,35 @@ export function Workbench({
 		system: desktopFileHost?.local.system ?? 'other',
 		webPages,
 	});
+	const processesPages = useWorkbenchProcessesPages({
+		actionRuntime,
+		agentRows: agentPresentation.agentRows,
+		beginTerminalHandover: view.beginTerminalHandover,
+		floatingWindows,
+		navigateAgent: view.navigateAgent,
+		openExternal,
+		openPage: webPeek.openPage,
+		otherMachines,
+		platform: shortcutPlatform,
+		processes: authority.processes,
+		projectWorkspaceRuntime,
+		reportActionOutcome: view.reportActionOutcome,
+		scope: view.actionScope,
+	});
+	const processesPageRow = processesPages.menuRow;
+	const workspaceFileBarMenu = fileBarView?.workspaceMenu;
+	const workspaceViewsMenu = React.useMemo<WorkspaceFileBarMenu | undefined>(
+		() =>
+			processesPageRow === undefined
+				? workspaceFileBarMenu
+				: {
+						entries: (workspaceId) => [
+							...(workspaceFileBarMenu?.entries(workspaceId) ?? []),
+							processesPageRow(workspaceId, 'context-menu'),
+						],
+					},
+		[processesPageRow, workspaceFileBarMenu],
+	);
 	useWebPageOpening({
 		actionRuntime,
 		beginTerminalHandover: view.beginTerminalHandover,
@@ -1012,7 +1043,7 @@ export function Workbench({
 				const content = contentOf(terminalContextId, tabId);
 				const page = content?.kind === 'web' ? content : null;
 				const machine =
-					page === null && content?.kind !== 'file'
+					content === null || content.kind === 'terminal'
 						? machineMenu?.({ kind: 'tab', tabId, terminalContextId })
 						: undefined;
 				const pageMachine =
@@ -1190,7 +1221,7 @@ export function Workbench({
 				createWorkspaceProject={view.createWorkspaceProject}
 				deleteWorkspace={view.deleteWorkspace}
 				environmentMarker={environmentMarkerView}
-				fileBarMenu={fileBarView?.workspaceMenu}
+				fileBarMenu={workspaceViewsMenu}
 				navigateAgent={view.navigateAgent}
 				acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
 				menuHandlers={agentMenuHandlers}
@@ -1419,6 +1450,11 @@ export function Workbench({
 		);
 	};
 
+	// Every Area drawn is the shown Workspace's.
+	const shownProcessesPageRow =
+		processesPageRow === undefined || activeLocation.kind !== 'workspace'
+			? undefined
+			: (source: ActionInvocationSource) => processesPageRow(activeLocation.workspaceId, source);
 	// The Panels of an Area's active Tab, docked or in the floating window, where the terminal keeps the
 	// keys first while the keys act on that Area.
 	const renderPanelWorkspace = (
@@ -1438,6 +1474,8 @@ export function Workbench({
 			rowContentActions={rowActions}
 			webPageMenu={webPageMenu}
 			webPages={webPageHost}
+			processesPages={processesPages.host}
+			processesPageRow={shownProcessesPageRow}
 			contentMoves={view.contentMoves}
 			floating={floating}
 			machineMarks={machineMarks}

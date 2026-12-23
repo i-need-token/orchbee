@@ -1,3 +1,5 @@
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
+
 import type { WorkbenchNamedTerminal } from '../../../model/nameWorkbenchTerminals';
 
 /** A terminal as the page's rows name it. */
@@ -5,7 +7,7 @@ export interface PageTerminal {
 	/** The Agent it runs, by its provider; null for none. */
 	readonly agent: string | null;
 	readonly name: string;
-	readonly presentationId: string;
+	readonly presentationId: TerminalPresentationId;
 	readonly workspaceId: string;
 	readonly workspaceName: string;
 }

@@ -125,6 +125,8 @@ function renderWorkspace(projectWorkspaceRuntime: WorkbenchProjectWorkspaceRunti
 					terminalMenuEntries={() => []}
 					webPageMenu={() => []}
 					webPages={null}
+					processesPages={null}
+					processesPageRow={undefined}
 					terminalSurface={TestTerminalSurface}
 				/>
 			</TooltipProvider>

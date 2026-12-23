@@ -60,9 +60,9 @@ export const processesPageMessages = defineMessages({
 		'processesPage.forwarded',
 		'Below a service of another machine; {address} is such as localhost:3001.',
 	),
-	forwardedPortTaken: message(
-		'processesPage.forwarded.portTaken',
-		"Why a forwarded service has another port here than on its machine; {port} is the machine's.",
+	forwardedElsewhere: message(
+		'processesPage.forwarded.elsewhere',
+		"As `forwarded`, with why its port here is another than on its machine; {port} is the machine's.",
 	),
 	forwardedSection: message('processesPage.forwarded.section'),
 	goToTerminal: message('processesPage.goToTerminal'),
@@ -83,6 +83,10 @@ export const processesPageMessages = defineMessages({
 		"Row of a Workspace's and a terminal's menu, and of the command list.",
 	),
 	openPageFailed: message('processesPage.openPage.failed'),
+	openPageKeywords: message(
+		'processesPage.openPage.keywords',
+		'Words people type who look for it under another name. Action search finds Open Ports & Processes by them and never shows them.',
+	),
 	others: message(
 		'processesPage.others',
 		'Heading over the programs that hold a port and are not services of the terminals.',

@@ -309,6 +309,7 @@ export function bindServerClientView({
 			const presentationId = resolveActiveTerminalPresentationId(runtime);
 			if (presentationId !== null) focusInput?.(presentationId);
 			else if (target.kind === 'panel' && target.contentId !== undefined) {
+				focusInput?.(target.contentId);
 				focusFile?.(target.contentId);
 			}
 			return { outcome, view };

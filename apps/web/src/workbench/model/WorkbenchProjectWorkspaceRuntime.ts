@@ -53,7 +53,8 @@ import {
 } from './resolve-current-directory-terminal-target';
 
 type Listener = () => void;
-type TerminalInputFocus = (presentationId: TerminalPresentationId) => void;
+/** Gives the keyboard to what the focused Panel shows, a terminal or a page, while that is still it. */
+type TerminalInputFocus = (shown: string) => void;
 type ClaimTerminalInputFocus = () => TerminalInputFocus | undefined;
 /** Gives a file content the keyboard once its Panel shows it, as a terminal's claim does. */
 type FileContentInputFocus = (contentId: string) => void;
@@ -131,7 +132,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private readonly terminalTopologyListeners = new Set<Listener>();
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
-	private focusPageOf: ((contentId: string) => void) | undefined;
+	private readonly pageFocuses = new Set<(contentId: string) => void>();
 	private closeFileViews: CloseFileContents | undefined;
 	private askLeavingPages: AskToLeavePages | undefined;
 	private showAreaInFront: ShowArea | undefined;
@@ -189,17 +190,17 @@ export class WorkbenchProjectWorkspaceRuntime {
 		};
 	}
 
-	/** The mounted pages give the keyboard to the Panel that shows a web page. */
-	public bindWebPageInputFocus(focus: (contentId: string) => void): () => void {
-		this.focusPageOf = focus;
+	/** The mounted pages of a kind give the keyboard to the Panel that shows the one asked for. */
+	public bindPageInputFocus(focus: (contentId: string) => void): () => void {
+		this.pageFocuses.add(focus);
 		return () => {
-			if (this.focusPageOf === focus) this.focusPageOf = undefined;
+			this.pageFocuses.delete(focus);
 		};
 	}
 
-	/** Gives the keyboard to the Panel that shows a web page, once it does. */
-	public focusWebPage(contentId: string): void {
-		this.focusPageOf?.(contentId);
+	/** Gives the keyboard to the Panel that shows a page, once it does. */
+	public focusPage(contentId: string): void {
+		for (const focus of this.pageFocuses) focus(contentId);
 	}
 
 	/** The mounted file views close the file contents a close from this window removes. */

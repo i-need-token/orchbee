@@ -1,5 +1,5 @@
 import type { WorkbenchProcessesView } from '../../../types/workbench-processes';
-import { PORTS_ROOT, portRowsOf, type PortsItem } from './port-rows';
+import { NO_HOLDERS, PORTS_ROOT, portRowsOf, type PortsItem } from './port-rows';
 import {
 	PROCESSES_ROOT,
 	ProcessRows,
@@ -50,6 +50,9 @@ export class ProcessesPageModel {
 			this.#listeners.delete(listener);
 		};
 	};
+
+	/** Whether the group of what else holds a port is open, which is what has it read. */
+	readonly othersOpen = (): boolean => !this.ports.folded(NO_HOLDERS);
 
 	filter(view: WorkbenchProcessesView, text: string): void {
 		this.#put({ ...this.#look, filters: { ...this.#look.filters, [view]: text } });

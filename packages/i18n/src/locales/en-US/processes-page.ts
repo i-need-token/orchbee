@@ -33,7 +33,8 @@ export const enUSProcessesPageMessages = {
 	'processesPage.filter.processes': 'Filter by program or terminal',
 	'processesPage.forward': 'Forward to This Computer',
 	'processesPage.forwarded': 'Forwarded to {address}',
-	'processesPage.forwarded.portTaken': 'Port {port} is taken on this computer.',
+	'processesPage.forwarded.elsewhere':
+		'Forwarded to {address}, as port {port} is taken on this computer',
 	'processesPage.forwarded.section': 'Forwarded ports',
 	'processesPage.goToTerminal': 'Go to Terminal',
 	'processesPage.machine.connect': 'Connect',
@@ -50,6 +51,7 @@ export const enUSProcessesPageMessages = {
 	'processesPage.openInSystemBrowser': 'Open in System Browser',
 	'processesPage.openPage': 'Open Ports & Processes',
 	'processesPage.openPage.failed': "Couldn't open Ports & Processes",
+	'processesPage.openPage.keywords': 'servers services localhost forwarding task manager',
 	'processesPage.others': 'Other programs using ports',
 	'processesPage.others.agent': 'Used by an Agent',
 	'processesPage.others.browser': 'Browser automation',

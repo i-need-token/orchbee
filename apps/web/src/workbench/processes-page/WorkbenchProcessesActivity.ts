@@ -1,6 +1,6 @@
 import type { WorkbenchProcessInput } from '../actions/workbench-action-ids';
 import type { WorkbenchProcessesFailure } from '../types/workbench-processes';
-import { isProcessActivityKey, processActivityKey } from './activity-keys';
+import { processActivityKey } from './activity-keys';
 
 /** What a person asked of a process or a port in this window. */
 export type WorkbenchProcessesRequest = 'end' | 'forward' | 'stop' | 'stop-forwarding';
@@ -71,14 +71,13 @@ export class WorkbenchProcessesActivity {
 		);
 	}
 
-	/** Forgets what was asked of the processes a report no longer lists. */
-	followProcesses(listed: Iterable<WorkbenchProcessInput>): void {
-		if (this.#activities.size === 0) return;
+	/** Forgets the stops, or the ends, of what a report no longer lists. */
+	follow(request: 'end' | 'stop', listed: Iterable<WorkbenchProcessInput>): void {
+		const asked = [...this.#activities].filter(([, activity]) => activity.request === request);
+		if (asked.length === 0) return;
 		const present = new Set<string>();
 		for (const process of listed) present.add(processActivityKey(process));
-		for (const key of this.#activities.keys()) {
-			if (isProcessActivityKey(key) && !present.has(key)) this.settle(key);
-		}
+		for (const [key] of asked) if (!present.has(key)) this.settle(key);
 	}
 
 	dispose(): void {

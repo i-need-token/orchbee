@@ -1,0 +1,93 @@
+/* The columns `ProcessesColumns.module.css` names. */
+.root {
+	display: grid;
+	min-width: 0;
+	flex: 1;
+	grid-template-columns:
+		minmax(0, 1fr) calc(2.5 * var(--ob-ref-size-control-xs)) calc(3 * var(--ob-ref-size-control-xs))
+		calc(4 * var(--ob-ref-size-control-xs) + var(--ob-ref-space-3));
+	grid-template-rows: var(--ob-ref-size-control-sm);
+	grid-auto-rows: var(--ob-ref-space-4);
+	align-items: center;
+	column-gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.what {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+/* A process stands under its terminal's name, past the icon the terminal has. */
+.icon {
+	display: flex;
+	width: var(--ob-ref-size-icon-sm);
+	flex: none;
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.name {
+	min-width: 0;
+	flex: 0 1 auto;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+/* A process's name is short and says most, so what was typed gives way first. */
+.root[data-process] .name {
+	max-width: 50%;
+	flex: none;
+}
+
+.ports {
+	flex: none;
+	color: var(--ob-sys-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.detail {
+	min-width: 0;
+	flex: 1 1 0;
+	color: var(--ob-sys-color-text-muted);
+}
+
+.figure {
+	color: var(--ob-sys-color-text-primary);
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+	white-space: nowrap;
+}
+
+.root[data-process] .figure {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.note {
+	min-width: 0;
+	align-self: start;
+	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
+	font: var(--ob-sys-typography-label-xs);
+	grid-column: 1 / -1;
+}
+
+.note[data-problem] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+/* A narrow page has no room for the columns: what the row uses goes below its name. */
+.root[data-narrow] {
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
+	grid-template-rows: var(--ob-ref-size-control-xs) var(--ob-ref-space-4);
+}
+
+.root[data-narrow] .what {
+	grid-column: 1 / -1;
+}
+
+.root[data-stale] .name,
+.root[data-stale] .figure {
+	color: var(--ob-sys-color-text-muted);
+}

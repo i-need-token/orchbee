@@ -50,7 +50,7 @@ import type {
 	WorkbenchWebContentOpener,
 	WorkbenchWebContents,
 } from '../types/workbench-web-contents';
-import type { WorkbenchWebPages } from '../types/workbench-web-pages';
+import type { WorkbenchWebPages, WorkbenchWebPeekOpening } from '../types/workbench-web-pages';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { findWorkbenchWebPage } from './findWorkbenchWebPage';
 import { isLocalWebAddress } from './isLocalWebAddress';
@@ -114,6 +114,11 @@ export interface WorkbenchWebPeekView {
 	readonly move: (input: WorkbenchWebPeekMoveInput) => void;
 	/** Whether the Session takes the Peek's page into the layout. */
 	readonly movable: boolean;
+	/**
+	 * Opens a page in the Peek for the person, on a terminal's machine and as opened by that terminal,
+	 * whatever Terminal Links says; null where there is no Peek.
+	 */
+	readonly openPage: ((page: WorkbenchTerminalPage) => Promise<WorkbenchWebPeekOpening>) | null;
 	/** The window's Peek; null where the window shows no pages. */
 	readonly peek: WebPeek | null;
 	/** Keeps where the keyboard is, unless the Peek keeps a place already, to give it back on closing. */
@@ -121,6 +126,13 @@ export interface WorkbenchWebPeekView {
 	readonly shown: WebPeekShown | null;
 	/** Opens the web addresses terminals show, as Terminal Links says; absent where there is no Peek. */
 	readonly terminalWebLinks: WorkbenchPanelTerminalWebLinks | undefined;
+}
+
+/** A page of a terminal's own machine, as a server the terminal runs has. */
+export interface WorkbenchTerminalPage {
+	readonly machine: string;
+	readonly presentationId: string;
+	readonly url: string;
 }
 
 /** The setting's way, or the system browser's. */
@@ -274,6 +286,21 @@ export function useWorkbenchWebPeek({
 			return { kind: 'system-browser', onlyOn: onlyThere ? machineName(machine) : null };
 		},
 	);
+	const openInPeek = useMemoizedFn(
+		({ machine, presentationId, url }: WorkbenchTerminalPage): Promise<WorkbenchWebPeekOpening> => {
+			if (peek === null) return Promise.resolve({ kind: 'refused' });
+			rememberFocus();
+			return peek.open(
+				{
+					machine,
+					opener: { kind: 'terminal', presentationId },
+					profile: { kind: 'default' },
+					url,
+				},
+				'person',
+			);
+		},
+	);
 	const openLink = useMemoizedFn(
 		async (
 			terminal: WorkbenchPanelTerminal,
@@ -289,16 +316,8 @@ export function useWorkbenchWebPeek({
 				openExternal(url);
 				return LINK_COMPLETED;
 			}
-			rememberFocus();
-			const opening = await peek.open(
-				{
-					machine,
-					opener: { kind: 'terminal', presentationId: terminal.presentationId },
-					profile: { kind: 'default' },
-					url,
-				},
-				'person',
-			);
+			const { presentationId } = terminal;
+			const opening = await openInPeek({ machine, presentationId, url });
 			switch (opening.kind) {
 				case 'opened':
 					return LINK_COMPLETED;
@@ -705,6 +724,7 @@ export function useWorkbenchWebPeek({
 		mark,
 		movable: webContents !== undefined,
 		move,
+		openPage: peek === null ? null : openInPeek,
 		peek,
 		rememberFocus,
 		shown,

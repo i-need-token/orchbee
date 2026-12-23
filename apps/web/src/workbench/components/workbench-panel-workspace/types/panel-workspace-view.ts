@@ -12,6 +12,7 @@ import type {
 } from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
+import type { WorkbenchProcessesPageHost } from '../../../types/workbench-processes-page';
 import type {
 	WorkbenchPanelFileViews,
 	WorkbenchRowContentPlace,
@@ -299,6 +300,12 @@ export interface WorkbenchPanelWorkspaceView {
 	readonly webPageMenu: WorkbenchWebPageMenu;
 	/** Desktop's pages, which show in their Panels; null where a page shows as its card. */
 	readonly webPages: WorkbenchWebPageHost | null;
+	/** What the pages of ports and processes show; null where the Session does not list them. */
+	readonly processesPages: WorkbenchProcessesPageHost | null;
+	/** The row of a terminal's menu that opens its Workspace's such page; absent where it has none. */
+	readonly processesPageRow:
+		| ((source: ActionInvocationSource) => WorkbenchActionMenuCommand)
+		| undefined;
 	readonly maximizedPanelId: string | null;
 	readonly messages: PanelWorkspaceMessages;
 	readonly panelCount: number;

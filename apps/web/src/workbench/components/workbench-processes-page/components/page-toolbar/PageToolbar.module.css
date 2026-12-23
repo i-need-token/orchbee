@@ -1,0 +1,51 @@
+/* The page's toolbar, as high as a web page's address bar beside it. */
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+/* A segmented control of two short labels, as a Panel's choice between conversation and terminal. */
+.categories {
+	display: flex;
+	flex: none;
+	align-items: center;
+	padding: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.category {
+	min-block-size: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-2-5);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+.category:hover,
+.category[aria-pressed='true'] {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.category[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.category:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.root .filter {
+	height: var(--ob-ref-size-control-sm);
+	min-width: 0;
+	flex: 0 1 calc(11 * var(--ob-ref-size-control-xs));
+	font: var(--ob-sys-typography-body-sm);
+}

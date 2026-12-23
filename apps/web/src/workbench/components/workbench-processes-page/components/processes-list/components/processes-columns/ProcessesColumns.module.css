@@ -1,0 +1,49 @@
+/* The columns of the rows below: `ProcessRow.module.css` has the same ones. */
+.root {
+	display: grid;
+	flex: none;
+	grid-template-columns:
+		minmax(0, 1fr) calc(2.5 * var(--ob-ref-size-control-xs)) calc(3 * var(--ob-ref-size-control-xs))
+		calc(4 * var(--ob-ref-size-control-xs));
+	align-items: center;
+	column-gap: var(--ob-ref-space-2);
+	/* A row's own start, and the end it leaves free. */
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.root[data-narrow] {
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+.column {
+	display: inline-flex;
+	min-width: 0;
+	min-block-size: var(--ob-ref-size-control-xs);
+	align-items: center;
+	justify-self: end;
+	gap: var(--ob-ref-space-0-5);
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	white-space: nowrap;
+}
+
+/* The names stand where the terminals' titles do, past the fold's chevron. */
+.column[data-column='name'] {
+	justify-self: start;
+	margin-inline-start: calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
+}
+
+.column:hover,
+.column[aria-pressed='true'] {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.column:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

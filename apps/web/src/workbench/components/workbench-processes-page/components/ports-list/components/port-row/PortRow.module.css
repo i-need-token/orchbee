@@ -1,0 +1,91 @@
+.root {
+	display: grid;
+	min-width: 0;
+	flex: 1;
+	grid-template-columns:
+		var(--ob-ref-size-control-lg) minmax(0, 2fr) minmax(0, 5fr) minmax(0, 3fr)
+		calc(3.5 * var(--ob-ref-size-control-xs));
+	grid-template-rows: var(--ob-ref-size-control-sm);
+	grid-auto-rows: var(--ob-ref-space-4);
+	align-items: center;
+	column-gap: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.port {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	font-variant-numeric: tabular-nums;
+}
+
+.program {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.detail,
+.terminal {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+}
+
+/* A press on the row opens the port, which its number says under the pointer as a link does. */
+[role='treeitem']:hover .root[data-opens] .port {
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+	text-underline-offset: var(--ob-ref-space-0-5);
+}
+
+/* The terminal says itself that a press goes there. */
+[role='treeitem']:hover .root[data-opens]:has(.terminal button:hover) .port {
+	text-decoration: var(--ob-sys-text-decoration-link);
+}
+
+.note {
+	min-width: 0;
+	align-self: start;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+	grid-column: 2 / -1;
+}
+
+.note[data-problem] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+/* A narrow page has no room for the columns: the terminal goes below what it runs. */
+.root[data-narrow] {
+	grid-template-columns:
+		var(--ob-ref-size-control-lg) fit-content(50%) minmax(0, 1fr)
+		auto;
+	grid-template-rows: var(--ob-ref-size-control-xs) var(--ob-ref-space-4);
+}
+
+.root[data-narrow] .terminal {
+	grid-column: 2 / -1;
+	grid-row: 2;
+}
+
+/* What holds a port and is no service stands back behind the services. */
+.root[data-quiet] .port {
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.root[data-quiet] .port,
+.root[data-quiet] .program {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+/* What ran on a machine that is out of reach. */
+.root[data-stale] .port,
+.root[data-stale] .program,
+.root[data-stale] .detail,
+.root[data-stale] .terminal button {
+	color: var(--ob-sys-color-text-muted);
+}

@@ -104,8 +104,11 @@ export interface WorkspaceMachineMenu {
 	) => WorkbenchActionMenuEntry | undefined;
 }
 
-/** The File Bar's items in a Workspace's menu, offered where the window offers the File Bar. */
+/** What a Workspace's menu starts with: the views and pages that show something of the Workspace. */
 export interface WorkspaceFileBarMenu {
-	/** Reveal in File Bar, View Changes and Open Git Graph for the Workspace. */
+	/**
+	 * Reveal in File Bar, View Changes and Open Git Graph where the window offers the File Bar, and the
+	 * Workspace's page of ports and processes where the Session lists them.
+	 */
 	readonly entries: (workspaceId: string) => readonly WorkbenchActionMenuEntry[];
 }

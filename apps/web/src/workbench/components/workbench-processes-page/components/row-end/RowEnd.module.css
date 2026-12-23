@@ -1,0 +1,70 @@
+/* The time at rest and the buttons in one cell, so that nothing moves as the buttons appear. */
+.root {
+	display: grid;
+	min-width: 0;
+	align-items: center;
+	justify-items: end;
+	padding-inline-end: var(--ob-ref-space-3);
+}
+
+.root > * {
+	grid-area: 1 / 1;
+}
+
+.rest,
+.status {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.actions {
+	display: none;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	margin-inline-end: calc(-1 * var(--ob-ref-space-1));
+}
+
+/* The buttons take the time's place under the pointer, on the row the keyboard is on, and while one of
+   them has the keyboard or its menu is open. */
+[role='treeitem']:hover .actions,
+[role='tree']:focus-visible [data-focused] .actions,
+.root[data-open] .actions,
+.actions:focus-within {
+	display: flex;
+}
+
+[role='treeitem']:hover .rest:not(:only-child),
+[role='tree']:focus-visible [data-focused] .rest:not(:only-child),
+.root[data-open] .rest,
+.root:has(.actions:focus-within) .rest {
+	visibility: hidden;
+}
+
+/* As a row's other buttons. */
+.more {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.more:hover,
+.root[data-open] .more {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+.more:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}

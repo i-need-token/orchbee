@@ -13,27 +13,40 @@ import type { WorkbenchOtherMachines } from './workbench-other-machines';
 import type { WorkbenchProcesses, WorkbenchProcessesView } from './workbench-processes';
 import type { WorkbenchShortcutPlatform } from './workbench-shortcut-platform';
 
-type Command<Input> = (input: Input, source: ActionInvocationSource) => void;
+/** What a row does, as it stands now. How it went shows on the row, except for opening and copying. */
+export interface WorkbenchProcessesPageCommand {
+	readonly disabled: boolean;
+	readonly run: (source: ActionInvocationSource) => void;
+}
 
-/** What the page's rows and menus do. Its rows show how each of them goes, except opening one. */
+/** What the page's rows do; each answers null where it does not apply to what it is asked for. */
 export interface WorkbenchProcessesPageCommands {
-	readonly copyAddress: Command<WorkbenchServiceInput>;
-	readonly copyCommand: Command<WorkbenchProcessInput>;
-	readonly end: Command<WorkbenchProcessInput>;
-	readonly forward: Command<WorkbenchPortInput>;
 	readonly goToTerminal: (terminal: Omit<WorkbenchAgentNavigationInput, 'terminal'>) => void;
-	readonly open: Command<WorkbenchServiceInput>;
-	/** Absent where the window opens services in the system browser already, or cannot at all. */
-	readonly openInSystemBrowser: Command<WorkbenchServiceInput> | undefined;
-	readonly stop: Command<WorkbenchServiceInput>;
-	readonly stopForwarding: Command<WorkbenchPortInput>;
-	readonly turn: Command<{ readonly contentId: string; readonly view: WorkbenchProcessesView }>;
+	readonly port: (
+		command: 'forward' | 'stop-forwarding',
+		port: WorkbenchPortInput,
+	) => WorkbenchProcessesPageCommand | null;
+	readonly process: (
+		command: 'copy-command' | 'end',
+		process: WorkbenchProcessInput,
+	) => WorkbenchProcessesPageCommand | null;
+	/** `system-browser` answers null too where `open` already goes there. */
+	readonly service: (
+		command: 'copy-address' | 'open' | 'stop' | 'system-browser',
+		service: WorkbenchServiceInput,
+	) => WorkbenchProcessesPageCommand | null;
+	/** Shows the page's other category, in every window that shows the page. */
+	readonly turn: (
+		contentId: string,
+		view: WorkbenchProcessesView,
+		source: ActionInvocationSource,
+	) => void;
 }
 
 /** What the pages of ports and processes in a window share, whichever Panel shows one. */
 export interface WorkbenchProcessesPageHost {
 	readonly activity: WorkbenchProcessesActivity;
-	/** Hears how the page with this content takes the keyboard, while it is in the window. */
+	/** Takes how the page with this content takes the keyboard, while it is in the window. */
 	readonly bindFocus: (contentId: string, focus: () => void) => () => void;
 	readonly commands: WorkbenchProcessesPageCommands;
 	/** What this window keeps of a page while it is in the layout, made by the first Panel to show it. */
@@ -46,4 +59,6 @@ export interface WorkbenchProcessesPageHost {
 		getSnapshot(): readonly WorkbenchNamedTerminal[];
 		subscribe(listener: () => void): () => void;
 	};
+	/** The Workspace whose page this is; null once it has none. */
+	readonly workspaceOf: (contentId: string) => string | null;
 }

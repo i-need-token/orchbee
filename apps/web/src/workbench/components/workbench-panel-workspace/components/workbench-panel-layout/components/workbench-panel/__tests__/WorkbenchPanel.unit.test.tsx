@@ -175,6 +175,8 @@ function renderPanel(
 		terminalMenuEntries: () => [],
 		webPageMenu: () => [],
 		webPages: null,
+		processesPages: null,
+		processesPageRow: undefined,
 		togglePanelMaximization: () => undefined,
 		workspaceReference: createRef<HTMLDivElement>(),
 	};

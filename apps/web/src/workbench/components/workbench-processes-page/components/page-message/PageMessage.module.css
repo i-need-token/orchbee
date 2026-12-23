@@ -1,0 +1,28 @@
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-10) var(--ob-ref-space-6);
+	text-align: center;
+	text-wrap: balance;
+}
+
+.text,
+.detail {
+	margin: 0;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.text {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.detail {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.action {
+	margin-block-start: var(--ob-ref-space-2);
+}

@@ -41,7 +41,8 @@ interface WorkbenchPanelMenuOptions {
 /**
  * A panel's menu, composed as the TUI's pane menu with no GUI-only section: Rename only in the
  * panel header's menu, which names the panel's terminal, then Split right and Split below; the New child
- * terminal group, with New Web Page where this window opens pages; Maximize only beside another
+ * terminal group, with New Web Page where this window opens pages and the page of ports and processes
+ * for a terminal; Maximize only beside another
  * panel, Move to where the authority moves contents, Take control only while another Client holds the
  * panel's size and Change machine where the Session offers it; then the red Close. The other split directions, resizing and equalizing stay in Search and their
  * shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut does what the row
@@ -75,6 +76,10 @@ export function buildWorkbenchPanelMenuEntries({
 						onSelect: newWebPage,
 					} satisfies WorkbenchActionMenuCommand,
 				]),
+		// What runs in the terminals, asked of a terminal; other contents run nothing there.
+		...(view.processesPageRow === undefined || panel?.content.kind !== 'terminal'
+			? []
+			: [view.processesPageRow(source)]),
 	];
 	const panelActions: readonly WorkbenchActionMenuEntry[] = [
 		...(view.panelCount < 2

@@ -27,6 +27,7 @@ import { WorkbenchPanelFile } from './components/workbench-panel-file/WorkbenchP
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
 import { WorkbenchPanelPageCard } from './components/workbench-panel-page-card/WorkbenchPanelPageCard';
+import { WorkbenchPanelProcesses } from './components/workbench-panel-processes/WorkbenchPanelProcesses';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
 import { WorkbenchPanelWebPage } from './components/workbench-panel-web-page/WorkbenchPanelWebPage';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
@@ -385,6 +386,19 @@ export function WorkbenchPanel({
 						panelId={panel.id}
 						shown={layer.mode === 'active'}
 						view={view}
+					/>
+				) : null}
+				{shown.kind === 'processes' ? (
+					<WorkbenchPanelProcesses
+						autoFocus={
+							terminalAutoFocusAllowed &&
+							layoutSettled &&
+							layer.mode === 'active' &&
+							view.activeTab?.focusedPanelId === panel.id
+						}
+						content={shown}
+						host={view.processesPages}
+						shown={layer.mode === 'active'}
 					/>
 				) : null}
 				{content === null ? null : (

@@ -48,6 +48,8 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly rowContentActions?: WorkbenchPanelWorkspaceView['rowContentActions'];
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
 	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
+	readonly processesPages: WorkbenchPanelWorkspaceView['processesPages'];
+	readonly processesPageRow: WorkbenchPanelWorkspaceView['processesPageRow'];
 	/** The window's content moves; absent where nothing offers them. */
 	readonly contentMoves?: WorkbenchContentMoves | undefined;
 	/** Whether the Workspace's floating window holds this Area of Tabs. */
@@ -98,6 +100,8 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	rowContentActions,
 	webPageMenu,
 	webPages,
+	processesPages,
+	processesPageRow,
 	contentMoves,
 	floating,
 	machineMarks,
@@ -134,6 +138,8 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		rowContentActions,
 		webPageMenu,
 		webPages,
+		processesPages,
+		processesPageRow,
 		contentMoves,
 		floating,
 		machineMarks,

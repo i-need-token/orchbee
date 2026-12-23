@@ -77,6 +77,9 @@ export type PortsItem =
 
 export const PORTS_ROOT = { key: '', kind: 'root' } as const;
 
+/** The group of what else holds a port, before anything of it is read. */
+export const NO_HOLDERS: HoldersItem = { key: 'holders', kind: 'holders', rows: [] };
+
 interface PortRowsInput {
 	readonly filter: PageFilter | null;
 	readonly machines: PageMachines;
@@ -205,7 +208,7 @@ export function portRows({
 	const rows: PortsItem[] = [...workspaces];
 	if (forwarded.length > 0) rows.push({ key: 'forwards', kind: 'forwards', rows: forwarded });
 	if (filter === null || holders.length > 0) {
-		rows.push({ key: 'holders', kind: 'holders', rows: holders });
+		rows.push({ ...NO_HOLDERS, rows: holders });
 	}
 	return rows;
 }

@@ -1,0 +1,30 @@
+import type * as React from 'react';
+
+import type { WorkbenchMachineMark } from '../../../../types/workbench-other-machines';
+import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
+import styles from './PageGroupRow.module.css';
+
+interface PageGroupRowProps {
+	/** How many rows a folded group holds, which it then says; null for one that shows them. */
+	readonly count: number | null;
+	readonly mark: WorkbenchMachineMark | null;
+	readonly name: string;
+	/** Whether the group stands apart from the others, as what is no service of the person's. */
+	readonly quiet?: boolean | undefined;
+}
+
+/** The heading of a group of rows: a Workspace's name, or what the rows have in common. */
+export function PageGroupRow({
+	count,
+	mark,
+	name,
+	quiet = false,
+}: PageGroupRowProps): React.ReactNode {
+	return (
+		<div className={styles['root']} data-quiet={quiet ? '' : undefined}>
+			<span className={styles['name']}>{name}</span>
+			{mark === null ? null : <WorkbenchMachineMarkText mark={mark} />}
+			{count === null || count === 0 ? null : <span className={styles['count']}>{count}</span>}
+		</div>
+	);
+}
