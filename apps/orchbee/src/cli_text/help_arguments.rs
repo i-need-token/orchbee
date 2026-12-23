@@ -134,7 +134,10 @@ impl Argument {
             CommandPath::LentClose => &[Argument::LentNode],
             CommandPath::BrowserOpen => &[Argument::Url],
             CommandPath::BrowserList | CommandPath::BrowserProfileList => &[],
-            CommandPath::PortList | CommandPath::ProcessList => &[],
+            CommandPath::PortList
+            | CommandPath::PortOpen
+            | CommandPath::ProcessList
+            | CommandPath::ProcessOpen => &[],
             CommandPath::PortGet
             | CommandPath::PortStop
             | CommandPath::PortForward

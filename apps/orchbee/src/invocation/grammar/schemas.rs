@@ -290,6 +290,10 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../cli/schemas/orchbee.process.end.json"),
     ),
     (
+        "orchbee.processes.open",
+        include_str!("../../cli/schemas/orchbee.processes.open.json"),
+    ),
+    (
         PROCESSES_FAILURE_ID,
         include_str!("../../cli/schemas/orchbee.cli.failure.processes.json"),
     ),

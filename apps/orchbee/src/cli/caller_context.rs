@@ -59,11 +59,15 @@ impl CallerTerminal {
 
     /// The caller's terminal as `snapshot` shows it; none for a caller [`binds`](Self::binds)
     /// matches no row to.
-    pub(super) fn presentation(&self, snapshot: &Snapshot) -> Option<String> {
+    pub(super) fn row(&self, snapshot: &Snapshot) -> Option<results::TerminalRow> {
         results::terminal_rows(snapshot)
             .into_iter()
             .find(|row| self.binds(row))
-            .map(|row| row.presentation_id)
+    }
+
+    /// The presentation of [`Self::row`].
+    pub(super) fn presentation(&self, snapshot: &Snapshot) -> Option<String> {
+        self.row(snapshot).map(|row| row.presentation_id)
     }
 
     /// The failure for a caller no row binds, where the caller chooses what a command reads.

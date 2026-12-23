@@ -233,11 +233,7 @@ fn own_machine(snapshot: &Snapshot) -> WorkbenchPlacement {
     CallerTerminal::read_optional(|name| std::env::var_os(name))
         .ok()
         .flatten()
-        .and_then(|caller| {
-            super::results::terminal_rows(snapshot)
-                .into_iter()
-                .find(|row| caller.binds(row))
-        })
+        .and_then(|caller| caller.row(snapshot))
         .and_then(|row| open::terminal_machine(snapshot, &row).ok())
         .unwrap_or(WorkbenchPlacement::Local)
 }

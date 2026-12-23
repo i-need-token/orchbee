@@ -3,6 +3,7 @@
 
 mod change;
 mod listing;
+mod open;
 mod places;
 mod session;
 mod text;
@@ -41,6 +42,7 @@ pub(crate) fn run_port(command: &PortCommand, format: OutputFormat, locale: Loca
     match command {
         PortCommand::List(command) => list_ports(command, format, locale),
         PortCommand::Get(command) => get_port(command, format, locale),
+        PortCommand::Open => open::run(ProcessesView::Ports, format, locale),
         PortCommand::Stop(command) => change::stop_port(command, format, locale),
         PortCommand::Forward(command) => change::forward_port(command, format, locale),
         PortCommand::Unforward(command) => change::unforward_port(command, format, locale),
@@ -54,6 +56,7 @@ pub(crate) fn run_process(
 ) -> Output {
     match command {
         ProcessCommand::List(command) => list_processes(command, format, locale),
+        ProcessCommand::Open => open::run(ProcessesView::Processes, format, locale),
         ProcessCommand::End(command) => change::end_process(command, format, locale),
     }
 }

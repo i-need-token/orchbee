@@ -1,0 +1,152 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.processes.open",
+	"title": "orchbee.processes.open envelope",
+	"$defs": {
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"revision": {
+			"type": "string",
+			"pattern": "^(0|[1-9][0-9]*)$"
+		},
+		"commandSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "requestId", "expectedRevision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "workbench-command"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/id"
+				},
+				"requestId": {
+					"$ref": "#/$defs/id"
+				},
+				"expectedRevision": {
+					"$ref": "#/$defs/revision"
+				}
+			}
+		},
+		"clientId": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$",
+			"not": {
+				"const": "00000000000000000000000000000000"
+			}
+		}
+	},
+	"type": "object",
+	"required": ["schema", "version", "source", "result"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.processes.open"
+		},
+		"version": {
+			"const": 1
+		},
+		"source": {
+			"$ref": "#/$defs/commandSource"
+		},
+		"result": {
+			"type": "object",
+			"required": [
+				"outcome",
+				"view",
+				"contentId",
+				"handle",
+				"revision",
+				"workspaceId",
+				"terminalContextId",
+				"tabId",
+				"panelId",
+				"windows",
+				"focus"
+			],
+			"additionalProperties": false,
+			"properties": {
+				"outcome": {
+					"description": "opened: a new page in the Workspace's floating window. existing: the page the Workspace had, where it was.",
+					"enum": ["opened", "existing"]
+				},
+				"view": {
+					"description": "The category it shows.",
+					"enum": ["ports", "processes"]
+				},
+				"contentId": {
+					"$ref": "#/$defs/id"
+				},
+				"handle": {
+					"type": "string",
+					"pattern": "^content:0x[0-9a-f]+$"
+				},
+				"revision": {
+					"description": "The Workbench revision that holds it.",
+					"$ref": "#/$defs/revision"
+				},
+				"workspaceId": {
+					"$ref": "#/$defs/id"
+				},
+				"terminalContextId": {
+					"$ref": "#/$defs/id"
+				},
+				"tabId": {
+					"$ref": "#/$defs/id"
+				},
+				"panelId": {
+					"$ref": "#/$defs/id"
+				},
+				"windows": {
+					"description": "The current windows on that Workspace; null when they could not be read.",
+					"oneOf": [
+						{
+							"type": "null"
+						},
+						{
+							"type": "array",
+							"items": {
+								"type": "object",
+								"required": ["clientId", "kind", "shows"],
+								"additionalProperties": false,
+								"properties": {
+									"clientId": {
+										"$ref": "#/$defs/clientId"
+									},
+									"kind": {
+										"enum": ["desktop", "tui", null]
+									},
+									"shows": {
+										"description": "shown: the page is among the Tabs the window shows. background: it is not. unknown: the window has not drawn the commit yet.",
+										"enum": ["shown", "background", "unknown"]
+									}
+								}
+							}
+						}
+					]
+				},
+				"focus": {
+					"type": "object",
+					"required": ["requested", "moved", "reason"],
+					"additionalProperties": false,
+					"properties": {
+						"requested": {
+							"description": "Whether a window was asked to move its keyboard to the page: each whose focused Panel is the command's own, or, outside an Orchbee terminal, the one window that shows the Session.",
+							"type": "boolean"
+						},
+						"moved": {
+							"description": "Whether one did.",
+							"type": "boolean"
+						},
+						"reason": {
+							"description": "Why none did: the window's own reason or how the wait ended.",
+							"type": ["string", "null"]
+						}
+					}
+				}
+			}
+		}
+	}
+}

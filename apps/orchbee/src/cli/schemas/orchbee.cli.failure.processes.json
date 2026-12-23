@@ -177,7 +177,7 @@
 							"const": "processes"
 						},
 						"reason": {
-							"description": "port-free: nothing holds the port. machine-not-read: the Session runs no terminal on the machine, so nothing there is read. machine-unreachable: the machine cannot be reached, as machineState says. machine-unsupported: the machine's Orchbee is too old for this. machine-reading: the machine did not answer in time. no-service: no service listens on the port. other-workspace: its service runs in another Workspace than the command, which --workspace has to name. workspace-unknown: nothing tells which Workspace the command runs in, so --workspace has to name one. several-services: several services listen on the port. no-process: no process of the Session's terminals has the ID. several-processes: processes on several machines have the ID. ends-terminal: the terminal would close with it, which --close-terminal allows. not-stoppable: it runs in no terminal of the Session. refused: the system did not let Orchbee end it. still-running: it was told to end and still runs. machine-required: the command needs --machine. no-forward: the port is not forwarded. no-port-free: the Session's computer has no port free for it. outcome-unknown: the change was submitted and its answer did not arrive.",
+							"description": "port-free: nothing holds the port. machine-not-read: the Session runs no terminal on the machine, so nothing there is read. machine-unreachable: the machine cannot be reached, as machineState says. machine-unsupported: the machine's Orchbee is too old for this. machine-reading: the machine did not answer in time. no-service: no service listens on the port. other-workspace: its service runs in another Workspace than the command, which --workspace has to name. workspace-unknown: nothing tells which Workspace the command runs in, so --workspace has to name one. several-services: several services listen on the port. no-process: no process of the Session's terminals has the ID. several-processes: processes on several machines have the ID. ends-terminal: the terminal would close with it, which --close-terminal allows. not-stoppable: it runs in no terminal of the Session. refused: the system did not let Orchbee end it. still-running: it was told to end and still runs. machine-required: the command needs --machine. no-forward: the port is not forwarded. no-port-free: the Session's computer has no port free for it. outcome-unknown: the change was submitted and its answer did not arrive. no-window: outside an Orchbee terminal: no window shows a Workspace. several-windows: outside an Orchbee terminal: several windows show one.",
 							"enum": [
 								"port-free",
 								"machine-not-read",
@@ -197,7 +197,9 @@
 								"machine-required",
 								"no-forward",
 								"no-port-free",
-								"outcome-unknown"
+								"outcome-unknown",
+								"no-window",
+								"several-windows"
 							]
 						},
 						"port": {

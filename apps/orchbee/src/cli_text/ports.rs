@@ -36,6 +36,22 @@ impl CliText {
                     "显示命令所在电脑的一个端口被谁占用：会话终端里的服务会写明命令、启动它的终端或 Agent 以及工作区，其他程序写明类型和 PID。要在固定端口启动服务前，先用它查一下。没有程序占用时以 not-found 退出，退出码 3。\norchbee --machine <name-or-id> port get <port> 查询另一台运行着会话终端的机器。读不到的机器会报错，绝不当作端口空闲。JSON 输出 orchbee.port.get v1。"
                 },
             ),
+            CommandPath::PortOpen => HelpDetails::new(
+                "orchbee port open [--format text|json]",
+                if en {
+                    "Show the Ports & Processes page of your Workspace, on its ports. A Workspace has one such page: it is shown where it is, or opens in the floating window. The keyboard moves to it only in a window that is on the Panel the command runs in, so an Agent never takes it from what a person types in elsewhere. Outside an Orchbee terminal, the one window that shows the Session is asked. For a list in the terminal, use port list. JSON emits orchbee.processes.open v1."
+                } else {
+                    "显示你所在工作区的“端口与进程”页面，并切到“端口”。每个工作区只有一个这样的页面：已有就在原处显示，否则在浮窗里打开。只有当窗口正停在命令所在的面板上时，键盘才会移过去，所以 Agent 不会抢走别人正在别处输入的键盘。在 Orchbee 终端之外，会使用显示该会话的唯一窗口。要在终端里看列表，请用 port list。JSON 输出 orchbee.processes.open v1。"
+                },
+            ),
+            CommandPath::ProcessOpen => HelpDetails::new(
+                "orchbee process open [--format text|json]",
+                if en {
+                    "Show the Ports & Processes page of your Workspace, on its processes. It opens and moves the keyboard as port open does. For a list in the terminal, use process list. JSON emits orchbee.processes.open v1."
+                } else {
+                    "显示你所在工作区的“端口与进程”页面，并切到“进程”。打开方式和键盘的移动与 port open 相同。要在终端里看列表，请用 process list。JSON 输出 orchbee.processes.open v1。"
+                },
+            ),
             CommandPath::PortStop => HelpDetails::new(
                 "orchbee port stop <port> --confirm [--workspace <workspace>] [--close-terminal] [--format text|json]",
                 if en {
@@ -343,6 +359,60 @@ impl CliText {
             Locale::EnUs => format!("port {port} of {}", self.name(machine)),
             Locale::ZhCn => format!("{}的 {port} 端口", self.start(machine)),
         }
+    }
+
+    /// What `port open` and `process open` did: the page of `workspace` opened, or the one it had
+    /// is shown, on the category asked for.
+    pub(crate) fn cli_processes_opened(self, result: &Value, workspace: &str) -> String {
+        let text = |value: &Value| value.as_str().map(unquoted).unwrap_or_default();
+        let handle = text(&result["handle"]);
+        let workspace = unquoted(workspace);
+        let category = match (self.locale, result["view"] == "processes") {
+            (Locale::EnUs, false) => "Ports",
+            (Locale::ZhCn, false) => "端口",
+            (Locale::EnUs, true) => "Processes",
+            (Locale::ZhCn, true) => "进程",
+        };
+        let opened = match (self.locale, result["outcome"] == "existing") {
+            (Locale::EnUs, false) => {
+                format!("Opened Ports & Processes in {workspace} as {handle}.")
+            }
+            (Locale::ZhCn, false) => {
+                format!("已在 {workspace} 打开“端口与进程”（{handle}）。")
+            }
+            (Locale::EnUs, true) => format!(
+                "Ports & Processes is already open in {workspace} as {handle}. It shows {category} now."
+            ),
+            (Locale::ZhCn, true) => {
+                format!("{workspace} 已打开“端口与进程”（{handle}），现在显示“{category}”。")
+            }
+        };
+        let focus = &result["focus"];
+        let keyboard = match (self.locale, &focus["requested"], &focus["moved"]) {
+            (Locale::EnUs, Value::Bool(true), Value::Bool(true)) => {
+                Some("The keyboard moved to it.".to_owned())
+            }
+            (Locale::ZhCn, Value::Bool(true), Value::Bool(true)) => {
+                Some("键盘已移到这个页面。".to_owned())
+            }
+            (Locale::EnUs, Value::Bool(true), _) => Some(format!(
+                "The keyboard stayed where it was ({}).",
+                text(&focus["reason"])
+            )),
+            (Locale::ZhCn, Value::Bool(true), _) => {
+                Some(format!("键盘没有移动（{}）。", text(&focus["reason"])))
+            }
+            _ => None,
+        };
+        let lines: Vec<_> = [
+            Some(opened),
+            self.windows_showing(&result["windows"]),
+            keyboard,
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        lines.join("\n") + "\n"
     }
 
     /// What `port stop` did with the service `name`: stopped it, or found it ended.
@@ -658,6 +728,18 @@ impl CliText {
             }
             (Locale::ZhCn, "no-forward") => {
                 format!("{}的 {port} 端口没有转发。", self.start(machine))
+            }
+            (Locale::EnUs, "no-window") => {
+                "No window shows a Workspace of this Session. Run this in an Orchbee terminal, or open a window first.".to_owned()
+            }
+            (Locale::ZhCn, "no-window") => {
+                "没有窗口显示这个会话的工作区。请在 Orchbee 终端里运行，或先打开一个窗口。".to_owned()
+            }
+            (Locale::EnUs, "several-windows") => {
+                "Several windows show this Session. Run this in an Orchbee terminal of the Workspace you mean.".to_owned()
+            }
+            (Locale::ZhCn, "several-windows") => {
+                "有多个窗口显示这个会话。请在要打开的工作区的 Orchbee 终端里运行。".to_owned()
             }
             (Locale::EnUs, "machine-required") => {
                 "Name the machine whose port to forward with --machine. orchbee machine list shows the machines.".to_owned()

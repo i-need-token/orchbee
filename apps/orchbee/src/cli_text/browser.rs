@@ -160,7 +160,13 @@ impl CliText {
             }
             _ => {}
         }
-        let windows = result["windows"].as_array()?;
+        self.windows_showing(&result["windows"])
+    }
+
+    /// How many of the `windows` of a receipt show its content, or that none shows its Workspace.
+    pub(super) fn windows_showing(self, windows: &Value) -> Option<String> {
+        let en = matches!(self.locale, Locale::EnUs);
+        let windows = windows.as_array()?;
         let count = |shows: &str| {
             windows
                 .iter()

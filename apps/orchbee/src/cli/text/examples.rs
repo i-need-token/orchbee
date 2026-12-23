@@ -180,6 +180,7 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         CommandPath::ContentClose => &["content:0xabcd", "--confirm"],
         CommandPath::PortList => &[],
         CommandPath::PortGet => &["3000"],
+        CommandPath::PortOpen | CommandPath::ProcessOpen => &[],
         CommandPath::PortStop => &["3000", "--confirm"],
         CommandPath::PortForward | CommandPath::PortUnforward => &["3000", "--machine", "mac"],
         CommandPath::ProcessList => &[],

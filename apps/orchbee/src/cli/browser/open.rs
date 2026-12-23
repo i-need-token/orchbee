@@ -11,11 +11,13 @@ use crate::{
     cli::{
         Failure, FailureKind, Output,
         caller_context::CallerTerminal,
-        client_control::{Answer, exchange as control, selection},
+        client_control::{exchange as control, selection},
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
         creation::placement::{self, Parent},
-        execution, failure_output, machines, mutation, query, results,
+        execution, failure_output, machines, mutation,
+        placed_content::{Focus, PlacedContent, focus_json},
+        query, results,
     },
     invocation::{
         BrowserOpen, BrowserPlace, BrowserPlacement, OutputFormat, Target, UsageContext,
@@ -27,20 +29,14 @@ use crate::{
 use orchbee_workbench_protocol::{
     ClientKind, ClientViewAction, ClientViewAvailability, ClientViewControl,
     ClientViewControlReason, ClientViewControlStatus, ClientViewIntent, ClientViewOutcome,
-    ClientViewPhase, ClientViewRecord, PageRegistry, SessionId, Snapshot, TerminalPresentationId,
+    ClientViewPhase, ClientViewRecord, PageRegistry, Snapshot, TerminalPresentationId,
     WebContentOpener, WebContentPlacement, WebContentPlacementFallback, WebContentProfileChoice,
     WebContentUrl, WorkbenchAction, WorkbenchClientId, WorkbenchContentId, WorkbenchPanelId,
-    WorkbenchPlacement, WorkbenchRevision, WorkbenchTabId, WorkbenchTabInsertIndex,
-    WorkbenchTerminalContextId, WorkbenchWebOpenDestination, WorkbenchWorkspaceId, Workspace,
+    WorkbenchPlacement, WorkbenchTabInsertIndex, WorkbenchWebOpenDestination, WorkbenchWorkspaceId,
+    Workspace,
 };
 use serde_json::{Value, json};
-use std::{
-    thread,
-    time::{Duration, Instant},
-};
-
-/// The longest a receipt waits for the windows to draw the commit before it reports them.
-const WINDOWS_CATCH_UP: Duration = Duration::from_millis(1_500);
+use std::time::{Duration, Instant};
 
 pub(super) fn run(open: &BrowserOpen, format: OutputFormat, locale: Locale) -> Output {
     // The address is read before anything reaches the Session.
@@ -104,48 +100,30 @@ fn execute(
         })
         .map_err(from_server)?;
     let prepared = prepared.ok_or_else(|| Failure::new(FailureKind::InternalFailure))?;
-    let id = |name| {
-        receipt
-            .id_value(name)
-            .ok_or_else(|| Failure::new(FailureKind::InternalFailure))
-    };
-    let placed = Placed {
-        revision: receipt
-            .committed_revision()
-            .ok_or_else(|| Failure::new(FailureKind::InternalFailure))?,
-        content: WorkbenchContentId::parse(id("contentId")?)
-            .map_err(|_| Failure::new(FailureKind::InternalFailure))?,
-        context: WorkbenchTerminalContextId::parse(id("terminalContextId")?)
-            .map_err(|_| Failure::new(FailureKind::InternalFailure))?,
-        tab: WorkbenchTabId::parse(id("tabId")?)
-            .map_err(|_| Failure::new(FailureKind::InternalFailure))?,
-        panel: WorkbenchPanelId::parse(id("panelId")?)
-            .map_err(|_| Failure::new(FailureKind::InternalFailure))?,
-        placement: receipt.web_placement(),
-    };
+    let placed = PlacedContent::read(&receipt)?;
+    // How the page was shown; none when the Area already showed that address.
+    let placement = receipt.web_placement();
     // What follows observes the commit; none of it undoes or repeats it.
     let registry = registry(&mut client, &snapshot, deadline, signals)
         .ok()
         .flatten();
-    let windows = windows(
-        &mut client,
-        &snapshot.session_id,
-        placed.revision,
-        deadline.min(Instant::now() + WINDOWS_CATCH_UP),
-        signals,
-    );
-    let focus = match &open.client {
-        Some(client_id) if open.focus => Some(focus(
-            &mut client,
-            &snapshot.session_id,
-            client_id,
-            &placed,
-            windows.as_deref().unwrap_or_default(),
-            deadline,
-            signals,
-        )),
-        _ => None,
-    };
+    let windows = placed.windows(&mut client, &snapshot.session_id, deadline, signals);
+    let focus = open.client.as_ref().filter(|_| open.focus).map(|asked| {
+        windows
+            .iter()
+            .flatten()
+            .find(|window| &window.client_id == asked)
+            .map_or(Focus::NotMoved("client-not-found"), |window| {
+                placed.focus(
+                    &mut client,
+                    &snapshot.session_id,
+                    window,
+                    |_| true,
+                    deadline,
+                    signals,
+                )
+            })
+    });
     drop(client);
     // The snapshot is the one the command was planned on, which holds no Area the page opened.
     let workspace = snapshot
@@ -168,12 +146,12 @@ fn execute(
             "expectedRevision": snapshot.revision,
         },
         "result": {
-            "outcome": if placed.placement.is_some() { "opened" } else { "existing" },
+            "outcome": if placement.is_some() { "opened" } else { "existing" },
             "url": url.as_str(),
             "contentId": placed.content.as_str(),
             "handle": crate::invocation::handles::content(placed.content.as_str()),
-            "placed": placed.placement.map(|(placed, _)| placement_token(placed)),
-            "fallback": placed.placement.and_then(|(_, fallback)| fallback).map(fallback_token),
+            "placed": placement.map(|(placed, _)| placement_token(placed)),
+            "fallback": placement.and_then(|(_, fallback)| fallback).map(fallback_token),
             "revision": placed.revision,
             "workspaceId": workspace.map_or(&prepared.workspace, |workspace| &workspace.workspace_id),
             "terminalContextId": placed.context.as_str(),
@@ -188,22 +166,11 @@ fn execute(
             "state": state(registry.as_ref(), &placed.content),
             "windows": windows.as_deref().map(|windows| windows
                 .iter()
-                .filter_map(|window| shown(window, workspace?, &placed))
+                .filter_map(|window| placed.shown(window, workspace?))
                 .collect::<Vec<_>>()),
             "focus": focus_json(open.focus, focus),
         },
     }))
-}
-
-/// What the Server committed for a page in the layout: where it sits, and how it was shown, which
-/// `None` means the Area already showed that address.
-struct Placed {
-    revision: WorkbenchRevision,
-    content: WorkbenchContentId,
-    context: WorkbenchTerminalContextId,
-    tab: WorkbenchTabId,
-    panel: WorkbenchPanelId,
-    placement: Option<(WebContentPlacement, Option<WebContentPlacementFallback>)>,
 }
 
 /// One attempt's command, and the facts the receipt names from the snapshot it came from.
@@ -335,14 +302,9 @@ fn caller_row(
     caller: Option<&CallerTerminal>,
     snapshot: &Snapshot,
 ) -> Result<Option<results::TerminalRow>, Failure> {
-    let Some(caller) = caller else {
-        return Ok(None);
-    };
-    results::terminal_rows(snapshot)
-        .into_iter()
-        .find(|row| caller.binds(row))
-        .map(Some)
-        .ok_or_else(|| caller.stale())
+    caller
+        .map(|caller| caller.row(snapshot).ok_or_else(|| caller.stale()))
+        .transpose()
 }
 
 /// Where the caller's terminal runs: its own machine, a child terminal's included.
@@ -378,67 +340,6 @@ fn target_required() -> Failure {
     failure
 }
 
-/// The Session's current windows once each drew `revision`, or as they stand when `until` passes
-/// first; `None` when they could not be read.
-fn windows(
-    client: &mut LocalClient,
-    session: &SessionId,
-    revision: WorkbenchRevision,
-    until: Instant,
-    signals: &mut ArmedSignals,
-) -> Option<Vec<ClientViewRecord>> {
-    loop {
-        let reply = control::exchange(client, session, ClientViewAction::List {}, until, signals);
-        let ClientViewOutcome::Listed { clients } = reply.ok()?.outcome else {
-            return None;
-        };
-        let current: Vec<_> = clients
-            .into_iter()
-            .filter(|window| window.availability == ClientViewAvailability::Current)
-            .collect();
-        let drawn = current.iter().all(|window| {
-            window.view.phase == ClientViewPhase::Unavailable
-                || window.view.workbench_revision >= revision
-        });
-        if drawn || Instant::now() + Duration::from_millis(50) >= until {
-            return Some(current);
-        }
-        thread::sleep(Duration::from_millis(50));
-    }
-}
-
-/// How `window` shows the page, which `workspace` holds: among the Tabs it shows, in the background
-/// of the Workspace it shows, or not known before it drew the commit. A window on another Workspace
-/// is not listed.
-fn shown(window: &ClientViewRecord, workspace: &Workspace, placed: &Placed) -> Option<Value> {
-    let selected = &window.view.selection.as_ref()?.terminal_context_id;
-    if selected != &placed.context && !workspace.holds_terminal_context(selected) {
-        return None;
-    }
-    let shows = if window.view.workbench_revision < placed.revision {
-        "unknown"
-    } else if window
-        .view
-        .shown_tab_ids
-        .as_ref()
-        .is_some_and(|shown| shown.ids().contains(&placed.tab))
-        || window
-            .view
-            .selection
-            .as_ref()
-            .is_some_and(|selection| selection.tab_id.as_ref() == Some(&placed.tab))
-    {
-        "shown"
-    } else {
-        "background"
-    };
-    Some(json!({
-        "clientId": window.client_id.as_str(),
-        "kind": window.client_kind.map(kind_token),
-        "shows": shows,
-    }))
-}
-
 /// Whether Desktop shows the Session, as the page registry says, else as the windows say when one
 /// of them is Desktop; `null` when neither says.
 fn desktop(registry: Option<&PageRegistry>, windows: Option<&[ClientViewRecord]>) -> Value {
@@ -469,13 +370,6 @@ fn state(registry: Option<&PageRegistry>, content: &WorkbenchContentId) -> Value
         .map_or(Value::Null, |page| json!(page.state))
 }
 
-fn kind_token(kind: ClientKind) -> &'static str {
-    match kind {
-        ClientKind::Desktop => "desktop",
-        ClientKind::Tui => "tui",
-    }
-}
-
 fn placement_token(placement: WebContentPlacement) -> &'static str {
     match placement {
         WebContentPlacement::NewTab => "new-tab",
@@ -489,135 +383,6 @@ fn fallback_token(fallback: WebContentPlacementFallback) -> &'static str {
     match fallback {
         WebContentPlacementFallback::AreaLimit => "area-limit",
         WebContentPlacementFallback::SplitLimit => "split-limit",
-    }
-}
-
-/// How a focus the Agent asked for ended: moved, or why not.
-enum Focus {
-    Moved,
-    NotMoved(&'static str),
-}
-
-fn focus_json(requested: bool, focus: Option<Focus>) -> Value {
-    match (requested, focus) {
-        (false, _) | (true, None) => {
-            json!({"requested": requested, "moved": false, "reason": null})
-        }
-        (true, Some(Focus::Moved)) => json!({"requested": true, "moved": true, "reason": null}),
-        (true, Some(Focus::NotMoved(reason))) => {
-            json!({"requested": true, "moved": false, "reason": reason})
-        }
-    }
-}
-
-/// Move `client_id`'s keyboard to the new page once that window drew it. A focus that does not
-/// apply leaves the page where it is: the receipt says why, and the command still succeeds.
-fn focus(
-    client: &mut LocalClient,
-    session: &SessionId,
-    client_id: &WorkbenchClientId,
-    placed: &Placed,
-    windows: &[ClientViewRecord],
-    deadline: Instant,
-    signals: &mut ArmedSignals,
-) -> Focus {
-    let Some(mut window) = windows
-        .iter()
-        .find(|window| &window.client_id == client_id)
-        .cloned()
-    else {
-        return Focus::NotMoved("client-not-found");
-    };
-    for _ in 0..3 {
-        if window.view.workbench_revision < placed.revision
-            || window.view.phase != ClientViewPhase::Ready
-        {
-            return Focus::NotMoved("client-not-ready");
-        }
-        let Ok(operation_id) = query::request_id() else {
-            return Focus::NotMoved("internal-failure");
-        };
-        let answer = control::submit_control(
-            client,
-            session,
-            ClientViewControl {
-                operation_id,
-                client_id: client_id.clone(),
-                expected_view_revision: window.view_revision,
-                minimum_workbench_revision: placed.revision,
-                intent: ClientViewIntent::ContentFocus {
-                    terminal_context_id: placed.context.clone(),
-                    tab_id: placed.tab.clone(),
-                    panel_id: placed.panel.clone(),
-                    content_id: placed.content.clone(),
-                },
-            },
-            deadline,
-            signals,
-        );
-        let answer = match answer {
-            Ok(answer) if applied(&answer) => return Focus::Moved,
-            Ok(answer) if answer.stale_refusal() => answer,
-            Ok(answer) => return Focus::NotMoved(refused(&answer)),
-            Err(failure) => return Focus::NotMoved(failure.kind.as_str()),
-        };
-        drop(answer);
-        match control::exchange(
-            client,
-            session,
-            ClientViewAction::Get {
-                client_id: client_id.clone(),
-            },
-            deadline,
-            signals,
-        )
-        .map(|reply| reply.outcome)
-        {
-            Ok(ClientViewOutcome::Found { client }) => window = *client,
-            _ => return Focus::NotMoved("client-not-found"),
-        }
-    }
-    Focus::NotMoved("stale-view")
-}
-
-fn applied(answer: &Answer) -> bool {
-    answer.exit_code() == 0
-        && matches!(
-            answer.reply.as_ref().map(|reply| &reply.outcome),
-            Some(ClientViewOutcome::Operation { operation })
-                if matches!(operation.status, ClientViewControlStatus::Applied { .. })
-        )
-}
-
-/// Why a window did not apply a control: its own reason, else how the wait ended.
-fn refused(answer: &Answer) -> &'static str {
-    match control::refusal_reason(answer.reply.as_ref().map(|reply| &reply.outcome)) {
-        Some(reason) => reason_token(reason),
-        None => match answer.exit_code() {
-            7 => "timeout",
-            8 => "outcome-unknown",
-            130 => "cancelled",
-            5 => "transport-loss",
-            _ => "not-applied",
-        },
-    }
-}
-
-/// A window's reason as the receipt names it, in the protocol's words.
-const fn reason_token(reason: ClientViewControlReason) -> &'static str {
-    match reason {
-        ClientViewControlReason::Busy => "busy",
-        ClientViewControlReason::ModalOpen => "modal-open",
-        ClientViewControlReason::InsufficientSpace => "insufficient-space",
-        ClientViewControlReason::StaleView => "stale-view",
-        ClientViewControlReason::TargetUnavailable => "target-unavailable",
-        ClientViewControlReason::ProjectionUnavailable => "projection-unavailable",
-        ClientViewControlReason::Interrupted => "interrupted",
-        ClientViewControlReason::ClientDisconnected => "client-disconnected",
-        ClientViewControlReason::Expired => "expired",
-        ClientViewControlReason::Unsupported => "unsupported",
-        ClientViewControlReason::PeekBusy => "peek-busy",
-        ClientViewControlReason::AgentPagesDisabled => "agent-pages-disabled",
     }
 }
 

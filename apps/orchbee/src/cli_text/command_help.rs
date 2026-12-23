@@ -322,10 +322,12 @@ impl super::CliText {
                 _,
                 CommandPath::PortList
                 | CommandPath::PortGet
+                | CommandPath::PortOpen
                 | CommandPath::PortStop
                 | CommandPath::PortForward
                 | CommandPath::PortUnforward
                 | CommandPath::ProcessList
+                | CommandPath::ProcessOpen
                 | CommandPath::ProcessEnd,
             ) => self.cli_port_help(path),
             (

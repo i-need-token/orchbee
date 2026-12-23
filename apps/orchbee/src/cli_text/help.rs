@@ -303,6 +303,14 @@ impl super::CliText {
             HelpTopic::Command(CommandPath::PortGet) => {
                 ("Show who holds a port.", "查看一个端口被谁占用。")
             }
+            HelpTopic::Command(CommandPath::PortOpen) => (
+                "Show the Ports & Processes page on its ports.",
+                "打开“端口与进程”页面的端口部分。",
+            ),
+            HelpTopic::Command(CommandPath::ProcessOpen) => (
+                "Show the Ports & Processes page on its processes.",
+                "打开“端口与进程”页面的进程部分。",
+            ),
             HelpTopic::Command(CommandPath::PortStop) => {
                 ("Stop the service on a port.", "停止一个端口上的服务。")
             }

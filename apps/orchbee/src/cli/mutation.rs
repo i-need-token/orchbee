@@ -2113,6 +2113,15 @@ mod workflow {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "workbench-web-pages")));
         }
+        // Nor the page of ports and processes.
+        if matches!(
+            &resolved.action,
+            WorkbenchAction::ProcessesContentOpen { .. }
+        ) && !client.server_serves(orchbee_connection_handshake::WORKBENCH_PROCESSES)
+        {
+            return Err(Failure::new(FailureKind::Incompatible)
+                .details(stage_reason_details("capability", "workbench-processes")));
+        }
         let command = WorkbenchCommand {
             protocol_version: ProtocolVersion,
             request_id: resolved.request_id.clone(),
@@ -2927,8 +2936,10 @@ mod workflow {
                 };
                 let request =
                     WorkbenchAreaCommandRequest::try_from(command).map_err(|_| internal())?;
-                match client.submit_workbench_area_command_with_wake(request, deadline, wake) {
-                    WorkbenchAreaCommandSubmission::Committed(commit) => match commit {
+                let answer =
+                    client.submit_workbench_area_command_with_wake(request, deadline, wake);
+                area_receipt(answer, &resolved.action, |commit| {
+                    match commit {
                         WorkbenchAreaCommandCommit::ContentMoved {
                             revision,
                             terminal_context_id,
@@ -2969,17 +2980,34 @@ mod workflow {
                         | WorkbenchAreaCommandCommit::SplitRatioConfigured { .. }
                         | WorkbenchAreaCommandCommit::ProcessesOpened { .. }
                         | WorkbenchAreaCommandCommit::ProcessesUpdated { .. } => Err(internal()),
-                    },
-                    WorkbenchAreaCommandSubmission::DefinitePrecommit(precommit) => {
-                        Err(precommit_failure(precommit.into(), &resolved.action))
                     }
-                    WorkbenchAreaCommandSubmission::DefinitelyNotSubmitted(reason) => {
-                        Err(not_submitted_failure(reason.into()))
-                    }
-                    WorkbenchAreaCommandSubmission::OutcomeUnknown { request_id, reason } => {
-                        Err(unknown_failure(request_id, reason.reason()))
-                    }
-                }
+                })
+            }
+            WorkbenchAction::ProcessesContentOpen { .. } => {
+                let request =
+                    WorkbenchAreaCommandRequest::try_from(command).map_err(|_| internal())?;
+                let answer =
+                    client.submit_workbench_area_command_with_wake(request, deadline, wake);
+                area_receipt(answer, &resolved.action, |commit| {
+                    let WorkbenchAreaCommandCommit::ProcessesOpened {
+                        revision,
+                        content_id,
+                        terminal_context_id,
+                        tab_id,
+                        panel_id,
+                        existing,
+                    } = commit
+                    else {
+                        return Err(internal());
+                    };
+                    let outcome = if existing { "existing" } else { "committed" };
+                    Ok(receipt(&resolved, "processes.open", outcome)
+                        .revision(revision)
+                        .id("contentId", content_id.as_str())
+                        .id("terminalContextId", terminal_context_id.as_str())
+                        .id("tabId", tab_id.as_str())
+                        .id("panelId", panel_id.as_str()))
+                })
             }
             WorkbenchAction::WebContentOpen { .. }
             | WorkbenchAction::WebContentSetMachine { .. }
@@ -3068,7 +3096,6 @@ mod workflow {
             | WorkbenchAction::AreaSplitRatioSet { .. }
             | WorkbenchAction::FileContentOpen { .. }
             | WorkbenchAction::FileContentUpdate { .. }
-            | WorkbenchAction::ProcessesContentOpen { .. }
             | WorkbenchAction::ProcessesContentUpdate { .. }
             // Nor to a page's own update or a browser profile command.
             | WorkbenchAction::WebContentUpdate { .. }
@@ -3079,6 +3106,26 @@ mod workflow {
             | WorkbenchAction::PanelUpdateAgentDraft { .. }
             | WorkbenchAction::PanelStartAgentDraft { .. } => {
                 Err(Failure::new(FailureKind::InternalFailure))
+            }
+        }
+    }
+
+    /// The receipt `committed` reads from the commit of an Area command, or why it has none.
+    fn area_receipt(
+        answer: WorkbenchAreaCommandSubmission,
+        action: &WorkbenchAction,
+        committed: impl FnOnce(WorkbenchAreaCommandCommit) -> Result<Receipt, Failure>,
+    ) -> Result<Receipt, Failure> {
+        match answer {
+            WorkbenchAreaCommandSubmission::Committed(commit) => committed(commit),
+            WorkbenchAreaCommandSubmission::DefinitePrecommit(precommit) => {
+                Err(precommit_failure(precommit.into(), action))
+            }
+            WorkbenchAreaCommandSubmission::DefinitelyNotSubmitted(reason) => {
+                Err(not_submitted_failure(reason.into()))
+            }
+            WorkbenchAreaCommandSubmission::OutcomeUnknown { request_id, reason } => {
+                Err(unknown_failure(request_id, reason.reason()))
             }
         }
     }

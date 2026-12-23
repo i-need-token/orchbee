@@ -88,6 +88,7 @@ mod mutation;
 pub(crate) mod named_sessions;
 pub(crate) mod output;
 pub(crate) mod panel_relocation;
+mod placed_content;
 pub(crate) mod present;
 pub(crate) use crate::agent_runtime::processes;
 mod query;

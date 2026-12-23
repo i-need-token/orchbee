@@ -16,6 +16,8 @@ pub(crate) use values::ProcessSort;
 pub(crate) enum PortCommand {
     List(PortList),
     Get(MachinePort),
+    /// The page of ports and processes, on its services.
+    Open,
     Stop(PortStop),
     Forward(MachinePort),
     Unforward(MachinePort),
@@ -50,6 +52,8 @@ pub(crate) struct PortStop {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum ProcessCommand {
     List(ProcessList),
+    /// The page of ports and processes, on its processes.
+    Open,
     End(ProcessEnd),
 }
 
@@ -86,6 +90,10 @@ pub(super) fn parse_port(
             })
         }
         ["get", rest @ ..] => PortCommand::Get(machine_port(rest, options, "port get", envelope)?),
+        ["open", rest @ ..] => {
+            bare(rest, options, UsageContext::Path("port open"), envelope)?;
+            PortCommand::Open
+        }
         ["stop", rest @ ..] => {
             let context = UsageContext::Path("port stop");
             let port = port(rest, options, context, envelope)?;
@@ -131,6 +139,10 @@ pub(super) fn parse_process(
                 machine: None,
                 sort: sort(options, context, envelope)?,
             })
+        }
+        ["open", rest @ ..] => {
+            bare(rest, options, UsageContext::Path("process open"), envelope)?;
+            ProcessCommand::Open
         }
         ["end", rest @ ..] => {
             let context = UsageContext::Path("process end");

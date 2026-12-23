@@ -10,7 +10,7 @@ use crate::{
         caller_context::CallerTerminal,
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
-        execution, failure_output, output, query, results,
+        execution, failure_output, output, query,
         schema_export::{PublishFailure, publish},
     },
     cli_text::CliText,
@@ -150,11 +150,7 @@ fn operate(
     // The caller's own terminal reads and acts as one operator. A caller this Session holds no
     // terminal for, one of another Session's or one that closed, operates as an outside caller.
     let caller = caller
-        .and_then(|caller| {
-            results::terminal_rows(&snapshot)
-                .into_iter()
-                .find(|row| caller.binds(row))
-        })
+        .and_then(|caller| caller.row(&snapshot))
         .map(|row| {
             TerminalPresentationId::parse(&row.presentation_id)
                 .map(|presentation_id| PageCaller { presentation_id })

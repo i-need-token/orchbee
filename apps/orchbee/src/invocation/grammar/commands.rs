@@ -129,10 +129,12 @@ commands! {
     BrowserCdpClose => ["browser", "cdp", "close"], 1, Operand, Portable, true, false, false;
     PortList => ["port", "list"], 0, Operand, Portable, true, true, false;
     PortGet => ["port", "get"], 1, Operand, Portable, true, true, false;
+    PortOpen => ["port", "open"], 0, Operand, Portable, true, true, false;
     PortStop => ["port", "stop"], 1, Operand, Portable, true, true, false;
     PortForward => ["port", "forward"], 1, Operand, Portable, true, true, false;
     PortUnforward => ["port", "unforward"], 1, Operand, Portable, true, true, false;
     ProcessList => ["process", "list"], 0, Operand, Portable, true, true, false;
+    ProcessOpen => ["process", "open"], 0, Operand, Portable, true, true, false;
     ProcessEnd => ["process", "end"], 1, Operand, Portable, true, true, false;
     TerminalList => ["terminal", "list"], 0, Operand, Portable, true, true, false;
     TerminalGet => ["terminal", "get"], 1, Operand, Portable, true, true, false;

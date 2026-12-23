@@ -129,7 +129,7 @@ pub(in crate::cli) fn select<'a>(
 }
 
 /// Whether `client`'s view focuses the caller's Panel.
-fn focuses(client: &ClientViewRecord, caller: &Target) -> bool {
+pub(in crate::cli) fn focuses(client: &ClientViewRecord, caller: &Target) -> bool {
     client
         .view
         .selection
