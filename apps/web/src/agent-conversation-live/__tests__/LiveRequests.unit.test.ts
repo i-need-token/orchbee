@@ -175,6 +175,18 @@ describe('LiveRequests', () => {
 		expect(lines).toEqual([]);
 	});
 
+	it('goes on with a subagent’s request that the Agent names otherwise a moment later', () => {
+		const { lines, read, shownId } = requests();
+		const asks = (tool: string): LiveInterfaceReading =>
+			inputBox({ subagent: { call: `${tool}(npm test)`, name: 'self: Helper', tool } });
+		read(asks('RunCommand'));
+		const first = shownId();
+		read(asks('Bash'));
+
+		expect(shownId()).toBe(first);
+		expect(lines).toEqual([]);
+	});
+
 	it('hides a request under a page of the Agent’s, and has it back as it was', () => {
 		const { lines, read, shownId } = requests();
 		read(confirmation('npm test'));

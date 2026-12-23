@@ -39,6 +39,11 @@ const SKIP = 'Skip';
 const PAGE_MS = 3_000;
 /** What the Agent would do to a file it has no leave for, and the file, as its screen names both. */
 const ACCESS = /^(\p{L}[\p{L} ]*):\s+(.+)$/su;
+/** Other names Antigravity CLI has for a tool, by which it may draw a request for a moment at first. */
+const TOOL_NAMES: ReadonlyMap<string, string> = new Map([
+	['ReadFile', 'Read'],
+	['RunCommand', 'Bash'],
+]);
 /** The Agent's words for what only reads a file or folder. */
 const READS = /^(?:list|read|search|view)\b/iu;
 
@@ -61,8 +66,9 @@ const APPROVAL_KINDS: Readonly<
 interface Deed {
 	readonly intent: LiveInterfaceIntent;
 	/**
-	 * For what the Agent's screen names only the tool of, the call the card shows: the intent opens
-	 * the page that shows the call whole, and only just that one is then approved there.
+	 * For what the Agent's screen names only the tool of, the call the card shows, as `callAsked` has
+	 * it: the intent opens the page that shows the call whole, and only just that one is then approved
+	 * there.
 	 */
 	readonly approves?: string;
 }
@@ -390,6 +396,13 @@ function subagentFacts(
 	}
 }
 
+/** The call of a subagent's request, the same whichever name its tool has and wherever its lines break. */
+function callAsked(asked: LiveInterfaceSubagentRequest): string {
+	const { tool } = asked;
+	const { command } = subagentRequestWords(asked);
+	return `${TOOL_NAMES.get(tool) ?? tool}(${withoutSpace(command)})`;
+}
+
 /**
  * What a subagent waits for the person to approve or refuse. Antigravity CLI sometimes draws a call
  * without what it would do: `own` is what the subagent's own record then says, and where that does
@@ -409,7 +422,9 @@ function subagentAsked(asked: LiveInterfaceSubagentRequest, own: SubagentOwnCall
 		answer: ({ optionId }) => {
 			switch (optionId) {
 				case 'approve':
-					if (known !== null) return { approves: `${tool}(${known})`, intent: open };
+					if (known !== null) {
+						return { approves: callAsked({ ...asked, call: `${tool}(${known})` }), intent: open };
+					}
 					return bare ? null : { intent: { call, kind: 'approve', name } };
 				case 'deny':
 					return deny;
@@ -421,7 +436,7 @@ function subagentAsked(asked: LiveInterfaceSubagentRequest, own: SubagentOwnCall
 		},
 		confirmation: null,
 		dismiss: null,
-		key: JSON.stringify(['subagent', name, tool, withoutSpace(call), known]),
+		key: JSON.stringify(['subagent', name, callAsked(asked), known]),
 		leadsOn: false,
 		request: approvalRequest(facts, bare && known === null ? SUBAGENT_UNSHOWN : SUBAGENT_OPTIONS, {
 			kind: 'subagent',
@@ -698,7 +713,7 @@ export class LiveRequests {
 				: null;
 		await this.#waits.until(() => request() !== null, PAGE_MS);
 		const shown = request();
-		if (shown === null || withoutSpace(shown.call) !== withoutSpace(approves)) return CHANGED;
+		if (shown === null || callAsked(shown) !== approves) return CHANGED;
 		return this.#driver.act({ call: shown.call, kind: 'approve', name: shown.name });
 	}
 
