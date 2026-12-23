@@ -338,7 +338,7 @@ fn turn(
     if wake.stop.load(Ordering::Acquire) {
         return DISCOVERY_INTERVAL;
     }
-    let (agents, discovery): (Vec<_>, Vec<_>) = {
+    let (agents, discovery, begins): (Vec<_>, Vec<_>, Vec<_>) = {
         let Ok(mut coordinator) = service.coordinator.lock() else {
             return DISCOVERY_INTERVAL;
         };
@@ -346,9 +346,16 @@ fn turn(
             return DISCOVERY_INTERVAL;
         };
         schedule.quota_resumes.retain(&scan.retained);
-        scan.targets
+        let now = clock();
+        let begins = (scan.targets.iter())
+            .filter(|target| coordinator.agent_turn_may_begin(target, now))
+            .map(ProcessObservationTarget::key)
+            .collect();
+        let (agents, discovery) = scan
+            .targets
             .into_iter()
-            .partition(|target| coordinator.process_observation_has_agent(target))
+            .partition(|target| coordinator.process_observation_has_agent(target));
+        (agents, discovery, begins)
     };
     schedule
         .styled
@@ -370,8 +377,9 @@ fn turn(
     // The cadence still follows every known Agent, shown or not, so a terminal that some Client
     // shows is sampled as often as before, and so is one whose Agent's confirmation run is on
     // while the Agent works or shows a prompt the run will press, so a prompt is read as it
-    // appears and pressed its settle time later, and one whose interface a conversation view
-    // reads; any other waits about a second.
+    // appears and pressed its settle time later. So are one whose interface a conversation view
+    // reads and one a message has just come to, whose turn may be over in a second. Any other
+    // waits about a second.
     let interval = if agents.is_empty() {
         DISCOVERY_INTERVAL
     } else {
@@ -383,6 +391,7 @@ fn turn(
         service.shown_terminals.contains(target.target)
             || watched.contains(&target.target)
             || service.reads_agent_interface(target.target)
+            || begins.contains(&target.key())
             || schedule
                 .sampled
                 .get(&target.key())

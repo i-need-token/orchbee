@@ -1,9 +1,13 @@
-//! The messages that come to Agents at work. Most read one only once the command they run has
-//! ended, so the wait such an Agent runs for another one asks here whether a message came, and ends
-//! for it: two Agents that wait for each other would otherwise do so for good. Only when the last
-//! one came to a terminal is kept, in memory, until a wait has asked.
+//! The messages that come to Agents. Most Agents read one only once the command they run has ended,
+//! so the wait such an Agent runs for another one asks here whether a message came, and ends for it:
+//! two Agents that wait for each other would otherwise do so for good. A message also begins a turn,
+//! which may be over in a second. Only when the last one came to a terminal is kept, in memory.
 
-use super::{SessionCoordinator, agent_starts::Terminal, process_observation::key};
+use super::{
+    SessionCoordinator,
+    agent_starts::Terminal,
+    process_observation::{ProcessObservationTarget, key},
+};
 use crate::terminal_coordinator::BindingViewerTarget;
 use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_workbench_protocol::{PanelAgentFailure, PanelAgentState, TerminalPresentationId};
@@ -15,9 +19,17 @@ use std::{
 /// How long a message may be held up unread: as long as an Agent takes to go from the end of one
 /// command, with which it reads what came, to a wait.
 const UNREAD_WITHIN: Duration = Duration::from_secs(20);
+/// How long after a message its turn may begin.
+const BEGINS_WITHIN: Duration = Duration::from_secs(5);
 
-/// When the last message came to an Agent at work, by its terminal.
-pub(super) struct Messages(BTreeMap<Terminal, Instant>);
+/// The last message to each terminal.
+pub(super) struct Messages(BTreeMap<Terminal, Message>);
+
+struct Message {
+    came: Instant,
+    /// Whether it came to an Agent that reads it only later, and no answer told of it yet.
+    held_up: bool,
+}
 
 impl Messages {
     pub(super) const fn new() -> Self {
@@ -57,13 +69,29 @@ impl SessionCoordinator {
             .workbench
             .as_ref()
             .and_then(|workbench| workbench.terminal_agent_state(&terminal));
-        if !reads_on
-            && let Some(
-                PanelAgentState::Working | PanelAgentState::Opening | PanelAgentState::Unknown,
-            ) = state
-        {
-            self.agent_messages.0.insert(key(&terminal.binding), now);
-        }
+        let works = matches!(
+            state,
+            Some(PanelAgentState::Working | PanelAgentState::Opening | PanelAgentState::Unknown)
+        );
+        let message = Message {
+            came: now,
+            held_up: works && !reads_on,
+        };
+        self.agent_messages
+            .0
+            .insert(key(&terminal.binding), message);
+    }
+
+    /// Whether a message has just come to the terminal `target`, whose Agent may begin a turn with it.
+    pub(crate) fn agent_turn_may_begin(
+        &self,
+        target: &ProcessObservationTarget,
+        now: Instant,
+    ) -> bool {
+        self.agent_messages
+            .0
+            .get(&target.key())
+            .is_some_and(|message| now.saturating_duration_since(message.came) < BEGINS_WITHIN)
     }
 
     /// Whether a message has just come to the Agent in the terminal `presentation` shows, which no
@@ -76,7 +104,9 @@ impl SessionCoordinator {
         let terminal = self
             .shown_terminal(presentation)
             .ok_or(PanelAgentFailure::Unbound)?;
-        let came = self.agent_messages.0.remove(&key(&terminal.binding));
-        Ok(came.is_some_and(|came| now.duration_since(came) < UNREAD_WITHIN))
+        let message = self.agent_messages.0.get_mut(&key(&terminal.binding));
+        Ok(message.is_some_and(|message| {
+            std::mem::take(&mut message.held_up) && now.duration_since(message.came) < UNREAD_WITHIN
+        }))
     }
 }
