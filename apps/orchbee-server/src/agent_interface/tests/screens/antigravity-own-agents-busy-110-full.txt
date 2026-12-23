@@ -11,9 +11,9 @@ Create New Agents
   Global: C:\Users\user\.gemini\config\agents\{agent_name}\agent.md
 
   ▾ Check the three long notes for wrong words and lis...  (2 running, 1 done)
-    |_ * Agent(self: Shop list)        Done · worked 1s
-    |_ * Agent(self: Travel note)      Working · 12s
-    |_ * Agent(self: Work note)        Working · 12s
+    |_ * Agent(self: Shop list)                        Done · worked 1s
+    |_ * Agent(painter: Travel note) · Sample 4 Argon  Working · 12s
+    |_ * Agent(self: Work note)                        Working · 12s
 
 > ▾ Find out which shops open on Sunday and when the l...  (2 done)
     |_ * Agent(self: Library readers)  Done · worked 1s

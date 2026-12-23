@@ -853,8 +853,14 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
         _ if beside.is_empty() => named(name, line.row, column, looks),
         _ => (name, beside.join(" · ")),
     };
-    let called = member.and_then(|_| name.strip_prefix("Agent("));
-    let name = called.map_or(name, |called| called.strip_suffix(')').unwrap_or(called));
+    let name = match member.and_then(|_| name.strip_prefix("Agent(")) {
+        // One with a model of its own names that behind.
+        Some(called) => called.split_once(") · ").map_or_else(
+            || called.strip_suffix(')').unwrap_or(called).to_owned(),
+            |(name, model)| format!("{name} · {model}"),
+        ),
+        None => name.to_owned(),
+    };
     AgentInterfaceRow {
         kind: Kind::Choice,
         text: if line.used {
@@ -862,7 +868,7 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
         } else if line.installed {
             format!("✓ {name}")
         } else {
-            name.to_owned()
+            name
         },
         value: Some(beside).filter(|beside| !beside.is_empty()),
         marked: line.marked,

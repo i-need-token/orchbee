@@ -1812,7 +1812,11 @@ fn the_agents_read_alike_wherever_the_mark_stands() {
                     false
                 ),
                 ("self: Shop list", "Done · worked 1s", true),
-                ("self: Travel note", "Working · 12s", true),
+                (
+                    "painter: Travel note · Sample 4 Argon",
+                    "Working · 12s",
+                    true
+                ),
                 ("self: Work note", "Working · 12s", true),
                 (
                     "▾ Find out which shops open on Sunday and when the l...",
