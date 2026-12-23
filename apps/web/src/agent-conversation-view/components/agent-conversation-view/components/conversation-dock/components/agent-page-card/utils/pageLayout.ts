@@ -508,6 +508,10 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 	let described = rows.some(
 		({ nested, value }) => !nested && value !== null && value.length >= DESCRIPTION,
 	);
+	// As the page of agents opens, its mark stands on the Agent in use, below every subagent.
+	const lists = parts.some(
+		(part) => title === AGENTS && part.kind === 'choice' && part.choice.heading === null,
+	);
 	const listed: PageEntry[] = [];
 	const aside: PageEntry[] = [];
 	const [heading, other] = parts.filter(({ kind }) => kind === 'heading');
@@ -552,7 +556,9 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 					choice: {
 						...choice,
 						details: textEntries([...details, ...more], key, width, details.length > 0),
-						marked: choice.marked || options.some(({ marked }) => marked),
+						marked:
+							(choice.marked && !(lists && choice.heading !== null)) ||
+							options.some(({ marked }) => marked),
 						options,
 						value: value ?? choice.value,
 					},
