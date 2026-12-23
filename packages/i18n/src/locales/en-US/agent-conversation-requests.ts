@@ -24,9 +24,14 @@ export const enUSAgentConversationRequestsMessages = {
 		'{count, plural, one {# thing needs you} other {# things need you}} ({index}/{count})',
 	'agentConversationRequests.dock.previous': 'Previous',
 	'agentConversationRequests.option.allowAlways': 'Always allow',
-	'agentConversationRequests.option.allowAlwaysScope': 'Always allow {scope}',
+	'agentConversationRequests.option.allowAlwaysCommands':
+		'Always allow commands that start with {start}',
+	'agentConversationRequests.option.allowAlwaysOutside':
+		'Always allow access to files outside the workspace',
 	'agentConversationRequests.option.allowOnce': 'Allow',
 	'agentConversationRequests.option.allowSession': 'Allow for this conversation',
+	'agentConversationRequests.option.allowSessionCommands':
+		'For this conversation, allow commands that start with {start}',
 	'agentConversationRequests.option.danger': '{agent} marks this as risky',
 	'agentConversationRequests.option.decline': 'Decline',
 	'agentConversationRequests.option.declineAlways': 'Always decline',

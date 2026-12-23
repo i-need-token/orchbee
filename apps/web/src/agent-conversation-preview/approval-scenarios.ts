@@ -30,14 +30,14 @@ import {
 const WORKSPACE = '/home/dev/projects/storefront';
 
 /** The options Claude Code offers for a command, as its terminal lists them. */
-function commandOptions(scope: string): readonly ApprovalOption[] {
+function commandOptions(start: string): readonly ApprovalOption[] {
 	return [
 		scenarioOption('once', 'allow-once', 'Yes'),
 		scenarioOption(
 			'always',
 			'allow-always',
-			`Yes, and don’t ask again for ${scope} commands in ${WORKSPACE}`,
-			{ scope, writesAgentConfig: true },
+			`Yes, and don’t ask again for ${start} commands in ${WORKSPACE}`,
+			{ scope: { kind: 'commands', start }, writesAgentConfig: true },
 		),
 		scenarioOption('reject', 'reject', 'No'),
 		scenarioOption(

@@ -41,6 +41,13 @@ export type ConversationApprovalSubject =
 	/** A choice of the Agent's own, such as a model to fall back to, in its own words. */
 	| { readonly kind: 'other'; readonly question: string };
 
+/** What an answer allows from then on, beyond what is asked. */
+export type ApprovalScope =
+	/** Every command that starts so. */
+	| { readonly kind: 'commands'; readonly start: string }
+	/** Every file outside the folder the Agent works in. */
+	| { readonly kind: 'outside' };
+
 /** One of the answers the Agent offers to an approval or a plan, in its terminal's order. */
 export interface ApprovalOption {
 	readonly id: string;
@@ -65,8 +72,8 @@ export interface ApprovalOption {
 		| 'trust-not';
 	/** The option's words in the Agent's terminal; empty where a record names it only by what it does. */
 	readonly original: string;
-	/** What allowing or declining from then on covers, such as a command prefix; null where it does not say. */
-	readonly scope: string | null;
+	/** What allowing from then on covers; null for just what is asked, and where Orchbee can't tell. */
+	readonly scope: ApprovalScope | null;
 	/** Whether the Agent marks the option dangerous; Orchbee never judges it. */
 	readonly danger: boolean;
 	/** Whether choosing it writes to the Agent's own settings. */

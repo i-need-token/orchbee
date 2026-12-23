@@ -1,6 +1,7 @@
 import { agentConversationRequestsMessages, type MessageDescriptor } from '@orchbee/i18n';
 
 import type { AgentConversationSource, ApprovalOption } from '../../../../agent-conversation-model';
+import { withoutDirectionControls } from '../../../../agent-conversation-policy';
 
 /** An option in Orchbee's words, with the values its message takes. */
 export interface OptionWording {
@@ -9,6 +10,8 @@ export interface OptionWording {
 }
 
 const messages = agentConversationRequestsMessages;
+/** The longest beginning of a command an option names; the Agent's own words below it say the rest. */
+const START_LENGTH = 40;
 
 function worded(
 	message: MessageDescriptor,
@@ -17,20 +20,29 @@ function worded(
 	return { message, values };
 }
 
+function commandStart(start: string): Readonly<Record<string, string>> {
+	const shown = [...withoutDirectionControls(start)];
+	const cut = shown.length > START_LENGTH;
+	return { start: cut ? `${shown.slice(0, START_LENGTH).join('')}…` : shown.join('') };
+}
+
 /**
- * How an approval's option reads in Orchbee's words where Orchbee can tell what it does; null keeps
- * the Agent's words alone.
+ * How an approval's option reads in Orchbee's words where Orchbee can tell what it does, with what
+ * it allows beyond what is asked; null keeps the Agent's words alone.
  */
-export function approvalOptionWording(option: ApprovalOption): OptionWording | null {
-	switch (option.kind) {
+export function approvalOptionWording({ kind, scope }: ApprovalOption): OptionWording | null {
+	switch (kind) {
 		case 'allow-once':
 			return worded(messages.optionAllowOnce);
 		case 'allow-always':
-			return option.scope === null
-				? worded(messages.optionAllowAlways)
-				: worded(messages.optionAllowAlwaysScope, { scope: option.scope });
+			if (scope === null) return worded(messages.optionAllowAlways);
+			return scope.kind === 'outside'
+				? worded(messages.optionAllowAlwaysOutside)
+				: worded(messages.optionAllowAlwaysCommands, commandStart(scope.start));
 		case 'allow-session':
-			return worded(messages.optionAllowSession);
+			return scope?.kind === 'commands'
+				? worded(messages.optionAllowSessionCommands, commandStart(scope.start))
+				: worded(messages.optionAllowSession);
 		case 'inspect':
 			return worded(messages.optionInspect);
 		case 'reject':

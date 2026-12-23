@@ -326,6 +326,8 @@ export type LiveInterfaceSurface =
 			readonly subject: readonly string[];
 			/** The lines a file edit changes, a row each as the Agent draws them; empty for any other. */
 			readonly detail: readonly string[];
+			/** Why the Agent asks, in its own words or a hook's of the person's; absent where it does not say. */
+			readonly reason?: string | undefined;
 			readonly question: string;
 			readonly options: readonly LiveInterfaceOption[];
 	  }

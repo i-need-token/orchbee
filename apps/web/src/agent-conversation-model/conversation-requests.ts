@@ -56,6 +56,8 @@ export interface ConversationApproval {
 	 * null where it says nothing more.
 	 */
 	readonly explanation: string | null;
+	/** Whether the Agent says that the file is outside the folder it works in; absent where it does not. */
+	readonly outside?: boolean | undefined;
 	/** Where the command runs, where that is not the conversation's folder. */
 	readonly workingDirectory: string | null;
 	/** The Agent's word that the command runs outside its sandbox; null where it says nothing. */

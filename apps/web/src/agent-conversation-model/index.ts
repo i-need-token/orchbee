@@ -70,6 +70,7 @@ export type {
 } from './conversation-controls';
 export type {
 	ApprovalOption,
+	ApprovalScope,
 	ConversationApprovalSubject,
 	ConversationAskedQuestions,
 	ConversationQuestion,

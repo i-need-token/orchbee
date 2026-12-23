@@ -114,9 +114,13 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.option.allowAlways',
 		'Option that allows what the Agent asks from now on.',
 	),
-	optionAllowAlwaysScope: message(
-		'agentConversationRequests.option.allowAlwaysScope',
-		'Option that allows from now on what the Agent asks; {scope} is what it covers, such as a command prefix.',
+	optionAllowAlwaysCommands: message(
+		'agentConversationRequests.option.allowAlwaysCommands',
+		'Option that allows from now on, in every conversation, the commands that start as {start} does, such as "git log".',
+	),
+	optionAllowAlwaysOutside: message(
+		'agentConversationRequests.option.allowAlwaysOutside',
+		'Option that lets the Agent get at every file outside the folder it works in, from now on and in every conversation.',
 	),
 	optionAllowOnce: message(
 		'agentConversationRequests.option.allowOnce',
@@ -125,6 +129,10 @@ export const agentConversationRequestsMessages = defineMessages({
 	optionAllowSession: message(
 		'agentConversationRequests.option.allowSession',
 		'Option that allows what the Agent asks for the rest of this conversation.',
+	),
+	optionAllowSessionCommands: message(
+		'agentConversationRequests.option.allowSessionCommands',
+		'Option that allows in this conversation the commands that start as {start} does, such as "git log".',
 	),
 	optionDecline: message(
 		'agentConversationRequests.option.decline',

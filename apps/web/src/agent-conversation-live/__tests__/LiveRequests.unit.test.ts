@@ -5,6 +5,7 @@ import type {
 	LiveInterfaceIntent,
 	LiveInterfaceOutcome,
 	LiveInterfaceReading,
+	LiveInterfaceSurface,
 } from '../live-interface-contract';
 import { LiveDriver } from '../LiveDriver';
 import { LivePageWatch } from '../LivePageWatch';
@@ -126,6 +127,66 @@ describe('LiveRequests', () => {
 		const other = 'npm test; npm run build; git push';
 		live.recorded(ownRecord('unfinished', [runs(whole), runs(other)]));
 		expect(asked()).toEqual({ command: cut, kind: 'command' });
+	});
+
+	it('says why the Agent asks apart from what it asks about, and what an option covers', () => {
+		const { live, read } = requests();
+		type Dialog = Extract<LiveInterfaceSurface, { kind: 'dialog' }>;
+		const labelled = (...labels: string[]): Dialog['options'] =>
+			labels.map((label, index) => ({
+				checked: null,
+				label,
+				meaning: null,
+				number: index + 1,
+				writesSettings: false,
+			}));
+		const shown = (surface: Omit<Dialog, 'detail' | 'kind' | 'question'>): unknown => {
+			read({
+				kind: 'read',
+				surface: { ...surface, detail: [], kind: 'dialog', question: 'Allow it?' },
+			});
+			const [request] = live.pending();
+			if (request?.kind !== 'approval') return null;
+			const { explanation, options, outside, subject } = request.approval;
+			return { explanation, outside, scopes: options.map(({ scope }) => scope), subject };
+		};
+
+		expect(
+			shown({
+				dialog: 'file-access',
+				options: labelled('Yes, allow access', 'Yes, and always allow non-workspace access'),
+				reason: 'outside workspace',
+				subject: ['Read: C:\\elsewhere\\shape.png'],
+				title: 'File access',
+			}),
+		).toEqual({
+			explanation: null,
+			outside: true,
+			scopes: [null, { kind: 'outside' }],
+			subject: { kind: 'access', path: 'C:\\elsewhere\\shape.png', reads: true },
+		});
+
+		const start = 'commands that start with';
+		expect(
+			shown({
+				dialog: 'command',
+				options: labelled(
+					`Yes, and always allow in this conversation for ${start} 'git log'`,
+					`Yes, and always allow for ${start} 'git log' (Persist to settings.json)`,
+				),
+				reason: 'A release is on its way.',
+				subject: ['git log -3'],
+				title: 'Command',
+			}),
+		).toEqual({
+			explanation: 'A release is on its way.',
+			outside: undefined,
+			scopes: [
+				{ kind: 'commands', start: 'git log' },
+				{ kind: 'commands', start: 'git log' },
+			],
+			subject: { command: 'git log -3', kind: 'command' },
+		});
 	});
 
 	it('shows a confirmation asked again after the answer took effect as a new request', async () => {

@@ -1,6 +1,7 @@
 import type {
 	AgentConversation,
 	ApprovalOption,
+	ApprovalScope,
 	ConversationApproval,
 	ConversationFileChange,
 	ConversationQuestion,
@@ -46,6 +47,11 @@ const TOOL_NAMES: ReadonlyMap<string, string> = new Map([
 ]);
 /** The Agent's words for what only reads a file or folder. */
 const READS = /^(?:list|read|search|view)\b/iu;
+/** Antigravity CLI's words for a file that is not in its workspace, where that is why it asks. */
+const OUTSIDE = 'outside workspace';
+/** What it says an option allows from then on: every such file, or the commands that start so. */
+const OUTSIDE_FILES = /\bnon-workspace access$/u;
+const COMMANDS = /\bcommands that start with '(.+)'(?: \(Persist to [^)]*\))?$/su;
 
 /** What an option does, as an approval's card words it; one Orchbee cannot word keeps its label. */
 const APPROVAL_KINDS: Readonly<
@@ -99,20 +105,26 @@ interface Asked {
 	readonly subagent: { readonly name: string; readonly whole: boolean } | null;
 }
 
+function approvalScope(label: string): ApprovalScope | null {
+	const start = COMMANDS.exec(label)?.[1];
+	if (start !== undefined) return { kind: 'commands', start };
+	return OUTSIDE_FILES.test(label) ? { kind: 'outside' } : null;
+}
+
 function approvalOption(option: LiveInterfaceOption, index: number): ApprovalOption {
 	return {
 		danger: false,
 		id: String(index + 1),
 		kind: option.meaning === null ? 'other' : APPROVAL_KINDS[option.meaning],
 		original: option.label,
-		scope: null,
+		scope: approvalScope(option.label),
 		writesAgentConfig: option.writesSettings,
 	};
 }
 
 /** What an approval's card shows beyond its title and its options. */
 type ApprovalFacts = Pick<ConversationApproval, 'subject'> &
-	Partial<Pick<ConversationApproval, 'changes' | 'explanation' | 'input'>>;
+	Partial<Pick<ConversationApproval, 'changes' | 'explanation' | 'input' | 'outside'>>;
 
 function approvalRequest(
 	facts: ApprovalFacts,
@@ -192,40 +204,56 @@ function dialogFacts(
 	surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>,
 	open: readonly string[],
 ): ApprovalFacts {
-	const { detail, dialog, question, subject, title } = surface;
+	const { detail, dialog, question, reason, subject, title } = surface;
 	const name = subject.join('');
+	const outside = reason === OUTSIDE;
+	const explained = (rows: readonly string[]): string | null =>
+		[...(outside || reason === undefined ? [] : [reason]), ...rows].join('\n').trim() || null;
 	switch (dialog) {
 		case 'command':
-			return { subject: { command: wholeCommand(subject.join('\n'), open), kind: 'command' } };
+			return {
+				explanation: explained([]),
+				subject: { command: wholeCommand(subject.join('\n'), open), kind: 'command' },
+			};
 		case 'file-write':
 			return {
 				changes: shownChange(detail, name, 'created'),
+				explanation: explained([]),
+				outside,
 				subject: { kind: 'create', path: name },
 			};
 		case 'file-edit':
 			return {
 				changes: shownChange(detail, name, 'edited'),
+				explanation: explained([]),
+				outside,
 				subject: { kind: 'edit', path: name },
 			};
 		case 'file-access': {
 			const [, access = '', path = name] = ACCESS.exec(name) ?? [];
 			const reads = READS.test(access);
-			// What does more than read it says so in the Agent's own words.
-			return { explanation: reads ? null : name, subject: { kind: 'access', path, reads } };
+			return {
+				// What does more than read it says so in the Agent's own words.
+				explanation: explained(reads ? [] : [name]),
+				outside,
+				subject: { kind: 'access', path, reads },
+			};
 		}
 		case 'tool': {
-			// An MCP tool goes by its server's name and its own.
-			const at = name.indexOf('/');
+			// A tool of its own goes by that word and its name, an MCP one by its server's name and its own.
+			const tool = name.replace(/^tool:/u, '');
+			const at = tool.indexOf('/');
 			return {
+				explanation: explained([]),
 				subject:
 					at > 0
-						? { kind: 'tool', name: name.slice(at + 1), server: name.slice(0, at) }
-						: { kind: 'tool', name: name === '' ? title : name, server: null },
+						? { kind: 'tool', name: tool.slice(at + 1), server: tool.slice(0, at) }
+						: { kind: 'tool', name: tool === '' ? title : tool, server: null },
 			};
 		}
 		case 'other':
 			return {
-				explanation: [...subject, ...detail].join('\n').trim() || null,
+				explanation: explained([...subject, ...detail]),
 				subject: { kind: 'other', question: question === '' ? title : question },
 			};
 	}
@@ -236,7 +264,7 @@ function dialogAsked(
 	surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>,
 	open: readonly string[],
 ): Asked | null {
-	const { dialog, question, subject, title } = surface;
+	const { detail, dialog, question, reason, subject, title } = surface;
 	// A choice is made by its number, which every option of a confirmation has.
 	if (surface.options.some((option) => option.number === null)) return null;
 	const options = surface.options.map(approvalOption);
@@ -252,7 +280,7 @@ function dialogAsked(
 			words: JSON.stringify([question, surface.options.map(({ label }) => label)]),
 		},
 		dismiss: null,
-		key: JSON.stringify(['dialog', dialog, title, subject, surface.detail, surface.options]),
+		key: JSON.stringify(['dialog', dialog, title, subject, detail, reason, surface.options]),
 		leadsOn: false,
 		request: approvalRequest(dialogFacts(surface, open), options),
 		subagent: null,
