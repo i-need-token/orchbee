@@ -585,7 +585,6 @@ export class ScmGraphModel {
 				cursor: cursor ?? undefined,
 				limit: PAGE_SIZE,
 				repository,
-				statistics: true,
 			},
 			signal,
 		);

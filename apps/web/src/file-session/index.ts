@@ -111,6 +111,7 @@ export type {
 	GitRepositorySummary,
 	GitRewriteStep,
 	GitStash,
+	GitStatistics,
 	GitStatusEntry,
 	GitRequestOutcome,
 	GitSummary,

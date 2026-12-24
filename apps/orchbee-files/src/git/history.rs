@@ -17,6 +17,8 @@ use super::{
 use orchbee_files_protocol::ErrorCode;
 use std::{sync::Mutex, time::Duration};
 
+pub(super) mod order;
+
 /// History reads fail after a minute.
 pub(super) const DEADLINE: Duration = Duration::from_secs(60);
 /// The most standard output one log page reads; Git is stopped there and the commits read whole
@@ -121,8 +123,9 @@ pub(super) fn skip<T>(values: &mut Vec<T>, start: u64) {
 }
 
 /// `git.log`: one page of commits, in topological order when it walks named revisions, as VS
-/// Code's Graph reads them, else in Git's default order, as its Timeline does. A branch without
-/// commits has an empty history.
+/// Code's Graph reads them, else in Git's default order, as its Timeline does. Where such a walk
+/// lists every commit, [`order`] puts them in that order. A branch without commits has an empty
+/// history.
 pub(super) fn log(
     found: &Found,
     version: (u32, u32, u32),
@@ -144,6 +147,17 @@ pub(super) fn log(
     if query.skip > SKIP_LIMIT {
         return Ok(LogPage::default());
     }
+    let walks = query.all || !query.revisions.is_empty();
+    let matches = pathspec.is_some() || query.author.is_some() || query.grep.is_some();
+    let ordered = if walks && !matches {
+        let page = order::page(found, query, order::BLOCK, limits, output)?;
+        if page.names.is_empty() {
+            return Ok(LogPage::default());
+        }
+        Some(page)
+    } else {
+        None
+    };
     let mut command = found.command(Access::Read, None);
     command.args([
         "--literal-pathspecs",
@@ -162,32 +176,28 @@ pub(super) fn log(
             command.arg("--diff-merges=first-parent");
         }
     }
-    command.arg(format!("-n{}", query.limit.saturating_add(1)));
-    if let Some(author) = &query.author {
-        command.arg(format!("--author={author}"));
-    }
-    if let Some(grep) = &query.grep {
-        command.args([
-            format!("--grep={grep}"),
-            "--extended-regexp".to_owned(),
-            "--regexp-ignore-case".to_owned(),
-        ]);
-    }
-    if query.skip > 0 {
-        command.arg(format!("--skip={}", query.skip));
-    }
     let mut input = Vec::new();
-    if query.all || !query.revisions.is_empty() {
-        command.arg("--topo-order");
-        if query.all {
-            command.args(["--branches", "--remotes", "--tags"]);
+    if let Some(page) = &ordered {
+        command.args(["--no-walk=unsorted", "--stdin"]);
+        input = page.names.join("\n").into_bytes();
+    } else {
+        command.arg(format!("-n{}", query.limit.saturating_add(1)));
+        if let Some(author) = &query.author {
+            command.arg(format!("--author={author}"));
         }
-        if !query.revisions.is_empty() {
-            command.arg("--stdin");
-            for revision in &query.revisions {
-                input.extend_from_slice(revision.as_bytes());
-                input.push(b'\n');
-            }
+        if let Some(grep) = &query.grep {
+            command.args([
+                format!("--grep={grep}"),
+                "--extended-regexp".to_owned(),
+                "--regexp-ignore-case".to_owned(),
+            ]);
+        }
+        if query.skip > 0 {
+            command.arg(format!("--skip={}", query.skip));
+        }
+        if walks {
+            command.arg("--topo-order");
+            input = order::start_from(&mut command, query);
         }
     }
     command.arg("--");
@@ -240,7 +250,7 @@ pub(super) fn log(
         })
         .collect::<Option<Vec<_>>>()
         .ok_or(GitError::new(ErrorCode::Failed))?;
-    let more = cut || commits.len() > query.limit;
+    let more = cut || commits.len() > query.limit || ordered.is_some_and(|page| page.more);
     commits.truncate(query.limit);
     Ok(LogPage { commits, more })
 }

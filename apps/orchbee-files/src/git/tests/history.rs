@@ -7,13 +7,16 @@
 use super::{
     super::{
         command,
+        errors::Classifier,
         history::{
             Change, ChangeKind, ChangesQuery, LogQuery, Statistics, changes, check_rebased, log,
-            merge_base, stashes,
+            merge_base, order, stashes,
         },
+        runner,
     },
     fixture::Fixture,
 };
+use std::fmt::Write as _;
 
 /// main: A adds `a.txt`; B renames it to `b.txt` and adds a line, tagged `v1`; D adds a line; M
 /// merges `side`, whose C adds `c.txt` on B. `other` holds E on A alone.
@@ -80,6 +83,101 @@ fn names(page: &[super::super::history::Commit]) -> Vec<&str> {
     page.iter().map(|commit| commit.commit.as_str()).collect()
 }
 
+/// 240 commits on four lines of history that keep merging each other; every ninth has a clock an hour
+/// behind, so that it is older than its parent.
+fn lines_that_merge(fixture: &Fixture) {
+    fixture.repository("lines");
+    let mut stream = String::new();
+    let mut tips = [0_u32; 4];
+    for mark in 1..=240_u32 {
+        let line = (mark * mark / 3 % 4) as usize;
+        let other = (mark / 2 % 4) as usize;
+        let time = 1_700_000_000 + mark * 60 - if mark % 9 == 0 { 3_600 } else { 0 };
+        write!(
+            stream,
+            "commit refs/heads/line{line}\nmark :{mark}\n\
+             committer Orchbee Fixture <fixture@example.invalid> {time} +0000\ndata 1\nx\n"
+        )
+        .unwrap();
+        let from = if tips[line] == 0 {
+            mark - 1
+        } else {
+            tips[line]
+        };
+        if from != 0 {
+            writeln!(stream, "from :{from}").unwrap();
+        }
+        if mark % 5 == 0 && ![0, from].contains(&tips[other]) {
+            writeln!(stream, "merge :{}", tips[other]).unwrap();
+        }
+        stream.push('\n');
+        tips[line] = mark;
+    }
+    let mut command = command::git(fixture.path("lines").as_ref(), command::Access::Write, None);
+    command.args(["fast-import", "--quiet"]);
+    runner::run(
+        command,
+        stream.into_bytes(),
+        &fixture.limits(),
+        &fixture.output,
+    )
+    .unwrap()
+    .checked(Classifier::General)
+    .unwrap();
+}
+
+#[test]
+fn a_graph_lists_commits_in_the_order_git_itself_gives_slowly() {
+    let fixture = Fixture::new();
+    lines_that_merge(&fixture);
+    let expected = fixture.git(
+        "lines",
+        &["log", "--topo-order", "--branches", "--format=%H"],
+    );
+    let expected = expected.lines().collect::<Vec<_>>();
+    let query = LogQuery {
+        all: true,
+        limit: 1_000,
+        ..LogQuery::default()
+    };
+    let page = log(
+        &fixture.found("lines"),
+        version(&fixture),
+        &query,
+        &fixture.limits(),
+        &fixture.output,
+    )
+    .unwrap();
+    assert_eq!((names(&page.commits), page.more), (expected.clone(), false));
+
+    // Pages that cross from block to block list each commit once.
+    let mut listed = Vec::new();
+    loop {
+        let query = LogQuery {
+            skip: listed.len() as u64,
+            limit: 7,
+            ..query.clone()
+        };
+        let page = order::page(
+            &fixture.found("lines"),
+            &query,
+            50,
+            &fixture.limits(),
+            &fixture.output,
+        )
+        .unwrap();
+        listed.extend(page.names);
+        if !page.more {
+            break;
+        }
+    }
+    assert_eq!(listed.len(), expected.len());
+    listed.sort_unstable();
+    let mut expected = expected;
+    expected.sort_unstable();
+    assert_eq!(listed, expected);
+}
+
 #[test]
 fn graph_pages_walk_named_revisions_in_topological_order() {
     let history = history();
@@ -117,6 +215,21 @@ fn graph_pages_walk_named_revisions_in_topological_order() {
     };
     assert_eq!(merge.statistics, Some(added));
     assert_eq!(first.commits[1].references, ["refs/heads/side"]);
+    // One commit by its name says the same.
+    let named = LogQuery {
+        revisions: vec![history.m.clone()],
+        limit: 1,
+        ..query.clone()
+    };
+    let named = log(
+        &repository,
+        version,
+        &named,
+        &fixture.limits(),
+        &fixture.output,
+    )
+    .unwrap();
+    assert_eq!(named.commits, first.commits[..1]);
 
     let rest = LogQuery { skip: 3, ..query };
     let second = log(

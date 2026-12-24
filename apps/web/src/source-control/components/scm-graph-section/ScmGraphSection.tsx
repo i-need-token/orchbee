@@ -143,6 +143,7 @@ export function ScmGraphSection({
 					actionScope={scope}
 					commands={commands}
 					decorations={decorations}
+					git={sourceControl.session.git}
 					gitCommands={gitCommands.graph}
 					gitHub={opensPages ? state.gitHub : null}
 					menu={menu}

@@ -4,7 +4,7 @@ import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
-import type { FilePathRules } from '../../../../../file-session';
+import type { FilePathRules, GitPort } from '../../../../../file-session';
 import {
 	VirtualTree,
 	type VirtualTreeOpenEvent,
@@ -34,6 +34,7 @@ interface ScmGraphTreeProps {
 	readonly commands: ScmGraphCommands;
 	/** The session's Git decorations, for the folders; null while there are none to draw. */
 	readonly decorations: ScmPathDecorations | null;
+	readonly git: GitPort;
 	readonly gitCommands: Parameters<typeof scmGraphMenuGroups>[0]['gitCommands'];
 	/** The repository's page on GitHub, where pages open; null without one. */
 	readonly gitHub: string | null;
@@ -105,6 +106,7 @@ export function ScmGraphTree({
 	actionScope,
 	commands,
 	decorations,
+	git,
 	gitCommands,
 	gitHub,
 	menu,
@@ -175,7 +177,9 @@ export function ScmGraphTree({
 			element.kind === 'entry' && element.entry.commit !== null ? (
 				<ScmGraphDetails
 					commands={commands}
+					commit={element.entry.commit}
 					entry={element.entry}
+					git={git}
 					gitHub={gitHub}
 					opensPages={opensPages}
 				/>

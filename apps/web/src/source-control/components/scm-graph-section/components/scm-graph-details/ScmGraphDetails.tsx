@@ -1,17 +1,22 @@
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
+import type { GitLogCommit, GitPort } from '../../../../../file-session';
 import { SCM_GRAPH_ACTION_IDS } from '../../../../actions/scm-graph-action-ids';
 import { scmGraphReferenceLabels } from '../../../../graph/scm-graph-labels';
 import type { ScmGraphEntry } from '../../../../graph/scm-graph-tree';
 import { scmShortCommit } from '../../../../utils/scm-ref-entries';
 import { ScmCommitDetails } from '../../../scm-commit-details/ScmCommitDetails';
+import { useScmCommitStatistics } from '../../hooks/useScmCommitStatistics';
 import type { ScmGraphCommands } from '../../hooks/useScmGraphCommands';
 import { ScmGraphBadge } from '../scm-graph-badge/ScmGraphBadge';
 
 interface ScmGraphDetailsProps {
 	readonly commands: ScmGraphCommands;
+	/** The entry's commit. */
+	readonly commit: GitLogCommit;
 	readonly entry: ScmGraphEntry;
+	readonly git: GitPort;
 	/** The repository's page on GitHub, where pages open; null without one. */
 	readonly gitHub: string | null;
 	/** Whether pages open. */
@@ -21,14 +26,15 @@ interface ScmGraphDetailsProps {
 /** VS Code's hover of a commit in its graph. */
 export function ScmGraphDetails({
 	commands,
+	commit: { authorEmail, authorName, authorTimeMs, commit: hash, message },
 	entry,
+	git,
 	gitHub,
 	opensPages,
 }: ScmGraphDetailsProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { commit, row } = entry;
-	if (commit === null) return null;
-	const { authorEmail, authorName, authorTimeMs, commit: hash, message, statistics } = commit;
+	const { repository, row } = entry;
+	const statistics = useScmCommitStatistics(git, { commit: hash, repository });
 	const labels = scmGraphReferenceLabels(row.references);
 	const openOnGitHub = intl.formatMessage(sourceControlMessages.timelineOpenOnGitHub);
 	return (

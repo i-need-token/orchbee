@@ -9,7 +9,7 @@ import {
 } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type { GitLogCommit } from '../../../file-session';
+import type { GitStatistics } from '../../../file-session';
 import { formatTimelineTime, timelineTime } from '../../../file-timeline';
 import styles from './ScmCommitDetails.module.css';
 
@@ -29,8 +29,34 @@ interface ScmCommitDetailsProps {
 	readonly onMail: (() => void) | null;
 	/** The references on the commit. */
 	readonly references?: ReactNode;
-	readonly statistics: GitLogCommit['statistics'];
+	/** How much it changed; `counting` holds the line's place until Git has counted. */
+	readonly statistics: GitStatistics | 'counting' | null;
 	readonly timestamp: number;
+}
+
+function Statistics({
+	statistics: { deletions, files, insertions },
+}: {
+	readonly statistics: GitStatistics;
+}): ReactNode {
+	const intl = useOrchbeeIntl();
+	return (
+		<>
+			<span>
+				{intl.formatMessage(sourceControlMessages.timelineFilesChanged, { count: files })}
+			</span>
+			{insertions === 0 ? null : (
+				<span className={styles['insertions']}>
+					{intl.formatMessage(sourceControlMessages.timelineInsertions, { count: insertions })}
+				</span>
+			)}
+			{deletions === 0 ? null : (
+				<span className={styles['deletions']}>
+					{intl.formatMessage(sourceControlMessages.timelineDeletions, { count: deletions })}
+				</span>
+			)}
+		</>
+	);
 }
 
 /**
@@ -72,25 +98,7 @@ export function ScmCommitDetails({
 			<p className={styles['message']}>{message}</p>
 			{statistics === null ? null : (
 				<p className={styles['statistics']}>
-					<span>
-						{intl.formatMessage(sourceControlMessages.timelineFilesChanged, {
-							count: statistics.files,
-						})}
-					</span>
-					{statistics.insertions === 0 ? null : (
-						<span className={styles['insertions']}>
-							{intl.formatMessage(sourceControlMessages.timelineInsertions, {
-								count: statistics.insertions,
-							})}
-						</span>
-					)}
-					{statistics.deletions === 0 ? null : (
-						<span className={styles['deletions']}>
-							{intl.formatMessage(sourceControlMessages.timelineDeletions, {
-								count: statistics.deletions,
-							})}
-						</span>
-					)}
+					{statistics === 'counting' ? '\u00A0' : <Statistics statistics={statistics} />}
 				</p>
 			)}
 			{references === null ? null : <div className={styles['references']}>{references}</div>}
