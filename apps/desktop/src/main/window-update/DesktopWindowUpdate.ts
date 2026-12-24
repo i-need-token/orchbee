@@ -68,11 +68,14 @@ const WATCH_RETRY_FIRST_MILLISECONDS = 2_000;
 /** Each further try waits twice as long, up to this; a watch that ran this long starts over. */
 const WATCH_RETRY_LONGEST_MILLISECONDS = 60_000;
 
-/** How often a switch that unsaved edits hold is tried again. */
-const EDITS_RETRY_MILLISECONDS = 15_000;
+/** How long a switch that unsaved edits or a web page hold waits before it is tried again. */
+const HELD_RETRY_MILLISECONDS = 15_000;
 
 /** How often an open Host replacement question reads what the Session runs. */
 const REPLACEMENT_READ_PERIOD_MILLISECONDS = 10_000;
+
+/** How a switch ended: its launcher did not start, what the window holds kept it, or it started. */
+type SwitchOutcome = 'failed' | 'held' | 'started';
 
 /** A store with nothing in it, as one that cannot be read reads. */
 const EMPTY_STORE: WindowStoreReading = {
@@ -115,6 +118,11 @@ export interface DesktopWindowUpdateOptions {
 	 * `activeVersion`, with no download; settles true once it did.
 	 */
 	readonly installReady: (activeVersion: string, version: string) => Promise<boolean>;
+	/**
+	 * Settles whether the window may leave with nobody asked, for a switch nobody pressed: while an
+	 * edit is unsaved or a web page asks before it is left, it stays as it is.
+	 */
+	readonly leaveUnasked: () => Promise<boolean>;
 	/**
 	 * The new version's Client joins the Session; the window now switches to that version at the place
 	 * the asking document shows, returning `false` when launching it fails so this window stays.
@@ -243,13 +251,13 @@ interface ServedPort {
  * fallback does, the window switches to it by itself, with no click: at once when that version
  * joins the Session as it runs, which the Session's own Server, or the new window, then moves;
  * otherwise, and always after this window's own click, once that version's Client decided on a
- * restart of the Session and ran it. A switch waits while the page holds unsaved edits, which the
- * person's own click asks about, and Update offers it while it waits for them, for the person's
- * answer, or for why the Session refused it. A restart refused because another one runs is decided
- * again once that one ends; a Session that runs the version already needs none. Terminals that no
- * restart can keep restart only once the person confirms, and that confirmation decides again, so
- * a Session that moved meanwhile restarts nothing; an open question is withdrawn once the Session
- * runs the version.
+ * restart of the Session and ran it. A switch waits while the page holds unsaved edits or a web
+ * page asks before it is left, which the person's own click asks about, and Update offers it while
+ * it waits for them, for the person's answer, or for why the Session refused it. A restart refused
+ * because another one runs is decided again once that one ends; a Session that runs the version
+ * already needs none. Terminals that no restart can keep restart only once the person confirms, and
+ * that confirmation decides again, so a Session that moved meanwhile restarts nothing; an open
+ * question is withdrawn once the Session runs the version.
  *
  * A Session whose Server runs an older version than this window is moved onto this window's
  * version by itself once a document connects, unless the store holds this version back or the
@@ -267,8 +275,9 @@ export class DesktopWindowUpdate {
 	/** How many connects reported their Session's answer; a move compares it to tell a later one. */
 	#connects = 0;
 	#disposed = false;
-	#editsRetry: ReturnType<typeof setTimeout> | undefined;
 	#focusSequence = 0;
+	/** The next try of a switch that unsaved edits or a web page held. */
+	#heldRetry: ReturnType<typeof setTimeout> | undefined;
 	/** The ready version Update offers to install. */
 	#install: string | null = null;
 	/** The latest connect's Session answer, which decides again once a move that ran during it ends. */
@@ -431,35 +440,40 @@ export class DesktopWindowUpdate {
 
 	/**
 	 * Refreshes the store from disk and, when the window switches to a newer version whose Client
-	 * joins this Session, switches to it now, once the page let unsaved edits go. Answers whether the
-	 * launcher started; when false, the caller keeps and focuses this window.
+	 * joins this Session, switches to it now, once the page let unsaved edits go; without `asks` it
+	 * asks nothing, and what it would ask about keeps this window. Answers whether the launcher
+	 * started; when false, the caller keeps this window.
 	 */
 	async switchIfOffered(
 		resolvePlace?: () => Promise<DesktopRelaunchPlace | null> | DesktopRelaunchPlace | null,
+		asks = true,
 	): Promise<boolean> {
 		const root = this.#options.desktopRoot;
 		if (root === null || this.#disposed) return false;
-		// A switch the window already makes by itself answers for this one.
-		if (this.#switching !== null) return this.#switching;
-		if (this.#checking) return false;
-		await this.refresh();
-		// The read may have begun the switch by itself, which then answers for this one.
-		const switching = this.#switching;
-		if (switching !== null) return switching;
+		if (this.#switching === null) {
+			if (this.#checking) return false;
+			await this.refresh();
+		}
+		// A switch the window makes by itself, which the read may have begun, answers for this one,
+		// unless what the page holds kept it, which this one asks about.
+		if (this.#switching !== null) {
+			const left = await this.#switching;
+			if (left || !asks || this.#heldRetry === undefined) return left;
+		}
 		const version = this.#target;
 		if (version === null || this.#disposed || this.#checking) return false;
 		this.#tried = version;
 		this.#checking = true;
 		let left = false;
 		try {
-			if (!(await this.#leaves())) return false;
+			if (!(await this.#leaves(asks))) return false;
 			const answer = await this.#options.startVersionClient(root, version).catch(() => null);
 			if (this.#disposed) return false;
 			if ((await this.#prepare(root, version, joinsSession(answer))) !== 'ready') return false;
 			const place =
 				resolvePlace === undefined ? null : await Promise.resolve(resolvePlace()).catch(() => null);
 			if (this.#disposed) return false;
-			left = (await this.#switch(version, place)) === 'started';
+			left = (await this.#switch(version, place, asks)) === 'started';
 			return left;
 		} finally {
 			this.#settleRequest(left);
@@ -527,7 +541,7 @@ export class DesktopWindowUpdate {
 		this.#stopWatching?.();
 		this.#stopWatching = undefined;
 		clearTimeout(this.#watchRetry);
-		clearTimeout(this.#editsRetry);
+		clearTimeout(this.#heldRetry);
 		for (const served of this.#ports) {
 			this.#release(served);
 			served.port.close();
@@ -871,10 +885,10 @@ export class DesktopWindowUpdate {
 	/**
 	 * Switches to the version the store made active, with no click. A switch this window's click
 	 * installed asks about unsaved edits and decides on the Session restart first, showing its
-	 * progress. Any other one waits while the page holds unsaved edits, trying again every fifteen
-	 * seconds, and switches at once when its version joins the Session as it runs; otherwise that
-	 * version's Client decides first. Each version is tried once; one that could not switch is tried
-	 * again after a reconnect, and Update offers it meanwhile. A Terminal Host that must be replaced
+	 * progress. Any other one asks nothing: it waits while the page holds unsaved edits or a web page
+	 * asks before it is left, trying again every fifteen seconds, and switches at once when its
+	 * version joins the Session as it runs; otherwise that version's Client decides first. Each
+	 * version is tried once; one that could not switch is tried again after a reconnect, and Update offers it meanwhile. A Terminal Host that must be replaced
 	 * asks the document with focus, or the latest focused one.
 	 */
 	#switchByItself(): Promise<boolean> {
@@ -885,8 +899,8 @@ export class DesktopWindowUpdate {
 		}
 		if (this.#tried === version) return Promise.resolve(false);
 		const clicked = this.#clicked === version;
-		if (!clicked && this.#options.holdsEdits()) {
-			this.#retryForEdits();
+		if (!clicked && (this.#heldRetry !== undefined || this.#options.holdsEdits())) {
+			this.#retryHeld();
 			return Promise.resolve(false);
 		}
 		this.#clicked = null;
@@ -912,7 +926,11 @@ export class DesktopWindowUpdate {
 			if (this.#disposed || version !== this.#target) return false;
 			if (prepared === 'ready') {
 				this.#options.recordEvent('info', 'window-update-switching', { clicked });
-				left = await this.#switchFor(null, version, await this.askPlace(), false);
+				const place = await this.askPlace();
+				const outcome = await this.#switchFor(null, version, place, false, clicked);
+				// From here on what held it is known to, so the next tries unload no page.
+				if (outcome === 'held' && !clicked) this.#retryHeld();
+				left = outcome === 'started';
 				return left;
 			}
 			const asked = this.#placeTarget();
@@ -927,13 +945,14 @@ export class DesktopWindowUpdate {
 		}
 	}
 
-	/** Tries a switch that unsaved edits held again later, unless a try is already due. */
-	#retryForEdits(): void {
-		if (this.#editsRetry !== undefined || this.#disposed) return;
-		this.#editsRetry = setTimeout(() => {
-			this.#editsRetry = undefined;
+	/** Tries a switch that was held again later, unless a try is already due. */
+	#retryHeld(): void {
+		if (this.#heldRetry !== undefined || this.#disposed) return;
+		this.#tried = null;
+		this.#heldRetry = setTimeout(() => {
+			this.#heldRetry = undefined;
 			void this.#switchByItself();
-		}, EDITS_RETRY_MILLISECONDS);
+		}, HELD_RETRY_MILLISECONDS);
 	}
 
 	/**
@@ -1006,7 +1025,7 @@ export class DesktopWindowUpdate {
 			const joins = joinsSession(answer);
 			const prepared = await this.#prepare(root, version, joins);
 			if (prepared === 'ready') {
-				left = await this.#switchFor(served, version, place, false);
+				left = (await this.#switchFor(served, version, place, false)) === 'started';
 				return;
 			}
 			if (prepared === 'host-required') {
@@ -1136,7 +1155,8 @@ export class DesktopWindowUpdate {
 			const prepared = await this.#prepare(root, replacing.version, replacing.joins);
 			if (this.#disposed) return;
 			if (prepared === 'ready') {
-				left = await this.#switchFor(served, replacing.version, replacing.place, false);
+				left =
+					(await this.#switchFor(served, replacing.version, replacing.place, false)) === 'started';
 				return;
 			}
 			if (prepared !== 'host-required') {
@@ -1151,7 +1171,8 @@ export class DesktopWindowUpdate {
 				return;
 			}
 			this.#options.recordEvent('info', 'window-update-host-replaced');
-			left = await this.#switchFor(served, replacing.version, replacing.place, true);
+			left =
+				(await this.#switchFor(served, replacing.version, replacing.place, true)) === 'started';
 		} finally {
 			this.#settleRequest(left);
 		}
@@ -1229,9 +1250,13 @@ export class DesktopWindowUpdate {
 		}
 	}
 
-	/** Whether the page lets this window leave; never once this owner is disposed. */
-	async #leaves(): Promise<boolean> {
-		return (await this.#options.askToLeave()) && !this.#disposed;
+	/**
+	 * Whether the page lets this window leave, which asks the person unless `asks` is false; never
+	 * once this owner is disposed.
+	 */
+	async #leaves(asks = true): Promise<boolean> {
+		const { askToLeave, leaveUnasked } = this.#options;
+		return (await (asks ? askToLeave() : leaveUnasked())) && !this.#disposed;
 	}
 
 	/**
@@ -1241,8 +1266,9 @@ export class DesktopWindowUpdate {
 	async #switch(
 		version: string,
 		place: DesktopRelaunchPlace | null,
-	): Promise<'failed' | 'held' | 'started'> {
-		if (!(await this.#leaves())) return 'held';
+		asks: boolean,
+	): Promise<SwitchOutcome> {
+		if (!(await this.#leaves(asks))) return 'held';
 		const started = await this.#options.onJoinable(version, place).catch(() => false);
 		return started === false ? 'failed' : 'started';
 	}
@@ -1250,15 +1276,16 @@ export class DesktopWindowUpdate {
 	/**
 	 * Switches for the document that asked, or with none for every document, which hears a launch
 	 * that failed, and whether a confirmed Host replacement had stopped the Session before it
-	 * (`sessionStopped`); whether one started.
+	 * (`sessionStopped`).
 	 */
 	async #switchFor(
 		served: ServedPort | null,
 		version: string,
 		place: DesktopRelaunchPlace | null,
 		sessionStopped: boolean,
-	): Promise<boolean> {
-		const outcome = await this.#switch(version, place);
+		asks = true,
+	): Promise<SwitchOutcome> {
+		const outcome = await this.#switch(version, place, asks);
 		if (outcome === 'failed') {
 			this.#options.recordEvent('error', 'window-update-launch-failed', { sessionStopped });
 			const message: DesktopWindowUpdateMainMessage = {
@@ -1268,7 +1295,7 @@ export class DesktopWindowUpdate {
 			if (served === null) this.#tellAll(message);
 			else if (served.open) served.port.postMessage(message);
 		}
-		return outcome === 'started';
+		return outcome;
 	}
 
 	/**

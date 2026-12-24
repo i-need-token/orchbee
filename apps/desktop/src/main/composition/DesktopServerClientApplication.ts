@@ -147,7 +147,10 @@ export interface DesktopServerClientApplicationOptions {
 		 * Switches to the newer version the store names active once its Client joins the Session; true
 		 * once started.
 		 */
-		switchIfOffered(resolvePlace: () => Promise<DesktopRelaunchPlace | null>): Promise<boolean>;
+		switchIfOffered(
+			resolvePlace: () => Promise<DesktopRelaunchPlace | null>,
+			asks: boolean,
+		): Promise<boolean>;
 		/**
 		 * Once a document connected after `answer`, moves a Session older than this window onto its
 		 * version, keeping every terminal, or offers that move with why it waits.
@@ -750,11 +753,11 @@ export class DesktopServerClientApplication {
 	 * the Session, starting nothing, and reloads the window once a Server serves it again: the one a
 	 * restart handed it to, or one someone started. A Session the automatic update ended to run a
 	 * newer installed version is started again, by that version's window when it joins, as a click on
-	 * Update does; this window, where its page holds unsaved edits, which a reload keeps and that window
-	 * would not. So is one whose Server ended without a stop while its programs run on, once per loss
-	 * and at most `REVIVALS` times in a while; after a start of its own that failed, the window leaves
-	 * the next one to the person. Edits the page cannot leave to its next document hold the reload
-	 * back. A person's stop leaves the window Disconnected; the Server a stop is still ending counts as
+	 * Update does; by this window where its page holds unsaved edits or a web page asks before it is
+	 * left, which a reload keeps, that window would not, and nobody is asked about. So is one whose
+	 * Server ended without a stop while its programs run on, once per loss and at most `REVIVALS`
+	 * times in a while; after a start of its own that failed, the window leaves the next one to the
+	 * person. Edits the page cannot leave to its next document hold the reload back. A person's stop leaves the window Disconnected; the Server a stop is still ending counts as
 	 * none, because the reload would start the Session again behind it. So does one that refused this
 	 * document's start, because it would refuse the next one too. A newer document, which a person's
 	 * Reconnect loads, ends the wait.
@@ -785,9 +788,9 @@ export class DesktopServerClientApplication {
 				Date.now() - interruptedSince >= INTERRUPTED_MILLISECONDS &&
 				this.#mayRevive();
 			const startable = state === 'moved' || revive;
-			if (startable && !document.fileHost.unsaved) {
+			if (startable && !document.fileHost.unsaved && !this.pagesAsk) {
 				const update = options.windowUpdate;
-				if (await update.switchIfOffered(() => update.askPlace())) return;
+				if (await update.switchIfOffered(() => update.askPlace(), false)) return;
 			}
 			// A switch that restarted the Session relaunches this window itself, or waits; the reload
 			// follows only once it settled without leaving.

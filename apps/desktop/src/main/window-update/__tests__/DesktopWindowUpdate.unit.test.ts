@@ -125,6 +125,7 @@ function options(overrides: Partial<DesktopWindowUpdateOptions> = {}): DesktopWi
 		desktopRoot: ROOT,
 		fallbackFrom: null,
 		holdsEdits: () => false,
+		leaveUnasked: () => Promise.resolve(true),
 		installReady: () => Promise.resolve(false),
 		olderSessionStop: {
 			locateClient: () => Promise.resolve(null),

@@ -469,6 +469,7 @@ function createWindowUpdate(): DesktopWindowUpdate {
 						version,
 						resolveClientEnvironment(),
 					),
+		leaveUnasked: () => quitVeto?.leaveUnasked() ?? Promise.resolve(true),
 		onJoinable: async (version, place) => {
 			if (desktopRoot === null) return false;
 			const started = await relaunchWindow({

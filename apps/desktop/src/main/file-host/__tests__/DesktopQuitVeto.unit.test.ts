@@ -135,6 +135,26 @@ describe('DesktopQuitVeto', () => {
 		expect(veto.holdQuit()).toBe(true);
 	});
 
+	it('asks nothing for a leave nobody asked for, which an edit, a page that asks or a waiting question holds', async () => {
+		const { host, veto } = createVeto();
+		expect(await veto.leaveUnasked()).toBe(false);
+		host.unsaved.mockReturnValue(false);
+		host.runsPages.mockReturnValue(true);
+		host.leavePages.mockResolvedValue(['content-1']);
+		expect(await veto.leaveUnasked()).toBe(false);
+		// The pages that left load again, and the window stays where it is.
+		expect(host.keepPages).toHaveBeenCalledOnce();
+		expect([host.ask.mock.calls.length, host.showWindow.mock.calls.length]).toEqual([0, 0]);
+		// A quit the person asks for meanwhile is asked about as ever.
+		const leave = veto.leaveUnasked();
+		expect([veto.holdQuit(), await veto.leaveUnasked()]).toEqual([true, false]);
+		await vi.waitFor(() => expect(host.ask).toHaveBeenCalledOnce());
+		veto.answered(host.ask.mock.lastCall?.[0] ?? 0, false);
+		expect(await leave).toBe(false);
+		host.leavePages.mockResolvedValue([]);
+		expect(await veto.leaveUnasked()).toBe(true);
+	});
+
 	it('gives way to the end of the session, even while it asks', () => {
 		const { host, veto } = createVeto();
 		veto.holdQuit();

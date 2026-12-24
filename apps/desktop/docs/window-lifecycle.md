@@ -220,8 +220,10 @@ asks, or an unsaved edit, makes the window ask; otherwise the quit or close goes
   after its confirmation, a terminal Host's replacement before its stop, and a switch to another
   window version before it starts that version's Client and again before it starts the launcher,
   which waits for this window to end. A switch the window makes by itself, which nobody pressed,
-  does not ask before that Client: it waits while edits are unsaved or a web page is known to ask
-  before it is left, and tries again later. Cancelling the question stops and starts nothing, and
+  asks nothing and leaves the window where it is: it waits while edits are unsaved or a web page
+  asks before it is left, and tries again later. Only the leave checks, which run before the
+  launcher starts, show the first time that a page asks, so the other pages load again that once.
+  Cancelling the question stops and starts nothing, and
   is not reported as a failure. Edits the person let go unsaved, and pages whose leave checks ran,
   are not asked about again by the quit or close that follows, unless Desktop stays after all, as
   when the stop fails.

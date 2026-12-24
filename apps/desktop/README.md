@@ -93,11 +93,11 @@ waited on for `DESKTOP_SESSION_REJOIN_MILLISECONDS`, as the TUI waits. Main runs
 about once a second, which starts nothing, and reloads the window once a Server serves the Session
 again. A Server that a stop is still ending answers too, but does not count, because the reload would
 start the Session again behind the stop. A Session the automatic update's idle move ended reports
-`movedTo`: Main switches to the newer window as a click on Update does when its Client joins and the
-File Bar holds no unsaved edits, and otherwise reloads, which starts the Session and keeps them. It
-does the same for a Session that reads `interrupted` for two seconds, whose Server ended without a
-stop while its programs run on: once for each connection the page loses, at most three times in ten
-minutes, and not after a start of its own that failed.
+`movedTo`: Main switches to the newer window as a click on Update does when its Client joins, the
+File Bar holds no unsaved edits and no web page asks before it is left, and otherwise reloads,
+which starts the Session and keeps them. It does the same for a Session that reads `interrupted` for
+two seconds, whose Server ended without a stop while its programs run on: once for each connection
+the page loses, at most three times in ten minutes, and not after a start of its own that failed.
 Edits too large to keep hold that reload back
 ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)). The page reads Reconnecting… meanwhile
 and Disconnected after it; the person's Reconnect reloads at any time, and a newer document ends the
@@ -197,11 +197,12 @@ the store root above it, because each record there is replaced by a rename, and 
 an error, two seconds later at first and at most a minute later. It reads at most 16 KiB of
 `desktop\active.json` and of the root's `active.json` and `ready.json`, and re-reads them directly
 from disk when an update check settles or a second launch starts. A switch nobody pressed waits
-while the page holds unsaved edits ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)) and
-tries again every fifteen seconds. It runs the new version's bundled Client with this window's
-Session arguments, `server start --format json`, and switches at once when the start succeeds and
-its `negotiatedCapabilities` include `compatibility-window`; otherwise that Client first restarts
-the Session onto its version, as [Session update](#session-update) describes for a move, and a
+while the page holds unsaved edits or a web page asks before it is left
+([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)) and tries again every fifteen seconds.
+It runs the new version's bundled Client with this window's Session arguments,
+`server start --format json`, and switches at once when the start succeeds and its
+`negotiatedCapabilities` include `compatibility-window`; otherwise that Client first restarts the
+Session onto its version, as [Session update](#session-update) describes for a move, and a
 Terminal Host that must be replaced asks the focused document first. A switch that cannot go ahead
 tells every document why it waits, which the diagnostic log records too, and Update in the sidebar
 footer and About offers it, showing nothing while the switch runs, until a press or the next

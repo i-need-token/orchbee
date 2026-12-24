@@ -26,6 +26,8 @@ export interface DesktopQuitVetoHost {
 
 /** The question the page was asked, or is about to be, and what waits on its answer. */
 interface PendingQuestion {
+	/** Whether the person may be asked, as they are not for a leave nobody asked for. */
+	asks: boolean;
 	/** Whether the leave checks of the window's pages ran for it, which unloaded the others. */
 	readonly checksPages: boolean;
 	close: boolean;
@@ -101,6 +103,19 @@ export class DesktopQuitVeto {
 	}
 
 	/**
+	 * Settles whether a leave nobody asked for may start, as a switch to a version installed
+	 * elsewhere. It asks nothing: while an edit is unsaved, a page asks before it is left, or a
+	 * question waits, Desktop stays, and the pages the leave checks unloaded load again.
+	 */
+	leaveUnasked(): Promise<boolean> {
+		if (this.#allowed === 'quit') return Promise.resolve(true);
+		if (this.#pending !== null || this.#host.unsaved()) return Promise.resolve(false);
+		const pending = this.#leaving ? null : this.#ask(false);
+		if (pending === null) return Promise.resolve(true);
+		return new Promise((resolve) => pending.leaves.push(resolve));
+	}
+
+	/**
 	 * Desktop stays after a leave the person let go ahead, so the next quit or close asks again, and
 	 * the pages its leave checks unloaded load again.
 	 */
@@ -145,14 +160,19 @@ export class DesktopQuitVeto {
 
 	/**
 	 * The question that waits, or a new one; null while nothing is unsaved and no page runs, or no
-	 * page can answer. With web pages, it waits for their leave checks before it asks.
+	 * page can answer. With web pages, it waits for their leave checks before it asks. Without
+	 * `asks`, a page that asks before it is left settles it, unless a quit or close joined meanwhile.
 	 */
-	#ask(): PendingQuestion | null {
-		if (this.#pending !== null) return this.#pending;
+	#ask(asks = true): PendingQuestion | null {
+		if (this.#pending !== null) {
+			this.#pending.asks ||= asks;
+			return this.#pending;
+		}
 		const checksPages = this.#host.runsPages();
 		if (!checksPages && !this.#host.unsaved()) return null;
 		this.#lastQuitId += 1;
 		const pending: PendingQuestion = {
+			asks,
 			checksPages,
 			close: false,
 			leaves: [],
@@ -176,6 +196,8 @@ export class DesktopQuitVeto {
 		if (this.#pending !== pending) return;
 		if (pages.length === 0 && !this.#host.unsaved()) {
 			this.#settle(pending, true);
+		} else if (!pending.asks) {
+			this.#settle(pending, false);
 		} else if (this.#host.ask(pending.quitId, pages)) {
 			this.#host.showWindow();
 		} else {
