@@ -169,6 +169,7 @@ import {
 } from './projected-prompt-navigation';
 import { cropLiveGrid, type LiveCrop } from './cropLiveGrid';
 import { lastRowWithVisibleContent, trailingBlankRowsToTrim } from './trailing-blank-rows';
+import { TrailingBlankRowsTrim } from './TrailingBlankRowsTrim';
 
 const terminalKeyCodes: ReadonlyMap<string, TerminalKeyCodeValue> = new Map(
 	TerminalKeyCode.map((code) => [code, code]),
@@ -1152,6 +1153,7 @@ export class ProjectedTerminal {
 	#tailPresentationStartRow = 0n;
 	/** The last exact Host tail window; it owns the retained rows a composition repaints over. */
 	#tailPresentationWindow: PackedTerminalViewport | undefined;
+	#tailPresentationWindowRowsBefore = 0;
 	/** The visible tail: the exact window, or its retained rows above the current live rows. */
 	#tailPresentationStore: PackedTerminalViewport | PackedTerminalTailComposition | undefined;
 	#inputEnabled: boolean;
@@ -1206,6 +1208,9 @@ export class ProjectedTerminal {
 	#frameConnectionTerminal = false;
 	#terminalControlSealed = false;
 	#themePresentationStage: ThemePresentationStage | undefined;
+	readonly #trailingBlankRowsTrim = new TrailingBlankRowsTrim(() => {
+		this.#reconcileTailPresentation();
+	});
 	#trimTrailingBlankRows: boolean;
 	#latestBellSequence = 0n;
 	#latestClipboardWriteSequence = 0n;
@@ -2129,12 +2134,14 @@ export class ProjectedTerminal {
 			window.detail === 'render' &&
 			liveMetadata !== null &&
 			liveMetadata.generation === window.generation &&
-			liveMetadata.revision !== window.revision
+			(liveMetadata.revision !== window.revision ||
+				this.#trailingBlankRowsTrim.rows !== flight.rowsBefore)
 		) {
-			// The Host answers with its current view, so the answer can belong to another frame. Once it
-			// is acknowledged the Host accepts another read: an answer older than the live frame requests
-			// the live revision, and a newer one waits for its frame, whose commit requests it.
-			if (window.revision < liveMetadata.revision) this.#reconcileTailPresentation();
+			// The Host answers with its current view, so the answer can belong to another frame, or to
+			// another number of trimmed rows. Once it is acknowledged the Host accepts another read: an
+			// answer older than the live frame requests the live revision, and a newer one waits for its
+			// frame, whose commit requests it.
+			if (window.revision <= liveMetadata.revision) this.#reconcileTailPresentation();
 			return 'ignored';
 		}
 		if (
@@ -2146,13 +2153,7 @@ export class ProjectedTerminal {
 			window.totalRows !== this.#historyTotalRows ||
 			window.startRow !== flight.expectedStartRow ||
 			window.frame.rows < flight.visibleRowCount ||
-			window.startRow + BigInt(flight.visibleRowCount) > window.totalRows ||
-			trailingBlankRowsToTrim({
-				enabled: true,
-				metadata: liveMetadata,
-				placements: this.#store.graphics.placements,
-				rows: this.#store.rows,
-			}) !== flight.rowsBefore
+			window.startRow + BigInt(flight.visibleRowCount) > window.totalRows
 		) {
 			this.#clearTailPresentation(true);
 			return window.detail === 'render' ? 'ignored' : 'rejected';
@@ -2186,6 +2187,7 @@ export class ProjectedTerminal {
 		const viewport = new PackedTerminalViewport(staged, 0, flight.visibleRowCount, visibleMetadata);
 		this.#tailPresentationWindow?.dispose();
 		this.#tailPresentationWindow = viewport;
+		this.#tailPresentationWindowRowsBefore = flight.rowsBefore;
 		this.#tailPresentationStore = viewport;
 		this.#tailPresentationStartRow = window.startRow;
 		this.#tailPresentationRowsBefore = flight.rowsBefore;
@@ -2711,6 +2713,8 @@ export class ProjectedTerminal {
 	setTrimTrailingBlankRows(enabled: boolean): void {
 		if (typeof enabled !== 'boolean' || this.#trimTrailingBlankRows === enabled) return;
 		this.#trimTrailingBlankRows = enabled;
+		this.#trailingBlankRowsTrim.restart();
+		this.#followTrailingBlankRows();
 		if (!enabled) {
 			this.#clearTailPresentation(true);
 			return;
@@ -3543,6 +3547,7 @@ export class ProjectedTerminal {
 			});
 		}
 		this.#clearTailPresentation(false, false);
+		this.#trailingBlankRowsTrim.dispose();
 		this.#phase = ProjectedTerminalPhase.frozen;
 		this.#publishInjectedInputReadiness();
 		this.#historyPhase = ProjectedHistoryPhase.disposed;
@@ -3644,6 +3649,7 @@ export class ProjectedTerminal {
 		this.#store.dispose();
 		this.#historyStore?.dispose();
 		this.#historyStore = undefined;
+		this.#trailingBlankRowsTrim.dispose();
 		this.#tailPresentationWindow?.dispose();
 		this.#tailPresentationWindow = undefined;
 		this.#tailPresentationStore = undefined;
@@ -3892,6 +3898,7 @@ export class ProjectedTerminal {
 			this.#historyGeneration = metadata.generation;
 			this.#historyRevision = metadata.revision;
 			this.#historyTotalRows = metadata.scrollbackRows + BigInt(metadata.rows);
+			this.#followTrailingBlankRows();
 			if (this.#historyPhase === ProjectedHistoryPhase.followingBottom) {
 				this.#composeTailPresentation(metadata);
 			}
@@ -3935,15 +3942,29 @@ export class ProjectedTerminal {
 		return this.#historyStore ?? this.#store;
 	}
 
+	#followTrailingBlankRows(): void {
+		const metadata = this.#store.metadata;
+		if (metadata === null) return;
+		const blankRows = trailingBlankRowsToTrim({
+			enabled: this.#trimTrailingBlankRows,
+			metadata,
+			placements: this.#store.graphics.placements,
+			rows: this.#store.rows,
+		});
+		this.#trailingBlankRowsTrim.follow(blankRows, metadata);
+	}
+
 	/**
 	 * Repaint a live frame inside the committed tail window at once while its retained rows still
-	 * describe the same history: same generation, geometry, theme, rows before and scrollback count,
-	 * and no graphics placement crossing the seam. The exact read that follows still replaces it.
+	 * describe the same history: same generation, geometry, theme and scrollback count, and no
+	 * graphics placement crossing the seam. A frame that trims fewer rows takes the last of them, and
+	 * one that trims more waits for its own window. The exact read that follows still replaces it.
 	 */
 	#composeTailPresentation(live: ProjectedTerminalMetadata): void {
 		const window = this.#tailPresentationWindow;
 		const windowMetadata = window?.metadata;
-		const rowsBefore = this.#tailPresentationRowsBefore;
+		const windowRowsBefore = this.#tailPresentationWindowRowsBefore;
+		const rowsBefore = Math.min(this.#trailingBlankRowsTrim.rows, windowRowsBefore);
 		if (
 			window === undefined ||
 			windowMetadata === null ||
@@ -3952,26 +3973,25 @@ export class ProjectedTerminal {
 			windowMetadata.rows !== live.rows ||
 			windowMetadata.columns !== live.columns ||
 			windowMetadata.themeRevision !== live.themeRevision ||
-			this.#tailPresentationStartRow + BigInt(rowsBefore) !== live.scrollbackRows ||
-			trailingBlankRowsToTrim({
-				enabled: this.#trimTrailingBlankRows,
-				metadata: live,
-				placements: this.#store.graphics.placements,
-				rows: this.#store.rows,
-			}) !== rowsBefore ||
-			window.graphics.placements.some((placement) => placement.row < rowsBefore) ||
+			windowMetadata.scrollbackRows + BigInt(windowRowsBefore) !== live.scrollbackRows ||
+			rowsBefore === 0 ||
+			window.graphics.placements.some((placement) => placement.row < windowRowsBefore) ||
 			this.#store.graphics.placements.some((placement) => placement.row < 0)
 		) {
 			this.#clearTailPresentation(false, false, true);
 			return;
 		}
 		const previous = this.#tailPresentationStore;
+		const moved = this.#tailPresentationRowsBefore !== rowsBefore;
+		this.#tailPresentationRowsBefore = rowsBefore;
+		this.#tailPresentationStartRow = live.scrollbackRows - BigInt(rowsBefore);
 		this.#tailPresentationStore = new PackedTerminalTailComposition(
 			window,
+			windowRowsBefore - rowsBefore,
 			rowsBefore,
 			this.#store,
 			tailPresentationMetadata(live, this.#tailPresentationStartRow, live.rows),
-			!(previous instanceof PackedTerminalTailComposition) || previous.needsFullRedraw,
+			moved || !(previous instanceof PackedTerminalTailComposition) || previous.needsFullRedraw,
 		);
 	}
 
@@ -3984,12 +4004,7 @@ export class ProjectedTerminal {
 		) {
 			return;
 		}
-		const rowsBefore = trailingBlankRowsToTrim({
-			enabled: this.#trimTrailingBlankRows,
-			metadata,
-			placements: this.#store.graphics.placements,
-			rows: this.#store.rows,
-		});
+		const rowsBefore = this.#trailingBlankRowsTrim.rows;
 		const withinProtocolLimits =
 			metadata.rows <= PROTOCOL_LIMITS.maxRowWindowRows &&
 			metadata.rows * metadata.columns <= PROTOCOL_LIMITS.maxFrameCells;
@@ -4008,7 +4023,7 @@ export class ProjectedTerminal {
 		if (
 			committedMetadata?.generation === metadata.generation &&
 			committedMetadata.revision === metadata.revision &&
-			this.#tailPresentationRowsBefore === rowsBefore
+			this.#tailPresentationWindowRowsBefore === rowsBefore
 		) {
 			return;
 		}
@@ -4078,6 +4093,7 @@ export class ProjectedTerminal {
 		if (changed) this.#scheduledRenderForceAll = true;
 		this.#tailPresentationWindow?.dispose();
 		this.#tailPresentationWindow = undefined;
+		this.#tailPresentationWindowRowsBefore = 0;
 		this.#tailPresentationStore = undefined;
 		this.#tailPresentationRowsBefore = 0;
 		this.#tailPresentationStartRow = 0n;
@@ -5790,6 +5806,8 @@ export class ProjectedTerminal {
 
 	#sendDemandIfNeeded(): void {
 		if (this.#phase !== ProjectedTerminalPhase.open || this.#demand === this.#demandSent) return;
+		// Nobody saw what changed while the frames were kept back.
+		if (this.#demandSent === 'paused') this.#trailingBlankRowsTrim.restart();
 		this.#send({
 			kind: 'set-projection-demand',
 			payload: { attachmentId: this.#attachmentId, demand: this.#demand },

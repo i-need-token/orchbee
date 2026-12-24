@@ -1,15 +1,20 @@
+use super::super::ViewportOutcome;
 use super::*;
 use crate::{
-    client_view::ClientView, localization::Locale, tui_hit_map::HitMapBuilder, tui_theme::Theme,
+    client_view::ClientView, localization::Locale, time::TestClock, tui_hit_map::HitMapBuilder,
+    tui_theme::Theme, workbench_client::terminal_tail::blank_rows,
 };
-use orchbee_terminal_protocol::{
-    HistoryAnchorStatus, HistoryChanged, TerminalTextFrame, TerminalTextStyle,
-};
+use orchbee_terminal_protocol::{HistoryAnchorStatus, HistoryChanged, TerminalTextStyle};
 use ratatui::{Terminal, backend::TestBackend, style::Color};
-use std::num::NonZeroU64;
+use std::{num::NonZeroU64, time::Duration};
 
 fn fixture() -> (WorkbenchClientUi, PaneRef, Arc<CommandMailbox>) {
-    let (mut ui, _, _) =
+    let (ui, key, mailbox, _) = clocked_fixture();
+    (ui, key, mailbox)
+}
+
+fn clocked_fixture() -> (WorkbenchClientUi, PaneRef, Arc<CommandMailbox>, TestClock) {
+    let (mut ui, _, clock) =
         super::super::agent_attention::test_support::focused_physical_agent_fixture();
     let key = ui.projections[0].key.clone();
     let mut frame = ui.projections[0].value.frame().unwrap().clone();
@@ -33,7 +38,7 @@ fn fixture() -> (WorkbenchClientUi, PaneRef, Arc<CommandMailbox>) {
     while let Some(lease) = mailbox.try_recv().unwrap() {
         mailbox.finish_lease(lease).unwrap();
     }
-    (ui, key, mailbox)
+    (ui, key, mailbox, clock)
 }
 
 fn install_tail(ui: &mut WorkbenchClientUi, key: &PaneRef, mailbox: &Arc<CommandMailbox>) {
@@ -70,7 +75,7 @@ fn serve_window_for(
     mailbox: &Arc<CommandMailbox>,
     frame: &TerminalTextFrame,
 ) {
-    let target = Target::capture(frame).unwrap();
+    let target = ui.projections[0].tail.unwrap();
     let core = ui.projections[0].viewport.as_mut().unwrap();
     let step = if let Some(step) = core.peek_command() {
         core.command_admitted();
@@ -238,10 +243,10 @@ fn a_smaller_live_view_uses_cursor_follow_instead_of_automatic_history_trimming(
 fn shared_tail_requires_a_live_agent_and_preserves_presented_rows() {
     let (mut ui, _, mailbox) = fixture();
     let frame = ui.projections[0].value.frame().unwrap();
-    assert_eq!(Target::capture(frame).unwrap().rows_before, 9);
+    assert_eq!(blank_rows(frame), 9);
     let refuse = |mut frame: TerminalTextFrame, change: fn(&mut TerminalTextFrame)| {
         change(&mut frame);
-        assert!(Target::capture(&frame).is_none());
+        assert_eq!(blank_rows(&frame), 0);
     };
     for change in [
         (|f: &mut TerminalTextFrame| f.alternate_screen = true) as fn(&mut TerminalTextFrame),
@@ -358,4 +363,77 @@ fn a_newer_frame_paints_below_retained_rows_and_a_late_window_never_shows_its_li
     ui.projections[0].value.install_frame_for_test(grown);
     assert!(ui.view().pane_tail_presentation(&panel).is_none());
     assert_ne!(marker_row(&ui, "Φ"), Some(tail_row));
+}
+
+#[test]
+fn text_moves_down_only_once_the_rows_below_it_stay_blank() {
+    let (mut ui, key, mailbox, clock) = clocked_fixture();
+    let panel = key.pane().panel().clone();
+    let trimmed = |ui: &WorkbenchClientUi| {
+        ui.view()
+            .pane_tail_presentation(&panel)
+            .map_or(0, |tail| tail.rows_before)
+    };
+    // The next frame leaves its last `blank` rows blank after `pushed` rows went into history.
+    let draw = |ui: &mut WorkbenchClientUi, blank: usize, pushed: u64| {
+        let mut frame = ui.projections[0].value.frame().unwrap().clone();
+        frame.route.revision += 1;
+        frame.route.sequence = NonZeroU64::new(frame.route.revision).unwrap();
+        frame.scrollback_rows += pushed;
+        let shown = frame.rows.len() - blank;
+        for (index, row) in frame.rows.iter_mut().enumerate() {
+            row.cells[1].text = if index < shown { "x" } else { " " }.into();
+        }
+        ui.projections[0].value.install_frame_for_test(frame);
+        ui.drive_terminal_tails(&mailbox);
+    };
+    // The steps on their way to the terminal, which this test alone answers.
+    let steps = || {
+        std::iter::from_fn(|| {
+            let lease = mailbox.try_recv().unwrap()?;
+            let QueuedCommand::Viewport(tagged) = lease.record() else {
+                panic!("viewport step");
+            };
+            let step = *tagged.value();
+            mailbox.finish_lease(lease).unwrap();
+            Some(step)
+        })
+        .collect::<Vec<_>>()
+    };
+    install_tail(&mut ui, &key, &mailbox);
+    assert_eq!(trimmed(&ui), 9);
+
+    // The area around the input grows, which moves the text up, and shrinks, which leaves it there.
+    draw(&mut ui, 6, 0);
+    assert_eq!(trimmed(&ui), 6);
+    draw(&mut ui, 9, 0);
+    assert_eq!(trimmed(&ui), 6);
+    clock.advance(Duration::from_millis(900));
+    draw(&mut ui, 8, 0);
+    clock.advance(Duration::from_millis(900));
+    ui.drive_terminal_tails(&mailbox);
+    assert_eq!(trimmed(&ui), 6);
+    // It moves down once the terminal is quiet.
+    clock.advance(Duration::from_millis(100));
+    ui.drive_terminal_tails(&mailbox);
+    assert_eq!(trimmed(&ui), 8);
+
+    // A row pushed into history moves the text up, and the pane is back at its live grid without
+    // another frame.
+    steps();
+    draw(&mut ui, 9, 1);
+    assert_eq!(trimmed(&ui), 0);
+    ui.tick_viewports(&mailbox);
+    assert!(steps().contains(&ViewportStep::Recover));
+    ui.apply_viewport_outcome(&mailbox, key.clone(), ViewportOutcome::Recovered);
+    assert!(ui.projections[0].viewport.is_none());
+    // Nothing that follows moves it down again until the rows have long stood blank.
+    for spin in 0..49 {
+        clock.advance(Duration::from_millis(100));
+        draw(&mut ui, 9 + spin % 2, 0);
+        assert_eq!(steps(), []);
+    }
+    clock.advance(Duration::from_millis(100));
+    ui.drive_terminal_tails(&mailbox);
+    assert_eq!(steps(), [ViewportStep::EnterTail]);
 }

@@ -1444,8 +1444,10 @@ export class PackedTerminalTailComposition {
 	readonly #retained: PackedTerminalViewport;
 	readonly #rows: readonly PackedTerminalRowView[];
 
+	/** The rows of `retained` from `retainedStart` on, `retainedRows` of them, above the live rows. */
 	constructor(
 		retained: PackedTerminalViewport,
+		retainedStart: number,
 		retainedRows: number,
 		live: PackedTerminalStore,
 		metadata: ProjectedTerminalMetadata,
@@ -1453,10 +1455,12 @@ export class PackedTerminalTailComposition {
 	) {
 		const liveRows = metadata.rows - retainedRows;
 		if (
+			!Number.isInteger(retainedStart) ||
 			!Number.isInteger(retainedRows) ||
+			retainedStart < 0 ||
 			retainedRows < 1 ||
 			liveRows < 1 ||
-			retained.rows.length < retainedRows ||
+			retained.rows.length < retainedStart + retainedRows ||
 			live.rows.length < liveRows
 		) {
 			throw new RangeError('Packed tail composition rows must fit both of its sources.');
@@ -1465,7 +1469,10 @@ export class PackedTerminalTailComposition {
 		this.#live = live;
 		this.#metadata = metadata;
 		this.#fullRedraw = fullRedraw;
-		this.#rows = [...retained.rows.slice(0, retainedRows), ...live.rows.slice(0, liveRows)];
+		this.#rows = [
+			...retained.rows.slice(retainedStart, retainedStart + retainedRows),
+			...live.rows.slice(0, liveRows),
+		];
 		this.#graphics = {
 			...live.graphics,
 			placements: live.graphics.placements.map((placement) => ({

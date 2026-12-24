@@ -1831,6 +1831,7 @@ pub(crate) struct KeyedProjection {
     /// Automatic tail holds the same history lease, but never captures ordinary input.
     tail: Option<super::terminal_tail::Target>,
     tail_attempted: Option<super::terminal_tail::Target>,
+    tail_trim: super::terminal_tail::Trim,
     /// Rows above the seam of the last acknowledged tail window, painted over newer live frames.
     tail_retained: Option<super::terminal_tail::RetainedTail>,
     /// Strict per-incarnation kind-53 sequence cursor: the next
@@ -1882,6 +1883,7 @@ impl KeyedProjection {
             viewport: None,
             tail: None,
             tail_attempted: None,
+            tail_trim: super::terminal_tail::Trim::default(),
             tail_retained: None,
             history_sequence: 0,
             resyncs: 0,
@@ -3756,6 +3758,7 @@ impl WorkbenchClientUi {
         if self.projections[index].viewport.is_none() {
             return false;
         }
+        let automatic_tail = self.projections[index].tail.is_some();
         let effect = {
             let viewport = self.projections[index]
                 .viewport
@@ -3783,7 +3786,13 @@ impl WorkbenchClientUi {
                 } => viewport.ack_outcome(request_sequence, accepted),
                 ViewportOutcome::Recovered => {
                     viewport.recovered();
-                    ViewportEffect::default()
+                    if automatic_tail {
+                        // Frames kept coming under it, so the one in hand is the current one, and a
+                        // quiet terminal draws no other.
+                        viewport.frame_applied()
+                    } else {
+                        ViewportEffect::default()
+                    }
                 }
             }
         };
@@ -5212,6 +5221,7 @@ impl WorkbenchClientUi {
                             viewport: None,
                             tail: None,
                             tail_attempted: None,
+                            tail_trim: super::terminal_tail::Trim::default(),
                             tail_retained: None,
                             history_sequence: 0,
                             resyncs: 0,

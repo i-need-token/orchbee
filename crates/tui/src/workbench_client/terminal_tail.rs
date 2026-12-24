@@ -3,9 +3,122 @@
 // module-layer: presentation
 
 use crate::terminal_viewport::ViewportWindow;
+use orchbee_client_exchange::time::Instant;
 use orchbee_terminal_protocol::{
     MouseTracking, TerminalFrameRoute, TerminalRowWindowRoute, TerminalTextFrame, TerminalTextRow,
 };
+use std::time::Duration;
+
+/// How long a terminal must draw nothing before the rows left blank at its end are trimmed.
+const QUIET: Duration = Duration::from_secs(1);
+/// How long rows must stand blank at the end of a terminal that keeps drawing.
+const STANDING: Duration = Duration::from_secs(5);
+
+/// How many of an Agent's trailing blank rows are trimmed now.
+///
+/// An Agent erases and draws the area around its input again and again, and that area grows and
+/// shrinks. To trim what each frame leaves blank would move the text above it down and up as often.
+/// So the text moves down only once the terminal has drawn nothing for a moment, or once rows have
+/// long stood blank while a spinner turns. It moves up at once, as output at the end of any terminal
+/// moves it, and a row pushed into history ends the trim, since the rows above the screen are others
+/// then.
+#[derive(Debug, Default)]
+pub(super) struct Trim {
+    rows: u32,
+    followed: Option<Followed>,
+    waiting: Option<Waiting>,
+}
+
+/// The last live frame followed.
+#[derive(Debug)]
+struct Followed {
+    route: TerminalFrameRoute,
+    size: (u16, u16),
+    scrollback_rows: u64,
+    blank_rows: u32,
+}
+
+/// Blank rows that are not trimmed yet.
+#[derive(Debug)]
+struct Waiting {
+    /// Since when the terminal has drawn nothing.
+    quiet: Instant,
+    /// Since when at least `rows` rows have stood blank.
+    standing: Instant,
+    rows: u32,
+}
+
+impl Trim {
+    /// The rows trimmed: never one that the last frame followed shows something in.
+    pub(super) const fn rows(&self) -> u32 {
+        self.rows
+    }
+
+    /// Follows the live `frame` as it stands at `now`, whether or not it changed since.
+    pub(super) fn follow(&mut self, frame: &TerminalTextFrame, now: Instant) {
+        if self
+            .followed
+            .as_ref()
+            .is_none_or(|followed| followed.route != frame.route)
+        {
+            self.adopt(frame, now);
+        }
+        let Some(blank_rows) = self.followed.as_ref().map(|followed| followed.blank_rows) else {
+            return;
+        };
+        let Some(waiting) = &self.waiting else {
+            return;
+        };
+        self.rows = if now.saturating_duration_since(waiting.quiet) >= QUIET {
+            blank_rows
+        } else if now.saturating_duration_since(waiting.standing) >= STANDING {
+            waiting.rows
+        } else {
+            return;
+        };
+        self.wait(blank_rows, now, true);
+    }
+
+    fn adopt(&mut self, frame: &TerminalTextFrame, now: Instant) {
+        let blank_rows = blank_rows(frame);
+        let size = (frame.geometry.columns, frame.geometry.rows);
+        let previous = self.followed.replace(Followed {
+            route: frame.route,
+            size,
+            scrollback_rows: frame.scrollback_rows,
+            blank_rows,
+        });
+        // Nobody saw another frame at this size, so this one trims all it leaves blank.
+        let Some(previous) = previous.filter(|previous| previous.size == size) else {
+            self.rows = blank_rows;
+            self.waiting = None;
+            return;
+        };
+        let pushed = previous.scrollback_rows != frame.scrollback_rows;
+        self.rows = if pushed { 0 } else { self.rows.min(blank_rows) };
+        self.wait(blank_rows, now, pushed);
+    }
+
+    /// Waits for the `blank_rows` rows that are not trimmed yet, `anew` from now on.
+    fn wait(&mut self, blank_rows: u32, now: Instant, anew: bool) {
+        let standing = self.waiting.take().filter(|_| !anew);
+        if blank_rows == self.rows {
+            return;
+        }
+        self.waiting = Some(match standing {
+            Some(waiting) => Waiting {
+                quiet: now,
+                standing: waiting.standing,
+                rows: waiting.rows.min(blank_rows),
+            },
+            None => Waiting {
+                quiet: now,
+                standing: now,
+                rows: blank_rows,
+            },
+        });
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct Target {
@@ -14,8 +127,7 @@ pub(super) struct Target {
 }
 
 impl Target {
-    pub(super) fn capture(frame: &TerminalTextFrame) -> Option<Self> {
-        let rows_before = blank_rows(frame);
+    pub(super) fn trimming(frame: &TerminalTextFrame, rows_before: u32) -> Option<Self> {
         (rows_before > 0).then_some(Self {
             frame: frame.route,
             rows_before,
@@ -50,21 +162,23 @@ pub(super) struct RetainedTail {
     route: TerminalRowWindowRoute,
     foreground: u32,
     background: u32,
+    rows_before: u16,
     rows: Vec<TerminalTextRow>,
 }
 
 impl RetainedTail {
-    /// Copy the rows above the seam; `None` for a window that is not a graphics-free tail.
-    pub(super) fn capture(window: &ViewportWindow) -> Option<Self> {
+    /// Copy the rows above the seam of `target`'s window; `None` for a window with fewer of them, or
+    /// one that is not a graphics-free tail.
+    pub(super) fn capture(window: &ViewportWindow, target: Target) -> Option<Self> {
         let rows_before = window
             .route
             .total_rows
             .checked_sub(u64::from(window.route.row_count))?
             .checked_sub(window.route.start_row)?;
-        let rows_before = usize::try_from(rows_before).ok()?;
+        let rows_before = u16::try_from(rows_before).ok()?;
         if window.graphics_present
-            || rows_before == 0
-            || rows_before >= usize::from(window.route.row_count)
+            || u32::from(rows_before) < target.rows_before
+            || rows_before >= window.route.row_count
         {
             return None;
         }
@@ -72,10 +186,11 @@ impl RetainedTail {
             route: window.route,
             foreground: window.foreground,
             background: window.background,
+            rows_before,
             rows: window
                 .rows
                 .iter()
-                .filter(|row| usize::from(row.index) < rows_before)
+                .filter(|row| row.index < rows_before)
                 .cloned()
                 .collect(),
         })
@@ -85,17 +200,20 @@ impl RetainedTail {
         &self.route
     }
 
-    /// Admit `live` below these rows: same attachment, generation, geometry, default colors,
-    /// scrollback count and blank suffix, so only rows the live grid no longer shows stay hidden.
-    pub(super) fn presents(&self, live: &TerminalTextFrame) -> Option<TailPresentation<'_>> {
-        let rows_before = u32::try_from(
-            self.route
-                .total_rows
-                .checked_sub(u64::from(self.route.row_count))?
-                .checked_sub(self.route.start_row)?,
-        )
-        .ok()?;
-        (self.route.attachment_id == live.route.attachment_id
+    /// Admit `live` below the last `trimmed` of these rows at most: same attachment, generation,
+    /// geometry, default colors and scrollback count, and never more of them than rows `live` leaves
+    /// blank, so only rows the live grid no longer shows stay hidden.
+    pub(super) fn presents(
+        &self,
+        live: &TerminalTextFrame,
+        trimmed: u32,
+    ) -> Option<TailPresentation<'_>> {
+        let rows_before = trimmed
+            .min(u32::from(self.rows_before))
+            .min(blank_rows(live));
+        let first_row = self.rows_before - u16::try_from(rows_before).ok()?;
+        (rows_before > 0
+            && self.route.attachment_id == live.route.attachment_id
             && self.route.host_epoch == live.route.host_epoch
             && self.route.generation == live.route.generation
             && self.route.columns == live.geometry.columns
@@ -105,15 +223,15 @@ impl RetainedTail {
             && self.route.total_rows
                 == live
                     .scrollback_rows
-                    .saturating_add(u64::from(live.geometry.rows))
-            && blank_rows(live) == rows_before)
-            .then_some(TailPresentation {
-                retained: &self.rows,
-                foreground: self.foreground,
-                background: self.background,
-                rows_before,
-                start_row: self.route.start_row,
-            })
+                    .saturating_add(u64::from(live.geometry.rows)))
+        .then(|| TailPresentation {
+            retained: &self.rows,
+            first_row,
+            foreground: self.foreground,
+            background: self.background,
+            rows_before,
+            start_row: self.route.start_row + u64::from(first_row),
+        })
     }
 }
 
@@ -121,6 +239,8 @@ impl RetainedTail {
 #[derive(Clone, Copy, Debug)]
 pub struct TailPresentation<'a> {
     pub(crate) retained: &'a [TerminalTextRow],
+    /// The index in `retained`'s window of the row painted first.
+    pub(crate) first_row: u16,
     pub(crate) foreground: u32,
     pub(crate) background: u32,
     pub(crate) rows_before: u32,
@@ -128,7 +248,8 @@ pub struct TailPresentation<'a> {
     pub(crate) start_row: u64,
 }
 
-fn blank_rows(frame: &TerminalTextFrame) -> u32 {
+/// The rows at the end of the live grid that show nothing and may give way to retained ones.
+pub(super) fn blank_rows(frame: &TerminalTextFrame) -> u32 {
     if frame.alternate_screen
         || frame.interaction.mouse_tracking() != MouseTracking::None
         || frame.geometry.rows < 2

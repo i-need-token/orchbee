@@ -374,6 +374,7 @@ fn shared_tail_paints_retained_rows_above_live_rows_and_moves_the_cursor_with_it
                 &live,
                 TailPresentation {
                     retained: &retained,
+                    first_row: 0,
                     foreground: live.foreground,
                     background: live.background,
                     rows_before: 2,

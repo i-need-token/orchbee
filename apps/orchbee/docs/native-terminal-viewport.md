@@ -65,13 +65,17 @@ does not create a new shared viewport or claim that clipped alternate-screen his
 The common trim preference may borrow this same core for a live-input tail window.
 Eligibility requires an exact current Agent observation, a primary screen without application mouse
 tracking, an unclipped local live grid, available retained rows, and a proved empty suffix. Prompt markers, cursor rows,
-styled backgrounds/underlines and graphics prevent trimming. A returned window must match the live
+styled backgrounds/underlines and graphics prevent trimming. How much of the suffix is trimmed
+follows [the GUI's rule](../../../packages/terminal/README.md#agent-tail-row-presentation), so an
+input area that an Agent draws again and again at other heights does not move the text above it
+each time. A returned window must match the live
 attachment, epoch, generation, revision, geometry and expected row start before it is the exact
 tail window. Its rows above the seam are retained once acknowledged: a newer live frame with the
-same attachment, epoch, generation, geometry, default colors, retained-row count and suffix length
-paints at once as those retained rows above the new live rows, while the exact read for its
-revision proceeds and replaces them when acknowledged. Any other change, such as rows pushed into
-retained history, paints the exact live grid until that read is acknowledged. Pending or failed
+same attachment, epoch, generation, geometry, default colors and retained-row count paints at once
+as the last of those retained rows, as many as are trimmed now, above the new live rows, while the
+exact read for its revision proceeds and replaces them when acknowledged. Any other change, such as
+rows pushed into retained history, paints the exact live grid until a window for the rows trimmed by
+then is acknowledged. Pending or failed
 reads with no admissible retained rows keep the exact live grid; unchanged failed targets do not
 retry. Automatic entry keeps projection demand `Active`: in-place text, selection, color and
 animation changes must continue delivering live frames while the retained-row lease exists. Copy,
@@ -81,10 +85,10 @@ unchanged start row.
 
 Automatic tail owns a retained-row lease but does not consume ordinary terminal keys or display
 manual-history chrome. Explicit scrolling, copy mode or admitted selection transfers the core to
-manual history. Active selection and export fence automatic navigation. Disabling the preference or
-losing eligibility recovers through the existing demand owner. No PTY resize or history deletion
-occurs. An automatic lease transferred to manual history retains its active projection demand; the
-manual surface and input owner still use the committed history window.
+manual history. Active selection and export fence automatic navigation. Disabling the preference,
+losing eligibility or trimming nothing recovers through the existing demand owner. No PTY resize or
+history deletion occurs. An automatic lease transferred to manual history retains its active
+projection demand; the manual surface and input owner still use the committed history window.
 
 ## State machine
 
@@ -92,11 +96,11 @@ Each pane owns an independent viewport core (`TerminalViewport`, one per `PaneRe
 background panes are unaffected by the focus pane's mode). Absent viewport state means the live grid with local cropping when needed; automatic tail can also hold a core while retaining live input;
 while a core exists its `mode` is one of:
 
-| Mode         | Meaning                                                                                              |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| `Entering`   | History+projection demand legs admitted; waiting for `HistoryChanged` facts and the first row window |
-| `Viewing`    | A committed window is installed; reads navigate the retained history                                 |
-| `Recovering` | Recovery demands (`FollowingBottom`+`Active`) admitted or in flight; a valid new frame ends it       |
+| Mode         | Meaning                                                                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Entering`   | History+projection demand legs admitted; waiting for `HistoryChanged` facts and the first row window                                                                    |
+| `Viewing`    | A committed window is installed; reads navigate the retained history                                                                                                    |
+| `Recovering` | Recovery demands (`FollowingBottom`+`Active`) admitted or in flight; a valid new frame ends it, and their admission ends an automatic tail's, whose frames never paused |
 
 Manual `Live` is the absence of a manual-history core; automatic tail is distinguished by its target. A detached pane has no core; a pane whose viewer is lost is
 parked by the worker's demand path (`settle_pane_viewer_lost`), not by the core.

@@ -242,10 +242,12 @@ pub(super) fn render_tail(
             ..area
         },
     );
-    render_rows(
+    render_rows_at(
         frame,
         retained_area,
         tail.retained,
+        0,
+        tail.first_row,
         &theme.with_host_terminal_colors(tail.foreground, tail.background),
     );
     render_rows(

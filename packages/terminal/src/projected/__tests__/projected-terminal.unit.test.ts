@@ -5156,7 +5156,108 @@ describe('ProjectedTerminal', () => {
 		terminal.dispose();
 	});
 
+	it("moves an Agent's text down only once the rows below it stay blank", async () => {
+		vi.useFakeTimers();
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', {});
+		const reads: Extract<ProjectedTerminalCommand, { readonly kind: 'read-rows' }>[] = [];
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			creationId,
+			hostEpoch,
+			labels: { input: 'input', screen: 'screen' },
+			port: {
+				send: (command) => {
+					if (command.kind === 'read-rows') reads.push(command);
+				},
+			},
+			terminalId,
+			trimTrailingBlankRows: true,
+		});
+		await terminal.open(browser.root);
+		let revision = 0n;
+		const draw = (text: readonly string[], scrollbackRows: bigint) => {
+			revision += 1n;
+			terminal.applyFrame(
+				terminalFrame(
+					revision === 1n ? 'snapshot' : 'delta',
+					revision,
+					revision,
+					text,
+					revision === 1n ? null : revision - 1n,
+					[0, 1, 2, 3],
+					scrollbackRows,
+					interaction,
+					{ column: 0, row: text.indexOf('>') },
+					1n,
+					2,
+					ActiveScreen.primary,
+					0n,
+					{ rows: 4 },
+				),
+			);
+		};
+		/** Answers the last read as the Host does, from history `a`, `b`, `c`… above the live rows. */
+		const answer = (text: readonly string[], scrollbackRows: number) => {
+			const read = reads.at(-1);
+			if (read?.payload.origin.kind !== 'tail') throw new Error('No tail was requested');
+			const { rowsBefore } = read.payload.origin;
+			const history = Array.from({ length: scrollbackRows }, (_, row) => 'abcdef'[row] ?? '');
+			return terminal.applyRows(
+				renderRowWindow(
+					BigInt(read.payload.requestSequence),
+					revision,
+					BigInt(scrollbackRows - rowsBefore),
+					BigInt(scrollbackRows + 4),
+					[...history.slice(-rowsBefore), ...text].slice(0, 4),
+				),
+			);
+		};
+		const shown = () => {
+			browser.flushFrames();
+			return terminal.capturePresentationSnapshot()?.rows.map((row) => row.grapheme(0));
+		};
+
+		draw(['x', '>', '', ''], 4n);
+		expect(answer(['x', '>', '', ''], 4)).toBe('committed');
+		expect(shown()).toEqual(['c', 'd', 'x', '>']);
+
+		// The area around the input grows, which moves the text up, and shrinks, which leaves it there.
+		draw(['x', '1', '>', ''], 4n);
+		expect(shown()).toEqual(['d', 'x', '1', '>']);
+		draw(['x', '>', '', ''], 4n);
+		expect(shown()).toEqual(['d', 'x', '>', '']);
+		vi.advanceTimersByTime(900);
+		draw(['y', '>', '', ''], 4n);
+		vi.advanceTimersByTime(900);
+		answer(['y', '>', '', ''], 4);
+		expect(shown()).toEqual(['d', 'y', '>', '']);
+
+		// It moves down once the terminal is quiet.
+		vi.advanceTimersByTime(100);
+		expect(answer(['y', '>', '', ''], 4)).toBe('committed');
+		expect(shown()).toEqual(['c', 'd', 'y', '>']);
+
+		// A row pushed into history moves the text up, and nothing that follows moves it down again…
+		draw(['z', '>', '', ''], 5n);
+		expect(shown()).toEqual(['z', '>', '', '']);
+		const requested = reads.length;
+		for (let spins = 0; spins < 49; spins += 1) {
+			vi.advanceTimersByTime(100);
+			draw([String(spins % 10), '>', '', ''], 5n);
+		}
+		expect(reads).toHaveLength(requested);
+		// …until the rows have long stood blank, though the terminal keeps drawing.
+		vi.advanceTimersByTime(100);
+		expect(answer(['8', '>', '', ''], 5)).toBe('committed');
+		expect(shown()).toEqual(['d', 'e', '8', '>']);
+		terminal.dispose();
+	});
+
 	it('excludes alternate-screen and application-mouse frames and transfers a tail window to manual history', async () => {
+		vi.useFakeTimers();
 		const browser = createFakeBrowser();
 		vi.stubGlobal('document', browser.document);
 		vi.stubGlobal('window', browser.document.defaultView);
@@ -5245,6 +5346,7 @@ describe('ProjectedTerminal', () => {
 			}),
 		);
 		expect(terminal.historyPhase).toBe(ProjectedHistoryPhase.followingBottom);
+		vi.advanceTimersByTime(1_000);
 		const tailRead = commands.filter((command) => command.kind === 'read-rows').at(-1);
 		if (tailRead?.kind !== 'read-rows') throw new Error('Agent tail request was not sent');
 		expect(

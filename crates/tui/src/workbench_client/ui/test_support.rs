@@ -278,6 +278,7 @@ pub(in crate::workbench_client) fn install_projection(
         viewport: None,
         tail: None,
         tail_attempted: None,
+        tail_trim: super::super::terminal_tail::Trim::default(),
         tail_retained: None,
         history_sequence: 0,
         resyncs: 0,
