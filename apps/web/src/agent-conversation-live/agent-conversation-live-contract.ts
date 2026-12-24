@@ -347,6 +347,7 @@ export type LiveConversationPorts = Pick<
 	| 'copyPath'
 	| 'highlight'
 	| 'keepClear'
+	| 'offerInput'
 	| 'openFile'
 	| 'openLink'
 	| 'pickFiles'

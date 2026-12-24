@@ -369,6 +369,7 @@ export function AgentConversationView({
 		}),
 		[ports.highlight, ports.openLink, ports.probeFile],
 	);
+	const frame = useRef<HTMLDivElement>(null);
 	const latestConversation = useMemoizedFn(() => snapshot.conversation);
 	const lostBackTo = useMemoizedFn(
 		(messageId: string) => changedSince(latestConversation(), messageId) ?? NOTHING_LOST,
@@ -460,6 +461,7 @@ export function AgentConversationView({
 		(): ComposerHost => ({
 			clock,
 			conversation: latestConversation,
+			dropArea: frame,
 			followEnd: followEndAfterSending,
 			now: feed.now,
 			outbox,
@@ -556,7 +558,12 @@ export function AgentConversationView({
 		</section>
 	);
 	return (
-		<div className={styles['frame']} data-touch={touch ? '' : undefined} onKeyDown={keyDown}>
+		<div
+			ref={frame}
+			className={styles['frame']}
+			data-touch={touch ? '' : undefined}
+			onKeyDown={keyDown}
+		>
 			<div className={styles['body']}>
 				{list}
 				{conversation.entries.length === 0 &&

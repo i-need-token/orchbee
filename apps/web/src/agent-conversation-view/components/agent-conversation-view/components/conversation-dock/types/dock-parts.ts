@@ -1,3 +1,5 @@
+import type { RefObject } from 'react';
+
 import type { AgentConversation } from '../../../../../../agent-conversation-model';
 import type {
 	AgentConversationViewPorts,
@@ -93,12 +95,15 @@ export type ComposerWait =
 export interface ComposerHost {
 	/** The time the counters of what is under way show. */
 	readonly clock: ConversationClock;
+	/** The whole view, where files from outside drop into the box. */
+	readonly dropArea: RefObject<HTMLElement | null>;
 	/** The time the conversation's moment stands at now, as its feed gives it. */
 	readonly now: () => number;
 	readonly outbox: ConversationOutbox;
 	readonly ports: Pick<
 		AgentConversationViewPorts,
 		| 'canOpenConversation'
+		| 'offerInput'
 		| 'openConversation'
 		| 'openFile'
 		| 'pickFiles'

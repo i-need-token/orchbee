@@ -1,6 +1,7 @@
 import type { FileExplorerMessageId } from '../en-US';
 
 export const zhCNFileExplorerMessages = {
+	'fileExplorer.actions.addToConversation': '添加到对话',
 	'fileExplorer.actions.collapse': '在资源管理器中折叠文件夹',
 	'fileExplorer.actions.compareSelected': '比较所选项',
 	'fileExplorer.actions.compareWithSelected': '与已选项目进行比较',

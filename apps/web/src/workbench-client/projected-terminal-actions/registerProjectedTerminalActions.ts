@@ -19,6 +19,7 @@ import {
 } from '@orchbee/terminal';
 import type { SelectionChanged } from '@orchbee/terminal-protocol';
 
+import { workbenchTerminalPathsInput, workbenchTerminalTextInput } from '../../workbench';
 import type { TerminalFindController } from '../terminal-find-surface';
 import type { ProjectedTerminalPlatformEffects } from '../projected-terminal-platform-effects';
 import {
@@ -37,8 +38,6 @@ import {
 	type ProjectedTerminalActionCatalog,
 	projectedTerminalFindActionInput,
 	projectedTerminalLinkActionInput,
-	projectedTerminalPathsActionInput,
-	projectedTerminalTextActionInput,
 } from './projected-terminal-action-ids';
 
 export interface ProjectedTerminalActionTarget {
@@ -395,7 +394,7 @@ export function registerProjectedTerminalActions({
 					},
 				},
 				id: PROJECTED_TERMINAL_ACTION_IDS.insertPaths,
-				input: projectedTerminalPathsActionInput,
+				input: workbenchTerminalPathsInput,
 				title: projectedTerminalMessages.insertPathsAction,
 			}),
 		),
@@ -428,7 +427,7 @@ export function registerProjectedTerminalActions({
 					},
 				},
 				id: PROJECTED_TERMINAL_ACTION_IDS.insertText,
-				input: projectedTerminalTextActionInput,
+				input: workbenchTerminalTextInput,
 				title: projectedTerminalMessages.insertTextAction,
 			}),
 		),

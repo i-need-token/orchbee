@@ -17,7 +17,6 @@ import {
 	useState,
 	useSyncExternalStore,
 	type ClipboardEvent,
-	type DragEvent,
 	type KeyboardEvent,
 	type ReactNode,
 	type Ref,
@@ -80,9 +79,11 @@ import { useComposerAttachments } from './hooks/useComposerAttachments';
 import { useComposerDraft } from './hooks/useComposerDraft';
 import { useComposerSuggestions } from './hooks/useComposerSuggestions';
 import { useCopyAnswer } from './hooks/useCopyAnswer';
+import { useInputOffer } from './hooks/useInputOffer';
 import { useStopRequest } from './hooks/useStopRequest';
 import type { ComposerNote, ComposerNoteCause, ComposerPasted } from './types/composer-parts';
 import { agentName } from '../../../../utils/agentName';
+import { fileName } from '../../../../utils/conversation-format';
 import { comesBack } from '../../../../utils/message-files';
 import { plainText } from '../../../../utils/plainText';
 import {
@@ -332,7 +333,6 @@ export const Composer = memo(function Composer({
 	const [switching, setSwitching] = useState<ReadonlyMap<string, string>>(NO_SWITCHING);
 	const [autoAllowPending, setAutoAllowPending] = useState<ConversationAutoAllow | null>(null);
 	const [queueWork, setQueueWork] = useState<ReadonlyMap<string, QueueWork>>(NO_WORK);
-	const [dragging, setDragging] = useState(false);
 	const noteSerial = useRef(0);
 	const pasteSerial = useRef(0);
 	/** The text as it was last changed, before which each of several that come back at once goes in turn. */
@@ -1050,6 +1050,15 @@ export const Composer = memo(function Composer({
 		}
 	});
 
+	/** Adds a long text as a piece above the box; false for one that goes into the box itself. */
+	const addPiece = useMemoizedFn((words: string): boolean => {
+		if (lineCount(words) <= PASTE_PIECE_LINES && words.length <= PASTE_PIECE_CHARACTERS) {
+			return false;
+		}
+		pasteSerial.current += 1;
+		changePasted([...pasted, { key: pasteSerial.current, text: words }]);
+		return true;
+	});
 	const paste = useMemoizedFn((event: ClipboardEvent<HTMLTextAreaElement>) => {
 		if (!canType) return;
 		const files = [...event.clipboardData.files];
@@ -1060,28 +1069,41 @@ export const Composer = memo(function Composer({
 			attachments.add(files, placesOf?.());
 			return;
 		}
-		if (lineCount(words) <= PASTE_PIECE_LINES && words.length <= PASTE_PIECE_CHARACTERS) return;
-		event.preventDefault();
-		pasteSerial.current += 1;
-		changePasted([...pasted, { key: pasteSerial.current, text: words }]);
+		if (addPiece(words)) event.preventDefault();
 	});
-	const dragOver = useMemoizedFn((event: DragEvent<HTMLDivElement>) => {
-		if (!canType || !event.dataTransfer.types.includes('Files')) return;
-		event.preventDefault();
-		if (!dragging) setDragging(true);
+	const addText = useMemoizedFn((added: string) => {
+		const words = plainText(added);
+		if (!addPiece(words)) {
+			const from = caretNow();
+			const before = newest.current.slice(0, from);
+			const insert = before === '' || /\s$/u.test(before) ? words : ` ${words}`;
+			const after = newest.current.slice(input.current?.selectionEnd ?? from);
+			place(before + insert + after, from + insert.length);
+			// A menu opens only for what the person types there.
+			setReturned(before + insert + after);
+		}
+		focus();
 	});
-	const dragLeave = useMemoizedFn((event: DragEvent<HTMLDivElement>) => {
-		const into = event.relatedTarget;
-		if (into instanceof Node && event.currentTarget.contains(into)) return;
-		setDragging(false);
+	const addFiles = useMemoizedFn((paths: readonly string[], forShell: string) => {
+		// A command takes its files as the shell does.
+		if (shell || !capabilities.readsPaths) {
+			addText(forShell);
+			return;
+		}
+		attachments.addPicked(paths.map((path) => ({ image: null, name: fileName(path), path })));
+		focus();
 	});
-	const drop = useMemoizedFn((event: DragEvent<HTMLDivElement>) => {
-		setDragging(false);
-		const files = [...event.dataTransfer.files];
-		if (!canType || files.length === 0) return;
-		event.preventDefault();
+	const addDropped = useMemoizedFn((files: readonly File[]) => {
 		attachments.add(files, placesOf?.());
 		focus();
+	});
+	const dragging = useInputOffer({
+		addDropped,
+		addFiles,
+		addText,
+		area: host.dropArea,
+		offerInput: host.ports.offerInput,
+		takesText: canType,
 	});
 	/** Starts naming a file where the caret is, as typing `@` there does. */
 	const startMention = useMemoizedFn(() => {
@@ -1386,9 +1408,6 @@ export const Composer = memo(function Composer({
 					className={styles['box']}
 					data-disabled={canType ? undefined : ''}
 					data-dragging={dragging ? '' : undefined}
-					onDragLeave={dragLeave}
-					onDragOver={dragOver}
-					onDrop={drop}
 				>
 					{switches.picker === null ? null : (
 						<EarlierConversations

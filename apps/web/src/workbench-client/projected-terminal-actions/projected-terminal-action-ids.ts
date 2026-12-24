@@ -4,8 +4,6 @@ import {
 	type WorkbenchTerminalActionCatalog,
 	type WorkbenchTerminalFindInput,
 	type WorkbenchTerminalLinkActionInput,
-	type WorkbenchTerminalPathsInput,
-	type WorkbenchTerminalTextInput,
 } from '../../workbench';
 
 import { PROJECTED_TERMINAL_SHORTCUT_ACTION_IDS } from '../../projected-terminal-keyboard-shortcuts';
@@ -115,33 +113,6 @@ export const projectedTerminalFindActionInput: ActionInputValidation<
 		return query === null
 			? { code: 'invalid-terminal-find-query', success: false }
 			: { data: { query }, success: true };
-	},
-};
-
-/** At least one path, each a nonempty string of at most 16,384 characters, for a POSIX or Windows shell. */
-export const projectedTerminalPathsActionInput: ActionInputValidation<WorkbenchTerminalPathsInput> =
-	{
-		name: 'terminal-paths',
-		parse(input) {
-			if (!isRecord(input)) return { code: 'invalid-terminal-paths', success: false };
-			const { paths, platform } = input;
-			return Array.isArray(paths) &&
-				paths.length > 0 &&
-				paths.every((path): path is string => boundedString(path) !== null) &&
-				(platform === 'posix' || platform === 'windows')
-				? { data: { paths: [...paths], platform }, success: true }
-				: { code: 'invalid-terminal-paths', success: false };
-		},
-	};
-
-export const projectedTerminalTextActionInput: ActionInputValidation<WorkbenchTerminalTextInput> = {
-	name: 'terminal-text',
-	parse(input) {
-		const text = isRecord(input) ? boundedString(input['text']) : null;
-		const bracketed = isRecord(input) ? input['bracketed'] : undefined;
-		return text === null || (bracketed !== undefined && bracketed !== true)
-			? { code: 'invalid-terminal-text', success: false }
-			: { data: { bracketed, text }, success: true };
 	},
 };
 

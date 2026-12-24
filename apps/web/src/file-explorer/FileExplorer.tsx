@@ -329,6 +329,7 @@ export function FileExplorer({
 			scope: commands.scope,
 			shortcutLabelForAction,
 			target,
+			terminals,
 			typedRuntime: commands.actions,
 		}),
 	);

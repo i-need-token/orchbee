@@ -1,5 +1,5 @@
 import { ActionRuntime, createTypedActionRuntime } from '@orchbee/actions';
-import { createOrchbeeIntl } from '@orchbee/i18n';
+import { createOrchbeeIntl, fileExplorerMessages } from '@orchbee/i18n';
 import { describe, expect, it } from 'vitest';
 
 import type { FileExplorerActionCatalog } from '../../../file-explorer-actions';
@@ -264,6 +264,7 @@ async function createHarness() {
 		terminals: {
 			insertPaths: () => Promise.reject(new Error('The menu typed into a terminal.')),
 			insertPathsAvailability: () => ({ kind: 'enabled' }),
+			insertPathsTitle: () => fileExplorerMessages.insertPaths,
 			openTab: (_context, tab) => {
 				tabs.push(tab);
 				return Promise.resolve({ kind: 'completed' });
@@ -314,6 +315,7 @@ async function createHarness() {
 			scope,
 			shortcutLabelForAction: () => undefined,
 			target,
+			terminals: { insertPathsTitle: () => fileExplorerMessages.insertPaths },
 			typedRuntime,
 		});
 	const { state } = tree;

@@ -1,4 +1,5 @@
 import type { ActionAvailability, ActionExecutionContext, ActionResult } from '@orchbee/actions';
+import type { MessageDescriptor } from '@orchbee/i18n';
 import type { DroppedPathPlatform } from '@orchbee/terminal/dropped-paths';
 import type { ProductIconName } from '@orchbee/ui/components';
 
@@ -212,6 +213,8 @@ export interface SourceControlTerminals {
 	): Promise<ActionResult<void>>;
 	/** Whether the current terminal takes the paths now; hidden while there is none. */
 	insertPathsAvailability(paths: SourceControlTerminalPaths): ActionAvailability;
+	/** What the menu calls it, by whether a conversation shows in the current terminal's place. */
+	insertPathsTitle(): MessageDescriptor;
 	/** Opens a Tab at the directory as New Tab opens one, which selects it and gives it the keys. */
 	openTab(
 		context: ActionExecutionContext,

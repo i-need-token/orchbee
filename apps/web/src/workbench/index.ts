@@ -179,13 +179,15 @@ export { createDefaultWorkbenchClientView, createWorkbenchClientView } from './d
 export type { WorkbenchClientView } from './document';
 
 export type { WorkbenchPanelPosition, WorkbenchTabPosition } from './actions/workbench-action-ids';
-export { TERMINAL_ACTION_IDS } from './actions/terminal-action-contracts';
+export {
+	TERMINAL_ACTION_IDS,
+	workbenchTerminalPathsInput,
+	workbenchTerminalTextInput,
+} from './actions/terminal-action-contracts';
 export type {
 	WorkbenchTerminalActionCatalog,
 	WorkbenchTerminalFindInput,
 	WorkbenchTerminalLinkActionInput,
-	WorkbenchTerminalPathsInput,
-	WorkbenchTerminalTextInput,
 } from './actions/terminal-action-contracts';
 export type { WorkbenchTerminalActionShortcutLabels } from './types/workbench-terminal-action-shortcut-labels';
 export type {

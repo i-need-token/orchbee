@@ -186,6 +186,7 @@ export function PanelConversation({
 		presentation.currentCwd,
 		conversations.recentCommands.of(agent.provider),
 		showTitled,
+		root,
 	);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	// The status and the conversation take each other's place, as one conversation does the other's;

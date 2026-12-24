@@ -464,6 +464,12 @@ export interface AgentConversationViewPorts {
 	 */
 	readonly keepClear?: ((controls: HTMLElement) => () => void) | undefined;
 	/**
+	 * Lends the application the view's input box while it takes text, for what the person adds to the
+	 * next message from elsewhere in the application, as a file from one of its lists, until the
+	 * returned function is called; absent where nothing is added from there.
+	 */
+	readonly offerInput?: ((input: ConversationInputBox) => () => void) | undefined;
+	/**
 	 * The commands the person ran lately from the input box, which its "/" menu lists first; absent
 	 * where the view keeps its own while it shows.
 	 */
@@ -500,6 +506,19 @@ export interface AgentConversationViewPorts {
 	readonly readImage?:
 		| ((path: string, namedBy: ConversationImageNamer) => Promise<ConversationContent>)
 		| undefined;
+}
+
+/** What the application does with the view's input box. */
+export interface ConversationInputBox {
+	/**
+	 * Adds files and folders on the Agent's computer to the next message, by their paths, and gives the
+	 * box the keys. `typed` is what a shell there takes for them, for a box that holds a command.
+	 */
+	readonly addFiles: (paths: readonly string[], typed: string) => void;
+	/** Adds a text where the caret is, as a paste of it does, and gives the box the keys. */
+	readonly addText: (text: string) => void;
+	/** Shows on the box whether a drop of what is dragged over the view goes into it. */
+	readonly showDrop: (shown: boolean) => void;
 }
 
 /** Whose words name a picture by its path. */

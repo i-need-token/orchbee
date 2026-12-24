@@ -519,9 +519,13 @@ function bindRowCommand(
 			const conflicted = files((status) => WITH_CONFLICTS.has(status));
 			return bindOpenFiles(opening, scope, conflicted, title, side);
 		}
+		case 'insert-paths': {
+			if (target.kind !== 'changes' || target.changes.length === 0) return null;
+			const inserts = bound(CHANGE_ACTIONS[command], { changes: target.changes });
+			return { ...inserts, title: opening.shown()?.terminals.insertPathsTitle() ?? inserts.title };
+		}
 		case 'clean':
 		case 'ignore':
-		case 'insert-paths':
 		case 'stage':
 		case 'unstage':
 			return target.kind === 'changes' && target.changes.length > 0

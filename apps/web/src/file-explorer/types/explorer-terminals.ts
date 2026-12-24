@@ -1,4 +1,5 @@
 import type { ActionAvailability, ActionExecutionContext, ActionResult } from '@orchbee/actions';
+import type { MessageDescriptor } from '@orchbee/i18n';
 import type { DroppedPathPlatform } from '@orchbee/terminal/dropped-paths';
 
 /** Paths typed into a terminal, for the shell of the machine that holds them. */
@@ -26,6 +27,8 @@ export interface ExplorerTerminals {
 	) => Promise<ActionResult<void>>;
 	/** Whether the current terminal takes the paths now; hidden while there is none. */
 	readonly insertPathsAvailability: (paths: ExplorerTerminalPaths) => ActionAvailability;
+	/** What the menu calls it, by whether a conversation shows in the current terminal's place. */
+	readonly insertPathsTitle: () => MessageDescriptor;
 	/** Opens a Tab at the directory as New Tab opens one, which selects it and gives it the keys. */
 	readonly openTab: (
 		context: ActionExecutionContext,

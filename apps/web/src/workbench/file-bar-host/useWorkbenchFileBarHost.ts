@@ -285,6 +285,7 @@ export function useWorkbenchFileBarHost({
 				terminalPathDrops.insertIntoCurrentTerminal(currentTerminal, paths, context.source),
 			insertPathsAvailability: (paths) =>
 				terminalPathDrops.currentTerminalAvailability(currentTerminal, paths),
+			insertPathsTitle: () => terminalPathDrops.insertPathsTitle(currentTerminal),
 			openTab: view.openTerminalTab,
 		}),
 		[currentTerminal, terminalPathDrops, view.openTerminalTab],

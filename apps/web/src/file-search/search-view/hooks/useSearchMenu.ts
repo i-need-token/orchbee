@@ -11,6 +11,7 @@ import {
 	type VirtualTreeMenuState,
 } from '../../../virtual-tree';
 import type { SearchTreeItem } from '../types/search-tree-item';
+import type { SearchViewTerminals } from '../types/search-view-ports';
 import type { SearchActions } from './useSearchActions';
 
 /** VS Code's results menu by its groups: the commands Orchbee offers of each, and last its own. */
@@ -45,6 +46,7 @@ interface SearchMenuOptions {
 	readonly actions: SearchActions;
 	readonly report: SearchReportActionOutcome;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
+	readonly terminals: Pick<SearchViewTerminals, 'insertPathsTitle'>;
 	readonly treeReference: RefObject<HTMLElement | null>;
 }
 
@@ -57,6 +59,7 @@ export function useSearchMenu({
 	actions,
 	report,
 	shortcutLabelForAction,
+	terminals,
 	treeReference,
 }: SearchMenuOptions): VirtualTreeMenuState<string, SearchTreeItem> {
 	const intl = useOrchbeeIntl();
@@ -72,11 +75,13 @@ export function useSearchMenu({
 				const items = group.flatMap(({ id, title }): VirtualTreeMenuItem[] => {
 					const resolved = actions.runtime.resolveAction(id, input, invocation);
 					if (resolved === null) return [];
+					const named =
+						id === FILE_SEARCH_ACTION_IDS.insertPaths ? terminals.insertPathsTitle() : title;
 					return [
 						{
 							disabled: resolved.availability.kind === 'disabled',
 							id,
-							label: intl.formatMessage(title),
+							label: intl.formatMessage(named),
 							run: () =>
 								report(invocation.source, () => actions.runtime.execute(id, input, invocation)),
 							shortcut: shortcutLabelForAction(id),

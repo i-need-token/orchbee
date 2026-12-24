@@ -6,7 +6,7 @@ import type {
 	ActionRuntime,
 	ActionScope,
 } from '@orchbee/actions';
-import { workbenchMessages } from '@orchbee/i18n';
+import { fileExplorerMessages, workbenchMessages, type MessageDescriptor } from '@orchbee/i18n';
 
 import { FILE_DRAG } from '../../file-drag';
 import {
@@ -30,6 +30,13 @@ type ActionOutcomeReport = (
 const HIDDEN: ActionAvailability = { kind: 'hidden' };
 const NO_CURRENT_TERMINAL: ActionResult<void> = { code: 'terminal-unavailable', kind: 'blocked' };
 
+/** What shows in a terminal's place in a Panel, and where its Actions resolve. */
+interface PathDropPlace {
+	/** Whether that is the conversation of the terminal's Agent rather than the terminal. */
+	readonly conversation: boolean;
+	readonly scope: ActionScope;
+}
+
 /** What `over` last answered, for the drag and the terminal it answered for. */
 interface DropAnswer {
 	readonly accepted: boolean;
@@ -42,12 +49,13 @@ interface DropAnswer {
  * through its `terminal.paths.insert`, as a drop of files from the system types theirs, formatted for
  * the shell of the machine that holds them. Terminal viewports register while they show, so the
  * Explorer's Insert Path into Terminal, which types paths into the current terminal as a drop does,
- * finds that terminal too.
+ * finds that terminal too. The conversation of a terminal's Agent registers while it shows in the
+ * terminal's place and its input box takes text, and adds the files to the next message.
  */
 export class WorkbenchTerminalPathDrops {
 	readonly #runtime: ActionRuntime;
 	readonly #report: ActionOutcomeReport;
-	readonly #scopes = new Map<string, ActionScope>();
+	readonly #places = new Map<string, PathDropPlace>();
 	#answer: DropAnswer | null = null;
 
 	constructor(runtime: ActionRuntime, report: ActionOutcomeReport) {
@@ -65,15 +73,30 @@ export class WorkbenchTerminalPathDrops {
 		viewport: Element,
 		showDropTarget: (shown: boolean) => void,
 	): () => void {
-		this.#scopes.set(presentationId, scope);
-		const unregisterTarget = registerPointerDropTarget(
-			viewport,
-			this.#target(() => scope, showDropTarget),
-		);
-		return () => {
-			unregisterTarget();
-			if (this.#scopes.get(presentationId) === scope) this.#scopes.delete(presentationId);
-		};
+		return this.#register(presentationId, { conversation: false, scope }, viewport, showDropTarget);
+	}
+
+	/**
+	 * Takes drops on `view`, the conversation that shows in the place of the terminal
+	 * `presentationId`, as `registerTerminal` takes those on the terminal.
+	 */
+	registerConversation(
+		presentationId: string,
+		scope: ActionScope,
+		view: Element,
+		showDropTarget: (shown: boolean) => void,
+	): () => void {
+		return this.#register(presentationId, { conversation: true, scope }, view, showDropTarget);
+	}
+
+	/**
+	 * What the menus call Insert Path into Terminal: that, or Add to Conversation where the terminal
+	 * `currentPresentationId` names has its Agent's conversation in its place.
+	 */
+	insertPathsTitle(currentPresentationId: () => string | null): MessageDescriptor {
+		return this.#currentPlace(currentPresentationId)?.conversation === true
+			? fileExplorerMessages.addToConversation
+			: fileExplorerMessages.insertPaths;
 	}
 
 	/**
@@ -111,9 +134,30 @@ export class WorkbenchTerminalPathDrops {
 			: result;
 	}
 
-	#currentScope(currentPresentationId: () => string | null): ActionScope | null {
+	#register(
+		presentationId: string,
+		place: PathDropPlace,
+		element: Element,
+		showDropTarget: (shown: boolean) => void,
+	): () => void {
+		this.#places.set(presentationId, place);
+		const unregisterTarget = registerPointerDropTarget(
+			element,
+			this.#target(() => place.scope, showDropTarget),
+		);
+		return () => {
+			unregisterTarget();
+			if (this.#places.get(presentationId) === place) this.#places.delete(presentationId);
+		};
+	}
+
+	#currentPlace(currentPresentationId: () => string | null): PathDropPlace | undefined {
 		const presentationId = currentPresentationId();
-		return presentationId === null ? null : (this.#scopes.get(presentationId) ?? null);
+		return presentationId === null ? undefined : this.#places.get(presentationId);
+	}
+
+	#currentScope(currentPresentationId: () => string | null): ActionScope | null {
+		return this.#currentPlace(currentPresentationId)?.scope ?? null;
 	}
 
 	#target(

@@ -13,6 +13,8 @@ import type {
 } from '../../../../../../../../agent-conversation-live';
 import { loadCodeEditor } from '../../../../../../../../code-editor';
 import { markdownLinkTarget } from '../../../../../../../../markdown-preview';
+import { registerConversationInputActions } from '../../../../../../../actions/registerConversationInputActions';
+import { terminalActionScopeId } from '../../../../../../../actions/terminal-action-contracts';
 import type { WorkbenchPanelAgentConversations } from '../../../../../../../types/workbench-panel-agent-conversations';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
@@ -30,7 +32,9 @@ const OPEN_FAILURES: ReadonlyMap<string, MessageDescriptor> = new Map([
  * browser, and a failure says why where the terminal's link would. The commands the
  * person ran lately are those of every conversation of the same Agent, and what names the
  * conversation goes to the Panel's header through `showHeading`. Files on the computer the Agent runs
- * on already, which it reads where they are, are picked there from `folder` on, the Agent's.
+ * on already, which it reads where they are, are picked there from `folder` on, the Agent's. What the
+ * person drops on `root`, the Panel's place for the conversation, from the File Bar goes into its
+ * input box, as what the terminal takes from elsewhere in the window does.
  */
 export function useConversationMessagePorts(
 	conversations: WorkbenchPanelAgentConversations,
@@ -40,10 +44,12 @@ export function useConversationMessagePorts(
 	folder: string | null,
 	recentCommands: LiveRecentCommands,
 	showHeading: NonNullable<LiveConversationPorts['showHeading']>,
+	root: React.RefObject<HTMLElement | null>,
 ): LiveConversationPorts {
 	const intl = useOrchbeeIntl();
 	const locale = resolveOrchbeeLocale([intl.locale]);
 	const { filePicker, keepClear, openExternal, shortcutPlatform } = conversations;
+	const { actionRuntime, actionScope, terminalPathDrops } = view;
 	const fileLinks = view.terminalFileLinks;
 	const notifications = view.terminalNotifications;
 	return React.useMemo((): LiveConversationPorts => {
@@ -82,6 +88,24 @@ export function useConversationMessagePorts(
 			highlight: (code, language) =>
 				loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),
 			keepClear,
+			offerInput: (input) => {
+				const scope = actionRuntime.createScope(terminalActionScopeId(presentationId), actionScope);
+				const endActions = registerConversationInputActions(actionRuntime, scope, input);
+				const element = root.current;
+				const endDrops =
+					element === null
+						? undefined
+						: terminalPathDrops?.registerConversation(
+								presentationId,
+								scope,
+								element,
+								input.showDrop,
+							);
+				return () => {
+					endDrops?.();
+					endActions();
+				};
+			},
 			openFile,
 			openLink: (href) => {
 				const target = markdownLinkTarget(href);
@@ -104,6 +128,8 @@ export function useConversationMessagePorts(
 			showHeading,
 		};
 	}, [
+		actionRuntime,
+		actionScope,
 		fileLinks,
 		filePicker,
 		folder,
@@ -115,7 +141,9 @@ export function useConversationMessagePorts(
 		panelId,
 		presentationId,
 		recentCommands,
+		root,
 		shortcutPlatform,
 		showHeading,
+		terminalPathDrops,
 	]);
 }

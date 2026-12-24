@@ -1,7 +1,10 @@
 import type { ActionMessageDescriptor, ActionScope, TypedActionRuntime } from '@orchbee/actions';
 import type { MessageDescriptor } from '@orchbee/i18n';
 
-import type { FileExplorerActionCatalog } from '../../file-explorer-actions';
+import {
+	FILE_EXPLORER_ACTION_IDS,
+	type FileExplorerActionCatalog,
+} from '../../file-explorer-actions';
 import {
 	EXPLORER_MENU_COMMANDS,
 	explorerMenu,
@@ -12,6 +15,7 @@ import type {
 	ExplorerMenuItem,
 	FileExplorerReportActionOutcome,
 } from '../types/explorer-menu';
+import type { ExplorerTerminals } from '../types/explorer-terminals';
 
 interface ExplorerMenuOptions {
 	/** Whether the menu shows VS Code's alternative commands, as a held modifier asks. */
@@ -26,6 +30,7 @@ interface ExplorerMenuOptions {
 	readonly scope: ActionScope;
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	readonly target: ExplorerMenuTarget;
+	readonly terminals: Pick<ExplorerTerminals, 'insertPathsTitle'>;
 	/** The adapter the Explorer's Actions register through, which alone runs them. */
 	readonly typedRuntime: TypedActionRuntime<FileExplorerActionCatalog>;
 }
@@ -42,6 +47,7 @@ export function buildExplorerMenu({
 	scope,
 	shortcutLabelForAction,
 	target,
+	terminals,
 	typedRuntime,
 }: ExplorerMenuOptions): readonly ExplorerMenuGroup[] {
 	const invocation = { scope, source: 'context-menu' } as const;
@@ -50,11 +56,13 @@ export function buildExplorerMenu({
 			const { actionId, title } = EXPLORER_MENU_COMMANDS[command];
 			const resolved = typedRuntime.resolveAction(actionId, undefined, invocation);
 			if (resolved === null || resolved.availability.kind === 'hidden') return [];
+			const named =
+				actionId === FILE_EXPLORER_ACTION_IDS.insertPaths ? terminals.insertPathsTitle() : title;
 			return [
 				{
 					disabled: resolved.availability.kind === 'disabled',
 					id: command,
-					label: formatMessage(title, resolved.descriptor.title.values),
+					label: formatMessage(named, resolved.descriptor.title.values),
 					run: () =>
 						report(invocation.source, () => typedRuntime.execute(actionId, undefined, invocation)),
 					shortcut: shortcutLabelForAction(actionId),

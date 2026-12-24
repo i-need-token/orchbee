@@ -5,7 +5,7 @@ import {
 	type ActionConfirmation,
 	type ActionScope,
 } from '@orchbee/actions';
-import { createOrchbeeIntl, sourceControlMessages } from '@orchbee/i18n';
+import { createOrchbeeIntl, fileExplorerMessages, sourceControlMessages } from '@orchbee/i18n';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -128,6 +128,7 @@ async function sourceControl(answer: Presenter, answering: 'immediate' | 'manual
 		terminals: {
 			insertPaths: () => Promise.resolve({ kind: 'completed' }),
 			insertPathsAvailability: () => ({ kind: 'hidden' }),
+			insertPathsTitle: () => fileExplorerMessages.insertPaths,
 			openTab: () => Promise.resolve({ kind: 'completed' }),
 		},
 		textFiles: { appendLines: () => Promise.resolve({ kind: 'ok', value: true }) },

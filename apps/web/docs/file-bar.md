@@ -624,7 +624,9 @@ Beyond those:
   numbers always show, where VS Code's show under the pointer.
 - Escape in the Explorer ends at the open overlay, or at the terminal without one, after it closed
   find, cancelled a cut and cleared the selection.
-- Files dropped on a terminal are typed in the format of the machine that holds them.
+- Files dropped on a terminal are typed in the format of the machine that holds them. Where a Panel
+  shows its Agent's conversation in the terminal's place, they join the next message there, and so do
+  those Insert Path into Terminal gives, which the menus call Add to Conversation then.
 - A relative path in a terminal link starts where the terminal stands as the link is followed: where
   its shell last reported, or else its process's directory. VS Code starts where the shell stood for
   the link's line, or else where the terminal started. Without a shell's report the Workspace's root

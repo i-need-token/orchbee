@@ -7,6 +7,10 @@ const message = createMessageDescriptorFactory(enUSFileExplorerMessages);
 
 /** The File Bar's Explorer: the tree of the active Workspace's current directory. */
 export const fileExplorerMessages = defineMessages({
+	addToConversation: message(
+		'fileExplorer.actions.addToConversation',
+		'Context menu command of the Explorer, of the Search view’s results and of Source Control’s files, in the place of “Insert Path into Terminal” while the current Panel shows its Agent’s conversation: adds the selected files and folders to the next message the person writes there.',
+	),
 	collapse: message(
 		'fileExplorer.actions.collapse',
 		'Action and Explorer header button that collapses every expanded folder in the Explorer tree, as VS Code names it.',

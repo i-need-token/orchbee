@@ -451,6 +451,7 @@ export function PanelAgentStart({
 		workspaceFolder,
 		conversations.recentCommands.of(source ?? 'antigravity'),
 		useTitledHeading(conversations.views, presentationId, showHeading),
+		root,
 	);
 	const ports = React.useMemo(
 		(): AgentConversationViewPorts => ({

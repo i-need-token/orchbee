@@ -1,4 +1,5 @@
 export const enUSFileExplorerMessages = {
+	'fileExplorer.actions.addToConversation': 'Add to Conversation',
 	'fileExplorer.actions.collapse': 'Collapse Folders in Explorer',
 	'fileExplorer.actions.compareSelected': 'Compare Selected',
 	'fileExplorer.actions.compareWithSelected': 'Compare with Selected',

@@ -1,4 +1,4 @@
-import type { ActionSignature } from '@orchbee/actions';
+import type { ActionInputValidation, ActionSignature } from '@orchbee/actions';
 import type { DroppedPathPlatform } from '@orchbee/terminal/dropped-paths';
 
 export const TERMINAL_ACTION_IDS = {
@@ -28,7 +28,12 @@ export const TERMINAL_ACTION_IDS = {
 export type WorkbenchTerminalActionId =
 	(typeof TERMINAL_ACTION_IDS)[keyof typeof TERMINAL_ACTION_IDS];
 
-/** The scope a mounted terminal registers its Actions in, named by the terminal it presents. */
+/**
+ * The scope a mounted terminal registers its Actions in, named by the terminal it presents. While a
+ * Panel shows the conversation of the terminal's Agent in its place, that conversation takes there
+ * what the person brings from elsewhere in the window: `terminal.paths.insert` and
+ * `terminal.text.insert` add it to the next message.
+ */
 export function terminalActionScopeId(presentationId: string): string {
 	return `workbench.terminal:${presentationId}`;
 }
@@ -110,4 +115,39 @@ export interface WorkbenchTerminalActionCatalog {
 	readonly 'terminal.selection.select-all': ActionSignature<void>;
 	/** Types text into the terminal as a paste of it does, once it takes focus. */
 	readonly 'terminal.text.insert': ActionSignature<WorkbenchTerminalTextInput>;
+}
+
+/** At least one path, each a nonempty string of at most 16,384 characters, for a POSIX or Windows shell. */
+export const workbenchTerminalPathsInput: ActionInputValidation<WorkbenchTerminalPathsInput> = {
+	name: 'terminal-paths',
+	parse(input) {
+		if (!isRecord(input)) return { code: 'invalid-terminal-paths', success: false };
+		const { paths, platform } = input;
+		return Array.isArray(paths) &&
+			paths.length > 0 &&
+			paths.every((path): path is string => isBoundedString(path)) &&
+			(platform === 'posix' || platform === 'windows')
+			? { data: { paths: [...paths], platform }, success: true }
+			: { code: 'invalid-terminal-paths', success: false };
+	},
+};
+
+/** A nonempty text of at most 16,384 characters, and whether only as one bracketed paste. */
+export const workbenchTerminalTextInput: ActionInputValidation<WorkbenchTerminalTextInput> = {
+	name: 'terminal-text',
+	parse(input) {
+		if (!isRecord(input)) return { code: 'invalid-terminal-text', success: false };
+		const { bracketed, text } = input;
+		return isBoundedString(text) && (bracketed === undefined || bracketed === true)
+			? { data: { bracketed, text }, success: true }
+			: { code: 'invalid-terminal-text', success: false };
+	},
+};
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isBoundedString(value: unknown): value is string {
+	return typeof value === 'string' && value.length > 0 && value.length <= 16_384;
 }

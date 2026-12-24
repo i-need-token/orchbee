@@ -233,6 +233,7 @@ export function SearchView({
 		actions,
 		report: reportActionOutcome,
 		shortcutLabelForAction,
+		terminals,
 		treeReference,
 	});
 	const openMatch = useMemoizedFn((direction: 'next' | 'previous') => {

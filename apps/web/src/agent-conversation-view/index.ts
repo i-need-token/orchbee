@@ -13,6 +13,7 @@ export type {
 	ConversationHindrance,
 	ConversationMove,
 	ConversationOrigin,
+	ConversationInputBox,
 	ConversationOutgoingMessage,
 	ConversationPickedFile,
 	ConversationRecentCommands,

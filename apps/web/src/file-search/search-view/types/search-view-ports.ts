@@ -1,4 +1,5 @@
 import type { ActionAvailability, ActionExecutionContext, ActionResult } from '@orchbee/actions';
+import type { MessageDescriptor } from '@orchbee/i18n';
 import type { DroppedPathPlatform } from '@orchbee/terminal/dropped-paths';
 
 import type { FileSessionHold, FileUndoStack } from '../../../file-session';
@@ -80,6 +81,8 @@ export interface SearchViewTerminals {
 	) => Promise<ActionResult<void>>;
 	/** Whether it takes the paths now; hidden while there is no current terminal. */
 	readonly insertPathsAvailability: (paths: SearchViewTerminalPaths) => ActionAvailability;
+	/** What the menu calls it, by whether a conversation shows in the current terminal's place. */
+	readonly insertPathsTitle: () => MessageDescriptor;
 }
 
 /** Where the Search view reports what VS Code would notify. */
