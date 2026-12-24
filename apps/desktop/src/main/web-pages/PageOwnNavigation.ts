@@ -14,11 +14,14 @@ const FOLLOW_SCRIPT = `(() => {
 	});
 })()`;
 
-/** Whether the document just started a navigation, which it then keeps. */
-const REFUSED_SCRIPT = `(() => {
+/**
+ * Whether the document had just started a navigation when it was refused at `at`, which it then
+ * keeps. A page that hides under the question may run this much later.
+ */
+const refusedScript = (at: number): string => `(() => {
 	const { started } = globalThis;
 	globalThis.started = null;
-	if (!started || Date.now() - started.at > ${FRESH_MILLISECONDS}) return false;
+	if (!started || ${at} - started.at > ${FRESH_MILLISECONDS}) return false;
 	globalThis.refused = started.event;
 	return true;
 })()`;
@@ -59,7 +62,7 @@ export class PageOwnNavigation {
 		// A step through the history to another document has no `navigate` event. Of what nobody
 		// announced, it alone loads the page before the check, and a page that takes one goes back.
 		const steps = this.#contents.isLoadingMainFrame();
-		if ((await runInPage(this.#contents, REFUSED_SCRIPT)) === true) {
+		if ((await runInPage(this.#contents, refusedScript(Date.now()))) === true) {
 			return () => {
 				void runInPage(this.#contents, AGAIN_SCRIPT);
 			};
