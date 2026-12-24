@@ -69,6 +69,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 				kind: 'dialog',
 				options: surface.options,
 				question: surface.question,
+				reason: surface.reason ?? null,
 				subject: surface.subject,
 				title: surface.title,
 			};

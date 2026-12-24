@@ -59,6 +59,7 @@ export function confirmation(command: string): LiveInterfaceReading {
 				},
 			],
 			question: 'Do you want to run this command?',
+			reason: null,
 			subject: [command],
 			title: 'Command',
 		},

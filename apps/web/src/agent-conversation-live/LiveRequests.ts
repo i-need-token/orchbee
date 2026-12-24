@@ -208,7 +208,7 @@ function dialogFacts(
 	const name = subject.join('');
 	const outside = reason === OUTSIDE;
 	const explained = (rows: readonly string[]): string | null =>
-		[...(outside || reason === undefined ? [] : [reason]), ...rows].join('\n').trim() || null;
+		[...(outside || reason === null ? [] : [reason]), ...rows].join('\n').trim() || null;
 	switch (dialog) {
 		case 'command':
 			return {
