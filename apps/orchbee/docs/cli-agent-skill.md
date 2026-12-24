@@ -119,7 +119,7 @@ In any shell, also `cmd`, an SSH session or a container, `terminal run <terminal
 
 A command that exits the shell, waits for input or opens a full-screen program prints no end marker and times out with the output so far, still running. After a timeout or cancellation never run it again: wait with `terminal wait-output <terminal> --match "[orchbee end <runId>]" --source recent-unwrapped`, then read the output with `terminal read`.
 
-In a shell Orchbee started itself (PowerShell on Windows, zsh or bash on macOS), `--wait` instead of `--capture` waits for the shell's own markers and leaves the output in the terminal. Inspect `submission`, `completion`, `failure` and `cleanup` separately. `statusKind: powershell-success` reports PowerShell success (0/1), not a native exit code; `shell-exit-status` reports the zsh or bash exit status. With neither option, `terminal run` types the command and Enter and returns at once.
+In a shell Orchbee started itself (PowerShell on Windows, zsh, bash or fish on macOS and Linux), `--wait` instead of `--capture` waits for the shell's own markers and leaves the output in the terminal. Inspect `submission`, `completion`, `failure` and `cleanup` separately. `statusKind: powershell-success` reports PowerShell success (0/1), not a native exit code; `shell-exit-status` reports the zsh, bash or fish exit status. With neither option, `terminal run` types the command and Enter and returns at once.
 
 ## Type into a terminal
 

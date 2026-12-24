@@ -1566,7 +1566,7 @@ marker and runs the line `windows_agent_start_command` composed, so an Agent sta
 first command with the same resolution a typed start uses (`windows_powershell_agent`).
 A command that is not found ends only the startup script; the interactive shell and its first
 prompt follow. Without the variable it does nothing. `AGENT_START_VARIABLE` is not Windows-only:
-the Terminal Host's managed zsh and bash startup on macOS and Linux reads the same variable. The Worker prepares this exact startup for
+the Terminal Host's managed zsh, bash and fish startup on macOS and Linux reads the same variable. The Worker prepares this exact startup for
 admitted plain PowerShell argv; the Host build reads the same three assets, in the same order, for
 injection and exact recognition. `windows_powershell_agent_start_line` gives the same command as one
 line for a start typed at the prompt. No asset writes a profile or changes an external PowerShell process. Actual 5.1/7 pipeline,

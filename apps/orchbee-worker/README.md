@@ -674,12 +674,12 @@ child keeps the mask of the thread that starts it.
 A model list, `StartModels`, runs the named Agent's `models` subcommand the way a person's new
 terminal runs a command they type: through the shell such a terminal starts, after its profile or
 startup files, so their own alias or function of the name applies. The name is limited to ASCII
-letters, digits, `.`, `_` and `-`, and each `--settings` value goes in single-quoted. On Windows
+letters, digits, `.`, `_` and `-`, and each `--settings` value goes in quoted. On Windows
 the default PowerShell, with its profile, reads the script on standard input with `-NoLogo
 -NonInteractive -Command -`, in the person's home folder, with the registry search path above and
 no window, in a kill-on-close Job; on macOS and Linux the system shell above runs `-i -l -c` with
 the command line in `ORCHBEE_AGENT_MODELS`, which it evaluates, so the person's shell parses it
-there. The script first prints `orchbee-agent-models` and what the name resolved to, so the Server
+there; fish gets the line in its own grammar. The script first prints `orchbee-agent-models` and what the name resolved to, so the Server
 can tell the person's own wrapper from the program. The run gets 14 seconds and at most 256 KiB of
 output; the lines from the marker on, up to 128, are the answer only when the command exits 0, and
 none otherwise. Nothing it prints is logged.
@@ -1914,9 +1914,9 @@ adapter. Every other Windows launch,
 including cmd, custom launch profiles and PowerShell with unadmitted flags, removes the variable,
 so a value inherited from the Worker's environment never starts anything. The startup clears the
 variable before the Agent runs, so nested shells never repeat it. On macOS and Linux the Worker
-mirrors the Host's managed zsh and bash rule instead: `zsh` or `bash` with only `-i`, `-l`, `-il`,
-`-li` or `--login` gets a line whose shell quoting preserves every argument. Every other launch
-removes the variable. A Host without the scripts
+mirrors the Host's managed zsh, bash and fish rule instead: `zsh`, `bash` or `fish` with only `-i`,
+`-l`, `-il`, `-li` or `--login` gets a line whose shell quoting preserves every argument. Every other
+launch removes the variable. A Host without the scripts
 removes it too. A table test covers the
 line per shell kind, and an actual 5.1/7 test covers the marker, the cleared variable and a shell
 that keeps working after a command that is not found.

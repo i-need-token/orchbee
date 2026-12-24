@@ -43,6 +43,8 @@ pub(in crate::local_terminal_service) enum MarkedShell {
     ManagedZsh,
     /// `bash` running the Host's managed startup, which marks its prompt and every command.
     ManagedBash,
+    /// `fish` running the Host's managed startup, which marks its prompt and every command.
+    ManagedFish,
 }
 
 /// Why a read refutes the line.
@@ -75,11 +77,12 @@ pub(in crate::local_terminal_service) enum Readiness {
 }
 
 /// Decides one read. A running command or any other program refuses as not idle. The Host's own
-/// launch record names the shell: managed PowerShell, marked cmd and managed zsh or bash are tried,
-/// another program refuses as unsupported, and a Host that records no launch kind predates the
-/// prompt gate and refuses as too old. When `expected` is given, a directory other than it refuses
-/// as a mismatch and a missing directory waits. A truncated sample, an unreadable row and a missing
-/// frame wait. A shell at its prompt is tried, and a silent one is named for the caller to decide.
+/// launch record names the shell: managed PowerShell, marked cmd and managed zsh, bash or fish are
+/// tried, another program refuses as unsupported, and a Host that records no launch kind predates
+/// the prompt gate and refuses as too old. When `expected` is given, a directory other than it
+/// refuses as a mismatch and a missing directory waits. A truncated sample, an unreadable row and a
+/// missing frame wait. A shell at its prompt is tried, and a silent one is named for the caller to
+/// decide.
 pub(in crate::local_terminal_service) fn readiness(
     facts: &ResumeFacts,
     expected: Option<&WorkbenchDirectoryPath>,
@@ -103,6 +106,7 @@ pub(in crate::local_terminal_service) fn readiness(
         Some(TerminalLaunchKind::Cmd) => MarkedShell::Cmd,
         Some(TerminalLaunchKind::ManagedZsh) => MarkedShell::ManagedZsh,
         Some(TerminalLaunchKind::ManagedBash) => MarkedShell::ManagedBash,
+        Some(TerminalLaunchKind::ManagedFish) => MarkedShell::ManagedFish,
         Some(TerminalLaunchKind::Other) => return Readiness::Refuse(Refusal::UnsupportedShell),
         None => return Readiness::Refuse(Refusal::TerminalTooOld),
     };

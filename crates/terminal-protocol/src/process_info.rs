@@ -37,7 +37,9 @@ pub enum TerminalProcessConsole {
 }
 
 /// How the Host launched the Terminal root, from its own launch record rather than a command
-/// line. Older peers reject the POSIX kinds.
+/// line. A name this release does not know reads as [`Self::Other`], another program's terminal; a
+/// release before 0.1.0-beta.36 refuses one, so a sender names [`Self::ManagedFish`] only to a peer
+/// that negotiated `managed-fish`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TerminalLaunchKind {
@@ -50,6 +52,9 @@ pub enum TerminalLaunchKind {
     ManagedZsh,
     /// bash given the managed startup, with the same marks and first command as managed zsh.
     ManagedBash,
+    /// fish given the managed startup, with the same marks and first command as managed zsh.
+    ManagedFish,
+    #[serde(other)]
     Other,
 }
 

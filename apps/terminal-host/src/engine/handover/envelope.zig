@@ -23,6 +23,7 @@ pub const Tag = enum(u16) {
     console = 5,
     images = 6,
     input = 7,
+    launch_kind = 8,
     _,
 };
 
@@ -144,7 +145,7 @@ pub fn decode(bytes: []const u8) DecodeError!Decoded {
     try in.finish();
 
     for (result.sections[0..result.count]) |section| switch (section.tag) {
-        .terminal, .configuration, .screen, .engine, .console, .images, .input => {},
+        .terminal, .configuration, .screen, .engine, .console, .images, .input, .launch_kind => {},
         _ => if (section.required) return error.UnknownRequiredSection,
     };
     return result;

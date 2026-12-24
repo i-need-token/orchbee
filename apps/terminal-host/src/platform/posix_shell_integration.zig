@@ -1,10 +1,11 @@
-//! Orchbee's managed startup for an interactive zsh or bash on POSIX. The scripts live in the
+//! Orchbee's managed startup for an interactive zsh, bash or fish on POSIX. The scripts live in the
 //! `shell-integration` directory installed beside the Host executable: zsh gets `ZDOTDIR` pointed
-//! at its directory, with the person's own value kept in `ORCHBEE_ZSH_ZDOTDIR`, and bash gets
+//! at its directory, with the person's own value kept in `ORCHBEE_ZSH_ZDOTDIR`; bash gets
 //! `--rcfile` naming its script in place of a login flag, with `ORCHBEE_BASH_LOGIN` set when a
-//! login was asked for. The scripts read the person's own startup files and mark the prompt and
-//! its commands. Only a shell given nothing but plain interactive or login flags is managed; any
-//! other launch, and every launch whose script is missing, runs as given, and the variables only a
+//! login was asked for; and fish gets `--init-command` to read its script after its own startup
+//! files. The person's own startup files run in each, and the scripts mark the prompt and its
+//! commands. Only a shell given nothing but plain interactive or login flags is managed; any other
+//! launch, and every launch whose script is missing, runs as given, and the variables only a
 //! managed launch reads are removed from it.
 const std = @import("std");
 const process_types = @import("process_types.zig");
@@ -20,17 +21,11 @@ pub const Prepared = struct {
     launch_kind: process_types.LaunchKind,
 };
 
-pub const Shell = enum { zsh, bash };
+pub const Shell = enum { zsh, bash, fish };
 
 /// The managed shell `executable` names, when every argument is a plain interactive or login flag.
 pub fn managedShell(executable: []const u8, arguments: []const []const u8) ?Shell {
-    const name = std.fs.path.basenamePosix(executable);
-    const shell: Shell = if (std.mem.eql(u8, name, "zsh"))
-        .zsh
-    else if (std.mem.eql(u8, name, "bash"))
-        .bash
-    else
-        return null;
+    const shell = std.meta.stringToEnum(Shell, std.fs.path.basenamePosix(executable)) orelse return null;
     for (arguments) |argument| {
         if (!oneOf(argument, &.{ "-i", "-l", "-il", "-li", "--login" })) return null;
     }
@@ -48,6 +43,7 @@ pub fn prepare(
     const managed: ?Prepared = if (managedShell(executable, arguments)) |shell| switch (shell) {
         .zsh => try zsh(arena, environment, arguments, integrationDirectory(arena)),
         .bash => try bash(arena, environment, arguments, integrationDirectory(arena)),
+        .fish => try fish(arena, arguments, integrationDirectory(arena)),
     } else null;
     const prepared = managed orelse unmanaged(arguments);
     if (prepared.launch_kind != .managed_zsh) _ = environment.orderedRemove(zsh_directory_variable);
@@ -106,6 +102,29 @@ fn bash(
         _ = environment.orderedRemove(bash_login_variable);
     }
     return .{ .arguments = prepared.items, .launch_kind = .managed_bash };
+}
+
+/// fish runs `--init-command` after every startup file and before its first prompt, for a login
+/// shell too, so the given flags stay. One argument holds the option and its command, in which the
+/// script's path is a fish single-quoted word.
+fn fish(
+    arena: std.mem.Allocator,
+    arguments: []const []const u8,
+    root: ?[]const u8,
+) !?Prepared {
+    const directory = try std.fs.path.join(arena, &.{ root orelse return null, "fish" });
+    if (!readable(arena, directory, "orchbee.fish")) return null;
+    var option: std.ArrayList(u8) = .empty;
+    try option.appendSlice(arena, "--init-command=source '");
+    for (try std.fs.path.join(arena, &.{ directory, "orchbee.fish" })) |byte| {
+        if (byte == '\\' or byte == '\'') try option.append(arena, '\\');
+        try option.append(arena, byte);
+    }
+    try option.append(arena, '\'');
+    const prepared = try arena.alloc([]const u8, arguments.len + 1);
+    @memcpy(prepared[0..arguments.len], arguments);
+    prepared[arguments.len] = option.items;
+    return .{ .arguments = prepared, .launch_kind = .managed_fish };
 }
 
 fn integrationDirectory(arena: std.mem.Allocator) ?[]const u8 {

@@ -410,7 +410,7 @@ its POSIX data root, with the same storage owner, record format and restore noti
 output and Agent session references ride on a macOS checkpoint as on Windows
 ([Terminal output replay](#terminal-output-replay);
 `local_terminal_service/checkpoint/riders/resume.rs`), and its restore resumes each Agent in
-managed zsh or bash ([Agent session resume](agent-session-resume.md)). A macOS stop, an `exit`
+managed zsh, bash or fish ([Agent session resume](agent-session-resume.md)). A macOS stop, an `exit`
 included, disposes every terminal and stops the Host, so its next start relaunches them from the
 final capture, each showing its kept output first while the preference is on. A stop whose attempt
 failed ends them by force and still completes; its next start relaunches them from the newest valid

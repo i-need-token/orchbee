@@ -25,8 +25,8 @@ use orchbee_connection_handshake::{
     CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName, CohortIdentity, ConnectionKind, Decision,
     DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES, FILES_EDIT, FILES_GRAPH,
     FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED,
-    ProductVersion, RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN,
-    TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED,
+    MANAGED_FISH, ProductVersion, RECONNECT, ReadError, RequestKind, RequestName,
+    STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED,
     TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
     UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS, WORKBENCH_PROCESSES,
     WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS,
@@ -458,6 +458,7 @@ fn handle_candidate_control(
                 agent_command_list: answer.capabilities.contains(AGENT_COMMAND_LIST),
                 agent_drafts: answer.capabilities.contains(AGENT_DRAFTS),
                 agent_new_conversation: answer.capabilities.contains(AGENT_NEW_CONVERSATION),
+                managed_fish: answer.capabilities.contains(MANAGED_FISH),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer
@@ -668,7 +669,8 @@ fn handle_candidate_control(
         Box::new(
             terminals
                 .client_connection()
-                .with_viewer_ready(Arc::clone(&viewer_ready)),
+                .with_viewer_ready(Arc::clone(&viewer_ready))
+                .naming_managed_fish(named_reasons.managed_fish),
         )
     };
     let connections = std::cell::RefCell::new(std::collections::BTreeMap::new());

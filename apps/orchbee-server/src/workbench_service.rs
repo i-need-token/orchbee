@@ -2099,8 +2099,8 @@ impl Drop for WorkbenchClientConnection<'_> {
 /// and stops, a
 /// Panel's child terminals past the first 16, a control that focuses one exact terminal, a launch
 /// failure's cause, a restore's hold of a terminal that had ended before the restart, each Agent
-/// provider that joined the startable catalog after a release sealed it, and the configuration
-/// snapshot's Worktree location rule.
+/// provider that joined the startable catalog after a release sealed it, the configuration
+/// snapshot's Worktree location rule, and a launch kind of a terminal's process sample.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Naming {
     /// `terminal-limit-reached`: the Session already holds its bound of terminals.
@@ -2166,6 +2166,9 @@ pub(crate) struct Naming {
     pub(crate) agent_drafts: bool,
     /// `agent-new-conversation`: the new conversation a draft's start names its Presentation by.
     pub(crate) agent_new_conversation: bool,
+    /// `managed-fish`: the launch kind of a fish given the managed startup, which the Client's
+    /// terminal connections name.
+    pub(crate) managed_fish: bool,
 }
 impl Naming {
     /// How this Client reads the projection.

@@ -1,5 +1,6 @@
 //! What the startup Terminal's shell itself reports about the line a start typed into it: managed
-//! PowerShell, zsh and bash echo the line's run token when its command starts and when it ends.
+//! PowerShell, zsh, bash and fish echo the line's run token when its command starts and when it
+//! ends.
 use super::{binding::Binding, processes};
 use crate::{local_client::LocalClient, terminal_projection::TerminalProjection};
 use orchbee_agent_observation_protocol::AgentRunToken;

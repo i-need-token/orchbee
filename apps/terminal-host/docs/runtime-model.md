@@ -2987,14 +2987,20 @@ resize while its line fits both widths. Every written character counts, a space 
 Narrowing below the prompt line re-wraps it; OpenConsole and Ghostty may then disagree on the
 cursor row, and the gate refuses while the cursor does not match the anchor. A command start or
 end, a newer prompt start, a continuation or secondary prompt, or an input start without a
-candidate leaves the prompt; a right prompt before the input start does not. Every transition
-releases the previous pin and advances a serial.
+candidate leaves the prompt; a right prompt before the input start does not. fish draws its right
+prompt after the input start: the anchor stays while the text behind it is the anchored text or
+none, the gate refuses as not at the prompt until that right prompt's own input start, and that
+mark takes the right prompt into the digest and starts the quiet period again. fish also draws its
+prompt again over a line being typed, after a resize or when an asynchronous prompt asks for it, so
+in managed fish an input start with text marked as input behind it anchors nothing. Every
+transition advances a serial, and all but a right prompt's release the previous pin.
 
 Client input facts are a published-input sequence and the count of client queue entries reserved
 or not yet written. The sequence advances when any client entry other than a focus report is
 published; Host terminal replies are a separate source. Preparation checks, under the terminal
-mutex, the launch record, a synchronous process sample (a failed sample refuses), the screen,
-the marks, the input facts, the anchor, and last the quiet period
+mutex, the launch record, a synchronous process sample (a failed sample refuses), in managed fish
+whether a command it reported still runs, since fish marks the prompt its `read` draws as its own,
+the screen, the marks, the input facts, the anchor, and last the quiet period
 (`protocol.Limits.prompt_line_quiet_milliseconds`, 100 ms), in that order. The Host never sleeps:
 its dispatch thread applies requests one at a time, so a wait would stall input and resize for
 every terminal it serves. A prompt younger than the quiet period that passes every other rule is
@@ -3002,7 +3008,7 @@ refused at once as retryable `settling`, and the sender waits and retries off th
 without a mark time refuses as changed. An admitted line reserves one client FIFO
 position holding the paste, an optional Right press and release, and an Enter press and release,
 encoded under the same terminal lock. Publication takes the terminal and input mutexes and repeats
-every rule except the process sample, with the reservation counted as the only pending entry. It
+every rule from the screen on, with the reservation counted as the only pending entry. It
 also requires the serial seen at preparation and no reader commit in progress, so a mark parsed
 after preparation refuses. A refusal reserves nothing, and an accepted line is itself input after
 the anchor, so a second line waits for a new prompt. The line mutates no input-ownership ledger.
@@ -3018,9 +3024,9 @@ session, prompts carry no marks, so every later line is refused. A nested shell 
 wrapped value but runs as a child the process sample sees. On current Windows `cmd /Q` still draws
 its prompt and admits lines.
 
-On macOS and Linux, a `zsh` or `bash` launch whose arguments are only `-i`, `-l`, `-il`, `-li` or
-`--login` receives the managed startup from the `shell-integration` directory installed beside the
-Host executable (`src/platform/posix_shell_integration.zig`). zsh gets `ZDOTDIR` pointed at
+On macOS and Linux, a `zsh`, `bash` or `fish` launch whose arguments are only `-i`, `-l`, `-il`,
+`-li` or `--login` receives the managed startup from the `shell-integration` directory installed
+beside the Host executable (`src/platform/posix_shell_integration.zig`). zsh gets `ZDOTDIR` pointed at
 `shell-integration/zsh`, with the person's own `ZDOTDIR`, if any, kept in `ORCHBEE_ZSH_ZDOTDIR`;
 its `.zshenv` restores that value, reads the person's own `.zshenv`, and loads `orchbee.zsh` into an
 interactive shell, after which zsh reads the person's `.zprofile`, `.zshrc` and `.zlogin` itself.
@@ -3028,27 +3034,38 @@ bash gets `--rcfile shell-integration/bash/orchbee.bash` ahead of its arguments.
 `--rcfile` in a login shell, so a login flag is dropped (`-il` and `-li` become `-i`) and
 `ORCHBEE_BASH_LOGIN` asks the script to read `/etc/profile` and the first of `~/.bash_profile`,
 `~/.bash_login` and `~/.profile` instead of `~/.bashrc`; that bash is then not itself a login
-shell, so `shopt login_shell` is off, `logout` refuses and `~/.bash_logout` does not run. No file
-of the person's is written. The scripts emit the managed PowerShell's grammar: at each prompt
+shell, so `shopt login_shell` is off, `logout` refuses and `~/.bash_logout` does not run. fish gets
+one more argument, `--init-command`, which reads `shell-integration/fish/orchbee.fish` after every
+startup file and before the first prompt, in a login shell too; a startup file that puts another
+program in the shell's place leaves that program without marks. No file of the person's is written.
+The scripts emit the managed PowerShell's grammar: at each prompt
 `OSC 133;P`, `OSC 133;B` and APC `ready` (zsh from its `zle-line-init` hook, after the line editor
 drew `PROMPT` and `RPROMPT`, so `B` is the input position; bash at the end of `PS1`, with `ready`
-from its last `PROMPT_COMMAND`), at each executed line `OSC 133;C` and APC `start;<token>` with the
+from its last `PROMPT_COMMAND`; fish at the end of what `fish_prompt` prints, with `ready` from the
+event before it and what `fish_right_prompt` prints between `OSC 133;P;k=r` and `OSC 133;B`), at
+each executed line `OSC 133;C` and APC `start;<token>` with the
 token exported as `ORCHBEE_RUN_TOKEN`, and at the next prompt `OSC 133;D;<status>` and APC
 `finish;<token>;<status>`. Unlike managed PowerShell, every executed line, typed or submitted, gets
-`D`. A submitted line starts with `: orchbee-run:<32 hex digits>; `: zsh strips it in its
-`zle-line-finish` hook and keeps the line out of its history; bash runs it as a no-op and deletes
-the history entry. An `ORCHBEE_AGENT_START` value runs once before the first prompt, after the
-person's startup files, with APC `start` and `finish` and no `C` or `D`, as managed PowerShell runs
-it. zsh before 5.3 has no line editor hooks to chain, so its prompts carry no marks while its
-commands still do; bash 3.2, as macOS ships it, is fully served. Any other launch, and a launch
+`D`. fish writes `A`, `C` and `D` itself since 4.0 and `B` since 4.3, unless its `mark-prompt`
+feature is off, and its script adds only what the running fish leaves out. A submitted line starts
+with `: orchbee-run:<32 hex digits>; `: zsh strips it in its
+`zle-line-finish` hook and keeps the line out of its history; bash and fish run it as a no-op and
+delete the history entry. An `ORCHBEE_AGENT_START` value runs once before the first prompt, after
+the person's startup files, with APC `start` and `finish` and no `C` or `D`, as managed PowerShell
+runs it. fish runs it from its init command, since it gives the terminal to no program that an
+event handler or a prompt function starts; its startup files have run by then, so unlike those of
+zsh and bash they see the variable. zsh before 5.3 has no line editor hooks to chain, so its prompts
+carry no marks while its commands still do; bash 3.2, as macOS ships it, and fish 3.4 are fully
+served. Any other launch, and a launch
 whose scripts are missing, runs as given; `ORCHBEE_ZSH_ZDOTDIR`, `ORCHBEE_BASH_LOGIN` and, for an
 unmanaged launch, `ORCHBEE_AGENT_START` are removed from its environment.
 
 The adapter records the launch kind beside the interactive-shell classification:
 `managed-powershell` for PowerShell receiving the managed startup, `cmd` for an interactive cmd
-receiving prompt marks, `managed-zsh` and `managed-bash` for zsh and bash receiving the managed
-startup, and `other` otherwise. `ReadProcessInfo` reports
-it only when the request asks with `includeLaunchKind`. The cmd switches `/D`, `/Q`, `/A`, `/U`,
+receiving prompt marks, `managed-zsh`, `managed-bash` and `managed-fish` for zsh, bash and fish
+receiving the managed startup, and `other` otherwise. `ReadProcessInfo` reports it only when the
+request asks with `includeLaunchKind`, and names `managed-fish` only to a Worker that negotiated the
+capability of that name; to any other it is `other`. The cmd switches `/D`, `/Q`, `/A`, `/U`,
 `/V:ON`, `/V:OFF`, `/E:ON`, and `/E:OFF` keep cmd interactive, matching the Client's shell-root
 classification; any other argument makes it a program.
 

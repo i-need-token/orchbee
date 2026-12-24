@@ -6,10 +6,8 @@ pub fn processInfo(allocator: std.mem.Allocator, attachment_id: anytype, termina
     return processInfoWithLaunchKind(allocator, attachment_id, terminal_id, sample, null);
 }
 
-/// A present launch kind wire name (`managed-powershell`, `cmd`, `managed-zsh`,
-/// `managed-bash` or `other`) is
-/// written after `kind`; a reader asks for it with `includeLaunchKind`, so
-/// earlier readers keep receiving their exact shape.
+/// A present launch kind wire name, such as `managed-zsh`, is written after `kind`; a reader asks
+/// for it with `includeLaunchKind`, so earlier readers keep receiving their exact shape.
 ///
 /// A sample over the control payload bound keeps every member: rows give up their command line
 /// and current directory, the rows farthest from the root first, until it fits. Both fields are

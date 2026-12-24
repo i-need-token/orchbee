@@ -136,6 +136,7 @@ pub fn admit(allocator: std.mem.Allocator, transport: anytype, options: Options)
         service.admitPrograms(reply.programs);
         service.admitProcessTable(reply.processes);
         service.admitSpawnReasons(reply.spawn_reasons);
+        service.admitManagedFish(reply.managed_fish);
     };
     if (reply.kind != .session) awaitPeerClose(transport, source.service);
     return switch (reply.kind) {

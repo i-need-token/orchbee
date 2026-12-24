@@ -16,14 +16,13 @@ const text = z
 		'Invalid process text',
 	);
 
-/** How the Host launched the Terminal root, from its own launch record. */
-const TerminalLaunchKindSchema = z.enum([
-	'managed-powershell',
-	'cmd',
-	'managed-zsh',
-	'managed-bash',
-	'other',
-]);
+/**
+ * How the Host launched the Terminal root, from its own launch record. A name this release does not
+ * know reads as `other`.
+ */
+const TerminalLaunchKindSchema = z
+	.enum(['managed-powershell', 'cmd', 'managed-zsh', 'managed-bash', 'managed-fish', 'other'])
+	.or(z.string().transform(() => 'other' as const));
 
 /** Only `includeLaunchKind: true` adds `launchKind` to the response. */
 export const ReadProcessInfoSchema = z.strictObject({

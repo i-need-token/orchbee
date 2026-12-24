@@ -120,6 +120,7 @@ mod platform {
 
 #[cfg(unix)]
 mod platform {
+    use std::path::Path;
     use std::process::Command;
     use std::sync::atomic::AtomicBool;
     use std::time::Instant;
@@ -128,7 +129,7 @@ mod platform {
     use orchbee_local_runtime::CommandOutput;
 
     /// What the person's shell runs once its startup files have run: the line in its own grammar,
-    /// so their alias or function of the name applies. zsh and bash read it alike.
+    /// so their alias or function of the name applies.
     const HANDOFF: &str = "eval \"$ORCHBEE_AGENT_MODELS\"";
 
     pub(super) fn run(
@@ -140,13 +141,22 @@ mod platform {
     ) -> Option<CommandOutput> {
         // A child keeps the signal mask of the thread that starts it.
         SigSet::empty().thread_set_mask().ok()?;
-        let mut line = format!(
-            "case \"$(type {command} 2>/dev/null)\" in *function*) k=Function;; *alias*) k=Alias;; *) k=Application;; esac; echo \"orchbee-agent-models $k\"; {command}"
-        );
+        // fish has a grammar of its own, and its aliases are functions.
+        let mut line = if Path::new(shell)
+            .file_name()
+            .is_some_and(|name| name == "fish")
+        {
+            format!(
+                "if functions -q {command}; echo orchbee-agent-models Function; else; echo orchbee-agent-models Application; end; {command}"
+            )
+        } else {
+            format!(
+                "case \"$(type {command} 2>/dev/null)\" in *function*) k=Function;; *alias*) k=Alias;; *) k=Application;; esac; echo \"orchbee-agent-models $k\"; {command}"
+            )
+        };
         for value in settings {
-            line.push_str(" --settings '");
-            line.push_str(&value.replace('\'', "'\\''"));
-            line.push('\'');
+            line.push_str(" --settings ");
+            line.push_str(&orchbee_local_runtime::posix_shell_word(value)?);
         }
         line.push_str(" models");
         let mut child = Command::new(shell);

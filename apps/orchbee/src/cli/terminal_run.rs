@@ -587,13 +587,17 @@ enum WaitShell {
     /// Managed zsh and bash take the `: orchbee-run:<id>; ` no-op form and report `$?`, the last
     /// command's exit status.
     Posix,
+    /// Managed fish takes the same form with the command as `eval`'s text, and reports `$status`.
+    /// fish would keep a line it cannot read yet, such as another shell's loop, in its editor and
+    /// wait for the rest, while `eval` fails it at once.
+    Fish,
 }
 
 impl WaitShell {
-    const ALL: [Self; 2] = [Self::Powershell, Self::Posix];
+    const ALL: [Self; 3] = [Self::Powershell, Self::Posix, Self::Fish];
 
-    /// This computer's managed shell: on Windows only PowerShell is managed, and on macOS and Linux
-    /// only zsh and bash are.
+    /// This computer's managed shell: on Windows only PowerShell is managed, and a macOS or Linux
+    /// Host too old to name its launch kind manages only zsh and bash.
     const HERE: Self = if cfg!(windows) {
         Self::Powershell
     } else {
@@ -609,6 +613,7 @@ impl WaitShell {
             Some(TerminalLaunchKind::ManagedZsh | TerminalLaunchKind::ManagedBash) => {
                 Some(Self::Posix)
             }
+            Some(TerminalLaunchKind::ManagedFish) => Some(Self::Fish),
             Some(TerminalLaunchKind::Cmd | TerminalLaunchKind::Other) => None,
             None => Some(Self::HERE),
         }
@@ -618,6 +623,10 @@ impl WaitShell {
         match self {
             Self::Powershell => format!("<#orchbee-run:{run_id}#> {command}"),
             Self::Posix => format!(": orchbee-run:{run_id}; {command}"),
+            Self::Fish => format!(
+                ": orchbee-run:{run_id}; eval '{}'",
+                capture::fish_quoted(command)
+            ),
         }
     }
 
@@ -625,7 +634,7 @@ impl WaitShell {
     const fn status_kind(self) -> &'static str {
         match self {
             Self::Powershell => "powershell-success",
-            Self::Posix => "shell-exit-status",
+            Self::Posix | Self::Fish => "shell-exit-status",
         }
     }
 }

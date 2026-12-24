@@ -12,9 +12,9 @@ fn launch_checks_provider_input_and_typed_command_budget() {
     }
 }
 
-/// The run prefix is exactly the form each managed shell strips (`orchbee.zsh` and `orchbee.bash`
-/// match `: orchbee-run:` and 32 lowercase hex digits followed by `; `), in front of the words
-/// that start the provider; cmd takes none, and no token leaves the line as it is.
+/// The run prefix is exactly the form each managed shell strips (`orchbee.zsh`, `orchbee.bash` and
+/// `orchbee.fish` match `: orchbee-run:` and 32 lowercase hex digits followed by `; `), in front of
+/// the words that start the provider; cmd takes none, and no token leaves the line as it is.
 #[test]
 fn a_typed_line_carries_the_prefix_its_shell_strips() {
     let token = AgentRunToken::parse("0123456789abcdef0123456789abcdef").unwrap();

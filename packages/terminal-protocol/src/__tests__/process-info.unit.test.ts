@@ -41,6 +41,15 @@ describe('read-capable terminal process samples', () => {
 		expect(TerminalProcessInfoSchema.parse(sample)).toEqual(sample);
 		expect(TerminalProcessInfoSchema.safeParse({ ...sample, processes: [] }).success).toBe(true);
 	});
+	it('reads a launch kind of a later release as another program', () => {
+		for (const [name, kind] of [
+			['managed-fish', 'managed-fish'],
+			['managed-later-shell', 'other'],
+		])
+			expect(TerminalProcessInfoSchema.parse({ ...sample, launchKind: name }).launchKind).toBe(
+				kind,
+			);
+	});
 	it('rejects short or long rows, duplicate PIDs, invalid console, text, and identity', () => {
 		for (const bad of [
 			{ ...sample, processes: [row.slice(0, 6)] },

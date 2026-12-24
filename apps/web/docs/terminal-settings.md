@@ -522,10 +522,10 @@ and starts at the top of that category.
 
 The Notifications category holds Agent notifications, completion reminders, and sound.
 Reminders need standard OSC 133 command boundaries from the shell. Terminal Host loads Orchbee's
-own integration for PowerShell on Windows, and for zsh and bash launched with no arguments other
-than interactive or login flags on macOS and Linux, without writing any startup file of the
-person's. Orchbee ships no Fish integration, so Fish and any other launch emit boundaries only
-through the user's own configuration. The surface never reads, creates, edits, or backs up a shell
+own integration for PowerShell on Windows, and for zsh, bash and fish launched with no arguments
+other than interactive or login flags on macOS and Linux, without writing any startup file of the
+person's. Any other launch emits boundaries only through the shell itself, as fish does since 4.0,
+or the user's own configuration. The surface never reads, creates, edits, or backs up a shell
 startup file.
 
 Feedback reads the `notifications.*` keys: Agent mode (never/hidden), completion mode

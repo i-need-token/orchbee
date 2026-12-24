@@ -1,3 +1,4 @@
+const std = @import("std");
 const builtin = @import("builtin");
 
 pub const EnvironmentDelta = struct {
@@ -33,9 +34,11 @@ pub const LaunchKind = enum {
     managed_zsh,
     /// bash with the Host's managed startup.
     managed_bash,
+    /// fish with the Host's managed startup.
+    managed_fish,
     other,
 
-    /// The kind's name on the Keeper's wire, such as `managed-zsh`.
+    /// The kind's name on the wire, such as `managed-zsh`.
     pub fn wireName(self: LaunchKind) []const u8 {
         return switch (self) {
             inline else => |tag| comptime blk: {
@@ -46,6 +49,12 @@ pub const LaunchKind = enum {
                 break :blk &final;
             },
         };
+    }
+
+    /// The kind `name` is the wire name of, or null for one this Host does not know.
+    pub fn named(name: []const u8) ?LaunchKind {
+        for (std.enums.values(LaunchKind)) |kind| if (std.mem.eql(u8, name, kind.wireName())) return kind;
+        return null;
     }
 };
 

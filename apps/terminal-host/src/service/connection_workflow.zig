@@ -88,6 +88,7 @@ pub const Workflow = struct {
         moves: ?host_moves.Access,
         programs: ?*host_programs.Programs,
         process_table: ?*host_process_table.ProcessTable,
+        managed_fish: bool,
         connection: *ConnectionState,
         record: []const u8,
     ) !Outgoing {
@@ -235,6 +236,7 @@ pub const Workflow = struct {
         request_dispatcher.context.moves = moves;
         request_dispatcher.context.programs = programs;
         request_dispatcher.context.process_table = process_table;
+        request_dispatcher.context.managed_fish = managed_fish;
         try request_dispatcher.dispatch(
             request_contract,
             active_connection.connection_id,

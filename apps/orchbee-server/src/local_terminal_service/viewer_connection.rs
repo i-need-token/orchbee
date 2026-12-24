@@ -46,6 +46,8 @@ pub(crate) struct LocalTerminalConnection<'service> {
     service: &'service LocalTerminalService,
     viewers: [Option<ViewerAttachment<'service>>; MAXIMUM_CONNECTION_VIEWERS],
     viewer_ready: Option<Arc<ConnectionViewerReady>>,
+    /// Whether the Client negotiated `managed-fish`; any other reads that launch kind as `other`.
+    managed_fish: bool,
 }
 
 pub(super) struct ViewerAttachment<'service> {
@@ -120,12 +122,20 @@ impl<'service> LocalTerminalConnection<'service> {
             service,
             viewers: [const { None }; MAXIMUM_CONNECTION_VIEWERS],
             viewer_ready: None,
+            managed_fish: false,
         }
     }
 
     /// Viewers attached through this connection report ready records to `ready`.
     pub(crate) fn with_viewer_ready(mut self, ready: Arc<ConnectionViewerReady>) -> Self {
         self.viewer_ready = Some(ready);
+        self
+    }
+
+    /// Process samples name the launch kind `managed-fish` when `named`, and `other` in its place
+    /// otherwise.
+    pub(crate) const fn naming_managed_fish(mut self, named: bool) -> Self {
+        self.managed_fish = named;
         self
     }
 

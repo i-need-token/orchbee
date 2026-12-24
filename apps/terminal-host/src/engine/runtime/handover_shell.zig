@@ -14,7 +14,11 @@ pub const Error = error{ InvalidRecord, OutOfMemory };
 
 pub fn exportPromptGate(self: *state.State, now_ns: ?u64) shell.PromptGate {
     const tracker = &self.prompt_gate;
-    const phase = sameTag(shell.PromptPhase, tracker.phase);
+    const phase: shell.PromptPhase = switch (tracker.phase) {
+        // The importer cannot take the rest of a half-drawn right prompt; the next prompt anchors anew.
+        .right_prompt => return .{ .phase = .away, .serial = tracker.serial, .anchor = null },
+        inline else => |tag| @field(shell.PromptPhase, @tagName(tag)),
+    };
     const anchor = tracker.anchor orelse return .{ .phase = phase, .serial = tracker.serial, .anchor = null };
     return .{
         .phase = phase,

@@ -1,6 +1,6 @@
 //! The delivery rule's decisions: a gated resume is tried only in an idle shell the Host launched
 //! with prompt marks, at its prompt or silent in the retained directory, and never in a busy, foreign or
-//! too-old terminal; the line a managed zsh or bash receives; and the handover of a retried
+//! too-old terminal; the line a managed POSIX shell receives; and the handover of a retried
 //! reference to the driver at any point of its run. Timing, ordering, the Host's gate and wiring
 //! are witnessed end to end by `cli_windows_agent_resume`.
 use super::{
@@ -103,7 +103,7 @@ fn cmd() -> TerminalProcess {
 }
 
 /// An idle terminal of every shell kind the Host launches with prompt marks.
-fn marked_shells() -> [(TerminalProcessInfo, MarkedShell); 4] {
+fn marked_shells() -> [(TerminalProcessInfo, MarkedShell); 5] {
     [
         (
             sample(managed_powershell(), vec![conhost(2)]),
@@ -125,6 +125,14 @@ fn marked_shells() -> [(TerminalProcessInfo, MarkedShell); 4] {
                 vec![],
             ),
             MarkedShell::ManagedBash,
+        ),
+        (
+            launched(
+                Some(TerminalLaunchKind::ManagedFish),
+                row(1, Some("/usr/bin/fish"), "/usr/bin/fish"),
+                vec![],
+            ),
+            MarkedShell::ManagedFish,
         ),
     ]
 }
@@ -310,12 +318,16 @@ fn sessions() -> Vec<RetainedAgentSession> {
 }
 
 #[test]
-fn a_zsh_or_bash_resume_line_is_the_run_prefix_then_the_resume_words() {
+fn a_posix_resume_line_is_the_run_prefix_then_the_resume_words() {
     let token = "0123456789abcdef0123456789abcdef";
     for session in sessions() {
-        for shell in [MarkedShell::ManagedZsh, MarkedShell::ManagedBash] {
+        for shell in [
+            MarkedShell::ManagedZsh,
+            MarkedShell::ManagedBash,
+            MarkedShell::ManagedFish,
+        ] {
             let line = plan::text(&session, shell, Some(token)).unwrap();
-            // The prefix `orchbee.zsh` and `orchbee.bash` strip before the line runs with its token.
+            // The prefix the shell's managed startup strips before the line runs with its token.
             let rest = line
                 .strip_prefix(&format!(": orchbee-run:{token}; "))
                 .unwrap();

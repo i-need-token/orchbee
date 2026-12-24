@@ -8,12 +8,12 @@ fn a_typed_line_refuses_control_characters() {
 }
 
 /// Each available shell runs the line and gets back exactly the words it was given: words that
-/// some shell reads specially (blanks, quotes, expansions, globs, history, comments, braces, a
-/// leading `=` or `~`), an empty word and non-ASCII text.
+/// some shell reads specially (blanks, quotes, backslashes, expansions, globs, history, comments,
+/// braces, a leading `=`, `%` or `~`), an empty word and non-ASCII text.
 #[cfg(unix)]
 #[test]
-fn zsh_bash_and_sh_read_every_word_back_literally() {
-    const AWKWARD: [&str; 22] = [
+fn every_shell_reads_every_word_back_literally() {
+    const AWKWARD: [&str; 27] = [
         "plain",
         "--model=gpt-5",
         "two words",
@@ -25,6 +25,11 @@ fn zsh_bash_and_sh_read_every_word_back_literally() {
         "`id`",
         "$(id)",
         "back\\slash",
+        "two\\\\backslashes",
+        "\\'",
+        "ends in \\",
+        "%self",
+        "100%",
         "*.rs",
         "[ab]",
         "!!",
@@ -46,6 +51,9 @@ fn zsh_bash_and_sh_read_every_word_back_literally() {
         ("/bin/zsh", &["-f", "-c"][..]),
         ("/bin/bash", &["--norc", "--noprofile", "-c"][..]),
         ("/bin/sh", &["-c"][..]),
+        ("/usr/bin/fish", &["--no-config", "-c"][..]),
+        ("/opt/homebrew/bin/fish", &["--no-config", "-c"][..]),
+        ("/usr/local/bin/fish", &["--no-config", "-c"][..]),
     ] {
         if !std::path::Path::new(shell).exists() {
             continue;

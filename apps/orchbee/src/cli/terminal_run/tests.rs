@@ -50,6 +50,13 @@ fn a_wait_line_follows_the_shell_its_terminal_runs() {
         assert!(posix.line("id", "ls").starts_with(": orchbee-run:id; "));
         assert_eq!(posix.status_kind(), "shell-exit-status");
     }
+    // fish would keep text it cannot read yet in its editor and wait for the rest.
+    let fish = WaitShell::for_launch(Some(TerminalLaunchKind::ManagedFish)).unwrap();
+    assert_eq!(
+        fish.line("id", r"printf 'a\n'"),
+        r": orchbee-run:id; eval 'printf \'a\\n\''"
+    );
+    assert_eq!(fish.status_kind(), "shell-exit-status");
     let powershell = WaitShell::for_launch(Some(TerminalLaunchKind::ManagedPowershell)).unwrap();
     assert!(
         powershell

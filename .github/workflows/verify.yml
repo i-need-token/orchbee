@@ -443,7 +443,7 @@ jobs:
 
       # The shells the installed-shell and login-shell tests start.
       - name: Install Linux test dependencies
-        run: sudo apt-get update && sudo apt-get install --yes zsh
+        run: sudo apt-get update && sudo apt-get install --yes fish zsh
 
       - name: Verify the Rust workspace natively
         run: pnpm verify:rust-native --part ${{ matrix.part }} --verbose

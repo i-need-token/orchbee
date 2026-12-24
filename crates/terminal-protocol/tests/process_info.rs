@@ -112,6 +112,28 @@ fn correlated_process_request_and_owned_sample_round_trip_without_losing_filetim
 }
 
 #[test]
+fn a_launch_kind_from_a_later_release_reads_as_another_program() {
+    let encoded = encode_process_info_control(&ProcessInfoControl::ProcessInfo(sample())).unwrap();
+    for (name, kind) in [
+        ("managed-fish", TerminalLaunchKind::ManagedFish),
+        ("other", TerminalLaunchKind::Other),
+        ("managed-later-shell", TerminalLaunchKind::Other),
+    ] {
+        let mut reply: serde_json::Value = serde_json::from_slice(&encoded.payload).unwrap();
+        reply["launchKind"] = name.into();
+        let payload = serde_json::to_vec(&reply).unwrap();
+        assert_eq!(
+            decode_process_info_control(79, MessageRole::Response, &payload).unwrap(),
+            ProcessInfoControl::ProcessInfo(TerminalProcessInfo {
+                launch_kind: Some(kind),
+                ..sample()
+            }),
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn process_reply_rejects_short_or_long_rows_invalid_console_identity_and_noncanonical_rows() {
     let encoded = encode_process_info_control(&ProcessInfoControl::ProcessInfo(sample())).unwrap();
     let original: serde_json::Value = serde_json::from_slice(&encoded.payload).unwrap();

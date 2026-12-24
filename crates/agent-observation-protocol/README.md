@@ -196,8 +196,9 @@ reuse it rather than keeping their own tables.
   started with only interactive switches or the Worker's fixed PowerShell initialization (which the
   caller passes in). The POSIX family is `sh`, `bash`, `zsh` or `fish` started with only the
   options the Host's own interactive launch admits (`-i`, `-l`, `-il`, `-li`, `--login`,
-  `--noprofile`, `--norc`), whose argv[0] may name any shell of the family or start with `-`. A shell
-  of the other family is another program. `is_console_host` names the console host a Windows Terminal's
+  `--noprofile`, `--norc`) and the one it gives a managed startup with (`--rcfile <file>` for `bash`,
+  `--init-command=<command>` for `fish`), whose argv[0] may name any shell of the family or start
+  with `-`. A shell of the other family is another program. `is_console_host` names the console host a Windows Terminal's
   process tree carries beside its shell. The Server's idle close and the native Agent start read a
   root through this one rule and keep their own verdicts over the rest of the sample.
 

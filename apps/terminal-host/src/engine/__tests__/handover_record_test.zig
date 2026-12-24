@@ -173,6 +173,31 @@ test "a corrupt, truncated, or unknown-required-section record, or one with pend
     }
 }
 
+test "every launch kind travels, and a Host before a kind reads another program" {
+    var stand_in: fixture.StandIn = try .init();
+    defer stand_in.deinit();
+    const record = try sourceRecord(&stand_in);
+    defer allocator.free(record);
+    var decoded = try handover.decode(allocator, record, subject.handover_pin);
+    defer decoded.deinit();
+    for (std.enums.values(harness.pty_process.LaunchKind)) |kind| {
+        var content = contentOf(&decoded);
+        content.terminal.launch_kind = kind;
+        const moved = try reframe(content);
+        defer allocator.free(moved);
+        var arrived = try handover.decode(allocator, moved, subject.handover_pin);
+        defer arrived.deinit();
+        try std.testing.expectEqual(kind, arrived.terminal.launch_kind);
+        // A Host before the kind knows neither its code nor the section that names it.
+        const framed = try envelope.decode(moved);
+        const known = try handover.host_sections.decodeTerminal(framed.find(.terminal).?);
+        for (framed.sections[0..framed.count]) |section| if (section.tag == .launch_kind) {
+            try std.testing.expect(!section.required);
+            try std.testing.expectEqual(.other, known.launch_kind);
+        };
+    }
+}
+
 test "mutations of the Host's sections under fresh checksums are refused or restore without ending the Host" {
     var stand_in: fixture.StandIn = try .init();
     defer stand_in.deinit();

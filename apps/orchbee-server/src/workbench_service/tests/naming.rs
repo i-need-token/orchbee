@@ -47,6 +47,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         agent_command_list: true,
         agent_drafts: true,
         agent_new_conversation: true,
+        managed_fish: true,
     };
     for (reason, named, older) in [
         (

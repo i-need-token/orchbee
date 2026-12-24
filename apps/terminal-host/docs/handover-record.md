@@ -79,6 +79,7 @@ The sections follow in strictly ascending tag order, and the record ends with th
 | `5` | `console`       | On Windows, as required                                           |
 | `6` | `images`        | From H3, when a screen holds an image, as required                |
 | `7` | `input`         | From 0.1.0-beta.35, when a program left input unread, as required |
+| `8` | `launch-kind`   | From 0.1.0-beta.36, for a kind `terminal` lacks, not required     |
 
 ## `terminal`
 
@@ -110,6 +111,9 @@ The lifecycle is a `u8` state and its fields:
   `dispatch_termination`, `observe_process`, `read_output`, `synchronize_worker`, or `write_input`;
   and a `u8` process observation, `1` observed and then an exit result, or `2` unavailable.
 - An exit result is a `u8` kind, `1` exit code, `2` signal, or `3` unknown, and its `u32` value.
+
+A launch kind the code does not list, `managed_fish`, is written as `other` and named by the
+[`launch-kind`](#launch-kind) section.
 
 ## `configuration`
 
@@ -238,7 +242,8 @@ anchor, present exactly in phase `input`. The anchor is an input-pending flag, a
 sequence, a `u64` line digest, an optional `u64` age in nanoseconds of its input start, a
 pending-wrap flag, and a `u8` place: `1` holds, then a screen code, `primary` or `alternate`, a `u16`
 column, and a `u32` row counted from the screen's oldest history row; or `2` stale, for a pin whose
-screen was replaced or whose row was discarded. An export counts a held place from the oldest row
+screen was replaced or whose row was discarded. A right prompt still being drawn behind the input
+start is written as `away`, so the gate opens at the next prompt. An export counts a held place from the oldest row
 its snapshot keeps and writes one on a row the snapshot leaves out as stale. An import treats a
 held place whose cell the restored screen does not hold as stale.
 
@@ -330,6 +335,12 @@ most in all. Each is a source code, `client`, `reply` for what the terminal answ
   terminal that is not running.
 - An export leaves out a pointer position no write has started, since the next one tells the program
   the same. With more input than the section holds it refuses as `input-pending`.
+
+## `launch-kind`
+
+The wire name of a launch kind that the `terminal` section's code does not list, such as
+`managed-fish`, is the whole payload. An import that does not know the section, or the name in it,
+keeps the terminal as another program's, `other`.
 
 ## Not carried
 

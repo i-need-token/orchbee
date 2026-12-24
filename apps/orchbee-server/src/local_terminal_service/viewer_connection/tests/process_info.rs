@@ -1,12 +1,14 @@
 use super::*;
 use orchbee_terminal_protocol::{
-    ConnectionControl, ProcessInfoControl, TerminalId, TerminalProcessInfo, TypedFailure,
-    decode_connection_control, encode_connection_control, encode_process_info_control,
+    ConnectionControl, ProcessInfoControl, TerminalId, TerminalLaunchKind, TerminalProcessInfo,
+    TypedFailure, decode_connection_control, decode_process_info_control,
+    encode_connection_control, encode_process_info_control,
 };
 
 #[derive(Clone, Copy, Debug)]
 enum Reply {
     Observed,
+    ManagedFish,
     Unavailable,
     WrongEpoch,
     WrongCorrelation,
@@ -34,6 +36,7 @@ fn answer(request: WorkerRequest, reply: Reply) -> WorkerOutcome {
         Reply::WrongCorrelation => correlation = CorrelationId::from_bytes([90; 16]).unwrap(),
         Reply::WrongAttachment => info.attachment_id = AttachmentId::from_bytes([90; 16]).unwrap(),
         Reply::WrongTerminal => info.terminal_id = TerminalId::from_bytes([90; 16]).unwrap(),
+        Reply::ManagedFish => info.launch_kind = Some(TerminalLaunchKind::ManagedFish),
         _ => {}
     }
     let (kind, payload) = if matches!(reply, Reply::Unavailable) {
@@ -158,6 +161,42 @@ fn process_reads_keep_typed_failures_and_reject_wrong_routes_without_projection_
                 Ok(ConnectionControl::TypedFailure(failure)) if failure.code == "process-sample-unavailable")
             );
         }
+        drop(connection);
+        let _ = stop.shutdown(std::net::Shutdown::Both);
+        let _ = owner.join();
+        peer.join().unwrap();
+    }
+}
+
+/// A Client from before the launch kind refuses a sample that names it, so it reads another
+/// program's terminal, in which it starts no Agent.
+#[test]
+fn a_client_reads_a_managed_fish_by_name_only_when_it_negotiated_the_kind() {
+    for (negotiated, kind) in [
+        (true, TerminalLaunchKind::ManagedFish),
+        (false, TerminalLaunchKind::Other),
+    ] {
+        let (service, handle, owner, peer, stop) = process_connection(Reply::ManagedFish);
+        let mut connection = service.client_connection().naming_managed_fish(negotiated);
+        assert!(matches!(
+            connection.publish_attach(viewer(&service, handle), attached_result()),
+            Outcome::Attached { .. }
+        ));
+        let result = execute_viewer(
+            &mut connection,
+            "88888888888888888888888888888884",
+            Action::ReadProcessInfo {
+                attachment_id: poll().attachment_id().unwrap().clone(),
+            },
+        );
+        let Outcome::Record(record) = result.outcome() else {
+            panic!("process sample lost")
+        };
+        let envelope = orchbee_terminal_protocol::decode_transport_envelope(record).unwrap();
+        assert!(matches!(
+            decode_process_info_control(envelope.kind, envelope.role, envelope.payload),
+            Ok(ProcessInfoControl::ProcessInfo(info)) if info.launch_kind == Some(kind)
+        ));
         drop(connection);
         let _ = stop.shutdown(std::net::Shutdown::Both);
         let _ = owner.join();

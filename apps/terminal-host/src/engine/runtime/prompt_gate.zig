@@ -34,6 +34,8 @@ pub const Phase = enum {
     prompting,
     /// The latest primary prompt reached its input start; the anchor is set.
     input,
+    /// A right prompt is drawn after that input start, as fish draws it; the anchor stays.
+    right_prompt,
     /// Output, a command end, or a non-primary prompt followed the latest mark.
     away,
 };
@@ -75,28 +77,44 @@ pub const Tracker = struct {
     }
 
     /// A primary prompt starts a candidate. A right prompt belongs to the prompt
-    /// it draws in; a continuation or secondary prompt means the shell is not at
-    /// a fresh prompt.
+    /// it draws in; one drawn after the input start keeps the anchor only while
+    /// no input is drawn there. A continuation or secondary prompt means the
+    /// shell is not at a fresh prompt.
     pub fn promptStart(self: *Tracker, terminal: *ghostty_vt.Terminal, kind: PromptKind) void {
         switch (kind) {
             .primary => self.enter(terminal, .prompting),
-            .right => if (self.phase != .prompting and self.phase != .unmarked) {
-                self.enter(terminal, .away);
+            .right => switch (self.phase) {
+                .unmarked, .prompting => {},
+                .input => if (promptAlone(terminal, self.anchor.?)) {
+                    self.advance(.right_prompt);
+                } else self.enter(terminal, .away),
+                .right_prompt, .away => self.enter(terminal, .away),
             },
             .other => if (self.phase != .unmarked) self.enter(terminal, .away),
         }
     }
 
-    /// B or I. Only the input start of a primary prompt anchors the cursor.
+    /// B or I. Only the input start of a primary prompt anchors the cursor; the
+    /// one that ends a right prompt takes that prompt's text into the anchor.
+    /// `repaints` is for fish, which draws its prompt again over the line being
+    /// typed and marks all else it draws there: such a prompt is not fresh.
     pub fn inputStart(
         self: *Tracker,
         terminal: *ghostty_vt.Terminal,
         marked_at_nanoseconds: ?u64,
         input: InputFacts,
+        repaints: bool,
     ) void {
-        if (self.phase != .prompting) {
-            if (self.phase != .unmarked) self.enter(terminal, .away);
-            return;
+        switch (self.phase) {
+            .unmarked => return,
+            .prompting => {},
+            .right_prompt => if (onScreen(terminal, self.anchor.?)) {
+                const anchor = &self.anchor.?;
+                anchor.line_digest = lineDigest(anchor.pin.*);
+                anchor.marked_at_nanoseconds = marked_at_nanoseconds;
+                return self.advance(.input);
+            } else return self.enter(terminal, .away),
+            .input, .away => return self.enter(terminal, .away),
         }
         self.enter(terminal, .away);
         const screen = terminal.screens.active;
@@ -105,6 +123,7 @@ pub const Tracker = struct {
             .x = screen.cursor.x,
             .y = screen.cursor.y,
         } }) orelse return;
+        if (repaints and hasTypedText(point)) return;
         const pin = screen.pages.trackPin(point) catch return;
         self.anchor = .{
             .input_pending = input.pending_entries != 0,
@@ -136,7 +155,7 @@ pub const Tracker = struct {
         if (terminal.screens.active_key != .primary) return error.PromptFullScreen;
         const anchor = switch (self.phase) {
             .unmarked => return error.PromptUnmarked,
-            .prompting, .away => return error.PromptNotAtPrompt,
+            .prompting, .right_prompt, .away => return error.PromptNotAtPrompt,
             .input => self.anchor.?,
         };
         if (anchor.input_pending or input.sequence != anchor.input_sequence or
@@ -150,6 +169,10 @@ pub const Tracker = struct {
 
     fn enter(self: *Tracker, terminal: *ghostty_vt.Terminal, phase: Phase) void {
         self.release(terminal);
+        self.advance(phase);
+    }
+
+    fn advance(self: *Tracker, phase: Phase) void {
         self.phase = phase;
         self.serial +%= 1;
     }
@@ -163,14 +186,41 @@ pub const Tracker = struct {
     }
 };
 
+/// The anchor's row is still on the screen it was taken on, and that screen shows.
+fn onScreen(terminal: *ghostty_vt.Terminal, anchor: Anchor) bool {
+    const key = terminal.screens.active_key;
+    return key == anchor.screen_key and
+        terminal.screens.generation(key) == anchor.screen_generation and
+        !anchor.pin.garbage;
+}
+
+/// The text from the input start to the end of the logical line is the text the anchor was taken
+/// with, or none, once the shell cleared what an earlier line left there.
+fn promptAlone(terminal: *ghostty_vt.Terminal, anchor: Anchor) bool {
+    if (!onScreen(terminal, anchor)) return false;
+    const digest = lineDigest(anchor.pin.*);
+    return digest == anchor.line_digest or digest == empty_digest;
+}
+
+/// The logical line from `start` on holds text drawn after an input start.
+fn hasTypedText(start: ghostty_vt.Pin) bool {
+    var row_pin = start;
+    var subset: ghostty_vt.Pin.CellSubset = .right;
+    while (true) {
+        for (row_pin.cells(subset)) |cell| {
+            if (cell.hasText() and cell.semantic_content == .input) return true;
+        }
+        if (!row_pin.rowAndCell().row.wrap) return false;
+        row_pin = row_pin.down(1) orelse return false;
+        subset = .all;
+    }
+}
+
 /// The cursor is still where the input started, on the same screen, and the
 /// text from there to the end of the logical line is unchanged, trailing empty
 /// cells aside.
 fn anchorHolds(terminal: *ghostty_vt.Terminal, anchor: Anchor) bool {
-    const key = terminal.screens.active_key;
-    if (key != anchor.screen_key or
-        terminal.screens.generation(key) != anchor.screen_generation or
-        anchor.pin.garbage) return false;
+    if (!onScreen(terminal, anchor)) return false;
     const screen = terminal.screens.active;
     const point = screen.pages.pointFromPin(.active, anchor.pin.*) orelse return false;
     if (point.active.x != screen.cursor.x or point.active.y != screen.cursor.y or
@@ -204,6 +254,12 @@ fn lineDigest(start: ghostty_vt.Pin) u64 {
 }
 
 const blank_cell: ghostty_vt.Cell = .{};
+
+/// The digest of a line without text.
+const empty_digest = digest: {
+    var hasher = std.hash.Wyhash.init(0);
+    break :digest hasher.final();
+};
 
 fn hashCell(hasher: *std.hash.Wyhash, row_pin: ghostty_vt.Pin, cell: *const ghostty_vt.Cell) void {
     const codepoint: u32 = cell.codepoint();

@@ -10,14 +10,14 @@
 //! - `Unread`: no process sample has been read yet.
 //! - `Offering`: a marked cmd waits for a confirmed prompt to take the line.
 //! - `Sending`: the one line is at the Host's prompt gate.
-//! - `Watching`: a managed shell, PowerShell, zsh or bash, runs the start as its first command, or
-//!   the Host typed the line; the early check reads the terminal until the watch ends.
+//! - `Watching`: a managed shell, PowerShell, zsh, bash or fish, runs the start as its first command,
+//!   or the Host typed the line; the early check reads the terminal until the watch ends.
 //! - `Overtime`: that command still runs past its watch with no process of the provider seen;
 //!   slower reads wait for it to start the Agent or return to the prompt.
 //! - `Ended`.
 //!
 //! Transitions, with the launch's acceptance as `accepted`:
-//! - `Unread`, a sample with launch kind managed PowerShell, zsh or bash: `Watching` until
+//! - `Unread`, a sample with launch kind managed PowerShell, zsh, bash or fish: `Watching` until
 //!   `accepted` + 10 s, nothing typed. Marked cmd: `Offering`. Another program: ends
 //!   `unsupported-shell`. No launch kind: ends `terminal-too-old`. A read without a sample reads
 //!   again; at `accepted` + 30 s it ends with no fact.

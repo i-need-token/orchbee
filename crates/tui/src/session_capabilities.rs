@@ -11,7 +11,7 @@ use orchbee_connection_handshake::{
     COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED, CURRENT_DIRECTORY_HOME, CapabilitySet,
     ENDED_BEFORE_RESTART, FILES, FILES_EDIT, FILES_GRAPH, FILES_HISTORY, FILES_SEARCH,
     FILES_TERMINAL, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE,
-    PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN,
+    MANAGED_FISH, PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN,
     TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME,
     TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES,
     TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES,
@@ -114,6 +114,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // Removing a machine reads it itself: without it, the machine's record goes without the
     // Session's release, and the Session's terminals there keep running.
     (MACHINE_RELEASE, &[]),
+    // The Server reads it itself: without it, a fish given Orchbee's managed startup reads as
+    // another program, in which the TUI starts no Agent.
+    (MANAGED_FISH, &[]),
     // Only a random Project identity joins Projects of different Sessions, and a Session without
     // it allocates none; the TUI names no Project identity of its own.
     (PROJECT_IDENTITY, &[]),

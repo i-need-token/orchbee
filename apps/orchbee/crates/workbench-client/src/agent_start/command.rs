@@ -10,13 +10,13 @@ pub(super) enum Shell {
     Powershell,
     /// A marked cmd.
     Cmd,
-    /// Managed zsh or bash, which strip a run prefix and echo its token.
+    /// Managed zsh, bash or fish, which strip a run prefix and echo its token.
     Posix,
 }
 
 impl Shell {
     /// The family of line this platform's shells read, for the budget check before any effect:
-    /// a Windows Host starts PowerShell or cmd, a macOS or Linux Host zsh or bash.
+    /// a Windows Host starts PowerShell or cmd, a macOS or Linux Host zsh, bash or fish.
     const NATIVE: Self = if cfg!(windows) {
         Self::Cmd
     } else {
@@ -174,12 +174,12 @@ pub(super) fn fits(provider: &str, args: &[String]) -> bool {
 }
 
 /// `text` as typed, marked with `run_token` for a shell that strips the mark: managed
-/// PowerShell's `<#orchbee-run:<token>#> ` comment, or managed zsh's and bash's
-/// `: orchbee-run:<token>; ` no-op (`orchbee.zsh`, `orchbee.bash`). Either shell runs the command
-/// with that token, echoes it in the command's start and finish marks, and keeps neither form in
-/// the person's history. A marked PowerShell without the managed wrapper reads its prefix as a
-/// block comment, and zsh or bash without it run the no-op first; both then run the command
-/// unchanged. cmd gets no mark.
+/// PowerShell's `<#orchbee-run:<token>#> ` comment, or managed zsh's, bash's and fish's
+/// `: orchbee-run:<token>; ` no-op (`orchbee.zsh`, `orchbee.bash`, `orchbee.fish`). Either shell
+/// runs the command with that token, echoes it in the command's start and finish marks, and keeps
+/// neither form in the person's history. A marked PowerShell without the managed wrapper reads its
+/// prefix as a block comment, and zsh, bash or fish without it run the no-op first; both then run
+/// the command unchanged. cmd gets no mark.
 pub(super) fn typed_line(text: &str, shell: Shell, run_token: Option<&AgentRunToken>) -> String {
     match (run_token, shell) {
         (Some(token), Shell::Powershell) => format!("<#orchbee-run:{token}#> {text}"),

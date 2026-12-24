@@ -994,7 +994,7 @@ on macOS and Linux the [idle move](#idle-move) stops the Session under the same 
 use. After the Client listeners stop, the owner removes the Session's socket files before it
 publishes the Stopped record, which is the receipt the next start consumes. A macOS or Linux start
 then relaunches every terminal from the final capture in its saved directory, showing its kept output first while
-`terminal.restore_after_restart` is on, and resumes each retained Agent conversation in its managed zsh or bash under the
+`terminal.restore_after_restart` is on, and resumes each retained Agent conversation in its managed zsh, bash or fish under the
 [Agent session resume contract](docs/agent-session-resume.md).
 Every stop the Server begins itself, on a signal or once its Worker exited and its Host is gone,
 uses one identity. After its Worker exited, a stop, like an `exit`, publishes the final capture and
@@ -2166,7 +2166,7 @@ the watchers and keeps the revision, and only a Client whose handshake answer li
 
 Every Tab, split, Workspace or Worktree creation that carried `agentStart` hands its started
 terminal to one Session thread, which makes sure the start happens without any Client typing it:
-managed PowerShell, and on POSIX the Host's managed zsh or bash, runs it as its first command, and
+managed PowerShell, and on POSIX the Host's managed zsh, bash or fish, runs it as its first command, and
 a cmd the Host marks gets the bare line once through the prompt gate. A start that did not happen
 publishes a one-shot `agentStartFailure` on the Presentation; a `not-found` also marks that
 provider's checked [catalog](#agent-catalog) row `not-found` until the next completed lookup

@@ -35,6 +35,12 @@ pub const TERMINAL_PROCESSES: &str = "terminal-processes";
 /// without it reads the failure without a reason, as its own release did.
 pub const SPAWN_FAILURE_REASON: &str = "spawn-failure-reason";
 
+/// The `worker-host` and `client-server` capability of a peer that reads the launch kind
+/// `managed-fish` in a terminal's process information. A Host, and the Server for a Client, names
+/// that kind `other` to a peer without it, which reads the terminal as another program's, as its
+/// own release did.
+pub const MANAGED_FISH: &str = "managed-fish";
+
 /// The `worker-host` capability before a Worker may mark a `PasteAutoInput` as a clipboard paste
 /// or send a `PasteFileInput`: while the program has Kitty paste events (mode 5522) on, the Host
 /// offers such a paste as a paste event and answers the program's read only from it.
@@ -527,6 +533,7 @@ impl ConnectionKind {
                 MACHINE_DISCONNECTED,
                 MACHINE_PLACEMENT,
                 MACHINE_RELEASE,
+                MANAGED_FISH,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,
@@ -551,6 +558,7 @@ impl ConnectionKind {
                 WORKTREES_PATH,
             ],
             Self::WorkerHost => &[
+                MANAGED_FISH,
                 PASTE_EVENTS,
                 PROMPT_GATED_INPUT,
                 REGION_GATED_INPUT,
@@ -609,6 +617,7 @@ impl ConnectionKind {
                 MACHINE_DISCONNECTED,
                 MACHINE_PLACEMENT,
                 MACHINE_RELEASE,
+                MANAGED_FISH,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,
@@ -637,6 +646,7 @@ impl ConnectionKind {
                 BACKGROUND_PROGRAMS,
                 HANDOVER,
                 KEEPER,
+                MANAGED_FISH,
                 PASTE_EVENTS,
                 PROMPT_GATED_INPUT,
                 RECOVERY,

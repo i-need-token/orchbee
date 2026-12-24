@@ -392,7 +392,7 @@ pub enum AgentStartFailureReason {
     NotFound,
     /// A process of the provider was seen, then the shell came back to its prompt.
     Exited,
-    /// The shell takes no start command: neither managed PowerShell nor a cmd Orchbee marks.
+    /// The shell takes no start command: neither a managed shell nor a cmd Orchbee marks.
     UnsupportedShell,
     /// The cmd shell's prompt could not be confirmed in time, so nothing was typed.
     PromptUnconfirmed,

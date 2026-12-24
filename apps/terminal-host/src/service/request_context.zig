@@ -81,6 +81,8 @@ pub const Context = struct {
     programs: ?*host_programs.Programs = null,
     /// The process table, present only for a session that negotiated `terminal-processes`.
     process_table: ?*host_process_table.ProcessTable = null,
+    /// Whether the session negotiated `managed-fish`, so it reads that launch kind's name.
+    managed_fish: bool = false,
 
     pub fn hostEpoch(self: *const Context) core_module.HostEpoch {
         return self.runtime_aggregate.hostEpoch();

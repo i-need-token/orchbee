@@ -109,7 +109,7 @@ export async function prepareDesktopDevelopmentCohort(input: {
 		hostRoot,
 	);
 	const key = createHash('sha256').update(environmentStem).update('\0');
-	// The POSIX Host's zsh and bash startup scripts travel beside it in the cohort.
+	// The POSIX Host's zsh, bash and fish startup scripts travel beside it in the cohort.
 	const shellIntegration = path.join(hostPrefix, 'bin', 'shell-integration');
 	for (const file of [
 		path.join(sourceRoot, 'target', 'release', `orchbee${suffix}`),
@@ -132,6 +132,7 @@ export async function prepareDesktopDevelopmentCohort(input: {
 					path.join(shellIntegration, 'zsh', '.zshenv'),
 					path.join(shellIntegration, 'zsh', 'orchbee.zsh'),
 					path.join(shellIntegration, 'bash', 'orchbee.bash'),
+					path.join(shellIntegration, 'fish', 'orchbee.fish'),
 				]),
 	]) {
 		key.update(await readFile(file)).update('\0');

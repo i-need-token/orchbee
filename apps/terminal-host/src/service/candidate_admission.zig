@@ -142,6 +142,8 @@ pub const Reply = struct {
     processes: bool = false,
     /// Whether an accepted session's answer lists `spawn-failure-reason`.
     spawn_reasons: bool = false,
+    /// Whether an accepted session's answer lists `managed-fish`.
+    managed_fish: bool = false,
 
     pub const Kind = enum {
         /// The connection continues as the Worker session.
@@ -224,6 +226,7 @@ pub fn respond(
         .programs = lists(negotiated, "background-programs"),
         .processes = lists(negotiated, "terminal-processes"),
         .spawn_reasons = lists(negotiated, "spawn-failure-reason"),
+        .managed_fish = lists(negotiated, "managed-fish"),
     } };
 }
 

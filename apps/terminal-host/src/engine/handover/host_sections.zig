@@ -1,5 +1,6 @@
-//! The `terminal`, `configuration`, and `console` sections: the Host's facts about one terminal
-//! beside its engine. The exporting Host's owner supplies the facts the engine does not hold.
+//! The `terminal`, `configuration`, `console`, and `launch-kind` sections: the Host's facts about
+//! one terminal beside its engine. The exporting Host's owner supplies the facts the engine does not
+//! hold.
 const std = @import("std");
 const model = @import("terminal-host-model");
 const LaunchKind = @import("terminal-host-platform").process.LaunchKind;
@@ -91,7 +92,10 @@ const FailureCode = wire.Code(lifecycle.RuntimeFailure, &.{
     .synchronize_worker,
     .write_input,
 });
-const LaunchCode = wire.Code(LaunchKind, &.{ .managed_powershell, .cmd, .managed_zsh, .managed_bash, .other });
+/// The launch kinds generation 1's `terminal` section can name; the `launch-kind` section carries a
+/// kind added since.
+const CodedKind = enum { managed_powershell, cmd, managed_zsh, managed_bash, other };
+const LaunchCode = wire.Code(CodedKind, &.{ .managed_powershell, .cmd, .managed_zsh, .managed_bash, .other });
 const SchemeCode = wire.Code(model.theme.ColorScheme, &.{ .dark, .light });
 
 /// Each encoder refuses what its decoder refuses, so an export never writes a record that an
@@ -136,7 +140,7 @@ pub fn encodeTerminal(out: wire.Writer, facts: TerminalFacts) (Error || Allocati
     try encodeGeometry(out, facts.viewport_geometry);
     try out.flag(inputs.start_geometry != null);
     if (inputs.start_geometry) |geometry| try encodeGeometry(out, geometry);
-    try out.int(u8, LaunchCode.encode(facts.launch_kind));
+    try out.int(u8, LaunchCode.encode(codedKind(facts.launch_kind)));
     try out.flag(facts.interactive_shell);
     try out.bytes(&inputs.launch_fingerprint);
     try out.bytes(&inputs.environment_overlay_digest);
@@ -174,7 +178,9 @@ pub fn decodeTerminal(payload: []const u8) Error!TerminalFacts {
     const geometry = try decodeGeometry(&in);
     const viewport_geometry = try decodeGeometry(&in);
     const start_geometry = if (try in.flag()) try decodeGeometry(&in) else null;
-    const launch_kind = try LaunchCode.decode(try in.int(u8));
+    const launch_kind: LaunchKind = switch (try LaunchCode.decode(try in.int(u8))) {
+        inline else => |tag| @field(LaunchKind, @tagName(tag)),
+    };
     const interactive_shell = try in.flag();
     const launch_fingerprint = try in.array(32);
     const environment_overlay_digest = try in.array(32);
@@ -196,6 +202,24 @@ pub fn decodeTerminal(payload: []const u8) Error!TerminalFacts {
         .launch_kind = launch_kind,
         .interactive_shell = interactive_shell,
     };
+}
+
+fn codedKind(kind: LaunchKind) CodedKind {
+    return switch (kind) {
+        .managed_fish => .other,
+        inline else => |tag| @field(CodedKind, @tagName(tag)),
+    };
+}
+
+/// The `launch-kind` section's payload: the wire name of a kind the `terminal` section writes as
+/// `other`, or null for one it names.
+pub fn launchKindPayload(kind: LaunchKind) ?[]const u8 {
+    return if (kind != .other and codedKind(kind) == .other) kind.wireName() else null;
+}
+
+/// The kind a `launch-kind` section's payload names; one this Host does not know is `other`.
+pub fn decodeLaunchKind(payload: []const u8) LaunchKind {
+    return LaunchKind.named(payload) orelse .other;
 }
 
 pub fn encodeConfiguration(out: wire.Writer, facts: ConfigurationFacts) (Error || Allocation)!void {

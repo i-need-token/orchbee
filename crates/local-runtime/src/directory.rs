@@ -11,7 +11,7 @@ pub use windows::{
 };
 
 /// The environment variable through which a launch asks a managed shell, PowerShell on Windows
-/// and zsh or bash on POSIX, to run an Agent as its first command.
+/// and zsh, bash or fish on POSIX, to run an Agent as its first command.
 pub const AGENT_START_VARIABLE: &str = "ORCHBEE_AGENT_START";
 
 /// The longest observation either decoder admits, before callers apply narrower path bounds.

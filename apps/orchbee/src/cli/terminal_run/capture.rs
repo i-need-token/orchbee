@@ -33,7 +33,7 @@ pub(super) fn wrapped(
         ),
         CaptureShell::Fish => format!(
             " printf '%s%s\\n' '[orchbee' ' run {run_id}]'; eval '{}'; printf '\\n%s%s %s\\n' '[orchbee' ' end {run_id}]' $status",
-            command.replace('\\', "\\\\").replace('\'', "\\'")
+            fish_quoted(command)
         ),
         // The command runs in the current scope. A native command's nonzero exit code is its
         // status, any other failure is 1, and the first terminating error ends the command.
@@ -155,6 +155,12 @@ fn takes_rest_of_line(command: &str) -> bool {
         word.clear();
     }
     false
+}
+
+/// `text` inside a fish single-quoted string, which reads an escape in a backslash before a quote or
+/// another backslash.
+pub(super) fn fish_quoted(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('\'', "\\'")
 }
 
 /// `text` inside a PowerShell single-quoted string, which each typographic single quote also

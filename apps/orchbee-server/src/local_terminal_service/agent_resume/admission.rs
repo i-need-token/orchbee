@@ -1,11 +1,11 @@
 //! Whether one fresh read of a restored terminal makes its resume worth trying now, later or never:
 //! the shared prompt readiness rule in the retained directory, its refusals read as resume's
 //! give-up reasons. Every shell the rule tries has a resume line: managed PowerShell and marked cmd
-//! in a Windows Session, managed zsh and bash in a macOS one.
+//! on Windows, managed zsh, bash and fish on macOS and Linux.
 //!
 //! A silent shell is tried as well. The Client that views a restored Panel resizes it within the
-//! settle, and the console host's repaint, or zsh's and bash's own redraw of the prompt line,
-//! erases the prompt's marks from every later frame while the Host's gate still holds the prompt;
+//! settle, and the console host's repaint, or a POSIX shell's own redraw of the prompt line, erases
+//! the prompt's marks from every later frame while the Host's gate still holds the prompt;
 //! waiting would let the viewed Panel's resume run out its deadline. The guards have already
 //! refuted any Client input or command since the restore and the sample shows the shell alone, so
 //! the gate, which types only at its confirmed prompt, decides.

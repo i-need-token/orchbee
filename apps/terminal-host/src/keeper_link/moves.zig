@@ -247,7 +247,7 @@ fn make(link: *Link, body: Body) Result {
             const duplicates = handles.pull(keeper, values) catch return .pull_failed;
             return .{ .inspected = .{
                 .terminal = inspection.facts.terminal,
-                .launch_kind = launchKind(inspection.facts.launch),
+                .launch_kind = platform.process.LaunchKind.named(inspection.facts.launch) orelse .other,
                 .program = inspection.facts.program,
                 .console = inspection.facts.console,
                 .console_build = inspection.facts.console_build,
@@ -338,7 +338,7 @@ fn inspectPty(link: *Link, marked: message.Marked) Result {
     var inspected: PtyInspected = .{
         .terminal = facts.terminal,
         .program = facts.leader,
-        .launch_kind = launchKind(facts.launch),
+        .launch_kind = platform.process.LaunchKind.named(facts.launch) orelse .other,
         .master = master,
         .slave = undefined,
         .slave_length = facts.slave.len,
@@ -392,20 +392,6 @@ fn inspectPipes(link: *Link, marked: message.Marked) Result {
 
 fn closeReceived(received: [2]?std.posix.fd_t) void {
     for (received) |named| if (named) |descriptor| platform.posix_compat.close(descriptor);
-}
-
-/// The launch name `hold` reported, such as `managed-powershell`, as this Host's kind.
-fn launchKind(name: []const u8) platform.process.LaunchKind {
-    inline for (@typeInfo(platform.process.LaunchKind).@"enum".fields) |field| {
-        const spelled = comptime spelled: {
-            var text: [field.name.len]u8 = undefined;
-            for (field.name, &text) |byte, *out| out.* = if (byte == '_') '-' else byte;
-            const final = text;
-            break :spelled &final;
-        };
-        if (std.mem.eql(u8, name, spelled)) return @field(platform.process.LaunchKind, field.name);
-    }
-    return .other;
 }
 
 fn claimedOutcome(result: Result) bool {

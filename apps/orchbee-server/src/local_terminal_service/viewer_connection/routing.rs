@@ -34,7 +34,7 @@ use orchbee_terminal_protocol::{
     CURRENT_PROTOCOL_VERSION, ConnectionControl, CorrelationId, DecodedEnvelope, HistoryControl,
     MAXIMUM_CONTROL_JSON_BYTES, MessageRole, PayloadEncoding, RowWindowDetail, SelectionControl,
     SelectionExportControl, SelectionExportFormat, SelectionExportStatus,
-    TRANSPORT_ENVELOPE_HEADER_BYTES, TerminalEffectEvent, TerminalProcessInfo,
+    TRANSPORT_ENVELOPE_HEADER_BYTES, TerminalEffectEvent, TerminalLaunchKind, TerminalProcessInfo,
     decode_connection_control, decode_history_control, decode_selection_control,
     decode_selection_export_chunk_route, decode_selection_export_control,
     decode_terminal_effect_event, decode_transport_envelope, inspect_terminal_row_window_route,
@@ -383,9 +383,13 @@ impl LocalTerminalConnection<'_> {
                     // other record remains projection-owned. A record on the
                     // wrong action is therefore still a strict route violation.
                     let accepted = match request.action() {
-                        Action::ReadProcessInfo { .. } => {
-                            valid_process_record(viewer, request_id, &mut record, process_started)
-                        }
+                        Action::ReadProcessInfo { .. } => valid_process_record(
+                            viewer,
+                            request_id,
+                            &mut record,
+                            self.managed_fish,
+                            process_started,
+                        ),
                         Action::ReadRows { .. } => {
                             valid_rows_record(request.action(), viewer, request_id, &record)
                         }
@@ -710,31 +714,46 @@ fn valid_selection_action_record(
 
 /// Validates and observes a relayed process record. When a script operand resolves, `record`
 /// becomes the record that carries the resolved sample, so the Client reads the rows this Server
-/// observed.
+/// observed. A Client that did not negotiate `managed_fish` reads that launch kind as `other`.
 pub(super) fn valid_process_record(
     viewer: &ViewerAttachment<'_>,
     operation: OperationId,
     record: &mut Vec<u8>,
+    managed_fish: bool,
     started: std::time::Instant,
 ) -> bool {
-    match process_evidence(viewer, operation, record) {
-        Ok(Some(evidence)) => {
-            if let Some(carried) = evidence.record {
-                *record = carried;
-            }
-            viewer.service.observe_host_process(
-                &viewer.handle,
-                viewer.target,
-                &evidence.sample,
-                None,
-                None,
-                started,
-            );
-            true
-        }
-        Ok(None) => true,
-        Err(()) => false,
+    let Ok(evidence) = process_evidence(viewer, operation, record) else {
+        return false;
+    };
+    let Some(ProcessEvidence {
+        mut sample,
+        record: carried,
+    }) = evidence
+    else {
+        return true;
+    };
+    if let Some(carried) = carried {
+        *record = carried;
     }
+    viewer.service.observe_host_process(
+        &viewer.handle,
+        viewer.target,
+        &sample,
+        None,
+        None,
+        started,
+    );
+    if !managed_fish && sample.launch_kind == Some(TerminalLaunchKind::ManagedFish) {
+        sample.launch_kind = Some(TerminalLaunchKind::Other);
+        let Some(named) = decode_transport_envelope(record)
+            .ok()
+            .and_then(|envelope| carried_record(&envelope, &sample))
+        else {
+            return false;
+        };
+        *record = named;
+    }
+    true
 }
 /// Validates complete correlated process evidence without publishing it, with every script
 /// operand this build resolves already in its rows.

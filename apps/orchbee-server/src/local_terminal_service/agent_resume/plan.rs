@@ -6,8 +6,8 @@ use crate::session_coordinator::{qoder_program, resume_arguments};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 
 /// The program of the Agent that held `session`. Each resolves both in cmd and as a PowerShell
-/// application or external script, and as a command zsh and bash find on `PATH`; none is a cmd
-/// internal command or a generic name such as `agent`.
+/// application or external script, and as a command zsh, bash and fish find on `PATH`; none is a
+/// cmd internal command or a generic name such as `agent`.
 fn resume_program(session: &RetainedAgentSession) -> &'static str {
     use AgentResumeProvider as P;
     match session.provider() {
@@ -34,11 +34,14 @@ fn resume_program(session: &RetainedAgentSession) -> &'static str {
     }
 }
 
-/// Whether `shell` strips a run prefix and runs the line with its token: managed PowerShell, zsh
-/// and bash do; cmd takes the line bare.
+/// Whether `shell` strips a run prefix and runs the line with its token: managed PowerShell, zsh,
+/// bash and fish do; cmd takes the line bare.
 pub(super) const fn takes_run_prefix(shell: MarkedShell) -> bool {
     match shell {
-        MarkedShell::ManagedPowerShell | MarkedShell::ManagedZsh | MarkedShell::ManagedBash => true,
+        MarkedShell::ManagedPowerShell
+        | MarkedShell::ManagedZsh
+        | MarkedShell::ManagedBash
+        | MarkedShell::ManagedFish => true,
         MarkedShell::Cmd => false,
     }
 }
@@ -47,12 +50,12 @@ pub(super) const fn takes_run_prefix(shell: MarkedShell) -> bool {
 /// one closed table with the reader of a running Agent's command line. PowerShell resolves the
 /// program as a typed line does, so the person's own alias or function of its name runs, and
 /// single-quotes every argument token, so each reaches the program verbatim and none is read as a
-/// parameter. cmd takes the tokens bare: each is inert there. zsh and bash take the words as an
-/// Agent start types them, through the shared POSIX quoting, so the person's own alias or function
-/// of the program's name runs, as for a line they typed; every token is a plain word there.
-/// `token` is the run prefix's token and is given exactly when the shell
-/// [takes one](takes_run_prefix): PowerShell's `<#orchbee-run:<token>#> ` comment, or zsh's and
-/// bash's `: orchbee-run:<token>; ` no-op, which the managed shells strip. Nothing when a word
+/// parameter. cmd takes the tokens bare: each is inert there. zsh, bash and fish take the words as
+/// an Agent start types them, through the shared POSIX quoting, so the person's own alias or
+/// function of the program's name runs, as for a line they typed; every token is a plain word
+/// there. `token` is the run prefix's token and is given exactly when the shell
+/// [takes one](takes_run_prefix): PowerShell's `<#orchbee-run:<token>#> ` comment, or zsh's, bash's
+/// and fish's `: orchbee-run:<token>; ` no-op, which the managed shells strip. Nothing when a word
 /// cannot be typed.
 pub(super) fn text(
     session: &RetainedAgentSession,
@@ -71,13 +74,16 @@ pub(super) fn text(
             )
         }
         MarkedShell::Cmd => format!("{program} {}", arguments.join(" ")),
-        MarkedShell::ManagedZsh | MarkedShell::ManagedBash => {
+        MarkedShell::ManagedZsh | MarkedShell::ManagedBash | MarkedShell::ManagedFish => {
             orchbee_local_runtime::posix_command_line(program, &arguments)?
         }
     };
     Some(match (token, shell) {
         (Some(token), MarkedShell::ManagedPowerShell) => format!("<#orchbee-run:{token}#> {line}"),
-        (Some(token), MarkedShell::ManagedZsh | MarkedShell::ManagedBash) => {
+        (
+            Some(token),
+            MarkedShell::ManagedZsh | MarkedShell::ManagedBash | MarkedShell::ManagedFish,
+        ) => {
             format!(": orchbee-run:{token}; {line}")
         }
         (_, MarkedShell::Cmd) | (None, _) => line,

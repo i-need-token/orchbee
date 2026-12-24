@@ -64,7 +64,7 @@ it needs `--focus`, and without `--focus` the start is refused as a usage error.
 Agent arguments follow `--`. Repeated `--arg=<value>` is an alternative to trailing arguments;
 mixing both forms is refused. Empty arguments are retained, control characters are refused, and the
 command line this platform's shells read must fit 8000 bytes: the [Windows line](#windows-argument-boundary),
-or the [quoted words](#typed-start-in-zsh-and-bash) on macOS and Linux.
+or the [quoted words](#typed-start-in-zsh-bash-and-fish) on macOS and Linux.
 
 Every start passes the person's launch settings for the provider, `agents.launch.<provider>.arguments`
 and `agents.launch.<provider>.yolo`. The Server adds them to a start it delivers. A typed start reads
@@ -108,7 +108,7 @@ A new Tab, split or child terminal is created with the TUI's Server operations, 
 with no arguments is exactly the catalog command: the creation carries its `agentStart`
 (a child terminal's in its target, the others' in `options`) and the new shell runs the Agent as
 its [first command](#start-as-the-shells-first-command); the CLI returns once the new terminal exists
-and that shell is confirmed managed PowerShell, managed zsh or bash, or a cmd the Host marks, and
+and that shell is confirmed managed PowerShell, managed zsh, bash or fish, or a cmd the Host marks, and
 answers any other shell with the not-idle refusal at once. A start with arguments
 creates a plain shell and types the workflow once at its first confirmed prompt, in the syntax of
 the shell that terminal's Host launched, on whichever machine it runs; a named start
@@ -188,7 +188,7 @@ process sampling and the single send exchange, but a best-effort reservation rel
 second can still delay teardown; cancellation is not instantaneous.
 
 The terminal's root must be a shell the Host itself launched with prompt marks: managed
-PowerShell or pwsh, interactive cmd, or managed zsh or bash, as the `launchKind` of the Host's
+PowerShell or pwsh, interactive cmd, or managed zsh, bash or fish, as the `launchKind` of the Host's
 process sample records.
 Startup never reads the root's command line. Any other root, running commands, missing process
 details and additional processes other than known console infrastructure refuse startup with
@@ -297,8 +297,8 @@ starts is the shell's own child. The person is left at the same shell when the A
 command that is not found ends only the startup script: the shell's own error stays visible above
 its first prompt and the shell keeps working.
 
-On macOS and Linux, managed zsh and bash take the same variable. The Worker writes the start's
-tokens as the same [quoted words](#typed-start-in-zsh-and-bash) a typed start uses, and the managed
+On macOS and Linux, managed zsh, bash and fish take the same variable. The Worker writes the start's
+tokens as the same [quoted words](#typed-start-in-zsh-bash-and-fish) a typed start uses, and the managed
 startup runs that line once before the first prompt, after the person's startup files, with its own
 start marker and run token. The line runs as a typed line would, so the person's own alias or
 function of the program's name runs, as in PowerShell.
@@ -306,8 +306,8 @@ function of the program's name runs, as in PowerShell.
 Every other shell starts without the command; the Worker also removes the variable so a value
 inherited from its environment never runs. The Server
 [delivers the start](../../orchbee-server/docs/agent-start-delivery.md) of every creation that
-carried one, and no Client types it. Per the Host's `launchKind`, managed PowerShell, zsh and bash
-get nothing typed, only an early check counted from the start's acceptance over 10000 ms that also covers the
+carried one, and no Client types it. Per the Host's `launchKind`, managed PowerShell, zsh, bash and
+fish get nothing typed, only an early check counted from the start's acceptance over 10000 ms that also covers the
 shell's own startup. A cmd the Host marks gets the bare line typed once at its first confirmed
 prompt within a 30000 ms deadline, then a 3000 ms early check. A command still running at the end
 of its check with no Agent process seen is watched on until the Agent appears or the shell is back
@@ -317,23 +317,23 @@ launch profile, gets nothing typed. A start that did not happen publishes a one-
 `prompt-unconfirmed` or `terminal-too-old`. Such a start reserves nothing and offers no name.
 
 When the Tab's creation or the split commits, the CLI reads the new Panel's shell. Managed
-PowerShell, managed zsh or bash and a marked cmd count as launched; any other shell answers the not-idle refusal without
+PowerShell, managed zsh, bash or fish and a marked cmd count as launched; any other shell answers the not-idle refusal without
 the settling retry, since nothing will be typed into it. The TUI reads nothing and runs no early
 check for a new Panel: its start notices come from that `agentStartFailure` fact, shown once as the
-[Start Agent picker](start-agent-picker.md) describes. On Linux no Client offers a start yet: the
-Session's Agent catalog reports nothing startable there, and the CLI parses the same grammar and
-reports its existing unsupported outcome.
+[Start Agent picker](start-agent-picker.md) describes.
 
-### Typed start in zsh and bash
+### Typed start in zsh, bash and fish
 
-A start typed into an existing managed zsh or bash, or into a new Panel's shell because it has
+A start typed into an existing managed zsh, bash or fish, or into a new Panel's shell because it has
 arguments, follows the Host's `launchKind`, not the Client's platform. The line is the
 provider's command, its fixed words, a [launch-time id](#launch-time-conversation-ids) where it
 takes one, then the launch settings and the caller's arguments, written by `orchbee_local_runtime::posix_command_line`: a
 word of only `[A-Za-z0-9._/:,+@%=-]` stays as it is unless it starts with `=`, which zsh would
-expand to a command's path, and every other word, the empty word included, is single-quoted with
-each `'` written as `'\''`. zsh, bash and `sh` read every word back literally. No Right keystroke
-precedes Enter. The line carries the [run prefix](#launch-receipt) `: orchbee-run:<token>; `, so the receipt, the
+expand to a command's path, or with `%`, as fish expands `%self`, and every other word, the empty
+word included, is single-quoted with each `'` written as `'\''`. fish alone reads an escape inside
+single quotes, a backslash before a quote or another backslash, so a backslash there or at the
+word's end is written as `'\\'`. zsh, bash, `sh` and fish read every word back literally. No Right
+keystroke precedes Enter. The line carries the [run prefix](#launch-receipt) `: orchbee-run:<token>; `, so the receipt, the
 history rule and the typed-run identity work as they do for managed PowerShell.
 
 ## Workflow and invariants
@@ -347,7 +347,7 @@ history rule and the typed-run identity work as they do for managed PowerShell.
    3000 ms after submission. A shell alone in its terminal after a process of the requested
    provider appeared reports `agent-exited`; one alone there at 3000 ms without one reports
    `command-not-found`. A shell that runs a function or looks for a program is alone there too, so
-   managed PowerShell, zsh and bash, which mark the line's command when it starts and ends, must
+   managed PowerShell, zsh, bash and fish, which mark the line's command when it starts and ends, must
    also have marked its end. Otherwise the shell still runs something, or the sample can no
    longer be read, and the start is sent: from then on the Server observes the Agent like one
    typed by hand. An Agent that exits before the first sample, about 100 ms after submission,
@@ -399,7 +399,7 @@ authentication of a provider or a newly launched session.
 
 A named start's Reserve also returns a Server-minted run token: a nonzero, never-reused 32-digit
 lowercase hexadecimal value. When the Host's launch kind is managed PowerShell, Agent
-start prefixes its one submitted line with `<#orchbee-run:<token>#> `; for managed zsh or bash it
+start prefixes its one submitted line with `<#orchbee-run:<token>#> `; for managed zsh, bash or fish it
 prefixes `: orchbee-run:<token>; `, a no-op command that names the token. A start without a name has
 no reservation: its line carries a prefix with a token the Client mints from OS entropy, only so
 that the line stays out of the person's history, and its early check reads the shell's prompt
@@ -409,9 +409,9 @@ echoes it in the start and finish markers; the prompt removes the variable when 
 returns. The prefixed line enters neither PSReadLine history (memory, saved file or Up-arrow
 recall) nor `Get-History`. An interactive PowerShell whose own prompt shows the marks without the
 managed wrapper reads the prefix as a comment, runs the command unchanged and keeps the line in its
-own history. Managed zsh and bash strip or recognise their prefix the same way, run the command
-with the token, echo it in the marks and keep neither form in their history; zsh or bash without
-the managed startup run the no-op, then the command unchanged. cmd receives no prefix; its console
+own history. Managed zsh, bash and fish strip or recognise their prefix the same way, run the command
+with the token, echo it in the marks and keep neither form in their history; one of them without
+the managed startup runs the no-op, then the command unchanged. cmd receives no prefix; its console
 line history keeps the short provider command, because removing one entry would reset the user's
 whole doskey history.
 

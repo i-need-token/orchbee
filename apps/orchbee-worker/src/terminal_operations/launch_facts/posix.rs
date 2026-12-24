@@ -1,10 +1,10 @@
-//! The first-command line for a POSIX launch the Host gives the managed zsh or bash startup.
+//! The first-command line for a POSIX launch the Host gives the managed zsh, bash or fish startup.
 
 use orchbee_capability_node_protocol::AgentStartCommand;
 
-/// The first-command line for a launch the Host runs as managed zsh or bash, whose startup alone
-/// reads it; any other program starts without one. This mirrors the Host's launch rule
-/// (`posix_shell_integration.zig`): `zsh` or `bash` with only `-i`, `-l`, `-il`, `-li` or
+/// The first-command line for a launch the Host runs as managed zsh, bash or fish, whose startup
+/// alone reads it; any other program starts without one. This mirrors the Host's launch rule
+/// (`posix_shell_integration.zig`): `zsh`, `bash` or `fish` with only `-i`, `-l`, `-il`, `-li` or
 /// `--login`. A Host that finds no managed startup to give removes the variable itself.
 pub(super) fn agent_start(
     executable: &str,
@@ -13,7 +13,7 @@ pub(super) fn agent_start(
 ) -> Option<String> {
     let start = start?;
     let name = executable.rsplit('/').next().unwrap_or(executable);
-    let managed = matches!(name, "zsh" | "bash")
+    let managed = matches!(name, "zsh" | "bash" | "fish")
         && arguments
             .iter()
             .all(|argument| matches!(argument.as_str(), "-i" | "-l" | "-il" | "-li" | "--login"));

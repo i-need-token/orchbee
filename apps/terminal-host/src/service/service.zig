@@ -62,6 +62,8 @@ pub const HostService = struct {
     process_table: process_table_module.ProcessTable,
     /// The background programs the Host runs for its Worker; teardown ends them.
     programs: programs_module.Programs,
+    /// Whether the session negotiated `managed-fish`.
+    managed_fish: bool = false,
     /// The `drain` and `exit` lifecycle that queries report; only the dispatch thread changes it.
     process_state: host_lifecycle.State = .ready,
     runtime_aggregate: host_runtime_aggregate.HostRuntimeAggregate,
@@ -192,6 +194,12 @@ pub const HostService = struct {
     /// asks for and that its working directory kept from starting says so.
     pub fn admitSpawnReasons(self: *HostService, negotiated: bool) void {
         self.creations.spawn_reasons = negotiated;
+    }
+
+    /// Whether the admitted Worker session negotiated `managed-fish`, so its process samples name
+    /// that launch kind.
+    pub fn admitManagedFish(self: *HostService, negotiated: bool) void {
+        self.managed_fish = negotiated;
     }
 
     /// The facts a handshake reply reports, read on the dispatch thread.
@@ -352,6 +360,7 @@ pub const HostService = struct {
             self.moves.access(&self.keepers.attachments),
             self.programs.forSession(),
             self.process_table.forSession(),
+            self.managed_fish,
             connection,
             record,
         );

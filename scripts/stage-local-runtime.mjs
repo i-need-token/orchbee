@@ -27,7 +27,7 @@ import { RUST_LIBRARY_NOTICES, writeProgramNotices } from './third-party-notices
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const artifacts = ['orchbee', 'orchbee-server', 'orchbee-worker', 'orchbee-terminal-host'];
 const CAPSULE_DIRECTORY = 'agent-observation-adapters';
-// The Host gives zsh and bash their managed startup from these scripts beside its executable.
+// The Host gives zsh, bash and fish their managed startup from these scripts beside its executable.
 const SHELL_INTEGRATION_DIRECTORY = 'shell-integration';
 const CAPSULE_CONTRACT_VERSION = 1;
 // A Mac stages either architecture's cohort; the other one builds with Cargo's and Zig's targets.

@@ -66,6 +66,12 @@ pub const Tracker = struct {
         self.staged = self.committed;
     }
 
+    /// Whether the shell reported a command that it has not reported to end.
+    pub fn running(self: *const Tracker) bool {
+        const command = self.committed.command orelse return false;
+        return !self.committed.ready and !command.completed;
+    }
+
     pub fn begin(self: *Tracker) void {
         self.staged = self.committed;
     }

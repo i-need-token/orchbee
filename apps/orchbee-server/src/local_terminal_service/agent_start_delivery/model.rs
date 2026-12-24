@@ -5,7 +5,7 @@ use orchbee_terminal_protocol::TerminalLaunchKind;
 use orchbee_workbench_protocol::AgentStartFailureReason;
 use std::time::{Duration, Instant};
 
-/// How long a managed shell's first command, in PowerShell, zsh or bash, is watched from the
+/// How long a managed shell's first command, in PowerShell, zsh, bash or fish, is watched from the
 /// launch's acceptance. It also covers the shell's own startup, while the root shell has no child
 /// and looks idle.
 pub(super) const FIRST_COMMAND_WATCH: Duration = Duration::from_secs(10);
@@ -134,7 +134,8 @@ impl Delivery {
                 Some(
                     TerminalLaunchKind::ManagedPowershell
                     | TerminalLaunchKind::ManagedZsh
-                    | TerminalLaunchKind::ManagedBash,
+                    | TerminalLaunchKind::ManagedBash
+                    | TerminalLaunchKind::ManagedFish,
                 ) => {
                     self.state = State::Watching {
                         until: self.accepted + FIRST_COMMAND_WATCH,

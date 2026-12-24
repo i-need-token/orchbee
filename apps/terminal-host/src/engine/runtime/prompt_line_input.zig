@@ -31,7 +31,12 @@ pub fn observeLocked(
         }),
         .end_prompt_start_input,
         .end_prompt_start_input_terminate_eol,
-        => gate.inputStart(&self.terminal, clock.monotonicTimeNanoseconds(self), inputFacts(self)),
+        => gate.inputStart(
+            &self.terminal,
+            clock.monotonicTimeNanoseconds(self),
+            inputFacts(self),
+            self.process.launch_kind == .managed_fish,
+        ),
         .end_input_start_output, .end_command => gate.commandBoundary(&self.terminal),
         .fresh_line => {},
     }
@@ -54,6 +59,8 @@ pub fn prepare(
     if (self.child_exited.load(.acquire)) return error.TerminalExited;
     if (!self.process.interactive_shell) return error.PromptNotShell;
     if (process_io_ops.hasActiveCommand(self) catch true) return error.PromptBusy;
+    // fish marks the prompt its `read` draws as its own, and `read` runs in the shell itself.
+    if (self.process.launch_kind == .managed_fish and self.command_observation.running()) return error.PromptBusy;
     const ready = try self.prompt_gate.check(&self.terminal, inputFacts(self), 0);
     const marked_at = ready.marked_at_nanoseconds orelse return error.PromptChanged;
     const now = clock.monotonicTimeNanoseconds(self) orelse return error.PromptChanged;

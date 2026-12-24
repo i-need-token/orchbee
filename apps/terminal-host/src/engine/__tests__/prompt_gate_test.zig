@@ -178,6 +178,10 @@ test "a prompt that has not reached or has left its input start refuses" {
         prompt ++ "\r\n\x1b]133;P;k=c\x1b\\>> \x1b]133;B\x1b\\",
         // An input start that no primary prompt opened.
         prompt ++ "\x1b]133;B\x1b\\",
+        // The right prompt drawn after the input start has not ended.
+        prompt ++ "\r\x1b[70C\x1b]133;P;k=r\x1b\\12:00",
+        // Type-ahead stands before the right prompt, as fish draws both again for each key.
+        prompt ++ "x\r\x1b[70C\x1b]133;P;k=r\x1b\\12:00\x1b]133;B\x1b\\\r\x1b[5C",
     };
     for (sequences) |sequence| {
         var fixture: Fixture = .{};
@@ -196,6 +200,47 @@ test "a prompt that has not reached or has left its input start refuses" {
         fixture.after(100 * ms);
         try fixture.expectAccepted(line, "echo hi\r");
     }
+    {
+        // fish draws its right prompt after the input start, once the line an earlier program left
+        // there is cleared, and settles from its end.
+        var fixture: Fixture = .{};
+        try fixture.init();
+        defer fixture.deinit();
+        try fixture.output("left over text\r" ++ prompt ++ "\x1b[K");
+        fixture.after(100 * ms);
+        try fixture.output("\r\x1b[70C\x1b]133;P;k=r\x1b\\12:00\x1b]133;B\x1b\\\r\x1b[4C");
+        try fixture.expectRefused(error.PromptSettling);
+        fixture.after(100 * ms);
+        try fixture.expectAccepted(line, "echo hi\r");
+    }
+}
+
+test "a prompt fish draws again over a line being typed refuses" {
+    var fixture: Fixture = .{};
+    try fixture.init();
+    defer fixture.deinit();
+    runtimeState(fixture.runtime).process.launch_kind = .managed_fish;
+    // The cursor stands at the start of that line, where a fresh prompt's input would begin.
+    try fixture.output(prompt ++ "rm\r" ++ prompt ++ "rm\r\x1b[4C");
+    fixture.after(100 * ms);
+    try fixture.expectRefused(error.PromptNotAtPrompt);
+    try fixture.output("\x1b[K\r" ++ prompt);
+    fixture.after(100 * ms);
+    try fixture.expectAccepted(line, "echo hi\r");
+}
+
+test "a prompt fish's read draws while its command runs refuses" {
+    var fixture: Fixture = .{};
+    try fixture.init();
+    defer fixture.deinit();
+    runtimeState(fixture.runtime).process.launch_kind = .managed_fish;
+    const id = "0123456789abcdef0123456789abcdef";
+    try fixture.output(prompt ++ "\x1b]133;C\x1b\\\x1b_orchbee.command.v1;start;" ++ id ++ "\x1b\\\r\n\x1b]133;A\x1b\\read> \x1b]133;B\x1b\\");
+    fixture.after(100 * ms);
+    try fixture.expectRefused(error.PromptBusy);
+    try fixture.output("\r\n\x1b]133;D;0\x1b\\\x1b_orchbee.command.v1;finish;" ++ id ++ ";0\x1b\\" ++ prompt);
+    fixture.after(100 * ms);
+    try fixture.expectAccepted(line, "echo hi\r");
 }
 
 test "any input or screen change after the input start refuses" {

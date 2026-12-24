@@ -119,7 +119,7 @@ orchbee panel create-terminal <面板> --child --label server
 
 退出 Shell、等待输入或打开全屏程序的命令不会输出结束标记，会带着已有输出超时，并且仍在运行。超时或取消后绝不要再次运行它：用 `terminal wait-output <终端> --match "[orchbee end <runId>]" --source recent-unwrapped` 等待，再用 `terminal read` 读取输出。
 
-在 Orchbee 自己启动的 Shell 里（Windows 上为 PowerShell，macOS 上为 zsh 或 bash），用 `--wait` 代替 `--capture` 会等待 Shell 自己的标记，输出留在终端里。分别检查 `submission`、`completion`、`failure` 和 `cleanup`。`statusKind: powershell-success` 表示 PowerShell 的成功状态（0/1），不是原生退出码；`shell-exit-status` 表示 zsh 或 bash 的退出状态。两个选项都不用时，`terminal run` 输入命令和 Enter 后立即返回。
+在 Orchbee 自己启动的 Shell 里（Windows 上为 PowerShell，macOS 与 Linux 上为 zsh、bash 或 fish），用 `--wait` 代替 `--capture` 会等待 Shell 自己的标记，输出留在终端里。分别检查 `submission`、`completion`、`failure` 和 `cleanup`。`statusKind: powershell-success` 表示 PowerShell 的成功状态（0/1），不是原生退出码；`shell-exit-status` 表示 zsh、bash 或 fish 的退出状态。两个选项都不用时，`terminal run` 输入命令和 Enter 后立即返回。
 
 ## 向终端输入
 

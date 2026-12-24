@@ -42,7 +42,7 @@ pub(super) fn same_directory(left: &str, right: &str) -> bool {
 }
 
 /// This computer's rule on POSIX: equal by [`same_posix_spelling`], or naming the same existing
-/// directory: the same device and inode, as zsh and bash decide whether `$PWD` still names the
+/// directory: the same device and inode, as zsh, bash and fish decide whether `$PWD` still names the
 /// current directory. A link, the `/private` spelling macOS gives `/tmp` and `/var`, and another
 /// case on a case-insensitive volume therefore match, while a sibling that differs only by case on
 /// a case-sensitive volume does not. A relative path never matches another spelling.

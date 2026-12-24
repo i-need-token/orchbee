@@ -242,13 +242,13 @@ fn interactive_shell_launch(executable: &str, arguments: &[String]) -> bool {
 }
 
 /// Whether the Host marks the prompts of this interactive Shell on this computer, which an Agent's
-/// resume is typed at: PowerShell and `cmd` on Windows, elsewhere zsh and bash that read their
-/// startup files.
+/// resume is typed at: PowerShell and `cmd` on Windows, elsewhere zsh, bash and fish that read
+/// their startup files.
 pub(crate) fn marks_prompts(executable: &str, arguments: &[String]) -> bool {
     let marked: &[&str] = if cfg!(windows) {
         &["pwsh", "powershell", "cmd"]
     } else {
-        &["zsh", "bash"]
+        &["zsh", "bash", "fish"]
     };
     any_of(marked, program_name(executable))
         && interactive_shell_launch(executable, arguments)

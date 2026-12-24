@@ -322,8 +322,13 @@ export function packageRelease(
 	} else {
 		if (files.some((entry) => entry.path.startsWith('conpty/')))
 			throw new Error('A ConPTY bundle belongs only in a Windows cohort');
-		// The Host gives zsh and bash their managed startup from these scripts.
-		for (const script of ['zsh/.zshenv', 'zsh/orchbee.zsh', 'bash/orchbee.bash'])
+		// The Host gives zsh, bash and fish their managed startup from these scripts.
+		for (const script of [
+			'zsh/.zshenv',
+			'zsh/orchbee.zsh',
+			'bash/orchbee.bash',
+			'fish/orchbee.fish',
+		])
 			if (!files.some((entry) => entry.path === `shell-integration/${script}`))
 				throw new Error(`Missing shell-integration/${script}`);
 		// The window launcher a macOS window version's bundle runs when the window relaunches and the

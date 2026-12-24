@@ -32,12 +32,13 @@ pub fn handleReadProcessInfo(
         return;
     };
     defer observed.sample.deinit();
+    const launch_kind = if (observed.launch_kind == .managed_fish and !self.context.managed_fish) .other else observed.launch_kind;
     const payload = control.encode.processInfoWithLaunchKind(
         self.context.allocator,
         decoded.value.attachment_id,
         observed.terminal_id,
         observed.sample,
-        if (decoded.value.include_launch_kind) launchKindName(observed.launch_kind) else null,
+        if (decoded.value.include_launch_kind) launch_kind.wireName() else null,
     ) catch |err| switch (err) {
         error.ProcessInfoTooLarge => {
             try self.context.addFailure(outgoing, correlation_id, "limit-exceeded", "terminal process sample exceeds the control payload bound", false);
@@ -47,14 +48,4 @@ pub fn handleReadProcessInfo(
     };
     defer self.context.allocator.free(payload);
     _ = try response.appendControlSuccess(outgoing, self.success, payload, response.responseDelivery(correlation_id, self.context.hostEpoch()));
-}
-
-fn launchKindName(value: @import("terminal-host-engine").runtime.LaunchKind) []const u8 {
-    return switch (value) {
-        .managed_powershell => "managed-powershell",
-        .managed_zsh => "managed-zsh",
-        .managed_bash => "managed-bash",
-        .cmd => "cmd",
-        .other => "other",
-    };
 }

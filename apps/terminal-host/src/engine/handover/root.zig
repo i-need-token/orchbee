@@ -79,7 +79,7 @@ fn encodeSections(allocator: std.mem.Allocator, content: Content) EncodeError![]
         try unwritten_input.encode(.{ .allocator = allocator, .list = &input }, content.unwritten_input);
     }
 
-    var sections: [7]envelope.Section = undefined;
+    var sections: [8]envelope.Section = undefined;
     var count: usize = 0;
     for ([_]struct { envelope.Tag, []const u8 }{
         .{ .terminal, terminal.items },
@@ -102,6 +102,11 @@ fn encodeSections(allocator: std.mem.Allocator, content: Content) EncodeError![]
     // An import that cannot write the rest of the input must refuse it rather than lose it.
     if (content.unwritten_input.len != 0) {
         sections[count] = .{ .tag = .input, .required = true, .payload = input.items };
+        count += 1;
+    }
+    // An import that does not know the section keeps the `terminal` section's `other`.
+    if (host_sections.launchKindPayload(content.terminal.launch_kind)) |name| {
+        sections[count] = .{ .tag = .launch_kind, .required = false, .payload = name };
         count += 1;
     }
     return envelope.encode(allocator, .{
@@ -168,7 +173,8 @@ pub fn decode(allocator: std.mem.Allocator, bytes: []const u8, expected_pin: []c
         error.OutOfMemory => error.OutOfMemory,
     };
     if (!engine_state.conpty.empty()) return error.SignalPending;
-    const facts = try host_sections.decodeTerminal(terminal);
+    var facts = try host_sections.decodeTerminal(terminal);
+    if (framed.find(.launch_kind)) |name| facts.launch_kind = host_sections.decodeLaunchKind(name);
     const unwritten: []const unwritten_input.Entry = if (framed.find(.input)) |section|
         try unwritten_input.decode(arena.allocator(), section)
     else

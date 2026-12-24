@@ -1,7 +1,7 @@
 //! Agent resume rides on a checkpoint: a save records each terminal's retained Agent session, a
 //! restore resumes it where it was recorded, in managed PowerShell or cmd on Windows and managed
-//! zsh or bash on macOS and Linux, and a held restore resumes its one Presentation once
-//! its shell started there. The Session's settings turn it on.
+//! zsh, bash or fish on macOS and Linux, and a held restore resumes its one Presentation once its
+//! shell started there. The Session's settings turn it on.
 
 use crate::{
     local_terminal_service::{LocalTerminalService, agent_resume::AgentResumeCandidates},

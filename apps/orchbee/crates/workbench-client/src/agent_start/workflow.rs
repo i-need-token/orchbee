@@ -215,9 +215,9 @@ impl Workflow<'_> {
         let sample = self.sample(client, terminal, wake)?;
         if self.request.start_command {
             // The Server delivers and watches the start of a creation that carried one: managed
-            // PowerShell, zsh or bash runs it as its first command, a marked cmd gets the line once
-            // at its first confirmed prompt, and any other shell gets nothing. This Client never
-            // types it and reserves nothing.
+            // PowerShell, zsh, bash or fish runs it as its first command, a marked cmd gets the
+            // line once at its first confirmed prompt, and any other shell gets nothing. This
+            // Client never types it and reserves nothing.
             if sample.info.launch_kind == Some(TerminalLaunchKind::ManagedPowershell) {
                 return Ok(Confirmed::Sent);
             }
@@ -234,7 +234,11 @@ impl Workflow<'_> {
         // the idle-shell check above admits only the shells named here.
         let family = match sample.info.launch_kind {
             Some(TerminalLaunchKind::ManagedPowershell) => Shell::Powershell,
-            Some(TerminalLaunchKind::ManagedZsh | TerminalLaunchKind::ManagedBash) => Shell::Posix,
+            Some(
+                TerminalLaunchKind::ManagedZsh
+                | TerminalLaunchKind::ManagedBash
+                | TerminalLaunchKind::ManagedFish,
+            ) => Shell::Posix,
             _ => Shell::Cmd,
         };
         let provider = self.request.provider.as_str();
@@ -387,8 +391,8 @@ impl Workflow<'_> {
             &terminal.binding,
             snapshot.revision,
             &text,
-            // PowerShell takes a Right before Enter to flush its paste handling; zsh and bash
-            // take the pasted line and Enter as they are.
+            // PowerShell takes a Right before Enter to flush its paste handling; zsh, bash and
+            // fish take the pasted line and Enter as they are.
             shell == Shell::Powershell,
             self.step()?,
             wake,
@@ -857,7 +861,8 @@ fn root_shell(sample: &TerminalProcessInfo) -> Result<ShellRoot, Failure> {
             TerminalLaunchKind::ManagedPowershell
             | TerminalLaunchKind::Cmd
             | TerminalLaunchKind::ManagedZsh
-            | TerminalLaunchKind::ManagedBash,
+            | TerminalLaunchKind::ManagedBash
+            | TerminalLaunchKind::ManagedFish,
         ) => Ok(ShellRoot::Interactive),
         Some(TerminalLaunchKind::Other) => Ok(ShellRoot::Other),
         None => Err(Failure::Start(StartFailure::TerminalTooOld)),

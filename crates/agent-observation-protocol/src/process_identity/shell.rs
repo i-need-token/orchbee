@@ -96,9 +96,10 @@ pub fn classify_shell_root(
 const POSIX_INTERACTIVE_OPTIONS: [&str; 7] =
     ["-i", "-l", "-il", "-li", "--login", "--noprofile", "--norc"];
 
-/// A POSIX shell root is interactive when it carries only those options, and a `bash` image also
-/// a startup file named by `--rcfile`, which is how the Host gives bash its managed startup. Its
-/// argv[0] may name any POSIX shell: macOS's `sh` re-executes as `bash` or `zsh` with its arguments
+/// A POSIX shell root is interactive when it carries only those options, and also what the Host
+/// gives a shell its managed startup with: for a `bash` image a startup file named by `--rcfile`,
+/// for a `fish` one a command run before its first prompt, `--init-command=<command>`. Its argv[0]
+/// may name any POSIX shell: macOS's `sh` re-executes as `bash` or `zsh` with its arguments
 /// unchanged, and a login shell's argv[0] starts with `-`.
 fn posix_shell_root(image: &str, argv: Option<&[String]>) -> ShellRoot {
     let Some(args) = argv else {
@@ -111,7 +112,8 @@ fn posix_shell_root(image: &str, argv: Option<&[String]>) -> ShellRoot {
     let mut options = options.iter();
     while interactive && let Some(option) = options.next() {
         interactive = POSIX_INTERACTIVE_OPTIONS.contains(&option.as_str())
-            || (image == "bash" && option == "--rcfile" && options.next().is_some());
+            || (image == "bash" && option == "--rcfile" && options.next().is_some())
+            || (image == "fish" && option.starts_with("--init-command="));
     }
     if interactive {
         ShellRoot::Interactive

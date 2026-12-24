@@ -26,6 +26,7 @@ fn idle_shell_admits_only_a_shell_the_host_launched_with_prompt_marks() {
     for managed in [
         TerminalLaunchKind::ManagedZsh,
         TerminalLaunchKind::ManagedBash,
+        TerminalLaunchKind::ManagedFish,
     ] {
         sample.launch_kind = Some(managed);
         assert!(idle_shell(&sample).is_ok());

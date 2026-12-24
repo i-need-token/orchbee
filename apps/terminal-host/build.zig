@@ -822,7 +822,7 @@ pub fn build(builder: *std.Build) void {
     });
     executable.root_module.link_libc = true;
     builder.installArtifact(executable);
-    // A POSIX Host gives zsh and bash their managed startup from these scripts beside it.
+    // A POSIX Host gives zsh, bash and fish their managed startup from these scripts beside it.
     if (target.result.os.tag != .windows) builder.installDirectory(.{
         .source_dir = builder.path("shell-integration"),
         .install_dir = .bin,

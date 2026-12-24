@@ -99,3 +99,7 @@ fixtures, not a compatibility artifact.
   Windows, macOS and Linux offer: `ReadProcesses` (120) and `EndProcesses` (121) read the
   [processes and ports](../references/protocol.md#processes-and-ports) of a Host's terminals and end
   one of those processes. Generations stay at 1.
+- 0.1.0-beta.36: the wire protocol declares the capability `managed-fish`, which every Host offers:
+  the `launchKind` of `ReadProcessInfo` (79) then names a fish given the managed startup
+  `managed-fish` instead of `other`, and a decoder reads a name it does not know as `other`.
+  Generations stay at 1.

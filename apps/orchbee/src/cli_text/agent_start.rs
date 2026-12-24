@@ -387,13 +387,13 @@ impl super::CliText {
                 "Nothing was typed: the target terminal has not shown a marked prompt. Wait for the prompt, or use a PowerShell or cmd terminal started by Orchbee."
             }
             (Locale::EnUs, _, "prompt-unconfirmed", "unmarked") => {
-                "Nothing was typed: the target terminal has not shown a marked prompt. Wait for the prompt, or use a zsh or bash terminal started by Orchbee."
+                "Nothing was typed: the target terminal has not shown a marked prompt. Wait for the prompt, or use a zsh, bash or fish terminal started by Orchbee."
             }
             (Locale::ZhCn, _, "prompt-unconfirmed", "unmarked") if cfg!(windows) => {
                 "未输入任何内容：目标终端还没有出现带标记的提示符。请等提示符出现，或改用 Orchbee 启动的 PowerShell 或 cmd 终端。"
             }
             (Locale::ZhCn, _, "prompt-unconfirmed", "unmarked") => {
-                "未输入任何内容：目标终端还没有出现带标记的提示符。请等提示符出现，或改用 Orchbee 启动的 zsh 或 bash 终端。"
+                "未输入任何内容：目标终端还没有出现带标记的提示符。请等提示符出现，或改用 Orchbee 启动的 zsh、bash 或 fish 终端。"
             }
             (Locale::EnUs, _, "prompt-unconfirmed", _) => {
                 "Nothing was typed: the target shell is not waiting at an empty prompt. Finish the running program, or clear the input line and press Enter for a new prompt, then retry. If PROMPT was changed in that terminal, open a new one."
@@ -548,13 +548,13 @@ impl super::CliText {
                 "The target must be an idle cmd, PowerShell or pwsh terminal with no other running command."
             }
             (Locale::EnUs, "terminal-not-idle") => {
-                "The target must be an idle zsh or bash terminal with no other running command."
+                "The target must be an idle zsh, bash or fish terminal with no other running command."
             }
             (Locale::ZhCn, "terminal-not-idle") if cfg!(windows) => {
                 "目标必须是空闲的 cmd、PowerShell 或 pwsh 终端，且没有其他命令正在运行。"
             }
             (Locale::ZhCn, "terminal-not-idle") => {
-                "目标必须是空闲的 zsh 或 bash 终端，且没有其他命令正在运行。"
+                "目标必须是空闲的 zsh、bash 或 fish 终端，且没有其他命令正在运行。"
             }
             (Locale::EnUs, "name-in-use") => {
                 "An Agent with this name runs already, so nothing was started. Choose another name; `orchbee agent list` shows the names in use."
