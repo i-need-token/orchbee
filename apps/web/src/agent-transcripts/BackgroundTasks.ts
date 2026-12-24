@@ -2,7 +2,7 @@ import type { BackgroundTask } from '../agent-conversation-model';
 
 /** A task as the record that starts it says; what it leaves out there is none of, or is not known. */
 type StartedTask = Pick<BackgroundTask, 'kind' | 'startedAt' | 'stepId' | 'title'> &
-	Partial<Pick<BackgroundTask, 'conversation' | 'endsAt' | 'nextFireAt'>>;
+	Partial<Pick<BackgroundTask, 'conversation' | 'description' | 'endsAt' | 'nextFireAt'>>;
 
 /**
  * What an Agent started and went on without waiting for, by the id the Agent's reports name each by,
@@ -21,6 +21,7 @@ export class BackgroundTasks {
 		this.#tasks.set(id, {
 			canStop: false,
 			conversation: null,
+			description: null,
 			endsAt: null,
 			id,
 			nextFireAt: null,

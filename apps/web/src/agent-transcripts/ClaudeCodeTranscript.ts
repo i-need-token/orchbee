@@ -1829,6 +1829,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			step.backgroundId = backgroundId;
 			this.#tasks.set(backgroundId, step);
 			this.#background.start(backgroundId, {
+				description: command.description,
 				kind: 'command',
 				startedAt: step.time,
 				stepId: step.id,

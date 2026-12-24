@@ -60,6 +60,7 @@ function task(id: string, kind: BackgroundTask['kind'], startedAt: number | null
 	return {
 		canStop: false,
 		conversation: null,
+		description: null,
 		endsAt: null,
 		id,
 		kind,

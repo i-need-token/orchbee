@@ -880,6 +880,7 @@ export class CodexTranscript implements TranscriptReader {
 				{
 					canStop: false,
 					conversation: subagent.conversation,
+					description: null,
 					endsAt: null,
 					id: subagent.conversation?.id ?? card.id,
 					kind: 'subagent',

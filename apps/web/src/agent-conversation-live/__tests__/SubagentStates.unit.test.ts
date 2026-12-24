@@ -14,6 +14,7 @@ function open(id: string, startedAt: number): BackgroundTask {
 	return {
 		canStop: false,
 		conversation: { id },
+		description: null,
 		endsAt: null,
 		id,
 		kind: 'subagent',

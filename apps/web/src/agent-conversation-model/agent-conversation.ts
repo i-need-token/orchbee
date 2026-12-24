@@ -533,6 +533,8 @@ export interface BackgroundTask {
 	readonly kind: 'command' | 'monitor' | 'schedule' | 'subagent';
 	/** The command, of however many lines, the subagent's name, or what the schedule does. */
 	readonly title: string;
+	/** What the Agent says the command does, which names its step too; null where it says nothing. */
+	readonly description: string | null;
 	/** As the Agent last reported it; `unknown` where its reports no longer tell. */
 	readonly state: 'running' | 'unknown' | 'waiting';
 	readonly startedAt: number | null;

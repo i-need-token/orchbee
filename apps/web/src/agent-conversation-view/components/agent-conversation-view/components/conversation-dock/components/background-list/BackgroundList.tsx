@@ -20,7 +20,8 @@ import type {
 	ConversationActions,
 } from '../../../../../../agent-conversation-view-ports';
 import type { ConversationClock } from '../../../../../../ConversationClock';
-import { firstLine, formatDuration } from '../../../../utils/conversation-format';
+import { backgroundName } from '../../../../utils/backgroundName';
+import { formatDuration } from '../../../../utils/conversation-format';
 import type { ComposerHost } from '../../types/dock-parts';
 import styles from './BackgroundList.module.css';
 
@@ -93,13 +94,14 @@ function TaskState({
 /** A task's name, which leads to the step that started it where the conversation shows that. */
 function TaskTitle({
 	revealItem,
-	task: { stepId, title },
+	task,
 }: {
 	readonly revealItem: (itemId: string) => void;
 	readonly task: BackgroundTask;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
-	const name = firstLine(title);
+	const { stepId } = task;
+	const name = backgroundName(task);
 	if (stepId === null) {
 		return (
 			<span className={styles['title']} dir='auto'>
@@ -211,7 +213,7 @@ export const BackgroundList = memo(function BackgroundList({
 											onClick={() =>
 												ports.openConversation(link, {
 													itemId: stepId,
-													name: firstLine(task.title),
+													name: backgroundName(task),
 													siblings: [],
 												})
 											}

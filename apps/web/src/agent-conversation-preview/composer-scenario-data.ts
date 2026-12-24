@@ -328,6 +328,7 @@ export function backgroundTasks(stage: ScenarioStage): readonly BackgroundTask[]
 		{
 			canStop: true,
 			conversation: null,
+			description: 'Start the dev server',
 			endsAt: null,
 			id: 'task-dev-server',
 			kind: 'command',
@@ -340,6 +341,7 @@ export function backgroundTasks(stage: ScenarioStage): readonly BackgroundTask[]
 		{
 			canStop: true,
 			conversation: null,
+			description: null,
 			endsAt: null,
 			id: 'task-log',
 			kind: 'monitor',
@@ -352,6 +354,7 @@ export function backgroundTasks(stage: ScenarioStage): readonly BackgroundTask[]
 		{
 			canStop: false,
 			conversation: null,
+			description: null,
 			endsAt: null,
 			id: 'task-deploy-check',
 			kind: 'schedule',
