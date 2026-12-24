@@ -81,6 +81,8 @@ function __orchbee_preexec --on-event fish_preexec
     and builtin source $__orchbee_prompt_file
     if set __orchbee_run (__orchbee_submitted $argv[1])
         builtin history delete --exact --case-sensitive -- $argv[1]
+        # fish wrote the line to its file before this, and takes it out there only when it saves.
+        builtin history save
     else
         __orchbee_mint
     end
