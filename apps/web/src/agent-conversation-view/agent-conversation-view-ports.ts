@@ -309,8 +309,11 @@ export interface ConversationActions {
 	 * another terminal has it open; absent where it was in none.
 	 */
 	readonly previousConversation: () => Promise<ConversationActionResult>;
-	/** Does the same for the conversation with this id, as the one this copy was made of. */
-	readonly returnToConversation: (conversationId: string) => Promise<ConversationActionResult>;
+	/**
+	 * Shows the conversation with this id where another terminal has it open, and says whether one
+	 * has. Two runs of the Agent in one conversation would write over each other.
+	 */
+	readonly showConversation: (conversationId: string) => Promise<boolean>;
 	/** Has an idle Agent go on in a copy of this conversation, which then shows in this one's place. */
 	readonly copyConversation: () => Promise<ConversationActionResult>;
 	/**

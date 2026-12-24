@@ -104,18 +104,13 @@ function terminalActions(
 		reopening !== null && agentAway(feed.current().activity?.state ?? null)
 			? reopened(await reopening.elsewhere(conversationId))
 			: (conversationId === null ? acted : resumed)(await go());
-	/**
-	 * Goes back to a conversation the person did not pick from the list, which would say that it is
-	 * open: one that another terminal shows is shown there, since two runs of the Agent in it would
-	 * write over each other.
-	 */
-	const backTo = async (conversationId: string): Promise<ConversationActionResult> => {
+	const showConversation = async (conversationId: string): Promise<boolean> => {
 		const listed = earlier === null ? null : await earlier().catch(() => null);
 		const open = listed?.conversations.find(({ id }) => id === conversationId)?.open;
-		return open?.show?.() === true
-			? DONE
-			: goTo(conversationId, () => terminal.resume(conversationId));
+		return open?.show?.() === true;
 	};
+	const resume = (conversationId: string): Promise<ConversationActionResult> =>
+		goTo(conversationId, () => terminal.resume(conversationId));
 	const { cancelSideQuestion, copyConversation, goBackTo } = terminal;
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
@@ -149,9 +144,8 @@ function terminalActions(
 			? {}
 			: {
 					earlierConversations: earlier,
-					resumeConversation: (conversationId) =>
-						goTo(conversationId, () => terminal.resume(conversationId)),
-					returnToConversation: backTo,
+					resumeConversation: resume,
+					showConversation,
 				}),
 		editQueued: async (messageId) => acted(await terminal.editQueued(messageId)),
 		...(goBackTo === null
@@ -168,7 +162,12 @@ function terminalActions(
 		manageConversations: async () => acted(await terminal.manageConversations()),
 		newConversation: () => goTo(null, () => terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
-		...(previous === null ? {} : { previousConversation: () => backTo(previous) }),
+		...(previous === null
+			? {}
+			: {
+					previousConversation: async () =>
+						(await showConversation(previous)) ? DONE : resume(previous),
+				}),
 		readDraft: () => Promise.resolve(draft.read()),
 		takeReturned: () => {
 			const back = draft.takeReturned();

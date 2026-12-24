@@ -108,7 +108,7 @@ export function useConversationSwitches(
 	const current = conversation.id;
 	return useMemo(() => {
 		const switching = going === null || opens ? null : intl.formatMessage(messages.switching);
-		const { earlierConversations, reopen, resumeConversation, returnToConversation } = actions;
+		const { earlierConversations, reopen, resumeConversation, showConversation } = actions;
 		const lists = earlierConversations !== undefined && resumeConversation !== undefined;
 		const wayBy = (
 			way: Way,
@@ -154,10 +154,18 @@ export function useConversationSwitches(
 						}
 					: null,
 			goTo: (conversationId) => {
-				if (returnToConversation === undefined) return;
-				const holds = switching ?? held;
-				if (holds === null) take('previous', () => returnToConversation(conversationId));
-				else failed(failure('previous'), holds, cause);
+				if (resumeConversation === undefined) return;
+				if (going !== null) {
+					failed(failure('previous'), switching ?? held, cause);
+					return;
+				}
+				// Where another terminal has it open, going there leaves this Agent to its work.
+				take('previous', async () => {
+					if ((await showConversation?.(conversationId)) === true) return { kind: 'done' };
+					return held === null
+						? resumeConversation(conversationId)
+						: { cause, kind: 'failed', reason: held };
+				});
 			},
 			previous: wayBy('previous', actions.previousConversation, null),
 			reopen:
