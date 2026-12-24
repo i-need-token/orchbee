@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { WebContents } from 'electron';
 import { z } from 'zod';
 
-import { keyStroke, typedStroke, type KeyStroke } from './page-keys';
+import { keyStroke, strokeEvents, typedStroke, type KeyStroke } from './page-keys';
 import { OperationFailure, type OperationRun } from './page-operations';
 import {
 	FOCUS_FUNCTION,
@@ -13,6 +13,7 @@ import {
 	SETTLE_EXPRESSION,
 } from './page-scripts';
 import type { PageDebugger } from './PageDebugger';
+import { pressKey } from './pressKey';
 
 /** How long an operation waits before it looks again at an element that cannot take input yet. */
 const RETRY_MILLISECONDS = 100;
@@ -97,7 +98,7 @@ export class PageInteraction {
 		if (stroke === null) throw new OperationFailure('input-invalid');
 		if (node !== undefined) await this.#prepare(run, node, FOCUS_FUNCTION, [false]);
 		run.reached = true;
-		this.#press(stroke);
+		await run.within(pressKey(this.#contents, this.#debug, strokeEvents(stroke)));
 		await this.#settle(run);
 	}
 
@@ -197,12 +198,7 @@ export class PageInteraction {
 	}
 
 	#press(stroke: KeyStroke): void {
-		const modifiers = [...stroke.modifiers];
-		this.#contents.sendInputEvent({ keyCode: stroke.keyCode, modifiers, type: 'keyDown' });
-		if (stroke.text !== null) {
-			this.#contents.sendInputEvent({ keyCode: stroke.text, modifiers, type: 'char' });
-		}
-		this.#contents.sendInputEvent({ keyCode: stroke.keyCode, modifiers, type: 'keyUp' });
+		for (const event of strokeEvents(stroke)) this.#contents.sendInputEvent(event);
 	}
 
 	/**

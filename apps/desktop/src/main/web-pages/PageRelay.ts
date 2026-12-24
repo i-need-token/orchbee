@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { protocolKeyEvents } from './page-keys';
 import type { PageDebugger } from './PageDebugger';
+import { pressKey } from './pressKey';
 import { relayRefusal } from './relayRefusal';
 import { RelaySocket } from './RelaySocket';
 
@@ -474,8 +475,7 @@ export class PageRelay {
 			case 'Input.dispatchKeyEvent': {
 				const key = KeySchema.safeParse(params);
 				if (!key.success) return Promise.reject(new Error('Invalid parameters.'));
-				for (const event of protocolKeyEvents(key.data)) contents.sendInputEvent(event);
-				return Promise.resolve({});
+				return pressKey(contents, this.#host.debug, protocolKeyEvents(key.data)).then(() => ({}));
 			}
 			case 'Input.insertText': {
 				const insert = InsertSchema.safeParse(params);

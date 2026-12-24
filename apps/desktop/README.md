@@ -569,7 +569,8 @@ on, numbered as agent-browser v0.45 numbers them, same-origin frames included an
 left out; a reference holds only for the operator that read it and in the load it was read in. A read
 gives the page's text, or the errors and warnings its console showed since the load, network
 failures among them, up to 500; a screenshot captures the viewport with `capturePage`. Input arrives
-as a person's, through `sendInputEvent` and `insertText`, so the keyboard never moves into the page:
+as a person's, through `sendInputEvent` and `insertText`, so the keyboard never moves into the page,
+and on macOS a key of the Edit menu runs the menu's command unless the page keeps the key for itself:
 an element takes a pointer at the centre of its largest box once it shows, is enabled, is in the
 viewport after scrolling, holds still and is not covered, and an operation waits for that until its
 deadline, as Playwright does; a scroll is the page's own, as agent-browser's is. Chromium gives the

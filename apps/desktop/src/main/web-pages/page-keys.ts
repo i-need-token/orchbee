@@ -85,6 +85,38 @@ export function keyStroke(key: string): KeyStroke | null {
 	return { keyCode: character, modifiers, text: plain ? shifted : null };
 }
 
+/** The keyboard events of Electron that press `stroke` and let it go. */
+export function strokeEvents(stroke: KeyStroke): KeyboardInputEvent[] {
+	const { keyCode, text } = stroke;
+	const modifiers = [...stroke.modifiers];
+	return [
+		{ keyCode, modifiers, type: 'keyDown' },
+		...(text === null ? [] : [{ keyCode: text, modifiers, type: 'char' as const }]),
+		{ keyCode, modifiers, type: 'keyUp' },
+	];
+}
+
+type MenuCommand = 'copy' | 'cut' | 'paste' | 'redo' | 'selectAll' | 'undo';
+
+const MENU_COMMANDS = new Map<string, MenuCommand>([
+	['meta+a', 'selectAll'],
+	['meta+c', 'copy'],
+	['meta+shift+z', 'redo'],
+	['meta+v', 'paste'],
+	['meta+x', 'cut'],
+	['meta+z', 'undo'],
+]);
+
+/**
+ * The command of the Edit menu that a key down runs on macOS: Chromium leaves these keys to the menu
+ * there, which Electron's key events never reach, and runs the commands itself elsewhere.
+ */
+export function menuCommand({ keyCode, modifiers = [] }: KeyboardInputEvent): MenuCommand | null {
+	if (process.platform !== 'darwin') return null;
+	const key = [...[...modifiers].sort(), keyCode.toLowerCase()].join('+');
+	return MENU_COMMANDS.get(key) ?? null;
+}
+
 /** The key that types `character`, for a character a keyboard types, else null. */
 export function typedStroke(character: string): KeyStroke | null {
 	if (character === '\n' || character === '\r')

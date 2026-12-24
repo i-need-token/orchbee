@@ -383,8 +383,8 @@ impl super::CliText {
             ),
             (CommandPath::BrowserSend, "--key") => (
                 "<key>",
-                "Press a key or combination, such as Enter or Control+a, where the keyboard is or on --element.",
-                "在键盘所在的位置或 --element 上按下一个键或组合键，例如 Enter 或 Control+a。",
+                "Press a key or combination, such as Enter or ControlOrMeta+a, where the keyboard is or on --element.",
+                "在键盘所在的位置或 --element 上按下一个键或组合键，例如 Enter 或 ControlOrMeta+a。",
             ),
             (CommandPath::BrowserSend, "--hover") => (
                 "<ref>",
