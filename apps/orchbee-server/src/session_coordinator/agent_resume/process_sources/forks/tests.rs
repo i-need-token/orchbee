@@ -93,8 +93,9 @@ fn a_fork_of_a_fork_goes_on_from_both_conversations_as_they_stood() {
     root.made(FIRST, 0);
     root.made(MIDDLE, 10);
     root.made(FORK, 20);
-    // Both conversations before it went on after they were forked.
-    let first = root.transcript(FIRST, 0, &[1, 2, 3, 10, 11, 25], 4);
+    // Both conversations before it went on after they were forked, and the person had gone back past
+    // the last two steps of the first one when they forked that.
+    let first = root.transcript(FIRST, 0, &[1, 2, 3, 8, 9, 10, 25], 4);
     let middle = root.transcript(MIDDLE, 4, &[12, 20, 21], 2);
     let part = |id: &str, (record, bytes): &(PathBuf, u64)| Earlier {
         conversation: id.to_owned(),

@@ -7,7 +7,7 @@
 //! and does not exist before the first. What came before stands in the transcript of the
 //! conversation it was forked from, up to where that one stood then. Going back takes the steps
 //! from there on out of the conversation at once, while its transcript keeps them and tells only
-//! with the next step, whose number came before.
+//! with the next step, whose number came before; a fork made meanwhile has none of them.
 //!
 //! The conversation's database, `conversations/<id>.db`, has a row for each of these in its table
 //! `parent_references`, in their order, and that of a fork those of the conversation it came from
@@ -129,12 +129,14 @@ struct Origin {
     record: PathBuf,
     /// Unix milliseconds by this machine's clock.
     forked: u64,
+    /// The last step the fork kept.
+    step: u64,
 }
 
 fn parts(root: &Path, id: &str, record: Option<&Path>, log: &mut Log) -> io::Result<Vec<Earlier>> {
     let mut parts = Vec::new();
     for origin in chain(root, id, record, log)?.into_iter().rev() {
-        let bytes = written_by(&origin.record, origin.forked)?;
+        let bytes = kept_bytes(&origin)?;
         if bytes > 0 {
             parts.push(Earlier {
                 folder: root.join("brain").join(&origin.conversation),
@@ -160,9 +162,9 @@ fn chain(root: &Path, id: &str, record: Option<&Path>, log: &mut Log) -> io::Res
     let mut made = None;
     for Branch { conversation, step } in branches(root, id, log)?.into_iter().rev() {
         // Nothing came before one that kept nothing, and one that names `fork` went back in it.
-        if step.is_none() || origins.len() == MAXIMUM_FORKS {
+        let Some(step) = step.filter(|_| origins.len() < MAXIMUM_FORKS) else {
             break;
-        }
+        };
         if conversation == fork {
             continue;
         }
@@ -177,6 +179,7 @@ fn chain(root: &Path, id: &str, record: Option<&Path>, log: &mut Log) -> io::Res
                 conversation: conversation.clone(),
                 record,
                 forked,
+                step: step.into(),
             });
         }
         fork = conversation;
@@ -237,25 +240,29 @@ fn starts_whole(record: &Path) -> io::Result<bool> {
     Ok(step.step_index == Some(0))
 }
 
-/// How many bytes the whole lines at the start of the transcript `record` take that were written no
-/// later than `time`. agy writes their times in whole seconds, so none of them counts as later.
-fn written_by(record: &Path, time: u64) -> io::Result<u64> {
-    let mut reader = BufReader::with_capacity(256 * 1024, File::open(record)?);
+/// How many bytes the whole lines at the start of an origin's transcript take that the fork goes on
+/// from: those written before it, up to the last one of a step it kept, as the person went back past
+/// what follows. A fork that kept none of its steps still left it there, and has its own end say
+/// what it keeps. agy writes the lines' times in whole seconds, so none of them counts as later.
+fn kept_bytes(origin: &Origin) -> io::Result<u64> {
+    let mut reader = BufReader::with_capacity(256 * 1024, File::open(&origin.record)?);
     let mut line = Vec::new();
-    let mut bytes = 0;
+    let mut before = 0;
+    let mut kept = 0;
     loop {
         line.clear();
         let read = reader.read_until(b'\n', &mut line)?;
-        if line.last() != Some(&b'\n') {
-            return Ok(bytes);
+        let step: Option<Step> = serde_json::from_slice(&line).ok();
+        let later = step
+            .as_ref()
+            .and_then(|step| rfc3339_milliseconds(step.created_at.as_deref()?))
+            .is_some_and(|written| written > origin.forked);
+        if later || line.last() != Some(&b'\n') {
+            return Ok(if kept == 0 { before } else { kept });
         }
-        let later = serde_json::from_slice::<Step>(&line)
-            .ok()
-            .and_then(|step| rfc3339_milliseconds(&step.created_at?))
-            .is_some_and(|written| written > time);
-        if later {
-            return Ok(bytes);
+        before += read as u64;
+        if step.is_some_and(|step| step.step_index.is_some_and(|step| step <= origin.step)) {
+            kept = before;
         }
-        bytes += read as u64;
     }
 }
