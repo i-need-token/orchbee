@@ -22,13 +22,14 @@
 	pointer-events: none;
 }
 
-/* The Sidebar under a frame that a resize took over it. */
+/* The Sidebar under a frame that a resize took over it, dimmed from the line that ends the 36px row
+   on, as the scrim beside it is. */
 .sidebarDim {
 	position: absolute;
-	top: var(--ob-comp-floating-frame-cover-block-start);
+	top: calc(var(--ob-comp-floating-frame-cover-block-start) - var(--ob-ref-border-width-default));
 	left: 0;
 	width: var(--ob-comp-floating-frame-sidebar-inline-size);
-	height: var(--ob-comp-floating-frame-cover-block-size);
+	height: calc(var(--ob-comp-floating-frame-cover-block-size) + var(--ob-ref-border-width-default));
 	background: var(--ob-sys-color-surface-scrim-subtle);
 	pointer-events: none;
 }

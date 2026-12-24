@@ -27,6 +27,11 @@ export interface FloatingFrameRegions {
 export interface FloatingFrameCover extends FloatingFrameBox {
 	/** A File Bar inside it, which it leaves out. */
 	readonly gap: FloatingFrameBox | null;
+	/**
+	 * The stretch of the 1px line right above it, which ends the 36px row, that dims with it: the
+	 * header of a File Bar beside the terminal area keeps its own.
+	 */
+	readonly line: Pick<FloatingFrameBox, 'left' | 'width'>;
 }
 
 /**
@@ -38,8 +43,18 @@ export function floatingFrameCover(
 	regions: FloatingFrameRegions,
 	tier: FloatingFrameTier,
 ): FloatingFrameCover {
-	const { fileBar, terminal, width } = regions;
-	return tier === 'full'
-		? { gap: null, height: terminal.height, left: 0, top: terminal.top, width }
-		: { ...terminal, gap: fileBar };
+	const { fileBar, sidebar, terminal, width } = regions;
+	if (tier !== 'full') {
+		return { ...terminal, gap: fileBar, line: { left: terminal.left, width: terminal.width } };
+	}
+	// A File Bar at the left stands between the Sidebar and the terminal area.
+	const start = terminal.left > sidebar ? terminal.left : 0;
+	return {
+		gap: null,
+		height: terminal.height,
+		left: 0,
+		line: { left: start, width: terminal.left + terminal.width - start },
+		top: terminal.top,
+		width,
+	};
 }

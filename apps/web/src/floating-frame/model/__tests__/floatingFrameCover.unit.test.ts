@@ -75,7 +75,8 @@ describe('floatingFrameCover', () => {
 	it('dims what stands beside the terminal area only expanded', () => {
 		fc.assert(
 			fc.property(regionsArbitrary, (regions) => {
-				expect(floatingFrameCover(regions, 'default')).toEqual({ ...regions.terminal, gap: null });
+				const open = floatingFrameCover(regions, 'default');
+				expect(open).toMatchObject({ ...regions.terminal, gap: null });
 				const full = floatingFrameCover(regions, 'full');
 				expect(full.left).toBe(0);
 				expect(full.width).toBe(regions.width);

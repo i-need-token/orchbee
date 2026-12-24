@@ -1193,6 +1193,9 @@
 	--ob-comp-floating-frame-cover-block-start: 0px;
 	--ob-comp-floating-frame-cover-inline-size: 0px;
 	--ob-comp-floating-frame-cover-block-size: 0px;
+	/* The stretch of the line right above it that dims with it, measured in the scrim. */
+	--ob-comp-floating-frame-line-inline-start: 0px;
+	--ob-comp-floating-frame-line-inline-size: 0px;
 	/* The docked File Bar the scrim leaves out, measured in the scrim, and the Sidebar's width. */
 	--ob-comp-floating-frame-gap-inline-start: 0px;
 	--ob-comp-floating-frame-gap-block-start: 0px;

@@ -19,7 +19,9 @@
    focus. */
 .scrim::before {
 	position: absolute;
-	inset: auto 0 100%;
+	bottom: 100%;
+	left: var(--ob-comp-floating-frame-line-inline-start);
+	width: var(--ob-comp-floating-frame-line-inline-size);
 	height: var(--ob-ref-border-width-default);
 	background: inherit;
 	content: '';

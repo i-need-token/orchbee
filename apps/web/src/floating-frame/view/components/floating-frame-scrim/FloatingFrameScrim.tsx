@@ -48,6 +48,8 @@ export function FloatingFrameScrim({
 					'--ob-comp-floating-frame-gap-block-start': `${gapStart}px`,
 					'--ob-comp-floating-frame-gap-inline-end': `${gap.left + gap.width - cover.left}px`,
 					'--ob-comp-floating-frame-gap-inline-start': `${gap.left - cover.left}px`,
+					'--ob-comp-floating-frame-line-inline-size': `${cover.line.width}px`,
+					'--ob-comp-floating-frame-line-inline-start': `${cover.line.left - cover.left}px`,
 				} satisfies React.CSSProperties
 			}
 			onPointerDown={onPointerDown}

@@ -77,6 +77,8 @@ export const designTokenNames = [
 	'--ob-comp-floating-frame-gap-inline-start',
 	'--ob-comp-floating-frame-inline-size',
 	'--ob-comp-floating-frame-inline-start',
+	'--ob-comp-floating-frame-line-inline-size',
+	'--ob-comp-floating-frame-line-inline-start',
 	'--ob-comp-floating-frame-open-block-size',
 	'--ob-comp-floating-frame-open-inline-size',
 	'--ob-comp-floating-frame-pip-shadow',
