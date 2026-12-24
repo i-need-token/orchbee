@@ -35,7 +35,11 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.option.danger': '{agent} marks this as risky',
 	'agentConversationRequests.option.decline': 'Decline',
 	'agentConversationRequests.option.declineAlways': 'Always decline',
+	'agentConversationRequests.option.declineAlwaysCommands':
+		'Always decline commands that start with {start}',
 	'agentConversationRequests.option.declineSession': 'Decline for this conversation',
+	'agentConversationRequests.option.declineSessionCommands':
+		'For this conversation, decline commands that start with {start}',
 	'agentConversationRequests.option.inspect': 'See what it wants to do',
 	'agentConversationRequests.option.declineFeedback': 'Decline and say what to change',
 	'agentConversationRequests.option.recommended': 'Recommended',

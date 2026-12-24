@@ -49,9 +49,10 @@ const TOOL_NAMES: ReadonlyMap<string, string> = new Map([
 const READS = /^(?:list|read|search|view)\b/iu;
 /** Antigravity CLI's words for a file that is not in its workspace, where that is why it asks. */
 const OUTSIDE = 'outside workspace';
-/** What it says an option allows from then on: every such file, or the commands that start so. */
+/** What it says an option goes for from then on: every such file, or the commands that start so. */
 const OUTSIDE_FILES = /\bnon-workspace access$/u;
-const COMMANDS = /\bcommands that start with '(.+)'(?: \(Persist to [^)]*\))?$/su;
+const COMMANDS =
+	/\bcommands that start with '(.+)'(?: in this conversation| \(Persist to [^)]*\))?$/su;
 
 /** What an option does, as an approval's card words it; one Orchbee cannot word keeps its label. */
 const APPROVAL_KINDS: Readonly<

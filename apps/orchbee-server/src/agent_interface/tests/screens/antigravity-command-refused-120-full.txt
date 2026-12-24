@@ -1,0 +1,31 @@
+size=120x30 cursor=119,29
+
+
+
+
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+Command
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Requesting permission for:
+   git log --oneline --decorate --graph --all --max-count=20 --author-date-order --abbrev=12 --date=iso-strict
+--no-merges --first-parent -- README.md package.json cart/totals.js && git status --short --branch
+--untracked-files=all
+
+Run this command?
+> 1. Yes, run command
+  2. Yes, and always allow in this conversation for commands that start with 'git log --oneline --decorate --graph --all
+--max-count=20 --author-date-order --...'
+  3. Yes, and always allow for commands that start with 'git log --oneline --decorate --graph --all --max-count=20 --
+author-date-order --...' (Persist to settings.json)
+  4. No, cancel
+  5. No, and always deny for commands that start with 'git log --oneline --decorate --graph --all --max-count=20 --
+author-date-order --...' in this conversation
+  6. No, and always deny for commands that start with 'git log --oneline --decorate --graph --all --max-count=20 --
+author-date-order --...' (Persist to settings.json)
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+esc to cancel                                                      example/model-flash-01 · ⚑ 1 needs you · alt+[ agents

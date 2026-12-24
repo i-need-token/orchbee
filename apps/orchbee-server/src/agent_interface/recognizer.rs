@@ -313,7 +313,7 @@ fn parse(source: &str) -> Result<Parsed, String> {
             "completion" => Kind::Completion,
             "survey" => Kind::Survey,
             "models" => Kind::Models,
-            "command" | "command-strict" => Kind::Command,
+            "command" => Kind::Command,
             "create-file" => Kind::FileWrite,
             "edit-file" => Kind::FileEdit,
             "request" => Kind::Request,

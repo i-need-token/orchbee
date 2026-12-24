@@ -1,0 +1,25 @@
+size=120x24 cursor=119,23
+
+
+
+
+
+
+> summarize notes.txt in one sentence
+
+  notes.txt lists three errands for the weekend.
+
+Command
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Requesting permission for:
+   git branch --all
+
+Run this command?
+> 1. Yes, run command
+  2. No, cancel
+  3. No, and always deny for commands that start with 'git branch --all' in this conversation
+  4. No, and always deny for commands that start with 'git branch --all' (Persist to settings.json)
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command
+esc to cancel                                                      example/model-flash-01 · ⚑ 1 needs you · alt+[ agents

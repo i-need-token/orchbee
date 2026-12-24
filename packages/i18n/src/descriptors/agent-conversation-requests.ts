@@ -142,9 +142,17 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.option.declineAlways',
 		'An option of a request: declines this and what is like it from then on.',
 	),
+	optionDeclineAlwaysCommands: message(
+		'agentConversationRequests.option.declineAlwaysCommands',
+		'Option that declines from now on, in every conversation, the commands that start as {start} does, such as "git log".',
+	),
 	optionDeclineSession: message(
 		'agentConversationRequests.option.declineSession',
 		'An option of a request: declines this and what is like it for the rest of the conversation.',
+	),
+	optionDeclineSessionCommands: message(
+		'agentConversationRequests.option.declineSessionCommands',
+		'Option that declines in this conversation the commands that start as {start} does, such as "git log".',
 	),
 	optionInspect: message(
 		'agentConversationRequests.option.inspect',

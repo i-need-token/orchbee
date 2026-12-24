@@ -34,7 +34,7 @@ function forCommands(message: MessageDescriptor, start: string): OptionWording {
 
 /**
  * How an approval's option reads in Orchbee's words where Orchbee can tell what it does, with what
- * it allows beyond what is asked; null keeps the Agent's words alone.
+ * it goes for beyond what is asked; null keeps the Agent's words alone.
  */
 export function approvalOptionWording({ kind, scope }: ApprovalOption): OptionWording | null {
 	switch (kind) {
@@ -54,9 +54,13 @@ export function approvalOptionWording({ kind, scope }: ApprovalOption): OptionWo
 		case 'reject':
 			return worded(messages.optionDecline);
 		case 'reject-always':
-			return partly(messages.optionDeclineAlways);
+			return scope?.kind === 'commands'
+				? forCommands(messages.optionDeclineAlwaysCommands, scope.start)
+				: partly(messages.optionDeclineAlways);
 		case 'reject-session':
-			return partly(messages.optionDeclineSession);
+			return scope?.kind === 'commands'
+				? forCommands(messages.optionDeclineSessionCommands, scope.start)
+				: partly(messages.optionDeclineSession);
 		case 'reject-with-feedback':
 			return worded(messages.optionDeclineFeedback);
 		case 'trust':

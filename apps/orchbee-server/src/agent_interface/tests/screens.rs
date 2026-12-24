@@ -1199,6 +1199,48 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let known = [Some((Meaning::Allow, false)), Some((Meaning::Deny, false))];
             assert_eq!(reading.meanings(), meanings(&known), "{name}");
         }
+        // Once the person refused a command, agy also offers to go on refusing it. An option that
+        // goes on below a low window tells not how long it is for.
+        "command-refused" | "command-strict-refused" => {
+            let Surface::Dialog(dialog) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            let strict = surface == "command-strict-refused";
+            let start = if strict {
+                "git branch --all"
+            } else {
+                "git log --oneline --decorate --graph --all --max-count=20 --author-date-order --..."
+            };
+            let low = capture.columns == 80;
+            let allow = "Yes, and always allow";
+            let deny = "No, and always deny for commands that start with";
+            let mut labels = vec!["Yes, run command".to_owned()];
+            let mut known = vec![Some((Meaning::Allow, false))];
+            if !strict {
+                labels.push(format!(
+                    "{allow} in this conversation for commands that start with '{start}'"
+                ));
+                labels.push(format!(
+                    "{allow} for commands that start with '{start}' (Persist to settings.json)"
+                ));
+                known.push(Some((Meaning::AllowInConversation, false)));
+                known.push(Some((Meaning::AllowAlways, true)));
+            }
+            labels.push("No, cancel".to_owned());
+            labels.push(format!("{deny} '{start}' in this conversation"));
+            labels.push(if low {
+                format!("{deny} 'git log --oneline --")
+            } else {
+                format!("{deny} '{start}' (Persist to settings.json)")
+            });
+            known.push(Some((Meaning::Deny, false)));
+            known.push(Some((Meaning::DenyInConversation, false)));
+            known.push((!low).then_some((Meaning::DenyAlways, true)));
+            let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
+            assert_eq!(dialog.kind, DialogKind::Command, "{name}");
+            assert_eq!(dialog.options, choices(&labels), "{name}");
+            assert_eq!(reading.meanings(), meanings(&known), "{name}");
+        }
         // Why agy asks, by its own lines: what a hook says above what it asks about, and below that a
         // file is outside the workspace, for which agy offers one more answer.
         _ if surface.contains("-outside") || surface.contains("-reason") => {

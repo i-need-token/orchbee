@@ -29,8 +29,9 @@
 #
 # `options` says what each option of a list does, in the order drawn, where the pattern spells
 # out every option; `last_option` says it for the last option of a list whose other options the
-# agent words. `settings = true` marks an option that writes agy's own settings. A Client words
-# an option by its meaning and still shows its label; one without a meaning shows the label alone.
+# agent words, and `worded` for each option whose whole label matches, where not every one is
+# always there. `settings = true` marks an option that writes agy's own settings. A Client words an
+# option by its meaning and still shows its label; one without a meaning shows the label alone.
 #
 # `setup` and `setup_alone` capture the footer's right part, `[mode · ]model[ · effort]` and then how
 # many sub-agents and tasks run, which tells agy's mode and model. Under an Agent the person defined
@@ -220,9 +221,9 @@ rows = [
 	'(?:\n{badge}{footer})?',
 ]
 
-# A command to run, with agy's default permissions. agy indents each line of the command, and draws
-# what it wraps of one in the first column. Options 2 and 3 wrap where the width asks for it, with
-# their continuation in the first column; option 3 writes agy's `settings.json`.
+# A command to run. agy indents each line of it, and draws what it wraps of one, as of an option, in
+# the first column. It offers no lasting permission under `toolPermission: strict` nor where a hook
+# asks, and to go on refusing only once the person refused the same command in the conversation.
 [[surface]]
 name = "command"
 versions = { from = "1.5.32" }
@@ -233,32 +234,20 @@ rows = [
 	'\n',
 	'(?P<asked>Run this command\?)\n',
 	'(?P<options>[> ] 1\. Yes, run command\n',
-	'[> ] 2\. {wrap:Yes, and always allow in this conversation for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
-	'[> ] 3\. {wrap:Yes, and always allow for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
-	'[> ] 4\. No, cancel\n)',
+	'(?:[> ] 2\. {wrap:Yes, and always allow in this conversation for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
+	'[> ] 3\. {wrap:Yes, and always allow for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*)?',
+	'[> ] [24]\. No, cancel\n',
+	'(?:[> ] [3-6]\. {wrap:No, and always deny for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*){0,2})',
 	'(?:\n(?:{command_hints}(?:{badge}{dialog_footer})?)?)?',
 ]
-options = [
-	{ meaning = "allow" },
-	{ meaning = "allow-in-conversation" },
-	{ meaning = "allow-always", settings = true },
-	{ meaning = "deny" },
+worded = [
+	{ label = 'Yes, run command', meaning = "allow" },
+	{ label = 'Yes, and always allow in this conversation .*', meaning = "allow-in-conversation" },
+	{ label = 'Yes, and always allow for .*', meaning = "allow-always", settings = true },
+	{ label = 'No, cancel', meaning = "deny" },
+	{ label = 'No, and always deny .* in this conversation', meaning = "deny-in-conversation" },
+	{ label = 'No, and always deny .* \(Persist to [^)]*\)', meaning = "deny-always", settings = true },
 ]
-
-# A command to run under `toolPermission: strict`, which offers no lasting permission.
-[[surface]]
-name = "command-strict"
-versions = { from = "1.5.32" }
-top = 'Command'
-rows = [
-	'{command_head}',
-	'(?P<subject>   [^\n]*\n(?:[^\n]*\n)*?)',
-	'\n',
-	'(?P<asked>Run this command\?)\n',
-	'(?P<options>[> ] 1\. Yes, run command\n[> ] 2\. No, cancel\n)',
-	'(?:\n(?:{command_hints}(?:{badge}{dialog_footer})?)?)?',
-]
-options = [{ meaning = "allow" }, { meaning = "deny" }]
 
 # A file write: agy asks the same way for a new file and for replacing one. The path row is cut
 # at the screen's width, and a long change folds into a `…` row. A hook's reason stands above the
