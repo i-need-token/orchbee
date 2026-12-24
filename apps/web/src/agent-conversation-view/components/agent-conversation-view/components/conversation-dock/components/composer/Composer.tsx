@@ -343,14 +343,18 @@ export const Composer = memo(function Composer({
 	const awaitsCommand = agentState === 'awaiting-command';
 	const busy = agentState === 'working' || agentState === 'waiting' || awaitsCommand;
 	const away = agentAway(agentState);
+	/** What the person sends while the Agent starts again waits for it in the conversation. */
+	const opens = agentState === 'opening';
 	const disconnected = agentState === 'disconnected';
 	const canType =
-		!away && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
+		agentState !== 'ended' &&
+		!disconnected &&
+		(actions.send !== undefined || actions.writeDraft !== undefined);
 	/** Whether the box holds a command for the person's own shell, which never goes into a turn. */
 	const shell = capabilities.shellCommands && takesShellCommand(text);
 	const offered = busy ? capabilities.busySendModes : [];
 	const modes = shell ? offered.filter((mode) => mode === 'after-turn') : offered;
-	const canCompact = canType && actions.compact !== undefined && waitsOn === null;
+	const canCompact = canType && !opens && actions.compact !== undefined && waitsOn === null;
 	const hasModel = controls.some(({ category }) => category === 'model');
 	// The Agent's commands the conversation has parts of its own for, which it does here.
 	const ownCommands = useMemo(
@@ -366,7 +370,7 @@ export const Composer = memo(function Composer({
 					case 'fresh':
 						return switches.fresh !== null;
 					case 'model':
-						return hasModel;
+						return hasModel || opens;
 					case 'usage':
 						return usage !== null;
 					case 'copy':
@@ -375,8 +379,20 @@ export const Composer = memo(function Composer({
 						return true;
 				}
 			}),
-		[actions.compact, hasModel, source, switches.copy, switches.earlier, switches.fresh, usage],
+		[
+			actions.compact,
+			hasModel,
+			opens,
+			source,
+			switches.copy,
+			switches.earlier,
+			switches.fresh,
+			usage,
+		],
 	);
+	/** Whether the conversation can do it now, which for some takes the Agent there. */
+	const ready = ({ work }: ViewCommand): boolean =>
+		work === 'compact' ? canCompact : work !== 'model' || hasModel;
 	const starts = start !== null;
 	const ownSuggestions = useMemo(() => {
 		if (!capabilities.commands) return [];
@@ -404,7 +420,7 @@ export const Composer = memo(function Composer({
 	const way = leaves === null ? null : switches[leaves.way];
 	let goes = !busy || modes.length > 0 || typed !== null;
 	if (time === 'never' || afterTurn || needed !== null) goes = false;
-	else if (own?.work === 'compact') goes = canCompact;
+	else if (own !== null && !ready(own)) goes = false;
 	else if (way !== null) goes = way.held === null;
 	// Whether anything can go now, whatever the box holds.
 	const sendable =
@@ -755,15 +771,17 @@ export const Composer = memo(function Composer({
 			suggestion.kind === 'command' && suggestion.id.startsWith('view:')
 				? ownCommands.find(({ name }) => name === suggestion.name)
 				: undefined;
-		if (chosenOwn !== undefined && chosenOwn.argument === null) {
+		if (chosenOwn !== undefined && chosenOwn.argument === null && ready(chosenOwn)) {
 			place(kept, at.start);
 			runOwn(chosenOwn, null, '');
 			return;
 		}
 		// A command of the Agent's that takes nothing after its name goes as it is chosen, unless the
-		// box holds more, or it has to wait for the turn under way, which the box then says.
+		// box holds more, or it has to wait for the turn under way, which the box then says, as it does
+		// for one the conversation cannot do yet.
 		const takenAt = actions.commandTime?.(suggestion.name) ?? 'any-time';
 		if (
+			chosenOwn === undefined &&
 			suggestion.kind === 'command' &&
 			suggestion.hint === null &&
 			capabilities.sendsCommands &&
@@ -1204,7 +1222,7 @@ export const Composer = memo(function Composer({
 	});
 
 	const focus = useMemoizedFn((): boolean => {
-		// The box of an Agent that exited keeps the keys until it runs again.
+		// The box of an Agent that exited keeps the keys until it starts again.
 		if (!canType && !away) return false;
 		input.current?.focus();
 		return true;
@@ -1231,12 +1249,9 @@ export const Composer = memo(function Composer({
 	let reason: string | null = null;
 	// What stands in the way that the reason says, which a note that says the same leaves to it.
 	let says: ComposerNoteCause | null = null;
-	if (away) {
-		const opens = agentState === 'opening';
-		reason = intl.formatMessage(opens ? messages.startStarting : messages.disabledEnded, {
-			agent,
-		});
-		if (!opens) says = 'agent-gone';
+	if (agentState === 'ended') {
+		reason = intl.formatMessage(messages.disabledEnded, { agent });
+		says = 'agent-gone';
 	} else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected, { agent });
 	else if (actions.send === undefined && subagent) {
 		reason = intl.formatMessage(messages.disabledSubagent);
@@ -1271,6 +1286,7 @@ export const Composer = memo(function Composer({
 		reason = intl.formatMessage(messages.waitForTurn);
 		says = 'turn';
 	} else if (shell) reason = intl.formatMessage(messages.commandRuns, { agent });
+	else if (opens) reason = intl.formatMessage(messages.startStarting, { agent });
 	// A note shows only where the box does not say the same.
 	const shownNotes = says === null ? standing : standing.filter(({ cause }) => cause !== says);
 	// The placeholder says what Enter does; where nothing can go, the reason above says why.
@@ -1356,7 +1372,7 @@ export const Composer = memo(function Composer({
 						<p className={styles['reason']}>
 							<span id={reasonId}>{reason}</span>
 							{reopen === null ? null : (
-								// It keeps the keys while the Agent starts, which the input box takes over from it.
+								// It goes as the Agent starts, and the input box takes the keys over from it.
 								<Button
 									ref={reopenButton}
 									aria-disabled={reopen.held === null ? undefined : true}

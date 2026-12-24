@@ -858,7 +858,9 @@ export class WorkbenchAgentStarts {
 			this.#endWait(run);
 			return;
 		}
-		place.handed = joined([...place.back, ...left]);
+		// What came back while the page did not show is in none of its boxes yet.
+		const missed = place.remembered?.outbox.takeWaiting() ?? '';
+		place.handed = joinedTexts(missed, joined([...place.back, ...left]));
 		const text = joinedTexts(place.handed, place.text);
 		if (text !== '') this.#sessions.handDraft(presentationId, text);
 		place.back = NOTHING_BACK;

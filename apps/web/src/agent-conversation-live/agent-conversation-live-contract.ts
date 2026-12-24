@@ -94,6 +94,11 @@ export interface LiveConversation {
 	 * opposed to one the Agent went to from its terminal.
 	 */
 	leaving(): boolean;
+	/**
+	 * Settles once all that the person sent while the Agent started again went to it or came back; null
+	 * while nothing waits for that.
+	 */
+	sending(): Promise<unknown> | null;
 	readContent: AgentConversationViewPorts['readContent'];
 	dispose(): void;
 }

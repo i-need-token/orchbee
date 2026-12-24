@@ -187,10 +187,11 @@ export class LiveTerminal implements Pick<
 		return this.#commands;
 	}
 
-	async send(message: ConversationOutgoingMessage): Promise<LiveSendResult> {
+	/** Sends `message`, which the conversation may have `shown` already while it waited for the Agent. */
+	async send(message: ConversationOutgoingMessage, shown = false): Promise<LiveSendResult> {
 		const { localId, mode, text } = message;
 		const command = this.#commands ? commandIn(text) : null;
-		if (command !== null) return this.#run(localId, text, command);
+		if (command !== null) return this.#run(localId, text, command, shown);
 		const waits = this.#waiting().length > 0;
 		// A command for the person's own shell never goes into a turn.
 		const sent = this.#show(localId, text, mode === null ? 'turn' : PLACES[mode]);
@@ -718,10 +719,17 @@ export class LiveTerminal implements Pick<
 
 	/**
 	 * Runs one of the Agent's commands. A bare one that opens a page of the Agent's never shows as a
-	 * message; any other shows like one, with the line the Agent answers it with, where it does.
+	 * message, but for one `shown` before it could go; any other shows like one, with the line the Agent
+	 * answers it with, where it does.
 	 */
-	async #run(localId: string, text: string, command: TypedCommand): Promise<LiveSendResult> {
-		const sent = this.#show(localId, text, inTurn(this.#activity) ? 'item' : 'turn', command);
+	async #run(
+		localId: string,
+		text: string,
+		command: TypedCommand,
+		shown: boolean,
+	): Promise<LiveSendResult> {
+		const place = inTurn(this.#activity) ? 'item' : 'turn';
+		const sent = this.#show(localId, text, place, command, shown);
 		const going: SentCommand = { at: Date.now(), opened: () => this.#remove(sent) };
 		this.#pages.commandSent(going);
 		const typed = await this.#driver.act({
@@ -750,9 +758,10 @@ export class LiveTerminal implements Pick<
 		text: string,
 		place: Place,
 		command: TypedCommand | null = null,
-		sentAt = Date.now(),
+		shown = false,
 	): Outgoing {
-		const sent = this.#follows(localId, text, place, sentAt, command);
+		const sent = this.#follows(localId, text, place, Date.now(), command);
+		if (shown) sent.shows = true;
 		this.#changed();
 		if (!sent.shows) {
 			const timer = setTimeout(() => {

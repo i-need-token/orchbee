@@ -46,7 +46,13 @@ interface Hold {
  * What the Agent still does here that leaving would take from it, or that it only starts, for the
  * first time or again; null where it is free to go, as one that exited is.
  */
-function heldBy({ activity, background, queue, start }: ConversationSnapshot): Hold | null {
+function heldBy({
+	activity,
+	awaited,
+	background,
+	queue,
+	start,
+}: ConversationSnapshot): Hold | null {
 	switch (activity?.state) {
 		case 'ended':
 			return null;
@@ -63,7 +69,7 @@ function heldBy({ activity, background, queue, start }: ConversationSnapshot): H
 		case undefined:
 			break;
 	}
-	if ((start?.progress ?? null) !== null) {
+	if ((start?.progress ?? awaited ?? null) !== null) {
 		return { said: agentConversationComposerMessages.startStarting };
 	}
 	if (queue.length > 0) return { said: messages.switchAfterQueue };
@@ -111,6 +117,7 @@ export function useConversationSwitches(
 				.catch(() => settle({ kind: 'failed', reason: null }));
 		},
 	);
+	const ended = activity?.state === 'ended';
 	const opens = activity?.state === 'opening';
 	const holding = heldBy(snapshot);
 	const held = holding === null ? null : intl.formatMessage(holding.said, { agent });
@@ -186,7 +193,7 @@ export function useConversationSwitches(
 			},
 			previous: wayBy('previous', actions.previousConversation, null),
 			reopen:
-				away && reopen !== undefined
+				ended && reopen !== undefined
 					? {
 							held: switching ?? held,
 							label: intl.formatMessage(
@@ -194,18 +201,19 @@ export function useConversationSwitches(
 								{ agent },
 							),
 							take: (refused) => take('reopen', reopen, refused),
-							underWay: opens && (going === null || going.way === 'reopen'),
+							underWay: going?.way === 'reopen',
 						}
 					: null,
-			underWay,
+			// On the way on with this one, what the person writes is for this one still.
+			underWay: going?.way === 'reopen' ? null : underWay,
 		};
 	}, [
 		actions,
 		agent,
-		away,
 		cause,
 		current,
 		empty,
+		ended,
 		failed,
 		failure,
 		going,

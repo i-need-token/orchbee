@@ -9,17 +9,21 @@ import { agentName } from './agentName';
 import { onlyTells } from './onlyTells';
 
 /** What the view knows of an Agent that starts, its page among it. */
-type Starting = Pick<ConversationSnapshot, 'agentPage' | 'start'>;
+type Starting = Pick<ConversationSnapshot, 'agentPage' | 'awaited' | 'start'>;
 
 const messages = agentConversationComposerMessages;
 
 /**
- * The state of an Agent while it starts with the first message: waiting while it asks the person
- * something first, working otherwise, as while it signs in by itself; null for one that has not
- * started or has started.
+ * The state of an Agent while it starts with the first message, or again with one sent since: waiting
+ * while it asks the person something first, working otherwise, as while it signs in by itself; null
+ * for one that has not started or has started, or that starts again with nothing sent.
  */
-export function startingState({ agentPage, start }: Starting): 'waiting' | 'working' | null {
-	switch (start?.progress ?? null) {
+export function startingState({
+	agentPage,
+	awaited,
+	start,
+}: Starting): 'waiting' | 'working' | null {
+	switch (start?.progress ?? awaited ?? null) {
 		case null:
 			return null;
 		case 'asking':
@@ -32,9 +36,9 @@ export function startingState({ agentPage, start }: Starting): 'waiting' | 'work
 }
 
 /**
- * What the line under the first message of a conversation says while its Agent starts with it: the
- * Agent starting or taking the message, in place of its work, or waiting for the person; the Agent's
- * own activity otherwise, as once it took the message.
+ * What the line under a message says while the Agent it is for starts: the Agent starting or taking the
+ * message, in place of its work, or waiting for the person; the Agent's own activity otherwise, as
+ * once it took the message.
  */
 export function startingActivity(
 	intl: IntlShape,

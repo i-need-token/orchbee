@@ -51,6 +51,7 @@ import { LiveConversationSwitch } from './LiveConversationSwitch';
 import { LiveDriver } from './LiveDriver';
 import { LiveEndings } from './LiveEndings';
 import { LiveGoingBack } from './LiveGoingBack';
+import { LiveHeldMessages } from './LiveHeldMessages';
 import { LiveModelList } from './LiveModelList';
 import { LivePageWatch } from './LivePageWatch';
 import { LivePlans } from './LivePlans';
@@ -301,6 +302,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #endings: LiveEndings;
 	/** The way back to a message; null where the Session runs no commands. */
 	readonly #goingBack: LiveGoingBack | null;
+	/** What the person sent while the Agent starts again. */
+	readonly #held: LiveHeldMessages | null;
 	/**
 	 * When the next background task is over by itself, or the last turn no more held back, and the timer
 	 * that shows it then.
@@ -393,6 +396,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#controls = null;
 			this.#driver = null;
 			this.#goingBack = null;
+			this.#held = null;
 			this.#models = null;
 			this.#pages = null;
 			this.#plans = null;
@@ -451,15 +455,35 @@ export class LiveRecordFeed implements LiveConversationFeed {
 						() => this.#conversation.entries.at(-1)?.id ?? null,
 					)
 				: null;
-			const send = (message: ConversationOutgoingMessage): Promise<LiveSendResult> => {
-				const goes = (): Promise<LiveSendResult> => sides?.ask(message) ?? terminal.send(message);
+			const give = (
+				message: ConversationOutgoingMessage,
+				shown: boolean,
+			): Promise<LiveSendResult> => {
+				const goes = (): Promise<LiveSendResult> =>
+					sides?.ask(message) ?? terminal.send(message, shown);
 				// Written now, it would close the list that a task is being stopped on.
 				return background.underWay?.then(goes) ?? goes();
 			};
+			const send = (
+				message: ConversationOutgoingMessage,
+				shown = false,
+			): Promise<LiveSendResult> => {
+				conversations.stay();
+				return plans.holds()
+					? plans.sendHeld().then(() => give(message, shown))
+					: give(message, shown);
+			};
+			const held = new LiveHeldMessages(driver, {
+				activity: () => this.#observed,
+				changed,
+				runs: takes.commands,
+				send: (message) => send(message, true),
+			});
 			this.#background = background;
 			this.#controls = controls;
 			this.#driver = driver;
 			this.#goingBack = goingBack;
+			this.#held = held;
 			this.#models = models;
 			this.#pages = pages;
 			this.#plans = plans;
@@ -493,24 +517,26 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				cancelSideQuestion: sides === null ? null : (questionId) => sides.cancel(questionId),
 				clearInput: async () => answerResult(await driver.act({ kind: 'clear-input' })),
 				closeControl: (controlId) => controls.closeList(controlId),
-				compact: () => terminal.compact(),
+				// One that goes past what waits for the Agent would take no notice of that.
+				compact: () =>
+					held.holds
+						? Promise.resolve({ kind: 'refused', reason: 'turn-running' })
+						: terminal.compact(),
 				copyConversation: takes.commands ? () => conversations.copy() : null,
 				dismiss: (requestId) => requests.dismiss(requestId),
-				editQueued: (messageId) => terminal.editQueued(messageId),
+				editQueued: (messageId) => held.takeBack(messageId, true) ?? terminal.editQueued(messageId),
 				goBackTo: goingBack === null ? null : (id, files) => this.#goBackTo(goingBack, id, files),
 				manageConversations: async () =>
 					actResult(await driver.act({ kind: 'open-conversations' })),
 				newConversation: () => conversations.start(),
 				openControl: (controlId) => controls.openList(controlId),
-				removeQueued: (messageId) => terminal.removeQueued(messageId),
+				removeQueued: (messageId) =>
+					held.takeBack(messageId, false) ?? terminal.removeQueued(messageId),
 				resume: (conversationId) => conversations.resume(conversationId),
-				send: (message) => {
-					conversations.stay();
-					return plans.holds() ? plans.sendHeld().then(() => send(message)) : send(message);
-				},
+				send: (message) => (held.holds ? held.hold(message) : send(message)),
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
-				stop: () => terminal.stop(),
+				stop: () => held.stop() ?? terminal.stop(),
 				showBackground: (taskId) => background.show(taskId),
 				stopBackground: (taskId) => background.stop(taskId),
 				takeHandedBack: (id) => driver.take(id),
@@ -527,6 +553,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** Whether another conversation the window hears of now is one the person went to from this one. */
 	leaving(): boolean {
 		return this.#switch?.leaving() ?? false;
+	}
+
+	/** Settles once what the person sent as the Agent started again went or came back; null for none. */
+	sending(): Promise<unknown> | null {
+		return this.#held?.sending() ?? null;
 	}
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;
@@ -623,6 +654,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#requests?.read(reading);
 		this.#plans?.read(reading);
 		this.#sides?.read(reading);
+		this.#held?.read(reading);
 		if (this.#driver?.quiet === true) this.#settle();
 		else this.#changed();
 	}
@@ -637,6 +669,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		// Seen after the screen was last read, it is newer than what that said.
 		if (!this.#screenSays) this.#screenActivity = null;
 		this.#settleActivity();
+		this.#held?.look();
 	}
 
 	/** What the Agent's screen leaves out of a subagent's request; null for nothing to tell. */
@@ -655,6 +688,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#disposed = true;
 		if (this.#ending !== null) clearTimeout(this.#ending.timer);
 		this.#ending = null;
+		this.#held?.dispose();
 		this.#background?.dispose();
 		this.#controls?.dispose();
 		this.#goingBack?.dispose();
@@ -935,10 +969,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const requests = runs
 			? [...(this.#requests?.pending() ?? []), ...(this.#plans?.pending() ?? [])]
 			: [];
-		const conversation = withAwaitedStep(
+		const asked = withAwaitedStep(
 			terminal === null ? recorded : terminal.placed(recorded),
 			requests,
 		);
+		const conversation = this.#held?.placed(asked) ?? asked;
 		const snapshot: ConversationSnapshot = {
 			...recordedSnapshot(
 				conversation,
@@ -951,20 +986,21 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			plan: planUnderWay(conversation),
 		};
 		if (terminal === null) return snapshot;
-		const last = conversation.entries.at(-1);
+		const last = asked.entries.at(-1);
 		return {
 			...snapshot,
 			agentDraft: runs ? this.#agentDraft : undefined,
 			agentPage: runs ? (this.#pages?.page() ?? null) : null,
 			agentScreenUnread: runs ? (this.#pages?.unread() ?? null) : null,
+			awaited: this.#held?.awaited(),
 			capabilities: inputCapabilities(terminal.takesCommands),
 			controls:
 				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??
 				snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
 			handedBack: this.#driver?.handedBack(),
-			pending: withAskers(withCalls(requests, conversation), conversation),
-			queue: terminal.queued(),
+			pending: withAskers(withCalls(requests, asked), asked),
+			queue: [...terminal.queued(), ...(this.#held?.queued() ?? [])],
 			reviews: runs ? (this.#plans?.untold() ?? 0) : 0,
 			sideQuestions: this.#sides?.asked(),
 		};

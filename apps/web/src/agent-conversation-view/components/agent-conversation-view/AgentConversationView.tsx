@@ -255,11 +255,11 @@ export function AgentConversationView({
 		() => withoutWithdrawn(shown.conversation, withdrawn),
 		[shown.conversation, withdrawn],
 	);
-	// While the Agent starts with the first message, the line under it says so in place of its work.
-	const { activity, agentPage, start } = shown;
+	// While the Agent starts with a message, the line under that says so in place of the Agent's work.
+	const { activity, agentPage, awaited, start } = shown;
 	const rowActivity = useMemo(
-		() => startingActivity(intl, activity, { agentPage, start }, conversation.source),
-		[activity, agentPage, conversation.source, intl, start],
+		() => startingActivity(intl, activity, { agentPage, awaited, start }, conversation.source),
+		[activity, agentPage, awaited, conversation.source, intl, start],
 	);
 	const sideQuestions = shown.sideQuestions ?? NO_SIDE_QUESTIONS;
 	const rows = useConversationRows(timeline, {
@@ -348,7 +348,7 @@ export function AgentConversationView({
 	const away = agentAway(agentState);
 	const announcement = useConversationAnnouncement(snapshot.conversation, agentState);
 	const focusInput = useMemoizedFn(() => dock.current?.focusInput() ?? false);
-	useKeysAcrossExit(away, touch, listReference, focusInput);
+	useKeysAcrossExit(agentState, touch, listReference, focusInput);
 	// A request to bring something into sight waits until what it names is read, then is done once.
 	const revealed = useRef<number | null>(null);
 	useEffect(() => {
@@ -566,7 +566,7 @@ export function AgentConversationView({
 						previous={switches.previous}
 						source={conversation.source}
 						takesMessage={
-							!away &&
+							agentState !== 'ended' &&
 							(snapshot.agentPage ?? null) === null &&
 							(snapshot.agentScreenUnread ?? null) === null &&
 							snapshot.pending.length === 0

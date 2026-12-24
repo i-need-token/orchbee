@@ -1,3 +1,4 @@
+import { joinedTexts } from '../agent-conversation-model';
 import type {
 	LiveInterfaceAct,
 	LiveInterfaceIntent,
@@ -57,7 +58,7 @@ export class LiveDriver {
 	/**
 	 * `changed` hears that the texts to take back changed, `settled` that the last of what was under
 	 * way is over and the Agent's screen reads as it left it. What comes back after the conversation
-	 * no longer shows goes to `handBack`.
+	 * no longer shows goes to `handBack`, what comes back at once as one text.
 	 */
 	constructor(
 		act: LiveInterfaceAct,
@@ -122,7 +123,7 @@ export class LiveDriver {
 		const given = texts.filter((text) => text.trim() !== '');
 		if (given.length === 0) return;
 		if (this.#disposed) {
-			for (const text of given) this.#handBack(text);
+			this.#handBack(given.reduce(joinedTexts));
 			return;
 		}
 		this.#handed = [
@@ -146,8 +147,9 @@ export class LiveDriver {
 		this.#disposed = true;
 		if (this.#settling !== null) clearTimeout(this.#settling);
 		this.#settling = null;
-		for (const { text } of this.#handed) this.#handBack(text);
+		const left = this.#handed.map(({ text }) => text);
 		this.#handed = [];
+		if (left.length > 0) this.#handBack(left.reduce(joinedTexts));
 	}
 
 	/** Does `work`, which `passes` through pages of the Agent's by itself or shows them for the person. */

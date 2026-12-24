@@ -321,6 +321,11 @@ interface ConversationPorts {
 
 /** How long a conversation still shows while the one that takes its place is read. */
 const STAYS_MS = 400;
+/**
+ * How long a conversation that no longer shows goes on for a message that waits for its Agent to
+ * start: longer than the Session itself waits for an Agent that comes back to its conversation.
+ */
+const SENDING_MS = 90_000;
 
 const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, trust: false };
 const NO_SCREEN: LiveInterfaceReading = { kind: 'none' };
@@ -478,6 +483,11 @@ class WorkbenchConversationSession {
 	/** Whether it stands without a hold, as after the last one ended and no view took it on. */
 	unheld(): boolean {
 		return this.#holds === 0 && !this.#closed;
+	}
+
+	/** Settles once what the person sent as the Agent started again went or came back; null for none. */
+	sending(): Promise<unknown> | null {
+		return this.#conversation?.live.sending() ?? null;
 	}
 
 	setActivity(activity: LiveConversationActivity): void {
@@ -966,6 +976,21 @@ export class WorkbenchConversationSessions {
 		}
 		const held = session;
 		held.hold();
+		/** Ends the conversation unless a view holds it, once no message waits in it, or it is `late`. */
+		const end = (late: boolean): void => {
+			if (!held.unheld()) return;
+			const sending = late ? null : held.sending();
+			if (sending !== null) {
+				const timer = setTimeout(() => end(true), SENDING_MS);
+				void sending.then(() => {
+					clearTimeout(timer);
+					end(false);
+				});
+				return;
+			}
+			held.close();
+			if (this.#sessions.get(presentationId) === held) this.#sessions.delete(presentationId);
+		};
 		let released = false;
 		return {
 			getSnapshot: held.getSnapshot,
@@ -975,11 +1000,7 @@ export class WorkbenchConversationSessions {
 				if (!held.release()) return;
 				// A view that takes over from this one in the same moment, as a conversation does from
 				// the page its Agent started on, goes on with it as it stands.
-				queueMicrotask(() => {
-					if (!held.unheld()) return;
-					held.close();
-					if (this.#sessions.get(presentationId) === held) this.#sessions.delete(presentationId);
-				});
+				queueMicrotask(() => end(false));
 			},
 			retry: () => held.retry(),
 			setActivity: (next) => held.setActivity(next),

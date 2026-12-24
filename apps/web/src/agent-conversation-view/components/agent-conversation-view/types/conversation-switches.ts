@@ -31,10 +31,13 @@ export interface ConversationSwitches {
 	readonly previous: ConversationWay | null;
 	/** To a copy of this one; null also while nothing is in it to copy. */
 	readonly copy: ConversationWay | null;
-	/** On with this one once the Agent exited, under the name `label`; null while it runs. */
+	/** On with this one once the Agent exited, under the name `label`; null while it starts or runs. */
 	readonly reopen: (ConversationWay & { readonly label: string }) | null;
 	/** Goes back to the conversation with this ID, which this one came from, or says why it cannot. */
 	readonly goTo: (conversationId: string) => void;
-	/** What the Agent does for the one it is taking, when nothing else goes to it; null for none. */
+	/**
+	 * What the Agent does for the way it takes to another conversation, when nothing goes to it here;
+	 * null for none.
+	 */
 	readonly underWay: string | null;
 }

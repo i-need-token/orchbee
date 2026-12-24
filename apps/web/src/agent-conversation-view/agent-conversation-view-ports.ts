@@ -67,6 +67,11 @@ export interface ConversationSnapshot {
 	/** What the Agent starts with, for a conversation whose Agent has not started; absent for any other. */
 	readonly start?: ConversationStart | null | undefined;
 	/**
+	 * How far an Agent is that starts again in the conversation, where something the person sent waits
+	 * for it: starting, or asking them something first; null or absent where nothing does.
+	 */
+	readonly awaited?: 'asking' | 'starting' | null | undefined;
+	/**
 	 * What the Agent's own input box holds, once its screen settled, which the view's box takes over
 	 * while it is empty: words typed on another device, or a message that did not go. Its text is null
 	 * where the Agent's box shows only a part of it; null for an empty box, and absent where nothing

@@ -1,4 +1,8 @@
-import type { ConversationAttachment, ConversationSendMode } from '../agent-conversation-model';
+import {
+	joinedTexts,
+	type ConversationAttachment,
+	type ConversationSendMode,
+} from '../agent-conversation-model';
 import type {
 	ConversationActionResult,
 	ConversationOutgoingMessage,
@@ -60,6 +64,16 @@ export class ConversationOutbox {
 		return () => {
 			if (this.#composer === composer) this.#composer = null;
 		};
+	}
+
+	/**
+	 * Takes the texts that wait for an input box, as one that shows would hold them, for one of another
+	 * view to hold; blank for none.
+	 */
+	takeWaiting(): string {
+		const waiting = this.#waiting;
+		this.#waiting = [];
+		return waiting.reduce((held, { text }) => joinedTexts(text, held), '');
 	}
 
 	/** Keeps what was sent, to put it back as it was. */

@@ -168,6 +168,10 @@ export class RecordConversation implements LiveConversation {
 		return this.#feed?.leaving() ?? false;
 	}
 
+	sending(): Promise<unknown> | null {
+		return this.#feed?.sending() ?? null;
+	}
+
 	setInterface(reading: LiveInterfaceReading): void {
 		this.#interface = reading;
 		this.#feed?.setInterface(reading);

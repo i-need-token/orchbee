@@ -33,6 +33,8 @@ const folders = vi.hoisted((): (string | null)[] => []);
 const activity = vi.hoisted((): { shown: LiveConversationActivity | null } => ({ shown: null }));
 /** The commands run in the conversation that shows, which it gives the window as it closes. */
 const ran = vi.hoisted((): { commands: readonly LiveKeptCommand[] } => ({ commands: [] }));
+/** What says that a message waiting in the conversation for its Agent went; null while none waits. */
+const waiting = vi.hoisted((): { went: Promise<unknown> | null } => ({ went: null }));
 
 vi.mock('../../../agent-conversation-live', () => ({
 	loadAgentConversationLive: (): Promise<
@@ -58,6 +60,7 @@ vi.mock('../../../agent-conversation-live', () => ({
 					getSnapshot: () => reading,
 					leaving: () => person.leaving,
 					readContent: () => Promise.resolve({ kind: 'unreadable' }),
+					sending: () => waiting.went,
 					setActivity: (next) => {
 						activity.shown = next;
 					},
@@ -433,6 +436,22 @@ describe('a conversation one view takes over from another', () => {
 		release('as its Tab closes');
 		await Promise.resolve();
 		expect(peek()).toBeNull();
+	});
+
+	it('outlives the last view for a message that waits for its Agent, until that went', async () => {
+		const { peek, release, shown } = await shownIn(EMPTY);
+		const before = shown();
+		let went = (): void => undefined;
+		waiting.went = new Promise<void>((resolve) => {
+			went = resolve;
+		});
+		release('as its Tab closes');
+		await Promise.resolve();
+		expect(peek()).toBe(before);
+
+		waiting.went = null;
+		went();
+		await vi.waitFor(() => expect(peek()).toBeNull());
 	});
 });
 

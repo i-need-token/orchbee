@@ -96,6 +96,13 @@ export function commandIn(text: string): TypedCommand | null {
 	return { arguments: given === '' ? null : given, name };
 }
 
+/** What `text` goes to the Agent as; a command goes as a message like any other unless one `runs`. */
+export function kindOf(text: string, runs: boolean): OutgoingKind {
+	if (!runs) return 'message';
+	if (commandIn(text) !== null) return 'command';
+	return shellCommandIn(text) === null ? 'message' : 'shell';
+}
+
 /** The words of `text`, sent as `kind`, by which its copy is told. */
 export function wordsOf(kind: OutgoingKind, text: string): string {
 	return withoutSpace(kind === 'shell' ? (shellCommandIn(text) ?? text) : text);
@@ -111,19 +118,29 @@ export function queueIds(waiting: readonly Waiting<Outgoing>[]): readonly string
 	});
 }
 
-export function viaOf({ kind, place, text }: Outgoing): ConversationUserMessage['via'] {
+/** What of a message says how it shows. */
+type Shown = Pick<
+	Outgoing,
+	'answer' | 'kind' | 'localId' | 'place' | 'run' | 'sending' | 'sentAt' | 'text'
+>;
+
+export function viaOf({
+	kind,
+	place,
+	text,
+}: Pick<Shown, 'kind' | 'place' | 'text'>): ConversationUserMessage['via'] {
 	if (kind === 'shell') return 'shell';
 	if (kind === 'command' || text === COMPACT_COMMAND) return 'command';
 	return place === 'item' ? 'queued' : 'typed';
 }
 
 /** What the Agent answered a command with, or what one for the person's own shell printed. */
-function outputOf({ answer, run }: Outgoing): string | null {
+function outputOf({ answer, run }: Shown): string | null {
 	return run?.state === 'ended' ? run.output : answer;
 }
 
 /** `sent` as the conversation shows it, whose Agent `runs`. */
-export function shownMessage(sent: Outgoing, runs: boolean): ConversationUserMessage {
+export function shownMessage(sent: Shown, runs: boolean): ConversationUserMessage {
 	const { kind, localId, run, sentAt, text } = sent;
 	const output = outputOf(sent);
 	return {
@@ -147,13 +164,13 @@ export function shownMessage(sent: Outgoing, runs: boolean): ConversationUserMes
 }
 
 /** Whether the Agent goes on with a turn of its own over `sent`, as far as is known. */
-function startsTurn({ answer, kind, text }: Outgoing): boolean {
+function startsTurn({ answer, kind, text }: Shown): boolean {
 	// None for a command it answered at once, for the one it exits at, or for the person's own shell.
 	if (answer !== null || kind === 'shell') return false;
 	return kind !== 'command' || commandIn(text)?.name !== 'exit';
 }
 
-export function shownTurn(sent: Outgoing, runs: boolean): ConversationTurn {
+export function shownTurn(sent: Shown, runs: boolean): ConversationTurn {
 	return {
 		continued: false,
 		durationMs: null,
