@@ -501,13 +501,14 @@ export class WebPageSlots {
 			if (!overlaps(layer.box, box)) continue;
 			if (layer.element.contains(element) || element.contains(layer.element)) continue;
 			// What the document puts beside the application shows over all of it, and a window's own layer
-			// over every docked Area; between the floating window and the Peek, the one on top there.
+			// over every docked Area. Between the floating window and the Peek, the other one covers the page
+			// only where it is itself on top: at a rounded corner of the page's frame, the dimmed layout is.
 			if (layer.beside || floating === null) return true;
 			const top = this.#topAt(
 				(Math.max(layer.box.left, box.left) + Math.min(layer.box.right, box.right)) / 2,
 				(Math.max(layer.box.top, box.top) + Math.min(layer.box.bottom, box.bottom)) / 2,
 			);
-			if (top === null || !floating.contains(top)) return true;
+			if (top === null || (layer.element.contains(top) && !floating.contains(top))) return true;
 		}
 		for (const across of PROBES) {
 			for (const down of PROBES) {
