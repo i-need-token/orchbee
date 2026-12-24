@@ -1,0 +1,4 @@
+/* What the main area shows takes its own rows. */
+.shown {
+	display: contents;
+}

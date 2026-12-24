@@ -13,6 +13,8 @@ import {
 	REPOSITORY_URL,
 	type Release,
 } from '../../../../release';
+import { AgentMark } from '../../../agent-mark/AgentMark';
+import { AGENT_MARK_DRAWINGS } from '../../../agent-mark/agent-mark-drawings';
 import { Icon } from '../../../icon/Icon';
 import { StarLink } from '../../../star-link/StarLink';
 import styles from './Hero.module.css';
@@ -25,7 +27,38 @@ const FACTS = {
 	all: messages.factsAll,
 } as const satisfies Record<OfferedPlatforms, unknown>;
 
-// The head of the home page: the slogan, a sentence that says what Orchbee is, the Download button that
+// The Agents behind the number in the sentence under the slogan, whose marks take turns before it.
+const OTHERS = ['Grok', 'OpenCode', 'Cursor', 'GitHub Copilot', 'Pi', 'Amp'] as const;
+
+/** An Agent's name in a sentence, after its mark. */
+function named(agent: string): (chunks: readonly ReactNode[]) => ReactElement {
+	const mark = AGENT_MARK_DRAWINGS.get(agent);
+	return function NamedAgent(chunks) {
+		return (
+			<span className={styles['agent']}>
+				{mark === undefined ? null : <AgentMark drawing={mark} size='word' />}
+				{chunks}
+			</span>
+		);
+	};
+}
+
+/** The number of the other Agents, after a mark that changes from one of them to the next. */
+function others(chunks: readonly ReactNode[]): ReactElement {
+	return (
+		<span className={styles['agent']}>
+			<span className={styles['turns']}>
+				{OTHERS.map((agent) => {
+					const mark = AGENT_MARK_DRAWINGS.get(agent);
+					return mark === undefined ? null : <AgentMark key={agent} drawing={mark} size='word' />;
+				})}
+			</span>
+			{chunks}
+		</span>
+	);
+}
+
+// The head of the home page: the slogan, a sentence that names the Agents, the Download button that
 // opens the download dialog (before a release, the source build), the link that asks for a star on
 // GitHub, and the line of facts. It stays low, so the demo under it shows on the first screen.
 export function Hero({
@@ -39,8 +72,22 @@ export function Hero({
 	return (
 		<section className={styles['hero']}>
 			<div className={styles['head']}>
-				<h1 className={styles['slogan']}>{t(messages.title)}</h1>
-				<p className={styles['lead']}>{t(messages.lead)}</p>
+				<h1 className={styles['slogan']}>
+					{t(messages.title, {
+						lead: (chunks: readonly ReactNode[]) => <span>{chunks}</span>,
+						rest: (chunks: readonly ReactNode[]) => (
+							<span className={styles['rest']}>{chunks}</span>
+						),
+					})}
+				</h1>
+				<p className={styles['lead']}>
+					{t(messages.lead, {
+						claude: named('Claude Code'),
+						codex: named('Codex'),
+						agy: named('Antigravity CLI'),
+						more: others,
+					})}
+				</p>
 				<div className={styles['actions']} data-head-actions=''>
 					{release.published ? (
 						<a

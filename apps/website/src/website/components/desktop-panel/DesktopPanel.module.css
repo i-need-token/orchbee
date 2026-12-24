@@ -103,6 +103,26 @@
 	background: var(--ob-sys-color-surface-raised);
 	box-shadow: var(--ob-sys-shadow-raised);
 }
+/* The sheet comes up from the bottom bar and goes back down behind it. */
+.drawer {
+	transition: visibility var(--ob-sys-motion-duration-website-250)
+		var(--ob-sys-motion-easing-website-ease);
+}
+.sheet,
+.drawerGap {
+	transition:
+		translate var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease),
+		opacity var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease);
+}
+.drawer:not([data-open]) {
+	visibility: hidden;
+}
+.drawer:not([data-open]) .sheet {
+	translate: 0 100%;
+}
+.drawer:not([data-open]) .drawerGap {
+	opacity: 0;
+}
 /* The bottom bar: the items share the width + and ⌄ leave, each up to 164 px, under a rule over the
    bar's first row of pixels. */
 .bar {

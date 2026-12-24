@@ -1,7 +1,8 @@
 import type { ReactElement } from 'react';
 
 import { Codicon } from '../codicon/Codicon';
-import type { Cue } from '../cue/cue';
+import { cueOf, present, trackOf } from '../figure/figure-attributes';
+import type { Changing, Cue, Flag } from '../figure/tellStory';
 import { MachineMark, type Machine } from '../machine-mark/MachineMark';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import { TerminalText } from '../terminal-text/TerminalText';
@@ -12,29 +13,34 @@ import styles from './DesktopPanel.module.css';
  * Agent, and its unread dot. */
 interface DesktopPanelChildTerminal {
 	readonly title: string;
-	readonly state?: AgentState;
-	readonly unread?: boolean;
+	readonly state?: Changing<AgentState>;
+	readonly unread?: boolean | Cue | undefined;
+	readonly cue?: Cue | undefined;
+	/** Names its item for a figure's pointer. */
+	readonly place?: string | undefined;
 }
 
-/** A Panel's child terminals in their order, with its drawer open on one of them (`shown`, its
- * place among them) and that child's rows. Their items share the bottom bar up to 164 px each,
+/** A Panel's child terminals in their order, with its drawer open (`open`) on one of them (`shown`,
+ * its place among them) and that child's rows. Their items share the bottom bar up to 164 px each,
  * room for a name and a close button; where so many share it that each is under 74 px, as the
  * product lays them out, `narrow` draws them as it does then: the glyph and dot alone, and the
  * close button only on the selected item. */
 export interface DesktopPanelChildTerminals {
 	readonly terminals: readonly DesktopPanelChildTerminal[];
 	readonly shown: number;
+	readonly open?: Flag;
 	readonly rows: readonly TerminalRow[];
 	readonly narrow?: boolean;
+	/** Names the drawer's collapse button for a figure's pointer. */
+	readonly closePlace?: string;
 }
 
 /**
  * A Panel of the desktop application: its header (an Agent's state glyph and the title at the
- * start, More and Close at the end) on the application canvas, then the terminal. A Panel without
- * focus lies under the product's focus veil. A layout sizes it. A Panel `alone` in its Tab shows
- * no header. `machine` names the machine its main terminal runs on, where that differs from its
- * Tab's: its mark follows the title. `cue`, `states` and `focuses` say when it shows, which states its
- * glyph takes and when it has focus while a script plays the figure.
+ * start, More and Close at the end) on the application canvas, then the terminal, with the rows its
+ * program keeps at the bottom (`pinned`). A Panel without focus lies under the product's focus veil.
+ * A layout sizes it. A Panel `alone` in its Tab shows no header. `machine` names the machine its main
+ * terminal runs on, where that differs from its Tab's: its mark follows the title.
  * With `childTerminals`, the bottom bar under the terminal lists them, and the drawer stands open
  * over the main terminal on the one it shows, as the product draws a Panel whose Agent started
  * sub-Agents.
@@ -42,39 +48,38 @@ export interface DesktopPanelChildTerminals {
 export function DesktopPanel({
 	title,
 	state,
-	states,
 	focus = false,
-	focuses,
 	rows,
+	pinned,
 	alone = false,
 	machine,
 	childTerminals,
 	cue,
 }: {
 	title: string;
-	state?: AgentState;
-	states?: string;
-	focus?: boolean;
-	focuses?: string;
+	state?: Changing<AgentState>;
+	focus?: Flag;
 	rows: readonly TerminalRow[];
-	alone?: boolean;
+	pinned?: readonly TerminalRow[];
+	alone?: Flag;
 	machine?: Machine;
 	childTerminals?: DesktopPanelChildTerminals;
 	cue?: Cue;
 }): ReactElement {
-	const terminal = <TerminalText rows={rows} host='desktop' />;
+	const terminal = (
+		<TerminalText rows={rows} pinned={pinned} agent={state !== undefined} host='desktop' />
+	);
 	return (
 		<div
 			className={styles['panel']}
-			data-focus={focus ? '' : undefined}
-			data-focuses={focuses}
-			data-alone={alone ? '' : undefined}
-			data-from={cue?.from}
-			data-until={cue?.until}
-			hidden={cue?.shown === false}
+			data-focus={present(focus)}
+			data-focuses={trackOf(focus)}
+			data-alone={present(alone)}
+			data-alones={trackOf(alone)}
+			data-cue={cueOf(cue)}
 		>
 			<header className={styles['header']}>
-				<TitleGroup title={title} state={state} states={states} machine={machine} />
+				<TitleGroup title={title} state={state} machine={machine} />
 				<span className={styles['actions']}>
 					<span className={styles['action']}>
 						<Codicon name='ellipsis' />
@@ -104,17 +109,15 @@ export function DesktopPanel({
 function TitleGroup({
 	title,
 	state,
-	states,
 	machine,
 }: {
 	title: string;
-	state: AgentState | undefined;
-	states?: string | undefined;
+	state: Changing<AgentState> | undefined;
 	machine?: Machine | undefined;
 }): ReactElement {
 	return (
 		<span className={styles['titleGroup']}>
-			{state === undefined ? null : <StateGlyph state={state} states={states} host='desktop' />}
+			{state === undefined ? null : <StateGlyph state={state} host='desktop' />}
 			<span className={styles['title']}>{title}</span>
 			{machine === undefined ? null : (
 				<MachineMark machine={machine} besideGlyph={state !== undefined} />
@@ -133,18 +136,22 @@ function ChildTerminalDrawer({
 	const shown = childTerminals.terminals[childTerminals.shown];
 	if (shown === undefined) return null;
 	return (
-		<div className={styles['drawer']}>
+		<div
+			className={styles['drawer']}
+			data-open={present(childTerminals.open ?? true)}
+			data-opens={trackOf(childTerminals.open)}
+		>
 			<div className={styles['drawerGap']} />
 			<div className={styles['sheet']}>
 				<header className={styles['header']}>
 					<TitleGroup title={shown.title} state={shown.state} />
 					<span className={styles['actions']}>
-						<span className={styles['action']}>
+						<span className={styles['action']} data-place={childTerminals.closePlace}>
 							<Codicon name='close' />
 						</span>
 					</span>
 				</header>
-				<TerminalText rows={childTerminals.rows} host='desktop' />
+				<TerminalText rows={childTerminals.rows} agent host='desktop' />
 			</div>
 		</div>
 	);
@@ -161,7 +168,11 @@ function BottomBar({
 		<div className={styles['bar']} data-narrow={childTerminals.narrow === true ? '' : undefined}>
 			<div className={styles['items']}>
 				{childTerminals.terminals.map((child, position) => (
-					<BarItem key={child.title} child={child} selected={position === childTerminals.shown} />
+					<BarItem
+						key={child.title}
+						child={child}
+						selected={position === childTerminals.shown && (childTerminals.open ?? true)}
+					/>
 				))}
 			</div>
 			<span className={styles['add']}>
@@ -181,10 +192,16 @@ function BarItem({
 	selected,
 }: {
 	child: DesktopPanelChildTerminal;
-	selected: boolean;
+	selected: Flag;
 }): ReactElement {
 	return (
-		<span className={styles['item']} data-selected={selected ? '' : undefined}>
+		<span
+			className={styles['item']}
+			data-selected={present(selected)}
+			data-selects={trackOf(selected)}
+			data-place={child.place}
+			data-cue={cueOf(child.cue)}
+		>
 			<span className={styles['itemBody']}>
 				<span className={styles['itemGlyph']}>
 					{child.state === undefined ? (
@@ -194,7 +211,12 @@ function BarItem({
 					)}
 				</span>
 				<span className={styles['itemName']}>{child.title}</span>
-				{child.unread === true ? <span className={styles['dot']} /> : null}
+				{child.unread === undefined || child.unread === false ? null : (
+					<span
+						className={styles['dot']}
+						data-cue={child.unread === true ? undefined : cueOf(child.unread)}
+					/>
+				)}
 			</span>
 			<span className={styles['itemClose']}>
 				<Codicon name='close' />

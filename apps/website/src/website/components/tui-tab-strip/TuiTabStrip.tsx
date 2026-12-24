@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 
+import type { Changing } from '../figure/tellStory';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import styles from './TuiTabStrip.module.css';
 
@@ -9,7 +10,13 @@ import styles from './TuiTabStrip.module.css';
  * fill, then a cell on the new-Tab button and the button that opens the new-Tab list. A Tab with
  * Agents shows the state of its most urgent one.
  */
-export function TuiTabStrip({ title, state }: { title: string; state: AgentState }): ReactElement {
+export function TuiTabStrip({
+	title,
+	state,
+}: {
+	title: string;
+	state: Changing<AgentState>;
+}): ReactElement {
 	return (
 		<div className={styles['strip']}>
 			<span className={styles['tab']}>

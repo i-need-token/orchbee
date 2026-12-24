@@ -1,0 +1,118 @@
+.page {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	white-space: nowrap;
+}
+.list {
+	padding-top: var(--ob-ref-space-1);
+}
+/* A Workspace over its services. */
+.group {
+	display: flex;
+	align-items: center;
+	height: var(--ob-ref-size-control-sm);
+	padding-left: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+.group[data-quiet] {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+.twistie {
+	display: grid;
+	place-items: center;
+	width: var(--ob-ref-length-website-22);
+	color: var(--ob-sys-color-icon-secondary);
+}
+.count {
+	padding-left: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+}
+/* A narrow page writes the terminal under the program. */
+.service {
+	position: relative;
+	display: grid;
+	grid-template-rows: var(--ob-ref-size-control-xs) var(--ob-ref-space-4);
+	grid-template-columns: var(--ob-ref-space-10) minmax(0, 1fr) auto;
+	align-items: center;
+	column-gap: var(--ob-ref-space-3);
+	height: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-5));
+	padding-left: calc(var(--ob-ref-space-2) + var(--ob-ref-length-website-22));
+}
+.service[data-active] {
+	background: var(--ob-sys-color-surface-hovered);
+}
+.port {
+	font: var(--ob-sys-typography-label-md);
+	font-variant-numeric: tabular-nums;
+}
+.service[data-active] .port {
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+	text-underline-offset: var(--ob-ref-space-0-5);
+}
+.program {
+	overflow: hidden;
+	font: var(--ob-sys-typography-body-sm);
+	text-overflow: ellipsis;
+}
+.terminal {
+	display: flex;
+	grid-row: 2;
+	grid-column: 2 / -1;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+.terminalName {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+/* How long the service has run, whose place its buttons take under the pointer. */
+.end {
+	display: grid;
+	grid-row: 1;
+	grid-column: 3;
+	align-items: center;
+	justify-items: end;
+	padding-right: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+.age,
+.actions {
+	grid-area: 1 / 1;
+}
+.age::before {
+	content: attr(data-clock);
+}
+.actions {
+	display: flex;
+	gap: var(--ob-ref-space-0-5);
+	margin-right: calc(-1 * var(--ob-ref-space-1));
+	color: var(--ob-sys-color-icon-secondary);
+	visibility: hidden;
+}
+.service[data-active] .age {
+	visibility: hidden;
+}
+.service[data-active] .actions {
+	visibility: visible;
+}
+.action {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+}
+/* Where the pointer presses the button: its lower corner, so that its icon stays in sight. */
+.pressed {
+	position: absolute;
+	inset: var(--ob-ref-space-3) 0 0 var(--ob-ref-space-3);
+}

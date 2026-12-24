@@ -29,11 +29,21 @@
 	padding-inline: var(--ob-ref-space-20);
 }
 .title {
+	grid-area: 1 / 1;
 	overflow: hidden;
 	color: var(--ob-sys-color-website-host-title);
 	font: var(--ob-sys-typography-label-md);
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+/* The shell before the interface opens, in the place it then takes. */
+.shell,
+.screen {
+	grid-area: 2 / 1;
+	min-height: 0;
+}
+.shell {
+	display: grid;
 }
 .screen {
 	display: grid;

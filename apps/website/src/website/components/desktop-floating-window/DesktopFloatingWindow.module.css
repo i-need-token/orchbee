@@ -1,0 +1,17 @@
+.layer {
+	position: absolute;
+	inset: var(--ob-comp-workbench-horizontal-chrome-height) 0 0;
+	z-index: var(--ob-ref-layer-overlay);
+	background: var(--ob-sys-color-surface-scrim-subtle);
+}
+.frame {
+	position: absolute;
+	inset: var(--ob-ref-space-6);
+	display: grid;
+	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-2xl);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-comp-floating-frame-shadow);
+}

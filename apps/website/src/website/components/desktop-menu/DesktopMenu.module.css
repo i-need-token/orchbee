@@ -1,0 +1,53 @@
+.menu {
+	display: grid;
+	width: var(--ob-ref-size-menu);
+	padding: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-lg);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+.label {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+.item {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-size-control-sm);
+	padding-inline: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+.item[data-active] {
+	background: var(--ob-sys-color-surface-hovered);
+}
+/* The line stands in the middle of the room it takes, across the menu. */
+.item[data-parted] {
+	margin-top: calc(2 * var(--ob-ref-space-1) + var(--ob-ref-border-width-default));
+}
+.item[data-parted]::before {
+	position: absolute;
+	inset: calc(-1 * (var(--ob-ref-space-1) + var(--ob-ref-border-width-default)))
+		calc(-1 * var(--ob-ref-space-1)) auto;
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-default);
+	content: '';
+}
+.mark {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+	color: var(--ob-sys-color-icon-secondary);
+}
+.text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}

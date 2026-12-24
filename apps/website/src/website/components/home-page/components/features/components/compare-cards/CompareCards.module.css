@@ -1,0 +1,19 @@
+.cards {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--ob-ref-length-website-24);
+}
+/* The desktop app at its real size: its holder is as wide as the window, which keeps it at scale 1,
+   and the card cuts off its right and bottom. */
+.window {
+	position: absolute;
+	inset: 0 auto 0 var(--ob-ref-length-website-field-inset);
+	width: var(--ob-ref-length-website-1180);
+	container-type: inline-size;
+}
+@media (max-width: 48rem) {
+	.cards {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--ob-ref-length-website-12);
+	}
+}

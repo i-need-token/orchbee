@@ -9,62 +9,16 @@
 .cards {
 	composes: homeColumn from '../../../page-shell/PageShell.module.css';
 }
-/* The marks stand twelve in a row, six on a tablet and four on a phone. */
-.agents {
-	display: grid;
-	grid-template-columns: repeat(12, minmax(0, 1fr));
-	gap: var(--ob-ref-length-website-32) var(--ob-ref-length-website-8);
-}
-.agent {
-	display: grid;
-	align-content: start;
-	justify-items: center;
-	gap: var(--ob-ref-length-website-14);
-	color: var(--ob-sys-color-website-fg2);
-	font: var(--ob-sys-typography-website-facts);
-	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
-	text-align: center;
-}
-/* Two cards side by side, as tall as each other. */
+/* Two rows of cards, in each a broad one, for a picture that needs the room, beside a narrow one. */
 .cards {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--ob-ref-length-website-24);
 }
-.card {
-	display: flex;
-	flex-direction: column;
-	overflow: hidden;
-	border-radius: var(--ob-ref-length-website-stage-radius);
-	background: var(--ob-sys-color-website-stage);
-}
-.card[data-look='cobalt'] {
-	background: var(--ob-sys-color-website-field-cobalt);
-}
-.cardTitle,
-.cardLead {
-	padding-inline: var(--ob-ref-length-website-field-inset);
-}
-.cardTitle {
-	padding-top: var(--ob-ref-length-website-field-inset);
-	font: var(--ob-sys-typography-website-card-title);
-	letter-spacing: var(--ob-sys-typography-website-card-title-tracking);
-	text-wrap: balance;
-}
-.card[data-look='quiet'] .cardTitle {
-	color: var(--ob-sys-color-website-fg3);
-}
-.cardLead {
-	margin-block: var(--ob-ref-length-website-8) var(--ob-ref-length-website-28);
-	color: var(--ob-sys-color-website-fg2);
-	font: var(--ob-sys-typography-website-card-lead);
-	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
-	text-wrap: pretty;
-}
-.picture {
-	position: relative;
-	height: var(--ob-ref-length-website-460);
-	margin-top: auto;
+.broad {
+	display: grid;
+	grid-column: span 2;
+	min-width: 0;
 }
 /* The desktop app at its real size: its holder is as wide as the window, which keeps it at scale 1,
    and the card cuts off its right and bottom. */
@@ -74,18 +28,16 @@
 	width: var(--ob-ref-length-website-1180);
 	container-type: inline-size;
 }
-/* A quarter larger, for a picture whose point is one mark in the Sidebar. */
-.closer {
-	composes: window;
-	width: calc(1.25 * var(--ob-ref-length-website-1180));
-}
-/* The review as wide as the card leaves it and past the card's bottom: the window's diff takes the room
-   the File Bar leaves, which the holder measures. A narrow card cuts off the File Bar, not the diff. */
-.review {
+/* A window as wide as its card leaves it, whose bottom the card cuts off, or, where a window floats in
+   it, further down, so that one is cut off too. */
+.fitting,
+.tall {
 	position: absolute;
 	inset: 0 0 calc(-1 * var(--ob-ref-length-website-20)) var(--ob-ref-length-website-field-inset);
-	min-width: var(--ob-ref-length-website-560);
 	container-type: inline-size;
+}
+.tall {
+	bottom: calc(-1 * var(--ob-ref-length-website-64));
 }
 /* A field of its own under a sentence, the window across it down to its bottom edge. The window keeps
    its text readable: a field too narrow for that cuts off its right. */
@@ -105,24 +57,17 @@
 	height: var(--ob-ref-length-website-500);
 }
 @media (max-width: 64rem) {
-	.agents {
-		grid-template-columns: repeat(6, minmax(0, 1fr));
+	.cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
 @media (max-width: 48rem) {
-	.agents {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		row-gap: var(--ob-ref-length-website-24);
-	}
 	.cards {
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--ob-ref-length-website-12);
 	}
-	.cardLead {
-		margin-bottom: var(--ob-ref-length-website-20);
-	}
-	.picture {
-		height: var(--ob-ref-length-website-400);
+	.broad {
+		grid-column: auto;
 	}
 	.wide {
 		min-width: var(--ob-ref-length-website-1180);

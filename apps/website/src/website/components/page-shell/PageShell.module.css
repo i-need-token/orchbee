@@ -99,11 +99,11 @@
 		padding-right: max(var(--ob-ref-length-website-40), env(safe-area-inset-right));
 	}
 }
-@media (prefers-reduced-motion: reduce) {
-	:global(*),
-	:global(*::before),
-	:global(*::after) {
-		animation: none !important;
-		transition: none !important;
-	}
+/* Nothing glides, turns or fades for a visitor who asked for reduced motion. What a story shows still
+   changes, at once. */
+:global(html[data-js]:not([data-motion])) *,
+:global(html[data-js]:not([data-motion])) *::before,
+:global(html[data-js]:not([data-motion])) *::after {
+	animation: none !important;
+	transition: none !important;
 }

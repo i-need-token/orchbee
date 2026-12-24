@@ -1,6 +1,13 @@
 import type { WebsiteHomeMessageId } from '../en-US';
 
 export const jaJPWebsiteHomeMessages = {
+	'website.home.metaTitle': 'Orchbee — すべてのエージェントを、ひとつの場所で指揮する。',
+	'website.home.metaDescription':
+		'Claude Code、Codex、Antigravity CLIなど30種類以上のエージェントを同時に実行し、エージェント同士で互いを指揮させられます。無料のオープンソースです。',
+	'website.home.title':
+		'<lead>すべてのエージェントを指揮する。</lead><rest>ひとつの場所で。</rest>',
+	'website.home.lead':
+		'<claude>Claude Code</claude>、<codex>Codex</codex>、<agy>Antigravity CLI</agy>など<more>30種類以上</more>のエージェントを同時に実行し、エージェント同士で互いを指揮させられます。',
 	'website.home.starOnGitHub': 'GitHubでStarする',
 	'website.home.star': 'Star',
 	'website.home.install.lead':

@@ -20,11 +20,11 @@
 }
 
 /* Each type's hue, as the product's file-type colors give it. */
-.icon[data-type='config'],
-.icon[data-type='rust'] {
-	color: var(--ob-sys-color-file-type-grey-light);
+.icon[data-type='react'],
+.icon[data-type='typescript'] {
+	color: var(--ob-sys-color-file-type-blue);
 }
 
-.icon[data-type='zig'] {
+.icon[data-type='typescript-test'] {
 	color: var(--ob-sys-color-file-type-orange);
 }

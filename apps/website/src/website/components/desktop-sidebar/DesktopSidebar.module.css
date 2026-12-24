@@ -36,16 +36,20 @@
 	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-icon-secondary);
 }
-.newWorkspace {
-	display: flex;
+.fixed {
+	display: grid;
 	flex: none;
+	gap: var(--ob-ref-space-0-5);
+	padding: 0 var(--ob-ref-space-2);
+}
+.fixedRow {
+	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
 	height: var(--ob-ref-size-control-navigation);
 	padding: 0 var(--ob-ref-space-2) 0 var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-ui-lg);
 	color: var(--ob-sys-color-text-secondary);
-	margin: 0 var(--ob-ref-space-2);
 	white-space: nowrap;
 }
 .itemIcon {
@@ -75,7 +79,7 @@
 .tree {
 	flex: 1;
 	min-height: 0;
-	margin-top: var(--ob-ref-space-6);
+	margin-top: var(--ob-ref-space-3);
 	padding: 0 var(--ob-ref-space-2) var(--ob-ref-space-2);
 	overflow: hidden;
 }
@@ -105,8 +109,7 @@
 /* 38 px = 4 + 18 + 12 + 4: the name line holds the row's tools, the branch line runs 4 px under its
    type's line height. The name line shares its width with ↑N ↓N and the dot where they show, and the
    second line spans the row, as the product lays them out. */
-.row,
-.selectedRow {
+.row {
 	position: relative;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) auto auto;
@@ -115,12 +118,19 @@
 	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-text-secondary);
 }
-.selectedRow {
+.row[data-selected] {
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-primary);
 }
+/* Where a figure's pointer presses the row: past the start of its lines, so they stay readable. */
+.place {
+	position: absolute;
+	top: 60%;
+	left: 72%;
+}
 /* The selected Workspace leaves the current fill to the current row it shows. */
-.selectedRow[data-current-below] {
+.workspace[data-open]:has(.agent[data-current]:not([hidden], [data-cue$='off']))
+	> .row[data-selected] {
 	background: none;
 }
 .line1,
@@ -187,7 +197,7 @@
 	margin-right: calc(var(--ob-ref-space-1-5) - var(--ob-ref-space-0-5));
 	color: var(--ob-sys-color-icon-secondary);
 }
-.selectedRow .folder {
+.row[data-selected] .folder {
 	color: var(--ob-sys-color-icon-primary);
 }
 .endInfo {
@@ -200,7 +210,7 @@
 	font-variant-numeric: tabular-nums;
 }
 /* With nothing in it showing, the end takes no room, as the product leaves it out. */
-.endInfo:not(:has(> :not([hidden]))) {
+.endInfo:not(:has(.ahead, .dot:not([hidden], [data-cue$='off']))) {
 	display: none;
 }
 .ahead {
@@ -236,7 +246,7 @@
 .agent:first-child::before {
 	inset-block-start: var(--ob-ref-space-0-5);
 }
-.agent:not(:has(~ .agent:not([hidden])))::before {
+.agent:not(:has(~ .agent:not([hidden], [data-cue$='off'])))::before {
 	inset-block-end: var(--ob-ref-space-0-5);
 }
 /* A sub-Agent row sits one level deeper than its Agent's row: its glyph starts at that row's
@@ -320,7 +330,14 @@
 	margin-inline: calc(var(--ob-ref-space-1) * -1);
 	padding-inline: var(--ob-ref-space-1);
 }
+.unread:not(:has(.dot:not([hidden], [data-cue$='off']))) {
+	display: none;
+}
+.status {
+	display: inline-flex;
+}
 .dot {
+	display: block;
 	flex: none;
 	width: var(--ob-ref-space-1-5);
 	height: var(--ob-ref-space-1-5);

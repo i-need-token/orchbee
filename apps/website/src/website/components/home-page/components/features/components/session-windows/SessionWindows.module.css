@@ -30,6 +30,47 @@
 .terminal {
 	width: var(--ob-ref-length-website-820);
 }
+/* The app's window as it closes and opens again: it draws back a little and is gone. */
+.app {
+	transform-origin: 25% 30%;
+	transition:
+		opacity var(--ob-sys-motion-duration-website-200) var(--ob-sys-motion-easing-website-ease),
+		scale var(--ob-sys-motion-duration-website-200) var(--ob-sys-motion-easing-website-ease);
+}
+.app:not([data-open]) {
+	opacity: 0;
+	scale: 0.97;
+}
+/* Meanwhile its place holds the Agents, which go on without a window, and says so. */
+.closed {
+	position: absolute;
+	inset: var(--ob-ref-length-website-80) var(--ob-ref-length-website-field-inset)
+		var(--ob-ref-length-website-field-inset);
+	display: grid;
+	place-content: center;
+	justify-items: center;
+	gap: var(--ob-ref-length-website-28);
+}
+.agents {
+	display: grid;
+	gap: var(--ob-ref-length-website-14);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-card-lead);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+}
+.agent {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--ob-ref-length-website-12);
+}
+.note {
+	color: var(--ob-sys-color-website-fg);
+	font: var(--ob-sys-typography-website-demo-line);
+	letter-spacing: var(--ob-sys-typography-website-demo-line-tracking);
+	text-align: center;
+	text-wrap: balance;
+}
 @media (max-width: 48rem) {
 	.windows {
 		grid-template-columns: minmax(0, 1fr);

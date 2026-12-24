@@ -1,94 +1,193 @@
 import type { ReactElement } from 'react';
 
-import { DesktopFileBar, type DesktopChange } from '../../../../../desktop-file-bar/DesktopFileBar';
-import { DesktopFileIcon } from '../../../../../desktop-file-icon/DesktopFileIcon';
+import { committed } from '../../../../../desktop-diff/committed';
+import { DesktopDiff, type DiffLine } from '../../../../../desktop-diff/DesktopDiff';
+import { DesktopFileBar } from '../../../../../desktop-file-bar/DesktopFileBar';
+import { DesktopFloatingWindow } from '../../../../../desktop-floating-window/DesktopFloatingWindow';
+import { DesktopPanel } from '../../../../../desktop-panel/DesktopPanel';
 import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStrip';
-import { WindowControls } from '../../../../../window-controls/WindowControls';
+import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
+import { cueOf } from '../../../../../figure/figure-attributes';
+import { Figure } from '../../../../../figure/Figure';
+import { tellStory } from '../../../../../figure/tellStory';
+import { Pointer } from '../../../../../pointer/Pointer';
+import { agyBanner, agyComposer } from '../../../../../terminal-text/agent-rows';
+import {
+	BLANK,
+	dim,
+	row,
+	textRow,
+	type TerminalRow,
+} from '../../../../../terminal-text/terminal-row';
 import styles from './ReviewWindow.module.css';
 
-/** A line of a diff: whether the change took it away or added it, its number and its text. */
-interface DiffLine {
-	readonly change: 'added' | 'removed';
-	readonly number: number;
-	readonly text: string;
-}
-
-// The buffer module as the port changed it: the forward to Zig it took away, then the start of the
-// Rust it wrote. Code is English in every page language.
-const LINES: readonly DiffLine[] = [
-	{ change: 'removed', number: 1, text: '//! node:buffer, forwarded to src/buffer.zig' },
-	{ change: 'removed', number: 2, text: 'tolva_bridge::zig_module!(buffer);' },
-	{ change: 'added', number: 1, text: '//! node:buffer, ported from src/buffer.zig' },
-	{ change: 'added', number: 2, text: 'use std::cmp::Ordering;' },
-	{ change: 'added', number: 3, text: 'use tolva_bridge::{Allocator, JsResult};' },
-	{ change: 'added', number: 4, text: 'use tolva_core::{JsError, JsValue, Realm};' },
-	{ change: 'added', number: 5, text: '' },
-	{ change: 'added', number: 6, text: '/// Bytes JavaScript sees as a Uint8Array.' },
-	{ change: 'added', number: 7, text: 'pub struct Buffer {' },
-	{ change: 'added', number: 8, text: '    alloc: Allocator,' },
-	{ change: 'added', number: 9, text: '    bytes: Box<[u8]>,' },
-	{ change: 'added', number: 10, text: '}' },
-	{ change: 'added', number: 11, text: '' },
-	{ change: 'added', number: 12, text: 'impl Buffer {' },
+/** The story of a review: the person reads what an Agent changed, file by file, and commits it. */
+const STORY = tellStory(
 	{
-		change: 'added',
-		number: 13,
-		text: '    pub fn alloc(realm: &Realm, len: usize) -> JsResult<Self> {',
+		goes: 1000,
+		press: 850,
+		opens: 100,
+		goesOn: 2000,
+		pressOn: 750,
+		opensNext: 100,
+		goesToMessage: 1900,
+		pressMessage: 800,
+		types: 250,
+		typed: 1400,
+		goesToCommit: 250,
+		pressCommit: 700,
+		committed: 250,
 	},
-	{ change: 'added', number: 14, text: '        let alloc = realm.allocator();' },
+	{ still: ['opens', 1000], rest: 3000 },
+);
+const { at, cue, track, typing } = STORY;
+
+// Code, names and terminal contents are English in every page language.
+const TOTALS = 'totals.ts';
+const TESTS = 'totals.test.ts';
+
+const TOTALS_LINES: readonly DiffLine[] = [
+	" import type { Item } from './item';",
+	' ',
+	' export function total(items: Item[]): number {',
+	' \tlet sum = 0;',
+	' \tfor (const item of items) {',
+	'-\t\tsum += ⟦round(⟧item.price * item.count⟦)⟧;',
+	'+\t\tsum += item.price * item.count;',
+	' \t}',
+	'-\treturn sum;',
+	'+\treturn ⟦round(⟧sum⟦)⟧;',
+	' }',
+	' ',
+	' /** To whole cents. */',
+	' function round(value: number): number {',
+	' \treturn Math.round(value * 100) / 100;',
+	' }',
 ];
 
-// What the port changed, as Source Control lists it: each module's crate, the Zig it forwarded
-// from, and the allocator the crates share.
-const CHANGES: readonly DesktopChange[] = [
-	{ name: 'lib.rs', type: 'rust', folder: 'crates/buffer/src', status: 'modified' },
-	{ name: 'alloc.rs', type: 'rust', folder: 'crates/bridge/src', status: 'modified' },
-	{ name: 'lib.rs', type: 'rust', folder: 'crates/http/src', status: 'untracked' },
-	{ name: 'lib.rs', type: 'rust', folder: 'crates/http2/src', status: 'untracked' },
-	{ name: 'lib.rs', type: 'rust', folder: 'crates/fetch/src', status: 'untracked' },
-	{ name: 'server.zig', type: 'zig', folder: 'src/http', status: 'modified' },
-	{ name: 'session.zig', type: 'zig', folder: 'src/http2', status: 'modified' },
-	{ name: 'fetch.zig', type: 'zig', folder: 'src/fetch', status: 'modified' },
+const TESTS_LINES: readonly DiffLine[] = [
+	" import { expect, test } from 'vitest';",
+	" import { total } from './totals';",
+	" import { cup, tea } from './samples';",
+	' ',
+	" test('adds up a cart', () => {",
+	' \texpect(total([tea, cup])).toBe(38.5);',
+	' });',
+	'+⟦⟧',
+	"+⟦test('rounds once, at the end', () => {⟧",
+	'+⟦\tconst pin = { price: 0.124, count: 1 };⟧',
+	'+⟦\texpect(total([pin, pin, pin])).toBe(0.37);⟧',
+	'+⟦});⟧',
 ];
 
-const SIGNS = { added: '+', removed: '-' } as const;
+const AGENT_ROWS: readonly TerminalRow[] = [
+	...agyBanner('~/code/shop-worktrees/fix-totals'),
+	row`${dim('>')} Fix the rounding in the cart's totals.`,
+	BLANK,
+	textRow('Totals now round once, at the end. I added a test'),
+	textRow('for it, and all 214 tests pass.'),
+];
+
+const CHANGES = [
+	{
+		name: TOTALS,
+		type: 'typescript',
+		folder: 'src/cart',
+		status: 'modified',
+		selected: track('off', ['opens', 'on'], ['opensNext', 'off']),
+		place: 'change-totals',
+	},
+	{
+		name: TESTS,
+		type: 'typescript-test',
+		folder: 'src/cart',
+		status: 'modified',
+		selected: track('off', ['opensNext', 'on']),
+		place: 'change-tests',
+	},
+	{ name: 'Receipt.tsx', type: 'react', folder: 'src/checkout', status: 'modified' },
+	{ name: 'samples.ts', type: 'typescript', folder: 'src/cart', status: 'untracked' },
+] as const;
 
 /**
- * The desktop application in its light look with its Sidebar hidden, as it shows on a Mac, where a
- * change is reviewed: the Tab strip, which starts past the traffic lights with the sidebar button
- * and the Session switcher and spans the docked File Bar, and under it the diff of one file the
- * port changed, beside the File Bar, whose Source Control lists every changed file. It lays out at
- * the size of whatever holds it, and the File Bar takes the whole window where little room is
- * left. It is a picture labelled by `label`.
+ * The desktop application with its Sidebar hidden, where a change is reviewed: the terminal of the
+ * Agent that made it, over it the floating window with the changes of the file the person opened, and
+ * beside both the File Bar, whose Source Control lists every changed file and commits them. It is as
+ * large as whatever holds it, and the File Bar takes the whole window where little room is left. It is a
+ * picture labelled by `label`.
  */
 export function ReviewWindow({ label }: { label: string }): ReactElement {
 	return (
-		<div className={styles['window']} data-theme='light' role='img' aria-label={label}>
-			<div className={styles['strip']}>
-				<DesktopTabStrip title='Port' state='done' sidebarHidden fileBarShown />
-			</div>
-			<div className={styles['diff']}>
-				<div className={styles['file']}>
-					<DesktopFileIcon type='rust' />
-					<span>lib.rs</span>
-					<span className={styles['folder']}>crates/buffer/src</span>
-				</div>
-				{LINES.map((line) => (
-					<div
-						className={styles['line']}
-						data-change={line.change}
-						key={`${line.change}:${line.number}`}
-					>
-						<span className={styles['number']}>{line.number}</span>
-						<span className={styles['sign']}>{SIGNS[line.change]}</span>
-						<span>{line.text}</span>
+		<Figure story={STORY}>
+			<DesktopWindow
+				label={label}
+				size='fit'
+				fileBar={
+					<DesktopFileBar
+						repository='shop'
+						branch='fix/totals'
+						changes={CHANGES}
+						commit={{
+							message: 'Round totals once, at the end',
+							typing: typing('types', 'typed'),
+							focus: track('off', ['pressMessage', 'on'], ['pressCommit', 'off']),
+							empty: cue('start', 'types'),
+							written: cue('types', 'committed'),
+							before: cue('start', 'committed'),
+							after: cue('committed'),
+							messagePlace: 'message',
+							commitPlace: 'commit',
+						}}
+					/>
+				}
+				pointer={
+					<Pointer
+						places={track(
+							'away',
+							[['goes', -500], 'rest'],
+							['goes', 'change-totals'],
+							[['opens', 500], 'rest'],
+							['goesOn', 'change-tests'],
+							[['opensNext', 500], 'rest'],
+							['goesToMessage', 'message'],
+							['goesToCommit', 'commit'],
+							[['committed', 600], 'away'],
+						)}
+						presses={[at('press'), at('pressOn'), at('pressMessage'), at('pressCommit')]}
+					/>
+				}
+			>
+				<DesktopTabStrip
+					tabs={[{ title: 'Fix cart totals', state: 'done' }]}
+					sidebarHidden
+					end='file-bar'
+				/>
+				<DesktopPanel
+					title='Fix cart totals'
+					state='done'
+					focus
+					alone
+					rows={AGENT_ROWS}
+					pinned={agyComposer('? for shortcuts')}
+				/>
+				<DesktopFloatingWindow cue={cue('opens')}>
+					<div className={styles['shown']} data-cut='' data-cue={cueOf(cue('opens', 'opensNext'))}>
+						<DesktopTabStrip
+							tabs={[{ title: `${TOTALS} (Working Tree)`, file: 'typescript' }]}
+							end='floating'
+						/>
 					</div>
-				))}
-			</div>
-			<div className={styles['bar']}>
-				<DesktopFileBar branch='port/rust' changes={CHANGES} />
-			</div>
-			<WindowControls />
-		</div>
+					<div className={styles['shown']} data-cut='' data-cue={cueOf(cue('opensNext'))}>
+						<DesktopTabStrip
+							tabs={[{ title: `${TESTS} (Working Tree)`, file: 'typescript-test' }]}
+							end='floating'
+						/>
+					</div>
+					<DesktopDiff lines={TOTALS_LINES} cue={cue('opens', 'opensNext')} />
+					<DesktopDiff lines={TESTS_LINES} cue={cue('opensNext', 'committed')} />
+					<DesktopDiff lines={committed(TESTS_LINES)} cue={cue('committed')} />
+				</DesktopFloatingWindow>
+			</DesktopWindow>
+		</Figure>
 	);
 }

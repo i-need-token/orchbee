@@ -20,13 +20,13 @@
 .glyph[data-state='idle'] .ring {
 	display: inline;
 }
-/* The glyph moves as the product's does: working breathes over two seconds and attention pulses each
-   second, both to half strength. */
-.glyph[data-state='working'] {
+/* While its figure plays, the glyph moves as the product's does: working breathes over two seconds and
+   attention pulses each second, both to half strength. */
+:global([data-playing]) .glyph[data-seen][data-state='working'] {
 	animation: pulse var(--ob-sys-motion-duration-agent-breath)
 		var(--ob-sys-motion-easing-agent-breath) infinite;
 }
-.glyph[data-state='attention'] {
+:global([data-playing]) .glyph[data-seen][data-state='attention'] {
 	animation: pulse var(--ob-sys-motion-duration-agent-cycle) var(--ob-sys-motion-easing-agent-frame)
 		infinite;
 }

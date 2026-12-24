@@ -19,6 +19,13 @@
 	stroke: var(--ob-sys-color-website-window-light-edge);
 }
 
+/* The middle of the first light, which stands 18 of the band's 36 pixels in and down. */
+.closePlace {
+	position: absolute;
+	top: 50%;
+	left: calc(var(--ob-comp-workbench-horizontal-chrome-height) / 2);
+}
+
 .close {
 	fill: var(--ob-sys-color-website-window-close);
 }
@@ -29,4 +36,8 @@
 
 .zoom {
 	fill: var(--ob-sys-color-website-window-zoom);
+}
+
+.controls:not([data-current]) circle {
+	fill: var(--ob-sys-color-website-window-light-rest);
 }

@@ -1,10 +1,10 @@
-/* The horizontal Tab strip on the product's track color, a line under it; the selected Tab stands on
+/* The horizontal Tab strip on the product's track color, a line under it; the active Tab stands on
    the surface of what it shows and covers the line, so the two read as one. */
 .strip {
 	position: relative;
 	display: flex;
 	align-items: stretch;
-	padding-left: var(--ob-ref-space-2);
+	padding-left: var(--ob-ref-space-3);
 	background-color: var(--ob-sys-color-surface-canvas);
 	background-image: linear-gradient(
 		var(--ob-sys-color-surface-subtle),
@@ -30,18 +30,44 @@
 	margin-right: var(--ob-ref-space-2);
 	padding-left: calc(var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-ref-space-2));
 }
+/* Every Tab stands on a surface of its own, 4 px from the strip's edges and from the next one's. */
 .tab {
 	position: relative;
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
 	flex: none;
 	align-items: center;
-	width: var(--ob-ref-length-website-182);
-	padding: 0 var(--ob-ref-length-website-1) 0 var(--ob-ref-length-website-9);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-bottom-width: 0;
-	background: var(--ob-sys-color-surface-raised);
+	width: var(--ob-ref-length-website-178);
+	margin: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) 0;
+	padding: 0 var(--ob-ref-space-1) 0 var(--ob-ref-length-website-7);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-comp-tab-strip-tab-surface);
+}
+/* The active Tab reaches down to what it shows and joins it, while its row stays level with the other
+   Tabs'. */
+.tab[data-active] {
+	margin-bottom: 0;
+	padding-bottom: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
+	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+}
+.tab[data-active]::after {
+	position: absolute;
+	inset: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-bottom: none;
+	border-radius: inherit;
+	content: '';
+}
+/* Beside a File Bar and in a floating window the Tabs give up their room before the buttons do. */
+.strip:is([data-end='file-bar'], [data-end='floating']) {
+	overflow: hidden;
+}
+.strip:is([data-end='file-bar'], [data-end='floating']) .tab {
+	flex-shrink: 1;
+	min-width: var(--ob-ref-length-website-72);
 }
 .icon {
 	display: grid;
@@ -61,6 +87,11 @@
 		transparent 100%
 	);
 }
+/* A file the next one opened would take the place of. */
+.title[data-file] {
+	margin-left: var(--ob-ref-space-1-5);
+	font-style: italic;
+}
 /* The product's 6 px unread circle, as the drawn sidebar's Agent rows show it. */
 .unread {
 	flex: none;
@@ -70,7 +101,14 @@
 	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-sys-color-status-unread);
 }
-.button,
+.close {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-length-website-20);
+	height: var(--ob-ref-length-website-20);
+	color: var(--ob-sys-color-icon-secondary);
+}
 .newTab,
 .newTabMenu,
 .fileBarToggle {
@@ -102,4 +140,35 @@
 		(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
 	);
 	right: var(--ob-ref-space-3);
+}
+/* What a floating window's strip ends with: what its content offers, then past a divider the
+   window's own buttons. */
+.actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	margin-left: auto;
+	padding-right: var(--ob-ref-space-1-5);
+}
+.action {
+	display: grid;
+	place-items: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	color: var(--ob-sys-color-icon-secondary);
+}
+/* A narrow floating window keeps what its content offers in the menu alone. */
+.strip[data-end='floating'] {
+	container-type: inline-size;
+}
+@container (max-width: 24rem) {
+	.action[data-spared] {
+		display: none;
+	}
+}
+.divider {
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-space-4);
+	margin-inline: var(--ob-ref-space-1);
+	background: var(--ob-sys-color-border-default);
 }

@@ -1,0 +1,126 @@
+.page {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	white-space: nowrap;
+}
+/* The text stands beside three lines, 12 px and 14 px for each. */
+.header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: var(--ob-ref-size-control-xs);
+	padding-left: calc(var(--ob-ref-length-website-12) + 3 * var(--ob-ref-length-website-14));
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+}
+.view {
+	min-height: 0;
+	overflow: hidden;
+}
+/* The rows of the commits still to come stand above the view, and slide in with them. */
+.history {
+	position: relative;
+	transition: translate var(--ob-sys-motion-duration-website-280)
+		var(--ob-sys-motion-easing-website-ease);
+}
+.history[data-step='1'] {
+	translate: 0 calc(-1 * var(--ob-ref-length-website-26));
+}
+.history[data-step='2'] {
+	translate: 0 calc(-2 * var(--ob-ref-length-website-26));
+}
+.history[data-step='3'] {
+	translate: 0 calc(-3 * var(--ob-ref-length-website-26));
+}
+.lines {
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+.line {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.dot {
+	fill: currentColor;
+}
+.hole {
+	fill: var(--ob-sys-color-surface-canvas);
+}
+.ring {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+}
+[data-branch='main'] {
+	color: var(--ob-sys-color-git-graph-current);
+}
+[data-branch='passkeys'] {
+	color: var(--ob-sys-color-git-graph-lane-1);
+}
+[data-branch='search'] {
+	color: var(--ob-sys-color-git-graph-lane-2);
+}
+[data-branch='wishes'] {
+	color: var(--ob-sys-color-git-graph-lane-3);
+}
+[data-branch='totals'] {
+	color: var(--ob-sys-color-git-graph-lane-4);
+}
+[data-branch='docs'] {
+	color: var(--ob-sys-color-git-graph-lane-5);
+}
+.commit {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-length-website-26);
+	padding-left: calc(var(--ob-ref-length-website-12) + 3 * var(--ob-ref-length-website-14));
+	font: var(--ob-sys-typography-body-sm);
+}
+.commit[data-wide] {
+	padding-left: calc(var(--ob-ref-length-website-12) + 4 * var(--ob-ref-length-website-14));
+}
+.subject {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.subject[data-quiet] {
+	color: var(--ob-sys-color-text-muted);
+}
+/* A branch on its newest commit: quiet, with its line's color on the icon alone; the one checked out is
+   filled with it. */
+.label {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	height: var(--ob-ref-size-control-2xs);
+	padding-inline: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	font: var(--ob-sys-typography-label-xs);
+}
+.labelName {
+	color: var(--ob-sys-color-text-primary);
+}
+.labelFolder {
+	color: var(--ob-sys-color-text-muted);
+}
+.label[data-current] {
+	border-color: transparent;
+	background: var(--ob-sys-color-git-graph-current);
+	color: var(--ob-sys-color-surface-canvas);
+}
+.label[data-current] .labelName {
+	color: inherit;
+}

@@ -1,0 +1,60 @@
+.panel {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	background: var(--ob-sys-color-surface-canvas);
+}
+/* The page's bar in place of a title bar: its commands stand level with those of the Panels beside. */
+.bar {
+	position: relative;
+	z-index: var(--ob-ref-layer-raised);
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+.command,
+.pick {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-icon-muted);
+}
+.pick[data-active] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-icon-primary);
+}
+.address {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	height: var(--ob-ref-size-control-sm);
+	margin-inline: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+/* Under Pick Element, its end level with the button's. */
+.menu {
+	position: absolute;
+	top: calc(100% + var(--ob-ref-space-0-5));
+	right: calc(
+		var(--ob-ref-space-1) + 2 * (var(--ob-ref-size-control-xs) + var(--ob-ref-space-0-5))
+	);
+}
+.page {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+}

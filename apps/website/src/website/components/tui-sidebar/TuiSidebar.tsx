@@ -2,6 +2,7 @@ import { sessionSwitcherMessages, useOrchbeeIntl, workbenchMessages } from '@orc
 import type { ReactElement } from 'react';
 
 import { joinClassNames } from '../../joinClassNames';
+import type { Changing } from '../figure/tellStory';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import styles from './TuiSidebar.module.css';
 
@@ -9,8 +10,8 @@ import styles from './TuiSidebar.module.css';
 interface TuiSidebarAgent {
 	readonly title: string;
 	readonly provider: string;
-	readonly state: AgentState;
-	readonly unread: boolean;
+	readonly state: Changing<AgentState>;
+	readonly unread?: boolean;
 	readonly current?: boolean;
 }
 
@@ -135,7 +136,7 @@ function AgentText({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 		<>
 			<span className={styles['title']}>{agent.title}</span>
 			<span className={styles['provider']}>· {agent.provider}</span>
-			<span className={styles['unread']} hidden={!agent.unread}>
+			<span className={styles['unread']} hidden={agent.unread !== true}>
 				•
 			</span>
 		</>

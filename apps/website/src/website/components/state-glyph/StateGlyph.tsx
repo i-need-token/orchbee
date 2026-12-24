@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 
 import { joinClassNames } from '../../joinClassNames';
+import { stillOf, trackOf } from '../figure/figure-attributes';
+import type { Changing } from '../figure/tellStory';
 import styles from './StateGlyph.module.css';
 
 // The Agent states the product shows, in the product's fixed status colors.
@@ -14,24 +16,22 @@ type StateGlyphHost = 'terminal' | 'desktop';
  * at rest, hollow while idle and solid otherwise, wherever it stands and whatever is selected.
  * Working breathes slowly and attention pulses. It takes the colors of the interface it belongs to
  * (`host`): in the terminal interface it keeps one cell of the grid; in the desktop application it
- * takes the product's 12 px status-glyph size and status colors. `states` are the states a script
- * gives it while it plays the figure, as `beat:state` entries parted by spaces.
+ * takes the product's 12 px status-glyph size and status colors.
  */
 export function StateGlyph({
 	state,
 	host,
-	states,
 }: {
-	state: AgentState;
+	state: Changing<AgentState>;
 	host: StateGlyphHost;
-	states?: string | undefined;
 }): ReactElement {
 	return (
 		<svg
 			className={joinClassNames(styles['glyph'], styles[host])}
 			viewBox='0 0 14 14'
-			data-state={state}
-			data-states={states}
+			data-state={stillOf(state)}
+			data-states={trackOf(state)}
+			data-turns=''
 			aria-hidden='true'
 		>
 			<path className={styles['fill']} d='M7 1.5 11.76 4.25v5.5L7 12.5 2.24 9.75v-5.5Z' />

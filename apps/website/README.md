@@ -57,17 +57,25 @@ The home page's column is `homeColumn` of `PageShell.module.css`, a container as
 
 `src/composition/entry.tsx` runs in the document head before the body renders. It marks the document with `data-js`, and with `data-motion` unless the visitor asked for reduced motion, so styles can show script-only states and start entrances hidden from the first paint. After the document loads it runs the list in `src/website/activations.ts`: the chrome's activations, then the home page's own list from `components/home-page/activations.ts`.
 
-An activation module is an `activate<Name>.ts` file beside its component that exports one function taking an `ActivationContext` (`src/website/activation.ts`). It finds its component by a data attribute and does nothing on a page without one. A control that only works with script renders `hidden` and is shown by its activation; one that also carries content the page needs renders `disabled` and is enabled by it. Under reduced motion nothing plays by itself. The package declares only its stylesheets as side effects, so the browser bundle keeps the activations and drops every component the entry does not run; no website module may do work when it is imported, and no module an activation imports may import a message catalog, which would bring every catalog into the production script.
+An activation module is an `activate<Name>.ts` file beside its component that exports one function taking an `ActivationContext` (`src/website/activation.ts`). It finds its component by a data attribute and does nothing on a page without one. A control that only works with script renders `hidden` and is shown by its activation; one that also carries content the page needs renders `disabled` and is enabled by it. Under reduced motion nothing glides, turns or fades. The package declares only its stylesheets as side effects, so the browser bundle keeps the activations and drops every component the entry does not run; no website module may do work when it is imported, and no module an activation imports may import a message catalog, which would bring every catalog into the production script.
 
 Every list runs on every page, so the activation of a component that the 404 page renders too goes in the global list in `src/website/activations.ts` instead of the home page's list, as `activateDownloadOptions` and `activateDownloadDialog` do; it then binds once on whichever page renders the component.
 
-### The first screen and the demo
+### The first screen and the demos
 
-Most visitors have never heard of Orchbee and give the page a few seconds. Someone who already uses Claude Code or Codex has to be able to say from the first screen alone, without scrolling, what Orchbee is and why they would want it. The head says what it is in one plain sentence each, and the demo under it (`home-page/components/demo/`) says why: three lines that can all be read at once, over one window that plays them as three short scenes, about fourteen seconds a round.
+Most visitors have never heard of Orchbee and give the page a few seconds. Someone who already uses Claude Code or Codex has to be able to say from the first screen alone, without scrolling, what Orchbee is and why they would want it. The head says what it is, and the demos under it (`home-page/components/demo/`) say why: three lines that can all be read at once, each with a window of its own that shows it happen in ten to fifteen seconds. The demos follow one another; pressing a line plays its demo, which then repeats, and a button stills every moving part of the page.
 
-The demo never holds the page: scrolling always scrolls, and the scenes play by time, not by scroll position. They play only while the demo is on the screen, a line plays its scene when pressed, and a button pauses them. `demo-timeline.ts` is the story as time: a scene is a run of beats, moments at which the picture changes, and the window's parts name the beats they show from and until (`components/cue/cue.ts`) and the values they take at a beat (`data-states`, `data-focuses`, `data-currents`). The markup is built at one beat, `DEMO_PICTURE`, so the page holds a whole picture without script.
+The page never holds a visitor who scrolls: every demo and every figure plays by time, not by scroll position, and only while it is on the screen.
 
 After changing the first screen, show a picture of it, and nothing else, to a reader who does not know Orchbee, such as an Agent started outside this repository, and ask what the product is, who it is for and why they would want it.
+
+### Stories
+
+A picture that moves is a `Figure` (`components/figure/`) that tells a story. `tellStory` lists the story's moments, each by the milliseconds after the one before, and the component that draws the picture says at which of them a part shows, a value changes, a text types itself or a counter runs. The build writes those times into the markup, so a new story adds no script: `createFigurePlayer` plays them all and wakes only when the picture changes.
+
+- The markup holds the story at one telling moment, `still`, which is the whole picture for a visitor without script. Choose one that makes the section's point alone.
+- Under reduced motion a story plays as well, but its picture changes at once.
+- Between two changes the page does no work. Animate only `opacity`, `translate` and `scale`, and mark what turns by itself with `data-turns`, so that it turns only while it can be seen; for one outside its picture's edge the browser works on every frame.
 
 ### Drawn product windows
 
@@ -76,7 +84,8 @@ The home page draws the product from its real interface as HTML, never as screen
 - A window keeps its real pixel size and zooms to the width of its nearest container with
   `zoom: min(tan(atan2(100cqw, <width>)), 1.3)`, which needs no script; a holder that is a
   container as wide as the window keeps it at scale 1. A picture that a narrow screen would shrink
-  past reading keeps its size and runs off its field's right edge.
+  past reading keeps its size and runs off its field's right edge; a demo's window moves over to the
+  column its story has come to (`column`).
 - The desktop application's drawn parts copy the product's metrics and use the product's own tokens (`--ob-sys-color-*`,
   `--ob-comp-workbench-*`, the product type roles) rather than website tokens. Every window shows the
   product's light look: its root sets `data-theme='light'`, and a drawn terminal takes the
@@ -130,4 +139,4 @@ The site stores nothing in the browser. Production has no cookies, third-party f
 
 Run the applicable root gate in [Verification](../../docs/VERIFICATION.md), plus `pnpm website:build` when changing pages, static generation, fonts, or delivery. `pnpm --filter @orchbee/website test` checks the server-free rendering rules for every page in both languages and both release states: one headline, no `style` attribute, same-origin resources only, each release state's calls to action, and the canonical and language links of each page.
 
-Review the generated site through `pnpm website:preview` in a real browser: full-page pictures at desktop and narrow widths in both languages, the published and unpublished states, and the 404 pages. Also check keyboard focus, the menu at narrow widths, copy buttons, language links, reduced motion, disabled JavaScript, and the absence of requests to other origins. On the home page, watch the demo play a whole round, press its lines and its pause button, and scroll past it while it plays, at desktop and phone sizes. These browser checks are manual evidence, not covered by the unit suite.
+Review the generated site through `pnpm website:preview` in a real browser: full-page pictures at desktop and narrow widths in both languages, the published and unpublished states, and the 404 pages. Also check keyboard focus, the menu at narrow widths, copy buttons, language links, reduced motion, disabled JavaScript, and the absence of requests to other origins. On the home page, watch the three demos and every figure play a whole round, press the demos' lines and the pause button, and scroll past them while they play, at desktop and phone sizes. A computer whose animation effects are off, as in Windows' accessibility settings, asks every page for reduced motion, so check there that the browser does not before judging how the page moves. These browser checks are manual evidence, not covered by the unit suite.

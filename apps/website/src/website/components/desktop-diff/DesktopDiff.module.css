@@ -1,0 +1,55 @@
+/* The editor on the canvas: the numbers before and after a change end 36 and 72 px in, then the lane of
+   the signs, then the code, which runs on past the right edge. */
+.diff {
+	min-height: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-website-diff);
+	tab-size: 4;
+}
+.line {
+	display: grid;
+	grid-template-columns:
+		var(--ob-ref-length-website-36) var(--ob-ref-length-website-36) var(--ob-ref-length-website-10)
+		max-content;
+	min-height: var(--ob-ref-length-website-18);
+	white-space: pre;
+}
+.number {
+	color: var(--ob-sys-color-text-muted);
+	text-align: right;
+}
+.sign {
+	color: var(--ob-sys-color-text-muted);
+	text-align: center;
+}
+.line[data-change='added'] {
+	background: var(--ob-sys-color-status-success-surface);
+}
+.line[data-change='removed'] {
+	background: var(--ob-sys-color-status-danger-surface);
+}
+.line[data-change='added'] [data-changed] {
+	background: var(--ob-sys-color-status-success-surface-hover);
+}
+.line[data-change='removed'] [data-changed] {
+	background: var(--ob-sys-color-status-danger-surface-hover);
+}
+.code [data-role='comment'] {
+	color: var(--ob-sys-color-syntax-comment);
+}
+.code [data-role='constant'] {
+	color: var(--ob-sys-color-syntax-constant);
+}
+.code [data-role='keyword'] {
+	color: var(--ob-sys-color-syntax-keyword);
+}
+.code [data-role='string'] {
+	color: var(--ob-sys-color-syntax-string);
+}
+.code [data-role='type'] {
+	color: var(--ob-sys-color-syntax-type);
+}
+.code [data-role='variable'] {
+	color: var(--ob-sys-color-syntax-variable);
+}

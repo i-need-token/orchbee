@@ -1,6 +1,13 @@
 import type { WebsiteHomeMessageId } from '../en-US';
 
 export const koKRWebsiteHomeMessages = {
+	'website.home.metaTitle': 'Orchbee — 모든 에이전트를 한 곳에서 오케스트레이션하세요.',
+	'website.home.metaDescription':
+		'Claude Code, Codex, Antigravity CLI 등 30여 개의 에이전트를 동시에 실행하고 서로 오케스트레이션하게 하세요. 무료 오픈 소스입니다.',
+	'website.home.title':
+		'<lead>모든 에이전트를 오케스트레이션하세요.</lead> <rest>한 곳에서.</rest>',
+	'website.home.lead':
+		'<claude>Claude Code</claude>, <codex>Codex</codex>, <agy>Antigravity CLI</agy> 등 <more>30여 개</more>의 에이전트를 동시에 실행하고, 서로 오케스트레이션하게 하세요.',
 	'website.home.starOnGitHub': 'GitHub에서 Star 누르기',
 	'website.home.star': 'Star',
 	'website.home.install.lead':

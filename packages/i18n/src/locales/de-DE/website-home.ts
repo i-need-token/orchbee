@@ -1,6 +1,12 @@
 import type { WebsiteHomeMessageId } from '../en-US';
 
 export const deDEWebsiteHomeMessages = {
+	'website.home.metaTitle': 'Orchbee — Alle Ihre Agenten orchestrieren. An einem Ort.',
+	'website.home.metaDescription':
+		'Führen Sie Claude Code, Codex, Antigravity CLI und 30 weitere gleichzeitig aus, und lassen Sie sie sich gegenseitig orchestrieren. Kostenlos und Open Source.',
+	'website.home.title': '<lead>Alle Ihre Agenten orchestrieren.</lead> <rest>An einem Ort.</rest>',
+	'website.home.lead':
+		'Führen Sie <claude>Claude Code</claude>, <codex>Codex</codex>, <agy>Antigravity CLI</agy> und <more>30 weitere</more> gleichzeitig aus, und lassen Sie sie sich gegenseitig orchestrieren.',
 	'website.home.starOnGitHub': 'Auf GitHub einen Stern geben',
 	'website.home.star': 'Stern',
 	'website.home.install.lead':

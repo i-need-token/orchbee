@@ -1,0 +1,18 @@
+/* Each picture lies over the cells its program draws it on, from the row that holds it down; the text
+   beside it leaves them empty. */
+.mascot,
+.arch {
+	position: absolute;
+	top: 0;
+	left: 0;
+	shape-rendering: crispEdges;
+}
+.mascot {
+	width: calc(9 * var(--ob-ref-length-website-cell));
+	height: 3lh;
+}
+.arch {
+	left: calc(2 * var(--ob-ref-length-website-cell));
+	width: calc(12 * var(--ob-ref-length-website-cell));
+	height: 5lh;
+}

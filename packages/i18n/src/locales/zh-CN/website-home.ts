@@ -1,12 +1,12 @@
 import type { WebsiteHomeMessageId } from '../en-US';
 
 export const zhCNWebsiteHomeMessages = {
-	'website.home.metaTitle': 'Orchbee：所有编程 Agent，都在一个窗口里',
+	'website.home.metaTitle': 'Orchbee — 所有 Agent，一处编排。',
 	'website.home.metaDescription':
-		'免费开源的桌面应用，让 Claude Code、Codex 等 30 多种 Agent 并排工作。一个 Agent 能给其他 Agent 派活，哪个在等你一眼就看到，关掉窗口它们接着干。',
-	'website.home.title': '所有编程 Agent，都在一个窗口里。',
+		'Claude Code、Codex、Antigravity CLI 等 30 多种 Agent 同时开工，还能互相调度。免费开源。',
+	'website.home.title': '<lead>所有 Agent，</lead><rest>一处编排。</rest>',
 	'website.home.lead':
-		'Orchbee 是一款桌面应用，让 Claude\u00A0Code、Codex 等 30 多种 Agent 并排工作。',
+		'<claude>Claude Code</claude>、<codex>Codex</codex>、<agy>Antigravity CLI</agy> 等 <more>30 多种</more> Agent 同时开工，还能互相调度。',
 	'website.home.starOnGitHub': '在 GitHub 点 Star',
 	'website.home.star': 'Star',
 	'website.home.facts': '免费<repo>开源</repo> · Windows',
@@ -14,15 +14,16 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.factsLinux': '免费<repo>开源</repo> · Windows 与 Linux',
 	'website.home.factsAll': '免费<repo>开源</repo> · Windows、macOS 与 Linux',
 	'website.home.demo.label': 'Orchbee 演示',
-	'website.home.demo.start': '一个 Agent 给其他 Agent 派活',
+	'website.home.demo.lead': '一个 Agent 给其他 Agent 派活',
 	'website.home.demo.needsYou': '哪个在等你，一眼就看到',
-	'website.home.demo.away': '关掉窗口，它们接着干',
-	'website.home.demo.awayWorking': '还在你电脑的后台干活',
-	'website.home.demo.awayDone': '都做完了',
-	'website.home.demo.pause': '暂停演示',
-	'website.home.demo.play': '播放演示',
-	'website.home.demo.window':
-		'Orchbee 应用：Claude Code、Codex 和 OpenCode 并排工作，旁边列出每个 Agent 和它的状态',
+	'website.home.demo.point': '点哪里，就改哪里',
+	'website.home.demo.leadPicture':
+		'Orchbee 应用：Claude Code 启动了 Antigravity CLI 和 Codex，它们各自在旁边的终端里干活',
+	'website.home.demo.needsYouPicture': 'Orchbee 应用：列表里有五个 Agent，等你回答的那个标成黄色',
+	'website.home.demo.pointPicture':
+		'Orchbee 应用：Claude Code 旁边是它正在做的网页，选中网页的一部分就能发给它',
+	'website.home.motion.pause': '暂停所有动画',
+	'website.home.motion.play': '播放所有动画',
 	'website.home.agents.title': '你在用的 Agent，直接就能跑',
 	'website.home.agents.lead': '安装、登录和设置都照旧，一共支持 30 多种 Agent。',
 	'website.home.compare.label': '开很多终端，还是用 Orchbee',
@@ -41,6 +42,7 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.back.title': '关掉窗口，哪儿都能接着来',
 	'website.home.back.lead': 'Agent 在你电脑的后台运行，不依赖窗口。从应用或任意终端都能重新打开。',
 	'website.home.back.app': '在应用里',
+	'website.home.back.closed': '窗口关了，Agent 还在干活。',
 	'website.home.back.terminal': '在终端里，SSH 也行',
 	'website.home.back.picture': '同一批 Agent 在 Orchbee 应用和终端里',
 	'website.home.more.label': 'Orchbee 还能做什么',
@@ -48,6 +50,13 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.review.lead':
 		'每件活都可以单独用一个 Git 工作树，Agent 互不干扰。改动逐个文件看，看完当场提交。',
 	'website.home.review.picture': 'Orchbee 应用里一个改过的文件和全部改动的列表',
+	'website.home.ports.title': '哪个端口在跑什么，一看就知道',
+	'website.home.ports.lead':
+		'每个 Agent 都会启动自己的服务。按工作区全部列出，可以打开，也可以停掉忘了关的那个。',
+	'website.home.ports.picture': 'Orchbee 应用里各个工作区正在运行的服务和它们的端口',
+	'website.home.graph.title': '所有分支，一眼看全',
+	'website.home.graph.lead': '每个 Agent 在自己的分支上提交。直接在图上比较、合并、变基。',
+	'website.home.graph.picture': 'Orchbee 应用里所有分支的提交连成的一张图',
 	'website.home.machines.title': '其他电脑也能一起用',
 	'website.home.machines.lead': '能用 SSH 连上的机器都可以加进来，上面的 Agent 列在同一处。',
 	'website.home.machines.picture': 'Orchbee 应用里这台电脑和另外两台电脑上的工作区和终端',

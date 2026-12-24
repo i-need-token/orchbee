@@ -20,27 +20,65 @@
 	padding: var(--ob-ref-length-website-10) var(--ob-ref-length-website-14)
 		var(--ob-ref-length-website-8);
 }
-/* A terminal shows whole rows only: the view rounds its height down to whole rows (a row is one
-   line height), and the newest rows stay at the bottom. */
-.view {
+/* A terminal shows whole rows only: the screen rounds its height down to whole rows (a row is one line
+   height), and the newest rows stay at the bottom. */
+.screen {
 	display: flex;
-	flex-direction: column-reverse;
-	overflow: hidden;
+	flex-direction: column;
 	height: 100%;
 	height: round(down, 100cqh, 1lh);
+}
+.view {
+	display: flex;
+	flex: 1;
+	flex-direction: column-reverse;
+	min-height: 0;
+	overflow: hidden;
 }
 .rows {
 	margin-bottom: auto;
 }
+.pinned {
+	flex: none;
+}
 .row {
+	position: relative;
 	min-height: 1lh;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
-.row[data-input] {
+.area[data-agent] .row {
+	padding-left: calc(2 * var(--ob-ref-length-website-cell));
+	text-indent: calc(-2 * var(--ob-ref-length-website-cell));
+}
+/* A band runs over the area's own edges, as the terminal carries its color on. */
+.row[data-band] {
 	margin: 0 calc(-1 * var(--ob-ref-length-website-4));
 	padding: 0 var(--ob-ref-length-website-4);
 	background: var(--ob-sys-color-website-terminal-input);
+}
+.row[data-band='codex'] {
+	background: color-mix(
+		in srgb,
+		var(--ob-sys-color-website-terminal-foreground) 10%,
+		var(--ob-sys-color-website-terminal-background)
+	);
+}
+.area[data-agent] .row[data-band] {
+	padding-left: calc(var(--ob-ref-length-website-4) + 2 * var(--ob-ref-length-website-cell));
+}
+/* A line of box-drawing characters: one pixel through the middle of the row. */
+.row[data-rule]::before {
+	position: absolute;
+	inset: 50% 0 auto;
+	height: var(--ob-ref-border-width-default);
+	content: '';
+}
+.row[data-rule='claude']::before {
+	background: var(--ob-sys-color-website-agent-claude-rule);
+}
+.row[data-rule='agy']::before {
+	background: var(--ob-sys-color-website-agent-agy-rule);
 }
 .row b {
 	color: var(--ob-sys-color-website-terminal-bold);
@@ -56,4 +94,81 @@
 }
 .row [data-tone='cyan'] {
 	color: var(--ob-sys-color-website-terminal-ansi-14);
+}
+.row [data-tone='claude'],
+.spinner[data-spinner='claude'] {
+	color: var(--ob-sys-color-website-agent-claude);
+}
+.row [data-tone='agy'] {
+	color: var(--ob-sys-color-website-agent-agy-blue);
+}
+.row [data-tone='agy-gold'] {
+	color: var(--ob-sys-color-website-agent-agy-gold);
+}
+.row [data-tone='agy-green'] {
+	color: var(--ob-sys-color-website-agent-agy-green);
+}
+.row [data-tone='agy-muted'] {
+	color: var(--ob-sys-color-website-agent-agy-muted);
+}
+.row [data-tone='agy-subtle'] {
+	color: var(--ob-sys-color-website-agent-agy-subtle);
+}
+/* The terminal's cursor: a block on the cell after the text. */
+.cursor {
+	display: inline-block;
+	width: var(--ob-ref-length-website-cell);
+	height: 1lh;
+	background: var(--ob-sys-color-website-terminal-foreground);
+	vertical-align: bottom;
+}
+.clock::before {
+	color: var(--ob-sys-color-website-terminal-dim);
+	content: attr(data-clock);
+}
+/* What each Agent turns while it works, at the pace it turns it, while its figure plays. The signs stand
+   one under the other, and the strip steps up past the cell, which costs the page nothing between two of
+   its pictures. */
+.spinner {
+	display: inline-block;
+	width: var(--ob-ref-length-website-cell);
+	height: 1lh;
+	overflow-y: clip;
+	text-indent: 0;
+	white-space: pre;
+	vertical-align: bottom;
+}
+.spinner::before {
+	display: block;
+}
+.spinner[data-spinner='claude']::before {
+	content: '✻\A✽\A✻\A✶\A✳\A✢\A·\A✢\A✳\A✶';
+}
+.spinner[data-spinner='agy']::before {
+	content: '⣾\A⣽\A⣻\A⢿\A⡿\A⣟\A⣯\A⣷';
+}
+.spinner[data-spinner='codex']::before {
+	content: '•';
+}
+:global([data-playing]) .spinner[data-seen][data-spinner='claude']::before {
+	animation: turn var(--ob-sys-motion-duration-website-1200)
+		var(--ob-sys-motion-easing-website-tenths) infinite;
+}
+:global([data-playing]) .spinner[data-seen][data-spinner='agy']::before {
+	animation: turn var(--ob-sys-motion-duration-website-800)
+		var(--ob-sys-motion-easing-website-eighths) infinite;
+}
+:global([data-playing]) .spinner[data-seen][data-spinner='codex']::before {
+	animation: dim var(--ob-sys-motion-duration-website-1200) var(--ob-sys-motion-easing-website-jump)
+		infinite;
+}
+@keyframes turn {
+	to {
+		translate: 0 -100%;
+	}
+}
+@keyframes dim {
+	50% {
+		opacity: var(--ob-sys-opacity-disabled);
+	}
 }

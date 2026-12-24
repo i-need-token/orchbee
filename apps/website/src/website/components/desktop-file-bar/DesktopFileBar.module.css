@@ -1,4 +1,4 @@
-/* The File Bar on its raised surface: the toggles' row in line with the Tab strip, under its bottom
+/* The File Bar on its raised surface: the toggles' row in line with the Tab strip, over its bottom
    border, then the view. Sizes and colors are the product's tokens. */
 .fileBar {
 	display: flex;
@@ -7,14 +7,14 @@
 	background: var(--ob-sys-color-surface-raised);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
-	cursor: default;
-	-webkit-user-select: none;
-	user-select: none;
+	white-space: nowrap;
 }
 .views {
+	position: relative;
 	display: flex;
 	flex: none;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	padding-left: var(--ob-ref-space-2);
 	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 }
 .view {
@@ -24,76 +24,177 @@
 	padding-inline: var(--ob-ref-space-3);
 	color: var(--ob-sys-color-icon-secondary);
 }
-/* The selected view takes the selection accent along its bottom edge. */
+/* The selected view takes the selection accent along its bottom edge, over the row's. */
 .view[data-selected] {
 	color: var(--ob-sys-color-icon-primary);
 }
 .view[data-selected]::after {
 	position: absolute;
-	inset: 0;
+	inset: 0 0 calc(-1 * var(--ob-ref-border-width-default));
 	border-bottom: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
 	content: '';
 }
-/* VS Code's message box across the row, 12px from its sides, and the Commit button under it. */
-.message {
-	flex: none;
-	margin: var(--ob-ref-space-3) var(--ob-ref-space-3) 0;
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
-	overflow: hidden;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	color: var(--ob-sys-color-text-placeholder);
-	text-overflow: ellipsis;
-	white-space: nowrap;
+/* The number of changes, 4 px after the icon. */
+.pending {
+	margin-left: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
 }
-.commit {
-	display: flex;
-	flex: none;
-	justify-content: center;
-	align-items: center;
-	gap: var(--ob-ref-space-1);
+/* The view's menu, then the button that hides the File Bar, 12 px from the window's end as the traffic
+   lights stand 12 px from its start. */
+.menu,
+.toggle {
+	display: grid;
+	place-items: center;
+	align-self: center;
+	width: var(--ob-ref-size-control-sm);
 	height: var(--ob-ref-size-control-sm);
-	margin: var(--ob-ref-space-2) var(--ob-ref-space-3) var(--ob-ref-space-2);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-action-primary);
-	color: var(--ob-sys-color-action-primary-text);
-	font: var(--ob-sys-typography-control-sm);
+	margin-right: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-icon-secondary);
 }
-/* The group's row and the file rows below it, a disclosure's width further in. */
+.menu {
+	margin-left: auto;
+}
+/* VS Code's 22 px rows: a section's title, the repository, the group of changes and each change. */
+.section,
+.repository,
 .group,
 .change {
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var(--ob-ref-space-1-5);
 	height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
-	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-4);
 }
-.group {
-	gap: var(--ob-ref-space-1);
+.section {
+	gap: var(--ob-ref-space-0-5);
+	padding-inline: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-label);
 	font: var(--ob-sys-typography-label-sm);
 }
+.sectionName,
 .groupName {
 	flex: 1;
 }
-.count {
-	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-xs);
+.tool {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	color: var(--ob-sys-color-icon-secondary);
 }
-.change {
-	padding-inline-start: calc(
-		var(--ob-ref-space-2) + var(--ob-ref-size-icon-xs) + var(--ob-ref-space-1)
-	);
+.twistie {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-length-website-22);
+	color: var(--ob-sys-color-icon-secondary);
 }
-.name {
+.repository {
+	gap: var(--ob-ref-space-0-5);
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-icon-secondary);
+}
+.repository > .twistie {
+	margin-right: calc(-1 * var(--ob-ref-space-0-5));
+}
+.repositoryName {
+	flex: 1;
+	margin-left: var(--ob-ref-space-1);
 	overflow: hidden;
 	color: var(--ob-sys-color-text-primary);
 	text-overflow: ellipsis;
-	white-space: nowrap;
+}
+.branch {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+.ahead {
+	padding-right: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+/* The message box and the button under it stand 12 px in from the repository's level. */
+.message {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: var(--ob-ref-length-website-26);
+	margin: var(--ob-ref-space-1) var(--ob-ref-space-3) 0 var(--ob-ref-length-website-28);
+	padding-inline: var(--ob-ref-space-1-5);
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-sm);
+}
+.messageEnd {
+	position: absolute;
+	inset: 0 0 0 auto;
+	width: var(--ob-ref-length-website-40);
+}
+.message[data-focus] {
+	border-color: var(--ob-sys-color-border-focus);
+}
+.placeholder {
+	overflow: hidden;
+	color: var(--ob-sys-color-text-placeholder);
+	text-overflow: ellipsis;
+}
+.commit {
+	display: flex;
+	flex: none;
+	height: var(--ob-ref-size-control-sm);
+	margin: var(--ob-ref-space-2) var(--ob-ref-space-3) var(--ob-ref-space-1)
+		var(--ob-ref-length-website-28);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-action-primary);
+	color: var(--ob-sys-color-action-primary-text);
+	font: var(--ob-sys-typography-control-sm);
+}
+.commitName {
+	display: flex;
+	flex: 1;
+	justify-content: center;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+.commitMenu {
+	position: relative;
+	display: grid;
+	flex: none;
+	place-items: center;
+	padding-inline: var(--ob-ref-space-1);
+}
+.commitMenu::before {
+	position: absolute;
+	inset: var(--ob-ref-space-1) auto var(--ob-ref-space-1) 0;
+	width: var(--ob-ref-border-width-default);
+	background: currentColor;
+	content: '';
+	opacity: var(--ob-sys-opacity-disabled);
+}
+.group {
+	padding-inline: var(--ob-ref-space-4) var(--ob-ref-space-3);
+}
+.count {
+	min-width: var(--ob-ref-size-control-2xs);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+	text-align: center;
+}
+.change {
+	gap: var(--ob-ref-space-1-5);
+	padding-inline: var(--ob-ref-space-6) var(--ob-ref-space-4);
+}
+.change[data-selected] {
+	background: var(--ob-sys-color-surface-selected);
 }
 .name[data-deleted] {
 	text-decoration: var(--ob-sys-text-decoration-deleted);
@@ -105,11 +206,10 @@
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 .letter {
-	margin-inline-start: auto;
-	padding-inline-start: var(--ob-ref-space-1);
+	margin-left: auto;
+	padding-left: var(--ob-ref-space-1);
 	font: var(--ob-sys-typography-label-sm);
 }
 .letter[data-status='added'] {

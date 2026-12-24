@@ -16,11 +16,11 @@ export const websiteHomeMessages = defineMessages({
 	),
 	title: message(
 		'website.home.title',
-		'Headline of the home page: the slogan over the demo, one short sentence.',
+		'Headline of the home page: the slogan, two short sentences on one line where there is room. <lead> marks the first and <rest> the second, which is quieter.',
 	),
 	lead: message(
 		'website.home.lead',
-		'Sentence under the headline that says in plain words what Orchbee is.',
+		'Sentence under the headline. Each agent it names stands in <claude>, <codex> or <agy> and gets its mark before the name; the number of the others stands in <more>, after a mark that changes from one of them to the next.',
 	),
 	starOnGitHub: message(
 		'website.home.starOnGitHub',
@@ -47,31 +47,37 @@ export const websiteHomeMessages = defineMessages({
 		'Line beside the Download and Star on GitHub buttons once a release offers macOS and Linux; <repo> marks the words that link to the source repository.',
 	),
 	demoLabel: message('website.home.demo.label', 'Accessible name of the demo under the headline.'),
-	demoStart: message(
-		'website.home.demo.start',
-		'First of three short lines over the demo, each a reason to use Orchbee and a button that plays its scene. Here Claude Code starts Codex and OpenCode and gives each a part of the work. A few words, no full stop.',
+	demoLead: message(
+		'website.home.demo.lead',
+		'First of three short lines over the demo, each a reason to use Orchbee and a button that plays its demo. Here Claude Code starts Antigravity CLI and Codex and gives each a part of the work. A few words, no full stop.',
 	),
 	demoNeedsYou: message(
 		'website.home.demo.needsYou',
 		'Second of the three short lines over the demo: the list of agents shows which one waits for an answer from the person. A few words, no full stop.',
 	),
-	demoAway: message(
-		'website.home.demo.away',
-		'Third of the three short lines over the demo: the window closes and the agents go on working. A few words, no full stop.',
+	demoPoint: message(
+		'website.home.demo.point',
+		'Third of the three short lines over the demo: the person presses a part of their own app, which Orchbee shows beside the agent, and says what to change. A few words, no full stop.',
 	),
-	demoAwayWorking: message(
-		'website.home.demo.awayWorking',
-		'Words under the marks of four agents while the demo shows Orchbee with its window closed.',
+	demoLeadPicture: message(
+		'website.home.demo.leadPicture',
+		'Accessible description of the picture of the first demo.',
 	),
-	demoAwayDone: message(
-		'website.home.demo.awayDone',
-		'Replaces the words under the marks of the four agents once all of them have finished, just before the window opens again.',
+	demoNeedsYouPicture: message(
+		'website.home.demo.needsYouPicture',
+		'Accessible description of the picture of the second demo.',
 	),
-	demoPause: message('website.home.demo.pause', 'Name of the button that pauses the demo.'),
-	demoPlay: message('website.home.demo.play', 'Name of the button that plays the paused demo.'),
-	demoWindow: message(
-		'website.home.demo.window',
-		'Accessible description of the picture of the Orchbee application in the demo.',
+	demoPointPicture: message(
+		'website.home.demo.pointPicture',
+		'Accessible description of the picture of the third demo.',
+	),
+	motionPause: message(
+		'website.home.motion.pause',
+		'Name of the button that stops everything that moves by itself on the page.',
+	),
+	motionPlay: message(
+		'website.home.motion.play',
+		'Name of the same button while the page is stopped: it lets everything move again.',
 	),
 	agentsTitle: message(
 		'website.home.agents.title',
@@ -130,6 +136,10 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.back.app',
 		'Name over the first of two pictures of the same agents: the desktop app.',
 	),
+	backClosed: message(
+		'website.home.back.closed',
+		'In the place of the app’s window after the person in the picture has closed it: the window is gone and the agents go on. One or two very short sentences.',
+	),
 	backTerminal: message(
 		'website.home.back.terminal',
 		'Name over the second of two pictures of the same agents: Orchbee in a terminal, which also works from another computer over SSH.',
@@ -153,6 +163,24 @@ export const websiteHomeMessages = defineMessages({
 	reviewPicture: message(
 		'website.home.review.picture',
 		'Accessible description of the picture of a changed file.',
+	),
+	portsTitle: message('website.home.ports.title', 'Title of the card about ports and servers.'),
+	portsLead: message(
+		'website.home.ports.lead',
+		'Under the title of the card about ports: each agent starts servers of its own, on one port after another. The page lists them all, and opens, finds or stops each.',
+	),
+	portsPicture: message(
+		'website.home.ports.picture',
+		'Text alternative of the picture of the servers that run in each workspace.',
+	),
+	graphTitle: message('website.home.graph.title', 'Title of the card about the Git graph.'),
+	graphLead: message(
+		'website.home.graph.lead',
+		'Under the title of the card about the Git graph, which also merges, rebases and undoes.',
+	),
+	graphPicture: message(
+		'website.home.graph.picture',
+		'Text alternative of the picture of all branches in one graph.',
 	),
 	machinesTitle: message(
 		'website.home.machines.title',

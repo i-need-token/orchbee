@@ -1,0 +1,22 @@
+/* As high as what holds it, where that has a height. */
+.figure {
+	height: 100%;
+}
+/* The page holds the picture that tells the story best, which stays for a visitor without script. Where
+   a script will play the story, its first picture stands from the first paint until then. */
+:global(html:not([data-js])) .figure :is([data-cue$='off'], [data-typed$='off']),
+:global(html[data-js])
+	.figure:not([data-played])
+	:is([data-cue]:not([data-cue^='0']), [data-typed]) {
+	display: none;
+}
+/* What the story brings fades in. */
+:global(html[data-motion]) .figure[data-played] [data-cue]:not([data-cue^='0'], [data-cut]) {
+	animation: arrive var(--ob-sys-motion-duration-website-200)
+		var(--ob-sys-motion-easing-website-ease);
+}
+@keyframes arrive {
+	from {
+		opacity: 0;
+	}
+}

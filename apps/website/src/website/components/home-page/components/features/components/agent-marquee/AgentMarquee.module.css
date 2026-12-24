@@ -1,0 +1,53 @@
+.marquee {
+	overflow: hidden;
+}
+/* Without motion the marks wrap, as many to a line as there is room for. */
+.row {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	row-gap: var(--ob-ref-length-website-32);
+}
+.row[aria-hidden] {
+	display: none;
+}
+.agent {
+	display: grid;
+	flex: none;
+	align-content: start;
+	justify-items: center;
+	gap: var(--ob-ref-length-website-14);
+	width: var(--ob-ref-length-website-150);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-facts);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+	text-align: center;
+}
+/* With it, the two rows pass as one, and fade where they come in and go out. */
+:global(html[data-motion]) .marquee {
+	mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+}
+:global(html[data-motion]) .track {
+	display: flex;
+	width: max-content;
+	animation: drift var(--ob-sys-motion-duration-website-drift)
+		var(--ob-sys-motion-easing-website-linear) infinite;
+}
+:global(html[data-motion]) .row {
+	display: flex;
+	flex-wrap: nowrap;
+}
+:global(html[data-motion-paused]) .track,
+:global(html[data-motion]) .marquee:hover .track {
+	animation-play-state: paused;
+}
+@keyframes drift {
+	to {
+		translate: -50%;
+	}
+}
+@media (max-width: 48rem) {
+	.agent {
+		width: var(--ob-ref-length-website-120);
+	}
+}

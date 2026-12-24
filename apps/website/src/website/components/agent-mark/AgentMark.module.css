@@ -25,8 +25,13 @@
 	margin-left: auto;
 }
 /* On the page itself, among the page's own words. */
-.mark[data-large],
-.mark[data-large] > svg {
+.mark[data-size='large'],
+.mark[data-size='large'] > svg {
 	width: var(--ob-ref-length-website-44);
 	height: var(--ob-ref-length-website-44);
+}
+.mark[data-size='word'],
+.mark[data-size='word'] > svg {
+	width: var(--ob-ref-length-website-letter);
+	height: var(--ob-ref-length-website-letter);
 }

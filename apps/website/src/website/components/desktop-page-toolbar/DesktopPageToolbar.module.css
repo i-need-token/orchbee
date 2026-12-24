@@ -1,0 +1,66 @@
+.toolbar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	white-space: nowrap;
+}
+/* A switch in one trough: what is chosen stands on it as a plate. */
+.switch {
+	display: flex;
+	flex: none;
+	align-items: stretch;
+	height: var(--ob-ref-size-control-xs);
+	padding: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-hovered);
+}
+.choice {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-control-sm);
+}
+.choice[data-selected] {
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-primary);
+}
+.field {
+	display: flex;
+	flex: 0 1 calc(11 * var(--ob-ref-size-control-xs));
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-size-control-xs);
+	margin-left: auto;
+	padding-inline: var(--ob-ref-space-1-5);
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-icon-muted);
+}
+.placeholder {
+	overflow: hidden;
+	color: var(--ob-sys-color-text-placeholder);
+	font: var(--ob-sys-typography-body-sm);
+	text-overflow: ellipsis;
+}
+.tools {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-0-5);
+	margin-left: auto;
+}
+.tool {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	color: var(--ob-sys-color-icon-secondary);
+}

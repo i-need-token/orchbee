@@ -65,6 +65,7 @@
 	--ob-ref-color-seti-yellow-on-light: #b7b73b;
 	/* The ring macOS draws around each traffic light. */
 	--ob-ref-color-traffic-light-edge: rgb(0 0 0 / 0.2);
+	--ob-ref-color-traffic-light-rest: #d6d6da;
 	--ob-ref-color-traffic-light-green: #28c840;
 	--ob-ref-color-traffic-light-red: #ff5f57;
 	--ob-ref-color-traffic-light-yellow: #febc2e;
@@ -1647,6 +1648,15 @@
 	--ob-ref-color-website-terminal-muted: #5f5f5f;
 	--ob-ref-color-website-terminal-row-selection: #eeeeee;
 	--ob-ref-color-website-terminal-secondary: #313131;
+	/* The colors two Agents bring of their own, as their light themes set them. */
+	--ob-ref-color-website-agent-agy-blue: #1a73e8;
+	--ob-ref-color-website-agent-agy-gold: #b06000;
+	--ob-ref-color-website-agent-agy-green: #188038;
+	--ob-ref-color-website-agent-agy-muted: #5f6368;
+	--ob-ref-color-website-agent-agy-rule: #dadce0;
+	--ob-ref-color-website-agent-agy-subtle: #9aa0a6;
+	--ob-ref-color-website-agent-claude: #d77757;
+	--ob-ref-color-website-agent-claude-rule: #8a8a8a;
 	--ob-ref-color-website-theme-bar: #9c9c9c;
 	--ob-ref-color-website-theme-name: #d6d6d6;
 	--ob-ref-color-website-theme-window: #1a1a1a;
@@ -1678,6 +1688,7 @@
 	/* The traffic lights a Mac draws at the start of a window's title bar. */
 	--ob-sys-color-website-window-close: var(--ob-ref-color-traffic-light-red);
 	--ob-sys-color-website-window-light-edge: var(--ob-ref-color-traffic-light-edge);
+	--ob-sys-color-website-window-light-rest: var(--ob-ref-color-traffic-light-rest);
 	--ob-sys-color-website-window-minimize: var(--ob-ref-color-traffic-light-yellow);
 	--ob-sys-color-website-window-zoom: var(--ob-ref-color-traffic-light-green);
 	--ob-sys-color-website-hover-current: var(--ob-ref-color-website-hover-current);
@@ -1695,6 +1706,8 @@
 	--ob-sys-color-website-navigation: var(--ob-ref-color-website-navigation);
 	--ob-sys-color-website-on-button: var(--ob-ref-color-website-bg);
 	--ob-sys-color-website-paper: var(--ob-ref-color-website-paper);
+	/* The browser's own highlight of the element someone picks. */
+	--ob-sys-color-website-picked: color-mix(in srgb, var(--ob-ref-color-blue-500) 20%, transparent);
 	--ob-sys-color-website-pressed: var(--ob-ref-color-website-pressed);
 	--ob-sys-color-website-ring-muted: var(--ob-ref-color-website-ring-muted);
 	--ob-sys-color-website-ring-start: var(--ob-ref-color-website-ring-start);
@@ -1723,6 +1736,14 @@
 	--ob-sys-color-website-terminal-muted: var(--ob-ref-color-website-terminal-muted);
 	--ob-sys-color-website-terminal-row-selection: var(--ob-ref-color-website-terminal-row-selection);
 	--ob-sys-color-website-terminal-secondary: var(--ob-ref-color-website-terminal-secondary);
+	--ob-sys-color-website-agent-agy-blue: var(--ob-ref-color-website-agent-agy-blue);
+	--ob-sys-color-website-agent-agy-gold: var(--ob-ref-color-website-agent-agy-gold);
+	--ob-sys-color-website-agent-agy-green: var(--ob-ref-color-website-agent-agy-green);
+	--ob-sys-color-website-agent-agy-muted: var(--ob-ref-color-website-agent-agy-muted);
+	--ob-sys-color-website-agent-agy-rule: var(--ob-ref-color-website-agent-agy-rule);
+	--ob-sys-color-website-agent-agy-subtle: var(--ob-ref-color-website-agent-agy-subtle);
+	--ob-sys-color-website-agent-claude: var(--ob-ref-color-website-agent-claude);
+	--ob-sys-color-website-agent-claude-rule: var(--ob-ref-color-website-agent-claude-rule);
 	--ob-sys-color-website-theme-bar: var(--ob-ref-color-website-theme-bar);
 	--ob-sys-color-website-theme-name: var(--ob-ref-color-website-theme-name);
 	--ob-sys-color-website-theme-window: var(--ob-ref-color-website-theme-window);
@@ -1769,6 +1790,8 @@
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-demo-line-tracking: -0.014em;
 	--ob-sys-typography-website-detail-lead: 400 17px / 1.6 var(--ob-ref-font-family-website-sans);
+	/* The product's editor, whose rows are 18 pixels high. */
+	--ob-sys-typography-website-diff: 400 12px / 18px var(--ob-sys-font-family-mono);
 	--ob-sys-typography-website-display: 500 clamp(40px, 5.7vw, 86px) / 0.98
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-display-tracking: -0.05em;
@@ -1911,8 +1934,11 @@
 	--ob-ref-motion-duration-website-800: 800ms;
 	--ob-ref-motion-duration-website-1000: 1000ms;
 	--ob-ref-motion-duration-website-1100: 1100ms;
+	--ob-ref-motion-duration-website-1200: 1200ms;
 	--ob-ref-motion-duration-website-1500: 1500ms;
 	--ob-ref-motion-duration-website-4000: 4000ms;
+	--ob-ref-motion-duration-website-9600: 9600ms;
+	--ob-ref-motion-duration-website-60000: 60000ms;
 	--ob-sys-motion-duration-website-100: var(--ob-ref-motion-duration-website-100);
 	--ob-sys-motion-duration-website-150: var(--ob-ref-motion-duration-website-150);
 	--ob-sys-motion-duration-website-200: var(--ob-ref-motion-duration-website-200);
@@ -1929,20 +1955,31 @@
 	--ob-sys-motion-duration-website-800: var(--ob-ref-motion-duration-website-800);
 	--ob-sys-motion-duration-website-1000: var(--ob-ref-motion-duration-website-1000);
 	--ob-sys-motion-duration-website-1100: var(--ob-ref-motion-duration-website-1100);
+	--ob-sys-motion-duration-website-1200: var(--ob-ref-motion-duration-website-1200);
 	--ob-sys-motion-duration-website-1500: var(--ob-ref-motion-duration-website-1500);
 	--ob-sys-motion-duration-website-step: var(--ob-ref-motion-duration-website-4000);
+	--ob-sys-motion-duration-website-turns: var(--ob-ref-motion-duration-website-9600);
+	--ob-sys-motion-duration-website-drift: var(--ob-ref-motion-duration-website-60000);
 	--ob-ref-motion-easing-website-draw: cubic-bezier(0.4, 0, 0.2, 1);
 	--ob-ref-motion-easing-website-drop: cubic-bezier(0.5, 0, 0.8, 0.4);
 	--ob-ref-motion-easing-website-ease: ease;
 	--ob-ref-motion-easing-website-ease-in-out: ease-in-out;
+	--ob-ref-motion-easing-website-eighths: steps(8);
+	--ob-ref-motion-easing-website-jump: step-end;
+	--ob-ref-motion-easing-website-linear: linear;
 	--ob-ref-motion-easing-website-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--ob-ref-motion-easing-website-split: cubic-bezier(0.3, 0.7, 0.2, 1);
+	--ob-ref-motion-easing-website-tenths: steps(10);
 	--ob-sys-motion-easing-website-draw: var(--ob-ref-motion-easing-website-draw);
 	--ob-sys-motion-easing-website-drop: var(--ob-ref-motion-easing-website-drop);
 	--ob-sys-motion-easing-website-ease: var(--ob-ref-motion-easing-website-ease);
 	--ob-sys-motion-easing-website-ease-in-out: var(--ob-ref-motion-easing-website-ease-in-out);
+	--ob-sys-motion-easing-website-eighths: var(--ob-ref-motion-easing-website-eighths);
+	--ob-sys-motion-easing-website-jump: var(--ob-ref-motion-easing-website-jump);
+	--ob-sys-motion-easing-website-linear: var(--ob-ref-motion-easing-website-linear);
 	--ob-sys-motion-easing-website-pop: var(--ob-ref-motion-easing-website-pop);
 	--ob-sys-motion-easing-website-split: var(--ob-ref-motion-easing-website-split);
+	--ob-sys-motion-easing-website-tenths: var(--ob-ref-motion-easing-website-tenths);
 	--ob-ref-opacity-website-45: 0.45;
 	--ob-ref-opacity-website-55: 0.55;
 	--ob-ref-opacity-website-100: 1;
@@ -2015,13 +2052,12 @@
 	--ob-ref-length-website-72: 72px;
 	--ob-ref-length-website-80: 80px;
 	--ob-ref-length-website-88: 88px;
-	--ob-ref-length-website-100: 100px;
 	--ob-ref-length-website-104: 104px;
 	--ob-ref-length-website-120: 120px;
 	--ob-ref-length-website-130: 130px;
 	--ob-ref-length-website-132: 132px;
 	--ob-ref-length-website-150: 150px;
-	--ob-ref-length-website-182: 182px;
+	--ob-ref-length-website-178: 178px;
 	--ob-ref-length-website-190: 190px;
 	--ob-ref-length-website-200: 200px;
 	--ob-ref-length-website-206: 206px;
@@ -2044,7 +2080,11 @@
 	--ob-ref-length-website-820: 820px;
 	--ob-ref-length-website-999: 999px;
 	--ob-ref-length-website-1180: 1180px;
+	--ob-ref-length-website-1280: 1280px;
 	--ob-ref-length-website-1320: 1320px;
+	/* A letter and a terminal's cell of the text a part stands in. */
+	--ob-ref-length-website-letter: 1em;
+	--ob-ref-length-website-cell: 1ch;
 }
 
 /* Chinese headings keep their natural spacing: the negative tracking that tightens the Latin

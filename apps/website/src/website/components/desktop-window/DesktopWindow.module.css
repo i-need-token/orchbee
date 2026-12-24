@@ -4,7 +4,7 @@
 .window {
 	position: relative;
 	display: grid;
-	grid-template-columns: var(--ob-ref-length-website-250) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
 	width: var(--ob-ref-length-website-1180);
 	height: var(--ob-ref-length-website-640);
 	zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-1180))), 1.3);
@@ -19,14 +19,69 @@
 	-webkit-user-select: none;
 	user-select: none;
 }
-/* A wide window is as low as a first screen needs, and keeps its text readable in a narrow holder. */
+/* The Sidebar at the window's start and the docked File Bar at its end. */
+.window[data-sidebar] {
+	grid-template-columns: var(--ob-ref-length-website-250) minmax(0, 1fr);
+}
+.window[data-file-bar] {
+	grid-template-columns: minmax(0, 1fr) var(--ob-ref-length-website-300);
+}
+/* A wide window is as low as a first screen needs. */
 .window[data-size='wide'] {
+	width: var(--ob-ref-length-website-1280);
 	height: var(--ob-ref-length-website-500);
-	zoom: clamp(0.86, tan(atan2(100cqw, var(--ob-ref-length-website-1180))), 1.3);
+	zoom: clamp(0.68, tan(atan2(100cqw, var(--ob-ref-length-website-1280))), 1.3);
+}
+/* On a tablet and a phone it keeps its text readable and its holder cuts it off. What is cut off, it
+   brings in by moving over, until the column stands at the edge of the field around its holder, and no
+   further than its own end. */
+@media (max-width: 64rem) {
+	.window[data-size='wide'] {
+		zoom: 0.86;
+		transition: translate var(--ob-sys-motion-duration-website-600)
+			var(--ob-sys-motion-easing-website-ease-in-out);
+	}
+	.window[data-pan='main'] {
+		translate: max(
+			-1 * (var(--ob-ref-length-website-250) + var(--ob-ref-length-website-field-inset) / 0.86),
+			100cqw / 0.86 - 100%
+		);
+	}
+	.window[data-pan='half'] {
+		translate: max(
+			-1 *
+				(var(--ob-ref-length-website-250) + var(--ob-ref-length-website-500) +
+					var(--ob-ref-length-website-15) + var(--ob-ref-length-website-field-inset) / 0.86),
+			100cqw / 0.86 - 100%
+		);
+	}
+}
+/* On a phone the Tab strip then stays in place, as far as the main area has moved on, and the Panels
+   pass below it. */
+@media (max-width: 48rem) {
+	.window[data-size='wide'] .main > :first-child {
+		transition: translate var(--ob-sys-motion-duration-website-600)
+			var(--ob-sys-motion-easing-website-ease-in-out);
+	}
+	.window[data-pan='half'] .main > :first-child {
+		translate: calc(
+			min(
+				var(--ob-ref-length-website-500) + var(--ob-ref-length-website-15),
+				var(--ob-ref-length-website-1280) - 100cqw / 0.86 - var(--ob-ref-length-website-250) -
+					var(--ob-ref-length-website-field-inset) / 0.86
+			)
+		);
+	}
 }
 /* A band takes its holder's height. */
 .window[data-size='band'] {
 	height: 100%;
+}
+/* A window as large as its holder keeps the product's own pixel size. */
+.window[data-size='fit'] {
+	width: 100%;
+	height: 100%;
+	zoom: 1;
 }
 .window * {
 	min-width: 0;
@@ -34,8 +89,27 @@
 .sidebar {
 	display: contents;
 }
+/* The main area, which a floating window lies over below the Tab strip. */
 .main {
+	position: relative;
 	display: grid;
 	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
 	min-height: 0;
+}
+.fileBar {
+	min-height: 0;
+	border-left: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+/* Where the window has little room, which its holder measures, the File Bar takes all of it. */
+@container (max-width: 24rem) {
+	.window[data-file-bar] {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.window[data-file-bar] .main,
+	.window[data-file-bar] .fileBar + * {
+		display: none;
+	}
+	.fileBar {
+		border-left: none;
+	}
 }

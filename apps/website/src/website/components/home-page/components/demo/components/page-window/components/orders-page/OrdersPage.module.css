@@ -1,0 +1,154 @@
+/* A page of the shop's own, in a look of its own: ink on white and one blue. */
+.page {
+	display: grid;
+	gap: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+.head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+.title {
+	font: var(--ob-sys-typography-heading-md);
+}
+.range {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+.figures {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--ob-ref-space-3);
+}
+.figure {
+	display: grid;
+	gap: var(--ob-ref-space-0-5);
+}
+.name {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+.value {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-1-5);
+	font: var(--ob-sys-typography-heading-md);
+}
+.change {
+	color: var(--ob-sys-color-status-success-text);
+	font: var(--ob-sys-typography-label-sm);
+}
+.section {
+	display: block;
+	font: var(--ob-sys-typography-label-md);
+}
+/* The room above it holds the card the browser shows over a part that is picked. */
+.revenue {
+	position: relative;
+	margin-top: var(--ob-ref-space-5);
+	padding-block: var(--ob-ref-space-1);
+}
+.chart {
+	position: relative;
+	margin-top: var(--ob-ref-space-1);
+}
+.chart svg {
+	display: block;
+	width: 100%;
+	overflow: visible;
+}
+.plot {
+	position: absolute;
+	inset: 0;
+}
+.grid {
+	stroke: var(--ob-sys-color-border-subtle);
+	stroke-width: 1;
+}
+.tick,
+.day {
+	fill: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+}
+.day {
+	text-anchor: middle;
+}
+.line {
+	fill: none;
+	stroke: var(--ob-sys-color-data-3);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 2;
+}
+.end {
+	fill: var(--ob-sys-color-data-3);
+	stroke: var(--ob-sys-color-surface-canvas);
+	stroke-width: 2;
+}
+.bar {
+	fill: var(--ob-sys-color-data-3);
+}
+/* The bars grow from the base line, which stands at 106 of the chart's 128 pixels. */
+:global(html[data-motion]) .plot[data-grows][data-cue] {
+	animation: grow var(--ob-sys-motion-duration-website-600)
+		var(--ob-sys-motion-easing-website-split);
+	transform-origin: 50% calc(100% * 106 / 128);
+}
+@keyframes grow {
+	from {
+		scale: 1 0;
+	}
+}
+/* The browser's own highlight of an element: the blue the product sets over it, and its name and size
+   on a card above it. */
+.picked {
+	position: absolute;
+	inset: 0;
+	background: var(--ob-sys-color-website-picked);
+}
+.tag {
+	position: absolute;
+	bottom: calc(100% + var(--ob-ref-space-1));
+	left: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-data-3);
+	font: var(--ob-sys-typography-label-sm);
+}
+.tag b {
+	color: var(--ob-sys-color-data-4);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+.tag i {
+	margin-left: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+.orders {
+	display: grid;
+}
+.order {
+	display: grid;
+	grid-template-columns:
+		var(--ob-ref-length-website-72) minmax(0, 1fr) var(--ob-ref-length-website-60)
+		var(--ob-ref-length-website-60);
+	padding-block: var(--ob-ref-space-1);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+.number,
+.status {
+	color: var(--ob-sys-color-text-secondary);
+}
+.total {
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
