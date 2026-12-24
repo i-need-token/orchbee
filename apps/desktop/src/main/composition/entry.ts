@@ -863,6 +863,16 @@ async function isSetupLaunch(update: DesktopWindowUpdate): Promise<boolean> {
 	});
 }
 
+/**
+ * Asks again for a quit that was held. Electron records whether a quit goes ahead only once its
+ * `before-quit` handlers and the promises they settled have run, so a second quit asked for from
+ * there closes the window and is then recorded as held: macOS would keep Orchbee running without a
+ * window.
+ */
+function quitAgain(): void {
+	setImmediate(() => app.quit());
+}
+
 /** What names the window's Session to a process Main starts for it now. */
 function sessionArguments(): readonly string[] {
 	return windowSession === undefined ? [] : ['--session', windowSession];
@@ -954,7 +964,7 @@ async function start(): Promise<void> {
 			closeWindow: () => application?.window?.close(),
 			keepPages: () => application?.keepPages(),
 			leavePages: () => application?.leavePages() ?? Promise.resolve([]),
-			quit: () => app.quit(),
+			quit: quitAgain,
 			runsPages: () => application?.runsPages ?? false,
 			showWindow: () => void application?.openWindow().catch(() => undefined),
 			unsaved: () => application?.unsavedEdits ?? false,
@@ -1101,7 +1111,7 @@ app.on('before-quit', (event) => {
 	event.preventDefault();
 	void application.settleWindowState().finally(() => {
 		windowStateSettled = true;
-		app.quit();
+		quitAgain();
 	});
 });
 
