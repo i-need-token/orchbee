@@ -4,7 +4,7 @@ import type {
 	AgentConversationViewPorts,
 	ConversationOrigin,
 } from '../../../../agent-conversation-view';
-import type { ConversationLink } from '../../../../agent-conversation-model';
+import type { AgentConversation, ConversationLink } from '../../../../agent-conversation-model';
 import type {
 	LiveConversation,
 	LiveConversationFeed,
@@ -12,6 +12,7 @@ import type {
 	LiveSubagentRecords,
 } from '../../../agent-conversation-live-contract';
 import { readSubagent } from '../../../readSubagent';
+import { withMainRequests } from '../../../withMainRequests';
 
 interface ConversationPortsOptions {
 	readonly conversation: Pick<LiveConversation, 'readContent'>;
@@ -38,18 +39,32 @@ export function useConversationPorts({
 		() => ({
 			...ports,
 			canOpenConversation: () => true,
-			followConversation: (link, read) =>
-				readSubagent(
+			followConversation: (link, read) => {
+				let stopTelling: (() => void) | null = null;
+				const stopReading = readSubagent(
 					{ link, main: feed, opened: false, subagents },
 					{
-						shown: (_conversation, shown) => {
-							const tell = (): void => read(shown.current().conversation);
-							shown.subscribe(tell);
+						shown: (_conversation, own) => {
+							const shown = withMainRequests(own, feed, link);
+							let told: AgentConversation | null = null;
+							const tell = (): void => {
+								const { conversation: now } = shown.current();
+								if (now === told) return;
+								told = now;
+								read(now);
+							};
+							stopTelling?.();
+							stopTelling = shown.subscribe(tell);
 							tell();
 						},
 						unreadable: () => read(null),
 					},
-				),
+				);
+				return () => {
+					stopTelling?.();
+					stopReading();
+				};
+			},
 			openConversation: open,
 			readContent: conversation.readContent,
 		}),

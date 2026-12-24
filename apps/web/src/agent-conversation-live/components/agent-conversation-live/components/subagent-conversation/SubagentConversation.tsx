@@ -44,7 +44,7 @@ export function SubagentConversation({
 	hoverless,
 	main,
 	open,
-	opened: { conversation, feed, origin },
+	opened: { conversation, feed, link: shown, origin },
 	ports,
 	reveal,
 	subagents,
@@ -68,7 +68,7 @@ export function SubagentConversation({
 		}),
 		[ancestors, open, origin, reveal],
 	);
-	const viewFeed = useMemo(() => withMainRequests(feed, main), [feed, main]);
+	const viewFeed = useMemo(() => withMainRequests(feed, main, shown), [feed, main, shown]);
 	if (own !== null) {
 		return (
 			<SubagentConversation

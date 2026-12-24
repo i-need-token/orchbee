@@ -6,9 +6,14 @@ import {
 import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type { ConversationSubagent, PendingRequest } from '../../../../../agent-conversation-model';
+import type {
+	ConversationSubagent,
+	ConversationSubagentState,
+	PendingRequest,
+} from '../../../../../agent-conversation-model';
 import {
 	CONVERSATION_LIMITS,
+	leftStep,
 	type SubagentRow,
 	withoutDirectionControls,
 } from '../../../../../agent-conversation-policy';
@@ -24,6 +29,9 @@ import { RunningTime } from '../running-time/RunningTime';
 import { StepTitle } from '../step-title/StepTitle';
 import { SubagentState } from '../subagent-state/SubagentState';
 import styles from './SubagentCard.module.css';
+
+/** The states in which a subagent goes on with what it was set to. */
+const GOES_ON: ReadonlySet<ConversationSubagentState> = new Set(['running', 'starting', 'waiting']);
 
 interface SubagentCardProps {
 	readonly row: SubagentRow;
@@ -64,6 +72,8 @@ interface SubagentLatestProps {
 	readonly linked: LinkedConversationState;
 	/** How many subagents it is known to have started itself, until its conversation says. */
 	readonly spawned: number;
+	/** Whether it goes on, so that a step without its result is on its way. */
+	readonly works: boolean;
 }
 
 interface SubagentRequestProps {
@@ -94,7 +104,7 @@ function SubagentRequest({ request }: SubagentRequestProps): ReactNode {
 }
 
 /** What an opened card shows of the subagent's own conversation: its last steps, and its own subagents. */
-function SubagentLatest({ linked, spawned }: SubagentLatestProps): ReactNode {
+function SubagentLatest({ linked, spawned, works }: SubagentLatestProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { source } = useConversationView();
 	let body: ReactNode;
@@ -110,7 +120,7 @@ function SubagentLatest({ linked, spawned }: SubagentLatestProps): ReactNode {
 					<li key={index} className={styles['step']}>
 						<ProductIcon name={stepIcon(presentation)} size='menu-leading' />
 						<span className={styles['stepTitle']}>
-							<StepTitle presentation={presentation} />
+							<StepTitle presentation={works ? presentation : leftStep(presentation)} />
 						</span>
 					</li>
 				))}
@@ -223,7 +233,13 @@ export function SubagentCard({ row }: SubagentCardProps): ReactNode {
 							) : null}
 						</section>
 					)}
-					{openable ? <SubagentLatest linked={linked} spawned={subagent.spawned ?? 0} /> : null}
+					{openable ? (
+						<SubagentLatest
+							linked={linked}
+							spawned={subagent.spawned ?? 0}
+							works={GOES_ON.has(state)}
+						/>
+					) : null}
 					{subagent.result === null ? null : (
 						<section className={styles['section']}>
 							<h4 className={styles['heading']}>

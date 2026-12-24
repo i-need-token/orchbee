@@ -3,6 +3,7 @@ import type {
 	ConversationApproval,
 	ConversationApprovalSubject,
 	ConversationFileChange,
+	ConversationRequestOrigin,
 	ConversationToolStep,
 	ConversationTurn,
 	PendingRequest,
@@ -128,21 +129,26 @@ export function withCalls(
 	);
 }
 
+/** Whether the Agent itself asks, rather than a subagent of its. */
+function fromMain({ kind }: ConversationRequestOrigin): boolean {
+	return kind === 'main';
+}
+
 /**
  * The conversation with the call the Agent asks the person to allow as one that waits for them, which
  * its record holds like one under way, without a result yet. The Agent asks about its calls in their
  * order, so where several do what the card in `requests` asks about, it is the first, and those it
  * made after it show once the person has dealt with it: they may wait for a question of their own.
- * A subagent keeps its card, since it goes on by itself.
+ * A subagent keeps its card, since it goes on by itself; in its own conversation, `asks` tells which
+ * requests are its own.
  */
 export function withAwaitedStep(
 	conversation: AgentConversation,
 	requests: readonly PendingRequest[],
+	asks: (origin: ConversationRequestOrigin) => boolean = fromMain,
 ): AgentConversation {
 	const last = conversation.entries.at(-1);
-	const request = requests.find(
-		({ kind, origin }) => kind === 'approval' && origin.kind === 'main',
-	);
+	const request = requests.find(({ kind, origin }) => kind === 'approval' && asks(origin));
 	if (request?.kind !== 'approval' || last?.kind !== 'turn') return conversation;
 	const awaited = stepsAskedAbout(last, request.approval.subject).find(
 		({ status }) => status === 'running',

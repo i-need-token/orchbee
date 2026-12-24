@@ -2007,7 +2007,10 @@ function* stepsBackwards(conversation: AgentConversation): Generator<Conversatio
 	}
 }
 
-/** The last steps a conversation took, as their rows show them, the latest last. */
+/**
+ * The last steps a conversation took, as their rows show them while it goes on, the latest last; as
+ * `leftStep` shows each once it no longer does.
+ */
 export function latestSteps(conversation: AgentConversation, count: number): StepPresentation[] {
 	const steps: ConversationToolStep[] = [];
 	for (const step of stepsBackwards(conversation)) {
@@ -2019,7 +2022,12 @@ export function latestSteps(conversation: AgentConversation, count: number): Ste
 		steps.flatMap((step) => (step.subject === null ? [] : [step.subject])),
 		conversation.workspace,
 	);
-	return steps.map((step) => stepPresentation(step, names, conversation.workspace, false));
+	return steps.map((step) => stepPresentation(step, names, conversation.workspace, true));
+}
+
+/** A step of a conversation that no longer goes on: one without its result is not on its way. */
+export function leftStep(step: StepPresentation): StepPresentation {
+	return step.outcome.kind === 'running' ? { ...step, outcome: { kind: 'unknown' } } : step;
 }
 
 /** How many subagents a conversation started. */

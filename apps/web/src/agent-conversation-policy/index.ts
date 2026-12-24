@@ -13,6 +13,7 @@ export {
 	keptWords,
 	lastAnswer,
 	latestSteps,
+	leftStep,
 	measureKeyOf,
 	startedSubagents,
 	subagentSiblings,
