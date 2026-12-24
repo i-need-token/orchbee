@@ -7,7 +7,9 @@
 //! Rows follow the startable catalog's order. A provider whose start command the registry classes
 //! as generic ([`StartableAgent::checkable`]) is `CantCheck`, and its command is never sent; every
 //! other row shows the last completed lookup's answer for its command unless a run mark below
-//! outranks it.
+//! outranks it. A provider with another edition ([`StartableAgent::other_edition`]) is looked up
+//! under both commands; while the last lookup found only the other one, the row and a start on the
+//! same Worker ([`AgentCatalog::program`]) name that.
 //!
 //! # Run marks
 //!
@@ -308,21 +310,33 @@ impl AgentCatalog {
         }
     }
 
+    /// The command a start of `agent` runs on `worker`: its own, or its other edition's where the
+    /// last lookup of that Worker found only that one.
+    pub(crate) fn program(&self, agent: StartableAgent, worker: WorkerId) -> &'static str {
+        let state = self.lock();
+        state
+            .worker
+            .filter(|(looked_up, _)| *looked_up == worker)
+            .and_then(|_| state.entry(agent))
+            .map_or(agent.executable(), |entry| state.program(entry).0)
+    }
+
     /// A start of `agent` found its command missing in a new shell: its row loses a found mark
     /// and reads `NotFound` until the next completed lookup. A row the catalog cannot check stays
     /// as it is, and one no completed lookup has answered only loses its found mark.
     pub(crate) fn mark_not_found(&self, agent: StartableAgent) {
         self.change(|state| {
-            let Some(index) = state.probe(agent) else {
+            let Some(entry) = state.entry(agent) else {
                 return;
             };
-            if let Some(ran) = state.ran.get_mut(index) {
+            let (mark, started) = (entry.probe, state.program(entry).1);
+            if let Some(ran) = mark.and_then(|index| state.ran.get_mut(index)) {
                 *ran = false;
             }
             if let Some(answer) = state
                 .answers
                 .as_mut()
-                .and_then(|answers| answers.get_mut(index))
+                .and_then(|answers| answers.get_mut(started?))
             {
                 *answer = AgentProbeResult::Missing;
             }
@@ -335,7 +349,8 @@ impl AgentCatalog {
     pub(crate) fn mark_found(&self, agent: StartableAgent) {
         self.change(|state| {
             if let Some(ran) = state
-                .probe(agent)
+                .entry(agent)
+                .and_then(|entry| entry.probe)
                 .and_then(|index| state.ran.get_mut(index))
             {
                 *ran = true;
@@ -349,9 +364,10 @@ impl AgentCatalog {
 struct Entry {
     agent: StartableAgent,
     product_name: &'static str,
-    command: String,
     /// This row's position among a lookup's commands, when the provider is checkable.
     probe: Option<usize>,
+    /// The other edition's command and its position.
+    other: Option<(&'static str, usize)>,
 }
 
 #[derive(Debug)]
@@ -389,7 +405,8 @@ struct Owed {
 struct Shown {
     status: LookupStatus,
     checked_at: Option<u64>,
-    states: Vec<AgentRowState>,
+    /// Each row's state and the command a start of it runs.
+    rows: Vec<(AgentRowState, &'static str)>,
     recent: Recent,
 }
 
@@ -455,7 +472,7 @@ struct State {
 impl State {
     fn new() -> Self {
         let mut commands = Vec::new();
-        let entries = STARTABLE_AGENT_PROVIDER_IDS
+        let mut entries = STARTABLE_AGENT_PROVIDER_IDS
             .iter()
             .filter_map(|id| {
                 let agent = StartableAgent::parse(id)?;
@@ -464,18 +481,20 @@ impl State {
                     commands.push(agent.executable().to_owned());
                     commands.len() - 1
                 });
-                let command = std::iter::once(agent.executable())
-                    .chain(agent.launch_arguments().iter().copied())
-                    .collect::<Vec<_>>()
-                    .join(" ");
                 Some(Entry {
                     agent,
                     product_name,
-                    command,
                     probe,
+                    other: None,
                 })
             })
-            .collect();
+            .collect::<Vec<_>>();
+        for entry in entries.iter_mut().filter(|entry| entry.probe.is_some()) {
+            entry.other = entry.agent.other_edition().map(|command| {
+                commands.push(command.to_owned());
+                (command, commands.len() - 1)
+            });
+        }
         let count = commands.len();
         let mut state = Self {
             entries,
@@ -495,7 +514,7 @@ impl State {
             shown: Shown {
                 status: LookupStatus::Running,
                 checked_at: None,
-                states: Vec::new(),
+                rows: Vec::new(),
                 recent: Recent::default(),
             },
             ended: None,
@@ -697,25 +716,39 @@ impl State {
         });
     }
 
-    /// `agent`'s position among a lookup's commands, when the catalog can check it.
-    fn probe(&self, agent: StartableAgent) -> Option<usize> {
+    fn entry(&self, agent: StartableAgent) -> Option<&Entry> {
         self.entries
             .iter()
             .find(|entry| entry.agent.id() == agent.id())
-            .and_then(|entry| entry.probe)
+    }
+
+    fn answer(&self, index: usize) -> Option<AgentProbeResult> {
+        self.answers.as_ref()?.get(index).copied()
+    }
+
+    /// The command a start of `entry` runs, and its position among a lookup's commands when the
+    /// catalog can check it.
+    fn program(&self, entry: &Entry) -> (&'static str, Option<usize>) {
+        let found = |index: usize| matches!(self.answer(index), Some(AgentProbeResult::Found));
+        match entry.other {
+            Some((command, index)) if found(index) && !entry.probe.is_some_and(found) => {
+                (command, Some(index))
+            }
+            _ => (entry.agent.executable(), entry.probe),
+        }
     }
 
     fn state(&self, entry: &Entry) -> AgentRowState {
-        let Some(index) = entry.probe else {
+        let Some(mark) = entry.probe else {
             return AgentRowState::CantCheck;
         };
         if self.status == LookupStatus::Unsupported {
             return AgentRowState::Unknown;
         }
-        if self.ran.get(index).copied().unwrap_or(false) {
+        if self.ran.get(mark).copied().unwrap_or(false) {
             return AgentRowState::Found;
         }
-        match self.answers.as_ref().and_then(|answers| answers.get(index)) {
+        match self.program(entry).1.and_then(|index| self.answer(index)) {
             Some(AgentProbeResult::Found) => AgentRowState::Found,
             Some(AgentProbeResult::Missing) => AgentRowState::NotFound,
             Some(AgentProbeResult::Unavailable) => AgentRowState::Unknown,
@@ -728,7 +761,11 @@ impl State {
         Shown {
             status: self.status,
             checked_at: self.checked_at,
-            states: self.entries.iter().map(|entry| self.state(entry)).collect(),
+            rows: self
+                .entries
+                .iter()
+                .map(|entry| (self.state(entry), self.program(entry).0))
+                .collect(),
             recent: self.recent.clone(),
         }
     }
@@ -766,11 +803,15 @@ impl State {
             agents: self
                 .entries
                 .iter()
-                .zip(&self.shown.states)
-                .map(|(entry, state)| AgentCatalogRow {
+                .zip(&self.shown.rows)
+                .map(|(entry, (state, program))| AgentCatalogRow {
                     provider_id: entry.agent.id(),
                     product_name: entry.product_name,
-                    command: entry.command.clone(),
+                    command: std::iter::once(program)
+                        .chain(entry.agent.launch_arguments())
+                        .copied()
+                        .collect::<Vec<_>>()
+                        .join(" "),
                     state: *state,
                 })
                 .collect(),

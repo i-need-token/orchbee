@@ -83,6 +83,16 @@ impl StartableAgent {
         }
     }
 
+    /// The command of the provider's other edition, which a start resolves where the search path
+    /// has only that one: Qoder CLI's edition for China installs no `qoder`.
+    #[must_use]
+    pub fn other_edition(self) -> Option<&'static str> {
+        match self.0 {
+            "qodercli" => Some("qoderclicn"),
+            _ => None,
+        }
+    }
+
     /// Whether finding [`executable`](Self::executable) on a search path says the provider is
     /// installed. A command the registry classes as generic, such as `snow`, may belong to
     /// another program, so the catalog skips its search-path lookup.

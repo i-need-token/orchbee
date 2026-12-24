@@ -87,7 +87,8 @@ fn a_first_lookup_absorbs_refreshes_and_a_failed_later_one_keeps_its_rows() {
     let (ticket, Action::Start { commands }) = exchange(&catalog, start) else {
         panic!("a lookup opens with a Start");
     };
-    assert_eq!(commands.len(), STARTABLE_AGENT_PROVIDER_IDS.len() - 1);
+    // Every provider's own command but the generic one, and Qoder CLI's other edition.
+    assert_eq!(commands.len(), STARTABLE_AGENT_PROVIDER_IDS.len());
     assert!(commands.iter().any(|command| command == "claude"));
     for generic in ["agent", "snow"] {
         assert!(
@@ -187,6 +188,65 @@ fn a_first_lookup_absorbs_refreshes_and_a_failed_later_one_keeps_its_rows() {
     begin(&catalog, 2);
     let replaced = catalog.read().unwrap();
     assert_eq!(state(&replaced, "gemini"), AgentRowState::NotFound);
+}
+
+/// Qoder CLI has an edition for China whose install brings no `qoder`: a start has to run what the
+/// lookup found on that machine, not the command its row would name anywhere else.
+#[test]
+fn a_start_runs_the_edition_the_last_lookup_found() {
+    let catalog = AgentCatalog::default();
+    let qoder = StartableAgent::parse("qodercli").unwrap();
+    let (here, elsewhere) = (
+        WorkerId::from_bytes([7; 16]).unwrap(),
+        WorkerId::from_bytes([8; 16]).unwrap(),
+    );
+    let mut now = Instant::now();
+    begin(&catalog, 1);
+    let mut look_up = |found: &[&str]| {
+        catalog.refresh(now);
+        let (ticket, Action::Start { commands }) = exchange(&catalog, now) else {
+            panic!("a lookup opens with a Start");
+        };
+        answer(&catalog, ticket, Some(Outcome::Start(Start::Accepted)), now);
+        now += POLL_INTERVAL;
+        let (ticket, _) = exchange(&catalog, now);
+        let results = commands
+            .iter()
+            .map(|command| {
+                if found.contains(&command.as_str()) {
+                    AgentProbeResult::Found
+                } else {
+                    AgentProbeResult::Missing
+                }
+            })
+            .collect();
+        let done = Some(Outcome::Poll(Poll::Completed { results }));
+        let shown = answer(&catalog, ticket, done, now);
+        now += REFRESH_FLOOR;
+        let row = shown
+            .agents
+            .iter()
+            .find(|row| row.provider_id == "qodercli")
+            .unwrap();
+        (row.state, row.command.clone())
+    };
+    let found = |command: &str| (AgentRowState::Found, command.to_owned());
+    assert_eq!(
+        catalog.program(qoder, here),
+        "qoder",
+        "nothing is known yet"
+    );
+    assert_eq!(look_up(&["qoderclicn"]), found("qoderclicn"));
+    assert_eq!(catalog.program(qoder, here), "qoderclicn");
+    assert_eq!(catalog.program(qoder, elsewhere), "qoder", "not looked up");
+    assert_eq!(look_up(&["qoder", "qoderclicn"]), found("qoder"));
+    // The person removed the first one since: the next start runs the other.
+    catalog.mark_not_found(qoder);
+    assert_eq!(catalog.program(qoder, here), "qoderclicn");
+    catalog.mark_not_found(qoder);
+    let gone = catalog.read().unwrap();
+    assert_eq!(state(&gone, "qodercli"), AgentRowState::NotFound);
+    assert_eq!(look_up(&[]), (AgentRowState::NotFound, "qoder".to_owned()));
 }
 
 #[test]

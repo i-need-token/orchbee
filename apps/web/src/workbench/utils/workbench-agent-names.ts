@@ -70,25 +70,25 @@ function workbenchAgentTitleNamesAgent(agent: string): boolean {
 }
 
 /** The commands that start a provider where they differ from its report label and registry ID. */
-const PROVIDER_COMMANDS: ReadonlyMap<string, string> = new Map<string, string>([
-	['cursor', 'agent'],
-	['kiro', 'kiro-cli'],
-	['minimax-code', 'mcode'],
-	['qodercli', 'qoder'],
+const PROVIDER_COMMANDS: ReadonlyMap<string, readonly string[]> = new Map([
+	['cursor', ['agent']],
+	['kiro', ['kiro-cli']],
+	['minimax-code', ['mcode']],
+	// The second is its edition for China.
+	['qodercli', ['qoder', 'qoderclicn']],
 ]);
 
 /**
  * Every name that only names this Agent's provider, as the TUI compares them: its report label,
- * its product name, its provider-registry ID and the command that starts it.
+ * its product name, its provider-registry ID and the commands that start it.
  */
 function listWorkbenchAgentProviderNames(intl: IntlShape, agent: string): readonly string[] {
 	const registryIds = [...PROVIDER_LABELS].flatMap(([id, label]) => (label === agent ? [id] : []));
-	const command = PROVIDER_COMMANDS.get(agent);
 	return [
 		agent,
 		formatWorkbenchAgentName(intl, agent),
 		...registryIds,
-		...(command === undefined ? [] : [command]),
+		...(PROVIDER_COMMANDS.get(agent) ?? []),
 	];
 }
 

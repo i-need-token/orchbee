@@ -2100,6 +2100,8 @@ and a restored Session hands it back before any Client connects
 can be checked come from `StartableAgent` in
 [`orchbee-agent-observation-protocol`](../../crates/agent-observation-protocol/README.md#native-process-input-rules);
 a provider whose start command is a generic alias is `cant-check`, and its command is never sent.
+Qoder CLI is looked up under the command of its edition for China as well; where only that one is
+found, the row names it and a start on that machine runs it.
 `startable` is true: every platform starts Agents.
 
 One pump thread, started by Session composition, keeps the catalog current through the registered

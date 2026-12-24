@@ -18,6 +18,11 @@ pub fn executable(canonical: &str) -> Option<&'static str> {
     StartableAgent::parse(canonical).map(StartableAgent::executable)
 }
 
+/// The command of the provider's other edition, such as Qoder CLI's for China.
+pub fn other_edition(canonical: &str) -> Option<&'static str> {
+    StartableAgent::parse(canonical).and_then(StartableAgent::other_edition)
+}
+
 /// The fixed arguments that open a provider's interactive session when its bare command does
 /// not, such as OpenClaw's `chat`; caller arguments follow them.
 pub fn launch_arguments(canonical: &str) -> &'static [&'static str] {
@@ -112,11 +117,13 @@ pub fn choice(canonical: &str) -> Option<ProviderChoice> {
     })
 }
 
-/// The canonical id of the startable provider `word` names: by that id, or by the command that
+/// The canonical id of the startable provider `word` names: by that id, or by a command that
 /// starts it, such as `claude` or `agy`.
 pub fn startable(word: &str) -> Option<&'static str> {
     choices()
-        .find(|choice| choice.id == word || choice.command == word)
+        .find(|choice| {
+            choice.id == word || choice.command == word || other_edition(choice.id) == Some(word)
+        })
         .map(|choice| choice.id)
 }
 

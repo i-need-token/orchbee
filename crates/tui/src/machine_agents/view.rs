@@ -84,7 +84,7 @@ impl Row {
     }
 
     /// Whether `text` only names this Agent's provider: its shown or reported label, canonical
-    /// ID, or command, ignoring case, spacing and punctuation, so `Claude Code` names
+    /// ID, or a command of it, ignoring case, spacing and punctuation, so `Claude Code` names
     /// `claude-code`.
     fn names_provider(&self, text: &str) -> bool {
         let key = |name: &str| -> String {
@@ -103,6 +103,7 @@ impl Row {
                     Some(provider.report_label()),
                     Some(provider.native_provider_id()),
                     crate::agent_provider::executable(provider.native_provider_id()),
+                    crate::agent_provider::other_edition(provider.native_provider_id()),
                 ]
                 .into_iter()
                 .flatten()

@@ -3,7 +3,10 @@
 //! returns a draft's start to its draft, and records the Session's Agent starts in its catalog's
 //! Recent list. Whether and when anything is typed belongs to the start delivery.
 use super::{LaunchCapture, SessionCoordinator};
-use orchbee_capability_node_protocol::{AgentStartCommand, CapabilityNodeMessage, ProtocolError};
+use crate::agent_catalog::AgentCatalog;
+use orchbee_capability_node_protocol::{
+    AgentStartCommand, CapabilityNodeMessage, ProtocolError, WorkerId,
+};
 use orchbee_workbench_protocol::{
     AgentChoices, AgentDraft, AgentMessage, AgentStartFailureReason, AgentStartSelector,
     PresentationBinding, TerminalPresentationId,
@@ -119,14 +122,16 @@ fn unix_milliseconds() -> Option<u64> {
         .filter(|milliseconds| (1..=MAXIMUM_UNIX_MILLISECONDS).contains(milliseconds))
 }
 
-/// The catalog command for `selector`, with a fresh conversation id for a provider that takes
-/// one at launch, so a later resume can name the conversation. Entropy failure starts without an
+/// The command for `selector` on `worker`, as `catalog` names it, with a fresh conversation id for a
+/// provider that takes one at launch, so a later resume can name the conversation. Entropy failure starts without an
 /// id rather than with a predictable one. The person's `choices` for this run override the
 /// configured arguments they replace.
 pub(super) fn agent_start_command(
     selector: &AgentStartSelector,
     choices: Option<&AgentChoices>,
     capture: &LaunchCapture,
+    catalog: Option<&AgentCatalog>,
+    worker: WorkerId,
 ) -> Result<AgentStartCommand, ProtocolError> {
     let agent = selector.agent();
     let mut extra = capture
@@ -144,7 +149,8 @@ pub(super) fn agent_start_command(
         .and_then(|_| conversation_id());
     let mut arguments = agent.start_arguments(session.as_deref());
     arguments.extend(extra);
-    AgentStartCommand::new(agent.executable().to_owned(), arguments)
+    let program = catalog.map_or(agent.executable(), |catalog| catalog.program(agent, worker));
+    AgentStartCommand::new(program.to_owned(), arguments)
 }
 
 impl SessionCoordinator {
