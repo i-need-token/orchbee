@@ -304,8 +304,13 @@ export interface ConversationActions {
 	 * person's messages shows instead, for them to pick it there.
 	 */
 	readonly goBackTo: (messageId: string, files: RewoundFiles) => Promise<ConversationActionResult>;
-	/** Has an idle Agent go back to the conversation it was in before this one; absent where it was in none. */
+	/**
+	 * Has an idle Agent go back to the conversation it was in before this one, or shows that one where
+	 * another terminal has it open; absent where it was in none.
+	 */
 	readonly previousConversation: () => Promise<ConversationActionResult>;
+	/** Does the same for the conversation with this id, as the one this copy was made of. */
+	readonly returnToConversation: (conversationId: string) => Promise<ConversationActionResult>;
 	/** Has an idle Agent go on in a copy of this conversation, which then shows in this one's place. */
 	readonly copyConversation: () => Promise<ConversationActionResult>;
 	/**

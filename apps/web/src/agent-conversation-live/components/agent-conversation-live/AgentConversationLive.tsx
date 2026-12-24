@@ -104,6 +104,18 @@ function terminalActions(
 		reopening !== null && agentAway(feed.current().activity?.state ?? null)
 			? reopened(await reopening.elsewhere(conversationId))
 			: (conversationId === null ? acted : resumed)(await go());
+	/**
+	 * Goes back to a conversation the person did not pick from the list, which would say that it is
+	 * open: one that another terminal shows is shown there, since two runs of the Agent in it would
+	 * write over each other.
+	 */
+	const backTo = async (conversationId: string): Promise<ConversationActionResult> => {
+		const listed = earlier === null ? null : await earlier().catch(() => null);
+		const open = listed?.conversations.find(({ id }) => id === conversationId)?.open;
+		return open?.show?.() === true
+			? DONE
+			: goTo(conversationId, () => terminal.resume(conversationId));
+	};
 	const { cancelSideQuestion, copyConversation, goBackTo } = terminal;
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
@@ -139,6 +151,7 @@ function terminalActions(
 					earlierConversations: earlier,
 					resumeConversation: (conversationId) =>
 						goTo(conversationId, () => terminal.resume(conversationId)),
+					returnToConversation: backTo,
 				}),
 		editQueued: async (messageId) => acted(await terminal.editQueued(messageId)),
 		...(goBackTo === null
@@ -155,9 +168,7 @@ function terminalActions(
 		manageConversations: async () => acted(await terminal.manageConversations()),
 		newConversation: () => goTo(null, () => terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
-		...(previous === null
-			? {}
-			: { previousConversation: () => goTo(previous, () => terminal.resume(previous)) }),
+		...(previous === null ? {} : { previousConversation: () => backTo(previous) }),
 		readDraft: () => Promise.resolve(draft.read()),
 		takeReturned: () => {
 			const back = draft.takeReturned();

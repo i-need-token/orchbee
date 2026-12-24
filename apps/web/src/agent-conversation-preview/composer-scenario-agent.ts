@@ -468,9 +468,19 @@ export function scenarioEarlier(
 	failsFirst: boolean,
 ): Pick<
 	ConversationActions,
-	'earlierConversations' | 'manageConversations' | 'resumeConversation'
+	'earlierConversations' | 'manageConversations' | 'resumeConversation' | 'returnToConversation'
 > {
 	let lists = 0;
+	const goTo = (conversationId: string): Promise<ConversationActionResult> => {
+		const title = EARLIER.find(({ id }) => id === conversationId)?.title ?? null;
+		stage.after(CONFIRM_MS, () =>
+			stage.update((snapshot) => ({
+				...snapshot,
+				conversation: { ...current, entries: [], id: conversationId, title },
+			})),
+		);
+		return stage.reply(CONFIRM_MS, DONE);
+	};
 	return {
 		earlierConversations: () => {
 			lists += 1;
@@ -490,16 +500,8 @@ export function scenarioEarlier(
 			});
 		},
 		manageConversations: () => stage.reply(CONFIRM_MS, DONE),
-		resumeConversation: (conversationId) => {
-			const title = EARLIER.find(({ id }) => id === conversationId)?.title ?? null;
-			stage.after(CONFIRM_MS, () =>
-				stage.update((snapshot) => ({
-					...snapshot,
-					conversation: { ...current, entries: [], id: conversationId, title },
-				})),
-			);
-			return stage.reply(CONFIRM_MS, DONE);
-		},
+		resumeConversation: goTo,
+		returnToConversation: goTo,
 	};
 }
 

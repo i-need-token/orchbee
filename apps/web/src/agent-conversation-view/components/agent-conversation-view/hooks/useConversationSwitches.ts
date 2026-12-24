@@ -108,7 +108,7 @@ export function useConversationSwitches(
 	const current = conversation.id;
 	return useMemo(() => {
 		const switching = going === null || opens ? null : intl.formatMessage(messages.switching);
-		const { earlierConversations, reopen, resumeConversation } = actions;
+		const { earlierConversations, reopen, resumeConversation, returnToConversation } = actions;
 		const lists = earlierConversations !== undefined && resumeConversation !== undefined;
 		const wayBy = (
 			way: Way,
@@ -154,9 +154,9 @@ export function useConversationSwitches(
 						}
 					: null,
 			goTo: (conversationId) => {
-				if (resumeConversation === undefined) return;
+				if (returnToConversation === undefined) return;
 				const holds = switching ?? held;
-				if (holds === null) take('previous', () => resumeConversation(conversationId));
+				if (holds === null) take('previous', () => returnToConversation(conversationId));
 				else failed(failure('previous'), holds, cause);
 			},
 			previous: wayBy('previous', actions.previousConversation, null),
