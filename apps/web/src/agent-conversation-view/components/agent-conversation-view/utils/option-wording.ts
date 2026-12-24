@@ -7,23 +7,29 @@ import { withoutDirectionControls } from '../../../../agent-conversation-policy'
 export interface OptionWording {
 	readonly message: MessageDescriptor;
 	readonly values: Readonly<Record<string, string>>;
+	/** Whether they say all that the Agent's own words do. */
+	readonly whole: boolean;
 }
 
 const messages = agentConversationRequestsMessages;
 /** The longest beginning of a command an option names; the Agent's own words below it say the rest. */
 const START_LENGTH = 40;
 
-function worded(
-	message: MessageDescriptor,
-	values: Readonly<Record<string, string>> = {},
-): OptionWording {
-	return { message, values };
+function worded(message: MessageDescriptor): OptionWording {
+	return { message, values: {}, whole: true };
 }
 
-function commandStart(start: string): Readonly<Record<string, string>> {
+/** Words for an option whose own may say more, such as which tool it goes for. */
+function partly(message: MessageDescriptor): OptionWording {
+	return { message, values: {}, whole: false };
+}
+
+/** Words for an option that goes for every command that starts with `start`. */
+function forCommands(message: MessageDescriptor, start: string): OptionWording {
 	const shown = [...withoutDirectionControls(start)];
-	const cut = shown.length > START_LENGTH;
-	return { start: cut ? `${shown.slice(0, START_LENGTH).join('')}…` : shown.join('') };
+	const whole = shown.length <= START_LENGTH;
+	const named = whole ? shown.join('') : `${shown.slice(0, START_LENGTH).join('')}…`;
+	return { message, values: { start: named }, whole };
 }
 
 /**
@@ -35,22 +41,22 @@ export function approvalOptionWording({ kind, scope }: ApprovalOption): OptionWo
 		case 'allow-once':
 			return worded(messages.optionAllowOnce);
 		case 'allow-always':
-			if (scope === null) return worded(messages.optionAllowAlways);
+			if (scope === null) return partly(messages.optionAllowAlways);
 			return scope.kind === 'outside'
 				? worded(messages.optionAllowAlwaysOutside)
-				: worded(messages.optionAllowAlwaysCommands, commandStart(scope.start));
+				: forCommands(messages.optionAllowAlwaysCommands, scope.start);
 		case 'allow-session':
 			return scope?.kind === 'commands'
-				? worded(messages.optionAllowSessionCommands, commandStart(scope.start))
-				: worded(messages.optionAllowSession);
+				? forCommands(messages.optionAllowSessionCommands, scope.start)
+				: partly(messages.optionAllowSession);
 		case 'inspect':
 			return worded(messages.optionInspect);
 		case 'reject':
 			return worded(messages.optionDecline);
 		case 'reject-always':
-			return worded(messages.optionDeclineAlways);
+			return partly(messages.optionDeclineAlways);
 		case 'reject-session':
-			return worded(messages.optionDeclineSession);
+			return partly(messages.optionDeclineSession);
 		case 'reject-with-feedback':
 			return worded(messages.optionDeclineFeedback);
 		case 'trust':

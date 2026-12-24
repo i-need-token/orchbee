@@ -38,9 +38,10 @@ function moveFocus(event: KeyboardEvent<HTMLOListElement>): void {
  * The answers the Agent offers, as many and in the order its terminal lists them, each a button
  * that answers with it and holds its number for the keys: in Orchbee's words with the Agent's own
  * small below where Orchbee can tell what it does and the Agent words it, otherwise in the Agent's
- * words alone. An option
- * that writes to the Agent's settings says so, and one the Agent marks dangerous is red. While the
- * answer is on its way, the chosen option stays lit and the rest gray.
+ * words alone. The Agents word theirs in English, so that an interface in English leaves out those
+ * that would only say the same again. An option that writes to the Agent's settings says so, and one
+ * the Agent marks dangerous is red. While the answer is on its way, the chosen option stays lit and
+ * the rest gray.
  */
 export function OptionList({
 	agent,
@@ -52,10 +53,12 @@ export function OptionList({
 	wording,
 }: OptionListProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const english = intl.locale.startsWith('en');
 	return (
 		<ol className={styles['options']} onKeyDown={moveFocus}>
 			{options.map((option, index) => {
 				const worded = wording(option);
+				const repeats = worded !== null && (option.original === '' || (english && worded.whole));
 				return (
 					<li key={option.id}>
 						<button
@@ -77,7 +80,7 @@ export function OptionList({
 										? option.original
 										: intl.formatMessage(worded.message, worded.values)}
 								</span>
-								{worded === null || option.original === '' ? null : (
+								{worded === null || repeats ? null : (
 									<span className={styles['original']}>{option.original}</span>
 								)}
 								{option.writesAgentConfig ? (
