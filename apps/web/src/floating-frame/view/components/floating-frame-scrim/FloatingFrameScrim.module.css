@@ -13,15 +13,28 @@
 		visibility var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
 }
 
+/* The line that ends the 36px row dims as well: the active Tab covers it to join what it shows, and
+   left clear there it would reach a pixel below the rest of the row. The line stays outside the
+   scrim's box, whose overlap decides what the frame covers, so the row keeps its pointer and its
+   focus. */
+.scrim::before {
+	position: absolute;
+	inset: auto 0 100%;
+	height: var(--ob-ref-border-width-default);
+	background: inherit;
+	content: '';
+	pointer-events: none;
+}
+
 /* A File Bar docked among the Areas stays clear, to the eye and to the pointer. */
 .scrim[data-gap] {
 	clip-path: polygon(
 		evenodd,
-		0 0,
-		100% 0,
+		0 calc(-1 * var(--ob-ref-border-width-default)),
+		100% calc(-1 * var(--ob-ref-border-width-default)),
 		100% 100%,
 		0 100%,
-		0 0,
+		0 calc(-1 * var(--ob-ref-border-width-default)),
 		var(--ob-comp-floating-frame-gap-inline-start) var(--ob-comp-floating-frame-gap-block-start),
 		var(--ob-comp-floating-frame-gap-inline-end) var(--ob-comp-floating-frame-gap-block-start),
 		var(--ob-comp-floating-frame-gap-inline-end) var(--ob-comp-floating-frame-gap-block-end),

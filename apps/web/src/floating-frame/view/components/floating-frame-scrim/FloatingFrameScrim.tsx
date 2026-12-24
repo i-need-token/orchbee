@@ -27,6 +27,8 @@ export function FloatingFrameScrim({
 	onPointerDown,
 }: FloatingFrameScrimProps): React.ReactNode {
 	const gap = cover.gap ?? { height: 0, left: cover.left, top: cover.top, width: 0 };
+	// A File Bar right under the 36px row keeps the 1px line above it clear too.
+	const gapStart = gap.top > cover.top ? gap.top - cover.top : -1;
 	return (
 		<div
 			aria-hidden='true'
@@ -43,7 +45,7 @@ export function FloatingFrameScrim({
 					'--ob-comp-floating-frame-cover-inline-size': `${cover.width}px`,
 					'--ob-comp-floating-frame-cover-inline-start': `${cover.left}px`,
 					'--ob-comp-floating-frame-gap-block-end': `${gap.top + gap.height - cover.top}px`,
-					'--ob-comp-floating-frame-gap-block-start': `${gap.top - cover.top}px`,
+					'--ob-comp-floating-frame-gap-block-start': `${gapStart}px`,
 					'--ob-comp-floating-frame-gap-inline-end': `${gap.left + gap.width - cover.left}px`,
 					'--ob-comp-floating-frame-gap-inline-start': `${gap.left - cover.left}px`,
 				} satisfies React.CSSProperties
