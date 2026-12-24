@@ -257,6 +257,9 @@
 			"path": "schemas/keeper/v1/fixtures/owner.json"
 		},
 		{
+			"path": "schemas/keeper/v1/fixtures/pipes.json"
+		},
+		{
 			"path": "schemas/keeper/v1/fixtures/pty.json"
 		},
 		{
@@ -264,6 +267,9 @@
 		},
 		{
 			"path": "schemas/keeper/v1/fixtures/recovery.json"
+		},
+		{
+			"path": "schemas/keeper/v1/fixtures/update.json"
 		},
 		{
 			"path": "schemas/keeper/v1/fixtures/worker.json"
@@ -299,6 +305,12 @@
 		{
 			"path": "schemas/machine/v1/fixtures/invalid.json",
 			"sha256": "25ea0af6b03202995b9c24564a8b8c4c56c7cc053cd9fcc3b90a430d4ca3ae7b"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/node-invalid.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/node.json"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/sequences.json",
@@ -410,6 +422,9 @@
 			"path": "schemas/workbench/v1/workbench-agent-catalog-doubao-conformance-v1.json"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-agent-draft-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-agent-integration-conformance-v1.json",
 			"sha256": "e4df8b5a46a6e0891e213550c688d84733ce980e7a41e16f5ece05693f865085"
 		},
@@ -452,6 +467,9 @@
 			"path": "schemas/workbench/v1/workbench-client-view-workspace-view-conformance-v1.json"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-command-agent-draft-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-command-agent-start-conformance-v1.json"
 		},
 		{
@@ -472,6 +490,9 @@
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-machine-disconnected-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-command-processes-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-project-identity-conformance-v1.json"
@@ -533,6 +554,9 @@
 			"sha256": "7604c230950ffd9a38e1fdf87028be0eba5f8bcf8cc74f50adb668d26fc5ee7c"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-new-conversation-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-notification-conformance-v1.json",
 			"sha256": "77ad864db5814ab38df414b3ae644656fc6aad28c41bb335020e94c3aa075d0b"
 		},
@@ -578,6 +602,12 @@
 		{
 			"path": "schemas/workbench/v1/workbench-plugin-conformance-v1.json",
 			"sha256": "57db6b7d16b53fa12030edf9108803cb1b0f64be7b7a77ff615873a62310e375"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-processes-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-processes-content-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-session-stop-conformance-v1.json",
