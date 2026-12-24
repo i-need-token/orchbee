@@ -694,7 +694,7 @@ export const deDEWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': '{product} wurde nicht gefunden.',
 	'workbench.agentStart.exited': '{product} wurde beendet · siehe Tab',
 	'workbench.agentStart.unsupportedShell':
-		'{product} konnte nicht gestartet werden: Diese Shell nimmt keinen Startbefehl an.',
+		'{product} konnte nicht gestartet werden: Orchbee kann in dieser Shell keine Agenten starten. Führen Sie {product} dort selbst aus oder verwenden Sie ein Startprofil für PowerShell, zsh, bash oder fish als Standard.',
 	'workbench.agentStart.notAtPrompt':
 		'Es wurde nichts eingegeben: Die Shell steht nicht an einer leeren Eingabeaufforderung. Beenden Sie den laufenden Befehl oder leeren Sie die Zeile und drücken Sie Enter für eine neue Eingabeaufforderung. Versuchen Sie es dann erneut.',
 	'workbench.agentStart.terminalTooOld':
@@ -835,7 +835,7 @@ export const deDEWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'Orchbee hat beim Starten von {agent} die Verbindung verloren. Falls {agent} nicht startet, senden Sie erneut',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'{agent} kann nicht mit Ihrem Standardstartprofil gestartet werden. Wählen Sie unter {place} bei einem Profil für PowerShell, bash oder zsh „{button}“ und senden Sie dann erneut',
+		'{agent} kann nicht mit Ihrem Standardstartprofil gestartet werden. Wählen Sie unter {place} bei einem Profil für PowerShell, zsh, bash oder fish „{button}“ und senden Sie dann erneut',
 	'workbench.panels.conversation.area.input': 'Eingabefeld von {agent}',
 	'workbench.panels.conversation.area.keys': 'Klicken, um hier die Tastatur zu verwenden',
 	'workbench.panels.conversation.area.models': 'Modellliste von {agent}',

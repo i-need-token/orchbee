@@ -690,7 +690,7 @@ export const ptPTWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': 'Não foi possível encontrar o {product}.',
 	'workbench.agentStart.exited': 'O {product} terminou · veja o respetivo separador',
 	'workbench.agentStart.unsupportedShell':
-		'Não foi possível iniciar o {product}: esta shell não aceita um comando de início.',
+		'Não foi possível iniciar o {product}: o Orchbee não consegue iniciar agentes nesta shell. Execute-o você mesmo nela ou use como predefinido um perfil de início de PowerShell, zsh, bash ou fish.',
 	'workbench.agentStart.notAtPrompt':
 		'Nada foi escrito: a shell não está num prompt vazio. Termine o comando em execução ou limpe a linha e prima Enter para obter um novo prompt e, em seguida, tente novamente.',
 	'workbench.agentStart.terminalTooOld':
@@ -829,7 +829,7 @@ export const ptPTWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'O Orchbee perdeu a ligação ao iniciar o {agent}. Se o {agent} não iniciar, envie novamente',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'Não é possível iniciar o {agent} com o perfil de arranque predefinido. Em {place}, escolha «{button}» num perfil de PowerShell, bash ou zsh e envie novamente',
+		'Não é possível iniciar o {agent} com o perfil de arranque predefinido. Em {place}, escolha «{button}» num perfil de PowerShell, zsh, bash ou fish e envie novamente',
 	'workbench.panels.conversation.area.input': 'Campo de escrita do {agent}',
 	'workbench.panels.conversation.area.keys': 'Clique para usar o teclado aqui',
 	'workbench.panels.conversation.area.models': 'Lista de modelos do {agent}',

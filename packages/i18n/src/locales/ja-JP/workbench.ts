@@ -674,7 +674,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': '{product}が見つかりませんでした。',
 	'workbench.agentStart.exited': '{product}が終了しました · タブを確認してください',
 	'workbench.agentStart.unsupportedShell':
-		'{product}を開始できませんでした: このシェルは開始コマンドを受け付けません。',
+		'{product}を開始できませんでした: Orchbeeはこのシェルでエージェントを開始できません。そのシェルで自分で実行するか、PowerShell、zsh、bash、fishのいずれかの起動プロファイルを既定にしてください。',
 	'workbench.agentStart.notAtPrompt':
 		'何も入力されていません: シェルが空のプロンプトの状態ではありません。実行中のコマンドを終了するか、行をクリアしてEnterキーを押し、新しいプロンプトを表示してから、もう一度お試しください。',
 	'workbench.agentStart.terminalTooOld':
@@ -805,7 +805,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'{agent}の起動中にOrchbeeの接続が切れました。{agent}が起動しない場合は、もう一度送信してください',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'既定の起動プロファイルからは{agent}を起動できません。{place}で、PowerShell、bash、zshのいずれかのプロファイルの「{button}」を選んでから、もう一度送信してください',
+		'既定の起動プロファイルからは{agent}を起動できません。{place}で、PowerShell、zsh、bash、fishのいずれかのプロファイルの「{button}」を選んでから、もう一度送信してください',
 	'workbench.panels.conversation.area.input': '{agent}の入力欄',
 	'workbench.panels.conversation.area.keys': 'クリックするとキーボードで操作できます',
 	'workbench.panels.conversation.area.models': '{agent}のモデル一覧',

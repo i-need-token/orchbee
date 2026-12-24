@@ -131,9 +131,10 @@ one-shot `agentStartFailure` on the new Presentation when it did not happen. The
 fact from the snapshots it already receives, as it reads a resume fact, and shows it whichever Panel
 has focus: once per Presentation and time, only within 60 seconds of it by the Client's clock, and
 never for a fact found before this Client attached, so attaching or reconnecting repeats nothing.
-`not-found` and `exited` show the notices below, `unsupported-shell` — a shell such as a custom
-launch profile that takes no start command — shows "Codex not started · this shell takes no start
-command", and `prompt-unconfirmed` and `terminal-too-old` show the not-at-prompt and older-terminal
+`not-found` and `exited` show the notices below, `unsupported-shell` — a shell Orchbee gives no
+managed startup, such as nu or one with arguments of its own — shows "Codex not started: Orchbee
+can't start Agents in this shell." with the two ways on, to run it there oneself or to make a
+profile of a shell that can the default, and `prompt-unconfirmed` and `terminal-too-old` show the not-at-prompt and older-terminal
 "Nothing was typed" notices. A Host refusal because the focused Panel is no longer at an idle prompt
 starts in a new Tab instead and says "Panel busy · opened a new Tab", unless that new Tab would
 open on another machine; then the refusal's own "Nothing was typed" notice stands. The workflow

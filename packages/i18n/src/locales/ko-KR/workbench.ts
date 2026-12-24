@@ -661,7 +661,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': '{product}을(를) 찾을 수 없습니다.',
 	'workbench.agentStart.exited': '{product}이(가) 종료됨 · 해당 탭 확인',
 	'workbench.agentStart.unsupportedShell':
-		'{product}을(를) 시작할 수 없습니다. 이 셸은 시작 명령을 받지 않습니다.',
+		'{product}을(를) 시작할 수 없습니다. Orchbee는 이 셸에서 에이전트를 시작할 수 없습니다. 셸에서 직접 실행하거나 PowerShell, zsh, bash 또는 fish 시작 프로필을 기본값으로 지정하세요.',
 	'workbench.agentStart.notAtPrompt':
 		'아무것도 입력하지 않았습니다. 셸이 빈 프롬프트 상태가 아닙니다. 실행 중인 명령을 완료하거나 줄을 지우고 Enter 키를 눌러 새 프롬프트를 연 후 다시 시도하세요.',
 	'workbench.agentStart.terminalTooOld':
@@ -794,7 +794,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'{agent}을(를) 시작하는 중에 Orchbee의 연결이 끊겼습니다. {agent}이(가) 시작되지 않으면 다시 보내세요',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'기본 시작 프로필에서는 {agent}을(를) 시작할 수 없습니다. {place}에서 PowerShell, bash 또는 zsh 프로필의 “{button}” 버튼을 선택한 후 다시 보내세요',
+		'기본 시작 프로필에서는 {agent}을(를) 시작할 수 없습니다. {place}에서 PowerShell, zsh, bash 또는 fish 프로필의 “{button}” 버튼을 선택한 후 다시 보내세요',
 	'workbench.panels.conversation.area.input': '{agent}의 입력창',
 	'workbench.panels.conversation.area.keys': '클릭하면 여기서 키보드 사용',
 	'workbench.panels.conversation.area.models': '{agent}의 모델 목록',

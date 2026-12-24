@@ -2449,7 +2449,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.agentStart.unsupportedShell',
 		defaultMessage: enUSWorkbenchMessages['workbench.agentStart.unsupportedShell'],
 		description:
-			'Status notice when the shell of a new terminal takes no start command, so the Agent was not started and nothing was typed. {product} is the Agent product name.',
+			'Status notice when the default launch profile of a new terminal runs a shell Orchbee cannot start an Agent in, so nothing was typed. "Run it" is the Agent; "launch profile" and "default" are the words of the Launch profiles settings. {product} is the Agent product name.',
 	},
 	agentStartNotAtPrompt: {
 		id: 'workbench.agentStart.notAtPrompt',
