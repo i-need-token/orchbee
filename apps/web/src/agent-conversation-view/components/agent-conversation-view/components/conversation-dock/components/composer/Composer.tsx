@@ -53,7 +53,6 @@ import type {
 	ConversationSnapshot,
 	ConversationStart,
 	ConversationStartChoice,
-	ConversationWay,
 } from '../../../../../../agent-conversation-view-ports';
 import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
@@ -101,7 +100,13 @@ import {
 import { notesStillTrue } from './utils/notesStillTrue';
 import { otherSendWay } from './utils/otherSendWay';
 import { sentHistory } from './utils/sentHistory';
-import { typedCommand, viewCommandOf, viewCommands, type ViewCommand } from './utils/view-commands';
+import {
+	leaving,
+	typedCommand,
+	viewCommandOf,
+	viewCommands,
+	type ViewCommand,
+} from './utils/view-commands';
 
 interface ComposerProps {
 	readonly ref?: Ref<ComposerHandle> | undefined;
@@ -351,6 +356,8 @@ export const Composer = memo(function Composer({
 						return actions.compact !== undefined;
 					case 'earlier':
 						return switches.earlier !== null;
+					case 'fork':
+						return switches.copy !== null;
 					case 'fresh':
 						return switches.fresh !== null;
 					case 'model':
@@ -363,7 +370,7 @@ export const Composer = memo(function Composer({
 						return true;
 				}
 			}),
-		[actions.compact, hasModel, source, switches.earlier, switches.fresh, usage],
+		[actions.compact, hasModel, source, switches.copy, switches.earlier, switches.fresh, usage],
 	);
 	const starts = start !== null;
 	const ownSuggestions = useMemo(() => {
@@ -375,8 +382,8 @@ export const Composer = memo(function Composer({
 	const typed = typedCommand(text);
 	const command = typed === null ? null : `/${typed.name}`;
 	const own = typed === null ? null : viewCommandOf(ownCommands, typed);
-	// The Agent takes its other commands at any time, but for one that leaves the conversation, which
-	// waits for the turn under way, and one that works only on a screen or in a program of its own.
+	// The Agent takes its other commands at any time, but for one that goes back in the conversation,
+	// which waits for the turn under way, and one that works only on a screen or in a program of its own.
 	let time: ConversationCommandTime | null = null;
 	if (typed !== null && own === null) {
 		time = capabilities.sendsCommands ? (actions.commandTime?.(typed.name) ?? 'any-time') : 'never';
@@ -388,9 +395,8 @@ export const Composer = memo(function Composer({
 		if (own === null) needed = actions.neededArgument?.(typed.name) ?? null;
 		else if (own.argument !== null) needed = intl.formatMessage(own.argument);
 	}
-	let way: ConversationWay | null = null;
-	if (own?.work === 'fresh') way = switches.fresh;
-	else if (own?.work === 'earlier') way = switches.earlier;
+	const leaves = own === null ? null : leaving(own.work);
+	const way = leaves === null ? null : switches[leaves.way];
 	let goes = !busy || modes.length > 0 || typed !== null;
 	if (time === 'never' || afterTurn || needed !== null) goes = false;
 	else if (own?.work === 'compact') goes = canCompact;
@@ -600,12 +606,14 @@ export const Composer = memo(function Composer({
 				takeCommand();
 				host.ports.openFile(namedPath(mentionsSent(rest, mentions)));
 				return;
-			case 'fresh':
-			case 'earlier': {
-				const taken = chosen.work === 'fresh' ? switches.fresh : switches.earlier;
-				if (taken === null) return;
+			case 'earlier':
+			case 'fork':
+			case 'fresh': {
+				const to = leaving(chosen.work);
+				const taken = to === null ? null : switches[to.way];
+				if (to === null || taken === null) return;
 				if (taken.held !== null) {
-					note(taken.held, 'info', null, chosen.work === 'fresh' ? 'fresh-held' : 'earlier-held');
+					note(taken.held, 'info', null, to.cause);
 					return;
 				}
 				takeCommand();
@@ -871,6 +879,8 @@ export const Composer = memo(function Composer({
 				return attachments.items.some(({ state }) => state === 'failed');
 			case 'earlier-held':
 				return switches.earlier?.held === said;
+			case 'fork-held':
+				return switches.copy?.held === said;
 			case 'fresh-held':
 				return switches.fresh?.held === said;
 			default:
@@ -1231,7 +1241,7 @@ export const Composer = memo(function Composer({
 		reason = intl.formatMessage(agentConversationNavigationMessages.switching);
 	} else if (way !== null) {
 		reason = way.held;
-		if (reason !== null) says = own?.work === 'fresh' ? 'fresh-held' : 'earlier-held';
+		if (reason !== null) says = leaves?.cause ?? null;
 	} else if (time === 'never') {
 		reason = intl.formatMessage(messages.commandNotHere, { command });
 	} else if (afterTurn) {

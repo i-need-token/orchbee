@@ -131,10 +131,6 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.effort',
 		"What Antigravity CLI's /effort command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
-	agentCommandFork: message(
-		'agentConversationComposer.agentCommand.fork',
-		"What Antigravity CLI's /fork command does, in its row of the command menu; agent is the Agent's name where the words name it.",
-	),
 	agentCommandGoal: message(
 		'agentConversationComposer.agentCommand.goal',
 		"What Antigravity CLI's /goal command does, in its row of the command menu; agent is the Agent's name where the words name it.",
@@ -426,6 +422,10 @@ export const agentConversationComposerMessages = defineMessages({
 	commandEarlier: message(
 		'agentConversationComposer.command.earlier',
 		"What the Agent's command to resume an earlier conversation does, in its row of the command menu.",
+	),
+	commandFork: message(
+		'agentConversationComposer.command.fork',
+		"What the Agent's command to go on in a copy of the conversation does, in its row of the command menu.",
 	),
 	commandFresh: message(
 		'agentConversationComposer.command.fresh',

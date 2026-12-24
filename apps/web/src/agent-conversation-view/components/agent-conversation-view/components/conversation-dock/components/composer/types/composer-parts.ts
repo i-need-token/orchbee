@@ -32,7 +32,12 @@ export type ComposerAttachmentItem =
  * What a note says stands in the way: what the Agent's screen or work holds, a file in the box that
  * could not be read, or a way to another conversation, held for the reason the note gives.
  */
-export type ComposerNoteCause = ConversationHindrance | 'earlier-held' | 'file' | 'fresh-held';
+export type ComposerNoteCause =
+	| ConversationHindrance
+	| 'earlier-held'
+	| 'file'
+	| 'fork-held'
+	| 'fresh-held';
 
 /**
  * A line above the input box: what did not work, or what waits, until the person dismisses it. One

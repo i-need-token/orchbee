@@ -121,7 +121,7 @@ export type UnreadAgentScreen = 'request' | 'screen';
 
 /**
  * When the Agent takes one of its commands from the input box: at any time, only between its turns,
- * as one that goes to another conversation, or never, as one that works only on a screen of its own.
+ * as one that goes back in the conversation, or never, as one that works only on a screen of its own.
  */
 export type ConversationCommandTime = 'any-time' | 'between-turns' | 'never';
 

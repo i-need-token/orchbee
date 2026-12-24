@@ -4,12 +4,15 @@ import type {
 	AgentConversationSource,
 	ConversationCommandGroup,
 } from '../../../../../../../../agent-conversation-model';
+import type { ConversationSwitches } from '../../../../../types/conversation-switches';
+import type { ComposerNoteCause } from '../types/composer-parts';
 
 /** What one of the Agent's commands does that the conversation does itself, with its own parts. */
 export type ViewCommandWork =
 	| 'compact'
 	| 'copy'
 	| 'earlier'
+	| 'fork'
 	| 'fresh'
 	| 'help'
 	| 'model'
@@ -47,20 +50,23 @@ function listed(
 const COMPACT = listed('compact', 'compact', 'conversation', messages.commandCompact);
 const CONTEXT = listed('context', 'usage', 'view', messages.commandContext);
 const EARLIER = listed('resume', 'earlier', 'conversation', messages.commandEarlier);
+const FORK = listed('fork', 'fork', 'conversation', messages.commandFork);
 const FRESH = listed('clear', 'fresh', 'conversation', messages.commandFresh);
 const MODEL = listed('model', 'model', 'model', messages.commandModel);
 const USAGE = listed('usage', 'usage', 'view', messages.commandUsage);
 
 /**
  * The commands of each Agent, as the version of it Orchbee follows names them, that the conversation
- * has parts of its own for: starting a new conversation, opening an earlier one, compacting, the
- * model menu, the usage details, the last answer to copy, opening a file, and the menu of commands
- * itself. Choosing one does it here, and nothing goes to the Agent.
+ * has parts of its own for: starting a new conversation, opening an earlier one, going on in a copy of
+ * this one, compacting, the model menu, the usage details, the last answer to copy, opening a file,
+ * and the menu of commands itself. Choosing one does it here, and nothing the person typed goes to
+ * the Agent.
  */
 const VIEW_COMMANDS: Readonly<Record<AgentConversationSource, readonly ViewCommand[]>> = {
 	antigravity: [
 		{ ...FRESH, aliases: ['new'] },
 		{ ...EARLIER, aliases: ['conversation', 'switch'] },
+		{ ...FORK, aliases: ['branch'] },
 		COMPACT,
 		listed('copy', 'copy', 'conversation', messages.commandCopy),
 		MODEL,
@@ -82,6 +88,26 @@ export function viewCommands(
 	can: (work: ViewCommandWork) => boolean,
 ): readonly ViewCommand[] {
 	return VIEW_COMMANDS[source].filter(({ work }) => can(work));
+}
+
+/** The way a command takes to another conversation, and what a note about its being held goes by. */
+interface ViewCommandLeaving {
+	readonly way: keyof Pick<ConversationSwitches, 'copy' | 'earlier' | 'fresh'>;
+	readonly cause: ComposerNoteCause;
+}
+
+/** How `work` leaves the conversation for another one; null for what stays in this one. */
+export function leaving(work: ViewCommandWork): ViewCommandLeaving | null {
+	switch (work) {
+		case 'earlier':
+			return { cause: 'earlier-held', way: 'earlier' };
+		case 'fork':
+			return { cause: 'fork-held', way: 'copy' };
+		case 'fresh':
+			return { cause: 'fresh-held', way: 'fresh' };
+		default:
+			return null;
+	}
 }
 
 /** One of the Agent's commands as a message names it: its name without the slash, and what follows. */

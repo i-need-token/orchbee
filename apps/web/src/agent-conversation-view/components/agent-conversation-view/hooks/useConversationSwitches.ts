@@ -127,7 +127,7 @@ export function useConversationSwitches(
 			};
 		};
 		return {
-			copy: wayBy('copy', actions.copyConversation, null),
+			copy: empty ? null : wayBy('copy', actions.copyConversation, null),
 			earlier: lists
 				? {
 						held: switching ?? held,

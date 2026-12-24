@@ -29,7 +29,7 @@ export interface ConversationSwitches {
 	readonly picker: ConversationEarlierPicker | null;
 	/** Back to the one before this one, which has nothing in it yet. */
 	readonly previous: ConversationWay | null;
-	/** To a copy of this one. */
+	/** To a copy of this one; null also while nothing is in it to copy. */
 	readonly copy: ConversationWay | null;
 	/** On with this one once the Agent exited, under the name `label`; null while it runs. */
 	readonly reopen: (ConversationWay & { readonly label: string }) | null;

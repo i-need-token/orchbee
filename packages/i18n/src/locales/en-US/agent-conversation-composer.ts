@@ -32,7 +32,6 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.credits': 'See your AI credits',
 	'agentConversationComposer.agentCommand.diff': 'See uncommitted changes, by turn too',
 	'agentConversationComposer.agentCommand.effort': 'Choose how much {agent} thinks',
-	'agentConversationComposer.agentCommand.fork': 'Continue in a copy of this conversation',
 	'agentConversationComposer.agentCommand.goal': 'Keep going until a goal is completely done',
 	'agentConversationComposer.agentCommand.grillMe':
 		'Have {agent} question you until the plan is clear',
@@ -123,6 +122,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.command.afterTurn': '{command} has to wait until this turn ends',
 	'agentConversationComposer.command.context': 'See how much context is used',
 	'agentConversationComposer.command.earlier': 'Open an earlier conversation',
+	'agentConversationComposer.command.fork': 'Continue in a copy of this conversation',
 	'agentConversationComposer.command.fresh': 'Start a new conversation',
 	'agentConversationComposer.command.group.agent': 'Other {agent} commands',
 	'agentConversationComposer.command.group.conversation': 'Conversation',

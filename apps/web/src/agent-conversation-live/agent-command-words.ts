@@ -74,7 +74,6 @@ const ANTIGRAVITY = new Map<string, BuiltIn>([
 		'effort',
 		builtIn('model', messages.agentCommandEffort, needs(messages.agentCommandArgumentLevel)),
 	],
-	['fork', builtIn('conversation', messages.agentCommandFork, null, 'between-turns')],
 	['goal', builtIn('skill', messages.agentCommandGoal, INSTRUCTION)],
 	['grill-me', builtIn('skill', messages.agentCommandGrillMe, INSTRUCTION)],
 	['hooks', builtIn('agent', messages.agentCommandHooks)],
@@ -98,7 +97,13 @@ const ANTIGRAVITY = new Map<string, BuiltIn>([
 ]);
 
 /** Its commands that work on what was said, beside those listed as being about the conversation. */
-const ANTIGRAVITY_TURNS: ReadonlySet<string> = new Set(['clear', 'compact', 'context', 'copy']);
+const ANTIGRAVITY_TURNS: ReadonlySet<string> = new Set([
+	'clear',
+	'compact',
+	'context',
+	'copy',
+	'fork',
+]);
 
 /**
  * The commands Antigravity CLI lists that the menu leaves out, with when each goes for who types it:
@@ -126,7 +131,6 @@ const ANTIGRAVITY_UNLISTED: ReadonlyMap<string, ConversationCommandTime> = new M
 
 /** The other names Antigravity CLI takes some of its commands by. */
 const ANTIGRAVITY_ALIASES: ReadonlyMap<string, string> = new Map([
-	['branch', 'fork'],
 	['quit', 'exit'],
 	['settings', 'config'],
 	['undo', 'rewind'],
