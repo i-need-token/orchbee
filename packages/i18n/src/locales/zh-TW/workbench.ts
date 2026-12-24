@@ -723,8 +723,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.panels.conversation.start.gone': '此對話已在其他地方開始或關閉',
 	'workbench.panels.conversation.start.late':
 		'{agent} 已收到你的訊息，但 Orchbee 還沒找到此對話的記錄',
-	'workbench.panels.conversation.start.notFound':
-		'這台電腦上沒有 {agent}。請安裝後再傳送一次，或選擇其他代理程式',
 	'workbench.panels.conversation.start.notSent': 'Orchbee 的連線中斷了。恢復連線後請再傳送一次',
 	'workbench.panels.conversation.start.promptUnconfirmed': '{agent} 啟動時間過長。請再傳送一次',
 	'workbench.panels.conversation.start.terminalTooOld':

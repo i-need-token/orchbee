@@ -919,9 +919,9 @@ const AgentInterfaceStartSchema = z
 			])
 			.nullable(),
 		/**
-		 * After a start that went back to its draft because the Agent stopped (`exited`), the rows of
-		 * its terminal's screen as the Server last read them; only where the handshake lists
-		 * `agent-drafts`.
+		 * After a start that went back to its draft because the Agent never ran (`not-found`) or
+		 * stopped (`exited`), the rows of its terminal's screen as the Server last read them; only
+		 * where the handshake lists `agent-drafts`.
 		 */
 		rows: z
 			.array(
@@ -941,7 +941,8 @@ const AgentInterfaceStartSchema = z
 		({ answer, kind, state }) => answer === undefined || (kind === 'send' && state === 'delivered'),
 	)
 	.refine(
-		({ reason, rows, state }) => rows === undefined || (state === 'failed' && reason === 'exited'),
+		({ reason, rows, state }) =>
+			rows === undefined || (state === 'failed' && (reason === 'exited' || reason === 'not-found')),
 	)
 	.readonly();
 /** A terminal's size, in cells. */

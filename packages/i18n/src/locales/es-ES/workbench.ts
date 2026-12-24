@@ -805,8 +805,6 @@ export const esESWorkbenchMessages = {
 		'Esta conversación se ha iniciado o cerrado en otro sitio',
 	'workbench.panels.conversation.start.late':
 		'{agent} ya tiene tu mensaje, pero Orchbee aún no ha encontrado el registro de esta conversación',
-	'workbench.panels.conversation.start.notFound':
-		'{agent} no está en este equipo. Instálalo y vuelve a enviar el mensaje, o elige otro agente',
 	'workbench.panels.conversation.start.notSent':
 		'Orchbee ha perdido la conexión. Vuelve a enviarlo cuando se recupere',
 	'workbench.panels.conversation.start.promptUnconfirmed':

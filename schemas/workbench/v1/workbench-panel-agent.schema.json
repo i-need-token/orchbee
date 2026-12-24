@@ -3220,7 +3220,7 @@
 					"$comment": "Null exactly when state is not failed."
 				},
 				"rows": {
-					"$comment": "Sent only to a Client whose handshake answer lists agent-drafts, with state failed and reason exited, after a start went back to its draft: the terminal's screen rows as the Server last read them, 1 to 100 rows of at most 1,024 UTF-8 bytes each, which Rust and TypeScript enforce.",
+					"$comment": "Sent only to a Client whose handshake answer lists agent-drafts, with state failed and reason not-found or exited, after a start went back to its draft: the terminal's screen rows as the Server last read them, 1 to 100 rows of at most 1,024 UTF-8 bytes each, which Rust and TypeScript enforce.",
 					"type": "array",
 					"minItems": 1,
 					"maxItems": 100,
@@ -3275,7 +3275,7 @@
 								"const": "failed"
 							},
 							"reason": {
-								"const": "exited"
+								"enum": ["not-found", "exited"]
 							}
 						}
 					}

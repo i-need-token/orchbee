@@ -124,7 +124,7 @@ export function startSnapshot({
 			agent: source,
 			agents,
 			folder: 'workspace',
-			lastShown: start.rows,
+			lastShown: start.lastShown,
 			progress,
 			workspaceFolder,
 			worktrees: false,

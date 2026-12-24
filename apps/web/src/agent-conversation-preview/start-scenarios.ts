@@ -282,16 +282,26 @@ function chooseStart(stage: ScenarioStage): ConversationActions['chooseStart'] {
 }
 
 /** What the made-up Antigravity CLI showed last before it stopped. */
-const EXITED_ROWS: readonly string[] = [
-	'Error: model "gemini-9-ultra" is not available for your account.',
-	'Run `agy models` to see the models you can use.',
-];
+const EXITED: ConversationStart['lastShown'] = {
+	ran: true,
+	rows: [
+		'Error: model "gemini-9-ultra" is not available for your account.',
+		'Run `agy models` to see the models you can use.',
+	],
+};
+const NEVER_RAN: ConversationStart['lastShown'] = {
+	ran: false,
+	rows: [
+		"agy: The term 'agy' is not recognized as a name of a cmdlet, function, script file, or executable program.",
+		'Check the spelling of the name, or if a path was included, verify that the path is correct and try again.',
+	],
+};
 
 function startScenario(
 	id: string,
 	title: PreviewScenario['title'],
 	plan: StartPlan,
-	more: { readonly draft?: string; readonly lastShown?: readonly string[] } = {},
+	more: { readonly draft?: string; readonly lastShown?: ConversationStart['lastShown'] } = {},
 ): PreviewScenario {
 	return {
 		area: 'composer',
@@ -326,14 +336,16 @@ function startScenario(
 export const startScenarios: readonly PreviewScenario[] = [
 	startScenario('start-draft', messages.scenarioStartDraft, { kind: 'delivers' }),
 	startScenario('start-trust', messages.scenarioStartTrust, { kind: 'asks' }),
-	startScenario('start-not-found', messages.scenarioStartNotFound, {
-		kind: 'fails',
-		reason: 'Antigravity CLI isn’t installed on this machine',
-	}),
+	startScenario(
+		'start-not-found',
+		messages.scenarioStartNotFound,
+		{ kind: 'fails', reason: 'Antigravity CLI didn’t start. See what the terminal showed' },
+		{ draft: 'Find why the cart total is off by a cent.', lastShown: NEVER_RAN },
+	),
 	startScenario(
 		'start-exited',
 		messages.scenarioStartExited,
 		{ kind: 'fails', reason: 'Antigravity CLI stopped before it took the message' },
-		{ draft: 'Find why the cart total is off by a cent.', lastShown: EXITED_ROWS },
+		{ draft: 'Find why the cart total is off by a cent.', lastShown: EXITED },
 	),
 ];

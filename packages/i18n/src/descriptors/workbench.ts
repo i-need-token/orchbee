@@ -3122,11 +3122,17 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.start.late',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.late'],
 	},
-	panelConversationStartNotFound: {
+	panelConversationStartNeverRan: {
 		description:
-			"Why the first message of a new conversation went back into its input box: the Agent is not installed on this computer; {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.start.notFound',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.notFound'],
+			"Why the first message of a new conversation went back into its input box: the Agent never ran, as where it is not installed or a command of the person's own that starts it failed; what the terminal showed in its place stands above the input box. {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.neverRan',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.neverRan'],
+	},
+	panelConversationStartNeverRanBlank: {
+		description:
+			"Why the first message of a new conversation went back into its input box: the Agent never ran, most often as it is not installed, and the terminal showed nothing. {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.neverRanBlank',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.neverRanBlank'],
 	},
 	panelConversationStartNotSent: {
 		description:

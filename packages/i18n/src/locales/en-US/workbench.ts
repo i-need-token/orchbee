@@ -788,8 +788,10 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.start.gone': 'This conversation was started or closed elsewhere',
 	'workbench.panels.conversation.start.late':
 		'{agent} has your message, but Orchbee hasn’t found this conversation’s record yet',
-	'workbench.panels.conversation.start.notFound':
-		'{agent} isn’t on this computer. Install it and send again, or choose another Agent',
+	'workbench.panels.conversation.start.neverRan':
+		'{agent} didn’t start. See what the terminal showed. If it isn’t installed yet, install it and send again, or choose another Agent',
+	'workbench.panels.conversation.start.neverRanBlank':
+		'{agent} didn’t start. If it isn’t installed yet, install it and send again, or choose another Agent',
 	'workbench.panels.conversation.start.notSent':
 		'Orchbee lost its connection. Send again once it’s back',
 	'workbench.panels.conversation.start.promptUnconfirmed':

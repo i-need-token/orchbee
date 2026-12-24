@@ -787,8 +787,6 @@ export const jaJPWorkbenchMessages = {
 	'workbench.panels.conversation.start.gone': 'この会話は、別の場所で開始されたか閉じられました',
 	'workbench.panels.conversation.start.late':
 		'{agent}はメッセージを受け取りましたが、Orchbeeはこの会話の記録をまだ見つけられていません',
-	'workbench.panels.conversation.start.notFound':
-		'このコンピューターには{agent}がありません。インストールしてもう一度送信するか、別のエージェントを選んでください',
 	'workbench.panels.conversation.start.notSent':
 		'Orchbeeの接続が切れました。接続が回復してから、もう一度送信してください',
 	'workbench.panels.conversation.start.promptUnconfirmed':

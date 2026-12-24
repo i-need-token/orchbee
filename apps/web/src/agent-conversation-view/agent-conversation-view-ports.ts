@@ -143,10 +143,10 @@ export interface ConversationStart {
 	/** The Agents installed on the machine, the one it starts among them. */
 	readonly agents: readonly AgentConversationSource[];
 	/**
-	 * The rows of text the Agent left as it stopped before it took the first message, which tell why
-	 * it did; null for none.
+	 * The rows of text the Agent left as it stopped before it took the first message, or that came in
+	 * its place where it never `ran`, which tell why; null for none.
 	 */
-	readonly lastShown: readonly string[] | null;
+	readonly lastShown: { readonly ran: boolean; readonly rows: readonly string[] } | null;
 	/**
 	 * Where the first message stands once it went: the Agent starting, asking the person something
 	 * before it takes a message, taking it, or working on it once it took it, until the conversation

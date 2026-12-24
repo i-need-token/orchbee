@@ -82,7 +82,7 @@ describe('WorkbenchAgentStarts', () => {
 		await expect(ended).resolves.toEqual({ kind: 'back', reason: 'exited' });
 		expect(starts.view(TERMINAL)).toMatchObject({
 			first: null,
-			rows: ['Error: model not available.'],
+			lastShown: { ran: true, rows: ['Error: model not available.'] },
 			starting: false,
 		});
 		// The page shows until the Session puts the draft back in place of the terminal.

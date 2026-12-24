@@ -776,8 +776,6 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.conversation.start.gone': '이 대화는 다른 곳에서 시작되었거나 닫혔습니다',
 	'workbench.panels.conversation.start.late':
 		'{agent}에 메시지가 전달되었지만 Orchbee가 아직 이 대화의 기록을 찾지 못했습니다',
-	'workbench.panels.conversation.start.notFound':
-		'이 컴퓨터에 {agent} 프로그램이 없습니다. 설치한 후 다시 보내거나 다른 에이전트를 선택하세요',
 	'workbench.panels.conversation.start.notSent':
 		'Orchbee의 연결이 끊겼습니다. 다시 연결되면 보내세요',
 	'workbench.panels.conversation.start.promptUnconfirmed':

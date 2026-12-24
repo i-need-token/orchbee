@@ -77,6 +77,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.start.notChanged': 'Didn’t change what it starts with',
 	'agentConversationComposer.start.starting': 'Starting {agent}…',
 	'agentConversationComposer.start.taking': 'Giving {agent} your message…',
+	'agentConversationComposer.start.terminalShown': 'What the terminal showed',
 	'agentConversationComposer.start.workspaceFolder': 'Workspace folder',
 	'agentConversationComposer.answerFirst': 'Answer the question above first',
 	'agentConversationComposer.attachment.blocks':

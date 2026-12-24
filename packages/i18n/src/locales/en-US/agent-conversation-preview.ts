@@ -258,7 +258,7 @@ export const enUSAgentConversationPreviewMessages = {
 		'Two files to review, after an approved one',
 	'agentConversationPreview.scenario.start.draft': 'New conversation, before the start',
 	'agentConversationPreview.scenario.start.exited': 'Start: the Agent stopped',
-	'agentConversationPreview.scenario.start.notFound': 'Start: the Agent isn’t installed',
+	'agentConversationPreview.scenario.start.notFound': 'Start: the Agent never ran',
 	'agentConversationPreview.scenario.start.trust': 'Start: trust the folder first',
 	'agentConversationPreview.scenario.page.settings': 'Settings, each with its values',
 	'agentConversationPreview.scenario.page.plugins': 'Plugins, in tabs, to search',

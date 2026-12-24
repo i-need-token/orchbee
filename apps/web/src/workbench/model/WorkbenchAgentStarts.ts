@@ -17,7 +17,7 @@ import {
 	type AgentPageStep,
 	type PendingRequest,
 } from '../../agent-conversation-model';
-import type { PendingAnswer } from '../../agent-conversation-view';
+import type { ConversationStart, PendingAnswer } from '../../agent-conversation-view';
 import type {
 	WorkbenchAgentInterfaces,
 	WorkbenchAgentInterfaceWatch,
@@ -45,14 +45,17 @@ type HandedOver = Pick<
 /**
  * Why a start went back to its draft, which its page says as the message goes back in its box:
  * `exited` where the Agent stopped and left its last screen to show, `exited-blank` where it left
- * nothing, as where the person told it to leave the folder it asked to trust.
+ * nothing, as where the person told it to leave the folder it asked to trust; `never-ran` where the
+ * shell showed something in place of the Agent, as that it knows no such command, and
+ * `never-ran-blank` where it showed nothing.
  */
 export type WorkbenchAgentStartReturn =
 	| WorkbenchAgentDraftNotStarted
 	| 'exited'
 	| 'exited-blank'
 	| 'gone'
-	| 'not-found'
+	| 'never-ran'
+	| 'never-ran-blank'
 	| 'prompt-unconfirmed'
 	| 'terminal-too-old'
 	| 'unsupported-shell';
@@ -99,8 +102,8 @@ export interface WorkbenchAgentStartView {
 	readonly agentPage: AgentPage | null;
 	/** Whether it shows a screen while it starts that nothing here can read. */
 	readonly unread: boolean;
-	/** What the Agent showed last before it stopped, until the next start. */
-	readonly rows: readonly string[] | null;
+	/** What the terminal showed last before the start went back, until the next start; null for none. */
+	readonly lastShown: ConversationStart['lastShown'];
 }
 
 /**
@@ -149,7 +152,7 @@ interface Place {
 	returned: WorkbenchAgentStartReturn | null;
 	/** Whether the page shows while the Presentation catches up with a start that came back. */
 	held: boolean;
-	rows: readonly string[] | null;
+	lastShown: ConversationStart['lastShown'];
 	view: WorkbenchAgentStartView;
 }
 
@@ -159,8 +162,8 @@ type StartRead =
 	| { readonly kind: 'delivered'; readonly answer: string | null }
 	| {
 			readonly kind: 'back';
+			readonly lastShown: ConversationStart['lastShown'];
 			readonly reason: WorkbenchAgentStartReturn;
-			readonly rows: readonly string[] | null;
 	  }
 	| { readonly kind: 'stays'; readonly refusal: LiveInterfaceRefusal | null };
 
@@ -169,8 +172,8 @@ const NO_REQUESTS: readonly PendingRequest[] = [];
 const EMPTY: WorkbenchAgentStartView = {
 	agentPage: null,
 	first: null,
+	lastShown: null,
 	pending: NO_REQUESTS,
-	rows: null,
 	starting: false,
 	unread: false,
 };
@@ -216,16 +219,17 @@ function readStart(start: WorkbenchAgentStartProgress | null): StartRead {
 		case 'failed':
 			switch (start.reason) {
 				case 'exited':
-					return {
-						kind: 'back',
-						reason: start.rows === null ? 'exited-blank' : 'exited',
-						rows: start.rows,
-					};
+					return start.rows === null
+						? { kind: 'back', lastShown: null, reason: 'exited-blank' }
+						: { kind: 'back', lastShown: { ran: true, rows: start.rows }, reason: 'exited' };
 				case 'not-found':
+					return start.rows === null
+						? { kind: 'back', lastShown: null, reason: 'never-ran-blank' }
+						: { kind: 'back', lastShown: { ran: false, rows: start.rows }, reason: 'never-ran' };
 				case 'prompt-unconfirmed':
 				case 'terminal-too-old':
 				case 'unsupported-shell':
-					return { kind: 'back', reason: start.reason, rows: start.rows };
+					return { kind: 'back', lastShown: null, reason: start.reason };
 				case 'draft-present':
 				case 'not-delivered':
 				case 'person-typed':
@@ -499,8 +503,8 @@ export class WorkbenchAgentStarts {
 			handed: false,
 			held: false,
 			keys: false,
+			lastShown: null,
 			returned: null,
-			rows: null,
 			run: null,
 			text,
 			view: EMPTY,
@@ -542,8 +546,8 @@ export class WorkbenchAgentStarts {
 			begun.agent = run.agent;
 			begun.handed = false;
 			begun.held = false;
+			begun.lastShown = null;
 			begun.returned = null;
-			begun.rows = null;
 			this.#update(begun);
 			void this.#start(presentationId, begun, run, message);
 		});
@@ -626,7 +630,7 @@ export class WorkbenchAgentStarts {
 				this.#taken(presentationId, place, run, read.answer);
 				return;
 			case 'back':
-				this.#back(place, run, read.reason, read.rows, true);
+				this.#back(place, run, read.reason, read.lastShown, true);
 				return;
 			case 'stays':
 				// The conversation that takes over gives the message back as it says.
@@ -716,14 +720,14 @@ export class WorkbenchAgentStarts {
 		place: Place,
 		run: Run,
 		reason: WorkbenchAgentStartReturn,
-		rows: readonly string[] | null,
+		lastShown: ConversationStart['lastShown'],
 		held: boolean,
 	): void {
 		this.#close(run);
 		place.run = null;
 		place.agent = null;
 		place.held = held;
-		place.rows = rows;
+		place.lastShown = lastShown;
 		this.#update(place);
 		run.settle({ kind: 'back', reason });
 	}
@@ -757,16 +761,16 @@ export class WorkbenchAgentStarts {
 		const view: WorkbenchAgentStartView = {
 			agentPage: waits ? (run.cards?.page() ?? null) : null,
 			first: firstShown(last.first, run),
+			lastShown: place.lastShown,
 			pending: run?.cards?.pending() ?? NO_REQUESTS,
-			rows: place.rows,
 			starting: run !== null,
 			unread: waits && (run.cards?.unread() ?? false),
 		};
 		if (
 			view.agentPage === last.agentPage &&
 			view.first === last.first &&
+			view.lastShown === last.lastShown &&
 			view.pending === last.pending &&
-			view.rows === last.rows &&
 			view.starting === last.starting &&
 			view.unread === last.unread
 		) {

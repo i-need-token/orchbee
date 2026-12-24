@@ -256,7 +256,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.request.planFiles': '批准过一份文件后，又有两份要确认',
 	'agentConversationPreview.scenario.start.draft': '新对话，还没启动',
 	'agentConversationPreview.scenario.start.exited': '启动：Agent 停下了',
-	'agentConversationPreview.scenario.start.notFound': '启动：没装这个 Agent',
+	'agentConversationPreview.scenario.start.notFound': '启动：Agent 没有启动起来',
 	'agentConversationPreview.scenario.start.trust': '启动：先问信不信任文件夹',
 	'agentConversationPreview.scenario.page.settings': '设置，每项有几个值可选',
 	'agentConversationPreview.scenario.page.plugins': '插件，分标签，可以搜索',

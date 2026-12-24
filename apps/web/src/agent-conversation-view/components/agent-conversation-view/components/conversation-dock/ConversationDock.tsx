@@ -287,7 +287,7 @@ export const ConversationDock = memo(function ConversationDock({
 				/>
 			)}
 			{start?.lastShown ? (
-				<LastShown agent={agentName(intl, start.agent)} rows={start.lastShown} />
+				<LastShown agent={agentName(intl, start.agent)} shown={start.lastShown} />
 			) : null}
 			{input === undefined || snapshot.background.length === 0 ? null : (
 				<div className={styles['background']}>

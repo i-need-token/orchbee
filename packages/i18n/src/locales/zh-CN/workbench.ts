@@ -736,8 +736,10 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.start.gone': '这个对话已经在别处开始或关闭了',
 	'workbench.panels.conversation.start.late':
 		'{agent} 已收到消息，但 Orchbee 还没找到这个对话的记录',
-	'workbench.panels.conversation.start.notFound':
-		'这台电脑上没有 {agent}。装好后再发，或者换一个 Agent',
+	'workbench.panels.conversation.start.neverRan':
+		'{agent} 没有启动起来，看看终端显示了什么。还没安装的话，装好后再发，或者换一个 Agent',
+	'workbench.panels.conversation.start.neverRanBlank':
+		'{agent} 没有启动起来。还没安装的话，装好后再发，或者换一个 Agent',
 	'workbench.panels.conversation.start.notSent': 'Orchbee 的连接断了。连上后再发',
 	'workbench.panels.conversation.start.promptUnconfirmed': '{agent} 启动得太久了。再发一次',
 	'workbench.panels.conversation.start.terminalTooOld':

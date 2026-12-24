@@ -1012,7 +1012,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	scenarioStartNotFound: message(
 		'agentConversationPreview.scenario.start.notFound',
-		'Scenario: the Agent of a new conversation is not installed, so the first message comes back to the input box with the reason.',
+		'Scenario: the Agent of a new conversation never ran, as where it is not installed, so the first message is back in the input box, with what the terminal showed in its place.',
 	),
 	scenarioStartTrust: message(
 		'agentConversationPreview.scenario.start.trust',

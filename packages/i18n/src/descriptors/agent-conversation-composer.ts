@@ -267,6 +267,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.start.taking',
 		'The line under the first message of a new conversation while its Agent, now started, takes the message; agent is its name.',
 	),
+	startTerminalShown: message(
+		'agentConversationComposer.start.terminalShown',
+		'Heading of the last text a terminal showed, which stands above the input box of a new conversation whose Agent never ran there.',
+	),
 	startWorkspaceFolder: message(
 		'agentConversationComposer.start.workspaceFolder',
 		"A folder a new conversation can start its Agent in: the workspace's own folder, whose path shows beside it.",

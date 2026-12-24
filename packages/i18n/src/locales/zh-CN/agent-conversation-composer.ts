@@ -69,6 +69,7 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.start.notChanged': '没改成你选的启动方式',
 	'agentConversationComposer.start.starting': '正在启动 {agent}…',
 	'agentConversationComposer.start.taking': '正在把消息交给 {agent}…',
+	'agentConversationComposer.start.terminalShown': '终端里显示的内容',
 	'agentConversationComposer.start.workspaceFolder': '工作区的文件夹',
 	'agentConversationComposer.answerFirst': '先回答上面的问题',
 	'agentConversationComposer.attachment.blocks': '有文件没加上：去掉它，或者再试一次',

@@ -25,8 +25,10 @@ export function startFailureText(
 			return intl.formatMessage(messages.panelConversationStartFailed, { agent });
 		case 'gone':
 			return intl.formatMessage(messages.panelConversationStartGone);
-		case 'not-found':
-			return intl.formatMessage(messages.panelConversationStartNotFound, { agent });
+		case 'never-ran':
+			return intl.formatMessage(messages.panelConversationStartNeverRan, { agent });
+		case 'never-ran-blank':
+			return intl.formatMessage(messages.panelConversationStartNeverRanBlank, { agent });
 		case 'not-sent':
 			return intl.formatMessage(messages.panelConversationStartNotSent);
 		case 'prompt-unconfirmed':

@@ -173,11 +173,11 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   [Agent draft](../../../schemas/workbench/README.md#agent-drafts) that fails before its message
   went in, while no person typed, for its start's own reason or as `exited`, ends its terminal and
   holds the draft again: from then on the stream answers the failed `start`, with no binding, and
-  until then it reads as `starting`. After `exited` it carries `rows`, read from the screen once the
-  Agent was gone: the lines above the cursor's logical line where shell integration marks it as a
-  prompt, else the whole screen, each time from after the last marked prompt line among them; an
-  alternate screen gives no rows. The rows stay in memory beside the start, and the Server keeps at
-  most the 64 latest ended starts.
+  until then it reads as `starting`. After `not-found` and `exited` it carries `rows`, read from the
+  screen once the shell stood idle again: the lines above the cursor's logical line where shell
+  integration marks it as a prompt, else the whole screen, each time from after the last marked
+  prompt line among them; an alternate screen gives no rows. The rows stay in memory beside the
+  start, and the Server keeps at most the 64 latest ended starts.
 
 ## Opening an Agent again
 

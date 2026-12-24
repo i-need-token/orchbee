@@ -88,7 +88,8 @@ struct Held {
     draft: Option<Box<AgentDraft>>,
     /// The start goes back to its draft now.
     returning: bool,
-    /// The start went back to its draft, and the terminal's last screen when its Agent exited.
+    /// The start went back to its draft, and the terminal's last screen when its Agent never ran or
+    /// exited.
     returned: bool,
     rows: Option<Vec<String>>,
     /// What the Agent printed for a delivered command that opened nothing.
@@ -313,9 +314,9 @@ impl LocalTerminalService {
     }
 
     /// How the last start of the draft `presentation` holds again ended, which went back to it,
-    /// with the terminal's last screen when `rows` and the Agent exited; none when it holds none.
-    /// The caller has seen the Presentation unbound: only a start's return unbinds one, and any
-    /// later binding ends the draft it returned to.
+    /// with the terminal's last screen when `rows` and the Agent never ran or exited; none when it
+    /// holds none. The caller has seen the Presentation unbound: only a start's return unbinds one,
+    /// and any later binding ends the draft it returned to.
     pub(crate) fn returned_start(
         &self,
         presentation: &TerminalPresentationId,
@@ -337,10 +338,11 @@ impl LocalTerminalService {
 
     /// Returns the start in `terminal` to its draft when its message failed before it went in
     /// because its Agent did not start or exited, while nobody typed: the terminal's last screen
-    /// is read after an exit, the Presentation holds the draft again and the terminal ends.
-    /// Whether it went back; called on the start delivery's thread, which holds no lock.
+    /// is read where its shell stands idle then, the Presentation holds the draft again and the
+    /// terminal ends. Answers whether it went back; called on the start delivery's thread, which
+    /// holds no lock.
     pub(in crate::local_terminal_service) fn return_to_draft(&self, terminal: [u8; 16]) -> bool {
-        let (presentation, binding, draft, exited) = {
+        let (presentation, binding, draft, idle) = {
             let mut messages = self.agent_interfaces.first_messages.held();
             let Some(held) = messages.get_mut(&terminal) else {
                 return false;
@@ -352,10 +354,10 @@ impl LocalTerminalService {
                 held.presentation.clone(),
                 held.binding.clone(),
                 draft,
-                held.reason == Some(Reason::Exited),
+                matches!(held.reason, Some(Reason::NotFound | Reason::Exited)),
             )
         };
-        let rows = exited
+        let rows = idle
             .then(|| self.last_rows(&presentation, &binding))
             .flatten();
         let returned = self.coordinator.lock().ok().and_then(|mut coordinator| {
@@ -378,7 +380,8 @@ impl LocalTerminalService {
         returned.is_some()
     }
 
-    /// The screen `binding`'s terminal shows now, as an exited Agent left it.
+    /// The screen `binding`'s terminal shows now, as an exited Agent left it, or a shell that ran
+    /// none.
     fn last_rows(
         &self,
         presentation: &TerminalPresentationId,
@@ -543,11 +546,11 @@ const ROW_WRAP_CONTINUATION: u8 = 2;
 /// The `TerminalTextRow::prompt_class` of a row holding a marked prompt.
 const ROW_PROMPT: u8 = 1;
 
-/// What a complete main-screen `frame` shows as an exited Agent left it: where the shell marks its
-/// prompts, the rows between the line that ran the Agent and the prompt the cursor stands at,
-/// otherwise every row; without blank rows at either end, the last 100, each cut to 1,024 bytes
-/// and without control characters. None when nothing is left, and for a delta frame or one of the
-/// alternate screen.
+/// What a complete main-screen `frame` shows as an exited Agent left it, or a shell that ran none:
+/// where the shell marks its prompts, the rows between the line that was to run the Agent and the
+/// prompt the cursor stands at, otherwise every row; without blank rows at either end, the last
+/// 100, each cut to 1,024 bytes and without control characters. None when nothing is left, and for
+/// a delta frame or one of the alternate screen.
 pub(in crate::local_terminal_service) fn exit_rows(
     frame: &TerminalTextFrame,
 ) -> Option<Vec<String>> {

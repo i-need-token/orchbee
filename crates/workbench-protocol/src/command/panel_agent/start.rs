@@ -48,7 +48,7 @@ pub enum AgentStartStop {
     Unsupported,
 }
 
-/// The most rows of an exited Agent's last screen a start carries.
+/// The most rows of the terminal's last screen a start carries.
 pub const MAXIMUM_AGENT_START_ROWS: usize = 100;
 /// The most UTF-8 bytes of one of those rows.
 pub const MAXIMUM_AGENT_START_ROW_BYTES: usize = 1024;
@@ -62,9 +62,9 @@ pub struct AgentInterfaceStart {
     /// Present exactly when `state` is `failed`.
     #[serde(deserialize_with = "nullable")]
     pub reason: Option<AgentStartStop>,
-    /// Only after a start of a draft failed because its Agent exited: what the Agent left on its
-    /// terminal's screen, top first, without the shell's prompts where shell integration marks
-    /// them. Held in memory only, until the draft starts again.
+    /// Only after a start of a draft failed because its Agent never ran or exited: what stood on
+    /// its terminal's screen then, top first, without the shell's prompts where shell integration
+    /// marks them. Held in memory only, until the draft starts again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows: Option<Vec<String>>,
     /// Only after a sent command that opened nothing was delivered: what the Agent printed for it.
@@ -76,8 +76,10 @@ impl AgentInterfaceStart {
     pub(super) fn valid(&self) -> bool {
         (self.state == AgentStartState::Failed) == self.reason.is_some()
             && self.rows.as_ref().is_none_or(|rows| {
-                self.reason == Some(AgentStartStop::Exited)
-                    && (1..=MAXIMUM_AGENT_START_ROWS).contains(&rows.len())
+                matches!(
+                    self.reason,
+                    Some(AgentStartStop::NotFound | AgentStartStop::Exited)
+                ) && (1..=MAXIMUM_AGENT_START_ROWS).contains(&rows.len())
                     && rows.iter().all(|row| {
                         row.len() <= MAXIMUM_AGENT_START_ROW_BYTES
                             && !row.chars().any(char::is_control)

@@ -811,8 +811,6 @@ export const frFRWorkbenchMessages = {
 		'Cette conversation a été démarrée ou fermée ailleurs',
 	'workbench.panels.conversation.start.late':
 		'{agent} a bien reçu votre message, mais Orchbee n’a pas encore trouvé l’enregistrement de cette conversation',
-	'workbench.panels.conversation.start.notFound':
-		'{agent} n’est pas sur cet ordinateur. Installez-le et envoyez à nouveau, ou choisissez un autre agent',
 	'workbench.panels.conversation.start.notSent':
 		'Orchbee a perdu sa connexion. Envoyez à nouveau une fois qu’elle sera rétablie',
 	'workbench.panels.conversation.start.promptUnconfirmed':

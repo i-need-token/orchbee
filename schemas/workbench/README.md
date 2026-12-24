@@ -1379,7 +1379,7 @@ A start goes back to its draft as follows:
   `unsupported-shell`, `prompt-unconfirmed` or `terminal-too-old`) or exits (`exited`), the
   Server ends the terminal it started and the Presentation holds that draft again. Its `interface`
   stream then answers with a null `binding`, an `absent` interface and that `start`, `failed` with
-  its reason; after `exited`, `start.rows` holds the terminal's last screen.
+  its reason; after `not-found` and `exited`, `start.rows` holds the terminal's last screen.
 - A message that fails while the Agent still runs leaves the Agent running: the conversation goes
   on, and the Client gives the text back to its composer, as for any send.
 - With kind `draft` or a null `agentMessage`, once a person typed into the terminal, and after

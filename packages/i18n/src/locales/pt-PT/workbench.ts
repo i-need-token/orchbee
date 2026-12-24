@@ -810,8 +810,6 @@ export const ptPTWorkbenchMessages = {
 	'workbench.panels.conversation.start.gone': 'Esta conversa foi iniciada ou fechada noutro local',
 	'workbench.panels.conversation.start.late':
 		'O {agent} já tem a mensagem, mas o Orchbee ainda não encontrou o registo desta conversa',
-	'workbench.panels.conversation.start.notFound':
-		'O {agent} não está neste computador. Instale-o e envie novamente, ou escolha outro agente',
 	'workbench.panels.conversation.start.notSent':
 		'O Orchbee perdeu a ligação. Envie novamente quando for restabelecida',
 	'workbench.panels.conversation.start.promptUnconfirmed':
