@@ -3,7 +3,7 @@
 //! another repository, with English messages, no pager and no terminal prompt, and for a command
 //! that may ask for credentials or a message, the relay's variables.
 
-use orchbee_git_process::{GIT_PROGRAM, read_program};
+use orchbee_git_process::{GIT_PROGRAM, ReadGit};
 use std::{
     ffi::{OsStr, OsString},
     path::Path,
@@ -32,11 +32,11 @@ pub(super) const EDITOR_OPTION: &str = "--git-editor";
 /// What a command may do, which picks its program and its locks.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Access {
-    /// A read that starts no helper and takes no optional lock, so it never blocks the user's own
-    /// Git. On Windows it starts the installation's Git without the launcher.
+    /// A read, which takes no optional lock, so it never blocks the user's own Git. On Windows it
+    /// starts the installation's Git without the launcher, in the environment the launcher gives.
     Read,
-    /// A command that changes the repository or may start hooks, credential helpers or ssh, which
-    /// on Windows need the variables the Git for Windows launcher sets.
+    /// A command that changes the repository or may start hooks, credential helpers or ssh. On
+    /// Windows it starts whatever `git.exe` names, as the user's own commands do.
     Write,
 }
 
@@ -50,11 +50,10 @@ pub(super) struct RelayVariables {
 
 /// A Git command in `directory`.
 pub(super) fn git(directory: &Path, access: Access, relay: Option<&RelayVariables>) -> Command {
-    let program = match access {
-        Access::Read => read_git().clone(),
-        Access::Write => OsString::from(GIT_PROGRAM),
+    let mut command = match access {
+        Access::Read => read_git().command(),
+        Access::Write => Command::new(GIT_PROGRAM),
     };
-    let mut command = Command::new(program);
     command.current_dir(directory);
     for name in REDIRECTING {
         command.env_remove(name);
@@ -84,9 +83,9 @@ pub(super) fn git(directory: &Path, access: Access, relay: Option<&RelayVariable
 }
 
 /// The Git a read starts, resolved once per process.
-fn read_git() -> &'static OsString {
-    static PROGRAM: OnceLock<OsString> = OnceLock::new();
-    PROGRAM.get_or_init(read_program)
+fn read_git() -> &'static ReadGit {
+    static GIT: OnceLock<ReadGit> = OnceLock::new();
+    GIT.get_or_init(ReadGit::find)
 }
 
 /// Git runs its editor through a POSIX shell, so the executable is quoted as one word.

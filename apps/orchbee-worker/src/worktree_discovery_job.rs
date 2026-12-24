@@ -133,16 +133,17 @@ struct CommandSpec {
 }
 
 enum Program {
-    /// Git for a read that starts no helper program, chosen by the platform adapter while the
-    /// owner prepares the command.
+    /// Git for a read, chosen by the platform adapter while the owner prepares the command.
     GitRead,
+    #[cfg(test)]
     Exact(OsString),
 }
 
 impl CommandSpec {
     fn prepare(&self) -> io::Result<Command> {
         let mut command = match &self.program {
-            Program::GitRead => Command::new(orchbee_git_process::read_program()),
+            Program::GitRead => orchbee_git_process::ReadGit::find().command(),
+            #[cfg(test)]
             Program::Exact(program) => Command::new(program),
         };
         if let Some((path, trust)) = &self.git_context {
@@ -175,7 +176,7 @@ impl CommandSpec {
             let (out, stdout) = ChildOutputReader::pipe()?;
             let (err, stderr) = ChildOutputReader::pipe()?;
             command.stdout(stdout).stderr(stderr);
-            let child = Child::spawn(command).map_err(|failure| SpawnFailure {
+            let child = orchbee_git_process::start(command).map_err(|failure| SpawnFailure {
                 error: failure.error,
                 created: failure.created,
             })?;
@@ -316,8 +317,7 @@ fn status_commands(directory: &Path) -> JobCommands {
         source: false,
         probe: CommandSpec {
             git_context: Some((directory.to_owned(), false)),
-            // Status can start clean filters, which may need the launcher's search path.
-            program: Program::Exact(orchbee_git_process::GIT_PROGRAM.into()),
+            program: Program::GitRead,
             args: [
                 "-c",
                 "core.fsmonitor=false",

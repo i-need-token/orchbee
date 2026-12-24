@@ -6,7 +6,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use ::windows::Win32::System::Threading::{BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW};
+use ::windows::Win32::System::Threading::{
+    BELOW_NORMAL_PRIORITY_CLASS, CREATE_NO_WINDOW, DETACHED_PROCESS,
+};
 use process_wrap::std::{
     AllowBreakaway, ChildWrapper, CommandWrap, CreationFlags, JobObject, KillOnJobClose,
 };
@@ -67,6 +69,18 @@ impl CommandChild {
             .wrap(JobObject)
             .wrap(KillOnJobClose)
             .wrap(AllowBreakaway);
+        Self::from_wrapped(wrapped)
+    }
+
+    /// As [`Self::spawn_contained`], without a console, which spares the console host process Windows
+    /// starts beside every other command. Only for a program that uses no console and starts its own
+    /// children without one, as Git does: a console program started otherwise would open a window.
+    pub fn spawn_contained_without_console(command: Command) -> Result<Self, CommandSpawnFailure> {
+        let mut wrapped = CommandWrap::from(command);
+        wrapped
+            .wrap(CreationFlags(DETACHED_PROCESS))
+            .wrap(JobObject)
+            .wrap(KillOnJobClose);
         Self::from_wrapped(wrapped)
     }
 

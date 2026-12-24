@@ -93,8 +93,7 @@ impl Count {
     fn git<const N: usize>(&self, args: [&str; N]) -> CommandSpec {
         CommandSpec {
             git_context: Some((self.directory.clone(), false)),
-            // Git can start clean filters, which may need the launcher's search path.
-            program: Program::Exact(orchbee_git_process::GIT_PROGRAM.into()),
+            program: Program::GitRead,
             args: [
                 "-c",
                 "core.fsmonitor=false",

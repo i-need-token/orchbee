@@ -1,7 +1,12 @@
 //! Unix Git program and paths: `git` as process creation finds it on `PATH`, and absolute UTF-8
 //! paths compared byte for byte.
 use orchbee_local_runtime::{CommandChild, CommandSpawnFailure};
-use std::{borrow::Cow, ffi::OsString, path::Path, process::Command};
+use std::{
+    borrow::Cow,
+    ffi::OsString,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 /// The name process creation resolves on `PATH`.
 pub const GIT_PROGRAM: &str = "git";
@@ -10,12 +15,13 @@ pub const GIT_PROGRAM: &str = "git";
 /// until it next writes to an output that nobody reads any more.
 pub const ENDS_WITH_OWNER: bool = false;
 
-/// The Git a read that starts no helper program runs: the name, which process creation resolves.
-pub fn read_program() -> OsString {
-    GIT_PROGRAM.into()
+/// No launcher stands in front of Git.
+pub(crate) fn git_behind_launcher() -> Option<(PathBuf, Vec<(&'static str, OsString)>)> {
+    None
 }
 
-pub(crate) fn start(command: Command) -> Result<CommandChild, CommandSpawnFailure> {
+/// Starts a Git command as the owner of everything it starts.
+pub fn start(command: Command) -> Result<CommandChild, CommandSpawnFailure> {
     CommandChild::spawn(command)
 }
 

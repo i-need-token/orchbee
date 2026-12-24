@@ -57,9 +57,7 @@ impl Removal {
     fn git<'a>(at: &Path, args: impl IntoIterator<Item = &'a str>) -> CommandSpec {
         CommandSpec {
             git_context: Some((at.to_owned(), false)),
-            // Status and merges can start filters and merge drivers, which may need the launcher's
-            // search path.
-            program: Program::Exact(orchbee_git_process::GIT_PROGRAM.into()),
+            program: Program::GitRead,
             args: [
                 "-c",
                 "core.fsmonitor=false",

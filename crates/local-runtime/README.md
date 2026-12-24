@@ -173,7 +173,10 @@ hub starts its carriers this way, `orchbee-git-process` its Git commands, and `r
 `run_windows_command_exchange`, runs the updater's `curl` and `tar`.
 `spawn_contained_allowing_breakaway` also lets a process in the Job create a child outside it by
 asking for `CREATE_BREAKAWAY_FROM_JOB`, as the Job Win32-OpenSSH gives each connection does; the
-hub starts a development stand-in for `ssh` that way. `spawn_background` is
+hub starts a development stand-in for `ssh` that way. `spawn_contained_without_console` is
+`spawn_contained` for a program that uses no console and starts its own children without one, which
+spares the console host process beside it; `orchbee-git-process` starts Git for reads that way.
+`spawn_background` is
 `spawn_contained` at below-normal priority, which every process the command starts inherits;
 `run_background_command_exchange` runs the Session Server's automatic update helper that way, and
 hands the caller each read of the command's standard error as it arrives, past the output bound

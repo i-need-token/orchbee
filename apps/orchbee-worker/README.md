@@ -590,10 +590,10 @@ The serialized request loop admits OBCN worktree-job requests (start/poll/cancel
 `worktree list` Server flow both before the first Launch and after Host admission. One process-level slot runs one discovery job at a time — a
 `git rev-parse --path-format=absolute --git-common-dir` probe followed by `git worktree list
 --porcelain -z` inside the Server-supplied directory; a source query adds `--show-toplevel`
-to the same probe and splits its two lines, so one Git start answers both. Neither read starts
-a helper program, so both start the
-[read program](../../crates/git-process/README.md#program), which on Windows can be the Git that
-the Git for Windows launcher would start. Status reads and mutations keep `git.exe`. Both reads run under a fixed five-second TTL counted
+to the same probe and splits its two lines, so one Git start answers both. These reads,
+[status reads](#workspace-git-status-reads) and removal facts start the
+[read Git](../../crates/git-process/README.md#program), which on Windows can be the Git that
+the Git for Windows launcher would start; mutations keep `git.exe`. Both reads run under a fixed five-second TTL counted
 from admission and one shared 64 KiB stdout budget across both stages; the stage that crosses
 the combined budget owns the `too-large` attribution. Every request is fenced by the exact
 `{workerId, generation, jobId}` tuple and answers a typed result frame; `rejected-fencing`,

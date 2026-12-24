@@ -10,15 +10,21 @@ repository, and its own deadlines and error vocabulary.
 ## Program
 
 - `GIT_PROGRAM` is the name process creation resolves: `git.exe` on Windows, `git` elsewhere.
-- `read_program` names the Git for a command that starts no helper program: no hook, filter,
-  credential helper or ssh. On Windows, when the first `git.exe` process creation would find, in
-  the running executable's folder, the system folder, the Windows folder and then `PATH`, is the Git
-  for Windows launcher (`<installation>\cmd\git.exe` or `<installation>\bin\git.exe`), it names the
-  one `<installation>\<architecture>\bin\git.exe` that launcher would start (`mingw64`,
-  `clangarm64` or `mingw32`) and spares one process start. Any other first match, and any doubt,
-  keeps the name, which process creation resolves exactly as before. Elsewhere it is the name.
-- A command that may start a helper program keeps `GIT_PROGRAM`, because the launcher sets the
-  search path and variables those programs use.
+- `ReadGit` is the Git for a command that only reads a repository. On Windows, when the first
+  `git.exe` process creation would find, in the running executable's folder, the system folder, the
+  Windows folder and then `PATH`, is the Git for Windows launcher (`<installation>\cmd\git.exe` or
+  `<installation>\bin\git.exe`), it is the one `<installation>\<architecture>\bin\git.exe` that
+  launcher would start (`ucrt64`, `mingw64`, `clangarm64` or `mingw32`), which spares one process
+  start. The command gets the environment the launcher would give it, so that a filter or another
+  program Git starts finds what it would find behind the launcher: `MSYSTEM`; `PLINK_PROTOCOL` and
+  `HOME` where they are missing; the installation's folders and the person's `bin` in front of
+  `PATH`; and the `MSYS` options in the installation's `etc\git-bash.config`. Any other first match,
+  and any doubt, keeps the name, which process creation resolves. Elsewhere it is the name.
+- `start` starts a command as the owner of its process tree. On Windows the Git behind the launcher
+  gets no console, which spares the console host process, and gives the programs it starts none
+  either; any other program gets a hidden one.
+- A command that changes a repository or may ask for credentials keeps `GIT_PROGRAM`, started as the
+  person's own commands are: it follows a person's action, so there is little to spare.
 
 ## Paths
 
@@ -64,4 +70,5 @@ cargo test -p orchbee-git-process --all-targets --all-features --locked
 cargo test -p orchbee-worker --bins --all-features --locked worktree
 ```
 
-The Worker's worktree discovery and mutation suites run real Git through this crate.
+The Worker's worktree discovery and mutation suites run real Git through this crate. On Windows a
+test compares what a program that Git starts is given behind the launcher and without it.

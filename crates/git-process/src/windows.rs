@@ -1,10 +1,10 @@
-//! Windows Git program and paths: the Git for Windows launcher's own Git for reads, and absolute
-//! drive paths only, compared without case or separator style.
+//! Windows Git program and paths: the Git for Windows launcher's own Git for reads, started without
+//! a console, and absolute drive paths only, compared without case or separator style.
 use orchbee_local_runtime::{CommandChild, CommandSpawnFailure};
 use std::{
     borrow::Cow,
-    ffi::OsString,
-    io,
+    ffi::{OsStr, OsString},
+    fs, io,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -15,23 +15,110 @@ pub const GIT_PROGRAM: &str = "git.exe";
 /// Whether a command ends with the process that runs it, however that one ends.
 pub const ENDS_WITH_OWNER: bool = true;
 
-/// The folders a Git for Windows installation keeps its Git in, one per build architecture.
-const INSTALLATION_GIT_FOLDERS: [&str; 3] = ["mingw64", "clangarm64", "mingw32"];
+/// The folders a Git for Windows installation keeps its Git in, one per build architecture; on x64
+/// it is `ucrt64` since version 2.56.
+const INSTALLATION_GIT_FOLDERS: [&str; 4] = ["ucrt64", "mingw64", "clangarm64", "mingw32"];
 
-/// The Git a read that starts no helper program runs. When the first `git.exe` process creation
-/// would find is the Git for Windows launcher, `<installation>\cmd\git.exe` or
+/// The Git behind the Git for Windows launcher and the variables that launcher sets for it, when the
+/// launcher is the first `git.exe` process creation would find: `<installation>\cmd\git.exe` or
 /// `<installation>\bin\git.exe`, which only sets the search path and variables helper programs use
-/// and starts `<installation>\<architecture>\bin\git.exe`, the read starts that Git itself and
-/// spares one process start. Any other first match, and any doubt, keeps the name, which process
-/// creation resolves exactly as before.
-pub fn read_program() -> OsString {
-    searched_folders()
-        .and_then(launcher_target)
-        .map_or_else(|| GIT_PROGRAM.into(), PathBuf::into_os_string)
+/// and starts `<installation>\<architecture>\bin\git.exe`. Any other first match, and any doubt,
+/// gives none.
+pub(crate) fn git_behind_launcher() -> Option<(PathBuf, Vec<(&'static str, OsString)>)> {
+    let target = launcher_target(searched_folders()?)?;
+    let environment = launcher_environment(&target, |name| std::env::var_os(name))?;
+    Some((target, environment))
 }
 
-pub(crate) fn start(command: Command) -> Result<CommandChild, CommandSpawnFailure> {
-    CommandChild::spawn_contained(command)
+/// Starts a Git command as the owner of everything it starts. The Git behind the launcher, named by
+/// its own path, needs no console and gives its children none, so it is started without one, which
+/// spares the console host process; the launcher and any other `git.exe` get a hidden console.
+pub fn start(command: Command) -> Result<CommandChild, CommandSpawnFailure> {
+    if is_behind_launcher(command.get_program()) {
+        CommandChild::spawn_contained_without_console(command)
+    } else {
+        CommandChild::spawn_contained(command)
+    }
+}
+
+/// Whether `program` is the full path of the Git an installation keeps behind its launcher.
+fn is_behind_launcher(program: &OsStr) -> bool {
+    let program = Path::new(program);
+    let named = |folder: Option<&Path>, names: &[&str]| {
+        folder.and_then(Path::file_name).is_some_and(|name| {
+            names
+                .iter()
+                .any(|expected| name.eq_ignore_ascii_case(expected))
+        })
+    };
+    let folder = program.parent();
+    program.is_absolute()
+        && named(folder, &["bin"])
+        && named(folder.and_then(Path::parent), &INSTALLATION_GIT_FOLDERS)
+}
+
+/// The variables the launcher sets before it starts `target`, `<installation>\<architecture>\bin\
+/// git.exe`, given the environment `variable` reads: `MSYSTEM`; `PLINK_PROTOCOL` and `HOME` where
+/// they are missing; the installation's folders and the person's `bin` in front of `PATH`; and the
+/// `MSYS` options chosen when it was installed, which it keeps in a file.
+fn launcher_environment(
+    target: &Path,
+    variable: impl Fn(&str) -> Option<OsString>,
+) -> Option<Vec<(&'static str, OsString)>> {
+    let git_folder = target.parent()?;
+    let architecture = git_folder.parent()?;
+    let installation = architecture.parent()?;
+    let mut environment = vec![("MSYSTEM", architecture.file_name()?.to_ascii_uppercase())];
+    if variable("PLINK_PROTOCOL").is_none() {
+        environment.push(("PLINK_PROTOCOL", "ssh".into()));
+    }
+    let home = variable("HOME").or_else(|| {
+        let home = home_folder(&variable)?;
+        environment.push(("HOME", home.clone()));
+        Some(home)
+    });
+    let mut folders = vec![git_folder.to_owned(), installation.join("usr").join("bin")];
+    folders.extend(home.map(|home| Path::new(&home).join("bin")));
+    let mut path = OsString::new();
+    for folder in folders {
+        path.push(folder);
+        path.push(";");
+    }
+    path.push(variable("PATH")?);
+    environment.push(("PATH", path));
+    let mut options = variable("MSYS");
+    let settings = fs::read_to_string(installation.join(r"etc\git-bash.config"));
+    for line in settings.unwrap_or_default().lines() {
+        if let Some(chosen) = line.strip_prefix("MSYS=") {
+            let mut all = OsString::from(chosen);
+            if let Some(given) = options {
+                all.push(" ");
+                all.push(given);
+            }
+            options = Some(all);
+        }
+    }
+    environment.extend(options.map(|options| ("MSYS", options)));
+    Some(environment)
+}
+
+/// The home folder the launcher gives Git when none is set: `HOMEDRIVE` and `HOMEPATH` where they
+/// name a folder other than the system's, otherwise `USERPROFILE`.
+fn home_folder(variable: impl Fn(&str) -> Option<OsString>) -> Option<OsString> {
+    let share = variable("HOMEPATH").map(|folder| {
+        let mut home = variable("HOMEDRIVE").unwrap_or_default();
+        home.push(folder);
+        home
+    });
+    share
+        .filter(|home| {
+            let system = winsafe::GetSystemDirectory().is_ok_and(|system| {
+                home.to_str()
+                    .is_some_and(|home| home.eq_ignore_ascii_case(&system))
+            });
+            !system && Path::new(home).is_dir()
+        })
+        .or_else(|| variable("USERPROFILE"))
 }
 
 /// The folders process creation searches for a bare program name, in its order, when the command

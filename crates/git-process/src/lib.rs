@@ -3,6 +3,7 @@
 //! bounded output. Each consumer keeps its own environment policy, deadlines and error vocabulary.
 
 mod path;
+mod read;
 mod run;
 #[cfg(unix)]
 mod unix;
@@ -15,7 +16,6 @@ use unix as platform;
 use windows as platform;
 
 pub use path::{CanonicalPath, CanonicalPathError, canonical_path};
-pub use platform::{
-    ENDS_WITH_OWNER, GIT_PROGRAM, checkout_spelling, is_admissible_path, read_program,
-};
+pub use platform::{ENDS_WITH_OWNER, GIT_PROGRAM, checkout_spelling, is_admissible_path, start};
+pub use read::ReadGit;
 pub use run::{ObserveError, Observer, Output, OutputBounds, Run, RunError};
