@@ -6,19 +6,11 @@
 	background: var(--ob-sys-color-surface-raised);
 }
 
-.statusNotice {
-	position: absolute;
-	inset-block-end: var(--ob-ref-space-2);
-	inset-inline-end: var(--ob-ref-space-2);
-	z-index: var(--ob-ref-layer-toast);
-	pointer-events: none;
-	max-inline-size: calc(100% - var(--ob-ref-space-4));
-}
-
-/* Where the File Bar is offered, notification cards stack above the status notice line. */
+/* The status notice line at the bottom end of the window, clear of a Panel's controls there. Where the
+   File Bar is offered, notification cards stack above it. */
 .noticeColumn {
 	position: absolute;
-	inset-block-end: var(--ob-ref-space-2);
+	inset-block-end: calc(var(--ob-comp-workbench-notice-lift) + var(--ob-ref-space-2));
 	inset-inline-end: var(--ob-ref-space-2);
 	z-index: var(--ob-ref-layer-toast);
 	display: flex;
@@ -29,8 +21,7 @@
 	pointer-events: none;
 }
 
-.noticeColumn > .statusNotice {
-	position: static;
+.statusNotice {
 	max-inline-size: 100%;
 }
 

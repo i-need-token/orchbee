@@ -1095,6 +1095,9 @@
 	--ob-comp-workbench-navigation-reorder-inline-start: 0px;
 	--ob-comp-workbench-navigation-reorder-translate-y: 0px;
 	--ob-comp-workbench-sidebar-overlay-inline-size: 15.625rem;
+	/* How far the Workbench's notices stand above their place at the bottom of the window, clear of the
+	   controls of a Panel there, which the Workbench measures. */
+	--ob-comp-workbench-notice-lift: 0px;
 	/* The rail at the window's start, which every width that shows it keeps. */
 	--ob-comp-workbench-rail-inline-size: 3rem;
 	/* The widest the Session switcher grows. */

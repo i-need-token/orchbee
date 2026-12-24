@@ -341,6 +341,7 @@ export type LiveConversationPorts = Pick<
 	AgentConversationViewPorts,
 	| 'copyPath'
 	| 'highlight'
+	| 'keepClear'
 	| 'openFile'
 	| 'openLink'
 	| 'pickFiles'

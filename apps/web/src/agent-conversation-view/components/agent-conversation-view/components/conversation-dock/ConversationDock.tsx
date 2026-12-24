@@ -4,7 +4,15 @@ import {
 	agentConversationPageMessages,
 	useOrchbeeIntl,
 } from '@orchbee/i18n';
-import { memo, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
+import {
+	memo,
+	useImperativeHandle,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	type ReactNode,
+	type Ref,
+} from 'react';
 
 import type {
 	AgentPage,
@@ -13,6 +21,7 @@ import type {
 } from '../../../../../agent-conversation-model';
 import { listedPoints, listsMessages, rewindLoss } from '../../../../../agent-conversation-policy';
 import type {
+	AgentConversationViewPorts,
 	ConversationActions,
 	ConversationAnswerResult,
 	ConversationElsewhere,
@@ -92,6 +101,7 @@ interface ConversationDockProps {
 	readonly revealItem: (itemId: string) => void;
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
+	readonly keepClear: AgentConversationViewPorts['keepClear'];
 	/** Where another run of the Agent has the conversation open too; null for none. */
 	readonly elsewhere: ConversationElsewhere | null;
 	readonly switches: ConversationSwitches;
@@ -111,6 +121,7 @@ export const ConversationDock = memo(function ConversationDock({
 	focusList,
 	host,
 	input,
+	keepClear,
 	ref,
 	revealAsked,
 	revealItem,
@@ -118,6 +129,7 @@ export const ConversationDock = memo(function ConversationDock({
 	switches,
 }: ConversationDockProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const root = useRef<HTMLDivElement>(null);
 	const composer = useRef<ComposerHandle>(null);
 	const pending = useRef<DockCardHandle>(null);
 	const page = useRef<DockCardHandle>(null);
@@ -260,8 +272,12 @@ export const ConversationDock = memo(function ConversationDock({
 	);
 	// A conversation whose Agent has not started has its input box in the middle of the view.
 	const draft = start?.progress === null && snapshot.conversation.entries.length === 0;
+	useLayoutEffect(
+		() => (root.current === null ? undefined : keepClear?.(root.current)),
+		[keepClear],
+	);
 	return (
-		<div className={styles['root']} data-draft={draft ? '' : undefined}>
+		<div ref={root} className={styles['root']} data-draft={draft ? '' : undefined}>
 			<PendingDock
 				ref={pending}
 				actions={actions}

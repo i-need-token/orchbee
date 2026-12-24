@@ -599,6 +599,7 @@ export function AgentConversationView({
 					focusList={focusList}
 					host={host}
 					input={input}
+					keepClear={ports.keepClear}
 					revealAsked={trail === null ? revealItem : trail.reveal}
 					revealItem={revealItem}
 					snapshot={snapshot}

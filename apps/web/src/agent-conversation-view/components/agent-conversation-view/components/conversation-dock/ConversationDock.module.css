@@ -1,8 +1,13 @@
-/* The dock takes the room its parts need below the list, which keeps the rest. */
+/* The dock takes the room its parts need below the list, which keeps the rest, and no more than the
+   column they all stand in. */
 .root {
 	display: flex;
+	box-sizing: border-box;
 	flex: none;
 	flex-direction: column;
+	inline-size: 100%;
+	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
+	margin-inline: auto;
 }
 
 /* Before its Agent starts, the input box stands in the middle of the view: the dock takes as much of
@@ -11,11 +16,7 @@
 	flex: 1 1 0;
 }
 
-/* The background tasks above what takes the input box's place, in the column the box would use. */
+/* The background tasks above what takes the input box's place. */
 .background {
-	box-sizing: border-box;
-	inline-size: 100%;
-	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
-	margin-inline: auto;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
 }

@@ -43,7 +43,7 @@ export function useConversationMessagePorts(
 ): LiveConversationPorts {
 	const intl = useOrchbeeIntl();
 	const locale = resolveOrchbeeLocale([intl.locale]);
-	const { filePicker, openExternal, shortcutPlatform } = conversations;
+	const { filePicker, keepClear, openExternal, shortcutPlatform } = conversations;
 	const fileLinks = view.terminalFileLinks;
 	const notifications = view.terminalNotifications;
 	return React.useMemo((): LiveConversationPorts => {
@@ -81,6 +81,7 @@ export function useConversationMessagePorts(
 			},
 			highlight: (code, language) =>
 				loadCodeEditor(locale).then((runtime) => runtime.tokenizeCode(code, language, runtime)),
+			keepClear,
 			openFile,
 			openLink: (href) => {
 				const target = markdownLinkTarget(href);
@@ -107,6 +108,7 @@ export function useConversationMessagePorts(
 		filePicker,
 		folder,
 		intl,
+		keepClear,
 		locale,
 		notifications,
 		openExternal,

@@ -233,6 +233,7 @@ export const designTokenNames = [
 	'--ob-comp-workbench-navigation-reorder-inline-size',
 	'--ob-comp-workbench-navigation-reorder-inline-start',
 	'--ob-comp-workbench-navigation-reorder-translate-y',
+	'--ob-comp-workbench-notice-lift',
 	'--ob-comp-workbench-panel-bottom-bar-item-inline-size',
 	'--ob-comp-workbench-panel-header-height',
 	'--ob-comp-workbench-panel-title-inset',

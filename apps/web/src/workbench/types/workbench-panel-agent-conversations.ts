@@ -22,6 +22,8 @@ export interface WorkbenchPanelAgentConversations {
 	readonly agents: ReadonlyMap<string, WorkbenchConversationAgent>;
 	/** This computer's dialog for picking files; absent where none shows, as in a browser. */
 	readonly filePicker: WorkbenchConversationFilePicker | undefined;
+	/** Keeps the window's notices clear of a conversation's controls until what it returns is called. */
+	readonly keepClear: (controls: HTMLElement) => () => void;
 	/** Asks the Session what an Agent offers, as its commands; absent where it answers nothing of it. */
 	readonly lookups: WorkbenchAgentLookups | undefined;
 	/** Opens a web address a message gives in the person's browser; absent where nothing does. */

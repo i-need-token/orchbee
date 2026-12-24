@@ -454,6 +454,11 @@ export interface AgentConversationViewPorts {
 	/** The platform whose keys the view's shortcuts take and show. */
 	readonly shortcutPlatform: KeyboardShortcutPlatform;
 	/**
+	 * Keeps the application's notices, which stand over its content, clear of `controls`, the view's own
+	 * at its bottom, until the returned function is called; absent where none stand over the view.
+	 */
+	readonly keepClear?: ((controls: HTMLElement) => () => void) | undefined;
+	/**
 	 * The commands the person ran lately from the input box, which its "/" menu lists first; absent
 	 * where the view keeps its own while it shows.
 	 */
