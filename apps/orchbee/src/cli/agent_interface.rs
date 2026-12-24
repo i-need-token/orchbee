@@ -75,7 +75,9 @@ pub(crate) fn run(target: &str, intent: &str, locale: Locale) -> Output {
 }
 
 /// Watches the `interface` stream, or with `conversation` the `conversation` stream, of the
-/// conversation or of the subagent it names.
+/// conversation or of the subagent it names. A watch of the interface keeps the conversation's
+/// stream open beside it, as a window that shows the conversation does: only then does the Session
+/// read an answer the Agent is still writing.
 fn watch(target: &str, conversation: Option<Option<String>>) -> Result<Vec<u8>, Failure> {
     let opened = Instant::now();
     let deadline = opened + WATCH;
@@ -86,26 +88,36 @@ fn watch(target: &str, conversation: Option<Option<String>>) -> Result<Vec<u8>, 
             .primary_presentation
             .presentation_id
             .clone();
-    let request = WorkbenchRequest::PanelAgent(PanelAgentRequest {
-        protocol_version: snapshot.protocol_version,
-        request_id: query::request_id()?,
-        session_id: snapshot.session_id,
-        action: match conversation {
-            Some(subagent_id) => PanelAgentAction::Conversation {
-                presentation_id,
-                last: None,
-                subagent_id,
-            },
-            None => PanelAgentAction::Interface { presentation_id },
-        },
-    });
     let unavailable = |_| Failure::new(FailureKind::ServiceUnavailable);
-    let stream = client
-        .origin()
-        .subscribe(&request, StreamMode::State)
-        .map_err(unavailable)?;
+    let open = |action| {
+        let request = WorkbenchRequest::PanelAgent(PanelAgentRequest {
+            protocol_version: snapshot.protocol_version,
+            request_id: query::request_id()?,
+            session_id: snapshot.session_id.clone(),
+            action,
+        });
+        client
+            .origin()
+            .subscribe(&request, StreamMode::State)
+            .map_err(unavailable)
+    };
+    let watches_interface = conversation.is_none();
+    let recorded = open(PanelAgentAction::Conversation {
+        presentation_id: presentation_id.clone(),
+        last: None,
+        subagent_id: conversation.flatten(),
+    })?;
+    let (stream, beside) = if watches_interface {
+        let interface = open(PanelAgentAction::Interface { presentation_id })?;
+        (interface, Some(recorded))
+    } else {
+        (recorded, None)
+    };
     let mut lines = Vec::new();
     while Instant::now() < deadline {
+        if let Some(beside) = &beside {
+            beside.poll().map_err(unavailable)?;
+        }
         match stream.poll().map_err(unavailable)? {
             Some(StreamEvent::Record(bytes)) => {
                 let Ok(WorkbenchResponse::PanelAgent(result)) =
@@ -126,6 +138,9 @@ fn watch(target: &str, conversation: Option<Option<String>>) -> Result<Vec<u8>, 
         }
     }
     stream.cancel();
+    if let Some(beside) = beside {
+        beside.cancel();
+    }
     Ok(lines)
 }
 
