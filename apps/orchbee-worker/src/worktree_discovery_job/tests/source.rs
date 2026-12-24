@@ -231,7 +231,7 @@ fn unavailable_directory_is_prepared_by_the_owner_and_late_cancellation_never_sp
     });
     let report = run_owner(
         commands,
-        Arc::new(AtomicBool::new(false)),
+        &AtomicBool::new(false),
         Instant::now() + Duration::from_secs(5),
     );
     assert_eq!(report.outcome, JobOutcome::Cancelled);
@@ -457,4 +457,178 @@ fn counted_status_past_its_bounds_keeps_the_branch_and_leaves_counts_unknown() {
     fs::remove_file(repo.join("large.txt")).unwrap();
     let (_, changes) = observe_counted(&fixture, 44, &repo);
     assert_eq!(changes, None);
+}
+
+/// The answer to one question for counts, with the Git starts it took.
+#[derive(Debug)]
+struct Asked {
+    outcome: JobOutcome,
+    starts: usize,
+}
+
+impl Asked {
+    fn lines(&self) -> Option<LineChanges> {
+        match &self.outcome {
+            JobOutcome::StatusWithChangesCompleted { changes, .. } => *changes,
+            other => panic!("counted status {}", unexpected(other)),
+        }
+    }
+}
+
+fn ask(fixture: &Fixture, path: &Path) -> Asked {
+    let witness = Arc::new(Mutex::new(JobWitness::default()));
+    let mut question = status::Question::new(path, true, &fixture.slot.checkouts);
+    question.test_hooks = Some(TestHooks {
+        faults: Faults::default(),
+        witness: Arc::clone(&witness),
+        #[cfg(windows)]
+        after_spawn: None,
+    });
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let report = question.answer(&AtomicBool::new(false), deadline);
+    let starts = witness.lock().unwrap().spawned.len();
+    Asked {
+        outcome: report.outcome,
+        starts,
+    }
+}
+
+/// Asks as a Client does, again and again, until an answer is as expected.
+fn ask_until(fixture: &Fixture, path: &Path, expected: impl Fn(&Asked) -> bool) -> Asked {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let asked = ask(fixture, path);
+        if expected(&asked) {
+            return asked;
+        }
+        assert!(Instant::now() < deadline, "still {asked:?}");
+        thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// Asks until the checkout has `added` new lines and no question starts Git any more.
+fn settle(fixture: &Fixture, path: &Path, added: u32) {
+    let lines = Some(LineChanges { added, removed: 0 });
+    ask_until(fixture, path, |asked| {
+        asked.starts == 0 && asked.lines() == lines
+    });
+}
+
+/// Gives the system time to report what just happened, as far as it reports it at all.
+fn wait_for_reports() {
+    thread::sleep(Duration::from_millis(500));
+}
+
+#[test]
+fn a_checkout_is_read_again_only_when_it_may_have_changed() {
+    let fixture = Fixture::new();
+    let repo = fixture.root.join("repo");
+    fs::write(repo.join(".gitignore"), "out/\n").unwrap();
+    fs::create_dir(repo.join("out")).unwrap();
+    fs::write(repo.join("out/kept"), "x\n").unwrap();
+    fixture.git(&["add", "--force", "."]);
+    fixture.git(&["commit", "-m", "files"]);
+    settle(&fixture, &repo, 0);
+    fs::create_dir(repo.join("out/deep")).unwrap();
+    fs::write(repo.join("out/deep/new"), "x\n").unwrap();
+    wait_for_reports();
+    assert_eq!(ask(&fixture, &repo).starts, 0);
+
+    // A tracked file counts even among ignored ones, and so does what a new folder holds.
+    fs::write(repo.join("out/kept"), "x\ny\n").unwrap();
+    fs::create_dir(repo.join("notes")).unwrap();
+    fs::write(repo.join("notes/one"), "1\n").unwrap();
+    settle(&fixture, &repo, 2);
+    // Every folder of the checkout asks about the same one.
+    assert_eq!(ask(&fixture, &repo.join("notes")).starts, 0);
+    // The folder is still watched under another name.
+    fs::rename(repo.join("notes"), repo.join("moved")).unwrap();
+    wait_for_reports();
+    settle(&fixture, &repo, 2);
+    fs::write(repo.join("moved/two"), "1\n2\n").unwrap();
+    settle(&fixture, &repo, 4);
+
+    // A commit and a new branch show at once, whatever else is noticed.
+    fixture.git(&["add", "--force", "."]);
+    fixture.git(&["commit", "-m", "notes"]);
+    fixture.git(&["switch", "-c", "other"]);
+    let asked = ask(&fixture, &repo);
+    assert_eq!(asked.lines().map(|lines| lines.added), Some(0));
+    let JobOutcome::StatusWithChangesCompleted { status, .. } = asked.outcome else {
+        unreachable!("it has line counts")
+    };
+    let status = String::from_utf8(status).unwrap();
+    assert!(status.contains("# branch.head other\n"), "{status}");
+}
+
+#[test]
+fn a_checkout_that_takes_the_place_of_a_watched_one_is_watched() {
+    let fixture = Fixture::new();
+    let place = fixture.root.join("place");
+    let create = || fixture.git(&["init", "-b", "main", place.to_str().unwrap()]);
+    create();
+    settle(&fixture, &place, 0);
+    // The system's watch may go along with the folder.
+    fs::rename(&place, fixture.root.join("former")).unwrap();
+    create();
+    settle(&fixture, &place, 0);
+    fs::write(place.join("file"), "1\n").unwrap();
+    settle(&fixture, &place, 1);
+    // A watched checkout can be removed.
+    fs::remove_dir_all(&place).unwrap();
+    assert!(!place.exists());
+    create();
+    settle(&fixture, &place, 0);
+    fs::write(place.join("file"), "1\n2\n").unwrap();
+    settle(&fixture, &place, 2);
+}
+
+#[test]
+fn a_folder_in_no_checkout_is_told_without_git_until_it_is_in_one() {
+    let fixture = Fixture::new();
+    let folder = fixture.root.join("folder");
+    fs::create_dir_all(folder.join("sub")).unwrap();
+    // A folder of that name alone makes no repository.
+    fs::create_dir(folder.join(".git")).unwrap();
+    let bare = fixture.root.join("bare.git");
+    fixture.git(&["init", "--bare", bare.to_str().unwrap()]);
+    for nowhere in [folder.join("sub"), bare, fixture.root.join("repo/.git")] {
+        let asked = ask(&fixture, &nowhere);
+        assert!(
+            matches!(
+                asked.outcome,
+                JobOutcome::GitFailed {
+                    status: Some(128),
+                    ..
+                }
+            ),
+            "{nowhere:?}: {asked:?}"
+        );
+        assert_eq!(asked.starts, 0);
+        // Git itself says the same.
+        let mut command = Command::new(orchbee_git_process::GIT_PROGRAM);
+        crate::git_repository::configure(&mut command, &nowhere, false).unwrap();
+        command
+            .arg("-C")
+            .arg(&nowhere)
+            .arg("status")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        assert_eq!(command.status().unwrap().code(), Some(128), "{nowhere:?}");
+    }
+    let at = folder.to_str().unwrap();
+    fixture.git(&["init", "-b", "main", at]);
+    fs::write(folder.join("sub/file"), "1\n").unwrap();
+    assert_eq!(
+        ask(&fixture, &folder.join("sub")).lines(),
+        Some(LineChanges {
+            added: 1,
+            removed: 0
+        })
+    );
+    fs::remove_dir_all(folder.join(".git")).unwrap();
+    assert!(matches!(
+        ask(&fixture, &folder).outcome,
+        JobOutcome::GitFailed { .. }
+    ));
 }

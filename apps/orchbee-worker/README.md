@@ -1988,32 +1988,62 @@ byte-bound pages, churn past the tombstone bound, identity reuse and notes.
 
 ## Workspace Git status reads
 
-`StartStatus` uses the same owned discovery slot and five-second budget as source
-queries. Literal `git status --porcelain=v2 --branch --untracked-files=no
---ignore-submodules=all -- :(top,exclude)**` emits branch headers only. Command-local
-`core.fsmonitor=false`, `core.untrackedCache=false`, optional locks off, isolated
-Git environment and no trust expansion prevent incidental hooks/cache/configuration
-writes; no fetch occurs. Terminal receipts require child/pipes settlement and
-retain exact status/stderr bounds. Real Git tests on every platform cover ahead/behind,
-no upstream, detached/unborn/linked/nonrepository states and unchanged data/config.
+`StartStatus` asks which branch the checkout around a folder is on and how far that is from its
+upstream; `StartStatusWithChanges` also asks how many lines the uncommitted changes of the whole
+checkout add and remove. Both use the owned discovery slot and its five-second budget. Clients ask
+about each of their Workspaces every few seconds, so the slot remembers what Git last said of each
+checkout, whichever Client or folder asked, and starts Git only when the answer may have changed:
+
+- **The checkout.** The Worker looks for it as Git does, in the folder and above it. A folder in none
+  gets Git's own refusal, exit code 128, without a start, so a repository created there shows at the
+  next question.
+- **Branch facts** stand while the files they come from are the same: the checkout's `HEAD`, index and
+  own settings; the repository's settings, packed references, shallow boundary, ignore and attribute
+  files; its branch and upstream; and the person's Git settings in their default places. Every
+  question compares the sizes and times of these files, so a commit, switch, stash or fetch shows at
+  the next question, whoever made it.
+- **Line counts** also stand only while nothing in the working tree changes, which a watch of the
+  checkout notices. The first change is counted at the next question, further ones at most every four
+  seconds, or every four times what the last read took. Changes to ignored entries, and in
+  repositories inside the checkout, such as submodules, change no count and start nothing.
+
+The watch begins with a checkout's first count, finished or not. Windows and macOS watch the checkout
+as a whole; Linux watches each of its folders but the ignored ones, for all checkouts together at
+most 32,768 and a quarter of what the system lets a person watch. Two minutes after the last
+question, longer than a window nobody sees waits between two, a checkout is forgotten and its watch
+ends, and the watching thread ends with the last one. On Windows a watch holds the checkout's folder
+open: that folder can still be renamed or deleted, but not renamed along with a folder above it.
+
+Where no watch vouches for a count, it stands for ten seconds, and twice as long each time Git says
+the same, up to two minutes; branch facts are compared at every question there too. That is the case
+for a checkout that is the root of a drive or file system or holds the person's home folder; on a
+network, shared or user-space file system, which does not report what another machine changes; and
+where the system refuses the watch or a checkout does not fit the limit above, which is tried again
+after one minute, doubling to an hour. A refusal by Git waits as long as such a count.
+
+A read starts Git once, and again only when tracked files changed. `git status --porcelain=v2
+--branch -z --no-renames --untracked-files=all --ignored=matching --ignore-submodules=all` names the
+branch, the changed tracked paths, the untracked files and what is ignored. `git diff-index
+--shortstat -M HEAD`, with external diff and text conversion off, then counts the lines of the
+tracked changes, staged and unstaged, naming those paths when they are few; plumbing never writes the
+index. The Worker counts the lines of each untracked file itself, as Git counts an added file: a file
+with a NUL in its first 8,000 bytes counts nothing, a symbolic link counts one line and is never
+followed, and at most 16 MiB of files are read. Before the first commit every listed file counts as
+added. A count gets one second of the job's budget and 16 MiB of Git's output. Any Git refusal,
+unexpected record or unreadable file leaves it unknown, as does running out of time or bytes. After
+that the checkout goes uncounted for ten seconds, and for twice as long each time it happens again:
+up to an hour while a watch notices no change, up to two minutes where none does, and no more than a
+minute once something changed. A count never fails the status: without one, and for a Server that
+asks for none, `git status --porcelain=v2 --branch -z --untracked-files=no --ignore-submodules=all --
+:(top,exclude)**` names the branch and looks at no file.
+
+Command-local `core.fsmonitor=false`, `core.untrackedCache=false`, optional locks off, isolated Git
+environment and no trust expansion prevent incidental hooks/cache/configuration writes; no fetch
+occurs. Terminal receipts require child/pipes settlement and retain exact status/stderr bounds. Real
+Git tests on every platform cover ahead/behind, no upstream, detached/unborn/linked/nonrepository
+states and unchanged data/config, and that a checkout is read again when it changed and only then.
 See the [status wire](../../crates/capability-node-protocol/README.md#workspace-git-status-observations)
 and [Client model](../orchbee/docs/machines.md#workspace-sidebar-model).
-
-`StartStatusWithChanges` runs the same status, then counts the lines the uncommitted changes of
-the whole checkout add and remove, within one second of the job's budget and with Git's output
-capped as the job's is. `git status --porcelain=v2 -z --no-renames --untracked-files=all` under the
-same command-local settings lists the changed tracked paths and the untracked files that are not
-ignored. `git diff-index --shortstat -M HEAD`, with external diff and text conversion off, counts the
-tracked changes, staged and unstaged, naming those paths when they are few; plumbing never writes
-the index. The Worker counts the lines of each untracked file itself, as Git counts an added file:
-a file with a NUL in its first 8,000 bytes counts nothing, a symbolic link counts one line and is
-never followed, and at most 16 MiB of files are read. Before the first commit every listed file
-counts as added. Any Git refusal, unexpected record or unreadable file leaves the count unknown, as
-does running out of time or bytes, after which the folder goes uncounted for a minute. A count
-stands for ten seconds for every later job that names the same folder while its status headers are
-unchanged: Clients read each Workspace every few seconds, and a count costs several times the
-status, so a folder is counted at most that often, and a commit or branch change counts at once.
-A count never fails the status it follows.
 
 ## Windows Server transport handoff
 

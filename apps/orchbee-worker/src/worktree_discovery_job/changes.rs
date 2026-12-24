@@ -1,35 +1,28 @@
-//! Counts the lines a checkout's uncommitted changes add and remove once a status job has read its
-//! branch: tracked changes from Git's own short statistics against `HEAD`, and the files Git lists
-//! as untracked by their lines, within one count's time and byte bounds. A surprise, a failure or an
-//! overrun leaves the count unknown, never partial, and a folder whose count overran is not counted
-//! again for a while. A count stands for later reads of its folder for a few seconds while the
-//! status headers stay the same.
+//! Counts the lines a checkout's uncommitted changes add and remove: tracked changes from Git's own
+//! short statistics against `HEAD`, and the files Git lists as untracked by their lines, within one
+//! count's time and byte bounds. A surprise, a failure or an overrun leaves the count unknown, never
+//! partial. The listing that names the changed files also names the branch and what a count passes
+//! over.
 
 use super::{
-    CommandSpec, JobOutcome, OwnerReport, Program, Stage, StageOutput, StageRun, TestHooks,
-    owner_report, run_stage,
+    JobOutcome, LineChanges, OwnerReport, Stage, StageOutput, StageRun, TestHooks,
+    checkouts::{Apart, Changes},
+    owner_report, read_command, run_stage,
 };
 use std::{
     ffi::{OsStr, OsString},
     fs::{self, File, OpenOptions},
     io::{self, Read},
     path::{Path, PathBuf},
-    sync::{
-        Arc, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicBool, Ordering},
-    },
+    sync::atomic::{AtomicBool, Ordering},
     time::{Duration, Instant},
 };
 
-/// The longest one count may take, within its job's own deadline.
-const COUNT_BUDGET: Duration = Duration::from_secs(1);
-/// How long a count stands for later jobs that name the same folder while its status headers are
-/// unchanged. Clients read every Workspace every few seconds, and a count costs several times the
-/// status, so a folder is counted at most this often; a commit or a branch change counts at once.
-const RECOUNT_AFTER: Duration = Duration::from_secs(10);
-/// How long a folder whose count overran its bounds goes uncounted.
-const REST_AFTER_OVERRUN: Duration = Duration::from_secs(60);
-const MEMO_FOLDERS: usize = 64;
+/// The longest one count may take with its listing, within its job's own deadline.
+pub(super) const BUDGET: Duration = Duration::from_secs(1);
+/// The most bytes one count reads of Git's output: what is changed, untracked or ignored in a large
+/// checkout takes some megabytes.
+const MAXIMUM_LISTED_BYTES: usize = 16 * 1024 * 1024;
 /// The most bytes of listed files one count reads.
 const MAXIMUM_COUNTED_BYTES: usize = 16 * 1024 * 1024;
 /// Git's own binary test: a NUL among a file's first 8000 bytes.
@@ -40,325 +33,210 @@ const READ_BYTES: usize = 64 * 1024;
 const MAXIMUM_NAMED_PATHS: usize = 256;
 const MAXIMUM_NAMED_PATH_BYTES: usize = 16 * 1024;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct LineChanges {
-    pub(crate) added: u32,
-    pub(crate) removed: u32,
+/// Git in one checkout, for one job.
+pub(super) struct Git<'a> {
+    pub(super) root: &'a Path,
+    pub(super) cancel: &'a AtomicBool,
+    pub(super) hooks: Option<&'a TestHooks>,
 }
 
-/// The counting part of a counted status job.
-pub(super) struct Count {
-    directory: PathBuf,
-    memo: Arc<Mutex<Memo>>,
-}
-
-impl Count {
-    pub(super) fn new(directory: &Path, memo: Arc<Mutex<Memo>>) -> Self {
-        Self {
-            directory: directory.to_owned(),
-            memo,
-        }
-    }
-
-    /// Lists the changed tracked paths and the untracked files that are not ignored, each path
-    /// relative to the checkout and NUL-terminated.
-    fn listing(&self) -> CommandSpec {
-        self.git([
-            "status",
-            "--porcelain=v2",
-            "-z",
-            "--no-renames",
-            "--untracked-files=all",
-            "--ignore-submodules=all",
-        ])
-    }
-
-    /// The short statistics of the tracked changes against `HEAD`. Plumbing, unlike `git diff`,
-    /// never writes the index.
-    fn difference(&self, tracked: &[&[u8]]) -> CommandSpec {
-        let mut spec = self.git([
-            "diff-index",
-            "--shortstat",
-            "-M",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--ignore-submodules=all",
-            "HEAD",
-            "--",
-        ]);
-        spec.args.extend(named(tracked).unwrap_or_default());
-        spec
-    }
-
-    fn git<const N: usize>(&self, args: [&str; N]) -> CommandSpec {
-        CommandSpec {
-            git_context: Some((self.directory.clone(), false)),
-            program: Program::GitRead,
-            args: [
-                "-c",
-                "core.fsmonitor=false",
-                "-c",
-                "core.untrackedCache=false",
-            ]
-            .into_iter()
-            .chain(args)
-            .map(OsString::from)
-            .collect(),
-        }
+impl Git<'_> {
+    pub(super) fn run(
+        &self,
+        stage: Stage,
+        args: impl IntoIterator<Item = impl Into<OsString>>,
+        deadline: Instant,
+        output: &mut StageOutput<'_>,
+    ) -> StageRun {
+        let command = read_command(self.root, args);
+        run_stage(&command, stage, self.cancel, deadline, output, self.hooks)
     }
 }
 
-/// What earlier counts leave for later ones, by the folder each job named.
-#[derive(Default)]
-pub(super) struct Memo {
-    folders: Vec<Remembered>,
-}
-
-struct Remembered {
-    directory: PathBuf,
-    /// When the count began.
-    at: Instant,
-    count: Remembers,
-}
-
-enum Remembers {
-    Counted {
-        status: Vec<u8>,
-        changes: Option<LineChanges>,
-    },
-    Overran,
-}
-
-/// What a counted job does after its status.
-#[derive(Debug, Eq, PartialEq)]
-enum Plan {
-    Known(Option<LineChanges>),
-    Count,
-}
-
-impl Memo {
-    fn plan(&self, directory: &Path, status: &[u8], now: Instant) -> Plan {
-        let Some(folder) = self
-            .folders
-            .iter()
-            .find(|folder| folder.directory == directory)
-        else {
-            return Plan::Count;
-        };
-        let age = now.saturating_duration_since(folder.at);
-        match &folder.count {
-            Remembers::Overran if age < REST_AFTER_OVERRUN => Plan::Known(None),
-            Remembers::Counted {
-                status: counted,
-                changes,
-            } if age < RECOUNT_AFTER && counted == status => Plan::Known(*changes),
-            Remembers::Overran | Remembers::Counted { .. } => Plan::Count,
-        }
-    }
-
-    fn remember(&mut self, directory: &Path, at: Instant, count: Remembers) {
-        self.folders.retain(|folder| folder.directory != directory);
-        if self.folders.len() >= MEMO_FOLDERS
-            && let Some(oldest) =
-                (0..self.folders.len()).min_by_key(|&index| self.folders[index].at)
-        {
-            self.folders.swap_remove(oldest);
-        }
-        self.folders.push(Remembered {
-            directory: directory.to_owned(),
-            at,
-            count,
-        });
-    }
-}
-
-fn lock(memo: &Mutex<Memo>) -> MutexGuard<'_, Memo> {
-    memo.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Ends a counted status job whose status Git has read.
-pub(super) fn run(
-    count: &Count,
-    status: Vec<u8>,
-    stderr: Vec<u8>,
-    cancel: &AtomicBool,
-    deadline: Instant,
-    hooks: Option<&TestHooks>,
-) -> OwnerReport {
-    let began = Instant::now();
-    let plan = lock(&count.memo).plan(&count.directory, &status, began);
-    let changes = match plan {
-        Plan::Known(changes) => changes,
-        Plan::Count => {
-            let budget = deadline.min(began + COUNT_BUDGET);
-            let (changes, overran) = match counted(count, &status, cancel, budget, hooks) {
-                Counted::Lines(changes) => (Some(changes), false),
-                Counted::Unknown => (None, false),
-                Counted::Overran => (None, true),
-                Counted::Ended(report) => return ended(*report, status, stderr),
-            };
-            let remembers = if overran {
-                Remembers::Overran
-            } else {
-                Remembers::Counted {
-                    status: status.clone(),
-                    changes,
-                }
-            };
-            lock(&count.memo).remember(&count.directory, began, remembers);
-            changes
-        }
-    };
-    owner_report(JobOutcome::StatusWithChangesCompleted {
-        status,
-        stderr,
-        changes,
-    })
-}
-
-/// A count that ends its job: cancelled, or with a Git start whose end is unproven. Once that start
-/// is proven ended, the job still reports its status, without counts.
-fn ended(mut report: OwnerReport, status: Vec<u8>, stderr: Vec<u8>) -> OwnerReport {
-    if report.outcome != JobOutcome::Cancelled {
-        report.outcome = JobOutcome::StatusWithChangesCompleted {
-            status,
-            stderr,
-            changes: None,
-        };
-    }
-    report
-}
-
-enum Counted {
-    Lines(LineChanges),
-    /// Git refused or answered unexpectedly, or a file could not be read.
-    Unknown,
-    /// The count ran out of time or bytes.
-    Overran,
+/// Why a count gives no lines.
+pub(super) enum Short {
+    /// They are unknown: Git refused or answered unexpectedly, a file could not be read, or the
+    /// count ran out of time or bytes.
+    Without(Changes),
+    /// The job ends with this report: cancelled, or with a Git start whose end is unproven.
     Ended(Box<OwnerReport>),
 }
 
-fn counted(
-    count: &Count,
-    status: &[u8],
-    cancel: &AtomicBool,
-    budget: Instant,
-    hooks: Option<&TestHooks>,
-) -> Counted {
-    // Counting has its own output bound, and its diagnostics stay out of the status result.
-    let (mut stdout_total, mut stderr) = (0, Vec::new());
-    let mut output = StageOutput {
-        stdout_total: &mut stdout_total,
-        stderr: &mut stderr,
-    };
-    let listing = match git(&count.listing(), cancel, budget, &mut output, hooks) {
-        Ok(listing) => listing,
-        Err(end) => return end,
-    };
-    let Some(entries) = entries(&listing) else {
-        return Counted::Unknown;
-    };
-    let born = !unborn(status);
-    let (mut added, mut removed) = (0, 0);
-    if born && !entries.tracked.is_empty() {
-        let difference = count.difference(&entries.tracked);
-        let statistics = match git(&difference, cancel, budget, &mut output, hooks) {
-            Ok(statistics) => statistics,
-            Err(end) => return end,
-        };
-        let Some(counts) = shortstat(&statistics) else {
-            return Counted::Unknown;
-        };
-        (added, removed) = counts;
-    }
-    let Some(root) = checkout_root(&count.directory) else {
-        return Counted::Unknown;
-    };
-    // Before the first commit every tracked file is added, whole.
-    let tracked: &[&[u8]] = if born { &[] } else { &entries.tracked };
-    let files = entries.untracked.iter().chain(tracked).copied();
-    let lines = match count_lines(&root, files, budget, cancel) {
-        Ok(lines) => lines,
-        Err(Stop::Unknown) => return Counted::Unknown,
-        Err(Stop::Overran) => return Counted::Overran,
-        Err(Stop::Cancelled) => {
-            return Counted::Ended(Box::new(owner_report(JobOutcome::Cancelled)));
-        }
-    };
-    match added
-        .checked_add(lines)
-        .and_then(|added| u32::try_from(added).ok())
-        .zip(u32::try_from(removed).ok())
-    {
-        Some((added, removed)) => Counted::Lines(LineChanges { added, removed }),
-        None => Counted::Unknown,
-    }
+/// Lists the branch, the changed tracked paths, the untracked files and what is ignored, in the
+/// form [`Listing::parse`] reads.
+pub(super) fn list(git: &Git<'_>, budget: Instant) -> Result<Vec<u8>, Short> {
+    let args = [
+        "status",
+        "--porcelain=v2",
+        "--branch",
+        "-z",
+        "--no-renames",
+        "--untracked-files=all",
+        "--ignored=matching",
+        "--ignore-submodules=all",
+    ];
+    start(git, args, budget)
 }
 
-/// Runs one counting Git start to its exit.
-fn git(
-    spec: &CommandSpec,
-    cancel: &AtomicBool,
+/// Counts the lines of the listed changes. Before the first commit every tracked file is added,
+/// whole.
+pub(super) fn count(
+    git: &Git<'_>,
+    listing: &Listing<'_>,
     budget: Instant,
-    output: &mut StageOutput<'_>,
-    hooks: Option<&TestHooks>,
-) -> Result<Vec<u8>, Counted> {
-    match run_stage(spec, Stage::List, cancel, budget, output, hooks) {
+) -> Result<LineChanges, Short> {
+    let unknown = || Short::Without(Changes::Unknown);
+    let mut files = listing.untracked.clone();
+    let (mut added, mut removed) = (0, 0);
+    if listing.unborn() {
+        files.extend(&listing.tracked);
+    } else if !listing.tracked.is_empty() {
+        let statistics = start(git, difference(&listing.tracked), budget)?;
+        (added, removed) = shortstat(&statistics).ok_or_else(unknown)?;
+    }
+    let lines = match count_lines(git.root, files, budget, git.cancel) {
+        Ok(lines) => lines,
+        Err(Stop::Unknown) => return Err(unknown()),
+        Err(Stop::Overran) => return Err(Short::Without(Changes::Overran)),
+        Err(Stop::Cancelled) => {
+            return Err(Short::Ended(Box::new(owner_report(JobOutcome::Cancelled))));
+        }
+    };
+    let added = added
+        .checked_add(lines)
+        .and_then(|added| u32::try_from(added).ok());
+    added
+        .zip(u32::try_from(removed).ok())
+        .map(|(added, removed)| LineChanges { added, removed })
+        .ok_or_else(unknown)
+}
+
+/// The short statistics of the tracked changes against `HEAD`. Plumbing, unlike `git diff`, never
+/// writes the index.
+fn difference(tracked: &[&[u8]]) -> Vec<OsString> {
+    [
+        "diff-index",
+        "--shortstat",
+        "-M",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--ignore-submodules=all",
+        "HEAD",
+        "--",
+    ]
+    .into_iter()
+    .map(OsString::from)
+    .chain(named(tracked).unwrap_or_default())
+    .collect()
+}
+
+/// Runs one Git start of a count to its exit. It has its own output bound, and its diagnostics stay
+/// out of the result.
+fn start(
+    git: &Git<'_>,
+    args: impl IntoIterator<Item = impl Into<OsString>>,
+    budget: Instant,
+) -> Result<Vec<u8>, Short> {
+    let (mut room, mut stderr) = (MAXIMUM_LISTED_BYTES, Vec::new());
+    let mut output = StageOutput {
+        room: &mut room,
+        stderr: &mut stderr,
+    };
+    let report = match git.run(Stage::List, args, budget, &mut output) {
         StageRun::Exited {
             status_code: Some(0),
             stdout,
-        } => Ok(stdout),
-        StageRun::Exited { .. } => Err(Counted::Unknown),
-        StageRun::Ended(report) if !report.child_reaped => Err(Counted::Ended(Box::new(report))),
-        StageRun::Ended(report) => Err(match report.outcome {
-            JobOutcome::Cancelled => Counted::Ended(Box::new(report)),
-            JobOutcome::Timeout | JobOutcome::TooLarge { .. } => Counted::Overran,
-            _ => Counted::Unknown,
-        }),
-    }
+        } => return Ok(stdout),
+        StageRun::Exited { .. } => return Err(Short::Without(Changes::Unknown)),
+        StageRun::Ended(report) => report,
+    };
+    Err(match report.outcome {
+        JobOutcome::Cancelled => Short::Ended(Box::new(report)),
+        _ if !report.child_reaped => Short::Ended(Box::new(report)),
+        JobOutcome::Timeout | JobOutcome::TooLarge { .. } => Short::Without(Changes::Overran),
+        _ => Short::Without(Changes::Unknown),
+    })
 }
 
-/// Whether status headers name an unborn branch, which has no `HEAD` to compare against.
-fn unborn(status: &[u8]) -> bool {
-    status
-        .split(|byte| *byte == b'\n')
-        .any(|line| line == b"# branch.oid (initial)")
-}
-
+/// What `git status --porcelain=v2 -z --no-renames` lists, each path relative to the checkout.
 #[derive(Debug, Default, Eq, PartialEq)]
-struct Entries<'a> {
+pub(super) struct Listing<'a> {
+    /// The branch headers.
+    headers: Vec<&'a [u8]>,
     /// Changed tracked paths, submodules left out.
     tracked: Vec<&'a [u8]>,
+    /// Untracked files, and folders that hold a repository of their own, which end in `/`.
     untracked: Vec<&'a [u8]>,
+    /// Ignored files, and folders, which end in `/`.
+    ignored: Vec<&'a [u8]>,
 }
 
-/// The paths in `git status --porcelain=v2 -z --no-renames` records without headers, relative to
-/// the checkout; `None` for any record that form does not write.
-fn entries(stdout: &[u8]) -> Option<Entries<'_>> {
-    let mut entries = Entries::default();
-    let Some(records) = stdout.strip_suffix(b"\0") else {
-        return stdout.is_empty().then_some(entries);
-    };
-    for record in records.split(|byte| *byte == 0) {
-        // A path, the last field, may itself hold spaces.
-        let fields = match record.first() {
-            Some(b'1') => 9,
-            Some(b'u') => 11,
-            Some(b'?') => 2,
-            _ => return None,
+impl<'a> Listing<'a> {
+    /// Reads the records; `None` for any that form does not write.
+    pub(super) fn parse(stdout: &'a [u8]) -> Option<Self> {
+        let mut listing = Self::default();
+        let Some(records) = stdout.strip_suffix(b"\0") else {
+            return stdout.is_empty().then_some(listing);
         };
-        let parts: Vec<_> = record.splitn(fields, |byte| *byte == b' ').collect();
-        let path = *parts.last()?;
-        if parts.len() != fields || parts[0].len() != 1 || path.is_empty() {
-            return None;
+        for record in records.split(|byte| *byte == 0) {
+            // A path, the last field, may itself hold spaces.
+            let fields = match record.first() {
+                Some(b'1') => 9,
+                Some(b'u') => 11,
+                Some(b'?' | b'!') => 2,
+                Some(b'#') => {
+                    // The person's settings may add other headers, such as the stash.
+                    if record.starts_with(b"# branch.") {
+                        listing.headers.push(record);
+                    }
+                    continue;
+                }
+                _ => return None,
+            };
+            let parts: Vec<_> = record.splitn(fields, |byte| *byte == b' ').collect();
+            let path = *parts.last()?;
+            if parts.len() != fields || parts[0].len() != 1 || path.is_empty() {
+                return None;
+            }
+            match parts[0] {
+                b"?" => listing.untracked.push(path),
+                b"!" => listing.ignored.push(path),
+                _ if parts[2].first() == Some(&b'N') => listing.tracked.push(path),
+                _ => {}
+            }
         }
-        if fields == 2 {
-            entries.untracked.push(path);
-        } else if parts[2].first() == Some(&b'N') {
-            entries.tracked.push(path);
-        }
+        Some(listing)
     }
-    Some(entries)
+
+    /// The branch headers as lines.
+    pub(super) fn branch(&self) -> Vec<u8> {
+        self.headers
+            .iter()
+            .flat_map(|header| [*header, b"\n"])
+            .flatten()
+            .copied()
+            .collect()
+    }
+
+    /// Whether the branch has no commit yet, so there is no `HEAD` to compare with.
+    fn unborn(&self) -> bool {
+        self.headers.contains(&&b"# branch.oid (initial)"[..])
+    }
+
+    /// What no count depends on: ignored entries and repositories inside the checkout.
+    pub(super) fn apart(&self) -> Apart {
+        let folder = |path: &[u8]| path.ends_with(b"/");
+        let named = |path: &'a [u8]| os_str(path.strip_suffix(b"/").unwrap_or(path));
+        Apart::new(
+            self.ignored
+                .iter()
+                .filter_map(|path| Some((Path::new(named(path)?), folder(path)))),
+            self.untracked
+                .iter()
+                .filter(|path| folder(path))
+                .filter_map(|path| named(path).map(Path::new)),
+        )
+    }
 }
 
 /// The insertions and deletions in `git diff-index --shortstat` output under `LC_ALL=C`: nothing
@@ -407,16 +285,6 @@ fn named(paths: &[&[u8]]) -> Option<Vec<OsString>> {
             Some(spec)
         })
         .collect()
-}
-
-/// The checkout that holds `directory` as Git finds it: the nearest folder holding a `.git` entry,
-/// from `directory` as the filesystem resolves it.
-fn checkout_root(directory: &Path) -> Option<PathBuf> {
-    let canonical = crate::git_repository::canonical_path(directory).ok()?;
-    Path::new(canonical.as_str())
-        .ancestors()
-        .find(|folder| folder.join(".git").exists())
-        .map(Path::to_path_buf)
 }
 
 /// Why lines could not be counted.

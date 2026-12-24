@@ -34,8 +34,6 @@ fn commands(probe: &str, list: &str) -> super::super::JobCommands {
         source: false,
         probe: sh(probe),
         list: Some(sh(list)),
-        status: false,
-        count: None,
         removal: None,
         test_hooks: None,
     }
@@ -318,8 +316,6 @@ fn spawn_unavailable_is_distinct_from_other_failures() -> TestResult {
             args: Vec::new(),
         },
         list: Some(sh("true")),
-        status: false,
-        count: None,
         removal: None,
         test_hooks: None,
     };

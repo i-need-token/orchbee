@@ -30,30 +30,30 @@ fn short_statistics_read_every_form_git_writes_and_nothing_else() {
 }
 
 #[test]
-fn status_records_give_changed_tracked_and_untracked_paths() {
-    let listing = b"1 .M N... 100644 100644 100644 aaaa aaaa a file\x001 .M SC.. 160000 160000 160000 bbbb bbbb module\x00u UU N... 100644 100644 100644 100644 cccc dddd eeee both added\x00? notes/new file\x00? nested/\x00";
+fn status_records_give_the_branch_and_each_kind_of_path() {
+    let listed = b"# branch.oid (initial)\x00# branch.head main\x00# stash 2\x001 .M N... 100644 100644 100644 aaaa aaaa a file\x001 .M SC.. 160000 160000 160000 bbbb bbbb module\x00u UU N... 100644 100644 100644 100644 cccc dddd eeee both added\x00? notes/new file\x00? nested/\x00! out/\x00! a.log\x00";
+    let listing = Listing::parse(listed).unwrap();
     assert_eq!(
-        entries(listing),
-        Some(Entries {
-            tracked: vec![b"a file", b"both added"],
-            untracked: vec![b"notes/new file", b"nested/"],
-        })
+        listing.branch(),
+        b"# branch.oid (initial)\n# branch.head main\n"
     );
-    assert_eq!(entries(b""), Some(Entries::default()));
-    let unexpected: [&[u8]; 6] = [
+    assert!(listing.unborn());
+    assert_eq!(listing.tracked, [&b"a file"[..], b"both added"]);
+    assert_eq!(listing.untracked, [&b"notes/new file"[..], b"nested/"]);
+    assert_eq!(listing.ignored, [&b"out/"[..], b"a.log"]);
+    assert_eq!(Listing::parse(b""), Some(Listing::default()));
+    let unexpected: [&[u8]; 4] = [
         b"? a",
         b"2 R. N... 100644 100644 100644 aaaa aaaa R100 new\x00old\x00",
-        b"! ignored\x00",
-        b"# branch.oid (initial)\x00",
         b"1 .M N... 100644 short\x00",
         b"?\x00",
     ];
-    for listing in unexpected {
+    for listed in unexpected {
         assert_eq!(
-            entries(listing),
+            Listing::parse(listed),
             None,
             "{}",
-            String::from_utf8_lossy(listing)
+            String::from_utf8_lossy(listed)
         );
     }
 }
@@ -85,40 +85,6 @@ fn listed_files_count_lines_as_git_counts_an_added_file() {
     assert_eq!(count(&[b"../text"]), Err(Stop::Unknown));
     folder.write("large", &vec![b'\n'; MAXIMUM_COUNTED_BYTES + 1]);
     assert_eq!(count(&[b"text", b"large"]), Err(Stop::Overran));
-}
-
-#[test]
-fn a_count_stands_only_while_its_status_headers_are_unchanged_and_recent() {
-    let folder = Path::new("/w");
-    let now = Instant::now();
-    let counts = Some(LineChanges {
-        added: 3,
-        removed: 1,
-    });
-    let mut memo = Memo::default();
-    assert_eq!(memo.plan(folder, b"a", now), Plan::Count);
-    let counted = Remembers::Counted {
-        status: b"a".to_vec(),
-        changes: counts,
-    };
-    memo.remember(folder, now, counted);
-    assert_eq!(
-        memo.plan(folder, b"a", now + RECOUNT_AFTER / 2),
-        Plan::Known(counts)
-    );
-    // A commit or a branch change counts again at once, as does an old count or another folder.
-    assert_eq!(memo.plan(folder, b"b", now), Plan::Count);
-    assert_eq!(memo.plan(folder, b"a", now + RECOUNT_AFTER), Plan::Count);
-    assert_eq!(memo.plan(Path::new("/x"), b"a", now), Plan::Count);
-    memo.remember(folder, now, Remembers::Overran);
-    assert_eq!(
-        memo.plan(folder, b"b", now + RECOUNT_AFTER),
-        Plan::Known(None)
-    );
-    assert_eq!(
-        memo.plan(folder, b"b", now + REST_AFTER_OVERRUN),
-        Plan::Count
-    );
 }
 
 struct Folder(PathBuf);

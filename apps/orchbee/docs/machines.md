@@ -2487,8 +2487,10 @@ uncommitted changes of its whole checkout add and remove: staged and unstaged ch
 files against `HEAD`, and untracked files that are not ignored, whose lines count as added. A count
 past its time or size bounds, a Worker that cannot count and any failure leave the counts absent,
 never zero, and the branch facts stand. The counts arrive with the sampled reads, and nothing else
-reads them; a Worker recounts a folder at most every ten seconds while its commit and branch facts
-stay the same, so counts can trail an edit by that long.
+reads them. A Worker starts Git for them only when the checkout
+[may have changed](../../orchbee-worker/README.md#workspace-git-status-reads), at most every four
+seconds, so counts can trail an edit by that long, and by up to two minutes where the checkout cannot
+be watched.
 
 The Git read reuses the owned Windows discovery slot: checked start, poll,
 cancel, five-second deadline, retained receipt and child/pipe settlement.

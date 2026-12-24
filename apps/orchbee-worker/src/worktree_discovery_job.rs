@@ -33,9 +33,9 @@ type ChildStdout = ChildOutputReader;
 type ChildStderr = ChildOutputReader;
 
 mod changes;
+mod checkouts;
 mod removal;
-
-pub(crate) use changes::LineChanges;
+mod status;
 
 const JOB_TTL: Duration = Duration::from_secs(5);
 const RECEIPT_TTL: Duration = Duration::from_secs(60);
@@ -52,6 +52,13 @@ pub(crate) struct JobId(pub(crate) [u8; 16]);
 pub(crate) enum Stage {
     Probe,
     List,
+}
+
+/// The lines that the uncommitted changes of a checkout add and remove.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct LineChanges {
+    pub(crate) added: u32,
+    pub(crate) removed: u32,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -209,14 +216,31 @@ struct SpawnedChild {
     err: Option<ChildStderr>,
 }
 
+/// A Git read in the checkout or the repository at `at`. It leaves alone the file system monitor,
+/// which would start a daemon, and the untracked cache.
+fn read_command(at: &Path, args: impl IntoIterator<Item = impl Into<OsString>>) -> CommandSpec {
+    let settings = [
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.untrackedCache=false",
+    ];
+    CommandSpec {
+        git_context: Some((at.to_owned(), false)),
+        program: Program::GitRead,
+        args: settings
+            .into_iter()
+            .map(OsString::from)
+            .chain(args.into_iter().map(Into::into))
+            .collect(),
+    }
+}
+
 struct JobCommands {
     /// The probe prints the checkout root on a second line after the common directory.
     source: bool,
     probe: CommandSpec,
     list: Option<CommandSpec>,
-    status: bool,
-    /// After the status, count what the checkout's uncommitted changes add and remove.
-    count: Option<changes::Count>,
     /// After the listing of the repository's checkouts, read what removing one would discard.
     removal: Option<removal::Removal>,
     test_hooks: Option<TestHooks>,
@@ -282,8 +306,6 @@ fn git_commands(directory: &Path) -> JobCommands {
                 "-z".into(),
             ],
         }),
-        status: false,
-        count: None,
         removal: None,
         test_hooks: None,
     }
@@ -305,49 +327,8 @@ fn source_commands(directory: &Path, trust: bool) -> JobCommands {
         ]),
         source: true,
         list: Some(git(&["worktree", "list", "--porcelain", "-z"])),
-        status: false,
-        count: None,
         removal: None,
         test_hooks: None,
-    }
-}
-
-fn status_commands(directory: &Path) -> JobCommands {
-    JobCommands {
-        source: false,
-        probe: CommandSpec {
-            git_context: Some((directory.to_owned(), false)),
-            program: Program::GitRead,
-            args: [
-                "-c",
-                "core.fsmonitor=false",
-                "-c",
-                "core.untrackedCache=false",
-                "status",
-                "--porcelain=v2",
-                "--branch",
-                "--untracked-files=no",
-                "--ignore-submodules=all",
-                "--",
-                ":(top,exclude)**",
-            ]
-            .into_iter()
-            .map(OsString::from)
-            .collect(),
-        },
-        list: None,
-        status: true,
-        count: None,
-        removal: None,
-        test_hooks: None,
-    }
-}
-
-/// The status job that also counts the lines the checkout's uncommitted changes add and remove.
-fn counted_status_commands(directory: &Path, memo: &Arc<Mutex<changes::Memo>>) -> JobCommands {
-    JobCommands {
-        count: Some(changes::Count::new(directory, Arc::clone(memo))),
-        ..status_commands(directory)
     }
 }
 
@@ -367,8 +348,6 @@ fn removal_commands(
             args: list.into_iter().map(OsString::from).collect(),
         },
         list: None,
-        status: false,
-        count: None,
         removal: Some(removal::Removal::new(directory, repository, base)),
         test_hooks: None,
     }
@@ -410,8 +389,8 @@ struct SlotInner {
 
 pub(crate) struct WorktreeDiscoverySlot {
     inner: Mutex<SlotInner>,
-    /// What earlier counts leave for later ones; only the running job reads or changes it.
-    memo: Arc<Mutex<changes::Memo>>,
+    /// What Git last said of the checkouts whose status was asked for.
+    checkouts: Arc<checkouts::Checkouts>,
 }
 
 impl WorktreeDiscoverySlot {
@@ -422,7 +401,7 @@ impl WorktreeDiscoverySlot {
                 dead: None,
                 receipt: None,
             }),
-            memo: Arc::default(),
+            checkouts: Arc::default(),
         }
     }
 
@@ -448,10 +427,7 @@ impl WorktreeDiscoverySlot {
     }
 
     pub(crate) fn start_status(&self, job_id: JobId, directory: &Path) -> StartOutcome {
-        if !orchbee_git_process::is_admissible_path(directory) {
-            return StartOutcome::InvalidDirectory;
-        }
-        self.start_with(job_id, directory, JOB_TTL, status_commands(directory))
+        self.start_question(job_id, directory, false)
     }
 
     pub(crate) fn start_status_with_changes(
@@ -459,11 +435,17 @@ impl WorktreeDiscoverySlot {
         job_id: JobId,
         directory: &Path,
     ) -> StartOutcome {
+        self.start_question(job_id, directory, true)
+    }
+
+    fn start_question(&self, job_id: JobId, directory: &Path, counted: bool) -> StartOutcome {
         if !orchbee_git_process::is_admissible_path(directory) {
             return StartOutcome::InvalidDirectory;
         }
-        let commands = counted_status_commands(directory, &self.memo);
-        self.start_with(job_id, directory, JOB_TTL, commands)
+        let question = status::Question::new(directory, counted, &self.checkouts);
+        self.start_job(job_id, directory, JOB_TTL, move |cancel, deadline| {
+            question.answer(cancel, deadline)
+        })
     }
 
     pub(crate) fn start_removal_facts(
@@ -490,6 +472,19 @@ impl WorktreeDiscoverySlot {
         ttl: Duration,
         commands: JobCommands,
     ) -> StartOutcome {
+        self.start_job(job_id, directory, ttl, move |cancel, deadline| {
+            run_owner(commands, cancel, deadline)
+        })
+    }
+
+    /// Runs `job` as the slot's job, unless one still runs.
+    fn start_job(
+        &self,
+        job_id: JobId,
+        directory: &Path,
+        ttl: Duration,
+        job: impl FnOnce(&AtomicBool, Instant) -> OwnerReport + Send + 'static,
+    ) -> StartOutcome {
         if directory.as_os_str().is_empty()
             || !directory.is_absolute()
             || directory.as_os_str().as_encoded_bytes().contains(&0)
@@ -510,7 +505,7 @@ impl WorktreeDiscoverySlot {
         let thread_cancel = Arc::clone(&cancel);
         let spawned = thread::Builder::new()
             .name(THREAD_NAME.into())
-            .spawn(move || run_owner(commands, thread_cancel, deadline));
+            .spawn(move || job(&thread_cancel, deadline));
         match spawned {
             Err(_error) => StartOutcome::SpawnFailed,
             Ok(join) => {
@@ -702,9 +697,9 @@ enum StageEnd {
     },
 }
 
-fn run_owner(commands: JobCommands, cancel: Arc<AtomicBool>, deadline: Instant) -> OwnerReport {
+fn run_owner(commands: JobCommands, cancel: &AtomicBool, deadline: Instant) -> OwnerReport {
     let hooks = commands.test_hooks.as_ref();
-    let mut stdout_total = 0usize;
+    let mut room = STDOUT_CAP;
     let mut stderr = Vec::new();
     let mut probe_stdout: Option<Vec<u8>> = None;
     let mut list_stdout: Option<Vec<u8>> = None;
@@ -714,10 +709,10 @@ fn run_owner(commands: JobCommands, cancel: Arc<AtomicBool>, deadline: Instant) 
     ] {
         let Some(spec) = spec else { continue };
         let mut output = StageOutput {
-            stdout_total: &mut stdout_total,
+            room: &mut room,
             stderr: &mut stderr,
         };
-        match run_stage(spec, stage, &cancel, deadline, &mut output, hooks) {
+        match run_stage(spec, stage, cancel, deadline, &mut output, hooks) {
             StageRun::Exited {
                 status_code: Some(0),
                 stdout,
@@ -737,14 +732,7 @@ fn run_owner(commands: JobCommands, cancel: Arc<AtomicBool>, deadline: Instant) 
     }
     if let Some(removal) = &commands.removal {
         let listing = probe_stdout.unwrap_or_default();
-        return removal::run(removal, &listing, &cancel, deadline, hooks);
-    }
-    if commands.status {
-        let status = probe_stdout.unwrap_or_default();
-        return match &commands.count {
-            Some(count) => changes::run(count, status, stderr, &cancel, deadline, hooks),
-            None => owner_report(JobOutcome::StatusCompleted { status, stderr }),
-        };
+        return removal::run(removal, &listing, cancel, deadline, hooks);
     }
     if commands.source {
         let (common_dir, source_checkout) = split_source(probe_stdout.unwrap_or_default());
@@ -792,10 +780,10 @@ enum StageRun {
     Ended(OwnerReport),
 }
 
-/// The output a job's starts share: the bounded total of standard output and the retained error
-/// output.
+/// The output that one or more starts share: the bytes of standard output they may still write and
+/// the retained error output.
 struct StageOutput<'a> {
-    stdout_total: &'a mut usize,
+    room: &'a mut usize,
     stderr: &'a mut Vec<u8>,
 }
 
@@ -847,7 +835,7 @@ fn run_stage(
         stage,
         cancel,
         deadline,
-        stdout_total: output.stdout_total,
+        room: output.room,
         stdout: &mut stage_stdout,
         stderr: output.stderr,
         hooks,
@@ -913,7 +901,7 @@ struct StageCtx<'a> {
     stage: Stage,
     cancel: &'a AtomicBool,
     deadline: Instant,
-    stdout_total: &'a mut usize,
+    room: &'a mut usize,
     stdout: &'a mut Vec<u8>,
     stderr: &'a mut Vec<u8>,
     hooks: Option<&'a TestHooks>,
@@ -1031,13 +1019,7 @@ fn drain_child(spawned: SpawnedChild, ctx: &mut StageCtx<'_>) -> StageEnd {
         if let Some(file) = &mut out
             && out_events.intersects(PollFlags::POLLIN | PollFlags::POLLHUP | PollFlags::POLLERR)
         {
-            match drain_fd(
-                file,
-                &mut buffer,
-                ctx.stdout_total,
-                ctx.stdout,
-                faults.drain,
-            ) {
+            match drain_fd(file, &mut buffer, ctx.room, ctx.stdout, faults.drain) {
                 Ok(DrainResult::Overflow) => {
                     return kill_reap(
                         child,
@@ -1141,7 +1123,7 @@ fn drain_tail(
             return detached(JobOutcome::Timeout, out, err);
         }
         if let Some(file) = &mut out {
-            match drain_fd(file, &mut buffer, ctx.stdout_total, ctx.stdout, faults.tail) {
+            match drain_fd(file, &mut buffer, ctx.room, ctx.stdout, faults.tail) {
                 Ok(DrainResult::Overflow) => {
                     return detached(JobOutcome::TooLarge { stage }, out, err);
                 }
@@ -1194,7 +1176,7 @@ enum DrainResult {
 fn drain_fd(
     file: &mut impl Read,
     buffer: &mut [u8],
-    total: &mut usize,
+    room: &mut usize,
     retained: &mut Vec<u8>,
     inject_error: bool,
 ) -> io::Result<DrainResult> {
@@ -1210,10 +1192,10 @@ fn drain_fd(
         match file.read(buffer) {
             Ok(0) => return Ok(DrainResult::Eof),
             Ok(read) => {
-                *total = total.saturating_add(read);
-                if *total > STDOUT_CAP {
+                let Some(left) = room.checked_sub(read) else {
                     return Ok(DrainResult::Overflow);
-                }
+                };
+                *room = left;
                 retained.extend_from_slice(&buffer[..read]);
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {

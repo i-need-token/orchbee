@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 getrandom.workspace = true
+notify.workspace = true
 orchbee-agent-integration = { path = "../../crates/agent-integration" }
 orchbee-agent-integration-writer = { path = "../../crates/agent-integration-writer" }
 orchbee-color-themes = { path = "../../crates/color-themes" }

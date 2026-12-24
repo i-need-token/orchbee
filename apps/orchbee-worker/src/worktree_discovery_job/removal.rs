@@ -7,8 +7,8 @@
 //! off took the checkout's `.git`.
 
 use super::{
-    CommandSpec, JobOutcome, OwnerReport, Program, Stage, StageOutput, StageRun, TestHooks,
-    owner_report, run_stage,
+    JobOutcome, OwnerReport, STDOUT_CAP, Stage, StageOutput, StageRun, TestHooks, owner_report,
+    read_command, run_stage,
 };
 use crate::{
     worktree_listing::{self, Entry},
@@ -20,7 +20,6 @@ use orchbee_capability_node_protocol::{
 };
 use std::{
     collections::BTreeMap,
-    ffi::OsString,
     path::{Path, PathBuf},
     sync::atomic::AtomicBool,
     time::{Duration, Instant},
@@ -51,23 +50,6 @@ impl Removal {
             directory: directory.to_owned(),
             repository: repository.to_owned(),
             base,
-        }
-    }
-
-    fn git<'a>(at: &Path, args: impl IntoIterator<Item = &'a str>) -> CommandSpec {
-        CommandSpec {
-            git_context: Some((at.to_owned(), false)),
-            program: Program::GitRead,
-            args: [
-                "-c",
-                "core.fsmonitor=false",
-                "-c",
-                "core.untrackedCache=false",
-            ]
-            .into_iter()
-            .chain(args)
-            .map(OsString::from)
-            .collect(),
         }
     }
 }
@@ -159,12 +141,12 @@ impl Reader<'_> {
         budget: Instant,
     ) -> Result<Ran, Box<OwnerReport>> {
         // Each start has its own output bound, and its diagnostics stay out of the result.
-        let (mut stdout_total, mut stderr) = (0, Vec::new());
+        let (mut room, mut stderr) = (STDOUT_CAP, Vec::new());
         let mut output = StageOutput {
-            stdout_total: &mut stdout_total,
+            room: &mut room,
             stderr: &mut stderr,
         };
-        let spec = Removal::git(at, args);
+        let spec = read_command(at, args);
         match run_stage(
             &spec,
             Stage::List,

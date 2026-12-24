@@ -2185,7 +2185,9 @@ explicit absence; Git exit 128 is a nonrepository observation without branch fac
 Client connection whose handshake answer lists `workspace-git-changes` asks the Worker to count
 the lines the uncommitted changes add and remove (`StartStatusWithChanges`), so another Client
 spares the Workspace's machine that Git work; the Server also removes `changes` from any answer to
-such a Client. A Worker that cannot read that request answers it as unreadable having done
+such a Client. The Worker answers from what Git last said
+[while that stands](../orchbee-worker/README.md#workspace-git-status-reads), so several Clients, and
+Workspaces in one checkout, cost it no more than one. A Worker that cannot read that request answers it as unreadable having done
 nothing, and the Server reads the plain status instead, so the answer keeps its branch facts and
 leaves `changes` absent. The [Workspace sidebar model](../orchbee/docs/machines.md#workspace-sidebar-model)
 owns the complete consumer and evidence limits.

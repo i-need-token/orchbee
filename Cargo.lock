@@ -1958,6 +1958,7 @@ version = "0.1.0-beta.36"
 dependencies = [
  "getrandom 0.3.4",
  "nix",
+ "notify",
  "orchbee-agent-integration",
  "orchbee-agent-integration-writer",
  "orchbee-capability-node-protocol",
