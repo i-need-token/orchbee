@@ -126,12 +126,26 @@ function failed(code: string, details?: string): ActionResult<void> {
 	return { failure: details === undefined ? { code } : { code, details }, kind: 'failed' };
 }
 
+/**
+ * What identifies these parts of the layout. A page names itself and moves to other addresses with
+ * nobody asking, so neither its title nor its address makes it another page to close.
+ */
+function identify(parts: unknown): string {
+	return (
+		JSON.stringify(parts, (_key, value: unknown) =>
+			typeof value === 'object' && value !== null && 'kind' in value && value.kind === 'web'
+				? { ...value, title: undefined, url: undefined }
+				: value,
+		) ?? ''
+	);
+}
+
 function workspaceFacts(snapshot: WorkbenchSnapshot, workspaceId: string): string {
 	const workspace = snapshot.navigation.workspaces.find(
 		(candidate) => candidate.workspaceId === workspaceId,
 	);
 	const areas = new Set(workspace === undefined ? [] : workspaceTerminalContexts(workspace));
-	return JSON.stringify({
+	return identify({
 		contexts: snapshot.terminalContexts.filter(({ terminalContextId }) =>
 			areas.has(terminalContextId),
 		),
@@ -146,7 +160,7 @@ function findTab(snapshot: WorkbenchSnapshot, terminalContextId: string, tabId: 
 }
 
 function tabFacts(snapshot: WorkbenchSnapshot, terminalContextId: string, tabId: string): string {
-	return JSON.stringify(findTab(snapshot, terminalContextId, tabId)) ?? '';
+	return identify(findTab(snapshot, terminalContextId, tabId));
 }
 
 type ServerPanelNode = NonNullable<ReturnType<typeof findTab>>['root'];
@@ -194,7 +208,7 @@ function contentFacts(
 	const panel = root === undefined ? undefined : findPanelNode(root, panelId);
 	if (panel?.kind !== 'panel') return '';
 	const content = panelContent(panel);
-	return workbenchContentId(content) === contentId ? JSON.stringify(content) : '';
+	return workbenchContentId(content) === contentId ? identify(content) : '';
 }
 
 /** What a person confirming this close was told. Anything else changing does not concern them. */

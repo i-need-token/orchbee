@@ -49,6 +49,7 @@ const SECOND_PRESENTATION = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const CLOSE_REQUEST = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const REQUEST = 'cccccccccccccccccccccccccccccccc';
 const OTHER_CLOSE_REQUEST = 'dddddddddddddddddddddddddddddddd';
+const PAGE = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 
 const CLOSE_WORKSPACE: WorkbenchAuthorityClosure = {
 	type: 'workspace-close-if-idle',
@@ -72,6 +73,7 @@ const CLOSE_PROJECT: WorkbenchAuthorityClosure = {
 function readSnapshot({
 	firstTabChildren = [] as readonly string[],
 	firstTabLabel = 'First',
+	firstTabPage = undefined as { readonly title: string; readonly url: string } | undefined,
 	revision = '5',
 	secondTabLabel = 'Second',
 	workspaceLabel = 'repo',
@@ -130,7 +132,9 @@ function readSnapshot({
 					{
 						groups: [],
 						tabs: [
-							tab(FIRST_TAB, firstTabLabel, PANEL, PRESENTATION, firstTabChildren),
+							firstTabPage === undefined
+								? tab(FIRST_TAB, firstTabLabel, PANEL, PRESENTATION, firstTabChildren)
+								: pageTab(firstTabPage),
 							tab(SECOND_TAB, secondTabLabel, SECOND_PANEL, SECOND_PRESENTATION),
 						],
 						terminalContextId: CONTEXT,
@@ -145,6 +149,27 @@ function readSnapshot({
 		throw new Error('The snapshot did not parse as available.');
 	}
 	return response.outcome.snapshot;
+}
+
+/** The first Tab when it holds a web page in place of its terminal. */
+function pageTab(page: { readonly title: string; readonly url: string }) {
+	return {
+		groupId: null,
+		label: 'First',
+		pinned: false,
+		root: {
+			content: {
+				contentId: PAGE,
+				kind: 'web',
+				machine: 'local',
+				profile: { kind: 'default' },
+				...page,
+			},
+			kind: 'panel',
+			panelId: PANEL,
+		},
+		tabId: FIRST_TAB,
+	};
 }
 
 function settled(outcome: unknown): ServerWorkbenchSubmission {
@@ -375,6 +400,41 @@ describe('close', () => {
 		});
 
 		expect(actions).toHaveLength(1);
+	});
+
+	it('closes a page that named itself and moved on while its close was on the way', async () => {
+		const page = (title: string, url: string) => readSnapshot({ firstTabPage: { title, url } });
+		const { actions, session } = fakeSession(
+			[
+				{ answer: STALE, delivered: page('First', 'http://localhost:3000/first') },
+				settled({
+					acceptedRevision: '6',
+					closeRequestId: CLOSE_REQUEST,
+					kind: 'panel-close-accepted',
+					panelId: PANEL,
+					tabId: FIRST_TAB,
+					terminalContextId: CONTEXT,
+				}),
+			],
+			[
+				closeStatus(
+					{ kind: 'closed', revision: '7' },
+					{ kind: 'tab', tabId: FIRST_TAB, terminalContextId: CONTEXT },
+				),
+			],
+		);
+		session.snapshot = page('', 'http://localhost:3000/');
+
+		await expect(
+			closeWith(session, executionContext().context, {
+				panelId: PANEL,
+				tabId: FIRST_TAB,
+				terminalContextId: CONTEXT,
+				type: 'panel-close-if-idle',
+			}),
+		).resolves.toEqual({ kind: 'completed' });
+
+		expect(actions).toHaveLength(2);
 	});
 
 	it('asks for confirmation when the Workspace is still what was shown', async () => {
