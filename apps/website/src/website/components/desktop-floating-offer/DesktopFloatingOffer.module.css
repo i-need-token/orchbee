@@ -1,0 +1,23 @@
+/* Half as large as picture-in-picture, which takes two fifths of the main area's width, in the corner
+   that one keeps to: 24 px from the side and 44 px below the Tab row. Dashed, as a window that is not
+   there yet. */
+.offer {
+	position: absolute;
+	top: calc(var(--ob-comp-workbench-horizontal-chrome-height) + var(--ob-ref-length-website-44));
+	right: var(--ob-ref-space-6);
+	z-index: var(--ob-ref-layer-modal);
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	width: max(20%, var(--ob-ref-length-website-150));
+	aspect-ratio: 16 / 10;
+	border: var(--ob-ref-border-width-default) dashed var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-raised);
+	box-shadow: var(--ob-comp-floating-frame-pip-shadow);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+	white-space: nowrap;
+}

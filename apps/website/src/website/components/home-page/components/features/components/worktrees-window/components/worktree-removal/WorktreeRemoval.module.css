@@ -1,0 +1,32 @@
+.description {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}
+.branch {
+	display: grid;
+	gap: var(--ob-ref-space-1);
+}
+.choice {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-control-sm);
+}
+.box {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-space-4);
+	height: var(--ob-ref-space-4);
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-action-primary);
+	color: var(--ob-sys-color-action-primary-text);
+}
+/* The hint lines up with the label, past the box and its gap. */
+.hint {
+	padding-left: calc(var(--ob-ref-space-4) + var(--ob-ref-space-2));
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}

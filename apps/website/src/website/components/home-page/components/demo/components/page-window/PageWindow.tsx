@@ -130,11 +130,16 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 		name: 'orders',
 		branch: 'new-orders-page',
 		selected: true,
-		agents: [{ title: TITLE, provider: 'Claude Code', state: STATE }],
+		changes: [
+			{ added: 318, removed: 204, cue: cue('start', 'built') },
+			{ added: 336, removed: 228, cue: cue('built') },
+		],
+		agents: [{ title: TITLE, provider: 'Claude Code', state: STATE, current: true }],
 	},
 	{
 		name: 'passkeys',
 		branch: 'feat/passkeys',
+		changes: [{ added: 276, removed: 18 }],
 		agents: [
 			{ title: 'Add passkey login', provider: 'Claude Code', state: 'working' },
 			{ title: 'Write the passkey API', provider: 'Codex', state: 'working' },
@@ -143,6 +148,7 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 	{
 		name: 'search',
 		branch: 'faster-search',
+		changes: [{ added: 130, removed: 47 }],
 		agents: [{ title: 'Speed up search', provider: 'Antigravity CLI', state: 'done' }],
 	},
 ];
@@ -193,10 +199,10 @@ export function PageWindow({ label, hidden }: { label: string; hidden: boolean }
 						cue={cue('opened')}
 						menu={
 							<DesktopMenu
-								label='Send to'
 								cue={cue('menu', 'sent')}
 								items={[
 									{
+										heading: 'Send to',
 										mark: <StateGlyph state='done' host='desktop' />,
 										label: `${TITLE} · Claude Code`,
 										active: track('off', ['onAgent', 'on']),

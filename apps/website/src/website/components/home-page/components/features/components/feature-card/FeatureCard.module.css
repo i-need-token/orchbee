@@ -38,7 +38,4 @@
 	.lead {
 		margin-bottom: var(--ob-ref-length-website-20);
 	}
-	.picture {
-		height: var(--ob-ref-length-website-400);
-	}
 }

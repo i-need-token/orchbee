@@ -1,14 +1,10 @@
-/* The mark takes the type and color of the line it stands in, keeps its room up to twelve
-   characters, and shortens past them. */
+/* The mark takes the type of the line it stands in and never gives up its room. */
 .mark {
 	flex: none;
-	max-width: var(--ob-comp-workbench-machine-mark-max-inline-size);
-	overflow: hidden;
-	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 /* Beside a glyph the mark is trimmed to cap height and raised by the shared shift, as the title it
-   follows, and padded so ascenders and descenders stay inside its clip. */
+   stands with, and padded so ascenders and descenders stay inside its clip. */
 .mark[data-beside-glyph] {
 	padding-block: var(--ob-ref-space-1);
 	text-box: trim-both cap alphabetic;

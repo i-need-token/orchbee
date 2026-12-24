@@ -8,9 +8,18 @@
 	box-shadow: var(--ob-sys-shadow-overlay);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
-	white-space: nowrap;
 }
-.label {
+/* The field runs from edge to edge, its text where the rows' icons start. */
+.field {
+	display: flex;
+	align-items: center;
+	height: var(--ob-ref-size-control-md);
+	margin: calc(-1 * var(--ob-ref-space-1)) calc(-1 * var(--ob-ref-space-1)) var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	color: var(--ob-sys-color-text-muted);
+}
+.heading {
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
@@ -20,34 +29,60 @@
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-size-control-sm);
-	padding-inline: var(--ob-ref-space-1-5);
+	min-height: var(--ob-ref-size-control-sm);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
 	border-radius: var(--ob-ref-radius-ui-md);
 }
 .item[data-active] {
 	background: var(--ob-sys-color-surface-hovered);
 }
-/* The line stands in the middle of the room it takes, across the menu. */
-.item[data-parted] {
-	margin-top: calc(2 * var(--ob-ref-space-1) + var(--ob-ref-border-width-default));
+.item[data-danger] {
+	color: var(--ob-sys-color-status-danger-text);
 }
-.item[data-parted]::before {
-	position: absolute;
-	inset: calc(-1 * (var(--ob-ref-space-1) + var(--ob-ref-border-width-default)))
-		calc(-1 * var(--ob-ref-space-1)) auto;
+.item[data-danger][data-active] {
+	background: var(--ob-sys-color-status-danger-surface);
+}
+/* A line across the menu, in the middle of the room it takes. */
+.line {
 	height: var(--ob-ref-border-width-default);
+	margin: var(--ob-ref-space-1) calc(-1 * var(--ob-ref-space-1));
 	background: var(--ob-sys-color-border-default);
-	content: '';
 }
-.mark {
+.mark,
+.leads {
 	display: grid;
 	flex: none;
 	place-items: center;
-	width: var(--ob-ref-size-icon-md);
-	height: var(--ob-ref-size-icon-md);
 	color: var(--ob-sys-color-icon-secondary);
 }
-.text {
-	overflow: hidden;
-	text-overflow: ellipsis;
+.mark {
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+}
+.item[data-danger] .mark {
+	color: inherit;
+}
+.leads {
+	margin-left: auto;
+}
+/* Where a figure's pointer presses the row: past its words, so they stay readable. */
+.place {
+	position: absolute;
+	top: 60%;
+	left: 80%;
+}
+/* A row's own menu stands at the end of the menu it came from, its first row level with this one. In a
+   window without room for that, it opens under the row, over the rows that follow. */
+.submenu {
+	position: absolute;
+	z-index: var(--ob-ref-layer-raised);
+	top: calc(-1 * (var(--ob-ref-space-1) + var(--ob-ref-border-width-default)));
+	left: calc(100% + var(--ob-ref-space-1));
+}
+@media (max-width: 48rem) {
+	.submenu {
+		top: 100%;
+		right: 0;
+		left: auto;
+	}
 }

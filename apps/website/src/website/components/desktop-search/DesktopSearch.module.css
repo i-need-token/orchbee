@@ -1,0 +1,194 @@
+/* The window dims under the surface, which stands near its top as in a narrow window of the product. */
+.layer {
+	position: absolute;
+	inset: 0;
+	z-index: var(--ob-ref-layer-modal);
+	display: flex;
+	justify-content: center;
+	align-items: flex-start;
+	padding-top: var(--ob-ref-space-4);
+	background: var(--ob-sys-color-surface-scrim);
+}
+/* The card around the window cuts off its last pixels, which the surface keeps clear of. */
+.surface {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: calc(100% - var(--ob-ref-space-8));
+	max-width: var(--ob-comp-workbench-search-inline-size);
+	max-height: calc(100% - var(--ob-ref-space-8) - var(--ob-ref-length-website-20));
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-2xl);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+.field {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	height: var(--ob-comp-workbench-search-input-height);
+	padding-inline: var(--ob-ref-space-4);
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-icon-muted);
+}
+.input {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+.query {
+	flex: none;
+}
+.caret {
+	flex: none;
+	width: var(--ob-ref-border-width-default);
+	height: 1lh;
+	margin-right: calc(-1 * var(--ob-ref-border-width-default));
+	background: currentColor;
+}
+.placeholder {
+	color: var(--ob-sys-color-text-placeholder);
+}
+.count,
+.matches {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+.filters {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	height: var(--ob-comp-workbench-search-filter-height);
+	padding-inline: var(--ob-ref-space-3);
+	overflow: hidden;
+	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+.filter {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-size-control-xs);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+.filter[data-selected] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+/* The list keeps its height whatever it holds, so the row of keys under it stays in place. */
+.list {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	box-sizing: border-box;
+	height: var(--ob-comp-workbench-search-list-height);
+	min-height: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
+	overflow: hidden;
+}
+.section {
+	display: flex;
+	flex: none;
+	align-items: flex-end;
+	box-sizing: border-box;
+	min-height: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-2-5) var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+}
+.row {
+	display: grid;
+	flex: none;
+	grid-template-columns: var(--ob-ref-size-icon-md) minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--ob-ref-space-2-5);
+	height: var(--ob-comp-workbench-search-row-height);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+.row[data-active] {
+	background: var(--ob-sys-color-surface-selected);
+}
+.icon {
+	display: grid;
+	place-items: center;
+	color: var(--ob-sys-color-icon-secondary);
+}
+/* Too narrow, the detail gives way first, then the label; the end keeps its width. */
+.text {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2-5);
+}
+.label,
+.detail {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.label {
+	flex: 0 1 auto;
+}
+.detail {
+	flex: 1 1 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+.match {
+	color: var(--ob-sys-color-text-link);
+}
+.end {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+/* A hint that the width does not hold whole wraps onto a line the footer's height leaves out. */
+.footer {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--ob-ref-space-4);
+	box-sizing: border-box;
+	height: var(--ob-comp-workbench-search-footer-height);
+	padding-inline: var(--ob-ref-space-4);
+	overflow: hidden;
+	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+.hint {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	height: var(--ob-comp-workbench-search-footer-height);
+}
+.keys {
+	display: flex;
+	gap: var(--ob-ref-space-0-5);
+}
+.key {
+	display: grid;
+	place-items: center;
+	box-sizing: border-box;
+	min-width: var(--ob-ref-space-5);
+	height: var(--ob-ref-space-5);
+	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

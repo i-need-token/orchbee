@@ -17,10 +17,12 @@ function Command({ icon }: { icon: CodiconName }): ReactElement {
  * A Panel of the desktop application that shows a web page beside other Panels: its title bar is the
  * page's bar, with the grip, back, forward and reload, the address, Pick Element, which fills while
  * the person picks (`picking`), More and Close; then the page (`children`), and over it, under Pick
- * Element, the menu the pick opens (`menu`). `pickPlace` names Pick Element for the figure's pointer.
+ * Element, the menu the pick opens (`menu`). A page `alone` in its Tab has the bar without the grip and
+ * Close. `pickPlace` names Pick Element for the figure's pointer.
  */
 export function DesktopPagePanel({
 	address,
+	alone = false,
 	picking = false,
 	pickPlace,
 	menu,
@@ -28,16 +30,17 @@ export function DesktopPagePanel({
 	children,
 }: {
 	address: string;
+	alone?: boolean;
 	picking?: Flag;
-	pickPlace: string;
-	menu: ReactNode;
+	pickPlace?: string;
+	menu?: ReactNode;
 	cue?: Cue;
 	children: ReactNode;
 }): ReactElement {
 	return (
 		<div className={styles['panel']} data-cue={cueOf(cue)}>
-			<div className={styles['bar']}>
-				<Command icon='gripper' />
+			<div className={styles['bar']} data-alone={alone ? '' : undefined}>
+				{alone ? null : <Command icon='gripper' />}
 				<Command icon='arrow-left' />
 				<Command icon='arrow-right' />
 				<Command icon='refresh' />
@@ -51,8 +54,8 @@ export function DesktopPagePanel({
 					<Codicon name='inspect' />
 				</span>
 				<Command icon='ellipsis' />
-				<Command icon='close' />
-				<span className={styles['menu']}>{menu}</span>
+				{alone ? null : <Command icon='close' />}
+				{menu === undefined ? null : <span className={styles['menu']}>{menu}</span>}
 			</div>
 			<div className={styles['page']}>{children}</div>
 		</div>

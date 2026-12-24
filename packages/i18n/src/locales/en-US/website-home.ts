@@ -14,7 +14,7 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.demo.label': 'Orchbee demo',
 	'website.home.demo.lead': 'One agent puts the others to work',
 	'website.home.demo.needsYou': 'You see which one needs you',
-	'website.home.demo.point': 'Click any part of your app to change it',
+	'website.home.demo.point': 'Click any part of your site to change it',
 	'website.home.demo.leadPicture':
 		'The Orchbee app: Claude Code starts Antigravity CLI and Codex, and each works in a terminal beside it',
 	'website.home.demo.needsYouPicture':
@@ -35,11 +35,11 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.compare.orchbee.lead': 'The yellow one needs you.',
 	'website.home.compare.orchbee.picture':
 		'The same ten agents in Orchbee’s sidebar, the one that needs an answer marked in yellow',
-	'website.home.crew.title': 'One prompt, 48 agents at work',
+	'website.home.crew.title': 'One prompt, 48 sub-\u2060agents at work',
 	'website.home.crew.lead':
-		'Your agent splits a big job and starts the helpers itself. Each has a terminal of its own, so you can look in or step in at any time.',
+		'Your agent splits a big job and starts the sub-\u2060agents itself. Each has a terminal of its own, so you can look in or step in at any time.',
 	'website.home.crew.picture':
-		'Three lead agents in the Orchbee app, and the 48 agents they started listed under them with their states',
+		'Three lead agents in the Orchbee app, and the 48 sub-agents they started listed under them with their states',
 	'website.home.back.title': 'Close the window. Pick up anywhere.',
 	'website.home.back.lead':
 		'The agents run in the background on your computer, not in the window. Open them again in the app or in any terminal.',
@@ -47,23 +47,44 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.back.closed': 'Window closed. Your agents keep working.',
 	'website.home.back.terminal': 'In a terminal, over SSH too',
 	'website.home.back.picture': 'The same agents in the Orchbee app and in a terminal',
-	'website.home.more.label': 'More that Orchbee does',
+	'website.home.more.title': 'Everything else, in the same window',
+	'website.home.more.lead':
+		'Branches, reviews, servers and your other computers, without switching apps.',
+	'website.home.worktrees.title': 'Give every job its own branch',
+	'website.home.worktrees.lead':
+		'Open a Git worktree from the sidebar, and agents never touch each other’s files. Once it’s merged, remove it together with its branch.',
+	'website.home.worktrees.picture':
+		'The Orchbee app: a new worktree is added to the sidebar and Codex starts in it, then a merged one is removed',
+	'website.home.commands.title': 'Agents can run agents',
+	'website.home.commands.lead':
+		'With one command, an agent starts another, hands it work and reads its answer.',
+	'website.home.commands.picture':
+		'Codex starts Claude Code with a command, reads its answer and sends it one more line, in two terminals of the Orchbee app',
+	'website.home.search.title': 'Find anything',
+	'website.home.search.lead':
+		'Agents, workspaces, files and settings. The agents waiting for you come first.',
+	'website.home.search.picture':
+		'Search in the Orchbee app: a word typed, and the agent, the workspace and the files that match it',
+	'website.home.tabs.title': 'Put anything side by side',
+	'website.home.tabs.lead':
+		'Agents, files, web pages and terminals are all tabs. Drag one to an edge to split the window, or let it float on top.',
+	'website.home.tabs.picture':
+		'The Orchbee app: a web page and a file are dragged out of the tab row and stand beside and below the agent',
 	'website.home.review.title': 'Read every change before it ships',
 	'website.home.review.lead':
-		'Give each job its own Git worktree so agents stay out of each other’s files, then go through what changed and commit it right there.',
+		'Go through what an agent changed, file by file, and commit it right there.',
 	'website.home.review.picture': 'A changed file and the list of all changes in the Orchbee app',
 	'website.home.ports.title': 'Know what runs where',
 	'website.home.ports.lead':
-		'Every agent starts servers of its own. Find each by workspace, open it, or stop the one you forgot.',
+		'Every server your agents started, by workspace. Stop the one you forgot.',
 	'website.home.ports.picture':
 		'The servers that run in each workspace in the Orchbee app, with their ports',
 	'website.home.graph.title': 'See every branch',
-	'website.home.graph.lead':
-		'Each agent commits to a branch of its own. Compare, merge and rebase them right in the graph.',
+	'website.home.graph.lead': 'Compare, merge and rebase your agents’ branches right in the graph.',
 	'website.home.graph.picture': 'The commits of all branches as one graph in the Orchbee app',
 	'website.home.machines.title': 'Use your other computers too',
 	'website.home.machines.lead':
-		'Add any machine you reach over SSH. Its agents stand in the same list.',
+		'Add any machine you reach over SSH. Its agents show up in the same list.',
 	'website.home.machines.picture':
 		'Workspaces and terminals on this computer and two others in the Orchbee app',
 	'website.home.install.title': 'Free and open source. No\u00A0account, no\u00A0telemetry.',

@@ -1,0 +1,48 @@
+.field {
+	display: grid;
+	gap: var(--ob-ref-space-2);
+}
+.label {
+	font: var(--ob-sys-typography-control-sm);
+}
+/* The field has the keys: the product's blue border and the ring around it. */
+.input {
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: var(--ob-ref-size-control-md);
+	padding-inline: var(--ob-ref-space-2-5);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	box-shadow: 0 0 0 var(--ob-ref-length-website-3)
+		color-mix(in oklch, var(--ob-sys-color-border-focus) 50%, transparent);
+	font: var(--ob-sys-typography-code-sm);
+}
+.caret {
+	flex: none;
+	width: var(--ob-ref-border-width-default);
+	height: 1lh;
+	background: currentColor;
+}
+.help,
+.location {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+.options {
+	display: grid;
+}
+.summary {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	min-height: var(--ob-ref-size-control-xs);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-control-sm);
+}
+/* Under the title, aligned with it past the chevron. */
+.location {
+	padding-left: calc(var(--ob-ref-size-icon-xs) + var(--ob-ref-space-1-5));
+	color: var(--ob-sys-color-text-muted);
+	overflow-wrap: anywhere;
+}

@@ -1,0 +1,53 @@
+/* A page of the shop's own, in a look of its own: ink on white and one blue. */
+.page {
+	display: grid;
+	justify-items: center;
+	padding: var(--ob-ref-space-8) var(--ob-ref-space-6);
+	color: var(--ob-sys-color-text-primary);
+	white-space: nowrap;
+}
+.card,
+.way {
+	display: grid;
+	gap: var(--ob-ref-space-4);
+	width: 100%;
+}
+.card {
+	max-width: var(--ob-ref-length-website-262);
+}
+.title {
+	font: var(--ob-sys-typography-heading-md);
+}
+.field {
+	display: grid;
+	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+.value {
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+.button {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-data-3);
+	color: var(--ob-sys-color-surface-canvas);
+	font: var(--ob-sys-typography-label-md);
+}
+.key {
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 1.5;
+}

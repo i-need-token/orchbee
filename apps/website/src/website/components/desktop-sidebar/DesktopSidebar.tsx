@@ -1,7 +1,6 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
-import { joinClassNames } from '../../joinClassNames';
 import { AgentMark } from '../agent-mark/AgentMark';
 import { AGENT_MARK_DRAWINGS } from '../agent-mark/agent-mark-drawings';
 import { Codicon, type CodiconName } from '../codicon/Codicon';
@@ -12,40 +11,62 @@ import { MachineMark, type Machine } from '../machine-mark/MachineMark';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import styles from './DesktopSidebar.module.css';
 
-/** A sub-Agent's row: its state, title and product, its unread dot, and whether it is the current
- * row. */
+/** A sub-Agent's row: its state, title and product, and whether it is the current row. */
 export interface DesktopSidebarSubAgent {
 	readonly title: string;
 	readonly provider: string;
 	readonly state: Changing<AgentState>;
-	readonly unread?: boolean | Cue;
 	readonly current?: Flag;
 	readonly cue?: Cue;
 }
 
-/** An Agent as the sidebar lists it, with the sub-Agents it started: folded under a line of their
- * states, or `unfolded`, each on a row of its own one level deeper. */
+/** An Agent as the sidebar lists it, with the other computer it runs on where that is not its
+ * Workspace's, and the sub-Agents it started: folded under a line of their states, or `unfolded`, each
+ * on a row of its own one level deeper. */
 interface DesktopSidebarAgent extends DesktopSidebarSubAgent {
+	readonly machine?: Machine;
 	readonly subAgents?: readonly DesktopSidebarSubAgent[];
 	readonly unfolded?: boolean;
 	/** Names the row for a figure's pointer. */
 	readonly place?: string;
 }
 
-/** A Workspace as the sidebar lists it, with the machine it runs on, whose mark it writes after its
- * name, and how many commits its branch is ahead of its upstream (`ahead`). It lists its Agents from
- * the second on, or while the person opened it (`open`). `place` names it for a figure's pointer. */
+/** How many lines the uncommitted changes of a Workspace add and remove, and when they do. */
+interface DesktopSidebarChanges {
+	readonly added: number;
+	readonly removed?: number;
+	readonly cue?: Cue;
+}
+
+/** A Workspace as the sidebar lists it: its name and the other computer it runs on, if any, over its
+ * branch and its uncommitted changes, one after the other as they grow. While its files are checked out
+ * or deleted, how far that is stands in the branch's place (`progress`). `under` says when the pointer
+ * is on its row or its menu is open. `place` names it for a figure's pointer. */
 export interface DesktopSidebarWorkspace {
 	readonly name: string;
 	readonly branch: string;
+	readonly progress?: Changing<string>;
 	readonly selected?: Flag;
+	readonly under?: Flag;
 	readonly machine?: Machine;
-	readonly ahead?: number;
-	readonly open?: Flag;
+	readonly changes?: readonly DesktopSidebarChanges[];
 	readonly cue?: Cue;
+	/** It takes the place of the same Workspace in another condition, so it does not fade in. */
+	readonly instead?: boolean;
 	readonly place?: string;
 	readonly agents: readonly DesktopSidebarAgent[];
 }
+
+/** The tools the Project's heading shows while the pointer is on it (`under`): its + stays pressed
+ * while its menu is open (`open`), and `place` names that button for a figure's pointer. */
+interface DesktopSidebarProjectTools {
+	readonly under: Flag;
+	readonly open: Flag;
+	readonly place: string;
+}
+
+/** What a Workspace's row offers at its end while the pointer is on it. */
+const ROW_TOOLS: readonly CodiconName[] = ['add', 'ellipsis', 'close'];
 
 // A folded row's sub-Agents stand most urgent first, as the product ranks them: waiting for the
 // person, failed, done, working, then idle, each state in the order the sub-Agents started.
@@ -57,26 +78,31 @@ const URGENCY: Readonly<Record<AgentState, number>> = {
 	idle: 4,
 };
 
+/** What shows until `cue` begins. */
+function until({ from, shown }: Cue): Cue {
+	return { from: 0, until: from, shown: !shown };
+}
+
 /**
  * The sidebar of the desktop application: the sidebar button and the Session switcher after it,
  * New workspace and Search, one Project with its Workspaces and their Agents, and the Settings gear
  * alone in the footer, as a release build shows it while no update is offered and the pointer is
- * elsewhere: an open Project shows no chevron, and each Workspace leads with its folder, open while
- * its Agents show, one level above them. As the product starts a Workspace, it is folded while it has
- * one Agent, and its row stands for that Agent: the branch follows the name in quieter text, and the
- * second line gives the Agent's state glyph and title, and ends with its product's mark. It opens
- * once it has a second Agent. An Agent row ends with its product's mark, or names the product after its
- * title where it has none. An Agent with sub-Agents lists their states on a line under its row while
- * folded, and unfolded, their rows one level deeper. The current row takes the current fill, which
- * its selected Workspace then leaves to it. Every state glyph takes the product's 12 px. The labels of
- * the two fixed rows are product chrome and follow the page language. It is a DesktopWindow's
- * `sidebar`.
+ * elsewhere. A Workspace takes two lines: its folder, open while its Agents show, or a globe where it
+ * runs on another computer, whose name ends the line, and its name; then its branch, and at the line's
+ * end the lines its uncommitted changes add and remove. Its Agents follow one level deeper, each with
+ * its state glyph and title and its product's mark at the row's end, or with its product's name after
+ * the title where that has none. An Agent with sub-Agents lists their states on a line under its row
+ * while folded, and unfolded, their rows one level deeper. The current row takes the current fill,
+ * which its selected Workspace then leaves to it. The labels of the two fixed rows are product chrome
+ * and follow the page language. It is a DesktopWindow's `sidebar`.
  */
 export function DesktopSidebar({
 	project,
+	projectTools,
 	workspaces,
 }: {
 	project: string;
+	projectTools?: DesktopSidebarProjectTools;
 	workspaces: readonly DesktopSidebarWorkspace[];
 }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
@@ -90,14 +116,19 @@ export function DesktopSidebar({
 				<FixedRow icon='search' label={t(workbenchMessages.search)} />
 			</div>
 			<div className={styles['tree']}>
-				<div className={styles['project']}>
+				<div
+					className={styles['project']}
+					data-active={present(projectTools?.under)}
+					data-actives={trackOf(projectTools?.under)}
+				>
 					<span className={styles['projectName']}>{project}</span>
+					{projectTools === undefined ? null : <ProjectTools tools={projectTools} />}
 				</div>
 				<div className={styles['list']}>
 					{workspaces.map((workspace) => (
 						// Workspaces of one name on two machines are two Workspaces.
 						<WorkspaceRows
-							key={`${workspace.name} ${workspace.machine?.name ?? ''}`}
+							key={`${workspace.name} ${workspace.machine?.name ?? ''} ${String(workspace.progress === undefined)}`}
 							workspace={workspace}
 						/>
 					))}
@@ -123,68 +154,91 @@ function FixedRow({ icon, label }: { icon: CodiconName; label: string }): ReactE
 	);
 }
 
+/** A heading's own tools: its ⌄ after its name, and at its end + and ⋯. */
+function ProjectTools({
+	tools: { open, place },
+}: {
+	tools: DesktopSidebarProjectTools;
+}): ReactElement {
+	return (
+		<>
+			<span className={styles['fold']}>
+				<Codicon name='chevron-down' />
+			</span>
+			<span className={styles['tools']}>
+				<span
+					className={styles['tool']}
+					data-active={present(open)}
+					data-actives={trackOf(open)}
+					data-place={place}
+				>
+					<Codicon name='add' />
+				</span>
+				<span className={styles['tool']}>
+					<Codicon name='ellipsis' />
+				</span>
+			</span>
+		</>
+	);
+}
+
 function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): ReactElement {
-	const { ahead = 0 } = workspace;
-	// Folded, the Workspace row stands for its one Agent, and its end repeats that Agent's unread dot.
-	const [main, second] = workspace.agents;
-	const listed = second !== undefined || workspace.open !== undefined;
-	const open = workspace.open ?? second !== undefined;
+	const { agents, changes = [], machine, progress, under } = workspace;
 	return (
 		<div
 			className={styles['workspace']}
-			data-open={present(open)}
-			data-opens={trackOf(open)}
 			data-cue={cueOf(workspace.cue)}
+			data-cut={workspace.instead === true ? '' : undefined}
 		>
 			<div
 				className={styles['row']}
 				data-selected={present(workspace.selected)}
 				data-selects={trackOf(workspace.selected)}
+				data-active={present(under)}
+				data-actives={trackOf(under)}
 			>
 				{workspace.place === undefined ? null : (
 					<span className={styles['place']} data-place={workspace.place} />
 				)}
 				<span className={styles['line1']}>
-					<span className={joinClassNames(styles['folder'], styles['foldedOnly'])}>
-						<Codicon name='folder' />
-					</span>
-					{!listed ? null : (
-						<span className={joinClassNames(styles['folder'], styles['openOnly'])}>
-							<Codicon name='folder-opened' />
-						</span>
-					)}
+					<Lead workspace={workspace} />
 					<span className={styles['name']}>{workspace.name}</span>
-					{main === undefined ? null : (
-						<span className={joinClassNames(styles['nameLocation'], styles['foldedOnly'])}>
-							{workspace.branch}
+					{machine === undefined ? null : (
+						<span className={styles['nameEnd']}>
+							<MachineMark machine={machine} besideGlyph />
 						</span>
 					)}
-					{workspace.machine === undefined ? null : (
-						<MachineMark machine={workspace.machine} besideGlyph />
+					{under === undefined ? null : (
+						<span className={styles['tools']}>
+							{ROW_TOOLS.map((name) => (
+								<span className={styles['tool']} key={name}>
+									<Codicon name={name} />
+								</span>
+							))}
+						</span>
 					)}
 				</span>
-				{main === undefined || listed ? (
-					<span
-						className={joinClassNames(styles['line2'], main !== undefined && styles['openOnly'])}
-					>
+				<span className={styles['line2']}>
+					{progress === undefined ? (
 						<span className={styles['lineText']}>{workspace.branch}</span>
-					</span>
-				) : null}
-				{main === undefined ? null : <MainAgentLine agent={main} />}
-				{ahead > 0 || main !== undefined ? (
-					<span className={styles['endInfo']}>
-						{ahead > 0 ? <span className={styles['ahead']}>↑{ahead}</span> : null}
-						{main === undefined ? null : (
-							<span className={styles['foldedOnly']}>
-								<UnreadDot unread={main.unread} />
-							</span>
-						)}
-					</span>
-				) : null}
+					) : (
+						<span
+							className={styles['lineText']}
+							data-clock={stillOf(progress)}
+							data-clocks={trackOf(progress)}
+						/>
+					)}
+					{changes.map(({ added, removed = 0, cue }) => (
+						<span className={styles['changes']} key={`${added} ${removed}`} data-cue={cueOf(cue)}>
+							{added > 0 ? <span className={styles['added']}>+{added}</span> : null}
+							{removed > 0 ? <span className={styles['removed']}>−{removed}</span> : null}
+						</span>
+					))}
+				</span>
 			</div>
-			{!listed ? null : (
-				<div className={joinClassNames(styles['agents'], styles['openOnly'])}>
-					{workspace.agents.flatMap((agent) => [
+			{agents.length === 0 ? null : (
+				<div className={styles['agents']}>
+					{agents.flatMap((agent) => [
 						<AgentRow key={`${agent.provider} ${agent.title}`} agent={agent} />,
 						...(agent.unfolded === true && agent.subAgents !== undefined
 							? agent.subAgents.map((sub) => (
@@ -198,31 +252,43 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 	);
 }
 
-/** The product's 6 px mark of an Agent that has something the person has not seen. */
-function UnreadDot({ unread }: { unread: boolean | Cue | undefined }): ReactElement {
-	return typeof unread === 'object' ? (
-		<span className={styles['dot']} data-cue={cueOf(unread)} />
-	) : (
-		<span className={styles['dot']} hidden={unread !== true} />
+/** What leads a Workspace's row: a turning arc while its files are checked out or deleted, a globe on
+ * another computer, and here a folder, open over its Agents from when the first of them starts. */
+function Lead({
+	workspace: { agents, machine, progress },
+}: {
+	workspace: DesktopSidebarWorkspace;
+}): ReactElement {
+	const [first] = agents;
+	if (progress !== undefined)
+		return (
+			<span className={styles['lead']}>
+				<span className={styles['turning']} data-turns=''>
+					<Codicon name='loading' />
+				</span>
+			</span>
+		);
+	if (machine !== undefined || first?.cue === undefined || agents.some(({ cue }) => !cue))
+		return (
+			<span className={styles['lead']}>
+				<Codicon name={leadIcon(machine !== undefined, first !== undefined)} />
+			</span>
+		);
+	return (
+		<>
+			<span className={styles['lead']} data-cut='' data-cue={cueOf(until(first.cue))}>
+				<Codicon name='folder' />
+			</span>
+			<span className={styles['lead']} data-cut='' data-cue={cueOf(first.cue)}>
+				<Codicon name='folder-opened' />
+			</span>
+		</>
 	);
 }
 
-/** The second line of a folded Workspace: its first Agent's state glyph and title, and its product's
- * mark at the line's end, at the line's text size, or the product's name after the title in quieter
- * text where it has none. */
-function MainAgentLine({ agent }: { agent: DesktopSidebarAgent }): ReactElement {
-	const mark = AGENT_MARK_DRAWINGS.get(agent.provider);
-	return (
-		<span className={joinClassNames(styles['mainAgent'], styles['foldedOnly'])}>
-			<StateGlyph state={agent.state} host='desktop' />
-			<span className={styles['mainTitle']}>{agent.title}</span>
-			{mark === undefined ? (
-				<span className={styles['mainProvider']}>{agent.provider}</span>
-			) : (
-				<AgentMark drawing={mark} inline current={agent.current ?? false} />
-			)}
-		</span>
-	);
+function leadIcon(elsewhere: boolean, open: boolean): CodiconName {
+	if (elsewhere) return 'globe';
+	return open ? 'folder-opened' : 'folder';
 }
 
 /** An Agent's row, one level under its Workspace, or a sub-Agent's, one level deeper still. Folded
@@ -257,9 +323,7 @@ function AgentRow({
 				{mark === undefined ? <span className={styles['provider']}>{agent.provider}</span> : null}
 			</span>
 			<span className={styles['end']}>
-				<span className={styles['unread']}>
-					<UnreadDot unread={agent.unread} />
-				</span>
+				{agent.machine === undefined ? null : <MachineMark machine={agent.machine} besideGlyph />}
 				{mark === undefined ? null : <AgentMark drawing={mark} current={current} />}
 			</span>
 			{folded ? <StatusLine subAgents={subAgents} /> : null}

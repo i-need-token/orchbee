@@ -54,34 +54,21 @@
 	opacity: 0;
 	translate: -50% -50%;
 }
-/* The key the person presses, to the lower right of the arrowhead; it goes down once. */
-.key {
+/* To the lower right of the arrowhead: the key the person presses, or what they drag. */
+.beside {
 	position: absolute;
 	top: var(--ob-ref-length-website-20);
 	left: var(--ob-ref-length-website-24);
-	padding: var(--ob-ref-length-website-6) var(--ob-ref-length-website-9);
+}
+/* The product's label of a drag. */
+.carried {
+	display: block;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-surface-canvas);
-	box-shadow: var(--ob-sys-shadow-raised);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
 	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-body-sm);
 	white-space: nowrap;
-}
-:global(html[data-motion]) .key[data-cue] {
-	animation: press var(--ob-sys-motion-duration-website-600)
-		var(--ob-sys-motion-easing-website-ease) both;
-}
-@keyframes press {
-	from {
-		opacity: 0;
-	}
-	35%,
-	75% {
-		opacity: var(--ob-ref-opacity-website-100);
-		translate: 0;
-	}
-	55% {
-		translate: 0 var(--ob-ref-length-website-2);
-	}
 }

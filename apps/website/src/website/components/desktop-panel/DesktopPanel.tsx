@@ -9,12 +9,11 @@ import { TerminalText } from '../terminal-text/TerminalText';
 import type { TerminalRow } from '../terminal-text/terminal-row';
 import styles from './DesktopPanel.module.css';
 
-/** A Panel's child terminal: its title, the state of the Agent it runs, or none where it runs no
- * Agent, and its unread dot. */
+/** A Panel's child terminal: its title, and the state of the Agent it runs, or none where it runs no
+ * Agent. */
 interface DesktopPanelChildTerminal {
 	readonly title: string;
 	readonly state?: Changing<AgentState>;
-	readonly unread?: boolean | Cue | undefined;
 	readonly cue?: Cue | undefined;
 	/** Names its item for a figure's pointer. */
 	readonly place?: string | undefined;
@@ -23,8 +22,8 @@ interface DesktopPanelChildTerminal {
 /** A Panel's child terminals in their order, with its drawer open (`open`) on one of them (`shown`,
  * its place among them) and that child's rows. Their items share the bottom bar up to 164 px each,
  * room for a name and a close button; where so many share it that each is under 74 px, as the
- * product lays them out, `narrow` draws them as it does then: the glyph and dot alone, and the
- * close button only on the selected item. */
+ * product lays them out, `narrow` draws them as it does then: the glyph alone, and the close
+ * button only on the selected item. */
 export interface DesktopPanelChildTerminals {
 	readonly terminals: readonly DesktopPanelChildTerminal[];
 	readonly shown: number;
@@ -185,8 +184,8 @@ function BottomBar({
 	);
 }
 
-/** A child's item: its glyph, or the terminal icon where it runs no Agent, its title, its unread
- * dot and its close button. The selected item is the child the drawer shows. */
+/** A child's item: its glyph, or the terminal icon where it runs no Agent, its title and its
+ * close button. The selected item is the child the drawer shows. */
 function BarItem({
 	child,
 	selected,
@@ -211,12 +210,6 @@ function BarItem({
 					)}
 				</span>
 				<span className={styles['itemName']}>{child.title}</span>
-				{child.unread === undefined || child.unread === false ? null : (
-					<span
-						className={styles['dot']}
-						data-cue={child.unread === true ? undefined : cueOf(child.unread)}
-					/>
-				)}
 			</span>
 			<span className={styles['itemClose']}>
 				<Codicon name='close' />

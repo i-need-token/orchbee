@@ -117,12 +117,12 @@ export const websiteHomeMessages = defineMessages({
 	),
 	crewTitle: message(
 		'website.home.crew.title',
-		'Heading over a picture of 48 agents started by three others after one request from the person. No full stop.',
+		'Heading over a picture of 48 sub-agents started by three agents after one request from the person. No full stop.',
 	),
-	crewLead: message('website.home.crew.lead', 'Sentences under the heading about 48 agents.'),
+	crewLead: message('website.home.crew.lead', 'Sentences under the heading about 48 sub-agents.'),
 	crewPicture: message(
 		'website.home.crew.picture',
-		'Accessible description of the picture of the 48 agents.',
+		'Accessible description of the picture of the 48 sub-agents.',
 	),
 	backTitle: message(
 		'website.home.back.title',
@@ -148,9 +148,61 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.back.picture',
 		'Accessible description of the two pictures of the same agents.',
 	),
-	moreLabel: message(
-		'website.home.more.label',
-		'Accessible name of the last two pictures side by side: reviewing changes, and other computers.',
+	moreTitle: message(
+		'website.home.more.title',
+		'Heading over eight cards, each about one more thing the app does. No full stop.',
+	),
+	moreLead: message(
+		'website.home.more.lead',
+		'Sentence under the heading over the eight cards: a few of the things they are about, all in one window.',
+	),
+	worktreesTitle: message(
+		'website.home.worktrees.title',
+		'Title of the card about Git worktrees: each job gets a checkout and a branch of its own. No full stop.',
+	),
+	worktreesLead: message(
+		'website.home.worktrees.lead',
+		'Sentences of the card about Git worktrees: how one is opened, what it is good for, and that it goes together with its merged branch.',
+	),
+	worktreesPicture: message(
+		'website.home.worktrees.picture',
+		'Accessible description of the picture of the card about Git worktrees.',
+	),
+	commandsTitle: message(
+		'website.home.commands.title',
+		'Title of the card about an agent that starts and directs another one. No full stop.',
+	),
+	commandsLead: message(
+		'website.home.commands.lead',
+		'Sentence of the card about an agent that starts and directs another one with Orchbee’s command.',
+	),
+	commandsPicture: message(
+		'website.home.commands.picture',
+		'Accessible description of the picture of an agent that starts another one with a command.',
+	),
+	searchTitle: message(
+		'website.home.search.title',
+		'Title of the card about the search over everything in the app. No full stop.',
+	),
+	searchLead: message(
+		'website.home.search.lead',
+		'Sentences of the card about search: what it finds, and that agents waiting for the person lead the list.',
+	),
+	searchPicture: message(
+		'website.home.search.picture',
+		'Accessible description of the picture of the search.',
+	),
+	tabsTitle: message(
+		'website.home.tabs.title',
+		'Title of the card about tabs that split the window. No full stop.',
+	),
+	tabsLead: message(
+		'website.home.tabs.lead',
+		'Sentences of the card about tabs: everything is one, and one can be dragged to an edge or float.',
+	),
+	tabsPicture: message(
+		'website.home.tabs.picture',
+		'Accessible description of the picture of tabs dragged side by side.',
 	),
 	reviewTitle: message(
 		'website.home.review.title',

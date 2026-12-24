@@ -13,6 +13,10 @@
 	color: var(--ob-sys-color-text-secondary);
 	white-space: nowrap;
 }
+/* The File Bar button floats over the strip's end. */
+.strip[data-end='toggle'] {
+	padding-right: calc(var(--ob-ref-space-3) * 2 + var(--ob-ref-size-control-sm));
+}
 .strip::after {
 	position: absolute;
 	inset: auto 0 0;
@@ -61,12 +65,31 @@
 	border-radius: inherit;
 	content: '';
 }
-/* Beside a File Bar and in a floating window the Tabs give up their room before the buttons do. */
-.strip:is([data-end='file-bar'], [data-end='floating']) {
+/* The strip the keys act on, among several, caps its active Tab with a straight bar in the selection's
+   color, whose ends the Tab's round corners cut. */
+.strip[data-focus] .tab[data-active]::after {
+	border-top-color: transparent;
+	background: linear-gradient(
+			var(--ob-sys-color-border-selected),
+			var(--ob-sys-color-border-selected)
+		)
+		top / 100% var(--ob-ref-border-width-strong) no-repeat border-box;
+}
+/* What the person drags stays in its place, quieter, until they let it go. */
+.tab[data-selected] > * {
+	opacity: var(--ob-sys-opacity-disabled);
+}
+/* Tabs give up their room before the buttons do: the active one down to its icon and its close button,
+   the others down to their icon. */
+.strip:not([data-end='cut']) {
 	overflow: hidden;
 }
-.strip:is([data-end='file-bar'], [data-end='floating']) .tab {
+.strip:not([data-end='cut']) .tab {
 	flex-shrink: 1;
+	min-width: var(--ob-ref-size-control-md);
+	overflow: hidden;
+}
+.strip:not([data-end='cut']) .tab[data-active] {
 	min-width: var(--ob-ref-length-website-72);
 }
 .icon {
@@ -87,19 +110,12 @@
 		transparent 100%
 	);
 }
-/* A file the next one opened would take the place of. */
 .title[data-file] {
 	margin-left: var(--ob-ref-space-1-5);
-	font-style: italic;
 }
-/* The product's 6 px unread circle, as the drawn sidebar's Agent rows show it. */
-.unread {
-	flex: none;
-	width: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-space-1-5);
-	margin: 0 var(--ob-ref-space-0-5) 0 var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-status-unread);
+/* A file the next one opened would take the place of. */
+.title[data-passing] {
+	font-style: italic;
 }
 .close {
 	display: grid;
@@ -118,6 +134,20 @@
 	width: var(--ob-ref-size-control-sm);
 	height: var(--ob-ref-size-control-sm);
 	color: var(--ob-sys-color-icon-secondary);
+}
+/* An Area's menu ends its strip, 4 px from its edge, or before the room of the File Bar button. */
+.areaMenu {
+	display: grid;
+	flex: none;
+	place-items: center;
+	align-self: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	margin-inline: auto var(--ob-ref-space-1);
+	color: var(--ob-sys-color-icon-secondary);
+}
+.strip[data-end='last-area'] .areaMenu {
+	margin-right: calc(var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) + var(--ob-ref-space-3));
 }
 /* The new-Tab button and its list button make one split button a control gap after the Tab: the
    wide part with +, then the narrow part with the arrow. */

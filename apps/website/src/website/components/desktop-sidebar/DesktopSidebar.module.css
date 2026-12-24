@@ -63,10 +63,8 @@
 .label,
 .projectName,
 .name,
-.nameLocation,
 .lineText,
-.mainTitle,
-.mainProvider,
+.changes > span,
 .title,
 .provider {
 	padding-block: var(--ob-ref-space-1);
@@ -93,30 +91,55 @@
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
+/* What a heading and a row offer while the pointer is on them: small tools, 4 px from the row's end. */
+.fold {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-primary);
+}
+.tools {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-0-5);
+	margin-left: auto;
+}
+.tool {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-icon-secondary);
+}
+.tool[data-active] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}
+:is(.project, .row):not([data-active]) > :is(.fold, .tools),
+.row:not([data-active]) .tools {
+	visibility: hidden;
+}
 .list,
 .workspace,
 .agents {
 	display: grid;
 	gap: var(--ob-ref-space-0-5);
 }
-/* A Workspace with a second Agent carries its folded look and its open look, and `data-open`, set
-   while that Agent shows, picks one: folded, the row stands for its first Agent; open, its folder
-   opens, the branch takes the second line and the Agents show beneath. */
-.workspace[data-open] .foldedOnly,
-.workspace:not([data-open]) .openOnly {
-	display: none;
-}
-/* 38 px = 4 + 18 + 12 + 4: the name line holds the row's tools, the branch line runs 4 px under its
-   type's line height. The name line shares its width with ↑N ↓N and the dot where they show, and the
-   second line spans the row, as the product lays them out. */
+/* 38 px = 4 + 18 + 12 + 4: the name line holds the row's tools, and the branch line runs 4 px under
+   its type's line height. */
 .row {
 	position: relative;
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-columns: minmax(0, 1fr);
 	padding: var(--ob-ref-space-1);
 	padding-left: var(--ob-ref-space-2);
 	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-text-secondary);
+}
+.row[data-active] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
 }
 .row[data-selected] {
 	background: var(--ob-sys-color-surface-selected);
@@ -129,92 +152,76 @@
 	left: 72%;
 }
 /* The selected Workspace leaves the current fill to the current row it shows. */
-.workspace[data-open]:has(.agent[data-current]:not([hidden], [data-cue$='off']))
-	> .row[data-selected] {
+.workspace:has(.agent[data-current]:not([hidden], [data-cue$='off'])) > .row[data-selected] {
 	background: none;
 }
 .line1,
-.line2,
-.mainAgent {
+.line2 {
 	display: flex;
 	align-items: center;
-	gap: var(--ob-ref-space-0-5);
-}
-.line1,
-.line2,
-.mainAgent {
-	padding-right: var(--ob-ref-space-1);
 }
 .line1 {
-	grid-area: 1 / 1;
 	height: var(--ob-ref-size-control-2xs);
-}
-.line2,
-.mainAgent {
-	grid-area: 2 / 1 / 3 / -1;
-	padding-left: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
 }
 .line2 {
 	height: var(--ob-ref-space-3);
-}
-/* A Workspace folded with its one Agent stands for that Agent, as the product draws it. Its branch
-   follows the name in quieter text and gives way first. Its second line, the Agent's glyph, title
-   and product mark, spans the row as every second line does, and grows to its text's padded box, so
-   the row is about 42 px. The mark stands at the line's end, or a
-   product name after the title, and either stays whole while the title truncates. */
-.nameLocation {
-	flex: 0 1000 auto;
-	padding-left: var(--ob-ref-space-1);
+	padding: 0 var(--ob-ref-space-2) 0 calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-xs);
 }
-.mainAgent {
-	gap: var(--ob-ref-space-1);
-	min-height: var(--ob-ref-space-3);
-}
-.mainTitle {
-	flex: 0 1 auto;
-	color: var(--ob-sys-color-text-secondary);
-}
-.mainProvider {
-	flex: 0 0 auto;
-	max-width: 70%;
-}
-/* A product without a mark follows the title after a dot, as on an Agent row; the line's gap
-   stands before the dot. */
-.mainProvider::before {
-	padding-right: var(--ob-ref-space-1);
-	content: '·';
-}
-/* The folder stands in the Agents' state column, so the name and branch align with their titles. */
-.folder {
+/* The folder, or another computer's globe in the folder's color, stands in the Agents' state column, so
+   the name and the branch align with their titles. */
+.lead {
 	display: inline-flex;
 	flex: none;
 	justify-content: center;
 	width: var(--ob-ref-size-icon-sm);
-	margin-right: calc(var(--ob-ref-space-1-5) - var(--ob-ref-space-0-5));
+	margin-right: var(--ob-ref-space-1-5);
 	color: var(--ob-sys-color-icon-secondary);
 }
-.row[data-selected] .folder {
+.row[data-selected] .lead {
 	color: var(--ob-sys-color-icon-primary);
 }
-.endInfo {
+.turning {
+	display: inline-flex;
+}
+:global([data-playing]) .turning[data-seen] {
+	animation: turn var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin) infinite;
+}
+@keyframes turn {
+	to {
+		rotate: 360deg;
+	}
+}
+.name,
+.lineText {
+	flex: 0 1 auto;
+}
+.lineText[data-clock]::before {
+	content: attr(data-clock);
+}
+/* Each line's end: the other computer's name over the lines its changes add and remove, 12 px from the
+   row's end. */
+.nameEnd,
+.changes {
 	display: flex;
-	grid-area: 1 / 2;
-	align-items: center;
-	gap: var(--ob-ref-space-1);
-	margin-right: var(--ob-ref-space-1);
+	flex: none;
+	margin-left: auto;
+	padding-left: var(--ob-ref-space-2);
 	font: var(--ob-sys-typography-label-xs);
+}
+.nameEnd {
+	margin-right: var(--ob-ref-space-2);
+}
+.changes {
+	gap: var(--ob-ref-space-1);
 	font-variant-numeric: tabular-nums;
 }
-/* With nothing in it showing, the end takes no room, as the product leaves it out. */
-.endInfo:not(:has(.ahead, .dot:not([hidden], [data-cue$='off']))) {
-	display: none;
+.added {
+	color: var(--ob-sys-color-git-added);
 }
-.ahead {
-	color: var(--ob-sys-color-status-success-text);
+.removed {
+	color: var(--ob-sys-color-git-deleted);
 }
 /* One level in: an Agent row's glyph starts at its Workspace name's edge, the hexagon's 2 px inset
    taken back, and a 1 px guide runs down under the Workspace's folder center, from 2 px inside the
@@ -222,7 +229,7 @@
 .agent {
 	position: relative;
 	display: grid;
-	grid-template-columns: var(--ob-ref-size-icon-sm) minmax(0, 1fr) auto;
+	grid-template-columns: var(--ob-ref-size-icon-sm) minmax(0, max-content) 1fr;
 	column-gap: var(--ob-ref-space-1-5);
 	height: var(--ob-ref-size-control-sm);
 	padding: 0 var(--ob-ref-space-2) 0
@@ -294,8 +301,7 @@
 	margin-top: calc(var(--ob-ref-space-1) * -1);
 }
 .glyph,
-.text,
-.unread {
+.text {
 	display: flex;
 	align-items: center;
 	min-width: 0;
@@ -319,30 +325,20 @@
 	padding-inline: var(--ob-ref-space-1);
 	content: '·';
 }
-/* The row's end: the unread dot, then the product mark. The marks line up down the list, whether or
-   not a row has the dot. */
+/* The row's end: the other computer the Agent runs on, then its product's mark. It keeps its room, and
+   the title gives way. */
+.agent > .end {
+	min-width: max-content;
+}
 .end {
 	display: flex;
+	justify-content: flex-end;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
-}
-.unread {
-	margin-inline: calc(var(--ob-ref-space-1) * -1);
-	padding-inline: var(--ob-ref-space-1);
-}
-.unread:not(:has(.dot:not([hidden], [data-cue$='off']))) {
-	display: none;
+	font: var(--ob-sys-typography-label-sm);
 }
 .status {
 	display: inline-flex;
-}
-.dot {
-	display: block;
-	flex: none;
-	width: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-status-unread);
 }
 /* The footer holds the Settings gear alone, a 28 px square at its start, as the product's sidebar
    footer does in a release build while no update is offered. */

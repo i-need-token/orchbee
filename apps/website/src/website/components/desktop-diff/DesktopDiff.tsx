@@ -1,8 +1,9 @@
 import type { ReactElement } from 'react';
 
+import { colorCode } from '../desktop-code/colorCode';
+import { DesktopCode } from '../desktop-code/DesktopCode';
 import { cueOf } from '../figure/figure-attributes';
 import type { Cue } from '../figure/tellStory';
-import { colorCode } from './colorCode';
 import styles from './DesktopDiff.module.css';
 
 /** A line of a changed file: `-` before one the change took away, `+` before one it added, a space
@@ -66,17 +67,7 @@ export function DesktopDiff({
 					<span className={styles['number']}>{before}</span>
 					<span className={styles['number']}>{after}</span>
 					<span className={styles['sign']}>{change === undefined ? null : SIGNS[change]}</span>
-					<span className={styles['code']}>
-						{code[row]?.map(({ text, role, changed }, part) => (
-							<span
-								key={`${String(part)}:${text}`}
-								data-role={role}
-								data-changed={changed ? '' : undefined}
-							>
-								{text}
-							</span>
-						))}
-					</span>
+					<DesktopCode parts={code[row] ?? []} />
 				</div>
 			))}
 		</div>

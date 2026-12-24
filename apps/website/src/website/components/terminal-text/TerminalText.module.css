@@ -47,6 +47,11 @@
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
+.row[data-truncated] {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: pre;
+}
 .area[data-agent] .row {
 	padding-left: calc(2 * var(--ob-ref-length-website-cell));
 	text-indent: calc(-2 * var(--ob-ref-length-website-cell));

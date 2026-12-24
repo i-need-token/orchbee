@@ -1641,13 +1641,13 @@
 	--ob-ref-color-website-terminal-dim: #787878;
 	--ob-ref-color-website-terminal-focus: #0451a5;
 	--ob-ref-color-website-terminal-foreground: #141414;
-	--ob-ref-color-website-terminal-guide: #efefef;
+	--ob-ref-color-website-terminal-guide: #dbdbdb;
 	--ob-ref-color-website-terminal-idle: #b2b2b2;
 	--ob-ref-color-website-terminal-input: #ededed;
-	--ob-ref-color-website-terminal-line: #dfdfdf;
-	--ob-ref-color-website-terminal-muted: #5f5f5f;
-	--ob-ref-color-website-terminal-row-selection: #eeeeee;
-	--ob-ref-color-website-terminal-secondary: #313131;
+	--ob-ref-color-website-terminal-line: #c7c7c7;
+	--ob-ref-color-website-terminal-muted: #696969;
+	--ob-ref-color-website-terminal-row-selection: #d9d9d9;
+	--ob-ref-color-website-terminal-secondary: #4a4a4a;
 	/* The colors two Agents bring of their own, as their light themes set them. */
 	--ob-ref-color-website-agent-agy-blue: #1a73e8;
 	--ob-ref-color-website-agent-agy-gold: #b06000;
@@ -2067,7 +2067,6 @@
 	--ob-ref-length-website-340: 340px;
 	--ob-ref-length-website-356: 356px;
 	--ob-ref-length-website-372: 372px;
-	--ob-ref-length-website-400: 400px;
 	--ob-ref-length-website-420: 420px;
 	--ob-ref-length-website-430: 430px;
 	--ob-ref-length-website-460: 460px;

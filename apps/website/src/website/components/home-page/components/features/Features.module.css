@@ -5,11 +5,10 @@
 	gap: var(--ob-ref-length-website-section-gap);
 	margin-top: var(--ob-ref-length-website-section-gap);
 }
-.section,
-.cards {
+.section {
 	composes: homeColumn from '../../../page-shell/PageShell.module.css';
 }
-/* Two rows of cards, in each a broad one, for a picture that needs the room, beside a narrow one. */
+/* Four rows of cards, in each a broad one, for a picture that needs the room, beside a narrow one. */
 .cards {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -28,12 +27,12 @@
 	width: var(--ob-ref-length-website-1180);
 	container-type: inline-size;
 }
-/* A window as wide as its card leaves it, whose bottom the card cuts off, or, where a window floats in
-   it, further down, so that one is cut off too. */
+/* A window as wide as its card leaves it. The card cuts off its bottom above the Sidebar's footer, or,
+   where a window floats in it, further up, so that one is cut off too. */
 .fitting,
 .tall {
 	position: absolute;
-	inset: 0 0 calc(-1 * var(--ob-ref-length-website-20)) var(--ob-ref-length-website-field-inset);
+	inset: 0 0 calc(-1 * var(--ob-ref-length-website-36)) var(--ob-ref-length-website-field-inset);
 	container-type: inline-size;
 }
 .tall {

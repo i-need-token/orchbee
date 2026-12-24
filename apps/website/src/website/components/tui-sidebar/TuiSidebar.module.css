@@ -4,7 +4,7 @@
 .sidebar {
 	position: relative;
 	display: grid;
-	grid-template-rows: auto auto minmax(0, 1fr) auto;
+	grid-template-rows: auto auto auto minmax(0, 1fr) auto;
 	min-height: 0;
 	padding: var(--ob-ref-length-website-8) calc(2 * var(--ob-ref-length-website-1ch))
 		var(--ob-ref-length-website-8) 0;
@@ -24,11 +24,11 @@
 	justify-content: space-between;
 	white-space: nowrap;
 }
-/* A labeled action is a block of the product's ordinary action fill from the first column, its
-   label a cell in and a cell of fill after it. */
+/* A labeled action is a filled block from the first column, its label a cell in and a cell of fill
+   after it. */
 .labeledAction {
 	padding: 0 var(--ob-ref-length-website-1ch);
-	background: var(--ob-sys-color-action-secondary);
+	background: var(--ob-sys-color-action-secondary-hover);
 }
 .secondary {
 	color: var(--ob-sys-color-website-terminal-secondary);
@@ -38,61 +38,54 @@
 	overflow: hidden;
 	padding-top: var(--ob-ref-length-website-20);
 }
-.project,
-.workspace,
-.selectedWorkspace {
+.project {
 	padding-left: var(--ob-ref-length-website-1ch);
+	color: var(--ob-sys-color-website-terminal-muted);
 	white-space: nowrap;
 }
-.project {
-	color: var(--ob-sys-color-website-terminal-muted);
+/* A Workspace's rows: its disclosure takes the column after the first, in secondary text, its name
+   follows a cell after it, and its branch stands under the name. Only the selected Workspace's name is
+   primary text. */
+.workspace {
+	padding-inline: var(--ob-ref-length-website-1ch) 0;
+	white-space: nowrap;
 }
-.selectedWorkspace,
+.workspace[data-selected],
 .agent[data-current] {
 	background: var(--ob-sys-color-website-terminal-row-selection);
 }
 /* The selected Workspace leaves the current fill to the current Agent's row under it. */
-.selectedWorkspace[data-current-below] {
+.workspace[data-selected]:has(~ .agents > [data-current]) {
 	background: none;
 }
-/* A Workspace's disclosure, or its mark, takes the column after the first, in secondary text; its
-   name follows a cell after it. Only the selected Workspace's name is primary text. */
-.workspace .name,
-.disclosure {
-	color: var(--ob-sys-color-website-terminal-secondary);
-}
-.identity {
+.line {
 	display: flex;
 	gap: var(--ob-ref-length-website-1ch);
-}
-/* A Workspace with a second Agent carries its folded look and its open look, and `data-open`, set
-   while that Agent shows, picks one. */
-.group[data-open] .foldedOnly,
-.group:not([data-open]) .openOnly {
-	display: none;
 }
 .disclosure {
 	flex: none;
 	width: var(--ob-ref-length-website-1ch);
+	color: var(--ob-sys-color-website-terminal-secondary);
 }
-.branch,
-.location {
-	color: var(--ob-sys-color-website-terminal-muted);
+.workspace:not([data-selected]) .name {
+	color: var(--ob-sys-color-website-terminal-secondary);
 }
 .branch {
 	padding-left: calc(2 * var(--ob-ref-length-website-1ch));
+	color: var(--ob-sys-color-website-terminal-muted);
 }
-/* Folded with its one Agent, a Workspace names its branch two cells after its name, and the Agent on
-   its second line: the state glyph in the name's column, and the unread marker a cell after the
-   product. */
-.location {
-	margin-left: var(--ob-ref-length-website-1ch);
+.workspace[data-selected] .branch {
+	color: var(--ob-sys-color-website-terminal-secondary);
 }
-.mainAgent {
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-length-website-1ch);
-	padding-left: calc(2 * var(--ob-ref-length-website-1ch));
+.changes {
+	flex: none;
+	margin-left: auto;
+}
+.added {
+	color: var(--ob-sys-color-website-state-done-on-paper);
+}
+.removed {
+	color: var(--ob-sys-color-website-state-failed-on-paper);
 }
 /* Agents sit one level in: the guide under their Workspace's disclosure, the state glyph in its
    name's column. A blank line closes the list before the next Workspace. */
@@ -110,6 +103,7 @@
 	flex: none;
 	color: var(--ob-sys-color-website-terminal-guide);
 }
+/* Only a title gives up cells to a narrow row. */
 .title {
 	overflow: hidden;
 	color: var(--ob-sys-color-website-terminal-muted);
@@ -130,12 +124,4 @@
 }
 .agent[data-current] .provider {
 	color: var(--ob-sys-color-website-terminal-secondary);
-}
-/* Only a title gives up cells to a narrow row; the unread marker keeps its cell. */
-.unread {
-	flex: none;
-	color: var(--ob-sys-color-website-terminal-focus);
-}
-.agent .unread {
-	margin-left: auto;
 }

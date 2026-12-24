@@ -85,13 +85,13 @@ const LEAD_ROWS: readonly TerminalRow[] = [
 	...during(cue('sent'), [inputRow`${dim('❯')} ${ASK}`, BLANK]),
 	...during(cue('callPage', 'callApi'), [
 		row`${dim('⏺')} Running ${bold('1')} shell command…`,
-		textRow(dim('  ⎿  $ orchbee agent start agy --name page --split right')),
+		textRow(dim('  ⎿  $ orchbee agent start agy --split right')),
 		textRow(dim('     --task "Build the sign-in page"')),
 		BLANK,
 	]),
 	...during(cue('callApi', 'both'), [
 		row`${dim('⏺')} Running ${bold('2')} shell commands…`,
-		textRow(dim('  ⎿  $ orchbee agent start codex --name api --panel 0x5')),
+		textRow(dim('  ⎿  $ orchbee agent start codex --panel panel:0x5')),
 		textRow(dim('     --split down --task "Write the passkey API"')),
 		BLANK,
 	]),
@@ -104,7 +104,7 @@ const LEAD_ROWS: readonly TerminalRow[] = [
 	...during(cue('tests', 'wait'), [row`${dim('⏺')} Editing ${bold('1')} file +96…`, BLANK]),
 	...during(cue('wait', 'check'), [
 		row`${dim('⏺')} Edited ${bold('1')} file +96, running ${bold('1')} shell command…`,
-		textRow(dim('  ⎿  $ orchbee agent wait page api')),
+		textRow(dim('  ⎿  $ orchbee agent wait agy codex')),
 		BLANK,
 	]),
 	...during(cue('check', 'done'), [
@@ -206,7 +206,11 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 		name: 'passkeys',
 		branch: 'feat/passkeys',
 		selected: true,
-		open: true,
+		changes: [
+			{ added: 96, cue: cue(['tests', 600], ['tests', 1500]) },
+			{ added: 244, removed: 12, cue: cue(['tests', 1500], 'pageDone') },
+			{ added: 318, removed: 31, cue: cue('pageDone') },
+		],
 		agents: [
 			{
 				title: 'Add passkey login',
@@ -231,11 +235,13 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 	{
 		name: 'checkout',
 		branch: 'fix/totals',
+		changes: [{ added: 41, removed: 9 }],
 		agents: [{ title: 'Fix rounding in totals', provider: 'Grok', state: 'working' }],
 	},
 	{
 		name: 'docs',
 		branch: 'quick-start',
+		changes: [{ added: 86, removed: 120 }],
 		agents: [{ title: 'Rewrite the quick start', provider: 'OpenCode', state: 'done' }],
 	},
 ];

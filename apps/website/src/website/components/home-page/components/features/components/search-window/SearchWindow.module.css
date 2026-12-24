@@ -1,0 +1,16 @@
+/* One view at a time. */
+.views,
+.view {
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+/* The keys the person presses show low in the middle of the window, over everything. */
+.keys {
+	position: absolute;
+	inset-inline: 0;
+	bottom: var(--ob-ref-length-website-88);
+	z-index: var(--ob-ref-layer-toast);
+	display: flex;
+	justify-content: center;
+}

@@ -17,6 +17,9 @@
 	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
 	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
+.bar[data-alone] {
+	padding-block: var(--ob-ref-space-1);
+}
 .command,
 .pick {
 	display: grid;
@@ -38,6 +41,7 @@
 	height: var(--ob-ref-size-control-sm);
 	margin-inline: var(--ob-ref-space-1);
 	padding-inline: var(--ob-ref-space-2);
+	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-text-primary);

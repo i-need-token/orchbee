@@ -35,21 +35,3 @@
 .line[data-change='removed'] [data-changed] {
 	background: var(--ob-sys-color-status-danger-surface-hover);
 }
-.code [data-role='comment'] {
-	color: var(--ob-sys-color-syntax-comment);
-}
-.code [data-role='constant'] {
-	color: var(--ob-sys-color-syntax-constant);
-}
-.code [data-role='keyword'] {
-	color: var(--ob-sys-color-syntax-keyword);
-}
-.code [data-role='string'] {
-	color: var(--ob-sys-color-syntax-string);
-}
-.code [data-role='type'] {
-	color: var(--ob-sys-color-syntax-type);
-}
-.code [data-role='variable'] {
-	color: var(--ob-sys-color-syntax-variable);
-}

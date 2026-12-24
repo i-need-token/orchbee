@@ -91,6 +91,9 @@ The home page draws the product from its real interface as HTML, never as screen
   product's light look: its root sets `data-theme='light'`, and a drawn terminal takes the
   `--ob-sys-color-website-terminal-*` tokens, which hold the Orchbee Light terminal theme and the
   terminal interface's own roles under it.
+- Nothing keeps the drawings in step with the product. After adding or changing a drawn part, and
+  after the product changes one, compare it with the product's own interface, which `pnpm web:demo`
+  shows over a simulated Session: every difference is a fault of the drawing.
 - Terminal contents are English in every language; the chrome around them takes its words from the
   product's own message descriptors (`workbenchMessages`, `sessionSwitcherMessages`) or from
   `websiteHomeMessages`.

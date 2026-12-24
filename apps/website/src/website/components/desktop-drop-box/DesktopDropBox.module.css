@@ -1,0 +1,49 @@
+.box {
+	position: absolute;
+	inset: 0;
+	z-index: var(--ob-ref-layer-overlay);
+	display: flex;
+	flex-direction: column;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
+	color: var(--ob-sys-color-text-primary);
+}
+.box[data-side='right'] {
+	left: 50%;
+}
+.box[data-side='below'] {
+	top: 50%;
+}
+.box::after {
+	flex: 1;
+	background: var(--ob-comp-drop-surface);
+	content: '';
+}
+/* A row of Tabs with the one Tab, joined to what it shows. */
+.row {
+	display: flex;
+	flex: none;
+	align-items: flex-end;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	padding-inline: var(--ob-ref-space-2);
+	background: var(--ob-comp-drop-head-surface);
+}
+.tab {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	width: var(--ob-comp-workbench-drop-tab-inline-size);
+	height: var(--ob-ref-space-8);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
+	background: var(--ob-comp-drop-content-surface);
+	font: var(--ob-sys-typography-label-md);
+	white-space: nowrap;
+}
+.icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+}

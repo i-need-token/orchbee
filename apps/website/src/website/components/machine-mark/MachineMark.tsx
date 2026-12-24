@@ -17,18 +17,17 @@ type MachineColor =
 	| 'teal'
 	| 'violet';
 
-/** A machine a level runs on: its name, and its color where it is a saved machine. This computer,
- * `local`, has none. */
+/** Another computer the person added: its name and the color it got. */
 export interface Machine {
 	readonly name: string;
-	readonly color?: MachineColor;
+	readonly color: MachineColor;
 }
 
 /**
- * `@` and a machine's name after a title, as the product marks the machine a level runs on: in the
- * machine's color and the type of the line it stands in, or plain, in the line's color, for this
- * computer. It keeps its room up to twelve characters, so the title gives way first. Beside a glyph
- * (`besideGlyph`) it sits on the glyph's center line, as the title it follows does.
+ * `@` and the name of the computer a level runs on, where that is not the one the level above it runs
+ * on, in the computer's color and the type of the line it stands in. What runs on this computer
+ * carries no mark. Beside a glyph (`besideGlyph`) it sits on the glyph's center line, as the title of
+ * its row does.
  */
 export function MachineMark({
 	machine,

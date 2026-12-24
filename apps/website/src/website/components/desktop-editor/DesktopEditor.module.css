@@ -1,0 +1,33 @@
+/* The editor on the canvas: the numbers end 36 px in, the code starts 26 px after them, past the lane of
+   the folding arrows, and runs on past the right edge. */
+.editor {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+	background: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-website-diff);
+	tab-size: 4;
+}
+.line {
+	display: flex;
+	gap: calc(var(--ob-ref-size-icon-md) + var(--ob-ref-space-2-5));
+	min-height: var(--ob-ref-length-website-18);
+	white-space: pre;
+}
+.line[data-current] {
+	background: linear-gradient(
+			var(--ob-sys-color-surface-subtle),
+			var(--ob-sys-color-surface-subtle)
+		)
+		calc(var(--ob-ref-length-website-36) + var(--ob-ref-size-icon-md)) 0 no-repeat;
+}
+.number {
+	flex: none;
+	width: var(--ob-ref-length-website-36);
+	color: var(--ob-sys-color-text-muted);
+	text-align: right;
+}
+.line[data-current] .number {
+	color: var(--ob-sys-color-text-primary);
+}

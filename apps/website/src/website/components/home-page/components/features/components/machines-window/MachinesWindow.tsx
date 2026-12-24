@@ -44,7 +44,6 @@ const { cue, clock: counting, track } = STORY;
 // The port the picture of the 48 Agents tells, with two more computers saved to its Session: a Linux
 // server that measures it and a Mac that tests it. Names and terminal contents are English in every
 // page language.
-const LOCAL: Machine = { name: 'local' };
 const BUILD_BOX: Machine = { name: 'build-box', color: 'violet' };
 const MAC_MINI: Machine = { name: 'mac-mini', color: 'teal' };
 
@@ -55,12 +54,10 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 	{
 		name: 'port-rust',
 		branch: 'port/rust',
-		ahead: 3,
-		machine: LOCAL,
+		changes: [{ added: 640, removed: 212 }],
 		agents: [
 			{ title: 'Port part A', provider: 'OpenCode', state: 'done' },
 			{ title: 'Port part B', provider: 'Antigravity CLI', state: 'working' },
-			{ title: 'Port part C', provider: 'Codex', state: 'working' },
 		],
 	},
 	{
@@ -69,15 +66,15 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 		selected: true,
 		machine: BUILD_BOX,
 		agents: [
-			{ title: 'Measure the port', provider: 'Codex', state: MEASURING, current: true },
-			{ title: 'Test it on macOS', provider: 'Claude Code', state: TESTING, unread: cue('passes') },
+			{ title: 'Measure the speed', provider: 'Codex', state: MEASURING, current: true },
+			{ title: 'Test on Mac', provider: 'Claude Code', state: TESTING, machine: MAC_MINI },
 		],
 	},
 ];
 
 // Codex on the Linux server.
 const MEASURE_ROWS: readonly TerminalRow[] = [
-	...codexBlock(row`${dim('›')} Is the port as fast as the old build? Measure it here.`),
+	...codexBlock(row`${dim('›')} Is the Rust version as fast as the old one? Measure it here.`),
 	BLANK,
 	...during(cue('builds'), [
 		row`${green('•')} ${bold('Ran')} cargo bench -p tolva-fetch`,
@@ -90,7 +87,7 @@ const MEASURE_ROWS: readonly TerminalRow[] = [
 		BLANK,
 	]),
 	...during(cue('compared'), [
-		row`• ${bold('The port is faster:')} requests by 20%, streams by 10%.`,
+		row`• ${bold('The Rust version is faster:')} requests by 20%, streams by 10%.`,
 		BLANK,
 	]),
 	...during(cue('start', 'compared'), [
@@ -123,9 +120,9 @@ const TEST_ROWS: readonly TerminalRow[] = [
 
 /**
  * The desktop application down to its bottom edge, with machines saved to the Session: the Sidebar
- * lists the Workspaces on this computer and one on a Linux server alike, each marked with its machine,
- * and the server's Workspace, selected, shows a Tab with two Panels, one above the other: an Agent at
- * work on the server, and one on a Mac, whose mark follows its title. It is a picture labelled by
+ * lists the Workspaces on this computer and one on a Linux server alike, which its name marks, and the
+ * server's Workspace, selected, shows a Tab with two Panels, one above the other: an Agent at work on
+ * the server, and one on a Mac, whose name marks its row and its Panel. It is a picture labelled by
  * `label`.
  */
 export function MachinesWindow({ label }: { label: string }): ReactElement {
@@ -136,11 +133,11 @@ export function MachinesWindow({ label }: { label: string }): ReactElement {
 				size='band'
 				sidebar={<DesktopSidebar project='tolva' workspaces={WORKSPACES} />}
 			>
-				<DesktopTabStrip tabs={[{ title: 'Measure the port', state: MEASURING }]} />
+				<DesktopTabStrip tabs={[{ title: 'Measure the speed', state: MEASURING }]} />
 				<div className={styles['panels']}>
-					<DesktopPanel title='Measure the port' state={MEASURING} focus rows={MEASURE_ROWS} />
+					<DesktopPanel title='Measure the speed' state={MEASURING} focus rows={MEASURE_ROWS} />
 					<DesktopPanel
-						title='Test it on macOS'
+						title='Test on Mac'
 						state={TESTING}
 						machine={MAC_MINI}
 						rows={TEST_ROWS}

@@ -9,15 +9,18 @@ import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import styles from './DesktopTabStrip.module.css';
 
 /** A Tab: its title, the state of its most urgent Agent, or where it holds no Agent the icon of what it
- * shows, or of its file (`file`), whose title stands in italics while the next file would take its place;
- * its unread mark, and whether it is the active one. */
+ * shows, or of its file (`file`), whose title stands in italics while the next file would take its place
+ * (`passing`); and whether it is the active one. `carried` says when the person drags it, and `place`
+ * names it for a figure's pointer. */
 interface DesktopTab {
 	readonly title: string;
 	readonly state?: Changing<AgentState>;
 	readonly icon?: CodiconName;
 	readonly file?: DesktopFileType;
-	readonly unread?: boolean;
+	readonly passing?: boolean;
 	readonly active?: Flag;
+	readonly carried?: Flag;
+	readonly place?: string;
 	readonly cue?: Cue;
 }
 
@@ -35,55 +38,78 @@ const FLOATING_CONTROLS: readonly CodiconName[] = ['panels', 'screen-full', 'clo
  * joined to what it shows; then the new-Tab button with the button that opens the new-Tab list after
  * it, as the product pairs them while it offers more than one kind of Tab; and at its end the File Bar
  * button, nothing where the docked File Bar follows with that button (`end: 'file-bar'`) or where the
- * window's end is out of sight (`end: 'cut'`), or a floating window's own buttons (`end: 'floating'`). While the Sidebar is hidden
- * (`sidebarHidden`), the strip starts where the product's does on a Mac: past the traffic lights at the
- * window's start, with the sidebar button and the Session switcher.
+ * window's end is out of sight (`end: 'cut'`), or a floating window's own buttons (`end: 'floating'`).
+ * Where several Areas share the window, each has a strip of its own, which ends with the Area's menu
+ * (`end: 'area'`), before the File Bar button where the Area reaches the window's end (`end:
+ * 'last-area'`); the one the keys act on caps its active Tab in the selection's color (`capped`). While
+ * the Sidebar is hidden (`sidebarHidden`), the strip starts where the product's does on a Mac: past the
+ * traffic lights at the window's start, with the sidebar button and the Session switcher.
  */
 export function DesktopTabStrip({
 	tabs,
 	sidebarHidden = false,
+	capped = false,
 	end = 'toggle',
 }: {
 	tabs: readonly DesktopTab[];
 	sidebarHidden?: boolean;
-	end?: 'toggle' | 'file-bar' | 'cut' | 'floating';
+	capped?: Flag;
+	end?: 'toggle' | 'file-bar' | 'cut' | 'floating' | 'area' | 'last-area';
 }): ReactElement {
 	return (
-		<div className={styles['strip']} data-end={end}>
+		<div
+			className={styles['strip']}
+			data-end={end}
+			data-focus={present(capped)}
+			data-focuses={trackOf(capped)}
+		>
 			{sidebarHidden ? (
 				<span className={styles['start']}>
 					<DesktopSidebarControls />
 				</span>
 			) : null}
-			{tabs.map(({ title, state, icon = 'terminal', file, unread = false, active, cue }) => (
-				<div
-					className={styles['tab']}
-					key={title}
-					data-active={present(active ?? tabs.length === 1)}
-					data-actives={trackOf(active)}
-					data-cue={cueOf(cue)}
-				>
-					<span className={styles['icon']}>
-						{file === undefined ? null : <DesktopFileIcon type={file} />}
-						{file !== undefined || state !== undefined ? null : <Codicon name={icon} />}
-						{state === undefined ? null : <StateGlyph state={state} host='desktop' />}
-					</span>
-					<span className={styles['title']} data-file={file === undefined ? undefined : ''}>
-						{title}
-					</span>
-					<span className={styles['unread']} hidden={!unread} />
-					<span className={styles['close']}>
-						<Codicon name='close' />
-					</span>
-				</div>
-			))}
+			{tabs.map(
+				({ title, state, icon = 'terminal', file, passing, active, carried, place, cue }) => (
+					<div
+						className={styles['tab']}
+						key={title}
+						data-active={present(active ?? tabs.length === 1)}
+						data-actives={trackOf(active)}
+						data-selected={present(carried)}
+						data-selects={trackOf(carried)}
+						data-place={place}
+						data-cue={cueOf(cue)}
+					>
+						<span className={styles['icon']}>
+							{file === undefined ? null : <DesktopFileIcon type={file} />}
+							{file !== undefined || state !== undefined ? null : <Codicon name={icon} />}
+							{state === undefined ? null : <StateGlyph state={state} host='desktop' />}
+						</span>
+						<span
+							className={styles['title']}
+							data-file={file === undefined ? undefined : ''}
+							data-passing={passing === true ? '' : undefined}
+						>
+							{title}
+						</span>
+						<span className={styles['close']}>
+							<Codicon name='close' />
+						</span>
+					</div>
+				),
+			)}
 			<span className={styles['newTab']}>
 				<Codicon name='add' />
 			</span>
 			<span className={styles['newTabMenu']}>
 				<Codicon name='chevron-down' />
 			</span>
-			{end === 'toggle' ? (
+			{end === 'area' || end === 'last-area' ? (
+				<span className={styles['areaMenu']}>
+					<Codicon name='ellipsis' />
+				</span>
+			) : null}
+			{end === 'toggle' || end === 'last-area' ? (
 				<span className={styles['fileBarToggle']}>
 					<Codicon name='layout-sidebar-right-off' />
 				</span>

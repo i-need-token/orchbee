@@ -847,7 +847,6 @@ export const designTokenNames = [
 	'--ob-ref-length-website-372',
 	'--ob-ref-length-website-4',
 	'--ob-ref-length-website-40',
-	'--ob-ref-length-website-400',
 	'--ob-ref-length-website-420',
 	'--ob-ref-length-website-430',
 	'--ob-ref-length-website-44',

@@ -1,0 +1,75 @@
+/* The whole window dims under the dialog. */
+.layer {
+	position: absolute;
+	inset: 0;
+	z-index: var(--ob-ref-layer-modal);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	place-items: center;
+	background: var(--ob-sys-color-surface-scrim-subtle);
+}
+.dialog {
+	position: relative;
+	display: grid;
+	gap: var(--ob-ref-space-4);
+	box-sizing: border-box;
+	width: var(--ob-ref-size-dialog);
+	max-width: calc(100% - var(--ob-ref-space-8));
+	padding: var(--ob-ref-space-4);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	color: var(--ob-sys-color-text-primary);
+}
+.title {
+	font: var(--ob-sys-typography-heading-xs);
+}
+.close {
+	position: absolute;
+	top: var(--ob-ref-space-2);
+	right: var(--ob-ref-space-2);
+	display: grid;
+	place-items: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+}
+.buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2);
+}
+.button {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	height: var(--ob-ref-size-control-md);
+	padding-inline: var(--ob-ref-space-2-5);
+	border: var(--ob-ref-border-width-default) solid transparent;
+	border-radius: var(--ob-ref-radius-ui-lg);
+	font: var(--ob-sys-typography-control-sm);
+	white-space: nowrap;
+}
+.button[data-look='outline'] {
+	border-color: var(--ob-sys-color-border-default);
+}
+.button[data-look='primary'] {
+	background: var(--ob-sys-color-action-primary);
+	color: var(--ob-sys-color-action-primary-text);
+}
+.button[data-look='danger'] {
+	background: var(--ob-sys-color-status-danger-surface);
+	color: var(--ob-sys-color-status-danger-text);
+}
+/* Where a figure's pointer presses the button: at its lower end, so its words stay readable. */
+.place {
+	position: absolute;
+	top: 70%;
+	left: 86%;
+}
+.key {
+	font: var(--ob-sys-typography-label-xs);
+	opacity: var(--ob-sys-opacity-muted);
+}

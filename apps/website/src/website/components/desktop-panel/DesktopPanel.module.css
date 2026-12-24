@@ -169,7 +169,7 @@
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-primary);
 }
-/* The glyph, the name, which truncates, and the unread dot, clear of the close button. */
+/* The glyph and the name, which truncates, clear of the close button. */
 .itemBody {
 	display: flex;
 	align-items: center;
@@ -198,13 +198,6 @@
 .item[data-selected] .itemName {
 	font: var(--ob-sys-typography-label-md);
 }
-.dot {
-	flex: none;
-	width: var(--ob-ref-space-1-5);
-	height: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-status-unread);
-}
 .itemClose {
 	position: absolute;
 	top: 50%;
@@ -217,7 +210,7 @@
 	translate: 0 -50%;
 }
 /* A bar of many children narrows its items below 74 px, too narrow for a name or, but for the
-   selected item, a close button: each glyph and dot center in the room the button leaves. */
+   selected item, a close button: each glyph centers in the room the button leaves. */
 .bar[data-narrow] .itemName,
 .bar[data-narrow] .item:not([data-selected]) .itemClose {
 	display: none;

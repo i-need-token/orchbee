@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { joinClassNames } from '../../joinClassNames';
-import { cueOf, stillOf, trackOf, typedOf } from '../figure/figure-attributes';
+import { cueOf, present, stillOf, trackOf, typedOf } from '../figure/figure-attributes';
 import styles from './TerminalText.module.css';
 import { TerminalArtwork } from './components/terminal-artwork/TerminalArtwork';
 import type { TerminalRow, TerminalSegment } from './terminal-row';
@@ -44,6 +44,7 @@ function Rows({ rows }: { rows: readonly TerminalRow[] }): ReactElement[] {
 			className={styles['row']}
 			data-band={row.band}
 			data-rule={row.rule}
+			data-truncated={present(row.cut)}
 			data-cue={cueOf(row.cue)}
 		>
 			{row.art === undefined ? null : <TerminalArtwork art={row.art} />}

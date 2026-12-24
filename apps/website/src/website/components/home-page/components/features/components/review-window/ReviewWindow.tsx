@@ -1,3 +1,4 @@
+import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { committed } from '../../../../../desktop-diff/committed';
@@ -117,6 +118,9 @@ const CHANGES = [
  * picture labelled by `label`.
  */
 export function ReviewWindow({ label }: { label: string }): ReactElement {
+	const { formatMessage: t } = useOrchbeeIntl();
+	const titleOf = (name: string): string =>
+		t(sourceControlMessages.changeTitle, { name, version: 'workingTree' });
 	return (
 		<Figure story={STORY}>
 			<DesktopWindow
@@ -173,13 +177,13 @@ export function ReviewWindow({ label }: { label: string }): ReactElement {
 				<DesktopFloatingWindow cue={cue('opens')}>
 					<div className={styles['shown']} data-cut='' data-cue={cueOf(cue('opens', 'opensNext'))}>
 						<DesktopTabStrip
-							tabs={[{ title: `${TOTALS} (Working Tree)`, file: 'typescript' }]}
+							tabs={[{ title: titleOf(TOTALS), file: 'typescript', passing: true }]}
 							end='floating'
 						/>
 					</div>
 					<div className={styles['shown']} data-cut='' data-cue={cueOf(cue('opensNext'))}>
 						<DesktopTabStrip
-							tabs={[{ title: `${TESTS} (Working Tree)`, file: 'typescript-test' }]}
+							tabs={[{ title: titleOf(TESTS), file: 'typescript-test', passing: true }]}
 							end='floating'
 						/>
 					</div>

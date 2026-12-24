@@ -121,19 +121,28 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 		name: 'passkeys',
 		branch: 'feat/passkeys',
 		selected: track('on', ['opens', 'off']),
-		agents: [{ title: 'Add passkey login', provider: 'Claude Code', state: 'working' }],
+		changes: [{ added: 276, removed: 18 }],
+		agents: [
+			{
+				title: 'Add passkey login',
+				provider: 'Claude Code',
+				state: 'working',
+				current: track('on', ['opens', 'off']),
+			},
+		],
 	},
 	{
 		name: 'checkout',
 		branch: 'fix/totals',
 		selected: track('off', ['opens', 'on'], ['seen', 'off']),
-		place: 'checkout',
+		changes: [{ added: 41, removed: 9 }],
 		agents: [
 			{
 				title: 'Fix rounding in totals',
 				provider: 'Codex',
 				state: track('working', ['asks', 'attention'], ['answered', 'working']),
-				unread: cue('asks', 'opens'),
+				current: track('off', ['opens', 'on'], ['seen', 'off']),
+				place: 'checkout',
 			},
 		],
 	},
@@ -141,24 +150,27 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 		name: 'emails',
 		branch: 'shorter-welcome',
 		selected: track('off', ['seen', 'on']),
-		place: 'emails',
+		changes: [{ added: 22, removed: 64 }],
 		agents: [
 			{
 				title: 'Shorten the welcome email',
 				provider: 'Antigravity CLI',
 				state: track('working', ['finishes', 'done']),
-				unread: cue('finishes', 'seen'),
+				current: track('off', ['seen', 'on']),
+				place: 'emails',
 			},
 		],
 	},
 	{
 		name: 'search',
 		branch: 'faster-search',
+		changes: [{ added: 130, removed: 47 }],
 		agents: [{ title: 'Speed up search', provider: 'Grok', state: 'working' }],
 	},
 	{
 		name: 'docs',
 		branch: 'quick-start',
+		changes: [{ added: 86, removed: 120 }],
 		agents: [{ title: 'Rewrite the quick start', provider: 'OpenCode', state: 'working' }],
 	},
 ];

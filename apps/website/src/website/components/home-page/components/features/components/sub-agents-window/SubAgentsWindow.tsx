@@ -80,8 +80,7 @@ const PART_C_ORDER = [16, 2, 5, 9, 1, 12, 4, 7, 14, 10, 3, 13, 6, 11, 8, 15];
 // How much later than evenly each of them finishes, in milliseconds.
 const UNEVEN = [0, 160, 40, 220, 90, 10, 200, 60];
 
-/** A part's sub-Agents, named as their lead named them: they start one right after the other, and each
- * is unread once it has finished. */
+/** A part's sub-Agents, named as their lead named them: they start one right after the other,. */
 function subAgents(
 	modules: string,
 	provider: string,
@@ -107,7 +106,7 @@ function subAgents(
 					state: track('working', ['finished', 'done']),
 					current: track('off', ['opens', 'on'], ['closed', 'off']),
 				}
-			: { ...shared, state: track('working', [done, 'done']), unread: cue(done) };
+			: { ...shared, state: track('working', [done, 'done']) };
 	});
 }
 
@@ -118,20 +117,18 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 		name: 'port-rust',
 		branch: 'port/rust',
 		selected: true,
-		ahead: 3,
+		changes: [{ added: 640, removed: 212 }],
 		agents: [
 			{
 				title: 'Port part A',
 				provider: 'OpenCode',
 				state: track('working', [['closed', 300], 'done']),
-				unread: cue(['closed', 300]),
 				subAgents: subAgents(PART_A, 'OpenCode', 60),
 			},
 			{
 				title: 'Port part B',
 				provider: 'Antigravity CLI',
 				state: track('working', [['closed', 600], 'done']),
-				unread: cue(['closed', 600]),
 				subAgents: subAgents(PART_B, 'Antigravity CLI', 120),
 			},
 			{
@@ -228,10 +225,9 @@ const LOOKED_AT_ROWS: readonly TerminalRow[] = [
 // Codex's sub-Agents on its Panel's bottom bar, and the drawer the person opens on the one that ports
 // fs. The sixteen items share the 860 px that + and ⌄ leave of the Panel's bar, about 51 px each.
 const CHILD_TERMINALS: DesktopPanelChildTerminals = {
-	terminals: PART_C_SUB_AGENTS.map(({ title, state, unread, cue: starts }, index) => ({
+	terminals: PART_C_SUB_AGENTS.map(({ title, state, cue: starts }, index) => ({
 		title,
 		state,
-		unread,
 		cue: starts,
 		place: index === 0 ? 'child-fs' : undefined,
 	})),

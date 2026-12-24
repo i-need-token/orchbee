@@ -11,6 +11,7 @@ import cloud from '@vscode/codicons/src/icons/cloud.svg?raw';
 import cloudUpload from '@vscode/codicons/src/icons/cloud-upload.svg?raw';
 import copy from '@vscode/codicons/src/icons/copy.svg?raw';
 import debugStop from '@vscode/codicons/src/icons/debug-stop.svg?raw';
+import edit from '@vscode/codicons/src/icons/edit.svg?raw';
 import ellipsis from '@vscode/codicons/src/icons/ellipsis.svg?raw';
 import files from '@vscode/codicons/src/icons/files.svg?raw';
 import filter from '@vscode/codicons/src/icons/filter.svg?raw';
@@ -28,10 +29,13 @@ import layoutSidebarLeftOff from '@vscode/codicons/src/icons/layout-sidebar-left
 import layoutSidebarRight from '@vscode/codicons/src/icons/layout-sidebar-right.svg?raw';
 import layoutSidebarRightOff from '@vscode/codicons/src/icons/layout-sidebar-right-off.svg?raw';
 import linkExternal from '@vscode/codicons/src/icons/link-external.svg?raw';
+import loading from '@vscode/codicons/src/icons/loading.svg?raw';
+import openInWindow from '@vscode/codicons/src/icons/open-in-window.svg?raw';
 import plug from '@vscode/codicons/src/icons/plug.svg?raw';
 import refresh from '@vscode/codicons/src/icons/refresh.svg?raw';
 import repo from '@vscode/codicons/src/icons/repo.svg?raw';
 import repoPull from '@vscode/codicons/src/icons/repo-pull.svg?raw';
+import robot from '@vscode/codicons/src/icons/robot.svg?raw';
 import screenFull from '@vscode/codicons/src/icons/screen-full.svg?raw';
 import search from '@vscode/codicons/src/icons/search.svg?raw';
 import settingsGear from '@vscode/codicons/src/icons/settings-gear.svg?raw';
@@ -39,6 +43,7 @@ import sourceControl from '@vscode/codicons/src/icons/source-control.svg?raw';
 import splitHorizontal from '@vscode/codicons/src/icons/split-horizontal.svg?raw';
 import sync from '@vscode/codicons/src/icons/sync.svg?raw';
 import terminal from '@vscode/codicons/src/icons/terminal.svg?raw';
+import trash from '@vscode/codicons/src/icons/trash.svg?raw';
 import typeHierarchySub from '@vscode/codicons/src/icons/type-hierarchy-sub.svg?raw';
 import worktree from '@vscode/codicons/src/icons/worktree.svg?raw';
 import type { ReactElement } from 'react';
@@ -60,6 +65,7 @@ const SOURCES = {
 	cloud,
 	'cloud-upload': cloudUpload,
 	copy,
+	edit,
 	ellipsis,
 	files,
 	filter,
@@ -77,11 +83,14 @@ const SOURCES = {
 	'layout-sidebar-right': layoutSidebarRight,
 	'layout-sidebar-right-off': layoutSidebarRightOff,
 	'link-external': linkExternal,
+	loading,
+	'open-in-window': openInWindow,
 	panels: splitHorizontal,
 	plug,
 	refresh,
 	repo,
 	'repo-pull': repoPull,
+	robot,
 	'screen-full': screenFull,
 	search,
 	'settings-gear': settingsGear,
@@ -89,6 +98,7 @@ const SOURCES = {
 	stop: debugStop,
 	sync,
 	terminal,
+	trash,
 	'type-hierarchy-sub': typeHierarchySub,
 	worktree,
 } as const;

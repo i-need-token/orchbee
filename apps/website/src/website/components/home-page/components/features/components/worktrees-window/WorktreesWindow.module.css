@@ -1,0 +1,41 @@
+/* One view at a time. Where the window is narrow, a terminal keeps a readable width and the window's
+   edge cuts it off. */
+.views {
+	display: flex;
+	min-height: 0;
+	overflow: hidden;
+}
+.view {
+	display: flex;
+	flex: 1 0 var(--ob-ref-length-website-470);
+	min-height: 0;
+}
+/* The Project's menu opens 4 px under its +, which stands at the end of the heading: below the Tab row's
+   height, the sidebar's two rows and the tree's margin, before the ⋯ and the heading's own padding. In a
+   window too narrow for that it moves over to stay inside. */
+.projectMenu,
+.workspaceMenu {
+	position: absolute;
+	z-index: var(--ob-ref-layer-overlay);
+}
+.projectMenu {
+	top: calc(
+		var(--ob-comp-workbench-horizontal-chrome-height) + 2 * var(--ob-ref-size-control-navigation) +
+			var(--ob-ref-space-0-5) + var(--ob-ref-space-3) +
+			(var(--ob-ref-size-control-xs) + var(--ob-ref-size-control-2xs)) / 2 + var(--ob-ref-space-1)
+	);
+	left: min(
+		var(--ob-ref-length-website-250) - var(--ob-ref-border-width-default) - var(--ob-ref-space-2) -
+			var(--ob-ref-space-1) - var(--ob-ref-space-0-5) - 2 * var(--ob-ref-size-control-2xs),
+		100% - var(--ob-ref-size-menu) - var(--ob-ref-space-2)
+	);
+}
+/* The Workspace's menu starts at the pointer and moves up until all of it is in sight, above the last
+   pixels of the window that the card around it cuts off. */
+.workspaceMenu {
+	bottom: calc(var(--ob-ref-length-website-36) + var(--ob-ref-space-2));
+	left: min(
+		var(--ob-ref-length-website-178),
+		100% - var(--ob-ref-size-menu) - var(--ob-ref-space-2)
+	);
+}

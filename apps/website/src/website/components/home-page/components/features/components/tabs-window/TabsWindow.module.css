@@ -1,0 +1,53 @@
+/* On a phone the whole arrangement stays in sight, smaller. */
+.scale {
+	height: 100%;
+}
+@media (max-width: 48rem) {
+	.scale {
+		zoom: 0.62;
+	}
+}
+/* The Areas share the window, its Tab row's height included, 1 px apart on the product's divider: a
+   column of up to two, and one at its end. One that is not there yet leaves its room to the others. */
+.areas {
+	display: flex;
+	grid-row: 1 / -1;
+	gap: var(--ob-ref-border-width-default);
+	min-height: 0;
+	background: var(--ob-sys-color-surface-canvas)
+		linear-gradient(var(--ob-sys-color-border-default), var(--ob-sys-color-border-default));
+}
+.column {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: var(--ob-ref-border-width-default);
+	min-height: 0;
+}
+/* An Area: its own Tab row over what its active Tab holds. */
+.area {
+	position: relative;
+	display: grid;
+	flex: 1 1 0;
+	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
+	min-height: 0;
+	background: var(--ob-sys-color-surface-raised);
+}
+.strip,
+.file,
+.version {
+	display: grid;
+	min-height: 0;
+}
+/* Where the person lets go of what they drag. */
+.rightHalf,
+.lowerHalf {
+	position: absolute;
+	top: 56%;
+	left: 72%;
+}
+.lowerHalf {
+	top: 74%;
+	left: 46%;
+}

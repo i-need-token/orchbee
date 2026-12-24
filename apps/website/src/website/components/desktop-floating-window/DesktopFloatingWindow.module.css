@@ -4,6 +4,15 @@
 	z-index: var(--ob-ref-layer-overlay);
 	background: var(--ob-sys-color-surface-scrim-subtle);
 }
+/* The line that ends the Tab strip dims too, so the active Tab, which covers it, ends level with the
+   strip. */
+.layer::before {
+	position: absolute;
+	inset: auto 0 100%;
+	height: var(--ob-ref-border-width-default);
+	background: inherit;
+	content: '';
+}
 .frame {
 	position: absolute;
 	inset: var(--ob-ref-space-6);

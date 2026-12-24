@@ -69,15 +69,23 @@ const AGENTS: TuiSidebarWorkspace['agents'] = [
 ];
 
 const WORKSPACES: readonly TuiSidebarWorkspace[] = [
-	{ name: 'passkeys', branch: 'feat/passkeys', selected: true, agents: AGENTS },
+	{
+		name: 'passkeys',
+		branch: 'feat/passkeys',
+		selected: true,
+		changes: [{ added: 318, removed: 31 }],
+		agents: AGENTS,
+	},
 	{
 		name: 'checkout',
 		branch: 'fix/totals',
+		changes: [{ added: 41, removed: 9 }],
 		agents: [{ title: 'Fix rounding in totals', provider: 'Grok', state: 'working' }],
 	},
 	{
 		name: 'docs',
 		branch: 'quick-start',
+		changes: [{ added: 86, removed: 120 }],
 		agents: [{ title: 'Rewrite the quick start', provider: 'OpenCode', state: 'working' }],
 	},
 ];

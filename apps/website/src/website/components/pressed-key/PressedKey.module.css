@@ -1,0 +1,28 @@
+.key {
+	display: block;
+	padding: var(--ob-ref-length-website-6) var(--ob-ref-length-website-9);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-raised);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	white-space: nowrap;
+}
+:global(html[data-motion]) .key[data-cue] {
+	animation: press var(--ob-sys-motion-duration-website-600)
+		var(--ob-sys-motion-easing-website-ease) both;
+}
+@keyframes press {
+	from {
+		opacity: 0;
+	}
+	35%,
+	75% {
+		opacity: var(--ob-ref-opacity-website-100);
+		translate: 0;
+	}
+	55% {
+		translate: 0 var(--ob-ref-length-website-2);
+	}
+}

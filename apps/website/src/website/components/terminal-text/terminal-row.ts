@@ -48,6 +48,8 @@ export interface TerminalRow {
 	readonly rule?: TerminalRule;
 	/** A picture that starts on this row, at the screen's left edge, and runs on under it. */
 	readonly art?: TerminalArt;
+	/** Whether its Agent cuts it at the screen's edge with an ellipsis instead of wrapping it. */
+	readonly cut?: boolean;
 	/** When the row shows. */
 	readonly cue?: Cue;
 }
