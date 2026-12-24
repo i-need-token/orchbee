@@ -65,12 +65,18 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* What the Agent answered a command of its own with, which is no answer of the model's. */
+/* What the Agent answered a command of its own with, which is no answer of the model's. The room
+   under it is what a message and an answer keep for their time and copy button. */
 .answer {
 	align-self: stretch;
 	min-inline-size: 0;
+	padding-block-end: calc(var(--ob-ref-space-1) + var(--ob-ref-size-control-xs));
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-md);
+}
+
+.answer[data-columns] {
+	font: var(--ob-sys-typography-code-md);
 }
 
 /* A pasted block is a line that opens to it, in the bubble's own text. */

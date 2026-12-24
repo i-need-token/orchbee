@@ -173,6 +173,11 @@ function CommandOutput({ row }: MessageBubbleProps): ReactNode {
 	);
 }
 
+/** Whether `text` lines its words up in columns, as what is printed for a screen can. */
+function linesUp(text: string): boolean {
+	return (text.match(/\S {2,}\S/gu) ?? []).length > 1;
+}
+
 /**
  * A message the person sent, as a bubble on the right with its text as they wrote it: a long one
  * folds to its first lines, a pasted block to a line, a shell command shows as one with what it
@@ -302,7 +307,10 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 				/>
 			)}
 			{message.via === 'command' && message.output !== null ? (
-				<div className={styles['answer']}>
+				<div
+					className={styles['answer']}
+					data-columns={linesUp(textAtHand(message.output)) ? '' : undefined}
+				>
 					<FoldedText
 						lines={CONVERSATION_LIMITS.messageLines}
 						part='output'
