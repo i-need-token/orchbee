@@ -162,15 +162,18 @@ function checkedGrant(
 
 /**
  * This computer's Downloads folder, made again when it is gone, which the system then names no path
- * for. One that cannot be made fails the download, which the page's line says.
+ * for. A Linux without one of its own names the home folder instead, where, as in Chrome, a file goes
+ * to `Downloads` in it. One that cannot be made fails the download, which the page's line says.
  */
 function downloadsFolder(): string {
-	let folder: string;
+	const home = app.getPath('home');
+	let folder = home;
 	try {
 		folder = app.getPath('downloads');
 	} catch {
-		folder = join(app.getPath('home'), 'Downloads');
+		// It is gone, so it is made where a system has it.
 	}
+	if (folder === home) folder = join(home, 'Downloads');
 	try {
 		mkdirSync(folder, { recursive: true });
 	} catch {
