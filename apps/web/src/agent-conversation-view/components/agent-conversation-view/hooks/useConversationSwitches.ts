@@ -20,6 +20,13 @@ import { agentName } from '../utils/agentName';
 
 type Way = 'copy' | 'fresh' | 'previous' | 'reopen' | 'resume';
 
+/** One of the ways while the Agent takes it. */
+interface Going {
+	/** Whether the Agent had exited, so that it starts again on this way. */
+	readonly starts: boolean;
+	readonly way: Way;
+}
+
 const messages = agentConversationNavigationMessages;
 const FAILURES: Readonly<Record<Way, MessageDescriptor>> = {
 	copy: messages.copyConversationFailed,
@@ -78,7 +85,8 @@ export function useConversationSwitches(
 	const { activity, conversation } = snapshot;
 	const agent = agentName(intl, conversation.source);
 	const empty = conversation.entries.length === 0 && snapshot.placeholderHeight === null;
-	const [going, setGoing] = useState<Way | null>(null);
+	const away = agentAway(activity?.state ?? null);
+	const [going, setGoing] = useState<Going | null>(null);
 	const [listing, setListing] = useState(false);
 	const failure = useMemoizedFn((way: Way): string =>
 		intl.formatMessage(way === 'reopen' && empty ? messages.openAgentAgainFailed : FAILURES[way], {
@@ -88,7 +96,7 @@ export function useConversationSwitches(
 	const take = useMemoizedFn(
 		(way: Way, act: () => Promise<ConversationActionResult>, refused?: () => void) => {
 			if (going !== null) return;
-			setGoing(way);
+			setGoing({ starts: away, way });
 			const settle = (result: ConversationActionResult): void => {
 				setGoing(null);
 				if (result.kind === 'done') return;
@@ -100,14 +108,20 @@ export function useConversationSwitches(
 				.catch(() => settle({ kind: 'failed', reason: null }));
 		},
 	);
-	const away = agentAway(activity?.state ?? null);
 	const opens = activity?.state === 'opening';
 	const holding = heldBy(snapshot);
 	const held = holding === null ? null : intl.formatMessage(holding.said, { agent });
 	const cause = holding?.cause;
 	const current = conversation.id;
 	return useMemo(() => {
-		const switching = going === null || opens ? null : intl.formatMessage(messages.switching);
+		const underWay =
+			going === null
+				? null
+				: intl.formatMessage(
+						going.starts ? agentConversationComposerMessages.startStarting : messages.switching,
+						{ agent },
+					);
+		const switching = opens ? null : underWay;
 		const { earlierConversations, reopen, resumeConversation, showConversation } = actions;
 		const lists = earlierConversations !== undefined && resumeConversation !== undefined;
 		const wayBy = (
@@ -123,7 +137,7 @@ export function useConversationSwitches(
 					if (holds === null) take(way, act, refused);
 					else if (switching === null) failed(failure(way), holds, cause);
 				},
-				underWay: going === way,
+				underWay: going?.way === way,
 			};
 		};
 		return {
@@ -132,7 +146,7 @@ export function useConversationSwitches(
 				? {
 						held: switching ?? held,
 						take: () => setListing(true),
-						underWay: going === 'resume',
+						underWay: going?.way === 'resume',
 					}
 				: null,
 			fresh: wayBy(
@@ -177,10 +191,10 @@ export function useConversationSwitches(
 								{ agent },
 							),
 							take: (refused) => take('reopen', reopen, refused),
-							underWay: opens && (going === null || going === 'reopen'),
+							underWay: opens && (going === null || going.way === 'reopen'),
 						}
 					: null,
-			underWay: going !== null,
+			underWay,
 		};
 	}, [
 		actions,

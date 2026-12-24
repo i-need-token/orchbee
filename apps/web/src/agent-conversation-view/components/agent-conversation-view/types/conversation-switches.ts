@@ -35,6 +35,6 @@ export interface ConversationSwitches {
 	readonly reopen: (ConversationWay & { readonly label: string }) | null;
 	/** Goes back to the conversation with this ID, which this one came from, or says why it cannot. */
 	readonly goTo: (conversationId: string) => void;
-	/** Whether the Agent is taking one of them, when nothing else goes to it. */
-	readonly underWay: boolean;
+	/** What the Agent does for the one it is taking, when nothing else goes to it; null for none. */
+	readonly underWay: string | null;
 }

@@ -1,7 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	agentConversationComposerMessages,
-	agentConversationNavigationMessages,
 	useOrchbeeIntl,
 	type IntlShape,
 	type MessageDescriptor,
@@ -402,7 +401,8 @@ export const Composer = memo(function Composer({
 	else if (own?.work === 'compact') goes = canCompact;
 	else if (way !== null) goes = way.held === null;
 	// Whether anything can go now, whatever the box holds.
-	const sendable = canType && actions.send !== undefined && waitsOn === null && !switches.underWay;
+	const sendable =
+		canType && actions.send !== undefined && waitsOn === null && switches.underWay === null;
 	const canStop = busy && actions.stop !== undefined && waitsOn !== 'unread-request';
 
 	const note = useMemoizedFn(
@@ -1237,9 +1237,8 @@ export const Composer = memo(function Composer({
 	} else if (waitsOn !== null) {
 		reason = intl.formatMessage(messages.dealWithAbove);
 		if (waitsOn === 'screen') says = 'agent-screen';
-	} else if (switches.underWay) {
-		reason = intl.formatMessage(agentConversationNavigationMessages.switching);
-	} else if (way !== null) {
+	} else if (switches.underWay !== null) reason = switches.underWay;
+	else if (way !== null) {
 		reason = way.held;
 		if (reason !== null) says = leaves?.cause ?? null;
 	} else if (time === 'never') {
