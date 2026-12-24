@@ -35,9 +35,18 @@ const machOMagic = new Set([
 	0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca,
 ]);
 // Electron's main and helper processes run V8 JIT code under Hardened Runtime.
-const electronEntitlements = `<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/></dict></plist>
-`;
+const helperEntitlements = ['com.apple.security.cs.allow-jit'];
+// Under Hardened Runtime macOS refuses these unasked without an entitlement each. A program in a
+// terminal counts as part of Orchbee, so it needs all three, controlling another application with
+// `osascript` included, and a web page the person lets use them the first two. The GPU, plugin and
+// renderer helpers go without, as in Electron's own defaults (@electron/osx-sign), since the browser
+// process and its services do that work.
+const applicationEntitlements = [
+	...helperEntitlements,
+	'com.apple.security.device.audio-input',
+	'com.apple.security.device.camera',
+	'com.apple.security.automation.apple-events',
+];
 
 function takeCredential(name) {
 	const value = process.env[name];
@@ -214,8 +223,17 @@ async function signDesktop(root, version, platform) {
 	const { application, cohort, image } = desktopPaths(root, version, platform);
 	const originalCohort = JSON.stringify(releaseFiles(cohort));
 	await withDeveloperIdentity(async (sign, workspace) => {
-		const entitlements = path.join(workspace, 'electron-entitlements.plist');
-		writeFileSync(entitlements, electronEntitlements);
+		const entitlements = (name, keys) => {
+			const filename = path.join(workspace, `${name}-entitlements.plist`);
+			const entries = keys.map((key) => `<key>${key}</key><true/>`).join('');
+			writeFileSync(
+				filename,
+				`<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${entries}</dict></plist>\n`,
+			);
+			return filename;
+		};
+		const helper = entitlements('helper', helperEntitlements);
+		const main = entitlements('application', applicationEntitlements);
 		// Seal nested code inside out. The native cohort is already signed and its release.json
 		// binds its bytes. Electron's framework links refer to files reached by the physical walk.
 		function seal(directory) {
@@ -227,7 +245,12 @@ async function signDesktop(root, version, platform) {
 			}
 			const extension = path.extname(directory);
 			if (extension === '.app')
-				sign(directory, ['--options', 'runtime', '--entitlements', entitlements]);
+				sign(directory, [
+					'--options',
+					'runtime',
+					'--entitlements',
+					/\((?:GPU|Plugin|Renderer)\)\.app$/u.test(directory) ? helper : main,
+				]);
 			else if (extension === '.framework' || extension === '.xpc')
 				sign(directory, ['--options', 'runtime']);
 		}

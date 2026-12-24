@@ -39,6 +39,18 @@ export const desktopWindowMessages = defineMessages({
 		'The body of the error dialog shown when Orchbee fails while it starts, before its window opens.',
 	),
 	startFailedTitle: message('desktop.window.startFailedTitle'),
+	systemPermissionAutomation: message(
+		'desktop.window.systemPermission.automation',
+		"The reason in macOS's own question whether Orchbee may control another application, below a title that names both. A script run in one of Orchbee's terminals is what asks.",
+	),
+	systemPermissionCamera: message(
+		'desktop.window.systemPermission.camera',
+		"The reason in macOS's own question whether Orchbee may use the camera, below a title that names Orchbee. A terminal here is one of Orchbee's.",
+	),
+	systemPermissionMicrophone: message(
+		'desktop.window.systemPermission.microphone',
+		"The reason in macOS's own question whether Orchbee may use the microphone, below a title that names Orchbee. A terminal here is one of Orchbee's.",
+	),
 	toggleFullScreen: message('desktop.window.action.toggleFullScreen'),
 	toggleMaximized: message('desktop.window.action.toggleMaximized'),
 });

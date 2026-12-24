@@ -30,4 +30,7 @@ export const zhTWDesktopWindowMessages = {
 	'desktop.window.recordNoticeClose': '關閉',
 	'desktop.window.startFailed': '請重新啟動 Orchbee。如果仍無法啟動，請重新安裝。',
 	'desktop.window.startFailedTitle': 'Orchbee 無法啟動',
+	'desktop.window.systemPermission.automation': '終端機裡的程式想要控制另一個應用程式。',
+	'desktop.window.systemPermission.camera': '網頁或終端機裡的程式想要使用攝影機。',
+	'desktop.window.systemPermission.microphone': '網頁或終端機裡的程式想要使用麥克風。',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

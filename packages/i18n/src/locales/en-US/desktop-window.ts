@@ -28,6 +28,12 @@ export const enUSDesktopWindowMessages = {
 	'desktop.window.recordNoticeClose': 'Close',
 	'desktop.window.startFailed': "Start Orchbee again. If it still doesn't start, reinstall it.",
 	'desktop.window.startFailedTitle': "Orchbee couldn't start",
+	'desktop.window.systemPermission.automation':
+		'A program in a terminal wants to control another application.',
+	'desktop.window.systemPermission.camera':
+		'A web page or a program in a terminal wants to use the camera.',
+	'desktop.window.systemPermission.microphone':
+		'A web page or a program in a terminal wants to use the microphone.',
 } as const;
 
 export type DesktopWindowMessageId = keyof typeof enUSDesktopWindowMessages;

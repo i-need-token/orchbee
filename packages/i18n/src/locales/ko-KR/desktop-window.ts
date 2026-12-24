@@ -31,4 +31,10 @@ export const koKRDesktopWindowMessages = {
 	'desktop.window.startFailed':
 		'Orchbee를 다시 시작하세요. 그래도 시작되지 않으면 다시 설치하세요.',
 	'desktop.window.startFailedTitle': 'Orchbee를 시작할 수 없습니다',
+	'desktop.window.systemPermission.automation':
+		'터미널의 프로그램에서 다른 앱을 제어하려고 합니다.',
+	'desktop.window.systemPermission.camera':
+		'웹 페이지 또는 터미널의 프로그램에서 카메라를 사용하려고 합니다.',
+	'desktop.window.systemPermission.microphone':
+		'웹 페이지 또는 터미널의 프로그램에서 마이크를 사용하려고 합니다.',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

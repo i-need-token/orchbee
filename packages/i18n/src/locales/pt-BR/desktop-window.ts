@@ -32,4 +32,10 @@ export const ptBRDesktopWindowMessages = {
 	'desktop.window.startFailed':
 		'Inicie o Orchbee novamente. Se ele ainda não iniciar, reinstale-o.',
 	'desktop.window.startFailedTitle': 'Não foi possível iniciar o Orchbee',
+	'desktop.window.systemPermission.automation':
+		'Um programa em um terminal quer controlar outro aplicativo.',
+	'desktop.window.systemPermission.camera':
+		'Uma página web ou um programa em um terminal quer usar a câmera.',
+	'desktop.window.systemPermission.microphone':
+		'Uma página web ou um programa em um terminal quer usar o microfone.',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

@@ -936,8 +936,9 @@ signed update feed binds every window file
 On macOS they write it beside the signed application once signing is done, since a file at the
 bundle's root would break its seal; it lists only the bundle, with its links and execute bits, and
 refuses an empty folder, which no entry would bring back, so before signing the package command
-gives each empty localization folder of the bundle's resources an empty `InfoPlist.strings`: macOS
-reads the window's languages from those folders. The window archive carries the list and the bundle
+gives each empty localization folder of the bundle's resources an `InfoPlist.strings`, which holds
+the reasons macOS shows for its permissions in a language Orchbee speaks and nothing in another:
+macOS reads the window's languages from those folders. The window archive carries the list and the bundle
 ([macOS window versions](../../proposals/platform/automatic-updates.md#macos-window-versions)).
 On Linux they write it at the packaged directory's root as on Windows, marking each file its owner
 may run as executable

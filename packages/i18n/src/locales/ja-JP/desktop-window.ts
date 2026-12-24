@@ -31,4 +31,10 @@ export const jaJPDesktopWindowMessages = {
 	'desktop.window.startFailed':
 		'Orchbeeを再起動してください。それでも起動しない場合は、再インストールしてください。',
 	'desktop.window.startFailedTitle': 'Orchbeeを起動できませんでした',
+	'desktop.window.systemPermission.automation':
+		'ターミナル内のプログラムがほかのアプリの操作を求めています。',
+	'desktop.window.systemPermission.camera':
+		'Webページまたはターミナル内のプログラムがカメラの使用を求めています。',
+	'desktop.window.systemPermission.microphone':
+		'Webページまたはターミナル内のプログラムがマイクの使用を求めています。',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

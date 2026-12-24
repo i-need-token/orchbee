@@ -30,4 +30,10 @@ export const esESDesktopWindowMessages = {
 	'desktop.window.recordNoticeClose': 'Cerrar',
 	'desktop.window.startFailed': 'Vuelve a iniciar Orchbee. Si sigue sin iniciarse, reinstálalo.',
 	'desktop.window.startFailedTitle': 'Orchbee no pudo iniciarse',
+	'desktop.window.systemPermission.automation':
+		'Un programa de un terminal quiere controlar otra aplicación.',
+	'desktop.window.systemPermission.camera':
+		'Una página web o un programa de un terminal quiere usar la cámara.',
+	'desktop.window.systemPermission.microphone':
+		'Una página web o un programa de un terminal quiere usar el micrófono.',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

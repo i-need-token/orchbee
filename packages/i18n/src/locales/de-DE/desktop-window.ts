@@ -32,4 +32,10 @@ export const deDEDesktopWindowMessages = {
 	'desktop.window.startFailed':
 		'Starten Sie Orchbee erneut. Wenn es weiterhin nicht startet, installieren Sie es neu.',
 	'desktop.window.startFailedTitle': 'Orchbee konnte nicht gestartet werden',
+	'desktop.window.systemPermission.automation':
+		'Ein Programm in einem Terminal möchte eine andere App steuern.',
+	'desktop.window.systemPermission.camera':
+		'Eine Webseite oder ein Programm in einem Terminal möchte die Kamera verwenden.',
+	'desktop.window.systemPermission.microphone':
+		'Eine Webseite oder ein Programm in einem Terminal möchte das Mikrofon verwenden.',
 } as const satisfies Readonly<Partial<Record<DesktopWindowMessageId, string>>>;

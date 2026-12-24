@@ -18,6 +18,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { packager } from '@electron/packager';
+import {
+	createOrchbeeIntl,
+	desktopWindowMessages,
+	registerOrchbeeCatalogs,
+	resolveOrchbeeLocale,
+} from '@orchbee/i18n';
+import { additionalOrchbeeCatalogs } from '@orchbee/i18n/additional-locales';
 
 import { linkDevelopmentClient } from '../../../scripts/stage-native-windows.mjs';
 import {
@@ -243,8 +250,11 @@ try {
 		asar: true,
 		dir: stagingRoot,
 		electronVersion: electronPackage.version,
-		// The oldest macOS release Orchbee runs on; packager merges this into the application's Info.plist.
-		...(process.platform === 'darwin' ? { extendInfo: { LSMinimumSystemVersion: '13.0' } } : {}),
+		// The oldest macOS release Orchbee runs on, and why it asks for the camera, the microphone and
+		// the location; packager merges this into the application's Info.plist.
+		...(process.platform === 'darwin'
+			? { extendInfo: { LSMinimumSystemVersion: '13.0', ...permissionReasons('en-US') } }
+			: {}),
 		extraResource: [
 			rendererBuild,
 			cohortRoot,
@@ -379,20 +389,47 @@ function signingKeys() {
 }
 
 /**
- * Gives each empty localization folder in the bundle's `resources` an empty `InfoPlist.strings`,
- * which localizes no property. macOS reads the languages an application offers from these folders
- * and the window's language follows them, while the window file list names files and links alone:
- * a bundle an update rebuilds from it would lack every empty folder and open in English.
+ * What macOS says below its own question whether Orchbee may use the camera, the microphone or the
+ * location, by the `Info.plist` property that holds it. Without the property macOS refuses unasked,
+ * for a web page and for a program in a terminal that macOS counts as part of Orchbee.
+ */
+function permissionReasons(locale) {
+	registerOrchbeeCatalogs(additionalOrchbeeCatalogs);
+	const intl = createOrchbeeIntl(locale);
+	return {
+		NSAppleEventsUsageDescription: intl.formatMessage(
+			desktopWindowMessages.systemPermissionAutomation,
+		),
+		NSCameraUsageDescription: intl.formatMessage(desktopWindowMessages.systemPermissionCamera),
+		NSMicrophoneUsageDescription: intl.formatMessage(
+			desktopWindowMessages.systemPermissionMicrophone,
+		),
+	};
+}
+
+/**
+ * Gives each localization folder in the bundle's `resources` an `InfoPlist.strings`: in a language
+ * Orchbee speaks, with the reasons macOS shows for its permissions, and otherwise empty. macOS reads
+ * the languages an application offers from these folders and the window's language follows them, while
+ * the window file list names files and links alone: a bundle an update rebuilds from it would lack
+ * every empty folder and open in English.
  */
 async function fillLocalizationFolders(resources) {
 	for (const entry of await readdir(resources, { withFileTypes: true })) {
 		const folder = path.join(resources, entry.name);
 		if (
-			entry.isDirectory() &&
-			entry.name.endsWith('.lproj') &&
-			(await readdir(folder)).length === 0
+			!entry.isDirectory() ||
+			!entry.name.endsWith('.lproj') ||
+			(await readdir(folder)).length > 0
 		)
-			await writeFile(path.join(folder, 'InfoPlist.strings'), '', { flag: 'wx' });
+			continue;
+		const language = path.basename(entry.name, '.lproj').replace('_', '-');
+		const locale = resolveOrchbeeLocale([language]);
+		const speaks = locale.split('-')[0] === language.split('-')[0];
+		const lines = Object.entries(speaks ? permissionReasons(locale) : {}).map(
+			([property, reason]) => `${JSON.stringify(property)} = ${JSON.stringify(reason)};\n`,
+		);
+		await writeFile(path.join(folder, 'InfoPlist.strings'), lines.join(''), { flag: 'wx' });
 	}
 }
 
