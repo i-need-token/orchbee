@@ -8,6 +8,7 @@ export type {
 	ConversationElsewhere,
 	ConversationFeed,
 	ConversationFocusRequest,
+	ConversationHandedBack,
 	ConversationHeading,
 	ConversationHindrance,
 	ConversationMove,
@@ -21,13 +22,12 @@ export type {
 	ConversationStart,
 	ConversationTrail,
 	ConversationUnsentDraft,
-	ConversationViewKeep,
 	ConversationWay,
 	PendingAnswer,
 	UnreadAgentScreen,
 } from './agent-conversation-view-ports';
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';
-export type { ConversationViewMemory } from './ConversationViewMemory';
+export type { ConversationViewKeep, ConversationViewMemory } from './ConversationViewMemory';
 export type { AgentConversationViewProps } from './components/agent-conversation-view/AgentConversationView';
 export { recordedSnapshot } from './recordedSnapshot';
 export { useCopyFeedback } from './components/agent-conversation-view/hooks/useCopyFeedback';

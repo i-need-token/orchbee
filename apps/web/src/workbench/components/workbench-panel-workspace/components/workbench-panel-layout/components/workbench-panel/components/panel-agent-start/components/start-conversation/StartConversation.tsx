@@ -8,9 +8,11 @@ import type {
 import type {
 	AgentConversationViewPorts,
 	ConversationActions,
+	ConversationCommandTime,
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationSnapshot,
+	ConversationViewKeep,
 } from '../../../../../../../../../../../agent-conversation-view';
 import { StartFeed } from '../../model/StartFeed';
 
@@ -20,6 +22,7 @@ interface StartConversationProps {
 	readonly hoverless: boolean;
 	/** What the input box takes from where the Agent is to start. */
 	readonly input: LiveInputSources;
+	readonly keep: ConversationViewKeep;
 	readonly module: AgentConversationLiveModule;
 	readonly ports: AgentConversationViewPorts;
 	/** What the page shows now, which the view reads as each one comes. */
@@ -32,6 +35,7 @@ export function StartConversation({
 	focusRequest,
 	hoverless,
 	input,
+	keep,
 	module,
 	ports,
 	snapshot,
@@ -39,10 +43,18 @@ export function StartConversation({
 	const intl = useOrchbeeIntl();
 	const [shown] = React.useState(() => new StartFeed(snapshot));
 	React.useLayoutEffect(() => shown.show(snapshot), [shown, snapshot]);
-	const inputActions = React.useMemo(
-		() => module.inputActions(intl, () => shown.current().conversation, input),
-		[input, intl, module, shown],
-	);
+	const inputActions = React.useMemo(() => {
+		const taken = module.inputActions(intl, () => shown.current().conversation, input);
+		return {
+			...taken,
+			// The first message is all the Agent takes while it starts, so its commands wait in the box.
+			commandTime: (command: string): ConversationCommandTime => {
+				const time = taken.commandTime?.(command) ?? 'any-time';
+				const starts = (shown.current().start?.progress ?? null) !== null;
+				return starts && time === 'any-time' ? 'between-turns' : time;
+			},
+		};
+	}, [input, intl, module, shown]);
 	const feed = React.useMemo(
 		(): ConversationFeed => ({
 			actions: { ...inputActions, ...actions },
@@ -58,6 +70,7 @@ export function StartConversation({
 			feed={feed}
 			focusRequest={focusRequest}
 			hoverless={hoverless}
+			keep={keep}
 			ports={ports}
 			revealRequest={null}
 			showInternalSteps={false}

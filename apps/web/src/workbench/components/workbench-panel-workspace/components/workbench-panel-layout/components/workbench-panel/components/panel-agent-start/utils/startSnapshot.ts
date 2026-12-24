@@ -36,7 +36,8 @@ interface StartPage {
  * What the page of a new conversation shows: nothing yet, with the Agent, its folder and its choices
  * by the input box; then the person's first message at once while its Agent starts, as the line under
  * it says, with what the Agent asks and shows meanwhile as cards; then, once the Agent took the
- * message, the Agent at work on it, until its conversation takes over.
+ * message, the Agent at work on it, until its conversation takes over. What the person sends meanwhile
+ * shows as the queue it goes into there.
  */
 export function startSnapshot({
 	agents,
@@ -116,10 +117,20 @@ export function startSnapshot({
 			truncatedStart: false,
 			workspace: workspaceFolder,
 		},
+		handedBack: start.back,
 		pending: start.pending,
 		placeholderHeight: null,
 		plan: null,
-		queue: NONE,
+		queue: start.next.map((message) => ({
+			attachments: NONE,
+			canEdit: message.state === 'waits',
+			canRemove: message.state === 'waits',
+			canSendNow: false,
+			delivery: 'after-turn',
+			id: message.id,
+			sending: null,
+			text: message.text,
+		})),
 		start: {
 			agent: source,
 			agents,

@@ -25,7 +25,10 @@ import type {
 	ConversationFocusRequest,
 	ConversationHeading,
 } from '../../../../../../../../../agent-conversation-view';
-import type { WorkbenchAgentStartEnd } from '../../../../../../../../model/WorkbenchAgentStarts';
+import type {
+	WorkbenchAgentNextEnd,
+	WorkbenchAgentStartEnd,
+} from '../../../../../../../../model/WorkbenchAgentStarts';
 import type { WorkbenchConversationShown } from '../../../../../../../../model/WorkbenchConversationSessions';
 import type { WorkbenchAgentDraftUpdate } from '../../../../../../../../types/workbench-agent-start';
 import type {
@@ -137,7 +140,8 @@ function answered(
  * takes the files, the names and the commands it takes once the Agent runs, and one of the Agent's
  * earlier conversations in the folder can open instead. The first message starts the Agent with it
  * and shows at once, the line under it saying how the start goes; what the Agent asks and shows
- * meanwhile shows as cards. A start that goes back puts the message back in the box with why and what
+ * meanwhile shows as cards, and what the person sends meanwhile waits in the queue until the Agent
+ * took the first message. A start that goes back puts all of it back in the box with why and what
  * to do, and the words the Agent left where it stopped; sending again tries again. Once the Agent
  * runs, its conversation takes over, for a message the Agent took once the conversation holds it, and
  * the line says so where that takes longer than it usually does. The text in the box stays in this
@@ -162,6 +166,7 @@ export function PanelAgentStart({
 	const { catalog, folderOf, starts: store } = starts;
 	const version = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 	const progress = store.view(presentationId);
+	const keep = React.useMemo(() => store.keep(presentationId), [presentationId, store]);
 	// While its Agent starts, the Presentation holds no draft, and the page shows the one that started.
 	const shownDraft = draft ?? store.draftOf(presentationId);
 	React.useEffect(() => {
@@ -287,12 +292,35 @@ export function PanelAgentStart({
 			? DONE
 			: { kind: 'failed', reason: startFailureText(intl, end.reason, agentName) };
 	};
-	// Only a draft that stands now starts.
-	const send = useMemoizedFn(async ({ text }: Parameters<Actions['send']>[0]) =>
-		draft === null
-			? NOT_DONE
-			: startedAs(store.send(presentationId, draft, { sentAt: Date.now(), text }, typing)),
-	);
+	/** What became of a message sent while the Agent starts. */
+	const wentAs = async (
+		sent: Promise<WorkbenchAgentNextEnd>,
+	): Promise<ConversationActionResult> => {
+		const end = await sent;
+		switch (end.kind) {
+			case 'over':
+				return DONE;
+			case 'back':
+				return { kind: 'failed', reason: startFailureText(intl, end.reason, agentName) };
+			case 'refused':
+				return {
+					kind: 'failed',
+					reason: module?.refusalText(intl, end.refusal, agentName) ?? null,
+				};
+		}
+	};
+	// The first message starts a draft that stands now, and any sent since goes to the Agent after it.
+	const send = useMemoizedFn(async ({ localId, text }: Parameters<Actions['send']>[0]) => {
+		const next = store.sendNext(presentationId, localId, text);
+		if (next !== null) return wentAs(next);
+		if (draft === null) return NOT_DONE;
+		return startedAs(store.send(presentationId, draft, { sentAt: Date.now(), text }, typing));
+	});
+	const takeNext = (messageId: string, edit: boolean): Promise<ConversationActionResult> =>
+		Promise.resolve(store.takeNext(presentationId, messageId, edit) ? DONE : NOT_DONE);
+	const editQueued = useMemoizedFn((messageId: string) => takeNext(messageId, true));
+	const removeQueued = useMemoizedFn((messageId: string) => takeNext(messageId, false));
+	const takeHandedBack = useMemoizedFn((id: string) => store.takeBack(presentationId, id));
 	const resumeConversation = useMemoizedFn(async (conversationId: string) =>
 		draft === null
 			? NOT_DONE
@@ -345,9 +373,12 @@ export function PanelAgentStart({
 			...(earlier === null || !runsCommands
 				? {}
 				: { earlierConversations: earlier, resumeConversation }),
+			editQueued,
 			readDraft,
+			removeQueued,
 			send,
 			setControl,
+			takeHandedBack,
 			takeReturned,
 			writeDraft,
 		}),
@@ -357,11 +388,14 @@ export function PanelAgentStart({
 			chooseStart,
 			dismiss,
 			earlier,
+			editQueued,
 			readDraft,
+			removeQueued,
 			resumeConversation,
 			runsCommands,
 			send,
 			setControl,
+			takeHandedBack,
 			takeReturned,
 			writeDraft,
 		],
@@ -442,6 +476,7 @@ export function PanelAgentStart({
 					focusRequest={keys}
 					hoverless={conversations.touch}
 					input={input}
+					keep={keep}
 					module={module}
 					ports={ports}
 					snapshot={snapshot}

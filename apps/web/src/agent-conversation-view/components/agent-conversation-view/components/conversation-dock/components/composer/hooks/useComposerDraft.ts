@@ -19,8 +19,6 @@ interface ComposerDraft {
 	readonly change: (text: string) => void;
 	/** Drops a write still waiting, as for text just sent, which leaves the draft empty. */
 	readonly drop: () => void;
-	/** Puts `text` before the draft, as for a message taken back once the box has gone. */
-	readonly keep: (text: string) => void;
 }
 
 /**
@@ -67,13 +65,6 @@ export function useComposerDraft(
 	const read = useMemoizedFn(() => actions.readDraft?.() ?? Promise.resolve(NOTHING));
 	const takeReturned = useMemoizedFn(() => actions.takeReturned?.() ?? null);
 	const cameBack = useMemoizedFn((message: ConversationReturnedMessage) => returned(message));
-	const keep = useMemoizedFn((text: string) => {
-		if (actions.writeDraft === undefined) return;
-		read()
-			.then((saved) => write({ ...saved, text: joinedTexts(text, saved.text) }))
-			// A draft that cannot be read is not written over.
-			.catch(() => undefined);
-	});
 	useEffect(() => {
 		let shown = true;
 		let found = NOTHING;
@@ -96,5 +87,5 @@ export function useComposerDraft(
 			flush();
 		};
 	}, [cameBack, flush, read, restore, takeReturned]);
-	return { change, drop, keep, kept };
+	return { change, drop, kept };
 }

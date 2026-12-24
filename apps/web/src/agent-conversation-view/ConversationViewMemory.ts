@@ -1,4 +1,5 @@
 import { ConversationDisclosure } from './ConversationDisclosure';
+import { ConversationOutbox } from './ConversationOutbox';
 import type { ConversationListPlace } from './ConversationViewport';
 
 /** A view that shows the conversation now, as the memory reads it. */
@@ -12,9 +13,12 @@ interface ShowingView {
  * owner keeps it: what they opened and folded, and where they read, down to the line at the list's
  * top or its end. A view that shows the conversation after another, as one does once its Panel is
  * maximized or moved, or shows it again, starts where the other left it, even while that one still
- * shows. It holds nothing of what the conversation says.
+ * shows, and has what the other sent that comes back. It holds nothing else of what the conversation
+ * says.
  */
 export class ConversationViewMemory {
+	/** What the views sent, for the input box that shows to take back what did not go. */
+	readonly outbox = new ConversationOutbox();
 	#disclosure: ConversationDisclosure | null = null;
 	#place: ConversationListPlace | null = null;
 	#showing: ShowingView | null = null;
@@ -45,4 +49,13 @@ export class ConversationViewMemory {
 			this.#place = view.place();
 		};
 	}
+}
+
+/**
+ * Where the views of a conversation keep what they remember of where the person reads it and of what
+ * they sent, which their owner keeps for as long as it keeps the conversation.
+ */
+export interface ConversationViewKeep {
+	/** What the conversation's views remember, which `make` makes the first time a view asks. */
+	remembered(make: () => ConversationViewMemory): ConversationViewMemory;
 }

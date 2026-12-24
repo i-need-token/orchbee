@@ -64,7 +64,9 @@ const REVIEW_COMMAND = '/artifact';
 function composerWait({
 	agentPage,
 	agentScreenUnread,
+	conversation,
 	pending,
+	start,
 }: ConversationSnapshot): ComposerWait | null {
 	if (pending.some(({ blocking, kind }) => kind === 'question' && blocking)) return 'question';
 	if (agentPage !== null && agentPage !== undefined && onlyTells(agentPage)) return 'agent-step';
@@ -77,7 +79,8 @@ function composerWait({
 		return 'step-above';
 	}
 	if (agentScreenUnread === 'request') return 'unread-request';
-	return agentScreenUnread === 'screen' ? 'screen' : null;
+	if (agentScreenUnread === 'screen') return 'screen';
+	return start?.progress === 'starting' && conversation.entries.length === 0 ? 'start' : null;
 }
 
 interface ConversationDockProps {

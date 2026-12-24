@@ -11,6 +11,7 @@ import {
 	useEffect,
 	useId,
 	useImperativeHandle,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -326,6 +327,11 @@ export const Composer = memo(function Composer({
 	const [dragging, setDragging] = useState(false);
 	const noteSerial = useRef(0);
 	const pasteSerial = useRef(0);
+	/** The text as it was last changed, before which each of several that come back at once goes in turn. */
+	const newest = useRef('');
+	useLayoutEffect(() => {
+		newest.current = text;
+	}, [text]);
 	const withdrawn = useSyncExternalStore(host.outbox.subscribe, host.outbox.withdrawn);
 	const recent = useSyncExternalStore(
 		host.recentCommands.subscribe,
@@ -415,7 +421,8 @@ export const Composer = memo(function Composer({
 			noteSerial.current += 1;
 			const id = noteSerial.current;
 			const added: ComposerNote = { action, cause, id, seen: false, text: said, tone };
-			setNotes((current) => [...current, added]);
+			// Said once, also where several messages come back for one reason.
+			setNotes((current) => [...current.filter((one) => one.text !== said), added]);
 			return id;
 		},
 	);
@@ -456,7 +463,7 @@ export const Composer = memo(function Composer({
 	const restoreText = useMemoizedFn((back: string) => {
 		const { body, files } = capabilities.readsPaths ? comesBack(back) : { body: back, files: [] };
 		attachments.restorePaths(files);
-		const next = putBack(body, text, caretNow());
+		const next = putBack(body, newest.current, caretNow());
 		place(next.text, next.caret);
 	});
 	const draft = useComposerDraft(
@@ -487,6 +494,7 @@ export const Composer = memo(function Composer({
 			.catch(() => undefined);
 	});
 	const change = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
+		newest.current = next;
 		setText(next);
 		setCaret(at);
 		draft.change(composed(next, pasted, named, attachments.paths()));
@@ -641,17 +649,10 @@ export const Composer = memo(function Composer({
 		setStoppedQueue('none');
 		if (message.mode === 'after-turn') setQueueOpen(true);
 		else host.followEnd();
-		// The box that shows when the answer comes takes the message back, though the person may have
-		// switched away and back since; once the box has gone, the draft it shows again takes it.
-		const failed = ({ cause, clearDraft, reason }: Refused): void => {
-			if (!host.outbox.putBack(message.localId, message.text)) draft.keep(message.text);
-			note(
-				failure(intl, intl.formatMessage(messages.notSent), reason),
-				'error',
-				discardWay(clearDraft, message.mode),
-				cause ?? null,
-			);
-		};
+		// The box that shows when the answer comes, or next, takes the message back and says why, though
+		// the person may have switched away and back since.
+		const failed = (result: Refused): void =>
+			host.outbox.putBack(message.localId, message.text, { mode: message.mode, result });
 		deliver(message)
 			.then((result) => {
 				if (result.kind === 'failed') failed(result);
@@ -666,6 +667,7 @@ export const Composer = memo(function Composer({
 	const dispatch = useMemoizedFn((message: ConversationOutgoingMessage): void => {
 		if (actions.send === undefined) return;
 		draft.drop();
+		newest.current = '';
 		setText('');
 		setCaret(0);
 		setMentions(NO_MENTIONS);
@@ -821,6 +823,14 @@ export const Composer = memo(function Composer({
 	const restore = useMemoizedFn((message: OutboxReturn) => {
 		restoreText(message.text);
 		attachments.restore(message.attachments);
+		if (message.refusal === null) return;
+		const { mode, result } = message.refusal;
+		note(
+			failure(intl, intl.formatMessage(messages.notSent), result.reason),
+			'error',
+			discardWay(result.clearDraft, mode),
+			result.cause ?? null,
+		);
 	});
 	// What the conversation offers to send goes at once; while nothing can, it waits in the box.
 	const sendText = useMemoizedFn((said: string) => {
@@ -832,9 +842,11 @@ export const Composer = memo(function Composer({
 		restoreText(message);
 		focus();
 	});
+	// What comes back goes before the draft, so the box takes it once it holds that.
+	const hasDraft = draft.kept !== null;
 	useEffect(
-		() => host.outbox.connect({ restore, send: sendText }),
-		[host.outbox, restore, sendText],
+		() => (hasDraft ? host.outbox.connect({ restore, send: sendText }) : undefined),
+		[hasDraft, host.outbox, restore, sendText],
 	);
 	// What came back before the box showed says so as one sent from it would: why, in the box, or that
 	// it may have gone all the same, with the way to put it back, once, for the person to go on with
@@ -1231,6 +1243,7 @@ export const Composer = memo(function Composer({
 	} else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
 	else if (waitsOn === 'question') reason = intl.formatMessage(messages.answerFirst);
 	else if (waitsOn === 'agent-step') reason = intl.formatMessage(messages.waitForStep);
+	else if (waitsOn === 'start') reason = intl.formatMessage(messages.startStarting, { agent });
 	else if (waitsOn === 'unread-request') {
 		reason = intl.formatMessage(messages.waitForStep);
 		says = 'agent-screen';

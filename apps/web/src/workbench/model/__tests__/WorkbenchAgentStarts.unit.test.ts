@@ -4,7 +4,11 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { LiveFirstCommand, LiveReturnedMessage } from '../../../agent-conversation-live';
+import type {
+	LiveFirstCommand,
+	LiveInterfaceReply,
+	LiveReturnedMessage,
+} from '../../../agent-conversation-live';
 import type { WorkbenchAgentStartProgress } from '../../types/workbench-agent-conversations';
 import type { WorkbenchAgentDraftStart } from '../../types/workbench-agent-start';
 import { WorkbenchAgentStarts } from '../WorkbenchAgentStarts';
@@ -23,10 +27,15 @@ const DRAFT: WorkbenchAgentDraft = {
 };
 const FIRST = { sentAt: 1, text: 'Find why the cart total is off by a cent.' };
 const TYPING = (): boolean => true;
+const CONFIRMED: LiveInterfaceReply = {
+	displaced: [],
+	outcome: { answer: null, kind: 'confirmed' },
+};
 
 /**
  * A draft whose start the Session answers with `started`, and whose Agent's screen then reports each
- * step of the first message `report` is given.
+ * step of the first message `report` is given. What goes to the Agent since is in `sent`, for `reply`
+ * to answer the first one not answered yet.
  */
 function startedDraft(started: WorkbenchAgentDraftStart) {
 	let start: WorkbenchAgentStartProgress | null = null;
@@ -35,6 +44,8 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 	const handed: string[] = [];
 	const answered: LiveFirstCommand[] = [];
 	const drafts: { readonly draft: WorkbenchAgentDraft; readonly kind: 'start' | 'update' }[] = [];
+	const sent: string[] = [];
+	const replies: ((reply: LiveInterfaceReply) => void)[] = [];
 	const starts = new WorkbenchAgentStarts(
 		{
 			start: (_presentationId, draft) => {
@@ -62,14 +73,20 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 				},
 			}),
 		},
-		() => Promise.resolve({ displaced: [], outcome: { answer: null, kind: 'confirmed' } }),
+		(_presentationId, intent) => {
+			sent.push(intent.kind === 'send' ? intent.text : intent.kind);
+			return new Promise((resolve) => {
+				replies.push(resolve);
+			});
+		},
 		false,
 	);
 	const report = (next: Partial<WorkbenchAgentStartProgress>): void => {
 		start = { answer: null, kind: 'send', reason: null, rows: null, state: 'starting', ...next };
 		heard();
 	};
-	return { answered, drafts, handed, report, returned, starts };
+	const reply = (given: LiveInterfaceReply): void => replies.shift()?.(given);
+	return { answered, drafts, handed, reply, report, returned, sent, starts };
 }
 
 describe('WorkbenchAgentStarts', () => {
@@ -160,6 +177,72 @@ describe('WorkbenchAgentStarts', () => {
 		expect(starts.agentOf(TERMINAL)).toEqual({ provider: 'antigravity', state: 'working' });
 		starts.retain(new Map([[TERMINAL, null]]));
 		expect(starts.agentOf(TERMINAL)).toBeUndefined();
+	});
+
+	it('sends what the person sent since after the first message, before the conversation takes over', async () => {
+		const { handed, reply, report, returned, sent, starts } = startedDraft({ kind: 'started' });
+		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+		const second = starts.sendNext(TERMINAL, 'second', 'And the tax line.');
+		const third = starts.sendNext(TERMINAL, 'third', 'And the shipping line.');
+		void starts.sendNext(TERMINAL, 'fourth', 'And the total in words.');
+		await vi.waitFor(() => expect(starts.view(TERMINAL).starting).toBe(true));
+		expect(sent).toEqual([]);
+
+		report({ state: 'delivered' });
+		expect(sent).toEqual(['And the tax line.']);
+		starts.handOver(TERMINAL);
+		expect(starts.view(TERMINAL).next.map(({ state }) => state)).toEqual([
+			'goes',
+			'waits',
+			'waits',
+		]);
+		// One on its way can no longer be taken back, one that waits can.
+		expect(starts.takeNext(TERMINAL, 'second', true)).toBe(false);
+		expect(starts.takeNext(TERMINAL, 'third', true)).toBe(true);
+		expect(starts.view(TERMINAL).back).toMatchObject([
+			{ asked: true, text: 'And the shipping line.' },
+		]);
+		reply(CONFIRMED);
+		await expect(second).resolves.toEqual({ kind: 'over' });
+		await expect(third).resolves.toEqual({ kind: 'over' });
+		expect(sent).toEqual(['And the tax line.', 'And the total in words.']);
+		expect(starts.view(TERMINAL).starting).toBe(true);
+		reply(CONFIRMED);
+		await expect(ended).resolves.toEqual({ kind: 'running' });
+		// What the page's box had yet to take goes along to the conversation's.
+		expect(handed).toEqual(['And the shipping line.']);
+		expect(returned).toEqual([]);
+	});
+
+	it('gives back what did not go in the order the person sent it', async () => {
+		const failed = startedDraft({ kind: 'started' });
+		const order: string[] = [];
+		const settled = (name: string) => () => order.push(name);
+		const ended = failed.starts.send(TERMINAL, DRAFT, FIRST, TYPING)?.then(settled('first'));
+		const second = failed.starts.sendNext(TERMINAL, 'second', 'And the tax line.');
+		const third = failed.starts.sendNext(TERMINAL, 'third', 'And the shipping line.');
+		const all = [ended, second?.then(settled('second')), third?.then(settled('third'))];
+		await vi.waitFor(() => expect(failed.starts.view(TERMINAL).starting).toBe(true));
+		failed.report({ reason: 'exited', state: 'failed' });
+		await Promise.all(all);
+		// Each goes back before what the box holds, so the one sent first is the last to go back.
+		expect(order).toEqual(['third', 'second', 'first']);
+		await expect(second).resolves.toEqual({ kind: 'back', reason: 'exited-blank' });
+
+		// One the Agent did not take for certain ends the sending: the conversation says so of that one,
+		// and has those after it in its box.
+		const unsure = startedDraft({ kind: 'started' });
+		const running = unsure.starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+		void unsure.starts.sendNext(TERMINAL, 'second', 'And the tax line.');
+		void unsure.starts.sendNext(TERMINAL, 'third', 'And the shipping line.');
+		await vi.waitFor(() => expect(unsure.starts.view(TERMINAL).starting).toBe(true));
+		// The conversation holds the first message before the Session reports that the Agent took it.
+		unsure.starts.handOver(TERMINAL);
+		unsure.reply({ displaced: [], outcome: { kind: 'unknown' } });
+		await expect(running).resolves.toEqual({ kind: 'running' });
+		expect(unsure.sent).toEqual(['And the tax line.']);
+		expect(unsure.returned).toEqual([{ refusal: null, text: 'And the tax line.' }]);
+		expect(unsure.handed).toEqual(['And the shipping line.']);
 	});
 
 	it('has the conversation show a command the person’s own shell runs, which no record will hold', async () => {

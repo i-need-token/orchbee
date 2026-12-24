@@ -28,7 +28,6 @@ import type {
 	ConversationRecentCommands,
 	ConversationRevealRequest,
 	ConversationTrail,
-	ConversationViewKeep,
 } from '../../agent-conversation-view-ports';
 import { cachedFileProbe } from '../../cachedFileProbe';
 import { cachedHighlight } from '../../cachedHighlight';
@@ -48,7 +47,7 @@ import { ConversationLinks } from '../../ConversationLinks';
 import { ConversationOutbox } from '../../ConversationOutbox';
 import { ConversationSearch } from '../../ConversationSearch';
 import { ConversationTimeline } from '../../ConversationTimeline';
-import { ConversationViewMemory } from '../../ConversationViewMemory';
+import { ConversationViewMemory, type ConversationViewKeep } from '../../ConversationViewMemory';
 import { ConversationViewport } from '../../ConversationViewport';
 import { RecentCommands } from '../../RecentCommands';
 import { ShownFeed } from '../../ShownFeed';
@@ -220,7 +219,7 @@ export function AgentConversationView({
 			feed: new ShownFeed(feed),
 			links: new ConversationLinks((link, read) => ports.followConversation(link, read)),
 			memory,
-			outbox: new ConversationOutbox(),
+			outbox: memory?.outbox ?? new ConversationOutbox(),
 			pictures: new ConversationContents((reference) => readPicture(ports.readImage, reference)),
 			recentCommands: ports.recentCommands ?? new RecentCommands(),
 			search: new ConversationSearch(),

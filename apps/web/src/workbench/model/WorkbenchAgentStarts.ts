@@ -12,12 +12,19 @@ import {
 	type LiveRequestCards,
 } from '../../agent-conversation-live';
 import {
+	joinedTexts,
 	shellCommandIn,
 	type AgentPage,
 	type AgentPageStep,
 	type PendingRequest,
 } from '../../agent-conversation-model';
-import type { ConversationStart, PendingAnswer } from '../../agent-conversation-view';
+import type {
+	ConversationHandedBack,
+	ConversationStart,
+	ConversationViewKeep,
+	ConversationViewMemory,
+	PendingAnswer,
+} from '../../agent-conversation-view';
 import type {
 	WorkbenchAgentInterfaces,
 	WorkbenchAgentInterfaceWatch,
@@ -74,6 +81,27 @@ export type WorkbenchAgentStartEnd =
  */
 type StartStep = 'asking' | 'starting' | 'taken' | 'taking';
 
+/** A message the person sent while the Agent starts, which goes to it once it took the first one. */
+export interface WorkbenchAgentNextMessage {
+	readonly id: string;
+	readonly text: string;
+	/** Whether it still waits here, where the person can take it back, is on its way, or went. */
+	readonly state: 'goes' | 'waits' | 'went';
+}
+
+/**
+ * What became of such a message: it is out of the page's hands, as the Agent has it or the person took
+ * it back, or it goes back in the box, as the start did, or as the Agent refused it.
+ */
+export type WorkbenchAgentNextEnd =
+	| { readonly kind: 'over' }
+	| { readonly kind: 'back'; readonly reason: WorkbenchAgentStartReturn }
+	| { readonly kind: 'refused'; readonly refusal: LiveInterfaceRefusal };
+
+interface Next extends WorkbenchAgentNextMessage {
+	readonly settle: (end: WorkbenchAgentNextEnd) => void;
+}
+
 /** The person's first message, which shows on the page at once while its Agent starts. */
 export interface WorkbenchAgentFirstMessage {
 	readonly sentAt: number;
@@ -94,6 +122,10 @@ export interface WorkbenchAgentStartView {
 		/** Whether the conversation has taken longer than it usually does to show the message. */
 		readonly late: boolean;
 	} | null;
+	/** What the person sent since, in the order it goes to the Agent after the first message. */
+	readonly next: readonly WorkbenchAgentNextMessage[];
+	/** The texts that come back for the page's box to take, the first that came back first. */
+	readonly back: readonly ConversationHandedBack[];
 	/** Whether a start is under way, with or without a first message. */
 	readonly starting: boolean;
 	/** What the Agent's screen asks that a card shows while it starts. */
@@ -127,6 +159,11 @@ interface Run {
 	step: StartStep;
 	takenAt: number | null;
 	late: boolean;
+	next: readonly Next[];
+	/** Whether what the person sent since goes to the Agent now, one message after another. */
+	sends: boolean;
+	/** Whether the conversation takes over as soon as all of that went. */
+	goes: boolean;
 	/** Ends the wait for the conversation to show: the page says it is late, or it goes. */
 	lateTimer: ReturnType<typeof setTimeout> | null;
 	cards: LiveRequestCards | null;
@@ -142,8 +179,12 @@ interface Place {
 	 * conversation shows; null for none.
 	 */
 	agent: WorkbenchConversationAgent | null;
-	/** Whether a conversation took over from its page, which then takes what its box writes as it goes. */
-	handed: boolean;
+	back: readonly ConversationHandedBack[];
+	/**
+	 * What goes before what its box writes as it goes, once a conversation took over from its page and
+	 * takes that; null before.
+	 */
+	handed: string | null;
 	/** Whether the page had the keys as its conversation took over, until the conversation takes them. */
 	keys: boolean;
 	text: string;
@@ -153,6 +194,8 @@ interface Place {
 	/** Whether the page shows while the Presentation catches up with a start that came back. */
 	held: boolean;
 	lastShown: ConversationStart['lastShown'];
+	/** What the views of the page remember; null before one showed. */
+	remembered: ConversationViewMemory | null;
 	view: WorkbenchAgentStartView;
 }
 
@@ -169,16 +212,21 @@ type StartRead =
 
 const NO_CHOICES: WorkbenchAgentChoices = { conversationId: null, mode: null, model: null };
 const NO_REQUESTS: readonly PendingRequest[] = [];
+const NOTHING_NEXT: readonly Next[] = [];
+const NOTHING_BACK: readonly ConversationHandedBack[] = [];
 const EMPTY: WorkbenchAgentStartView = {
 	agentPage: null,
+	back: NOTHING_BACK,
 	first: null,
 	lastShown: null,
+	next: NOTHING_NEXT,
 	pending: NO_REQUESTS,
 	starting: false,
 	unread: false,
 };
 const STATE_CHANGED: LiveAnswerResult = { kind: 'refused', reason: 'state-changed' };
 const RUNNING: WorkbenchAgentStartEnd = { kind: 'running' };
+const OVER: WorkbenchAgentNextEnd = { kind: 'over' };
 const NOT_TYPING = (): boolean => false;
 const STARTING: StartRead = { kind: 'on', step: 'starting' };
 /**
@@ -241,6 +289,21 @@ function readStart(start: WorkbenchAgentStartProgress | null): StartRead {
 					return { kind: 'stays', refusal: null };
 			}
 	}
+}
+
+/** The first message sent since the start that still waits to go to the Agent. */
+function waitingIn({ next }: Run): Next | undefined {
+	return next.find(({ state }) => state === 'waits');
+}
+
+/** `text`, which the person did not ask for, for the page's box to take. */
+function cameBack(text: string): ConversationHandedBack {
+	return { asked: false, id: globalThis.crypto.randomUUID(), text };
+}
+
+/** The texts as one for an input box, in their order. */
+function joined(texts: readonly { readonly text: string }[]): string {
+	return texts.reduce((all, { text }) => joinedTexts(all, text), '');
 }
 
 /** The first message of a run as its page shows it, `last` itself while none of it changed. */
@@ -326,6 +389,17 @@ export class WorkbenchAgentStarts {
 		return this.#places.get(presentationId)?.view ?? EMPTY;
 	}
 
+	/** Where the views of the page keep what they remember, as while the person is in another Tab. */
+	keep(presentationId: TerminalPresentationId): ConversationViewKeep {
+		return {
+			remembered: (make) => {
+				const place = this.#placeOf(presentationId);
+				place.remembered ??= make();
+				return place.remembered;
+			},
+		};
+	}
+
 	/** The draft of the start under way, which the page shows while the Presentation holds none. */
 	draftOf(presentationId: TerminalPresentationId): WorkbenchAgentDraft | null {
 		return this.#places.get(presentationId)?.run?.draft ?? null;
@@ -363,9 +437,9 @@ export class WorkbenchAgentStarts {
 		const place = this.#places.get(presentationId);
 		if (place === undefined) {
 			if (text !== '') this.#places.set(presentationId, this.#place(text));
-		} else if (place.handed) {
+		} else if (place.handed !== null) {
 			// What the box wrote as it went, after the conversation took over, is that conversation's.
-			this.#sessions.handDraft(presentationId, text);
+			this.#sessions.handDraft(presentationId, joinedTexts(place.handed, text));
 		} else {
 			place.text = text;
 		}
@@ -393,6 +467,54 @@ export class WorkbenchAgentStarts {
 		const place = this.#places.get(presentationId);
 		if (started !== null && place !== undefined) place.text = '';
 		return started;
+	}
+
+	/**
+	 * Sends a message, named `id`, while the Agent starts with a first one, which leaves the box empty
+	 * too: it waits on the page until the Agent took the first message and then goes to it, whether or
+	 * not the page still shows, before its conversation takes over. Null where no such start is under
+	 * way.
+	 */
+	sendNext(
+		presentationId: TerminalPresentationId,
+		id: string,
+		text: string,
+	): Promise<WorkbenchAgentNextEnd> | null {
+		const place = this.#places.get(presentationId);
+		const run = place?.run ?? null;
+		if (place === undefined || run === null || run.first === null || this.#act === undefined) {
+			return null;
+		}
+		return new Promise((settle) => {
+			run.next = [...run.next, { id, settle, state: 'waits', text }];
+			place.text = '';
+			this.#update(place);
+			if (run.step === 'taken') void this.#sendWaiting(presentationId, place, run);
+		});
+	}
+
+	/**
+	 * Takes the message `id` back before it goes to the Agent, its text for the box again where the
+	 * person wants to `edit` it; false for one that is on its way or went.
+	 */
+	takeNext(presentationId: TerminalPresentationId, id: string, edit: boolean): boolean {
+		const place = this.#places.get(presentationId);
+		const run = place?.run ?? null;
+		const message = run?.next.find((one) => one.id === id);
+		if (place === undefined || run === null || message?.state !== 'waits') return false;
+		run.next = run.next.filter((one) => one !== message);
+		if (edit) place.back = [...place.back, { asked: true, id, text: message.text }];
+		this.#update(place);
+		message.settle(OVER);
+		return true;
+	}
+
+	/** The page's box has the text with this id that came back. */
+	takeBack(presentationId: TerminalPresentationId, id: string): void {
+		const place = this.#places.get(presentationId);
+		if (place === undefined) return;
+		place.back = place.back.filter((one) => one.id !== id);
+		this.#update(place);
 	}
 
 	/**
@@ -451,8 +573,14 @@ export class WorkbenchAgentStarts {
 	handOver(presentationId: TerminalPresentationId): void {
 		const place = this.#places.get(presentationId);
 		const run = place?.run ?? null;
-		if (place === undefined || run === null) return;
+		if (place === undefined || run === null || run.goes) return;
 		this.#giveCommand(presentationId, run, null);
+		// The conversation can say that the Agent took the first message before its screen does.
+		if (run.first !== null) {
+			run.step = 'taken';
+			run.takenAt ??= Date.now();
+			void this.#sendWaiting(presentationId, place, run);
+		}
 		this.#handOver(presentationId, place, run);
 	}
 
@@ -501,13 +629,21 @@ export class WorkbenchAgentStarts {
 		this.#listeners.clear();
 	}
 
+	#placeOf(presentationId: TerminalPresentationId): Place {
+		const place = this.#places.get(presentationId) ?? this.#place('');
+		this.#places.set(presentationId, place);
+		return place;
+	}
+
 	#place(text: string): Place {
 		return {
 			agent: null,
-			handed: false,
+			back: NOTHING_BACK,
+			handed: null,
 			held: false,
 			keys: false,
 			lastShown: null,
+			remembered: null,
 			returned: null,
 			run: null,
 			text,
@@ -522,13 +658,8 @@ export class WorkbenchAgentStarts {
 		message: WorkbenchAgentDraftMessage | null,
 		typing: () => boolean,
 	): Promise<WorkbenchAgentStartEnd> | null {
-		let place = this.#places.get(presentationId);
-		if (place === undefined) {
-			place = this.#place('');
-			this.#places.set(presentationId, place);
-		}
-		if (place.run !== null) return null;
-		const begun = place;
+		const begun = this.#placeOf(presentationId);
+		if (begun.run !== null) return null;
 		return new Promise((settle) => {
 			const run: Run = {
 				agent: STARTED_AGENTS.get(draft.providerId) ?? null,
@@ -537,8 +668,11 @@ export class WorkbenchAgentStarts {
 				done: false,
 				draft,
 				first,
+				goes: false,
 				late: false,
 				lateTimer: null,
+				next: NOTHING_NEXT,
+				sends: false,
 				settle,
 				step: 'starting',
 				stop: null,
@@ -548,7 +682,7 @@ export class WorkbenchAgentStarts {
 			};
 			begun.run = run;
 			begun.agent = run.agent;
-			begun.handed = false;
+			begun.handed = null;
 			begun.held = false;
 			begun.lastShown = null;
 			begun.returned = null;
@@ -656,15 +790,81 @@ export class WorkbenchAgentStarts {
 	}
 
 	/**
+	 * Sends the Agent, once it took the first message, what the person sent since, one after another.
+	 * One that does not go for certain ends that: it comes back, with what waits after it, in the
+	 * page's box, or in the conversation's where that takes over from the page or has to say that it
+	 * may have gone all the same.
+	 */
+	async #sendWaiting(
+		presentationId: TerminalPresentationId,
+		place: Place,
+		run: Run,
+	): Promise<void> {
+		const act = this.#act;
+		if (act === undefined || run.sends || waitingIn(run) === undefined) return;
+		run.sends = true;
+		for (let next = waitingIn(run); next !== undefined; next = waitingIn(run)) {
+			const { id, text } = next;
+			run.next = run.next.map((one) => (one.id === id ? { ...one, state: 'goes' } : one));
+			this.#update(place);
+			const { displaced, outcome } = await act(presentationId, { kind: 'send', text }, []);
+			if (run.done) return;
+			// What stood in the Agent's own box had to make room, and is the person's all the same.
+			const left = displaced.filter((one) => one !== text);
+			if (left.length > 0) place.back = [...place.back, ...left.map(cameBack)];
+			if (outcome.kind === 'confirmed') {
+				run.next = run.next.map((one) => (one.id === id ? { ...one, state: 'went' } : one));
+				next.settle(OVER);
+				continue;
+			}
+			if (outcome.kind === 'refused' && !run.goes) {
+				this.#settleNext(run, { kind: 'refused', refusal: outcome.reason });
+				break;
+			}
+			const refusal = outcome.kind === 'refused' ? outcome.reason : null;
+			this.#sessions.returnMessage(presentationId, { refusal, text });
+			const after = run.next.filter(({ state }) => state === 'waits');
+			if (after.length > 0) {
+				place.back = [...place.back, ...after.map((one) => cameBack(one.text))];
+			}
+			this.#settleNext(run, OVER);
+			break;
+		}
+		run.sends = false;
+		if (run.goes) this.#handOver(presentationId, place, run);
+		else this.#update(place);
+	}
+
+	/**
+	 * Lets go of all that did not go to the Agent, the last one first, as each goes back before what
+	 * the box holds.
+	 */
+	#settleNext(run: Run, end: WorkbenchAgentNextEnd): void {
+		const left = run.next.filter(({ state }) => state !== 'went');
+		run.next = run.next.filter(({ state }) => state === 'went');
+		for (const { settle } of left.reverse()) settle(end);
+	}
+
+	/**
 	 * The Agent's conversation takes over from the page: with what the page's box holds, and writes as
 	 * it goes, for its own box to show after anything that came back, and with the keys where the
-	 * person was typing on the page.
+	 * person was typing on the page. What the person sent since goes to the Agent first, where that took
+	 * the first message, for the conversation to find there, and else into the box with the rest.
 	 */
 	#handOver(presentationId: TerminalPresentationId, place: Place, run: Run): void {
-		if (place.text !== '') this.#sessions.handDraft(presentationId, place.text);
+		const left = run.next.filter(({ state }) => state !== 'went');
+		if (run.step === 'taken' && left.length > 0) {
+			run.goes = true;
+			this.#endWait(run);
+			return;
+		}
+		place.handed = joined([...place.back, ...left]);
+		const text = joinedTexts(place.handed, place.text);
+		if (text !== '') this.#sessions.handDraft(presentationId, text);
+		place.back = NOTHING_BACK;
 		place.text = '';
-		place.handed = true;
 		place.keys = run.typing();
+		this.#settleNext(run, OVER);
 		this.#end(place, run);
 	}
 
@@ -696,6 +896,7 @@ export class WorkbenchAgentStarts {
 	): void {
 		run.step = 'taken';
 		run.takenAt = Date.now();
+		void this.#sendWaiting(presentationId, place, run);
 		if (this.#giveCommand(presentationId, run, answer)) {
 			this.#handOver(presentationId, place, run);
 			return;
@@ -732,6 +933,8 @@ export class WorkbenchAgentStarts {
 		place.agent = null;
 		place.held = held;
 		place.lastShown = lastShown;
+		// The first message goes back in the box after those sent since, and so before them.
+		this.#settleNext(run, { kind: 'back', reason });
 		this.#update(place);
 		run.settle({ kind: 'back', reason });
 	}
@@ -744,10 +947,14 @@ export class WorkbenchAgentStarts {
 		run.settle(RUNNING);
 	}
 
-	#close(run: Run): void {
-		run.done = true;
+	#endWait(run: Run): void {
 		if (run.lateTimer !== null) clearTimeout(run.lateTimer);
 		run.lateTimer = null;
+	}
+
+	#close(run: Run): void {
+		run.done = true;
+		this.#endWait(run);
 		run.stop?.();
 		run.watch?.close();
 		run.cards?.dispose();
@@ -764,16 +971,20 @@ export class WorkbenchAgentStarts {
 		const waits = run?.step === 'asking' || run?.step === 'taken';
 		const view: WorkbenchAgentStartView = {
 			agentPage: waits ? (run.cards?.page() ?? null) : null,
+			back: place.back,
 			first: firstShown(last.first, run),
 			lastShown: place.lastShown,
+			next: run?.next ?? NOTHING_NEXT,
 			pending: run?.cards?.pending() ?? NO_REQUESTS,
 			starting: run !== null,
 			unread: waits && (run.cards?.unread() ?? false),
 		};
 		if (
 			view.agentPage === last.agentPage &&
+			view.back === last.back &&
 			view.first === last.first &&
 			view.lastShown === last.lastShown &&
+			view.next === last.next &&
 			view.pending === last.pending &&
 			view.starting === last.starting &&
 			view.unread === last.unread

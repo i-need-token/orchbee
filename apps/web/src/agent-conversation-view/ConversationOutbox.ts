@@ -1,10 +1,21 @@
-import type { ConversationAttachment } from '../agent-conversation-model';
-import type { ConversationOutgoingMessage } from './agent-conversation-view-ports';
+import type { ConversationAttachment, ConversationSendMode } from '../agent-conversation-model';
+import type {
+	ConversationActionResult,
+	ConversationOutgoingMessage,
+} from './agent-conversation-view-ports';
+
+/** Why a message did not go, and how the person had sent it. */
+interface OutboxRefusal {
+	readonly mode: ConversationSendMode | null;
+	readonly result: Extract<ConversationActionResult, { readonly kind: 'failed' }>;
+}
 
 /** What the input box does with a message taken back into it. */
 export interface OutboxReturn {
 	readonly text: string;
 	readonly attachments: readonly ConversationAttachment[];
+	/** Why it did not go, for the box to say; null for one the person took back. */
+	readonly refusal: OutboxRefusal | null;
 }
 
 /** What a view's input box lets the conversation's messages do with it. */
@@ -18,15 +29,17 @@ interface OutboxComposer {
 const NONE: ReadonlySet<string> = new Set();
 
 /**
- * The messages one view sent that its Agent has not confirmed taking. The person can take one back
- * into the input box; it then leaves the conversation until the Agent's own copy of it arrives, which
- * shows as any message does, since the message did reach the Agent after all.
+ * The messages a conversation's views sent that its Agent has not confirmed taking. The person can
+ * take one back into the input box; it then leaves the conversation until the Agent's own copy of it
+ * arrives, which shows as any message does, since the message did reach the Agent after all. One that
+ * comes back while no input box shows waits for the next that does.
  */
 export class ConversationOutbox {
 	readonly #listeners = new Set<() => void>();
-	readonly #sent = new Map<string, OutboxReturn>();
+	readonly #sent = new Map<string, Pick<OutboxReturn, 'attachments' | 'text'>>();
 	#withdrawn: ReadonlySet<string> = NONE;
 	#composer: OutboxComposer | null = null;
+	#waiting: readonly OutboxReturn[] = [];
 
 	/** The local ids of the messages taken back, the same set until one more is. */
 	readonly withdrawn = (): ReadonlySet<string> => this.#withdrawn;
@@ -38,9 +51,12 @@ export class ConversationOutbox {
 		};
 	};
 
-	/** Lets the view's input box take messages back; returns what stops it. */
+	/** Lets an input box that shows take messages back; returns what stops it. */
 	connect(composer: OutboxComposer): () => void {
 		this.#composer = composer;
+		const waiting = this.#waiting;
+		this.#waiting = [];
+		for (const message of waiting) composer.restore(message);
 		return () => {
 			if (this.#composer === composer) this.#composer = null;
 		};
@@ -64,13 +80,14 @@ export class ConversationOutbox {
 	}
 
 	/**
-	 * Takes the message back into the input box: what was sent, or `text` where this view did not send
-	 * it. False where no input box shows to take it, as after the view went.
+	 * Takes the message back into the input box: what was sent, or `text` where no view here sent it,
+	 * with the refusal that brings it back, where one does.
 	 */
-	putBack(localId: string, text: string): boolean {
-		const message = this.#sent.get(localId) ?? { attachments: [], text };
+	putBack(localId: string, text: string, refusal: OutboxRefusal | null = null): void {
+		const sent = this.#sent.get(localId) ?? { attachments: [], text };
+		const message = { ...sent, refusal };
 		this.withdraw(localId);
-		this.#composer?.restore(message);
-		return this.#composer !== null;
+		if (this.#composer === null) this.#waiting = [...this.#waiting, message];
+		else this.#composer.restore(message);
 	}
 }

@@ -43,10 +43,10 @@ interface Hold {
 }
 
 /**
- * What the Agent still does here that leaving would take from it, or that it only starts again; null
- * where it is free to go, as one that exited is.
+ * What the Agent still does here that leaving would take from it, or that it only starts, for the
+ * first time or again; null where it is free to go, as one that exited is.
  */
-function heldBy({ activity, background, queue }: ConversationSnapshot): Hold | null {
+function heldBy({ activity, background, queue, start }: ConversationSnapshot): Hold | null {
 	switch (activity?.state) {
 		case 'ended':
 			return null;
@@ -62,6 +62,9 @@ function heldBy({ activity, background, queue }: ConversationSnapshot): Hold | n
 		case 'unknown':
 		case undefined:
 			break;
+	}
+	if ((start?.progress ?? null) !== null) {
+		return { said: agentConversationComposerMessages.startStarting };
 	}
 	if (queue.length > 0) return { said: messages.switchAfterQueue };
 	const subagents = background.some(
