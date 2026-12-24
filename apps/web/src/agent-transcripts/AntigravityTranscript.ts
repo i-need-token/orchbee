@@ -1266,12 +1266,13 @@ export class AntigravityTranscript implements TranscriptReader {
 	#startTask(task: string, { args, step }: PendingCall, time: number | null): void {
 		this.#tasks.set(task, step);
 		step.backgroundId = task;
-		const title =
-			step.command === null ? (step.subject ?? '') : firstLine(step.command.commandLine);
+		// agy lists a command by all of its lines, by which the one to stop is found there.
+		const title = step.command?.commandLine ?? step.subject ?? '';
 		// The call's own time is that of the answer that holds it, which may have begun long before.
 		const started = { startedAt: time ?? step.time, stepId: step.id, title };
 		if (step.action !== 'schedule') {
-			this.#background.start(task, { ...started, kind: 'command' });
+			const description = step.command?.description ?? null;
+			this.#background.start(task, { ...started, description, kind: 'command' });
 			return;
 		}
 		const after = step.schedule?.afterMs ?? null;

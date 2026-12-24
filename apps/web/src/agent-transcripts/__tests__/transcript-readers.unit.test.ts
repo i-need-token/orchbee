@@ -1245,7 +1245,7 @@ describe('Antigravity transcripts', () => {
 			record(0, 'USER_INPUT', { content: '<USER_REQUEST>watch it</USER_REQUEST>' }),
 			record(1, 'PLANNER_RESPONSE', {
 				tool_calls: [
-					...['serve', 'lint', 'test', 'build'].map((CommandLine) => ({
+					...['cd app\nserve', 'lint', 'test', 'build'].map((CommandLine) => ({
 						args: { CommandLine },
 						name: 'run_command',
 					})),
@@ -1272,7 +1272,7 @@ describe('Antigravity transcripts', () => {
 			return conversation.background.map(({ kind, state, title }) => [kind, title, state]);
 		};
 		expect(await left(started)).toEqual([
-			['command', 'serve', 'running'],
+			['command', 'cd app\nserve', 'running'],
 			['command', 'lint', 'running'],
 			['command', 'test', 'running'],
 			['command', 'build', 'running'],
@@ -1283,7 +1283,7 @@ describe('Antigravity transcripts', () => {
 		]);
 		// The report cut the timer short that any message ends.
 		expect(await left([...started, ...ended])).toEqual([
-			['command', 'serve', 'running'],
+			['command', 'cd app\nserve', 'running'],
 			['schedule', 'b', 'waiting'],
 			['subagent', 'reviewer', 'unknown'],
 		]);
