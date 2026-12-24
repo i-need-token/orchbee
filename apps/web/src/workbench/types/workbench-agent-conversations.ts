@@ -147,6 +147,7 @@ type WorkbenchAgentStartFailure =
 	| 'person-typed'
 	| 'prompt-unconfirmed'
 	| 'state-changed'
+	| 'stopped'
 	| 'terminal-too-old'
 	| 'unsupported'
 	| 'unsupported-shell';
@@ -162,8 +163,9 @@ export interface WorkbenchAgentStartProgress {
 	readonly kind: 'draft' | 'send';
 	readonly reason: WorkbenchAgentStartFailure | null;
 	/**
-	 * After a start that went back to its draft because the Agent stopped, the rows its screen showed
-	 * last; null otherwise.
+	 * While the command that starts the Agent runs without it, the rows its terminal shows, as where
+	 * it asks something first; after a start that went back to its draft because the Agent stopped or
+	 * never ran, those it showed last; null for none.
 	 */
 	readonly rows: readonly string[] | null;
 	readonly state: 'delivered' | 'failed' | 'starting' | 'typing' | 'unsure' | 'waiting';

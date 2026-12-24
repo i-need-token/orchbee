@@ -140,9 +140,10 @@ function answered(
  * takes the files, the names and the commands it takes once the Agent runs, and one of the Agent's
  * earlier conversations in the folder can open instead. The first message starts the Agent with it
  * and shows at once, the line under it saying how the start goes; what the Agent asks and shows
- * meanwhile shows as cards, and what the person sends meanwhile waits in the queue until the Agent
- * took the first message. A start that goes back puts all of it back in the box with why and what
- * to do, and the words the Agent left where it stopped; sending again tries again. Once the Agent
+ * meanwhile shows as cards, what the terminal shows before it in words, with the way there, and what
+ * the person sends meanwhile waits in the queue until the Agent took the first message. A start that
+ * goes back puts all of it back in the box with why and what to do, and the words the Agent left
+ * where it stopped; sending again tries again. One the person stops goes back too. Once the Agent
  * runs, its conversation takes over, for a message the Agent took once the conversation holds it, and
  * the line says so where that takes longer than it usually does. The text in the box stays in this
  * window.
@@ -288,9 +289,10 @@ export function PanelAgentStart({
 		if (started === null) return NOT_DONE;
 		if (source !== null) conversations.views.starts(presentationId, source);
 		const end = await started;
-		return end.kind === 'running'
-			? DONE
-			: { kind: 'failed', reason: startFailureText(intl, end.reason, agentName) };
+		// The message of a start the person stopped is back in the box as they asked.
+		return end.kind === 'back'
+			? { kind: 'failed', reason: startFailureText(intl, end.reason, agentName) }
+			: DONE;
 	};
 	/** What became of a message sent while the Agent starts. */
 	const wentAs = async (
@@ -321,6 +323,16 @@ export function PanelAgentStart({
 	const editQueued = useMemoizedFn((messageId: string) => takeNext(messageId, true));
 	const removeQueued = useMemoizedFn((messageId: string) => takeNext(messageId, false));
 	const takeHandedBack = useMemoizedFn((id: string) => store.takeBack(presentationId, id));
+	const stop = useMemoizedFn(async (): Promise<ConversationActionResult> => {
+		const result = await store.stop(presentationId);
+		if (result.kind !== 'refused') return DONE;
+		return {
+			kind: 'failed',
+			reason: module?.refusalText(intl, result.reason, agentName) ?? null,
+		};
+	});
+	// Only what a first message starts goes back with it; the rest takes over from the page at once.
+	const stoppable = progress.first !== null;
 	const resumeConversation = useMemoizedFn(async (conversationId: string) =>
 		draft === null
 			? NOT_DONE
@@ -378,6 +390,7 @@ export function PanelAgentStart({
 			removeQueued,
 			send,
 			setControl,
+			...(stoppable ? { stop } : {}),
 			takeHandedBack,
 			takeReturned,
 			writeDraft,
@@ -395,6 +408,8 @@ export function PanelAgentStart({
 			runsCommands,
 			send,
 			setControl,
+			stop,
+			stoppable,
 			takeHandedBack,
 			takeReturned,
 			writeDraft,
@@ -423,6 +438,11 @@ export function PanelAgentStart({
 		if (switching) startInTerminal();
 	}, [startInTerminal, switching]);
 
+	// The terminal takes the keys as a press on the Panel header's switch gives them.
+	const showTerminal = useMemoizedFn(() => {
+		conversations.views.set(presentationId, 'terminal');
+		view.requestTerminalFocus();
+	});
 	const messagePorts = useConversationMessagePorts(
 		conversations,
 		panelId,
@@ -442,8 +462,9 @@ export function PanelAgentStart({
 			},
 			openConversation: () => undefined,
 			readContent: () => Promise.reject(new Error('A new conversation names no content.')),
+			showTerminal,
 		}),
-		[messagePorts],
+		[messagePorts, showTerminal],
 	);
 
 	let status: string | null = null;

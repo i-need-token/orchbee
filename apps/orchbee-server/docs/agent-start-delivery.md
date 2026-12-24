@@ -54,11 +54,23 @@ with time given by the driver.
 One thread carries every candidate, each due at its own next read, so one start never waits behind
 another's watch. Each read first checks, under the registry and coordinator locks, that the
 Presentation keeps the launch's binding and generation and whether Client input or a shell command
-reached the terminal. It then reads the terminal through the process observer's on-demand lane:
-one fresh frame for the shell's report, then one process sample. Reads are 250 milliseconds apart,
-and 1 second apart in overtime, where a slow command may be read for minutes across several
-candidates. A terminal that shows no sample for 30 seconds ends with no fact: from the launch's
-acceptance before its first sample, and from the last read that had one in overtime.
+reached the terminal. It then reads the terminal through the process observer's on-demand lane: one
+fresh frame for the shell's report and marks, then one process sample. Reads are 250 milliseconds
+apart, and 1 second apart in overtime, where a slow command may be read for minutes across several
+candidates. A terminal that shows no sample for 30 seconds ends with no fact, unless a [message
+waits](#a-waiting-first-message): from the launch's acceptance before its first sample, and from the
+last read that had one in overtime.
+
+### The start's command
+
+Managed PowerShell, zsh, bash and fish mark each line they run, and the first one marked in the new
+terminal is the start's own. Its marks say that it runs, that it ended, or, once another line is
+marked, that a person uses the shell. A shell that has marked nothing yet is still on its way to it,
+as while a profile loads. So a shell function that asks something or downloads counts as running
+although no program runs under the shell. cmd marks only its prompt, which tells that the line runs
+once that mark is gone. Where the marks tell nothing, as after a resize erased them or in a Host
+that passes none on, an idle shell stands for the command's end. Idle means a complete sample with
+nothing but the root shell and console hosts.
 
 ### Typed line
 
@@ -78,16 +90,18 @@ Client input before the send ends the candidate silently: typed bytes, key and t
 pastes on a controller, and every Client send, as for resume; focus, mouse reports and resizes do
 not. So does a shell command the Host observed before the send. Both are checked at every read and
 again under the send's own locks, so an input either precedes the send's admission or follows its
-send. After the line was typed, and in a managed shell, input and commands are the person using the
-Agent and end nothing.
+send. After the line was typed, and in a managed shell, input goes into the start's command or into
+the Agent and ends nothing. A line the shell runs after the start's command does: from then on a
+person uses the shell.
 
 ### Early check
 
-The watch reads the terminal like a Client's early check. The shell idle again after a process of
-the provider was seen ends `exited`. The shell idle at the end of the watch with none seen ends
-`not-found`. The shell still busy then with none seen goes into overtime. Anything else, an
-unreadable sample included, ends with no fact. Idle means a complete sample with nothing but the
-root shell and console hosts.
+The watch reads the terminal like a Client's early check. The [start's command](#the-starts-command)
+over after a process of the provider was seen ends `exited`, and over with none seen `not-found`.
+Its marks tell its end at the next read. Where they tell nothing, an idle shell with none seen
+counts only at the end of the watch, since a shell that starts up looks idle too. A command still at
+work at the end of the watch with none seen goes into overtime. Anything else, an unreadable sample
+included, ends with no fact.
 
 ### Overtime
 
@@ -97,16 +111,31 @@ provider seen, the candidate reads on until 3 minutes from the launch's acceptan
 
 - A process of the provider: the early check above applies for 3 seconds from that read, so an
   Agent still running then ends nothing, and a shell idle again before then ends `exited`.
-- The shell back at its prompt with none seen ends `not-found` at that read, so the fact's `at` is
-  when the command gave up. Back at its prompt means what the readiness rule admits: idle, and the
-  shell's own prompt marks say it waits for input. Idle alone does not count here, since a script
-  runs its children from the shell one after another, and between two of them the shell looks idle
-  while its command still runs.
+- The command's end by its marks, or the shell back at its prompt, with none seen ends `not-found`
+  at that read, so the fact's `at` is when the command gave up. Back at its prompt means what the
+  readiness rule admits: idle, and the shell's own prompt marks say it waits for input. Idle alone
+  does not count here, since a script runs its children from the shell one after another, and
+  between two of them the shell looks idle while its command still runs.
 - The cap ends with no fact, as does a terminal without a sample for 30 seconds.
 
-Client input and shell commands end nothing in overtime either: whatever the person types into a
-command that still runs is theirs, and the watch only reads. The guards still end it silently when
-the Presentation leaves or rebinds or its terminal stops answering.
+Client input ends nothing in overtime either: whatever the person types into a command that still
+runs is theirs, and the watch only reads. The guards still end it silently when the Presentation
+leaves or rebinds or its terminal stops answering.
+
+### A waiting first message
+
+A start's [first message](agent-interface.md#agent-starts) waits for the Agent however long the
+start's command takes, and only this candidate tells the person that the command ended. While the
+message waits, neither the cap nor a terminal without a sample ends the candidate, and an Agent that
+runs at the end of a watch keeps it in overtime, where its exit still counts.
+
+Each read hands the message whether the command still runs without the Agent, and what the terminal
+shows meanwhile. There the command may ask the person something, such as a version manager whether
+to trust the folder, and what they type there answers it. The shell may be theirs once the command
+ended, so in a terminal that a person typed into, the end counts only after the shell was left alone
+for 2 seconds. Input after the end, another line, or a program that runs there by then leaves the
+terminal to the person: the message fails as `person-typed`, the terminal stays, and the fact stands
+on the Presentation as after any start, unless the Agent runs there after all.
 
 ### Abnormal ends
 
@@ -117,6 +146,7 @@ the Presentation leaves or rebinds or its terminal stops answering.
 | Worker lost or terminal fenced          | The guard finds no started terminal of the launch's generation; ends with no fact.                                                                                  |
 | Host never reports a prompt             | A marked cmd ends `prompt-unconfirmed` at 30 seconds; a shell never sampled ends with no fact. A typed start ends `prompt-unconfirmed` at 10 seconds in both cases. |
 | Command outlasts overtime               | No Agent seen and no prompt back within 3 minutes of the launch's acceptance; ends with no fact.                                                                    |
+| A person stops a draft's start          | The message fails and the terminal ends; the next read's guard finds that and ends with no fact.                                                                    |
 | Thread not running                      | The offer is refused and the start is dropped; nothing is typed. A typed start's request answers `unavailable`.                                                     |
 
 ## Typed start
@@ -184,15 +214,15 @@ A start that happened shows nothing new: the Agent's own screen appears, and the
 A start that did not happen publishes `agentStartFailure { at, providerId, reason }` on the
 Presentation in the [Workbench snapshot](../../../schemas/workbench/README.md), in one revision and
 only while the Presentation is still bound as the creation committed it or as the typed start's
-request named it. A `send` start of an
-[Agent draft](../../../schemas/workbench/README.md#agent-drafts) whose message had not gone in, while
-no person typed, goes back to its draft instead and publishes nothing; one whose terminal cannot be
-ended publishes the fact as any start does:
+request named it. A `send` start of an [Agent
+draft](../../../schemas/workbench/README.md#agent-drafts) whose message had not gone in goes back to
+its draft instead and publishes nothing, unless its terminal was left to a person; one whose
+terminal cannot be ended publishes the fact as any start does:
 
 | Reason               | Found when                                                                                                                     |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `not-found`          | The shell came back to its prompt and no process of the provider was seen.                                                     |
-| `exited`             | A process of the provider was seen, then the shell came back to its prompt.                                                    |
+| `not-found`          | The start's command ended and no process of the provider was seen.                                                             |
+| `exited`             | A process of the provider was seen, then the start's command ended.                                                            |
 | `unsupported-shell`  | The shell is not managed PowerShell, zsh, bash or fish, nor a cmd Orchbee marks.                                               |
 | `prompt-unconfirmed` | No gated send was accepted within 30 seconds, or a [typed start](#typed-start) found no idle, empty prompt; nothing was typed. |
 | `terminal-too-old`   | The terminal's Host records no launch kind or has no prompt gate.                                                              |
@@ -229,13 +259,16 @@ sequences: PowerShell running, idle, exiting and unread; cmd typing once, not fo
 waiting for its prompt, never confirmed, retrying refusals, refused to the deadline, without the
 gate and with a failed send; another shell, an older Host, a terminal never sampled and a
 Presentation that leaves. An overtime table checks the fact and when it ends: PowerShell's first
-command failing after its watch, through idle moments without its prompt and reads without a
-sample; starting the Agent after its watch; an Agent that then exits at once; a command busy until
-the cap; and cmd's typed command failing after its watch. A guard test shows that Client input seen
-by a read or by the send's admission types nothing, while input after the line, into PowerShell's
-Agent, or into a first command in overtime ends nothing. Managed zsh, bash and fish take
-PowerShell's transition, so the tables drive PowerShell for all four. The gate's own refusal, settling and
-acceptance rules are resume's, and so is their evidence.
+command failing after its watch, through idle moments without its prompt and reads without a sample;
+starting the Agent after its watch; an Agent that then exits at once; a command busy until the cap;
+and cmd's typed command failing after its watch. A guard test shows that Client input seen by a read
+or by the send's admission types nothing, while input after the line, into PowerShell's Agent, or
+into a first command in overtime ends nothing. A table of the shell's marks separates a command that
+runs no program from one that ended and from another line after it. A table of a waiting message
+covers the end of a command past the cap, an Agent's exit after its watch, and a person's input
+before and after the command's end, which never costs them a shell they use. Managed zsh, bash and
+fish take PowerShell's transition, so the tables drive PowerShell for all four. The gate's own
+refusal, settling and acceptance rules are resume's, and so is their evidence.
 
 Three more tables drive a typed start's candidate the same way. Every marked shell types once at an
 idle prompt, marked or silent. Nothing is typed, with the fact and the time it ends, for a busy

@@ -8,7 +8,8 @@
 use crate::local_terminal_service::{TerminalPathRules, tab_close::evidence::ShellReport};
 use orchbee_agent_observation_protocol::{ShellRoot, idle_shell_only, is_console_host};
 use orchbee_terminal_protocol::{
-    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalLaunchKind, TerminalProcessInfo,
+    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalCommandObservation, TerminalLaunchKind,
+    TerminalProcessInfo,
 };
 use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 
@@ -27,8 +28,12 @@ pub(in crate::local_terminal_service) struct ResumeFacts {
     /// The rules of the machine the terminal runs on, by which `directory` compares.
     pub(in crate::local_terminal_service) rules: TerminalPathRules,
     pub(in crate::local_terminal_service) sample: Option<TerminalProcessInfo>,
+    /// What the shell's reader last marked of its commands, from the same frame as `report`.
+    pub(in crate::local_terminal_service) marks: Option<TerminalCommandObservation>,
     /// The screen as an exited Agent left it, from the same frame as `report`.
     pub(in crate::local_terminal_service) rows: Option<Vec<String>>,
+    /// What stands on the screen, from that frame too, whichever program shows it.
+    pub(in crate::local_terminal_service) screen: Option<Vec<String>>,
 }
 
 /// A shell the Host launched with prompt marks, as its own launch record names it.

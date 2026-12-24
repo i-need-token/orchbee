@@ -1,6 +1,8 @@
 use super::model::{
-    Command, DEADLINE, Delivery, Event, OVERTIME, OVERTIME_POLL, Observation, POLL, Prompt,
-    RUNNING_DEADLINE, Refusal, TYPED_WATCH,
+    Command, DEADLINE, Delivery, Event, LEFT_ALONE, OVERTIME, OVERTIME_POLL, Observation, POLL,
+    Prompt, RUNNING_DEADLINE, Refusal,
+    StartCommand::{self, Ended, Followed, Runs, Untold},
+    TYPED_WATCH,
 };
 use orchbee_terminal_protocol::TerminalLaunchKind::{
     self, Cmd, ManagedBash, ManagedFish, ManagedPowershell, ManagedZsh, Other,
@@ -10,8 +12,12 @@ use orchbee_workbench_protocol::AgentStartFailureReason::{
 };
 use std::{
     ops::RangeInclusive,
+    sync::LazyLock,
     time::{Duration, Instant},
 };
+
+/// When each driven launch was accepted, so that a script can name an instant.
+static ACCEPTED: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 /// What the terminal shows at `elapsed` from the launch's acceptance, given when the Host typed
 /// the line, if it did.
@@ -57,8 +63,37 @@ const fn shows(
             idle,
             provider,
             prompt,
+            command: Untold,
         }),
         touched: false,
+        input: None,
+        awaited: false,
+    }
+}
+
+/// A read of a terminal that gave no sample.
+const UNREAD: Event = Event::Read {
+    observation: None,
+    touched: false,
+    input: None,
+    awaited: false,
+};
+
+/// `event` after Client input reached the terminal at its start.
+fn typed_into(event: Event) -> Event {
+    let Event::Read {
+        observation,
+        awaited,
+        ..
+    } = event
+    else {
+        panic!("only a read tells of input");
+    };
+    Event::Read {
+        observation,
+        touched: true,
+        input: Some(*ACCEPTED),
+        awaited,
     }
 }
 
@@ -92,6 +127,8 @@ struct Run {
     /// Whether the Host typed the line.
     typed: bool,
     fact: Option<Fact>,
+    /// Whether the terminal stays because a person uses its shell.
+    left: bool,
 }
 
 fn drive(script: Script, answers: &[Event]) -> Run {
@@ -119,7 +156,7 @@ fn drive_from(
     script: impl Fn(Duration, Option<Duration>) -> Event,
     answers: &[Event],
 ) -> (Run, Duration) {
-    let accepted = Instant::now();
+    let accepted = *ACCEPTED;
     let mut delivery = candidate(accepted);
     let mut now = accepted;
     let mut typed_at = None;
@@ -140,11 +177,12 @@ fn drive_from(
                 }
                 delivery.step(answer, now)
             }
-            Command::End(fact) => {
+            Command::End(fact) | Command::Leave(fact) => {
                 let run = Run {
                     sends,
                     typed: delivery.typed(),
                     fact,
+                    left: matches!(command, Command::Leave(_)),
                 };
                 return (run, now - accepted);
             }
@@ -204,10 +242,7 @@ fn launch_kind_and_reads_decide_the_line_and_the_fact() {
                 if t.is_zero() {
                     at_prompt(ManagedPowershell)
                 } else {
-                    Event::Read {
-                        observation: None,
-                        touched: false,
-                    }
+                    UNREAD
                 }
             },
             &[],
@@ -318,10 +353,7 @@ fn launch_kind_and_reads_decide_the_line_and_the_fact() {
         ),
         (
             "a terminal never sampled",
-            |_, _| Event::Read {
-                observation: None,
-                touched: false,
-            },
+            |_, _| UNREAD,
             &[],
             0,
             false,
@@ -343,7 +375,13 @@ fn launch_kind_and_reads_decide_the_line_and_the_fact() {
         ),
     ];
     for (name, script, answers, sends, typed, fact) in cases {
-        assert_eq!(drive(script, answers), Run { sends, typed, fact }, "{name}");
+        let run = Run {
+            sends,
+            typed,
+            fact,
+            left: false,
+        };
+        assert_eq!(drive(script, answers), run, "{name}");
     }
 }
 
@@ -370,10 +408,7 @@ fn a_command_past_its_watch_is_watched_until_it_ends() {
             |t, _| match t {
                 t if t < ms(1500) => at_prompt(ManagedPowershell),
                 t if t >= s(20) && t < s(21) => read(Some(ManagedPowershell), true, false, false),
-                t if t >= s(25) && t < s(35) => Event::Read {
-                    observation: None,
-                    touched: false,
-                },
+                t if t >= s(25) && t < s(35) => UNREAD,
                 t if t < s(51) => busy(ManagedPowershell),
                 _ => at_prompt(ManagedPowershell),
             },
@@ -436,113 +471,243 @@ fn a_command_past_its_watch_is_watched_until_it_ends() {
 }
 
 /// Client input or a shell command that reaches a marked cmd before its line is sent ends the
-/// candidate with nothing typed, whether a read or the send's own admission sees it; after the
-/// line was typed, or in managed PowerShell, input is the person using the Agent or its command,
-/// in overtime too.
+/// candidate with nothing typed and leaves the terminal to the person, whether a read or the send's
+/// own admission sees it; after the line was typed, or in managed PowerShell, input is the person
+/// using the Agent or its command, in overtime too.
 #[test]
 fn client_input_before_the_send_types_nothing() {
-    const fn touched(prompt: bool) -> Event {
-        Event::Read {
-            observation: Some(Observation {
-                kind: Some(Cmd),
-                idle: true,
-                provider: false,
-                prompt: marked(prompt),
-            }),
-            touched: true,
-        }
-    }
+    let run = |sends, typed, fact, left| Run {
+        sends,
+        typed,
+        fact,
+        left,
+    };
     assert_eq!(
         drive(
             |t, _| if t < ms(500) {
                 read(Some(Cmd), true, false, false)
             } else {
-                touched(true)
+                typed_into(at_prompt(Cmd))
             },
             &[]
         ),
-        Run {
-            sends: 0,
-            typed: false,
-            fact: None
-        },
+        run(0, false, None, true),
         "a read shows the input"
     );
     assert_eq!(
-        drive(|_, _| at_prompt(Cmd), &[Event::Refuted]),
-        Run {
-            sends: 1,
-            typed: false,
-            fact: None
-        },
+        drive(
+            |t, _| if t.is_zero() {
+                at_prompt(Cmd)
+            } else {
+                typed_into(at_prompt(Cmd))
+            },
+            &[Event::Touched]
+        ),
+        run(1, false, None, true),
         "the send's admission sees the input"
+    );
+    assert_eq!(
+        drive(|_, _| at_prompt(Cmd), &[Event::Refuted]),
+        run(1, false, None, false),
+        "the send's admission sees the Presentation gone"
     );
     assert_eq!(
         drive(
             |t, typed| match typed {
-                Some(typed) if t > typed => Event::Read {
-                    observation: Some(Observation {
-                        kind: Some(Cmd),
-                        idle: false,
-                        provider: true,
-                        prompt: Prompt::Unknown,
-                    }),
-                    touched: true,
-                },
+                Some(typed) if t > typed => typed_into(running(Cmd)),
                 _ => at_prompt(Cmd),
             },
             &[Event::Accepted]
         ),
-        Run {
-            sends: 1,
-            typed: true,
-            fact: None
-        },
+        run(1, true, None, false),
         "input after the line"
     );
     assert_eq!(
         drive(
-            |t, _| Event::Read {
-                observation: Some(Observation {
-                    kind: Some(ManagedPowershell),
-                    idle: t.is_zero(),
-                    provider: !t.is_zero(),
-                    prompt: Prompt::Unknown,
-                }),
-                touched: !t.is_zero(),
+            |t, _| if t.is_zero() {
+                read(Some(ManagedPowershell), true, false, false)
+            } else {
+                typed_into(running(ManagedPowershell))
             },
             &[]
         ),
-        Run {
-            sends: 0,
-            typed: false,
-            fact: None
-        },
+        run(0, false, None, false),
         "input to PowerShell's Agent"
     );
     assert_eq!(
         drive(
-            |t, _| {
-                let back = t.is_zero() || t >= s(30);
-                Event::Read {
-                    observation: Some(Observation {
-                        kind: Some(ManagedPowershell),
-                        idle: back,
-                        provider: false,
-                        prompt: marked(back),
-                    }),
-                    touched: t >= s(15),
-                }
+            |t, _| match t {
+                t if t.is_zero() => at_prompt(ManagedPowershell),
+                t if t < s(15) => busy(ManagedPowershell),
+                t if t < s(30) => typed_into(busy(ManagedPowershell)),
+                _ => typed_into(at_prompt(ManagedPowershell)),
             },
             &[]
         ),
-        Run {
-            sends: 0,
-            typed: false,
-            fact: Some(NotFound)
-        },
+        run(0, false, Some(NotFound), false),
         "input to PowerShell's first command past its watch"
     );
+}
+
+/// An idle PowerShell whose marks tell `command`.
+const fn told(command: StartCommand) -> Event {
+    Event::Read {
+        observation: Some(Observation {
+            kind: Some(ManagedPowershell),
+            idle: true,
+            provider: false,
+            prompt: marked(matches!(command, Ended)),
+            command,
+        }),
+        touched: false,
+        input: None,
+        awaited: false,
+    }
+}
+
+/// While the start's command runs no program, as a function that asks something first or a profile
+/// that loads for long, only the shell's marks tell it from one that ended: the start goes on while
+/// they say that it runs, and is over as soon as they say that it ended.
+#[test]
+fn the_shells_marks_tell_a_command_that_runs_no_program_from_one_that_ended() {
+    let cases: [TimedCase<'_>; 3] = [
+        (
+            "a function that asks something, then starts the Agent",
+            |t, _| {
+                if t < s(51) {
+                    told(Runs)
+                } else {
+                    running(ManagedPowershell)
+                }
+            },
+            &[],
+            None,
+            s(51)..=OVERTIME - OVERTIME_POLL,
+        ),
+        (
+            "a function that asks something, then gives up",
+            |t, _| told(if t < s(51) { Runs } else { Ended }),
+            &[],
+            Some(NotFound),
+            s(51)..=s(51) + OVERTIME_POLL,
+        ),
+        (
+            "a command that is not there",
+            |t, _| told(if t < ms(1500) { Runs } else { Ended }),
+            &[],
+            Some(NotFound),
+            ms(1500)..=ms(1500) + POLL,
+        ),
+    ];
+    for (name, script, answers, fact, ended) in cases {
+        let (run, at) = drive_timed(script, answers);
+        assert_eq!((run.fact, run.left), (fact, false), "{name}");
+        assert!(ended.contains(&at), "{name}: ended at {at:?}");
+    }
+}
+
+/// A person whose message waits for the Agent hears how its start ends, however long the command
+/// runs. Where they typed into the terminal, as to answer what the command asked, its shell may be
+/// theirs once the command ended: the end counts once they left it alone, and a terminal whose
+/// shell they go on with stays.
+#[test]
+fn a_waiting_message_hears_the_end_and_never_costs_a_person_their_shell() {
+    /// `event` for a message that waits, after Client input at `at`, if there was any by then.
+    fn waited(event: Event, at: Option<Duration>) -> Event {
+        let Event::Read { observation, .. } = event else {
+            panic!("only a read tells of a message");
+        };
+        Event::Read {
+            observation,
+            touched: at.is_some(),
+            input: at.map(|at| *ACCEPTED + at),
+            awaited: true,
+        }
+    }
+    type Waited<'a> = (
+        &'a str,
+        Script,
+        Option<Fact>,
+        bool,
+        RangeInclusive<Duration>,
+    );
+    let cases: [Waited<'_>; 6] = [
+        (
+            "a command that runs past the cap, then gives up",
+            |t, _| waited(told(if t < OVERTIME * 2 { Runs } else { Ended }), None),
+            Some(NotFound),
+            false,
+            OVERTIME * 2..=OVERTIME * 2 + OVERTIME_POLL,
+        ),
+        (
+            "an Agent that takes the message long after its watch",
+            |t, _| match t {
+                t if t < s(300) => waited(running(ManagedPowershell), None),
+                _ => running(ManagedPowershell),
+            },
+            None,
+            false,
+            s(300)..=s(310),
+        ),
+        (
+            "an answer, then a command that gives up",
+            |t, _| match t {
+                t if t < s(20) => waited(told(Runs), None),
+                t if t < s(30) => waited(told(Runs), Some(s(20))),
+                _ => waited(told(Ended), Some(s(20))),
+            },
+            Some(NotFound),
+            false,
+            s(30) + LEFT_ALONE..=s(30) + LEFT_ALONE + OVERTIME_POLL + POLL,
+        ),
+        (
+            "a person who types on after the command ended",
+            |t, _| match t {
+                t if t < s(30) => waited(told(Runs), Some(ms(100))),
+                t if t < s(32) => waited(told(Ended), Some(ms(100))),
+                _ => waited(told(Ended), Some(s(32))),
+            },
+            Some(NotFound),
+            true,
+            s(32)..=s(32) + POLL,
+        ),
+        (
+            "a line typed before the command ended",
+            |t, _| {
+                let line = if t < s(30) { Runs } else { Followed };
+                waited(told(line), Some(s(20)))
+            },
+            Some(NotFound),
+            true,
+            s(30)..=s(30) + OVERTIME_POLL,
+        ),
+        (
+            "a line of the person's that starts the Agent after all",
+            |t, _| match t {
+                t if t < s(30) => waited(told(Runs), Some(s(20))),
+                _ => Event::Read {
+                    observation: Some(Observation {
+                        kind: Some(ManagedPowershell),
+                        idle: false,
+                        provider: true,
+                        prompt: Prompt::Unknown,
+                        command: Followed,
+                    }),
+                    touched: true,
+                    input: Some(*ACCEPTED + s(20)),
+                    awaited: true,
+                },
+            },
+            None,
+            true,
+            s(30)..=s(30) + OVERTIME_POLL,
+        ),
+    ];
+    for (name, script, fact, left, ended) in cases {
+        let (run, at) = drive_timed(script, &[]);
+        assert_eq!((run.fact, run.left), (fact, left), "{name}");
+        assert!(ended.contains(&at), "{name}: ended at {at:?}");
+    }
 }
 
 /// The shells a Host launches with prompt marks.
@@ -570,6 +735,7 @@ const fn untyped(sends: usize, fact: Option<Fact>) -> Run {
         sends,
         typed: false,
         fact,
+        left: false,
     }
 }
 
@@ -579,6 +745,7 @@ const fn typed_once(fact: Option<Fact>) -> Run {
         sends: 1,
         typed: true,
         fact,
+        left: false,
     }
 }
 
@@ -667,10 +834,7 @@ fn a_typed_start_types_nothing_unless_its_prompt_is_confirmed() {
         ),
         (
             "a terminal never sampled ends at the deadline",
-            |_, _| Event::Read {
-                observation: None,
-                touched: false,
-            },
+            |_, _| UNREAD,
             &[],
             untyped(0, Some(PromptUnconfirmed)),
             RUNNING_DEADLINE..=RUNNING_DEADLINE + POLL,
@@ -681,15 +845,7 @@ fn a_typed_start_types_nothing_unless_its_prompt_is_confirmed() {
                 if t < ms(500) {
                     undecided(ManagedPowershell)
                 } else {
-                    Event::Read {
-                        observation: Some(Observation {
-                            kind: Some(ManagedPowershell),
-                            idle: true,
-                            provider: false,
-                            prompt: Prompt::Marked,
-                        }),
-                        touched: true,
-                    }
+                    typed_into(at_prompt(ManagedPowershell))
                 }
             },
             &[],
@@ -721,6 +877,7 @@ fn a_typed_start_types_nothing_unless_its_prompt_is_confirmed() {
                 sends: 3,
                 typed: true,
                 fact: None,
+                left: false,
             },
             TYPED_WATCH..=TYPED_WATCH + s(1),
         ),
@@ -839,15 +996,7 @@ fn a_typed_start_is_watched_once_its_line_was_typed() {
         (
             "input after the line is the person using the Agent",
             |t, typed| match typed {
-                Some(typed) if t > typed => Event::Read {
-                    observation: Some(Observation {
-                        kind: Some(Cmd),
-                        idle: false,
-                        provider: true,
-                        prompt: Prompt::Unknown,
-                    }),
-                    touched: true,
-                },
+                Some(typed) if t > typed => typed_into(running(Cmd)),
                 _ => at_prompt(Cmd),
             },
             &[Event::Accepted],

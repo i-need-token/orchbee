@@ -67,13 +67,16 @@ export type WorkbenchAgentStartReturn =
 	| 'terminal-too-old'
 	| 'unsupported-shell';
 
+/** Why a start is over with its draft back: the person stopped it, or what kept the Agent from it. */
+type StartReturned =
+	| { readonly kind: 'stopped' }
+	| { readonly kind: 'back'; readonly reason: WorkbenchAgentStartReturn };
+
 /**
  * How a start ended: its Agent runs, whose conversation or terminal takes over the Panel, or it went
  * back to its draft, and why.
  */
-export type WorkbenchAgentStartEnd =
-	| { readonly kind: 'running' }
-	| { readonly kind: 'back'; readonly reason: WorkbenchAgentStartReturn };
+export type WorkbenchAgentStartEnd = { readonly kind: 'running' } | StartReturned;
 
 /**
  * Where a start's first message stands: the Agent starting, asking the person something before it
@@ -134,7 +137,10 @@ export interface WorkbenchAgentStartView {
 	readonly agentPage: AgentPage | null;
 	/** Whether it shows a screen while it starts that nothing here can read. */
 	readonly unread: boolean;
-	/** What the terminal showed last before the start went back, until the next start; null for none. */
+	/**
+	 * What the terminal shows while the command that starts the Agent runs there without it, or showed
+	 * last before the start went back, until the next start; null for none.
+	 */
 	readonly lastShown: ConversationStart['lastShown'];
 }
 
@@ -162,6 +168,12 @@ interface Run {
 	next: readonly Next[];
 	/** Whether what the person sent since goes to the Agent now, one message after another. */
 	sends: boolean;
+	/** Whether the Agent, or its start, is asked to stop, whose answer can give texts back. */
+	stops: boolean;
+	/** Tells whoever stopped the start that the Session says what came of it; null for nobody. */
+	stopped: (() => void) | null;
+	/** Settles once the Session answered the start; null before it was asked. */
+	asked: Promise<void> | null;
 	/** Whether the conversation takes over as soon as all of that went. */
 	goes: boolean;
 	/** Ends the wait for the conversation to show: the page says it is late, or it goes. */
@@ -201,8 +213,14 @@ interface Place {
 
 /** What the Agent's screen says of a start's first message, read as what comes of it. */
 type StartRead =
-	| { readonly kind: 'on'; readonly step: Exclude<StartStep, 'taken'> }
+	| {
+			readonly kind: 'on';
+			/** What the terminal shows while the command that starts the Agent runs there without it. */
+			readonly rows: readonly string[] | null;
+			readonly step: Exclude<StartStep, 'taken'>;
+	  }
 	| { readonly kind: 'delivered'; readonly answer: string | null }
+	| { readonly kind: 'stopped' }
 	| {
 			readonly kind: 'back';
 			readonly lastShown: ConversationStart['lastShown'];
@@ -224,11 +242,13 @@ const EMPTY: WorkbenchAgentStartView = {
 	starting: false,
 	unread: false,
 };
+const DONE: LiveAnswerResult = { kind: 'done' };
 const STATE_CHANGED: LiveAnswerResult = { kind: 'refused', reason: 'state-changed' };
 const RUNNING: WorkbenchAgentStartEnd = { kind: 'running' };
+const STOPPED: StartReturned = { kind: 'stopped' };
 const OVER: WorkbenchAgentNextEnd = { kind: 'over' };
 const NOT_TYPING = (): boolean => false;
-const STARTING: StartRead = { kind: 'on', step: 'starting' };
+const STARTING: StartRead = { kind: 'on', rows: null, step: 'starting' };
 /**
  * How long the conversation of an Agent that took its first message usually takes at most to show
  * it: the Agent writes the message to its record at once, which the Session finds again within a
@@ -255,12 +275,13 @@ const STARTED_AGENTS = new Map<WorkbenchAgentStartProvider, WorkbenchConversatio
 function readStart(start: WorkbenchAgentStartProgress | null): StartRead {
 	switch (start?.state) {
 		case undefined:
-		case 'starting':
 			return STARTING;
+		case 'starting':
+			return { kind: 'on', rows: start.rows, step: 'starting' };
 		case 'waiting':
-			return { kind: 'on', step: 'asking' };
+			return { kind: 'on', rows: null, step: 'asking' };
 		case 'typing':
-			return { kind: 'on', step: 'taking' };
+			return { kind: 'on', rows: null, step: 'taking' };
 		case 'delivered':
 			return { answer: start.answer, kind: 'delivered' };
 		case 'unsure':
@@ -279,6 +300,8 @@ function readStart(start: WorkbenchAgentStartProgress | null): StartRead {
 				case 'terminal-too-old':
 				case 'unsupported-shell':
 					return { kind: 'back', lastShown: null, reason: start.reason };
+				case 'stopped':
+					return { kind: 'stopped' };
 				case 'draft-present':
 				case 'not-delivered':
 				case 'person-typed':
@@ -291,14 +314,27 @@ function readStart(start: WorkbenchAgentStartProgress | null): StartRead {
 	}
 }
 
+/** What the terminal shows before the Agent came, `last` itself while that is the same. */
+function shownBefore(
+	last: ConversationStart['lastShown'],
+	rows: readonly string[] | null,
+): ConversationStart['lastShown'] {
+	if (rows === null) return null;
+	const same =
+		last?.ran === false &&
+		last.rows.length === rows.length &&
+		last.rows.every((row, index) => row === rows[index]);
+	return same ? last : { ran: false, rows };
+}
+
 /** The first message sent since the start that still waits to go to the Agent. */
 function waitingIn({ next }: Run): Next | undefined {
 	return next.find(({ state }) => state === 'waits');
 }
 
-/** `text`, which the person did not ask for, for the page's box to take. */
-function cameBack(text: string): ConversationHandedBack {
-	return { asked: false, id: globalThis.crypto.randomUUID(), text };
+/** `text` for the page's box to take, which the person `asked` for or not. */
+function cameBack(text: string, asked = false): ConversationHandedBack {
+	return { asked, id: globalThis.crypto.randomUUID(), text };
 }
 
 /** The texts as one for an input box, in their order. */
@@ -326,11 +362,11 @@ function firstShown(
 /**
  * The starts of the drafts in this window's Panels: what each draft's input box holds, which never
  * leaves the window, and each start until its Agent runs. A start that goes back to its draft says
- * why, for its page to put the message back in the box. Once the Agent runs, its conversation takes
- * over, with what the person typed on the page meanwhile: given back a first message the Agent did
- * not take, and for one it took, once the conversation holds it, so the message never leaves the
- * page in between. The Agent's conversation is the Panel's from the start, before the Session reports
- * the Agent. Nothing is stored.
+ * why, for its page to put the message back in the box; one that the person stops goes back with all
+ * they sent. Once the Agent runs, its conversation takes over, with what the person typed on the page
+ * meanwhile: given back a first message the Agent did not take, and for one it took, once the
+ * conversation holds it, so the message never leaves the page in between. The Agent's conversation is
+ * the Panel's from the start, before the Session reports the Agent. Nothing is stored.
  */
 export class WorkbenchAgentStarts {
 	readonly #act: AgentInterfaceAct | undefined;
@@ -509,6 +545,41 @@ export class WorkbenchAgentStarts {
 		return true;
 	}
 
+	/**
+	 * Stops the start under way, which then goes back to its draft with all the person sent for the
+	 * page's box; or, once the Agent took the first message, its turn, which gives back what the
+	 * person sent since and the Agent has yet to begin. Done once the Session says so.
+	 */
+	async stop(presentationId: TerminalPresentationId): Promise<LiveAnswerResult> {
+		const place = this.#places.get(presentationId);
+		const run = place?.run ?? null;
+		const act = this.#act;
+		if (place === undefined || run === null || act === undefined) return STATE_CHANGED;
+		// Before the Session answered the start, there is no terminal to stop it in.
+		await run.asked;
+		if (run.done) return DONE;
+		if (run.step === 'taken') this.#askBack(place, run);
+		run.stops = true;
+		const { displaced, outcome } = await act(presentationId, { kind: 'stop' }, []);
+		run.stops = false;
+		if (run.done) return DONE;
+		if (displaced.length > 0) {
+			run.next = run.next.filter(({ text }) => !displaced.includes(text));
+			place.back = [...place.back, cameBack(joined(displaced.map((text) => ({ text }))), true)];
+		}
+		if (run.goes) this.#handOver(presentationId, place, run);
+		else this.#update(place);
+		if (outcome.kind === 'refused') return outcome;
+		// The start is over only once the Session says that it went back, or that the Agent had taken
+		// the message by then.
+		if (outcome.kind === 'confirmed' && run.step !== 'taken' && !run.done) {
+			await new Promise<void>((resolve) => {
+				run.stopped = resolve;
+			});
+		}
+		return DONE;
+	}
+
 	/** The page's box has the text with this id that came back. */
 	takeBack(presentationId: TerminalPresentationId, id: string): void {
 		const place = this.#places.get(presentationId);
@@ -663,6 +734,7 @@ export class WorkbenchAgentStarts {
 		return new Promise((settle) => {
 			const run: Run = {
 				agent: STARTED_AGENTS.get(draft.providerId) ?? null,
+				asked: null,
 				cards: null,
 				command: message?.kind === 'send' && message.text.trimStart().startsWith('/'),
 				done: false,
@@ -676,6 +748,8 @@ export class WorkbenchAgentStarts {
 				settle,
 				step: 'starting',
 				stop: null,
+				stopped: null,
+				stops: false,
 				takenAt: null,
 				typing,
 				watch: null,
@@ -687,7 +761,7 @@ export class WorkbenchAgentStarts {
 			begun.lastShown = null;
 			begun.returned = null;
 			this.#update(begun);
-			void this.#start(presentationId, begun, run, message);
+			run.asked = this.#start(presentationId, begun, run, message);
 		});
 	}
 
@@ -706,7 +780,8 @@ export class WorkbenchAgentStarts {
 		if (run.done) return;
 		if (started.kind !== 'started') {
 			// The Presentation kept its draft, or no longer has one.
-			this.#back(place, run, started.kind === 'gone' ? 'gone' : started.reason, null, false);
+			const reason = started.kind === 'gone' ? 'gone' : started.reason;
+			this.#back(place, run, { kind: 'back', reason }, null, false);
 		} else if (message?.kind === 'send' && this.#interfaces !== undefined) {
 			this.#follow(presentationId, place, run, this.#interfaces);
 		} else if ((run.draft.choices?.conversationId ?? null) !== null) {
@@ -762,13 +837,17 @@ export class WorkbenchAgentStarts {
 		switch (read.kind) {
 			case 'on':
 				run.step = read.step;
+				place.lastShown = shownBefore(place.lastShown, read.rows);
 				this.#update(place);
 				return;
 			case 'delivered':
 				this.#taken(presentationId, place, run, read.answer);
 				return;
 			case 'back':
-				this.#back(place, run, read.reason, read.lastShown, true);
+				this.#back(place, run, { kind: 'back', reason: read.reason }, read.lastShown, true);
+				return;
+			case 'stopped':
+				this.#back(place, run, STOPPED, null, true);
 				return;
 			case 'stays':
 				// The conversation that takes over gives the message back as it says.
@@ -811,7 +890,7 @@ export class WorkbenchAgentStarts {
 			if (run.done) return;
 			// What stood in the Agent's own box had to make room, and is the person's all the same.
 			const left = displaced.filter((one) => one !== text);
-			if (left.length > 0) place.back = [...place.back, ...left.map(cameBack)];
+			if (left.length > 0) place.back = [...place.back, ...left.map((one) => cameBack(one))];
 			if (outcome.kind === 'confirmed') {
 				run.next = run.next.map((one) => (one.id === id ? { ...one, state: 'went' } : one));
 				next.settle(OVER);
@@ -835,6 +914,16 @@ export class WorkbenchAgentStarts {
 		else this.#update(place);
 	}
 
+	/** Gives the person what they sent since that still waits here back for the page's box, as one text. */
+	#askBack(place: Place, run: Run): void {
+		const waits = run.next.filter(({ state }) => state === 'waits');
+		if (waits.length === 0) return;
+		run.next = run.next.filter(({ state }) => state !== 'waits');
+		place.back = [...place.back, cameBack(joined(waits), true)];
+		this.#update(place);
+		for (const { settle } of waits) settle(OVER);
+	}
+
 	/**
 	 * Lets go of all that did not go to the Agent, the last one first, as each goes back before what
 	 * the box holds.
@@ -849,11 +938,12 @@ export class WorkbenchAgentStarts {
 	 * The Agent's conversation takes over from the page: with what the page's box holds, and writes as
 	 * it goes, for its own box to show after anything that came back, and with the keys where the
 	 * person was typing on the page. What the person sent since goes to the Agent first, where that took
-	 * the first message, for the conversation to find there, and else into the box with the rest.
+	 * the first message, for the conversation to find there, and else into the box with the rest. Where
+	 * the person stopped the Agent, what that gives back comes first too.
 	 */
 	#handOver(presentationId: TerminalPresentationId, place: Place, run: Run): void {
 		const left = run.next.filter(({ state }) => state !== 'went');
-		if (run.step === 'taken' && left.length > 0) {
+		if (run.step === 'taken' && (left.length > 0 || run.stops)) {
 			run.goes = true;
 			this.#endWait(run);
 			return;
@@ -898,6 +988,8 @@ export class WorkbenchAgentStarts {
 	): void {
 		run.step = 'taken';
 		run.takenAt = Date.now();
+		place.lastShown = null;
+		run.stopped?.();
 		void this.#sendWaiting(presentationId, place, run);
 		if (this.#giveCommand(presentationId, run, answer)) {
 			this.#handOver(presentationId, place, run);
@@ -921,30 +1013,36 @@ export class WorkbenchAgentStarts {
 
 	/**
 	 * The Agent never ran: the draft stands again, and its page says why, shown meanwhile where the
-	 * Presentation is `held` in its terminal until the Session puts the draft back.
+	 * Presentation is `held` in its terminal until the Session puts the draft back. A person who
+	 * stopped the start has all they sent back as one text.
 	 */
 	#back(
 		place: Place,
 		run: Run,
-		reason: WorkbenchAgentStartReturn,
+		end: StartReturned,
 		lastShown: ConversationStart['lastShown'],
 		held: boolean,
 	): void {
+		const stopped = end.kind === 'stopped';
+		if (stopped && run.first !== null) {
+			place.back = [...place.back, cameBack(joined([run.first, ...run.next]), true)];
+		}
 		this.#close(run);
 		place.run = null;
 		place.agent = null;
 		place.held = held;
 		place.lastShown = lastShown;
 		// The first message goes back in the box after those sent since, and so before them.
-		this.#settleNext(run, { kind: 'back', reason });
+		this.#settleNext(run, stopped ? OVER : end);
 		this.#update(place);
-		run.settle({ kind: 'back', reason });
+		run.settle(end);
 	}
 
 	/** The Agent runs, and its conversation or terminal takes over the Panel. */
 	#end(place: Place, run: Run): void {
 		this.#close(run);
 		place.run = null;
+		place.lastShown = null;
 		this.#update(place);
 		run.settle(RUNNING);
 	}
@@ -957,6 +1055,7 @@ export class WorkbenchAgentStarts {
 	#close(run: Run): void {
 		run.done = true;
 		this.#endWait(run);
+		run.stopped?.();
 		run.stop?.();
 		run.watch?.close();
 		run.cards?.dispose();

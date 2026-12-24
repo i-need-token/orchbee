@@ -143,6 +143,12 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   waits for a person, such as agy's trust prompt. A page with nothing to do on it, such as the one
   that stands while agy signs in by itself, and a screen the Server does not read count as one once
   they have stood for two seconds.
+- **What stands in agy's place.** The start's command can run without agy for long, or ask the
+  person something first, as a wrapper does that offers an update. While it does, the `starting`
+  message carries `rows`, what the terminal shows, as soon as that has stood still for three
+  seconds, and at every read once the command outlasted its
+  [watch](agent-start-delivery.md#early-check). They go once agy shows. They are the rows a start
+  that goes back to its draft carries, with those of an alternate screen too.
 - **Past the colors.** The first page of agy's first run asks for the colors of its own screen,
   which no conversation view shows. Where it asks for nothing else, the Server presses its `Next` on
   the color agy marks, and the message stays `starting`. It does so once, or tries twice where no key
@@ -151,34 +157,37 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
 - **Typed as the Send's keys.** Then `send` runs the script of the `send` intent, and `draft` the
   same script without its Enter. No Client waits for a text to come back, so a draft already in the
   prompt box stays there and fails the message as `draft-present`.
-  Every gate holds, and no key goes in once a person typed in the terminal since the start: that
-  ends the message as `person-typed`, whenever it happens before the message went in. In cmd the
-  Host types the start's own line and counts it as a person's input, so there the first key waits
-  out the quiet time after that line. A `send` text that starts with `/` goes in as the `command`
-  intent types a command; a `draft` one is `unsupported`.
+  Every gate holds. What a person types there before agy showed its prompt box answers what the
+  start's command or agy asks first, and the message goes in after it, once the Host's quiet time is
+  over; so it does after the start's own line in cmd, which the Host types and counts as a person's
+  input. Once agy showed its prompt box, or is gone again, what a person types there is their own
+  work, and ends a message that has yet to go in as `person-typed`. A `send` text that starts with
+  `/` goes in as the `command` intent types a command; a `draft` one is `unsupported`.
 - **What a command answered.** What agy printed for a first message that was a command and opened
   nothing comes with the `delivered` start as its `answer`. It stays in memory beside the start, and
   goes nowhere but into the stream.
 - **First on its terminal.** Until the message went in or failed, the terminal takes the intents
   that answer what the Agent asks, `trust`, `choose`, `answer`, `answer-many`, `write-in`, `skip`,
   `approve`, `deny` and `open-request`, and those that act on a page in the prompt box's place,
-  `press-key`, `open-tab`, `fill-field` and `close-page`. It answers every other one `busy`, so no
-  other message can overtake it.
+  `press-key`, `open-tab`, `fill-field` and `close-page`. `stop` stops the start: its message fails
+  as `stopped`, unless its keys go in already, whose turn it then stops. The terminal answers every
+  other intent `busy`, so no other message can overtake it.
 - **Failed for good.** A start that fails gives its own reason, and an Agent that exits before the
-  message went in gives `exited`, once its terminal has run no process of it for a second and a
-  half. A script that stopped before its first key, or as `turn-running`, tries again on a later
-  read, at most eight times in all, then fails as `state-changed`; any other stop of the `send`
-  script gives its own reason, and one whose last key went in without its effect showing is
-  `unsure`. Nothing types a failed message again; the Client offers it to the person.
-- **Back to its draft.** A `send` start of an
-  [Agent draft](../../../schemas/workbench/README.md#agent-drafts) that fails before its message
-  went in, while no person typed, for its start's own reason or as `exited`, ends its terminal and
-  holds the draft again: from then on the stream answers the failed `start`, with no binding, and
-  until then it reads as `starting`. After `not-found` and `exited` it carries `rows`, read from the
-  screen once the shell stood idle again: the lines above the cursor's logical line where shell
-  integration marks it as a prompt, else the whole screen, each time from after the last marked
-  prompt line among them; an alternate screen gives no rows. The rows stay in memory beside the
-  start, and the Server keeps at most the 64 latest ended starts.
+  message went in gives `exited`, once its terminal has run no process of it for a second and a half
+  and the start's command is over too, since one that updates agy starts it again. A script that
+  stopped before its first key, or as `turn-running`, tries again on a later read, at most eight
+  times in all, then fails as `state-changed`; any other stop of the `send` script gives its own
+  reason, and one whose last key went in without its effect showing is `unsure`. Nothing types a
+  failed message again; the Client offers it to the person.
+- **Back to its draft.** A `send` start of an [Agent
+  draft](../../../schemas/workbench/README.md#agent-drafts) that fails before its message went in,
+  for its start's own reason, as `exited` or as `stopped`, ends its terminal and holds the draft
+  again: from then on the stream answers the failed `start`, with no binding, and until then it
+  reads as `starting`. After `not-found` and `exited` it carries `rows`, read from the screen once
+  the shell stood idle again: the lines above the cursor's logical line where shell integration
+  marks it as a prompt, else the whole screen, each time from after the last marked prompt line
+  among them; an alternate screen gives no rows. The rows stay in memory beside the start, and the
+  Server keeps at most the 64 latest ended starts.
 
 ## Opening an Agent again
 

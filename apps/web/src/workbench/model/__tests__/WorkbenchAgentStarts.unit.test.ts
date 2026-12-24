@@ -109,6 +109,74 @@ describe('WorkbenchAgentStarts', () => {
 		expect(returned).toEqual([]);
 	});
 
+	it('shows what the terminal shows while the command that starts the Agent runs there without it', async () => {
+		const { report, starts } = startedDraft({ kind: 'started' });
+		void starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+		await vi.waitFor(() => expect(starts.view(TERMINAL).starting).toBe(true));
+		const asks = ['Trust the tools of this folder? [y/n]'];
+		report({ rows: [...asks] });
+		const { lastShown } = starts.view(TERMINAL);
+		expect(lastShown).toEqual({ ran: false, rows: asks });
+		// The Session tells it anew with every change of the start.
+		report({ rows: [...asks] });
+		expect(starts.view(TERMINAL).lastShown).toBe(lastShown);
+		// The person answered it there, and the Agent comes.
+		report({ rows: null });
+		expect(starts.view(TERMINAL)).toMatchObject({ first: { step: 'starting' }, lastShown: null });
+	});
+
+	it('gives a person who stops the start all they sent back as one text', async () => {
+		const { handed, reply, report, returned, sent, starts } = startedDraft({ kind: 'started' });
+		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+		const second = starts.sendNext(TERMINAL, 'second', 'And the tax line.');
+		// Pressed before the Session answered the start, it waits for the terminal the start gets.
+		const stopped = starts.stop(TERMINAL);
+		expect(sent).toEqual([]);
+		await vi.waitFor(() => expect(sent).toEqual(['stop']));
+		let done = false;
+		void stopped.then(() => (done = true));
+		reply(CONFIRMED);
+		await new Promise((resolve) => setTimeout(resolve));
+		// Only the Session knows whether the Agent had taken the message by then.
+		expect(done).toBe(false);
+		expect(starts.view(TERMINAL).starting).toBe(true);
+		report({ reason: 'stopped', state: 'failed' });
+
+		await expect(stopped).resolves.toEqual({ kind: 'done' });
+		await expect(ended).resolves.toEqual({ kind: 'stopped' });
+		await expect(second).resolves.toEqual({ kind: 'over' });
+		expect(starts.view(TERMINAL)).toMatchObject({
+			back: [{ asked: true, text: `${FIRST.text}\n\nAnd the tax line.` }],
+			first: null,
+			lastShown: null,
+			next: [],
+			starting: false,
+		});
+		expect(handed).toEqual([]);
+		expect(returned).toEqual([]);
+	});
+
+	it('stops the turn of an Agent that took the first message, with what waits for it', async () => {
+		const { handed, reply, report, sent, starts } = startedDraft({ kind: 'started' });
+		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
+		void starts.sendNext(TERMINAL, 'second', 'And the tax line.');
+		const third = starts.sendNext(TERMINAL, 'third', 'And the shipping line.');
+		await vi.waitFor(() => expect(starts.view(TERMINAL).starting).toBe(true));
+		report({ state: 'delivered' });
+		const stopped = starts.stop(TERMINAL);
+		await vi.waitFor(() => expect(sent).toEqual(['And the tax line.', 'stop']));
+		await expect(third).resolves.toEqual({ kind: 'over' });
+		// The conversation takes over only once the Agent gave back what it had yet to begin.
+		starts.handOver(TERMINAL);
+		reply(CONFIRMED);
+		await new Promise((resolve) => setTimeout(resolve));
+		expect(starts.view(TERMINAL).starting).toBe(true);
+		reply({ ...CONFIRMED, displaced: ['And the tax line.'] });
+		await expect(stopped).resolves.toEqual({ kind: 'done' });
+		await expect(ended).resolves.toEqual({ kind: 'running' });
+		expect(handed).toEqual(['And the shipping line.\n\nAnd the tax line.']);
+	});
+
 	it('gives the running Agent’s conversation the first message it refused, or may have taken', async () => {
 		const refused = startedDraft({ kind: 'started' });
 		const ended = refused.starts.send(TERMINAL, DRAFT, FIRST, TYPING);

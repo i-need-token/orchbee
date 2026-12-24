@@ -1581,7 +1581,10 @@ impl WorkbenchClientConnection<'_> {
                     size,
                     start: match &binding {
                         _ if !self.named.agent_start_message => None,
-                        Some(binding) => self.service.terminals.first_message(binding),
+                        Some(binding) => self
+                            .service
+                            .terminals
+                            .first_message(binding, self.named.agent_drafts),
                         // A draft's start that went back to it.
                         None => self
                             .service

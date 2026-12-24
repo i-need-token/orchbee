@@ -148,7 +148,8 @@ export interface ConversationStart {
 	readonly agents: readonly AgentConversationSource[];
 	/**
 	 * The rows of text the Agent left as it stopped before it took the first message, or that came in
-	 * its place where it never `ran`, which tell why; null for none.
+	 * its place where it never `ran`, which tell why; while it starts, those that the terminal shows in
+	 * its place, as where the command that starts it asks something first; null for none.
 	 */
 	readonly lastShown: { readonly ran: boolean; readonly rows: readonly string[] } | null;
 	/**
@@ -473,6 +474,11 @@ export interface AgentConversationViewPorts {
 	 * the person reads, for this window alone. Absent where nothing shows it.
 	 */
 	readonly showHeading?: ((heading: ConversationHeading | null) => void) | undefined;
+	/**
+	 * Shows the Agent's terminal in the conversation's place, for what only that can show. Absent
+	 * where there is none to show.
+	 */
+	readonly showTerminal?: (() => void) | undefined;
 	/**
 	 * Shows the system's dialog for opening files, starting in the conversation's folder, for the
 	 * person to pick any files on the computer where the Agent runs, which the next message names by

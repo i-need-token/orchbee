@@ -14,31 +14,48 @@
 //! - `Watching`: a creation's managed shell, PowerShell, zsh, bash or fish, runs the start as its
 //!   first command, or the Host typed the line; the early check reads the terminal until the watch
 //!   ends.
-//! - `Overtime`: that command still runs past its watch with no process of the provider seen;
-//!   slower reads wait for it to start the Agent or return to the prompt.
+//! - `Overtime`: that command still runs past its watch with no process of the provider seen, or a
+//!   creation's first message still waits for the Agent; slower reads wait for the Agent or for the
+//!   command's end.
+//! - `Ending`: the command ended while the message waits, in a terminal that a person typed into.
 //! - `Ended`.
+//!
+//! A creation's command is the first one its shell marks. Its marks say that it runs, which a shell
+//! yet to come to it counts as, that it ended, or that the shell ran another line after it. Where
+//! they tell nothing, an idle shell stands for its end.
 //!
 //! Transitions of a creation's candidate, with the launch's acceptance as `accepted`:
 //! - `Unread`, a sample with launch kind managed PowerShell, zsh, bash or fish: `Watching` until
 //!   `accepted` + 10 s, nothing typed. Marked cmd: `Offering`. Another program: ends
 //!   `unsupported-shell`. No launch kind: ends `terminal-too-old`. A read without a sample reads
-//!   again; at `accepted` + 30 s it ends with no fact.
-//! - `Offering`, a read that shows Client input or a shell command: ends with no fact. A read at
-//!   `accepted` + 30 s or later: ends `prompt-unconfirmed`. A read the readiness rule admits, no
-//!   sooner than a refusal's pause: `Sending`. Anything else reads again in 250 ms.
-//! - `Sending`, the Host typed it: `Watching` until 3 s from then. A refusal that typed nothing:
+//!   again; at `accepted` + 30 s it ends with no fact, unless the message waits.
+//! - `Offering`, a read that shows Client input or a shell command: ends with no fact, and leaves
+//!   the terminal to the person. A read at `accepted` + 30 s or later: ends `prompt-unconfirmed`. A
+//!   read the readiness rule admits, no sooner than a refusal's pause: `Sending`. Anything else
+//!   reads again in 250 ms.
+//! - `Sending`, the Host typed it: `Watching` until 3 s from then. Client input or a shell command
+//!   admitted before the send: ends as in `Offering`. A refusal that typed nothing:
 //!   `Offering` after 250 ms, or the prompt's quiet period when it was settling, unless that
 //!   reaches `accepted` + 30 s, which ends `prompt-unconfirmed`. A Host without the gate: ends
 //!   `terminal-too-old`. Any other result: ends with no fact, never sent again.
-//! - `Watching`, the shell idle after a process of the provider was seen: ends `exited`. Idle at
-//!   the end of the watch with none seen: ends `not-found`. Busy then with none seen: `Overtime`.
-//!   The end of the watch otherwise, an unread sample included: ends with no fact. Client input
-//!   and shell commands are not refutations here.
-//! - `Overtime`, read every 1 s: a process of the provider: `Watching` until 3 s from then, with
-//!   it seen. The shell back at its own prompt, by the readiness rule, so a moment between two of
-//!   a script's children never counts: ends `not-found` at that read. A read at `accepted` + 3 min,
-//!   or one without a sample 30 s after the last read that had one: ends with no fact. Client
-//!   input and shell commands are not refutations here either; the watch only reads.
+//! - `Watching`, the command ended: over. Where its marks tell nothing, the shell idle after a
+//!   process of the provider was seen, or idle at the end of the watch: over. The command still at
+//!   work at the end of the watch with none seen: `Overtime`. The end of the watch otherwise, an
+//!   unread sample included: ends with no fact, or `Overtime` while the message waits.
+//! - `Overtime`, read every 1 s: a process of the provider: `Watching` until 3 s from then, with it
+//!   seen, or on in `Overtime` while the message waits. The command ended, or the shell back at its
+//!   own prompt by the readiness rule, so a moment between two of a script's children never counts:
+//!   over at that read. Unless the message waits, a read at `accepted` + 3 min, or one without a
+//!   sample 30 s after the last read that had one: ends with no fact.
+//! - Over: ends `exited` where a process of the provider was seen and `not-found` otherwise; but
+//!   `Ending` while the message waits in a terminal that a person typed into.
+//! - `Ending`, input since the command ended, or anything that runs in the terminal 2 s after it:
+//!   ends with that fact, and leaves the terminal to the person. A process of the provider:
+//!   `Watching` until 3 s from then, with it seen. The shell left alone for 2 s: ends with the
+//!   fact.
+//! - `Watching`, `Overtime` or `Ending`, the shell ran another line: ends, with that fact unless
+//!   the line started the Agent, and leaves the terminal to the person. Client input alone refutes
+//!   nothing here: it goes into the command that still runs, or into the Agent.
 //! - Any state, the Presentation left or rebound, its terminal of the launch's generation stopped
 //!   answering, or a guard refused the send before anything was typed: ends with no fact.
 //!
@@ -56,7 +73,8 @@
 //!   refusal that typed nothing, or Client input admitted before the send: ends
 //!   `prompt-unconfirmed`.
 //! - `Watching`, a shell that reports its command still running is not idle yet, whatever its
-//!   processes show.
+//!   processes show. Its marks tell nothing of the start's command, since it marked others before,
+//!   and no message waits for it, so it never comes to `Ending`.
 //! - Its end publishes its fact and touches nothing the terminal's creation left: no first
 //!   message, draft, new conversation or catalog row.
 //!

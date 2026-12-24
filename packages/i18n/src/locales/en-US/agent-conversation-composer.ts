@@ -77,6 +77,9 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.start.starting': 'Starting {agent}…',
 	'agentConversationComposer.start.taking': 'Giving {agent} your message…',
 	'agentConversationComposer.start.terminalShown': 'What the terminal showed',
+	'agentConversationComposer.start.terminalWaits':
+		'{agent} hasn’t started yet. The terminal may be waiting for your answer.',
+	'agentConversationComposer.start.toTerminal': 'Switch to Terminal',
 	'agentConversationComposer.start.workspaceFolder': 'Workspace folder',
 	'agentConversationComposer.answerFirst': 'Answer the question above first',
 	'agentConversationComposer.attachment.blocks':

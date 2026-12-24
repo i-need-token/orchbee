@@ -1374,16 +1374,17 @@ A start goes back to its draft as follows:
 
 - A launch that starts no terminal, `unavailable` or `failed`, leaves the Presentation holding the
   draft it started from.
-- With an `agentMessage` of kind `send`, until the message is `delivered` and while no person has
-  typed into the terminal since the start began, when the Agent does not start (`not-found`,
-  `unsupported-shell`, `prompt-unconfirmed` or `terminal-too-old`) or exits (`exited`), the
-  Server ends the terminal it started and the Presentation holds that draft again. Its `interface`
-  stream then answers with a null `binding`, an `absent` interface and that `start`, `failed` with
-  its reason; after `not-found` and `exited`, `start.rows` holds the terminal's last screen.
+- With an `agentMessage` of kind `send`, until the message is `delivered`, when the Agent does not
+  start (`not-found`, `unsupported-shell`, `prompt-unconfirmed` or `terminal-too-old`), exits
+  (`exited`), or a person stops the start with the intent `stop` (`stopped`), the Server ends the
+  terminal it started and the Presentation holds that draft again. Its `interface` stream then
+  answers with a null `binding`, an `absent` interface and that `start`, `failed` with its reason;
+  after `not-found` and `exited`, `start.rows` holds the terminal's last screen.
 - A message that fails while the Agent still runs leaves the Agent running: the conversation goes
   on, and the Client gives the text back to its composer, as for any send.
-- With kind `draft` or a null `agentMessage`, once a person typed into the terminal, and after
-  `delivered`, the terminal stays, as after any Agent start.
+- With kind `draft` or a null `agentMessage`, once the message failed as `person-typed`, since a
+  person uses the terminal then, and after `delivered`, the terminal stays, as after any Agent
+  start.
 
 A checkpoint keeps each draft's Agent, choices, folder and machine, and a restart restores it as
 the same draft, which never starts by itself; a start's state, reason and rows are never kept.
@@ -1750,31 +1751,38 @@ message's `kind`, `send` or `draft`; its `state`, `starting` until the Agent tak
 `typing` while its keys go in, then `delivered`, `unsure` when its last key went in and its effect
 did not show, or `failed`; and a `reason`, null exactly when it has not failed: `not-found`,
 `exited`, `unsupported-shell`, `prompt-unconfirmed` or `terminal-too-old`, as the start's failure
-names it, or `person-typed`, `draft-present`, `state-changed`, `not-delivered` or `unsupported`, as
-`interface-act` names them. A failed message was never sent, so the Client offers it to the person
-again; the outcome never carries its text. With the capability `agent-drafts`, a `start` that
-[went back to its draft](#agent-drafts) after `exited` also carries `rows`: the terminal's screen as
-the Server last read it once the Agent was gone, without leading or trailing blank rows, 1 to 100
-rows, the last ones where the screen holds more, each of at most 1,024 UTF-8 bytes with no control
-character. Where shell integration marks the shell's prompts, the rows start after the last marked
-prompt above the Agent's output and end before the prompt the shell showed after it; without marks
-they may include the shell's own prompt. The Server holds them in memory only, for a bounded number
-of recent starts, sends them only on an open `interface` stream of that Presentation while it holds
-the draft, and drops them at the draft's next start or a restart. A `delivered` `send` message that
-was one of the Agent's commands and opened nothing also carries `answer`, what the Agent printed for
-it, as `interface-acted` does. Until the message went in or failed, `interface-act` answers `busy` to every intent but those that answer what the Agent asks, `trust`, `choose`,
-`answer`, `answer-many`, `write-in`, `skip`, `approve`, `deny` and `open-request`, and those that act
-on a page it shows, `press-key`, `open-tab`, `fill-field` and `close-page`. The
-capability also admits the intent `trust`, which
-answers a `trust` surface with the option of its `label` while the prompt still shows its
-`subject`. With the capability `agent-command-list`, `interface-act` also takes `command`, which
-runs the Agent's command of that `name`, as its `commands` lookup lists it without the slash, 1 to
-64 letters, digits and `_:.-`, the first a letter or a digit, with its `arguments`, an interface
-text or null; the slash, the name, a space and the arguments come to at most 131,072 UTF-8 bytes. A
-command named `btw` with arguments asks those arguments as a side question, which the Agent answers
-at once beside a running turn; one the Agent does not know is refused `unknown-command`.
-Shared conformance cases in `workbench-panel-agent-start-conformance-v1.json` cover the `start`
-member, its rows and answer, the two intents, the bounds and the rejected shapes.
+names it, `stopped` after a person stopped the start, or `person-typed`, `draft-present`,
+`state-changed`, `not-delivered` or `unsupported`, as `interface-act` names them; `person-typed`
+tells of what a person typed once the Agent had shown its prompt box or the start's command had
+ended, since anything before answers what is asked there. A failed message was never sent, so the
+Client offers it to the person again; the outcome never carries its text. With the capability
+`agent-drafts`, a `start` also carries `rows`, the terminal's screen in the Agent's place, in two
+cases. While `starting`, they are what stands there now, where the start's command runs without the
+Agent, as one that asks the person something first: once that stood still for a moment, or the
+command has run for long. After `not-found` or `exited` in a start that [went back to its
+draft](#agent-drafts), they are the screen as the Server last read it once the Agent was gone. They
+come without leading or trailing blank rows, 1 to 100 rows, the last ones where the screen holds
+more, each of at most 1,024 UTF-8 bytes with no control character. Where shell integration marks the
+shell's prompts, the rows start after the last marked prompt above the output and end before the
+prompt the shell showed after it; without marks they may include the shell's own prompt. The Server
+holds them in memory only, for a bounded number of recent starts, sends them only on an open
+`interface` stream of that Presentation, and drops them once the Agent shows, at the draft's next
+start or a restart. A `delivered` `send` message that was one of the Agent's commands and opened
+nothing also carries `answer`, what the Agent printed for it, as `interface-acted` does. Until the
+message went in or failed, `interface-act` takes the intents that answer what the Agent asks,
+`trust`, `choose`, `answer`, `answer-many`, `write-in`, `skip`, `approve`, `deny` and
+`open-request`, those that act on a page it shows, `press-key`, `open-tab`, `fill-field` and
+`close-page`, and `stop`, which stops the start; it answers `busy` to every other one. The
+capability also admits the intent `trust`, which answers a `trust` surface with the option of its
+`label` while the prompt still shows its `subject`. With the capability `agent-command-list`,
+`interface-act` also takes `command`, which runs the Agent's command of that `name`, as its
+`commands` lookup lists it without the slash, 1 to 64 letters, digits and `_:.-`, the first a letter
+or a digit, with its `arguments`, an interface text or null; the slash, the name, a space and the
+arguments come to at most 131,072 UTF-8 bytes. A command named `btw` with arguments asks those
+arguments as a side question, which the Agent answers at once beside a running turn; one the Agent
+does not know is refused `unknown-command`. Shared conformance cases in
+`workbench-panel-agent-start-conformance-v1.json` cover the `start` member, its rows and answer, the
+two intents, the bounds and the rejected shapes.
 
 ## Workspace Git status reads
 

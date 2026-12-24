@@ -28,6 +28,10 @@ pub(super) const RUNNING_DEADLINE: Duration = Duration::from_secs(10);
 pub(super) const POLL: Duration = Duration::from_millis(250);
 /// The time between two reads in overtime, where a slow command is worth fewer process samples.
 pub(super) const OVERTIME_POLL: Duration = Duration::from_secs(1);
+/// How long the shell must be left alone once the start's command ended in a terminal that a person
+/// typed into, before the end counts for a message that waits there: a person who goes on typing
+/// uses the shell from then on.
+pub(super) const LEFT_ALONE: Duration = Duration::from_secs(2);
 /// The wait after the Host found the prompt younger than its quiet period.
 pub(super) const SETTLING: Duration =
     Duration::from_millis(orchbee_terminal_protocol::PROMPT_LINE_QUIET_MILLISECONDS);
@@ -58,6 +62,23 @@ pub(super) struct Observation {
     pub(super) provider: bool,
     /// What the prompt readiness rule made of the same read.
     pub(super) prompt: Prompt,
+    /// What the shell's own marks tell of the start's command.
+    pub(super) command: StartCommand,
+}
+
+/// The start's command by its shell's own marks. Nothing else tells of it while no program runs
+/// under the shell, as for a function that asks something or downloads, or a slow profile before
+/// it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum StartCommand {
+    /// The marks tell nothing of it, as in a terminal that already ran other commands.
+    Untold,
+    /// It runs, or its shell has yet to come to it.
+    Runs,
+    /// It ended.
+    Ended,
+    /// The shell ran another line after it, so a person uses the shell.
+    Followed,
 }
 
 /// Why the Host's gate typed nothing.
@@ -73,12 +94,16 @@ pub(super) enum Refusal {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Event {
-    /// One read of the terminal, whose binding and generation are still the start's: the sample,
-    /// when one was read, and whether Client input or a shell command reached the terminal since
-    /// the start was taken.
+    /// One read of the terminal, whose binding and generation are still the start's.
     Read {
+        /// The sample, when one was read.
         observation: Option<Observation>,
+        /// Whether Client input or a shell command reached the terminal since the start was taken.
         touched: bool,
+        /// When Client input last reached it.
+        input: Option<Instant>,
+        /// Whether the start's first message still waits for the Agent.
+        awaited: bool,
     },
     /// The Host typed the line.
     Accepted,
@@ -106,15 +131,30 @@ pub(super) enum Command {
     Send,
     /// The candidate ends, publishing this fact when there is one.
     End(Option<AgentStartFailureReason>),
+    /// The candidate ends as by [`Command::End`], in a terminal whose shell a person uses, which
+    /// therefore stays whatever became of the start.
+    Leave(Option<AgentStartFailureReason>),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum State {
     Unread,
-    Offering { not_before: Instant },
+    Offering {
+        not_before: Instant,
+    },
     Sending,
-    Watching { until: Instant, seen: bool },
-    Overtime { sampled: Instant },
+    Watching {
+        until: Instant,
+        seen: bool,
+    },
+    Overtime {
+        sampled: Instant,
+        seen: bool,
+    },
+    Ending {
+        fact: AgentStartFailureReason,
+        since: Instant,
+    },
     Ended,
 }
 
@@ -169,13 +209,13 @@ impl Delivery {
             }
     }
 
-    /// Nothing was typed and nothing will be. A creation's start ends with no fact; a person who
+    /// Nothing was typed and nothing will be. A creation's start ends by `created`; a person who
     /// asked for a start in a running terminal is told its prompt was not confirmed.
-    const fn untyped(&self) -> Command {
-        Command::End(match self.origin {
-            Origin::Created => None,
-            Origin::Running => Some(AgentStartFailureReason::PromptUnconfirmed),
-        })
+    const fn untyped(&self, created: Command) -> Command {
+        match self.origin {
+            Origin::Created => created,
+            Origin::Running => Command::End(Some(AgentStartFailureReason::PromptUnconfirmed)),
+        }
     }
 
     /// Whether the Host accepted the line.
@@ -183,10 +223,16 @@ impl Delivery {
         self.typed
     }
 
+    /// Whether the start's command outlasted its watch, so that a person who waits for the Agent
+    /// learns from what the terminal shows.
+    pub(super) const fn overdue(&self) -> bool {
+        matches!(self.state, State::Overtime { .. } | State::Ending { .. })
+    }
+
     /// Advances the candidate by `event` at `now` and names what the driver does next.
     pub(super) fn step(&mut self, event: Event, now: Instant) -> Command {
         let command = self.transition(event, now);
-        if matches!(command, Command::End(_)) {
+        if matches!(command, Command::End(_) | Command::Leave(_)) {
             self.state = State::Ended;
         }
         command
@@ -201,6 +247,8 @@ impl Delivery {
                 Event::Read {
                     observation: Some(observation),
                     touched,
+                    input,
+                    awaited,
                 },
             ) => match observation.kind {
                 None => Command::End(Some(AgentStartFailureReason::TerminalTooOld)),
@@ -217,7 +265,7 @@ impl Delivery {
                         until: self.accepted + FIRST_COMMAND_WATCH,
                         seen: false,
                     };
-                    self.watch(Some(observation), now)
+                    self.watch(Some(observation), input, awaited, now)
                 }
                 Some(
                     TerminalLaunchKind::ManagedPowershell
@@ -235,15 +283,18 @@ impl Delivery {
             (
                 State::Unread,
                 Event::Read {
-                    observation: None, ..
+                    observation: None,
+                    awaited: false,
+                    ..
                 },
-            ) if now >= deadline => self.untyped(),
+            ) if now >= deadline => self.untyped(Command::End(None)),
             (State::Unread, Event::Read { .. }) => Command::ReadAt(now + POLL),
             (
                 State::Offering { .. },
                 Event::Read {
                     observation,
                     touched,
+                    ..
                 },
             ) => self.offer(observation, touched, now),
             (State::Sending, Event::Accepted) => {
@@ -273,36 +324,54 @@ impl Delivery {
                 self.state = State::Offering { not_before };
                 Command::ReadAt(not_before)
             }
-            (State::Sending, Event::Touched) => self.untyped(),
+            (State::Sending, Event::Touched) => self.untyped(Command::Leave(None)),
             (State::Sending, Event::GateUnsupported) => {
                 Command::End(Some(AgentStartFailureReason::TerminalTooOld))
             }
             (State::Sending, Event::CommandUnsupported) => {
                 Command::End(Some(AgentStartFailureReason::UnsupportedShell))
             }
-            (State::Watching { .. }, Event::Read { observation, .. }) => {
-                self.watch(observation, now)
-            }
-            (State::Overtime { .. }, Event::Read { observation, .. }) => {
-                self.overtime(observation, now)
-            }
+            (
+                State::Watching { .. },
+                Event::Read {
+                    observation,
+                    input,
+                    awaited,
+                    ..
+                },
+            ) => self.watch(observation, input, awaited, now),
+            (
+                State::Overtime { .. },
+                Event::Read {
+                    observation,
+                    input,
+                    awaited,
+                    ..
+                },
+            ) => self.overtime(observation, input, awaited, now),
+            (
+                State::Ending { fact, since },
+                Event::Read {
+                    observation, input, ..
+                },
+            ) => self.ending(fact, since, observation, input, now),
             // A send's answer outside a send, a read during one, or a failed send: whatever was
             // typed stays as it is, and nothing is sent again.
             _ => Command::End(None),
         }
     }
 
-    /// A shell before its line was accepted. Client input or a command ends a creation's marked
-    /// cmd silently and a running terminal as unconfirmed; a prompt worth the Host's gate takes the
-    /// line; the deadline ends it as unconfirmed. A running terminal's shell is also worth the gate
-    /// while silent, since a repainted screen keeps no prompt mark, and ends as unconfirmed at once
-    /// when a command runs in it.
+    /// A shell before its line was accepted. Client input or a command makes a creation's marked
+    /// cmd a person's, and ends a running terminal as unconfirmed; a prompt worth the Host's gate
+    /// takes the line; the deadline ends it as unconfirmed. A running terminal's shell is also worth
+    /// the gate while silent, since a repainted screen keeps no prompt mark, and ends as unconfirmed
+    /// at once when a command runs in it.
     fn offer(&mut self, observation: Option<Observation>, touched: bool, now: Instant) -> Command {
         let State::Offering { not_before } = self.state else {
             return Command::End(None);
         };
         if touched {
-            return self.untyped();
+            return self.untyped(Command::Leave(None));
         }
         let prompt = observation.map_or(Prompt::Unknown, |observation| observation.prompt);
         let worth = match self.origin {
@@ -322,72 +391,169 @@ impl Delivery {
         Command::ReadAt(not_before.max(now + POLL))
     }
 
-    /// The early check: the shell idle again after a process of the provider was seen is
-    /// `exited`; idle at the end of the watch with none seen is `not-found`; busy then with none
-    /// seen goes into overtime; anything else, an unread sample included, ends with no fact. A
-    /// running terminal's shell that reports its command still running is not idle yet: the
-    /// person's own function of the Agent's name may run with no process to show.
-    fn watch(&mut self, observation: Option<Observation>, now: Instant) -> Command {
+    /// The early check: a command that ended, by the shell's marks or, where they tell nothing, by
+    /// an idle shell, is `exited` once a process of the provider was seen and `not-found`
+    /// otherwise; an idle shell alone counts as `not-found` only at the end of the watch, since a
+    /// shell that starts up looks idle too. A process of the provider running at the end of the
+    /// watch, or no sample then, ends it with no fact, unless a message still waits for the Agent;
+    /// anything else goes into overtime. A running terminal's shell that reports its command still
+    /// running is not idle yet: the person's own function of the Agent's name may run with no
+    /// process to show.
+    fn watch(
+        &mut self,
+        observation: Option<Observation>,
+        input: Option<Instant>,
+        awaited: bool,
+        now: Instant,
+    ) -> Command {
         let running = self.origin == Origin::Running;
         let State::Watching { until, seen } = &mut self.state else {
             return Command::End(None);
         };
         let settled = now >= *until;
-        let Some(observation) = observation else {
-            return if settled {
-                Command::End(None)
-            } else {
-                Command::ReadAt(now + POLL)
-            };
-        };
-        *seen |= observation.provider;
-        let command_runs = running && observation.prompt == Prompt::Busy;
-        if observation.idle && !command_runs && (*seen || settled) {
-            return Command::End(Some(if *seen {
-                AgentStartFailureReason::Exited
-            } else {
-                AgentStartFailureReason::NotFound
-            }));
+        let runs = observation.is_some_and(|observation| observation.provider);
+        if let Some(left) = followed(observation, *seen) {
+            return left;
+        }
+        *seen |= runs;
+        let seen = *seen;
+        let over = observation.is_some_and(|observation| match observation.command {
+            StartCommand::Untold => {
+                let command_runs = running && observation.prompt == Prompt::Busy;
+                observation.idle && !command_runs && (seen || settled)
+            }
+            StartCommand::Ended => !observation.provider,
+            StartCommand::Runs | StartCommand::Followed => false,
+        });
+        if over {
+            return self.over(seen, input.filter(|_| awaited), now);
         }
         if !settled {
             return Command::ReadAt(now + POLL);
         }
-        if *seen {
+        if (runs || observation.is_none()) && !awaited {
             return Command::End(None);
         }
-        self.state = State::Overtime { sampled: now };
+        self.state = State::Overtime { sampled: now, seen };
         Command::ReadAt(now + OVERTIME_POLL)
     }
 
-    /// Overtime, while the command still runs past its watch with no process of the provider
-    /// seen: a process of the provider is watched for an early exit like one seen in time; the
-    /// shell back at its own prompt is `not-found` at that read; the cap, or a terminal without a
-    /// sample for the deadline's length since `sampled`, the last read that had one, ends with no
-    /// fact. Only the prompt counts, not idle alone: a script runs its children from the shell one
-    /// after another, and between two of them the shell looks idle while its command still runs.
-    fn overtime(&mut self, observation: Option<Observation>, now: Instant) -> Command {
-        let State::Overtime { sampled } = &mut self.state else {
+    /// Overtime, while the command still runs past its watch: a process of the provider is watched
+    /// for an early exit like one seen in time, unless a message still waits for the Agent, which
+    /// keeps this going; the command's end by the shell's marks, or the shell back at its own
+    /// prompt, ends it at that read, `exited` where the Agent was seen and `not-found` otherwise;
+    /// the cap, or a terminal without a sample for the deadline's length since `sampled`, the last
+    /// read that had one, ends with no fact, but never while a message waits, whose person learns
+    /// only here that the command ended. An idle shell alone does not count: a script runs its
+    /// children from the shell one after another, and between two of them the shell looks idle
+    /// while its command still runs.
+    fn overtime(
+        &mut self,
+        observation: Option<Observation>,
+        input: Option<Instant>,
+        awaited: bool,
+        now: Instant,
+    ) -> Command {
+        let State::Overtime { sampled, seen } = &mut self.state else {
             return Command::End(None);
         };
+        if let Some(left) = followed(observation, *seen) {
+            return left;
+        }
         match observation {
             Some(observation) if observation.provider => {
-                self.state = State::Watching {
-                    until: now + LATE_WATCH,
-                    seen: true,
-                };
-                return Command::ReadAt(now + POLL);
+                if !awaited {
+                    self.state = State::Watching {
+                        until: now + LATE_WATCH,
+                        seen: true,
+                    };
+                    return Command::ReadAt(now + POLL);
+                }
+                *seen = true;
+                *sampled = now;
             }
-            Some(observation) if observation.prompt == Prompt::Marked => {
-                return Command::End(Some(AgentStartFailureReason::NotFound));
+            Some(observation)
+                if observation.prompt == Prompt::Marked
+                    || observation.command == StartCommand::Ended =>
+            {
+                let seen = *seen;
+                return self.over(seen, input.filter(|_| awaited), now);
             }
             Some(_) => *sampled = now,
-            None if now >= *sampled + DEADLINE => return Command::End(None),
+            None if now >= *sampled + DEADLINE && !awaited => return Command::End(None),
             None => {}
         }
-        if now >= self.accepted + OVERTIME {
+        if now >= self.accepted + OVERTIME && !awaited {
             Command::End(None)
         } else {
             Command::ReadAt(now + OVERTIME_POLL)
         }
     }
+
+    /// The start's command ended, and the Agent with it where it was `seen`. While a message waits,
+    /// `input` tells of a person who typed into the terminal, as to answer what the command asked:
+    /// the shell may be theirs from now on, so the end counts once they left it alone.
+    fn over(&mut self, seen: bool, input: Option<Instant>, now: Instant) -> Command {
+        let fact = fact(seen);
+        if input.is_none() {
+            return Command::End(Some(fact));
+        }
+        self.state = State::Ending { fact, since: now };
+        Command::ReadAt(now + POLL)
+    }
+
+    /// The command ended at `since`: input after that, another line, or anything that still runs
+    /// once the shell should be left alone makes it a person's; a process of the provider is
+    /// watched like one seen in overtime; and the end counts otherwise.
+    fn ending(
+        &mut self,
+        fact: AgentStartFailureReason,
+        since: Instant,
+        observation: Option<Observation>,
+        input: Option<Instant>,
+        now: Instant,
+    ) -> Command {
+        let left_alone = now >= since + LEFT_ALONE;
+        if input.is_some_and(|input| input > since) {
+            return Command::Leave(Some(fact));
+        }
+        match observation {
+            Some(observation) if observation.command == StartCommand::Followed => {
+                Command::Leave((!observation.provider).then_some(fact))
+            }
+            Some(observation) if observation.provider => {
+                self.state = State::Watching {
+                    until: now + LATE_WATCH,
+                    seen: true,
+                };
+                Command::ReadAt(now + POLL)
+            }
+            Some(observation)
+                if left_alone
+                    && (!observation.idle || observation.command == StartCommand::Runs) =>
+            {
+                Command::Leave(Some(fact))
+            }
+            Some(_) if left_alone => Command::End(Some(fact)),
+            None if now >= since + DEADLINE => Command::End(Some(fact)),
+            _ => Command::ReadAt(now + POLL),
+        }
+    }
+}
+
+/// The fact of a start whose command ended, after the Agent was `seen` or not.
+const fn fact(seen: bool) -> AgentStartFailureReason {
+    if seen {
+        AgentStartFailureReason::Exited
+    } else {
+        AgentStartFailureReason::NotFound
+    }
+}
+
+/// The end of a candidate whose shell ran another line after the start's command: with the fact of
+/// that command, unless the line started the Agent after all.
+fn followed(observation: Option<Observation>, seen: bool) -> Option<Command> {
+    let observation = observation?;
+    (observation.command == StartCommand::Followed)
+        .then(|| Command::Leave((!observation.provider).then(|| fact(seen))))
 }

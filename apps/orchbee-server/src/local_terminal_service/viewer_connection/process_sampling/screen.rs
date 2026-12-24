@@ -295,9 +295,13 @@ pub(super) fn resume_facts(
         },
         rules: rules.unwrap_or_default(),
         sample,
+        marks: frame.as_ref().and_then(|frame| frame.command_observation),
         rows: frame
             .as_ref()
             .and_then(crate::local_terminal_service::agent_interface::exit_rows),
+        screen: frame
+            .as_ref()
+            .and_then(crate::local_terminal_service::agent_interface::screen_rows),
     }
 }
 

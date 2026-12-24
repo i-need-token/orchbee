@@ -7,7 +7,7 @@ mod first_message;
 mod reopen;
 mod surface;
 
-pub(in crate::local_terminal_service) use first_message::exit_rows;
+pub(in crate::local_terminal_service) use first_message::{exit_rows, screen_rows};
 
 use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
@@ -29,7 +29,7 @@ use orchbee_workbench_protocol::{
 };
 use sha2::{Digest, Sha256};
 
-use super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
+use super::{LocalTerminalService, serving_placement};
 use crate::agent_interface::{
     Capture, DialogKind, Intent, Open, Outcome, Recognizers, Room, SIDE_QUESTION_COMMAND, Script,
     StepKey, Stop, Target, Terminal, Typed, drive,
@@ -656,12 +656,15 @@ impl LocalTerminalService {
             known: known_texts.to_vec(),
         };
         // A start's first message goes in before anything but an answer to what the Agent asks.
-        let waits = || {
-            terminal_key(expected)
-                .is_some_and(|terminal| self.agent_interfaces.first_messages.waits(terminal))
-        };
+        // Until it does, only the start itself can be stopped.
+        self.require_session(session)?;
         let acted = loop {
-            if answers(requested) || !waits() {
+            if matches!(requested, AgentInterfaceIntent::Stop {})
+                && self.stop_first_message(presentation_id, expected)
+            {
+                break Acted::stopped(Outcome::Confirmed);
+            }
+            if answers(requested) || !self.first_message_waits(expected) {
                 let patience = Some(began + CLAIM_TIME + PATIENCE);
                 break self.carry_out(
                     session,

@@ -17,6 +17,8 @@ fn held(now: Instant) -> Held {
         began: now,
         ended: None,
         seen: true,
+        prompted: false,
+        preparing: false,
         ready: None,
         idle: None,
         gone: None,
@@ -27,6 +29,7 @@ fn held(now: Instant) -> Held {
         draft: None,
         returning: false,
         returned: false,
+        screen: None,
         rows: None,
         answer: None,
     }
@@ -36,41 +39,82 @@ const NO_AGENT: AgentInterface = AgentInterface::Absent {
     reason: AgentInterfaceAbsence::NoAgent,
 };
 
-/// The Host counts the line it types to start an Agent in cmd as a person's input. A key that goes
-/// in within the quiet time after it, or counts from before it, is refused as one beside a person.
+/// What the terminal shows before the Agent comes is told once it stands still, as where the
+/// start's command asks something first, and while it changes only once that outlasted its watch.
 #[test]
-fn the_line_that_started_the_agent_keeps_no_message_back() {
-    let main = AgentInterface::Read {
+fn a_terminal_that_stands_still_tells_what_the_starts_command_asks() {
+    let start = Instant::now();
+    let mut held = held(start);
+    let shown = |text: &str| Some(vec![text.to_owned()]);
+    let mut told = |screen, overdue, after| {
+        held.note_command(true, screen, overdue, start + after);
+        held.rows.clone()
+    };
+    let asks = "Update now? [Y/n]";
+    assert_eq!(told(shown(asks), false, PAUSE), None);
+    assert_eq!(told(shown(asks), false, PAUSE + STILL), shown(asks));
+    let later = PAUSE * 2 + STILL;
+    assert_eq!(told(shown("Updating"), false, later), None);
+    assert_eq!(told(shown("Updating"), true, later), shown("Updating"));
+    assert_eq!(told(None, true, later + STILL), None);
+}
+
+fn prompt_box() -> AgentInterface {
+    AgentInterface::Read {
         surface: serde_json::from_value(serde_json::json!({
             "kind": "main", "busy": false, "draft": null, "queued": [], "reviews": 0,
             "subagent": null, "mode": null, "model": null, "models": null,
         }))
         .unwrap(),
-    };
+    }
+}
+
+/// The Host counts the line it types to start an Agent in cmd as a person's input. A key that goes
+/// in within the quiet time after it, or counts from before it, is refused as one beside a person.
+#[test]
+fn the_line_that_started_the_agent_keeps_no_message_back() {
+    let main = prompt_box();
     let start = Instant::now();
     let typed = start + PAUSE;
     let mut waiting = held(start);
-    waiting.line_typed(typed);
+    waiting.input_passed(typed);
     let mut now = typed;
     while !matches!(next(&mut waiting, &main, Some(true), now), Next::Type) {
         now += PAUSE;
         assert!(now < start + QUIET * 2, "the message goes in");
     }
     assert!(now >= typed + QUIET && waiting.began >= typed + QUIET);
+}
 
-    // What a person types meanwhile reaches the Server, and still keeps the message back.
+/// Before the Agent shows its prompt box, a person can only answer what the start's command or the
+/// Agent asks in the terminal, so their message still goes in. After it, or once the Agent is gone
+/// again, what they type is their own, and the message must not go in beside it.
+#[test]
+fn a_persons_answer_in_the_terminal_keeps_the_message_and_their_own_text_ends_it() {
     let messages = FirstMessages::default();
     let terminal = [4; 16];
-    let mut waiting = held(start);
-    waiting.line_typed(typed);
-    messages.held().insert(terminal, waiting);
+    let start = Instant::now();
+    messages.held().insert(terminal, held(start));
     messages.note_input(terminal);
-    let messages = messages.held();
-    let ended = messages.get(&terminal).unwrap();
-    assert_eq!(
-        (ended.state, ended.reason),
-        (State::Failed, Some(Reason::PersonTyped))
-    );
+    let told = |change: fn(&mut Held, Instant)| {
+        change(messages.held().get_mut(&terminal).unwrap(), start);
+        messages.note_input(terminal);
+        messages.held().get(&terminal).unwrap().told()
+    };
+    assert_eq!(told(|_, _| {}), (State::Starting, None));
+    assert!(messages.held().get(&terminal).unwrap().began >= start + QUIET);
+    let own: [fn(&mut Held, Instant); 2] = [
+        |held, now| {
+            next(held, &prompt_box(), Some(true), now);
+        },
+        |held, now| {
+            next(held, &NO_AGENT, Some(false), now);
+        },
+    ];
+    for change in own {
+        messages.held().insert(terminal, held(start));
+        assert_eq!(told(change), (State::Failed, Some(Reason::PersonTyped)));
+    }
 }
 
 /// Live agy runs helpers whose parent ends before them and that read as another Agent, so no run
@@ -157,8 +201,21 @@ fn an_agent_whose_processes_are_gone_for_the_whole_window_exited() {
         next(&mut held, &NO_AGENT, Some(false), back + PAUSE),
         Next::Wait(_)
     ));
+    // Nor did it exit while the command that started it goes on, as one that asks the Agent for its
+    // version first.
+    held.preparing = true;
+    let later = back + PAUSE + GONE;
     assert!(matches!(
-        next(&mut held, &NO_AGENT, Some(false), back + PAUSE + GONE),
+        next(&mut held, &NO_AGENT, Some(false), later),
+        Next::Wait(State::Starting)
+    ));
+    held.preparing = false;
+    assert!(matches!(
+        next(&mut held, &NO_AGENT, Some(false), later + PAUSE),
+        Next::Wait(_)
+    ));
+    assert!(matches!(
+        next(&mut held, &NO_AGENT, Some(false), later + PAUSE + GONE),
         Next::End(Reason::Exited)
     ));
 }
@@ -278,6 +335,11 @@ fn exit_rows_are_what_the_agent_printed_between_marked_prompts() {
         None,
         "an alternate screen gives no rows"
     );
+    assert_eq!(
+        screen_rows(&alternate).map(|rows| rows.len()),
+        Some(6),
+        "but shows what the start's command draws there"
+    );
     let nothing = screen(
         1,
         &[("PS C:\\project> agy", 1, 0), ("PS C:\\project> ", 1, 0)],
@@ -294,13 +356,17 @@ fn exit_rows_are_what_the_agent_printed_between_marked_prompts() {
 /// taken at the first step left an exited start in its terminal.
 #[test]
 fn a_draft_goes_back_once_and_only_after_its_message_failed_before_going_in() {
+    let draft = || {
+        Box::new(AgentDraft {
+            provider_id: orchbee_workbench_protocol::AgentStartSelector::parse("antigravity")
+                .unwrap(),
+            choices: None,
+            directory: None,
+            machine: orchbee_workbench_protocol::WorkbenchPlacement::Local,
+        })
+    };
     let mut held = held(Instant::now());
-    held.draft = Some(Box::new(AgentDraft {
-        provider_id: orchbee_workbench_protocol::AgentStartSelector::parse("antigravity").unwrap(),
-        choices: None,
-        directory: None,
-        machine: orchbee_workbench_protocol::WorkbenchPlacement::Local,
-    }));
+    held.draft = Some(draft());
     for _ in 0..3 {
         assert!(
             held.returning_draft().is_none(),
@@ -313,12 +379,21 @@ fn a_draft_goes_back_once_and_only_after_its_message_failed_before_going_in() {
         "a person's input keeps the terminal"
     );
     assert_eq!(held.told(), (State::Failed, Some(Reason::PersonTyped)));
-    held.end(State::Failed, Some(Reason::Exited));
-    assert_eq!(held.told(), (State::Starting, None));
-    assert!(held.returning_draft().is_some());
-    // Told now, the exit would come without what the Agent showed last.
-    assert_eq!(held.told(), (State::Starting, None));
-    assert!(held.returning_draft().is_none(), "it goes back once");
-    // It stays in its terminal where it cannot go back, and tells there why it ended.
-    assert_eq!(held.told(), (State::Failed, Some(Reason::Exited)));
+    for reason in [Reason::Exited, Reason::Stopped] {
+        held.draft = Some(draft());
+        held.end(State::Failed, Some(reason));
+        assert_eq!(held.told(), (State::Starting, None));
+        assert!(held.returning_draft().is_some());
+        // Told now, the exit would come without what the Agent showed last.
+        assert_eq!(held.told(), (State::Starting, None));
+        assert!(held.returning_draft().is_none(), "it goes back once");
+        assert_eq!(
+            held.told(),
+            (State::Starting, None),
+            "whoever asks meanwhile"
+        );
+        // It stays in its terminal where it cannot go back, and tells there why it ended.
+        held.returning = false;
+        assert_eq!(held.told(), (State::Failed, Some(reason)));
+    }
 }

@@ -173,9 +173,9 @@ export const ConversationDock = memo(function ConversationDock({
 		run,
 	]);
 	const { activity, start } = snapshot;
-	// While the Agent starts with the first message it is busy as in a turn, and a next message waits
-	// for the end of the first turn: it has no turn to take a message into or to stop yet. Nor has it
-	// one while it waits for a command the person runs in their own shell.
+	// While the Agent starts with the first message it is busy as in a turn, which stopping ends, and a
+	// next message waits for the end of the first turn: it has none to take a message into yet. Nor has
+	// it one while it waits for a command the person runs in their own shell.
 	const starting = startingState(snapshot);
 	const agentState = starting ?? activity?.state ?? null;
 	const awaitsCommand = agentState === 'awaiting-command';
@@ -195,6 +195,8 @@ export const ConversationDock = memo(function ConversationDock({
 	const { agentPage = null, agentScreenUnread = null, reviews = 0 } = snapshot;
 	const { actOnPage, send, stop = null } = actions;
 	const working = agentState === 'working' || agentState === 'waiting';
+	// Stopping a start ends no screen the Agent shows, as stopping its turn does.
+	const stopsTurn = working && (starting === null || start?.progress === 'taken');
 	// The words of a draft that shows only in part cannot come over, so they stay in the way.
 	const draftUnread = snapshot.agentDraft?.text === null;
 	const hindrances = useMemo((): ReadonlySet<ConversationHindrance> => {
@@ -292,7 +294,7 @@ export const ConversationDock = memo(function ConversationDock({
 					points={points}
 					rewindLoss={lossAt}
 					source={snapshot.conversation.source}
-					stop={working ? stop : null}
+					stop={stopsTurn ? stop : null}
 					takesFocus={pageTakesFocus}
 					unread={agentScreenUnread}
 					onLeave={focusComposer}
@@ -309,7 +311,11 @@ export const ConversationDock = memo(function ConversationDock({
 				/>
 			)}
 			{start?.lastShown ? (
-				<LastShown agent={agentName(intl, start.agent)} shown={start.lastShown} />
+				<LastShown
+					agent={agentName(intl, start.agent)}
+					shown={start.lastShown}
+					starting={start.progress !== null}
+				/>
 			) : null}
 			{input === undefined || snapshot.background.length === 0 ? null : (
 				<div className={styles['background']}>

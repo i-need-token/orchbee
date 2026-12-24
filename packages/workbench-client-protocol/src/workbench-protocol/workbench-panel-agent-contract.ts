@@ -912,6 +912,7 @@ const AgentInterfaceStartSchema = z
 				'prompt-unconfirmed',
 				'terminal-too-old',
 				'person-typed',
+				'stopped',
 				'draft-present',
 				'state-changed',
 				'not-delivered',
@@ -919,9 +920,11 @@ const AgentInterfaceStartSchema = z
 			])
 			.nullable(),
 		/**
-		 * After a start that went back to its draft because the Agent never ran (`not-found`) or
-		 * stopped (`exited`), the rows of its terminal's screen as the Server last read them; only
-		 * where the handshake lists `agent-drafts`.
+		 * The rows of the terminal's screen in place of an Agent, only where the handshake lists
+		 * `agent-drafts`: while `starting`, what stands there now, where the start's command runs
+		 * without the Agent, once that stood still or the command has run for long; after a start
+		 * that went back to its draft because the Agent never ran (`not-found`) or stopped
+		 * (`exited`), what the Server last read there.
 		 */
 		rows: z
 			.array(
@@ -942,7 +945,9 @@ const AgentInterfaceStartSchema = z
 	)
 	.refine(
 		({ reason, rows, state }) =>
-			rows === undefined || (state === 'failed' && (reason === 'exited' || reason === 'not-found')),
+			rows === undefined ||
+			state === 'starting' ||
+			(state === 'failed' && (reason === 'exited' || reason === 'not-found')),
 	)
 	.readonly();
 /** A terminal's size, in cells. */
