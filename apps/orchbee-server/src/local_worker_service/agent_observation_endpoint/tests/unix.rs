@@ -442,7 +442,11 @@ fn oversize_body_is_destroyed_without_ack() {
     );
     let endpoint = bind(&dir).unwrap().start(Arc::clone(&service));
     let body = vec![b'x'; MAX_OBSERVATION_BODY_BYTES + 1];
-    let mut client = connect_send(endpoint.path(), &body);
+    let mut client = UnixStream::connect(endpoint.path()).unwrap();
+    // The endpoint may close the connection before either is through, which fails on macOS.
+    client.write_all(&body).ok();
+    client.shutdown(Shutdown::Write).ok();
+    client.set_nonblocking(true).unwrap();
     assert!(read_ack(&mut client).is_empty());
 }
 
