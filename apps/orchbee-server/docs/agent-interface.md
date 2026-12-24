@@ -162,8 +162,7 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   start's command or agy asks first, and the message goes in after it, once the Host's quiet time is
   over; so it does after the start's own line in cmd, which the Host types and counts as a person's
   input. Once agy showed its prompt box, or is gone again, what a person types there is their own
-  work, and ends a message that has yet to go in as `person-typed`. A `send` text that starts with
-  `/` goes in as the `command` intent types a command; a `draft` one is `unsupported`.
+  work, and ends a message that has yet to go in as `person-typed`.
 - **What a command answered.** What agy printed for a first message that was a command and opened
   nothing comes with the `delivered` start as its `answer`. It stays in memory beside the start, and
   goes nowhere but into the stream.
@@ -531,8 +530,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   `mode` finds its way by what each press shows, once a draft in the box is taken out.
   The Server keeps the model too, which agy names at every change: also in its answer to `/effort` and
   as the current one of its list. Opening another conversation leaves agy at its model.
-- A message that starts with `/` opens the command menu instead of sending text, so `send` runs one
-  as `command` does.
+- A message that starts with `/` opens the command menu, so `send` runs one as `command` does. agy
+  refuses a lone name it lacks, and takes any other line that names no command of its own for a
+  message, such as a path or a comment in code.
 - Shift+Tab goes from the default mode to `accept-edits`, `auto` where the account has it, `plan`
   and back, while a turn runs too. The footer names every mode but the default one, before the
   model, and leaves both out where the row has no room; the hint in an empty prompt box then still

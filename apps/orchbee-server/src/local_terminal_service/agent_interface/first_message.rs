@@ -25,7 +25,7 @@ use orchbee_workbench_protocol::{
     AgentInterfaceStart, AgentInterfaceSurface, AgentMessage, AgentMessageKind,
     AgentStartState as State, AgentStartStop as Reason, MAXIMUM_AGENT_START_ROW_BYTES,
     MAXIMUM_AGENT_START_ROWS, PanelAgentFailure as Failure, PresentationBinding, SessionId,
-    TerminalPresentationId, agent_command_name,
+    TerminalPresentationId,
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
@@ -599,12 +599,8 @@ impl LocalTerminalService {
                     let Some(text) = held.text.take() else {
                         return;
                     };
-                    let Some(intent) = intent(held.kind, &text) else {
-                        held.end(State::Failed, Some(Reason::Unsupported));
-                        return;
-                    };
                     held.state = State::Typing;
-                    (intent, Some(text))
+                    (intent(held.kind, &text), Some(text))
                 }
             };
             (step, held.began, held.binding.clone())
@@ -851,26 +847,18 @@ fn only_tells(surface: &AgentInterfaceSurface) -> bool {
         && !(page.rows.iter()).any(|row| matches!(row.kind, RowKind::Choice | RowKind::Button))
 }
 
-/// The intent that types `text` as a message of `kind`, if there is one: a message starting with
-/// `/` runs the Agent's command it names.
-fn intent(kind: AgentMessageKind, text: &str) -> Option<Intent> {
-    let line = match (kind, text.trim().strip_prefix('/')) {
-        (AgentMessageKind::Draft, _) => {
-            return Some(Intent::Draft {
-                text: text.to_owned(),
-            });
-        }
-        (AgentMessageKind::Send, None) => {
-            return Some(Intent::Send {
-                text: text.to_owned(),
-            });
-        }
-        (AgentMessageKind::Send, Some(line)) => line,
-    };
-    let name = line.split_whitespace().next().unwrap_or_default();
-    agent_command_name(name).then(|| Intent::Command {
-        line: text.trim().to_owned(),
-    })
+/// The intent that types `text` as a message of `kind`. One starting with `/` runs the Agent's
+/// command it names; the Agent takes one that names none, such as a path, for the message it is.
+fn intent(kind: AgentMessageKind, text: &str) -> Intent {
+    let line = text.trim();
+    match kind {
+        AgentMessageKind::Draft => Intent::Draft {
+            text: text.to_owned(),
+        },
+        AgentMessageKind::Send => Intent::Send {
+            text: if line.starts_with('/') { line } else { text }.to_owned(),
+        },
+    }
 }
 
 /// The state an attempt leaves the message in, or none where it left nothing behind and the Agent
