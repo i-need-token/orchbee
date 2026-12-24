@@ -1175,6 +1175,8 @@ export const Composer = memo(function Composer({
 			setQueueWork((current) => new Map(current).set(message.id, work));
 			const settle = (result: ConversationActionResult): void => {
 				setQueueWork((current) => without(current, message.id, work));
+				// The button that had the keys is gone.
+				if (document.activeElement === document.body) input.current?.focus();
 				if (result.kind === 'done') done();
 				else
 					note(
