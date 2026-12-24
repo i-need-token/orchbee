@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl } from '@orchbee/i18n';
+import { useOrchbeeIntl, webPageMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
@@ -228,14 +228,22 @@ export function WorkbenchPanelPage({
 				onWheel={makeRoom}
 			/>
 		);
-	const stillBelowHeader = shownStill === null || shownStill.popupId !== null;
+	// Without a popup the place below its header is the whole one, where a dialog then stays the same
+	// one as the still arrives under it.
+	const stillBelowHeader = popup === null || shownStill === null || shownStill.popupId !== null;
 	const dialog = state?.dialog ?? null;
+	// What shows on top, which a dialog is of: the popup, else the page.
+	const pageTitle = (popup?.title ?? state?.title ?? content.title).trim();
+	const pageAddress = popup !== null || url === null ? '' : webPageAddress(url);
 	// Over the still, wherever it is drawn; a new dialog starts afresh.
 	const dialogView =
 		dialog === null ? null : (
 			<WebPageDialog
 				dialog={dialog}
 				key={dialog.dialogId}
+				page={
+					pageTitle || pageAddress || intl.formatMessage(webPageMessages.leaveUnnamed, { count: 1 })
+				}
 				site={dialog.origin === null ? null : describeWebPageSite(intl, dialog.origin, machine)}
 				onAnswer={(accept) => pages.answerDialog(contentId, dialog.dialogId, accept)}
 			/>

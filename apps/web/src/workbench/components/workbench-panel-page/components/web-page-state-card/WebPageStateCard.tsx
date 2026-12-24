@@ -170,6 +170,7 @@ export function WebPageStateCard({
 				>
 					<SignInForm
 						key={card.promptId}
+						takesKeyboard={card.takesKeyboard}
 						onAnswer={(credentials) => {
 							holdFocus();
 							pages.answerAuthentication(contentId, card.promptId, credentials);
@@ -217,11 +218,19 @@ interface SignInFormProps {
 	readonly onAnswer: (
 		credentials: { readonly password: string; readonly username: string } | null,
 	) => void;
+	readonly takesKeyboard: boolean;
 }
 
-/** A site's sign-in, as a browser asks for one: a name and a password, which go only to the site. */
-function SignInForm({ onAnswer }: SignInFormProps): React.ReactNode {
+/**
+ * A site's sign-in, as a browser asks for one: a name and a password, which go only to the site. The
+ * name takes the keyboard when the person was in the page.
+ */
+function SignInForm({ onAnswer, takesKeyboard }: SignInFormProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
+	const name = React.useRef<HTMLInputElement>(null);
+	React.useEffect(() => {
+		if (takesKeyboard) name.current?.focus();
+	}, [takesKeyboard]);
 	const usernameId = React.useId();
 	const passwordId = React.useId();
 	const [username, setUsername] = React.useState('');
@@ -240,6 +249,7 @@ function SignInForm({ onAnswer }: SignInFormProps): React.ReactNode {
 			<Input
 				autoComplete='username'
 				id={usernameId}
+				ref={name}
 				spellCheck={false}
 				value={username}
 				onChange={(event) => setUsername(event.currentTarget.value)}

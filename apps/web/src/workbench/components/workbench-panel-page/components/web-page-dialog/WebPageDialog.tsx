@@ -7,34 +7,47 @@ import styles from './WebPageDialog.module.css';
 
 interface WebPageDialogProps {
 	readonly dialog: WorkbenchWebPageDialog;
-	/** Answers it once: OK, or Cancel, which Escape chooses too. */
+	/** Answers it once: OK or Leave, or Cancel, which Escape chooses too. */
 	readonly onAnswer: (accept: boolean) => void;
+	/** What the question about leaving calls the page. */
+	readonly page: string;
 	/** The site that asks, as the page's place names one; null for a frame without one. */
 	readonly site: string | null;
 }
 
 /**
- * A page's JavaScript alert or confirm, as a browser shows one over its tab rather than the system's
- * message box: at the top of the page's place, over its still, which a scrim dims while the page
- * waits. It names the site that asks and says the message as written, a long one scrolling; an alert
- * offers OK, a confirm Cancel and OK. It takes the keyboard, on OK, only when the person was in the
- * page; Escape cancels. Only the page waits: the rest of the window goes on.
+ * A page's dialog, as a browser shows one over its tab rather than the system's message box: at the
+ * top of the page's place, over its still, which a scrim dims while the page waits. A JavaScript one
+ * names the site that asks and says the message as written, a long one scrolling; an alert offers
+ * OK, a confirm Cancel and OK. A page that asks before it is left gets the words a close asks with,
+ * and Cancel and Leave. It takes the keyboard only when the person was in the page, on OK, but on
+ * Cancel where leaving would lose what they typed; Escape cancels. Only the page waits: the rest of
+ * the window goes on.
  */
-export function WebPageDialog({ dialog, onAnswer, site }: WebPageDialogProps): React.ReactNode {
+export function WebPageDialog({
+	dialog,
+	onAnswer,
+	page,
+	site,
+}: WebPageDialogProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const titleId = React.useId();
 	const messageId = React.useId();
-	const ok = React.useRef<HTMLButtonElement>(null);
+	const first = React.useRef<HTMLButtonElement>(null);
 	/** Whether this dialog was answered, so a second press sends nothing. */
 	const answered = React.useRef(false);
 	React.useEffect(() => {
-		if (dialog.takesKeyboard) ok.current?.focus();
+		if (dialog.takesKeyboard) first.current?.focus();
 	}, [dialog.takesKeyboard]);
 	const answer = (accept: boolean): void => {
 		if (answered.current) return;
 		answered.current = true;
 		onAnswer(accept);
 	};
+	const leaves = dialog.kind === 'leave';
+	let title = intl.formatMessage(webPageMessages.dialogThisPageSays);
+	if (leaves) title = intl.formatMessage(webPageMessages.leaveTitle, { count: 1 });
+	else if (site !== null) title = intl.formatMessage(webPageMessages.dialogSays, { site });
 	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
 		const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 		if (!plain || event.key !== 'Escape' || event.nativeEvent.isComposing) return;
@@ -52,21 +65,26 @@ export function WebPageDialog({ dialog, onAnswer, site }: WebPageDialogProps): R
 				onKeyDown={onKeyDown}
 			>
 				<p className={styles['title']} id={titleId}>
-					{site === null
-						? intl.formatMessage(webPageMessages.dialogThisPageSays)
-						: intl.formatMessage(webPageMessages.dialogSays, { site })}
+					{title}
 				</p>
 				<p className={styles['message']} id={messageId}>
-					{dialog.message}
+					{leaves
+						? intl.formatMessage(webPageMessages.leaveDescription, { count: 1, pages: page })
+						: dialog.message}
 				</p>
 				<div className={styles['buttons']}>
-					{dialog.kind === 'confirm' ? (
-						<Button size='sm' variant='outline' onClick={() => answer(false)}>
+					{dialog.kind === 'alert' ? null : (
+						<Button
+							ref={leaves ? first : undefined}
+							size='sm'
+							variant='outline'
+							onClick={() => answer(false)}
+						>
 							{intl.formatMessage(webPageMessages.dialogCancel)}
 						</Button>
-					) : null}
-					<Button ref={ok} size='sm' onClick={() => answer(true)}>
-						{intl.formatMessage(webPageMessages.dialogOk)}
+					)}
+					<Button ref={leaves ? undefined : first} size='sm' onClick={() => answer(true)}>
+						{intl.formatMessage(leaves ? webPageMessages.leaveConfirm : webPageMessages.dialogOk)}
 					</Button>
 				</div>
 			</div>

@@ -541,9 +541,9 @@ export class PageOperations {
 			this.#pending = null;
 			this.#poke();
 		});
-		contents.on('will-prevent-unload', () => {
-			// Main never overrides the check: the page stays, and only a person may leave it.
-			if (!current()) return;
+		contents.on('will-prevent-unload', (event) => {
+			// Only a person may leave the page, and their choice lets the check pass.
+			if (!current() || event.defaultPrevented) return;
 			this.#prevented += 1;
 			this.#confirmsLeaving = true;
 			this.#owner.changed();

@@ -371,6 +371,7 @@ const DesktopWebPageCardSchema = z.discriminatedUnion('kind', [
 		kind: z.literal('authentication'),
 		origin: DesktopWebPageOriginSchema,
 		promptId: DesktopWebPageNumberSchema,
+		takesKeyboard: z.boolean(),
 	}),
 	z.strictObject({ kind: z.literal('crashed') }),
 	z.strictObject({ kind: z.literal('unresponsive') }),
@@ -409,15 +410,16 @@ const DesktopWebPagePermissionPromptSchema = z.strictObject({
 });
 
 /**
- * A JavaScript dialog a page or its popup shows, which waits for the person: an alert or a confirm,
- * what it says, the site of the frame that asks, none for a frame without one, as `data` is, and
- * whether it takes the keyboard, as it does when the person was in the page. Main covers the page
- * while it shows one, so the document shows the dialog over the page's still. A navigation, or the
- * page's end, withdraws it. Electron's pages have no `prompt`.
+ * A dialog a page or its popup shows, which waits for the person: a JavaScript alert or confirm, what
+ * it says, the site of the frame that asks, none for a frame without one, as `data` is, and whether
+ * it takes the keyboard, as it does when the person was in the page; or `leave`, with neither a
+ * message nor a site, whether to leave a page that asks before it is left and refused a navigation
+ * for it. Main covers the page while it shows one, so the document shows the dialog over the page's
+ * still. A navigation, or the page's end, withdraws it. Electron's pages have no `prompt`.
  */
 const DesktopWebPageDialogSchema = z.strictObject({
 	dialogId: DesktopWebPageNumberSchema,
-	kind: z.enum(['alert', 'confirm']),
+	kind: z.enum(['alert', 'confirm', 'leave']),
 	message: z.string().max(DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH),
 	origin: DesktopWebPageOriginSchema.nullable(),
 	takesKeyboard: z.boolean(),

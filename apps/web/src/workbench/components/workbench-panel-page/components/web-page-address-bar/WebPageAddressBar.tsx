@@ -86,6 +86,12 @@ interface WebPageAddressBarProps {
 	readonly titleBar: boolean;
 }
 
+interface OpenedAddress {
+	/** What the page said of itself last when it was opened. */
+	readonly state: WorkbenchWebPageState | null;
+	readonly url: string;
+}
+
 /**
  * A page's address bar, as a browser's toolbar: back, forward, and reload or stop while it loads,
  * the address it shows, which the person edits and opens with Enter, its machine, profile and zoom,
@@ -132,10 +138,13 @@ export function WebPageAddressBar({
 	const selectsOnRelease = React.useRef(false);
 	/** What the person typed and has not opened or dropped; null shows the page's address. */
 	const [draft, setDraft] = React.useState<string | null>(null);
+	/** The address the person opened last, which stands until the page says anew where it is. */
+	const [opened, setOpened] = React.useState<OpenedAddress | null>(null);
 	/** Whether the person is in the field, which then holds the whole address to edit or copy. */
 	const [editing, setEditing] = React.useState(false);
 	const [invalid, setInvalid] = React.useState(false);
-	const shownUrl = state?.url ?? contentUrl ?? '';
+	const shownUrl =
+		(opened !== null && opened.state === state ? opened.url : state?.url) ?? contentUrl ?? '';
 	const loading = state?.loading === true;
 	const zoomPercent = state?.zoomPercent ?? 100;
 	React.useEffect(() => {
@@ -212,6 +221,7 @@ export function WebPageAddressBar({
 		}
 		setDraft(null);
 		setInvalid(false);
+		setOpened({ state, url: resolved.url });
 		pages.navigate(contentId, { kind: 'open', url: resolved.url });
 		input.current?.blur();
 		pages.focus(contentId);

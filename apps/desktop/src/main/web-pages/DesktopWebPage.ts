@@ -145,10 +145,13 @@ const OPERATED_MILLISECONDS = 30_000;
 const UNSHOWN_WIDTH = 1280;
 const UNSHOWN_HEIGHT = 800;
 
-/** A JavaScript dialog of the page or a popup that waits for the person's answer. */
+/**
+ * A dialog of the page or a popup that waits for the person's answer: a JavaScript one, or the
+ * question whether to leave a page that asks before it is left.
+ */
 interface HeldDialog {
 	readonly answer: (accept: boolean) => void;
-	readonly kind: 'alert' | 'confirm';
+	readonly kind: 'alert' | 'confirm' | 'leave';
 	readonly message: string;
 	readonly origin: string | null;
 	readonly surface: PageSurface;
@@ -532,13 +535,12 @@ export class DesktopWebPage {
 		}
 	}
 
-	/** The person closes popup `popupId`, and with it every popup it opened. */
-	/** The person answered dialog `dialogId`; one that took their keyboard gives it back to the page. */
 	/** Closes the page's debug connection, its programs' connections with it, and voids its token. */
 	closeDebugConnection(): void {
 		this.#operations.closeDebugConnection();
 	}
 
+	/** The person answered dialog `dialogId`; one that took their keyboard gives it back to the page. */
 	answerDialog(dialogId: number, accept: boolean): void {
 		const held = this.#dialogs.get(dialogId);
 		if (held === undefined) return;
@@ -550,6 +552,7 @@ export class DesktopWebPage {
 		if (held.takesKeyboard) this.#host.keyboardReturned(this);
 	}
 
+	/** The person closes popup `popupId`, and with it every popup it opened. */
 	closePopup(popupId: number): void {
 		const popup = this.#popups.find((candidate) => candidate.popupId === popupId);
 		if (popup !== undefined) this.#closePopups(popup.surface, false);
@@ -703,6 +706,7 @@ export class DesktopWebPage {
 			navigationStarted: (surface) => {
 				if (surface === this.#surface) this.#started = true;
 				this.#dropPrompts(surface);
+				if (this.#dropDialogs(surface)) this.#changed();
 			},
 			newPageRequested: (url, background) => {
 				// A page asks for a new page beside it, which only the document can place; a page the
@@ -722,6 +726,7 @@ export class DesktopWebPage {
 			recordEvent: this.#host.recordEvent,
 			shows: (surface) => this.shown && this.#top() === surface,
 			stacksNewPages: () => this.#peek,
+			stayed: (surface, leaving) => this.#stayed(surface, leaving),
 		};
 	}
 
@@ -875,13 +880,36 @@ export class DesktopWebPage {
 			answer(false);
 			return;
 		}
+		const { kind, message, origin } = dialog;
+		this.#holdDialog({ answer, kind, message, origin, surface });
+	}
+
+	/**
+	 * Asks the person whether to leave the page of `surface`, which asks before it is left and stayed
+	 * at a navigation, as Chrome asks; `leaving` gives what goes there after all. Only a page the
+	 * person sees asks, never at an Agent's operation, which fails instead, nor at an unload, which has
+	 * a question of its own. The page runs on meanwhile, and leaving goes where it last wanted to.
+	 */
+	#stayed(surface: PageSurface, leaving: Promise<(() => void) | null>): void {
+		if (!this.shown || this.#leaving || this.#operations.running) return;
+		void leaving.then((leave) => {
+			if (leave === null || !this.shown || surface.ended) return;
+			const answer = (leaves: boolean): void => {
+				if (leaves) leave();
+			};
+			for (const [dialogId, held] of this.#dialogs) {
+				if (held.kind !== 'leave' || held.surface !== surface) continue;
+				this.#dialogs.set(dialogId, { ...held, answer });
+				return;
+			}
+			this.#holdDialog({ answer, kind: 'leave', message: '', origin: null, surface });
+		});
+	}
+
+	#holdDialog(dialog: Omit<HeldDialog, 'takesKeyboard'>): void {
 		this.#dialogIds += 1;
 		this.#dialogs.set(this.#dialogIds, {
-			answer,
-			kind: dialog.kind,
-			message: dialog.message,
-			origin: dialog.origin,
-			surface,
+			...dialog,
 			takesKeyboard: this.#host.hasKeyboard(this),
 		});
 		this.#updateCover();
@@ -908,8 +936,11 @@ export class DesktopWebPage {
 		return dropped;
 	}
 
+	/** The dialog the page itself waits on, which it does not at the question about leaving it. */
 	#heldDialog(): PageDialogNote | null {
-		for (const held of this.#dialogs.values()) return { kind: held.kind, message: held.message };
+		for (const { kind, message } of this.#dialogs.values()) {
+			if (kind !== 'leave') return { kind, message };
+		}
 		return null;
 	}
 

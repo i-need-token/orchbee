@@ -527,7 +527,8 @@ browser from a remote machine's page, since that browser would reach this comput
 
 A page or its popup shows a card instead of itself, drawn by the document, when its load failed, for a
 certificate or a sign-in, when its process ended or stopped answering, when it closed itself, as a page may while it has been at one address only, until a reload opens it again at that address, and, for a page of a
-remote machine, while that machine cannot carry it. The port's first message says whether
+remote machine, while that machine cannot carry it. Where a site answers with an HTTP error and an
+empty body, Main writes that error into the blank page. The port's first message says whether
 Chromium's sandbox contains the pages: Linux starts without it, with `--no-sandbox`, where the
 system refuses it, so that the document can warn on each page.
 
@@ -635,7 +636,11 @@ whether the document listens for `beforeunload` and the person used it, as Chrom
 The page's state says it confirms leaving once that holds, as it says of any page once it asked.
 
 A page that asks before it is left, as `will-prevent-unload` shows, reports that it confirms leaving,
-and a navigation an operation starts there fails as unsaved. To unload a page for the Server, Main
+and a navigation an operation starts there fails as unsaved. Any other, by the window's controls or
+the page itself, stops at a question over the page the person sees, and Main starts it again past the
+check once they leave. Chromium names none of a page's own navigations that the check refuses, so a
+script in an isolated world of each document follows the `navigate` events, which come before the
+check; a frame's inside the page stays refused unasked. To unload a page for the Server, Main
 closes it with its leave check, `close({ waitForBeforeUnload: true })`: one that asks stays as it
 is, and one that leaves stays unloaded for five seconds while the catalog still holds its content
 unchanged, then loads again where the layout shows it, as the Server's change then failed. A page

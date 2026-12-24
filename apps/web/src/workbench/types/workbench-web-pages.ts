@@ -63,7 +63,13 @@ export type WorkbenchWebPageCard =
 			readonly origin: string;
 			readonly promptId: number;
 	  }
-	| { readonly kind: 'authentication'; readonly origin: string; readonly promptId: number }
+	| {
+			readonly kind: 'authentication';
+			readonly origin: string;
+			readonly promptId: number;
+			/** Whether it takes the keyboard, as it does when the person was in the page. */
+			readonly takesKeyboard: boolean;
+	  }
 	| {
 			readonly kind:
 				| 'closed'
@@ -101,13 +107,14 @@ export interface WorkbenchWebPagePopup {
 }
 
 /**
- * A JavaScript alert or confirm a page or its popup shows, which waits for the person: what it says,
- * the site of the frame that asks, none for a frame without one, and whether it takes the keyboard,
- * as it does when the person was in the page. Desktop covers the page with its still meanwhile.
+ * A dialog a page or its popup shows, which waits for the person: a JavaScript alert or confirm, what
+ * it says and the site of the frame that asks, none for a frame without one; or `leave`, which has
+ * neither, whether to leave a page that asks before it is left. It takes the keyboard when the person
+ * was in the page. Desktop covers the page with its still meanwhile.
  */
 export interface WorkbenchWebPageDialog {
 	readonly dialogId: number;
-	readonly kind: 'alert' | 'confirm';
+	readonly kind: 'alert' | 'confirm' | 'leave';
 	readonly message: string;
 	readonly origin: string | null;
 	readonly takesKeyboard: boolean;

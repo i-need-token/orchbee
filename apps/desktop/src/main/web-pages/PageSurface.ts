@@ -32,7 +32,9 @@ import {
 	type DesktopWebPageGrant,
 } from './page-partitions';
 import { mayNavigate } from './mayNavigate';
+import { nameEmptyError } from './nameEmptyError';
 import { wellFormed } from './page-operations';
+import { PageOwnNavigation } from './PageOwnNavigation';
 
 type PageState = Extract<DesktopWebPagesMainMessage, { type: 'desktop-web-page-state' }>;
 /** What a page or its popup shows instead of itself. */
@@ -42,7 +44,6 @@ type PageNavigation = Extract<
 	{ type: 'desktop-web-page-navigation-requested' }
 >['navigation'];
 
-/** What a surface needs of the page it belongs to. */
 /**
  * A JavaScript dialog a page shows: an alert, a confirm or a prompt, which only a frame Electron left
  * its own `prompt` reaches, what it says, and the site of the frame that asks, none for one without.
@@ -53,6 +54,7 @@ export interface PageDialog {
 	readonly origin: string | null;
 }
 
+/** What a surface needs of the page it belongs to. */
 export interface PageSurfaceOwner {
 	readonly partition: string;
 	/**
@@ -98,6 +100,11 @@ export interface PageSurfaceOwner {
 	dialogOpened(surface: PageSurface, dialog: PageDialog, answer: (accept: boolean) => void): void;
 	/** Chromium withdrew the surface's dialogs, as a navigation or its end does. */
 	dialogsWithdrawn(surface: PageSurface): void;
+	/**
+	 * The surface's page asks before it is left, so it stayed at a navigation: `leaving` gives what
+	 * goes there past the page's leave check, or null for one nobody can name.
+	 */
+	stayed(surface: PageSurface, leaving: Promise<(() => void) | null>): void;
 	/** Something the document shows of the surface changed, its card among it. */
 	changed(surface: PageSurface): void;
 	/**
@@ -111,6 +118,8 @@ export interface PageSurfaceOwner {
 const ZOOM_STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
 /** Chromium's `net::ERR_ABORTED`: another navigation, or a download, replaced the load. */
 const ERR_ABORTED = -3;
+/** How long a page the person chose to leave may take to run its leave check, which then passes. */
+const LEAVE_MILLISECONDS = 5_000;
 const TITLE_CODE_POINTS = 512;
 const SHOWN_URL_BYTES = 2 * 1024 * 1024;
 const WORKBENCH_URL = /^https?:\/\/[!"$-.0->@-~][!-~]*$/u;
@@ -250,6 +259,13 @@ export class PageSurface {
 	#restarting = false;
 	/** The last address the page had that the Workbench keeps, which outlives its contents. */
 	#address: string | undefined;
+	/** The address Orchbee opens, until its document replaces the page's or the load ends without one. */
+	#opening: { readonly url: string } | null = null;
+	/** The navigation Orchbee asked for last, until it starts or the page refuses it. */
+	#requested: PageNavigation | null = null;
+	readonly #own: PageOwnNavigation;
+	/** Until when the page's leave check passes unasked, as the person chose to leave the page. */
+	#leavesUntil = 0;
 	#certificate: {
 		readonly error: string;
 		readonly fingerprint: string;
@@ -280,6 +296,7 @@ export class PageSurface {
 						webPreferences: { ...SURFACE_PREFERENCES, session: source.session },
 					});
 		this.#contents = this.#view.webContents;
+		this.#own = new PageOwnNavigation(this.#contents);
 		// UDP outside the proxy would leave from this computer: WebRTC goes through the proxy or not at
 		// all.
 		if (owner.proxied) this.#contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
@@ -321,13 +338,16 @@ export class PageSurface {
 		return this.#live ? workbenchAddress(this.#contents.getURL()) : this.#address;
 	}
 
-	/** The address the page shows, the last it had once it ended. */
+	/** The address the page opens or else shows, the last it had once it ended. */
 	get shownUrl(): string | null {
-		return this.#live ? shownUrl(this.#contents.getURL()) : (this.#address ?? null);
+		if (!this.#live) return this.#address ?? null;
+		return shownUrl(this.#opening?.url ?? this.#contents.getURL());
 	}
 
 	get title(): string {
-		return this.#live && this.shownUrl !== null ? shownTitle(this.#contents.getTitle()) : '';
+		return this.#live && shownUrl(this.#contents.getURL()) !== null
+			? shownTitle(this.#contents.getTitle())
+			: '';
 	}
 
 	/** The site the page is at, which a blank page a site opened shares with that site. */
@@ -390,10 +410,22 @@ export class PageSurface {
 
 	open(url: string): void {
 		if (!this.#live) return;
+		const opening = { url };
+		this.#opening = opening;
+		this.#requested = { kind: 'open', url };
 		this.#setCard(null);
-		this.#contents.loadURL(url).catch(() => {
+		const ended = (): void => {
 			// A load that fails shows its card through `did-fail-load`; one another replaced needs none.
-		});
+			if (this.#opening === opening) this.#openingEnded();
+		};
+		this.#contents.loadURL(url).then(ended, ended);
+	}
+
+	/** The page shows the address it is at again, rather than one it opened. */
+	#openingEnded(): void {
+		if (this.#opening === null) return;
+		this.#opening = null;
+		this.#owner.changed(this);
 	}
 
 	navigate(navigation: PageNavigation): void {
@@ -404,10 +436,14 @@ export class PageSurface {
 				this.open(navigation.url);
 				return;
 			case 'back':
-				if (history.canGoBack()) history.goBack();
+				if (!history.canGoBack()) return;
+				this.#requested = navigation;
+				history.goBack();
 				return;
 			case 'forward':
-				if (history.canGoForward()) history.goForward();
+				if (!history.canGoForward()) return;
+				this.#requested = navigation;
+				history.goForward();
 				return;
 			case 'reload':
 				// Electron's way out of a page that stopped answering: end its process, then reload it
@@ -417,6 +453,7 @@ export class PageSurface {
 					this.#contents.forcefullyCrashRenderer();
 					return;
 				}
+				this.#requested = navigation;
 				this.#contents.reload();
 				return;
 			case 'stop':
@@ -533,6 +570,16 @@ export class PageSurface {
 		if (!this.#window.isDestroyed()) this.#window.contentView.removeChildView(this.#view);
 	}
 
+	/** What starts the navigation the page refused, `requested` or its own, again past its leave check. */
+	async #leaving(requested: PageNavigation | null): Promise<(() => void) | null> {
+		const go = requested === null ? await this.#own.refused() : () => this.navigate(requested);
+		if (go === null) return null;
+		return () => {
+			this.#leavesUntil = Date.now() + LEAVE_MILLISECONDS;
+			go();
+		};
+	}
+
 	#setCard(card: PageSurfaceCard | null): void {
 		this.#card = card;
 		this.#owner.changed(this);
@@ -626,7 +673,9 @@ export class PageSurface {
 			if (!mayNavigate(details.url, details.isMainFrame)) details.preventDefault();
 		});
 		contents.on('did-start-navigation', (details) => {
-			if (!details.isMainFrame || details.isSameDocument) return;
+			if (!details.isMainFrame) return;
+			this.#requested = null;
+			if (details.isSameDocument) return;
 			// A page that leaves takes what it asked with it, as Chrome's prompts go with a navigation.
 			this.#authentication?.answer();
 			this.#authentication = null;
@@ -670,7 +719,12 @@ export class PageSurface {
 			}
 			const promptId = this.#owner.nextPromptId();
 			this.#authentication = { answer, promptId };
-			this.#setCard({ kind: 'authentication', origin, promptId });
+			this.#setCard({
+				kind: 'authentication',
+				origin,
+				promptId,
+				takesKeyboard: this.#focused,
+			});
 		});
 		contents.on('select-client-certificate', (event, _url, _certificates, answer) => {
 			event.preventDefault();
@@ -704,7 +758,20 @@ export class PageSurface {
 			this.#owner.changed(this);
 		};
 		const changed = (): void => this.#owner.changed(this);
-		contents.on('did-navigate', () => {
+		contents.on('will-prevent-unload', (event) => {
+			if (Date.now() < this.#leavesUntil) {
+				event.preventDefault();
+				return;
+			}
+			const requested = this.#requested;
+			this.#requested = null;
+			this.#openingEnded();
+			this.#owner.stayed(this, this.#leaving(requested));
+		});
+		contents.on('did-navigate', (_event, _url, status) => {
+			if (status >= 400) nameEmptyError(contents);
+			this.#leavesUntil = 0;
+			this.#opening = null;
 			// Chromium hides the view of a document that loads while the page hides, which draws nothing
 			// until a page that is to keep running says so again.
 			if (!this.#throttled) contents.setBackgroundThrottling(false);
