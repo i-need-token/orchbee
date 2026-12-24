@@ -6,6 +6,7 @@ import type {
 	ConversationRequestOrigin,
 	ConversationToolStep,
 	ConversationTurn,
+	PendingApproval,
 	PendingRequest,
 } from '../agent-conversation-model';
 import { textAtHand } from '../agent-conversation-policy';
@@ -109,24 +110,41 @@ function withCall(
 }
 
 /**
- * The requests with what the Agent's screen leaves out or cuts short, which the call that waits in
- * `conversation` holds: what a tool would be called with, and all of a change to a file, since nobody
- * should allow one they were shown only a part of.
+ * The call of `turn` the request is about: the one that waits for the answer. With that on its way it
+ * is the last one dealt with where none waits any more: the record may have its outcome before the
+ * Agent's screen goes on.
+ */
+function calledStep(
+	turn: ConversationTurn,
+	{ approval, state }: PendingApproval,
+): ConversationToolStep | null {
+	const awaited = turn.items.find(
+		(item) => item.kind === 'tool' && item.status === 'awaiting-approval',
+	);
+	if (awaited?.kind === 'tool') return awaited;
+	if (state !== 'submitting') return null;
+	const dealtWith = stepsAskedAbout(turn, approval.subject).filter(
+		({ status }) => status !== 'running',
+	);
+	return dealtWith.at(-1) ?? null;
+}
+
+/**
+ * The requests with what the Agent's screen leaves out or cuts short, which the call they are about
+ * in `conversation` holds: what a tool would be called with, and all of a change to a file, since
+ * nobody should allow one they were shown only a part of.
  */
 export function withCalls(
 	requests: readonly PendingRequest[],
 	conversation: AgentConversation,
 ): readonly PendingRequest[] {
 	const last = conversation.entries.at(-1);
-	const awaited = (last?.kind === 'turn' ? last.items : []).find(
-		(item) => item.kind === 'tool' && item.status === 'awaiting-approval',
-	);
-	if (awaited?.kind !== 'tool') return requests;
-	return requests.map((request) =>
-		request.kind === 'approval' && request.origin.kind === 'main'
-			? { ...request, approval: withCall(request.approval, awaited) }
-			: request,
-	);
+	if (last?.kind !== 'turn') return requests;
+	return requests.map((request) => {
+		if (request.kind !== 'approval' || request.origin.kind !== 'main') return request;
+		const step = calledStep(last, request);
+		return step === null ? request : { ...request, approval: withCall(request.approval, step) };
+	});
 }
 
 /** Whether the Agent itself asks, rather than a subagent of its. */
