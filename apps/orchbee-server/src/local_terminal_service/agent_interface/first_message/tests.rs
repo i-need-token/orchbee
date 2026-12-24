@@ -18,7 +18,7 @@ fn held(now: Instant) -> Held {
         ended: None,
         seen: true,
         ready: None,
-        unread: None,
+        idle: None,
         gone: None,
         attempts: 0,
         passes: 0,
@@ -96,6 +96,46 @@ fn no_named_run_while_the_agents_process_runs_is_no_exit() {
         next(&mut held, &NO_AGENT, None, later + GONE),
         Next::Wait(_)
     ));
+}
+
+/// agy signs in by itself at a start, for a moment: a page with nothing to do on it calls for a
+/// person only once it stays, where one with a choice does at once.
+#[test]
+fn a_page_with_nothing_to_do_calls_for_a_person_only_once_it_stays() {
+    let page = |kind: &str, text: &str| AgentInterface::Read {
+        surface: serde_json::from_value(serde_json::json!({
+            "kind": "page",
+            "page": {
+                "title": "Welcome", "note": null, "tabs": [], "field": null, "form": [],
+                "rows": [{
+                    "kind": kind, "text": text, "value": null, "marked": false, "checked": null,
+                    "nested": false,
+                }],
+                "window": null, "actions": [], "ask": null, "closable": false,
+            },
+        }))
+        .unwrap(),
+    };
+    fn told(held: &mut Held, interface: &AgentInterface, now: Instant) -> State {
+        let Next::Wait(state) = next(held, interface, Some(true), now) else {
+            panic!("the message waits");
+        };
+        held.state = state;
+        state
+    }
+    let (going, asking) = (page("text", "Signing in..."), page("choice", "1. Sign in"));
+    let start = Instant::now();
+    let mut alone = held(start);
+    assert_eq!(told(&mut alone, &going, start), State::Starting);
+    assert_eq!(
+        told(&mut alone, &going, start + IDLE - PAUSE),
+        State::Starting
+    );
+    assert_eq!(told(&mut alone, &going, start + IDLE), State::Waiting);
+    // Someone who signs in goes on seeing how it goes.
+    let mut person = held(start);
+    assert_eq!(told(&mut person, &asking, start), State::Waiting);
+    assert_eq!(told(&mut person, &going, start + PAUSE), State::Waiting);
 }
 
 #[test]

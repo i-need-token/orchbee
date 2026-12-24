@@ -140,8 +140,9 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   an open `interface` stream, whether a view is open or not, until the message settles.
 - **Starting and waiting.** The message is `starting` until agy's main screen has stood idle, with
   no menu or sub-agent, for half a second, and `waiting` while the screen shows a surface that
-  waits for a person, such as agy's trust prompt, or for two seconds one the Server does not read,
-  such as a sign-in.
+  waits for a person, such as agy's trust prompt. A page with nothing to do on it, such as the one
+  that stands while agy signs in by itself, and a screen the Server does not read count as one once
+  they have stood for two seconds.
 - **Past the colors.** The first page of agy's first run asks for the colors of its own screen,
   which no conversation view shows. Where it asks for nothing else, the Server presses its `Next` on
   the color agy marks, and the message stays `starting`. It does so once, or tries twice where no key

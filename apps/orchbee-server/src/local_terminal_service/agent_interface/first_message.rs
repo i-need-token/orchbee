@@ -19,10 +19,11 @@ use orchbee_terminal_protocol::{
     SCREEN_GATE_QUIET_MILLISECONDS, TerminalTextFrame, TerminalTextRow,
 };
 use orchbee_workbench_protocol::{
-    AgentDraft, AgentInterface, AgentInterfaceAbsence, AgentInterfaceStart, AgentInterfaceSurface,
-    AgentMessage, AgentMessageKind, AgentStartState as State, AgentStartStop as Reason,
-    MAXIMUM_AGENT_START_ROW_BYTES, MAXIMUM_AGENT_START_ROWS, PanelAgentFailure as Failure,
-    PresentationBinding, SessionId, TerminalPresentationId, agent_command_name,
+    AgentDraft, AgentInterface, AgentInterfaceAbsence, AgentInterfaceRowKind as RowKind,
+    AgentInterfaceStart, AgentInterfaceSurface, AgentMessage, AgentMessageKind,
+    AgentStartState as State, AgentStartStop as Reason, MAXIMUM_AGENT_START_ROW_BYTES,
+    MAXIMUM_AGENT_START_ROWS, PanelAgentFailure as Failure, PresentationBinding, SessionId,
+    TerminalPresentationId, agent_command_name,
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
@@ -37,8 +38,9 @@ const PAUSE: Duration = Duration::from_millis(250);
 const SETTLE: Duration = Duration::from_millis(500);
 /// How long after a person's input the Host takes no gated key.
 const QUIET: Duration = Duration::from_millis(SCREEN_GATE_QUIET_MILLISECONDS);
-/// How long a screen the Server does not read must stand before the message waits on it.
-const UNREAD: Duration = Duration::from_secs(2);
+/// How long a screen that gives a person nothing to do must stand before the message waits on it:
+/// one the Server does not read, or a page that only tells what the Agent does.
+const IDLE: Duration = Duration::from_secs(2);
 /// How long a terminal that ran the Agent must run no process of it before the Agent counts as
 /// exited, so a release that starts itself again in its place is not taken for an exit. A reading
 /// that names no Agent is no proof alone: identification names none while the Agent runs beside
@@ -75,9 +77,10 @@ struct Held {
     /// The Agent showed itself, so a terminal without it afterwards means it exited.
     seen: bool,
     /// Since when agy's main screen or a page the message passes stands ready, since when a screen
-    /// the Server does not read stands, and since when the terminal runs no Agent after it ran one.
+    /// with nothing to do for a person stands, and since when the terminal runs no Agent after it
+    /// ran one.
     ready: Option<Instant>,
-    unread: Option<Instant>,
+    idle: Option<Instant>,
     gone: Option<Instant>,
     attempts: u8,
     passes: u8,
@@ -219,7 +222,7 @@ impl LocalTerminalService {
             ended: None,
             seen: false,
             ready: None,
-            unread: None,
+            idle: None,
             gone: None,
             attempts: 0,
             passes: 0,
@@ -620,7 +623,7 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
                 held.seen = true;
                 held.gone = None;
                 held.ready = None;
-                held.unread = None;
+                held.idle = None;
             }
             return Next::Wait(held.state);
         }
@@ -647,20 +650,20 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
             reason: AgentInterfaceAbsence::UnsupportedAgent,
         } => return Next::End(Reason::Unsupported),
         AgentInterface::Unknown { .. } => None,
-        AgentInterface::Read { surface } => Some(surface),
+        AgentInterface::Read { surface } => Some(surface).filter(|surface| !only_tells(surface)),
     };
     held.seen = true;
     held.gone = None;
     let Some(surface) = shown else {
         held.ready = None;
-        let since = *held.unread.get_or_insert(now);
-        return Next::Wait(if now.duration_since(since) >= UNREAD {
+        let since = *held.idle.get_or_insert(now);
+        return Next::Wait(if now.duration_since(since) >= IDLE {
             State::Waiting
         } else {
             held.state
         });
     };
-    held.unread = None;
+    held.idle = None;
     match surface {
         // A draft already in the prompt box is the intent's to refuse.
         AgentInterfaceSurface::Main {
@@ -698,6 +701,21 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
             Next::Wait(State::Waiting)
         }
     }
+}
+
+/// Whether `surface` is a page without anything to do on it, such as the one agy shows for a moment
+/// at a start while it signs in by itself.
+fn only_tells(surface: &AgentInterfaceSurface) -> bool {
+    let AgentInterfaceSurface::Page { page } = surface else {
+        return false;
+    };
+    !page.closable
+        && page.ask.is_none()
+        && page.field.is_none()
+        && page.form.is_empty()
+        && page.tabs.is_empty()
+        && page.actions.is_empty()
+        && !(page.rows.iter()).any(|row| matches!(row.kind, RowKind::Choice | RowKind::Button))
 }
 
 /// The intent that types `text` as a message of `kind`, if there is one: a message starting with
