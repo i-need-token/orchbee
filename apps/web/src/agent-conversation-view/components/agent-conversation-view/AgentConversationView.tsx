@@ -276,14 +276,15 @@ export function AgentConversationView({
 		return list === null ? undefined : state.feed.attach(list);
 	}, [state.feed]);
 	const dock = useRef<ConversationDockHandle>(null);
+	const focusList = useMemoizedFn(() => listReference.current?.focus({ preventScroll: true }));
 	useEffect(() => {
 		if (focusRequest === null) return;
 		if (focusRequest.target === 'input' && dock.current?.focusInput() === true) return;
-		listReference.current?.focus({ preventScroll: true });
-	}, [focusRequest]);
+		focusList();
+	}, [focusList, focusRequest]);
 	useEffect(() => {
-		if (revealRequest !== null) listReference.current?.focus({ preventScroll: true });
-	}, [revealRequest]);
+		if (revealRequest !== null) focusList();
+	}, [focusList, revealRequest]);
 	useLayoutEffect(() => clock.show(onScreen), [clock, onScreen]);
 	const view = useConversationViewport(listReference, viewport, rows);
 	useAutoOpenHolds(disclosure, viewport);
@@ -595,8 +596,10 @@ export function AgentConversationView({
 					ref={dock}
 					actions={feed.actions}
 					elsewhere={elsewhere}
+					focusList={focusList}
 					host={host}
 					input={input}
+					revealAsked={trail === null ? revealItem : trail.reveal}
 					revealItem={revealItem}
 					snapshot={snapshot}
 					switches={switches}

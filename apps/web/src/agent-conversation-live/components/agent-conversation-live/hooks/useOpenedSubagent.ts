@@ -6,7 +6,11 @@ import type {
 	ConversationLink,
 	ConversationSubagentState,
 } from '../../../../agent-conversation-model';
-import { subagentSiblings, type SubagentSibling } from '../../../../agent-conversation-policy';
+import {
+	conversationWaits,
+	subagentSiblings,
+	type SubagentSibling,
+} from '../../../../agent-conversation-policy';
 import type {
 	ConversationOrigin,
 	ConversationRevealRequest,
@@ -101,10 +105,11 @@ function sameSiblings(one: readonly SubagentSibling[], other: readonly SubagentS
 /**
  * The conversation of a subagent the person opened from its card in the `main` conversation, read
  * from its own record only while it is open. It shows once its record's first part is read, and what
- * showed before stays until then. Which subagents were started with it and what they do come from the
- * main conversation, which goes on being read, and so does whether it goes on, until its own record
- * says that it stopped. One whose record cannot be read closes; `returned` asks the main conversation
- * to show the card again once it takes its place back.
+ * showed before stays until then. Which subagents were started with it and what they do or wait on the
+ * person for come from the main conversation, which goes on being read, and so does whether it goes
+ * on, until its own record says that it stopped. One whose record cannot be read closes; `returned`
+ * asks the main conversation to show the card again once it takes its place back, or the item it was
+ * closed for with `reveal`.
  */
 export function useOpenedSubagent(
 	main: LiveConversationFeed,
@@ -114,6 +119,7 @@ export function useOpenedSubagent(
 	readonly returned: ConversationRevealRequest | null;
 	readonly open: (link: ConversationLink, origin: ConversationOrigin) => void;
 	readonly close: () => void;
+	readonly reveal: (itemId: string) => void;
 } {
 	const [request, setRequest] = useState<SubagentRequest | null>(null);
 	const [opened, setOpened] = useState<OpenedSubagent | null>(null);
@@ -121,16 +127,20 @@ export function useOpenedSubagent(
 	const open = useMemoizedFn((link: ConversationLink, origin: ConversationOrigin) =>
 		setRequest({ link, origin }),
 	);
-	const close = useMemoizedFn(() => {
-		if (request !== null && opened !== null) {
-			const { itemId } = request.origin;
-			setReturned((last) => ({
-				serial: (last?.serial ?? 0) + 1,
-				target: { itemId, kind: 'item' },
-			}));
-		}
+	const leave = useMemoizedFn(() => {
 		setRequest(null);
 		setOpened(null);
+	});
+	const reveal = useMemoizedFn((itemId: string) => {
+		setReturned((last) => ({
+			serial: (last?.serial ?? 0) + 1,
+			target: { itemId, kind: 'item' },
+		}));
+		leave();
+	});
+	const close = useMemoizedFn(() => {
+		if (request !== null && opened !== null) reveal(request.origin.itemId);
+		else leave();
 	});
 	useEffect(() => {
 		if (request === null) return;
@@ -141,12 +151,15 @@ export function useOpenedSubagent(
 		let stopFeed: (() => void) | null = null;
 		const show = (): void => {
 			if (shown === null) return;
-			const card = cardOf(main.current().conversation, itemId);
-			const state = stateOf(shown.feed.current().conversation, card?.state ?? 'unknown');
-			shown.conversation.setActivity(ACTIVITIES[state]);
-			const siblings = card?.siblings.map((one) =>
-				one.stepId === itemId ? { ...one, state } : one,
-			);
+			const { conversation, pending } = main.current();
+			const card = cardOf(conversation, itemId);
+			const { subagents: asking } = conversationWaits(pending);
+			const own = stateOf(shown.feed.current().conversation, card?.state ?? 'unknown');
+			const siblings = card?.siblings.map((one): SubagentSibling => {
+				if (asking.has(one.stepId)) return { ...one, state: 'waiting' };
+				return one.stepId === itemId ? { ...one, state: own } : one;
+			});
+			shown.conversation.setActivity(ACTIVITIES[asking.has(itemId) ? 'waiting' : own]);
 			if (siblings !== undefined && !sameSiblings(origin.siblings, siblings)) {
 				origin = { ...origin, siblings };
 			}
@@ -176,5 +189,5 @@ export function useOpenedSubagent(
 			stopReading();
 		};
 	}, [close, main, request, subagents]);
-	return { close, open, opened, returned };
+	return { close, open, opened, returned, reveal };
 }

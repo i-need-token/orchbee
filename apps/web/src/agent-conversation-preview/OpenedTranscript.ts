@@ -164,15 +164,15 @@ export class OpenedTranscript {
 		this.#show(summary, null);
 	}
 
-	#back(index: number): void {
+	/** Goes back to a conversation on the way here: to `itemId`, else to the card it was left by. */
+	#back(index: number, itemId: string | null = null): void {
 		const level = this.#levels[index];
 		if (level === undefined) return;
 		this.#levels = [...this.#levels.slice(0, index), { ...level, origin: null }];
+		const shown = itemId ?? level.origin?.itemId ?? null;
 		this.#show(
 			level.summary,
-			level.origin === null
-				? null
-				: { kind: 'target', target: { itemId: level.origin.itemId, kind: 'item' } },
+			shown === null ? null : { kind: 'target', target: { itemId: shown, kind: 'item' } },
 		);
 	}
 
@@ -201,6 +201,7 @@ export class OpenedTranscript {
 				name: level.name,
 			})),
 			name: current.name,
+			reveal: (itemId) => this.#back(0, itemId),
 			siblings: origin.siblings,
 			stepId: origin.itemId,
 			switchTo: (sibling) => this.#switchTo(sibling),

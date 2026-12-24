@@ -246,7 +246,7 @@ export function AgentConversationLive({
 	subagents,
 }: AgentConversationLiveProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { close, open, opened, returned } = useOpenedSubagent(feed, subagents);
+	const { close, open, opened, returned, reveal } = useOpenedSubagent(feed, subagents);
 	const viewPorts = useConversationPorts({ conversation, feed, open, ports, subagents });
 	const ancestors = useMemo(() => [{ back: close, name: null }], [close]);
 	const { terminal } = feed;
@@ -275,9 +275,11 @@ export function AgentConversationLive({
 				ancestors={ancestors}
 				focusRequest={focusRequest}
 				hoverless={hoverless}
+				main={viewFeed}
 				open={open}
 				opened={opened}
 				ports={ports}
+				reveal={reveal}
 				subagents={subagents}
 			/>
 		);

@@ -81,6 +81,13 @@ interface ConversationDockProps {
 	readonly ref?: Ref<ConversationDockHandle> | undefined;
 	readonly snapshot: ConversationSnapshot;
 	readonly actions: Partial<ConversationActions>;
+	/** Gives the conversation's list the keys, where the input box takes none. */
+	readonly focusList: () => void;
+	/**
+	 * Brings into sight what a request is about, which for a subagent's conversation is in the main
+	 * one, whose requests show under it too.
+	 */
+	readonly revealAsked: (itemId: string) => void;
 	/** Brings an item of the conversation into sight. */
 	readonly revealItem: (itemId: string) => void;
 	/** What the input box takes from the view around it. */
@@ -101,9 +108,11 @@ interface ConversationDockProps {
 export const ConversationDock = memo(function ConversationDock({
 	actions,
 	elsewhere,
+	focusList,
 	host,
 	input,
 	ref,
+	revealAsked,
 	revealItem,
 	snapshot,
 	switches,
@@ -127,7 +136,7 @@ export const ConversationDock = memo(function ConversationDock({
 		return from !== null && (active === from || active === document.body);
 	});
 	const focusComposer = useMemoizedFn(() => {
-		focusInput();
+		if (!focusInput()) focusList();
 	});
 	const noteFailure = useMemoizedFn(
 		(said: string, reason: string | null, cause?: ConversationHindrance) =>
@@ -259,7 +268,7 @@ export const ConversationDock = memo(function ConversationDock({
 				links={links}
 				pending={snapshot.pending}
 				plan={snapshot.plan}
-				revealItem={revealItem}
+				revealItem={revealAsked}
 				source={snapshot.conversation.source}
 			/>
 			{actOnPage === undefined ? null : (

@@ -580,6 +580,11 @@ export interface ConversationTrail {
 	}[];
 	/** The subagent whose conversation shows. */
 	readonly name: string | null;
+	/**
+	 * Goes back to the main conversation with this item of it in sight, as the step or the plan that a
+	 * request below the subagent's conversation is about, since every request is the main one's.
+	 */
+	readonly reveal: (itemId: string) => void;
 	/** The subagents started with it, itself among them, which its part switches between. */
 	readonly siblings: readonly SubagentSibling[];
 	/** The step that started the subagent whose conversation shows, which marks it among them. */

@@ -2,9 +2,9 @@ import type {
 	AgentConversation,
 	ConversationFileChange,
 	ConversationSubagent,
-	ConversationSubagentState,
 	ConversationToolStep,
 } from '../agent-conversation-model';
+import { askers } from './asking-subagents';
 import { changingFile } from './drawn-files';
 import type { LiveInterfaceReading, LiveInterfaceSubagentRequest } from './live-interface-contract';
 import {
@@ -27,13 +27,6 @@ interface Followed {
 	stop: () => void;
 }
 
-/** The states in which a subagent may ask for something: each but those it has ended in. */
-const MAY_ASK: ReadonlySet<ConversationSubagentState> = new Set([
-	'running',
-	'starting',
-	'unknown',
-	'waiting',
-]);
 /** The tools of which the Agent's screen names only the file they change. */
 const CHANGES_FILE: ReadonlySet<string> = new Set(['Create', 'Edit']);
 
@@ -48,19 +41,6 @@ function askedUnshown(
 	else if (surface.kind === 'subagent') asked = surface.request;
 	if (asked === null) return null;
 	return asked.call === 'RunCommand()' || CHANGES_FILE.has(asked.tool) ? asked : null;
-}
-
-/** The subagents of a conversation that may ask for something. */
-function askers(conversation: AgentConversation): readonly ConversationSubagent[] {
-	return conversation.entries.flatMap((entry) =>
-		entry.kind === 'turn'
-			? entry.items.flatMap((item) =>
-					item.kind === 'tool' && item.subagent !== null && MAY_ASK.has(item.subagent.state)
-						? [item.subagent]
-						: [],
-				)
-			: [],
-	);
 }
 
 /** Whether the Agent's screen calls a subagent `called`: by its type, with its name after it since 1.6. */
@@ -125,8 +105,10 @@ export class SubagentCall {
 		if (reading.kind === 'pending' || reading.kind === 'unknown') return;
 		const asked = askedUnshown(reading);
 		const able =
-			asked === null ? [] : askers(conversation).filter((one) => isCalled(one, asked.name));
-		const link = (able.length === 1 ? able[0]?.conversation : null) ?? null;
+			asked === null
+				? []
+				: askers(conversation).filter(({ subagent }) => isCalled(subagent, asked.name));
+		const link = (able.length === 1 ? able[0]?.subagent.conversation : null) ?? null;
 		const same = asked?.call === this.#asked?.call && asked?.tool === this.#asked?.tool;
 		if (link?.id === this.#followed?.id && same) return;
 		this.#asked = asked;
