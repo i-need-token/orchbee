@@ -1,7 +1,8 @@
 //! The interface the Agent in a terminal shows, read for the conversation view's `interface`
 //! streams. A terminal's screen is read into a surface only while a stream reads that terminal:
-//! the sampler reads it every turn, and the reading goes with the last stream. A reading holds
-//! words the Agent's screen shows, so nothing here is logged.
+//! the sampler reads it every turn while it changes and less often once it stands still, and the
+//! reading goes with the last stream. A reading holds words the Agent's screen shows, so nothing
+//! here is logged.
 use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -25,9 +26,14 @@ use crate::terminal_coordinator::BindingViewerTarget;
 /// A physical terminal: the Worker generation that runs it and the Host's identity for it.
 type Physical = (WorkerGeneration, HostTerminalIdentity);
 
-/// How long a reading stands without the sampler reading the terminal again; the sampler reads
-/// a watched terminal every turn, so only a terminal it can no longer read goes that long.
+/// How long a reading stands without the sampler reading the terminal again; the sampler reads a
+/// watched terminal several times a second, so only one it can no longer read goes that long.
 const STALE_AFTER: Duration = Duration::from_secs(3);
+
+/// How long a watched terminal stands still before the sampler reads it only every [`RESTING`]: a
+/// person reads what the Agent wrote far longer than it took to write.
+const STILL_AFTER: Duration = Duration::from_secs(2);
+const RESTING: Duration = Duration::from_millis(250);
 
 /// The terminals open streams read, by terminal.
 #[derive(Default)]
@@ -93,6 +99,8 @@ struct Read {
     /// when a row could hide one.
     named: Option<Vec<&'static str>>,
     observed: Instant,
+    /// When the sampler first found it so, or a person typed there since.
+    changed: Instant,
     /// The size of the terminal as its screen was read; none where none was.
     size: Option<AgentInterfaceSize>,
     /// Whether an intent was under way in the terminal as it was read.
@@ -155,6 +163,7 @@ impl Surfaces {
             entry.told.1.typed();
             if let Some(read) = &mut entry.read {
                 read.frame = None;
+                read.changed = Instant::now();
             }
         }
     }
@@ -248,8 +257,7 @@ impl Watch {
 }
 
 impl LocalTerminalService {
-    /// Whether an open `interface` stream reads `target`'s screen, which the sampler then reads
-    /// every turn.
+    /// Whether an open `interface` stream reads `target`'s screen.
     pub(in crate::local_terminal_service) fn reads_agent_interface(
         &self,
         target: BindingViewerTarget,
@@ -258,6 +266,27 @@ impl LocalTerminalService {
             .surfaces
             .watched()
             .contains_key(&target.terminal_id.as_bytes())
+    }
+
+    /// The least time between two samples of `target` for the `interface` streams that read it at
+    /// `now`: zero while its screen changes or an intent is under way there, and [`RESTING`] once
+    /// it has stood still for [`STILL_AFTER`]. None where no stream reads it.
+    pub(in crate::local_terminal_service) fn agent_interface_pace(
+        &self,
+        target: BindingViewerTarget,
+        now: Instant,
+    ) -> Option<Duration> {
+        let key = target.terminal_id.as_bytes();
+        let still = {
+            let watched = self.agent_interfaces.surfaces.watched();
+            let read = watched.get(&key)?.read.as_ref();
+            read.is_some_and(|read| now.saturating_duration_since(read.changed) >= STILL_AFTER)
+        };
+        Some(if still && !self.agent_interfaces.acts(key) {
+            RESTING
+        } else {
+            Duration::ZERO
+        })
     }
 
     /// One sampler turn's reading of `target` for its `interface` streams: `selected` is the run
@@ -343,12 +372,19 @@ impl LocalTerminalService {
         };
         if let Some(entry) = surfaces.watched().get_mut(&key) {
             let interface = entry.given(interface, acting);
+            let changed = entry
+                .read
+                .as_ref()
+                .filter(|last| last.physical == physical && last.frame == frame)
+                .filter(|last| last.interface == interface)
+                .map_or(observed, |last| last.changed);
             entry.read = Some(Read {
                 physical,
                 frame,
                 interface,
                 named,
                 observed,
+                changed,
                 size,
                 acting,
             });

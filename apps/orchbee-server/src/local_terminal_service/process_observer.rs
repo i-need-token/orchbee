@@ -34,7 +34,7 @@ pub(super) struct Schedule {
     /// The Agents whose last captured screen held a dialog told apart by style.
     styled: std::collections::BTreeSet<Cursor>,
     /// When each terminal was last sampled, from which one that no Client shows waits
-    /// `UNSEEN_INTERVAL`.
+    /// `UNSEEN_INTERVAL`, or as long as the `interface` streams that read it allow.
     sampled: std::collections::BTreeMap<Cursor, Instant>,
     /// The screen the last sample of each remote node's terminal read, which its next sample
     /// names as seen.
@@ -543,22 +543,22 @@ fn turn(
     // The cadence still follows every known Agent, shown or not, so a terminal that some Client
     // shows is sampled as often as before, and so is one whose Agent's confirmation run is on
     // while the Agent works or shows a prompt the run will press, so a prompt is read as it
-    // appears and pressed its settle time later. So are one whose interface a conversation view
-    // reads and one a message has just come to, whose turn may be over in a second. Any other
-    // waits about a second.
+    // appears and pressed its settle time later. So is one a message has just come to, whose turn
+    // may be over in a second. One whose interface a conversation view reads is too while its
+    // screen changes, and less often once that stands still. Any other waits about a second.
     let known_agents = !agents.is_empty();
     let watched = service.watched_agent_confirmations();
     let now = clock();
     let due = |target: &ProcessObservationTarget| {
+        let unseen = (service.agent_interface_pace(target.target, now)).unwrap_or(UNSEEN_INTERVAL);
         !wake.owes(target)
             && (service.shown_terminals.contains(target.target)
                 || watched.contains(&target.target)
-                || service.reads_agent_interface(target.target)
                 || begins.contains(&target.key())
                 || schedule
                     .sampled
                     .get(&target.key())
-                    .is_none_or(|at| now.saturating_duration_since(*at) >= UNSEEN_INTERVAL))
+                    .is_none_or(|at| now.saturating_duration_since(*at) >= unseen))
     };
     // Those due on this computer, once a remote node's went to that node.
     let mut here = |targets: Vec<ProcessObservationTarget>, agent: bool| -> Vec<_> {
