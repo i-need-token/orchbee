@@ -91,6 +91,8 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 				className={styles['root']}
 				data-slot='terminal-settings-surface'
 				role='dialog'
+				// A press on an empty part of it keeps the keys here, where Escape is heard.
+				tabIndex={-1}
 			>
 				<SettingsSurfaceSlotsContext.Provider value={page.slots}>
 					{pending ? (

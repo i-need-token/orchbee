@@ -30,6 +30,7 @@
 	box-shadow: var(--ob-sys-shadow-overlay);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
+	outline: none;
 }
 
 /*
