@@ -127,7 +127,7 @@ interface Run {
 	step: StartStep;
 	takenAt: number | null;
 	late: boolean;
-	/** Ends the wait for the conversation that holds the message: the page says it is late, or it goes. */
+	/** Ends the wait for the conversation to show: the page says it is late, or it goes. */
 	lateTimer: ReturnType<typeof setTimeout> | null;
 	cards: LiveRequestCards | null;
 	watch: WorkbenchAgentInterfaceWatch | null;
@@ -188,10 +188,11 @@ const STARTING: StartRead = { kind: 'on', step: 'starting' };
  */
 const LOCATE_MS = 5_000;
 /**
- * How long the page of a first message that was one of the Agent's commands waits for its record to
- * hold it, as it does one that starts a turn, before the conversation takes over without it.
+ * How long the page waits for what the Agent's record may not hold, a first message that was one of
+ * its commands, or may not show at once, the earlier conversation it goes to, before the conversation
+ * takes over all the same.
  */
-const COMMAND_RECORD_MS = 1_500;
+const RECORD_MS = 1_500;
 /** The Agents whose conversations show, by the Agent a draft starts, working as they start. */
 const STARTED_AGENTS = new Map<WorkbenchAgentStartProvider, WorkbenchConversationAgent>([
 	['antigravity', { provider: 'antigravity', state: 'working' }],
@@ -396,8 +397,8 @@ export class WorkbenchAgentStarts {
 
 	/**
 	 * Starts the draft in the Agent's earlier conversation `conversationId`, which takes over from the
-	 * page once the terminal runs and shows while its Agent starts; null where a start is under way
-	 * already. One that never ran leaves the draft without that conversation.
+	 * page as soon as it shows, while its Agent starts; null where a start is under way already. One
+	 * that never ran leaves the draft without that conversation.
 	 */
 	resume(
 		presentationId: TerminalPresentationId,
@@ -443,7 +444,10 @@ export class WorkbenchAgentStarts {
 		);
 	}
 
-	/** The conversation of the Agent that started holds the first message, and takes over from the page. */
+	/**
+	 * The conversation of the Agent that started holds the first message, or is the earlier one it goes
+	 * to, and takes over from the page.
+	 */
 	handOver(presentationId: TerminalPresentationId): void {
 		const place = this.#places.get(presentationId);
 		const run = place?.run ?? null;
@@ -572,7 +576,7 @@ export class WorkbenchAgentStarts {
 		} else if (message?.kind === 'send' && this.#interfaces !== undefined) {
 			this.#follow(presentationId, place, run, this.#interfaces);
 		} else if ((run.draft.choices?.conversationId ?? null) !== null) {
-			this.#handOver(presentationId, place, run);
+			run.lateTimer = setTimeout(() => this.#handOver(presentationId, place, run), RECORD_MS);
 		} else {
 			this.#end(place, run);
 		}
@@ -707,7 +711,7 @@ export class WorkbenchAgentStarts {
 				run.late = true;
 				this.#update(place);
 			},
-			run.command ? COMMAND_RECORD_MS : LOCATE_MS,
+			run.command ? RECORD_MS : LOCATE_MS,
 		);
 		this.#update(place);
 	}

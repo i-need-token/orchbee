@@ -181,14 +181,16 @@ describe('WorkbenchAgentStarts', () => {
 		expect(seen.answered).toEqual(given);
 	});
 
-	it('opens an earlier conversation at once, and a draft that never started forgets it again', async () => {
+	it('keeps its page until the earlier conversation it opens shows, and a draft that never started forgets that one', async () => {
 		const conversationId = '0f8fad5b-d9cb-469f-a165-70867728950e';
 		const opens = { ...DRAFT, choices: { conversationId, mode: null, model: null } };
 		const opened = startedDraft({ kind: 'started' });
 		opened.starts.writeText(TERMINAL, 'And the tax line.');
-		await expect(opened.starts.resume(TERMINAL, DRAFT, conversationId, TYPING)).resolves.toEqual({
-			kind: 'running',
-		});
+		const ended = opened.starts.resume(TERMINAL, DRAFT, conversationId, TYPING);
+		await vi.waitFor(() => expect(opened.drafts).toHaveLength(1));
+		expect(opened.starts.shows(TERMINAL)).toBe(true);
+		opened.starts.handOver(TERMINAL);
+		await expect(ended).resolves.toEqual({ kind: 'running' });
 		expect(opened.starts.shows(TERMINAL)).toBe(false);
 		expect(opened.handed).toEqual(['And the tax line.']);
 		expect(opened.starts.takeKeys(TERMINAL)).toBe(true);

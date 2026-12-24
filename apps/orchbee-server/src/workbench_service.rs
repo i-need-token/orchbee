@@ -1522,6 +1522,7 @@ impl WorkbenchClientConnection<'_> {
                 &request.request_id,
                 presentation,
                 subagent.is_some(),
+                last.is_some(),
                 |memory| terminals.agent_conversation(presentation, subagent, last, memory),
                 || terminals.name_moved_conversation(presentation),
             );

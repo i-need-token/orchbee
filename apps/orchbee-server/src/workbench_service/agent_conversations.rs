@@ -1,6 +1,7 @@
 //! The Agent conversations one Client connection shows. Each `conversation` stream of the Panel
 //! Agent protocol holds a lease while it stays open: the record it last named, located again at
 //! most once a second while the stream is evaluated, and released when the stream closes or fails.
+//! Before there is an Agent to read of, each evaluation looks whether one came.
 //! The connection's File Bar relays `fs.follow` only for a record, or a file in a folder, that a
 //! lease of the same Presentation names now, and ends a follow once none does; so an Agent's
 //! files are read for a Client only while it shows that conversation, and only for that Client's
@@ -9,8 +10,8 @@
 use crate::file_bar::FollowAdmission;
 use crate::session_coordinator::RecordMemory;
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationName, AgentConversationPresence, TerminalPresentationId,
-    WorkbenchRequestId,
+    AgentConversation, AgentConversationAbsence, AgentConversationName, AgentConversationPresence,
+    TerminalPresentationId, WorkbenchRequestId,
 };
 use std::{
     collections::HashMap,
@@ -35,6 +36,23 @@ struct Lease {
     conversation: AgentConversation,
     located: Instant,
     memory: RecordMemory,
+}
+
+impl Lease {
+    /// Whether what it names stands at `now` without another look: for a second after one that read
+    /// an Agent's files. One that found no Agent, with no conversation `known` that one left there,
+    /// read none, so that the next evaluation looks again and an Agent that comes back to its
+    /// conversation shows in it at once.
+    fn stands(&self, known: bool, now: Instant) -> bool {
+        let nobody = matches!(
+            self.conversation,
+            AgentConversation::Absent {
+                reason: AgentConversationAbsence::NoAgent | AgentConversationAbsence::Unsettled
+            }
+        );
+        (!nobody || known || self.memory.last().is_some())
+            && now.duration_since(self.located) < RELOCATE_AFTER
+    }
 }
 
 impl AgentConversations {
@@ -66,14 +84,15 @@ impl AgentConversations {
     }
 
     /// The record the stream `request` of `presentation` names now, a `subagent`'s or the
-    /// conversation's: the one it named when that was located within the last second, else what
-    /// `locate` finds, which runs without the lock. `moved` hears when that is of another
-    /// conversation than the stream named last.
+    /// conversation's: the one it named while that stands, else what `locate` finds, which runs
+    /// without the lock. `known` says whether the Client named a conversation it knew there, and
+    /// `moved` hears when what was found is of another conversation than the stream named last.
     pub(crate) fn answer(
         &self,
         request: &WorkbenchRequestId,
         presentation: &TerminalPresentationId,
         subagent: bool,
+        known: bool,
         locate: impl FnOnce(&mut RecordMemory) -> AgentConversation,
         moved: impl FnOnce(),
     ) -> AgentConversation {
@@ -83,7 +102,7 @@ impl AgentConversations {
             .remove(request)
             .filter(|lease| lease.presentation == *presentation);
         let mut lease = match held {
-            Some(lease) if now.duration_since(lease.located) < RELOCATE_AFTER => lease,
+            Some(lease) if lease.stands(known, now) => lease,
             held => {
                 let (last, mut memory) = held
                     .map(|lease| (Some(lease.conversation), lease.memory))

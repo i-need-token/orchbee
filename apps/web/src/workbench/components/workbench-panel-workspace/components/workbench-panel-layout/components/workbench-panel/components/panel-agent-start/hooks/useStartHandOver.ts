@@ -19,8 +19,9 @@ const NOTHING_SHOWN = (): WorkbenchConversationShown | null => null;
 const NO_SNAPSHOT = (): ConversationSnapshot | null => null;
 
 /**
- * Whether the conversation holds a message from the person that its Agent took, which in the
- * conversation of a start is its first message, however the Agent recorded it.
+ * Whether the conversation holds a message from the person that its Agent took: in the conversation
+ * of a start its first message, however the Agent recorded it, and in an earlier one that a start
+ * goes to any of those it holds already.
  */
 function holdsTakenMessage(conversation: AgentConversation): boolean {
 	return conversation.entries.some(
@@ -34,8 +35,9 @@ function holdsTakenMessage(conversation: AgentConversation): boolean {
 /**
  * The conversation of the Agent a page starts, held while the start is under way so that it takes
  * over from the page once it holds the first message, in that moment, as it shows then, so that the
- * message never leaves the Panel in between. What it shows meanwhile says why it does not take over
- * yet; null while no start is under way.
+ * message never leaves the Panel in between; an earlier conversation takes over as it shows, with no
+ * empty Panel before it. What it shows meanwhile says why it does not take over yet; null while no
+ * start is under way.
  */
 export function useStartHandOver(
 	sessions: WorkbenchConversationSessions,
