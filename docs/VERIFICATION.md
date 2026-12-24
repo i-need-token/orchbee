@@ -371,11 +371,11 @@ complete clean search that took every required action, followed by its mutation 
   the two client parts share. Workspace crates are never cached, since a checkout's new timestamps
   would rebuild them anyway, so a cached entry changes how long a build takes, never what it
   compiles. Only runs on `main` save entries, so a pull request reads them and never displaces them.
-- The release workflow's release builds and Test window builds restore entries of the same two
-  kinds: third-party crates, one entry per platform row and runner (`release-<platform>`), and the
-  Terminal Host's Zig build caches (entry `release`, per macOS row). Runs on `main`, candidates and
-  rehearsals, save them from the release builds and from the Intel row's window Update, whose
-  release build runs on Apple silicon; a tag run reads what they saved. Compiling took most of each
+- The release workflow's release builds restore entries of the same two
+  kinds: third-party crates (`release-<platform>`) and the
+  Terminal Host's Zig build caches (entry `release`), one entry each per platform row. Runs on
+  `main`, candidates and rehearsals, save them; a tag run reads what they saved. Compiling took most
+  of each
   build before: on the Intel Mac row 14 minutes of Rust and 4 of Zig in both builds, on Windows 10
   and 6. With the entries, the Windows build fell from 18 to 13 minutes and the Apple silicon build
   from 11.5 to 8.5, while the Intel Mac build stayed at 20, 15 of them compiling workspace crates

@@ -3,10 +3,10 @@ description: >-
   Restores, or with `save: 'true'` saves, the Zig caches that a Terminal Host build fills: the
   release build of the Rust test preparation (apps/terminal-host/scripts/build-host.mjs), with
   `entry: test` the Terminal Host's own test builds, or with `entry: release` the release
-  workflow's staging builds (scripts/stage-local-runtime.mjs) of the release and Test identities. Zig checks every cached result against the
-  content of its inputs, so an entry never makes a build use stale code; the key only decides how
-  much an entry still saves. Run it after `zig-packages`, whose package archives under the global
-  cache's `p` stay that action's own entry.
+  workflow's staging builds (scripts/stage-local-runtime.mjs). Zig checks every cached result
+  against the content of its inputs, so an entry never makes a build use stale code; the key only
+  decides how much an entry still saves. Run it after `zig-packages`, whose package archives under
+  the global cache's `p` stay that action's own entry.
 
 inputs:
   entry:

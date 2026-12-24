@@ -1,8 +1,8 @@
 // Proves a built Windows release on a fresh machine, one step per subcommand so that a workflow shows
 // which step failed: the installer route, the website's install.ps1, the npm route, a scan for
-// anything of the build's identity left behind, and the real window's Update. It installs and
-// removes for real, so run it only on a disposable machine, such as a fresh CI runner, never on one
-// whose Orchbee installation matters.
+// anything of the build's identity left behind, and the update of a published release. It installs
+// and removes for real, so run it only on a disposable machine, such as a fresh CI runner, never on
+// one whose Orchbee installation matters.
 //
 //   node scripts/release-smoke-windows.mjs install   <artifacts> --logs <absolute directory>
 //   node scripts/release-smoke-windows.mjs command   <artifacts>

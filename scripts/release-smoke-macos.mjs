@@ -1,8 +1,9 @@
 // Proves a built macOS release on a fresh machine, one step per subcommand so that a workflow shows
 // which step failed: the disk image, the command-line archive, the install script, the npm
-// route and the real window's Update. Each step works in a new folder `--work` with its own HOME there, so the store root, the command link, the data root
-// and npm's files land inside it; it installs and removes for real inside that folder and deletes
-// the folder at the end. It never touches /Applications or the real HOME.
+// route, and the update of a published release. Each step works in a new folder `--work` with its
+// own HOME there, so the store root, the command link, the data root and npm's files land inside it;
+// it installs and removes for real inside that folder and deletes the folder at the end. It never
+// touches /Applications or the real HOME.
 //
 //   node scripts/release-smoke-macos.mjs disk-image <artifacts> --work <absolute new directory>
 //   node scripts/release-smoke-macos.mjs archive    <artifacts> --work <absolute new directory>

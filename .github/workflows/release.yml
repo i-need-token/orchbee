@@ -5,8 +5,7 @@ name: Release
 # the result on fresh runners, and publishes nothing. A pushed tag v<version>, or a manual run naming
 # a version (a rehearsal): the release path builds the rows with the release identity, signs in the
 # environment `release`, proves the files on fresh runners, updates the older releases the release
-# gate selects to them, presses Update in a real Test window of each row, and joins every row's
-# files into one set. A tag takes the rows marked
+# gate selects to them, and joins every row's files into one set. A tag takes the rows marked
 # `build` and `publish`; a rehearsal takes every row marked `build`, so a row is rehearsed before it
 # publishes. A tag run alone then publishes with no human step: a
 # draft GitHub release whose notes are the annotated tag's message, the npm packages, then the
@@ -75,7 +74,7 @@ env:
   # and `publish`. Windows, macOS and Linux rows have jobs. The macOS rows publish since the rehearsal
   # for 0.1.0-beta.14 passed, so a macOS failure stops the whole tag. A macOS row's `build-runner`
   # builds, signs, notarizes and packages it, since GitHub's Intel Macs take about 2.5 times as long;
-  # the smoke test and the window Update still run its files on `runner`. A Linux row's command line
+  # the smoke test still runs its files on `runner`. A Linux row's command line
   # is linked statically against musl, and its window, AppImage and Debian package are built, on a
   # runner of its architecture.
   RELEASE_PLATFORMS: >-
@@ -439,8 +438,7 @@ jobs:
           rustc --version
           cargo --version
 
-      # Third-party crates, one entry per platform that this job and the platform's other build
-      # share; see docs/VERIFICATION.md#ci-contract.
+      # Third-party crates, one entry per platform; see docs/VERIFICATION.md#ci-contract.
       - name: Restore the Rust dependency cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -625,8 +623,7 @@ jobs:
           rustc --version
           cargo --version
 
-      # Third-party crates, one entry per platform that this job and the platform's other build
-      # share; see docs/VERIFICATION.md#ci-contract.
+      # Third-party crates, one entry per platform; see docs/VERIFICATION.md#ci-contract.
       - name: Restore the Rust dependency cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -1569,7 +1566,7 @@ jobs:
   # package listing every row's platform package and one SHA256SUMS. A rehearsal runs it too, so it
   # proves the set a tag with the same rows publishes. No secret, no environment.
   # Joins this run's rows, or, in a run that reuses another, the files of this run's rows from that
-  # run, whose builds, smoke tests, window Updates and gate paths passed; it checks every row again
+  # run, whose builds, smoke tests and gate paths passed; it checks every row again
   # either way.
   release-join:
     name: ${{ needs.release-plan.outputs.reuse != '' && format('Release join from run {0}', needs.release-plan.outputs.reuse) || 'Release join' }}
@@ -1670,9 +1667,8 @@ jobs:
   # Run again, the job finishes a partial publication. The condition names the `push` event as well
   # as the plan's `publish`, so no manual run reaches it. Verify must have passed for the commit and
   # the join, and unless the run reuses another, every needed job must have passed: the macOS smoke
-  # and window Update check may be skipped only when the plan has no macOS row, the Linux smoke and
-  # window Update check only when it has no Linux row, and the release gate only when the plan
-  # selected no path.
+  # test may be skipped only when the plan has no macOS row, the Linux smoke test only when it has no
+  # Linux row, and the release gate only when the plan selected no path.
   release-publish:
     name: Publish ${{ needs.release-plan.outputs.tag }}
     needs:

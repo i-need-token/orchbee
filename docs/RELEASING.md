@@ -76,8 +76,7 @@ repository>`. Print each public half with the command in
 3. Wait for the release candidate. Once Verify passed for the newest commit on `main`, the Release
    workflow starts a run named "Release candidate" for that commit by itself. It builds, signs and
    smoke-tests the release identity of the version the commit records on every row with `build`
-   set, checks that a real Test window of each of those rows switches to newer window versions by
-   itself, runs the release gate's paths a
+   set, runs the release gate's paths a
    tag run would select, joins the rows the way a tag run would, and publishes nothing; a newer
    commit's candidate replaces one still waiting to start. A tag of that commit reuses the files of
    the rows it publishes for a week: the tag run checks and joins them again and publishes minutes
@@ -226,7 +225,7 @@ Each platform row stages its cohort with `--artifact-stem orchbee` and writes `r
 `scripts/package-native-release.mjs`. On Windows the manifest's `platform` is the runner's own
 token, such as `windows-x86_64`; a macOS row passes its token, since an Apple silicon Mac builds,
 signs, notarizes and packages the Intel row with Cargo's and Zig's `x86_64` targets. The Intel
-row's smoke test and window Update run its files on an Intel Mac. A Windows
+row's smoke test runs its files on an Intel Mac. A Windows
 directory holds `orchbee.exe` and its peers, both launchers and the pinned ConPTY bundle; a macOS
 directory holds `orchbee`, `orchbee-server`, `orchbee-worker` and `orchbee-terminal-host`, the
 adapter capsule and `cohort.json`, and the tool refuses a ConPTY bundle in it. Every directory also
