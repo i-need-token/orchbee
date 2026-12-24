@@ -17,6 +17,8 @@ export interface DraftTurn extends Mutable<Omit<ConversationTurn, 'items' | 'unr
 	unrecognized: ConversationUnrecognized[];
 	/** Whether the record said the turn is over, after which anything more starts another turn. */
 	closed: boolean;
+	/** Whether the Agent compacted the conversation in the middle of it, and went on in another turn. */
+	compacted: boolean;
 	/** When the last of its records was written. */
 	lastTime: number | null;
 }
@@ -74,6 +76,7 @@ export class ConversationAssembler {
 		if (this.#turn !== null) this.#turn.closed = true;
 		const turn: DraftTurn = {
 			closed: false,
+			compacted: false,
 			continued: this.#cut && prompt === null,
 			durationMs: null,
 			ending: 'unfinished',
@@ -110,7 +113,10 @@ export class ConversationAssembler {
 	separate(separator: DraftSeparator): void {
 		const turn = this.#turn;
 		this.#cut = turn !== null && !turn.closed;
-		if (turn !== null) turn.closed = true;
+		if (turn !== null) {
+			turn.compacted = this.#cut && separator.separator === 'compaction';
+			turn.closed = true;
+		}
 		this.#turn = null;
 		this.#entries.push(separator);
 	}
@@ -182,6 +188,7 @@ export class ConversationAssembler {
 				durationMs = Math.max(0, turn.lastTime - turn.startedAt);
 			}
 			const entry: ConversationTurn = {
+				...(turn.compacted ? { compacted: true } : {}),
 				continued: turn.continued,
 				durationMs,
 				ending: turn.ending,

@@ -1646,9 +1646,11 @@ export function turnRows({
 			item.kind === 'tool' ||
 			(item.kind === 'assistant-message' && !answers.has(item.id) && !isNote(item)),
 	);
-	// A turn that ran no tool and wrote nothing, as a command of the Agent's own, has no answer to miss.
+	// A turn that ran no tool and wrote nothing, as a command of the Agent's own, has no answer to miss,
+	// and one that a compaction cut may still have it after that.
 	const noAnswer =
 		ending === 'completed' &&
+		turn.compacted !== true &&
 		answers.size === 0 &&
 		worked &&
 		!process.some(({ kind }) => kind === 'plan');

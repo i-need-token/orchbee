@@ -126,6 +126,12 @@ function compactingSince({ entries }: AgentConversation): number | null {
 	return last.startedAt;
 }
 
+/** Whether `conversation` ends with a turn that goes on. */
+function turnUnderWay({ entries }: AgentConversation): boolean {
+	const last = entries.at(-1);
+	return last?.kind === 'turn' && last.ending === null;
+}
+
 function activityOf(
 	state: LiveConversationActivity,
 	conversation: AgentConversation,
@@ -235,6 +241,35 @@ function sameSteps(one: ReadonlySet<string>, other: ReadonlySet<string>): boolea
 }
 
 /**
+ * `conversation`, of an Agent at work, with the turn that a compaction cut going on after it where the
+ * record ends there: what comes next is recorded only once it is whole. The person's own command to
+ * compact is over with it.
+ */
+function goingOnAfterCompaction(conversation: AgentConversation): AgentConversation {
+	const { entries } = conversation;
+	const [cut, compaction] = entries.slice(-2);
+	if (cut?.kind !== 'turn' || cut.compacted !== true || compaction?.kind !== 'separator') {
+		return conversation;
+	}
+	if (compacts(cut)) return conversation;
+	const rest: ConversationTurn = {
+		continued: true,
+		durationMs: null,
+		ending: null,
+		id: `${cut.id}${compaction.id}`,
+		items: [],
+		kind: 'turn',
+		prompt: null,
+		startedAt: compaction.time,
+		unrecognized: [],
+	};
+	return {
+		...conversation,
+		entries: [...entries.slice(0, -2), { ...cut, ending: 'completed' }, compaction, rest],
+	};
+}
+
+/**
  * The conversation as the view takes it. A record ends with a turn it does not say has ended, or with
  * an error the Agent tries again after, while the Agent still works on it, so that turn shows as going
  * on while it is the one `underWay`, and as the record left it otherwise. A compaction is recorded only
@@ -255,7 +290,10 @@ function shownConversation(
 		? recorded
 		: { ...recorded, entries };
 	const last = conversation.entries.at(-1);
-	if (last?.kind !== 'turn') return conversation;
+	if (last?.kind !== 'turn') {
+		const works = activity === 'working' || activity === 'waiting';
+		return works ? goingOnAfterCompaction(conversation) : conversation;
+	}
 	const unfinished = last.ending === 'unfinished';
 	let ending: ConversationTurn['ending'];
 	if (underWay !== null) {
@@ -959,12 +997,13 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const background = this.#tasks(now);
 		const settles = background.length === 0 ? null : (this.#background?.settles(now) ?? null);
 		this.#awaitEnd([held, settles, ...background.map(({ endsAt }) => endsAt)]);
-		const recorded = this.#reply.placed(
-			shownConversation(this.#conversation, activity, goesOn ? lastTurn : null, (turn, underWay) =>
-				this.#shownTurn(turn, underWay),
-			),
-			goesOn,
+		const shown = shownConversation(
+			this.#conversation,
+			activity,
+			goesOn ? lastTurn : null,
+			(turn, underWay) => this.#shownTurn(turn, underWay),
 		);
+		const recorded = this.#reply.placed(shown, goesOn || turnUnderWay(shown));
 		// An Agent that does not run asks and shows nothing.
 		const runs = !agentAway(activity);
 		const requests = runs
@@ -987,7 +1026,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			plan: planUnderWay(conversation),
 		};
 		if (terminal === null) return snapshot;
-		const last = asked.entries.at(-1);
 		return {
 			...snapshot,
 			agentDraft: runs ? this.#agentDraft : undefined,
@@ -995,9 +1033,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			agentScreenUnread: runs ? (this.#pages?.unread() ?? null) : null,
 			awaited: this.#held?.awaited(),
 			capabilities: inputCapabilities(terminal.takesCommands),
-			controls:
-				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??
-				snapshot.controls,
+			controls: this.#controls?.controls(turnUnderWay(asked)) ?? snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
 			handedBack: this.#driver?.handedBack(),
 			pending: withAskers(withCalls(requests, asked), asked),

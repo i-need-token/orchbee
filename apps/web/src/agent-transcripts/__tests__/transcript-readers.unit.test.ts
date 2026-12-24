@@ -574,6 +574,35 @@ describe('Antigravity transcripts', () => {
 		]);
 	});
 
+	it('goes on with a turn after agy compacted in it by itself, which nobody stopped there', async () => {
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', { content: '<USER_REQUEST>build it</USER_REQUEST>' }),
+				record(1, 'PLANNER_RESPONSE', {
+					tool_calls: [{ args: { CommandLine: 'make' }, name: 'run_command' }],
+				}),
+				record(2, 'GENERIC', { content: 'Command exited with code 0.' }),
+				record(3, 'CHECKPOINT', { content: 'What came before.' }),
+				record(4, 'PLANNER_RESPONSE', { content: 'Built.' }),
+				// The next message is too long for what is left, so agy compacts before it answers.
+				record(5, 'USER_INPUT', { content: '<USER_REQUEST>and test it</USER_REQUEST>' }),
+				record(6, 'CHECKPOINT', { content: 'What came before.' }),
+				record(7, 'PLANNER_RESPONSE', { content: 'Tested.' }),
+			]),
+		);
+		const cut = { compacted: true, continued: false, ending: 'completed' };
+		const rest = { continued: true, ending: 'completed', prompt: null };
+		expect(conversation.entries).toMatchObject([
+			cut,
+			{ separator: 'compaction' },
+			rest,
+			cut,
+			{ separator: 'compaction' },
+			rest,
+		]);
+	});
+
 	it('tells a turn an error ended, which agy records only by the number it used up, from one the person stopped', async () => {
 		const tried = (step: number, attempt: number): object =>
 			record(step, 'ERROR_MESSAGE', {

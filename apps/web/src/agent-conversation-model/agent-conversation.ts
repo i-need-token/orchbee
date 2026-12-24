@@ -77,6 +77,8 @@ export interface ConversationTurn {
 	readonly durationMs: number | null;
 	/** Whether the turn carries on one that a separator interrupted. */
 	readonly continued: boolean;
+	/** Whether a compaction cut the turn, which goes on after its line; absent for one it did not. */
+	readonly compacted?: boolean | undefined;
 	/** Records of the turn that no reader recognizes, kept so that nothing goes missing. */
 	readonly unrecognized: readonly ConversationUnrecognized[];
 }

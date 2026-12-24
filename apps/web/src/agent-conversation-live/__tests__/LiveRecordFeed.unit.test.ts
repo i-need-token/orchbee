@@ -157,23 +157,33 @@ function messageList(
 	return choicesOn('Rewind Conversation', choices, window);
 }
 
-/** `texts` as a conversation that went back to the message at `to` before the last of them went. */
-function wentBack(texts: readonly string[], to: number): AgentConversation {
-	const whole = record(texts);
-	const turns = texts.slice(to, -1).map((text, index) => turn(String(to + index), text));
-	const separator: ConversationSeparator = {
+function separated(
+	separator: ConversationSeparator['separator'],
+	turns: ConversationSeparator['turns'] = [],
+): ConversationSeparator {
+	return {
 		compaction: null,
-		id: 'rewind',
+		id: separator,
 		kind: 'separator',
 		origin: null,
-		separator: 'rewind',
+		separator,
 		settings: [],
 		time: null,
 		turns,
 	};
+}
+
+/** `texts` as a conversation that went back to the message at `to` before the last of them went. */
+function wentBack(texts: readonly string[], to: number): AgentConversation {
+	const whole = record(texts);
+	const turns = texts.slice(to, -1).map((text, index) => turn(String(to + index), text));
 	return {
 		...whole,
-		entries: [...whole.entries.slice(0, to), separator, ...whole.entries.slice(-1)],
+		entries: [
+			...whole.entries.slice(0, to),
+			separated('rewind', turns),
+			...whole.entries.slice(-1),
+		],
 	};
 }
 
@@ -387,6 +397,29 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(endings()).toEqual([expect.anything(), 'interrupted', null]);
 		await vi.advanceTimersByTimeAsync(1_000);
 		expect(endings()).toEqual([expect.anything(), 'interrupted', 'failed']);
+	});
+
+	it('goes on after the compaction that cut it and that its record ends with, while the Agent works', () => {
+		const cut = { ...turn('0', 'one'), compacted: true, ending: 'unfinished' as const };
+		const { feed } = opened({ ...record([]), entries: [cut, separated('compaction')] });
+		const entries = () =>
+			feed
+				.current()
+				.conversation.entries.map((entry) =>
+					entry.kind === 'turn' ? entry.ending : entry.separator,
+				);
+		feed.setInterface(inputBox({ busy: true }));
+		expect(entries()).toEqual(['completed', 'compaction', null]);
+		feed.setInterface(inputBox());
+		expect(entries()).toEqual(['unfinished', 'compaction']);
+
+		// The person's own command to compact is over with it, though the screen still says it goes on.
+		const { prompt, ...asked } = turn('0', '/compact');
+		const command = prompt === null ? null : { ...prompt, via: 'command' as const };
+		const own = { ...asked, compacted: true, prompt: command };
+		feed.show({ ...record([]), entries: [own, separated('compaction')] }, 0);
+		feed.setInterface(inputBox({ busy: true }));
+		expect(entries()).toEqual(['completed', 'compaction']);
 	});
 
 	it('ends as the Agent’s screen said of that turn, whichever of the two comes first', () => {

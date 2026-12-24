@@ -331,12 +331,17 @@ export function quietTurn(turn: DraftTurn): boolean {
 }
 
 /**
- * How a turn ended that its record goes on after without saying so: cut short, but for one with only
- * what reached the Agent, or what it noted by itself as a recap, which has nothing of the model's.
+ * How a turn ended that its record goes on after without saying so: cut short, but for one that went
+ * on after a compaction, and one with only what reached the Agent, or what it noted by itself as a
+ * recap, which has nothing of the model's.
  */
-export function leftTurnEnding({ items, prompt }: DraftTurn): 'completed' | 'interrupted' {
+export function leftTurnEnding({
+	compacted,
+	items,
+	prompt,
+}: DraftTurn): 'completed' | 'interrupted' {
 	const noted = prompt === null && items.every((item) => item.kind === 'notice');
-	return noted ? 'completed' : 'interrupted';
+	return compacted || noted ? 'completed' : 'interrupted';
 }
 
 /**
