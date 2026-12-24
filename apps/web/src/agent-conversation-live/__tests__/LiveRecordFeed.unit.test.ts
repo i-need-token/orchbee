@@ -400,6 +400,19 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(endings()).toEqual([expect.anything(), 'interrupted', 'failed']);
 	});
 
+	it('goes on for a moment after its record has it, which the screen may still be about to tell', async () => {
+		const begun = unended(['one']);
+		const entries = begun.entries.map((entry) => ({ ...entry, startedAt: Date.now() }));
+		const { feed } = opened({ ...begun, entries });
+		const ending = () => {
+			const [entry] = feed.current().conversation.entries;
+			return entry?.kind === 'turn' ? entry.ending : null;
+		};
+		expect(ending()).toBeNull();
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(ending()).toBe('unfinished');
+	});
+
 	it('goes on after the compaction that cut it and that its record ends with, while the Agent works', () => {
 		const cut = { ...turn('0', 'one'), compacted: true, ending: 'unfinished' as const };
 		const { feed } = opened({ ...record([]), entries: [cut, separated('compaction')] });
