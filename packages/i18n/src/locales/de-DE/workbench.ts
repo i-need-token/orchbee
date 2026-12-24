@@ -434,7 +434,7 @@ export const deDEWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {Beendet {running, plural, one {# Terminal} other {# Terminals}}.} ended {Verwirft die Ausgabe von {ended, plural, one {# beendeten Terminal} other {# beendeten Terminals}}.} mixed {Beendet {running, plural, one {# Terminal} other {# Terminals}} und verwirft die Ausgabe von {ended, plural, one {# beendeten} other {# beendeten}}.} other {Beendet die zugehörigen Terminals.}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { … und 1 weiterer Tab} other { … und # weitere Tabs}}. {warning}',
+		'{names}{more, plural, =0 {} =1 { … und 1 weiterer Tab} other { … und # weitere Tabs}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'Die Tabs konnten nicht geschlossen werden.',
 	'workbench.tabs.create.notCreated': 'Der Tab konnte nicht erstellt werden.',
 	'workbench.tabs.create.profileUnavailable':

@@ -427,7 +427,7 @@ export const ptPTWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {Termina {running, plural, one {# terminal} other {# terminais}}.} ended {Descarta a saída de {ended, plural, one {# terminal já encerrado} other {# terminais já encerrados}}.} mixed {Termina {running, plural, one {# terminal} other {# terminais}} e descarta a saída de {ended, plural, one {# terminal já encerrado} other {# terminais já encerrados}}.} other {Termina os respetivos terminais.}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { … e mais 1 separador} other { … e mais # separadores}}. {warning}',
+		'{names}{more, plural, =0 {} =1 { … e mais 1 separador} other { … e mais # separadores}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'Não foi possível fechar os separadores.',
 	'workbench.tabs.create.notCreated': 'Não foi possível criar o separador.',
 	'workbench.tabs.create.profileUnavailable':

@@ -418,7 +418,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {{running}個のターミナルを終了します。} ended {終了した{ended}個のターミナルの出力を破棄します。} mixed {{running}個のターミナルを終了し、終了した{ended}個のターミナルの出力を破棄します。} other {その中のターミナルを終了します。}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { … ほか1個のタブ} other { … ほか#個のタブ}}。{warning}',
+		'{names}{more, plural, =0 {} =1 { … ほか1個のタブ} other { … ほか#個のタブ}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'タブを閉じられませんでした。',
 	'workbench.tabs.create.notCreated': 'タブを作成できませんでした。',
 	'workbench.tabs.create.profileUnavailable':

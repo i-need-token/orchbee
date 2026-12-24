@@ -425,7 +425,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {Encerra {running, plural, one {# terminal} other {# terminais}}.} ended {Descarta a saída de {ended, plural, one {# terminal encerrado} other {# terminais encerrados}}.} mixed {Encerra {running, plural, one {# terminal} other {# terminais}} e descarta a saída de {ended, plural, one {# encerrado} other {# encerrados}}.} other {Encerra os terminais dela.}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { … e mais 1 aba} other { … e mais # abas}}. {warning}',
+		'{names}{more, plural, =0 {} =1 { … e mais 1 aba} other { … e mais # abas}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'Não foi possível fechar as abas.',
 	'workbench.tabs.create.notCreated': 'Não foi possível criar a aba.',
 	'workbench.tabs.create.profileUnavailable':

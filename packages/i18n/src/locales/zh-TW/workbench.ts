@@ -390,7 +390,7 @@ export const zhTWWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {將結束 {running, plural, other {# 個終端機}}。} ended {將捨棄 {ended, plural, other {# 個已結束終端機}}的輸出。} mixed {將結束 {running, plural, other {# 個終端機}}，並捨棄 {ended, plural, other {# 個已結束終端機}}的輸出。} other {將結束其中的終端機。}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { …以及另外 1 個分頁} other { …以及另外 # 個分頁}}。{warning}',
+		'{names}{more, plural, =0 {} =1 { …以及另外 1 個分頁} other { …以及另外 # 個分頁}}\n{warning}',
 	'workbench.tabs.close.notApplied': '無法關閉這些分頁。',
 	'workbench.tabs.create.notCreated': '無法建立分頁。',
 	'workbench.tabs.create.profileUnavailable': '無法建立終端機；請在設定中檢查它的設定檔。',

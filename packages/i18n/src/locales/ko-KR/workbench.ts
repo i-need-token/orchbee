@@ -411,7 +411,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {터미널 {running, plural, other {#개}}가 종료됩니다.} ended {종료된 터미널 {ended, plural, other {#개}}의 출력이 삭제됩니다.} mixed {터미널 {running, plural, other {#개}}가 종료되고 종료된 터미널 {ended, plural, other {#개}}의 출력이 삭제됩니다.} other {해당 터미널이 종료됩니다.}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { … 외 탭 1개} other { … 외 탭 #개}}. {warning}',
+		'{names}{more, plural, =0 {} =1 { … 외 탭 1개} other { … 외 탭 #개}}\n{warning}',
 	'workbench.tabs.close.notApplied': '탭을 닫을 수 없습니다.',
 	'workbench.tabs.create.notCreated': '탭을 만들 수 없습니다.',
 	'workbench.tabs.create.profileUnavailable':

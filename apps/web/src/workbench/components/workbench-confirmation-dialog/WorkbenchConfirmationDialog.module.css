@@ -12,6 +12,7 @@
 
 .description {
 	font: var(--ob-sys-typography-body-sm);
+	white-space: pre-line;
 }
 
 .footer :global([data-slot='alert-dialog-action']),

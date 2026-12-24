@@ -428,7 +428,7 @@ export const frFRWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {Met fin à {running, plural, one {# terminal} other {# terminaux}}.} ended {Supprime la sortie de {ended, plural, one {# terminal terminé} other {# terminaux terminés}}.} mixed {Met fin à {running, plural, one {# terminal} other {# terminaux}} et supprime la sortie de {ended, plural, one {# terminal terminé} other {# terminaux terminés}}.} other {Met fin à ses terminaux.}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { … et 1 autre onglet} other { … et # autres onglets}}. {warning}',
+		'{names}{more, plural, =0 {} =1 { … et 1 autre onglet} other { … et # autres onglets}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'Impossible de fermer les onglets.',
 	'workbench.tabs.create.notCreated': 'Impossible de créer l’onglet.',
 	'workbench.tabs.create.profileUnavailable':

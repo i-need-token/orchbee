@@ -417,7 +417,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {Ends {running, plural, one {# terminal} other {# terminals}}.} ended {Discards the output of {ended, plural, one {# ended terminal} other {# ended terminals}}.} mixed {Ends {running, plural, one {# terminal} other {# terminals}} and discards the output of {ended, plural, one {# ended one} other {# ended ones}}.} other {Ends its terminals.}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { … and 1 more Tab} other { … and # more Tabs}}. {warning}',
+		'{names}{more, plural, =0 {} =1 { … and 1 more Tab} other { … and # more Tabs}}\n{warning}',
 	'workbench.tabs.close.notApplied': "Couldn't close the Tabs.",
 	'workbench.tabs.create.notCreated': "Couldn't create the Tab.",
 	'workbench.tabs.create.profileUnavailable':

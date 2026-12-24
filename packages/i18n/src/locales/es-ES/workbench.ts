@@ -425,7 +425,7 @@ export const esESWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {Termina {running, plural, one {# terminal} other {# terminales}}.} ended {Descarta la salida de {ended, plural, one {# terminal terminado} other {# terminales terminados}}.} mixed {Termina {running, plural, one {# terminal} other {# terminales}} y descarta la salida de {ended, plural, one {# terminado} other {# terminados}}.} other {Termina sus terminales.}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} =1 { … y 1 pestaña más} other { … y # pestañas más}}. {warning}',
+		'{names}{more, plural, =0 {} =1 { … y 1 pestaña más} other { … y # pestañas más}}\n{warning}',
 	'workbench.tabs.close.notApplied': 'No se pudieron cerrar las pestañas.',
 	'workbench.tabs.create.notCreated': 'No se pudo crear la pestaña.',
 	'workbench.tabs.create.profileUnavailable':

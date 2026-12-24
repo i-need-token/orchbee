@@ -393,7 +393,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.close.warning':
 		'{impact, select, running {将结束 {running} 个终端。} ended {将丢弃 {ended} 个已结束终端的输出。} mixed {将结束 {running} 个终端，并丢弃 {ended} 个已结束终端的输出。} other {将结束其中的终端。}}',
 	'workbench.tabs.close.description':
-		'{names}{more, plural, =0 {} other {……以及另外 # 个标签页}}。{warning}',
+		'{names}{more, plural, =0 {} other {……以及另外 # 个标签页}}\n{warning}',
 	'workbench.tabs.close.notApplied': '没能关闭这些标签页。',
 	'workbench.tabs.create.notCreated': '没能创建标签页。',
 	'workbench.tabs.create.profileUnavailable': '没能创建终端，请在设置中检查启动配置。',

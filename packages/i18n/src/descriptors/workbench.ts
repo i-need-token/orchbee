@@ -447,7 +447,8 @@ export const workbenchMessages = defineMessages({
 	tabCloseDescription: {
 		id: 'workbench.tabs.close.description',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.close.description'],
-		description: 'Confirmation text naming the Tabs that close, then what closing them does.',
+		description:
+			'Confirmation text naming the Tabs that close, then, on a line of its own, what closing them does.',
 	},
 	tabCreateNotCreated: {
 		id: 'workbench.tabs.create.notCreated',
