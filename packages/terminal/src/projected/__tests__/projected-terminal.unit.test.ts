@@ -1844,6 +1844,67 @@ describe('ProjectedTerminal', () => {
 		terminal.dispose();
 	});
 
+	it('sends what an input method on Linux commits for a press in place of its key', async () => {
+		vi.useFakeTimers();
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', { platform: 'Linux x86_64' });
+		const sent: string[] = [];
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			creationId,
+			hostEpoch,
+			labels: { input: 'input', screen: 'screen' },
+			port: {
+				send: (command) => {
+					if (command.kind === 'text-input') sent.push(`text ${command.payload.text}`);
+					if (command.kind === 'key-input') {
+						sent.push(`${command.payload.action} ${command.payload.key}`);
+					}
+				},
+			},
+			terminalId,
+		});
+		await terminal.open(browser.root);
+		const input = terminal.textarea as unknown as FakeElement;
+		const preventDefault = vi.fn<() => void>();
+		const press = (code: string, key: string, inserted: string, repeat = false) => {
+			input.dispatch('keydown', keyboardEvent('keydown', code, key, 0, { preventDefault, repeat }));
+			if (inserted === '') return;
+			input.value += inserted;
+			dispatchInput(input);
+		};
+
+		// Space takes the candidate 我 and, held, types spaces; the next letters are typed as themselves.
+		press('Space', ' ', '我');
+		press('Space', ' ', ' ', true);
+		press('Space', ' ', ' ', true);
+		input.dispatch('keyup', keyboardEvent('keyup', 'Space', ' ', 32));
+		press('KeyA', 'a', 'a');
+		input.dispatch('keyup', keyboardEvent('keyup', 'KeyA', 'a', 65));
+		press('KeyB', 'b', '');
+		press('KeyC', 'C', 'C');
+		press('Space', ' ', '好');
+		input.dispatch('keyup', keyboardEvent('keyup', 'Space', ' ', 32));
+		await vi.advanceTimersByTimeAsync(30);
+
+		expect(sent).toEqual([
+			'text 我',
+			'press Space',
+			'repeat Space',
+			'release Space',
+			'press KeyA',
+			'release KeyA',
+			'press KeyB',
+			'press KeyC',
+			'text 好',
+		]);
+		// Chromium drops the committed character once its press is cancelled.
+		expect(preventDefault).not.toHaveBeenCalled();
+		terminal.dispose();
+	});
+
 	it('falls back to punctuation text when the native IME produces no input', async () => {
 		vi.useFakeTimers();
 		const browser = createFakeBrowser();

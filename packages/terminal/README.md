@@ -48,21 +48,25 @@ most once, and the state transition is complete before the synchronous command-p
 `keyCode=229` path defers interim independent `beforeinput` text until the native textarea value
 settles, preserving IME-produced punctuation instead of publishing the physical ASCII key. Printable
 punctuation and digit keydowns with no modifier other than optional Shift also yield to the native
-textarea so third-party macOS input methods can publish their exact Unicode result. Shift letters
-and Space remain on the physical-key path; every Control, Meta, or Alt chord preserves its existing
-shortcut or physical-key behavior outside native-text settlement. The adapter never maps punctuation
-itself. If no native value arrives within 30 milliseconds, the `KeyboardEvent.key` text is sent as a
-deterministic committed-text fallback; this fallback does not preserve physical key identity,
-including for Shift-produced punctuation. Native settlement participates in the same ordered input
-dispatcher: an intervening key, paste, or pointer input seals the current native batch before that
-later input is admitted, so deferred digits and punctuation cannot move past subsequent physical
-keys. The same short-lived settlement marker handles browser event orders where the native `input`
-arrives before `keydown`. The bounded native-settlement model compares the actual textarea value
-with its captured baseline across two requests, two repair-epoch advances, and two value
-transitions, including a changed-then-restored ABA order. An independent beforeinput observed during
-that window is suppressed and receives no separate later publication; the current timer owns the
-sole native, fallback, or no-op outcome. A cancelled timer identity and epoch are inert after repair
-and re-admission.
+textarea so third-party macOS input methods can publish their exact Unicode result. Letters and
+Space remain on the physical-key path; every Control, Meta, or Alt chord preserves its existing
+shortcut or physical-key behavior outside native-text settlement. On Linux a letter or Space goes
+out once the browser inserted what it types: Chromium there reports the press an input method took
+as an ordinary one when that method commits a single character, and drops the character if the press
+is cancelled. The key is sent if its own text was inserted or none within the same 30 milliseconds,
+and the inserted text in its place otherwise. The adapter never maps punctuation itself. If no
+native value arrives within 30 milliseconds, the `KeyboardEvent.key` text is sent as a deterministic
+committed-text fallback; this fallback does not preserve physical key identity, including for
+Shift-produced punctuation. Native settlement participates in the same ordered input dispatcher: an
+intervening key, paste, or pointer input seals the current native batch before that later input is
+admitted, so deferred digits and punctuation cannot move past subsequent physical keys. The same
+short-lived settlement marker handles browser event orders where the native `input` arrives before
+`keydown`. The bounded native-settlement model compares the actual textarea value with its captured
+baseline across two requests, two repair-epoch advances, and two value transitions, including a
+changed-then-restored ABA order. An independent beforeinput observed during that window is
+suppressed and receives no separate later publication; the current timer owns the sole native,
+fallback, or no-op outcome. A cancelled timer identity and epoch are inert after repair and
+re-admission.
 
 The window keeps the keys that zoom it, as VS Code's window does over its terminal: outside macOS the
 terminal neither sends nor cancels Control with the character plus, whichever key types it, or with

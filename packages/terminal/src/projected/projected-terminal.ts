@@ -337,10 +337,17 @@ function readSurfacePadding(root: HTMLElement): SurfacePadding {
 	};
 }
 
+/** A press that goes out once the browser inserted what it types. */
+interface SettlingKeyPress {
+	readonly facts: KeyFacts;
+	readonly repeat: boolean;
+}
+
 interface NativeInputSettlement {
 	readonly baseline: string;
 	cancelled: boolean;
 	fallback: string;
+	readonly press: SettlingKeyPress | undefined;
 	readonly release: () => void;
 	sealedText: string;
 	timer: ReturnType<typeof setTimeout> | undefined;
@@ -1266,6 +1273,11 @@ export class ProjectedTerminal {
 	readonly #surfaceMousePlatform = classifySurfaceMousePlatform(
 		globalThis.navigator?.platform ?? '',
 	);
+	/**
+	 * Chromium on Linux reports the press an input method took as if it had not when what that one
+	 * commits is one character, and drops the character once the press is cancelled.
+	 */
+	readonly #inputMethodPressLooksOrdinary = /Linux/u.test(globalThis.navigator?.platform ?? '');
 	#synchronizingAccessibilitySelection = false;
 
 	constructor(options: ProjectedTerminalOptions) {
@@ -5897,6 +5909,16 @@ export class ProjectedTerminal {
 			event.stopPropagation();
 			return;
 		}
+		if (
+			this.#inputMethodPressLooksOrdinary &&
+			facts.text &&
+			!(event.altKey || event.ctrlKey || event.metaKey)
+		) {
+			this.#pressedKeys.set(trackedCode, facts);
+			this.#queueNativeInputChange(facts.text, { facts, repeat: event.repeat });
+			event.stopPropagation();
+			return;
+		}
 		const previousFacts = this.#pressedKeys.get(trackedCode);
 		const previousInputState = this.#inputState;
 		this.#pressedKeys.set(trackedCode, facts);
@@ -6252,6 +6274,8 @@ export class ProjectedTerminal {
 			origin === TerminalBeforeInputOrigin.independent &&
 			(!inputType || isTextInsertionInputType(inputType))
 		) {
+			// A press waits only to learn what it typed; an input method on macOS may still replace it.
+			if (this.#nativeInputSettlement.press !== undefined) this.#sealNativeInputSettlement();
 			return;
 		}
 		if (!text) return;
@@ -6588,11 +6612,13 @@ export class ProjectedTerminal {
 		this.#mobileSyntheticInputForNextInput = '';
 	}
 
-	#queueNativeInputChange(fallbackText = ''): void {
+	#queueNativeInputChange(fallbackText = '', press?: SettlingKeyPress): void {
 		const input = this.#input;
 		if (input === undefined) return;
 		const current = this.#nativeInputSettlement;
-		if (current !== undefined) {
+		if (current?.press !== undefined || press !== undefined) {
+			this.#sealNativeInputSettlement();
+		} else if (current !== undefined) {
 			current.fallback += fallbackText;
 			return;
 		}
@@ -6604,6 +6630,7 @@ export class ProjectedTerminal {
 			baseline: input.value,
 			cancelled: false,
 			fallback: fallbackText,
+			press,
 			release,
 			sealedText: '',
 			timer: undefined,
@@ -6632,17 +6659,41 @@ export class ProjectedTerminal {
 		) {
 			return;
 		}
+		const { press, sealedText } = settlement;
+		if (press !== undefined && press.facts.text === sealedText) {
+			this.#publishSettledPress(press);
+			return;
+		}
 		this.#publishCurrentInputCommand(
 			{
 				kind: 'text-input',
 				payload: {
 					attachmentId: this.#attachmentId,
 					capabilityRevision: this.#capabilityRevision,
-					text: settlement.sealedText,
+					text: sealedText,
 				},
 			},
 			ProjectedInputPublicationIntent.stateless,
 		);
+	}
+
+	#publishSettledPress({ facts, repeat }: SettlingKeyPress): void {
+		// A key whose first press an input method took is new to the program when it repeats.
+		const action =
+			repeat && this.#publishedKeys.has(facts.key) ? KeyAction.repeat : KeyAction.press;
+		this.#publishCurrentInputCommand(
+			{
+				kind: 'key-input',
+				payload: {
+					action,
+					attachmentId: this.#attachmentId,
+					capabilityRevision: this.#capabilityRevision,
+					...facts,
+				},
+			},
+			ProjectedInputPublicationIntent.held,
+		);
+		this.#drainDeferredKeyReleases();
 	}
 
 	/** Nothing can wait behind an open settlement, since the next key seals it, so order holds. */
@@ -6674,8 +6725,16 @@ export class ProjectedTerminal {
 		const input = this.#input;
 		const value = input?.value ?? settlement.baseline;
 		let sealedText = value;
-		if (value === settlement.baseline) sealedText = settlement.fallback;
-		else if (value.startsWith(settlement.baseline)) {
+		if (value === settlement.baseline) {
+			sealedText = settlement.fallback;
+			if (settlement.press !== undefined) {
+				// The browser may insert it after all.
+				this.#inputState = recordTerminalKeyInput(this.#inputState, {
+					text: sealedText,
+					time: projectedNow(),
+				});
+			}
+		} else if (value.startsWith(settlement.baseline)) {
 			sealedText = value.slice(settlement.baseline.length);
 		}
 		settlement.sealedText = sealedText;
