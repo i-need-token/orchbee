@@ -27,3 +27,15 @@
 	font: var(--ob-sys-typography-body-md);
 	text-align: center;
 }
+
+/* What comes in a moment is there before anyone could read that it is on its way. */
+.statusText[data-coming] {
+	animation: appear var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter) both;
+	animation-delay: calc(var(--ob-sys-motion-duration-fast) * 4);
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}

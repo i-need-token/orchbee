@@ -413,6 +413,8 @@ export function PanelAgentStart({
 	);
 
 	let status: string | null = null;
+	/** Whether the status only says that the page is on its way. */
+	let coming = false;
 	if (switching) {
 		status = intl.formatMessage(agentConversationComposerMessages.startStarting, {
 			agent: agentName,
@@ -425,6 +427,7 @@ export function PanelAgentStart({
 		});
 	} else if (snapshot === null) {
 		status = intl.formatMessage(workbenchMessages.panelConversationOpening);
+		coming = true;
 	}
 	if (status === null && snapshot !== null && module !== null) {
 		return (
@@ -455,7 +458,7 @@ export function PanelAgentStart({
 			ref={root}
 		>
 			<div className={styles['status']} tabIndex={-1}>
-				<p className={styles['statusText']} role='status'>
+				<p className={styles['statusText']} data-coming={coming ? '' : undefined} role='status'>
 					{status}
 				</p>
 				{chunk.kind === 'failed' ? (

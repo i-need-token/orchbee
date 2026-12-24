@@ -264,7 +264,7 @@ export function PanelConversation({
 			ref={root}
 		>
 			<div className={styles['status']} ref={status} tabIndex={-1}>
-				<p className={styles['statusText']} role='status'>
+				<p className={styles['statusText']} data-coming={comes ? '' : undefined} role='status'>
 					{conversationStatusText(intl, shown, agentName)}
 				</p>
 				{retry === null ? null : (
