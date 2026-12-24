@@ -25,7 +25,14 @@ import type {
 } from './live-interface-contract';
 import type { LiveDriver } from './LiveDriver';
 import { LiveWaits } from './LiveWaits';
-import { cameBack, joinedInto, joinedQueues, waitingIn, type Waiting } from './message-queue';
+import {
+	cameBack,
+	joinedInto,
+	joinedQueues,
+	rowsWithout,
+	waitingIn,
+	type Waiting,
+} from './message-queue';
 import {
 	commandIn,
 	insertedAfter,
@@ -603,7 +610,9 @@ export class LiveTerminal implements Pick<
 			if (work === 'send-now') {
 				return this.#goesFirst(one.sent ?? this.#adopt(one.text, 'item'), others);
 			}
-			if (one.sent !== null) this.#remove(one.sent);
+			this.#reworking = this.#reworking?.filter(({ id }) => id !== messageId) ?? null;
+			if (one.sent === null) this.#changed();
+			else this.#remove(one.sent);
 			if (work === 'edit') this.#driver.handBack([one.text], true);
 			await this.#wait(others);
 			return DONE;
@@ -636,8 +645,10 @@ export class LiveTerminal implements Pick<
 				this.#returned(waiting, displaced);
 				return DONE;
 			}
+			const back = waiting.slice(from);
+			this.#queue = rowsWithout(this.#queue, back);
 			this.#driver.handBack(others);
-			return await then(waiting.slice(from));
+			return await then(back);
 		} finally {
 			this.#reworking = null;
 			this.#changed();
@@ -708,6 +719,8 @@ export class LiveTerminal implements Pick<
 				: waiting.slice(from);
 		const gone = new Set(back.map(({ sent }) => sent));
 		this.#messages = this.#messages.filter((sent) => !gone.has(sent));
+		// The Agent's screen may have shown them last, and they are the person's again.
+		this.#queue = rowsWithout(this.#queue, back);
 		this.#changed();
 		if (from === null) {
 			this.#driver.handBack(waiting.length > 1 ? others.map(asMessage) : others);
@@ -852,6 +865,8 @@ export class LiveTerminal implements Pick<
 	#record(sent: Outgoing, copy: string): void {
 		sent.recorded = true;
 		this.#messages = this.#messages.filter((one) => one !== sent);
+		// The record may have it before the Agent's screen is read without it.
+		if (sent.queue === 'waits') this.#queue = rowsWithout(this.#queue, [sent]);
 		// What waited for a command starts a turn once that ended.
 		const starts = sent.place === 'turn' || this.#activity === 'awaiting-command';
 		if (starts && !inTurn(this.#activity)) this.#startedBy = copy;

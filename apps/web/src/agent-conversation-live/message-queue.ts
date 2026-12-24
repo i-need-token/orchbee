@@ -70,6 +70,19 @@ export function waitingIn<Sent extends QueueSender>(
 	});
 }
 
+/** The rows of the Agent's queue without those of `back`, the messages that came out of it. */
+export function rowsWithout(
+	rows: readonly LiveInterfaceQueued[],
+	back: readonly { readonly text: string }[],
+): readonly LiveInterfaceQueued[] {
+	const left = back.map(({ text }) => withoutSpace(shellCommandIn(text) ?? text));
+	return rows.filter((row) => {
+		const at = left.findIndex((key) => standsFor(row, key));
+		if (at !== -1) left.splice(at, 1);
+		return at === -1;
+	});
+}
+
 /**
  * The texts in which the messages of a queue may come back, the Agent joining them line by line, and
  * into one command where one is among them: all of them, or, where it took the first ones meanwhile,

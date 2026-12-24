@@ -232,10 +232,10 @@ describe('LiveTerminal', () => {
 		]);
 		const id = terminal.queued()[1]?.id ?? '';
 		const removing = terminal.removeQueued(id);
-		// The Agent gives up all of them at once; meanwhile they show as they waited.
+		// The Agent gives up all of them at once; meanwhile the others show as they waited.
 		await answer(CONFIRMED, ['one\ntwo\nthree']);
 		shows([]);
-		expect(waiting()).toEqual(['one', 'two', 'three']);
+		expect(waiting()).toEqual(['one', 'three']);
 		expect(asked.slice(1)).toEqual([{ kind: 'send', text: 'one' }]);
 		await answer(CONFIRMED);
 		// One that cannot wait again comes back to the person.
