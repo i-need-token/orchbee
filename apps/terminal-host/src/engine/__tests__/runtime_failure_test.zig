@@ -579,6 +579,54 @@ test "post-resize-effect barrier keeps normal completion pending through commit 
         try std.testing.expect(!subject.testing.resizeEffectInFlight(runtime));
     }
 }
+test "an answer to a program that has ended leaves its exit normal" {
+    const builtin = @import("builtin");
+    // The program's last output asks for the terminal's attributes. The PTY refuses the answer, and
+    // the output ends only after that.
+    const LateAnswer = struct {
+        asked: bool = false,
+        exit_seen: TestGate = .{},
+        refused: TestSignal = .{},
+
+        fn read(context: *anyopaque, buffer: []u8) anyerror!usize {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            if (self.asked) {
+                self.refused.wait();
+                return 0;
+            }
+            self.asked = true;
+            const query = "\x1b[c";
+            @memcpy(buffer[0..query.len], query);
+            return query.len;
+        }
+
+        fn write(context: *anyopaque, _: []const u8) anyerror!usize {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            self.exit_seen.pause();
+            self.refused.notify();
+            return error.BrokenPipe;
+        }
+    };
+    const windows_executable: ?[]u8 = if (builtin.os.tag == .windows)
+        try pty_process.environmentVariableOwned(std.testing.allocator, "ComSpec")
+    else
+        null;
+    defer if (windows_executable) |value| std.testing.allocator.free(value);
+    const posix_arguments = [_][]const u8{ "-c", "exit 3" };
+    const windows_arguments = [_][]const u8{ "/D", "/S", "/C", "exit 3" };
+    var probe: LateAnswer = .{};
+    const runtime = try createRuntimeWithHooksAndCommand(
+        .{ .context = &probe, .read_pty = LateAnswer.read, .write_pty = LateAnswer.write },
+        windows_executable orelse "/bin/sh",
+        if (builtin.os.tag == .windows) &windows_arguments else &posix_arguments,
+    );
+    defer runtime.destroy();
+
+    _ = try semantic_wait.childExit(runtime);
+    probe.exit_seen.release();
+    const completion = try runtime.waitForCompletion();
+    try std.testing.expectEqual(pty_process.ExitResult{ .exit_code = 3 }, completion.exit_result.?);
+}
 test "force termination releases every engine-owned client input reservation" {
     const builtin = @import("builtin");
     const windows_executable: ?[]u8 = if (builtin.os.tag == .windows)

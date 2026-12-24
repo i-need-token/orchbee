@@ -698,7 +698,10 @@ replay after success is idempotent, while a different geometry is a typed confli
 normal PTY drain only. The complementary fact produces `settled.exited` only after the wait worker
 has classified the completion path and the PTY writer is fully quiesced. An in-progress write
 therefore still has an opportunity to become the terminal's typed failure before normal exit can be
-committed. Process-observation or reap failure has the same precedence. Normal and failed
+committed, unless it failed because the program had ended. macOS and Windows refuse a write once
+nobody holds the PTY's other end, macOS even a moment before the exit is seen, so a failed write
+waits up to a second for the exit or the end of output; after either, the writer drops what is
+queued and stops. Process-observation or reap failure has the same precedence. Normal and failed
 classifications are terminal alternatives; later disposal diagnostics cannot rewrite a retained
 normal outcome. Owner-requested output abort and natural PTY drain race through one publication
 boundary: the reader rechecks the abort request while holding the terminal mutex immediately before
@@ -971,8 +974,8 @@ emptiness, PTY EOF and containment retain their existing independent observation
 Windows termination permission refusal is the typed `AccessDenied` failure, not an
 unexpected-error diagnostic; it publishes no submission receipt and keeps the retained
 process/Job owner available for the existing explicit retry. A Windows PTY write returning
-`BROKEN_PIPE` or `NO_DATA` is the existing typed `BrokenPipe` failure. The writer applies
-its ordinary PTY failure/containment path; classification neither invents accepted input
+`BROKEN_PIPE` or `NO_DATA` is the existing typed `BrokenPipe` failure. While the program runs, the
+writer applies its ordinary PTY failure/containment path; classification neither invents accepted input
 nor changes the independent child-exit and Job-empty observations.
 
 The Windows retained-descendant termination witness uses a test-only child with explicit
@@ -1162,7 +1165,7 @@ their replies, or a reply cannot be encoded or copied, the Host drops that one r
 as xterm does; the reader batch still commits and the program keeps running. A fenced or exiting
 runtime discards replies because no program is left to answer. The dispatch thread records the
 dropped count in the [diagnostic log](#fatal-record-and-diagnostic-log) at most once a minute. Only a
-real PTY write error fails the terminal, as `pty_write`. The `terminal-reply` kind stays in the
+real PTY write error while the program runs fails the terminal, as `pty_write`. The `terminal-reply` kind stays in the
 wire vocabulary for compatibility, but no runtime produces it. A prepared client input reserves its
 FIFO position and budget before reply preparation; cancelling it releases both and admits no bytes.
 

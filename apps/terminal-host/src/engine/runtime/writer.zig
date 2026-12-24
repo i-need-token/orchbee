@@ -140,6 +140,26 @@ pub fn writeOn(self: *state.State) void {
     self.input_condition.broadcast();
 }
 
+/// How long a failed write waits to learn that its program ended: a PTY refuses a write once nobody
+/// holds its other end, which on macOS comes a moment before the exit is seen.
+const program_end_wait_ns: u64 = std.time.ns_per_s;
+
+/// Whether the program ended before a write that failed, as its exit or the end of its output shows.
+/// Nobody is left to read what is queued, so it goes, and the exit settles the terminal, not the write.
+fn programEnded(self: *state.State) bool {
+    var timer = platform.monotonic.Timer.start() catch return false;
+    self.input_mutex.lock();
+    defer self.input_mutex.unlock();
+    while (!self.child_exited.load(.acquire) and !self.writer_stop and !self.failure_fenced) {
+        const elapsed = timer.read();
+        if (elapsed >= program_end_wait_ns) return false;
+        self.input_condition.timedWait(&self.input_mutex, program_end_wait_ns - elapsed) catch {};
+    }
+    self.writer_stop = true;
+    input_commit_ops.clearInputQueueLocked(self);
+    return true;
+}
+
 pub fn writerThread(self: *state.State) void {
     fatal_record.markThread(.@"terminal-input");
     defer {
@@ -191,7 +211,7 @@ pub fn writerThread(self: *state.State) void {
         const written = process_io_ops.writePtySlice(self, batch[0..slice.length]) catch |err| {
             // A pause ended the write before it wrote anything.
             if (err == error.WriteInterrupted) continue;
-            failure_ops.recordWriterFailure(self);
+            if (!programEnded(self)) failure_ops.recordWriterFailure(self);
             return;
         };
         if (written == 0 or written > slice.length) {
