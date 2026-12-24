@@ -299,8 +299,12 @@ async function run(
 	} = await receiveConnection(targetWindow);
 	const notificationClaims = new DesktopNotificationClaimClient(notificationClaimsPort);
 	targetWindow.addEventListener('unload', () => notificationClaims.dispose(), { once: true });
-	const webPages = new DesktopWebPagesClient(webPagesPort);
-	targetWindow.addEventListener('unload', () => webPages.dispose(), { once: true });
+	// Main closes its end where the Session carries no web pages, as no release's does yet. A window
+	// there has no pages at all, so a link opens in the system browser, and a switch to another Session
+	// waits for no page's answer.
+	const carriesWebPages = serverSessionServes(bootstrap.negotiatedCapabilities, 'use-web-pages');
+	const webPages = carriesWebPages ? new DesktopWebPagesClient(webPagesPort) : undefined;
+	targetWindow.addEventListener('unload', () => webPages?.dispose(), { once: true });
 	const starHintRecord = new DesktopStarHintClient(starHintPort);
 	targetWindow.addEventListener('unload', () => starHintRecord.dispose(), { once: true });
 	const backgroundStatus = new DesktopBackgroundStatusClient(backgroundStatusPort);
@@ -325,8 +329,8 @@ async function run(
 	targetWindow.addEventListener('unload', () => sessionsClient.dispose(), { once: true });
 	const sessions = sessionsAskingToLeave(sessionsClient, {
 		ask: (question) => fileHost.askToLeave(question),
-		leavePages: () => webPages.leaveAll(),
-		stay: () => webPages.stay(),
+		leavePages: () => webPages?.leaveAll() ?? Promise.resolve([]),
+		stay: () => webPages?.stay(),
 	});
 	let runtime: ServerWorkbenchRuntime | undefined;
 	// The relaunched window opens at the terminal this one displays, else at its Workspace.
@@ -371,8 +375,8 @@ async function run(
 	session.onEnded(() => sessions.refresh());
 	// Main runs the Session's pages beside the window and learns them from its snapshot; the first
 	// catalog decides which pages an earlier window of this Session left running keep running.
-	webPages.catalog(desktopWebPageCatalog(session.snapshot));
-	session.subscribe((snapshot) => webPages.catalog(desktopWebPageCatalog(snapshot)));
+	webPages?.catalog(desktopWebPageCatalog(session.snapshot));
+	session.subscribe((snapshot) => webPages?.catalog(desktopWebPageCatalog(snapshot)));
 	// Main stops the Session through this connection for a Session update, and for Quit All where it
 	// cannot reach this computer's Sessions.
 	backgroundStatus.serveSessionStop((stopId) => stopServerSession(session, stopId));
@@ -592,7 +596,7 @@ async function run(
 		machineHome: serverSessionServes(bootstrap.negotiatedCapabilities, 'name-machine-home'),
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),
-		webPageCommands: serverSessionServes(bootstrap.negotiatedCapabilities, 'use-web-pages'),
+		webPageCommands: carriesWebPages,
 		showsProcesses: serverSessionServes(bootstrap.negotiatedCapabilities, 'show-processes'),
 		worktreeRemovalFacts: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
@@ -665,7 +669,7 @@ async function run(
 	});
 	// A Peek's page belongs to the window that shows it, which the Server knows by its record.
 	const peekClient = runtime;
-	webPages.bindClient(() => peekClient.clientId());
+	webPages?.bindClient(() => peekClient.clientId());
 	// Where the Session runs remote nodes, removing a machine stops the Session's terminals there:
 	// the page counts them, and the Session releases the machine before its record goes.
 	const terminalRuntimeSource = runtime.terminalSurfaceCapability.terminalRuntimeSource;
