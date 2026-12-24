@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import type { ConversationQuestion } from '../../../../../../../../../agent-conversation-model';
 import { withoutDirectionControls } from '../../../../../../../../../agent-conversation-policy';
+import { plainText } from '../../../../../../utils/plainText';
 import type { QuestionDraft } from '../../types/request-draft';
 import styles from './QuestionChoices.module.css';
 
@@ -59,7 +60,8 @@ export function QuestionChoices({
 			otherChosen: checked,
 		}));
 	};
-	const typeOwn = (other: string): void => {
+	const typeOwn = (text: string): void => {
+		const other = plainText(text);
 		onAnswer((current) => {
 			const typed = other.trim() !== '';
 			const chosen = !multiple && typed ? [] : current.chosen;
@@ -89,7 +91,7 @@ export function QuestionChoices({
 				type='text'
 				value={answer.note}
 				onChange={(event) => {
-					const text = event.currentTarget.value;
+					const text = plainText(event.currentTarget.value);
 					onAnswer((current) => ({ ...current, note: text }));
 				}}
 			/>

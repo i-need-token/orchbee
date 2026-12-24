@@ -2,6 +2,7 @@ import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Input } from '@orchbee/ui/components';
 import { useId, type KeyboardEvent, type ReactNode } from 'react';
 
+import { plainText } from '../../../../../../utils/plainText';
 import type { PageNote } from '../../utils/pageNotes';
 import styles from './PageField.module.css';
 
@@ -76,7 +77,7 @@ export function PageField({
 					placeholder={placeholder ?? undefined}
 					spellCheck={false}
 					value={text}
-					onChange={(event) => onChange?.(event.target.value)}
+					onChange={(event) => onChange?.(plainText(event.target.value).replaceAll('\t', ' '))}
 					onKeyDown={enter}
 				/>
 				{children}

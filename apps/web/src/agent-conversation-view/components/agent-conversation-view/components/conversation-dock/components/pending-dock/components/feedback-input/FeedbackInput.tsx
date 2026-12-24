@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { plainText } from '../../../../../../utils/plainText';
 import styles from './FeedbackInput.module.css';
 
 interface FeedbackInputProps {
@@ -22,7 +23,7 @@ export function FeedbackInput({ onChange, placeholder, value }: FeedbackInputPro
 			placeholder={placeholder}
 			type='text'
 			value={value}
-			onChange={(event) => onChange(event.currentTarget.value)}
+			onChange={(event) => onChange(plainText(event.currentTarget.value))}
 		/>
 	);
 }

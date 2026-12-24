@@ -84,6 +84,7 @@ import { useStopRequest } from './hooks/useStopRequest';
 import type { ComposerNote, ComposerNoteCause, ComposerPasted } from './types/composer-parts';
 import { agentName } from '../../../../utils/agentName';
 import { comesBack } from '../../../../utils/message-files';
+import { plainText } from '../../../../utils/plainText';
 import {
 	joinBefore,
 	lineCount,
@@ -532,6 +533,12 @@ export const Composer = memo(function Composer({
 		if (element === null) return;
 		element.value = next;
 		element.setSelectionRange(at, at);
+	});
+	/** Takes the box's text as the person sees it, whatever a paste put into it. */
+	const enterText = useMemoizedFn((next: string, at: number) => {
+		const seen = plainText(next);
+		if (seen === next) change(next, at);
+		else place(seen, plainText(next.slice(0, at)).length);
 	});
 	const changePasted = useMemoizedFn((next: readonly ComposerPasted[]) => {
 		setPasted(next);
@@ -1046,7 +1053,7 @@ export const Composer = memo(function Composer({
 	const paste = useMemoizedFn((event: ClipboardEvent<HTMLTextAreaElement>) => {
 		if (!canType) return;
 		const files = [...event.clipboardData.files];
-		const words = event.clipboardData.getData('text/plain');
+		const words = plainText(event.clipboardData.getData('text/plain'));
 		// Cells of a sheet come with a picture of themselves, and files with their names.
 		if (files.length > 0 && namesOnly(words, files)) {
 			event.preventDefault();
@@ -1455,7 +1462,7 @@ export const Composer = memo(function Composer({
 						readOnly={!canType}
 						value={text}
 						onCaret={setCaret}
-						onChange={change}
+						onChange={enterText}
 						onKeyDown={keyDown}
 						onPaste={paste}
 					/>
