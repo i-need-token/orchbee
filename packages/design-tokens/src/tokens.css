@@ -1148,9 +1148,11 @@
 	--ob-comp-source-control-validation-inline-size: 0px;
 	--ob-comp-source-control-validation-inline-start: 0px;
 	--ob-comp-source-control-welcome-button-max-width: 300px;
-	/* The Git graph's runtime geometry: a row's height, how tall all rows are, where a row or a chunk
-	   of the lines starts, how wide the columns are, and how large the panes beside the list are. */
+	/* The Git graph's runtime geometry: a row's height and that of each line of labels in it, how tall
+	   all rows are, where a row or a chunk of the lines starts, how wide the columns are, and how large
+	   the panes beside the list are. */
 	--ob-comp-git-graph-row-size: 0px;
+	--ob-comp-git-graph-line-size: 0px;
 	--ob-comp-git-graph-content-size: 0px;
 	--ob-comp-git-graph-start: 0px;
 	--ob-comp-git-graph-lines-size: 0px;

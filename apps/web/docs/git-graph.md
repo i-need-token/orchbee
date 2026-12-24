@@ -49,6 +49,12 @@ works on this module reads its source.
   and go beside them.
 - A branch keeps its color while others come and go. The branch checked out, the main one and what
   only the remote's version of the current one has are colored apart.
+- Every branch and tag of a commit stands before its message with its whole name, a branch and the
+  same one of a remote as one label. Names that do not fit beside the message take further lines, by
+  which the row grows, because a count in their place says that there are more but not which. Only
+  dozens of names, as a release of many packages puts on one commit, are cut to a few lines and a
+  count that shows the rest in place. How many lines a row takes never depends on its message, which
+  is read only near the rows in sight, so the scroll bar still tells the truth.
 - What does not fit in the room for lines ends in an arrow, which leads to the line's other end: a
   message that starts in another place on every row cannot be read, and a graph wider than its text
   has no use.
@@ -84,8 +90,9 @@ Branches stacked on one that is rewritten keep their old commits, as the dialog 
   `graph-view-storage.ts` then drops what older windows stored, and with it only the arrangement.
 - **A way to open it:** run `git-graph.graph.open` with a repository, a commit in it, or a path, whose
   history then shows alone.
-- **What a row or a line looks like:** the sizes that rows and lines share are in
-  `graph/graph-drawing.ts`, their colors in the design tokens `--ob-comp-git-graph-*`.
+- **What a row or a line looks like:** where rows stand and how high they are is in
+  `graph/graph-row-places.ts`, how labels fill them in `utils/label-lines.ts`, the sizes of the
+  lines in `graph/graph-drawing.ts`, and their colors in the design tokens `--ob-comp-git-graph-*`.
 
 ## Terminal interface
 

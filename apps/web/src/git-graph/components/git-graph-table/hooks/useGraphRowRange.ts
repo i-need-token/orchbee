@@ -2,7 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
-import { GRAPH_ROW } from '../../../graph/graph-drawing';
+import { GRAPH_ROW, type GraphRowPlaces } from '../../../graph/graph-row-places';
 import { NO_ROW } from '../../../graph/graph-rows';
 
 /** The rows that are drawn, from `first` up to `last`. */
@@ -15,12 +15,22 @@ interface GraphRowRange {
 const BEYOND = 12;
 const STEP = 8;
 
-function rangeOf({ clientHeight, scrollTop }: HTMLElement, count: number): GraphRowRange {
-	const top = scrollTop / GRAPH_ROW;
-	const bottom = (scrollTop + clientHeight) / GRAPH_ROW;
+/** The rows in sight. */
+function rowsInSight(
+	{ clientHeight, scrollTop }: HTMLElement,
+	places: GraphRowPlaces,
+): GraphRowRange {
 	return {
-		first: Math.max(0, Math.floor((top - BEYOND) / STEP) * STEP),
-		last: Math.min(count, Math.ceil((bottom + BEYOND) / STEP) * STEP),
+		first: places.rowAt(scrollTop),
+		last: Math.min(places.count, places.rowAt(scrollTop + clientHeight) + 1),
+	};
+}
+
+function rangeOf(element: HTMLElement, places: GraphRowPlaces): GraphRowRange {
+	const { first, last } = rowsInSight(element, places);
+	return {
+		first: Math.max(0, Math.floor((first - BEYOND) / STEP) * STEP),
+		last: Math.min(places.count, Math.ceil((last + BEYOND) / STEP) * STEP),
 	};
 }
 
@@ -39,30 +49,30 @@ interface GraphRowRangeFollowed {
  */
 export function useGraphRowRange(
 	scroller: RefObject<HTMLElement | null>,
-	count: number,
+	places: GraphRowPlaces,
 	active: number,
 ): GraphRowRangeFollowed {
 	const [range, setRange] = useState<GraphRowRange>({ first: 0, last: 0 });
 	const followScroll = useMemoizedFn(() => {
 		const element = scroller.current;
 		if (element === null) return;
-		const next = rangeOf(element, count);
+		const next = rangeOf(element, places);
 		if (next.first === range.first && next.last === range.last) return;
-		const top = element.scrollTop / GRAPH_ROW;
-		const bottom = Math.min(count, top + element.clientHeight / GRAPH_ROW);
-		if (top >= range.first && bottom <= range.last) setRange(next);
+		const { first, last } = rowsInSight(element, places);
+		if (first >= range.first && last <= range.last) setRange(next);
 		else flushSync(() => setRange(next));
 	});
 	const followPlaced = useMemoizedFn(() => {
 		const element = scroller.current;
 		if (element === null) return;
-		const next = rangeOf(element, count);
+		const next = rangeOf(element, places);
 		if (next.first !== range.first || next.last !== range.last) setRange(next);
 	});
 	const keepActive = useMemoizedFn((element: HTMLElement, lost: number) => {
 		if (active === NO_ROW) return;
-		// The rows stand below a header as high as one of them.
-		const hidden = (active + 2) * GRAPH_ROW - element.scrollTop - element.clientHeight;
+		// The rows stand below a header as high as a line of them.
+		const end = places.top(active + 1) + GRAPH_ROW;
+		const hidden = end - element.scrollTop - element.clientHeight;
 		if (hidden > 0 && hidden <= lost) element.scrollTop += hidden;
 	});
 	useLayoutEffect(() => {
@@ -77,6 +87,6 @@ export function useGraphRowRange(
 		});
 		observer.observe(element);
 		return () => observer.disconnect();
-	}, [count, followPlaced, keepActive, scroller]);
+	}, [followPlaced, keepActive, places, scroller]);
 	return { followPlaced, followScroll, range };
 }

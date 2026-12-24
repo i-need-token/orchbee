@@ -177,6 +177,10 @@ export const gitGraphMessages = defineMessages({
 		'gitGraph.bar.fetch',
 		'Button that gets what is new from the remotes without changing any branch.',
 	),
+	fewerLabels: message(
+		'gitGraph.list.fewerLabels',
+		'Button after all branches and tags of a commit that has very many, which shows a few of them again.',
+	),
 	files: message('gitGraph.details.files', 'Heading above the files a commit changed.'),
 	filesList: message(
 		'gitGraph.details.filesList',

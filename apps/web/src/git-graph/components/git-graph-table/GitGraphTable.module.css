@@ -1,4 +1,5 @@
-/* The list scrolls natively, its header in place above the rows. */
+/* The list scrolls natively, its header in place above the rows. The rows are as wide without the scroll
+   bar, so that its coming moves no label to another line. */
 .root {
 	position: relative;
 	overflow: hidden auto;
@@ -8,6 +9,7 @@
 	outline: none;
 	overflow-anchor: none;
 	overscroll-behavior: contain;
+	scrollbar-gutter: stable;
 	user-select: none;
 }
 

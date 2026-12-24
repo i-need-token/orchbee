@@ -13,6 +13,11 @@ export function hitLabel(target: EventTarget | null): string | null {
 	return label?.getAttribute('data-reference') ?? null;
 }
 
+/** Whether a part of the list is the button that shows more of a row's labels, or fewer again. */
+export function hitLabelsButton(target: EventTarget | null): boolean {
+	return target instanceof Element && target.closest('[data-row-labels]') !== null;
+}
+
 /** The button that opens a row's menu, if a part of the list is in it. */
 export function hitMenuButton(target: EventTarget | null): Element | null {
 	return target instanceof Element ? target.closest('[data-row-menu]') : null;

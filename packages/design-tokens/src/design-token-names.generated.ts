@@ -88,6 +88,7 @@ export const designTokenNames = [
 	'--ob-comp-git-graph-columns',
 	'--ob-comp-git-graph-content-size',
 	'--ob-comp-git-graph-details-size',
+	'--ob-comp-git-graph-line-size',
 	'--ob-comp-git-graph-lines-size',
 	'--ob-comp-git-graph-row-size',
 	'--ob-comp-git-graph-start',

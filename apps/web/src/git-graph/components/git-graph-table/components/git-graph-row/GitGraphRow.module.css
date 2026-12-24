@@ -1,5 +1,5 @@
 /* One row of the history: its lines at the start, drawn apart, what the commit says, and who made it
-   when. */
+   when. Who and when stand on the first line, beside the commit's dot, however many its labels take. */
 .root {
 	position: absolute;
 	top: 0;
@@ -7,12 +7,12 @@
 	left: 0;
 	display: grid;
 	box-sizing: border-box;
-	height: var(--ob-comp-git-graph-row-size);
 	align-items: center;
 	color: var(--ob-sys-color-text-primary);
 	column-gap: var(--ob-ref-space-4);
 	font: var(--ob-sys-typography-body-sm);
 	grid-template-columns: var(--ob-comp-git-graph-columns);
+	grid-template-rows: var(--ob-comp-git-graph-row-size) auto;
 	padding-inline-end: var(--ob-ref-space-8);
 	transform: translateY(var(--ob-comp-git-graph-start));
 }
@@ -32,12 +32,18 @@
 }
 
 .message {
-	display: flex;
 	overflow: hidden;
 	min-width: 0;
+	grid-row: 1 / -1;
+	padding-block: calc((var(--ob-comp-git-graph-row-size) - var(--ob-comp-git-graph-line-size)) / 2);
+	padding-inline-start: var(--ob-comp-git-graph-lines-size);
+}
+
+.line {
+	display: flex;
+	height: var(--ob-comp-git-graph-line-size);
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
-	padding-inline-start: var(--ob-comp-git-graph-lines-size);
 }
 
 .subject {
@@ -55,6 +61,7 @@
 /* The way to what a right-click offers, for those who do not think of one. */
 .menu {
 	position: absolute;
+	top: var(--ob-ref-space-1);
 	display: inline-flex;
 	width: var(--ob-ref-size-control-2xs);
 	height: var(--ob-ref-size-control-2xs);

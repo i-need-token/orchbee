@@ -6,6 +6,8 @@ import {
 	useId,
 	useLayoutEffect,
 	useMemo,
+	useRef,
+	useState,
 	useSyncExternalStore,
 	type KeyboardEvent,
 	type MouseEvent,
@@ -14,17 +16,21 @@ import {
 } from 'react';
 
 import { GRAPH_COLORS } from '../../graph/graph-colors';
-import { GRAPH_ROW, graphWidth, type GraphMark } from '../../graph/graph-drawing';
+import { graphWidth, type GraphMark } from '../../graph/graph-drawing';
 import { GRAPH_CHUNK } from '../../graph/graph-layout';
+import { GRAPH_LINE, GRAPH_ROW } from '../../graph/graph-row-places';
 import { childRow, extraShown, NO_ROW, UNCOMMITTED } from '../../graph/graph-rows';
 import { useGraphDrops } from '../../hooks/useGraphDrops';
 import { useGraphMenu } from '../../hooks/useGraphMenu';
 import { useMeasuredWidth } from '../../hooks/useMeasuredWidth';
+import { useTextWidth } from '../../hooks/useTextWidth';
 import type { GitGraphModel, GitGraphState } from '../../model/GitGraphModel';
 import { rowKeyAt, rowOfKey, rowTarget } from '../../model/graph-row-keys';
 import type { GraphExtra, ShownHistory } from '../../model/shown-history';
 import type { GraphMenuGroup, GraphMenuTarget } from '../../types/graph-menu';
 import { graphRoom } from '../../utils/graphRoom';
+import { NO_LABELS } from '../../utils/label-lines';
+import { columnsBeside, placeGraphRows } from '../../utils/placed-graph-rows';
 import { changesCounted, worktreeName } from '../../utils/worktree-text';
 import { GitGraphMenu } from '../git-graph-menu/GitGraphMenu';
 import { GitGraphNotice } from '../git-graph-notice/GitGraphNotice';
@@ -38,7 +44,7 @@ import {
 import styles from './GitGraphTable.module.css';
 import { useGraphRowDrag } from './hooks/useGraphRowDrag';
 import { useGraphRowRange } from './hooks/useGraphRowRange';
-import { hitLabel, hitMenuButton, hitRow } from './utils/graph-row-hit';
+import { hitLabel, hitLabelsButton, hitMenuButton, hitRow } from './utils/graph-row-hit';
 
 interface GitGraphTableProps {
 	readonly history: ShownHistory;
@@ -67,8 +73,6 @@ const REVEALED_AT = 0.35;
 const AUTHOR = '8.5rem';
 const DATE = '6rem';
 const COMMIT = '4.5rem';
-
-const NO_LABELS: Extract<GraphRowContent, { kind: 'commit' }>['labels'] = [];
 
 function columnsTemplate({ author, commit, date }: GraphColumnsShown): string {
 	return [
@@ -116,7 +120,7 @@ function marksOf(history: ShownHistory): (row: number) => GraphMark {
 
 /** What a row shows, from the history and what was read of its commit. */
 function contentOf(
-	{ extras, graph, index, references, rows }: ShownHistory,
+	{ extras, graph, index, rows }: ShownHistory,
 	{ summaries }: GitGraphModel,
 	{ summary }: GitGraphState,
 	row: number,
@@ -131,7 +135,6 @@ function contentOf(
 		commit,
 		folded: rows.folded[row] === 1,
 		kind: 'commit',
-		labels: references.labels.get(commit) ?? NO_LABELS,
 		merge: (parentStarts[what + 1] ?? 0) - (parentStarts[what] ?? 0) > 1,
 		summary: summaries.of(commit) ?? (summaries.isMissing(commit) ? null : undefined),
 	};
@@ -153,14 +156,24 @@ export function GitGraphTable({
 	const id = useId();
 	const { layout, rows } = history;
 	const { count } = rows;
+	const header = useRef<HTMLDivElement>(null);
 	const { columns, lanes, message } = graphRoom(useMeasuredWidth(scroller));
+	// The header's words are set in the font the labels have.
+	const textWidth = useTextWidth(header);
+	/** The commits that show all their labels because someone asked, though they take many lines. */
+	const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
+	const less = intl.formatMessage(gitGraphMessages.fewerLabels);
+	const { labels, places } = useMemo(
+		() => placeGraphRows({ history, less, room: message, textWidth, unfolded }),
+		[history, less, message, textWidth, unfolded],
+	);
 	const menu = useGraphMenu(scroller);
 	useLayoutEffect(() => {
 		model.setLanes(lanes);
 	}, [lanes, model]);
 	const { find, selection } = state;
 	const activeRow = selection.active === null ? NO_ROW : rowOfKey(history, selection.active);
-	const { followPlaced, followScroll, range } = useGraphRowRange(scroller, count, activeRow);
+	const { followPlaced, followScroll, range } = useGraphRowRange(scroller, places, activeRow);
 	useSyncExternalStore(model.summaries.subscribe, model.summaries.version);
 	// Rows step back beside matches, and all of them until there is one where only matches are to show.
 	const finding = find !== null && (find.rows.length > 0 || (find.only && find.busy));
@@ -171,9 +184,9 @@ export function GitGraphTable({
 	const markOf = useMemo(() => marksOf(history), [history]);
 
 	const rememberPlace = useMemoizedFn((element: HTMLElement) => {
-		const top = Math.floor(element.scrollTop / GRAPH_ROW);
-		const key = element.scrollTop < 1 ? null : rowKeyAt(history, top);
-		model.scrolled = { key, past: key === null ? 0 : element.scrollTop - top * GRAPH_ROW };
+		const row = places.rowAt(element.scrollTop);
+		const key = element.scrollTop < 1 ? null : rowKeyAt(history, row);
+		model.scrolled = { key, past: key === null ? 0 : element.scrollTop - places.top(row) };
 	});
 	const onScroll = useMemoizedFn(() => {
 		const element = scroller.current;
@@ -181,24 +194,26 @@ export function GitGraphTable({
 		followScroll();
 		rememberPlace(element);
 	});
-	// The row at the top stays there as the history moves above it, and as the view comes back.
+	// The row at the top stays there as the history moves above it, as labels take more or fewer lines,
+	// and as the view comes back.
 	useLayoutEffect(() => {
 		const element = scroller.current;
 		if (element === null) return;
 		const { scrolled } = model;
 		if (scrolled === null) {
 			// At first the commit checked out is in sight, wherever it is.
-			const top = headRow * GRAPH_ROW;
-			if (top + 2 * GRAPH_ROW > element.clientHeight) {
-				element.scrollTop = top - element.clientHeight * REVEALED_AT;
+			if (places.top(headRow + 1) + GRAPH_ROW > element.clientHeight) {
+				element.scrollTop = places.top(headRow) - element.clientHeight * REVEALED_AT;
 			}
-			model.scrolled = { key: null, past: 0 };
+			rememberPlace(element);
 		} else if (scrolled.key !== null) {
 			const row = rowOfKey(history, scrolled.key);
-			if (row !== NO_ROW) element.scrollTop = row * GRAPH_ROW + scrolled.past;
+			if (row !== NO_ROW) {
+				element.scrollTop = places.top(row) + Math.min(scrolled.past, places.height(row) - 1);
+			}
 		}
 		followPlaced();
-	}, [followPlaced, headRow, history, model, scroller]);
+	}, [followPlaced, headRow, history, model, places, rememberPlace, scroller]);
 
 	// A row to show comes into sight once it is drawn: what shows may have changed along with it.
 	useLayoutEffect(() => {
@@ -207,14 +222,14 @@ export function GitGraphTable({
 		if (element === null || key === null) return;
 		const row = rowOfKey(history, key);
 		if (row === NO_ROW) return;
-		const top = row * GRAPH_ROW;
+		const top = places.top(row);
 		const height = element.clientHeight;
 		const { scrollTop } = element;
-		if (top >= scrollTop && top + 2 * GRAPH_ROW <= scrollTop + height) return;
+		if (top >= scrollTop && places.top(row + 1) + GRAPH_ROW <= scrollTop + height) return;
 		element.scrollTop = top - height * REVEALED_AT;
 		rememberPlace(element);
 		followPlaced();
-	}, [followPlaced, history, model, rememberPlace, scroller, state]);
+	}, [followPlaced, history, model, places, rememberPlace, scroller, state]);
 
 	useEffect(() => {
 		const { index, rows: shown } = history;
@@ -269,6 +284,17 @@ export function GitGraphTable({
 			}),
 		);
 	};
+	/** Shows all labels of a commit that has very many, or a few of them again. */
+	const toggleLabels = (commit: string): void => {
+		const element = scroller.current;
+		const next = new Set(unfolded);
+		if (!next.delete(commit)) next.add(commit);
+		else if (element !== null && places.top(rowOfKey(history, commit)) < element.scrollTop) {
+			// It would be out of sight, now that it is shorter.
+			model.scrolled = { key: commit, past: 0 };
+		}
+		setUnfolded(next);
+	};
 	const onClick = (event: MouseEvent): void => {
 		const button = hitMenuButton(event.target);
 		if (button !== null) {
@@ -277,6 +303,10 @@ export function GitGraphTable({
 		}
 		const key = hitRow(history, event.target);
 		if (key === null) return;
+		if (hitLabelsButton(event.target)) {
+			toggleLabels(key);
+			return;
+		}
 		if (event.shiftKey) model.choose(key, 'range');
 		else model.choose(key, event.ctrlKey || event.metaKey ? 'toggle' : 'only');
 	};
@@ -287,11 +317,12 @@ export function GitGraphTable({
 		const element = scroller.current;
 		const row = rowOfKey(history, key);
 		if (element === null) return;
-		const top = row * GRAPH_ROW;
-		const header = GRAPH_ROW;
+		const top = places.top(row);
+		// The rows stand below a header as high as a line of them.
+		const end = places.top(row + 1) + GRAPH_ROW;
 		if (top < element.scrollTop) element.scrollTop = top;
-		else if (top + GRAPH_ROW + header > element.scrollTop + element.clientHeight) {
-			element.scrollTop = top + GRAPH_ROW + header - element.clientHeight;
+		else if (end > element.scrollTop + element.clientHeight) {
+			element.scrollTop = Math.min(top, end - element.clientHeight);
 		}
 	};
 	/** Goes to the commit this one was made on, or to one made on it. */
@@ -316,7 +347,8 @@ export function GitGraphTable({
 			return;
 		}
 		if (event.altKey || event.ctrlKey || event.metaKey) return;
-		const page = Math.floor((scroller.current?.clientHeight ?? 0) / GRAPH_ROW) - 1;
+		const page = (scroller.current?.clientHeight ?? 0) - 2 * GRAPH_ROW;
+		const from = places.top(Math.max(activeRow, 0));
 		switch (event.key) {
 			case 'ArrowDown':
 				move(activeRow + 1, event.shiftKey);
@@ -325,10 +357,10 @@ export function GitGraphTable({
 				move(activeRow === NO_ROW ? 0 : activeRow - 1, event.shiftKey);
 				break;
 			case 'PageDown':
-				move(activeRow + page, event.shiftKey);
+				move(Math.max(places.rowAt(from + page), activeRow + 1), event.shiftKey);
 				break;
 			case 'PageUp':
-				move(activeRow - page, event.shiftKey);
+				move(Math.min(places.rowAt(from - page), activeRow - 1), event.shiftKey);
 				break;
 			case 'Home':
 				move(0, event.shiftKey);
@@ -377,12 +409,13 @@ export function GitGraphTable({
 				drop={drag.place?.key === key ? (drag.place.label ?? 'commit') : null}
 				id={`${id}-${key}`}
 				key={key}
-				lines={Math.max(layout.widths[row] ?? 0, layout.usualWidth)}
+				labels={labels.get(row) ?? NO_LABELS}
+				lines={columnsBeside(history, row)}
 				menuOpen={menu.on === key}
 				now={now}
 				quiet={finding ? !matches.has(row) : merge}
-				room={message}
 				row={row}
+				start={places.top(row)}
 			/>,
 		);
 	}
@@ -398,6 +431,7 @@ export function GitGraphTable({
 				history={history}
 				key={chunk}
 				markOf={markOf}
+				places={places}
 				onFollow={onFollow}
 			/>,
 		);
@@ -414,7 +448,8 @@ export function GitGraphTable({
 			role='grid'
 			style={{
 				'--ob-comp-git-graph-columns': columnsTemplate(columns),
-				'--ob-comp-git-graph-content-size': `${count * GRAPH_ROW}px`,
+				'--ob-comp-git-graph-content-size': `${places.top(count)}px`,
+				'--ob-comp-git-graph-line-size': `${GRAPH_LINE}px`,
 				'--ob-comp-git-graph-lines-size': `${graphWidth(layout.usualWidth)}px`,
 				'--ob-comp-git-graph-row-size': `${GRAPH_ROW}px`,
 			}}
@@ -431,15 +466,16 @@ export function GitGraphTable({
 			}}
 			onKeyDown={onKeyDown}
 			onMouseDown={(event) => {
-				if (!event.shiftKey) return;
-				// The browser would select the text beside the list along with the rows in between.
+				// The browser would select the text beside the list along with the rows in between, and
+				// give the keys to a button that goes as it is pressed.
+				if (!event.shiftKey && !hitLabelsButton(event.target)) return;
 				event.preventDefault();
 				event.currentTarget.focus({ preventScroll: true });
 			}}
 			onPointerDown={drag.onPointerDown}
 			onScroll={onScroll}
 		>
-			<div className={styles['header']} role='row'>
+			<div className={styles['header']} ref={header} role='row'>
 				<span className={styles['subject']} role='columnheader'>
 					{intl.formatMessage(gitGraphMessages.columnMessage)}
 				</span>

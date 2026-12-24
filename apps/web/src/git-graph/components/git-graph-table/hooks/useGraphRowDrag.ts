@@ -18,7 +18,7 @@ import { rowTarget } from '../../../model/graph-row-keys';
 import type { ShownHistory } from '../../../model/shown-history';
 import type { GraphDropPlace } from '../../../types/graph-menu';
 import { SHORT_COMMIT } from '../../../utils/short-commit';
-import { hitLabel, hitMenuButton, hitRow } from '../utils/graph-row-hit';
+import { hitLabel, hitLabelsButton, hitMenuButton, hitRow } from '../utils/graph-row-hit';
 
 /** A place in the list something can be dropped on. */
 interface GraphRowPlace {
@@ -92,7 +92,9 @@ export function useGraphRowDrag({
 	const onPointerDown = useMemoizedFn((event: PointerEvent<HTMLElement>) => {
 		const { currentTarget, nativeEvent, pointerType, target } = event;
 		// A touch that moves scrolls the list.
-		if (pointerType === 'touch' || hitMenuButton(target) !== null) return;
+		if (pointerType === 'touch' || hitMenuButton(target) !== null || hitLabelsButton(target)) {
+			return;
+		}
 		startPointerDrag(nativeEvent, currentTarget, () => cargoOf(target));
 	});
 

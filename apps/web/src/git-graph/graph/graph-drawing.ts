@@ -1,8 +1,7 @@
 import { GRAPH_COLORS, UNCOMMITTED_COLOR, type GraphColor } from './graph-colors';
 import { GRAPH_CHUNK, type GraphLayout } from './graph-layout';
+import { GRAPH_ROW, type GraphRowPlaces } from './graph-row-places';
 
-/** A row's height, in pixels, which the rows of the list share. */
-export const GRAPH_ROW = 26;
 /** A column's width, in pixels. */
 const GRAPH_COLUMN = 14;
 /** The space beside the first and the last column, in pixels. */
@@ -74,16 +73,23 @@ function bendPath(fromX: number, fromY: number, toX: number, toY: number): strin
 	return `M${fromX} ${fromY}C${fromX} ${round(fromY + reach)} ${toX} ${round(toY - reach)} ${toX} ${toY}`;
 }
 
-/** Draws the lines and commits of one chunk of rows. */
+/** Draws the lines and commits of one chunk of rows, each commit on the first line of its row. */
 export function drawGraphChunk(
 	layout: GraphLayout,
+	places: GraphRowPlaces,
 	chunk: number,
 	markOf: (row: number) => GraphMark,
 ): GraphChunkDrawing {
 	const { bends, colors, columns, count, ends, runs } = layout;
 	const first = chunk * GRAPH_CHUNK;
 	const last = Math.min(first + GRAPH_CHUNK, count);
-	const y = (row: number): number => (row - first + 0.5) * GRAPH_ROW;
+	const y = (row: number): number => places.top(row) - places.top(first) + GRAPH_ROW / 2;
+	/** From a commit to the next row: straight down past the lines its labels add, then over. */
+	const bendDown = (row: number, from: number, to: number): string => {
+		const turn = y(row + 1) - GRAPH_ROW;
+		const straight = turn > y(row) ? `M${from} ${y(row)}V${turn}` : '';
+		return straight + bendPath(from, turn, to, y(row + 1));
+	};
 	const lines = new Map<number, string>();
 	const draw = (color: number, d: string): void => {
 		lines.set(color, (lines.get(color) ?? '') + d);
@@ -106,7 +112,7 @@ export function drawGraphChunk(
 			const bend = byRow.items[at] ?? 0;
 			const from = graphX(bends.from[bend] ?? 0);
 			const to = graphX(bends.to[bend] ?? 0);
-			draw(bends.colors[bend] ?? 0, bendPath(from, y(row), to, y(row + 1)));
+			draw(bends.colors[bend] ?? 0, bendDown(row, from, to));
 		}
 		const x = graphX(columns[row] ?? 0);
 		dots.push({
@@ -119,12 +125,14 @@ export function drawGraphChunk(
 		for (const { color, column, rows, up } of ends.get(row) ?? []) {
 			const toX = graphX(column);
 			const step = up ? -1 : 1;
-			const tip = round(y(row) + step * GRAPH_ROW * (toX === x ? CUT_LENGTH : 1));
+			const beside = up ? y(row) - GRAPH_ROW : y(row + 1);
+			const tip = toX === x ? round(y(row) + step * GRAPH_ROW * CUT_LENGTH) : beside;
 			const tail = tip - step * ARROW;
+			const bend = up ? bendPath(x, y(row), toX, tip) : bendDown(row, x, toX);
 			stubs.push({
 				arrow: `M${toX - ARROW} ${tail}L${toX} ${tip}L${toX + ARROW} ${tail}`,
 				color: GRAPH_COLORS[color] ?? 'current',
-				d: toX === x ? `M${x} ${y(row)}V${tip}` : bendPath(x, y(row), toX, tip),
+				d: toX === x ? `M${x} ${y(row)}V${tip}` : bend,
 				row,
 				rows,
 				up,

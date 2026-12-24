@@ -2,12 +2,12 @@ import { Fragment, memo, useId, type ReactNode } from 'react';
 
 import {
 	drawGraphChunk,
-	GRAPH_ROW,
 	graphWidth,
 	type GraphDot,
 	type GraphMark,
 } from '../../../../graph/graph-drawing';
 import { GRAPH_CHUNK } from '../../../../graph/graph-layout';
+import { GRAPH_ROW, type GraphRowPlaces } from '../../../../graph/graph-row-places';
 import type { ShownHistory } from '../../../../model/shown-history';
 import styles from './GitGraphLines.module.css';
 
@@ -20,6 +20,8 @@ interface GitGraphLinesProps {
 		rows: readonly number[],
 		at: { readonly x: number; readonly y: number },
 	) => void;
+	/** Where the rows stand that the lines run beside. */
+	readonly places: GraphRowPlaces;
 }
 
 const LINE = 2;
@@ -72,12 +74,14 @@ export const GitGraphLines = memo(function GitGraphLines({
 	history: { layout },
 	markOf,
 	onFollow,
+	places,
 }: GitGraphLinesProps): ReactNode {
 	const mask = useId();
-	const { dots, paths, stubs } = drawGraphChunk(layout, chunk, markOf);
+	const { dots, paths, stubs } = drawGraphChunk(layout, places, chunk, markOf);
 	const width = graphWidth(layout.width);
 	const first = chunk * GRAPH_CHUNK;
-	const height = Math.min(GRAPH_CHUNK, layout.columns.length - first) * GRAPH_ROW;
+	const start = places.top(first);
+	const height = places.top(Math.min(first + GRAPH_CHUNK, places.count)) - start;
 	const holes = dots.filter(({ mark }) => MARKS[mark].hole > 0);
 	const lines = (
 		<>
@@ -108,7 +112,7 @@ export const GitGraphLines = memo(function GitGraphLines({
 			aria-hidden='true'
 			className={styles['root']}
 			height={height}
-			style={{ '--ob-comp-git-graph-start': `${first * GRAPH_ROW}px` }}
+			style={{ '--ob-comp-git-graph-start': `${start}px` }}
 			width={width}
 		>
 			{holes.length === 0 ? (

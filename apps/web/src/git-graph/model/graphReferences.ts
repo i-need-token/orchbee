@@ -124,7 +124,7 @@ function labelsOf(
 		(one, other) =>
 			rank(one) - rank(other) ||
 			other.reference.timeMs - one.reference.timeMs ||
-			one.reference.short.localeCompare(other.reference.short),
+			one.reference.short.localeCompare(other.reference.short, undefined, { numeric: true }),
 	);
 }
 

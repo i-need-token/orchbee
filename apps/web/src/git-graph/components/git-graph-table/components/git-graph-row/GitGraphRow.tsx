@@ -4,10 +4,9 @@ import { memo, type ReactNode } from 'react';
 
 import type { GitCommitSummary } from '../../../../../file-session';
 import type { GraphColor } from '../../../../graph/graph-colors';
-import { GRAPH_ROW, graphWidth } from '../../../../graph/graph-drawing';
-import type { GraphLabel } from '../../../../model/graphReferences';
+import { graphWidth } from '../../../../graph/graph-drawing';
 import { formatGraphTime } from '../../../../utils/graph-time';
-import { labelsThatFit } from '../../../../utils/labelsThatFit';
+import type { LaidLabels } from '../../../../utils/label-lines';
 import { SHORT_COMMIT } from '../../../../utils/short-commit';
 import { GitGraphLabel } from '../git-graph-label/GitGraphLabel';
 import { GitGraphMoreLabels } from '../git-graph-more-labels/GitGraphMoreLabels';
@@ -27,7 +26,6 @@ export type GraphRowContent =
 			readonly commit: string;
 			/** Whether it brought in commits that are not shown. */
 			readonly folded: boolean;
-			readonly labels: readonly GraphLabel[];
 			readonly merge: boolean;
 			/** What it says; undefined until it was read, null when it could not be. */
 			readonly summary: GitCommitSummary | null | undefined;
@@ -46,6 +44,8 @@ interface GitGraphRowProps {
 	/** What on it takes the drag above it: `commit`, or a label by the full name of its branch or tag. */
 	readonly drop: string | null;
 	readonly id: string;
+	/** Its branches and tags, which decide how many lines it takes. */
+	readonly labels: LaidLabels;
 	/** How many columns the graph's lines take beside it. */
 	readonly lines: number;
 	/** Whether its menu is open. */
@@ -54,9 +54,9 @@ interface GitGraphRowProps {
 	readonly now: number;
 	/** Whether others are of more interest: it is a merge, or not what a search looks for. */
 	readonly quiet: boolean;
-	/** The width of its lines and its message, in pixels. */
-	readonly room: number;
 	readonly row: number;
+	/** Where it starts in the list, in pixels. */
+	readonly start: number;
 }
 
 function titleOf(intl: IntlShape, content: GraphRowContent): string {
@@ -84,19 +84,24 @@ export const GitGraphRow = memo(function GitGraphRow({
 	content,
 	drop,
 	id,
+	labels,
 	lines,
 	menuOpen,
 	now,
 	quiet,
-	room,
 	row,
+	start,
 }: GitGraphRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const summary = content.kind === 'commit' ? content.summary : null;
 	const time = content.kind === 'stash' ? content.timeMs : summary?.authorTimeMs;
-	const labels = content.kind === 'commit' ? content.labels : [];
-	const title = titleOf(intl, content);
-	const fit = labelsThatFit(labels, title, room - graphWidth(lines));
+	const { end, lines: labelLines } = labels;
+	const message =
+		summary === undefined ? (
+			<span className={styles['pending']} />
+		) : (
+			<span className={styles['subject']}>{titleOf(intl, content)}</span>
+		);
 	return (
 		<div
 			aria-rowindex={row + 1}
@@ -111,24 +116,25 @@ export const GitGraphRow = memo(function GitGraphRow({
 			role='row'
 			style={{
 				'--ob-comp-git-graph-lines-size': `${graphWidth(lines)}px`,
-				'--ob-comp-git-graph-start': `${row * GRAPH_ROW}px`,
+				'--ob-comp-git-graph-start': `${start}px`,
 			}}
 		>
 			<div className={styles['message']} role='gridcell'>
-				{labels.slice(0, fit).map((label) => (
-					<GitGraphLabel
-						color={color}
-						dropTarget={drop === label.reference.name}
-						key={label.reference.name}
-						label={label}
-					/>
+				{labelLines.map((line, at) => (
+					<div className={styles['line']} key={at}>
+						{line.map(({ cut, label }) => (
+							<GitGraphLabel
+								color={color}
+								cut={cut}
+								dropTarget={drop === label.reference.name}
+								key={label.reference.name}
+								label={label}
+							/>
+						))}
+						{end?.line === at ? <GitGraphMoreLabels leftOut={end.leftOut} /> : null}
+						{at === labelLines.length - 1 ? message : null}
+					</div>
 				))}
-				{labels.length > fit ? <GitGraphMoreLabels labels={labels.slice(fit)} /> : null}
-				{summary === undefined ? (
-					<span className={styles['pending']} />
-				) : (
-					<span className={styles['subject']}>{title}</span>
-				)}
 			</div>
 			{columns.author ? (
 				<div className={styles['meta']} role='gridcell'>

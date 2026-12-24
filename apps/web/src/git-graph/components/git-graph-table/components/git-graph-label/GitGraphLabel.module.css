@@ -5,9 +5,8 @@
 	display: inline-flex;
 	box-sizing: border-box;
 	min-width: 0;
-	max-width: calc(var(--ob-ref-space-24) * 2);
 	height: var(--ob-ref-size-control-2xs);
-	flex: none;
+	flex: 0 1 auto;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);

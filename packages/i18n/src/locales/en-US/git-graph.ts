@@ -109,6 +109,7 @@ export const enUSGitGraphMessages = {
 	'gitGraph.list.empty': 'No commits yet',
 	'gitGraph.list.emptyHint': 'The history starts with your first commit.',
 	'gitGraph.list.failed': 'Could not read the history',
+	'gitGraph.list.fewerLabels': 'Show less',
 	'gitGraph.list.gone':
 		'The Git repository at “{path}” is no longer open in this Workspace. To see its latest history, open a terminal there.',
 	'gitGraph.list.menu': 'More actions',

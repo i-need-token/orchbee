@@ -110,6 +110,7 @@ export const zhCNGitGraphMessages = {
 	'gitGraph.list.empty': '还没有提交',
 	'gitGraph.list.emptyHint': '第一次提交之后，历史会显示在这里。',
 	'gitGraph.list.failed': '无法读取历史记录',
+	'gitGraph.list.fewerLabels': '收起',
 	'gitGraph.list.gone':
 		'位于“{path}”的 Git 仓库已不在这个工作区中打开。在那里打开一个终端，就能看到它最新的历史记录。',
 	'gitGraph.list.menu': '更多操作',

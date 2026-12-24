@@ -1,7 +1,14 @@
 .root {
 	flex: none;
+	padding: 0;
+	border: none;
+	background: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-xs);
+}
+
+.root:hover {
+	color: var(--ob-sys-color-text-primary);
 }
 
 .names {
