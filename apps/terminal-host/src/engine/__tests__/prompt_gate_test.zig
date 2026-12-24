@@ -216,17 +216,44 @@ test "a prompt that has not reached or has left its input start refuses" {
 }
 
 test "a prompt fish draws again over a line being typed refuses" {
-    var fixture: Fixture = .{};
-    try fixture.init();
-    defer fixture.deinit();
-    runtimeState(fixture.runtime).process.launch_kind = .managed_fish;
-    // The cursor stands at the start of that line, where a fresh prompt's input would begin.
-    try fixture.output(prompt ++ "rm\r" ++ prompt ++ "rm\r\x1b[4C");
-    fixture.after(100 * ms);
-    try fixture.expectRefused(error.PromptNotAtPrompt);
-    try fixture.output("\x1b[K\r" ++ prompt);
-    fixture.after(100 * ms);
-    try fixture.expectAccepted(line, "echo hi\r");
+    // The cursor stands at the start of that line, where a fresh prompt's input would begin. The
+    // other line's first row is empty.
+    for ([_][]const u8{ "rm\r" ++ prompt ++ "rm\r\x1b[4C", "\r\n    rm\x1b[A\r" ++ prompt }) |typed| {
+        var fixture: Fixture = .{};
+        try fixture.init();
+        defer fixture.deinit();
+        runtimeState(fixture.runtime).process.launch_kind = .managed_fish;
+        try fixture.output(prompt);
+        try fixture.output(typed);
+        fixture.after(100 * ms);
+        try fixture.expectRefused(error.PromptNotAtPrompt);
+        try fixture.output("\x1b[J\r" ++ prompt);
+        fixture.after(100 * ms);
+        try fixture.expectAccepted(line, "echo hi\r");
+    }
+}
+
+test "a prompt that fills its line leaves the input to the line below" {
+    const wide = "\x1b]133;P\x1b\\" ++ "p" ** 80 ++ "\x1b]133;B\x1b\\";
+    {
+        // fish cuts a longer prompt to the width and moves on.
+        var fixture: Fixture = .{};
+        try fixture.init();
+        defer fixture.deinit();
+        try fixture.output(wide ++ "\r\r\n");
+        fixture.after(100 * ms);
+        try fixture.expectAccepted(line, "echo hi\r");
+    }
+    // Type-ahead there, with the cursor behind it and back at its start, and a line further down.
+    for ([_][]const u8{ "x", "x\r", "\r\n" }) |more| {
+        var fixture: Fixture = .{};
+        try fixture.init();
+        defer fixture.deinit();
+        try fixture.output(wide ++ "\r\r\n");
+        try fixture.output(more);
+        fixture.after(100 * ms);
+        try fixture.expectRefused(error.PromptChanged);
+    }
 }
 
 test "a prompt fish's read draws while its command runs refuses" {

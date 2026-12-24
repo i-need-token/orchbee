@@ -408,14 +408,17 @@ exists.
 The Host admits the line only when all of these hold:
 
 1. Its own launch record names the root an interactive shell.
-2. A synchronous process sample finds no other console program; a failed sample refuses.
+2. A synchronous process sample finds no other console program; a failed sample refuses. In
+   managed fish, whose `read` draws a marked prompt of its own, no command it reported still runs.
 3. The primary screen is active.
 4. The latest primary prompt went from its start (`A`, `N`, or `P` with no kind or `k=i`) to its
    input start (`B` or `I`). No command start or end (`C`, `D`), newer prompt start, or
    continuation or secondary prompt (`k=c`, `k=s`) followed. A right prompt (`k=r`) drawn before
-   the input start belongs to that prompt.
-5. The cursor is still at the position anchored at the input start, on the same screen
-   generation, and the text from that anchor to the end of its logical line is unchanged.
+   the input start belongs to that prompt, and so does one drawn after it while nothing is typed,
+   as fish draws it, once its own input start followed.
+5. The cursor is still at the position anchored at the input start or, after a prompt that fills
+   its line, at the start of the line below, which is empty, on the same screen generation, and
+   the text from that anchor to the end of its logical line is unchanged.
 6. No client input other than a focus report was published after the input start, no client
    queue entry was pending at the input start, and none is pending now. Host terminal replies do
    not count.
@@ -423,7 +426,7 @@ The Host admits the line only when all of these hold:
    constant registry's `protocol_limits`, 100 ms. The Host never waits for a younger prompt; it
    applies requests one at a time, so a wait would stall every terminal it serves.
 
-Publication repeats every rule except the process sample and also requires that no prompt mark
+Publication repeats every rule except the second and also requires that no prompt mark
 arrived after preparation. Marks printed by any program other than a root shell the Host started
 fail rules 1 or 2.
 

@@ -2990,10 +2990,12 @@ end, a newer prompt start, a continuation or secondary prompt, or an input start
 candidate leaves the prompt; a right prompt before the input start does not. fish draws its right
 prompt after the input start: the anchor stays while the text behind it is the anchored text or
 none, the gate refuses as not at the prompt until that right prompt's own input start, and that
-mark takes the right prompt into the digest and starts the quiet period again. fish also draws its
-prompt again over a line being typed, after a resize or when an asynchronous prompt asks for it, so
-in managed fish an input start with text marked as input behind it anchors nothing. Every
-transition advances a serial, and all but a right prompt's release the previous pin.
+mark takes the right prompt into the digest and starts the quiet period again. fish cuts a prompt
+wider than the terminal to its width, and after one that fills its line it takes the input on the
+line below; the anchor holds at the start of that line too while the line is empty. fish also draws
+its prompt again over a line being typed, after a resize or when an asynchronous prompt asks for it,
+so in managed fish an input start with text marked as input behind or below it anchors nothing.
+Every transition advances a serial, and all but a right prompt's release the previous pin.
 
 Client input facts are a published-input sequence and the count of client queue entries reserved
 or not yet written. The sequence advances when any client entry other than a focus report is

@@ -202,7 +202,7 @@ fn promptAlone(terminal: *ghostty_vt.Terminal, anchor: Anchor) bool {
     return digest == anchor.line_digest or digest == empty_digest;
 }
 
-/// The logical line from `start` on holds text drawn after an input start.
+/// The screen from `start` on holds text drawn after an input start.
 fn hasTypedText(start: ghostty_vt.Pin) bool {
     var row_pin = start;
     var subset: ghostty_vt.Pin.CellSubset = .right;
@@ -210,7 +210,6 @@ fn hasTypedText(start: ghostty_vt.Pin) bool {
         for (row_pin.cells(subset)) |cell| {
             if (cell.hasText() and cell.semantic_content == .input) return true;
         }
-        if (!row_pin.rowAndCell().row.wrap) return false;
         row_pin = row_pin.down(1) orelse return false;
         subset = .all;
     }
@@ -218,13 +217,17 @@ fn hasTypedText(start: ghostty_vt.Pin) bool {
 
 /// The cursor is still where the input started, on the same screen, and the
 /// text from there to the end of the logical line is unchanged, trailing empty
-/// cells aside.
+/// cells aside. After a prompt that fills its line, as fish cuts a longer one
+/// to do, the shell may have gone on to the line below, which must be empty.
 fn anchorHolds(terminal: *ghostty_vt.Terminal, anchor: Anchor) bool {
     if (!onScreen(terminal, anchor)) return false;
     const screen = terminal.screens.active;
+    const cursor = &screen.cursor;
     const point = screen.pages.pointFromPin(.active, anchor.pin.*) orelse return false;
-    if (point.active.x != screen.cursor.x or point.active.y != screen.cursor.y or
-        screen.cursor.pending_wrap != anchor.pending_wrap) return false;
+    if (anchor.pending_wrap and cursor.x == 0 and cursor.y == point.active.y + 1) {
+        if (lineDigest(cursor.page_pin.*) != empty_digest) return false;
+    } else if (point.active.x != cursor.x or point.active.y != cursor.y or
+        cursor.pending_wrap != anchor.pending_wrap) return false;
     return lineDigest(anchor.pin.*) == anchor.line_digest;
 }
 

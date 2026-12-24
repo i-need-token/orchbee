@@ -45,7 +45,7 @@ pub fn observeLocked(
 /// Checks the launch, process, screen, mark, input and anchor rules, then the
 /// quiet period, and reserves the encoded line. It never waits: the Host
 /// applies requests one at a time, so a young prompt is refused as settling and
-/// the caller retries. Publication repeats every rule except the process sample.
+/// the caller retries. Publication repeats every rule from the screen on.
 pub fn prepare(
     self: *state.State,
     input: terminal_input.PromptLineInput,
