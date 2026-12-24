@@ -106,6 +106,13 @@ function chromeUserAgent(): string {
 		.replace(/ Electron\/\S+/u, '');
 }
 
+/**
+ * Whether a page may be given this computer's location. On macOS it is refused: Electron never asks
+ * the system for Orchbee's own permission, and a page allowed one would wait without an answer
+ * instead of asking for a place.
+ */
+const GIVES_LOCATION = process.platform !== 'darwin';
+
 function originOf(address: string | undefined): string | null {
 	if (address === undefined) return null;
 	try {
@@ -128,8 +135,9 @@ function grantsOf(
 			if (mediaTypes?.includes('audio') === true) grants.push('microphone');
 			return grants.length === 0 ? null : grants;
 		}
-		case 'clipboard-read':
 		case 'geolocation':
+			return GIVES_LOCATION ? [permission] : null;
+		case 'clipboard-read':
 		case 'notifications':
 			return [permission];
 		// Chrome lets a page the person uses write to the clipboard without asking.
@@ -149,8 +157,9 @@ function checkedGrant(
 		case 'media':
 			if (mediaType === 'video') return 'camera';
 			return mediaType === 'audio' ? 'microphone' : null;
-		case 'clipboard-read':
 		case 'geolocation':
+			return GIVES_LOCATION ? permission : null;
+		case 'clipboard-read':
 		case 'notifications':
 			return permission;
 		case 'clipboard-sanitized-write':

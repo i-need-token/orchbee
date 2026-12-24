@@ -511,7 +511,8 @@ and its subframes also to `data`; no page opens another program through its prot
 notifications, its location or reading the clipboard, only while it shows; the answers hold for that
 page instance and site, and a navigation withdraws what is still asked. A page that shows may write
 to the clipboard, as in Chrome. Every other permission, device chooser, screen capture, full screen,
-pointer and keyboard lock among them, is refused, and so is every client certificate. A certificate
+pointer and keyboard lock among them, is refused, and so is every client certificate; on macOS its
+location is too, since Electron never asks the system for that permission. A certificate
 error fails the load and shows a card; only the person accepts that certificate, for that host and
 error in that partition, until Desktop quits. A site's sign-in request shows a card the person
 answers; a proxy's is refused. Downloads go to this computer's Downloads folder, made again when it
