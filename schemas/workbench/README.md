@@ -386,8 +386,8 @@ requests; kinds 3/4/10 are snapshot.result/command.result/publication.result res
 must match the header. Readers reject the wrong
 version, direction, kind or payload bound before body allocation. Ordinary requests and command
 results are at most 16 KiB. Launch requests (`workspace.launch`, `tab.create`, `panel.split`,
-`panel.create-terminal` and `panel.start-agent-draft`) use a 384 KiB bound, Panel Agent requests a
-640 KiB one; other extensions retain their dedicated bounds.
+`panel.create-terminal` and `panel.start-agent-draft`) use a 384 KiB bound, and a Panel Agent request
+with an `interface-act` a 640 KiB one; other extensions retain their dedicated bounds.
 Raw snapshot and publication results are at most 1 MiB + 1,024 bytes, and each
 published document retains its standalone canonical bound. The complete nested snapshot
 is additionally limited to 1 MiB in canonical JSON; whitespace and alternate escapes inside the

@@ -2612,7 +2612,14 @@ fn request_byte_limit(request: &WorkbenchRequest) -> usize {
     if matches!(request, WorkbenchRequest::AgentView(_)) {
         return crate::MAXIMUM_AGENT_VIEW_BYTES;
     }
-    if matches!(request, WorkbenchRequest::PanelAgent(_)) {
+    // Of the Panel Agent requests, only an intent carries a message.
+    if matches!(
+        request,
+        WorkbenchRequest::PanelAgent(PanelAgentRequest {
+            action: PanelAgentAction::InterfaceAct { .. },
+            ..
+        })
+    ) {
         return MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES;
     }
     if matches!(request, WorkbenchRequest::Plugin(_)) {

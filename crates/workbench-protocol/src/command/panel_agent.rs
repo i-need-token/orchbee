@@ -78,7 +78,8 @@ pub use titles::{
 };
 
 pub const MAXIMUM_PANEL_AGENT_READ_ROWS: usize = 4;
-/// A request that carries a message and the texts its Client knows, each JSON escape included.
+/// An `interface-act`, which carries a message and the texts its Client knows, each JSON escape
+/// included. Any other Panel Agent request keeps the bound of an ordinary intent.
 pub const MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES: usize = 640 * 1024;
 pub const MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES: usize = 512 * 1024;
 fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
