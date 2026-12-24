@@ -220,7 +220,8 @@ impl WorkbenchAuthority {
     }
 
     /// Opens `page` at `landing` in `candidate`, unless the Area it joins already shows it or an
-    /// open Close covers where it goes.
+    /// open Close covers where it goes. One that another page opens, as a link there does, is a page
+    /// of its own even so, as in a browser.
     fn land(
         &self,
         candidate: &mut Snapshot,
@@ -232,6 +233,7 @@ impl WorkbenchAuthority {
     ) -> Result<WebOpenPlan, PlanFailure> {
         if let Some(joined) = landing.joins()
             && page.open.adopt.is_none()
+            && !matches!(page.open.opener, Some(WebContentOpener::Page { .. }))
             && let Some(place) = same_page(self.projection.snapshot(), joined, page)
         {
             return Ok(WebOpenPlan::Existing(place));
