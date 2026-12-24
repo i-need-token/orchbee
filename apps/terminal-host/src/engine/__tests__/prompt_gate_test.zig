@@ -234,13 +234,15 @@ test "a prompt fish draws again over a line being typed refuses" {
 }
 
 test "a prompt that fills its line leaves the input to the line below" {
-    const wide = "\x1b]133;P\x1b\\" ++ "p" ** 80 ++ "\x1b]133;B\x1b\\";
-    {
-        // fish cuts a longer prompt to the width and moves on.
+    // fish cuts a longer prompt to the width and moves on; fish 3 marks its end alone.
+    const wide = "p" ** 80 ++ "\x1b]133;P\x07\x1b]133;B\x07\r\r\n";
+    for ([_][]const u8{ "", "\x1b[A" ++ wide }) |again| {
         var fixture: Fixture = .{};
         try fixture.init();
         defer fixture.deinit();
-        try fixture.output(wide ++ "\r\r\n");
+        runtimeState(fixture.runtime).process.launch_kind = .managed_fish;
+        try fixture.output(wide);
+        try fixture.output(again);
         fixture.after(100 * ms);
         try fixture.expectAccepted(line, "echo hi\r");
     }
@@ -249,7 +251,7 @@ test "a prompt that fills its line leaves the input to the line below" {
         var fixture: Fixture = .{};
         try fixture.init();
         defer fixture.deinit();
-        try fixture.output(wide ++ "\r\r\n");
+        try fixture.output(wide);
         try fixture.output(more);
         fixture.after(100 * ms);
         try fixture.expectRefused(error.PromptChanged);

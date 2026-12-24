@@ -123,7 +123,7 @@ pub const Tracker = struct {
             .x = screen.cursor.x,
             .y = screen.cursor.y,
         } }) orelse return;
-        if (repaints and hasTypedText(point)) return;
+        if (repaints and hasTypedText(point, screen.cursor.pending_wrap)) return;
         const pin = screen.pages.trackPin(point) catch return;
         self.anchor = .{
             .input_pending = input.pending_entries != 0,
@@ -202,10 +202,11 @@ fn promptAlone(terminal: *ghostty_vt.Terminal, anchor: Anchor) bool {
     return digest == anchor.line_digest or digest == empty_digest;
 }
 
-/// The screen from `start` on holds text drawn after an input start.
-fn hasTypedText(start: ghostty_vt.Pin) bool {
-    var row_pin = start;
-    var subset: ghostty_vt.Pin.CellSubset = .right;
+/// The screen from the input start on holds text drawn after an input start. When the prompt fills
+/// its line, the cell at `start` is its own last one, and the input's place is the line below.
+fn hasTypedText(start: ghostty_vt.Pin, prompt_fills_line: bool) bool {
+    var row_pin = if (prompt_fills_line) start.down(1) orelse return false else start;
+    var subset: ghostty_vt.Pin.CellSubset = if (prompt_fills_line) .all else .right;
     while (true) {
         for (row_pin.cells(subset)) |cell| {
             if (cell.hasText() and cell.semantic_content == .input) return true;
