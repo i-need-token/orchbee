@@ -93,6 +93,8 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	#clientId: (() => Promise<string | null>) | null = null;
 	#disposed = false;
 	readonly #events = new Set<(event: WorkbenchWebPageEvent) => void>();
+	/** What had the document's focus when it last asked a page to take the keyboard. */
+	#focusedAtRequest: Element | null = null;
 	readonly #listeners = new Set<() => void>();
 	/** Each leave check of every page Main has not answered yet, by the document's number for it. */
 	readonly #leaves = new Map<number, (asking: readonly string[]) => void>();
@@ -268,6 +270,7 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	};
 
 	readonly focus = (contentId: string): void => {
+		this.#focusedAtRequest = document.activeElement;
 		this.#send({ contentId, type: 'desktop-web-page-focus-requested' });
 	};
 
@@ -462,9 +465,23 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 				this.#publish({ ...this.#snapshot, pages });
 				return;
 			}
-			case 'desktop-web-page-focused':
+			case 'desktop-web-page-focused': {
+				// What the person went on to since this document asked for the page keeps the keyboard, as
+				// the address field of a page they just opened does, though the closing menu gave it back
+				// to the page before.
+				const focused = document.activeElement;
+				if (
+					message.requested &&
+					focused !== null &&
+					focused !== document.body &&
+					focused !== this.#focusedAtRequest
+				) {
+					this.focusWindow();
+					return;
+				}
 				this.#emit({ contentId: message.contentId, kind: 'focused' });
 				return;
+			}
 			case 'desktop-web-page-key-pressed':
 				this.#emit({ contentId: message.contentId, keyId: message.keyId, kind: 'key-pressed' });
 				return;

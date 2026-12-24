@@ -3,6 +3,7 @@ import {
 	Workbench,
 	WorkbenchTerminalsLeftChannel,
 	findActiveTerminalFocusTarget,
+	focusActiveWebPage,
 	invokeWorkbenchClientUpdate,
 	invokeWorkbenchRepositoryStar,
 	type WorkbenchAgentNameSource,
@@ -183,6 +184,7 @@ export const WebApplication = React.memo(function WebApplication({
 }: WebApplicationProps): React.ReactNode {
 	const view = useWebApplication({
 		findActiveTerminal: () => findActiveTerminalFocusTarget(projectWorkspaceRuntime),
+		focusActivePage: () => focusActiveWebPage(projectWorkspaceRuntime),
 		terminalSettingsController,
 	});
 	const intl = useOrchbeeIntl();

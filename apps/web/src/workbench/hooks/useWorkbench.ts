@@ -155,6 +155,7 @@ import {
 	type WorkbenchAgentStartDialogModel,
 } from './useWorkbenchAgentDialogs';
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
+import { resolveFocusedPanelContent } from '../utils/workbench-focused-panel-content';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
 import { useWorkbenchMobileFocusRouter } from './useWorkbenchMobileFocusRouter';
@@ -769,15 +770,8 @@ export function useWorkbench({
 		);
 	});
 	// What the focused Panel of the Area the keys act on shows, where Areas lay Panels out.
-	const focusedPanelContent = (): PanelContent | null => {
-		if (!areasLaidOut) return null;
-		const context = projectWorkspaceRuntime.getFocusedTerminalContext();
-		const tabId = context?.panelWorkspaceStore.getActiveTabId() ?? null;
-		const tab = context?.panelWorkspaceStore
-			.getSnapshot()
-			.tabs.find((each) => each.tabId === tabId);
-		return (tab === undefined ? null : findPanel(tab.root, tab.focusedPanelId))?.content ?? null;
-	};
+	const focusedPanelContent = (): PanelContent | null =>
+		areasLaidOut ? resolveFocusedPanelContent(projectWorkspaceRuntime) : null;
 	const resolveFileFocusTarget = useMemoizedFn((): string | null => {
 		const shown = focusedPanelContent();
 		return shown?.kind === 'file' ? shown.contentId : null;

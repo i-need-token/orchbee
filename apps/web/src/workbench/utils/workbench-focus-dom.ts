@@ -12,6 +12,8 @@ const WORKBENCH_EXCLUSIVE_FOCUS_SURFACE_SELECTOR =
 /** The surface whose rows run focus Actions, which act once it has closed and given focus back. */
 const WORKBENCH_COMMAND_SURFACE_SELECTOR = '[data-workbench-command-surface="true"]';
 const TERMINAL_VIEWPORT_SELECTOR = '[data-slot="workbench-terminal-viewport"]';
+/** The Peek, which lies over the terminal area and which the region cycle counts as it. */
+const WEB_PEEK_SELECTOR = '[data-slot="workbench-web-peek-layer"]';
 
 /** An element that takes typed text or keys of its own: a text field, a select, editable content. */
 const TEXT_ENTRY_SELECTOR = [
@@ -131,12 +133,14 @@ export function orderWorkbenchLayoutStops(
 
 /**
  * What holds focus at `target` for the terminal's taking focus by itself: a region, `elsewhere` for an
- * element no region holds, such as a column's toggle, or null when nothing has focus.
+ * element no region holds, such as a column's toggle, or null when nothing has focus or only the
+ * Peek's own controls do, which leave with it: the terminal beneath waits until it is uncovered.
  */
 export function resolveWorkbenchFocusOwnerFromTarget(
 	target: EventTarget | null,
 ): WorkbenchFocusRegion | 'elsewhere' | null {
 	if (!(target instanceof Element) || target === target.ownerDocument.body) return null;
+	if (target.closest(WEB_PEEK_SELECTOR) !== null) return null;
 	return resolveWorkbenchFocusRegionFromTarget(target) ?? 'elsewhere';
 }
 

@@ -6,6 +6,7 @@ export { useWorkbenchConfiguredCommandKeys } from './hooks/useWorkbenchConfigure
 export { WorkbenchProjectWorkspaceRuntime } from './model/WorkbenchProjectWorkspaceRuntime';
 export { matchesWorkbenchProjectCreation } from './model/matchesWorkbenchProjectCreation';
 export { findActiveTerminalFocusTarget } from './utils/workbench-terminal-focus-target';
+export { focusActiveWebPage } from './utils/workbench-focused-panel-content';
 export { resolveActiveTerminalPresentationId } from './utils/resolveActiveTerminalPresentationId';
 export {
 	readWorkbenchClientSelection,

@@ -465,19 +465,21 @@ The keyboard stays where the person put it, as the W0 spike settled on Windows. 
 it by navigating (`focusOnNavigation: false`); a window activated again gives it back to the page
 only when the person was in one, or when the document asked for one meanwhile, since focusing a page
 would bring a window the person left to the front; when a page takes it, Main tells the document, so
-that it lets go of its own focused element and no terminal keeps a caret; and a covered page is
-swapped for a still: Main captures it with `capturePage` and sends it as PNG, and hides the page
-once the document says it shows the still, or after two seconds. Where the document shows the page as
-a picture, as picture in picture does, Main captures it again each second while the document is
-visible and sends what changed as a JPEG half as wide, which keeps Main free for the terminals'
-output. A page that has drawn nothing yet, as one an Agent opened there, has nothing to capture, and
-only an unthrottled one draws while it hides, so a page whose still is still made runs unthrottled.
-Nothing of the document clips a page drawn over it, so the document names how round a page's corners
-are where its place reaches into those of the floating window or the Peek; Electron rounds all four or
-none. A page that stops taking input, covered, hidden, closed or showing a card, gives the keyboard back to
-the document. The keys the document lists, each a `KeyboardEvent.code` with its complete set of
-modifiers, never reach a page: Main passes them to the document, giving it the keyboard first for a
-key that moves the person into it.
+that it lets go of its own focused element and no terminal keeps a caret, unless the document had
+asked for the page and another of its elements took the focus since, as the address field of a page
+just opened does, which then keeps the keyboard; and a covered page is swapped for a still: Main
+captures it with `capturePage` and sends it as PNG, and hides the page once the document says it
+shows the still, or after two seconds. Where the document shows the page as a picture, as picture in
+picture does, Main captures it again each second while the document is visible and sends what changed
+as a JPEG half as wide, which keeps Main free for the terminals' output. A page that has drawn
+nothing yet, as one an Agent opened there, has nothing to capture, and only an unthrottled one draws
+while it hides, so a page whose still is still made runs unthrottled. Nothing of the document clips
+a page drawn over it, so the document names how round a page's corners are where its place reaches
+into those of the floating window or the Peek; Electron rounds all four or none. A page that stops
+taking input, covered, hidden, closed or showing a card, gives the keyboard back to the document.
+The keys the document lists, each a `KeyboardEvent.code` with its complete set of modifiers, never
+reach a page: Main passes them to the document, giving it the keyboard first for a key that moves
+the person into it.
 
 Each page runs in a partition of its Session, profile and machine on this computer, so the same
 site keeps separate logins for each, and a Temporary instance's only in memory, cleared once no web

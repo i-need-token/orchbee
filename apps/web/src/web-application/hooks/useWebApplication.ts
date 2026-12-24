@@ -15,6 +15,8 @@ import {
 interface UseWebApplicationOptions {
 	/** The active terminal's input, which leaving Settings returns to when the Workbench has one. */
 	readonly findActiveTerminal?: () => HTMLElement | null;
+	/** Gives the keyboard to the web page the focused Panel shows; false where it shows none. */
+	readonly focusActivePage?: () => boolean;
 	readonly terminalSettingsController: TerminalSettingsController;
 }
 
@@ -32,6 +34,7 @@ interface WebApplicationView {
 
 export function useWebApplication({
 	findActiveTerminal,
+	focusActivePage,
 	terminalSettingsController,
 }: UseWebApplicationOptions): WebApplicationView {
 	const settings = useTerminalSettings(terminalSettingsController);
@@ -64,6 +67,7 @@ export function useWebApplication({
 				terminal.focus();
 				return;
 			}
+			if (focusActivePage?.() === true) return;
 			if (captured?.isConnected === true) {
 				captured.focus();
 				return;

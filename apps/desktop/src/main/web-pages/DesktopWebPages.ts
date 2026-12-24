@@ -179,6 +179,8 @@ export class DesktopWebPages {
 	/** The page that has the keyboard, and the one that gets it once the window is activated again. */
 	#keyboard: DesktopWebPage | null = null;
 	#keyboardAtBlur: DesktopWebPage | null = null;
+	/** Whether Electron hands a page the keyboard now because the document asked for it. */
+	#focusRequested = false;
 	/** The shown pages bottom to top, as the window's views stack them. */
 	#stack: readonly DesktopWebPage[] = [];
 	#downloadIds = 0;
@@ -222,7 +224,11 @@ export class DesktopWebPages {
 			},
 			focused: (page) => {
 				this.#keyboard = page;
-				this.#send({ contentId: page.contentId, type: 'desktop-web-page-focused' });
+				this.#send({
+					contentId: page.contentId,
+					requested: this.#focusRequested,
+					type: 'desktop-web-page-focused',
+				});
 			},
 			inputChanged: (page) => {
 				if (this.#keyboard === page && !page.takesInput) this.#returnKeyboard();
@@ -607,8 +613,13 @@ export class DesktopWebPages {
 			case 'desktop-web-page-focus-requested':
 				// Focusing a page brings its window to the front, so a window the person left gives the page
 				// the keyboard once they return.
-				if (this.#window.isFocused()) page.focus();
-				else this.#keyboardAtBlur = page;
+				if (this.#window.isFocused()) {
+					this.#focusRequested = true;
+					page.focus();
+					this.#focusRequested = false;
+				} else {
+					this.#keyboardAtBlur = page;
+				}
 				return;
 			case 'desktop-web-page-still-shown':
 				page.stillShown(message.stillId);

@@ -448,7 +448,8 @@ const DesktopWebPageDownloadSchema = z.strictObject({
  *   of it, and whether it asks before it is left: it asked in its current load, or, for the window's
  *   Peek page, it holds a leave check Chromium runs, as its document listens for `beforeunload` and
  *   the person used it.
- * - That a page took the keyboard, when the document lets go of its own focused element.
+ * - That a page took the keyboard, when the document lets go of its own focused element, and
+ *   whether the document had asked for it: an element focused since it asked keeps the keyboard.
  * - A still of a page the layout covers, which the document shows where the page was, below the
  *   header for a still of its popup, and answers once shown; Main then hides the page. Main sends
  *   none, a null image, once the page shows again. The image is PNG at the page's device pixels.
@@ -490,6 +491,7 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 	}),
 	z.strictObject({
 		contentId: DesktopWebPageIdSchema,
+		requested: z.boolean(),
 		type: z.literal('desktop-web-page-focused'),
 	}),
 	z.strictObject({

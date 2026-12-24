@@ -74,6 +74,15 @@ interface FindState {
 
 const CLOSED_FIND: FindState = { matchCase: false, open: false, request: 0, text: '' };
 
+/** The buttons beside a page that go once pressed, with the dialog, line or popup they answer. */
+const ANSWERS = [
+	'[data-slot="web-page-dialog"] button',
+	'[data-slot="web-page-downloads"] button',
+	'[data-slot="web-page-permission-bar"] button',
+	'[data-slot="web-page-popup-header"] button',
+	'[data-slot="web-page-sandbox-warning"] button',
+].join(', ');
+
 /**
  * The body of a Panel that shows a web page Desktop runs: its address bar, its find bar while open,
  * what it asks the person and what it downloads, over the place Desktop lays the page in. Where the
@@ -204,6 +213,19 @@ export function WorkbenchPanelPage({
 		event.stopPropagation();
 	};
 
+	// A press beside the page leaves it the keyboard unless something there takes it, as one on any
+	// Panel's title bar leaves it to what the Panel shows. A button that answers lets go of it first:
+	// it goes once pressed, and the keyboard would go with it.
+	const onClick = (event: React.MouseEvent<HTMLDivElement>): void => {
+		const { target } = event;
+		if (root === null || !(target instanceof Element) || !root.contains(target)) return;
+		const { activeElement } = root.ownerDocument;
+		if (target.closest(ANSWERS) !== null) {
+			if (activeElement instanceof HTMLElement) activeElement.blur();
+		} else if (root.contains(activeElement)) return;
+		host.focus(contentId, root);
+	};
+
 	// Desktop lays nothing over a page without an address, whose place is the window's own to fill.
 	const offers = blank && showsPage && popup === null;
 	const shownStill = card === null ? still : null;
@@ -264,6 +286,7 @@ export function WorkbenchPanelPage({
 			className={styles['root']}
 			data-slot='workbench-panel-page'
 			ref={setRoot}
+			onClick={onClick}
 			onKeyDown={onKeyDown}
 		>
 			<WebPageAddressBar
