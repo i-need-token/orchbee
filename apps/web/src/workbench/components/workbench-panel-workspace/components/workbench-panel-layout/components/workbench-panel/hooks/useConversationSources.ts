@@ -41,6 +41,7 @@ export function useConversationSources(
 	);
 	const { commands, earlier } = useConversationLookups(
 		lookups,
+		presentationId,
 		provider,
 		folder,
 		readFolder,

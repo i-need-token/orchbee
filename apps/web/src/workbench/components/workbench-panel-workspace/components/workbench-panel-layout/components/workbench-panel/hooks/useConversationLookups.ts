@@ -1,4 +1,7 @@
-import { WorkbenchDirectoryPathSchema } from '@orchbee/workbench-client-protocol';
+import {
+	type TerminalPresentationId,
+	WorkbenchDirectoryPathSchema,
+} from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
 import type {
@@ -27,10 +30,12 @@ const NONE: ConversationLookups = { commands: null, earlier: null };
  * asked for only when the conversation needs it, and nothing keeps the answers. A terminal reports
  * its folder only while it shows, so where `folder` is null, as for a conversation shown from the
  * start, `readFolder` asks the Session where the terminal stands. A conversation that is open in
- * another terminal of the Session is gone to there, through `showConversation`.
+ * another terminal of the Session than the Panel's own `presentationId` is gone to there, through
+ * `showConversation`; its own may still be named for the one its Agent just left.
  */
 export function useConversationLookups(
 	lookups: WorkbenchAgentLookups | undefined,
+	presentationId: TerminalPresentationId,
 	provider: WorkbenchConversationProvider,
 	folder: string | null,
 	readFolder: (() => Promise<string | null>) | undefined,
@@ -67,7 +72,11 @@ export function useConversationLookups(
 							conversations: conversations.map(({ id, lastActive, openIn, title }) => ({
 								id,
 								lastActive,
-								open: openIn === undefined ? null : conversationElsewhere(openIn, showConversation),
+								open:
+									openIn === undefined ||
+									(openIn.kind === 'presentation' && openIn.presentationId === presentationId)
+										? null
+										: conversationElsewhere(openIn, showConversation),
 								title,
 							})),
 							more,
@@ -75,5 +84,5 @@ export function useConversationLookups(
 					}
 				: null,
 		};
-	}, [folder, lookups, provider, readFolder, showConversation]);
+	}, [folder, lookups, presentationId, provider, readFolder, showConversation]);
 }
