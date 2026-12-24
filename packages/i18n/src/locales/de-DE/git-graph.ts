@@ -114,6 +114,7 @@ export const deDEGitGraphMessages = {
 	'gitGraph.list.empty': 'Noch keine Commits',
 	'gitGraph.list.emptyHint': 'Der Verlauf beginnt mit Ihrem ersten Commit.',
 	'gitGraph.list.failed': 'Der Verlauf konnte nicht gelesen werden',
+	'gitGraph.list.fewerLabels': 'Weniger anzeigen',
 	'gitGraph.list.gone':
 		'Das Git-Repository unter „{path}“ ist in diesem Arbeitsbereich nicht mehr geöffnet. Um den neuesten Verlauf zu sehen, öffnen Sie dort ein Terminal.',
 	'gitGraph.list.menu': 'Weitere Aktionen',

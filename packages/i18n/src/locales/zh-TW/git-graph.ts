@@ -111,6 +111,7 @@ export const zhTWGitGraphMessages = {
 	'gitGraph.list.empty': '還沒有提交',
 	'gitGraph.list.emptyHint': '第一次提交之後，歷程記錄會顯示在這裡。',
 	'gitGraph.list.failed': '無法讀取歷程記錄',
+	'gitGraph.list.fewerLabels': '顯示較少',
 	'gitGraph.list.gone':
 		'此工作區已不再開啟位於「{path}」的 Git 存放庫。若要查看它最新的歷程記錄，請在那裡開啟終端機。',
 	'gitGraph.list.menu': '更多動作',

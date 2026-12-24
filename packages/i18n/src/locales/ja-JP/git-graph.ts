@@ -112,6 +112,7 @@ export const jaJPGitGraphMessages = {
 	'gitGraph.list.empty': 'コミットはまだありません',
 	'gitGraph.list.emptyHint': '最初のコミットから履歴が始まります。',
 	'gitGraph.list.failed': '履歴を読み取れませんでした',
+	'gitGraph.list.fewerLabels': '折りたたむ',
 	'gitGraph.list.gone':
 		'「{path}」のGitリポジトリは、このワークスペースではもう開かれていません。最新の履歴を見るには、そこでターミナルを開いてください。',
 	'gitGraph.list.menu': 'その他の操作',

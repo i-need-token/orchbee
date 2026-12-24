@@ -116,6 +116,7 @@ export const frFRGitGraphMessages = {
 	'gitGraph.list.empty': 'Aucun commit pour le moment',
 	'gitGraph.list.emptyHint': 'L’historique commence avec votre premier commit.',
 	'gitGraph.list.failed': 'Impossible de lire l’historique',
+	'gitGraph.list.fewerLabels': 'Afficher moins',
 	'gitGraph.list.gone':
 		'Le dépôt Git situé dans « {path} » n’est plus ouvert dans cet espace de travail. Pour voir son historique le plus récent, ouvrez-y un terminal.',
 	'gitGraph.list.menu': 'Autres actions',

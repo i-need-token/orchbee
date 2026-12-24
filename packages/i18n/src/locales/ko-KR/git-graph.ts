@@ -111,6 +111,7 @@ export const koKRGitGraphMessages = {
 	'gitGraph.list.empty': '아직 커밋이 없습니다',
 	'gitGraph.list.emptyHint': '첫 커밋을 만들면 여기에 기록이 표시됩니다.',
 	'gitGraph.list.failed': '기록을 읽을 수 없습니다',
+	'gitGraph.list.fewerLabels': '간략히 표시',
 	'gitGraph.list.gone':
 		'“{path}”의 Git 리포지토리는 이 작업 영역에서 더 이상 열려 있지 않습니다. 최신 기록을 보려면 해당 위치에서 터미널을 여세요.',
 	'gitGraph.list.menu': '기타 작업',

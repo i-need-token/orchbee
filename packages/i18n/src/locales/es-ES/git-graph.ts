@@ -118,6 +118,7 @@ export const esESGitGraphMessages = {
 	'gitGraph.list.empty': 'Aún no hay confirmaciones',
 	'gitGraph.list.emptyHint': 'El historial empieza con tu primera confirmación.',
 	'gitGraph.list.failed': 'No se pudo leer el historial',
+	'gitGraph.list.fewerLabels': 'Mostrar menos',
 	'gitGraph.list.gone':
 		'El repositorio de Git en «{path}» ya no está abierto en este espacio de trabajo. Para ver su historial más reciente, abre allí un terminal.',
 	'gitGraph.list.menu': 'Más acciones',

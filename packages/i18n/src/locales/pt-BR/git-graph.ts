@@ -114,6 +114,7 @@ export const ptBRGitGraphMessages = {
 	'gitGraph.list.empty': 'Nenhum commit ainda',
 	'gitGraph.list.emptyHint': 'O histórico começa com seu primeiro commit.',
 	'gitGraph.list.failed': 'Não foi possível ler o histórico',
+	'gitGraph.list.fewerLabels': 'Mostrar menos',
 	'gitGraph.list.gone':
 		'O repositório Git em “{path}” não está mais aberto neste espaço de trabalho. Para ver o histórico mais recente, abra um terminal lá.',
 	'gitGraph.list.menu': 'Mais ações',
