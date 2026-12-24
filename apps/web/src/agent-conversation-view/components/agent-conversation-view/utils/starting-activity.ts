@@ -4,23 +4,26 @@ import type {
 	AgentConversationSource,
 	ConversationActivity,
 } from '../../../../agent-conversation-model';
-import type { ConversationStart } from '../../../agent-conversation-view-ports';
+import type { ConversationSnapshot } from '../../../agent-conversation-view-ports';
 import { agentName } from './agentName';
+import { onlyTells } from './onlyTells';
+
+/** What the view knows of an Agent that starts, its page among it. */
+type Starting = Pick<ConversationSnapshot, 'agentPage' | 'start'>;
 
 const messages = agentConversationComposerMessages;
 
 /**
  * The state of an Agent while it starts with the first message: waiting while it asks the person
- * something first, working otherwise; null for one that has not started or has started.
+ * something first, working otherwise, as while it signs in by itself; null for one that has not
+ * started or has started.
  */
-export function startingState(
-	start: ConversationStart | null | undefined,
-): 'waiting' | 'working' | null {
+export function startingState({ agentPage, start }: Starting): 'waiting' | 'working' | null {
 	switch (start?.progress ?? null) {
 		case null:
 			return null;
 		case 'asking':
-			return 'waiting';
+			return agentPage && onlyTells(agentPage) ? 'working' : 'waiting';
 		case 'starting':
 		case 'taken':
 		case 'taking':
@@ -36,10 +39,11 @@ export function startingState(
 export function startingActivity(
 	intl: IntlShape,
 	activity: ConversationActivity | null,
-	start: ConversationStart | null | undefined,
+	starting: Starting,
 	source: AgentConversationSource,
 ): ConversationActivity | null {
-	const state = startingState(start);
+	const { start } = starting;
+	const state = startingState(starting);
 	if (state === null || start?.progress === 'taken') return activity;
 	const words = start?.progress === 'taking' ? messages.startTaking : messages.startStarting;
 	return {

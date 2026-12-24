@@ -48,6 +48,7 @@ import type {
 	DockShortcutAction,
 } from './types/dock-parts';
 import { agentName } from '../../utils/agentName';
+import { onlyTells } from '../../utils/onlyTells';
 import { startingState } from '../../utils/starting-activity';
 import styles from './ConversationDock.module.css';
 
@@ -55,13 +56,6 @@ import styles from './ConversationDock.module.css';
 const NOTHING_BACK: readonly ConversationHandedBack[] = [];
 /** The Agent's command that shows the files that wait for the person's review. */
 const REVIEW_COMMAND = '/artifact';
-
-/** Whether a page of the Agent's only says what the Agent is busy with. */
-function onlyTells({ actions, ask, closable, field, form, rows, tabs }: AgentPage): boolean {
-	const offers =
-		actions.length > 0 || tabs.length > 0 || rows.some(({ kind }) => kind === 'choice');
-	return !closable && !offers && ask === null && field === null && form.length === 0;
-}
 
 /**
  * What comes before a message can go; null for nothing. A page of the Agent's that can be closed
@@ -179,7 +173,7 @@ export const ConversationDock = memo(function ConversationDock({
 	// While the Agent starts with the first message it is busy as in a turn, and a next message waits
 	// for the end of the first turn: it has no turn to take a message into or to stop yet. Nor has it
 	// one while it waits for a command the person runs in their own shell.
-	const starting = startingState(start);
+	const starting = startingState(snapshot);
 	const agentState = starting ?? activity?.state ?? null;
 	const awaitsCommand = agentState === 'awaiting-command';
 	const inTurn = starting === null && !awaitsCommand;

@@ -257,9 +257,10 @@ export function AgentConversationView({
 		[shown.conversation, withdrawn],
 	);
 	// While the Agent starts with the first message, the line under it says so in place of its work.
+	const { activity, agentPage, start } = shown;
 	const rowActivity = useMemo(
-		() => startingActivity(intl, shown.activity, shown.start, conversation.source),
-		[conversation.source, intl, shown.activity, shown.start],
+		() => startingActivity(intl, activity, { agentPage, start }, conversation.source),
+		[activity, agentPage, conversation.source, intl, start],
 	);
 	const sideQuestions = shown.sideQuestions ?? NO_SIDE_QUESTIONS;
 	const rows = useConversationRows(timeline, {
