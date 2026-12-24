@@ -511,7 +511,7 @@ describe('Antigravity transcripts', () => {
 		expect(text(next?.prompt?.text)).toBe('stop');
 	});
 
-	it('tells a call the person declined, without what agy tells the model of it, from one that failed', async () => {
+	it('tells a call the person declined, without what agy tells the model of it, from one that failed or that a rule or a hook blocked', async () => {
 		const call = (step: number, command: string): object =>
 			record(step, 'PLANNER_RESPONSE', {
 				tool_calls: [{ args: { CommandLine: command }, name: 'run_command' }],
@@ -528,11 +528,24 @@ describe('Antigravity transcripts', () => {
 						'permission check failed for command "del notes": user denied permission to run command:\ndel notes\nDo not attempt to circumvent this denial.',
 					status: 'ERROR',
 				}),
+				call(5, 'del notes'),
+				record(6, 'GENERIC', {
+					error:
+						'permission check failed for command "del notes": Permission denied for command(del notes). Matches user-configured deny rule.',
+					status: 'ERROR',
+				}),
+				call(7, 'git push'),
+				record(8, 'GENERIC', {
+					error: 'tool call denied by pre-tool hook: Ask before you push.\nSee the rules.',
+					status: 'ERROR',
+				}),
 			]),
 		);
 		expect(stepsOf(turnsOf(conversation.entries)[0])).toMatchObject([
-			{ output: { text: 'exec: "rm": not found' }, status: 'failed' },
-			{ output: null, status: 'denied' },
+			{ failure: null, output: { text: 'exec: "rm": not found' }, status: 'failed' },
+			{ failure: null, output: null, status: 'denied' },
+			{ failure: { text: 'Matches user-configured deny rule' }, status: 'blocked' },
+			{ failure: { text: 'Ask before you push.' }, status: 'blocked' },
 		]);
 	});
 

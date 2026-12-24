@@ -302,6 +302,9 @@ const COMPACT_COMMAND = '/compact';
 const STOPPED = 'context canceled by user';
 /** What the error of a call says that the person did not allow, before it tells the model what not to try. */
 const DECLINED = /(?:^|: )user denied permission (?:for|to) /u;
+/** What it says where a hook, or a rule the person made earlier, kept a call from running, and why. */
+const BLOCKED =
+	/^tool call denied by pre-tool hook(?:: (.*))?$|(?:^|: )Permission denied for .*\. (Matches [\w-]+ deny rule)\.?$/su;
 /** What the system says once it started again, which ended all that the conversation had running. */
 const RESTARTED = /^\[Notice\] All your subagents and background tasks have been stopped/u;
 /** What the system says as the Agent was about to stop and a hook had it go on, before the hook's words. */
@@ -1385,6 +1388,12 @@ export class AntigravityTranscript implements TranscriptReader {
 			status = 'denied';
 			step.output = null;
 		} else if (status === 'failed' && error !== undefined && error !== '') {
+			const blocked = BLOCKED.exec(error);
+			if (blocked !== null) {
+				status = 'blocked';
+				const reason = firstLine(blocked[1] ?? blocked[2] ?? '').slice(0, 300);
+				step.failure = { httpStatus: null, reason: null, text: reason === '' ? null : reason };
+			}
 			step.output = lineText(line, error, ['error'], 'text', TEXT_LIMITS.output);
 		} else {
 			step.output =
