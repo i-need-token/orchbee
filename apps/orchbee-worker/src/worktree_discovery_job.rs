@@ -24,7 +24,7 @@ use orchbee_local_runtime::CommandChild as Child;
 use std::process::Child;
 #[cfg(unix)]
 use std::{
-    os::fd::AsRawFd,
+    os::{fd::AsRawFd, unix::process::CommandExt},
     process::{ChildStderr, ChildStdout},
 };
 #[cfg(windows)]
@@ -171,6 +171,8 @@ impl CommandSpec {
         #[cfg(unix)]
         {
             let mut child = command
+                // What Git starts, such as a filter, can be ended with it.
+                .process_group(0)
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()?;
@@ -1249,6 +1251,12 @@ fn kill_reap(
 ) -> StageEnd {
     #[cfg(unix)]
     let reaped = {
+        use nix::{
+            sys::signal::{Signal, killpg},
+            unistd::Pid,
+        };
+        // The group is the child's as long as nobody reaped the child.
+        let _ = killpg(Pid::from_raw(child.id().cast_signed()), Signal::SIGKILL);
         let _ = child.kill();
         child.wait().is_ok()
     };

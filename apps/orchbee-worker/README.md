@@ -599,7 +599,9 @@ the combined budget owns the `too-large` attribution. Every request is fenced by
 `{workerId, generation, jobId}` tuple and answers a typed result frame; `rejected-fencing`,
 `busy`, and `dead` are honest outcomes, never fabricated completions. The job reports raw
 bounded bytes only — porcelain parsing and malformed-listing rejection are the Server's
-authority, not the Worker's. The owner reaps its child autonomously — a dead or evicted
+authority, not the Worker's. A Git start that is cancelled or runs out of time or room ends
+together with what it started, such as a filter: its Job on Windows, its process group elsewhere.
+The owner reaps its child autonomously — a dead or evicted
 job retains only a bounded receipt until the next start replaces it; cancellation keeps the
 terminal outcome observable through `poll`.
 

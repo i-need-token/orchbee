@@ -74,7 +74,8 @@ fn fd_held(fd: i32, identity: &str) -> bool {
 }
 
 fn pid_alive(pid: u32) -> bool {
-    Path::new(&format!("/proc/{pid}")).exists()
+    let pid = nix::unistd::Pid::from_raw(pid.cast_signed());
+    nix::sys::signal::kill(pid, None).is_ok()
 }
 
 fn descendant_pid_file(tag: &str) -> String {
@@ -88,9 +89,9 @@ fn descendant_pid_file(tag: &str) -> String {
 // test cannot wait() it and never claims that reap itself. What the
 // test CAN honestly establish is bounded exit observation: the fixture
 // hands back its exact descendant pid through a test-owned file, and
-// /proc/<pid> disappearing is the exit+init-reap witness. A pid still
-// present after the self-expiry bound fails the test rather than being
-// explained away.
+// that pid naming no process is the exit+init-reap witness. A pid still
+// present after the bound fails the test rather than being explained
+// away.
 fn await_descendant_exit(pid_file: &str, bound: Duration) -> TestResult {
     let raw = std::fs::read_to_string(pid_file)?;
     let pid: u32 = raw.trim().parse()?;
@@ -101,7 +102,7 @@ fn await_descendant_exit(pid_file: &str, bound: Duration) -> TestResult {
     let _ = std::fs::remove_file(pid_file);
     assert!(
         !pid_alive(pid),
-        "fixture descendant pid {pid} must exit within its self-expiry bound"
+        "fixture descendant pid {pid} must exit within {bound:?}"
     );
     Ok(())
 }
@@ -262,10 +263,15 @@ fn probe_overflow_alone_is_attributed_to_probe() -> TestResult {
 
 #[test]
 fn slow_child_cancel_kills_and_reaps_without_eof_wait() -> TestResult {
-    // The direct child is `sleep` (via exec) and holds both pipe write
-    // ends; cancel must still kill+reap it without waiting for EOF.
+    // The direct child and a program it runs, as Git runs a filter, hold
+    // both pipe write ends; cancel must still kill both and reap the child
+    // without waiting for EOF.
+    let pid_file = descendant_pid_file("cancelled");
     let slot = WorktreeDiscoverySlot::new();
-    let (ttl, cmds) = fast("printf ok", "exec sleep 60");
+    let (ttl, cmds) = fast(
+        "printf ok",
+        &format!("sleep 60 & echo $! > '{pid_file}'; wait"),
+    );
     assert_eq!(
         slot.start_with(id(7), Path::new(DIR), ttl, cmds),
         StartOutcome::Accepted
@@ -281,7 +287,7 @@ fn slow_child_cancel_kills_and_reaps_without_eof_wait() -> TestResult {
         settle_poll(&slot, id(7)),
         PollOutcome::Completed(JobOutcome::Cancelled)
     ));
-    Ok(())
+    await_descendant_exit(&pid_file, Duration::from_secs(5))
 }
 
 #[test]
@@ -637,7 +643,7 @@ fn injected_drain_failure_is_owner_io_and_the_real_child_is_reaped() -> TestResu
         );
         assert!(
             !pid_alive(witness.spawned[0]),
-            "reaped pid must be gone from /proc, not a lingering zombie"
+            "reaped pid must be gone, not a lingering zombie"
         );
     }
     let (ttl2, cmds2) = fast("printf p", "printf l");
