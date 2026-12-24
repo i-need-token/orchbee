@@ -20,9 +20,9 @@ interface WebPageDialogProps {
  * top of the page's place, over its still, which a scrim dims while the page waits. A JavaScript one
  * names the site that asks and says the message as written, a long one scrolling; an alert offers
  * OK, a confirm Cancel and OK. A page that asks before it is left gets the words a close asks with,
- * and Cancel and Leave. It takes the keyboard only when the person was in the page, on OK, but on
- * Cancel where leaving would lose what they typed; Escape cancels. Only the page waits: the rest of
- * the window goes on.
+ * and Cancel and Leave. It takes the keyboard only when the person was in the page or presses it, on
+ * OK, but on Cancel where leaving would lose what they typed; Escape cancels. Only the page waits:
+ * the rest of the window goes on.
  */
 export function WebPageDialog({
 	dialog,
@@ -55,8 +55,13 @@ export function WebPageDialog({
 		event.stopPropagation();
 		answer(false);
 	};
+	// A press on its words or beside it asks for the dialog's keys, not for those of the page behind it,
+	// which waits and takes none.
+	const onFocus = (event: React.FocusEvent<HTMLDivElement>): void => {
+		if (event.target === event.currentTarget) first.current?.focus({ preventScroll: true });
+	};
 	return (
-		<div className={styles['root']} data-slot='web-page-dialog'>
+		<div className={styles['root']} data-slot='web-page-dialog' tabIndex={-1} onFocus={onFocus}>
 			<div
 				aria-describedby={messageId}
 				aria-labelledby={titleId}
