@@ -17,7 +17,8 @@ interface OptionListProps {
 	readonly busy: boolean;
 	/** The option chosen, as the answer on its way or the one that asks what to say with it. */
 	readonly chosen: string | null;
-	readonly onChoose: (option: ApprovalOption) => void;
+	/** An option was pressed, whose button is `answer`. */
+	readonly onChoose: (option: ApprovalOption, answer: HTMLElement) => void;
 }
 
 /** Moves focus to the option before or after the focused one, around the list's ends. */
@@ -69,7 +70,7 @@ export function OptionList({
 							data-option=''
 							disabled={busy}
 							type='button'
-							onClick={() => onChoose(option)}
+							onClick={(event) => onChoose(option, event.currentTarget)}
 						>
 							<span aria-hidden className={styles['number']}>
 								{index + 1}

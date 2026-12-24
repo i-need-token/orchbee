@@ -53,14 +53,9 @@ export function PlanReviewCard({
 	const seen = useSeenToEnd(content);
 	const armed = useArmed(`${content}:${String(seen.jumps)}`);
 	const busy = request.state === 'submitting' || draft.sent !== null;
-	const ready = (): boolean => {
-		if (!armed() || busy) return false;
-		if (seen.seen) return true;
-		seen.scrollToEnd();
-		return false;
-	};
-	const choose = useMemoizedFn((option: ApprovalOption) => {
-		if (!ready()) return;
+	const ready = (answer: HTMLElement | null): boolean => armed() && !busy && seen.shown(answer);
+	const choose = useMemoizedFn((option: ApprovalOption, answer: HTMLElement) => {
+		if (!ready(answer)) return;
 		if (option.kind === 'reject-with-feedback') {
 			answering.change(request.id, (current) => ({ ...current, feedbackOption: option.id }));
 			return;
@@ -75,7 +70,7 @@ export function PlanReviewCard({
 	});
 	const submit = useMemoizedFn((event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (draft.feedbackOption === null || !ready()) return;
+		if (draft.feedbackOption === null || !ready(null)) return;
 		const note = draft.feedback.trim();
 		answering.answer({
 			answers: [],

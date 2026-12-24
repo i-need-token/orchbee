@@ -68,15 +68,10 @@ export function ApprovalCard({
 	const change = useMemoizedFn((update: (current: RequestDraft) => RequestDraft) =>
 		answering.change(request.id, update),
 	);
-	/** Whether the card takes an answer now; one too early or before its end was seen is lost. */
-	const ready = (): boolean => {
-		if (!armed() || busy) return false;
-		if (seen.seen) return true;
-		seen.scrollToEnd();
-		return false;
-	};
-	const choose = useMemoizedFn((option: ApprovalOption) => {
-		if (!ready()) return;
+	/** Whether the card takes an answer now; one too early or not in sight yet is lost. */
+	const ready = (answer: HTMLElement | null): boolean => armed() && !busy && seen.shown(answer);
+	const choose = useMemoizedFn((option: ApprovalOption, answer: HTMLElement) => {
+		if (!ready(answer)) return;
 		if (option.kind === 'reject-with-feedback') {
 			change((current) => ({ ...current, command: null, feedbackOption: option.id }));
 			return;
@@ -91,7 +86,7 @@ export function ApprovalCard({
 	});
 	const submit = useMemoizedFn((event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
-		if (!ready()) return;
+		if (!ready(null)) return;
 		if (draft.feedbackOption !== null) {
 			const note = draft.feedback.trim();
 			answering.answer({

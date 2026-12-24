@@ -114,11 +114,7 @@ export function QuestionCard({
 		}));
 	});
 	const send = useMemoizedFn(() => {
-		if (!armed() || busy) return;
-		if (!seen.seen) {
-			seen.scrollToEnd();
-			return;
-		}
+		if (!armed() || busy || !seen.shown(null)) return;
 		if (ahead !== undefined) {
 			turnTo(ahead);
 			return;
