@@ -255,6 +255,8 @@ export function PanelConversation({
 	}
 	const retry = shown.kind === 'load-failed' || shown.kind === 'read-failed' ? hold : null;
 	const comes = shown.kind === 'locating' || shown.kind === 'opening';
+	// A conversation that showed here before stayed for as long as the words would wait.
+	const waited = viewed.serial > 0;
 	return (
 		<div
 			className={styles['root']}
@@ -264,7 +266,11 @@ export function PanelConversation({
 			ref={root}
 		>
 			<div className={styles['status']} ref={status} tabIndex={-1}>
-				<p className={styles['statusText']} data-coming={comes ? '' : undefined} role='status'>
+				<p
+					className={styles['statusText']}
+					data-coming={comes && !waited ? '' : undefined}
+					role='status'
+				>
 					{conversationStatusText(intl, shown, agentName)}
 				</p>
 				{retry === null ? null : (

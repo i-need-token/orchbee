@@ -319,6 +319,9 @@ interface ConversationPorts {
 	readonly takes: LiveIntentsTaken;
 }
 
+/** How long a conversation still shows while the one that takes its place is read. */
+const STAYS_MS = 400;
+
 const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, trust: false };
 const NO_SCREEN: LiveInterfaceReading = { kind: 'none' };
 const UNSUPPORTED: LiveActResult = { kind: 'refused', reason: 'unsupported' };
@@ -385,6 +388,8 @@ class WorkbenchConversationSession {
 			this.#reopen(this.#conversation === null ? this.#lastHere() : this.#conversation.id),
 	};
 	#shown: WorkbenchConversationShown = LOCATING;
+	/** Ends the stay of a conversation that shows until the next one is read; null while none does. */
+	#staying: ReturnType<typeof setTimeout> | null = null;
 	readonly #stopChunk: () => void;
 	readonly #subagents: LiveSubagentRecords;
 	readonly #stopFollow: () => void;
@@ -519,6 +524,7 @@ class WorkbenchConversationSession {
 		this.#stopFollow();
 		this.#stopChunk();
 		this.#follow.close();
+		this.#endStay();
 		const act =
 			this.#toTerminal && showsInputBox(this.#watch?.watch.getSnapshot()) ? this.#act : null;
 		const draft = this.#conversation?.draft;
@@ -865,7 +871,29 @@ class WorkbenchConversationSession {
 		conversation.live.dispose();
 	}
 
+	/**
+	 * Has the Panel show `shown`. A conversation another one follows stays until that one is read, or
+	 * until that takes long enough to say so: most are there in a moment, a copy with the same words,
+	 * and an empty page between the two would only flash.
+	 */
 	#show(shown: WorkbenchConversationShown): void {
+		if (shown.kind === 'opening' && this.#shown.kind === 'shown') {
+			this.#staying ??= setTimeout(() => {
+				this.#endStay();
+				this.#tell(shown);
+			}, STAYS_MS);
+			return;
+		}
+		this.#endStay();
+		this.#tell(shown);
+	}
+
+	#endStay(): void {
+		if (this.#staying !== null) clearTimeout(this.#staying);
+		this.#staying = null;
+	}
+
+	#tell(shown: WorkbenchConversationShown): void {
 		if (shown === this.#shown) return;
 		this.#shown = shown;
 		for (const listener of this.#listeners) listener();
