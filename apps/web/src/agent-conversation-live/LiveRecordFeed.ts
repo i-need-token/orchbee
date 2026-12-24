@@ -825,9 +825,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** Takes how the last turn stands where the Agent does `activity`, which may be no work of its. */
 	#settleTurn(activity: LiveConversationActivity): void {
 		const last = this.#conversation.entries.at(-1);
-		// One a message sent here started is under way, whatever was read before.
-		if (last?.kind !== 'turn' || this.#startsTurn()) return;
+		if (last?.kind !== 'turn') return;
 		const busy = !this.#leaves() && (activity === 'working' || activity === 'waiting');
+		// One a message sent here started is under way, whatever was read before.
+		if (!busy && this.#startsTurn()) return;
 		this.#turnEnds.read(last, { busy, rests: betweenTurns(this.#screenActivity) }, this.now());
 	}
 
