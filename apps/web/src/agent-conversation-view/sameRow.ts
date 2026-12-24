@@ -22,11 +22,13 @@ function sameValue(one: unknown, other: unknown, depth: number): boolean {
 	) {
 		return false;
 	}
-	const others: ReadonlyMap<string, unknown> = new Map(Object.entries(other));
-	const entries = Object.entries(one);
-	if (entries.length !== others.size) return false;
-	for (const [key, value] of entries) {
-		if (!others.has(key) || !sameValue(value, others.get(key), depth - 1)) return false;
+	// Every row of a turn is compared on each update of it, so no list of the values is made.
+	const keys = Object.keys(one);
+	if (keys.length !== Object.keys(other).length) return false;
+	for (const key of keys) {
+		if (!Object.hasOwn(other, key)) return false;
+		const value: unknown = Reflect.get(one, key);
+		if (!sameValue(value, Reflect.get(other, key), depth - 1)) return false;
 	}
 	return true;
 }
