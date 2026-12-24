@@ -2,15 +2,15 @@
 //! input only; deciding whether to type it belongs to admission and the driver, and the argument
 //! tokens come from the Session's closed conversation id table.
 use crate::local_terminal_service::prompt_readiness::MarkedShell;
-use crate::session_coordinator::resume_arguments;
+use crate::session_coordinator::{qoder_program, resume_arguments};
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 
-/// The provider's own program. Each resolves both in cmd and as a PowerShell application or
-/// external script, and as a command zsh and bash find on `PATH`; none is a cmd internal command
-/// or a generic name such as `agent`.
-const fn resume_program(provider: AgentResumeProvider) -> &'static str {
+/// The program of the Agent that held `session`. Each resolves both in cmd and as a PowerShell
+/// application or external script, and as a command zsh and bash find on `PATH`; none is a cmd
+/// internal command or a generic name such as `agent`.
+fn resume_program(session: &RetainedAgentSession) -> &'static str {
     use AgentResumeProvider as P;
-    match provider {
+    match session.provider() {
         P::ClaudeCode => "claude",
         P::Codex => "codex",
         P::Grok => "grok",
@@ -18,7 +18,7 @@ const fn resume_program(provider: AgentResumeProvider) -> &'static str {
         P::Kilo => "kilo",
         P::Mimo => "mimo",
         P::Cursor => "cursor-agent",
-        P::QoderCli => "qodercli",
+        P::QoderCli => qoder_program(session.session_id()),
         P::Antigravity => "agy",
         P::Droid => "droid",
         P::Kimi => "kimi",
@@ -59,7 +59,7 @@ pub(super) fn text(
     shell: MarkedShell,
     token: Option<&str>,
 ) -> Option<String> {
-    let program = resume_program(session.provider());
+    let program = resume_program(session);
     let arguments = resume_arguments(session);
     let line = match shell {
         MarkedShell::ManagedPowerShell => {

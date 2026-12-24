@@ -290,6 +290,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 unique("qodercli"),
                 unique("qoderclicn"),
                 unique("qodercli-#"),
+                unique("qoderclicn-#"),
             ],
             NONE,
             &grammar::QODER,

@@ -27,6 +27,7 @@ mod session_stores;
 
 pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
 pub(crate) use records::{RecordMemory, antigravity_open, locate, locates};
+pub(crate) use session_stores::qoder_program;
 
 /// A whole JSON file larger than this is not one an Agent keeps for its runs.
 const MAXIMUM_FILE_BYTES: u64 = 1024 * 1024;

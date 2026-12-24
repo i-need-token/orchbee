@@ -1201,6 +1201,12 @@ fn recognition_matrix_rows_and_counterexamples() {
             interactive(P::Qoder, S::NativeImage),
         ),
         (
+            "versioned install of the edition for China, started by a link to it",
+            "{home}/.qoder-cn/bin/qoderclicn/qoderclicn-1.2.4",
+            Some(vec!["{home}/.local/bin/qodercli"]),
+            interactive(P::Qoder, S::NativeImage),
+        ),
+        (
             "bare",
             "kimi.exe",
             Some(vec!["kimi"]),

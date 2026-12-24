@@ -145,7 +145,8 @@ Not in the table:
 - Programs resolve in cmd, as a typed PowerShell line resolves them, the person's own alias or
   function of the name first, and as a command zsh and bash find, and none is a cmd internal
   command: `cursor-agent`, never the generic
-  `agent`; `qodercli`, never the IDE dispatcher `qoder`; and `agy`.
+  `agent`; `qodercli`, never the IDE dispatcher `qoder`, or `qoderclicn` for a conversation only
+  Qoder's edition for China holds; and `agy`.
 - PowerShell single-quotes every argument token. A quoted token is a plain string, never a
   parameter, so it reaches a native program verbatim and an npm `.ps1` shim's `$args` intact. cmd
   takes the tokens bare. zsh and bash take the program and tokens through the shared POSIX quoting
@@ -386,7 +387,7 @@ or separator.
 | `pi`          | `~/.pi/agent/sessions/<folder>/*.jsonl`                          | the leading line that carries `id` and `cwd`                                    |
 | `omp`         | `~/.omp/agent/sessions/<folder>/*.jsonl`                         | as Pi                                                                           |
 | `droid`       | `~/.factory/sessions/<folder>/*.jsonl`                           | as Pi                                                                           |
-| `qodercli`    | `~/.qoder/projects/<folder>/*.jsonl`                             | the first line's `sessionId`, in the first of its `directories`                 |
+| `qodercli`    | `~/.qoder/projects/<folder>/*.jsonl`, `~/.qoder-cn/projects/…`   | the first line's `sessionId`, in the first of its `directories`                 |
 | `kimi`        | `~/.kimi-code/sessions/<folder>/session_<id>/state.json`         | its `id`, equal to the folder name, in its `cwd`                                |
 | `gemini`      | `~/.gemini/tmp/<project>/chats/session-*`                        | a `main` session's `sessionId`, the project being the one `projects.json` names |
 | `antigravity` | `~/.gemini/antigravity-cli/cache/last_conversations.json`        | the directory's conversation, while its `presence/<id>.lock` is that recent     |

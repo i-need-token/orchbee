@@ -11,8 +11,9 @@
 //! - Pi: `~/.pi/agent/sessions/<folder>/*.jsonl`, and Oh My Pi: `~/.omp/agent/sessions/<folder>/`,
 //!   whose `session` line carries `id` and `cwd`.
 //! - Droid: `~/.factory/sessions/<folder>/*.jsonl`, whose first line carries `id` and `cwd`.
-//! - Qoder CLI: `~/.qoder/projects/<folder>/*.jsonl`, whose first line carries `sessionId` and the
-//!   `directories` it opened, the first being its own.
+//! - Qoder CLI: `~/.qoder/projects/<folder>/<sessionId>.jsonl`, whose first line carries `sessionId`
+//!   and the `directories` it opened, the first being its own. Its edition for China keeps the same
+//!   files under `~/.qoder-cn`.
 //! - Kimi: `~/.kimi-code/sessions/<folder>/session_<id>/state.json` with `id` and `cwd`.
 //! - Gemini: `~/.gemini/tmp/<project>/chats/session-*.jsonl`, the project named for the directory in
 //!   `~/.gemini/projects.json`, whose first line is a `main` session's `sessionId`.
@@ -115,8 +116,29 @@ fn headed(
         .collect()
 }
 
+/// The folder and the program of each edition of Qoder CLI. A person may have both.
+const QODER_EDITIONS: [(&str, &str); 2] = [(".qoder", "qodercli"), (".qoder-cn", "qoderclicn")];
+
+/// The program of the edition that holds the conversation `id`, the international one unless only
+/// the other does.
+pub(crate) fn qoder_program(id: &str) -> &'static str {
+    let file = format!("{id}.jsonl");
+    std::env::home_dir()
+        .and_then(|home| {
+            QODER_EDITIONS.into_iter().find(|(folder, _)| {
+                super::listed(&home.join(folder).join("projects"))
+                    .iter()
+                    .any(|(_, project, _)| project.join(&file).is_file())
+            })
+        })
+        .map_or(QODER_EDITIONS[0].1, |(_, program)| program)
+}
+
 fn qoder(home: &Path, directory: &str, started: u64) -> Vec<RetainedAgentSession> {
-    folder_files(&home.join(".qoder").join("projects"), started)
+    QODER_EDITIONS
+        .into_iter()
+        .flat_map(|(folder, _)| folder_files(&home.join(folder).join("projects"), started))
+        .collect::<Vec<_>>()
         .iter()
         .filter_map(|path| {
             let line = leading_lines(path, 1).into_iter().next()?;
