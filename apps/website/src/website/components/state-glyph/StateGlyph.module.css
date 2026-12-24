@@ -1,9 +1,6 @@
 .glyph {
 	flex: none;
 	overflow: visible;
-	width: var(--ob-ref-length-website-11);
-	height: var(--ob-ref-length-website-11);
-	color: var(--ob-sys-color-website-state-idle);
 }
 .fill,
 .ring {
@@ -17,53 +14,47 @@
 	fill: none;
 	stroke-width: 1.5;
 }
-.glyph[data-state='working'] {
-	color: var(--ob-sys-color-website-state-working);
-	animation: breathe var(--ob-sys-motion-duration-website-breathe-slow)
-		var(--ob-sys-motion-easing-website-ease-in-out) infinite;
-}
-.glyph[data-state='attention'] {
-	color: var(--ob-sys-color-website-state-attention);
-	animation: breathe var(--ob-sys-motion-duration-website-breathe-fast)
-		var(--ob-sys-motion-easing-website-ease-in-out) infinite;
-}
-.glyph[data-state='done'] {
-	color: var(--ob-sys-color-website-state-done);
-}
-.glyph[data-state='failed'] {
-	color: var(--ob-sys-color-website-state-failed);
-}
 .glyph[data-state='idle'] .fill {
 	display: none;
 }
 .glyph[data-state='idle'] .ring {
 	display: inline;
 }
-/* In a drawn terminal interface or desktop application the glyph moves as the product's does:
-   working breathes over two seconds and attention pulses each second, both to half strength. */
-.terminal[data-state='working'],
-.desktop[data-state='working'] {
+/* The glyph moves as the product's does: working breathes over two seconds and attention pulses each
+   second, both to half strength. */
+.glyph[data-state='working'] {
 	animation: pulse var(--ob-sys-motion-duration-agent-breath)
 		var(--ob-sys-motion-easing-agent-breath) infinite;
 }
-.terminal[data-state='attention'],
-.desktop[data-state='attention'] {
+.glyph[data-state='attention'] {
 	animation: pulse var(--ob-sys-motion-duration-agent-cycle) var(--ob-sys-motion-easing-agent-frame)
 		infinite;
 }
-/* In the terminal interface the glyph keeps one cell of the grid, overhanging it on both sides, and
-   an idle Agent takes the interface's own idle color. */
+/* In the terminal interface the glyph keeps one cell of the grid, overhanging it on both sides. */
 .terminal {
+	width: var(--ob-ref-length-website-11);
+	height: var(--ob-ref-length-website-11);
 	margin: 0 calc((var(--ob-ref-length-website-1ch) - var(--ob-ref-length-website-11)) / 2);
+	color: var(--ob-sys-color-website-terminal-idle);
 }
-.terminal[data-state='idle'] {
-	color: var(--ob-comp-website-terminal-idle);
+.terminal[data-state='working'] {
+	color: var(--ob-sys-color-website-terminal-secondary);
 }
-/* In a drawn desktop application the glyph takes the product's status-glyph size, the one size the
-   product draws a state glyph at, and its status colors. */
+.terminal[data-state='attention'] {
+	color: var(--ob-sys-color-website-state-attention-on-paper);
+}
+.terminal[data-state='done'] {
+	color: var(--ob-sys-color-website-state-done-on-paper);
+}
+.terminal[data-state='failed'] {
+	color: var(--ob-sys-color-website-state-failed-on-paper);
+}
+/* In the desktop application it takes the one size the product draws a state glyph at, and its status
+   colors. */
 .desktop {
 	width: var(--ob-ref-size-icon-xs);
 	height: var(--ob-ref-size-icon-xs);
+	color: var(--ob-sys-color-status-agent-idle);
 }
 .desktop[data-state='working'] {
 	color: var(--ob-sys-color-status-working);
@@ -76,14 +67,6 @@
 }
 .desktop[data-state='failed'] {
 	color: var(--ob-sys-color-status-agent-error);
-}
-.desktop[data-state='idle'] {
-	color: var(--ob-sys-color-status-agent-idle);
-}
-@keyframes breathe {
-	50% {
-		opacity: var(--ob-ref-opacity-website-40);
-	}
 }
 @keyframes pulse {
 	50% {

@@ -6,11 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const output = new URL('../dist/', import.meta.url);
-// The home page frames the website demo, the renderer's own build, from /demo/ on the site.
+// The website demo, the renderer's own build, is a page of its own at /demo/. The pages take the
+// faces that stand in for a Mac's fonts from it.
 const demo = new URL('../../web/dist-demo/', import.meta.url);
 if (!existsSync(new URL('index.html', demo)))
 	throw new Error(
-		'The home page frames the website demo from /demo/, and apps/web/dist-demo/ has no build of it. Build the site with `pnpm website:build`, which builds the demo first, or the demo alone with `pnpm web:demo:build`.',
+		'The site publishes the website demo at /demo/ and takes fonts from it, and apps/web/dist-demo/ has no build of it. Build the site with `pnpm website:build`, which builds the demo first, or the demo alone with `pnpm web:demo:build`.',
 	);
 
 const { renderPage, WEBSITE_PAGES } = await import(
@@ -29,7 +30,7 @@ for (const entry of await readdir(scripts, { recursive: true, withFileTypes: tru
 		scriptBytes += (await stat(path.join(entry.parentPath, entry.name))).size;
 if (scriptBytes > SCRIPT_BUDGET_BYTES)
 	throw new Error(
-		`The published script is ${scriptBytes} bytes, over its budget of ${SCRIPT_BUDGET_BYTES}. An activation probably imports a build-time-only package (such as @orchbee/terminal) or the renderer; keep those in components that render at build time and pass their results to the page as data.`,
+		`The published script is ${scriptBytes} bytes, over its budget of ${SCRIPT_BUDGET_BYTES}. An activation probably imports a build-time-only package (such as @orchbee/i18n) or the renderer; keep those in components that render at build time and pass their results to the page as data.`,
 	);
 const { origin } = renderPage('en-US', 'home');
 function escape(value) {
@@ -53,7 +54,7 @@ function documentFor(locale, page) {
 	// The structured data the page describes itself with, which its policy admits by its hash.
 	const structuredData = JSON.stringify(page.structuredData ?? null).replaceAll('<', '\\u003c');
 	const scriptHash = createHash('sha256').update(structuredData).digest('base64');
-	const policy = `default-src 'self'; script-src 'self' 'sha256-${scriptHash}'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+	const policy = `default-src 'self'; script-src 'self' 'sha256-${scriptHash}'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 	const discovery = indexable
 		? `<link rel="canonical" href="${page.canonical}">
 ${alternateLinks(page, (language, href) => `<link rel="alternate" hreflang="${language}" href="${href}">\n`)}<meta property="og:type" content="website">

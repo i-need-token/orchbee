@@ -5,25 +5,20 @@ import { joinClassNames } from '../../joinClassNames';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import styles from './TuiSidebar.module.css';
 
-/** An Agent row, which `shown: false` hides. */
+/** An Agent row, which is the current one while its Panel has the focus (`current`). */
 interface TuiSidebarAgent {
 	readonly title: string;
 	readonly provider: string;
 	readonly state: AgentState;
 	readonly unread: boolean;
-	readonly shown?: boolean;
-	/** False while the title only names the product, which the row then names once. */
-	readonly titled?: boolean;
+	readonly current?: boolean;
 }
 
-/** A Workspace as both sidebars list it, with how far its branch is ahead of and behind its
- * upstream. */
+/** A Workspace as both sidebars list it. */
 export interface TuiSidebarWorkspace {
 	readonly name: string;
 	readonly branch: string;
 	readonly selected?: boolean;
-	readonly ahead?: number;
-	readonly behind?: number;
 	readonly agents: readonly TuiSidebarAgent[];
 }
 
@@ -33,14 +28,14 @@ export interface TuiSidebarWorkspace {
  * at the end of its row, all on the product's chrome surface. The switcher names the default
  * Session; it and the two actions are filled blocks, as the product draws its labeled actions in
  * color, and follow the page language. An open Project shows no disclosure at rest. A Workspace's
- * disclosure leads its name a cell in from the list edge, or `▫` where it has no Agents, and its
- * ahead and behind counts end its first line, as the product's default layout places them. As the
+ * disclosure leads its name a cell in from the list edge, or `▫` where it has no Agents. As the
  * product starts a Workspace, it is folded, `▸`, while it has one Agent: its branch follows its
- * name two cells on, and its second line names the Agent, without a guide. It opens, `▾`, once a
- * second Agent shows: its Agents sit one level in, their guide under the disclosure and their state
- * glyphs in the name's column, and a blank line closes their list before the next Workspace. An
- * Agent whose title only names its product is named once. Only the selected Workspace's name takes
- * primary text.
+ * name two cells on, and its second line names the Agent, without a guide. It opens, `▾`, once it
+ * has a second Agent: its Agents sit one level in, their guide under the disclosure and their state
+ * glyphs in the name's column, and a blank line closes their list before the next Workspace. Only the
+ * selected Workspace's name and the
+ * current Agent's title take primary text, and the current fill stands on the Agent's row in place of
+ * its Workspace's.
  */
 export function TuiSidebar({
 	project,
@@ -74,14 +69,16 @@ export function TuiSidebar({
 }
 
 function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): ReactElement {
-	const { ahead = 0, behind = 0 } = workspace;
-	// Folded, the Workspace names its first Agent on its second line. It opens while a second Agent
-	// shows.
+	// Folded, the Workspace names its one Agent on its second line.
 	const [main, second] = workspace.agents;
-	const open = second !== undefined && second.shown !== false;
+	const open = second !== undefined;
+	const currentBelow = open && workspace.agents.some((agent) => agent.current === true);
 	return (
 		<div className={styles['group']} data-open={open ? '' : undefined}>
-			<div className={workspace.selected ? styles['selectedWorkspace'] : styles['workspace']}>
+			<div
+				className={workspace.selected ? styles['selectedWorkspace'] : styles['workspace']}
+				data-current-below={currentBelow ? '' : undefined}
+			>
 				<div className={styles['identity']}>
 					<span className={joinClassNames(styles['disclosure'], styles['foldedOnly'])}>
 						{main === undefined ? '▫' : '▸'}
@@ -95,12 +92,6 @@ function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): React
 							{workspace.branch}
 						</span>
 					)}
-					{ahead > 0 || behind > 0 ? (
-						<span className={styles['divergence']}>
-							{ahead > 0 ? <span className={styles['ahead']}>↑{ahead}</span> : null}
-							{behind > 0 ? <span className={styles['behind']}>↓{behind}</span> : null}
-						</span>
-					) : null}
 				</div>
 				{main === undefined || second !== undefined ? (
 					<div
@@ -129,23 +120,21 @@ function WorkspaceRows({ workspace }: { workspace: TuiSidebarWorkspace }): React
 
 function AgentRow({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 	return (
-		<div className={styles['agent']} hidden={agent.shown === false}>
-			<span className={styles['guide']}>│</span>
+		<div className={styles['agent']} data-current={agent.current === true ? '' : undefined}>
+			<span className={styles['guide']}>{agent.current === true ? '┃' : '│'}</span>
 			<StateGlyph state={agent.state} host='terminal' />
 			<AgentText agent={agent} />
 		</div>
 	);
 }
 
-/** What names an Agent after its state glyph: its title, its product in quieter text unless the
- * title only names the product, and its unread marker. */
+/** What names an Agent after its state glyph: its title, its product in quieter text, and its unread
+ * marker. */
 function AgentText({ agent }: { agent: TuiSidebarAgent }): ReactElement {
 	return (
 		<>
 			<span className={styles['title']}>{agent.title}</span>
-			<span className={styles['provider']} hidden={agent.titled === false}>
-				· {agent.provider}
-			</span>
+			<span className={styles['provider']}>· {agent.provider}</span>
 			<span className={styles['unread']} hidden={!agent.unread}>
 				•
 			</span>

@@ -1,5 +1,5 @@
-/* The horizontal Tab strip on the product's track color; the selected Tab is raised from it with a
-   hairline on three sides. */
+/* The horizontal Tab strip on the product's track color, a line under it; the selected Tab stands on
+   the surface of what it shows and covers the line, so the two read as one. */
 .strip {
 	position: relative;
 	display: flex;
@@ -13,20 +13,26 @@
 	color: var(--ob-sys-color-text-secondary);
 	white-space: nowrap;
 }
+.strip::after {
+	position: absolute;
+	inset: auto 0 0;
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-default);
+	content: '';
+}
 /* While the Sidebar is hidden, the strip starts past the traffic lights a Mac draws at the window's
    start, which start at x 12: the sidebar button at x 76 and the Session switcher after it, at the
    strip's middle, its first Tab 8 px after them. */
 .start {
-	display: none;
+	display: flex;
 	flex: none;
 	align-items: center;
 	margin-right: var(--ob-ref-space-2);
 	padding-left: calc(var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-ref-space-2));
 }
-.strip[data-sidebar-hidden] .start {
-	display: flex;
-}
 .tab {
+	position: relative;
+	z-index: var(--ob-ref-layer-raised);
 	display: flex;
 	flex: none;
 	align-items: center;

@@ -1,16 +1,14 @@
 .section {
-	composes: section from '../../../page-shell/PageShell.module.css';
+	composes: homeColumn from '../../../page-shell/PageShell.module.css';
+	margin-top: var(--ob-ref-length-website-section-gap);
 }
 .install {
-	composes: homeInset from '../../../page-shell/PageShell.module.css';
-	display: grid;
-	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-	gap: var(--ob-ref-length-website-72);
-	align-items: start;
+	max-width: var(--ob-ref-length-website-800);
+	margin-inline: auto;
 }
 .release {
-	display: inline-block;
-	margin-top: var(--ob-ref-length-website-16);
+	display: block;
+	margin-top: var(--ob-ref-length-website-12);
 	color: var(--ob-sys-color-website-fg2);
 	font: var(--ob-sys-typography-website-label);
 	transition: color var(--ob-sys-motion-duration-website-150)
@@ -53,12 +51,6 @@
 	margin-top: var(--ob-ref-length-website-14);
 	color: var(--ob-sys-color-website-fg3);
 	font: var(--ob-sys-typography-website-install-note);
-}
-@media (max-width: 64rem) {
-	.install {
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--ob-ref-length-website-32);
-	}
 }
 @media (max-width: 40rem) {
 	.row {

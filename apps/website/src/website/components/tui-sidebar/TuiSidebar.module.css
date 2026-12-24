@@ -8,7 +8,7 @@
 	min-height: 0;
 	padding: var(--ob-ref-length-website-8) calc(2 * var(--ob-ref-length-website-1ch))
 		var(--ob-ref-length-website-8) 0;
-	background: var(--ob-comp-website-terminal-chrome);
+	background: var(--ob-sys-color-website-terminal-chrome);
 }
 /* The divider is the box-drawing line through the middle of the last column, beside every row. */
 .sidebar::after {
@@ -16,7 +16,7 @@
 	top: var(--ob-ref-length-website-8);
 	right: calc(var(--ob-ref-length-website-1ch) / 2);
 	bottom: var(--ob-ref-length-website-8);
-	border-right: var(--ob-ref-length-website-1) solid var(--ob-comp-website-terminal-line);
+	border-right: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-terminal-line);
 	content: '';
 }
 .action {
@@ -31,7 +31,7 @@
 	background: var(--ob-sys-color-action-secondary);
 }
 .secondary {
-	color: var(--ob-comp-website-terminal-secondary);
+	color: var(--ob-sys-color-website-terminal-secondary);
 }
 /* A screen of 24 rows or more keeps a blank line between the actions and the list. */
 .tree {
@@ -45,16 +45,21 @@
 	white-space: nowrap;
 }
 .project {
-	color: var(--ob-comp-website-terminal-muted);
+	color: var(--ob-sys-color-website-terminal-muted);
 }
-.selectedWorkspace {
-	background: var(--ob-comp-website-terminal-row-selection);
+.selectedWorkspace,
+.agent[data-current] {
+	background: var(--ob-sys-color-website-terminal-row-selection);
+}
+/* The selected Workspace leaves the current fill to the current Agent's row under it. */
+.selectedWorkspace[data-current-below] {
+	background: none;
 }
 /* A Workspace's disclosure, or its mark, takes the column after the first, in secondary text; its
    name follows a cell after it. Only the selected Workspace's name is primary text. */
 .workspace .name,
 .disclosure {
-	color: var(--ob-comp-website-terminal-secondary);
+	color: var(--ob-sys-color-website-terminal-secondary);
 }
 .identity {
 	display: flex;
@@ -66,25 +71,13 @@
 .group:not([data-open]) .openOnly {
 	display: none;
 }
-/* Ahead and behind counts sit flush with the line's end, a cell apart, in the status colors. */
-.divergence {
-	display: flex;
-	gap: var(--ob-ref-length-website-1ch);
-	margin-left: auto;
-}
-.ahead {
-	color: var(--ob-comp-website-terminal-success);
-}
-.behind {
-	color: var(--ob-comp-website-terminal-ansi-3);
-}
 .disclosure {
 	flex: none;
 	width: var(--ob-ref-length-website-1ch);
 }
 .branch,
 .location {
-	color: var(--ob-comp-website-terminal-muted);
+	color: var(--ob-sys-color-website-terminal-muted);
 }
 .branch {
 	padding-left: calc(2 * var(--ob-ref-length-website-1ch));
@@ -115,21 +108,33 @@
 }
 .guide {
 	flex: none;
-	color: var(--ob-comp-website-terminal-guide);
+	color: var(--ob-sys-color-website-terminal-guide);
 }
 .title {
 	overflow: hidden;
-	color: var(--ob-comp-website-terminal-muted);
+	color: var(--ob-sys-color-website-terminal-muted);
 	text-overflow: ellipsis;
 }
 .provider {
 	flex: none;
-	color: var(--ob-comp-website-terminal-muted);
+	color: var(--ob-sys-color-website-terminal-muted);
+}
+/* The current Agent's title is bold primary text, its product secondary text, and its stretch of the
+   guide heavy in the selection accent. */
+.agent[data-current] .guide {
+	color: var(--ob-sys-color-website-terminal-focus);
+}
+.agent[data-current] .title {
+	color: inherit;
+	font: var(--ob-sys-typography-website-terminal-strong);
+}
+.agent[data-current] .provider {
+	color: var(--ob-sys-color-website-terminal-secondary);
 }
 /* Only a title gives up cells to a narrow row; the unread marker keeps its cell. */
 .unread {
 	flex: none;
-	color: var(--ob-comp-website-terminal-focus);
+	color: var(--ob-sys-color-website-terminal-focus);
 }
 .agent .unread {
 	margin-left: auto;

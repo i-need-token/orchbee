@@ -2,13 +2,14 @@ import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { joinClassNames } from '../../joinClassNames';
+import { AgentMark } from '../agent-mark/AgentMark';
+import { AGENT_MARK_DRAWINGS } from '../agent-mark/agent-mark-drawings';
 import { Codicon } from '../codicon/Codicon';
+import type { Cue } from '../cue/cue';
 import { DesktopSidebarControls } from '../desktop-sidebar-controls/DesktopSidebarControls';
 import { MachineMark, type Machine } from '../machine-mark/MachineMark';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import type { TuiSidebarWorkspace } from '../tui-sidebar/TuiSidebar';
-import { AgentMark } from './components/agent-mark/AgentMark';
-import { AGENT_MARK_DRAWINGS } from './components/agent-mark/agent-mark-drawings';
 import styles from './DesktopSidebar.module.css';
 
 type TuiSidebarAgent = TuiSidebarWorkspace['agents'][number];
@@ -23,19 +24,25 @@ export interface DesktopSidebarSubAgent {
 	readonly current?: boolean;
 }
 
-/** An Agent as both sidebars list it, which the desktop sidebar may draw as the current row, with
- * the sub-Agents it started: folded under a line of their states, or `unfolded`, each on a row of
- * its own one level deeper. */
+/** An Agent as both sidebars list it, with the sub-Agents it started: folded under a line of their
+ * states, or `unfolded`, each on a row of its own one level deeper. `cue`, `states` and `currents`
+ * say when its row shows, which states its glyph takes and when it is the current one while a script
+ * plays the figure. */
 interface DesktopSidebarAgent extends TuiSidebarAgent {
-	readonly current?: boolean;
+	readonly cue?: Cue;
+	readonly states?: string;
+	readonly currents?: string;
 	readonly subAgents?: readonly DesktopSidebarSubAgent[];
 	readonly unfolded?: boolean;
 }
 
 /** A Workspace as both sidebars list it, with the machine it runs on, whose mark the desktop
- * sidebar writes after its name. */
+ * sidebar writes after its name, and how many commits its branch is ahead of its upstream (`ahead`).
+ * One the person opened lists its Agents even while it has one (`open`). */
 export interface DesktopSidebarWorkspace extends Omit<TuiSidebarWorkspace, 'agents'> {
 	readonly machine?: Machine;
+	readonly ahead?: number;
+	readonly open?: boolean;
 	readonly agents: readonly DesktopSidebarAgent[];
 }
 
@@ -57,9 +64,8 @@ const URGENCY: Readonly<Record<AgentState, number>> = {
  * show, one level above them. As the product starts a Workspace, it is folded while it has one
  * Agent, and its row stands for that Agent: the branch follows the name in quieter text, and the
  * second line gives the Agent's state glyph and title, and ends with its product's mark. It opens
- * once a second Agent shows. An Agent row ends with its product's mark, whether its title only names
- * its product or not, or names the product after its title where it has none, unless the title is
- * that name already. An Agent with sub-Agents lists their states on a line under its row while
+ * once it has a second Agent. An Agent row ends with its product's mark, or names the product after its
+ * title where it has none. An Agent with sub-Agents lists their states on a line under its row while
  * folded, and unfolded, their rows one level deeper. The current row takes the current fill, which
  * its selected Workspace then leaves to it. A Workspace with a `machine` writes its mark after its
  * name, and its branch where it is folded. Every state glyph takes the product's 12 px. The New
@@ -109,11 +115,11 @@ export function DesktopSidebar({
 }
 
 function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): ReactElement {
-	const { ahead = 0, behind = 0 } = workspace;
-	// Folded, the Workspace row stands for its first Agent, and its end repeats that Agent's unread
-	// dot. It opens while a second Agent shows.
+	const { ahead = 0 } = workspace;
+	// Folded, the Workspace row stands for its one Agent, and its end repeats that Agent's unread dot.
 	const [main, second] = workspace.agents;
-	const open = second !== undefined && second.shown !== false;
+	const listed = second !== undefined || workspace.open === true;
+	const open = workspace.open ?? second !== undefined;
 	// Open, a current row among its rows takes the current fill from the selected Workspace.
 	const currentBelow =
 		open &&
@@ -132,7 +138,7 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 					<span className={joinClassNames(styles['folder'], styles['foldedOnly'])}>
 						<Codicon name='folder' />
 					</span>
-					{second === undefined ? null : (
+					{!listed ? null : (
 						<span className={joinClassNames(styles['folder'], styles['openOnly'])}>
 							<Codicon name='folder-opened' />
 						</span>
@@ -147,7 +153,7 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 						<MachineMark machine={workspace.machine} besideGlyph />
 					)}
 				</span>
-				{main === undefined || second !== undefined ? (
+				{main === undefined || listed ? (
 					<span
 						className={joinClassNames(styles['line2'], main !== undefined && styles['openOnly'])}
 					>
@@ -155,10 +161,9 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 					</span>
 				) : null}
 				{main === undefined ? null : <MainAgentLine agent={main} />}
-				{ahead > 0 || behind > 0 || main !== undefined ? (
+				{ahead > 0 || main !== undefined ? (
 					<span className={styles['endInfo']}>
 						{ahead > 0 ? <span className={styles['ahead']}>↑{ahead}</span> : null}
-						{behind > 0 ? <span className={styles['behind']}>↓{behind}</span> : null}
 						{main === undefined ? null : (
 							<span
 								className={joinClassNames(styles['dot'], styles['foldedOnly'])}
@@ -168,7 +173,7 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 					</span>
 				) : null}
 			</div>
-			{second === undefined ? null : (
+			{!listed ? null : (
 				<div className={joinClassNames(styles['agents'], styles['openOnly'])}>
 					{workspace.agents.flatMap((agent) => [
 						<AgentRow key={`${agent.provider} ${agent.title}`} agent={agent} />,
@@ -186,18 +191,15 @@ function WorkspaceRows({ workspace }: { workspace: DesktopSidebarWorkspace }): R
 
 /** The second line of a folded Workspace: its first Agent's state glyph and title, and its product's
  * mark at the line's end, at the line's text size, or the product's name after the title in quieter
- * text where it has none, unless the title is that name already. */
+ * text where it has none. */
 function MainAgentLine({ agent }: { agent: DesktopSidebarAgent }): ReactElement {
 	const mark = AGENT_MARK_DRAWINGS.get(agent.provider);
-	const titled = agent.titled !== false;
 	return (
 		<span className={joinClassNames(styles['mainAgent'], styles['foldedOnly'])}>
-			<StateGlyph state={agent.state} host='desktop' />
+			<StateGlyph state={agent.state} states={agent.states} host='desktop' />
 			<span className={styles['mainTitle']}>{agent.title}</span>
 			{mark === undefined ? (
-				<span className={styles['mainProvider']} hidden={!titled}>
-					{agent.provider}
-				</span>
+				<span className={styles['mainProvider']}>{agent.provider}</span>
 			) : (
 				<AgentMark drawing={mark} inline current={agent.current === true} />
 			)}
@@ -216,7 +218,6 @@ function AgentRow({
 	level?: 'agent' | 'sub-agent';
 }): ReactElement {
 	const mark = AGENT_MARK_DRAWINGS.get(agent.provider);
-	const titled = agent.titled !== false;
 	const subAgents = agent.subAgents ?? [];
 	const folded = subAgents.length > 0 && agent.unfolded !== true;
 	const unread = agent.unread || (folded && subAgents.some((sub) => sub.unread));
@@ -225,25 +226,26 @@ function AgentRow({
 			className={styles['agent']}
 			data-level={level}
 			data-current={agent.current === true ? '' : undefined}
+			data-currents={agent.currents}
 			data-status-line={folded ? '' : undefined}
-			hidden={agent.shown === false}
+			data-from={agent.cue?.from}
+			data-until={agent.cue?.until}
+			hidden={agent.cue?.shown === false}
 		>
 			<span className={styles['glyph']}>
-				<StateGlyph state={agent.state} host='desktop' />
+				<StateGlyph state={agent.state} states={agent.states} host='desktop' />
 			</span>
 			<span className={styles['text']}>
 				<span className={styles['title']}>{agent.title}</span>
-				{mark === undefined ? (
-					<span className={styles['provider']} hidden={!titled}>
-						{agent.provider}
-					</span>
-				) : null}
+				{mark === undefined ? <span className={styles['provider']}>{agent.provider}</span> : null}
 			</span>
 			<span className={styles['end']}>
 				<span className={styles['unread']} hidden={!unread}>
 					<span className={styles['dot']} />
 				</span>
-				{mark === undefined ? null : <AgentMark drawing={mark} current={agent.current === true} />}
+				{mark === undefined ? null : (
+					<AgentMark drawing={mark} current={agent.current === true} currents={agent.currents} />
+				)}
 			</span>
 			{folded ? <StatusLine subAgents={subAgents} /> : null}
 		</div>

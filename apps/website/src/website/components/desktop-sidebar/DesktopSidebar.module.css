@@ -206,9 +206,6 @@
 .ahead {
 	color: var(--ob-sys-color-status-success-text);
 }
-.behind {
-	color: var(--ob-sys-color-status-warning-text);
-}
 /* One level in: an Agent row's glyph starts at its Workspace name's edge, the hexagon's 2 px inset
    taken back, and a 1 px guide runs down under the Workspace's folder center, from 2 px inside the
    first row to 2 px inside the last. */

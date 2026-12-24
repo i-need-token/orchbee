@@ -1581,7 +1581,8 @@
 		'Geist Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, 'PingFang SC',
 		'Microsoft YaHei', monospace;
 	--ob-ref-font-family-website-terminal:
-		'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+		'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, 'PingFang SC',
+		'Microsoft YaHei', monospace;
 	--ob-ref-font-family-website-windows:
 		'Segoe UI', 'Geist Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui,
 		sans-serif;
@@ -1602,13 +1603,7 @@
 	--ob-ref-color-website-bright-pressed: rgba(10, 10, 11, 0.06);
 	--ob-ref-color-website-bright-scrim: rgba(10, 10, 11, 0.32);
 	--ob-ref-color-website-bright-stage: #f4f4f6;
-	--ob-ref-color-website-bright-stage-edge: rgba(10, 10, 11, 0.05);
 	--ob-ref-color-website-bright-surface: rgba(10, 10, 11, 0.025);
-	--ob-ref-color-website-console-background: #0c0c0c;
-	--ob-ref-color-website-console-dim: #7e7e7e;
-	--ob-ref-color-website-console-foreground: #cccccc;
-	--ob-ref-color-website-console-input: #1d1d1d;
-	--ob-ref-color-website-console-key: #9cdcfe;
 	--ob-ref-color-website-fg: #f4f2ec;
 	--ob-ref-color-website-fg2: #a8a398;
 	--ob-ref-color-website-fg3: #837e73;
@@ -1618,7 +1613,6 @@
 	--ob-ref-color-website-hover-faint: rgba(248, 247, 244, 0.06);
 	--ob-ref-color-website-hover-soft: rgba(248, 247, 244, 0.07);
 	--ob-ref-color-website-hover-strong: rgba(248, 247, 244, 0.1);
-	--ob-ref-color-website-idle: #6c6c6c;
 	--ob-ref-color-website-ink: #16140f;
 	--ob-ref-color-website-ink-soft: #4a473f;
 	--ob-ref-color-website-line: rgba(248, 247, 244, 0.1);
@@ -1635,40 +1629,24 @@
 	--ob-ref-color-website-scrim: rgba(11, 10, 8, 0.72);
 	--ob-ref-color-website-selection: rgba(242, 181, 31, 0.3);
 	--ob-ref-color-website-surface: rgba(248, 247, 244, 0.035);
-	--ob-ref-color-website-terminal-ansi-0: #000000;
-	--ob-ref-color-website-terminal-ansi-1: #cd3131;
-	--ob-ref-color-website-terminal-ansi-2: #0dbc79;
-	--ob-ref-color-website-terminal-ansi-3: #e5e510;
-	--ob-ref-color-website-terminal-ansi-4: #2472c8;
-	--ob-ref-color-website-terminal-ansi-5: #bc3fbc;
-	--ob-ref-color-website-terminal-ansi-6: #11a8cd;
-	--ob-ref-color-website-terminal-ansi-7: #e5e5e5;
-	--ob-ref-color-website-terminal-ansi-8: #666666;
-	--ob-ref-color-website-terminal-ansi-9: #f14c4c;
-	--ob-ref-color-website-terminal-ansi-10: #23d18b;
-	--ob-ref-color-website-terminal-ansi-11: #f5f543;
-	--ob-ref-color-website-terminal-ansi-12: #3b8eea;
-	--ob-ref-color-website-terminal-ansi-13: #d670d6;
-	--ob-ref-color-website-terminal-ansi-14: #29b8db;
-	--ob-ref-color-website-terminal-ansi-15: #e5e5e5;
-	--ob-ref-color-website-terminal-background: #1e1e1e;
-	--ob-ref-color-website-terminal-bold: #f2f2f2;
-	--ob-ref-color-website-terminal-chrome: #181818;
-	--ob-ref-color-website-terminal-cursor: #57bef8;
-	--ob-ref-color-website-terminal-dim: #868686;
-	--ob-ref-color-website-terminal-focus: #509df4;
-	--ob-ref-color-website-terminal-foreground: #d4d4d4;
-	--ob-ref-color-website-terminal-frame: #3f3f3f;
-	--ob-ref-color-website-terminal-guide: #282828;
-	--ob-ref-color-website-terminal-idle: #585858;
-	--ob-ref-color-website-terminal-input: #2a2a2a;
-	--ob-ref-color-website-terminal-line: #353535;
-	--ob-ref-color-website-terminal-muted: #999999;
-	--ob-ref-color-website-terminal-row-selection: #292929;
-	--ob-ref-color-website-terminal-secondary: #bdbdbd;
-	--ob-ref-color-website-terminal-selection-background: #415576;
-	--ob-ref-color-website-terminal-selection-foreground: #d4d4d4;
-	--ob-ref-color-website-terminal-success: #3ed68f;
+	/* The drawn terminals: the Orchbee Light terminal theme, and the terminal interface's roles, mixed
+	 * from that theme's foreground and background. */
+	--ob-ref-color-website-terminal-ansi-9: #cd3131;
+	--ob-ref-color-website-terminal-ansi-10: #14ce14;
+	--ob-ref-color-website-terminal-ansi-14: #0598bc;
+	--ob-ref-color-website-terminal-background: #fcfcfc;
+	--ob-ref-color-website-terminal-bold: #060606;
+	--ob-ref-color-website-terminal-chrome: #f5f5f5;
+	--ob-ref-color-website-terminal-dim: #787878;
+	--ob-ref-color-website-terminal-focus: #0451a5;
+	--ob-ref-color-website-terminal-foreground: #141414;
+	--ob-ref-color-website-terminal-guide: #efefef;
+	--ob-ref-color-website-terminal-idle: #b2b2b2;
+	--ob-ref-color-website-terminal-input: #ededed;
+	--ob-ref-color-website-terminal-line: #dfdfdf;
+	--ob-ref-color-website-terminal-muted: #5f5f5f;
+	--ob-ref-color-website-terminal-row-selection: #eeeeee;
+	--ob-ref-color-website-terminal-secondary: #313131;
 	--ob-ref-color-website-theme-bar: #9c9c9c;
 	--ob-ref-color-website-theme-name: #d6d6d6;
 	--ob-ref-color-website-theme-window: #1a1a1a;
@@ -1686,21 +1664,11 @@
 	--ob-ref-color-website-tray-taskbar-glyph: #cfcfcf;
 	--ob-ref-color-website-tray-taskbar-text: #e4e4e4;
 	--ob-ref-color-website-white: #ffffff;
-	/* The flat fields of color the home page's demo and features stand on, all as pale as one
-	   another. */
-	--ob-ref-color-website-field-aqua: #cfecee;
+	/* The flat fields of color under the home page's windows and the live demo's, equally pale. */
 	--ob-ref-color-website-field-cobalt: #dee6fb;
-	--ob-ref-color-website-field-lilac: #ede1f7;
-	--ob-ref-color-website-field-rose: #fce0e2;
-	--ob-ref-color-website-field-sage: #dbebe0;
 	--ob-ref-color-website-field-sand: #f3e4cf;
 	--ob-sys-color-website-bg: var(--ob-ref-color-website-bg);
 	--ob-sys-color-website-button-hover: var(--ob-ref-color-website-white);
-	--ob-sys-color-website-console-background: var(--ob-ref-color-website-console-background);
-	--ob-sys-color-website-console-dim: var(--ob-ref-color-website-console-dim);
-	--ob-sys-color-website-console-foreground: var(--ob-ref-color-website-console-foreground);
-	--ob-sys-color-website-console-input: var(--ob-ref-color-website-console-input);
-	--ob-sys-color-website-console-key: var(--ob-ref-color-website-console-key);
 	--ob-sys-color-website-fg: var(--ob-ref-color-website-fg);
 	--ob-sys-color-website-fg2: var(--ob-ref-color-website-fg2);
 	--ob-sys-color-website-fg3: var(--ob-ref-color-website-fg3);
@@ -1733,17 +1701,28 @@
 	--ob-sys-color-website-scrim: var(--ob-ref-color-website-scrim);
 	--ob-sys-color-website-selection: var(--ob-ref-color-website-selection);
 	--ob-sys-color-website-stage: var(--ob-ref-color-website-surface);
-	--ob-sys-color-website-stage-edge: var(--ob-ref-color-website-line);
-	--ob-sys-color-website-state-attention: var(--ob-ref-color-traffic-light-yellow);
 	--ob-sys-color-website-state-attention-on-paper: var(--ob-ref-color-agent-attention-light);
 	--ob-sys-color-website-state-done: var(--ob-ref-color-traffic-light-green);
 	--ob-sys-color-website-state-done-on-paper: var(--ob-ref-color-agent-done-light);
-	--ob-sys-color-website-state-failed: var(--ob-ref-color-traffic-light-red);
 	--ob-sys-color-website-state-failed-on-paper: var(--ob-ref-color-agent-error-light);
-	--ob-sys-color-website-state-idle: var(--ob-ref-color-website-idle);
-	--ob-sys-color-website-state-working: var(--ob-ref-color-agent-working-dark);
 	--ob-sys-color-website-state-working-on-paper: var(--ob-ref-color-agent-working-light);
 	--ob-sys-color-website-surface: var(--ob-ref-color-website-surface);
+	--ob-sys-color-website-terminal-ansi-9: var(--ob-ref-color-website-terminal-ansi-9);
+	--ob-sys-color-website-terminal-ansi-10: var(--ob-ref-color-website-terminal-ansi-10);
+	--ob-sys-color-website-terminal-ansi-14: var(--ob-ref-color-website-terminal-ansi-14);
+	--ob-sys-color-website-terminal-background: var(--ob-ref-color-website-terminal-background);
+	--ob-sys-color-website-terminal-bold: var(--ob-ref-color-website-terminal-bold);
+	--ob-sys-color-website-terminal-chrome: var(--ob-ref-color-website-terminal-chrome);
+	--ob-sys-color-website-terminal-dim: var(--ob-ref-color-website-terminal-dim);
+	--ob-sys-color-website-terminal-focus: var(--ob-ref-color-website-terminal-focus);
+	--ob-sys-color-website-terminal-foreground: var(--ob-ref-color-website-terminal-foreground);
+	--ob-sys-color-website-terminal-guide: var(--ob-ref-color-website-terminal-guide);
+	--ob-sys-color-website-terminal-idle: var(--ob-ref-color-website-terminal-idle);
+	--ob-sys-color-website-terminal-input: var(--ob-ref-color-website-terminal-input);
+	--ob-sys-color-website-terminal-line: var(--ob-ref-color-website-terminal-line);
+	--ob-sys-color-website-terminal-muted: var(--ob-ref-color-website-terminal-muted);
+	--ob-sys-color-website-terminal-row-selection: var(--ob-ref-color-website-terminal-row-selection);
+	--ob-sys-color-website-terminal-secondary: var(--ob-ref-color-website-terminal-secondary);
 	--ob-sys-color-website-theme-bar: var(--ob-ref-color-website-theme-bar);
 	--ob-sys-color-website-theme-name: var(--ob-ref-color-website-theme-name);
 	--ob-sys-color-website-theme-window: var(--ob-ref-color-website-theme-window);
@@ -1761,46 +1740,6 @@
 	--ob-sys-color-website-tray-taskbar-edge: var(--ob-ref-color-website-tray-taskbar-edge);
 	--ob-sys-color-website-tray-taskbar-glyph: var(--ob-ref-color-website-tray-taskbar-glyph);
 	--ob-sys-color-website-tray-taskbar-text: var(--ob-ref-color-website-tray-taskbar-text);
-	/* The terminal palette is public so a page can re-theme a drawn terminal by overriding these
-	 * on its window. */
-	--ob-comp-website-terminal-ansi-0: var(--ob-ref-color-website-terminal-ansi-0);
-	--ob-comp-website-terminal-ansi-1: var(--ob-ref-color-website-terminal-ansi-1);
-	--ob-comp-website-terminal-ansi-2: var(--ob-ref-color-website-terminal-ansi-2);
-	--ob-comp-website-terminal-ansi-3: var(--ob-ref-color-website-terminal-ansi-3);
-	--ob-comp-website-terminal-ansi-4: var(--ob-ref-color-website-terminal-ansi-4);
-	--ob-comp-website-terminal-ansi-5: var(--ob-ref-color-website-terminal-ansi-5);
-	--ob-comp-website-terminal-ansi-6: var(--ob-ref-color-website-terminal-ansi-6);
-	--ob-comp-website-terminal-ansi-7: var(--ob-ref-color-website-terminal-ansi-7);
-	--ob-comp-website-terminal-ansi-8: var(--ob-ref-color-website-terminal-ansi-8);
-	--ob-comp-website-terminal-ansi-9: var(--ob-ref-color-website-terminal-ansi-9);
-	--ob-comp-website-terminal-ansi-10: var(--ob-ref-color-website-terminal-ansi-10);
-	--ob-comp-website-terminal-ansi-11: var(--ob-ref-color-website-terminal-ansi-11);
-	--ob-comp-website-terminal-ansi-12: var(--ob-ref-color-website-terminal-ansi-12);
-	--ob-comp-website-terminal-ansi-13: var(--ob-ref-color-website-terminal-ansi-13);
-	--ob-comp-website-terminal-ansi-14: var(--ob-ref-color-website-terminal-ansi-14);
-	--ob-comp-website-terminal-ansi-15: var(--ob-ref-color-website-terminal-ansi-15);
-	--ob-comp-website-terminal-background: var(--ob-ref-color-website-terminal-background);
-	--ob-comp-website-terminal-bold: var(--ob-ref-color-website-terminal-bold);
-	--ob-comp-website-terminal-chrome: var(--ob-ref-color-website-terminal-chrome);
-	--ob-comp-website-terminal-cursor: var(--ob-ref-color-website-terminal-cursor);
-	--ob-comp-website-terminal-dim: var(--ob-ref-color-website-terminal-dim);
-	--ob-comp-website-terminal-focus: var(--ob-ref-color-website-terminal-focus);
-	--ob-comp-website-terminal-foreground: var(--ob-ref-color-website-terminal-foreground);
-	--ob-comp-website-terminal-frame: var(--ob-ref-color-website-terminal-frame);
-	--ob-comp-website-terminal-guide: var(--ob-ref-color-website-terminal-guide);
-	--ob-comp-website-terminal-idle: var(--ob-ref-color-website-terminal-idle);
-	--ob-comp-website-terminal-input: var(--ob-ref-color-website-terminal-input);
-	--ob-comp-website-terminal-line: var(--ob-ref-color-website-terminal-line);
-	--ob-comp-website-terminal-muted: var(--ob-ref-color-website-terminal-muted);
-	--ob-comp-website-terminal-row-selection: var(--ob-ref-color-website-terminal-row-selection);
-	--ob-comp-website-terminal-secondary: var(--ob-ref-color-website-terminal-secondary);
-	--ob-comp-website-terminal-selection-background: var(
-		--ob-ref-color-website-terminal-selection-background
-	);
-	--ob-comp-website-terminal-selection-foreground: var(
-		--ob-ref-color-website-terminal-selection-foreground
-	);
-	--ob-comp-website-terminal-success: var(--ob-ref-color-website-terminal-success);
 	--ob-sys-typography-website-agent-name: 500 15px / 1 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-agents-states: 400 12.5px / 1 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-away-body: 400 14.5px / 1.5 var(--ob-ref-font-family-website-sans);
@@ -1825,26 +1764,34 @@
 	--ob-sys-typography-website-command-output: 400 13px / 21px
 		var(--ob-ref-font-family-website-terminal);
 	--ob-sys-typography-website-command-row: 400 14px / 1.5 var(--ob-ref-font-family-website-sans);
-	/* The product's key cap, as a drawn desktop application's Search shows it under its list. */
-	--ob-sys-typography-website-desktop-key: var(--ob-ref-font-weight-medium)
-		var(--ob-ref-font-size-xs) / var(--ob-ref-font-size-xs-line-height)
-		var(--ob-sys-font-family-sans);
+	/* The three lines over the home page's demo. */
+	--ob-sys-typography-website-demo-line: 500 clamp(15px, 1.25vw, 18px) / 1.3
+		var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-demo-line-tracking: -0.014em;
 	--ob-sys-typography-website-detail-lead: 400 17px / 1.6 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-display: 500 clamp(40px, 5.7vw, 86px) / 0.98
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-display-tracking: -0.05em;
-	--ob-sys-typography-website-facts: 450 12.5px / 1.5 var(--ob-ref-font-family-website-mono);
-	--ob-sys-typography-website-facts-tracking: -0.01em;
+	--ob-sys-typography-website-facts: 400 14px / 1.5 var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-facts-tracking: -0.005em;
 	--ob-sys-typography-website-fine-print: 400 11.5px / 1.5 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-footer: 400 12px / 1.6 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-footer-body: 400 14px / 1.6 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-footer-strong: 500 14px / 1.6 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-grammar: 400 clamp(14px, 1.55vw, 21px) / 1
 		var(--ob-ref-font-family-website-terminal);
-	--ob-sys-typography-website-heading: 500 clamp(26px, 2.7vw, 38px) / 1.1
+	/* The home page's sentences: over a section, and over a card. */
+	--ob-sys-typography-website-statement: 600 clamp(27px, 3.1vw, 44px) / 1.12
 		var(--ob-ref-font-family-website-sans);
-	--ob-sys-typography-website-heading-tracking: -0.035em;
-	--ob-sys-typography-website-hero-lead: 400 clamp(15px, 1.15vw, 17px) / 1.55
+	--ob-sys-typography-website-statement-tracking: -0.036em;
+	--ob-sys-typography-website-statement-lead: 400 clamp(16px, 1.25vw, 18px) / 1.45
+		var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-statement-lead-tracking: -0.01em;
+	--ob-sys-typography-website-card-title: 600 clamp(20px, 1.95vw, 28px) / 1.2
+		var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-card-title-tracking: -0.026em;
+	--ob-sys-typography-website-card-lead: 400 16px / 1.5 var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-hero-lead: 400 clamp(17px, 1.4vw, 20px) / 1.5
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-hero-lead-tracking: -0.008em;
 	--ob-sys-typography-website-highlight-body: 400 14.5px / 1.6
@@ -1874,7 +1821,6 @@
 	--ob-sys-typography-website-ligatures-compact: 400 13px / 1.7
 		var(--ob-ref-font-family-website-terminal);
 	--ob-sys-typography-website-navigation: 500 14px / 1 var(--ob-ref-font-family-website-sans);
-	--ob-sys-typography-website-paragraph: 400 15.5px / 1.65 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-pill: 500 15px / 1 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-pill-small: 500 13px / 1 var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-rail-body: 400 13.5px / 1.5 var(--ob-ref-font-family-website-sans);
@@ -1923,19 +1869,10 @@
 	--ob-sys-typography-website-title: 500 clamp(29px, 3.3vw, 47px) / 1.08
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-title-tracking: -0.04em;
-	--ob-sys-typography-website-slogan: 580 clamp(34px, min(4.3vw, 7.6vh), 62px) / 1.04
+	--ob-sys-typography-website-slogan: 600 clamp(28px, min(8.9vw, 24px + 2.9vw), 66px) / 1.05
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-slogan-tracking: -0.042em;
 	--ob-sys-typography-website-stage-hint: 400 13.5px / 1.3 var(--ob-ref-font-family-website-sans);
-	--ob-sys-typography-website-story-caption: 450 clamp(16px, 1.3vw, 19px) / 1.42
-		var(--ob-ref-font-family-website-sans);
-	/* The question beside the link that asks for a star once the story ends. */
-	--ob-sys-typography-website-story-invite: 450 14px / 1 var(--ob-ref-font-family-website-sans);
-	/* A feature's words under the demo: a bold lead, then the rest in grey. */
-	--ob-sys-typography-website-feature: 450 clamp(17px, 1.35vw, 20px) / 1.4
-		var(--ob-ref-font-family-website-sans);
-	--ob-sys-typography-website-feature-tracking: -0.012em;
-	--ob-sys-typography-website-story-caption-tracking: -0.008em;
 	--ob-sys-typography-website-tray-label: 400 11.5px / 1 var(--ob-ref-font-family-website-mono);
 	--ob-sys-typography-website-tray-menu: 400 12.5px / 1 var(--ob-ref-font-family-website-windows);
 	--ob-sys-typography-website-tray-notice: 400 12.5px / 1.45
@@ -1950,7 +1887,6 @@
 		inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(10, 10, 11, 0.18),
 		0 6px 16px -8px rgba(10, 10, 11, 0.4);
 	--ob-sys-shadow-website-pill-secondary: 0 1px 2px rgba(10, 10, 11, 0.05);
-	--ob-sys-shadow-website-stage: inset 0 0 0 1px var(--ob-sys-color-website-stage-edge);
 	--ob-sys-shadow-website-theme-swatch: inset 0 0 0 1px rgba(128, 128, 128, 0.4);
 	--ob-sys-shadow-website-theme-window:
 		0 0 0 1px rgba(248, 247, 244, 0.17), 0 50px 100px -60px #000000;
@@ -1967,9 +1903,6 @@
 	--ob-ref-motion-duration-website-300: 300ms;
 	--ob-ref-motion-duration-website-340: 340ms;
 	--ob-ref-motion-duration-website-350: 350ms;
-	--ob-ref-motion-duration-website-400: 400ms;
-	--ob-ref-motion-duration-website-450: 450ms;
-	--ob-ref-motion-duration-website-500: 500ms;
 	--ob-ref-motion-duration-website-550: 550ms;
 	--ob-ref-motion-duration-website-600: 600ms;
 	--ob-ref-motion-duration-website-650: 650ms;
@@ -1979,7 +1912,6 @@
 	--ob-ref-motion-duration-website-1000: 1000ms;
 	--ob-ref-motion-duration-website-1100: 1100ms;
 	--ob-ref-motion-duration-website-1500: 1500ms;
-	--ob-ref-motion-duration-website-2200: 2200ms;
 	--ob-ref-motion-duration-website-4000: 4000ms;
 	--ob-sys-motion-duration-website-100: var(--ob-ref-motion-duration-website-100);
 	--ob-sys-motion-duration-website-150: var(--ob-ref-motion-duration-website-150);
@@ -1989,9 +1921,6 @@
 	--ob-sys-motion-duration-website-300: var(--ob-ref-motion-duration-website-300);
 	--ob-sys-motion-duration-website-340: var(--ob-ref-motion-duration-website-340);
 	--ob-sys-motion-duration-website-350: var(--ob-ref-motion-duration-website-350);
-	--ob-sys-motion-duration-website-400: var(--ob-ref-motion-duration-website-400);
-	--ob-sys-motion-duration-website-450: var(--ob-ref-motion-duration-website-450);
-	--ob-sys-motion-duration-website-500: var(--ob-ref-motion-duration-website-500);
 	--ob-sys-motion-duration-website-550: var(--ob-ref-motion-duration-website-550);
 	--ob-sys-motion-duration-website-600: var(--ob-ref-motion-duration-website-600);
 	--ob-sys-motion-duration-website-650: var(--ob-ref-motion-duration-website-650);
@@ -2001,33 +1930,25 @@
 	--ob-sys-motion-duration-website-1000: var(--ob-ref-motion-duration-website-1000);
 	--ob-sys-motion-duration-website-1100: var(--ob-ref-motion-duration-website-1100);
 	--ob-sys-motion-duration-website-1500: var(--ob-ref-motion-duration-website-1500);
-	--ob-sys-motion-duration-website-breathe-fast: var(--ob-ref-motion-duration-website-1000);
-	--ob-sys-motion-duration-website-breathe-slow: var(--ob-ref-motion-duration-website-2200);
 	--ob-sys-motion-duration-website-step: var(--ob-ref-motion-duration-website-4000);
 	--ob-ref-motion-easing-website-draw: cubic-bezier(0.4, 0, 0.2, 1);
 	--ob-ref-motion-easing-website-drop: cubic-bezier(0.5, 0, 0.8, 0.4);
 	--ob-ref-motion-easing-website-ease: ease;
 	--ob-ref-motion-easing-website-ease-in-out: ease-in-out;
 	--ob-ref-motion-easing-website-pop: cubic-bezier(0.2, 0.8, 0.2, 1);
-	--ob-ref-motion-easing-website-settle: cubic-bezier(0.2, 0.7, 0.2, 1);
 	--ob-ref-motion-easing-website-split: cubic-bezier(0.3, 0.7, 0.2, 1);
-	--ob-ref-motion-easing-website-steps: steps(1);
 	--ob-sys-motion-easing-website-draw: var(--ob-ref-motion-easing-website-draw);
 	--ob-sys-motion-easing-website-drop: var(--ob-ref-motion-easing-website-drop);
 	--ob-sys-motion-easing-website-ease: var(--ob-ref-motion-easing-website-ease);
 	--ob-sys-motion-easing-website-ease-in-out: var(--ob-ref-motion-easing-website-ease-in-out);
 	--ob-sys-motion-easing-website-pop: var(--ob-ref-motion-easing-website-pop);
-	--ob-sys-motion-easing-website-settle: var(--ob-ref-motion-easing-website-settle);
 	--ob-sys-motion-easing-website-split: var(--ob-ref-motion-easing-website-split);
-	--ob-sys-motion-easing-website-steps: var(--ob-ref-motion-easing-website-steps);
-	--ob-ref-opacity-website-40: 0.4;
 	--ob-ref-opacity-website-45: 0.45;
 	--ob-ref-opacity-website-55: 0.55;
 	--ob-ref-opacity-website-100: 1;
 	--ob-ref-layer-website-dialog: 50;
 	--ob-ref-layer-website-divider: 3;
 	--ob-ref-layer-website-frame: 1;
-	--ob-ref-layer-website-frame-focus: 2;
 	--ob-ref-layer-website-navigation: 40;
 	--ob-ref-length-website-1ch: 1ch;
 	--ob-ref-length-website-1-4ch: 1.4ch;
@@ -2045,27 +1966,13 @@
 	--ob-ref-length-website-measure-35: 35em;
 	--ob-ref-length-website-measure-44: 44em;
 	--ob-ref-length-website-viewport-height: 100vh;
-	--ob-ref-length-website-small-viewport-height: 100svh;
-	/* The first screen of the bright home page: the head, then this much of the demo below it. */
-	--ob-ref-length-website-peek: clamp(200px, 25vh, 260px);
 	--ob-ref-length-website-gutter: clamp(16px, 4.6vw, 88px);
-	--ob-ref-length-website-hero-action-gap: clamp(16px, 2.8vh, 28px);
-	--ob-ref-length-website-hero-bottom: clamp(36px, 8vh, 84px);
-	--ob-ref-length-website-hero-lead-gap: clamp(10px, 1.8vh, 18px);
 	--ob-ref-length-website-pill-height: clamp(40px, 5vh, 44px);
 	--ob-ref-length-website-stage-radius: clamp(14px, 1.5vw, 22px);
-	/* The scroll that moves the home page's story on by one step. */
-	--ob-ref-length-website-story-stretch: 60svh;
-	/* The opening step's longer stretch, so a visitor who scrolls down to the demo in one go lands
-	   in it. */
-	--ob-ref-length-website-story-opening-stretch: 140svh;
-	/* The story's stage: as tall as the screen leaves under the home page's 64 px bar and above the
-	   100 px band under the stage, between 16 px margins, up to a limit. */
-	--ob-ref-length-website-story-stage: min(calc(100svh - 196px), 48rem);
-	/* The narrowest the story lays its demo out: past the desktop app's narrow-window width (731 px),
-	   and as narrow as the demo's frame gets before it shows one window at a time. A phone's stage
-	   crops it to that window's left side, Sidebar and all, rather than show the app's phone layout. */
-	--ob-ref-length-website-story-frame-min: 48rem;
+	/* What a field of color keeps clear around the window on it. */
+	--ob-ref-length-website-field-inset: clamp(16px, 2.8vw, 40px);
+	/* Between one thought of the home page and the next. */
+	--ob-ref-length-website-section-gap: clamp(84px, 9.5vw, 144px);
 	--ob-ref-length-website-1: 1px;
 	--ob-ref-length-website-1-3: 1.3px;
 	--ob-ref-length-website-1-5: 1.5px;
@@ -2114,7 +2021,6 @@
 	--ob-ref-length-website-130: 130px;
 	--ob-ref-length-website-132: 132px;
 	--ob-ref-length-website-150: 150px;
-	--ob-ref-length-website-176: 176px;
 	--ob-ref-length-website-182: 182px;
 	--ob-ref-length-website-190: 190px;
 	--ob-ref-length-website-200: 200px;
@@ -2138,7 +2044,6 @@
 	--ob-ref-length-website-820: 820px;
 	--ob-ref-length-website-999: 999px;
 	--ob-ref-length-website-1180: 1180px;
-	--ob-ref-length-website-1280: 1280px;
 	--ob-ref-length-website-1320: 1320px;
 }
 
@@ -2147,11 +2052,17 @@
  * keeps a slight tightening. */
 :root:lang(zh) {
 	--ob-sys-typography-website-away-title-tracking: 0;
+	--ob-sys-typography-website-card-title-tracking: 0;
+	/* Windows has no medium Chinese face, which left the Latin words in a line heavier than the rest. */
+	--ob-sys-typography-website-demo-line: 400 clamp(15px, 1.25vw, 18px) / 1.3
+		var(--ob-ref-font-family-website-sans);
+	--ob-sys-typography-website-demo-line-tracking: 0;
 	--ob-sys-typography-website-display-tracking: 0;
-	--ob-sys-typography-website-heading-tracking: 0;
 	--ob-sys-typography-website-highlight-title-tracking: 0;
 	--ob-sys-typography-website-index-title-tracking: 0;
 	--ob-sys-typography-website-slogan-tracking: -0.02em;
+	--ob-sys-typography-website-statement-lead-tracking: 0;
+	--ob-sys-typography-website-statement-tracking: -0.01em;
 	--ob-sys-typography-website-title-tracking: 0;
 }
 
@@ -2176,19 +2087,13 @@
 	--ob-sys-color-website-pressed: var(--ob-ref-color-website-bright-pressed);
 	--ob-sys-color-website-scrim: var(--ob-ref-color-website-bright-scrim);
 	--ob-sys-color-website-stage: var(--ob-ref-color-website-bright-stage);
-	--ob-sys-color-website-stage-edge: var(--ob-ref-color-website-bright-stage-edge);
 	--ob-sys-color-website-surface: var(--ob-ref-color-website-bright-surface);
-	/* The flat fields the home page's features stand on, the demo's own among them. */
-	--ob-sys-color-website-field-aqua: var(--ob-ref-color-website-field-aqua);
+	/* The flat field under the home page's demo and under its large pictures. */
 	--ob-sys-color-website-field-cobalt: var(--ob-ref-color-website-field-cobalt);
-	--ob-sys-color-website-field-lilac: var(--ob-ref-color-website-field-lilac);
-	--ob-sys-color-website-field-rose: var(--ob-ref-color-website-field-rose);
-	--ob-sys-color-website-field-sage: var(--ob-ref-color-website-field-sage);
-	--ob-sys-color-website-field-sand: var(--ob-ref-color-website-field-sand);
 	--ob-sys-shadow-website-logo-ring: none;
 	--ob-sys-shadow-website-window:
-		0 0 0 1px rgba(10, 10, 11, 0.08), 0 24px 60px -14px rgba(10, 10, 11, 0.28),
-		0 2px 6px rgba(10, 10, 11, 0.05);
+		0 0 0 1px rgba(10, 10, 11, 0.08), 0 16px 40px -20px rgba(10, 10, 11, 0.22),
+		0 1px 3px rgba(10, 10, 11, 0.05);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,7 +1,7 @@
 import type { Activation } from '../../activation';
-import { activateFeatures } from './components/features/activateFeatures';
-import { activateStory } from './components/story/activateStory';
+import { activateHomeBar } from '../home-bar/activateHomeBar';
+import { activateDemo } from './components/demo/activateDemo';
 
-// The home page's sections that need script, in page order. A section's activation module lives
-// beside its component and is added here.
-export const homePageActivations: readonly Activation[] = [activateStory, activateFeatures];
+// The parts of the home page that need script, in page order. A part's activation module lives beside
+// its component and is added here.
+export const homePageActivations: readonly Activation[] = [activateHomeBar, activateDemo];

@@ -1,32 +1,27 @@
-.split {
+/* Chinese breaks only at its punctuation and spaces, never inside a phrase. */
+.head {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	gap: var(--ob-ref-length-website-72);
-	align-items: end;
-	padding-bottom: var(--ob-ref-length-website-40);
+	justify-items: center;
+	padding-bottom: var(--ob-ref-length-website-44);
+	text-align: center;
+	word-break: keep-all;
+	overflow-wrap: break-word;
 }
 .title {
-	margin-top: var(--ob-ref-length-website-16);
-	font: var(--ob-sys-typography-website-heading);
-	letter-spacing: var(--ob-sys-typography-website-heading-tracking);
+	font: var(--ob-sys-typography-website-statement);
+	letter-spacing: var(--ob-sys-typography-website-statement-tracking);
 	text-wrap: balance;
 }
 .lead {
 	max-width: var(--ob-ref-length-website-measure-35);
+	margin-top: var(--ob-ref-length-website-14);
 	color: var(--ob-sys-color-website-fg2);
-	font: var(--ob-sys-typography-website-paragraph);
-	text-wrap: pretty;
+	font: var(--ob-sys-typography-website-statement-lead);
+	letter-spacing: var(--ob-sys-typography-website-statement-lead-tracking);
+	text-wrap: balance;
 }
-.lead b {
-	color: var(--ob-sys-color-website-fg);
-	font: var(--ob-sys-typography-website-paragraph);
-}
-.head:not(.split) .lead {
-	margin-top: var(--ob-ref-length-website-16);
-}
-@media (max-width: 64rem) {
-	.split {
-		grid-template-columns: minmax(0, 1fr);
-		gap: var(--ob-ref-length-website-32);
+@media (max-width: 48rem) {
+	.head {
+		padding-bottom: var(--ob-ref-length-website-28);
 	}
 }

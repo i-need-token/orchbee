@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { Codicon } from '../codicon/Codicon';
+import type { Cue } from '../cue/cue';
 import { MachineMark, type Machine } from '../machine-mark/MachineMark';
 import { StateGlyph, type AgentState } from '../state-glyph/StateGlyph';
 import { TerminalText } from '../terminal-text/TerminalText';
@@ -28,11 +29,12 @@ export interface DesktopPanelChildTerminals {
 }
 
 /**
- * A Panel of the desktop application: its header (an Agent's state glyph before the centered
- * title, More and Close at the end) on the application canvas, then the terminal. A Panel without
- * focus lies under the product's focus scrim. A layout sizes it. A Panel `alone` in its Tab shows
+ * A Panel of the desktop application: its header (an Agent's state glyph and the title at the
+ * start, More and Close at the end) on the application canvas, then the terminal. A Panel without
+ * focus lies under the product's focus veil. A layout sizes it. A Panel `alone` in its Tab shows
  * no header. `machine` names the machine its main terminal runs on, where that differs from its
- * Tab's: its mark follows the title.
+ * Tab's: its mark follows the title. `cue`, `states` and `focuses` say when it shows, which states its
+ * glyph takes and when it has focus while a script plays the figure.
  * With `childTerminals`, the bottom bar under the terminal lists them, and the drawer stands open
  * over the main terminal on the one it shows, as the product draws a Panel whose Agent started
  * sub-Agents.
@@ -40,29 +42,39 @@ export interface DesktopPanelChildTerminals {
 export function DesktopPanel({
 	title,
 	state,
+	states,
 	focus = false,
+	focuses,
 	rows,
 	alone = false,
 	machine,
 	childTerminals,
+	cue,
 }: {
 	title: string;
 	state?: AgentState;
+	states?: string;
 	focus?: boolean;
+	focuses?: string;
 	rows: readonly TerminalRow[];
 	alone?: boolean;
 	machine?: Machine;
 	childTerminals?: DesktopPanelChildTerminals;
+	cue?: Cue;
 }): ReactElement {
 	const terminal = <TerminalText rows={rows} host='desktop' />;
 	return (
 		<div
 			className={styles['panel']}
 			data-focus={focus ? '' : undefined}
+			data-focuses={focuses}
 			data-alone={alone ? '' : undefined}
+			data-from={cue?.from}
+			data-until={cue?.until}
+			hidden={cue?.shown === false}
 		>
 			<header className={styles['header']}>
-				<TitleGroup title={title} state={state} machine={machine} />
+				<TitleGroup title={title} state={state} states={states} machine={machine} />
 				<span className={styles['actions']}>
 					<span className={styles['action']}>
 						<Codicon name='ellipsis' />
@@ -87,20 +99,22 @@ export function DesktopPanel({
 	);
 }
 
-/** A header's centered title: the glyph of the Agent its terminal runs, the title, and the mark of
- * the machine it runs on. */
+/** A header's title: the glyph of the Agent its terminal runs, the title, and the mark of the
+ * machine it runs on. */
 function TitleGroup({
 	title,
 	state,
+	states,
 	machine,
 }: {
 	title: string;
 	state: AgentState | undefined;
+	states?: string | undefined;
 	machine?: Machine | undefined;
 }): ReactElement {
 	return (
-		<span className={state === undefined ? styles['titleGroup'] : styles['titleGroupWithGlyph']}>
-			{state === undefined ? null : <StateGlyph state={state} host='desktop' />}
+		<span className={styles['titleGroup']}>
+			{state === undefined ? null : <StateGlyph state={state} states={states} host='desktop' />}
 			<span className={styles['title']}>{title}</span>
 			{machine === undefined ? null : (
 				<MachineMark machine={machine} besideGlyph={state !== undefined} />

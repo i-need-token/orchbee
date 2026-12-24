@@ -6,8 +6,9 @@ import { defineConfig, type RequestHandler } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginSourceBuild } from '@rsbuild/plugin-source-build';
 
-// The home page frames the website demo from /demo/. The build copies the demo's own build there
-// (scripts/generate-pages.mjs); development serves it from where `pnpm web:demo:build` writes it.
+// The website demo is a page of its own at /demo/, and the pages take fonts from it. The build copies
+// the demo's own build there (scripts/generate-pages.mjs); development serves it from where
+// `pnpm web:demo:build` writes it.
 const DEMO_BUILD = fileURLToPath(new URL('../web/dist-demo/', import.meta.url));
 const DEMO_TYPES: Readonly<Record<string, string>> = {
 	'.css': 'text/css; charset=utf-8',

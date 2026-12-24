@@ -1,199 +1,133 @@
-/* Six wide rows, then a row of three small cells. */
+/* One thought at a time: far apart, each a sentence over its picture. */
 .features {
-	composes: section from '../../../page-shell/PageShell.module.css';
 	display: grid;
-	gap: var(--ob-ref-length-website-16);
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-length-website-section-gap);
+	margin-top: var(--ob-ref-length-website-section-gap);
 }
-
-/* A wide row on a neutral card: its words beside a flat field of color, which holds windows at
-   their real size, each clear of the field's top and left edges so its frame shows, and cuts them
-   off on the right or at the bottom. Every other row has its words on the right. */
-.row {
+.section,
+.cards {
+	composes: homeColumn from '../../../page-shell/PageShell.module.css';
+}
+/* The marks stand twelve in a row, six on a tablet and four on a phone. */
+.agents {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
-	gap: var(--ob-ref-length-website-28);
-	padding: var(--ob-ref-length-website-28);
-	border-radius: var(--ob-ref-length-website-stage-radius);
-	background: var(--ob-sys-color-website-stage);
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	gap: var(--ob-ref-length-website-32) var(--ob-ref-length-website-8);
 }
-
-.row:nth-child(even) {
-	grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
-}
-
-.row:nth-child(even) .words {
-	grid-row: 1;
-	grid-column: 2;
-}
-
-/* One bold sentence, then a short line in grey. */
-.words {
-	padding-top: var(--ob-ref-length-website-8);
-	color: var(--ob-sys-color-website-fg3);
-	font: var(--ob-sys-typography-website-feature);
-	letter-spacing: var(--ob-sys-typography-website-feature-tracking);
-	text-wrap: pretty;
-}
-
-.words strong {
-	color: var(--ob-sys-color-website-fg);
-}
-
-/* The field: the story's own cobalt, or one of its equally pale neighbors. */
-.field {
-	position: relative;
-	height: var(--ob-ref-length-website-500);
-	overflow: hidden;
-	border-radius: var(--ob-ref-radius-2xl);
-	background: var(--ob-sys-color-website-field-cobalt);
-}
-
-.field[data-field='aqua'] {
-	background: var(--ob-sys-color-website-field-aqua);
-}
-
-.field[data-field='rose'] {
-	background: var(--ob-sys-color-website-field-rose);
-}
-
-.field[data-field='sage'] {
-	background: var(--ob-sys-color-website-field-sage);
-}
-
-.field[data-field='lilac'] {
-	background: var(--ob-sys-color-website-field-lilac);
-}
-
-/* Where each window stands on a panel of its own, the panels take the field's place. */
-.panels {
-	height: var(--ob-ref-length-website-500);
-}
-
-/* The desktop app at its real size: its holder is as wide as the window, which keeps it at scale
-   1, and the field cuts off its right and bottom. */
-.orchestration {
-	position: absolute;
-	top: var(--ob-ref-length-website-56);
-	left: var(--ob-ref-length-website-56);
-	width: var(--ob-ref-length-website-1180);
-	container-type: inline-size;
-}
-
-/* The desktop app at its real width, as tall as the field leaves it inside the same margins, so its
-   bottom edge shows; the field cuts off its right. */
-.band {
-	position: absolute;
-	top: var(--ob-ref-length-website-56);
-	bottom: var(--ob-ref-length-website-56);
-	left: var(--ob-ref-length-website-56);
-	width: var(--ob-ref-length-website-1180);
-	container-type: inline-size;
-}
-
-/* The review across the field, as wide as the field leaves it, and past the field's bottom: the
-   window's diff takes what room the File Bar leaves, which the holder measures. */
-.review {
-	position: absolute;
-	top: var(--ob-ref-length-website-56);
-	right: var(--ob-ref-length-website-56);
-	bottom: calc(-1 * var(--ob-ref-length-website-56));
-	left: var(--ob-ref-length-website-56);
-	container-type: inline-size;
-}
-
-/* The desktop app as tall as the field leaves it inside the same margins and as wide, running a
-   little past the field's right edge, which cuts it off there. It lays out at that size as the
-   product does in its window, so Search, centered in it, stays whole. */
-.search {
-	position: absolute;
-	top: var(--ob-ref-length-website-56);
-	right: calc(-1 * var(--ob-ref-length-website-16));
-	bottom: var(--ob-ref-length-website-56);
-	left: var(--ob-ref-length-website-56);
-	container-type: inline-size;
-}
-
-/* Three small cells in a row, each an icon over one sentence on a neutral card. */
-.cells {
+.agent {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: var(--ob-ref-length-website-16);
+	align-content: start;
+	justify-items: center;
+	gap: var(--ob-ref-length-website-14);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-facts);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+	text-align: center;
 }
-
-.cell {
+/* Two cards side by side, as tall as each other. */
+.cards {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--ob-ref-length-website-24);
+}
+.card {
 	display: flex;
 	flex-direction: column;
-	gap: var(--ob-ref-length-website-16);
-	padding: var(--ob-ref-length-website-28);
+	overflow: hidden;
 	border-radius: var(--ob-ref-length-website-stage-radius);
 	background: var(--ob-sys-color-website-stage);
+}
+.card[data-look='cobalt'] {
+	background: var(--ob-sys-color-website-field-cobalt);
+}
+.cardTitle,
+.cardLead {
+	padding-inline: var(--ob-ref-length-website-field-inset);
+}
+.cardTitle {
+	padding-top: var(--ob-ref-length-website-field-inset);
+	font: var(--ob-sys-typography-website-card-title);
+	letter-spacing: var(--ob-sys-typography-website-card-title-tracking);
+	text-wrap: balance;
+}
+.card[data-look='quiet'] .cardTitle {
 	color: var(--ob-sys-color-website-fg3);
-	font: var(--ob-sys-typography-website-feature);
-	letter-spacing: var(--ob-sys-typography-website-feature-tracking);
+}
+.cardLead {
+	margin-block: var(--ob-ref-length-website-8) var(--ob-ref-length-website-28);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-card-lead);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
 	text-wrap: pretty;
 }
-
-.cell p {
-	color: var(--ob-sys-color-website-fg);
+.picture {
+	position: relative;
+	height: var(--ob-ref-length-website-460);
+	margin-top: auto;
 }
-
-/* Narrower, a row's words stand over its field. */
+/* The desktop app at its real size: its holder is as wide as the window, which keeps it at scale 1,
+   and the card cuts off its right and bottom. */
+.window {
+	position: absolute;
+	inset: 0 auto 0 var(--ob-ref-length-website-field-inset);
+	width: var(--ob-ref-length-website-1180);
+	container-type: inline-size;
+}
+/* A quarter larger, for a picture whose point is one mark in the Sidebar. */
+.closer {
+	composes: window;
+	width: calc(1.25 * var(--ob-ref-length-website-1180));
+}
+/* The review as wide as the card leaves it and past the card's bottom: the window's diff takes the room
+   the File Bar leaves, which the holder measures. A narrow card cuts off the File Bar, not the diff. */
+.review {
+	position: absolute;
+	inset: 0 0 calc(-1 * var(--ob-ref-length-website-20)) var(--ob-ref-length-website-field-inset);
+	min-width: var(--ob-ref-length-website-560);
+	container-type: inline-size;
+}
+/* A field of its own under a sentence, the window across it down to its bottom edge. The window keeps
+   its text readable: a field too narrow for that cuts off its right. */
+.field {
+	padding: var(--ob-ref-length-website-field-inset);
+	padding-bottom: 0;
+	overflow: hidden;
+	border-radius: var(--ob-ref-length-website-stage-radius);
+	background: var(--ob-sys-color-website-stage);
+}
+.wide {
+	min-width: calc(0.86 * var(--ob-ref-length-website-1180));
+	height: var(--ob-ref-length-website-560);
+	container-type: inline-size;
+}
+.pair {
+	height: var(--ob-ref-length-website-500);
+}
 @media (max-width: 64rem) {
-	.row,
-	.row:nth-child(even) {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
-	.row:nth-child(even) .words {
-		grid-row: auto;
-		grid-column: auto;
+	.agents {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
 	}
 }
-
-/* On a phone the windows stand closer to their fields' edges, and the cells make a list. */
 @media (max-width: 48rem) {
-	.row {
-		gap: var(--ob-ref-length-website-20);
-		padding: var(--ob-ref-length-website-22);
+	.agents {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		row-gap: var(--ob-ref-length-website-24);
 	}
-
-	.words {
-		padding-top: 0;
-	}
-
-	.orchestration,
-	.band,
-	.review,
-	.search {
-		top: var(--ob-ref-length-website-24);
-		left: var(--ob-ref-length-website-24);
-	}
-
-	.band,
-	.search {
-		bottom: var(--ob-ref-length-website-24);
-	}
-
-	/* The Search window runs only a little past the field's edge, so the box in it, which leaves
-	   16 px of the window at its end, stays whole there too. */
-	.search {
-		right: calc(-1 * var(--ob-ref-length-website-8));
-	}
-
-	.review {
-		right: var(--ob-ref-length-website-24);
-		bottom: calc(-1 * var(--ob-ref-length-website-24));
-	}
-
-	.cells {
+	.cards {
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--ob-ref-length-website-8);
+		gap: var(--ob-ref-length-website-12);
 	}
-
-	.cell {
-		flex-direction: row;
-		align-items: center;
-		gap: var(--ob-ref-length-website-16);
-		padding: var(--ob-ref-length-website-18) var(--ob-ref-length-website-22);
+	.cardLead {
+		margin-bottom: var(--ob-ref-length-website-20);
+	}
+	.picture {
+		height: var(--ob-ref-length-website-400);
+	}
+	.wide {
+		min-width: var(--ob-ref-length-website-1180);
+	}
+	.pair {
+		height: var(--ob-ref-length-website-800);
 	}
 }

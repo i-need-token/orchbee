@@ -8,57 +8,50 @@
 	isolation: isolate;
 	background: var(--ob-sys-color-surface-canvas);
 }
-/* A Panel without focus lies under the product's focus scrim. */
+/* A Panel without focus lies under the product's focus veil, of the terminal's own color: its text
+   fades and its surface stays as it is. */
 .panel:not([data-focus])::after {
 	position: absolute;
 	inset: 0;
 	z-index: var(--ob-ref-layer-raised);
-	background: var(--ob-sys-color-surface-inactive);
+	background: var(--ob-sys-color-website-terminal-background);
+	opacity: var(--ob-comp-workbench-panel-veil-opacity);
 	content: '';
 }
 .header {
-	display: grid;
+	display: flex;
 	flex: none;
-	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 	align-items: center;
 	height: var(--ob-comp-workbench-panel-header-height);
 	color: var(--ob-sys-color-text-primary);
 }
-/* The title's type and muted color, which the machine's mark after it takes too. */
-.titleGroup,
-.titleGroupWithGlyph {
+/* The title leads, after its Agent's glyph, and the actions end the row. The machine's mark after the
+   title takes its type and color. */
+.titleGroup {
 	display: flex;
-	grid-column: 2;
+	flex: 1;
 	align-items: center;
-	gap: var(--ob-ref-space-1);
-	max-width: 100%;
-	padding-inline: var(--ob-ref-space-2);
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
+	gap: var(--ob-ref-space-1-5);
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
 }
-/* The glyph takes its slot and the gap ahead of the title; the trailing side reserves the same
-   width, so the title keeps the header's center. */
-.titleGroupWithGlyph {
-	padding-inline-end: calc(
-		var(--ob-ref-space-2) + var(--ob-ref-size-icon-xs) + var(--ob-ref-space-1)
-	);
+.panel[data-focus] > .header .titleGroup {
+	color: var(--ob-sys-color-text-primary);
 }
+/* Beside the glyph the title sits on its center line: trimmed to cap height, raised by the shared
+   shift, and padded so ascenders and descenders stay inside the truncation clip. */
 .title {
-	overflow: hidden;
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-.titleGroupWithGlyph .title {
 	padding-block: var(--ob-ref-space-1);
+	overflow: hidden;
 	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
 }
 .actions {
 	display: flex;
-	grid-column: 3;
-	justify-content: flex-end;
+	flex: none;
 	align-items: center;
 	padding-inline: var(--ob-ref-space-1);
 }

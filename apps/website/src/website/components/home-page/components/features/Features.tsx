@@ -1,104 +1,123 @@
-import {
-	type MessageDescriptor,
-	useOrchbeeIntl,
-	websiteHomeMessages as messages,
-} from '@orchbee/i18n';
-import { orchbeeTerminalColorTheme } from '@orchbee/terminal';
+import { useOrchbeeIntl, websiteHomeMessages as messages } from '@orchbee/i18n';
 import type { ReactElement, ReactNode } from 'react';
 
-import { Codicon, type CodiconName } from '../../../codicon/Codicon';
-import { terminalThemeData } from '../../../terminal-text/terminalThemeData';
+import { AgentMark } from '../../../agent-mark/AgentMark';
+import { AGENT_MARK_DRAWINGS } from '../../../agent-mark/agent-mark-drawings';
+import { SectionHead } from '../../../section-head/SectionHead';
+import { AgentListWindow } from './components/agent-list-window/AgentListWindow';
 import { MachinesWindow } from './components/machines-window/MachinesWindow';
-import { OrchestrationWindow } from './components/orchestration-window/OrchestrationWindow';
 import { ReviewWindow } from './components/review-window/ReviewWindow';
-import { SearchWindow } from './components/search-window/SearchWindow';
 import { SessionWindows } from './components/session-windows/SessionWindows';
 import { SubAgentsWindow } from './components/sub-agents-window/SubAgentsWindow';
+import { TerminalPile } from './components/terminal-pile/TerminalPile';
 import styles from './Features.module.css';
 
-// A row's lead, in bold before its short line.
-const bold = (chunks: readonly ReactNode[]): ReactNode => <strong>{chunks}</strong>;
+// The Agents shown by their marks, out of more than thirty that Orchbee knows.
+const AGENTS = [
+	'Claude Code',
+	'Codex',
+	'Antigravity CLI',
+	'Grok',
+	'Oh My Pi',
+	'Pi',
+	'OpenCode',
+	'GitHub Copilot',
+	'Cursor',
+	'Cline',
+	'Amp',
+	'Kilo Code',
+] as const;
 
-// The drawn terminals take the product's light look, as the page around them does.
-const LIGHT = terminalThemeData(orchbeeTerminalColorTheme('light'));
+// One of two cards side by side: two sentences over their picture, which runs on past the card's edges.
+function Card({
+	title,
+	lead,
+	look,
+	children,
+}: {
+	title: string;
+	lead: string;
+	look?: 'quiet' | 'cobalt';
+	children: ReactNode;
+}): ReactElement {
+	return (
+		<article className={styles['card']} data-look={look}>
+			<h3 className={styles['cardTitle']}>{title}</h3>
+			<p className={styles['cardLead']}>{lead}</p>
+			<div className={styles['picture']}>{children}</div>
+		</article>
+	);
+}
 
-// The small cells, each an icon and its sentence.
-const CELLS = [
-	{ icon: 'bell', words: messages.featuresStates },
-	{ icon: 'pulse', words: messages.featuresBackground },
-	{ icon: 'terminal', words: messages.featuresAgents },
-] as const satisfies readonly { icon: CodiconName; words: MessageDescriptor }[];
-
-// Under the story, what Orchbee does, the most important first. Six wide rows, each a bold
-// sentence and a short line beside flat fields of color, its words on alternate sides: Agents
-// orchestrating each other, on the story's own cobalt; sub-Agents in child terminals and in the
-// Sidebar, on aqua; one Session in the desktop app, the terminal interface and the command line,
-// each window on a sand panel of its own; the computers a Session reaches over SSH, on rose;
-// reviewing changes in the desktop app, on grey-green; and Search, which puts the Agents waiting
-// for the person first, on lilac. Each window is drawn at its real size and stands clear of its
-// field's top and left edges, so its frame shows; the field cuts it off on the right or at the
-// bottom. The sub-Agent, machine and Search windows stand clear of the bottom edge as well, as tall
-// as the field leaves them, so their bottom edge shows. Then three small cells, each one icon and
-// one sentence. The drawn terminals carry the light terminal theme, which the page's script
-// applies.
+// Under the demo, one thought at a time, each a sentence and a picture, in the order a visitor asks:
+// which Agents it runs; what it changes for someone who has many of them open; how far one prompt
+// goes; where the Agents are once the window is closed; then other computers and reviewing the changes.
 export function Features(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
-		<section className={styles['features']} aria-label={t(messages.featuresLabel)}>
-			<article className={styles['row']} data-feature=''>
-				<p className={styles['words']}>{t(messages.featuresOrchestration, { b: bold })}</p>
-				<div className={styles['field']} data-field='cobalt'>
-					<div className={styles['orchestration']}>
-						<OrchestrationWindow label={t(messages.featuresOrchestrationWindow)} theme={LIGHT} />
+		<div className={styles['features']}>
+			<section className={styles['section']}>
+				<SectionHead title={t(messages.agentsTitle)} lead={t(messages.agentsLead)} />
+				<ul className={styles['agents']}>
+					{AGENTS.map((name) => {
+						const mark = AGENT_MARK_DRAWINGS.get(name);
+						return (
+							<li className={styles['agent']} key={name}>
+								{mark === undefined ? null : <AgentMark drawing={mark} large />}
+								{name}
+							</li>
+						);
+					})}
+				</ul>
+			</section>
+			<section className={styles['cards']} aria-label={t(messages.compareLabel)}>
+				<Card
+					title={t(messages.compareTerminals)}
+					lead={t(messages.compareTerminalsLead)}
+					look='quiet'
+				>
+					<TerminalPile label={t(messages.compareTerminalsPicture)} />
+				</Card>
+				<Card
+					title={t(messages.compareOrchbee)}
+					lead={t(messages.compareOrchbeeLead)}
+					look='cobalt'
+				>
+					<div className={styles['closer']}>
+						<AgentListWindow label={t(messages.compareOrchbeePicture)} />
+					</div>
+				</Card>
+			</section>
+			<section className={styles['section']}>
+				<SectionHead title={t(messages.crewTitle)} lead={t(messages.crewLead)} />
+				<div className={styles['field']}>
+					<div className={styles['wide']}>
+						<SubAgentsWindow label={t(messages.crewPicture)} />
 					</div>
 				</div>
-			</article>
-			<article className={styles['row']} data-feature=''>
-				<p className={styles['words']}>{t(messages.featuresSubAgents, { b: bold })}</p>
-				<div className={styles['field']} data-field='aqua'>
-					<div className={styles['band']}>
-						<SubAgentsWindow label={t(messages.featuresSubAgentsWindow)} theme={LIGHT} />
-					</div>
+			</section>
+			<section className={styles['section']}>
+				<SectionHead title={t(messages.backTitle)} lead={t(messages.backLead)} />
+				<div className={styles['pair']}>
+					<SessionWindows
+						label={t(messages.backPicture)}
+						appName={t(messages.backApp)}
+						terminalName={t(messages.backTerminal)}
+					/>
 				</div>
-			</article>
-			<article className={styles['row']} data-feature=''>
-				<p className={styles['words']}>{t(messages.featuresSession, { b: bold })}</p>
-				<div className={styles['panels']}>
-					<SessionWindows label={t(messages.featuresSessionWindow)} theme={LIGHT} />
-				</div>
-			</article>
-			<article className={styles['row']} data-feature=''>
-				<p className={styles['words']}>{t(messages.featuresMachines, { b: bold })}</p>
-				<div className={styles['field']} data-field='rose'>
-					<div className={styles['band']}>
-						<MachinesWindow label={t(messages.featuresMachinesWindow)} theme={LIGHT} />
-					</div>
-				</div>
-			</article>
-			<article className={styles['row']} data-feature=''>
-				<p className={styles['words']}>{t(messages.featuresReview, { b: bold })}</p>
-				<div className={styles['field']} data-field='sage'>
+			</section>
+			<section className={styles['cards']} aria-label={t(messages.moreLabel)}>
+				<Card title={t(messages.reviewTitle)} lead={t(messages.reviewLead)}>
 					<div className={styles['review']}>
-						<ReviewWindow label={t(messages.featuresReviewWindow)} />
+						<ReviewWindow label={t(messages.reviewPicture)} />
 					</div>
-				</div>
-			</article>
-			<article className={styles['row']} data-feature=''>
-				<p className={styles['words']}>{t(messages.featuresSearch, { b: bold })}</p>
-				<div className={styles['field']} data-field='lilac'>
-					<div className={styles['search']}>
-						<SearchWindow label={t(messages.featuresSearchWindow)} theme={LIGHT} />
+				</Card>
+				<Card title={t(messages.machinesTitle)} lead={t(messages.machinesLead)}>
+					<div className={styles['window']}>
+						<MachinesWindow label={t(messages.machinesPicture)} />
 					</div>
-				</div>
-			</article>
-			<ul className={styles['cells']}>
-				{CELLS.map((cell) => (
-					<li className={styles['cell']} key={cell.icon}>
-						<Codicon name={cell.icon} size='large' />
-						<p>{t(cell.words)}</p>
-					</li>
-				))}
-			</ul>
-		</section>
+				</Card>
+			</section>
+		</div>
 	);
 }

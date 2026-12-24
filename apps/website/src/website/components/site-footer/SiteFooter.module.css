@@ -1,5 +1,5 @@
 .footer {
-	composes: wrap from '../page-shell/PageShell.module.css';
+	composes: homeColumn from '../page-shell/PageShell.module.css';
 }
 .foot {
 	display: grid;

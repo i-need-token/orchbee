@@ -1,0 +1,160 @@
+/* The demo on one flat field of color: its three lines, then the window. */
+.demo {
+	composes: homeColumn from '../../../page-shell/PageShell.module.css';
+	padding: var(--ob-ref-length-website-24) var(--ob-ref-length-website-field-inset)
+		var(--ob-ref-length-website-field-inset);
+	overflow: hidden;
+	border-radius: var(--ob-ref-length-website-stage-radius);
+	background: var(--ob-sys-color-website-field-cobalt);
+}
+.head {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-length-website-20);
+	padding-bottom: var(--ob-ref-length-website-12);
+}
+.scenes {
+	display: grid;
+	flex: 1;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--ob-ref-length-website-20);
+}
+/* A line under its track, which fills while the scene plays. */
+.scene {
+	display: grid;
+	gap: var(--ob-ref-length-website-12);
+	width: 100%;
+	padding-bottom: var(--ob-ref-length-website-8);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-demo-line);
+	letter-spacing: var(--ob-sys-typography-website-demo-line-tracking);
+	text-align: left;
+	transition: color var(--ob-sys-motion-duration-website-250)
+		var(--ob-sys-motion-easing-website-ease);
+}
+.scene:enabled {
+	cursor: pointer;
+}
+.scene:enabled:hover,
+.scene[aria-current] {
+	color: var(--ob-sys-color-website-fg);
+}
+.track {
+	display: block;
+	height: var(--ob-ref-length-website-2);
+	overflow: hidden;
+	border-radius: var(--ob-ref-length-website-999);
+	background: var(--ob-sys-color-website-line-strong);
+}
+.fill {
+	display: block;
+	height: 100%;
+	background: var(--ob-sys-color-website-fg);
+	transform: scaleX(0);
+	transform-origin: left;
+}
+.line {
+	display: flex;
+	gap: var(--ob-ref-length-website-9);
+}
+/* The hexagons beside the lines are a key, so they keep still, each at the middle of its line's first
+   row. */
+.scene .line > svg {
+	margin-top: calc((1lh - var(--ob-ref-size-icon-xs)) / 2);
+	animation: none;
+}
+/* Level with the lines, which stand a little below their middle under the tracks. */
+.toggle {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-length-website-28);
+	height: var(--ob-ref-length-website-28);
+	margin-top: var(--ob-ref-length-website-6);
+	border-radius: var(--ob-ref-length-website-999);
+	color: var(--ob-sys-color-website-fg2);
+	cursor: pointer;
+}
+.toggle:hover {
+	color: var(--ob-sys-color-website-fg);
+	background: var(--ob-sys-color-website-hover-soft);
+}
+.toggle:not([data-paused]) .play,
+.toggle[data-paused] .pause {
+	display: none;
+}
+.pause,
+.play {
+	display: inline-flex;
+}
+.stage {
+	position: relative;
+}
+.window {
+	container-type: inline-size;
+	transition:
+		opacity var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease),
+		scale var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease);
+}
+/* While the window is closed its Agents stand alone on the field. */
+.away:not([hidden]) + .window {
+	opacity: 0;
+	scale: 0.97;
+}
+/* They stand where the first screen shows them, however low it cuts the field off. */
+.away {
+	position: absolute;
+	inset: var(--ob-ref-length-website-100) 0 auto;
+	display: grid;
+	justify-items: center;
+	gap: var(--ob-ref-length-website-28);
+}
+.agents {
+	display: flex;
+	gap: clamp(var(--ob-ref-length-website-20), 4cqw, var(--ob-ref-length-website-56));
+}
+.agent {
+	display: grid;
+	place-items: center;
+	gap: var(--ob-ref-length-website-20);
+}
+.note {
+	color: var(--ob-sys-color-website-fg);
+	font: var(--ob-sys-typography-website-demo-line);
+	letter-spacing: var(--ob-sys-typography-website-demo-line-tracking);
+}
+/* What a beat brings fades in. */
+:global(html[data-motion]) .stage [data-from] {
+	animation: arrive var(--ob-sys-motion-duration-website-250)
+		var(--ob-sys-motion-easing-website-ease);
+}
+@keyframes arrive {
+	from {
+		opacity: 0;
+	}
+}
+/* From the first paint, before the script plays the first scene, the window holds its first beat. */
+:global(html[data-motion]) .demo:not([data-played]) [data-from]:not([data-from='0']) {
+	display: none;
+}
+/* A phone stacks the lines, and its window runs off the field's right edge. */
+@media (max-width: 48rem) {
+	.head {
+		align-items: flex-start;
+		gap: var(--ob-ref-length-website-8);
+	}
+	.scenes {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+	.scene {
+		gap: 0;
+		padding-block: var(--ob-ref-length-website-4);
+	}
+	.track {
+		display: none;
+	}
+	.toggle {
+		margin-top: 0;
+	}
+}

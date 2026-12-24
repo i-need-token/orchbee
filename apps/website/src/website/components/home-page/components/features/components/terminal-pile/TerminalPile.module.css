@@ -1,0 +1,38 @@
+/* Ten windows over a holder of any width: their places are shares of it, so the pile stays a pile. */
+.pile {
+	position: absolute;
+	inset: 0;
+}
+.window {
+	position: absolute;
+}
+.window:nth-child(1) {
+	inset: 10% auto auto 72%;
+}
+.window:nth-child(2) {
+	inset: 66% auto auto 66%;
+}
+.window:nth-child(3) {
+	inset: 70% auto auto -16%;
+}
+.window:nth-child(4) {
+	inset: 0% auto auto 4%;
+}
+.window:nth-child(5) {
+	inset: 4% auto auto 50%;
+}
+.window:nth-child(6) {
+	inset: 24% auto auto 27%;
+}
+.window:nth-child(7) {
+	inset: 48% auto auto 55%;
+}
+.window:nth-child(8) {
+	inset: 34% auto auto -6%;
+}
+.window:nth-child(9) {
+	inset: 26% auto auto 62%;
+}
+.window:nth-child(10) {
+	inset: 62% auto auto 20%;
+}

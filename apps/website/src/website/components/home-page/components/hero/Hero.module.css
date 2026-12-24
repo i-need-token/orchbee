@@ -1,21 +1,15 @@
-/* The first screen: the head in the middle of what the bar above and the peek of the demo below
-   leave of it. */
+/* The head stands in the middle over the demo and stays low, so the demo's window shows on the first
+   screen. */
 .hero {
 	composes: homeColumn from '../../../page-shell/PageShell.module.css';
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	min-height: calc(
-		var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-64) -
-			var(--ob-ref-length-website-peek)
-	);
-	padding: var(--ob-ref-length-website-24) 0 var(--ob-ref-length-website-hero-bottom);
+	padding: var(--ob-ref-length-website-44) 0 var(--ob-ref-length-website-36);
 }
 .head {
-	composes: homeInset from '../../../page-shell/PageShell.module.css';
+	display: grid;
+	justify-items: center;
+	text-align: center;
 }
-/* Chinese breaks only at its punctuation and spaces, never inside a phrase. Each sentence takes a
-   line of its own: the first in the page's ink, the second in grey. */
+/* Chinese breaks only at its punctuation and spaces, never inside a phrase. */
 .slogan {
 	color: var(--ob-sys-color-website-fg);
 	font: var(--ob-sys-typography-website-slogan);
@@ -24,29 +18,21 @@
 	word-break: keep-all;
 	overflow-wrap: break-word;
 }
-
-.line {
-	display: block;
-}
-
-.line[data-rest] {
-	color: var(--ob-sys-color-website-fg3);
-}
-
 .lead {
 	max-width: var(--ob-ref-length-website-measure-44);
-	margin-top: var(--ob-ref-length-website-hero-lead-gap);
+	margin-top: var(--ob-ref-length-website-16);
 	color: var(--ob-sys-color-website-fg2);
 	font: var(--ob-sys-typography-website-hero-lead);
 	letter-spacing: var(--ob-sys-typography-website-hero-lead-tracking);
-	text-wrap: pretty;
+	text-wrap: balance;
 }
 .actions {
 	display: flex;
 	flex-wrap: wrap;
+	justify-content: center;
 	align-items: center;
 	gap: var(--ob-ref-length-website-10) var(--ob-ref-length-website-12);
-	margin-top: var(--ob-ref-length-website-hero-action-gap);
+	margin-top: var(--ob-ref-length-website-24);
 }
 .pill {
 	display: inline-flex;
@@ -79,7 +65,8 @@
 	background: var(--ob-sys-color-website-button-hover);
 }
 .facts {
-	margin-left: var(--ob-ref-length-website-12);
+	flex-basis: 100%;
+	margin-top: var(--ob-ref-length-website-4);
 	color: var(--ob-sys-color-website-fg3);
 	font: var(--ob-sys-typography-website-facts);
 	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
@@ -92,61 +79,4 @@
 }
 .repo:hover {
 	color: var(--ob-sys-color-website-fg);
-}
-/* As the page opens, the slogan's lines rise into view one after the other, uncovered from below,
-   and the rest of the head follows them. */
-@keyframes reveal {
-	from {
-		clip-path: inset(0 0 70% 0);
-		opacity: 0;
-		translate: 0 40%;
-	}
-}
-
-@keyframes rise {
-	from {
-		opacity: 0;
-		translate: 0 var(--ob-ref-length-website-12);
-	}
-}
-
-:global(html[data-motion]) .line {
-	animation: reveal var(--ob-sys-motion-duration-website-1000)
-		var(--ob-sys-motion-easing-website-settle) backwards;
-}
-
-:global(html[data-motion]) .line[data-rest] {
-	animation-delay: var(--ob-sys-motion-duration-website-200);
-}
-
-:global(html[data-motion]) .lead {
-	animation: rise var(--ob-sys-motion-duration-website-800)
-		var(--ob-sys-motion-easing-website-settle) var(--ob-sys-motion-duration-website-400) backwards;
-}
-
-:global(html[data-motion]) .actions {
-	animation: rise var(--ob-sys-motion-duration-website-800)
-		var(--ob-sys-motion-easing-website-settle) var(--ob-sys-motion-duration-website-500) backwards;
-}
-@media (max-width: 48rem), (max-height: 48rem) {
-	.hero {
-		min-height: calc(
-			var(--ob-ref-length-website-small-viewport-height) - var(--ob-ref-length-website-56) -
-				var(--ob-ref-length-website-peek)
-		);
-	}
-}
-@media (max-width: 48rem) {
-	.hero {
-		padding-top: var(--ob-ref-length-website-10);
-	}
-	.facts {
-		flex-basis: 100%;
-		margin: var(--ob-ref-length-website-4) 0 0;
-	}
-}
-@media (max-width: 24rem) {
-	.pill {
-		padding: 0 var(--ob-ref-length-website-16);
-	}
 }

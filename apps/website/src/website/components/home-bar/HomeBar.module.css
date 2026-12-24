@@ -1,8 +1,7 @@
 /* The bar stays at the top of the screen. It is clear over the top of the page, and once the page
    scrolls, which activation marks with data-stuck, it stands on a blurred white ground over a line.
-   Without script it always has the ground. The faint lines down the column's edges run through it. */
+   Without script it always has the ground. */
 .header {
-	composes: edges from '../page-shell/PageShell.module.css';
 	position: sticky;
 	top: 0;
 	z-index: var(--ob-ref-layer-website-navigation);
@@ -21,7 +20,6 @@
 	composes: homeColumn from '../page-shell/PageShell.module.css';
 }
 .bar {
-	composes: homeInset from '../page-shell/PageShell.module.css';
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -65,8 +63,14 @@
 	color: var(--ob-sys-color-website-on-button);
 	font: var(--ob-sys-typography-website-pill-small);
 	white-space: nowrap;
-	transition: background var(--ob-sys-motion-duration-website-150)
-		var(--ob-sys-motion-easing-website-ease);
+	transition:
+		background var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
+		opacity var(--ob-sys-motion-duration-website-250) var(--ob-sys-motion-easing-website-ease);
+}
+/* While the head's own Download button is on the screen, the bar leaves its place empty. */
+:global(html[data-js]) .header:not([data-past-head]) .download {
+	visibility: hidden;
+	opacity: 0;
 }
 .download:hover {
 	background: var(--ob-sys-color-website-button-hover);

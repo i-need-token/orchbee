@@ -16,12 +16,15 @@ export const websiteHomeMessages = defineMessages({
 	),
 	title: message(
 		'website.home.title',
-		'Headline of the home page: the slogan over the demo, two short sentences, each on its own line; <lead> marks the first, in bold, and <rest> the second, in grey.',
+		'Headline of the home page: the slogan over the demo, one short sentence.',
 	),
-	lead: message('website.home.lead', 'Paragraph under the headline.'),
+	lead: message(
+		'website.home.lead',
+		'Sentence under the headline that says in plain words what Orchbee is.',
+	),
 	starOnGitHub: message(
 		'website.home.starOnGitHub',
-		'Label of the link that invites the visitor to star the Orchbee repository on GitHub: beside the Download button under the headline, and under the demo once its story ends.',
+		'Label of the link that invites the visitor to star the Orchbee repository on GitHub: beside the Download button under the headline.',
 	),
 	star: message(
 		'website.home.star',
@@ -43,133 +46,125 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.factsAll',
 		'Line beside the Download and Star on GitHub buttons once a release offers macOS and Linux; <repo> marks the words that link to the source repository.',
 	),
-	storyLabel: message(
-		'website.home.story.label',
-		'Accessible name of the home page section where scrolling plays the demo step by step.',
+	demoLabel: message('website.home.demo.label', 'Accessible name of the demo under the headline.'),
+	demoStart: message(
+		'website.home.demo.start',
+		'First of three short lines over the demo, each a reason to use Orchbee and a button that plays its scene. Here Claude Code starts Codex and OpenCode and gives each a part of the work. A few words, no full stop.',
 	),
-	storySteps: message(
-		'website.home.story.steps',
-		'Accessible name of the row of dots under the demo, one per step.',
+	demoNeedsYou: message(
+		'website.home.demo.needsYou',
+		'Second of the three short lines over the demo: the list of agents shows which one waits for an answer from the person. A few words, no full stop.',
 	),
-	storyStep: message(
-		'website.home.story.step',
-		'Accessible name of one dot under the demo, which scrolls to that step; {number} counts from 1.',
+	demoAway: message(
+		'website.home.demo.away',
+		'Third of the three short lines over the demo: the window closes and the agents go on working. A few words, no full stop.',
 	),
-	storyDark: message(
-		'website.home.story.dark',
-		'Toggle button under the demo that shows its window in the dark theme.',
+	demoAwayWorking: message(
+		'website.home.demo.awayWorking',
+		'Words under the marks of four agents while the demo shows Orchbee with its window closed.',
 	),
-	storyStarLead: message(
-		'website.home.story.starLead',
-		'Short question before the Star on GitHub link that shows under the demo once its story ends.',
+	demoAwayDone: message(
+		'website.home.demo.awayDone',
+		'Replaces the words under the marks of the four agents once all of them have finished, just before the window opens again.',
 	),
-	storyOnePrompt: message(
-		'website.home.story.onePrompt',
-		'Caption of demo step 1, one line: <b> marks the bold lead, the rest reads in grey; one prompt starts three lead Agents, a Tab each, which start 48 sub-Agents.',
+	demoPause: message('website.home.demo.pause', 'Name of the button that pauses the demo.'),
+	demoPlay: message('website.home.demo.play', 'Name of the button that plays the paused demo.'),
+	demoWindow: message(
+		'website.home.demo.window',
+		'Accessible description of the picture of the Orchbee application in the demo.',
 	),
-	storyWork: message(
-		'website.home.story.work',
-		'Caption of demo step 2, one line: <b> marks the bold lead, the rest reads in grey; a sub-Agent at work in its own child terminal.',
+	agentsTitle: message(
+		'website.home.agents.title',
+		'Heading over a row of marks of the agent command-line programs Orchbee runs. No full stop.',
 	),
-	storySidebar: message(
-		'website.home.story.sidebar',
-		'Caption of demo step 3, one line: <b> marks the bold lead, the rest reads in grey; the Sidebar lists the sub-Agents under their leads.',
+	agentsLead: message(
+		'website.home.agents.lead',
+		'Sentence under the heading over the agent marks.',
 	),
-	storyBuild: message(
-		'website.home.story.build',
-		'Caption of demo step 4, one line: <b> marks the bold lead, the rest reads in grey; the Build & test Tab, named as the demo shows it, reruns the build and the whole test suite on every change.',
+	compareLabel: message(
+		'website.home.compare.label',
+		'Accessible name of the two pictures side by side that compare many terminal windows with Orchbee.',
 	),
-	storyNeedsYou: message(
-		'website.home.story.needsYou',
-		'Caption of demo step 5, one line: <b> marks the bold lead, the rest reads in grey; a sub-Agent asks for approval and the person approves it in its Tab.',
+	compareTerminals: message(
+		'website.home.compare.terminals',
+		'Sentence over a pile of terminal windows, one of which waits for the person: finding it takes a search. The next sentence answers it, over the same agents in Orchbee.',
 	),
-	storyVerified: message(
-		'website.home.story.verified',
-		'Caption of demo step 6, one line: <b> marks the bold lead, the rest reads in grey; hours later the port is done and the whole test suite passes.',
+	compareTerminalsLead: message(
+		'website.home.compare.terminals.lead',
+		'Under the sentence about ten terminals: one of the agents in the pile asks the person something, and its window is mostly covered.',
 	),
-	storyReview: message(
-		'website.home.story.review',
-		'Caption of demo step 7, one line: <b> marks the bold lead, the rest reads in grey; Source Control lists the ported modules and a diff opens.',
+	compareTerminalsPicture: message(
+		'website.home.compare.terminals.picture',
+		'Accessible description of the pile of terminal windows.',
 	),
-	storyPullRequest: message(
-		'website.home.story.pullRequest',
-		'Caption of demo step 8, one line: <b> marks the bold lead, the rest reads in grey; the person approves the commit and Claude opens one pull request.',
+	compareOrchbee: message(
+		'website.home.compare.orchbee',
+		'Answers the sentence about ten terminals, over a picture of the same ten agents in one list.',
 	),
-	storyTerminalInterface: message(
-		'website.home.story.terminalInterface',
-		'Caption of demo step 9, one line: <b> marks the bold lead, the rest reads in grey; the same Session shown in the terminal interface; orchbee is the command.',
+	compareOrchbeeLead: message(
+		'website.home.compare.orchbee.lead',
+		'Under the answer: in the list, the agent that waits for the person has a yellow hexagon.',
 	),
-	storyCommandLine: message(
-		'website.home.story.commandLine',
-		'Caption of demo step 10, one line: <b> marks the bold lead, the rest reads in grey; the orchbee command line reaches every Agent, for scripts and other Agents.',
+	compareOrchbeePicture: message(
+		'website.home.compare.orchbee.picture',
+		'Accessible description of the picture of ten agents in the list of the Orchbee app.',
 	),
-	featuresLabel: message(
-		'website.home.features.label',
-		'Accessible name of the section under the demo: five wide rows and three small cells, each about one thing Orchbee does.',
+	crewTitle: message(
+		'website.home.crew.title',
+		'Heading over a picture of 48 agents started by three others after one request from the person. No full stop.',
 	),
-	featuresOrchestration: message(
-		'website.home.features.orchestration',
-		'First wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; Agents orchestrate each other, as the page lead says: one Agent starts other Agents, gives each a part of the work and waits for them.',
+	crewLead: message('website.home.crew.lead', 'Sentences under the heading about 48 agents.'),
+	crewPicture: message(
+		'website.home.crew.picture',
+		'Accessible description of the picture of the 48 agents.',
 	),
-	featuresOrchestrationWindow: message(
-		'website.home.features.orchestration.window',
-		'Accessible name of the picture of the desktop app in the row about Agents orchestrating each other.',
+	backTitle: message(
+		'website.home.back.title',
+		'Heading: agents go on without the window, and the person returns to them from the app or a terminal.',
 	),
-	featuresSubAgents: message(
-		'website.home.features.subAgents',
-		'Second wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; an Agent starts each of its sub-Agents in a child terminal of its own Panel, and the Sidebar lists them under it with their states.',
+	backLead: message(
+		'website.home.back.lead',
+		'Sentences under the heading about closing the window.',
 	),
-	featuresSubAgentsWindow: message(
-		'website.home.features.subAgents.window',
-		'Accessible name of the picture of the desktop app in the sub-Agent row: Codex and the sub-Agents it started, in child terminals of its Panel and in the Sidebar.',
+	backApp: message(
+		'website.home.back.app',
+		'Name over the first of two pictures of the same agents: the desktop app.',
 	),
-	featuresSession: message(
-		'website.home.features.session',
-		'Third wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; the desktop app, the terminal interface and the command line reach the same Session and its Agents.',
+	backTerminal: message(
+		'website.home.back.terminal',
+		'Name over the second of two pictures of the same agents: Orchbee in a terminal, which also works from another computer over SSH.',
 	),
-	featuresSessionWindow: message(
-		'website.home.features.session.window',
-		'Accessible name of the picture in the Session row: the desktop app, the terminal interface and a terminal running the command line, side by side.',
+	backPicture: message(
+		'website.home.back.picture',
+		'Accessible description of the two pictures of the same agents.',
 	),
-	featuresMachines: message(
-		'website.home.features.machines',
-		'Fourth wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; computers the person reaches over SSH join the same Session, and a Workspace, a Tab or a single terminal can run on one. Agents cannot start there yet, so it names none.',
+	moreLabel: message(
+		'website.home.more.label',
+		'Accessible name of the last two pictures side by side: reviewing changes, and other computers.',
 	),
-	featuresMachinesWindow: message(
-		'website.home.features.machines.window',
-		'Accessible name of the picture of the desktop app in the machine row: Workspaces and terminals on this computer and two others.',
+	reviewTitle: message(
+		'website.home.review.title',
+		'Heading of the picture of a changed file. No full stop.',
 	),
-	featuresReview: message(
-		'website.home.features.review',
-		'Fifth wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; in the desktop app the File Bar lists the files and Source Control each change with its diff.',
+	reviewLead: message(
+		'website.home.review.lead',
+		'Sentence under the heading about reading changes.',
 	),
-	featuresReviewWindow: message(
-		'website.home.features.review.window',
-		'Accessible name of the picture in the review row: a diff and Source Control in the File Bar of the desktop app.',
+	reviewPicture: message(
+		'website.home.review.picture',
+		'Accessible description of the picture of a changed file.',
 	),
-	featuresSearch: message(
-		'website.home.features.search',
-		'Sixth wide row, one bold sentence and one short line: <b> marks the bold sentence, the rest reads in grey; Search in the desktop app and the terminal interface finds Agents, Workspaces, actions and settings and lists the Agents waiting for the person first, and the desktop app also finds files.',
+	machinesTitle: message(
+		'website.home.machines.title',
+		'Heading of the picture of agents and terminals on several computers. No full stop.',
 	),
-	featuresSearchWindow: message(
-		'website.home.features.search.window',
-		'Accessible name of the picture in the Search row: Search open in the desktop app, its top hit an Agent waiting for the person.',
+	machinesLead: message(
+		'website.home.machines.lead',
+		'Sentence under the heading about other computers.',
 	),
-	featuresStates: message(
-		'website.home.features.states',
-		'Small cell, one sentence beside an icon: each Agent shows its state, so the person sees which one needs them.',
-	),
-	featuresBackground: message(
-		'website.home.features.background',
-		'Small cell, one sentence beside an icon: closing the desktop window leaves the Agents working.',
-	),
-	featuresAgents: message(
-		'website.home.features.agents',
-		'Small cell, one sentence beside an icon: Orchbee runs more than 30 Agent CLIs unchanged, naming the two best known.',
-	),
-	installKicker: message(
-		'website.home.install.kicker',
-		'Lowercase label above the install heading.',
+	machinesPicture: message(
+		'website.home.machines.picture',
+		'Accessible description of the picture of several computers in one list.',
 	),
 	installTitle: message('website.home.install.title', 'Heading of the install section.'),
 	installLead: message('website.home.install.lead', 'Paragraph under the install heading.'),

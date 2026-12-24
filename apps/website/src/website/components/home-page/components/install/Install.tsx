@@ -49,24 +49,24 @@ export function Install({ release }: { release: Release }): ReactElement {
 	return (
 		<section className={styles['section']} id='install'>
 			<div className={styles['install']} data-reveal=''>
-				<div>
-					<SectionHead
-						layout='stack'
-						kicker={t(messages.installKicker)}
-						title={t(messages.installTitle)}
-						lead={t(LEAD[offeredPlatforms(release)])}
-					/>
-					{release.published ? (
-						<a
-							className={styles['release']}
-							href={releaseNotesUrl(release.version)}
-							target='_blank'
-							rel='noreferrer'
-						>
-							{t(messages.installReleaseNotes, { version: release.version })} ↗
-						</a>
-					) : null}
-				</div>
+				<SectionHead
+					title={t(messages.installTitle)}
+					lead={
+						<>
+							{t(LEAD[offeredPlatforms(release)])}
+							{release.published ? (
+								<a
+									className={styles['release']}
+									href={releaseNotesUrl(release.version)}
+									target='_blank'
+									rel='noreferrer'
+								>
+									{t(messages.installReleaseNotes, { version: release.version })} ↗
+								</a>
+							) : null}
+						</>
+					}
+				/>
 				{release.published ? (
 					<DownloadOptions release={release} />
 				) : (

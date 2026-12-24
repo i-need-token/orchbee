@@ -17,24 +17,31 @@ function fillOf(paint: AgentMarkDrawing['paint'], gradientId: string): string {
 /**
  * An Agent's product mark at the end of its desktop sidebar row, in the box the product gives it,
  * or `inline` at the text's size at the end of a folded Workspace's second line, at full strength
- * on the current row (`current`).
+ * on the current row (`current`, and `currents` while a script plays the figure); or `large`, 44 px
+ * at full strength, on the page itself.
  */
 export function AgentMark({
 	drawing,
 	inline = false,
 	current = false,
+	currents,
+	large = false,
 }: {
 	drawing: AgentMarkDrawing;
 	inline?: boolean;
 	current?: boolean;
+	currents?: string | undefined;
+	large?: boolean;
 }): ReactElement {
 	const gradientId = useId();
 	const { paint } = drawing;
 	return (
 		<span
 			className={styles['mark']}
-			data-current={current ? '' : undefined}
+			data-current={current || large ? '' : undefined}
+			data-currents={currents}
 			data-inline={inline ? '' : undefined}
+			data-large={large ? '' : undefined}
 		>
 			<svg
 				viewBox={drawing.viewBox}
@@ -43,6 +50,9 @@ export function AgentMark({
 				overflow='visible'
 				aria-hidden='true'
 			>
+				{drawing.ground === undefined ? null : (
+					<path d={drawing.ground.path} fill={drawing.ground.color} />
+				)}
 				<path
 					d={drawing.path}
 					fill={fillOf(paint, gradientId)}

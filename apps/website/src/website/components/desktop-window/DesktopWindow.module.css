@@ -1,11 +1,10 @@
 /* The window keeps the product's pixel size and zooms to the width of its nearest container. Colors
    and type are the product's tokens, so the drawing follows the product and the appearance its
    root carries. */
-.window,
-.windowWithSidebar {
+.window {
 	position: relative;
 	display: grid;
-	grid-template-columns: minmax(0, 1fr);
+	grid-template-columns: var(--ob-ref-length-website-250) minmax(0, 1fr);
 	width: var(--ob-ref-length-website-1180);
 	height: var(--ob-ref-length-website-640);
 	zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-1180))), 1.3);
@@ -20,30 +19,20 @@
 	-webkit-user-select: none;
 	user-select: none;
 }
-.windowWithSidebar {
-	grid-template-columns: var(--ob-ref-length-website-250) minmax(0, 1fr);
+/* A wide window is as low as a first screen needs, and keeps its text readable in a narrow holder. */
+.window[data-size='wide'] {
+	height: var(--ob-ref-length-website-500);
+	zoom: clamp(0.86, tan(atan2(100cqw, var(--ob-ref-length-website-1180))), 1.3);
 }
 /* A band takes its holder's height. */
-[data-size='band']:is(.window, .windowWithSidebar) {
+.window[data-size='band'] {
 	height: 100%;
 }
-/* A filling window takes its holder's whole size, unzoomed. */
-[data-size='fill']:is(.window, .windowWithSidebar) {
-	width: 100%;
-	height: 100%;
-	zoom: 1;
-}
-.window *,
-.windowWithSidebar * {
+.window * {
 	min-width: 0;
 }
 .sidebar {
 	display: contents;
-}
-/* With no sidebar beside it, the Tab strip starts as the product's does while the Sidebar is
-   hidden: past the traffic lights, with the sidebar button and the Session switcher. */
-.window :global([data-tab-strip-start]) {
-	display: flex;
 }
 .main {
 	display: grid;

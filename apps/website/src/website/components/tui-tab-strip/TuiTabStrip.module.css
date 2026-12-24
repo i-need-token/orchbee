@@ -6,7 +6,7 @@
 	gap: var(--ob-ref-length-website-1ch);
 	height: var(--ob-ref-length-website-28);
 	padding-top: var(--ob-ref-length-website-8);
-	background: var(--ob-comp-website-terminal-chrome);
+	background: var(--ob-sys-color-website-terminal-chrome);
 	white-space: nowrap;
 }
 /* The Tab fills a cell before its state glyph and none after its close button. */
@@ -15,14 +15,11 @@
 	align-items: center;
 	gap: var(--ob-ref-length-website-1ch);
 	padding-left: var(--ob-ref-length-website-1ch);
-	background: var(--ob-comp-website-terminal-row-selection);
+	background: var(--ob-sys-color-website-terminal-row-selection);
 }
 .label {
 	font: var(--ob-sys-typography-website-terminal-strong);
 }
-.unread {
-	color: var(--ob-comp-website-terminal-focus);
-}
 .secondary {
-	color: var(--ob-comp-website-terminal-secondary);
+	color: var(--ob-sys-color-website-terminal-secondary);
 }

@@ -1,15 +1,15 @@
-/* The window keeps its pixel size and zooms to the width of its nearest container. */
+/* Each window is a layer of its own, so one that lies over another covers its traffic lights too. */
 .window {
 	display: grid;
-	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
-	width: var(--ob-ref-length-website-1180);
-	height: var(--ob-ref-length-website-640);
-	zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-1180))), 1.3);
+	grid-template-rows: var(--ob-ref-length-website-30) minmax(0, 1fr);
+	width: var(--ob-ref-length-website-356);
+	height: var(--ob-ref-length-website-200);
 	overflow: hidden;
+	isolation: isolate;
 	border-radius: var(--ob-ref-length-website-10);
-	background: var(--ob-sys-color-website-console-background);
+	background: var(--ob-sys-color-website-terminal-background);
 	box-shadow: var(--ob-sys-shadow-website-window);
-	color: var(--ob-sys-color-website-console-foreground);
+	color: var(--ob-sys-color-website-terminal-foreground);
 	font: var(--ob-sys-typography-website-terminal);
 	font-variant-ligatures: none;
 	text-align: left;
@@ -20,7 +20,7 @@
 .window * {
 	min-width: 0;
 }
-/* The title bar, over the console's own background with no edge between them: the title stands
+/* The title bar, over the terminal's own background with no edge between them: the title stands
    centered on the whole window, clear of the traffic lights. */
 .bar {
 	position: relative;
@@ -30,12 +30,9 @@
 }
 .title {
 	overflow: hidden;
+	max-width: 100%;
 	color: var(--ob-sys-color-website-host-title);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-/* `strip` is a short console for a few rows under a figure. */
-.window[data-size='strip'] {
-	height: var(--ob-ref-length-website-176);
 }

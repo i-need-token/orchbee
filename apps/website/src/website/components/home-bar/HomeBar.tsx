@@ -13,10 +13,11 @@ import { Icon } from '../icon/Icon';
 import { StarLink } from '../star-link/StarLink';
 import styles from './HomeBar.module.css';
 
-// The home page's bar, which stays at the top of the screen: the mark, and at the other end the link
-// to the page in the other language, the link that asks for a star on GitHub, and the Download button
-// that opens the download dialog (before a release, the way to install), which a phone draws as its
-// icon alone. It lines up with the demo window below the head.
+// The home page's bar, which stays at the top of the screen: the mark, and at the other end the
+// Download button that opens the download dialog (before a release, the way to install), which a phone
+// draws as its icon alone, the link to the page in the other language, and the link that asks for a
+// star on GitHub. `activateHomeBar` shows the Download button once the head's own has left the screen;
+// it comes first, so that its place while it is away shows no gap.
 export function HomeBar({
 	locale,
 	page,
@@ -35,6 +36,16 @@ export function HomeBar({
 					<BrandMark href={pagePath('home', locale)} />
 					<div className={styles['end']}>
 						<a
+							className={styles['download']}
+							href={`${pagePath('home', locale)}#install`}
+							data-download-trigger={release.published ? '' : undefined}
+						>
+							<Icon name='download' />
+							<span className={styles['words']}>
+								{t(release.published ? shellMessages.navDownload : shellMessages.navInstall)}
+							</span>
+						</a>
+						<a
 							className={styles['language']}
 							href={language.href}
 							hrefLang={language.locale}
@@ -48,16 +59,6 @@ export function HomeBar({
 							short={t(homeMessages.star)}
 							size='small'
 						/>
-						<a
-							className={styles['download']}
-							href={`${pagePath('home', locale)}#install`}
-							data-download-trigger={release.published ? '' : undefined}
-						>
-							<Icon name='download' />
-							<span className={styles['words']}>
-								{t(release.published ? shellMessages.navDownload : shellMessages.navInstall)}
-							</span>
-						</a>
 					</div>
 				</div>
 			</div>

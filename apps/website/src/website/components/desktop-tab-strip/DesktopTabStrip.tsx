@@ -11,34 +11,38 @@ import styles from './DesktopTabStrip.module.css';
  * than one kind of Tab, and at its end the File Bar button, which shows the File Bar docked
  * (`fileBarShown`) or not. While the Sidebar is hidden (`sidebarHidden`), the strip starts where the
  * product's does on a Mac: past the traffic lights at the window's start, with the sidebar button
- * and the Session switcher. A DesktopWindow with no Sidebar beside the strip shows that start
- * itself (`data-tab-strip-start`). The Tab shows the state of its most urgent Agent and an unread
- * mark, or the terminal icon when it holds no Agent (`state` left out).
+ * and the Session switcher. The Tab shows the state of its most urgent Agent and an unread mark, or
+ * the terminal icon when it holds no Agent (`state` left out). `states` are the states a script gives
+ * it while it plays the figure (see StateGlyph).
  */
 export function DesktopTabStrip({
 	title,
 	state,
+	states,
 	unread = false,
 	sidebarHidden = false,
 	fileBarShown = false,
 }: {
 	title: string;
 	state?: AgentState;
+	states?: string;
 	unread?: boolean;
 	sidebarHidden?: boolean;
 	fileBarShown?: boolean;
 }): ReactElement {
 	return (
-		<div className={styles['strip']} data-sidebar-hidden={sidebarHidden ? '' : undefined}>
-			<span className={styles['start']} data-tab-strip-start=''>
-				<DesktopSidebarControls />
-			</span>
+		<div className={styles['strip']}>
+			{sidebarHidden ? (
+				<span className={styles['start']}>
+					<DesktopSidebarControls />
+				</span>
+			) : null}
 			<div className={styles['tab']}>
 				<span className={styles['icon']}>
 					{state === undefined ? (
 						<Codicon name='terminal' />
 					) : (
-						<StateGlyph state={state} host='desktop' />
+						<StateGlyph state={state} states={states} host='desktop' />
 					)}
 				</span>
 				<span className={styles['title']}>{title}</span>

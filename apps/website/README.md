@@ -10,13 +10,13 @@ pnpm website:build
 pnpm website:preview
 ```
 
-Development and static preview use `http://127.0.0.1:3100`. Development resolves shared workspace exports to source, so editing translations and tokens requires no library rebuild. It serves the website demo at `/demo/` from `apps/web/dist-demo/`, which `pnpm web:demo:build` writes. The build command builds the demo, then prepares the workspace packages the application declares before building it. The demo's build first compiles the terminal interface's WebAssembly module, which needs the Rust toolchain and the wasm-bindgen that `mise.toml` pins ([Web TUI](../web/crates/tui/README.md#commands)).
+Development and static preview use `http://127.0.0.1:3100`. Development resolves shared workspace exports to source, so editing translations and tokens requires no library rebuild. It serves the website demo at `/demo/`, where the pages find their Mac fonts, from `apps/web/dist-demo/`, which `pnpm web:demo:build` writes. The build command builds the demo, then prepares the workspace packages the application declares before building it. The demo's build first compiles the terminal interface's WebAssembly module, which needs the Rust toolchain and the wasm-bindgen that `mise.toml` pins ([Web TUI](../web/crates/tui/README.md#commands)).
 
 ## Static delivery
 
 The site is static files in `apps/website/dist/`. There is no request-time rendering, server process, account, analytics service, or reporting endpoint. React renders HTML during the build, and the build renderer is removed from the output. The pages' JavaScript only activates that markup in place and carries no React; every page is complete and readable before activation and without JavaScript. The published script has a budget of 128 kB: `scripts/generate-pages.mjs` fails the build when the JavaScript under `dist/static/js/` exceeds it, which almost always means an activation imported a build-time-only package or the renderer.
 
-The home page frames the website demo, the product's own interface over a simulated Session (see the [web renderer](../web/README.md)). `scripts/generate-pages.mjs` copies the demo's build from `apps/web/dist-demo/` to `dist/demo/` and fails when it is missing. The demo's script runs only in the frame, which the home page opens after it has loaded, so it stays outside the pages' budget. The pages' Content Security Policy allows frames from the site alone, and `public/_headers` lets only the site's pages frame `/demo/` and asks search engines to leave it unlisted, since it is part of the home page.
+The website demo at `/demo/`, the product's own interface over a simulated Session (see the [web renderer](../web/README.md)), is a page of its own that the home page neither links nor frames. `scripts/generate-pages.mjs` copies its build from `apps/web/dist-demo/` to `dist/demo/` and fails when it is missing, because the pages take fonts from it. `public/_headers` asks search engines to leave it unlisted, so they lead to the home page, which says what the product is.
 
 The site is one page, home at `/`, which Simplified Chinese repeats at `/zh-CN/`. Each language's page contains complete HTML, localized metadata, a canonical link and reciprocal language links, Open Graph and Twitter metadata with `/og.png`, and structured data, all naming `https://orchbee.com`. The build also emits `robots.txt`, a `sitemap.xml` that lists both, and an unindexed `404.html` in each language directory. `public/_headers` sets security and caching headers for Cloudflare. `public/_redirects` sends `/terminal/`, `/desktop/` and `/cli/`, addresses of earlier pages that links and search results still carry, to the home page in their language with status 301. Neither file is served itself.
 
@@ -43,13 +43,13 @@ routes an address through the same table.
 
 A page component only lists its sections in order.
 
-The home page's column is `homeColumn` of `PageShell.module.css`, a container as wide as the screen allows up to 1320 pixels; a home section composes `section`, a home column with the section's spacing, and content inside a home column that lines up with the edges of the demo window composes `homeInset`. Content that rises into view carries `data-reveal`.
+The home page's column is `homeColumn` of `PageShell.module.css`, a container as wide as the screen allows up to 1320 pixels, which every home section composes. Content that rises into view carries `data-reveal`.
 
 ### Adding a section
 
 1. Create the section's directory under `home-page/components/`, with its `.tsx` and `.module.css`.
 2. Add it to `HomePage.tsx` in page order.
-3. Keep the heading outline whole: the page head is the only `h1`, a section title is an `h2`, and a title inside a section is an `h3`, whatever its size. A section whose only label is a kicker passes `heading` to `Kicker`. A message inside a figure is a paragraph, not a heading.
+3. Keep the heading outline whole: the page head is the only `h1`, a section title is an `h2`, and a title inside a section is an `h3`, whatever its size. A message inside a figure is a paragraph, not a heading.
 4. Put its copy in the home page's message domain (below) and its tokens in the website block of the token file (below).
 5. If it needs script, add an activation module beside it and list it in `home-page/activations.ts`.
 
@@ -61,22 +61,30 @@ An activation module is an `activate<Name>.ts` file beside its component that ex
 
 Every list runs on every page, so the activation of a component that the 404 page renders too goes in the global list in `src/website/activations.ts` instead of the home page's list, as `activateDownloadOptions` and `activateDownloadDialog` do; it then binds once on whichever page renders the component.
 
+### The first screen and the demo
+
+Most visitors have never heard of Orchbee and give the page a few seconds. Someone who already uses Claude Code or Codex has to be able to say from the first screen alone, without scrolling, what Orchbee is and why they would want it. The head says what it is in one plain sentence each, and the demo under it (`home-page/components/demo/`) says why: three lines that can all be read at once, over one window that plays them as three short scenes, about fourteen seconds a round.
+
+The demo never holds the page: scrolling always scrolls, and the scenes play by time, not by scroll position. They play only while the demo is on the screen, a line plays its scene when pressed, and a button pauses them. `demo-timeline.ts` is the story as time: a scene is a run of beats, moments at which the picture changes, and the window's parts name the beats they show from and until (`components/cue/cue.ts`) and the values they take at a beat (`data-states`, `data-focuses`, `data-currents`). The markup is built at one beat, `DEMO_PICTURE`, so the page holds a whole picture without script.
+
+After changing the first screen, show a picture of it, and nothing else, to a reader who does not know Orchbee, such as an Agent started outside this repository, and ask what the product is, who it is for and why they would want it.
+
 ### Drawn product windows
 
 The home page draws the product from its real interface as HTML, never as screenshots. A window is built from parts that each work alone, so a later figure composes the parts it needs:
 
 - A window keeps its real pixel size and zooms to the width of its nearest container with
   `zoom: min(tan(atan2(100cqw, <width>)), 1.3)`, which needs no script; a holder that is a
-  container as wide as the window keeps it at scale 1. Its sizes are values of its `data-size`,
-  each with its own pixel size.
+  container as wide as the window keeps it at scale 1. A picture that a narrow screen would shrink
+  past reading keeps its size and runs off its field's right edge.
 - The desktop application's drawn parts copy the product's metrics and use the product's own tokens (`--ob-sys-color-*`,
-  `--ob-comp-workbench-*`, the product type roles) rather than website tokens, and the window root
-  sets `data-theme`, so the product's dark or light values apply inside it.
+  `--ob-comp-workbench-*`, the product type roles) rather than website tokens. Every window shows the
+  product's light look: its root sets `data-theme='light'`, and a drawn terminal takes the
+  `--ob-sys-color-website-terminal-*` tokens, which hold the Orchbee Light terminal theme and the
+  terminal interface's own roles under it.
 - Terminal contents are English in every language; the chrome around them takes its words from the
   product's own message descriptors (`workbenchMessages`, `sessionSwitcherMessages`) or from
   `websiteHomeMessages`.
-- A drawn window takes another terminal theme in two shared pieces, so the product's terminal package stays out of the published script. At build time, `terminal-text/terminalThemeData(theme)` turns one of the product's `terminalColorThemes` (from `@orchbee/terminal`) into page data: the theme's `polarity` and `colors`, its whole palette as `name:#rrggbb` entries, including the roles the theme does not name (bold, dim, input, line, and row selection), which it mixes from the theme's foreground and background. The component writes them as `data-terminal-theme` and `data-terminal-colors` on a window that shows the theme, as `DesktopWindow` and `TuiWindow` do when given a `theme` (the style contract allows no attribute spread). In the browser, `terminal-text/applyTerminalTheme(window, source)` reads that data from `source`, removes the `--ob-comp-website-terminal-*` properties a previous theme wrote on the window, writes the new ones through the CSSOM, and sets the window's `data-theme` to the theme's polarity so the product's own tokens follow. Orchbee Dark, the stylesheet's theme, carries no colors, so applying it leaves the stylesheet's values. Only a component imports `terminalThemeData`; an activation imports only `applyTerminalTheme`. Every palette entry has its token with Orchbee Dark's value, ANSI 0–15 and the selection's background and foreground among them, so a figure can draw any of them.
-- The terminal palette is the public `--ob-comp-website-terminal-*` tokens, Orchbee Dark by default. A figure re-themes a drawn terminal by setting these properties on its window element through the CSSOM (`element.style.setProperty`), never with a `style` attribute. The console and host frame colors are system tokens and do not re-theme.
 - Windows are pictures: the root has `role='img'` and a page-language `aria-label`, and nothing inside takes focus.
 
 ### Messages
@@ -108,18 +116,18 @@ Nothing else needs a change: the platform choices, the desktop applications, the
 
 ## Type, brand, and look
 
-Geist and Geist Mono set the pages; JetBrains Mono is reserved for the text of drawn terminals. Chinese text uses the visitor's system fonts. All three come from Fontsource packages and are served from the site itself; the build never inlines them, because the Content Security Policy loads fonts only from the site. The windows the pages draw, like the demo's, show a Mac to every visitor, so their interface text is set in a Mac's fonts; where the visitor's system lacks them, Inter and DejaVu Sans Mono stand in for their Latin text, served once from the demo build's `fonts` folder for the pages and the demo alike, and fetched only by a system that needs them. Their notices are in the repository `THIRD_PARTY_NOTICES.md`.
+Geist and Geist Mono set the pages; JetBrains Mono is reserved for the text of drawn terminals. Chinese text uses the visitor's system fonts. All three come from Fontsource packages and are served from the site itself; the build never inlines them, because the Content Security Policy loads fonts only from the site. The windows the pages draw show a Mac to every visitor, so their interface text is set in a Mac's fonts; where the visitor's system lacks them, Inter and DejaVu Sans Mono stand in for their Latin text, served from the website demo's `fonts` folder and fetched only by a system that needs them. Their notices are in the repository `THIRD_PARTY_NOTICES.md`.
 
-The 404 page has the site's dark look. The home page has a bright one, which `pageTheme` in `src/website/pages.ts` sets as `data-theme='light'` on its root; the demo it frames keeps the product's own light or dark theme, and so does the drawn desktop application. Agent states use the product's fixed status colors. The three text colors keep a contrast of at least 4.5:1 on the page and on the raised surface, the quietest one included; text inside a drawn window keeps the product's colors instead.
+The 404 page has the site's dark look. The home page has a bright one, which `pageTheme` in `src/website/pages.ts` sets as `data-theme='light'` on its root. Agent states use the product's fixed status colors. The three text colors keep a contrast of at least 4.5:1 on the page and on the raised surface, the quietest one included; text inside a drawn window keeps the product's colors instead.
 
 The navigation bar, the home page's bar and the favicon use `resources/icon.svg`; `favicon.ico`, `apple-touch-icon.png`, and `og.png` are copied from `resources/brand/`. The mark carries its own tile and corner radius, so do not crop, recolor, or round it again in page styles.
 
 ## Privacy
 
-The site stores nothing in the browser. Production has no cookies, third-party fonts, scripts, or pictures, analytics, beacons, or telemetry. The pages' Content Security Policy forbids inline styles, connections, forms, plugins, and external resources, and allows no frame but the site's own demo, which keeps nothing past the visit. The demo's page has a policy of its own: it allows the inline styles of the product's interface and still forbids connections, forms, plugins, and external resources. Hosting access logs are outside the website code.
+The site stores nothing in the browser. Production has no cookies, third-party fonts, scripts, or pictures, analytics, beacons, or telemetry. The pages' Content Security Policy forbids inline styles, connections, forms, plugins, frames, and external resources. The website demo's page, which keeps nothing past the visit, has a policy of its own: it allows the inline styles of the product's interface and still forbids connections, forms, plugins, and external resources. Hosting access logs are outside the website code.
 
 ## Verification
 
 Run the applicable root gate in [Verification](../../docs/VERIFICATION.md), plus `pnpm website:build` when changing pages, static generation, fonts, or delivery. `pnpm --filter @orchbee/website test` checks the server-free rendering rules for every page in both languages and both release states: one headline, no `style` attribute, same-origin resources only, each release state's calls to action, and the canonical and language links of each page.
 
-Review the generated site through `pnpm website:preview` in a real browser: full-page pictures at desktop and narrow widths in both languages, the published and unpublished states, and the 404 pages. Also check keyboard focus, the menu at narrow widths, copy buttons, language links, reduced motion, disabled JavaScript, and the absence of requests to other origins. On the home page, scroll through every step of the story and back with the wheel, at desktop and phone sizes. These browser checks are manual evidence, not covered by the unit suite.
+Review the generated site through `pnpm website:preview` in a real browser: full-page pictures at desktop and narrow widths in both languages, the published and unpublished states, and the 404 pages. Also check keyboard focus, the menu at narrow widths, copy buttons, language links, reduced motion, disabled JavaScript, and the absence of requests to other origins. On the home page, watch the demo play a whole round, press its lines and its pause button, and scroll past it while it plays, at desktop and phone sizes. These browser checks are manual evidence, not covered by the unit suite.

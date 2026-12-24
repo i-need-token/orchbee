@@ -21,19 +21,18 @@ import {
 	row,
 	textRow,
 } from '../../../../../terminal-text/terminal-row';
-import type { TerminalThemeData } from '../../../../../terminal-text/terminalThemeData';
 
-// The port the demo above tells, once its three leads have handed out their modules: each lead
-// started one sub-Agent for each module of its part, in a child terminal of its own Panel. Titles
+// A runtime's port to Rust, once its three leads have handed out their modules: each lead started one
+// sub-Agent for each module of its part, in a child terminal of its own Panel. Titles
 // and terminal contents are the Agents' own words, English in every page language.
 
 // Each part's modules, in the order its lead started their sub-Agents.
 const PART_A =
 	'http http2 fetch websocket net tls dns dgram url crypto zlib brotli ffi streams buffer events';
 const PART_B =
-	'fs path glob watcher process child_process os timers workers napi inspector console encoding repl readline cli';
-const PART_C =
 	'js_parser transpiler sourcemap resolver module_loader bundler css json toml semver install lockfile test_runner sql sqlite shell';
+const PART_C =
+	'fs path glob watcher process child_process os timers workers napi inspector console encoding repl readline cli';
 
 // The sub-Agents that have finished or wait for the person; the others are working.
 const SETTLED: Readonly<Record<string, AgentState>> = {
@@ -76,7 +75,7 @@ function subAgents(modules: string, provider: string): DesktopSidebarSubAgent[] 
 	});
 }
 
-const PART_B_SUB_AGENTS = subAgents(PART_B, 'Codex');
+const PART_C_SUB_AGENTS = subAgents(PART_C, 'Codex');
 
 const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 	{
@@ -94,18 +93,18 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 			},
 			{
 				title: 'Port part B',
-				provider: 'Codex',
-				state: 'working',
-				unread: false,
-				subAgents: PART_B_SUB_AGENTS,
-				unfolded: true,
-			},
-			{
-				title: 'Port part C',
 				provider: 'Antigravity CLI',
 				state: 'working',
 				unread: false,
-				subAgents: subAgents(PART_C, 'Antigravity CLI'),
+				subAgents: subAgents(PART_B, 'Antigravity CLI'),
+			},
+			{
+				title: 'Port part C',
+				provider: 'Codex',
+				state: 'working',
+				unread: false,
+				subAgents: PART_C_SUB_AGENTS,
+				unfolded: true,
 			},
 		],
 	},
@@ -113,9 +112,9 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
 
 // Codex at its part, starting a sub-Agent for each module through its shell tool.
 const LEAD_ROWS = [
-	inputRow`${dim('›')} Port the modules in port/b.txt`,
-	textRow("• 16 modules. I'll start one sub-Agent for each, in a child terminal."),
-	row`• ${bold('Ran')} ${dim('for m in $(cat port/b.txt); do orchbee agent start codex --child -- "Port src/$m to Rust; done when its existing tests pass"; done')}`,
+	inputRow`${dim('›')} Port the modules in port/c.txt`,
+	textRow("• 16 modules. I'll start one agent for each, in a child terminal."),
+	row`• ${bold('Ran')} ${dim('for m in $(cat port/c.txt); do orchbee agent start codex --child --task "Port src/$m to Rust; done when its existing tests pass"; done')}`,
 ];
 
 // The sub-Agent porting fs, partway through.
@@ -133,8 +132,8 @@ const SHOWN_ROWS = [
 // Codex's sub-Agents on its Panel's bottom bar, with the drawer open on the one that ports fs. The
 // sixteen items share the 860 px that + and ⌄ leave of the Panel's bar, about 51 px each.
 const CHILD_TERMINALS: DesktopPanelChildTerminals = {
-	terminals: PART_B_SUB_AGENTS.map(({ title, state, unread }) => ({ title, state, unread })),
-	shown: PART_B_SUB_AGENTS.findIndex((sub) => sub.current === true),
+	terminals: PART_C_SUB_AGENTS.map(({ title, state, unread }) => ({ title, state, unread })),
+	shown: PART_C_SUB_AGENTS.findIndex((sub) => sub.current === true),
 	rows: SHOWN_ROWS,
 	narrow: true,
 };
@@ -143,26 +142,18 @@ const CHILD_TERMINALS: DesktopPanelChildTerminals = {
  * The desktop application down to its bottom edge, where Codex, the lead of one part of the port,
  * has started a sub-Agent for each of its modules: the Sidebar lists the sub-Agents under each
  * lead, folded under a line of their states, and under Codex unfolded, one level deeper; Codex's
- * Panel lists them on its bottom bar, with the drawer open on the one that ports fs. The window
- * takes the look `theme` carries.
+ * Panel lists them on its bottom bar, with the drawer open on the one that ports fs.
  */
-export function SubAgentsWindow({
-	label,
-	theme,
-}: {
-	label: string;
-	theme: TerminalThemeData;
-}): ReactElement {
+export function SubAgentsWindow({ label }: { label: string }): ReactElement {
 	return (
 		<DesktopWindow
 			label={label}
 			size='band'
-			theme={theme}
 			sidebar={<DesktopSidebar project='tolva' workspaces={WORKSPACES} />}
 		>
-			<DesktopTabStrip title='Port part B' state='attention' unread />
+			<DesktopTabStrip title='Port part C' state='attention' unread />
 			<DesktopPanel
-				title='Port part B'
+				title='Port part C'
 				state='working'
 				focus
 				alone

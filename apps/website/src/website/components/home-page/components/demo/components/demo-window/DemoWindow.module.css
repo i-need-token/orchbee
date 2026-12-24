@@ -1,0 +1,20 @@
+/* Claude Code's Panel, and beside it, one over the other, the Panels it opens: halves, 1 px apart on
+   the product's split divider, its border color on the canvas. */
+.panels,
+.started {
+	display: flex;
+	gap: var(--ob-ref-border-width-default);
+	min-height: 0;
+	background-color: var(--ob-sys-color-surface-canvas);
+	background-image: linear-gradient(
+		var(--ob-sys-color-border-default),
+		var(--ob-sys-color-border-default)
+	);
+}
+.started {
+	flex-direction: column;
+}
+.panels > *,
+.started > * {
+	flex: 1 1 0;
+}

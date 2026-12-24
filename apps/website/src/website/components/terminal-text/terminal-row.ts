@@ -1,17 +1,20 @@
-// The text of a drawn terminal: rows of plain runs, colored runs, bold runs, and a cursor.
+// The text of a drawn terminal: rows of plain, colored and bold runs.
 
-/** The terminal colors a run may take; each maps to a color of the window's terminal palette. */
-type TerminalTone = 'dim' | 'red' | 'yellow' | 'green' | 'cyan' | 'blue' | 'magenta';
+import type { Cue } from '../cue/cue';
+
+/** The terminal colors a run may take; each maps to a color of the terminal palette. */
+type TerminalTone = 'dim' | 'red' | 'green' | 'cyan';
 
 export type TerminalSegment =
 	| string
-	| { readonly text: string; readonly tone: TerminalTone | 'bold' }
-	| { readonly cursor: 'blink' | 'steady' };
+	| { readonly text: string; readonly tone: TerminalTone | 'bold' };
 
 export interface TerminalRow {
 	readonly segments: readonly TerminalSegment[];
 	/** A prompt the agent was given, drawn on a band across the row. */
 	readonly input?: true;
+	/** When the row shows while a script plays the figure. */
+	readonly cue?: Cue;
 }
 
 function segmentsOf(
@@ -43,6 +46,11 @@ export function inputRow(
 	return { segments: segmentsOf(strings, parts), input: true };
 }
 
+/** `rows` as they show while a script plays their figure. */
+export function during(cue: Cue, rows: readonly TerminalRow[]): TerminalRow[] {
+	return rows.map((entry) => ({ ...entry, cue }));
+}
+
 /** A row of uncolored text, as a program prints it. */
 export function textRow(...segments: readonly TerminalSegment[]): TerminalRow {
 	return { segments };
@@ -64,22 +72,6 @@ export function green(text: string): TerminalSegment {
 	return { text, tone: 'green' };
 }
 
-function cyan(text: string): TerminalSegment {
+export function cyan(text: string): TerminalSegment {
 	return { text, tone: 'cyan' };
-}
-
-function magenta(text: string): TerminalSegment {
-	return { text, tone: 'magenta' };
-}
-
-/**
- * A zsh prompt as the demo's shells draw it: the folder, its branch dimmed, and a magenta `❯`, then
- * what was typed after it.
- */
-export function promptRow(
-	folder: string,
-	branch: string,
-	...typed: readonly TerminalSegment[]
-): TerminalRow {
-	return { segments: [cyan(folder), ' ', dim(branch), magenta(' ❯ '), ...typed] };
 }

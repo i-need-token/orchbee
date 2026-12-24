@@ -9,7 +9,6 @@ import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStri
 import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
 import type { Machine } from '../../../../../machine-mark/MachineMark';
 import { green, textRow } from '../../../../../terminal-text/terminal-row';
-import type { TerminalThemeData } from '../../../../../terminal-text/terminalThemeData';
 import styles from './MachinesWindow.module.css';
 
 // The port the demo above tells, with two more computers saved to its Session: a Linux server that
@@ -70,21 +69,13 @@ const MAC_MINI_ROWS = [
  * The desktop application down to its bottom edge, with machines saved to the Session: the Sidebar
  * lists the Workspaces on this computer and one on a Linux server alike, each marked with its
  * machine, and the server's Workspace, selected, shows a Tab with two Panels, one above the other:
- * bash on the server, and zsh on a Mac, whose mark follows its title. The window takes the look
- * `theme` carries.
+ * bash on the server, and zsh on a Mac, whose mark follows its title.
  */
-export function MachinesWindow({
-	label,
-	theme,
-}: {
-	label: string;
-	theme: TerminalThemeData;
-}): ReactElement {
+export function MachinesWindow({ label }: { label: string }): ReactElement {
 	return (
 		<DesktopWindow
 			label={label}
 			size='band'
-			theme={theme}
 			sidebar={<DesktopSidebar project='tolva' workspaces={WORKSPACES} />}
 		>
 			<DesktopTabStrip title='Bench' />
