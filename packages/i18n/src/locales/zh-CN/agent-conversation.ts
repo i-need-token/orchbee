@@ -66,7 +66,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.divider.noSummary': '没有保存摘要',
 	'agentConversation.divider.rewind': '这里回退过，撤掉了 {count} 轮',
 	'agentConversation.duration.hours': '{hours} 小时 {minutes} 分',
-	'agentConversation.duration.instant': '不到 1 秒',
+	'agentConversation.duration.instant': '1 秒不到',
 	'agentConversation.duration.minutes': '{minutes} 分 {seconds} 秒',
 	'agentConversation.duration.seconds': '{seconds} 秒',
 	'agentConversation.error.account': '这个账号现在用不了',
