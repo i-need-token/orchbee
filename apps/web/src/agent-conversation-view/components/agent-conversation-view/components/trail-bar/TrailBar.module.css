@@ -25,10 +25,11 @@
 }
 
 /* A way back keeps its width up to half the line, so the name of the subagent that shows gives way
-   first without taking the way back out of reach. */
+   first without taking the way back out of reach. The path is as wide as its names alone, so the
+   line is the size container it stands in. */
 .part:not(:last-child) {
 	flex-shrink: 0;
-	max-inline-size: 50%;
+	max-inline-size: 50cqi;
 }
 
 .back,

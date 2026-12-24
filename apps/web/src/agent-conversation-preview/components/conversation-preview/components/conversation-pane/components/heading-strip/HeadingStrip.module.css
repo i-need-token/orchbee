@@ -11,7 +11,9 @@
 	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
+/* The size container of a subagent's way back, as in the header. */
 .title {
+	container-type: inline-size;
 	flex: 1;
 	min-inline-size: 0;
 	overflow: hidden;

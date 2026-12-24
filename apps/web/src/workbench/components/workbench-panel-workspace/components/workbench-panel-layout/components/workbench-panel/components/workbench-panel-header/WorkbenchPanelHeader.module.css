@@ -28,7 +28,9 @@
 	padding-inline: var(--ob-ref-space-1);
 }
 
+/* The size container of a subagent's way back, which its parts take shares of. */
 .titleGroup {
+	container-type: inline-size;
 	display: flex;
 	min-width: 0;
 	flex: 1;
