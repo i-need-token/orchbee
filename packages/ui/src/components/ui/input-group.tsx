@@ -50,7 +50,10 @@ function InputGroupAddon({
 			data-align={align}
 			className={cn(inputGroupAddonVariants({ align }), className)}
 			onClick={(e) => {
-				if ((e.target as HTMLElement).closest('button')) {
+				// Orchbee adaptation: a press in a menu that a button here opened bubbles to this addon, but
+				// is not on it.
+				const target = e.target as HTMLElement;
+				if (!e.currentTarget.contains(target) || target.closest('button')) {
 					return;
 				}
 				e.currentTarget.parentElement?.querySelector('input')?.focus();

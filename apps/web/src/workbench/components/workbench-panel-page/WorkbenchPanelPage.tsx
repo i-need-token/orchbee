@@ -16,6 +16,7 @@ import type {
 import { matchWebPageKey } from '../../web-pages/web-page-shortcuts';
 import {
 	WebPageAddressBar,
+	type WebPageMenuLeaving,
 	type WebPagePanelMenu,
 } from './components/web-page-address-bar/WebPageAddressBar';
 import { WebPageDialog } from './components/web-page-dialog/WebPageDialog';
@@ -272,15 +273,18 @@ export function WorkbenchPanelPage({
 		);
 	const { profiles } = host;
 	const profileMenu =
-		profiles === undefined || profile === undefined ? null : (
-			<WebPageProfileMenu
-				contentId={contentId}
-				open={profileMenuOpen}
-				profile={profile}
-				profiles={profiles}
-				onOpenChange={setProfileMenuOpen}
-			/>
-		);
+		profiles === undefined || profile === undefined
+			? null
+			: (leaving: WebPageMenuLeaving) => (
+					<WebPageProfileMenu
+						contentId={contentId}
+						leaving={leaving}
+						open={profileMenuOpen}
+						profile={profile}
+						profiles={profiles}
+						onOpenChange={setProfileMenuOpen}
+					/>
+				);
 	return (
 		<div
 			className={styles['root']}

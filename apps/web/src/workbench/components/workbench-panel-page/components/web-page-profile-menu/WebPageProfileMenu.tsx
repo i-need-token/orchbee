@@ -26,6 +26,7 @@ import type {
 } from '../../../../types/workbench-web-pages';
 import { browserProfileNameProblem } from '../../../../web-pages/browserProfileNameProblem';
 import { webPageProfileName } from '../../../../web-pages/webPageProfileName';
+import type { WebPageMenuLeaving } from '../web-page-address-bar/WebPageAddressBar';
 import styles from './WebPageProfileMenu.module.css';
 
 /** The mark a named profile's row shows at its end, whose press opens its Delete question. */
@@ -37,6 +38,8 @@ function onDeleteMark(target: EventTarget | null | undefined): boolean {
 
 interface WebPageProfileMenuProps {
 	readonly contentId: string;
+	/** How the menu leaves the keyboard, as every menu of the address bar does. */
+	readonly leaving: WebPageMenuLeaving;
 	readonly onOpenChange: (open: boolean) => void;
 	/** Whether the menu is open, from its button or from the Profile row of the page's `⋯`. */
 	readonly open: boolean;
@@ -58,6 +61,7 @@ interface WebPageProfileMenuProps {
  */
 export function WebPageProfileMenu({
 	contentId,
+	leaving,
 	onOpenChange,
 	open,
 	profile,
@@ -83,30 +87,33 @@ export function WebPageProfileMenu({
 	else if (profile.kind === 'default') {
 		label = intl.formatMessage(webPageMessages.profile, { name: defaultName });
 	}
-	const close = (): void => onOpenChange(false);
+	const setOpen = (next: boolean): void => {
+		// Each opening starts with no question open and New Profile… a row.
+		if (!next) {
+			setQuestion(null);
+			setNaming(false);
+		}
+		onOpenChange(next);
+	};
+	const close = (): void => setOpen(false);
 	const check = (current: boolean): React.ReactNode => (
 		<span className={styles['check']}>
 			{current ? <ProductIcon name='check' size='menu-leading' /> : null}
 		</span>
 	);
 	return (
-		<DropdownMenu
-			open={open}
-			onOpenChange={(next) => {
-				// Each opening starts with no question open and New Profile… a row.
-				if (!next) {
-					setQuestion(null);
-					setNaming(false);
-				}
-				onOpenChange(next);
-			}}
-		>
+		<DropdownMenu open={open} onOpenChange={(next) => setOpen(next)}>
 			<Tooltip>
 				<DropdownMenuTrigger
 					render={
 						<TooltipTrigger
 							render={
-								<InputGroupButton aria-label={label} className={styles['button']} size='xs' />
+								<InputGroupButton
+									aria-label={label}
+									className={styles['button']}
+									size='xs'
+									onPointerDown={leaving.onPointerDown}
+								/>
 							}
 						/>
 					}
@@ -117,7 +124,11 @@ export function WebPageProfileMenu({
 				{/* Above the bar, since what covers the page makes it a still. */}
 				<TooltipContent side='top'>{label}</TooltipContent>
 			</Tooltip>
-			<DropdownMenuContent align='end' aria-label={intl.formatMessage(webPageMessages.profileMenu)}>
+			<DropdownMenuContent
+				align='end'
+				aria-label={intl.formatMessage(webPageMessages.profileMenu)}
+				finalFocus={leaving.finalFocus}
+			>
 				<DropdownMenuItem
 					aria-current={profile.kind === 'default' || undefined}
 					onClick={() => profiles.choose(contentId, { kind: 'default' }, 'menu')}
@@ -129,6 +140,7 @@ export function WebPageProfileMenu({
 					<ProfileRow
 						key={each.profileId}
 						current={profile.kind === 'named' && profile.profileId === each.profileId}
+						menuOpen={open}
 						profile={each}
 						questionOpen={question === each.profileId}
 						users={() => profiles.users(each.profileId)}
@@ -209,6 +221,8 @@ function signInsOf(
 
 interface ProfileRowProps {
 	readonly current: boolean;
+	/** Whether the menu stays open: a question that closes alone gives its row the keyboard back. */
+	readonly menuOpen: boolean;
 	readonly onChoose: () => void;
 	readonly onQuestionChange: (open: boolean) => void;
 	readonly onRemove: () => void;
@@ -225,6 +239,7 @@ interface ProfileRowProps {
  */
 function ProfileRow({
 	current,
+	menuOpen,
 	onChoose,
 	onQuestionChange,
 	onRemove,
@@ -286,6 +301,7 @@ function ProfileRow({
 			<DropdownMenuSubContent
 				aria-describedby={using.length > 0 ? listId : undefined}
 				aria-labelledby={textId}
+				finalFocus={() => menuOpen}
 			>
 				<p className={styles['text']} id={textId}>
 					{text}

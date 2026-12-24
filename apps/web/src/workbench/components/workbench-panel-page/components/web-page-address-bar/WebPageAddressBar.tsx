@@ -56,6 +56,14 @@ export interface WebPagePanelMenu {
 	readonly tookKeys: () => boolean;
 }
 
+/** How a menu the address field's end opens leaves the keyboard, as every menu of the bar does. */
+export interface WebPageMenuLeaving {
+	/** What takes the keyboard as the menu closes: `true` its button, `false` something else has it. */
+	readonly finalFocus: () => HTMLElement | boolean;
+	/** The pointer pressed the menu's button. */
+	readonly onPointerDown: () => void;
+}
+
 interface WebPageAddressBarProps {
 	/** Whether the address field takes the keyboard, as it does for a blank page that would. */
 	readonly autoFocus: boolean;
@@ -78,7 +86,7 @@ interface WebPageAddressBarProps {
 	/** The rows of the page's Panel, which end `⋯`. */
 	readonly panelMenu: WebPagePanelMenu | undefined;
 	/** The page's Profile button with its menu, at the field's end after its machine. */
-	readonly profileMenu: React.ReactElement | null;
+	readonly profileMenu: ((leaving: WebPageMenuLeaving) => React.ReactElement) | null;
 	/** What the bar shows before Back, at its start. */
 	readonly start?: React.ReactNode;
 	readonly state: WorkbenchWebPageState | null;
@@ -130,7 +138,7 @@ export function WebPageAddressBar({
 	const findChosen = React.useRef(false);
 	/** Profile's row opens the Profile menu once this one has closed, which then has the keyboard. */
 	const profileChosen = React.useRef(false);
-	/** Whether the pointer opened the bar's menu, rather than a key. */
+	/** Whether the pointer opened the bar's open menu, rather than a key. */
 	const menuPressed = React.useRef(false);
 	/** Closing the debug connection from its mark leaves the keyboard on `⋯`, as the mark then goes. */
 	const debugConnectionClosed = React.useRef(false);
@@ -300,20 +308,31 @@ export function WebPageAddressBar({
 			);
 	};
 
-	/** As the bar's menu closes: gives the keyboard to what the chosen row left it to. */
+	const notePress = (): void => {
+		menuPressed.current = true;
+	};
+	/**
+	 * As a menu of the bar closes: gives the keyboard to the page where the pointer opened the menu, as
+	 * a press on the bar's buttons does, and to `button`, else to the menu's own, where a key did.
+	 */
+	const leaveToPage = (button: HTMLElement | null = null): HTMLElement | boolean => {
+		const pressed = menuPressed.current;
+		menuPressed.current = false;
+		// A dialog a row opened, as one that asks before the page closes, has it already.
+		if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return false;
+		if (!pressed) return button ?? true;
+		giveKeys();
+		return false;
+	};
+	/** As `⋯` closes: gives the keyboard to what the chosen row left it to. */
 	const leaveMenu = (): HTMLElement | boolean => {
 		// The Profile menu takes the keyboard from here, whenever this one lets go of it.
 		if (profileChosen.current || panelMenu?.tookKeys() === true) return false;
-		// A dialog a row of the Panel opened, as one that asks before it closes, has it already.
-		if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return false;
 		if (findChosen.current) {
 			findChosen.current = false;
 			return false;
 		}
-		if (!menuPressed.current) return menuTrigger.current ?? true;
-		menuPressed.current = false;
-		giveKeys();
-		return false;
+		return leaveToPage(menuTrigger.current);
 	};
 	const menuOpens = (shown: boolean): void => {
 		if (shown) profileChosen.current = false;
@@ -340,7 +359,13 @@ export function WebPageAddressBar({
 					<DropdownMenuTrigger
 						render={
 							<TooltipTrigger
-								render={<InputGroupButton aria-label={debugConnection} size='icon-xs' />}
+								render={
+									<InputGroupButton
+										aria-label={debugConnection}
+										size='icon-xs'
+										onPointerDown={notePress}
+									/>
+								}
 							/>
 						}
 					>
@@ -359,7 +384,7 @@ export function WebPageAddressBar({
 							},
 						},
 					]}
-					finalFocus={() => (debugConnectionClosed.current ? (menuTrigger.current ?? true) : true)}
+					finalFocus={() => leaveToPage(debugConnectionClosed.current ? menuTrigger.current : null)}
 				/>
 			</DropdownMenu>
 		);
@@ -373,12 +398,20 @@ export function WebPageAddressBar({
 		markItem = (
 			<DropdownMenu onOpenChange={(shown) => machineMenu.onOpenChange?.(shown)}>
 				<Tooltip>
-					<DropdownMenuTrigger render={<TooltipTrigger render={<InputGroupButton size='xs' />} />}>
+					<DropdownMenuTrigger
+						render={
+							<TooltipTrigger render={<InputGroupButton size='xs' onPointerDown={notePress} />} />
+						}
+					>
 						<WorkbenchMachineMarkText lineEnd mark={mark} />
 					</DropdownMenuTrigger>
 					<TooltipContent side='top'>{machineMenu.label}</TooltipContent>
 				</Tooltip>
-				<WorkbenchActionDropdownMenuContent align='end' entries={machineMenu.entries} />
+				<WorkbenchActionDropdownMenuContent
+					align='end'
+					entries={machineMenu.entries}
+					finalFocus={() => leaveToPage()}
+				/>
 			</DropdownMenu>
 		);
 	}
@@ -392,9 +425,7 @@ export function WebPageAddressBar({
 			data-slot='web-page-address-bar'
 			data-title-bar={titleBar || undefined}
 			ref={bar}
-			onContextMenu={() => {
-				menuPressed.current = true;
-			}}
+			onContextMenu={notePress}
 		>
 			{start}
 			{narrow ? null : commandButton('back', 'arrow-left', state?.canGoBack === true)}
@@ -451,7 +482,7 @@ export function WebPageAddressBar({
 						) : null}
 						{debugConnectionItem}
 						{markItem}
-						{profileMenu}
+						{profileMenu?.({ finalFocus: () => leaveToPage(), onPointerDown: notePress })}
 						{zoomPercent === 100 ? null : (
 							<Tooltip>
 								<TooltipTrigger
@@ -487,9 +518,7 @@ export function WebPageAddressBar({
 										ref={menuTrigger}
 										size='icon-xs'
 										variant='ghost'
-										onPointerDown={() => {
-											menuPressed.current = true;
-										}}
+										onPointerDown={notePress}
 									/>
 								}
 							/>
