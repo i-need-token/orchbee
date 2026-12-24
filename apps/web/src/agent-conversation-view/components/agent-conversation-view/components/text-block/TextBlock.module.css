@@ -39,6 +39,11 @@
 	padding-block-start: var(--ob-ref-space-1);
 }
 
+/* The button is larger on a touch screen, its icon still in line with the text. */
+[data-touch] .actions {
+	margin-inline-start: calc((var(--ob-ref-size-control-md) - var(--ob-ref-size-icon-md)) / -2);
+}
+
 .time {
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);

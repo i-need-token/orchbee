@@ -33,6 +33,10 @@
 	block-size: var(--ob-ref-size-control-sm);
 }
 
+[data-touch] .tick {
+	block-size: var(--ob-ref-size-control-md);
+}
+
 /* It takes the row's own space around its words, so that its focus ring stands clear of them. */
 .main {
 	display: flex;

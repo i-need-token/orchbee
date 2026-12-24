@@ -1,5 +1,6 @@
 /* A segmented control of two short labels, sized to sit among the header's icon buttons: a subtle
-   track with the shown view filled in the canvas color. */
+   track with the shown view filled in the canvas color. A finger presses a label anywhere in the
+   header's height. */
 .root {
 	display: flex;
 	flex: none;
@@ -32,4 +33,17 @@
 
 .option:focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+@media (pointer: coarse) {
+	.option {
+		position: relative;
+	}
+
+	.option::after {
+		position: absolute;
+		inset: calc((var(--ob-ref-size-control-2xs) - var(--ob-comp-workbench-panel-header-height)) / 2)
+			0;
+		content: '';
+	}
 }

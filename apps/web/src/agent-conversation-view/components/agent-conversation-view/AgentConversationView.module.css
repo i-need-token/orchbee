@@ -143,13 +143,15 @@
 	color: var(--ob-sys-color-surface-canvas);
 }
 
-/* On a touch screen a button takes a finger, and text typed is large enough that the browser does
-   not zoom in to it. */
-.frame[data-touch] [data-slot='button'] {
+/* On a touch screen a button, a line that opens and a row of a list take a finger, but for a file
+   named among a message's words, and text typed is large enough that the browser does not zoom in to
+   it. */
+.frame[data-touch] :is(button, [role='button'], [role='option']):not([data-inline]) {
 	min-inline-size: var(--ob-ref-size-control-md);
 	min-block-size: var(--ob-ref-size-control-md);
 }
 
 .frame[data-touch] :is(input:not([type='checkbox'], [type='radio']), textarea) {
+	min-block-size: var(--ob-ref-size-control-md);
 	font: var(--ob-sys-typography-body-lg);
 }

@@ -13,6 +13,11 @@
 	font: var(--ob-sys-typography-code-sm);
 }
 
+/* The copy button is larger on a touch screen, the first line still level with it. */
+[data-touch] :is(.prompt, .text) {
+	padding-block: calc((var(--ob-ref-size-control-md) - 1lh) / 2);
+}
+
 .prompt {
 	flex: none;
 	color: var(--ob-sys-color-text-muted);

@@ -161,7 +161,7 @@ export function SendControls({
 		);
 	}
 	return (
-		<div className={styles['root']}>
+		<div className={styles['root']} data-worded=''>
 			<div className={styles['split']}>
 				<Button disabled={!canSend} size='sm' variant='default' onClick={() => onSend(main)}>
 					<ProductIcon name={MODES[main].icon} />
