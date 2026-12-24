@@ -5,7 +5,7 @@
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{Anchor, Composer, Ended, Main, SHELL, Said, Surface, shell_command};
-use super::text::{Held, begins, held};
+use super::text::{Held, begins, closed, held};
 use super::way::{Way, Whose};
 use super::{LOST, Move, Ready, Room, Seen, StepKey, Stop, hint};
 
@@ -272,7 +272,11 @@ impl Prompt {
         if self.pastes >= TRIES {
             return Move::Refuse(Stop::NoEffect);
         }
-        let text = self.shell().unwrap_or(&self.text).to_owned();
+        let text = self.shell().unwrap_or(&self.text);
+        let text = match self.then {
+            Then::Stay => text.to_owned(),
+            _ => closed(text),
+        };
         self.press(StepKey::Paste(text), Key::Paste)
     }
 

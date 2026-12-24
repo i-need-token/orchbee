@@ -272,9 +272,15 @@ impl Agy {
     }
 
     fn enter(&mut self) {
+        if self.menu != Some(Menu::File) && self.text.ends_with('\\') {
+            // It begins another line in the backslash's place.
+            self.text.pop();
+            self.text.push('\n');
+            return;
+        }
         if self.shell {
             assert!(!self.text.is_empty(), "Enter would only leave the mode");
-            let command = format!("{SHELL}{}", std::mem::take(&mut self.text));
+            let command = format!("{SHELL}{}", std::mem::take(&mut self.text).trim_end());
             (self.shell, self.folded) = (false, 0);
             self.insert(true);
             return self.receive(command);
@@ -291,8 +297,8 @@ impl Agy {
         }
         let command = self.command();
         let text = std::mem::take(&mut self.text);
-        // It keeps no line break after a message.
-        let text = text.trim_end_matches('\n').to_owned();
+        // It keeps no blank and no line break after a message.
+        let text = text.trim_end().to_owned();
         self.menu = None;
         self.opening = None;
         assert!(
@@ -1328,7 +1334,7 @@ fn shown() -> Vec<(&'static str, Agy, bool)> {
 }
 
 /// What a person may send: a line, lines, one that ends in a file's name, a long paste, one that
-/// only looks like a command, and commands for the shell.
+/// only looks like a command, and commands for the shell; and what ends in a backslash.
 fn messages() -> Vec<String> {
     vec![
         "say the word done".into(),
@@ -1336,7 +1342,9 @@ fn messages() -> Vec<String> {
         "read @notes and @list".into(),
         ["Say only ok."; 20].join("\n"),
         "/not-a-command, but a message".into(),
+        r"look into C:\work\".into(),
         "!git log @list".into(),
+        r"!dir C:\work\".into(),
         format!("{SHELL}{}", ["echo ok"; 20].join("\n")),
     ]
 }

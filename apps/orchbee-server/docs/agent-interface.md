@@ -533,6 +533,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - A message that starts with `/` opens the command menu, so `send` runs one as `command` does. agy
   refuses a lone name it lacks, and takes any other line that names no command of its own for a
   message, such as a path or a comment in code.
+- Behind a backslash at the end of the text, Enter begins another line in the backslash's place, for
+  a shell command too. So `send` puts a blank behind it, which agy leaves out of the message.
 - Shift+Tab goes from the default mode to `accept-edits`, `auto` where the account has it, `plan`
   and back, while a turn runs too. The footer names every mode but the default one, before the
   model, and leaves both out where the row has no room; the hint in an empty prompt box then still

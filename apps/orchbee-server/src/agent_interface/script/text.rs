@@ -17,6 +17,17 @@ pub(super) enum Held {
     Other,
 }
 
+/// `text` as it goes in to be sent: with a blank after a backslash at its end, behind which Enter
+/// begins another line. agy keeps no blank at a message's end.
+pub(super) fn closed(text: &str) -> String {
+    let line = text.trim_end_matches('\n');
+    if line.ends_with('\\') {
+        format!("{line} ")
+    } else {
+        text.to_owned()
+    }
+}
+
 /// Whether a row of the prompt box stands for the pasted `text`. agy folds a paste of many lines, or
 /// with a long one, into a mark that gives its size, counted without the line breaks at its end.
 fn folds(row: &str, text: &str) -> bool {
@@ -27,6 +38,7 @@ fn folds(row: &str, text: &str) -> bool {
         .is_some_and(|(_, size)| {
             size == format!("+{} lines", text.split('\n').count())
                 || size == format!("{} chars", text.chars().count())
+                || size == format!("{} chars", closed(text).chars().count())
         })
 }
 
