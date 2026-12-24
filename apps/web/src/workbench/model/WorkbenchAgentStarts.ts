@@ -85,7 +85,7 @@ export type WorkbenchAgentStartEnd = { readonly kind: 'running' } | StartReturne
 type StartStep = 'asking' | 'starting' | 'taken' | 'taking';
 
 /** A message the person sent while the Agent starts, which goes to it once it took the first one. */
-export interface WorkbenchAgentNextMessage {
+interface WorkbenchAgentNextMessage {
 	readonly id: string;
 	readonly text: string;
 	/** Whether it still waits here, where the person can take it back, is on its way, or went. */
