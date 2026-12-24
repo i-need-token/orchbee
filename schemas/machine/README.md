@@ -1028,8 +1028,8 @@ every connection one catalog, and a client without it belongs to `default`. A la
 request, event, or member arrives under its own capability name, and a peer without it answers
 `unsupported` or ignores the event. A record of `install` or `tcp` whose capability the answer did
 not list decodes as it would in a build without that capability: an unknown kind, state, or
-member, so a `tcp` open to an earlier peer is reset with `unsupported`. A release build offers
-`tcp` only once web pages ship there; until then its fixtures stay out of the frozen set.
+member, so a `tcp` open to an earlier peer is reset with `unsupported`. Releases offer `tcp`
+from 0.1.0-beta.36 on.
 
 ## Fixtures and conformance
 

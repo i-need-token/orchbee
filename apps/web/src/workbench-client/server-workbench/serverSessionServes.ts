@@ -78,10 +78,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A new Workspace beside one on another machine learns that machine's home only where it is
 	// listed; elsewhere it opens in that one's folder, and the folder field expands no `~` there.
 	['current-directory-home', ['name-machine-home']],
-	// The File Bar opens file sessions only where it is listed, which no build offers until its
-	// Server relays File Bar streams to `orchbee-files`.
+	// The File Bar opens file sessions only where it is listed.
 	['files', ['open-file-sessions']],
-	// Every level changes the machine it runs on only where it is listed, which no release offers.
+	// Every level changes the machine it runs on only where it is listed.
 	['machine-placement', ['change-machine']],
 	// Removing a saved machine asks the Session to release it first only where it is listed;
 	// elsewhere the record goes, and the Session's terminals there keep running.
@@ -103,7 +102,7 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// each Workspace shows without it.
 	['workbench-processes', ['show-processes']],
 	// Without it, each Workspace shows without its web pages, closing what holds one is refused, and
-	// Settings shows no page setting. Release builds offer it only once their switch says so.
+	// Settings shows no page setting.
 	['workbench-web-pages', ['use-web-pages']],
 	// A new worktree without a path goes where the Session's `worktrees.path` rule puts it only where
 	// it is listed; elsewhere this window places it under the folder the Session's configuration

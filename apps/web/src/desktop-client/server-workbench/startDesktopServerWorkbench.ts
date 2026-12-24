@@ -299,9 +299,9 @@ async function run(
 	} = await receiveConnection(targetWindow);
 	const notificationClaims = new DesktopNotificationClaimClient(notificationClaimsPort);
 	targetWindow.addEventListener('unload', () => notificationClaims.dispose(), { once: true });
-	// Main closes its end where the Session carries no web pages, as no release's does yet. A window
-	// there has no pages at all, so a link opens in the system browser, and a switch to another Session
-	// waits for no page's answer.
+	// Main closes its end where the Session carries no web pages, as one of an earlier release. A
+	// window there has no pages at all, so a link opens in the system browser, and a switch to another
+	// Session waits for no page's answer.
 	const carriesWebPages = serverSessionServes(bootstrap.negotiatedCapabilities, 'use-web-pages');
 	const webPages = carriesWebPages ? new DesktopWebPagesClient(webPagesPort) : undefined;
 	targetWindow.addEventListener('unload', () => webPages?.dispose(), { once: true });

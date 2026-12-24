@@ -489,7 +489,7 @@ fn offer(stream: &LocalStream, deadline: Instant) -> Result<Answer, Attempt> {
         Build::default(),
         orchbee_local_runtime::environment_name(),
     );
-    // A release build carries no page's connections until pages ship.
+    // Only a build that offers web pages carries their connections.
     if orchbee_local_runtime::web_pages_live() {
         offer.capabilities = offer
             .capabilities

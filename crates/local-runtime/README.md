@@ -1756,9 +1756,8 @@ every key's purpose, allowed values and default.
 [automatic updates](../../proposals/platform/automatic-updates.md#phases) slice 1, the release
 whose builds run automatic updates.
 
-A row marked (web pages) shows only where the Session serves `workbench-web-pages`, which a release
-build offers once `web_pages_live` says so; elsewhere links open as they did and no request uses web
-pages, so neither key has a row.
+A row marked (web pages) shows only where the Session serves `workbench-web-pages`; elsewhere links
+open as they did and no request uses web pages, so neither key has a row.
 
 None of the File Bar's keys reaches the page before the behavior it governs
 ([File Bar settings](../../apps/web/docs/file-bar.md#settings)). Only a window that offers the File

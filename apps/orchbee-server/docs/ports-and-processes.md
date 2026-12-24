@@ -91,5 +91,5 @@ up to 30 seconds for a port its predecessor still holds before it takes another,
 use elsewhere stays right. The listener is the
 [machine hub client's](../../../crates/machine-hub-client/README.md#port-forward).
 
-A release build forwards nothing while `orchbee_local_runtime::web_pages_live` is false, because its
-machine hubs offer no `tcp` channel; the request is then `unsupported`.
+A build whose `orchbee_local_runtime::web_pages_live` is false forwards nothing, because its machine
+hubs offer no `tcp` channel; the request is then `unsupported`.

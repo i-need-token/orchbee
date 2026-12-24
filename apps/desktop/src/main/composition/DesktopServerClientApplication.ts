@@ -191,7 +191,7 @@ const REVIVALS = 3;
 const REVIVAL_WINDOW_MILLISECONDS = 10 * 60_000;
 /** What a terminal link may open, as the page's own link policy permits. */
 const EXTERNAL_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
-/** The capability under which a Session carries web pages, which release builds do not offer yet. */
+/** The capability under which a Session carries web pages; one of an earlier release lacks it. */
 const WEB_PAGES_CAPABILITY = 'workbench-web-pages';
 
 /** A link the page opens asks for a window; the person's browser takes it instead. */

@@ -1400,9 +1400,9 @@ link, and the bytes each direction holds.
   helper's answer listed it, resetting it `unsupported` otherwise. Before it opens the link channel,
   it counts the pairs on that carrier, every client's, and resets a 193rd `tcp` or `inbound` one, or
   a 17th `listen` one, `capacity`. A build
-  lists `tcp` only while `web_pages_live` says pages are live, so a release build neither offers
-  nor serves it until pages ship. A page cannot tell a reset `unsupported` from any other refusal,
-  so the [page proxy](../../../crates/machine-hub-client/README.md#page-proxy) keeps it for the page
+  lists `tcp` only while `web_pages_live` says pages are live, so a release before 0.1.0-beta.36
+  neither offers nor serves it. A page cannot tell a reset `unsupported` from any other refusal, so
+  the [page proxy](../../../crates/machine-hub-client/README.md#page-proxy) keeps it for the page
   process, and the Machine's pages say its Orchbee is too old.
 
 ### Environment

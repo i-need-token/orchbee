@@ -75,8 +75,8 @@ window raises it; a claim Main leaves unanswered for two seconds counts as won.
 
 The ninth is its web-pages port, over which `src/main/web-pages/` shows the Session's
 [web pages](#web-pages) over the document. Main serves it only to a document whose Session
-negotiated `workbench-web-pages`, which release builds do not offer yet, and otherwise closes it and
-every page the window holds.
+negotiated `workbench-web-pages`, which a Session of a release before 0.1.0-beta.36 does not, and
+otherwise closes it and every page the window holds.
 
 The tenth is its star-hint port, over which the page counts the days a person uses the window and
 claims the [one-time hint](../../crates/local-runtime/README.md#one-time-hints) that asks for a star

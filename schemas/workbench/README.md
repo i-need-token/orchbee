@@ -235,10 +235,9 @@ A Server sends `web` contents and `browserProfiles` only to a Client whose `clie
 answer lists `workbench-web-pages`. A Client that lists `workbench-areas` without it reads each
 Workspace without its pages: a Panel holding one leaves its split, a Tab left without a Panel leaves
 with any Tab group only it held, and an Area of Tabs left without a Tab leaves the layout as an
-emptied one does. The Server refuses that Client's closes of what holds a page. Release builds offer
-`workbench-web-pages` only once `orchbee-local-runtime`'s `web_pages_live` says so; development and
-test builds always do. The [web pages corpus](v1/workbench-web-pages-conformance-v1.json) holds the
-cases for every binding.
+emptied one does. The Server refuses that Client's closes of what holds a page. Releases offer
+`workbench-web-pages` from 0.1.0-beta.36 on. The
+[web pages corpus](v1/workbench-web-pages-conformance-v1.json) holds the cases for every binding.
 
 ### Page of ports and processes
 

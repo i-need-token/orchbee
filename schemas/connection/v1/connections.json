@@ -187,6 +187,9 @@
 			"path": "schemas/client-server/v1/client-server-file-transfer-v1.json"
 		},
 		{
+			"path": "schemas/client-server/v1/client-server-web-pages-v1.json"
+		},
+		{
 			"path": "schemas/connection/v1/fixtures/admission.json",
 			"sha256": "a3613eb76939c5534ed69e15d42564a3978514e1b687bb66d5403c5da155feab"
 		},
@@ -306,6 +309,12 @@
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/sessions.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/tcp-invalid.json"
+		},
+		{
+			"path": "schemas/machine/v1/fixtures/tcp.json"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/valid.json",
@@ -428,6 +437,9 @@
 			"path": "schemas/workbench/v1/workbench-client-view-content-focus-conformance-v1.json"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-client-view-shown-tabs-conformance-v1.json"
 		},
 		{
@@ -466,6 +478,9 @@
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-terminal-limit-reached-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-command-web-pages-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-configuration-conformance-v1.json",
@@ -520,6 +535,12 @@
 		{
 			"path": "schemas/workbench/v1/workbench-notification-conformance-v1.json",
 			"sha256": "77ad864db5814ab38df414b3ae644656fc6aad28c41bb335020e94c3aa075d0b"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-page-leave-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-pages-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-completion-conformance-v1.json"
@@ -588,6 +609,9 @@
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-update-phases-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-web-pages-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-window-title-conformance-v1.json",

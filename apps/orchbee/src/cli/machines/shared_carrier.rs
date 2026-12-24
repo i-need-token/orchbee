@@ -76,8 +76,8 @@ pub(super) fn acceptor_profile(connection: ConnectionKind) -> AcceptorProfile {
     profile
 }
 
-/// `capabilities` of `machine-hub` or `machine-link`, with `tcp` while web pages are live: a
-/// release build carries no page's connections until pages ship.
+/// `capabilities` of `machine-hub` or `machine-link`, with `tcp` while web pages are live, since
+/// only a build that offers them carries their connections.
 pub(super) fn with_pages(capabilities: CapabilitySet) -> CapabilitySet {
     if !orchbee_local_runtime::web_pages_live() {
         return capabilities;
