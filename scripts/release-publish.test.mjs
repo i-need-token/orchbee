@@ -695,7 +695,7 @@ test("a gate path takes an older helper's activation, and a staging helper's rea
 	);
 });
 
-test('a run reuses a passed run of its own commit, or waits only for an earlier one building it', () => {
+test('a run reuses a passed run of its own commit, or waits only for an earlier one building it in another queue', () => {
 	const commit = 'a'.repeat(40);
 	const passed = {
 		id: 7,
@@ -725,8 +725,11 @@ test('a run reuses a passed run of its own commit, or waits only for an earlier 
 		{ id: 9 },
 	])
 		assert.deepEqual(decide([{ ...passed, ...other }]), {}, JSON.stringify(other));
-	assert.deepEqual(decide([{ ...passed, ...running }]), { wait: 7 });
-	assert.deepEqual(decide([{ ...passed, ...running, id: 10 }]), {});
+	const building = { ...passed, ...running, branch: 'main' };
+	const tagged = { id: 9, branch: 'v0.1.0-beta.25' };
+	assert.deepEqual(decide([building, tagged]), { wait: 7 });
+	assert.deepEqual(decide([{ ...building, id: 10 }, tagged]), {});
+	assert.deepEqual(decide([building, { id: 9, branch: 'main' }]), {});
 });
 
 test('Verify counts as passed once any run of the commit passed', () => {

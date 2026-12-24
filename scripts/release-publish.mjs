@@ -49,9 +49,9 @@
 //
 // - reuse: the run of the release workflow whose files of the comma-separated <list> of platform
 //   rows this run of <commit> and <version> joins instead of building (reuseDecision), read through
-//   the GitHub API, waiting up to an hour while an earlier run of the commit is still building;
-//   writes its id as `reuse`, or an empty `reuse` to build when no run qualifies. A candidate's
-//   rows that a tag does not publish stay out of the tag's join.
+//   the GitHub API, waiting up to an hour while an earlier run of the commit in another queue is
+//   still building; writes its id as `reuse`, or an empty `reuse` to build when no run qualifies. A
+//   candidate's rows that a tag does not publish stay out of the tag's join.
 // - verified: waits until a Verify run for <commit> passed (verifyState). A failed Verify, or none
 //   within ten minutes, fails with the commands that fix it.
 // - candidate: writes `unreleased`, true while no tag v<version> exists for the version the
@@ -611,12 +611,13 @@ function githubReleaseList(repositoryName, gh = (argv) => run('gh', argv)) {
 /**
  * What a run of `version` from `commit` does with the release workflow's other runs of that commit,
  * by the run names the workflow gives them: `{ reuse }`, the newest passed one that still holds the
- * files of every row this run joins (`joined`); else `{ wait }`, the newest one started earlier and
- * still running, which may pass;
+ * files of every row this run joins (`joined`); else `{ wait }`, the newest one of another branch or
+ * tag started earlier and still running, which may pass;
  * else `{}` to build. A run of another commit never qualifies, so a tag publishes only files built,
  * signed and gated from its own commit, and a candidate's name needs no version because every run
  * checks its commit's version sources against its version. Waiting only for an earlier run keeps
- * two runs from waiting for each other.
+ * two runs from waiting for each other. Runs of one branch take turns, so an unfinished one beside
+ * this run was started again and stands behind it until this run ends.
  */
 export function reuseDecision({ runs, version, commit, current }) {
 	const names = new Set([
@@ -634,7 +635,12 @@ export function reuseDecision({ runs, version, commit, current }) {
 		),
 	);
 	if (reuse !== undefined) return { reuse };
-	const wait = newest(same.filter((entry) => entry.status !== 'completed' && entry.id < current));
+	const branch = runs.find((entry) => entry.id === current)?.branch;
+	const wait = newest(
+		same.filter(
+			(entry) => entry.status !== 'completed' && entry.id < current && entry.branch !== branch,
+		),
+	);
 	return wait === undefined ? {} : { wait };
 }
 
@@ -662,7 +668,7 @@ async function reusableRun(
 		const runs = apiLines(
 			gh,
 			`repos/${repositoryName}/actions/workflows/release.yml/runs?head_sha=${commit}&per_page=100`,
-			'.workflow_runs[] | {id, title: .display_title, headSha: .head_sha, status, conclusion}',
+			'.workflow_runs[] | {id, title: .display_title, branch: .head_branch, headSha: .head_sha, status, conclusion}',
 		);
 		const decision = reuseDecision({
 			// Only a passed run costs an artifact query: each row's files and feed signature.
