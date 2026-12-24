@@ -14,6 +14,7 @@ import {
 	type DownloadItem,
 	type HandlerDetails,
 	type Input,
+	type InputEvent,
 	type NativeImage,
 	type Rectangle,
 	type Session,
@@ -71,6 +72,8 @@ export interface PageSurfaceOwner {
 	focused(surface: PageSurface): void;
 	/** Whether `input` is a key the document keeps, which the surface then never sees. */
 	keyPressed(input: Input): boolean;
+	/** The person pressed a key or a button in the surface. */
+	pressed(): void;
 	/** The surface's page asks for a new page beside it, at an address the Workbench keeps. */
 	newPageRequested(url: string, background: boolean): void;
 	/** Whether every new window of the page shows over it as its popup, as a Peek's do. */
@@ -113,6 +116,9 @@ export interface PageSurfaceOwner {
 	 */
 	ended(surface: PageSurface, hadKeyboard: boolean): void;
 }
+
+/** The input that begins a press. */
+const PRESSES = new Set<InputEvent['type']>(['gestureTap', 'keyDown', 'mouseDown', 'rawKeyDown']);
 
 /** Chrome's zoom steps, in percent. */
 const ZOOM_STEPS = [25, 33, 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400, 500];
@@ -663,6 +669,9 @@ export class PageSurface {
 		contents.on('before-input-event', (event, input) => {
 			if (input.type !== 'keyDown' || input.isComposing) return;
 			if (this.#owner.keyPressed(input)) event.preventDefault();
+		});
+		contents.on('input-event', (_event, input) => {
+			if (PRESSES.has(input.type)) this.#owner.pressed();
 		});
 		contents.on('context-menu', (_event, params) => this.#owner.menuRequested(this, params));
 		contents.setWindowOpenHandler((details) => this.#windowOpen(details));

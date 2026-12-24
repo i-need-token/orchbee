@@ -35,6 +35,9 @@ const WINDOW_LAYERS = [
 	'[data-slot="session-disconnected-status"]',
 ].join(', ');
 
+/** What the window says in its corner, over whatever shows there: its status line and its cards. */
+const NOTICES = '[data-slot="workbench-status-notice"], [data-slot="workbench-notification-cards"]';
+
 /** What shows over a page without hiding it: the dim of a Panel without focus, which a page cannot show. */
 const SEEN_THROUGH = '[data-slot="workbench-panel-focus-scrim"]';
 
@@ -50,8 +53,15 @@ const PROBES = [0.1, 0.5, 0.9];
 
 /** How far a page keeps from picture-in-picture beside it, in px. */
 const SMALL_WINDOW_GAP = 12;
-/** The least share of its place that a page shows in beside picture-in-picture. */
+/** How far a page keeps from a notice, in px, which itself keeps as far from the window's edge. */
+const NOTICE_GAP = 8;
+/** The least share of its place that a page shows in beside what stands over it. */
 const LEAST_SHARE_BESIDE = 0.4;
+/**
+ * How long a notice stands before a page makes room for it, in ms. The hint between the two steps of
+ * a shortcut comes and goes faster, and would only make the page jump.
+ */
+const NOTICE_STANDS_MILLISECONDS = 300;
 
 interface Box {
 	readonly bottom: number;
@@ -78,6 +88,13 @@ interface Shown {
 	readonly stand: WorkbenchWebPageStand | null;
 }
 
+/** Something the document draws over Panels, and whether it shows over all of the application. */
+interface Layer {
+	readonly beside: boolean;
+	readonly box: Box;
+	readonly element: Element;
+}
+
 function overlaps(left: Box, right: Box): boolean {
 	return (
 		left.left < right.right &&
@@ -92,18 +109,29 @@ function areaOf(box: Box): number {
 }
 
 /**
- * The largest part of `place` beside picture-in-picture, where a page under it stays in use: the
- * small window stands there for as long as the person works beside it. Null where too little is left.
+ * The largest part of `place` beside what stands over it, `gap` px away, where a page under it stays
+ * in use: picture-in-picture and a notice stand there while the person works beside them. Null where
+ * too little is left.
  */
-function besideSmallWindow(place: Box, small: Box): Box | null {
+function largestBeside(place: Box, over: Box, gap: number): Box | null {
 	const parts: readonly Box[] = [
-		{ ...place, bottom: Math.floor(small.top) - SMALL_WINDOW_GAP },
-		{ ...place, top: Math.ceil(small.bottom) + SMALL_WINDOW_GAP },
-		{ ...place, right: Math.floor(small.left) - SMALL_WINDOW_GAP },
-		{ ...place, left: Math.ceil(small.right) + SMALL_WINDOW_GAP },
+		{ ...place, bottom: Math.floor(over.top) - gap },
+		{ ...place, top: Math.ceil(over.bottom) + gap },
+		{ ...place, right: Math.floor(over.left) - gap },
+		{ ...place, left: Math.ceil(over.right) + gap },
 	];
 	const largest = parts.reduce((left, right) => (areaOf(right) > areaOf(left) ? right : left));
 	return areaOf(largest) < LEAST_SHARE_BESIDE * areaOf(place) ? null : largest;
+}
+
+/** Where a page shows beside the notices over `place`, keeping what it already gave up, `given`. */
+function besideNotices(place: Box, notices: readonly Layer[], given: Box | null): Box | null {
+	let shown = given;
+	for (const { box } of notices) {
+		const now = shown ?? place;
+		if (overlaps(now, box)) shown = largestBeside(now, box, NOTICE_GAP) ?? shown;
+	}
+	return shown;
 }
 
 /** Which edge of `place` the part `box` of it stands at, when not at the top left. */
@@ -153,7 +181,7 @@ function popupHeaderHeight(header: HTMLElement | null): number {
  * Picture-in-picture stands over the docked Areas while the person works in them, so a page under it
  * gives it room and stays in use, rather than turn into a still. Of its own pages it shows a picture,
  * so each is covered there and keeps the size it has in the large window, which shows it again once it
- * stands in its place.
+ * stands in its place. What the window says in its corner gets room the same way, in any Area.
  */
 export class WebPageSlots {
 	/** The pages covered, and where each stands in its place. */
@@ -163,6 +191,12 @@ export class WebPageSlots {
 	readonly #focusRequests = new Map<string, Element>();
 	#frame: number | null = null;
 	#mutations: MutationObserver | null = null;
+	/** The elements whose notices are followed. */
+	#noticeElements: readonly Element[] = [];
+	/** Whether the notices shown have stood long enough. */
+	#noticesStand = false;
+	/** What waits until they have; null while no notice shows. */
+	#noticesWait: ReturnType<typeof setTimeout> | null = null;
 	readonly #port: Pick<WorkbenchWebPages, 'focus' | 'layout'>;
 	readonly #registrations = new Set<Registration>();
 	#resizes: ResizeObserver | null = null;
@@ -324,6 +358,8 @@ export class WebPageSlots {
 		this.#resizes = null;
 		this.#mutations?.disconnect();
 		this.#mutations = null;
+		this.#noticeElements = [];
+		this.#forgetNotices();
 		if (this.#frame !== null) this.#document.defaultView?.cancelAnimationFrame(this.#frame);
 		this.#frame = null;
 	}
@@ -341,6 +377,7 @@ export class WebPageSlots {
 	#flush(): void {
 		const shown = new Map<string, Shown>();
 		const small = this.#smallWindow();
+		const notices = this.#notices();
 		for (const registration of this.#registrations) {
 			const placement = registration.placement;
 			if (placement === null || !placement.element.isConnected) continue;
@@ -356,8 +393,9 @@ export class WebPageSlots {
 			};
 			if (!picture) registration.laidOut = place;
 			const floating = element.closest(RAISED);
-			const beside =
+			const besideSmall =
 				picture || floating !== null ? null : this.#besideSmallWindow(place, placement, small);
+			const beside = picture ? null : besideNotices(besideSmall ?? place, notices, besideSmall);
 			shown.set(registration.contentId, {
 				box: picture
 					? (registration.laidOut ?? {
@@ -375,7 +413,7 @@ export class WebPageSlots {
 		}
 		const ordered = [...shown.values()].sort((left, right) => this.#compare(left, right));
 		const dragging = runningPointerDrags(this.#document).runs();
-		const layers = ordered.length === 0 ? [] : this.#layers(ordered);
+		const layers = ordered.length === 0 ? [] : [...this.#layers(ordered), ...notices];
 		const covered = new Map<string, WorkbenchWebPageStand | null>();
 		const slots: WorkbenchWebPageSlot[] = ordered.map((each) => {
 			const { box, element, floating, picture, registration, stand } = each;
@@ -415,6 +453,40 @@ export class WebPageSlots {
 		return drawn(frame);
 	}
 
+	/**
+	 * What the window says in its corner, once it has stood there a moment, as layers over every page:
+	 * a page that has no room to give is covered.
+	 */
+	#notices(): readonly Layer[] {
+		const elements = [...this.#document.querySelectorAll(NOTICES)];
+		for (const element of this.#noticeElements) {
+			if (!elements.includes(element)) this.#resizes?.unobserve(element);
+		}
+		for (const element of elements) {
+			if (!this.#noticeElements.includes(element)) this.#resizes?.observe(element);
+		}
+		this.#noticeElements = elements;
+		const notices = elements.flatMap((element): Layer[] => {
+			const box = drawn(element);
+			return box === null ? [] : [{ beside: true, box, element }];
+		});
+		if (notices.length === 0) {
+			this.#forgetNotices();
+			return notices;
+		}
+		this.#noticesWait ??= setTimeout(() => {
+			this.#noticesStand = true;
+			this.#schedule();
+		}, NOTICE_STANDS_MILLISECONDS);
+		return this.#noticesStand ? notices : [];
+	}
+
+	#forgetNotices(): void {
+		if (this.#noticesWait !== null) clearTimeout(this.#noticesWait);
+		this.#noticesStand = false;
+		this.#noticesWait = null;
+	}
+
 	/** Where a docked page shows beside picture-in-picture that stands over its place; else null. */
 	#besideSmallWindow(
 		place: Box,
@@ -422,7 +494,7 @@ export class WebPageSlots {
 		small: Box | null,
 	): Box | null {
 		if (small === null || !overlaps(place, small)) return null;
-		const beside = besideSmallWindow(place, small);
+		const beside = largestBeside(place, small, SMALL_WINDOW_GAP);
 		// A popup's header is drawn at the top of the whole place, and the popup shows right below it.
 		return beside !== null && popupHeaderHeight(popupHeader) > 0 && beside.top !== place.top
 			? null
@@ -456,11 +528,7 @@ export class WebPageSlots {
 	 * What the document draws over Panels: what it puts beside the application, read to a few levels
 	 * since a menu's own box often holds nothing, and the window's own layers.
 	 */
-	#layers(shown: readonly Shown[]): readonly {
-		readonly beside: boolean;
-		readonly box: Box;
-		readonly element: Element;
-	}[] {
+	#layers(shown: readonly Shown[]): readonly Layer[] {
 		const { body } = this.#document;
 		const roots = new Set<Element>();
 		for (const { element } of shown) {
@@ -468,7 +536,7 @@ export class WebPageSlots {
 			while (root.parentElement !== null && root.parentElement !== body) root = root.parentElement;
 			roots.add(root);
 		}
-		const layers: { readonly beside: boolean; readonly box: Box; readonly element: Element }[] = [];
+		const layers: Layer[] = [];
 		for (const child of body.children) {
 			if (roots.has(child) || NEVER_SHOWN.has(child.tagName) || !shows(child)) continue;
 			let level: Element[] = [child];
@@ -492,10 +560,7 @@ export class WebPageSlots {
 		return layers;
 	}
 
-	#coveredInWindow(
-		{ box, element, floating }: Shown,
-		layers: readonly { readonly beside: boolean; readonly box: Box; readonly element: Element }[],
-	): boolean {
+	#coveredInWindow({ box, element, floating }: Shown, layers: readonly Layer[]): boolean {
 		if (this.#clipped(element, box)) return true;
 		for (const layer of layers) {
 			if (!overlaps(layer.box, box)) continue;

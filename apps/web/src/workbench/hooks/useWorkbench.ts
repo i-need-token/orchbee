@@ -57,6 +57,7 @@ import type {
 } from '../types/workbench-host-actions';
 import type { WorkbenchLeaveWorkspaces } from '../types/workbench-leave-workspaces';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
+import type { WorkbenchWebPages } from '../types/workbench-web-pages';
 import { WORKBENCH_SEARCH_FILTERS, type WorkbenchSearchFilter } from '../types/workbench-search';
 import type { WorkbenchSearchProviderArgumentPicker } from '../types/workbench-search-provider';
 import type {
@@ -668,6 +669,7 @@ interface UseWorkbenchOptions {
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalSurfaceAvailable: boolean;
+	readonly webPages?: WorkbenchWebPages | undefined;
 	/** Whether Desktop shows pages in this window, where a Session that serves them opens new ones. */
 	readonly webPagesShown: boolean;
 }
@@ -698,6 +700,7 @@ export function useWorkbench({
 	storage,
 	suppressClientUpdateFailureNotice = false,
 	terminalSurfaceAvailable,
+	webPages,
 	webPagesShown,
 }: UseWorkbenchOptions): WorkbenchView {
 	const intl = useOrchbeeIntl();
@@ -720,6 +723,7 @@ export function useWorkbench({
 		hiddenDockedAreas,
 		startAgentShortcutLabel,
 		otherMachines,
+		webPages,
 	);
 	const pendingProjectWorkspaceConfirmation = React.useRef<((accepted: boolean) => void) | null>(
 		null,

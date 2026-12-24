@@ -408,6 +408,7 @@ export function Workbench({
 		storage: layoutStorage,
 		suppressClientUpdateFailureNotice,
 		terminalSurfaceAvailable: terminalSurface !== undefined,
+		webPages,
 		webPagesShown: webPagesSandboxed !== null,
 	});
 	const { navigateAgent } = view;

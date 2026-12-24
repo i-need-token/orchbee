@@ -251,6 +251,9 @@ export class DesktopWebPages {
 				});
 				return true;
 			},
+			pressed: (page) => {
+				this.#send({ contentId: page.contentId, type: 'desktop-web-page-pressed' });
+			},
 			keyboardRefused: (page) => {
 				// The keyboard goes back where the person had it; a window they left gets theirs back
 				// when they return, as Electron hands the document the keyboard then.

@@ -496,6 +496,10 @@ export const DesktopWebPagesMainMessageSchema = z.discriminatedUnion('type', [
 	}),
 	z.strictObject({
 		contentId: DesktopWebPageIdSchema,
+		type: z.literal('desktop-web-page-pressed'),
+	}),
+	z.strictObject({
+		contentId: DesktopWebPageIdSchema,
 		image: DesktopWebPageStillImageSchema.nullable(),
 		popupId: DesktopWebPageNumberSchema.nullable(),
 		stillId: DesktopWebPageNumberSchema,

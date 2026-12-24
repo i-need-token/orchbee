@@ -243,6 +243,8 @@ export type WorkbenchWebPageReference =
 export type WorkbenchWebPageEvent =
 	| { readonly contentId: string; readonly kind: 'focused' }
 	| { readonly contentId: string; readonly keyId: string; readonly kind: 'key-pressed' }
+	/** The person pressed a key or a button in the page, whose presses reach nothing in the document. */
+	| { readonly contentId: string; readonly kind: 'pressed' }
 	| {
 			readonly background: boolean;
 			readonly contentId: string;

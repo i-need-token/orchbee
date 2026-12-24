@@ -290,11 +290,15 @@ export function useWorkbenchWebPageReferences({
 		};
 		window.addEventListener('pointerdown', end, true);
 		window.addEventListener('keydown', end, true);
+		const stopPages = webPages?.listen((event) => {
+			if (event.kind === 'pressed') setRefusal(null);
+		});
 		return () => {
 			window.removeEventListener('pointerdown', end, true);
 			window.removeEventListener('keydown', end, true);
+			stopPages?.();
 		};
-	}, [refusal]);
+	}, [refusal, webPages]);
 	const copyReference = useMemoizedFn((source: ActionInvocationSource, reference: string): void => {
 		reportActionOutcome(
 			source,

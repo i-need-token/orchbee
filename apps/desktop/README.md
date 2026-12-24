@@ -453,13 +453,13 @@ for every page of the window. The document lays them out over the web-pages port
 (`desktop-web-pages-contract.ts` in `@orchbee/desktop-client-protocol`): the catalog of the
 Session's web contents, with each one's machine, profile and address, and the pages it shows, bottom
 to top, in its CSS pixels, which Main scales by the document's zoom, each marked when a menu or a
-floating Area covers it. A page starts once the layout first shows it or an operation uses it, so a
-restore loads only the pages on screen, and one the layout leaves out hides and keeps running,
-throttled. Pages outlive a
-document: a reload or a renderer crash hides them until the next document lays them out, and that
-document's first catalog closes those whose content left. A document of another Session closes them
-all, and so does one whose Session does not carry pages. A machine or profile change opens a new
-page instance at the address the page had.
+floating Area covers it. Picture in picture and what the window says in its corner get room beside
+the page instead, which stays in use there. A page starts once the layout first shows it or an
+operation uses it, so a restore loads only the pages on screen, and one the layout leaves out hides
+and keeps running, throttled. Pages outlive a document: a reload or a renderer crash hides them
+until the next document lays them out, and that document's first catalog closes those whose content
+left. A document of another Session closes them all, and so does one whose Session does not carry
+pages. A machine or profile change opens a new page instance at the address the page had.
 
 The keyboard stays where the person put it, as the W0 spike settled on Windows. A page never takes
 it by navigating (`focusOnNavigation: false`); a window activated again gives it back to the page
@@ -479,7 +479,8 @@ into those of the floating window or the Peek; Electron rounds all four or none.
 taking input, covered, hidden, closed or showing a card, gives the keyboard back to the document.
 The keys the document lists, each a `KeyboardEvent.code` with its complete set of modifiers, never
 reach a page: Main passes them to the document, giving it the keyboard first for a key that moves
-the person into it.
+the person into it. Of every other press in a page Main tells the document only that there was one,
+which ends a notice there as a press in the document does.
 
 Each page runs in a partition of its Session, profile and machine on this computer, so the same
 site keeps separate logins for each, and a Temporary instance's only in memory, cleared once no web

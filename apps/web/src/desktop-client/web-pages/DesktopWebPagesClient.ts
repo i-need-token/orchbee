@@ -485,6 +485,9 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 			case 'desktop-web-page-key-pressed':
 				this.#emit({ contentId: message.contentId, keyId: message.keyId, kind: 'key-pressed' });
 				return;
+			case 'desktop-web-page-pressed':
+				this.#emit({ contentId: message.contentId, kind: 'pressed' });
+				return;
 			case 'desktop-web-page-still':
 				this.#receiveStill(message);
 				return;

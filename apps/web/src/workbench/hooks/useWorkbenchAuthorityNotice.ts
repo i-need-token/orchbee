@@ -53,6 +53,7 @@ import type {
 } from '../types/workbench-client-update';
 import type { WorkbenchConfiguredCommands } from '../types/workbench-configured-commands';
 import type { WorkbenchOtherMachines } from '../types/workbench-other-machines';
+import type { WorkbenchWebPages } from '../types/workbench-web-pages';
 import { useWorkbenchProgress, type WorkbenchProgress } from './useWorkbenchProgress';
 import type {
 	WorkbenchWorktreeCommand,
@@ -323,6 +324,8 @@ export function useWorkbenchAuthorityNotice(
 	startAgentShortcutLabel?: string,
 	/** The saved machines, whose names a refusal for a disconnected machine says. */
 	otherMachines?: WorkbenchOtherMachines,
+	/** The window's web pages, where a press ends a notice as one in the document does. */
+	webPages?: Pick<WorkbenchWebPages, 'listen'>,
 ): WorkbenchAuthorityNoticeView {
 	const intl = useOrchbeeIntl();
 	/** A machine's saved name; one no longer saved goes by the start of its identity, as its mark does. */
@@ -793,11 +796,15 @@ export function useWorkbenchAuthorityNotice(
 		const dismiss = (): void => setNotice(null);
 		window.addEventListener('keydown', dismiss, true);
 		window.addEventListener('pointerdown', dismiss, true);
+		const stopPages = webPages?.listen((event) => {
+			if (event.kind === 'pressed') dismiss();
+		});
 		return () => {
 			window.removeEventListener('keydown', dismiss, true);
 			window.removeEventListener('pointerdown', dismiss, true);
+			stopPages?.();
 		};
-	}, [notice, setNotice]);
+	}, [notice, setNotice, webPages]);
 	return {
 		authority: reportingAuthority,
 		progress: activities,

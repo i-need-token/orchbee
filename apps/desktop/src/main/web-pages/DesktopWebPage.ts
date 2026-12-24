@@ -91,6 +91,8 @@ export interface DesktopWebPageHost {
 	focused(page: DesktopWebPage): void;
 	/** Whether `input` is one of the document's keys, which the page then never sees. */
 	keyPressed(page: DesktopWebPage, input: Input): boolean;
+	/** The person pressed a key or a button in the page. */
+	pressed(page: DesktopWebPage): void;
 	/** Opens the menu of a right click in `surface` of the page, whose addresses open as `addresses` say. */
 	openMenu(
 		surface: PageSurface,
@@ -696,6 +698,7 @@ export class DesktopWebPage {
 				});
 			},
 			keyPressed: (input) => this.#operations.pickKey(input) || this.#host.keyPressed(this, input),
+			pressed: () => this.#host.pressed(this),
 			menuRequested: (surface, params) => {
 				if (!this.shown) return;
 				this.#host.openMenu(surface, params, {
