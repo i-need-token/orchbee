@@ -115,6 +115,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.command.copyNothing',
 		"Line above the input box: the /copy command found no answer of the Agent's to copy.",
 	),
+	commandNothingToCompact: message(
+		'agentConversationComposer.command.compactNothing',
+		"Line above the input box of a new conversation: the person used the Agent's command to compact it, and nothing was said in it yet.",
+	),
 	commandCopyFailed: message(
 		'agentConversationComposer.command.copyFailed',
 		'Line above the input box: the /copy command could not write to the clipboard.',
@@ -466,6 +470,10 @@ export const agentConversationComposerMessages = defineMessages({
 	commandGroupYours: message(
 		'agentConversationComposer.command.group.yours',
 		"Heading in the input box's command menu: commands the person wrote for the Agent themselves.",
+	),
+	commandHelp: message(
+		'agentConversationComposer.command.help',
+		"What the Agent's /help command does here, in its row of the command menu: it opens that menu with all commands.",
 	),
 	commandModel: message(
 		'agentConversationComposer.command.model',

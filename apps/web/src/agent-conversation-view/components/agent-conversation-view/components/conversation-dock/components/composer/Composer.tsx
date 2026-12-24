@@ -238,8 +238,9 @@ function attachable(capabilities: ConversationCapabilities): 'both' | 'files' | 
 }
 
 /**
- * The commands the conversation does itself, as the "/" menu lists them, with their other names. An
- * Agent that has not started, as `starts` says, has no answer to copy.
+ * The commands the conversation does itself, as the "/" menu lists them, with their other names.
+ * Where the Agent has not started, as `starts` says, the menu leaves out those that need something
+ * said before: copying an answer, compacting, and starting a new conversation.
  */
 function viewSuggestions(
 	intl: IntlShape,
@@ -248,20 +249,21 @@ function viewSuggestions(
 	starts: boolean,
 ): readonly ConversationSuggestion[] {
 	const agent = agentName(intl, source);
-	return commands.flatMap(({ aliases, argument, listed, name, work }) =>
-		[name, ...aliases].map(
+	return commands.flatMap(({ aliases, argument, description, group, name, typedOnly, work }) => {
+		const needsMore = work === 'compact' || work === 'copy' || work === 'fresh';
+		return [name, ...aliases].map(
 			(called): ConversationSuggestion => ({
-				description: listed === null ? null : intl.formatMessage(listed.description, { agent }),
-				group: listed?.group ?? null,
+				description: intl.formatMessage(description, { agent }),
+				group,
 				hint: argument === null ? null : intl.formatMessage(argument),
 				id: `view:${called}`,
 				insert: `/${called}`,
 				kind: 'command',
 				name: called,
-				typedOnly: listed === null || called !== name || (starts && work === 'copy'),
+				typedOnly: typedOnly || called !== name || (starts && needsMore),
 			}),
-		),
-	);
+		);
+	});
 }
 
 /** The path a command names after it, however it is written: a mention, quoted, or as it is. */
@@ -361,19 +363,22 @@ export const Composer = memo(function Composer({
 	const modes = shell ? offered.filter((mode) => mode === 'after-turn') : offered;
 	const canCompact = canType && !opens && actions.compact !== undefined && waitsOn === null;
 	const hasModel = controls.some(({ category }) => category === 'model');
+	const starts = start !== null;
+	/** The Agent has not started and nothing was sent yet: the conversation is new, with nothing in it. */
+	const blank = start?.progress === null;
 	// The Agent's commands the conversation has parts of its own for, which it does here.
 	const ownCommands = useMemo(
 		() =>
 			viewCommands(source, (work) => {
 				switch (work) {
 					case 'compact':
-						return actions.compact !== undefined;
+						return blank || actions.compact !== undefined;
 					case 'earlier':
 						return switches.earlier !== null;
 					case 'fork':
 						return switches.copy !== null;
 					case 'fresh':
-						return switches.fresh !== null;
+						return blank || switches.fresh !== null;
 					case 'model':
 						return hasModel || opens;
 					case 'usage':
@@ -386,6 +391,7 @@ export const Composer = memo(function Composer({
 			}),
 		[
 			actions.compact,
+			blank,
 			hasModel,
 			opens,
 			source,
@@ -397,8 +403,7 @@ export const Composer = memo(function Composer({
 	);
 	/** Whether the conversation can do it now, which for some takes the Agent there. */
 	const ready = ({ work }: ViewCommand): boolean =>
-		work === 'compact' ? canCompact : work !== 'model' || hasModel;
-	const starts = start !== null;
+		work === 'compact' ? blank || canCompact : work !== 'model' || hasModel;
 	const ownSuggestions = useMemo(
 		() => (capabilities.commands ? viewSuggestions(intl, source, ownCommands, starts) : []),
 		[capabilities.commands, intl, ownCommands, source, starts],
@@ -610,16 +615,26 @@ export const Composer = memo(function Composer({
 			.catch(() => failed(UNANSWERED));
 	});
 	const copyAnswer = useCopyAnswer(host);
+	/** Says for a moment what became of a command that is done. */
+	const tell = useMemoizedFn((said: MessageDescriptor) => {
+		const id = note(intl.formatMessage(said), 'info');
+		window.setTimeout(() => dismissNote(id), DONE_NOTE_MS);
+	});
 	/**
 	 * Does what one of the Agent's commands the conversation has a part of its own for does. `back` is
 	 * the command as it comes back into the box where it does not run, typed or chosen from the menu;
 	 * null where the person chose it with more in the box, which stays. `rest` is what followed it.
 	 */
 	const runOwn = useMemoizedFn((chosen: ViewCommand, back: string | null, rest: string) => {
-		if (chosen.listed !== null) host.recentCommands.used(chosen.name);
+		if (!chosen.typedOnly) host.recentCommands.used(chosen.name);
 		switch (chosen.work) {
 			case 'compact':
-				compact(back);
+				if (!blank) {
+					compact(back);
+					return;
+				}
+				takeCommand(back);
+				tell(messages.commandNothingToCompact);
 				return;
 			case 'copy':
 				takeCommand(back);
@@ -628,9 +643,7 @@ export const Composer = memo(function Composer({
 						note(intl.formatMessage(messages.commandCopyFailed));
 						return;
 					}
-					const said = result === 'copied' ? messages.commandCopied : messages.commandNothingToCopy;
-					const id = note(intl.formatMessage(said), 'info');
-					window.setTimeout(() => dismissNote(id), DONE_NOTE_MS);
+					tell(result === 'copied' ? messages.commandCopied : messages.commandNothingToCopy);
 				});
 				return;
 			case 'help':
@@ -645,6 +658,11 @@ export const Composer = memo(function Composer({
 			case 'earlier':
 			case 'fork':
 			case 'fresh': {
+				if (chosen.work === 'fresh' && blank) {
+					// This is the new conversation already.
+					takeCommand(back);
+					return;
+				}
 				const to = leaving(chosen.work);
 				const taken = to === null ? null : switches[to.way];
 				if (to === null || taken === null) return;

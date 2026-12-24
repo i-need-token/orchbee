@@ -25,11 +25,12 @@ export interface ViewCommand {
 	readonly name: string;
 	/** The other names the Agent takes it by, which only who types them uses. */
 	readonly aliases: readonly string[];
-	/** How the "/" menu lists it, with what choosing it does; null for one it leaves out. */
-	readonly listed: {
-		readonly description: MessageDescriptor;
-		readonly group: ConversationCommandGroup;
-	} | null;
+	/** What choosing it does, in its row of the "/" menu. */
+	readonly description: MessageDescriptor;
+	/** Where in the "/" menu it stands. */
+	readonly group: ConversationCommandGroup;
+	/** Whether the "/" menu leaves it out until the person types its name. */
+	readonly typedOnly: boolean;
 	readonly work: ViewCommandWork;
 	/** What must follow it, as the box shows it faint after it; null for one that takes nothing. */
 	readonly argument: MessageDescriptor | null;
@@ -44,7 +45,7 @@ function listed(
 	group: ConversationCommandGroup,
 	description: MessageDescriptor,
 ): ViewCommand {
-	return { aliases: [], argument: null, listed: { description, group }, name, work };
+	return { aliases: [], argument: null, description, group, name, typedOnly: false, work };
 }
 
 const COMPACT = listed('compact', 'compact', 'conversation', messages.commandCompact);
@@ -76,7 +77,7 @@ const VIEW_COMMANDS: Readonly<Record<AgentConversationSource, readonly ViewComma
 			...listed('open', 'open', 'view', messages.commandOpen),
 			argument: messages.commandOpenArgument,
 		},
-		{ aliases: [], argument: null, listed: null, name: 'help', work: 'help' },
+		{ ...listed('help', 'help', 'view', messages.commandHelp), typedOnly: true },
 	],
 	'claude-code': [FRESH, EARLIER, COMPACT, MODEL, USAGE, CONTEXT],
 	codex: [{ ...FRESH, name: 'new' }, EARLIER, COMPACT, MODEL, { ...USAGE, name: 'status' }],
