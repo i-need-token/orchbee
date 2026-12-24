@@ -82,28 +82,28 @@ export function registerGraphActs(
 	scope: ActionScope,
 	{ availability, kept, runs }: GraphActsOptions,
 ): ActionDisposable {
+	// A function of its own: the build's minifier drops the copy that a closure made in the loop keeps
+	// of `act`, and every act would then ask for the last one.
+	const register = (kind: GraphActKind): ActionDisposable => {
+		const run = runs[kind];
+		return typed.register(
+			scope,
+			defineAction({
+				category: { id: 'git-graph', title: gitGraphOperationsMessages.category },
+				execution: EXECUTION,
+				getAvailability: (_context, input: GraphActInput) => availability(kind, input),
+				// What it is done to comes from the graph alone.
+				getDiscoveryAvailability: () => ({ kind: 'hidden' }),
+				handler: { execute: (context, { target }) => kept(() => run(context, target)) },
+				id: graphActId(kind),
+				input: INPUT,
+				title: GRAPH_ACT_LOOKS[kind].title,
+			}),
+		);
+	};
 	const registrations: ActionDisposable[] = [];
 	let act: GraphActKind;
-	for (act in runs) {
-		const kind = act;
-		const run = runs[kind];
-		registrations.push(
-			typed.register(
-				scope,
-				defineAction({
-					category: { id: 'git-graph', title: gitGraphOperationsMessages.category },
-					execution: EXECUTION,
-					getAvailability: (_context, input: GraphActInput) => availability(kind, input),
-					// What it is done to comes from the graph alone.
-					getDiscoveryAvailability: () => ({ kind: 'hidden' }),
-					handler: { execute: (context, { target }) => kept(() => run(context, target)) },
-					id: graphActId(kind),
-					input: INPUT,
-					title: GRAPH_ACT_LOOKS[kind].title,
-				}),
-			),
-		);
-	}
+	for (act in runs) registrations.push(register(act));
 	return {
 		dispose: () => {
 			for (const registration of registrations) registration.dispose();
