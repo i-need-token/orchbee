@@ -320,11 +320,9 @@ pub fn Link(comptime P: type) type {
                     self.postUnheld(item, "hold-failed");
                 }
                 if (self.keeperEnded()) return;
-                // A terminal that began ending meanwhile releases before the next hold.
-                if (self.woke) {
-                    self.woke = false;
-                    self.serveReleases(detaching);
-                }
+                // A terminal that began ending meanwhile releases before the next hold; whatever else
+                // the wake was for is served by the pass that follows it.
+                if (self.woke) self.serveReleases(detaching);
             }
         }
 
