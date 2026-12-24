@@ -78,6 +78,11 @@ function turnsLeft(row: ConversationRow | undefined): number {
 	return row?.kind === 'divider' && row.divider.kind === 'rewind' ? row.divider.turns : 0;
 }
 
+/** How many turns went as the conversation went back, one that lines between cut into parts being one. */
+function turnsGone(turns: readonly ConversationTurn[]): number {
+	return turns.filter(({ continued }, index) => index === 0 || !continued).length;
+}
+
 /** The line a separator draws between turns, `earlier` turns having gone right there before it. */
 function separatorDivider(
 	separator: ConversationSeparator,
@@ -89,7 +94,7 @@ function separatorDivider(
 		case 'fork':
 			return { kind: 'fork', origin: separator.origin };
 		case 'rewind':
-			return { kind: 'rewind', turns: earlier + separator.turns.length };
+			return { kind: 'rewind', turns: earlier + turnsGone(separator.turns) };
 		case 'settings':
 			return { changes: separator.settings, kind: 'settings' };
 	}
