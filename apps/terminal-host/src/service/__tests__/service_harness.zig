@@ -695,7 +695,7 @@ pub fn testCreatePayloadWithConfiguration(
     arguments: []const []const u8,
     configuration: ?TerminalConfigurationWire,
 ) ![]u8 {
-    return createPayload(creation_id, executable, arguments, configuration, .{ .columns = 80, .rows = 24 }, null);
+    return createPayload(creation_id, executable, arguments, configuration, .{ .columns = 80, .rows = 24 }, null, &.{});
 }
 
 pub const TestGeometry = struct { columns: u16, rows: u16 };
@@ -708,7 +708,7 @@ pub fn testCreatePayloadSized(
     configuration: ?TerminalConfigurationWire,
     geometry: TestGeometry,
 ) ![]u8 {
-    return createPayload(creation_id, executable, arguments, configuration, geometry, null);
+    return createPayload(creation_id, executable, arguments, configuration, geometry, null, &.{});
 }
 
 /// A creation without geometry, which leaves the terminal awaiting its `StartTerminal`.
@@ -717,7 +717,7 @@ pub fn testAwaitingCreatePayload(
     executable: []const u8,
     arguments: []const []const u8,
 ) ![]u8 {
-    return createPayload(creation_id, executable, arguments, null, null, null);
+    return createPayload(creation_id, executable, arguments, null, null, null, &.{});
 }
 
 /// A creation of 80 × 24 cells that starts in `directory`.
@@ -727,7 +727,21 @@ pub fn testCreatePayloadInDirectory(
     arguments: []const []const u8,
     directory: []const u8,
 ) ![]u8 {
-    return createPayload(creation_id, executable, arguments, null, .{ .columns = 80, .rows = 24 }, directory);
+    return createPayload(creation_id, executable, arguments, null, .{ .columns = 80, .rows = 24 }, directory, &.{});
+}
+
+/// A creation of 80 × 24 cells whose program gets none of this process's variables.
+pub fn testCreatePayloadWithoutEnvironment(
+    creation_id: []const u8,
+    executable: []const u8,
+    arguments: []const []const u8,
+) ![]u8 {
+    var inherited = try std.testing.environ.createMap(std.testing.allocator);
+    defer inherited.deinit();
+    const removed = try std.testing.allocator.alloc(EnvironmentWire, inherited.count());
+    defer std.testing.allocator.free(removed);
+    for (removed, inherited.keys()) |*entry, name| entry.* = .{ .name = name, .value = null };
+    return createPayload(creation_id, executable, arguments, null, .{ .columns = 80, .rows = 24 }, null, removed);
 }
 
 pub fn testStartPayload(terminal_id: core_module.TerminalId) ![]u8 {
@@ -746,8 +760,8 @@ fn createPayload(
     configuration: ?TerminalConfigurationWire,
     geometry: ?TestGeometry,
     current_directory: ?[]const u8,
+    environment: []const EnvironmentWire,
 ) ![]u8 {
-    const environment = [_]EnvironmentWire{};
     const features = [_]u16{22};
     const palette = [_]u32{0} ** 256;
     var writer: std.Io.Writer.Allocating = .init(std.testing.allocator);
@@ -762,7 +776,7 @@ fn createPayload(
             .columns = @as(?u16, if (geometry) |size| size.columns else null),
             .configuration = configuration,
             .currentDirectory = current_directory,
-            .environment = &environment,
+            .environment = environment,
             .executable = executable,
             .rows = @as(?u16, if (geometry) |size| size.rows else null),
             .terminalProfile = .{

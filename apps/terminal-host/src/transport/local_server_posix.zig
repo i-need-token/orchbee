@@ -19,6 +19,7 @@ else
 
 const Connection = if (builtin.os.tag == .windows) void else struct {
     io: std.Io,
+    /// Nonblocking, so a write takes what fits now though the peer reads nothing.
     stream: std.Io.net.Stream,
     /// Only the dispatch thread waits on the process-wide output wake; a control lane's
     /// connection waits on its socket alone.
@@ -297,13 +298,19 @@ pub const Server = if (builtin.os.tag == .windows) void else struct {
         return self.listener.socket.handle;
     }
 
-    /// Accepts one connection and hands its socket to the caller, as the Keeper does for each of
-    /// its connections; another user's connection is closed with `PeerIdentityMismatch`.
-    pub fn acceptSocket(self: *Server) !std.posix.fd_t {
+    /// Accepts one connection, whose stream the caller closes; another user's connection is closed
+    /// with `PeerIdentityMismatch`.
+    pub fn acceptConnection(self: *Server) !Connection {
         const accepted = try self.listener.accept(self.io);
         errdefer accepted.close(self.io);
-        try endpoint_security.requirePeerEffectiveUid(accepted.socket.handle, std.c.geteuid());
-        return accepted.socket.handle;
+        try admit(accepted);
+        return .{ .io = self.io, .stream = accepted };
+    }
+
+    /// `acceptConnection` that hands the socket to the caller, as the Keeper does for each of its
+    /// connections.
+    pub fn acceptSocket(self: *Server) !std.posix.fd_t {
+        return (try self.acceptConnection()).stream.socket.handle;
     }
 
     pub fn serveUntilIdle(self: *Server, service: *host_service.HostService) !void {
@@ -339,19 +346,20 @@ pub const Server = if (builtin.os.tag == .windows) void else struct {
     }
 
     fn acceptAndServe(self: *Server, service: *host_service.HostService) !connection.Served {
-        const accepted = try self.listener.accept(self.io);
-        defer accepted.close(self.io);
-        try endpoint_security.requirePeerEffectiveUid(
-            accepted.socket.handle,
-            std.c.geteuid(),
-        );
-        var transport: Connection = .{ .io = self.io, .stream = accepted };
+        var transport = try self.acceptConnection();
+        defer transport.stream.close(self.io);
         var lanes = Lanes.init(.{ .server = self }, service.allocator);
         return connection.serveAcceptedConnection(&transport, service, &lanes);
     }
 };
 
 const Lanes = control_lanes.ControlLanes(LaneEndpoint);
+
+/// Admits a connection just accepted: only this user's, whose stream then never blocks.
+fn admit(stream: std.Io.net.Stream) !void {
+    try endpoint_security.requirePeerEffectiveUid(stream.socket.handle, std.c.geteuid());
+    try posix_compat.setNonblocking(stream.socket.handle);
+}
 
 /// The control lanes share the endpoint's listener; one lane at a time polls and accepts, so an
 /// accept never blocks a lane that lost the race for a connection. A lane rechecks its stop flag
@@ -396,7 +404,7 @@ const LaneEndpoint = if (builtin.os.tag == .windows) void else struct {
                 if (descriptors[0].revents & std.posix.POLL.IN == 0) return false;
                 break :stream try self.endpoint.server.listener.accept(io);
             };
-            endpoint_security.requirePeerEffectiveUid(stream.socket.handle, std.c.geteuid()) catch {
+            admit(stream) catch {
                 stream.close(io);
                 return false;
             };

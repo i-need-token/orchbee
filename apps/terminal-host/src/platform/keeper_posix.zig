@@ -144,7 +144,9 @@ pub const Stream = struct {
     /// More descriptors arrived than fit, or the kernel truncated the control data.
     truncated: bool = false,
 
+    /// Takes the connected `socket`, whose writes end at their deadline though the peer reads nothing.
     pub fn init(socket: posix.fd_t) Stream {
+        posix_compat.setNonblocking(socket) catch {};
         return .{ .socket = socket };
     }
 

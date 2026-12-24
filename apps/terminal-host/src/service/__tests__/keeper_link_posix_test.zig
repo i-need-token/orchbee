@@ -487,7 +487,8 @@ test "a Keeper that was slow gives up what it started late and reports exits aga
     try fixture.keeper.signal(.STOP);
     {
         defer fixture.keeper.signal(.CONT) catch {};
-        const failing = try harness.testCreatePayload("0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f", "/bin/sleep", &.{"300"});
+        // Nothing reads this start, so it has to fit the socket whole, which holds 8 KB on macOS.
+        const failing = try harness.testCreatePayloadWithoutEnvironment("0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f", "/bin/sleep", &.{"300"});
         defer fixture.allocator.free(failing);
         _ = try fixture.request(MessageKind.create_terminal, failing);
         _ = try fixture.awaitEvent(MessageKind.keeper_unresponsive, "", 10000);

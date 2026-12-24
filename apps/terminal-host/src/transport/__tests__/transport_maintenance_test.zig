@@ -201,6 +201,32 @@ test "a Worker that stops partway through a record holds its session until exit,
     try expectStalledWorkerEndsOnExit(.mid_send);
 }
 
+// Production: macOS waits in a send on a blocking socket whatever its flags say, so a Worker that
+// stopped reading stopped the Host's dispatch thread too.
+test "a POSIX write that the Worker does not read comes back within its wait" {
+    if (builtin.os.tag == .windows) return error.SkipZigTest;
+    var runtime = try PosixTestRuntimeDirectory.init(std.testing.allocator);
+    defer runtime.deinit();
+    const endpoint_id = "abababababababababababababababab";
+    var server = try PosixServer.init(std.testing.allocator, runtime.path(), endpoint_id);
+    defer server.deinit();
+    var worker = try PosixTestClient.connect(&server, std.testing.allocator, endpoint_id);
+    defer worker.close();
+    var connection = try server.acceptConnection();
+    defer connection.stream.close(server.io);
+    // More than any system's socket holds.
+    const record = try std.testing.allocator.alloc(u8, 4 * 1024 * 1024);
+    defer std.testing.allocator.free(record);
+    @memset(record, 0);
+    var offset: usize = 0;
+    while (offset < record.len) {
+        const written = try connection.writeSome(record[offset..], 20);
+        if (written == 0) return;
+        offset += written;
+    }
+    return error.TestWorkerTookTheRecord;
+}
+
 test "partial handshakes cannot gate broker-independent cleanup maintenance" {
     const PartialTransport = struct {
         readable_checks: usize = 0,

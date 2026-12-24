@@ -52,7 +52,8 @@ enum {
 #endif
 
 // Sends up to `length` bytes, with `count` descriptors attached to the first byte when `count` is
-// not zero. Answers 0 and the bytes sent, or an errno; EAGAIN when the socket takes nothing now.
+// not zero. Answers 0 and the bytes sent, or an errno; EAGAIN when the nonblocking socket takes
+// nothing now.
 int orchbee_send_with_descriptors(
     int socket_fd,
     const void *bytes,
@@ -87,7 +88,13 @@ int orchbee_send_with_descriptors(
             *sent = (size_t)written;
             return 0;
         }
-        if (errno != EINTR) return errno;
+        if (errno == EINTR) continue;
+#if defined(__APPLE__)
+        // A full socket answers this once the descriptors themselves no longer fit; they always fit
+        // an empty one.
+        if (errno == EMSGSIZE) return EAGAIN;
+#endif
+        return errno;
     }
 }
 

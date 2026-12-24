@@ -18,4 +18,5 @@ comptime {
     _ = @import("program_windows_test.zig");
     _ = @import("shared_memory_test.zig");
     _ = @import("thread_sync_test.zig");
+    _ = @import("keeper_stream_posix_test.zig");
 }

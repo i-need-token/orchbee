@@ -156,6 +156,15 @@ pub fn fcntl(descriptor: std.posix.fd_t, command: c_int, argument: c_int) !c_int
     };
 }
 
+/// Makes a read or a send on `descriptor` answer `WouldBlock` where it would have to wait. macOS
+/// ignores `MSG_DONTWAIT` on a send, so there only this keeps a peer that reads nothing from holding
+/// the sending thread past its deadline.
+pub fn setNonblocking(descriptor: std.posix.fd_t) !void {
+    const nonblocking: u32 = @bitCast(std.posix.O{ .NONBLOCK = true });
+    const flags = try fcntl(descriptor, std.posix.F.GETFL, 0);
+    _ = try fcntl(descriptor, std.posix.F.SETFL, flags | @as(c_int, @intCast(nonblocking)));
+}
+
 pub fn chdir(path: []const u8) !void {
     const path_z = try std.posix.toPosixPath(path);
     if (std.c.chdir(&path_z) == 0) return;
