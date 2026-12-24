@@ -202,6 +202,14 @@ export function unlistedCommand(source: AgentConversationSource, name: string): 
 	return BOOKS[source].unlisted.has(name);
 }
 
+/** The other names the Agent takes its own command by this name by, which only who types them uses. */
+export function otherCommandNames(
+	source: AgentConversationSource,
+	name: string,
+): readonly string[] {
+	return [...BOOKS[source].aliases].filter(([, known]) => known === name).map(([other]) => other);
+}
+
 /** Whether the Agent's own command by this name works on what was said, so that it needs some of it. */
 export function needsTurns(source: AgentConversationSource, name: string): boolean {
 	const { listed, turns } = BOOKS[source];

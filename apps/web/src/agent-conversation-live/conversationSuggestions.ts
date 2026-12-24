@@ -13,7 +13,13 @@ import type {
 	LiveFileFinder,
 	LiveFileMatch,
 } from './agent-conversation-live-contract';
-import { builtInCommandWords, needsTurns, unlistedCommand } from './agent-command-words';
+import {
+	builtInCommandWords,
+	commandTime,
+	needsTurns,
+	otherCommandNames,
+	unlistedCommand,
+} from './agent-command-words';
 
 /** How many of the files the conversation named, the latest first, `@` offers before a query. */
 const NAMED_OFFERED = 8;
@@ -104,10 +110,36 @@ function commandSuggestion(
 }
 
 /**
+ * One of the Agent's commands with the other names it goes by; none where it goes nowhere from here.
+ * The menu leaves out one that works on what was said while `nothingSaid`, but for who types it.
+ */
+function commandSuggestions(
+	intl: IntlShape,
+	source: AgentConversationSource,
+	command: LiveAgentCommand,
+	nothingSaid: boolean,
+): readonly ConversationSuggestion[] {
+	const { kind, name } = command;
+	const suggestion = commandSuggestion(intl, source, command);
+	if (kind !== 'built-in') return [suggestion];
+	if (commandTime(source, name) === 'never') return [];
+	const left = unlistedCommand(source, name) || (nothingSaid && needsTurns(source, name));
+	return [
+		{ ...suggestion, typedOnly: left },
+		...otherCommandNames(source, name).map((other) => ({
+			...suggestion,
+			id: `agent:${other}`,
+			insert: `/${other}`,
+			name: other,
+			typedOnly: true,
+		})),
+	];
+}
+
+/**
  * What the input box suggests from here: the files after `@`, those the conversation named first,
  * and after `/` the Agent's commands, listed once while the menu shows and kept a little while for
- * its next opening, without those that work on what was said while nothing was; each arrives in one
- * batch. Nothing is suggested where neither can be listed.
+ * its next opening; each arrives in one batch. Nothing is suggested where neither can be listed.
  */
 export function conversationSuggestions(
 	intl: IntlShape,
@@ -154,12 +186,11 @@ export function conversationSuggestions(
 		} else if (trigger === '/' && commands !== null) {
 			void listCommands(commands).then((found) => {
 				const { entries, source } = conversation();
-				const shown = (found ?? []).filter(
-					({ kind, name }) =>
-						kind !== 'built-in' ||
-						!(unlistedCommand(source, name) || (entries.length === 0 && needsTurns(source, name))),
+				answer(
+					(found ?? []).flatMap((command) =>
+						commandSuggestions(intl, source, command, entries.length === 0),
+					),
 				);
-				answer(shown.map((command) => commandSuggestion(intl, source, command)));
 			});
 		} else {
 			answer([]);

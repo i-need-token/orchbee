@@ -187,6 +187,12 @@ export interface ConversationSuggestion {
 	readonly group: ConversationCommandGroup | null;
 	/** What a command takes after its name, as `[instructions]`; null where it takes nothing. */
 	readonly hint: string | null;
+	/**
+	 * Whether the menu leaves the command out until the person types its name, though it goes all the
+	 * same: one that has nothing to do yet, one the conversation does in its own way, and another name
+	 * of one that is listed.
+	 */
+	readonly typedOnly?: boolean | undefined;
 }
 
 /** Suggestions as one of the Agent's sources answers, each batch after the one before. */

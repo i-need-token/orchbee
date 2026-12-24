@@ -53,14 +53,20 @@ function triggerKey(trigger: SuggestionTrigger | null): string | null {
 	return trigger === null ? null : `${trigger.trigger}${String(trigger.start)}:${trigger.query}`;
 }
 
-/** `first`, then those of `rest` whose names `first` does not have. */
+/**
+ * `first`, then those of `rest` whose names `first` does not have. One the menu lists goes before one
+ * it leaves out, as a command of the person's own that is called like another name of the Agent's.
+ */
 function merged(
 	first: readonly ConversationSuggestion[],
 	rest: readonly ConversationSuggestion[],
 ): readonly ConversationSuggestion[] {
 	if (rest.length === 0) return first;
-	const names = new Set(first.map(({ kind, name }) => `${kind}:${name}`));
-	return [...first, ...rest.filter(({ kind, name }) => !names.has(`${kind}:${name}`))];
+	const named = ({ kind, name }: ConversationSuggestion): string => `${kind}:${name}`;
+	const listed = new Set(rest.filter(({ typedOnly }) => typedOnly !== true).map(named));
+	const kept = first.filter((one) => one.typedOnly !== true || !listed.has(named(one)));
+	const names = new Set(kept.map(named));
+	return [...kept, ...rest.filter((one) => !names.has(named(one)))];
 }
 
 /**
@@ -117,12 +123,12 @@ export function useComposerSuggestions(
 		const listed = merged(local, shown.suggestions);
 		return kind === '/' && query === '' ? inSections(listed, recent) : listed;
 	}, [kind, local, query, recent, shown]);
-	const ranked = useMemo(() => rankSuggestions(all, query), [all, query]);
+	const ranked = useMemo(() => rankSuggestions(all, query, shown.more), [all, query, shown.more]);
 	const highlight = highlighted(ranked, chosen, query);
 	const settle = useMemoizedFn((next: ReceivedSuggestions) => {
 		const waiting = accepting.current;
 		if (trigger === null || waiting?.key !== next.key) return;
-		const listed = rankSuggestions(merged(local, next.suggestions), trigger.query);
+		const listed = rankSuggestions(merged(local, next.suggestions), trigger.query, next.more);
 		const best = highlighted(listed, null, trigger.query);
 		const ready = !next.more || (best !== null && typedInFull(best, trigger.query));
 		if (!ready) return;

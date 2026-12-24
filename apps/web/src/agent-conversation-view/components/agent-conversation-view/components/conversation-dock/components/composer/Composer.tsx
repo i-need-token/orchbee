@@ -237,28 +237,30 @@ function attachable(capabilities: ConversationCapabilities): 'both' | 'files' | 
 	return null;
 }
 
-/** The commands the conversation does itself, as the "/" menu lists them. */
+/**
+ * The commands the conversation does itself, as the "/" menu lists them, with their other names. An
+ * Agent that has not started, as `starts` says, has no answer to copy.
+ */
 function viewSuggestions(
 	intl: IntlShape,
 	source: AgentConversationSource,
 	commands: readonly ViewCommand[],
+	starts: boolean,
 ): readonly ConversationSuggestion[] {
-	return commands.flatMap(({ argument, listed, name }) =>
-		listed === null
-			? []
-			: [
-					{
-						description: intl.formatMessage(listed.description, {
-							agent: agentName(intl, source),
-						}),
-						group: listed.group,
-						hint: argument === null ? null : intl.formatMessage(argument),
-						id: `view:${name}`,
-						insert: `/${name}`,
-						kind: 'command',
-						name,
-					},
-				],
+	const agent = agentName(intl, source);
+	return commands.flatMap(({ aliases, argument, listed, name, work }) =>
+		[name, ...aliases].map(
+			(called): ConversationSuggestion => ({
+				description: listed === null ? null : intl.formatMessage(listed.description, { agent }),
+				group: listed?.group ?? null,
+				hint: argument === null ? null : intl.formatMessage(argument),
+				id: `view:${called}`,
+				insert: `/${called}`,
+				kind: 'command',
+				name: called,
+				typedOnly: listed === null || called !== name || (starts && work === 'copy'),
+			}),
+		),
 	);
 }
 
@@ -397,12 +399,10 @@ export const Composer = memo(function Composer({
 	const ready = ({ work }: ViewCommand): boolean =>
 		work === 'compact' ? canCompact : work !== 'model' || hasModel;
 	const starts = start !== null;
-	const ownSuggestions = useMemo(() => {
-		if (!capabilities.commands) return [];
-		// An Agent that has not started has no answer to copy.
-		const shown = starts ? ownCommands.filter(({ work }) => work !== 'copy') : ownCommands;
-		return viewSuggestions(intl, source, shown);
-	}, [capabilities.commands, intl, ownCommands, source, starts]);
+	const ownSuggestions = useMemo(
+		() => (capabilities.commands ? viewSuggestions(intl, source, ownCommands, starts) : []),
+		[capabilities.commands, intl, ownCommands, source, starts],
+	);
 	const typed = typedCommand(text);
 	const command = typed === null ? null : `/${typed.name}`;
 	const own = typed === null ? null : viewCommandOf(ownCommands, typed);
@@ -782,11 +782,11 @@ export const Composer = memo(function Composer({
 		const kept = text.slice(0, at.start) + text.slice(end);
 		const chosenOwn =
 			suggestion.kind === 'command' && suggestion.id.startsWith('view:')
-				? ownCommands.find(({ name }) => name === suggestion.name)
-				: undefined;
-		if (chosenOwn !== undefined && chosenOwn.argument === null && ready(chosenOwn)) {
+				? viewCommandOf(ownCommands, { name: suggestion.name, rest: '' })
+				: null;
+		if (chosenOwn !== null && chosenOwn.argument === null && ready(chosenOwn)) {
 			place(kept, at.start);
-			runOwn(chosenOwn, kept.trim() === '' ? `/${chosenOwn.name}` : null, '');
+			runOwn(chosenOwn, kept.trim() === '' ? suggestion.insert : null, '');
 			return;
 		}
 		// A command of the Agent's that takes nothing after its name goes as it is chosen, unless the
@@ -794,7 +794,7 @@ export const Composer = memo(function Composer({
 		// for one the conversation cannot do yet.
 		const takenAt = actions.commandTime?.(suggestion.name) ?? 'any-time';
 		if (
-			chosenOwn === undefined &&
+			chosenOwn === null &&
 			suggestion.kind === 'command' &&
 			suggestion.hint === null &&
 			capabilities.sendsCommands &&

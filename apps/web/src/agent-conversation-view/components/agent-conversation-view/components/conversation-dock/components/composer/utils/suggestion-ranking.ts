@@ -54,11 +54,14 @@ function nameRank(name: string, query: string): number | null {
 /**
  * The suggestions whose names hold the query, as the person reads them: the name typed in full first,
  * then names that start with it, then the rest, each in the order the Agent gave them. What the Agent
- * says of a command does not count, so a name typed in full is always first.
+ * says of a command does not count, so a name typed in full is always first. A command the menu leaves
+ * out shows once its name is typed in full, and before that where none listed starts as typed, which
+ * is known once no `more` may arrive.
  */
 export function rankSuggestions(
 	suggestions: readonly ConversationSuggestion[],
 	query: string,
+	more: boolean,
 ): ConversationSuggestion[] {
 	const needle = query.toLowerCase();
 	const ranked: {
@@ -71,7 +74,10 @@ export function rankSuggestions(
 		if (rank !== null) ranked.push({ order, rank, suggestion });
 	}
 	ranked.sort((one, other) => one.rank - other.rank || one.order - other.order);
-	return ranked.map(({ suggestion }) => suggestion);
+	const starts = more || ranked.some((one) => one.rank <= 3 && one.suggestion.typedOnly !== true);
+	return ranked
+		.filter(({ rank, suggestion }) => suggestion.typedOnly !== true || rank <= (starts ? 1 : 3))
+		.map(({ suggestion }) => suggestion);
 }
 
 /** Whether the suggestion's name, or its file's name, starts with what the person typed. */
