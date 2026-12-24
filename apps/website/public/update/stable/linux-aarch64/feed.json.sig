@@ -1,1 +1,1 @@
-{"signatures":[{"keyId":"bb4defa597ab036b","algorithm":"ed25519","signature":"F8UE15h4Q8fuKwHPt4JR0rsQfJYBoWKaSmym0q45ejmHiCd/BqBnZLpAwlGMPL1XN+M23i5ssY3pRmcHLHIMAQ=="}]}
+{"signatures":[{"keyId":"bb4defa597ab036b","algorithm":"ed25519","signature":"eJzTP2bW67RN75+haRsjJSk/fPjl+zvP8cRP6H84niXOZj9QXWaWG2B5tuwq5tuGZ02Rt2fSU8GjKiYhBG6QCA=="}]}
