@@ -317,6 +317,8 @@ export const Composer = memo(function Composer({
 	const [openPasted, setOpenPasted] = useState<number | null>(null);
 	const [commandHint, setCommandHint] = useState<CommandHint | null>(null);
 	const [recall, setRecall] = useState<Recall | null>(null);
+	/** The text as it came back into the box, where no menu covers the note on why it did. */
+	const [returned, setReturned] = useState<string | null>(null);
 	const [notes, setNotes] = useState<readonly ComposerNote[]>([]);
 	const [queueOpen, setQueueOpen] = useState(false);
 	const [usageOpen, setUsageOpen] = useState(false);
@@ -481,6 +483,7 @@ export const Composer = memo(function Composer({
 		attachments.restorePaths(files);
 		const next = putBack(body, newest.current, caretNow());
 		place(next.text, next.caret);
+		setReturned(next.text);
 	});
 	const draft = useComposerDraft(
 		actions,
@@ -513,6 +516,7 @@ export const Composer = memo(function Composer({
 		newest.current = next;
 		setText(next);
 		setCaret(at);
+		setReturned(null);
 		draft.change(composed(next, pasted, named, attachments.paths()));
 	});
 	/** Changes the text and puts the caret at `at` at once, as for what the person chose. */
@@ -559,8 +563,11 @@ export const Composer = memo(function Composer({
 	// A menu opens for what the person types, not for a text that shows as the Agent has it, nor for a
 	// command, where `@` and `/` are the shell's.
 	const trigger = useMemo(
-		() => (canType && !copied && !shell ? suggestionTrigger(text, caret, capabilities) : null),
-		[canType, capabilities, caret, copied, shell, text],
+		() =>
+			canType && !copied && !shell && text !== returned
+				? suggestionTrigger(text, caret, capabilities)
+				: null,
+		[canType, capabilities, caret, copied, returned, shell, text],
 	);
 
 	/** Takes a command that runs out of the box, and out of the draft with it. */
@@ -972,7 +979,10 @@ export const Composer = memo(function Composer({
 				suggestions.move(event.key === 'ArrowDown' ? 1 : -1);
 				return;
 			}
-			if (plain && (listed || suggestions.more) && (event.key === 'Enter' || event.key === 'Tab')) {
+			const enters = event.key === 'Enter' && suggestions.highlight !== null;
+			const completes = event.key === 'Tab' && listed;
+			const waits = suggestions.more && (event.key === 'Enter' || event.key === 'Tab');
+			if (plain && (enters || completes || waits)) {
 				event.preventDefault();
 				suggestions.accept();
 				return;

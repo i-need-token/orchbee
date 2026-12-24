@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConversationSuggestion } from '../../../../../../../../agent-conversation-model';
 import type { ConversationActions } from '../../../../../../../agent-conversation-view-ports';
 import type { SuggestionTrigger } from '../utils/composer-text';
-import { inSections, rankSuggestions, typedInFull } from '../utils/suggestion-ranking';
+import {
+	inSections,
+	rankSuggestions,
+	startsAsTyped,
+	typedInFull,
+} from '../utils/suggestion-ranking';
 
 /** The suggestions received so far for one trigger and query. */
 interface ReceivedSuggestions {
@@ -26,15 +31,15 @@ interface ComposerSuggestions {
 	readonly suggestions: readonly ConversationSuggestion[];
 	/** Whether more may still arrive. */
 	readonly more: boolean;
-	/** The suggestion Enter takes. */
+	/** The suggestion Enter takes; null where Enter sends what the box holds. */
 	readonly highlight: ConversationSuggestion | null;
 	/** Moves the highlight by `step` places, as the arrow keys do. */
 	readonly move: (step: number) => void;
 	/** Moves the highlight to a suggestion, as the pointer does. */
 	readonly point: (id: string) => void;
 	/**
-	 * Takes the highlighted suggestion; while more may arrive and the person has not moved, waits for
-	 * the name typed in full, or for the last batch.
+	 * Takes the highlighted suggestion, or the best where none is; while more may arrive and the person
+	 * has not moved, waits for the name typed in full, or for the last batch.
 	 */
 	readonly accept: () => void;
 	/** Closes the menu until the text before the caret changes. */
@@ -57,14 +62,21 @@ function merged(
 	return [...first, ...rest.filter(({ kind, name }) => !names.has(`${kind}:${name}`))];
 }
 
-/** The highlighted suggestion: the one the person moved to while it is listed, the best otherwise. */
+/**
+ * The highlighted suggestion: the one the person moved to while it is listed, the best otherwise. A
+ * command that has what they typed only further on in its name waits for them to move there, as they
+ * may mean one of the Agent's that is not listed, which then goes as they typed it.
+ */
 function highlighted(
 	ranked: readonly ConversationSuggestion[],
 	chosen: string | null,
+	query: string,
 ): ConversationSuggestion | null {
-	return (
-		(chosen === null ? undefined : ranked.find(({ id }) => id === chosen)) ?? ranked[0] ?? null
-	);
+	const moved = chosen === null ? undefined : ranked.find(({ id }) => id === chosen);
+	const best = moved ?? ranked[0];
+	if (best === undefined) return null;
+	const waits = moved === undefined && best.kind === 'command' && !startsAsTyped(best, query);
+	return waits ? null : best;
 }
 
 /**
@@ -105,14 +117,15 @@ export function useComposerSuggestions(
 		return kind === '/' && query === '' ? inSections(listed, recent) : listed;
 	}, [kind, local, query, recent, shown]);
 	const ranked = useMemo(() => rankSuggestions(all, query), [all, query]);
-	const highlight = highlighted(ranked, chosen);
+	const highlight = highlighted(ranked, chosen, query);
 	const settle = useMemoizedFn((next: ReceivedSuggestions) => {
 		if (trigger === null || accepting.current !== next.key) return;
-		const best = rankSuggestions(merged(local, next.suggestions), trigger.query)[0];
-		const ready = !next.more || (best !== undefined && typedInFull(best, trigger.query));
+		const listed = rankSuggestions(merged(local, next.suggestions), trigger.query);
+		const best = highlighted(listed, null, trigger.query);
+		const ready = !next.more || (best !== null && typedInFull(best, trigger.query));
 		if (!ready) return;
 		accepting.current = null;
-		if (best !== undefined) take(trigger, best);
+		if (best !== null) take(trigger, best);
 	});
 	useEffect(() => {
 		if (suggest === undefined || key === null || kind === null) return undefined;
@@ -141,8 +154,9 @@ export function useComposerSuggestions(
 			shown.more &&
 			chosen === null &&
 			(highlight === null || !typedInFull(highlight, trigger.query));
+		const best = highlight ?? ranked[0];
 		if (waits) accepting.current = key;
-		else if (highlight !== null) take(trigger, highlight);
+		else if (best !== undefined) take(trigger, best);
 	});
 	const dismiss = useMemoizedFn(() => setDismissed(key));
 	const open = (asked || local.length > 0) && key !== null && dismissed !== key;

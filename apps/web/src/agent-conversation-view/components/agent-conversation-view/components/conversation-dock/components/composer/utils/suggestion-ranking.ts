@@ -74,6 +74,12 @@ export function rankSuggestions(
 	return ranked.map(({ suggestion }) => suggestion);
 }
 
+/** Whether the suggestion's name, or its file's name, starts with what the person typed. */
+export function startsAsTyped(suggestion: ConversationSuggestion, query: string): boolean {
+	const rank = nameRank(suggestion.name, query.toLowerCase());
+	return query === '' || (rank !== null && rank <= 3);
+}
+
 /** Whether the person typed the suggestion's name in full, or its file's name. */
 export function typedInFull(suggestion: ConversationSuggestion, query: string): boolean {
 	const rank = nameRank(suggestion.name, query.toLowerCase());
