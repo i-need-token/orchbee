@@ -337,17 +337,17 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
 - A view a later run cannot show again (a new file's text, Git's output, a commit's message, a diff
   with a side only this run holds, such as a save conflict, Compare with Saved, the replace preview
   or Compare Changes) or whose text is longer stays this window's own and opens in the Workspace's
-  floating window, whose row lists the tabs of such views after the Tabs of its Area. The window
-  shows either one of them or a Tab of the Area, asks the save question as it closes, and closing a
-  commit's message answers Git. Of these views, those a later run can show again, as a search too
-  long for a content to name, come back after a restart from this device's record of the overlay's
-  own views (`orchbee:file-overlay:own-views:v1`), under the bounds of the overlay's record and
-  shrunk to picture in picture, as the overlay came back before Panels; the rest do not. Each tab a
-  content shows carries `panel`, stays after the row's tabs, out of the row and out of that record
+  floating window, as a Tab among those of its Area. The window shows either one of them or a Tab of
+  the Area, asks the save question as it closes, and closing a commit's message answers Git. Of
+  these views, those a later run can show again, as a search too long for a content to name, come
+  back after a restart from this device's record of the overlay's own views
+  (`orchbee:file-overlay:own-views:v1`), under the bounds of the overlay's record and shrunk to
+  picture in picture, as the overlay came back before Panels; the rest do not. Each tab a content
+  shows carries `panel`, stays after the row's tabs, out of the row and out of that record
   (`projectFileOverlayRow`), and only a close that names it takes it; the row's tab acts while the
   keys are in the frame, a Panel's while they are in its view. Once a new file is saved, the saved
-  file becomes a content where files open, keeping the tab and its editor, or shows the content of
-  that file already open.
+  file becomes a content where its Tab stood, keeping the tab and its editor, or shows the content
+  of that file already open.
 - Each Workspace's overlay tabs follow its file contents (`tabs-synced`); a content this Client cannot
   read shows its title. The active tab follows the file the focused Panel shows, and only its view
   takes the keys the Workbench asks for, also when it shows only after the ask, unless the keys act

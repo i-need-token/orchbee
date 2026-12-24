@@ -15,10 +15,9 @@ import {
 	TAB_STRIP_ACTION_IDS,
 	TabStripOrientation,
 	type TabCloseInput,
-	type TabModel,
 } from '@orchbee/tab-strip';
 
-import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
 import { executePreparedDescendantAction } from './executePreparedDescendantAction';
 import {
 	prepareDescendantAction,
@@ -32,7 +31,8 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchActiveTabActionsOptions {
-	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	/** The row whose active Tab the commands are for. */
+	readonly rowInFront: () => WorkbenchRowInFront;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 	/** Names the place after the active Tab as the strip shows it: to its right, or below it. */
@@ -56,15 +56,13 @@ type ActiveTabCommand =
 	| { readonly actionId: string; readonly input: unknown }
 	| { readonly unavailable: true };
 
-type ActiveTabSnapshot = ReturnType<TabModel['getSnapshot']>;
-
 /**
  * The commands the TUI's global menu offers for the current Tab. Each one reads the active Tab when it
  * is offered and again when it runs, then runs the Tab Strip or Workbench Action that already owns the
  * change, so availability, confirmation and the authority stay theirs.
  */
 export function registerWorkbenchActiveTabActions({
-	projectWorkspaceRuntime,
+	rowInFront,
 	runtime,
 	scope,
 	tabStripOrientation,
@@ -74,15 +72,15 @@ export function registerWorkbenchActiveTabActions({
 	const definition = (
 		id: ActiveTabActionId,
 		title: ActionMessageDescriptor,
-		command: (snapshot: ActiveTabSnapshot) => ActiveTabCommand,
-	) => activeTabActionDefinition({ command, id, projectWorkspaceRuntime, runtime, scope, title });
+		command: (row: WorkbenchRowInFront) => ActiveTabCommand,
+	) => activeTabActionDefinition({ command, id, rowInFront, runtime, scope, title });
 	return [
 		typedRuntime.register(
 			scope,
 			definition(
 				WORKBENCH_ACTION_IDS.moveActiveTabBackward,
 				workbenchTabMessages.moveActiveTabBackward,
-				(snapshot) => movement(snapshot, 'backward'),
+				(row) => movement(row, 'backward'),
 			),
 		),
 		typedRuntime.register(
@@ -90,7 +88,7 @@ export function registerWorkbenchActiveTabActions({
 			definition(
 				WORKBENCH_ACTION_IDS.moveActiveTabForward,
 				workbenchTabMessages.moveActiveTabForward,
-				(snapshot) => movement(snapshot, 'forward'),
+				(row) => movement(row, 'forward'),
 			),
 		),
 		typedRuntime.register(
@@ -131,45 +129,49 @@ export function registerWorkbenchActiveTabActions({
 const UNAVAILABLE = { unavailable: true } as const;
 
 function movement(
-	snapshot: ActiveTabSnapshot,
+	{ shownId, tabs }: WorkbenchRowInFront,
 	direction: 'backward' | 'forward',
 ): ActiveTabCommand {
 	const input = resolveActiveTabMovement({
-		activeTabId: snapshot.activeTabId,
+		activeTabId: shownId,
 		direction,
-		tabs: snapshot.tabs.map((tab) => ({ id: tab.id, pinned: tab.pinned })),
+		tabs: tabs.map(({ id, pinned }) => ({ id, pinned })),
 	});
 	// A Tab moves only among Tabs pinned as it is, so a lone one has nothing to pass.
 	return input === null ? UNAVAILABLE : { actionId: TAB_STRIP_ACTION_IDS.moveTab, input };
 }
 
-/** Joins the active Tab's group; a place inside the pinned Tabs is left to creation to refuse. */
-function creationAfterActive(snapshot: ActiveTabSnapshot): ActiveTabCommand {
-	const index = snapshot.tabs.findIndex((tab) => tab.id === snapshot.activeTabId);
-	const active = snapshot.tabs[index];
+/**
+ * Joins the active Tab's group; a place inside the pinned Tabs is left to creation to refuse. A view
+ * this window alone has is in no Area, so none is created after it.
+ */
+function creationAfterActive({ shownId, tabs }: WorkbenchRowInFront): ActiveTabCommand {
+	const inArea = tabs.filter(({ kind }) => kind === 'tab');
+	const index = inArea.findIndex(({ id }) => id === shownId);
+	const active = inArea[index];
 	if (active === undefined) return UNAVAILABLE;
 	const input: WorkbenchTerminalCreateInput = { groupId: active.group, index: index + 1 };
 	return { actionId: WORKBENCH_ACTION_IDS.createTerminal, input };
 }
 
 /** The selection when the active Tab belongs to it, otherwise the active Tab alone. */
-function duplication(snapshot: ActiveTabSnapshot): ActiveTabCommand {
-	const tabIds = closeTargets(snapshot)?.selected ?? [];
+function duplication(row: WorkbenchRowInFront): ActiveTabCommand {
+	const tabIds = closeTargets(row)?.selected ?? [];
 	return tabIds.length === 0
 		? UNAVAILABLE
 		: { actionId: TAB_STRIP_ACTION_IDS.duplicateTabs, input: { tabIds } };
 }
 
 /** The TUI's Close Tab…: the active Tab alone, whatever else is selected. */
-function closureOfActive(snapshot: ActiveTabSnapshot): ActiveTabCommand {
-	if (snapshot.activeTabId === null) return UNAVAILABLE;
-	const input: TabCloseInput = { closeSource: 'non-ui', tabIds: [snapshot.activeTabId] };
+function closureOfActive({ shownId }: WorkbenchRowInFront): ActiveTabCommand {
+	if (shownId === null) return UNAVAILABLE;
+	const input: TabCloseInput = { closeSource: 'non-ui', tabIds: [shownId] };
 	return { actionId: TAB_STRIP_ACTION_IDS.closeTabs, input };
 }
 
 /** The Tab menu's own trailing set: pinned and selected Tabs stay, and the selection's last Tab bounds it. */
-function closureAfterActive(snapshot: ActiveTabSnapshot): ActiveTabCommand {
-	const targets = closeTargets(snapshot);
+function closureAfterActive(row: WorkbenchRowInFront): ActiveTabCommand {
+	const targets = closeTargets(row);
 	if (targets === null) return UNAVAILABLE;
 	const tabIds = targets.trailing;
 	if (tabIds.length === 0) return UNAVAILABLE;
@@ -177,23 +179,21 @@ function closureAfterActive(snapshot: ActiveTabSnapshot): ActiveTabCommand {
 	return { actionId: TAB_STRIP_ACTION_IDS.closeTabs, input };
 }
 
-function closeTargets(snapshot: ActiveTabSnapshot) {
-	return snapshot.activeTabId === null
-		? null
-		: getTabCloseTargets(snapshot.tabs, snapshot.selectedTabIds, snapshot.activeTabId);
+function closeTargets({ selectedIds, shownId, tabs }: WorkbenchRowInFront) {
+	return shownId === null ? null : getTabCloseTargets(tabs, selectedIds, shownId);
 }
 
 function activeTabActionDefinition<Id extends ActiveTabActionId>({
 	command,
 	id,
-	projectWorkspaceRuntime,
+	rowInFront,
 	runtime,
 	scope,
 	title,
 }: {
-	readonly command: (snapshot: ActiveTabSnapshot) => ActiveTabCommand;
+	readonly command: (row: WorkbenchRowInFront) => ActiveTabCommand;
 	readonly id: Id;
-	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	readonly rowInFront: () => WorkbenchRowInFront;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 	readonly title: ActionMessageDescriptor;
@@ -201,9 +201,7 @@ function activeTabActionDefinition<Id extends ActiveTabActionId>({
 	const prepare = (
 		context: ActionAvailabilityContext | ActionExecutionContext,
 	): DescendantActionPreparation => {
-		const tabModel = projectWorkspaceRuntime.getFocusedTerminalContext()?.tabModel;
-		if (tabModel === undefined) return { kind: 'unavailable' };
-		const next = command(tabModel.getSnapshot());
+		const next = command(rowInFront());
 		return 'unavailable' in next
 			? { kind: 'unavailable' }
 			: prepareDescendantAction({ ...next, context, runtime, scope });

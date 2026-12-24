@@ -419,8 +419,16 @@
 	composes: codicon-discard from global;
 }
 
+.save {
+	composes: codicon-save from global;
+}
+
 .saveAll {
 	composes: codicon-save-all from global;
+}
+
+.saveAs {
+	composes: codicon-save-as from global;
 }
 
 .search {

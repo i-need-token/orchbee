@@ -37,7 +37,7 @@ export interface TabSelectionInput extends TabIdInput {
 	readonly mode: 'add-range' | 'extend' | 'replace' | 'toggle';
 }
 
-interface TabMoveInput extends TabIdInput {
+export interface TabMoveInput extends TabIdInput {
 	readonly direction: 'first' | 'last' | 'next' | 'previous';
 }
 

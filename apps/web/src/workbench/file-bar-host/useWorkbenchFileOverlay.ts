@@ -67,6 +67,7 @@ import { registerWorkbenchFileTabCloseActions } from './registerWorkbenchFileTab
 import { registerWorkbenchFileTabRowActions } from './registerWorkbenchFileTabRowActions';
 import { useWorkbenchFileHistoryButtons } from './useWorkbenchFileHistoryButtons';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
+import { readFloatingRow } from '../model/readFloatingRow';
 import { resolveWorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchFloatingFrame } from '../types/workbench-floating-frame';
@@ -87,7 +88,11 @@ import {
 	buildFileTabMenuEntries,
 	buildFileTabRowMenuEntries,
 } from './file-overlay-menus';
-import { buildPanelFileTabRows } from './buildPanelFileTabRows';
+import {
+	buildOwnViewRowMenu,
+	buildOwnViewTabRows,
+	buildPanelFileTabRows,
+} from './file-tab-menu-rows';
 import type { WorkbenchActionMenuCommand } from '../types/workbench-action-menu';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
@@ -297,6 +302,10 @@ export interface WorkbenchFileOverlayView {
 	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
+	/** The menu of the blank space of the floating window's row while it holds only own views. */
+	readonly ownViewRowMenu: () => readonly WorkbenchActionMenuCommand[];
+	/** The rows the menu of a Tab adds for a view this window alone holds in the shown Workspace. */
+	readonly ownViewRows: (tabId: string) => readonly WorkbenchActionMenuCommand[];
 	/** The rows the menu of a Tab of the shown Workspace adds for the file its one Panel shows. */
 	readonly panelTabRows: (tabId: string) => readonly WorkbenchActionMenuCommand[];
 	/** The Panels that show file contents, as they tell of themselves, with where their views rest. */
@@ -750,6 +759,14 @@ export function useWorkbenchFileOverlay({
 			? []
 			: buildPanelFileTabRows({ ...menuOptions(file[0], workspaceId), others: [] });
 	});
+	const ownViewRows = useMemoizedFn((tabId: string): readonly WorkbenchActionMenuCommand[] =>
+		workspaceId === null
+			? []
+			: buildOwnViewTabRows({ ...menuOptions(tabId, workspaceId), others: [] }),
+	);
+	const ownViewRowMenu = useMemoizedFn((): readonly WorkbenchActionMenuCommand[] =>
+		workspaceId === null ? [] : buildOwnViewRowMenu(menuOptions(null, workspaceId)),
+	);
 	const rowMenu = useMemoizedFn((): readonly FileOverlayMenuEntry[] =>
 		workspaceId === null ? [] : buildFileTabRowMenuEntries(menuOptions(null, workspaceId)),
 	);
@@ -922,7 +939,14 @@ export function useWorkbenchFileOverlay({
 		const { getState } = store.state;
 		const floatingArea = areas ? () => floatingWindows.of(workspaceId).areaId : null;
 		const targets = createFileTabTargets({
-			areas: floatingArea === null ? null : { floatingArea, places: () => placesOf(workspaceId) },
+			areas:
+				floatingArea === null
+					? null
+					: {
+							floatingArea,
+							floatingRow: () => readFloatingRow(runtime, floatingWindows, workspaceId),
+							places: () => placesOf(workspaceId),
+						},
 			getTabs: () => getState().tabs,
 			workspaceId,
 		});
@@ -1101,6 +1125,8 @@ export function useWorkbenchFileOverlay({
 		newUntitledFile: invokeNewUntitledFile,
 		openEditor,
 		openFile,
+		ownViewRowMenu,
+		ownViewRows,
 		panelFiles: fileContents.panelFiles,
 		panelTabRows,
 		peekWorkspace: registry.peek,

@@ -1,5 +1,5 @@
-/* One row of tabs across the frame: its Area's, the own views' after them, then the title actions,
-   in the tint and over the one line that the Area's strip draws as its own where it lies. */
+/* The Tabs and then the title actions, in the tint and over the one line that the strip draws as its
+   own where it lies. */
 .row {
 	position: relative;
 	display: flex;
@@ -18,7 +18,7 @@
 			[data-presentation-mode='active']
 			[data-slot='workbench-panel'][data-under-row][data-surface='terminal']
 	)
-	.areaTabs
+	.tabs
 	[data-active]
 	> :is([data-tab-surface], [data-group-surface]) {
 	background-color: var(--ob-comp-workbench-terminal-surface);
@@ -44,38 +44,11 @@
 	visibility: hidden;
 }
 
-/* All the tabs together, in what the title actions leave of the row. */
+/* The Tabs take what the title actions leave of the row, whose blank space after the last of them has
+   the window's menu. */
 .tabs {
-	display: flex;
 	min-width: 0;
 	flex: 1;
-	align-self: stretch;
-	align-items: center;
-}
-
-/* The Area's Tabs take the row, whose blank space after the last of them has the window's menu. With
-   the own views' tabs after them, they take only their own width and are the ones that give way where
-   the row is too short: each of them narrows, while an own view's tab would be cut. */
-.areaTabs {
-	min-width: 0;
-	flex: 1;
-}
-
-.areaTabs[data-followed] {
-	flex: 0 1 auto;
-}
-
-.ownTabs {
-	display: flex;
-	min-width: 0;
-	flex: none;
-	align-self: stretch;
-}
-
-/* However many they are, they leave the Area the width of one Tab. */
-.ownTabs[data-present] {
-	max-width: calc(100% - 2 * var(--ob-ref-space-24));
-	flex: 1 0 auto;
 }
 
 .ownPipTitle {

@@ -1,14 +1,17 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
+	fileTabName,
+	fileTabPath,
 	projectFileOverlayRow,
+	splitFileTabPath,
 	type FileOverlayRegistry,
 	type FileOverlayStore,
 } from '../../file-overlay';
-import type {
-	WorkbenchFloatingOwnViews,
-	WorkbenchFloatingWindows,
-} from '../model/WorkbenchFloatingWindows';
+import { NO_OWN_VIEWS, type WorkbenchFloatingOwnViews } from '../model/workbench-floating-row';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 
 interface UseWorkbenchFloatingOwnViewsOptions {
 	/** Whether the Workspaces are laid out in Areas, whose floating windows show the views. */
@@ -21,18 +24,11 @@ interface UseWorkbenchFloatingOwnViewsOptions {
 	readonly workspaceId: string | null;
 }
 
-/** The views of its own an overlay holds, beside the files that Panels show. */
-function ownViewsOf(store: FileOverlayStore | null): WorkbenchFloatingOwnViews {
-	if (store === null) return { ids: [], shownId: null };
-	const { activeId, tabs } = projectFileOverlayRow(store).state.getState().tabs;
-	return { ids: tabs.map(({ id }) => id), shownId: activeId };
-}
-
 /**
  * Keeps each Workspace's overlay and its floating window saying the same of the views this window
- * alone holds, such as a new file's text: the floating window follows which there are and when
- * one opens, and the overlay is open while the window shows them large, rather than shrunk or with a
- * Tab of its Area in front.
+ * alone holds, such as a new file's text: the floating window follows which there are, what they are
+ * called and when one opens, and the overlay is open while the window shows them large, rather than
+ * shrunk or with a Tab of its Area in front.
  */
 export function useWorkbenchFloatingOwnViews({
 	areas,
@@ -41,6 +37,22 @@ export function useWorkbenchFloatingOwnViews({
 	windows,
 	workspaceId,
 }: UseWorkbenchFloatingOwnViewsOptions): void {
+	const intl = useOrchbeeIntl();
+	/** The views of its own an overlay holds, beside the files that Panels show. */
+	const ownViewsOf = useMemoizedFn(
+		(overlay: FileOverlayStore | null): WorkbenchFloatingOwnViews => {
+			if (overlay === null) return NO_OWN_VIEWS;
+			const { activeId, stickyCount, tabs } = projectFileOverlayRow(overlay).state.getState().tabs;
+			return {
+				shownId: activeId,
+				tabs: tabs.map((tab, index) => ({
+					id: tab.id,
+					pinned: index < stickyCount,
+					title: fileTabName(tab, splitFileTabPath(fileTabPath(tab.input)).name, intl),
+				})),
+			};
+		},
+	);
 	React.useLayoutEffect(() => {
 		if (!areas) return undefined;
 		const followWindows = (): void => {
@@ -72,10 +84,11 @@ export function useWorkbenchFloatingOwnViews({
 			stopOverlays();
 			stopTabs();
 		};
-	}, [areas, registry, windows]);
-	// An overlay starts with what the device kept of it, which no change says.
+	}, [areas, ownViewsOf, registry, windows]);
+	// An overlay starts with what the device kept of it, which no change says, and what its views are
+	// called follows the language.
 	React.useLayoutEffect(() => {
 		if (!areas || store === null || workspaceId === null) return;
 		windows.followOwnViews(workspaceId, store.state.getState().mode.kind, ownViewsOf(store));
-	}, [areas, store, windows, workspaceId]);
+	}, [areas, intl, ownViewsOf, store, windows, workspaceId]);
 }

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type {
@@ -7,11 +7,12 @@ import type {
 } from '../../../../file-overlay-contract';
 import {
 	useFileOverlayHostFocusRequest,
+	useFileOverlayHostHandContentFocus,
 	useFileOverlayHostStore,
 } from '../../contexts/file-overlay-host-store';
 import { FileOverlayFrameBody } from '../file-overlay-frame/components/file-overlay-frame-body/FileOverlayFrameBody';
 import { FileOverlayPipTitle } from '../file-overlay-frame/components/file-overlay-pip-title/FileOverlayPipTitle';
-import { FileTabRow } from '../file-overlay-frame/components/file-tab-row/FileTabRow';
+import { useFileTabRowUnsavedLists } from '../file-overlay-frame/components/file-tab-row/hooks/useFileTabRowUnsavedLists';
 import { FileTabTitleActions } from '../file-overlay-frame/components/file-tab-title-actions/FileTabTitleActions';
 import { FileOverlayFrameStoreProvider } from '../file-overlay-frame/contexts/file-overlay-frame-store';
 import { useFileOverlayFrameDrop } from '../file-overlay-frame/hooks/useFileOverlayFrameDrop';
@@ -27,8 +28,8 @@ interface FileOverlayWindowViewsProps {
 
 /**
  * The views this window alone holds, such as a new file's text or what Git wrote, in the Workspace's
- * floating window: their tabs follow the Tabs of its Area in its row, and while the window shows them,
- * their content, title and title actions take the places of the Area's.
+ * floating window: while it shows one of them, its content, title and title actions take the places of
+ * the Area's. The window's row draws their Tabs.
  */
 export function FileOverlayWindowViews({
 	drop,
@@ -36,37 +37,30 @@ export function FileOverlayWindowViews({
 	slots,
 }: FileOverlayWindowViewsProps): ReactNode {
 	const kind = useFileOverlayHostStore((state) => state.mode.kind);
+	const tabs = useFileOverlayHostStore((state) => state.tabs);
 	const focusRequest = useFileOverlayHostFocusRequest();
+	const handContentFocus = useFileOverlayHostHandContentFocus();
 	// An ask for views that are not there lapses, so that it cannot move the keys when some are later.
 	useLayoutEffect(() => {
 		if (focusRequest.count > 0 && kind === 'closed') focusRequest.take();
 	}, [focusRequest, kind]);
 	const [content, setContent] = useState<HTMLElement | null>(null);
-	const { lit } = useFileOverlayFrameDrop(drop, content);
-	const idPrefix = useId();
-	const panelId = `${idPrefix}-panel`;
-	if (kind === 'closed') return null;
+	const { activeId } = tabs;
 	const pip = kind === 'pip';
+	// The view the window shows holds the keys asked for it until its content can take them.
+	useLayoutEffect(() => {
+		if (!front || pip || activeId === null || content === null || focusRequest.count === 0) return;
+		if (focusRequest.take()) handContentFocus(activeId, content, focusRequest.stands);
+	}, [activeId, content, focusRequest, front, handContentFocus, pip]);
+	useFileTabRowUnsavedLists(tabs);
+	const { lit } = useFileOverlayFrameDrop(drop, content);
+	if (kind === 'closed') return null;
 	return (
 		<FileOverlayFrameStoreProvider>
-			{slots.row === null
-				? null
-				: createPortal(
-						<FileOverlayWindowPart front={front} place='row'>
-							<FileTabRow
-								dropEdge={null}
-								front={front}
-								idPrefix={idPrefix}
-								panelId={panelId}
-								shown={front && !pip}
-							/>
-						</FileOverlayWindowPart>,
-						slots.row,
-					)}
 			{!front || slots.titleActions === null
 				? null
 				: createPortal(
-						<FileOverlayWindowPart front place='title-actions'>
+						<FileOverlayWindowPart place='title-actions'>
 							<FileTabTitleActions most={slots.titleActionsMost} rowGroups size='icon-sm' />
 						</FileOverlayWindowPart>,
 						slots.titleActions,
@@ -74,8 +68,8 @@ export function FileOverlayWindowViews({
 			{!front || slots.content === null
 				? null
 				: createPortal(
-						<FileOverlayWindowPart attach={setContent} front lit={lit} place='content'>
-							<FileOverlayFrameBody idPrefix={idPrefix} inert={false} panelId={panelId} pip={pip} />
+						<FileOverlayWindowPart attach={setContent} lit={lit} place='content'>
+							<FileOverlayFrameBody inert={false} pip={pip} />
 						</FileOverlayWindowPart>,
 						slots.content,
 					)}

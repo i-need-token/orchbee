@@ -1,5 +1,8 @@
+import { useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode, Ref } from 'react';
 
+import { fileTabName } from '../../../../../../../fileTabName';
+import { fileTabPath, splitFileTabPath } from '../../../../../../../model';
 import {
 	FileOverlayHostView,
 	useFileOverlayHostRowView,
@@ -14,14 +17,15 @@ import styles from './FileOverlayFrameBody.module.css';
 interface FileOverlayFrameBodyProps {
 	/** Receives the content's element, which hears the wheel turned over picture-in-picture. */
 	readonly contentReference?: Ref<HTMLDivElement> | undefined;
-	/** The prefix of the tabs' element ids, by which the content names the active tab. */
-	readonly idPrefix: string;
 	/** Whether the keys and the pointer leave the content alone, as beneath picture-in-picture's shield. */
 	readonly inert: boolean;
-	/** The content's element id, which the active tab controls. */
-	readonly panelId: string;
 	/** Whether picture-in-picture shows the content. */
 	readonly pip: boolean;
+	/**
+	 * The ids by which the overlay's own row and the content name each other: the prefix of its tabs'
+	 * and the content's. Absent where the row of the Workspace's floating window has the tabs.
+	 */
+	readonly tabRow?: { readonly idPrefix: string; readonly panelId: string } | undefined;
 }
 
 /**
@@ -31,25 +35,35 @@ interface FileOverlayFrameBodyProps {
  */
 export function FileOverlayFrameBody({
 	contentReference,
-	idPrefix,
 	inert,
-	panelId,
 	pip,
+	tabRow,
 }: FileOverlayFrameBodyProps): ReactNode {
+	const intl = useOrchbeeIntl();
 	const activeIndex = useFileOverlayHostStore((state) =>
 		state.tabs.tabs.findIndex((tab) => tab.id === state.tabs.activeId),
 	);
+	const active = useFileOverlayHostStore((state) => state.tabs.tabs[activeIndex]);
 	// Beside Panels, the content is of the row's own tab, which acts once the keys come into it.
 	const row = useFileOverlayHostRowView();
 	return (
 		<>
 			<FileBreadcrumbs shown={!pip} />
 			<div
-				aria-labelledby={activeIndex < 0 ? undefined : fileTabDomId(idPrefix, activeIndex)}
+				aria-label={
+					tabRow !== undefined || active === undefined
+						? undefined
+						: fileTabName(active, splitFileTabPath(fileTabPath(active.input)).name, intl)
+				}
+				aria-labelledby={
+					tabRow === undefined || active === undefined
+						? undefined
+						: fileTabDomId(tabRow.idPrefix, activeIndex)
+				}
 				className={styles['content']}
 				data-pip={pip ? '' : undefined}
 				data-slot='file-overlay-content'
-				id={panelId}
+				id={tabRow?.panelId}
 				inert={inert}
 				ref={contentReference}
 				role='tabpanel'

@@ -18,6 +18,8 @@ import {
 	snapshotTab,
 	type FixtureRecord,
 } from '../../../__tests__/server-workbench-snapshot';
+import { resolveWorkbenchRowInFront } from '../../model/resolveWorkbenchRowInFront';
+import { WorkbenchFloatingWindows } from '../../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { registerWorkbenchActiveTabActions } from '../registerWorkbenchActiveTabActions';
 import { registerWorkbenchTabSelectionActions } from '../registerWorkbenchTabSelectionActions';
@@ -244,7 +246,7 @@ describe('registerWorkbenchActiveTabActions', () => {
 	it('coexists with adjacent Tab composites during all-Action discovery', () => {
 		const harness = createHarness([snapshotTab(1)], FIRST);
 		registerWorkbenchTabSelectionActions({
-			rowInFront: () => ({ shownId: null, tabs: [] }),
+			rowInFront: () => ({ selectedIds: new Set(), shownId: null, tabs: [] }),
 			runtime: harness.runtime,
 			scope: harness.scope,
 			typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(harness.runtime),
@@ -290,8 +292,9 @@ function createHarness(tabs: readonly FixtureRecord[], activeTabId: string): Har
 	const scope = runtime.createScope('workbench');
 	const projectWorkspaceRuntime = createSnapshotRuntime(oneWorkspaceSnapshot(1, tabs));
 	activeTerminalContext(projectWorkspaceRuntime).tabModel.selectTab(activeTabId);
+	const windows = new WorkbenchFloatingWindows();
 	registerWorkbenchActiveTabActions({
-		projectWorkspaceRuntime,
+		rowInFront: () => resolveWorkbenchRowInFront(projectWorkspaceRuntime, windows),
 		runtime,
 		scope,
 		tabStripOrientation: TabStripOrientation.Horizontal,

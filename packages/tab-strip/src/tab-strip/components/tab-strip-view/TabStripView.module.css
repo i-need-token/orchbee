@@ -80,11 +80,6 @@
 		var(--ob-sys-color-surface-subtle)
 	);
 }
-/* As wide as its Tabs at their full widths, so a host's own controls can follow the last of them. */
-.ct-tab-strip[data-orientation='horizontal'][data-fit='content'] {
-	width: var(--ob-comp-tab-strip-natural-inline-size);
-	max-width: 100%;
-}
 /* The line between the row and the content under it, which the active Tab covers. */
 .ct-tab-strip[data-orientation='horizontal']::before {
 	position: absolute;
@@ -918,16 +913,6 @@
 	height: var(--ob-comp-tab-strip-length-35);
 	padding-top: var(--ob-comp-tab-strip-length-7);
 	align-items: flex-start;
-}
-/* A row's own New Tab button stands in its flow, after tabs of the host's own that end the row's. */
-.ct-new-tab-split {
-	display: flex;
-	flex: none;
-	align-items: center;
-}
-.ct-new-tab-split > .ct-new-tab,
-.ct-new-tab-split > .ct-new-tab-menu {
-	position: static;
 }
 .ct-new-tab:hover .ct-tab-strip-control-button__target,
 .ct-new-tab-menu:hover .ct-tab-strip-control-button__target {

@@ -19,6 +19,7 @@ import {
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import type { WorkbenchTabRowDrag } from '../../../model/WorkbenchTabRowDrag';
+import { areaBoundaryAt } from '../../../model/workbench-floating-row';
 import type { WorkbenchDragGhost } from '../../../types/workbench-drag-ghost';
 import { measureTabRow, type TabRowItemBox } from '../utils/measureTabRow';
 import { tabRowDropPlace, type TabRowDropPlace } from '../utils/tabRowDropPlace';
@@ -44,7 +45,8 @@ export interface WorkbenchTabRowDrops {
  * drag refuse it. With Alt held a release moves a Panel, a Tab or a Tab Group into the floating window
  * instead, which lights that window's drop place. A horizontal row shows the Tab a release would put
  * there, at the place among the Tabs as they stood when the drag came over the row, so the pointer's
- * label leaves it to the row.
+ * label leaves it to the row. `ownIds` are the row's Tabs that its Area does not hold, the views this
+ * window alone has: what joins the Area takes its place among the Area's own Tabs.
  */
 export function useWorkbenchTabRowDrop(
 	element: HTMLElement | null,
@@ -52,6 +54,7 @@ export function useWorkbenchTabRowDrop(
 	terminalContextId: string | undefined,
 	tabModel: TabModel,
 	vertical: boolean,
+	ownIds: ReadonlySet<string>,
 ): void {
 	React.useEffect(() => {
 		if (element === null || drops === undefined || terminalContextId === undefined) {
@@ -62,7 +65,9 @@ export function useWorkbenchTabRowDrop(
 		const rest = (point: PointerDragPoint | null) => {
 			const tab = point?.element.closest<HTMLElement>('[role="tab"][data-tab-id]') ?? null;
 			const tabId = tab !== null && element.contains(tab) ? tab.dataset['tabId'] : undefined;
-			hover.rest(tabId === undefined ? null : { kind: 'tab', tabId, terminalContextId });
+			hover.rest(
+				tabId === undefined || ownIds.has(tabId) ? null : { kind: 'tab', tabId, terminalContextId },
+			);
 		};
 		// Where the row's Tabs stood as the drag came over it, before it opened room for the drag.
 		let measured: readonly TabRowItemBox[] | null = null;
@@ -70,21 +75,30 @@ export function useWorkbenchTabRowDrop(
 			measured ??= measureTabRow(element);
 			return measured;
 		};
-		/** Shows `ghost` in a horizontal row at `index`, or at the end, as the answer to its drag. */
+		/** The place among the Area's own Tabs of one in the row. */
+		const placeInArea = (index: number) =>
+			areaBoundaryAt(tabModel.getSnapshot().tabs, ownIds, index);
+		/**
+		 * Shows `ghost` in a horizontal row at `index`, or at the end, as the answer to its drag: a Tab
+		 * `back` over its own row exactly there, another where it joins the Area's Tabs.
+		 */
 		const showTab = (
 			ghost: WorkbenchDragGhost | null,
 			index: number | undefined,
 			pinned: boolean,
+			back = false,
 		): true | 'shown' => {
 			if (vertical || ghost === null) {
 				rowDrag.land(null);
 				return true;
 			}
+			const rowIndex = index ?? tabModel.getSnapshot().tabs.length;
 			rowDrag.land({
 				ghost,
-				index: index ?? tabModel.getSnapshot().tabs.length,
+				index: placeInArea(rowIndex),
 				overContent: false,
 				pinned,
+				rowIndex: back ? rowIndex : undefined,
 				terminalContextId,
 			});
 			return 'shown';
@@ -121,6 +135,7 @@ export function useWorkbenchTabRowDrop(
 				payload.ghost,
 				index ?? (payload.pinned ? pinnedEnd() : undefined),
 				payload.pinned,
+				payload.terminalContextId === terminalContextId,
 			);
 		};
 		/** A whole Area's drag: another Area of Tabs merges into this one, at the row's end. */
@@ -152,7 +167,7 @@ export function useWorkbenchTabRowDrop(
 			return payload.move({
 				kind: 'area',
 				terminalContextId,
-				...(index === undefined ? {} : { index }),
+				...(index === undefined ? {} : { index: placeInArea(index) }),
 			});
 		};
 		/** Lands what `drag` carries at `clientX`, by the Tabs as they stood before the row made room. */
@@ -171,7 +186,7 @@ export function useWorkbenchTabRowDrop(
 			return payload.move({
 				kind: 'new-tab',
 				terminalContextId,
-				...(place.index === undefined ? {} : { index: place.index }),
+				...(place.index === undefined ? {} : { index: placeInArea(place.index) }),
 			});
 		};
 		const leave = () => {
@@ -215,5 +230,5 @@ export function useWorkbenchTabRowDrop(
 				WORKBENCH_TAB_DRAG.read(drag) !== undefined ||
 				WORKBENCH_AREA_DRAG.read(drag) !== undefined,
 		});
-	}, [drops, element, tabModel, terminalContextId, vertical]);
+	}, [drops, element, ownIds, tabModel, terminalContextId, vertical]);
 }

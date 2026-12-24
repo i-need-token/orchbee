@@ -173,9 +173,7 @@ export function useTabStrip(
 		carriedTabIds = NO_TABS,
 		onKeepPreviewTab,
 		orientation = TabStripOrientation.Horizontal,
-		activeTabStandsOut = true,
 		marked = false,
-		horizontalFit = 'fill',
 		verticalCollapsed = false,
 		hoverCardController: externalHoverCardController,
 		getHoverCardThumbnailSource,
@@ -194,6 +192,7 @@ export function useTabStrip(
 		onTabKeyboardFocusChanged,
 		ariaLabel,
 		onNewTab,
+		onBlankDoubleClick,
 		getTabCreationAvailability,
 		onCloseTabs,
 		onSelectTab,
@@ -204,6 +203,7 @@ export function useTabStrip(
 		groupMenuItems,
 		onNameGroup,
 		offerGroups = true,
+		ungroupedTabIds = NO_TABS,
 		insertionGap: offeredGap = null,
 		onNewTabButtonPressed,
 		parentActionScope,
@@ -925,14 +925,11 @@ export function useTabStrip(
 				insertionGap?.pinned ?? null,
 			]),
 			layout,
-			naturalTrailing:
-				horizontalFit === 'content' ? calculateTabBounds(constraints, null).bounds.at(-1) : null,
 		};
 	}, [
 		effectiveLayoutWidth,
 		expandedHeaderDragGroupId,
 		horizontal,
-		horizontalFit,
 		insertionGap,
 		items,
 		layoutWidth,
@@ -942,11 +939,6 @@ export function useTabStrip(
 		tabSize,
 	]);
 	const horizontalLayout = horizontalLayoutProjection?.layout ?? null;
-	const naturalTrailing = horizontalLayoutProjection?.naturalTrailing ?? null;
-	const naturalInlineSize =
-		horizontal && horizontalFit === 'content'
-			? (naturalTrailing === null ? 0 : naturalTrailing.x + naturalTrailing.width) + controlsSpace
-			: null;
 	const horizontalActivationGeometryKey =
 		horizontalLayoutProjection?.activationIndependentGeometryKey ?? null;
 	const insertionBounds = horizontalLayoutProjection?.gapBounds ?? null;
@@ -1878,6 +1870,9 @@ export function useTabStrip(
 			let calculatedHorizontalGroup = false;
 			let horizontalTargetGroup: TabData['group'] = null;
 			let lastReorderCoordinate = current.lastReorderCoordinate;
+			const passesGroups =
+				current.visualViews.some((view) => view.kind === 'group') ||
+				current.tabIds.some((id) => ungroupedTabIds.has(id));
 			if (started) {
 				const liveSnapshot = model.getSnapshot();
 				const source =
@@ -2122,7 +2117,7 @@ export function useTabStrip(
 						idealTabBounds,
 						firstDraggedTabIndex: Math.max(0, firstDraggedTabIndex),
 						draggedTabCount: current.tabIds.length,
-						containsGroupHeader: current.visualViews.some((view) => view.kind === 'group'),
+						containsGroupHeader: passesGroups,
 						collapsedGroups: new Set(
 							liveSnapshot.groups.filter((group) => group.collapsed).map((group) => group.id),
 						),
@@ -2148,7 +2143,7 @@ export function useTabStrip(
 					const leftBounds = leftTabIndex === -1 ? null : idealTabBounds[leftTabIndex];
 					const tabLeftInset = DEFAULT_TAB_STYLE_METRICS.tabOverlap / 2;
 					horizontalTargetGroup = calculateGroupForDraggedTabs({
-						containsGroupHeader: current.visualViews.some((view) => view.kind === 'group'),
+						containsGroupHeader: passesGroups,
 						hasSelectedUnpinnedTab: current.tabIds.some(
 							(id) => !liveSnapshot.tabs.find((tab) => tab.id === id)?.pinned,
 						),
@@ -2171,8 +2166,7 @@ export function useTabStrip(
 					});
 					calculatedHorizontalGroup = true;
 				}
-				const containsGroupHeader = current.visualViews.some((view) => view.kind === 'group');
-				if (containsGroupHeader) targetGroup = null;
+				if (passesGroups) targetGroup = null;
 				else if (calculatedHorizontalGroup) targetGroup = horizontalTargetGroup;
 				else if (horizontal || source?.pinned)
 					targetGroup = groupForDragInsertion(liveSnapshot, current.tabIds, targetIndex);
@@ -2500,6 +2494,7 @@ export function useTabStrip(
 		readHorizontalScrollOffset,
 		snapshot,
 		stripRef,
+		ungroupedTabIds,
 		verticalCollapsed,
 		finishHorizontalDragSettle,
 		completeHorizontalAnimationsForDragStart,
@@ -2668,9 +2663,7 @@ export function useTabStrip(
 		previewTabIds,
 		onKeepPreviewTab,
 		orientation,
-		activeTabStandsOut,
 		marked,
-		naturalInlineSize,
 		verticalCollapsed,
 		showHoverCardPreviews,
 		showHoverCardMemoryUsage,
@@ -2736,6 +2729,7 @@ export function useTabStrip(
 		onTabKeyDown,
 		onTabKeyUp,
 		addTab,
+		onBlankDoubleClick,
 		finishHorizontalDragSettle,
 		paintedHorizontalBounds,
 		settleTargetLeft,

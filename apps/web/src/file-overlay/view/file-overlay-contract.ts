@@ -649,8 +649,6 @@ export interface FileOverlayWindowSlots {
 	readonly count: number;
 	/** The title of picture-in-picture. */
 	readonly pipTitle: HTMLElement | null;
-	/** The end of the window's row of Tabs, after those of its Area. */
-	readonly row: HTMLElement | null;
 	/** Where the title actions of what the window shows stand. */
 	readonly titleActions: HTMLElement | null;
 	/** How many buttons that place has room for. */
@@ -659,8 +657,8 @@ export interface FileOverlayWindowSlots {
 
 /**
  * Where Panels show the Workspace's files, as an authority that serves the Area commands lays them
- * out: the overlay then draws the view of each such Panel, and the views this window alone holds in
- * the Workspace's floating window, beside the Tabs of its Area.
+ * out: the overlay then draws the view of each such Panel, and what the views this window alone holds
+ * show in the Workspace's floating window, whose row has their Tabs among those of its Area.
  */
 export interface FileOverlayWindowLayout {
 	/** Whether the window shows the overlay's own views, rather than a Tab of its Area. */

@@ -24,6 +24,7 @@ import { ProductIcon } from '@orchbee/ui/components';
 import {
 	memo,
 	useLayoutEffect,
+	useMemo,
 	useState,
 	useSyncExternalStore,
 	type PointerEvent,
@@ -35,6 +36,7 @@ import { useTabRowShare } from '../../hooks/useTabRowShare';
 import type { WorkbenchRowContentPlaceGiver } from '../../hooks/useWorkbenchRowContentActions';
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import { useWorkbenchUnsavedTabs } from '../../hooks/useWorkbenchUnsavedTabs';
+import { rowBoundaryOf } from '../../model/workbench-floating-row';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import { subscribeToNothing } from '../../utils/subscribeToNothing';
 import { NameDialog } from '../name-dialog/NameDialog';
@@ -61,10 +63,19 @@ function onBlankSpace({ currentTarget, target }: SyntheticEvent): boolean {
 	);
 }
 
-/** A Tab in preview; `ids` holds it alone. */
+const NO_TABS: ReadonlySet<string> = new Set();
+
+/** The Tabs in preview: the one of an Area, and the one of the views this window alone holds. */
 export interface WorkbenchPreviewTab {
 	readonly ids: ReadonlySet<string>;
-	readonly keep: (source: 'pointer') => void;
+	readonly keep: (source: 'pointer', tabId: string) => void;
+}
+
+/** The Tabs of a floating window's row that its Area does not hold: views this window alone has. */
+interface WorkbenchTabBarOwnViews {
+	readonly ids: ReadonlySet<string>;
+	/** Those with unsaved text. */
+	readonly unsavedIds: ReadonlySet<string>;
 }
 
 interface WorkbenchTabBarProps {
@@ -102,16 +113,11 @@ interface WorkbenchTabBarProps {
 	readonly fill?: boolean | undefined;
 	/**
 	 * Whether the row stands in the floating window's, which is no window drag region and leaves no
-	 * place for the window's own controls. Its New Tab button follows its last Tab only while no tabs
-	 * of the window's own follow, after whose last one the window draws it.
+	 * place for the window's own controls.
 	 */
 	readonly floating?: boolean | undefined;
-	/** Whether another row's tab shows in place of this row's, of whose Tabs none then stands out. */
-	readonly behind?: boolean | undefined;
 	/** Whether the keys act on this row's Area, where the window shows several docked ones. */
 	readonly marked?: boolean | undefined;
-	/** Whether other tabs follow this row's, which then ends with the last of them. */
-	readonly followed?: boolean | undefined;
 	/** The keyboard's Move to menu of one of the row's Tabs, open below it; absent while closed. */
 	readonly moveMenu?:
 		| {
@@ -128,13 +134,15 @@ interface WorkbenchTabBarProps {
 	readonly onBlankPointerDown?:
 		| ((event: PointerEvent<HTMLElement>, icon: ReactNode) => void)
 		| undefined;
+	/** What a double click on the row's blank space starts; absent, it starts a new terminal's Tab. */
+	readonly onBlankDoubleClick?: (() => void) | undefined;
 	/**
 	 * Carries on a drag of a Tab, or of a Tab Group by its name, that left the row, under the first
 	 * one's `icon`, and answers whether it does; absent, such a drag stays in the row.
 	 */
 	readonly onTabDragDetach?: ((detach: TabStripDragDetach, icon: ReactNode) => boolean) | undefined;
 	readonly onSelectTab?: TabStripSelectCallback | undefined;
-	readonly onSetTabTitle: (tabId: string) => void;
+	readonly onSetTabTitle?: ((tabId: string) => void) | undefined;
 	readonly onTabsChange: TabStripChangeCallback | undefined;
 	/**
 	 * Hears whether the row, which stands at the window's top start with the Sidebar hidden, is wide
@@ -158,7 +166,9 @@ interface WorkbenchTabBarProps {
 	readonly tabMenuItems?: ((tabId: string) => ReactNode) | undefined;
 	/** The Workbench's own rows of a Tab Group's menu, such as Move group to. */
 	readonly groupMenuItems?: ((groupId: string) => ReactNode) | undefined;
+	/** The Tabs in the row's order, the `ownViews` among them. */
 	readonly tabModel: TabModel;
+	readonly ownViews?: WorkbenchTabBarOwnViews | undefined;
 	/** The machine each Tab names after its title, where it differs from its Workspace's. */
 	readonly tabTitleMarks?: ReadonlyMap<string, TabTitleMark> | undefined;
 	readonly statusAdornments?: ReadonlyMap<string, Readonly<TabStatusAdornment>> | undefined;
@@ -170,8 +180,8 @@ interface WorkbenchTabBarProps {
 	/** The file contents with unsaved text, this window's or another's. */
 	readonly unsavedContents?: ReadonlySet<string> | undefined;
 	/**
-	 * The Tab whose file the next one opened for a look replaces, which shows its title in italics;
-	 * `keep` keeps it, as a double-click on it asks.
+	 * The Tabs whose file the next one opened for a look replaces, which show their titles in italics;
+	 * `keep` keeps one, as a double-click on it asks.
 	 */
 	readonly preview?: WorkbenchPreviewTab | undefined;
 }
@@ -179,17 +189,16 @@ interface WorkbenchTabBarProps {
 export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	actionRuntime,
 	areaMenu,
-	behind = false,
 	contentActions,
 	contentDrops,
 	contentMenuRows = null,
 	fill = false,
 	floating = false,
-	followed = false,
 	newTabSections,
 	onNewTerminal,
 	onCloseTabs,
 	onDraggingChange,
+	onBlankDoubleClick,
 	onBlankPointerDown,
 	onTabDragDetach,
 	focusRequest,
@@ -200,6 +209,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	onSetTabTitle,
 	onSparesSession,
 	onTabsChange,
+	ownViews,
 	parentActionScope,
 	reserveFileBarToggleSpace = false,
 	reserveSidebarToggleSpace,
@@ -220,14 +230,32 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 }: WorkbenchTabBarProps): ReactNode {
 	const groupName = useTabGroupNameDialog(tabModel);
 	const identityIcons = useWorkbenchTabIcons(panelWorkspaceStore, tabIdentityIcons);
-	const unsavedTabIds = useWorkbenchUnsavedTabs(panelWorkspaceStore, unsavedContents);
-	const keepPreviewTab = useMemoizedFn(() => preview?.keep('pointer'));
+	const unsavedInArea = useWorkbenchUnsavedTabs(panelWorkspaceStore, unsavedContents);
+	const unsavedTabIds = useMemo(
+		() =>
+			ownViews === undefined
+				? unsavedInArea
+				: new Set([...(unsavedInArea ?? NO_TABS), ...ownViews.unsavedIds]),
+		[ownViews, unsavedInArea],
+	);
+	const keepPreviewTab = useMemoizedFn((tabId: string) => preview?.keep('pointer', tabId));
 	const [root, setRoot] = useState<HTMLDivElement | null>(null);
-	useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
+	const ownIds = ownViews?.ids ?? NO_TABS;
+	useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill, ownIds);
 	const rowDrag = contentDrops?.rowDrag;
 	const subscribeToDrag = rowDrag?.subscribe ?? subscribeToNothing;
 	const readLanding = () => rowDrag?.landing(terminalContextId) ?? null;
 	const landing = useSyncExternalStore(subscribeToDrag, readLanding, readLanding);
+	// The place is one among the Area's Tabs, beside which the row holds the own views.
+	const insertionGap = useMemo(() => {
+		if (landing === null || ownIds.size === 0) return landing;
+		const { among, index, pinned, rowIndex } = landing;
+		return {
+			...landing,
+			among: new Set([...among, ...ownIds]),
+			index: rowIndex ?? rowBoundaryOf(tabModel.getSnapshot().tabs, ownIds, index, pinned),
+		};
+	}, [landing, ownIds, tabModel]);
 	const readCarried = () => rowDrag?.carried();
 	const carriedTabIds = useSyncExternalStore(subscribeToDrag, readCarried, readCarried);
 	const iconOf = (tabId: string | null | undefined): ReactNode =>
@@ -356,6 +384,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					unsavedTabIds={unsavedTabIds}
 					previewTabIds={preview?.ids}
 					onKeepPreviewTab={preview === undefined ? undefined : keepPreviewTab}
+					onBlankDoubleClick={onBlankDoubleClick}
 					onNewTab={onNewTerminal}
 					onCloseTabs={onCloseTabs}
 					onDraggingChange={onDraggingChange}
@@ -368,16 +397,15 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					onSelectTab={onSelectTab}
 					onSetTabTitle={onSetTabTitle}
 					offersTabTitle={(tabId) =>
-						panelWorkspaceStore === undefined || tabTakesTitle(panelWorkspaceStore, tabId)
+						!ownIds.has(tabId) &&
+						(panelWorkspaceStore === undefined || tabTakesTitle(panelWorkspaceStore, tabId))
 					}
 					tabMenuItems={tabMenuItems}
 					groupMenuItems={groupMenuItems}
 					onTabsChange={onTabsChange}
 					orientation={orientation}
-					activeTabStandsOut={!behind}
 					marked={marked}
-					horizontalFit={followed ? 'content' : 'fill'}
-					insertionGap={landing}
+					insertionGap={insertionGap}
 					carriedTabIds={carriedTabIds}
 					parentActionScope={parentActionScope}
 					showGroupHoverCards={false}
@@ -385,11 +413,10 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					showHoverCardPreviews={false}
 					showTabHoverCards={false}
 					newTabSections={newTabSections}
-					showNewTabButton={
-						docked ? share.newTab : !fill && !followed && onNewTerminal !== undefined
-					}
+					showNewTabButton={docked ? share.newTab : !fill && onNewTerminal !== undefined}
 					showNewTabMenuButton={share.newTabMenu}
 					touchUi={touchUi}
+					ungroupedTabIds={ownIds}
 					verticalFill={fill}
 				/>
 			</div>

@@ -1,20 +1,15 @@
-/* The tabs after those of the window's Area, which give way together where the row is too short. */
-.part[data-place='row'] {
-	display: flex;
-	min-width: 0;
-	align-self: stretch;
-}
-
 /* The title actions stand in the window's own row of them. */
 .part[data-place='title-actions'] {
 	display: contents;
 }
 
+/* It holds the keys only until what it shows takes them, so it draws no ring of its own. */
 .part[data-place='content'] {
 	position: absolute;
 	display: flex;
 	flex-direction: column;
 	inset: 0;
+	outline: none;
 }
 
 /* Files that would open here light the whole content up. */

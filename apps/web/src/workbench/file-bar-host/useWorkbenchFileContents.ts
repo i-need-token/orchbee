@@ -33,11 +33,13 @@ import {
 	collectPanelLeaves,
 	type PanelFileContent,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import { readFloatingRow } from '../model/readFloatingRow';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFilePlace } from '../types/workbench-panel-file';
 import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
+import { fileTabCloseSettled } from './fileTabCloseSettled';
 import { WorkbenchClosedFilePlaces, type WorkbenchFilePlace } from './WorkbenchClosedFilePlaces';
 import { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
 import {
@@ -84,7 +86,7 @@ interface UseWorkbenchFileContentsOptions {
 	 * A file this window opens into the floating window shows it large from the start, and a view this
 	 * window alone has acts while the large one shows it.
 	 */
-	readonly floatingWindows: Pick<WorkbenchFloatingWindows, 'expect' | 'of'>;
+	readonly floatingWindows: Pick<WorkbenchFloatingWindows, 'expect' | 'keepRowOrder' | 'of'>;
 	/** Gives the active tab's view the keyboard, while `stands` holds where it says when. */
 	readonly focusFiles: (stands?: () => boolean) => void;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
@@ -799,18 +801,10 @@ export function useWorkbenchFileContents({
 			store.dispatch({ target: { ids: unsaved, kind: 'tabs' }, type: 'close-requested' });
 			const { activeId: asked, pendingClose } = store.state.getState().tabs;
 			if (pendingClose !== null && asked !== null) show(workspace.id, asked);
-			const closed = await new Promise<boolean>((resolve) => {
-				const settled = (): boolean => {
-					const { tabs } = store.state.getState();
-					if (tabs.pendingClose !== null) return false;
-					resolve(!tabs.tabs.some((tab) => tab.unsaved && unsaved.includes(tab.id)));
-					return true;
-				};
-				if (settled()) return;
-				const stop = store.state.subscribe(() => {
-					if (settled()) stop();
-				});
-			});
+			const closed = await fileTabCloseSettled(
+				store,
+				(tab) => tab.unsaved && unsaved.includes(tab.id),
+			);
 			for (const contentId of wanted) closing.current.delete(contentId);
 			if (!closed) return false;
 		}
@@ -983,6 +977,31 @@ export function useWorkbenchFileContents({
 			terminalContextId,
 		};
 	};
+	/**
+	 * The place of the floating window's own view that shows the file already, as that of a new file just
+	 * saved does, past the Tabs pinned there, with the row it stands in; null without one.
+	 */
+	const ownViewPlace = (
+		id: string,
+		fileTab: string,
+	): { readonly destination: FileOpenDestination; readonly row: readonly string[] } | null => {
+		const { areaId, ownViews } = floatingWindows.of(id);
+		const ownIds = new Set(ownViews.tabs.map((view) => view.id));
+		if (!ownIds.has(fileTab)) return null;
+		const row = readFloatingRow(runtime, floatingWindows, id);
+		if (areaId === null) return { destination: { kind: 'float' }, row };
+		const before = row.slice(0, row.indexOf(fileTab)).filter((tabId) => !ownIds.has(tabId));
+		const tabs = runtime.getTerminalContext(areaId)?.tabModel.getSnapshot().tabs ?? [];
+		const pinned = tabs.filter((tab) => tab.pinned).length;
+		return {
+			destination: {
+				index: Math.max(before.length, pinned),
+				kind: 'new-tab',
+				terminalContextId: areaId,
+			},
+			row,
+		};
+	};
 	/** The Workspace's preview as its Panels hold it now; null once it is kept, moved or gone. */
 	const previewIn = (
 		id: string,
@@ -1037,7 +1056,9 @@ export function useWorkbenchFileContents({
 			return reveal(existing.contentId, existing.place, workspace);
 		}
 		const machine = event.machine ?? workspaceMachine;
+		const ownView = ownViewPlace(id, fileTab);
 		const destination =
+			ownView?.destination ??
 			(reopened === true ? reopenPlace(workspace, fileTab) : null) ??
 			fileOpenPlace(workspace, panels);
 		const inPreview = event.preview && registry.previewsEnabled();
@@ -1082,6 +1103,11 @@ export function useWorkbenchFileContents({
 		}
 		const { contentId, panelId, tabId, terminalContextId } = result.value;
 		const place = { panelId, tabId, terminalContextId };
+		// The Session orders its own Tabs alone, so this window says between which others the Tab stands.
+		if (ownView !== null) {
+			const row = ownView.row.map((each) => (each === fileTab ? tabId : each));
+			floatingWindows.keepRowOrder(id, row);
+		}
 		if (inPreview) markPreview(id, { ...place, contentId }, fileTab);
 		const shownHere = reveal(contentId, place, workspace);
 		// A content keeps its machine, so a file of another one takes the preview's place as a new one.

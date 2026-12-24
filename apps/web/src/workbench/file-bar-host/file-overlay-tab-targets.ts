@@ -6,6 +6,8 @@ import type { WorkbenchPanelFilePlace } from '../types/workbench-panel-file';
 export interface FileTabAreas {
 	/** The Area of Tabs in the Workspace's floating window now; null for none. */
 	readonly floatingArea: () => string | null;
+	/** The ids of that window's Tabs now in its row's order, the overlay's own among them. */
+	readonly floatingRow: () => readonly string[];
 	/** Where the Panels that show its files stand, by the files' tabs. */
 	readonly places: () => ReadonlyMap<string, WorkbenchPanelFilePlace>;
 }
@@ -71,9 +73,9 @@ export function actedFileTabs(
 
 /**
  * The shown Workspace's tabs as its Actions take them. The overlay's own tabs are one row. In a
- * Workspace laid out in Areas, each Area's files are a row, and the floating window's ends with the
- * overlay's own tabs. There a file behind another Tab is not the one the person works in, so nothing
- * without input acts on it, and a file whose Panel is gone is no target.
+ * Workspace laid out in Areas, each Area's files are a row, and the floating window's holds the
+ * overlay's own tabs among them. There a file behind another Tab is not the one the person works in,
+ * so nothing without input acts on it, and a file whose Panel is gone is no target.
  */
 export function createFileTabTargets({
 	areas,
@@ -115,7 +117,10 @@ export function createFileTabTargets({
 			const floating = areas?.floatingArea() ?? null;
 			const area = beside.place === null ? floating : beside.place.terminalContextId;
 			const inArea = shown.filter(({ place }) => place?.terminalContextId === area);
-			return area === floating ? [...inArea, ...own] : inArea;
+			if (area !== floating) return inArea;
+			const order = areas?.floatingRow() ?? [];
+			const at = ({ place, tab }: FileTabTarget) => order.indexOf(place?.tabId ?? tab.id);
+			return [...inArea, ...own].sort((left, right) => at(left) - at(right));
 		},
 	};
 }

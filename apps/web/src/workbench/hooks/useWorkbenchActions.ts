@@ -360,7 +360,7 @@ export function useWorkbenchActions({
 				typedRuntime,
 			}),
 			...registerWorkbenchActiveTabActions({
-				projectWorkspaceRuntime,
+				rowInFront: () => resolveWorkbenchRowInFront(projectWorkspaceRuntime, floatingWindows),
 				runtime,
 				scope,
 				tabStripOrientation,

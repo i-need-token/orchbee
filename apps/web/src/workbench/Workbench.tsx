@@ -14,13 +14,12 @@ import {
 	webPageMessages,
 } from '@orchbee/i18n';
 import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
-import {
-	TabStripNewTabButtons,
-	type TabStripChangeCallback,
-	type TabStripCloseCallback,
-	type TabStripDragDetach,
-	type TabStripSelectCallback,
-	type TabTitleMark,
+import type {
+	TabStripChangeCallback,
+	TabStripCloseCallback,
+	TabStripDragDetach,
+	TabStripSelectCallback,
+	TabTitleMark,
 } from '@orchbee/tab-strip';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
@@ -68,6 +67,7 @@ import { WorkbenchSearchSurface } from './components/workbench-search-surface/Wo
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchAreaDrop } from './components/workbench-area-drop/WorkbenchAreaDrop';
+import { WorkbenchFloatingTabRow } from './components/workbench-floating-tab-row/WorkbenchFloatingTabRow';
 import { WorkbenchFloatingWindow } from './components/workbench-floating-window/WorkbenchFloatingWindow';
 import type { FileOverlayFrameLayout, FileOverlayWindowLayout } from '../file-overlay';
 import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowDrop';
@@ -1551,43 +1551,43 @@ export function Workbench({
 			terminalSurface={terminalSurface}
 		/>
 	);
-	// The Tabs of the floating window's Area, in the window's own row.
-	const renderFloatingTabRow = (
-		context: WorkbenchTerminalContext,
-		{ behind, followed }: { readonly behind: boolean; readonly followed: boolean },
-	): React.ReactNode => {
-		const { terminalContextId } = context;
-		const tabCallbacks = tabCallbacksOf(context);
+	// The floating window's one row: the Tabs of its Area, and those of this window's own views.
+	const renderFloatingTabRow = (context: WorkbenchTerminalContext | null): React.ReactNode => {
+		if (shownWorkspace === undefined) return null;
+		const tabCallbacks = context === null ? null : tabCallbacksOf(context);
+		const areaId = context?.terminalContextId;
 		return (
-			<WorkbenchTabBar
+			<WorkbenchFloatingTabRow
+				key={shownWorkspace.id}
 				actionRuntime={actionRuntime}
-				areaMenu={() => view.floatingAreas.menu(terminalContextId)}
-				behind={behind}
+				areaMenu={areaId === undefined ? undefined : () => view.floatingAreas.menu(areaId)}
 				contentDrops={tabRowContentDrops}
-				floating
-				focusRequest={0}
-				followed={followed}
-				newTabSections={view.newTabSections(terminalContextId, newFileInWindow)}
-				onNewTerminal={(request) => view.newTab(terminalContextId, request)}
-				onTabDragDetach={carryTabFrom(terminalContextId)}
-				onCloseTabs={tabCallbacks.onCloseTabs}
-				onSelectTab={tabCallbacks.onSelectTab}
-				onSetTabTitle={tabCallbacks.onSetTabTitle}
-				onTabsChange={tabCallbacks.onTabsChange}
+				newFile={newFloatingFile}
+				newTabSections={
+					areaId === undefined ? undefined : view.newTabSections(areaId, newFileInWindow)
+				}
+				onNewTerminal={areaId === undefined ? undefined : (request) => view.newTab(areaId, request)}
+				onTabDragDetach={areaId === undefined ? undefined : carryTabFrom(areaId)}
+				onCloseTabs={tabCallbacks?.onCloseTabs}
+				onSelectTab={tabCallbacks?.onSelectTab}
+				onSetTabTitle={tabCallbacks?.onSetTabTitle}
+				onTabsChange={tabCallbacks?.onTabsChange}
+				ownViewTabs={fileBarView?.ownViewTabs ?? null}
 				parentActionScope={view.actionScope}
-				reserveSidebarToggleSpace={false}
-				panelWorkspaceStore={context.panelWorkspaceStore}
-				tabModel={context.tabModel}
+				panelWorkspaceStore={context?.panelWorkspaceStore}
+				runtime={projectWorkspaceRuntime}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
-				groupMenuItems={groupMenuItemsOf(terminalContextId)}
-				moveMenu={tabMoveMenuOf(context)}
-				tabMenuItems={tabMenuItemsOf(terminalContextId)}
+				groupMenuItems={areaId === undefined ? undefined : groupMenuItemsOf(areaId)}
+				moveMenu={context === null ? undefined : tabMoveMenuOf(context)}
+				tabMenuItems={areaId === undefined ? undefined : tabMenuItemsOf(areaId)}
 				tabTitleMarks={tabTitleMarks}
 				preview={previewTab}
 				tabStripMessages={tabStripMessages}
-				terminalContextId={terminalContextId}
+				terminalContextId={areaId}
 				unsavedContents={unsavedContents}
+				windows={floatingWindows}
+				workspaceId={shownWorkspace.id}
 			/>
 		);
 	};
@@ -2020,7 +2020,6 @@ export function Workbench({
 				frame={view.floatingFrame}
 				lastLines={terminalLastLines}
 				layout={floatingFrame.layout}
-				newFile={newFloatingFile}
 				renderOwnViews={({ front: shown, slots }) =>
 					renderFileOverlay({
 						front: shown === 'own-views',
@@ -2034,15 +2033,6 @@ export function Workbench({
 						{renderPanelWorkspace(context, true, rowActions)}
 						{renderAreaDrop(context, false)}
 					</>
-				)}
-				renderNewTab={({ terminalContextId }) => (
-					<TabStripNewTabButtons
-						messages={tabStripMessages}
-						sections={view.newTabSections(terminalContextId, newFileInWindow)}
-						onNewTab={() => {
-							void view.newTab(terminalContextId, { groupId: null, source: 'button' });
-						}}
-					/>
 				)}
 				renderTabs={renderFloatingTabRow}
 				previewTabs={previewTab?.ids}

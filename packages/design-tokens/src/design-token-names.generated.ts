@@ -173,7 +173,6 @@ export const designTokenNames = [
 	'--ob-comp-tab-strip-length-negative-2',
 	'--ob-comp-tab-strip-length-negative-3',
 	'--ob-comp-tab-strip-length-negative-6',
-	'--ob-comp-tab-strip-natural-inline-size',
 	'--ob-comp-tab-strip-opacity-dimmed',
 	'--ob-comp-tab-strip-opacity-visible',
 	'--ob-comp-tab-strip-pin-control-offset',

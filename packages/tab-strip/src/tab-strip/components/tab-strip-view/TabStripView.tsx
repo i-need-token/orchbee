@@ -42,7 +42,6 @@ export function TabStripView({
 		onKeepPreviewTab,
 		orientation,
 		marked,
-		naturalInlineSize,
 		verticalCollapsed,
 		showHoverCardPreviews,
 		showHoverCardMemoryUsage,
@@ -93,6 +92,7 @@ export function TabStripView({
 		onTabKeyDown,
 		onTabKeyUp,
 		addTab,
+		onBlankDoubleClick,
 	} = view;
 	const closeMenu = () => {
 		setMenu(null);
@@ -142,16 +142,11 @@ export function TabStripView({
 				data-orientation={orientation}
 				data-touch-ui={touchUi || undefined}
 				data-fill={fill || undefined}
-				data-fit={naturalInlineSize === null ? undefined : 'content'}
 				data-marked={marked || undefined}
 				data-collapsed={verticalCollapsed || undefined}
 				data-hover-card-waiting={hoverCardSnapshot.waitingToShow || undefined}
 				data-dragging={(drag?.started && !drag.settling) || undefined}
 				data-tab-closing-mode={tabClosingMode?.source}
-				style={{
-					'--ob-comp-tab-strip-natural-inline-size':
-						naturalInlineSize === null ? undefined : `${naturalInlineSize}px`,
-				}}
 				onScrollCapture={() => {
 					clearHover(HoverCardUpdateType.Event);
 					if (menu?.kind === 'group' && groupEditorTracker.onContentsScrolled()) {
@@ -241,6 +236,7 @@ export function TabStripView({
 						onOpenGroupEditor={openGroupEditorFromControl}
 						showNewTabButton={showNewTabButton}
 						addTab={addTab}
+						onBlankDoubleClick={onBlankDoubleClick}
 						newTabCreationEnabled={
 							actions.getCreationAvailability({ groupId: null, kind: 'new-tab' }).kind === 'enabled'
 						}

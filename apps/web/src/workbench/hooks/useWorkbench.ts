@@ -12,6 +12,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import type { KeyboardShortcutEvent } from '@orchbee/keyboard-shortcuts';
 import type { ResizablePanelHandle } from '@orchbee/ui/components';
 import {
+	applyTabSelection,
 	type TabStripChangeCallback,
 	type TabStripCloseCallback,
 	type TabStripNewTabRequest,
@@ -1626,20 +1627,7 @@ export function useWorkbench({
 	>((_context, input) => {
 		const areaTabs = projectWorkspaceRuntime.getFocusedTerminalContext()?.tabModel;
 		if (areaTabs === undefined) return ACTIVE_TAB_UNAVAILABLE;
-		switch (input.mode) {
-			case 'add-range':
-				areaTabs.addSelectionFromAnchorTo(input.tabId);
-				break;
-			case 'extend':
-				areaTabs.extendSelectionTo(input.tabId);
-				break;
-			case 'replace':
-				areaTabs.selectTab(input.tabId);
-				break;
-			case 'toggle':
-				areaTabs.toggleSelected(input.tabId);
-				break;
-		}
+		applyTabSelection(areaTabs, input);
 		return { kind: 'completed' };
 	});
 	const selectInFocusedArea = useWorkbenchTabSelectionFocus({

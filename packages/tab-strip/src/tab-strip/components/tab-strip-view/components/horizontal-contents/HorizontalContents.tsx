@@ -70,7 +70,6 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 	const messages = useTabStripMessages();
 	const {
 		actions,
-		activeTabStandsOut,
 		identityIcons,
 		orientation,
 		statusAdornments,
@@ -116,6 +115,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		onTabKeyUp,
 		rovingFocusKey,
 		addTab,
+		onBlankDoubleClick,
 		newTabMenuAvailable,
 		newTabMenuButtonShown,
 		finishHorizontalDragSettle,
@@ -132,7 +132,6 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 			setMenu({ kind: 'new-tab', x: event.clientX, y: event.clientY });
 		}
 	};
-	const selectionStandsOut = activeTabStandsOut || snapshot.selectedTabIds.size > 1;
 	// Stable handlers keep a memoized Tab button from rendering again for every strip render.
 	const closeTabFromButton = useMemoizedFn(
 		(event: MouseEvent, id: string, source: TabCloseSource) => {
@@ -268,18 +267,10 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 			data-horizontal-track=''
 			data-source-layout=''
 			onDoubleClick={(event) => {
-				// Only the strip's own blank space: Tabs, groups and the New Tab control keep
-				// theirs. A strip without the New Tab button leaves the blank's double click to its
-				// host, as a pop-up's row that starts something else there.
-				if (
-					event.target !== event.currentTarget ||
-					!isPlainPrimaryDoubleClick(event) ||
-					!showNewTabButton ||
-					!newTabCreationEnabled
-				) {
-					return;
-				}
-				addTab();
+				// Only the strip's own blank space: Tabs, groups and the New Tab control keep theirs.
+				if (event.target !== event.currentTarget || !isPlainPrimaryDoubleClick(event)) return;
+				if (onBlankDoubleClick !== undefined) onBlankDoubleClick();
+				else if (showNewTabButton && newTabCreationEnabled) addTab();
 			}}
 		>
 			{dragPresentation && drag ? (
@@ -546,8 +537,8 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 								data-drag-settling={(Boolean(draggedView) && drag?.settling) || undefined}
 							>
 								<TabButton
-									active={tabContext.active && activeTabStandsOut}
-									selected={tabContext.selected && selectionStandsOut}
+									active={tabContext.active}
+									selected={tabContext.selected}
 									group={tabContext.group}
 									tabPositionIndex={tabContext.tabPositionIndex}
 									tabCount={tabContext.tabCount}

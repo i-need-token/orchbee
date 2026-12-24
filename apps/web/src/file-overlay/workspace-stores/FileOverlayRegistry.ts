@@ -284,7 +284,8 @@ export class FileOverlayRegistry {
 				if (
 					state.tabs.tabs === previous.tabs.tabs &&
 					state.tabs.activeId === previous.tabs.activeId &&
-					state.tabs.previewId === previous.tabs.previewId
+					state.tabs.previewId === previous.tabs.previewId &&
+					state.tabs.stickyCount === previous.tabs.stickyCount
 				) {
 					return;
 				}
@@ -333,8 +334,8 @@ export class FileOverlayRegistry {
 	};
 
 	/**
-	 * Hears each change to any overlay's tabs or to which of them is active or in preview, and each
-	 * overlay dropped while tabs of it were unsaved.
+	 * Hears each change to any overlay's tabs or to which of them are active, in preview or pinned, and
+	 * each overlay dropped while tabs of it were unsaved.
 	 */
 	public readonly subscribeTabs = (listener: () => void): (() => void) => {
 		this.tabListeners.add(listener);

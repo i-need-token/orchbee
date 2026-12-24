@@ -51,7 +51,7 @@ interface WorkbenchFloatingWindowProps {
 	readonly dock: WorkbenchFloatingDockCommand | null;
 	/** Gives the keys to what the window's Area shows. */
 	readonly focusArea: () => void;
-	/** Gives the keys to the tab of the own view the window shows. */
+	/** Gives the keys to the own view the window shows. */
 	readonly focusOwnViews: () => void;
 	/**
 	 * Where a drag of a Panel, a whole Tab or a whole Area drops into the window: over picture in
@@ -62,9 +62,7 @@ interface WorkbenchFloatingWindowProps {
 	/** Where the text of a terminal picture-in-picture shows ends, where this window reads that. */
 	readonly lastLines: WorkbenchTerminalLastLines | undefined;
 	readonly layout: WorkbenchFloatingFrameLayout;
-	/** Starts a new file, as a double click on the row's blank space does in VS Code. */
-	readonly newFile: (() => void) | undefined;
-	/** Draws this Client's own views into the window's places, and the contents of file Panels. */
+	/** Draws what this Client's own views show into the window's places, and file Panels' contents. */
 	readonly renderOwnViews: (place: {
 		readonly front: WorkbenchFloatingWindowFront;
 		readonly slots: FileOverlayWindowSlots;
@@ -77,19 +75,8 @@ interface WorkbenchFloatingWindowProps {
 		context: WorkbenchTerminalContext,
 		rowActions: WorkbenchRowContentPlace | null,
 	) => React.ReactNode;
-	/**
-	 * Draws the New Tab button of the window's Area after the own views' tabs while they follow its
-	 * Tabs, whose row then draws none of its own.
-	 */
-	readonly renderNewTab: (context: WorkbenchTerminalContext) => React.ReactNode;
-	/**
-	 * Draws the Tab row of the window's Area: `followed` while the own views' tabs stand after it, and
-	 * `behind` while the window shows one of those.
-	 */
-	readonly renderTabs: (
-		context: WorkbenchTerminalContext,
-		place: { readonly behind: boolean; readonly followed: boolean },
-	) => React.ReactNode;
+	/** Draws the window's one row of Tabs, those of its Area and of this Client's own views. */
+	readonly renderTabs: (context: WorkbenchTerminalContext | null) => React.ReactNode;
 	/** Gives the keys back to the docked layout. */
 	readonly returnToTerminal: () => void;
 	readonly shortcuts: WorkbenchFloatingWindowShortcuts;
@@ -102,9 +89,6 @@ interface WorkbenchFloatingWindowProps {
 	readonly windows: WorkbenchFloatingWindows;
 	readonly workspaceId: string;
 }
-
-/** The parts of the Area's Tab row that are not its blank space. */
-const NOT_BLANK = '[role="tab"], button, input, [data-tab-id], [data-group-id]';
 
 const NO_SHORTCUTS: WorkbenchFloatingWindowShortcuts = {
 	close: undefined,
@@ -143,8 +127,8 @@ function usePictureFocusAsks(pip: boolean): {
 
 /**
  * A Workspace's floating window: the one pop-up over its layout, as the released file overlay. One
- * row holds the Tabs of its Area, then those of the views this Client alone has, then the title
- * actions; below it is what the Tab or view in front shows, and the others stay mounted behind it.
+ * row holds the Tabs of its Area and of the views this Client alone has, then the title actions; below
+ * it is what the Tab in front shows, and the others stay mounted behind it.
  * Shrunk to picture-in-picture, a Tab of a single file lays out anew at that size, as the file
  * overlay's content does; anything else keeps the size it has in the large window and shows as a
  * picture of its focused Panel, so that no terminal changes its columns: the part where a terminal's
@@ -161,11 +145,9 @@ export function WorkbenchFloatingWindow({
 	frame,
 	lastLines,
 	layout,
-	newFile,
 	previewTabs,
 	renderOwnViews,
 	renderPanels,
-	renderNewTab,
 	renderTabs,
 	returnToTerminal,
 	shortcuts,
@@ -179,8 +161,7 @@ export function WorkbenchFloatingWindow({
 	const readWindow = () => windows.of(workspaceId);
 	const window = React.useSyncExternalStore(windows.subscribe, readWindow, readWindow);
 	const { front, mode } = window;
-	const ownViewCount = window.ownViews.ids.length;
-	const ownViews = ownViewCount > 0;
+	const ownViewCount = window.ownViews.tabs.length;
 	const { kind } = mode;
 	const pip = kind === 'pip';
 	const floatDropState = React.useSyncExternalStore(
@@ -224,7 +205,6 @@ export function WorkbenchFloatingWindow({
 		panelId: summary?.panelId ?? null,
 		stage,
 	});
-	const [ownTabs, setOwnTabs] = React.useState<HTMLDivElement | null>(null);
 	const [titleActions, setTitleActions] = React.useState<HTMLDivElement | null>(null);
 	const [row, setRow] = React.useState<HTMLDivElement | null>(null);
 	const share = useTabRowShare(row, count, String(dock !== null && areaInFront));
@@ -240,11 +220,10 @@ export function WorkbenchFloatingWindow({
 			content: ownContent,
 			count,
 			pipTitle: ownPipTitle,
-			row: ownTabs,
 			titleActions,
 			titleActionsMost,
 		}),
-		[count, ownContent, ownPipTitle, ownTabs, titleActions, titleActionsMost],
+		[count, ownContent, ownPipTitle, titleActions, titleActionsMost],
 	);
 	const focusContent = useMemoizedFn(() => {
 		if (areaInFront) focusArea();
@@ -262,22 +241,6 @@ export function WorkbenchFloatingWindow({
 		() => (reached ? supplyFocusRegion('file-overlay', focusRegion) : undefined),
 		[focusRegion, reached, supplyFocusRegion],
 	);
-	// The active Tab selects nothing as it is pressed, so behind the own views its press shows the Area.
-	// The Area takes the keys as the press ends: until then the press would give them to the Tab.
-	const areaPressed = React.useRef(false);
-	const showArea = (event: React.PointerEvent): void => {
-		areaPressed.current = false;
-		if (areaInFront || event.button !== 0 || !(event.target instanceof Element)) return;
-		if (event.target.closest('[data-tab-id]') === null) return;
-		if (event.target.closest('button') !== null) return;
-		windows.show(workspaceId, 'area');
-		areaPressed.current = true;
-	};
-	const focusPressedArea = (): void => {
-		if (!areaPressed.current) return;
-		areaPressed.current = false;
-		focusArea();
-	};
 	// Only what the window's keys act on says them: the file shortcuts are out of a terminal's reach.
 	const { close: closeShortcut, toggleFull } =
 		areaInFront && summary?.kind !== 'file' ? NO_SHORTCUTS : shortcuts;
@@ -345,30 +308,12 @@ export function WorkbenchFloatingWindow({
 					inert={pip}
 					ref={setRow}
 				>
-					<div className={styles['tabs']}>
-						{context === null ? null : (
-							<div
-								key={context.terminalContextId}
-								className={styles['areaTabs']}
-								data-followed={ownViews || undefined}
-								data-slot='workbench-floating-area'
-								data-terminal-context-id={context.terminalContextId}
-								onClick={focusPressedArea}
-								onDoubleClick={({ button, target }) => {
-									if (button !== 0 || !(target instanceof Element)) return;
-									if (target.closest(NOT_BLANK) === null) newFile?.();
-								}}
-								onPointerDown={showArea}
-							>
-								{renderTabs(context, { behind: !areaInFront, followed: ownViews })}
-							</div>
-						)}
-						<div
-							className={styles['ownTabs']}
-							data-present={ownViews || undefined}
-							ref={setOwnTabs}
-						/>
-						{context === null || !ownViews ? null : renderNewTab(context)}
+					<div
+						className={styles['tabs']}
+						data-slot='workbench-floating-area'
+						data-terminal-context-id={context?.terminalContextId}
+					>
+						{context === null && ownViewCount === 0 ? null : renderTabs(context)}
 					</div>
 					<FloatingFrameTitleActions
 						close={frameClose}

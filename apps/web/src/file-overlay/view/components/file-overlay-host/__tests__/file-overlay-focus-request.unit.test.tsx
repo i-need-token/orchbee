@@ -167,7 +167,7 @@ function renderOverlay(paths: readonly string[]) {
 
 /**
  * The overlay where Panels show the Workspace's files, one of which is the active tab, with what this
- * window alone holds in the floating window's `row`.
+ * window alone holds shown in the floating window's `content`.
  */
 function createWindowOverlay() {
 	vi.stubGlobal('ResizeObserver', TestResizeObserver);
@@ -187,11 +187,11 @@ function createWindowOverlay() {
 	store.dispatch({ id: panelTabId, type: 'tab-activated' });
 	const reference = createRef<FileOverlayHandle>();
 	const overlay = ({
+		content = null,
 		panelViews = [],
-		row = null,
 	}: {
+		readonly content?: HTMLElement | null;
 		readonly panelViews?: readonly FileOverlayPanelView[];
-		readonly row?: HTMLElement | null;
 	}): ReactNode => (
 		<OrchbeeI18nProvider locale='en-US'>
 			<FileOverlayHost
@@ -209,14 +209,13 @@ function createWindowOverlay() {
 				frameDrop={null}
 				gitDecorations={null}
 				layout={{
-					front: row !== null,
+					front: content !== null,
 					kind: 'window',
 					panelViews,
 					slots: {
-						content: null,
+						content,
 						count: 1,
 						pipTitle: null,
-						row,
 						titleActions: null,
 						titleActionsMost: 0,
 					},
@@ -305,15 +304,15 @@ describe('the file overlay focus request', () => {
 		};
 		openNew('Untitled-1');
 		store.dispatch({ id: panelTabId, type: 'tab-activated' });
-		const row = document.body.appendChild(document.createElement('div'));
-		render(overlay({ row }));
+		const content = document.body.appendChild(document.createElement('div'));
+		render(overlay({ content }));
 		act(() => {
 			openNew('Untitled-2');
 			reference.current?.focusRow();
 		});
-		const opened = screen.getByRole('tab', { name: 'Untitled-2' });
-		expect(document.activeElement).toBe(opened);
-		expect(opened.getAttribute('aria-selected')).toBe('true');
-		row.remove();
+		const opened = screen.getByRole('tabpanel', { name: 'Untitled-2' });
+		expect(document.activeElement?.contains(opened)).toBe(true);
+		expect(content.contains(document.activeElement)).toBe(true);
+		content.remove();
 	});
 });

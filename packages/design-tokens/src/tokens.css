@@ -1323,8 +1323,6 @@
 	--ob-comp-tab-strip-block-start: var(--ob-ref-space-0);
 	--ob-comp-tab-strip-inline-size: var(--ob-ref-space-0);
 	--ob-comp-tab-strip-block-size: var(--ob-ref-space-0);
-	/* What a strip no wider than its Tabs takes at their full widths. */
-	--ob-comp-tab-strip-natural-inline-size: var(--ob-ref-space-0);
 	--ob-comp-tab-strip-runtime-opacity: var(--ob-comp-tab-strip-opacity-visible);
 	--ob-comp-tab-strip-runtime-layer: var(--ob-ref-layer-base);
 	--ob-comp-tab-strip-runtime-transform: none;

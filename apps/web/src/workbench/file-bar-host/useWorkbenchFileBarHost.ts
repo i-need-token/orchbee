@@ -51,6 +51,7 @@ import { useWorkbenchLocalHistory } from './useWorkbenchLocalHistory';
 import { useWorkbenchMarkdownLinks } from './useWorkbenchMarkdownLinks';
 import { useWorkbenchOpenEditors } from './useWorkbenchOpenEditors';
 import { useWorkbenchOpenGitGraph } from './useWorkbenchOpenGitGraph';
+import { useWorkbenchOwnViewTabs } from './useWorkbenchOwnViewTabs';
 import { useWorkbenchQuickOpen } from './useWorkbenchQuickOpen';
 import { useWorkbenchSaveQuestion } from './useWorkbenchSaveQuestion';
 import { useWorkbenchSearchEditors } from './useWorkbenchSearchEditors';
@@ -567,6 +568,13 @@ export function useWorkbenchFileBarHost({
 		shortcutLabelForAction,
 		workspaceId,
 	});
+	const ownViewTabs = useWorkbenchOwnViewTabs({
+		actionScope: view.actionScope,
+		changes: fileBar.gitSession?.changes ?? null,
+		fileOverlay,
+		reportActionOutcome: view.reportActionOutcome,
+		workspaceId,
+	});
 	const isGone = useMemoizedFn((id: string) => goneWorkspaces.isGone(id));
 	const contentsIn = useMemoizedFn((id: string) => {
 		const store = fileOverlay.peekWorkspace(id);
@@ -762,6 +770,7 @@ export function useWorkbenchFileBarHost({
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openEditors,
+		ownViewTabs,
 		terminalFileLinks,
 		QuestionDialog: WorkbenchQuestionDialog,
 		questions,

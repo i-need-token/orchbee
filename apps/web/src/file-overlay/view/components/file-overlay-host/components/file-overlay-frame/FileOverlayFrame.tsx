@@ -122,10 +122,9 @@ export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): React
 				<div className={styles['body']} data-pip={pip ? '' : undefined}>
 					<FileOverlayFrameBody
 						contentReference={contentReference}
-						idPrefix={idPrefix}
 						inert={pip}
-						panelId={panelId}
 						pip={pip}
+						tabRow={{ idPrefix, panelId }}
 					/>
 				</div>
 			</FileOverlayFrameStoreProvider>

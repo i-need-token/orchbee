@@ -1,4 +1,7 @@
 export {
+	applyTabMove,
+	applyTabSelection,
+	describeTabDragRelease,
 	getTabCloseTargets,
 	getVisibleTabTitle,
 	HORIZONTAL_STRIP_SPACE,
@@ -6,7 +9,6 @@ export {
 	TabModel,
 	TabStrip,
 	TAB_STRIP_ACTION_IDS,
-	TabStripNewTabButtons,
 	TabStripNewTabMenu,
 	TabStripOrientation,
 	type TabData,

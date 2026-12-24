@@ -22,6 +22,11 @@ export type {
 } from './TabStrip';
 export { TabStripOrientation } from './types/tab-strip-types';
 export { TabModel, type TabData } from './model/tab-model';
+// A host that answers the strip's choices and moves itself makes them in its model as the strip does.
+export { applyTabMove } from './model/applyTabMove';
+export { applyTabSelection } from './model/applyTabSelection';
+// A host whose row holds the Tabs of two authorities tells each its own part of a drag.
+export { describeTabDragRelease } from './model/describeTabDragRelease';
 export { getTabCloseTargets } from './model/tab-close-targets';
 // A host that puts more into the strip's row leaves the strip the room these say.
 export { HORIZONTAL_STRIP_SPACE } from './utils/horizontal-strip-space';
@@ -30,5 +35,3 @@ export { TabIcon } from './components/tab-strip-view/components/tab-button/compo
 export { getVisibleTabTitle } from './components/tab-strip-view/components/tab-button/utils/getVisibleTabTitle';
 // A host that offers the New Tab menu outside the strip draws it as the strip does.
 export { TabStripNewTabMenu } from './components/tab-strip-view/components/tab-strip-context-menu/components/tab-strip-new-tab-menu/TabStripNewTabMenu';
-// A host whose Tabs end in content of its own draws the New Tab button after it as the strip does.
-export { TabStripNewTabButtons } from './components/tab-strip-view/components/tab-strip-new-tab-buttons/TabStripNewTabButtons';

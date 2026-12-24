@@ -96,11 +96,11 @@ const PICKED_FILE_TAB_ACTIONS: readonly PickedFileTabAction[] = [
 ];
 
 /**
- * VS Code's Move Editor commands, which move the selected tabs along the overlay's own row, one after
- * another, or the Tab that shows a Panel's file along its Area's.
+ * VS Code's Move Editor commands, which move the selected tabs along the row of an overlay that is a
+ * pop-up of its own, one after another, or the one Tab along the row of a Workspace laid out in Areas.
  */
 interface FileTabMove {
-	/** Where a Panel's Tab moves. */
+	/** Where the Tab moves in a row of an Area or a floating window. */
 	readonly direction: 'first' | 'last' | 'next' | 'previous';
 	/** Moves the rightmost selected tab first, so that none of them passes another. */
 	readonly fromRight: boolean;
@@ -306,10 +306,11 @@ export function registerWorkbenchFileTabRowActions({
 					}),
 					handler: {
 						execute: (context) => {
-							const place = targets.named(undefined)?.place;
-							if (place === undefined) return SCOPE_CHANGED;
-							if (place !== null) {
-								const input = { direction, tabId: place.tabId };
+							const target = targets.named(undefined);
+							if (target === null) return SCOPE_CHANGED;
+							const { place, tab } = target;
+							if (place !== null || rowInFront !== null) {
+								const input = { direction, tabId: place?.tabId ?? tab.id };
 								return runInRow(context, TAB_STRIP_ACTION_IDS.moveTab, input);
 							}
 							const { selected } = getState().tabs;

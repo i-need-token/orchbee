@@ -18,32 +18,27 @@ interface FileOverlayWindowPartProps {
 	/** Hears the part's element as it comes and goes. */
 	readonly attach?: ((element: HTMLElement | null) => void) | undefined;
 	readonly children: ReactNode;
-	/** Whether the window shows the overlay's own views, which then act as the keys come into the part. */
-	readonly front: boolean;
 	/** Whether a drop now would open files here. */
 	readonly lit?: boolean | undefined;
 	/** The place in the window the part takes up. */
-	readonly place: 'content' | 'row' | 'title-actions';
+	readonly place: 'content' | 'title-actions';
 }
 
 /**
- * One of the places in the Workspace's floating window that the overlay's own views take up, where
- * their keys apply. A part that goes away with the keys, as with the last of their tabs, gives them
- * back.
+ * One of the places in the Workspace's floating window that the overlay's own views take up, which act
+ * as the keys come into it and whose keys apply there. A part that goes away with the keys, as with
+ * the last of their tabs, gives them back.
  */
 export function FileOverlayWindowPart({
 	attach,
 	children,
-	front,
 	lit = false,
 	place,
 }: FileOverlayWindowPartProps): ReactNode {
 	const reference = useRef<HTMLDivElement | null>(null);
 	useWorkbenchKeyboardScope(reference, FILE_OVERLAY_KEYBOARD_SCOPE);
 	const rowTakesAction = useFileOverlayHostRowTakesAction();
-	const takeAction = useMemoizedFn(() => {
-		if (front) rowTakesAction();
-	});
+	const takeAction = useMemoizedFn(() => rowTakesAction());
 	const giveBack = useFileOverlayHostReturnFocus();
 	const returnFocus = useMemoizedFn(() => giveBack());
 	useLayoutEffect(() => {
@@ -66,6 +61,9 @@ export function FileOverlayWindowPart({
 			data-workbench-focus-region='file-overlay'
 			onFocus={takeAction}
 			ref={attachPart}
+			// The content holds the keys until what it shows can take them, and keeps those of a press
+			// where nothing takes them.
+			tabIndex={place === 'content' ? -1 : undefined}
 		>
 			{children}
 		</div>

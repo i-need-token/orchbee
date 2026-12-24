@@ -32,10 +32,7 @@ export interface TabStripViewModel {
 	readonly previewTabIds: NonNullable<TabStripOptions['previewTabIds']>;
 	readonly onKeepPreviewTab: TabStripOptions['onKeepPreviewTab'];
 	readonly orientation: TabStripOrientation;
-	readonly activeTabStandsOut: boolean;
 	readonly marked: boolean;
-	/** What a horizontal strip as wide as its content needs at full widths; null for any other. */
-	readonly naturalInlineSize: number | null;
 	readonly verticalCollapsed: boolean;
 	readonly showHoverCardPreviews: boolean;
 	readonly showHoverCardMemoryUsage: boolean;
@@ -130,6 +127,7 @@ export interface TabStripViewModel {
 	readonly onTabKeyDown: (event: React.KeyboardEvent, tabId: string) => void;
 	readonly onTabKeyUp: (event: React.KeyboardEvent, tabId: string) => void;
 	readonly addTab: () => void;
+	readonly onBlankDoubleClick: TabStripOptions['onBlankDoubleClick'];
 	readonly finishHorizontalDragSettle: () => void;
 	readonly paintedHorizontalBounds: (index: number) => Rect | undefined;
 	readonly settleTargetLeft: number | null;

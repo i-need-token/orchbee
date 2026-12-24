@@ -92,9 +92,9 @@ export function useWorkbenchFocusRouting({
 	/** What was chosen in a menu that is still to close, in the order it was chosen. */
 	const chosenReference = React.useRef<(() => void)[]>([]);
 	/**
-	 * What of the terminal area had the keys as a Tab row was pressed, until the next press or key but
-	 * an Escape, with what covered the terminal then, and whether a menu or dialog has closed since. A
-	 * web page has them without an element of the document.
+	 * What of the terminal area or the floating window had the keys as a Tab row was pressed, until the
+	 * next press or key but an Escape, with what covered the terminal then, and whether a menu or dialog
+	 * has closed since. A web page has them without an element of the document.
 	 */
 	const heldThroughRowReference = React.useRef<{
 		readonly cover: { readonly takeKeys: () => boolean } | null;
@@ -372,16 +372,17 @@ export function useWorkbenchFocusRouting({
 		if (held.holder === 'page') returnKeyboard();
 		else held.holder.focus({ preventScroll: true });
 	});
-	/** What has the keys of the terminal area now; null while they are elsewhere. */
-	const terminalAreaHolder = useMemoizedFn((): HTMLElement | 'page' | null => {
+	/** What of the terminal area or the floating window has the keys now; null while neither has. */
+	const contentHolder = useMemoizedFn((): HTMLElement | 'page' | null => {
 		const { activeElement, body } = document;
 		if (activeElement === null || activeElement === body) {
 			return resolveTerminalTarget() === null && (contentTarget?.resolve() ?? null) !== null
 				? 'page'
 				: null;
 		}
+		const region = resolveWorkbenchFocusRegionFromTarget(activeElement);
 		return activeElement instanceof HTMLElement &&
-			resolveWorkbenchFocusRegionFromTarget(activeElement) === 'terminal'
+			(region === 'terminal' || region === 'file-overlay')
 			? activeElement
 			: null;
 	});
@@ -418,7 +419,7 @@ export function useWorkbenchFocusRouting({
 			if (event instanceof KeyboardEvent && event.key === 'Escape') return;
 			const holder =
 				event.type === 'pointerdown' && isWorkbenchTabRowTarget(event.target)
-					? terminalAreaHolder()
+					? contentHolder()
 					: null;
 			heldThroughRowReference.current =
 				holder === null ? null : { cover: coverReference.current, due: false, holder };
@@ -430,7 +431,7 @@ export function useWorkbenchFocusRouting({
 			window.removeEventListener('keydown', countInteraction, true);
 			window.removeEventListener('pointerdown', countInteraction, true);
 		};
-	}, [terminalAreaHolder]);
+	}, [contentHolder]);
 
 	return {
 		afterMenu,

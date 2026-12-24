@@ -49,7 +49,8 @@
 }
 
 /* It reaches the row's end while what it shows stays level with the other tabs'. */
-.tab[data-active]:not([data-behind]) {
+.tab[data-active],
+.tab[data-active]:hover {
 	box-sizing: border-box;
 	height: calc(100% - var(--ob-ref-space-1));
 	align-self: end;
@@ -59,7 +60,7 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
-.tab[data-active]:not([data-behind])::before {
+.tab[data-active]::before {
 	position: absolute;
 	inset: 0;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
@@ -109,7 +110,7 @@
 	color: var(--ob-sys-color-icon-hover);
 }
 
-.tab[data-active]:not([data-behind]) .icon {
+.tab[data-active] .icon {
 	color: var(--ob-sys-color-icon-primary);
 }
 
@@ -132,8 +133,7 @@
 	visibility: hidden;
 }
 
-.tab:is(:hover, :focus-visible, [data-active]:not([data-behind]), [data-sticky], [data-unsaved])
-	.action {
+.tab:is(:hover, :focus-visible, [data-active], [data-sticky], [data-unsaved]) .action {
 	visibility: visible;
 }
 

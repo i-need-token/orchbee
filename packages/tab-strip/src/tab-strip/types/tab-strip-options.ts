@@ -242,20 +242,10 @@ export interface TabStripOptions {
 	/** Set by the host's layout; the strip offers no way to change it. */
 	orientation?: TabStripOrientation;
 	/**
-	 * Whether the active Tab stands out; false while the host shows something else in place of its
-	 * content, as a tab of another row beside this one. A selection of several Tabs shows either way.
-	 */
-	activeTabStandsOut?: boolean;
-	/**
 	 * Whether the keys act on this row, where the host shows several: its active Tab then has the
 	 * selection's color along its top.
 	 */
 	marked?: boolean;
-	/**
-	 * How wide a horizontal strip lies: 'fill' takes its host's inline size, 'content' no more than its
-	 * Tabs and their controls need at their full widths.
-	 */
-	horizontalFit?: 'content' | 'fill';
 	/** Draws a vertical strip at its collapsed width; the strip offers no control for it. */
 	verticalCollapsed?: boolean;
 	hoverCardController?: TabHoverCardController;
@@ -302,6 +292,11 @@ export interface TabStripOptions {
 	onTabKeyboardFocusChanged?: (tabId: string | null) => void;
 	ariaLabel?: string;
 	onNewTab?: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
+	/**
+	 * What a plain primary double click on the strip's own blank space starts, where the host's row
+	 * starts something other than the Tab of its New Tab button; absent, it starts that Tab.
+	 */
+	onBlankDoubleClick?: (() => void) | undefined;
 	getTabCreationAvailability?:
 		| ((intent: TabStripTabCreationIntent) => ActionAvailability)
 		| undefined;
@@ -336,6 +331,11 @@ export interface TabStripOptions {
 	 * does. Without it, the groups the model holds still show, and their Tabs still leave them.
 	 */
 	offerGroups?: boolean | undefined;
+	/**
+	 * The Tabs that stand in no group, such as those the authority of the groups does not hold: a drag
+	 * that takes one along passes a group whole instead of joining it.
+	 */
+	ungroupedTabIds?: ReadonlySet<string> | undefined;
 	/**
 	 * The Tabs a drag that left a horizontal row takes along, which the row shows faded where they
 	 * stand, since a release moves them rather than copies them.

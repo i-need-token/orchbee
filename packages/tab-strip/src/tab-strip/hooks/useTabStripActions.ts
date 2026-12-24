@@ -33,6 +33,8 @@ import {
 	tabSelectionInput,
 } from '../actions/tab-strip-action-contracts';
 import type { TabCloseSource } from '../layout/tab-closing-mode';
+import { applyTabMove } from '../model/applyTabMove';
+import { applyTabSelection } from '../model/applyTabSelection';
 import { describeTabDragRelease } from '../model/describeTabDragRelease';
 import {
 	TabModelInvariantError,
@@ -283,20 +285,7 @@ export function useTabStripActions({
 						execute: (context, input) =>
 							onSelectTab === undefined
 								? commit(context, () => {
-										switch (input.mode) {
-											case 'add-range':
-												model.addSelectionFromAnchorTo(input.tabId);
-												break;
-											case 'extend':
-												model.extendSelectionTo(input.tabId);
-												break;
-											case 'replace':
-												model.selectTab(input.tabId);
-												break;
-											case 'toggle':
-												model.toggleSelected(input.tabId);
-												break;
-										}
+										applyTabSelection(model, input);
 									})
 								: onSelectTab(context, input),
 					},
@@ -329,22 +318,7 @@ export function useTabStripActions({
 									kind: 'tab-moved',
 									tabId: input.tabId,
 								},
-								() => {
-									switch (input.direction) {
-										case 'first':
-											model.moveTabFirst(input.tabId);
-											break;
-										case 'last':
-											model.moveTabLast(input.tabId);
-											break;
-										case 'next':
-											model.shiftTabRelative(input.tabId, 1);
-											break;
-										case 'previous':
-											model.shiftTabRelative(input.tabId, -1);
-											break;
-									}
-								},
+								() => applyTabMove(model, input),
 							),
 					},
 					id: TAB_STRIP_ACTION_IDS.moveTab,

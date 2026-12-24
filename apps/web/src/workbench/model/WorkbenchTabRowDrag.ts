@@ -3,7 +3,7 @@ import type { WorkbenchDragGhost } from '../types/workbench-drag-ghost';
 /** Where a release would put a Tab in an Area's Tab row. */
 interface WorkbenchTabPlace {
 	readonly ghost: WorkbenchDragGhost;
-	/** The Tab it stands before, by its place in the row's order; the end past the last one. */
+	/** The Tab it stands before, by its place in the Area's order; the end past the last one. */
 	readonly index: number;
 	/**
 	 * Whether the drag is over what the Area shows rather than over the row, so that all of it lights
@@ -12,6 +12,11 @@ interface WorkbenchTabPlace {
 	readonly overContent: boolean;
 	/** Whether it stands among the pinned Tabs. */
 	readonly pinned: boolean;
+	/**
+	 * Its exact place in the row, given for a Tab back over its own one, whose row alone orders it
+	 * among the views this window holds beside the Area's Tabs.
+	 */
+	readonly rowIndex?: number | undefined;
 	readonly terminalContextId: string;
 }
 
@@ -66,6 +71,7 @@ export class WorkbenchTabRowDrag {
 				before.index === place.index &&
 				before.overContent === place.overContent &&
 				before.pinned === place.pinned &&
+				before.rowIndex === place.rowIndex &&
 				before.terminalContextId === place.terminalContextId)
 		) {
 			return;

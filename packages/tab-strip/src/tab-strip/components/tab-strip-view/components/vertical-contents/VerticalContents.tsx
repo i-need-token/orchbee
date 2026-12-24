@@ -73,6 +73,7 @@ export function VerticalContents({
 	onOpenGroupEditor,
 	showNewTabButton,
 	addTab,
+	onBlankDoubleClick,
 	newTabCreationEnabled,
 	newTabMenuAvailable,
 	touchUi,
@@ -110,6 +111,7 @@ export function VerticalContents({
 	onOpenGroupEditor: (groupId: string, x: number, y: number) => void;
 	showNewTabButton: boolean;
 	addTab: () => void;
+	onBlankDoubleClick: (() => void) | undefined;
 	newTabCreationEnabled: boolean;
 	newTabMenuAvailable: boolean;
 	touchUi: boolean;
@@ -347,10 +349,9 @@ export function VerticalContents({
 					const onBlankSpace =
 						event.target instanceof HTMLElement &&
 						event.target.hasAttribute('data-tab-strip-blank');
-					if (!onBlankSpace || !isPlainPrimaryDoubleClick(event) || !newTabCreationEnabled) {
-						return;
-					}
-					addTab();
+					if (!onBlankSpace || !isPlainPrimaryDoubleClick(event)) return;
+					if (onBlankDoubleClick !== undefined) onBlankDoubleClick();
+					else if (newTabCreationEnabled) addTab();
 				}}
 			>
 				<div
