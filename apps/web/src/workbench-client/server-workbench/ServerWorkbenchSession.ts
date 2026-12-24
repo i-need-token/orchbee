@@ -19,6 +19,7 @@ import {
 	type ServerSubscription,
 } from '../server-connection';
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
+import { identifyServerWorkbenchParts } from './identifyServerWorkbenchParts';
 
 export type ServerWorkbenchAction = WorkbenchCommand['action'];
 export type ServerWorkbenchOutcome = WorkbenchCommandResult['outcome'];
@@ -56,6 +57,8 @@ type SnapshotListener = (snapshot: WorkbenchSnapshot) => void;
  * outcome, and the publication still applies whenever it arrives.
  */
 const COMMITTED_PUBLICATION_WAIT_MILLISECONDS = 10_000;
+/** How often one command goes again that only pages naming themselves overtook. */
+const PAGE_NAMES_RESENDS = 5;
 
 interface PublicationWaiter {
 	readonly resolve: () => void;
@@ -158,6 +161,10 @@ export class ServerWorkbenchSession {
 	 * `decide` runs when this command's turn comes and reads the snapshot its revision names, so nothing
 	 * it chose is older than what the Server checks it against. Null asks for nothing, and so does a
 	 * decision that throws, which is reported; the commands queued behind either still run.
+	 *
+	 * Each time a page names itself or moves to another address, up to once a second for each, the
+	 * Workbench is newer, though nothing a person chose from has changed. A command that only this
+	 * overtook, which the Server refuses before any effect, is decided and sent again.
 	 */
 	submit(
 		decide: (snapshot: WorkbenchSnapshot) => ServerWorkbenchAction | null,
@@ -202,6 +209,24 @@ export class ServerWorkbenchSession {
 	}
 
 	async #submitNext(
+		decide: (snapshot: WorkbenchSnapshot) => ServerWorkbenchAction | null,
+	): Promise<ServerWorkbenchSubmission> {
+		for (let resends = 0; ; resends += 1) {
+			const decidedFrom = this.#snapshot;
+			const submission = await this.#send(decide);
+			if (
+				resends === PAGE_NAMES_RESENDS ||
+				submission.kind !== 'settled' ||
+				submission.outcome.kind !== 'rejected' ||
+				submission.outcome.reason !== 'revision-mismatch' ||
+				!differOnlyInPageNames(decidedFrom, this.#snapshot)
+			) {
+				return submission;
+			}
+		}
+	}
+
+	async #send(
 		decide: (snapshot: WorkbenchSnapshot) => ServerWorkbenchAction | null,
 	): Promise<ServerWorkbenchSubmission> {
 		if (this.#end !== null) return { kind: 'not-submitted' };
@@ -298,6 +323,15 @@ export class ServerWorkbenchSession {
 		notifyEachListener(listeners, 'session-end-listener', (listener) => listener(end));
 		this.#snapshotListeners.clear();
 	}
+}
+
+/** Whether `after` is a newer Workbench in which pages have only named themselves or moved on. */
+function differOnlyInPageNames(before: WorkbenchSnapshot, after: WorkbenchSnapshot): boolean {
+	return (
+		before.revision !== after.revision &&
+		identifyServerWorkbenchParts({ ...before, revision: null }) ===
+			identifyServerWorkbenchParts({ ...after, revision: null })
+	);
 }
 
 function readPublishedSnapshot(record: Uint8Array): WorkbenchSnapshot | null {

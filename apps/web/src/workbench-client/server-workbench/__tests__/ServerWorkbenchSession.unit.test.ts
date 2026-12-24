@@ -47,8 +47,8 @@ class FakeConnection implements ServerWorkbenchConnection {
 		return { close: () => undefined, resnapshot: () => undefined };
 	}
 
-	publish(revision: string): void {
-		this.#handlers?.onFrame('update', snapshotRecord(revision));
+	publish(revision: string, page?: Page): void {
+		this.#handlers?.onFrame('update', snapshotRecord(revision, page));
 	}
 
 	end(): void {
@@ -70,23 +70,70 @@ function frame(kind: number, value: unknown): Uint8Array {
 	return record;
 }
 
-function snapshotRecord(revision: string): Uint8Array {
+/** What the Session's one page is called and shows. */
+interface Page {
+	readonly title: string;
+	readonly url: string;
+}
+
+const PROJECT_ID = '33333333333333333333333333333333';
+const AREA_ID = '44444444444444444444444444444444';
+
+function snapshotRecord(revision: string, page?: Page): Uint8Array {
 	return frame(3, {
 		kind: 'workbench.snapshot.result',
 		outcome: {
 			kind: 'available',
 			snapshot: {
 				kind: 'workbench.snapshot',
-				navigation: { directories: [], projects: [], workspaces: [] },
 				protocolVersion: 1,
 				revision,
 				sessionId: SESSION_ID,
-				terminalContexts: [],
+				...(page === undefined
+					? {
+							navigation: { directories: [], projects: [], workspaces: [] },
+							terminalContexts: [],
+						}
+					: withPage(page)),
 			},
 		},
 		protocolVersion: 1,
 		requestId: '22222222222222222222222222222222',
 	});
+}
+
+/** A Workspace whose one Tab holds `page`. */
+function withPage(page: Page) {
+	const content = {
+		contentId: '55555555555555555555555555555555',
+		kind: 'web',
+		machine: 'local',
+		profile: { kind: 'default' },
+		...page,
+	};
+	const root = { content, kind: 'panel', panelId: '66666666666666666666666666666666' };
+	const tab = {
+		groupId: null,
+		label: 'Page',
+		pinned: false,
+		root,
+		tabId: '77777777777777777777777777777777',
+	};
+	const workspace = {
+		label: 'Workspace',
+		primaryDirectoryId: null,
+		projectId: PROJECT_ID,
+		terminalContextId: AREA_ID,
+		workspaceId: '88888888888888888888888888888888',
+	};
+	return {
+		navigation: {
+			directories: [],
+			projects: [{ label: 'Project', projectId: PROJECT_ID }],
+			workspaces: [workspace],
+		},
+		terminalContexts: [{ groups: [], tabs: [tab], terminalContextId: AREA_ID }],
+	};
 }
 
 function requestOf(request: Uint8Array): {
@@ -117,7 +164,7 @@ function answer(exchange: PendingExchange | undefined, outcome: unknown): void {
 const RENAME = parseWorkbenchAction({
 	kind: 'project.rename',
 	label: 'Renamed',
-	projectId: '33333333333333333333333333333333',
+	projectId: PROJECT_ID,
 });
 
 async function openSession(connection: FakeConnection): Promise<ServerWorkbenchSession> {
@@ -185,10 +232,35 @@ describe('ServerWorkbenchSession', () => {
 		expect(decided).toEqual(['5', '6']);
 		expect(next === undefined ? null : requestOf(next.request).expectedRevision).toBe('6');
 		answer(next, { kind: 'rejected', reason: 'revision-mismatch', revision: '7' });
-		connection.publish('7');
+		connection.publish('7', { title: 'Opened', url: 'http://localhost:3000/' });
 		await expect(second).resolves.toMatchObject({
 			kind: 'settled',
 			outcome: { reason: 'revision-mismatch' },
+		});
+	});
+
+	it('sends a command again that only a page naming itself overtook', async () => {
+		const connection = new FakeConnection();
+		const session = await openSession(connection);
+		connection.publish('6', { title: '', url: 'http://localhost:3000/' });
+		const submission = session.submit(() => RENAME);
+		await flush();
+		answer(connection.exchanges[0], {
+			kind: 'rejected',
+			reason: 'revision-mismatch',
+			revision: '7',
+		});
+		connection.publish('7', { title: 'First', url: 'http://localhost:3000/first' });
+		await flush();
+
+		const again = connection.exchanges[1];
+		expect(again === undefined ? null : requestOf(again.request).expectedRevision).toBe('7');
+		answer(again, { kind: 'renamed', revision: '8' });
+		connection.publish('8', { title: 'First', url: 'http://localhost:3000/first' });
+
+		await expect(submission).resolves.toEqual({
+			kind: 'settled',
+			outcome: { kind: 'renamed', revision: '8' },
 		});
 	});
 
