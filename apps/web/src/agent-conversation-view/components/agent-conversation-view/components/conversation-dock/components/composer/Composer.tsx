@@ -570,21 +570,25 @@ export const Composer = memo(function Composer({
 		[canType, capabilities, caret, copied, returned, shell, text],
 	);
 
-	/** Takes a command that runs out of the box, and out of the draft with it. */
-	const takeCommand = useMemoizedFn(() => {
-		change('', 0);
+	/**
+	 * Takes `back`, a command that runs, out of the box, and out of the draft with it; null where it is
+	 * out already, and what else the box holds stays.
+	 */
+	const takeCommand = useMemoizedFn((back: string | null) => {
+		if (back !== null) change('', 0);
 		setRecall(null);
 		setNotes([]);
 	});
 	/** Puts a command that did not run back in the box, unless the person has typed on. */
 	const restoreCommand = useMemoizedFn((back: string) => {
-		if (text === '') change(back, back.length);
+		if (newest.current !== '') return;
+		place(back, back.length);
+		setReturned(back);
 	});
 	const compact = useMemoizedFn((back: string | null) => {
 		const ask = actions.compact;
 		if (ask === undefined || !canCompact) return;
-		if (back !== null) takeCommand();
-		setNotes([]);
+		takeCommand(back);
 		setUsageOpen(false);
 		// A busy Agent compacts once its turn ends, until which the command waits with the messages.
 		if (busy) setQueueOpen(true);
@@ -606,9 +610,9 @@ export const Composer = memo(function Composer({
 	});
 	const copyAnswer = useCopyAnswer(host);
 	/**
-	 * Does what one of the Agent's commands the conversation has a part of its own for does, as the
-	 * person typed it, which comes back into the box where it does not run; null where they chose it
-	 * from the menu. `rest` is what followed it.
+	 * Does what one of the Agent's commands the conversation has a part of its own for does. `back` is
+	 * the command as it comes back into the box where it does not run, typed or chosen from the menu;
+	 * null where the person chose it with more in the box, which stays. `rest` is what followed it.
 	 */
 	const runOwn = useMemoizedFn((chosen: ViewCommand, back: string | null, rest: string) => {
 		if (chosen.listed !== null) host.recentCommands.used(chosen.name);
@@ -617,7 +621,7 @@ export const Composer = memo(function Composer({
 				compact(back);
 				return;
 			case 'copy':
-				takeCommand();
+				takeCommand(back);
 				void copyAnswer().then((result) => {
 					if (result === 'failed') {
 						note(intl.formatMessage(messages.commandCopyFailed));
@@ -631,10 +635,10 @@ export const Composer = memo(function Composer({
 			case 'help':
 				// The menu of commands is the help the conversation has.
 				setNotes([]);
-				place('/', 1);
+				place(`/${back === null ? newest.current : ''}`, 1);
 				return;
 			case 'open':
-				takeCommand();
+				takeCommand(back);
 				host.ports.openFile(namedPath(mentionsSent(rest, mentions)));
 				return;
 			case 'earlier':
@@ -645,20 +649,21 @@ export const Composer = memo(function Composer({
 				if (to === null || taken === null) return;
 				if (taken.held !== null) {
 					note(taken.held, 'info', null, to.cause);
+					if (back !== null) restoreCommand(back);
 					return;
 				}
-				takeCommand();
+				takeCommand(back);
 				taken.take(() => {
 					if (back !== null) restoreCommand(back);
 				});
 				return;
 			}
 			case 'model':
-				takeCommand();
+				takeCommand(back);
 				controlBar.current?.openModel();
 				return;
 			case 'usage':
-				takeCommand();
+				takeCommand(back);
 				setUsageOpen(true);
 		}
 	});
@@ -780,7 +785,7 @@ export const Composer = memo(function Composer({
 				: undefined;
 		if (chosenOwn !== undefined && chosenOwn.argument === null && ready(chosenOwn)) {
 			place(kept, at.start);
-			runOwn(chosenOwn, null, '');
+			runOwn(chosenOwn, kept.trim() === '' ? `/${chosenOwn.name}` : null, '');
 			return;
 		}
 		// A command of the Agent's that takes nothing after its name goes as it is chosen, unless the
