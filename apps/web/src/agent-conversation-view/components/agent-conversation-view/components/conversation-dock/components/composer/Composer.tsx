@@ -984,7 +984,9 @@ export const Composer = memo(function Composer({
 			const waits = suggestions.more && (event.key === 'Enter' || event.key === 'Tab');
 			if (plain && (enters || completes || waits)) {
 				event.preventDefault();
-				suggestions.accept();
+				suggestions.accept(() => {
+					if (event.key === 'Enter') send(null);
+				});
 				return;
 			}
 			if (event.key === 'Escape') {

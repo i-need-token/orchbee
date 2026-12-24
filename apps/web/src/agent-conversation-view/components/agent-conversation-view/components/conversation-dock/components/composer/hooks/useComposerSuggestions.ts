@@ -39,9 +39,10 @@ interface ComposerSuggestions {
 	readonly point: (id: string) => void;
 	/**
 	 * Takes the highlighted suggestion, or the best where none is; while more may arrive and the person
-	 * has not moved, waits for the name typed in full, or for the last batch.
+	 * has not moved, waits for the name typed in full, or for the last batch, and where that brings
+	 * none to take does what the key does without the menu, `otherwise`.
 	 */
-	readonly accept: () => void;
+	readonly accept: (otherwise: () => void) => void;
 	/** Closes the menu until the text before the caret changes. */
 	readonly dismiss: () => void;
 }
@@ -100,8 +101,8 @@ export function useComposerSuggestions(
 	const [choice, setChoice] = useState<SuggestionChoice | null>(null);
 	const [dismissed, setDismissed] = useState<string | null>(null);
 	// The trigger the person pressed Enter on before the name they typed in full arrived, which a
-	// batch arriving before the next render still answers.
-	const accepting = useRef<string | null>(null);
+	// batch arriving before the next render still answers, and what the key does where none comes.
+	const accepting = useRef<{ readonly key: string; readonly otherwise: () => void } | null>(null);
 	const kind = trigger?.trigger ?? null;
 	const local = kind === '/' ? own : NONE;
 	const asked = suggest !== undefined;
@@ -119,13 +120,15 @@ export function useComposerSuggestions(
 	const ranked = useMemo(() => rankSuggestions(all, query), [all, query]);
 	const highlight = highlighted(ranked, chosen, query);
 	const settle = useMemoizedFn((next: ReceivedSuggestions) => {
-		if (trigger === null || accepting.current !== next.key) return;
+		const waiting = accepting.current;
+		if (trigger === null || waiting?.key !== next.key) return;
 		const listed = rankSuggestions(merged(local, next.suggestions), trigger.query);
 		const best = highlighted(listed, null, trigger.query);
 		const ready = !next.more || (best !== null && typedInFull(best, trigger.query));
 		if (!ready) return;
 		accepting.current = null;
-		if (best !== null) take(trigger, best);
+		if (best === null) waiting.otherwise();
+		else take(trigger, best);
 	});
 	useEffect(() => {
 		if (suggest === undefined || key === null || kind === null) return undefined;
@@ -148,14 +151,14 @@ export function useComposerSuggestions(
 		accepting.current = null;
 		setChoice({ chosen: id, key });
 	});
-	const accept = useMemoizedFn(() => {
+	const accept = useMemoizedFn((otherwise: () => void) => {
 		if (trigger === null || key === null) return;
 		const waits =
 			shown.more &&
 			chosen === null &&
 			(highlight === null || !typedInFull(highlight, trigger.query));
 		const best = highlight ?? ranked[0];
-		if (waits) accepting.current = key;
+		if (waits) accepting.current = { key, otherwise };
 		else if (best !== undefined) take(trigger, best);
 	});
 	const dismiss = useMemoizedFn(() => setDismissed(key));
