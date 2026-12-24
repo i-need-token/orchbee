@@ -229,10 +229,13 @@ pub(crate) struct WaitDisplay {
     pub(crate) agents: Vec<WaitedAgent>,
 }
 
-/// Artifact identity proven absent by its own open operation.
+/// What a failed check of the installation's files observed.
 #[derive(Debug)]
 pub(crate) struct IoDiagnostic {
+    /// Artifact identity proven absent by its own open operation.
     pub(crate) missing_artifact: Option<String>,
+    /// The check's time ran out before it came to its end.
+    pub(crate) timed_out: bool,
 }
 
 impl Failure {
@@ -346,6 +349,15 @@ impl Failure {
         }
     }
 
+    /// Whether checking the installation's files ended because its time ran out, which says
+    /// nothing about the files.
+    pub(crate) fn check_ran_out_of_time(&self) -> bool {
+        matches!(
+            self.display.as_deref(),
+            Some(FailureDisplay::Io(observed)) if observed.timed_out
+        )
+    }
+
     pub(crate) fn waited(&self) -> Option<&WaitDisplay> {
         match self.display.as_deref() {
             Some(FailureDisplay::Wait(wait)) => Some(wait),
@@ -412,6 +424,7 @@ impl Failure {
             missing_artifact: error
                 .missing_artifact()
                 .map(orchbee_local_runtime::CohortArtifact::file_name),
+            timed_out: error.kind() == std::io::ErrorKind::TimedOut,
         })));
         self
     }

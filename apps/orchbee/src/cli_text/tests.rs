@@ -229,9 +229,9 @@ fn cli_cohort_failure_uses_repair_text_without_leaking_raw_io() {
     // doctor JSON diagnostic instead.
     let hint = "orchbee doctor --format json";
     for locale in [Locale::EnUs, Locale::ZhCn] {
-        let failure = cohort_failure(&std::io::Error::from_raw_os_error(110));
+        let failure = cohort_failure(&std::io::Error::from_raw_os_error(5));
         let text = CliText::new(locale).cli_failure(&failure);
-        assert!(!text.contains("110"), "{text}");
+        assert!(!text.contains("os error"), "{text}");
         assert_eq!(text.contains(hint), cfg!(windows), "{text}");
         let output = failure_output(failure, Some(OutputFormat::Text), locale);
         assert_eq!(output.status, 1);
@@ -240,6 +240,9 @@ fn cli_cohort_failure_uses_repair_text_without_leaking_raw_io() {
         // A failure without typed cohort evidence does not invent a missing file.
         let untyped = Failure::new(FailureKind::CheckFailed).details(stage_details("cohort"));
         assert_eq!(CliText::new(locale).cli_failure(&untyped), text);
+        // A check whose time ran out says nothing about the files.
+        let late = cohort_failure(&std::io::ErrorKind::TimedOut.into());
+        assert_ne!(CliText::new(locale).cli_failure(&late), text);
         // Only the typed missing-artifact path names the file.
         assert!(!text.contains("orchbee-server.exe"));
         assert!(
@@ -255,7 +258,7 @@ fn cli_cohort_failure_uses_repair_text_without_leaking_raw_io() {
 
     // The failure document and exit stay exactly the existing contract.
     let output = failure_output(
-        cohort_failure(&std::io::Error::from_raw_os_error(110)),
+        cohort_failure(&std::io::ErrorKind::TimedOut.into()),
         Some(OutputFormat::Json),
         Locale::EnUs,
     );

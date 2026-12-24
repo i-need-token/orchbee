@@ -936,8 +936,7 @@ impl super::CliText {
                 .into_owned();
         }
         match (self.locale, stage) {
-            (Locale::EnUs, "cohort") => self.cli_cohort_diagnostic(failure.missing_artifact()),
-            (Locale::ZhCn, "cohort") => self.cli_cohort_diagnostic(failure.missing_artifact()),
+            (_, "cohort") => self.cli_cohort_failure(failure),
             (Locale::EnUs, "platform") => "config check is supported on Linux only.\n".to_owned(),
             (Locale::ZhCn, "platform") => "config check 仅在 Linux 上受支持。\n".to_owned(),
             (Locale::EnUs, "socket") => {
@@ -1022,7 +1021,7 @@ impl super::CliText {
             })
         };
         if detail("stage") == Some("cohort") {
-            return self.cli_cohort_diagnostic(failure.missing_artifact());
+            return self.cli_cohort_failure(failure);
         }
         if detail("stage") == Some("data-root") {
             let layout = failure
@@ -1119,6 +1118,21 @@ impl super::CliText {
             }
         };
         self.locale.startup_failure(&refusal).into_owned()
+    }
+
+    /// Why this installation's files could not be checked. Only a check that came to its end says
+    /// anything about the files.
+    pub(crate) fn cli_cohort_failure(self, failure: &Failure) -> String {
+        if !failure.check_ran_out_of_time() {
+            return self.cli_cohort_diagnostic(failure.missing_artifact());
+        }
+        match self.locale {
+            Locale::EnUs => {
+                "Checking the files of this Orchbee installation took too long. The computer may be busy; run the command again.\n"
+            }
+            Locale::ZhCn => "检查此 Orchbee 安装的文件用时过长，电脑可能正忙。请重新运行命令。\n",
+        }
+        .to_owned()
     }
 
     pub(crate) fn cli_cohort_diagnostic(self, missing_artifact: Option<&str>) -> String {

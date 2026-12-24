@@ -76,8 +76,7 @@ impl super::CliText {
             (Locale::ZhCn, "discovery") => {
                 "没有运行中的本地会话应答，且其运行时目录无法创建。\n".to_owned()
             }
-            (Locale::EnUs, "cohort") => self.cli_cohort_diagnostic(failure.missing_artifact()),
-            (Locale::ZhCn, "cohort") => self.cli_cohort_diagnostic(failure.missing_artifact()),
+            (_, "cohort") => self.cli_cohort_failure(failure),
             (Locale::EnUs, _) => {
                 "The local session could not admit the start probe connection.\n".to_owned()
             }
