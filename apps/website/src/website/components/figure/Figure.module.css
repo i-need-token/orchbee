@@ -1,5 +1,7 @@
-/* As high as what holds it, where that has a height. */
+/* As high as what holds it, where that has a height. The layers drawn in it, which are the desktop
+   application's own, stay in it: under the site's bar and its download dialog. */
 .figure {
+	isolation: isolate;
 	height: 100%;
 }
 /* The page holds the picture that tells the story best, which stays for a visitor without script. Where
