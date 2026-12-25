@@ -1,0 +1,4 @@
+/* A name and what is in brackets after it. Safari 27 would end a line after the opening bracket. */
+.name {
+	white-space: nowrap;
+}

@@ -1,14 +1,16 @@
 import { Children, Fragment, type ReactElement, type ReactNode } from 'react';
 
-// The punctuation a line of Chinese may end after.
-const PHRASE_END = /([，。、；：！？）]+)/u;
+import styles from './Phrases.module.css';
+
+// The punctuation a line of Chinese may end after, with the name whose brackets it closes.
+const PHRASE_END = /((?:\w+（[^）]*)?[，。、；：！？）]+)/u;
 
 /** `text` with a possible line end after each run of such punctuation. */
 function phrasesOf(text: string): ReactNode {
 	return text.split(PHRASE_END).map((part, position) =>
 		PHRASE_END.test(part) ? (
 			<Fragment key={String(position)}>
-				{part}
+				{part.includes('（') ? <span className={styles['name']}>{part}</span> : part}
 				<wbr />
 			</Fragment>
 		) : (
