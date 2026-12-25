@@ -23,10 +23,11 @@ const SOURCE = 'en-US';
 /** The files beside the message domains: two that only join them, and Monaco's own table. */
 const NOT_DOMAINS = new Set(['index.ts', 'messages.ts', 'monaco-editor.ts']);
 /**
- * The domains of the conversation view, which no release window offers yet, and of its preview, a
- * page of the development server. A release needs no translation of them. The change that offers the
- * view in release windows (`conversationsServed` in `startDesktopServerWorkbench.ts`) removes all
- * but the preview from this list.
+ * The domains no release window shows in these locales, so a release needs no translation of them:
+ * those of the conversation view, which no release window offers yet, of its preview, a page of the
+ * development server, and of the website, which ships its pages in en-US and zh-CN only. The change
+ * that offers the view in release windows (`conversationsServed` in
+ * `startDesktopServerWorkbench.ts`) removes its domains, all but the preview, from this list.
  */
 const NOT_IN_RELEASES = new Set([
 	'agent-conversation-composer.ts',
@@ -34,6 +35,9 @@ const NOT_IN_RELEASES = new Set([
 	'agent-conversation-preview.ts',
 	'agent-conversation-requests.ts',
 	'agent-conversation.ts',
+	'website-demo.ts',
+	'website-home.ts',
+	'website-shell.ts',
 ]);
 
 const isDomain = (path) => path.endsWith('.ts') && !NOT_DOMAINS.has(basename(path));

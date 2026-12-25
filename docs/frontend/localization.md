@@ -27,7 +27,7 @@ Use these canonical BCP 47 identifiers exactly.
 
 - Every product-message addition or change updates `en-US` and `zh-CN` in the same change. A removed or renamed message leaves every catalog, which the type check enforces.
 - The other locales may lack messages between releases and show those in English. A change that rewords an English message also removes its translations there, so none says something else.
-- No release ships an incomplete catalog: `scripts/check-locale-catalogs.mjs` stops the release workflow, and [Releasing](../RELEASING.md#each-release) translates what it lists first. The script names the domains of surfaces that release windows do not offer yet, which it leaves out.
+- No release ships an incomplete catalog: `scripts/check-locale-catalogs.mjs` stops the release workflow, and [Releasing](../RELEASING.md#each-release) translates what it lists first. The script names the domains it leaves out: those of surfaces that release windows do not offer yet, and the website's.
 
 These locales cover the GUI clients and their shared catalogs. The TUI, CLI and server authored copy ships in `en-US` and `zh-CN` only; there, every other locale falls back to `en-US`. The website ships its pages in `en-US` and `zh-CN` only.
 
