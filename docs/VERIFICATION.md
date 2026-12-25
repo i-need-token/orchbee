@@ -358,9 +358,7 @@ complete clean search that took every required action, followed by its mutation 
   native job; its Clippy pass for `wasm32-unknown-unknown` runs in the `verify` job's lint. The job
   downloads the wasm-bindgen release that `Cargo.lock` resolves with the local action
   `.github/actions/wasm-bindgen`, which holds the pinned version and the digest that the project's
-  official archive must match before it is unpacked. The update check's `website-release` job
-  builds the module the same way, since the website's build includes it, and reads this job's
-  dependency cache entry without saving one.
+  official archive must match before it is unpacked.
 - Every job that needs Zig, here and in the release workflow, installs it with the local action
   `.github/actions/zig`, which holds the pinned version and each runner's archive digest. The
   archive comes from the Actions cache when an earlier run kept it, otherwise from ziglang.org,

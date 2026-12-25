@@ -1,19 +1,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { fileURLToPath } from 'node:url';
 
 const output = new URL('../dist/', import.meta.url);
-// The website demo, the renderer's own build, is a page of its own at /demo/. The pages take the
-// faces that stand in for a Mac's fonts from it.
-const demo = new URL('../../web/dist-demo/', import.meta.url);
-if (!existsSync(new URL('index.html', demo)))
-	throw new Error(
-		'The site publishes the website demo at /demo/ and takes fonts from it, and apps/web/dist-demo/ has no build of it. Build the site with `pnpm website:build`, which builds the demo first, or the demo alone with `pnpm web:demo:build`.',
-	);
-
 const { renderPage, WEBSITE_PAGES } = await import(
 	new URL('../dist/.prerender/render.mjs', import.meta.url).href
 );
@@ -116,7 +108,6 @@ for (const locale of LOCALES) {
 		documentFor(locale, renderPage(locale, 'not-found')),
 	);
 }
-await cp(demo, new URL('demo/', output), { recursive: true });
 await writeFile(
 	new URL('robots.txt', output),
 	`User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`,

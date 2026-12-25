@@ -592,9 +592,9 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - Version: 2.304
 - License: SIL Open Font License 1.1
 - Use in Orchbee: unmodified variable terminal text faces provisioned for Browser and Desktop,
-  which the website's demo serves converted losslessly to WOFF2 for its terminals; the website
-  serves the unmodified variable face from the `@fontsource-variable/jetbrains-mono` 5.3 package
-  (Google Fonts build v24) for the text of drawn terminals
+  which the website demo holds converted losslessly to WOFF2 for its terminals; the website serves
+  the unmodified variable face from the `@fontsource-variable/jetbrains-mono` 5.3 package (Google
+  Fonts build v24) for the text of drawn terminals
 - License text: [`JetBrainsMono-OFL.txt`](apps/web/src/workbench-client/projected-terminal-renderer/fonts/JetBrainsMono-OFL.txt)
 - Carried by: Desktop application, website
 
@@ -617,10 +617,9 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - Version: 4.1
 - License: SIL Open Font License 1.1
 - Use in Orchbee: the Regular, Medium, SemiBold and Bold web faces of the release, cut to the Latin
-  characters they are declared for with every layout feature kept, which the website and its demo
-  serve for the Latin interface text of the windows they show as a Mac, where the visitor's system
-  lacks SF Pro
-- License text: [`Inter-OFL.txt`](apps/web/src/demo-composition/fonts/Inter-OFL.txt)
+  characters they are declared for with every layout feature kept, which the website serves for the
+  Latin interface text of the windows it draws as a Mac's, where the visitor's system lacks SF Pro
+- License text: [`Inter-OFL.txt`](resources/fonts/Inter-OFL.txt)
 - Carried by: website
 
 ## DejaVu Sans Mono
@@ -632,9 +631,9 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - License: Bitstream Vera Fonts license, with the Arev Fonts license for glyphs from Arev
 - Use in Orchbee: the Book and Bold faces of the release, cut to the Latin characters they are
   declared for with every layout feature and hint kept and converted from TrueType to WOFF2, which
-  the website and its demo serve for the Latin monospaced text of the windows they show as a Mac,
-  where the visitor's system lacks SF Mono and Menlo
-- License text: [`DejaVu-LICENSE.txt`](apps/web/src/demo-composition/fonts/DejaVu-LICENSE.txt)
+  the website serves for the Latin monospaced text of the windows it draws as a Mac's, where the
+  visitor's system lacks SF Mono and Menlo
+- License text: [`DejaVu-LICENSE.txt`](resources/fonts/DejaVu-LICENSE.txt)
 - Carried by: website
 
 ## Nerd Fonts Symbols Only

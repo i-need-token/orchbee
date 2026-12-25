@@ -6,10 +6,9 @@ const LATIN =
 	'U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+2030, U+2039-203A, U+2044, U+20AC, U+2122';
 
 /**
- * The faces that stand in for a Mac's fonts, as the demo sets them (apps/web's setMacFonts), from
- * the demo build's `fonts` folder, where the home page's frame fetches them too: Inter for SF Pro
- * in the weights the product sets its text in, and DejaVu Sans Mono for SF Mono and Menlo, taken
- * from the system where it is installed.
+ * The faces that stand in for a Mac's fonts, as the website demo sets them (apps/web's
+ * setMacFonts): Inter for SF Pro in the weights the product sets its text in, and DejaVu Sans Mono
+ * for SF Mono and Menlo, taken from the system where it is installed.
  */
 const FACES = [
 	{ family: 'Orchbee Inter', file: 'Inter-Regular.woff2', local: [], weight: 400 },
@@ -43,7 +42,7 @@ export function setMacWindowFonts(document: Document): void {
 	for (const { family, file, local, weight } of FACES) {
 		const source = [
 			...local.map((name) => `local("${name}")`),
-			`url("/demo/fonts/${file}") format("woff2")`,
+			`url("/fonts/${file}") format("woff2")`,
 		].join(', ');
 		document.fonts.add(
 			new FontFace(family, source, {
@@ -56,7 +55,7 @@ export function setMacWindowFonts(document: Document): void {
 	}
 	for (const file of LICENSES) {
 		const link = document.createElement('link');
-		link.href = `/demo/fonts/${file}`;
+		link.href = `/fonts/${file}`;
 		link.rel = 'license';
 		document.head.append(link);
 	}

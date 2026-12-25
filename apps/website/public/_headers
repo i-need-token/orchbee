@@ -8,16 +8,8 @@
 /static/*
   Cache-Control: public, max-age=31536000, immutable
 
-# The website demo, the product's interface over a simulated Session: search engines leave it out of
-# their results, so they lead to the home page, which says what the product is.
-/demo/*
-  X-Robots-Tag: noindex
-
-/demo/static/*
-  Cache-Control: public, max-age=31536000, immutable
-
 # The faces that stand in for a Mac's fonts keep their names, so a browser keeps them for a week.
-/demo/fonts/*
+/fonts/*
   Cache-Control: public, max-age=604800
 
 # The signed update feed: revalidated on every request, so a channel move is seen at once.
