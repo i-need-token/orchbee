@@ -24,17 +24,19 @@ impl Shell {
     };
 }
 
-/// The line that starts `provider` in `shell`: its fixed launch arguments, then its launch session
-/// option with `session`, when given and the provider has one, then `args`. It is the line the
-/// Server composes for a new terminal's shell, so the person's own alias or function of the
-/// command's name applies to both.
+/// The line that starts `provider` in `shell`: its command, or `edition`, that of its other edition
+/// where the machine has only that one; its fixed launch arguments, then its launch session option
+/// with `session`, when given and the provider has one, then `args`. It is the line the Server
+/// composes for a new terminal's shell, so the person's own alias or function of the command's name
+/// applies to both.
 pub(super) fn launch(
     provider: &str,
+    edition: Option<&str>,
     args: &[String],
     session: Option<&str>,
     shell: Shell,
 ) -> Option<String> {
-    let program = executable(provider)?;
+    let program = edition.or_else(|| executable(provider))?;
     let arguments = arguments(provider, args, session);
     match shell {
         Shell::Powershell => {
@@ -166,6 +168,7 @@ pub(super) fn fits(provider: &str, args: &[String]) -> bool {
     const SLOT: &str = "00000000-0000-4000-8000-000000000000";
     launch(
         provider,
+        None,
         args,
         takes_session(provider, args).then_some(SLOT),
         Shell::NATIVE,

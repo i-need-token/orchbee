@@ -297,6 +297,28 @@ pub(crate) fn run_on_origin(
         request, started, deadline, wake, origin, clock, panel, progress,
     )
 }
+/// Has the Session look again for a provider with more than one edition, Qoder CLI, where its last
+/// lookup found none, and waits for the answer, from which the Server names the command of a start
+/// it delivers. A provider with one edition asks nothing, and a Session that does not answer
+/// leaves the start as it is.
+pub fn look_up_editions(
+    client: &mut crate::local_client::LocalClient,
+    snapshot: &orchbee_workbench_protocol::Snapshot,
+    provider: orchbee_workbench_protocol::AgentStartSelector,
+    deadline: Instant,
+    wake: Option<orchbee_local_ipc::LocalIo<'_>>,
+) {
+    if let Ok(step) = step_deadline(deadline) {
+        crate::agent_runtime::startup::edition::other(
+            client,
+            snapshot,
+            provider.agent().id(),
+            step,
+            wake,
+        );
+    }
+}
+
 pub fn command_valid(request: &Request) -> bool {
     command::fits(request.provider.as_str(), &request.args)
 }

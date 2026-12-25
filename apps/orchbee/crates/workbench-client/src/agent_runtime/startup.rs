@@ -2,6 +2,7 @@
 pub(crate) use super::processes::{Selection, ServerIdentity, foreground, interpret};
 pub(crate) use super::{SendVerdict, wait_backoff};
 pub(crate) mod binding;
+pub(crate) mod edition;
 pub(crate) mod identity;
 pub(crate) mod observation;
 pub(crate) mod processes;

@@ -2,6 +2,7 @@
 //! Client connection, preserving pre-submission, known-commit, and unknown-delivery outcomes.
 //! It does not own canonical Workbench state or install Client presentation membership.
 
+mod agent_catalog;
 mod agent_integration;
 mod agent_lookup;
 mod agent_manifests;

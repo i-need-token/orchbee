@@ -6,9 +6,9 @@ mod windows_argv;
 #[test]
 fn launch_checks_provider_input_and_typed_command_budget() {
     for shell in [Shell::Cmd, Shell::Posix] {
-        assert!(launch("codex", &["a\nb".into()], None, shell).is_none());
-        assert!(launch("codex", &["x".repeat(10000)], None, shell).is_none());
-        assert!(launch("unknown", &[], None, shell).is_none());
+        assert!(launch("codex", None, &["a\nb".into()], None, shell).is_none());
+        assert!(launch("codex", None, &["x".repeat(10000)], None, shell).is_none());
+        assert!(launch("unknown", None, &[], None, shell).is_none());
     }
 }
 
@@ -20,6 +20,7 @@ fn a_typed_line_carries_the_prefix_its_shell_strips() {
     let token = AgentRunToken::parse("0123456789abcdef0123456789abcdef").unwrap();
     let words = launch(
         "openclaw",
+        None,
         &["--model".into(), "two words".into()],
         None,
         Shell::Posix,
@@ -50,19 +51,19 @@ fn a_windows_line_is_short_for_plain_words_and_always_one_line() {
     let words = |args: &[&str]| args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
     let model = words(&["--model", "haiku"]);
     assert_eq!(
-        launch("codex", &model, None, Shell::Cmd).as_deref(),
+        launch("codex", None, &model, None, Shell::Cmd).as_deref(),
         Some("codex --model haiku")
     );
     // A provider whose bare command is not a chat starts with its fixed subcommand.
     assert_eq!(
-        launch("openclaw", &[], None, Shell::Cmd).as_deref(),
+        launch("openclaw", None, &[], None, Shell::Cmd).as_deref(),
         Some("openclaw chat")
     );
-    let text = launch("claude-code", &model, None, Shell::Powershell).unwrap();
+    let text = launch("claude-code", None, &model, None, Shell::Powershell).unwrap();
     assert!(text.starts_with("& (Get-Command 'claude' "), "{text}");
     assert!(text.ends_with(") '--model' 'haiku'"), "{text}");
     for shell in [Shell::Powershell, Shell::Cmd] {
-        let text = launch("claude-code", &words(&["two words"]), None, shell).unwrap();
+        let text = launch("claude-code", None, &words(&["two words"]), None, shell).unwrap();
         assert!(!text.contains(['\r', '\n']), "{text}");
     }
 }
@@ -168,13 +169,13 @@ fn a_start_gives_exactly_one_fresh_id_only_where_the_caller_chose_no_conversatio
         assert_eq!(bound(&line), [first.as_str()], "{provider}: {line:?}");
         assert!(line.ends_with(&caller), "{provider}: {line:?}");
         for shell in [Shell::Cmd, Shell::Posix] {
-            assert!(launch(provider, &caller, Some(&first), shell).is_some());
+            assert!(launch(provider, None, &caller, Some(&first), shell).is_some());
         }
         for (shell, tail) in [
             (Shell::Cmd, format!(" --session-id {first}")),
             (Shell::Powershell, format!(" '--session-id' '{first}'")),
         ] {
-            let text = launch(provider, &[], Some(&first), shell).unwrap();
+            let text = launch(provider, None, &[], Some(&first), shell).unwrap();
             assert!(text.ends_with(&tail), "{provider}: {text}");
             assert_eq!(text.matches(&first).count(), 1, "{provider}: {text}");
         }
@@ -242,6 +243,7 @@ fn the_budget_check_reserves_room_for_the_id() {
     // Grow the argument until the line with an id no longer fits, then check the budget agrees.
     while launch(
         "grok",
+        None,
         std::slice::from_ref(&long),
         Some(&session),
         Shell::NATIVE,
@@ -250,6 +252,15 @@ fn the_budget_check_reserves_room_for_the_id() {
     {
         long.push('x');
     }
-    assert!(launch("grok", std::slice::from_ref(&long), None, Shell::NATIVE).is_some());
+    assert!(
+        launch(
+            "grok",
+            None,
+            std::slice::from_ref(&long),
+            None,
+            Shell::NATIVE
+        )
+        .is_some()
+    );
     assert!(!fits("grok", std::slice::from_ref(&long)));
 }

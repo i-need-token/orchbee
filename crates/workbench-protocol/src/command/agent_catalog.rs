@@ -84,8 +84,8 @@ pub struct AgentCatalogEntry {
     pub provider_id: AgentStartSelector,
     /// The provider's product name, never translated.
     pub product_name: String,
-    /// The line a start runs: the command, then its fixed arguments, joined by one space. Display
-    /// only; no Client sends it back.
+    /// The line a start runs: the command, then its fixed arguments, joined by one space. A Client
+    /// shows it, or reads from it which edition the machine has; none sends it back.
     pub command: String,
     pub state: AgentCatalogEntryState,
 }

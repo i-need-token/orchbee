@@ -39,6 +39,8 @@ pub enum TerminalError {
 pub(crate) struct StartTerminal {
     pub(crate) binding: Binding,
     pub(crate) presentation: TerminalPresentationId,
+    /// Whether it runs on the Session's own machine, the one its Agent catalog covers.
+    pub(crate) in_catalog: bool,
 }
 
 /// Resolve the requested Panel's main terminal, or with `child` that exact child terminal of it;
@@ -72,12 +74,18 @@ pub(crate) fn terminal(
                 .find_map(|slot| find(&slot.node, panel, child)),
         }
     }
-    let presentation = snapshot
+    let (context, presentation) = snapshot
         .terminal_contexts
         .iter()
-        .flat_map(|context| &context.tabs)
-        .find_map(|tab| find(&tab.root, panel, child))
+        .find_map(|context| {
+            let found = context
+                .tabs
+                .iter()
+                .find_map(|tab| find(&tab.root, panel, child))?;
+            Some((&context.terminal_context_id, found))
+        })
         .ok_or_else(|| TerminalError::Unavailable(panel.clone()))?;
+    let workspace = snapshot.navigation.context_placement(context);
     let binding = presentation
         .binding
         .as_ref()
@@ -90,5 +98,6 @@ pub(crate) fn terminal(
         )
         .map_err(|_| TerminalError::InvalidBinding)?,
         presentation: presentation.presentation_id.clone(),
+        in_catalog: presentation.placement(&workspace).machine().is_none(),
     })
 }

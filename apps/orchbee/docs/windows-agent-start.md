@@ -74,6 +74,14 @@ the settings with its value, since Codex refuses one given twice, while options 
 `--config` and `--add-dir`, stay in both; a permission or sandbox option of the start turns the
 unattended-approvals setting off. The 8000 bytes hold for the whole line.
 
+Qoder CLI's edition for China has a command of its own, `qoderclicn`. Where the Session's machine has
+only that edition, every start runs it: the Server names it in a start it delivers, and a typed start
+reads it from the Session's [Agent catalog](../../orchbee-server/README.md#agent-catalog) after the
+launch settings. Either start first asks for the lookup that an opened picker asks for, and waits for
+it, up to five seconds, only while the last one found neither edition, so one installed since then
+runs too. A Session that does not answer, and a terminal on another machine, whose Agents nothing
+looks up, get `qoder`.
+
 ### Name and task
 
 `--name` gives the Agent's terminal that title, which is [the Agent's name](native-cli-query.md#physical-agent-inspection)
@@ -230,10 +238,11 @@ TUI status line shows its full text when it fits and otherwise the short form ab
 the same locale; every other start notice also has a short form under 60 columns. A capability refusal has `details.reason` `startup-failed` with the shared
 [capability failure](../../../docs/cli/output.md) as its `cause`.
 
-The fixed Windows launch names for canonical `cursor`, `qodercli` and `minimax-code` are `agent`,
+The fixed Windows launch names for canonical `cursor`, `qodercli` and `minimax-code` are `cursor-agent`,
 `qoder` and `mcode`, matching their current native installations. Command Code starts as
 `command-code`, never as its package's `cmd` command, which names the system command processor.
-Historical and sibling names remain recognition aliases; startup does not fall back to them.
+Historical and sibling names remain recognition aliases; startup does not fall back to them, apart
+from [Qoder CLI's edition for China](#invocation-and-prerequisites).
 
 OpenClaw opens its interactive session through a subcommand rather than its bare command: `openclaw
 chat`. The closed provider table in `agent_provider::launch_arguments()` holds that fixed word,

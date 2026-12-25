@@ -148,6 +148,13 @@ pub(super) fn create(
         parent(placement.place),
         placement.machine,
     );
+    // The Agent catalog, by which the Server names the command, covers the Session's own machine.
+    if let Some(agent) = placement.agent_start
+        && machine.machine().is_none()
+    {
+        let wake = signals.poll_fd();
+        crate::agent_start::look_up_editions(client, snapshot, agent, deadline, wake);
+    }
     let workspace = directory::machine(snapshot, &resolved_reference, Parent::Workspace, None);
     let policy = match placement.directory {
         // The Server starts a terminal without a folder in the Workspace's, which another machine

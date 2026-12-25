@@ -243,9 +243,15 @@ impl Workflow<'_> {
         };
         let provider = self.request.provider.as_str();
         let arguments = self.arguments(client, snapshot, wake)?;
+        let edition = if terminal.in_catalog {
+            agent_start_runtime::edition::other(client, snapshot, provider, self.step()?, wake)
+        } else {
+            None
+        };
         let session = super::command::launch_session(provider, &arguments);
-        let text = super::command::launch(provider, &arguments, session.as_deref(), family)
-            .ok_or(Failure::Start(StartFailure::CommandTooLong))?;
+        let text =
+            super::command::launch(provider, edition, &arguments, session.as_deref(), family)
+                .ok_or(Failure::Start(StartFailure::CommandTooLong))?;
         let Some(name) = self.request.name.clone() else {
             // Without a name nothing is reserved: the line goes once to the confirmed prompt and
             // the early check reads only the shell's own answer.

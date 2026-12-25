@@ -110,38 +110,47 @@ fn actual_windows_programs_receive_literal_arguments() {
         ),
         (
             "codex",
-            powershell(launch("codex", &values, None, Shell::Powershell)),
+            powershell(launch("codex", None, &values, None, Shell::Powershell)),
             &values,
         ),
         (
             "cursor",
-            powershell(launch("cursor", &values, None, Shell::Powershell)),
+            powershell(launch("cursor", None, &values, None, Shell::Powershell)),
             &values,
         ),
         (
             "qodercli",
-            powershell(launch("qodercli", &values, None, Shell::Powershell)),
+            powershell(launch("qodercli", None, &values, None, Shell::Powershell)),
             &values,
         ),
         // The person's own function of the command's name runs before an installed program.
         (
             "claude-code",
-            powershell(launch("claude-code", &values, None, Shell::Powershell)),
+            powershell(launch(
+                "claude-code",
+                None,
+                &values,
+                None,
+                Shell::Powershell,
+            )),
             &values,
         ),
         (
             "claude-code",
-            powershell(launch("claude-code", &plain, None, Shell::Powershell)),
+            powershell(launch("claude-code", None, &plain, None, Shell::Powershell)),
             &plain,
         ),
         (
             "cursor",
-            (Shell::Cmd, launch("cursor", &values, None, Shell::Cmd)),
+            (
+                Shell::Cmd,
+                launch("cursor", None, &values, None, Shell::Cmd),
+            ),
             &values,
         ),
         (
             "cursor",
-            (Shell::Cmd, launch("cursor", &plain, None, Shell::Cmd)),
+            (Shell::Cmd, launch("cursor", None, &plain, None, Shell::Cmd)),
             &plain,
         ),
     ] {

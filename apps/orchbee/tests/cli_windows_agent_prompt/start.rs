@@ -88,6 +88,7 @@ fn accept_before(
 }
 fn run(script: impl FnOnce(LocalStream) + Send + 'static) -> (std::process::Output, Value) {
     run_answering(
+        "amp",
         "30000",
         orchbee_workbench_client::test_support::local_client::handshake::answer_offer,
         script,
@@ -95,6 +96,7 @@ fn run(script: impl FnOnce(LocalStream) + Send + 'static) -> (std::process::Outp
 }
 
 fn run_answering(
+    provider: &str,
     timeout: &str,
     answer: fn(&mut LocalStream) -> std::io::Result<()>,
     script: impl FnOnce(LocalStream) + Send + 'static,
@@ -111,7 +113,7 @@ fn run_answering(
     let output = fixture.run(&[
         "agent",
         "start",
-        "amp",
+        provider,
         "--here",
         "--panel",
         PANEL,
@@ -310,6 +312,7 @@ fn startup_types_nothing_where_the_prompt_or_a_peer_cannot_confirm_it() {
     assert_eq!(details["cause"]["reason"], "terminal-too-old");
 
     let (output, document) = run_answering(
+        "amp",
         "30000",
         orchbee_workbench_client::test_support::local_client::handshake::answer_offer_without_capabilities,
         |mut stream| {
@@ -339,6 +342,49 @@ fn startup_in_an_idle_terminal_types_the_persons_launch_arguments() {
         assert_closed(&mut stream);
     });
     assert_eq!(output.status.code(), Some(3));
+}
+
+/// A start typed at an existing prompt runs the edition of Qoder CLI the Session's machine has, one
+/// that the last lookup missed included, and the provider's own command where none is found or the
+/// Session does not say.
+#[test]
+fn startup_in_an_idle_terminal_types_the_edition_the_machine_has() {
+    use orchbee_workbench_protocol::{
+        AgentCatalogEntryState as Row, AgentCatalogLookupStatus as Lookup,
+    };
+
+    let china = (Lookup::Complete, Row::Found, "qoderclicn");
+    let looking = (Lookup::Running, Row::NotFound, "qoder");
+    let none = (Lookup::Complete, Row::NotFound, "qoder");
+    for (answers, line) in [
+        (vec![Some(china)], "qoderclicn"),
+        (
+            vec![Some(looking), Some(looking), Some(china)],
+            "qoderclicn",
+        ),
+        (vec![Some(looking), Some(none)], "qoder"),
+        (vec![None], "qoder"),
+    ] {
+        let (output, _) = run_answering(
+            "qodercli",
+            "30000",
+            orchbee_workbench_client::test_support::local_client::handshake::answer_offer,
+            move |mut stream| {
+                bound_snapshot_reply(&mut stream);
+                prompt(&mut stream, "");
+                for answer in answers {
+                    catalog_reply(&mut stream, answer);
+                }
+                typed(
+                    &mut stream,
+                    line,
+                    refused(SendRejectedReason::PromptUnconfirmed(SendPromptState::Busy)),
+                );
+                assert_closed(&mut stream);
+            },
+        );
+        assert_eq!(output.status.code(), Some(3));
+    }
 }
 
 #[test]
@@ -424,6 +470,63 @@ fn prompt(stream: &mut LocalStream, arguments: &str) {
                     diagnostics: ConfigurationDiagnostics::default(),
                 }),
             },
+        }),
+    )
+    .unwrap();
+}
+/// Answers one Agent catalog request with the lookup's state and Qoder CLI's row, or as a Session
+/// without a catalog.
+fn catalog_reply(
+    stream: &mut LocalStream,
+    row: Option<(
+        orchbee_workbench_protocol::AgentCatalogLookupStatus,
+        orchbee_workbench_protocol::AgentCatalogEntryState,
+        &str,
+    )>,
+) {
+    use orchbee_workbench_protocol::*;
+    let WorkbenchRequest::AgentCatalog(request) = read_workbench_request(stream).unwrap() else {
+        panic!("Agent catalog request");
+    };
+    let outcome = row.map_or(
+        AgentCatalogOutcome::Failed {
+            reason: AgentCatalogFailure::Unavailable,
+        },
+        |(status, state, command)| AgentCatalogOutcome::Current {
+            catalog: WorkbenchAgentCatalog {
+                revision: WorkbenchRevision::new(1),
+                startable: true,
+                lookup: AgentCatalogLookup {
+                    status,
+                    checked_at: None,
+                },
+                recent: Vec::new(),
+                agents: AgentStartSelector::all()
+                    .map(|provider_id| {
+                        let agent = provider_id.agent();
+                        let qoder = agent.id() == "qodercli";
+                        AgentCatalogEntry {
+                            provider_id,
+                            product_name: agent.id().to_owned(),
+                            command: if qoder { command } else { agent.executable() }.to_owned(),
+                            state: if qoder {
+                                state
+                            } else {
+                                AgentCatalogEntryState::NotFound
+                            },
+                        }
+                    })
+                    .collect(),
+            },
+        },
+    );
+    write_workbench_response(
+        stream,
+        &WorkbenchResponse::AgentCatalog(AgentCatalogResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            session_id: request.session_id,
+            outcome,
         }),
     )
     .unwrap();
