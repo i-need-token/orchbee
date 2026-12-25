@@ -80,6 +80,9 @@ export class ServerWorkbenchSession {
 	#snapshot: WorkbenchSnapshot;
 	#subscription: ServerSubscription | null = null;
 	#waiters: PublicationWaiter[] = [];
+	/** The newest publication that arrived while the window was still busy with the last one. */
+	#waitingRecord: Uint8Array | null = null;
+	#windowBusy = false;
 
 	private constructor(connection: ServerWorkbenchConnection, snapshot: WorkbenchSnapshot) {
 		this.#connection = connection;
@@ -114,16 +117,18 @@ export class ServerWorkbenchSession {
 				{
 					onClosed: () => fail({ kind: 'publication-ended' }),
 					onFrame: (_kind, record) => {
+						if (session !== null) {
+							session.#receive(record);
+							return;
+						}
 						const snapshot = readPublishedSnapshot(record);
 						if (snapshot === null) {
 							fail({ kind: 'protocol-violation' });
-						} else if (session === null) {
+						} else {
 							stopWaiting();
 							session = new ServerWorkbenchSession(connection, snapshot);
 							session.#subscription = subscription;
 							resolve(session);
-						} else {
-							session.#publish(snapshot);
 						}
 					},
 					// The next frame is a complete snapshot, so a gap in this stream loses nothing.
@@ -294,6 +299,33 @@ export class ServerWorkbenchSession {
 				timer = setTimeout(() => resolve(false), COMMITTED_PUBLICATION_WAIT_MILLISECONDS);
 			}),
 		]).finally(() => clearTimeout(timer));
+	}
+
+	/**
+	 * Applies a publication at once unless the window is still busy with the last one. Of those that
+	 * arrive meanwhile only the newest is read, as the TUI's connection does for every State stream:
+	 * each is the whole Workbench, and showing every one would leave the window further behind with
+	 * each change.
+	 */
+	#receive(record: Uint8Array): void {
+		if (this.#windowBusy) {
+			this.#waitingRecord = record;
+			return;
+		}
+		const snapshot = readPublishedSnapshot(record);
+		if (snapshot === null) {
+			this.#finish({ kind: 'protocol-violation' });
+			return;
+		}
+		this.#publish(snapshot);
+		this.#windowBusy = true;
+		// Runs once the window has rendered this one and taken in every frame that came by then.
+		setTimeout(() => {
+			this.#windowBusy = false;
+			const newest = this.#waitingRecord;
+			this.#waitingRecord = null;
+			if (newest !== null && this.#end === null) this.#receive(newest);
+		}, 0);
 	}
 
 	#publish(snapshot: WorkbenchSnapshot): void {

@@ -327,6 +327,19 @@ describe('ServerWorkbenchSession', () => {
 		}
 	});
 
+	it('skips to the newest publication when they arrive faster than the window shows them', async () => {
+		const connection = new FakeConnection();
+		const session = await openSession(connection);
+		const shown: string[] = [];
+		session.subscribe((snapshot) => shown.push(snapshot.revision));
+
+		for (let revision = 6; revision < 26; revision += 1) connection.publish(String(revision));
+		await session.published('25');
+
+		expect(shown.at(-1)).toBe('25');
+		expect(shown.length).toBeLessThan(5);
+	});
+
 	it('refuses a response whose frame kind does not match it', () => {
 		expect(() =>
 			decodeWorkbenchResponse(

@@ -37,10 +37,10 @@ one quit that stops every Session, and it asks first.
 Each document gets one `orchbee server connect` process and ten transferred ports, in the order
 `DESKTOP_SERVER_CONNECTION_PORT_ROLES` fixes. `ServerConnectionRelay` moves bytes between the
 process and the first port without reading any, bounded both ways: the page reports each chunk
-it has read, and Main pauses the process's output while 4 MiB it relayed are unread, until half is
-read. A slow page then slows only its own connection, and the Server's bound on a slow Client
-decides beyond that, as for any Client. A process that leaves 64 MiB of the page's input untaken
-ends that connection alone. The second is the document's
+it has read, and Main pauses the process's output while 4 MiB it relayed are unread. A slow page then
+slows only its own connection, and as each chunk it reads lets another through, only a page that
+stops reading meets the Server's bound on a slow Client. A process that leaves 64 MiB of the page's
+input untaken ends that connection alone. The second is the document's
 [Project Folder acquisition](docs/project-folder-acquisition.md) port, served by a broker that lives
 as long as the connection; the third is its background-status port, over which the page reports how
 many terminals run and which Agent states need the person, and asks for the window when a

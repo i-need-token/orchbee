@@ -71,17 +71,18 @@ async function flood(stdout: PassThrough): Promise<void> {
 }
 
 describe('ServerConnectionRelay', () => {
-	it('stops relaying output a page has not read, and relays it again once the page reads', async () => {
+	it('stops relaying output a page has not read, and goes on with each chunk the page reads', async () => {
 		const { process, stdout } = createProcess();
 		const port = new FakePort();
 		new ServerConnectionRelay(process, port, createRecorder().recordEvent);
 
 		await flood(stdout);
 		expect(stdout.isPaused()).toBe(true);
-		const unread = port.unreadBytes();
-		expect(unread).toBeLessThan(FLOOD_BYTES);
+		expect(port.unreadBytes()).toBeLessThan(FLOOD_BYTES);
 
-		port.fromPage({ byteLength: unread, type: 'desktop-server-connection-read' });
+		// The Server ends a connection that takes none of a record for two seconds, so a slow page
+		// must not have to catch up before the process may write again.
+		port.fromPage({ byteLength: CHUNK_BYTES, type: 'desktop-server-connection-read' });
 		expect(stdout.isPaused()).toBe(false);
 		expect(port.closed).toBe(false);
 	});

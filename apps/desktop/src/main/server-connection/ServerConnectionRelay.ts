@@ -16,12 +16,13 @@ export interface ServerConnectionPort {
 }
 
 /**
- * Output stops while the page has not read this much of what Main relayed, and starts again once
- * it has read down to half of it. A record larger than this still flows, because the page reports
- * each chunk read as it decodes it, not each record.
+ * Output stops while the page has not read this much of what Main relayed, and goes on as soon as
+ * it has read below it again. Holding it back for longer would hold up the Server, which gives a
+ * Client two seconds for each record, by as long as a slow page takes for all of that. A record
+ * larger than this still flows, because the page reports each chunk read as it decodes it, not
+ * each record.
  */
 const UNREAD_OUTPUT_LIMIT_BYTES = 4 * 1024 * 1024;
-const UNREAD_OUTPUT_RESUME_BYTES = UNREAD_OUTPUT_LIMIT_BYTES / 2;
 /**
  * The page's bytes the process has not taken yet. Two of the largest records the Client contract
  * admits (24 MiB each) fit, so only a process that stopped reading reaches it.
@@ -128,7 +129,7 @@ export class ServerConnectionRelay {
 			return;
 		}
 		this.#unreadOutput -= read.data.byteLength;
-		if (!this.#outputPaused || this.#unreadOutput > UNREAD_OUTPUT_RESUME_BYTES) return;
+		if (!this.#outputPaused || this.#unreadOutput >= UNREAD_OUTPUT_LIMIT_BYTES) return;
 		this.#outputPaused = false;
 		this.#process.stdout.resume();
 	}
