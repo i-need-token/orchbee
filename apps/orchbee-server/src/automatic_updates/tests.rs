@@ -393,6 +393,47 @@ fn a_failed_run_is_named_by_the_phase_it_stopped_in() {
     );
 }
 
+/// The runtime was current and its window was not: a run that brought the window along is no "up to
+/// date", which would stand in About while the window goes over, and one that could not says why.
+#[test]
+fn a_run_that_brings_the_window_along_is_not_up_to_date() {
+    let ran = |code, window: serde_json::Value| {
+        let mut document: serde_json::Value =
+            serde_json::from_str(&update_document("complete", Some("0.1.0-beta.36"), None))
+                .unwrap();
+        document["result"]["upToDate"] = true.into();
+        document["result"]["desktop"] = window;
+        Outcome::from_output(&exited(code, &document.to_string()))
+    };
+    let brought = ran(
+        0,
+        serde_json::json!({"phase": "complete", "activated": true, "upToDate": false, "error": null}),
+    );
+    assert_eq!(brought.finish(Phase::Install), UpdateCheckFinish::Installed);
+    let (level, fields) = record(brought);
+    assert_eq!(level, LogLevel::Info);
+    assert!(fields.contains(&("upToDate", LogValue::Flag(false))));
+    assert!(fields.contains(&("windowActivated", LogValue::Flag(true))));
+
+    let failed = ran(
+        1,
+        serde_json::json!({"phase": "download", "activated": false, "upToDate": false, "error": "checksum"}),
+    );
+    assert_eq!(
+        failed.finish(Phase::Check),
+        UpdateCheckFinish::DownloadFailed
+    );
+    let (level, fields) = record(failed);
+    assert_eq!(level, LogLevel::Warning);
+    assert!(fields.contains(&("error", LogValue::Token("checksum"))));
+
+    let current = ran(
+        0,
+        serde_json::json!({"phase": "complete", "activated": true, "upToDate": true, "error": null}),
+    );
+    assert_eq!(current.finish(Phase::Check), UpdateCheckFinish::UpToDate);
+}
+
 #[test]
 fn a_server_of_a_build_that_runs_automatic_updates_schedules_where_it_belongs_to_a_store() {
     use Decision::{Scheduled, Unscheduled as No};

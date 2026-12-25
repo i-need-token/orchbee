@@ -1,9 +1,8 @@
 //! The outcome record of one helper run: how the run ended and, from the helper's `orchbee.update`
-//! document, the version, phase and error code and whether it left a version ready to install,
-//! written to the diagnostic log as static tokens, counts and flags, and the phase a Client names
-//! when the run failed. The document is the
-//! helper's untrusted output: only its closed members are read, and a value outside the log's
-//! token grammar is never written.
+//! document, the version, phase and error code and whether it left a version ready to install or
+//! brought a window along, written to the diagnostic log as static tokens, counts and flags, and
+//! the phase a Client names when the run failed. The document is the helper's untrusted output:
+//! only its closed members are read, and a value outside the log's token grammar is never written.
 use crate::update_job::Stage;
 use orchbee_local_runtime::{CommandFailure, CommandOutput, LogField, LogLevel, LogValue};
 use orchbee_workbench_protocol::UpdateCheckFinish;
@@ -24,18 +23,21 @@ pub(super) enum Outcome {
     Answered {
         status: Option<i32>,
         version: Option<&'static str>,
+        /// The window part's phase when that part failed, else the runtime part's.
         phase: &'static str,
-        /// `none` when the run succeeded.
+        /// The error of the same part; `none` when the run succeeded.
         error: &'static str,
+        /// The run changed nothing: neither part was offered anything newer.
         up_to_date: bool,
         /// The document names the version the run staged and recorded as ready to install.
         ready: bool,
         /// The document says the run made a newer version active, as a helper that predates
         /// staging does.
         activated: bool,
-        /// Where the document says the run stopped: the runtime part's phase when it failed, else
-        /// the window part's when that failed, else the runtime part's; `None` for a phase this
-        /// Server does not know.
+        /// The document says the run made a newer window version active, for a window older than
+        /// the runtime that was current already.
+        window_activated: bool,
+        /// The phase that `phase` belongs to; `None` for one this Server does not know.
         stopped_in: Option<Phase>,
     },
     /// The helper exited without a readable `orchbee.update` document, such as the refusal of a
@@ -68,39 +70,43 @@ impl Outcome {
             return Self::Unanswered { status };
         };
         let result = &document["result"];
+        let window = &result["desktop"];
+        // The window part runs last and only once the runtime part ended without an error.
+        let last = if result["error"].is_null() && window["error"].is_string() {
+            window
+        } else {
+            result
+        };
         let (Some("orchbee.update"), Some(phase)) =
-            (document["schema"].as_str(), result["phase"].as_str())
+            (document["schema"].as_str(), last["phase"].as_str())
         else {
             return Self::Unanswered { status };
         };
-        let error = match &result["error"] {
+        let error = match &last["error"] {
             serde_json::Value::Null => "none",
             serde_json::Value::String(code) => token(code),
             _ => return Self::Unanswered { status },
         };
-        let window = &result["desktop"];
-        let stopped_in = if !result["error"].is_null() || !window["error"].is_string() {
-            Phase::of(phase)
-        } else {
-            window["phase"].as_str().and_then(Phase::of)
-        };
+        let says = |part: &serde_json::Value, member| part[member].as_bool().unwrap_or(false);
+        let window_activated = says(window, "activated") && !says(window, "upToDate");
         Self::Answered {
             status,
             version: result["releaseVersion"].as_str().map(token),
             phase: token(phase),
             error,
-            up_to_date: result["upToDate"].as_bool().unwrap_or(false),
+            up_to_date: says(result, "upToDate") && !window_activated,
             ready: result["ready"].is_string(),
-            activated: result["activated"].as_bool().unwrap_or(false),
-            stopped_in,
+            activated: says(result, "activated"),
+            window_activated,
+            stopped_in: Phase::of(phase),
         }
     }
 
     /// How a Client reads this run's end: only a helper that exited cleanly and answered no error
     /// completed it, as up to date, or as `installed` once it left a newer version ready to
-    /// install or, predating staging, made it active; a Client then reads the store. Any other end
-    /// failed in the phase the document names, or else in the one the run's progress last
-    /// `reached`.
+    /// install or made one active, the window's or, predating staging, the runtime's; a Client
+    /// then reads the store. Any other end failed in the phase the document names, or else in the
+    /// one the run's progress last `reached`.
     pub(super) fn finish(&self, reached: Phase) -> UpdateCheckFinish {
         match *self {
             Self::Answered {
@@ -114,8 +120,9 @@ impl Outcome {
                 error: "none",
                 ready,
                 activated,
+                window_activated,
                 ..
-            } if ready || activated => UpdateCheckFinish::Installed,
+            } if ready || activated || window_activated => UpdateCheckFinish::Installed,
             Self::Answered { stopped_in, .. } => stopped_in.unwrap_or(reached).failed(),
             Self::NotStarted(_) | Self::Unanswered { .. } | Self::Ended(_) => reached.failed(),
         }
@@ -140,6 +147,7 @@ impl Outcome {
                 up_to_date,
                 ready,
                 activated: _,
+                window_activated,
                 stopped_in: _,
             } => {
                 let mut fields = vec![("run", LogValue::Token("answered"))];
@@ -151,6 +159,9 @@ impl Outcome {
                     ("upToDate", LogValue::Flag(up_to_date)),
                     ("ready", LogValue::Flag(ready)),
                 ]);
+                if window_activated {
+                    fields.push(("windowActivated", LogValue::Flag(true)));
+                }
                 let level = if error == "none" {
                     LogLevel::Info
                 } else {

@@ -92,10 +92,11 @@ impl WindowReport {
 /// part: this build or platform installs no window versions, the store root has no `desktop`
 /// folder, the feed offers no window, or the store's active runtime version is lower than the
 /// offered window, whose bundled Client would then start its Session from its own folder, so the
-/// window waits for a later run. A run that only stages publishes the window version of the
-/// runtime version it staged without activating it, and has no window part otherwise. A malformed
-/// offer fails the window part alone. Wherever there is a window store, its arrangement follows,
-/// whether or not the run had a window part, unless the run was interrupted.
+/// window waits for a later run. An automatic run publishes the window version of the runtime
+/// version it staged without activating it; one that had no runtime version to stage has a window
+/// part only for a window left behind ([`Step::Follow`]). A malformed offer fails the window part
+/// alone. Wherever there is a window store, its arrangement follows, whether or not the run had a
+/// window part, unless the run was interrupted.
 pub(super) fn update(
     root: &Path,
     source: &Source,
@@ -125,9 +126,14 @@ pub(super) fn update(
 pub(super) enum Step<'a> {
     /// `update`: installs and activates it when the active runtime version is not lower.
     Activate,
-    /// The automatic helper: publishes it, without activating it, only when it is the runtime
-    /// version the run staged, which this names.
-    Stage(Option<&'a str>),
+    /// The automatic helper that staged this runtime version: publishes the window of that same
+    /// version, without activating it.
+    Stage(&'a str),
+    /// The automatic helper that found nothing to stage. A person installed the active runtime
+    /// version by a way that brings no window: install.sh, npm, or an update of another computer
+    /// that connects to this one. A window that stayed behind it is installed and activated as
+    /// `update` does it, so the open window goes over by itself; no later run would offer it.
+    Follow,
 }
 
 /// The window part's version step, or none when the run has no window part.
@@ -149,13 +155,14 @@ fn version_step(
         }
         WindowOffer::Offered(window) => window,
     };
-    let runtime = current_pointer(root)?.active.product;
+    let runtime = current_pointer(root)?;
+    let reached =
+        compare_product_versions(&runtime.active.product, &window.version) != Ordering::Less;
     let activate = match step {
-        Step::Activate if compare_product_versions(&runtime, &window.version) != Ordering::Less => {
-            true
-        }
-        Step::Stage(Some(staged)) if staged == window.version => false,
-        Step::Activate | Step::Stage(_) => return None,
+        Step::Activate if reached => true,
+        Step::Follow if reached && left_behind(root, &runtime, &window.version) => true,
+        Step::Stage(staged) if staged == window.version => false,
+        Step::Activate | Step::Follow | Step::Stage(_) => return None,
     };
     let mut report = WindowReport::new(Some(window.version.clone()));
     report.error = offered(
@@ -170,6 +177,16 @@ fn version_step(
     )
     .err();
     Some(report)
+}
+
+/// Whether the window that goes with the store's `runtime` may be older than the offered window
+/// `version`. The window pointer tells. A window from a macOS disk image or a Linux AppImage has
+/// none until its first update: it is taken for the version the runtime store began with, behind
+/// once that one was replaced. One opened over an older store is not behind and costs one download.
+fn left_behind(root: &Path, runtime: &Pointer, version: &str) -> bool {
+    current_pointer(&root.join(FOLDER)).map_or(runtime.previous.is_some(), |window| {
+        compare_product_versions(&window.active.product, version) == Ordering::Less
+    })
 }
 
 /// Whether a run that staged the runtime version `version` also stages its window part: the

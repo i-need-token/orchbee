@@ -80,7 +80,8 @@ pub(super) enum RunMode {
     /// The automatic helper: the offered version is downloaded, verified and published, runtime
     /// and window part, and the ready record names it; nothing becomes active, and the user `Path`
     /// and the launcher are never read or written. Only a person's `install <version>` activates
-    /// it.
+    /// it. With nothing to stage, a window older than the active runtime follows that runtime
+    /// ([`window::Step::Follow`]).
     Stage,
 }
 
@@ -171,9 +172,8 @@ pub(super) fn run(
     let announce = |version: &str, size: u64| (inputs.announce)(Part::Window, version, size);
     let step = match (inputs.mode, &staged) {
         (RunMode::Update, _) => window::Step::Activate,
-        (RunMode::Stage, staged) => {
-            window::Step::Stage(staged.as_ref().map(|entry| entry.product.as_str()))
-        }
+        (RunMode::Stage, Some(entry)) => window::Step::Stage(&entry.product),
+        (RunMode::Stage, None) => window::Step::Follow,
     };
     report.desktop = window::update(
         &root,

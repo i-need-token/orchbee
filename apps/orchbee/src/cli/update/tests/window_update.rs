@@ -2,14 +2,15 @@
 //! offered runtime, a feed with `extensions.desktop` installs the offered window version into the
 //! store's `desktop` folder from its own verified archive, under the store's rules for this
 //! platform, moves the window pointer and reports the part in the document; a second run finds it
-//! up to date without fetching anything.
+//! up to date without fetching anything. An automatic run brings a window that stayed behind its
+//! runtime along the same way.
 use super::super::{
-    Context, Error, archive,
+    Context, Error, archive, engine,
     window::FOLDER,
     window_files::{NAME, Rules},
 };
 use super::install_fixture::{Fixture, copy_into, entry_for, never_unpack, pointer, sha};
-use super::offered_update::{install, offer, release, serve, update};
+use super::offered_update::{Run, install, offer, release, run, serve, update};
 use serde_json::{Value, json};
 use std::{
     fs,
@@ -24,6 +25,10 @@ const WINDOW_FORMAT: &str = if cfg!(target_os = "linux") {
 } else {
     "zip"
 };
+
+/// The bytes the feed signs as the runtime archive and as the window archive.
+const RUNTIME_BYTES: &[u8] = b"the runtime archive bytes";
+const WINDOW_BYTES: &[u8] = b"the window archive bytes";
 
 /// One file of a window directory: its list path, its bytes and whether the list marks it
 /// executable.
@@ -88,6 +93,50 @@ fn window(fixture: &Fixture, version: &str) -> (PathBuf, Vec<u8>) {
     (directory, list)
 }
 
+/// The window store of the fixture's store, as a window's first start makes it: the folder alone.
+fn window_store(fixture: &Fixture) -> PathBuf {
+    let desktop = fixture.0.join("install").join(FOLDER);
+    fs::create_dir(&desktop).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&desktop, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+    desktop
+}
+
+/// Offers the runtime `manifest` and the window `list` describes, both of `version`, with their
+/// archives beside the feed.
+fn offer_both(fixture: &Fixture, version: &str, manifest: &[u8], list: &[u8]) {
+    offer(fixture, version, manifest, RUNTIME_BYTES, |feed| {
+        feed["extensions"] = json!({"desktop": {
+            "version": version, "manifest": {"sha256": sha(list)},
+            "archive": {"format": WINDOW_FORMAT, "url": WINDOW_ARCHIVE, "size": WINDOW_BYTES.len(),
+                "sha256": sha(WINDOW_BYTES)},
+        }});
+    });
+    serve(fixture, RUNTIME_BYTES);
+    fs::write(fixture.0.join("feed").join(WINDOW_ARCHIVE), WINDOW_BYTES).unwrap();
+}
+
+/// An unpack step that tells the two verified archives apart by their bytes and copies the
+/// directory each stands for.
+fn unpacking<'a>(
+    runtime: &'a Path,
+    window: &'a Path,
+) -> impl Fn(&Path, &mut Context) -> Result<(), Error> + 'a {
+    move |unpacked, _context| {
+        let fetched = fs::read(unpacked.parent().unwrap().join(archive::ARCHIVE)).unwrap();
+        let tree = if fetched == WINDOW_BYTES {
+            window
+        } else {
+            runtime
+        };
+        copy_into(tree, unpacked);
+        Ok(())
+    }
+}
+
 #[test]
 fn update_installs_the_offered_window_after_the_runtime() {
     let fixture = Fixture::new();
@@ -95,51 +144,17 @@ fn update_installs_the_offered_window_after_the_runtime() {
     let (older, _) = release(&fixture, "older", "0.1.0", "test");
     let (newer, newer_manifest) = release(&fixture, "newer", "0.2.0", "test");
     install(&fixture, &older, false);
-    let desktop = root.join(FOLDER);
-    fs::create_dir(&desktop).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&desktop, fs::Permissions::from_mode(0o700)).unwrap();
-    }
+    let desktop = window_store(&fixture);
     let (window_tree, list) = window(&fixture, "0.2.0");
+    offer_both(&fixture, "0.2.0", &newer_manifest, &list);
 
-    let runtime_archive = b"the runtime archive bytes".as_slice();
-    let window_archive = b"the window archive bytes".as_slice();
-    offer(
-        &fixture,
-        "0.2.0",
-        &newer_manifest,
-        runtime_archive,
-        |feed| {
-            feed["extensions"] = json!({"desktop": {
-                "version": "0.2.0", "manifest": {"sha256": sha(&list)},
-                "archive": {"format": WINDOW_FORMAT, "url": WINDOW_ARCHIVE, "size": window_archive.len(),
-                    "sha256": sha(window_archive)},
-            }});
-        },
-    );
-    serve(&fixture, runtime_archive);
-    fs::write(fixture.0.join("feed").join(WINDOW_ARCHIVE), window_archive).unwrap();
-    // The stand-in unpack step tells the two verified archives apart by their bytes.
-    let unpack = |unpacked: &Path, _context: &mut Context| -> Result<(), Error> {
-        let fetched = fs::read(unpacked.parent().unwrap().join(archive::ARCHIVE)).unwrap();
-        let tree = if fetched == window_archive {
-            &window_tree
-        } else {
-            &newer
-        };
-        copy_into(tree, unpacked);
-        Ok(())
-    };
-
-    let updated = update(&fixture, None, &unpack);
+    let updated = update(&fixture, None, &unpacking(&newer, &window_tree));
     assert_eq!(updated.code(), "complete", "{}", updated.rendered);
     // The runtime's transfer, then the window's.
     let sizes: Vec<u64> = updated.announced.iter().map(|(_, size)| *size).collect();
     assert_eq!(
         sizes,
-        [runtime_archive.len() as u64, window_archive.len() as u64]
+        [RUNTIME_BYTES.len() as u64, WINDOW_BYTES.len() as u64]
     );
     assert_eq!(
         pointer(&root).unwrap().active,
@@ -208,32 +223,8 @@ fn update_installs_the_offered_window_after_the_runtime() {
     // active + previous (`0.2.0`, `0.3.0`), and macOS keeps only active (`0.3.0`).
     let (newest, newest_manifest) = release(&fixture, "newest", "0.3.0", "test");
     let (newest_window_tree, newest_list) = window(&fixture, "0.3.0");
-    offer(
-        &fixture,
-        "0.3.0",
-        &newest_manifest,
-        runtime_archive,
-        |feed| {
-            feed["extensions"] = json!({"desktop": {
-                "version": "0.3.0", "manifest": {"sha256": sha(&newest_list)},
-                "archive": {"format": WINDOW_FORMAT, "url": WINDOW_ARCHIVE, "size": window_archive.len(),
-                    "sha256": sha(window_archive)},
-            }});
-        },
-    );
-    serve(&fixture, runtime_archive);
-    fs::write(fixture.0.join("feed").join(WINDOW_ARCHIVE), window_archive).unwrap();
-    let unpack_newest = |unpacked: &Path, _context: &mut Context| -> Result<(), Error> {
-        let fetched = fs::read(unpacked.parent().unwrap().join(archive::ARCHIVE)).unwrap();
-        let tree = if fetched == window_archive {
-            &newest_window_tree
-        } else {
-            &newest
-        };
-        copy_into(tree, unpacked);
-        Ok(())
-    };
-    let upgraded = update(&fixture, None, &unpack_newest);
+    offer_both(&fixture, "0.3.0", &newest_manifest, &newest_list);
+    let upgraded = update(&fixture, None, &unpacking(&newest, &newest_window_tree));
     assert_eq!(upgraded.code(), "complete", "{}", upgraded.rendered);
     let mut stored_versions: Vec<String> = fs::read_dir(desktop.join("versions"))
         .unwrap()
@@ -244,4 +235,66 @@ fn update_installs_the_offered_window_after_the_runtime() {
     assert_eq!(stored_versions, ["0.3.0"]);
     #[cfg(not(target_os = "macos"))]
     assert_eq!(stored_versions, ["0.2.0", "0.3.0"]);
+}
+
+/// A computer whose runtime is always updated by a way that brings no window, such as another
+/// computer that connects to it, kept its window for good: every automatic run found the offered
+/// runtime active and answered up to date, and the window never heard of a newer one.
+#[test]
+fn an_automatic_run_brings_along_a_window_that_stayed_behind_its_runtime() {
+    let automatic = |fixture: &Fixture, runtime: &Path, window: &Path| -> Run {
+        let run = run(
+            fixture,
+            engine::RunMode::Stage,
+            None,
+            &unpacking(runtime, window),
+        );
+        assert_eq!(run.code(), "complete", "{}", run.rendered);
+        run
+    };
+    // Whether the store's window store ever installed a window, or the window came from a disk
+    // image or an AppImage, which the store holds no version of.
+    for stored in [true, false] {
+        let fixture = Fixture::new();
+        let (older, older_manifest) = release(&fixture, "older", "0.1.0", "test");
+        let (newer, newer_manifest) = release(&fixture, "newer", "0.2.0", "test");
+        let (older_window, older_list) = window(&fixture, "0.1.0");
+        let (newer_window, newer_list) = window(&fixture, "0.2.0");
+        install(&fixture, &older, false);
+        let desktop = window_store(&fixture);
+        offer_both(&fixture, "0.1.0", &older_manifest, &older_list);
+        if stored {
+            let first = update(&fixture, None, &unpacking(&older, &older_window));
+            assert_eq!(first.code(), "complete", "{}", first.rendered);
+        }
+        // The runtime the window came with is current, and so is the window.
+        let current = automatic(&fixture, &older, &older_window);
+        assert!(current.announced.is_empty(), "{stored}");
+        assert_eq!(
+            pointer(&desktop).map(|pointer| pointer.active),
+            stored.then(|| entry_for("0.1.0", &older_list))
+        );
+
+        install(&fixture, &newer, false);
+        offer_both(&fixture, "0.2.0", &newer_manifest, &newer_list);
+        let followed = automatic(&fixture, &newer, &newer_window);
+        assert_eq!(
+            followed.announced,
+            [("0.2.0".to_owned(), WINDOW_BYTES.len() as u64)],
+            "{stored}"
+        );
+        assert_eq!(
+            pointer(&desktop).unwrap().active,
+            entry_for("0.2.0", &newer_list),
+            "{stored}"
+        );
+        assert_eq!(followed.rendered["result"]["ready"], Value::Null);
+        assert_eq!(followed.rendered["result"]["desktop"]["upToDate"], false);
+        assert!(
+            automatic(&fixture, &newer, &newer_window)
+                .announced
+                .is_empty(),
+            "{stored}"
+        );
+    }
 }

@@ -106,6 +106,16 @@ pub(super) fn serve(fixture: &Fixture, bytes: &[u8]) {
 
 /// One update from the fixture's feed, unpacking with `unpack`.
 pub(super) fn update(fixture: &Fixture, channel: Option<UpdateChannel>, unpack: Unpack<'_>) -> Run {
+    run(fixture, engine::RunMode::Update, channel, unpack)
+}
+
+/// One run of the engine from the fixture's feed in `mode`, unpacking with `unpack`.
+pub(super) fn run(
+    fixture: &Fixture,
+    mode: engine::RunMode,
+    channel: Option<UpdateChannel>,
+    unpack: Unpack<'_>,
+) -> Run {
     let data = fixture.0.join("data");
     let state = move |name: &str| (name == "ORCHBEE_HOME").then(|| data.clone().into_os_string());
     let announced = std::cell::RefCell::new(Vec::new());
@@ -126,7 +136,7 @@ pub(super) fn update(fixture: &Fixture, channel: Option<UpdateChannel>, unpack: 
         keys: TEST_TABLE,
         install_root: Ok(fixture.0.join("install")),
         loopback: false,
-        mode: engine::RunMode::Update,
+        mode,
         probe: print_probe,
         activation: in_process_completion,
         unpack,
