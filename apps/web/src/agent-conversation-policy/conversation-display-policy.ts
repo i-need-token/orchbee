@@ -1562,6 +1562,11 @@ function resumeOf({ items, prompt }: ConversationTurn): TurnResume | null {
 		: null;
 }
 
+/** What a turn that broke off holds: nobody waits any longer for an answer to what it asked. */
+function askedInVain(item: ConversationItem): ConversationItem {
+	return item.kind === 'tool' ? (item.asks ?? item) : item;
+}
+
 /**
  * The rows that show a turn, with what is open in it: the policy's one place for what shows of a
  * turn and what folds away.
@@ -1583,7 +1588,7 @@ export function turnRows({
 }: TurnRowsInput): ConversationRow[] {
 	const items = messagesBeforeTries(
 		withoutReplacedPlanUpdates(
-			turn.items.filter(
+			(turn.ending === 'unfinished' ? turn.items.map(askedInVain) : turn.items).filter(
 				(item) => item.kind !== 'tool' || showInternalSteps || !INTERNAL_TOOLS.has(item.toolName),
 			),
 		),
@@ -1737,7 +1742,8 @@ export function turnRows({
 		}
 		const summary: FoldSummary = {
 			counts,
-			durationMs: first ? turn.durationMs : null,
+			// Nobody knows how long a turn went on that broke off.
+			durationMs: first && ending !== 'truncated' ? turn.durationMs : null,
 			ending: last && ending !== 'completed' && !stoppedByRefusal ? ending : null,
 			expandable: partItems.some((item) => item.kind !== 'thinking'),
 			longerExplanation,

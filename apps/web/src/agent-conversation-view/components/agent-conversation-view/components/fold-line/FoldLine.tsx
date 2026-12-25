@@ -24,7 +24,10 @@ const ENDINGS = {
 	truncated: agentConversationMessages.foldTruncated,
 } as const satisfies Record<NonNullable<FoldRow['summary']['ending']>, unknown>;
 
-/** What the fold did: how long the turn worked, or what the steps it folds did, or that it worked. */
+/**
+ * What the fold did: how long the turn worked, or what the steps it folds did, or that it worked. Null
+ * where the line folds nothing and only says how a turn ended that nobody knows the duration of.
+ */
 function foldWords(intl: IntlShape, { summary }: FoldRow): ReactNode {
 	if (summary.durationMs !== null) {
 		return intl.formatMessage(agentConversationMessages.foldWorked, {
@@ -35,6 +38,7 @@ function foldWords(intl: IntlShape, { summary }: FoldRow): ReactNode {
 			),
 		});
 	}
+	if (!summary.expandable && summary.ending !== null) return null;
 	if (summary.counts.length > 0 || summary.otherSteps > 0) return <StepSummary counts={summary} />;
 	return intl.formatMessage(agentConversationMessages.foldWorkedUntimed);
 }
@@ -69,17 +73,19 @@ export function FoldLine({ row, sticky }: FoldLineProps): ReactNode {
 	const { longerExplanation } = summary;
 	const scope = row.turn ?? row.key;
 	const words = foldWords(intl, row);
+	let line: ReactNode = null;
+	if (summary.expandable) {
+		line = (
+			<ProcessLine
+				open={row.open}
+				words={words}
+				onOpenChange={(open) => (sticky ? foldFromTop(row) : toggle(row, open))}
+			/>
+		);
+	} else if (words !== null) line = <ProcessLine open={null} words={words} />;
 	return (
 		<div className={styles['root']} data-sticky={sticky ? '' : undefined}>
-			{summary.expandable ? (
-				<ProcessLine
-					open={row.open}
-					words={words}
-					onOpenChange={(open) => (sticky ? foldFromTop(row) : toggle(row, open))}
-				/>
-			) : (
-				<ProcessLine open={null} words={words} />
-			)}
+			{line}
 			{notes}
 			{row.resume === null || sticky || actions.send === undefined ? null : (
 				<ResumeButton resume={row.resume} />

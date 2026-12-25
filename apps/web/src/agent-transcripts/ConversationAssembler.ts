@@ -181,14 +181,15 @@ export class ConversationAssembler {
 			const { calledOff, ending, items } = turn;
 			settle(turn, last);
 			let { durationMs } = turn;
-			// A turn with nothing after its prompt does not say how long it took.
+			// A turn with nothing after its prompt, or nothing timed later, does not say how long it took.
 			if (
 				durationMs === null &&
 				turn.items.length > 0 &&
 				turn.startedAt !== null &&
-				turn.lastTime !== null
+				turn.lastTime !== null &&
+				turn.lastTime > turn.startedAt
 			) {
-				durationMs = Math.max(0, turn.lastTime - turn.startedAt);
+				durationMs = turn.lastTime - turn.startedAt;
 			}
 			const entry: ConversationTurn = {
 				...(turn.calledOff === true ? { calledOff: true } : {}),

@@ -97,12 +97,15 @@ export function recordedOption(kind: ApprovalOption['kind']): ApprovalOption {
 	return { danger: false, id: kind, kind, original: '', scope: null, writesAgentConfig: false };
 }
 
-/** The record of what became of a call's questions, or null where the call stays a step. */
-function questionsRecord(call: QuestionCall, turn: DraftTurn): ConversationRequestRecord | null {
+/**
+ * What takes the place of a call that asked questions: the record of what became of them, or while
+ * they may still be answered the call with what does if its turn is over; null where it stays as it is.
+ */
+function inPlaceOf(call: QuestionCall, turn: DraftTurn): ConversationItem | null {
 	const { settled, step } = call;
-	if (settled === 'failed' || (settled === null && mayGoOn(turn))) return null;
+	if (settled === 'failed') return null;
 	const { answers, note, outcome } = settled ?? VOID;
-	return {
+	const record: ConversationRequestRecord = {
 		blocking: call.blocking,
 		id: step.id,
 		kind: 'request',
@@ -111,6 +114,7 @@ function questionsRecord(call: QuestionCall, turn: DraftTurn): ConversationReque
 		request: { answers, kind: 'questions', note, questions: call.questions },
 		time: step.time,
 	};
+	return settled === null && mayGoOn(turn) ? { ...step, asks: record } : record;
 }
 
 const NO_APPROVALS: ReadonlyMap<ConversationItem, ConversationRequestRecord> = new Map();
@@ -130,7 +134,7 @@ export function placeRequests(
 	let placed: ConversationItem[] | null = null;
 	turn.items.forEach((item, index) => {
 		const call = questions.get(item);
-		const record = call === undefined ? null : questionsRecord(call, turn);
+		const record = call === undefined ? null : inPlaceOf(call, turn);
 		const approval = approvals.get(item);
 		if (record === null && approval === undefined) {
 			placed?.push(item);

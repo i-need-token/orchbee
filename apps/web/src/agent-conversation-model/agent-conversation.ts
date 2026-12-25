@@ -77,7 +77,7 @@ export interface ConversationTurn {
 	readonly startedAt: number | null;
 	/**
 	 * How long the Agent worked, as recorded or from the first to the last record's time; null while
-	 * the turn goes on.
+	 * the turn goes on, and where these are the same.
 	 */
 	readonly durationMs: number | null;
 	/** Whether the turn carries on one that a separator interrupted. */
@@ -373,6 +373,11 @@ export interface ConversationToolStep extends ConversationItemBase {
 	readonly schedule: ConversationSchedule | null;
 	/** The id of the background task the step started, which the notices about the task name. */
 	readonly backgroundId: string | null;
+	/**
+	 * What becomes of the questions the step puts to the person if its turn is over, as long as they
+	 * may still be answered; absent for any other step.
+	 */
+	readonly asks?: ConversationRequestRecord | undefined;
 }
 
 interface ConversationCommand {
