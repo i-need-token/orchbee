@@ -297,6 +297,8 @@ const TASK_STATUS = /^Status: (\w+)/mu;
 /** How the list of the background tasks that run begins, which leaves out every one that ended. */
 const TASKS_LISTED =
 	/^(?:No background tasks are|You have \d+ background task\S*) currently running/mu;
+/** The longest the Agent waits for a command, however long its model asks it to. */
+const LONGEST_WAIT_MS = 10_000;
 /** The command that compacts what came before, which the record keeps as the person's message. */
 const COMPACT_COMMAND = '/compact';
 /** The error of a response the person stopped. */
@@ -1448,7 +1450,9 @@ export class AntigravityTranscript implements TranscriptReader {
 		this.#plans.settled(step, status === 'succeeded');
 		let until = completedAt(content);
 		// The Agent waits for a command so long before it goes on in the background.
-		if (status === 'background' && time !== null) until = time + (args.WaitMsBeforeAsync ?? 0);
+		if (status === 'background' && time !== null) {
+			until = time + Math.min(args.WaitMsBeforeAsync ?? 0, LONGEST_WAIT_MS);
+		}
 		if (until !== null) this.#calledUntil = Math.max(this.#calledUntil ?? until, until);
 		const { turn } = this.#assembler;
 		if (turn !== null && turn === call.turn) {
