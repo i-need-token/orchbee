@@ -9,14 +9,14 @@
 	justify-items: center;
 	text-align: center;
 }
-/* Chinese breaks only at its punctuation and spaces, never inside a phrase. */
+/* Chinese breaks only at its spaces and where `Phrases` lets it, never inside a phrase that fits a line. */
 .slogan {
 	color: var(--ob-sys-color-website-fg);
 	font: var(--ob-sys-typography-website-slogan);
 	letter-spacing: var(--ob-sys-typography-website-slogan-tracking);
 	text-wrap: balance;
 	word-break: keep-all;
-	overflow-wrap: break-word;
+	overflow-wrap: anywhere;
 }
 .rest {
 	color: var(--ob-sys-color-website-fg3);

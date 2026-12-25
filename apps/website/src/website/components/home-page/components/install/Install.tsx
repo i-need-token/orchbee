@@ -10,6 +10,7 @@ import {
 } from '../../../../release';
 import { CommandChip } from '../../../command-chip/CommandChip';
 import { DownloadOptions } from '../../../download-options/DownloadOptions';
+import { Phrases } from '../../../phrases/Phrases';
 import { SectionHead } from '../../../section-head/SectionHead';
 import styles from './Install.module.css';
 
@@ -53,7 +54,7 @@ export function Install({ release }: { release: Release }): ReactElement {
 					title={t(messages.installTitle)}
 					lead={
 						<>
-							{t(LEAD[offeredPlatforms(release)])}
+							<Phrases>{t(LEAD[offeredPlatforms(release)])}</Phrases>
 							{release.published ? (
 								<a
 									className={styles['release']}

@@ -16,6 +16,7 @@ import {
 import { AgentMark } from '../../../agent-mark/AgentMark';
 import { AGENT_MARK_DRAWINGS } from '../../../agent-mark/agent-mark-drawings';
 import { Icon } from '../../../icon/Icon';
+import { Phrases } from '../../../phrases/Phrases';
 import { StarLink } from '../../../star-link/StarLink';
 import styles from './Hero.module.css';
 
@@ -74,19 +75,27 @@ export function Hero({
 			<div className={styles['head']}>
 				<h1 className={styles['slogan']}>
 					{t(messages.title, {
-						lead: (chunks: readonly ReactNode[]) => <span>{chunks}</span>,
+						lead: (chunks: readonly ReactNode[]) => (
+							<span>
+								<Phrases>{chunks}</Phrases>
+							</span>
+						),
 						rest: (chunks: readonly ReactNode[]) => (
-							<span className={styles['rest']}>{chunks}</span>
+							<span className={styles['rest']}>
+								<Phrases>{chunks}</Phrases>
+							</span>
 						),
 					})}
 				</h1>
 				<p className={styles['lead']}>
-					{t(messages.lead, {
-						claude: named('Claude Code'),
-						codex: named('Codex'),
-						agy: named('Antigravity CLI'),
-						more: others,
-					})}
+					<Phrases>
+						{t(messages.lead, {
+							claude: named('Claude Code'),
+							codex: named('Codex'),
+							agy: named('Antigravity CLI'),
+							more: others,
+						})}
+					</Phrases>
 				</p>
 				<div className={styles['actions']} data-head-actions=''>
 					{release.published ? (

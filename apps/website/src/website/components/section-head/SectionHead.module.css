@@ -1,11 +1,11 @@
-/* Chinese breaks only at its punctuation and spaces, never inside a phrase. */
+/* Chinese breaks only at its spaces and where `Phrases` lets it, never inside a phrase that fits a line. */
 .head {
 	display: grid;
 	justify-items: center;
 	padding-bottom: var(--ob-ref-length-website-44);
 	text-align: center;
 	word-break: keep-all;
-	overflow-wrap: break-word;
+	overflow-wrap: anywhere;
 }
 .title {
 	font: var(--ob-sys-typography-website-statement);
