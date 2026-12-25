@@ -105,8 +105,8 @@ fn creates_that_run_side_by_side_all_succeed() {
 #[test]
 fn a_command_goes_on_for_as_long_as_it_says_something() {
     let fixture = Fixture::new();
-    let (cancel, progress) = Default::default();
-    let mut context = context(&cancel, &progress);
+    let progress = Progress::default();
+    let mut context = context(&progress);
     context.files_silence = Duration::from_secs(3);
     let began = Instant::now();
     let output = context.output(command::Call {
@@ -167,8 +167,8 @@ fn a_checkout_counts_the_files_it_has_written() {
 fn a_checkout_that_stands_still_for_too_long_is_ended() {
     let fixture = Fixture::new();
     smudge(&fixture, "sleep 60");
-    let (cancel, progress) = Default::default();
-    let mut context = context(&cancel, &progress);
+    let progress = Progress::default();
+    let mut context = context(&progress);
     context.files_silence = Duration::from_secs(1);
     let ended = execute(&mut context, &fixture.intent(create(&fixture)));
     assert!(matches!(&ended, Err(Abort::Known(failure))

@@ -61,21 +61,16 @@ impl Ignoring {
 
     /// Ends a removal once it has deleted `files` of the worktree's files.
     fn cut_off(&self, files: u32) {
-        let (cancel, progress) = <(AtomicBool, Progress)>::default();
-        let ended = AtomicBool::new(false);
-        let result = thread::scope(|scope| {
-            scope.spawn(|| {
-                while !ended.load(Ordering::Relaxed)
-                    && progress.files().is_none_or(|counted| counted.done < files)
-                {
-                    std::hint::spin_loop();
-                }
-                cancel.store(true, Ordering::Relaxed);
-            });
-            let result = run(self.fixture.intent(self.removal(false)), &cancel, &progress);
-            ended.store(true, Ordering::Relaxed);
-            result
-        })
+        let progress = Progress::default();
+        let result = run_until(
+            self.fixture.intent(self.removal(false)),
+            &|| {
+                progress
+                    .files()
+                    .is_some_and(|counted| counted.done >= files)
+            },
+            &progress,
+        )
         .unwrap();
         assert_refused(
             &result,

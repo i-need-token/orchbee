@@ -16,9 +16,9 @@ mod removal;
 
 static SERIAL: AtomicU64 = AtomicU64::new(0);
 
-fn context<'a>(cancel: &'a AtomicBool, progress: &'a Progress) -> Context<'a> {
+fn context(progress: &Progress) -> Context<'_> {
     Context {
-        cancel,
+        cancelled: &|| false,
         progress,
         files_silence: Duration::from_secs(20),
         trust: false,
@@ -30,8 +30,8 @@ fn context<'a>(cancel: &'a AtomicBool, progress: &'a Progress) -> Context<'a> {
 #[test]
 fn git_diagnostics_keep_the_error_after_excessive_progress() {
     let fixture = Fixture::new();
-    let (cancel, progress) = Default::default();
-    let mut context = context(&cancel, &progress);
+    let progress = Progress::default();
+    let mut context = context(&progress);
     let output = context.git(fixture.source.as_str(), &[
         "-c", "alias.diagnostic=!printf '%05000d' 0 >&2; printf 'fatal: fixture checkout failed\\n' >&2; exit 128",
         "diagnostic",
@@ -136,8 +136,7 @@ impl Fixture {
         fixture
     }
     fn git(&self, args: &[&str]) -> Vec<u8> {
-        let (cancel, progress) = Default::default();
-        context(&cancel, &progress)
+        context(&Progress::default())
             .required(self.source.as_str(), args, Stage::Mutate, true)
             .unwrap_or_else(|error| match error {
                 Abort::Known(failure) => panic!("fixture Git failed: {failure:?}"),
@@ -354,8 +353,8 @@ fn cancellation_before_effect_and_output_overflow_have_known_cleanup() {
         .unwrap();
     writeln!(config, "\n[test]\nlarge = {}", "x".repeat(70_000)).unwrap();
     drop(config);
-    let (cancel, progress) = Default::default();
-    let mut context = context(&cancel, &progress);
+    let progress = Progress::default();
+    let mut context = context(&progress);
     assert!(
         matches!(context.git(fixture.source.as_str(), &["config", "--local", "--get", "test.large"], Stage::Probe, false), Err(Abort::Known(failure)) if failure.error == Error::TooLarge && failure.effect == WorktreeMutationEffect::None)
     );

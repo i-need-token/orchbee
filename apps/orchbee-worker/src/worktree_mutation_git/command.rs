@@ -11,7 +11,7 @@ use std::{
     io,
     path::Path,
     process::{Command, ExitStatus},
-    sync::{Mutex, TryLockError, atomic::Ordering},
+    sync::{Mutex, TryLockError},
     thread,
     time::{Duration, Instant},
 };
@@ -193,7 +193,7 @@ impl Context<'_> {
     }
 
     pub(super) fn check(&self) -> Result<(), Abort> {
-        if self.cancel.load(Ordering::Relaxed) {
+        if (self.cancelled)() {
             return Err(self.failure(Error::Cancelled, vec![]));
         }
         Ok(())

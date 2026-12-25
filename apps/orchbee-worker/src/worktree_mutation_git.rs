@@ -11,7 +11,11 @@ use orchbee_capability_node_protocol::{
     WorktreeMutationIntent, WorktreeMutationStage as Stage,
 };
 use orchbee_git_process::checkout_spelling;
-use std::{path::Path, sync::atomic::AtomicBool, time::Duration};
+use std::{
+    path::Path,
+    sync::atomic::{AtomicBool, Ordering},
+    time::Duration,
+};
 
 mod command;
 mod creation;
@@ -21,7 +25,8 @@ mod partial;
 mod removal;
 
 struct Context<'a> {
-    cancel: &'a AtomicBool,
+    /// Whether the job was told to end.
+    cancelled: &'a dyn Fn() -> bool,
     progress: &'a Progress,
     /// How long a command that reads or writes the checkout's files may say nothing.
     files_silence: Duration,
@@ -55,8 +60,16 @@ pub(crate) fn run(
     cancel: &AtomicBool,
     progress: &Progress,
 ) -> Result<Completion, ()> {
+    run_until(intent, &|| cancel.load(Ordering::Relaxed), progress)
+}
+
+fn run_until(
+    intent: WorktreeMutationIntent,
+    cancelled: &dyn Fn() -> bool,
+    progress: &Progress,
+) -> Result<Completion, ()> {
     let mut context = Context {
-        cancel,
+        cancelled,
         progress,
         files_silence: command::FILES_SILENCE,
         trust: intent.trust_repository(),
