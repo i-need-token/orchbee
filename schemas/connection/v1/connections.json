@@ -176,20 +176,24 @@
 	},
 	"frozenFixtures": [
 		{
-			"path": "apps/terminal-host/src/engine/__tests__/fixtures/handover-record-1.obhr"
+			"path": "apps/terminal-host/src/engine/__tests__/fixtures/handover-record-1.obhr",
+			"sha256": "5358524ada6d9fdc24c5a91863a8bebb6807ac73429c0a28e316bc7989ce84db"
 		},
 		{
-			"path": "apps/terminal-host/src/engine/__tests__/fixtures/terminal-journal-1.obtj"
+			"path": "apps/terminal-host/src/engine/__tests__/fixtures/terminal-journal-1.obtj",
+			"sha256": "7a3b295c3cb4a6e6f40f95fb3f200bb8aec770975d3dd59585f68e3b58ec1058"
 		},
 		{
 			"path": "schemas/client-server/v1/client-server-conformance-v1.json",
 			"sha256": "aef9bfbe3b375efe0f3791510740aa8867183bd2274bd542ab203268ebd337c9"
 		},
 		{
-			"path": "schemas/client-server/v1/client-server-file-transfer-v1.json"
+			"path": "schemas/client-server/v1/client-server-file-transfer-v1.json",
+			"sha256": "d3a6121cff34c3493cc83cb2dacc4fb7cf892602978ed5b8f1f850646f31a032"
 		},
 		{
-			"path": "schemas/client-server/v1/client-server-web-pages-v1.json"
+			"path": "schemas/client-server/v1/client-server-web-pages-v1.json",
+			"sha256": "a850ca4a85314c5318749288c6c634d5856674742a930af9618b3477ab765c71"
 		},
 		{
 			"path": "schemas/connection/v1/fixtures/admission.json",
@@ -200,23 +204,28 @@
 			"sha256": "14036c4e76533894f3fd7dd98e39cbdcdd2644e5d1b0ed0dda84d51dad31564e"
 		},
 		{
-			"path": "schemas/connection/v1/fixtures/dispatch-progress.json"
+			"path": "schemas/connection/v1/fixtures/dispatch-progress.json",
+			"sha256": "b7817a60faf18fa2f27efa9ab9c9f1904fea8f36473f3a2358aec64df69699c3"
 		},
 		{
-			"path": "schemas/connection/v1/fixtures/host-handover.json"
+			"path": "schemas/connection/v1/fixtures/host-handover.json",
+			"sha256": "652815fc29e7a778f1c0959f9d5a7be08cca92eac55d7e1420b26abd172032b9"
 		},
 		{
-			"path": "schemas/connection/v1/fixtures/host-usage.json"
+			"path": "schemas/connection/v1/fixtures/host-usage.json",
+			"sha256": "b47ee48f349a6d7aefa620d2ad7c6d23a4058dc4d167207a0998fa2365c522a9"
 		},
 		{
 			"path": "schemas/connection/v1/fixtures/invalid.json",
 			"sha256": "3d6d9a0fb8864e6fa35c6e3cbab8de4e4469ab9644743512030e95a2f83fe12d"
 		},
 		{
-			"path": "schemas/connection/v1/fixtures/server-handover-invalid.json"
+			"path": "schemas/connection/v1/fixtures/server-handover-invalid.json",
+			"sha256": "38c66802f7be30414e806cca5a82300727ff4598c788073cc4d4942125d9281f"
 		},
 		{
-			"path": "schemas/connection/v1/fixtures/server-handover.json"
+			"path": "schemas/connection/v1/fixtures/server-handover.json",
+			"sha256": "b422c940cabc17ef956a15fa7d4bc01346a3421040e09d7be2f3b6d574e59823"
 		},
 		{
 			"path": "schemas/connection/v1/fixtures/valid.json",
@@ -226,109 +235,140 @@
 			"path": "schemas/files/v1/agent-conversation-conformance-v1.json"
 		},
 		{
-			"path": "schemas/files/v1/files-conformance-v1.json"
+			"path": "schemas/files/v1/files-conformance-v1.json",
+			"sha256": "9dd4a45f84cc2aaa81cef9c4dcae8e6da0e2797b3ef0a24139b5c048ba12e9f9"
 		},
 		{
-			"path": "schemas/files/v1/files-edit-conformance-v1.json"
+			"path": "schemas/files/v1/files-edit-conformance-v1.json",
+			"sha256": "cee65051de7d276cff75ac0f97b97e9a5fb3aa8bd5f30d0a5ebf1f851a072699"
 		},
 		{
-			"path": "schemas/files/v1/files-graph-conformance-v1.json"
+			"path": "schemas/files/v1/files-graph-conformance-v1.json",
+			"sha256": "675ae4aa55f1afa38516f35db212c3436518241234ed4d09d3b758f4ff649509"
 		},
 		{
-			"path": "schemas/files/v1/files-history-conformance-v1.json"
+			"path": "schemas/files/v1/files-history-conformance-v1.json",
+			"sha256": "2814a6385845bb900c3a57e0bd9bacb3b5b40243d48a21780d8a10110b66926d"
 		},
 		{
-			"path": "schemas/files/v1/files-search-conformance-v1.json"
+			"path": "schemas/files/v1/files-search-conformance-v1.json",
+			"sha256": "b485f20aef416bb82c848477ca3924b36d28e997dec537d9d0354b5edb7bf295"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/claimant-sequences.json"
+			"path": "schemas/keeper/v1/fixtures/claimant-sequences.json",
+			"sha256": "e7c18ef7ada601d5e7dec70aab0c1727919061662aa5a66bb6a8de2e18538a78"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/claimant.json"
+			"path": "schemas/keeper/v1/fixtures/claimant.json",
+			"sha256": "8e2da2410794488283da92da3d6e54c43fe2952f610e9b2ffbeaffcbe5a8763c"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/journal-sequences.json"
+			"path": "schemas/keeper/v1/fixtures/journal-sequences.json",
+			"sha256": "a98d045ae9a23283940b0748498d26affb32abc21058fa16bbf5211521b2f340"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/journal.json"
+			"path": "schemas/keeper/v1/fixtures/journal.json",
+			"sha256": "373ae68dc586112553c032a2cf91748b7f8362ed23532b92fc15186f756c5392"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/owner-sequences.json"
+			"path": "schemas/keeper/v1/fixtures/owner-sequences.json",
+			"sha256": "86f0310d81bb2f1d4e615e2f507a963832b2a4ac09e657333d11e522e69da5cd"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/owner.json"
+			"path": "schemas/keeper/v1/fixtures/owner.json",
+			"sha256": "8844505baa6260f5c2f3eeb637f7c1cb020d803e4e863f5dff56327fee4d9549"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/pipes.json"
+			"path": "schemas/keeper/v1/fixtures/pipes.json",
+			"sha256": "ac52b57e3e2b9ba31533b40df812093e770da37f6be52d53c7d0f344bf56692b"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/pty.json"
+			"path": "schemas/keeper/v1/fixtures/pty.json",
+			"sha256": "228e6595ca7a5a258ee6269fb23ed4c2ee0923dc60ba1b2b5f522fc4c4dca6d2"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/recovery-sequences.json"
+			"path": "schemas/keeper/v1/fixtures/recovery-sequences.json",
+			"sha256": "91cd992ead57816f8faf3e593b49a2e6cdf3e6503248e70c42c278c73b381519"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/recovery.json"
+			"path": "schemas/keeper/v1/fixtures/recovery.json",
+			"sha256": "10f0f2388cdfe82e7f9eb7c26398a505f75a8588a27dbe681c68c5476ecf0d5d"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/update.json"
+			"path": "schemas/keeper/v1/fixtures/update.json",
+			"sha256": "22e67597c619e48401a39b310ad18c0763a099379997f7fc827e5120dba871bd"
 		},
 		{
-			"path": "schemas/keeper/v1/fixtures/worker.json"
+			"path": "schemas/keeper/v1/fixtures/worker.json",
+			"sha256": "669803cd2b3818d10fecf8fa6f515576489d37cf9faa89dfc99bb4e508555c77"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/boundary.json",
 			"sha256": "6ee3acd59171e403ef5f53a2276caa9cbacf9f107aa1bc7de8025a95292565d0"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/capacity-invalid.json"
+			"path": "schemas/machine/v1/fixtures/capacity-invalid.json",
+			"sha256": "f5cc30ed1b612a72f05eb8c5cba1da6d557cb14929543c6f8ba02093628abad2"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/capacity.json"
+			"path": "schemas/machine/v1/fixtures/capacity.json",
+			"sha256": "8aa9fc77e98da201014c8b0cd2330fd24430fc8fb394e373429d906349130e57"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/catalog-parts-invalid.json"
+			"path": "schemas/machine/v1/fixtures/catalog-parts-invalid.json",
+			"sha256": "7e8aab65742c7026447727799933b44dccddcac1f0caba8b4592154bc9b57eb4"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/catalog-parts.json"
+			"path": "schemas/machine/v1/fixtures/catalog-parts.json",
+			"sha256": "8731cc26a528da9e5ce510d69fb4a8dc5c543df889350b2a83e98c0102ff00e5"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/follow-invalid.json"
+			"path": "schemas/machine/v1/fixtures/follow-invalid.json",
+			"sha256": "aefb54a44ca7e28287b919180884997e9f0e53f33b430219accb20530e0b8516"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/follow.json"
+			"path": "schemas/machine/v1/fixtures/follow.json",
+			"sha256": "081eb416d37d05f0f1824f057be6ae58a8b31812757d9421cc90c0e6fede3f61"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/install-invalid.json"
+			"path": "schemas/machine/v1/fixtures/install-invalid.json",
+			"sha256": "07c1745dc949aaadedbbd12e0bdb323bf0f16232625a4b7091c8b286e7ec21a9"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/install.json"
+			"path": "schemas/machine/v1/fixtures/install.json",
+			"sha256": "2673dbb914dfd47763f17a87498e32b63baaf2566db4539fb34d35b9c486b2c7"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/invalid.json",
 			"sha256": "25ea0af6b03202995b9c24564a8b8c4c56c7cc053cd9fcc3b90a430d4ca3ae7b"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/node-invalid.json"
+			"path": "schemas/machine/v1/fixtures/node-invalid.json",
+			"sha256": "667437e4b50cfb2f0f717e94507cca7a5f544ea245ccdd50309313b0cacb9040"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/node.json"
+			"path": "schemas/machine/v1/fixtures/node.json",
+			"sha256": "121cc6b4e5efc460be6d7bbc3e3cc7fe1332d9c016f77cb07ad79716f22bbc93"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/sequences.json",
 			"sha256": "35fdb21aba49c9ebe723a97e90da0b041a0ca190a498c20712b5aa320d3d7759"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/sessions-invalid.json"
+			"path": "schemas/machine/v1/fixtures/sessions-invalid.json",
+			"sha256": "438ce724e0e1f0853f366e73dff28a8f6f664cf080a6a41bebb584a8ae30eebd"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/sessions.json"
+			"path": "schemas/machine/v1/fixtures/sessions.json",
+			"sha256": "9ee5f7a34eb06067127e78e0efc930934b7a0e0c909605cd1ebedb485285adb6"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/tcp-invalid.json"
+			"path": "schemas/machine/v1/fixtures/tcp-invalid.json",
+			"sha256": "53f15a56829a29b06fdf07341f761937522cef380c8d791a979211dae9baebea"
 		},
 		{
-			"path": "schemas/machine/v1/fixtures/tcp.json"
+			"path": "schemas/machine/v1/fixtures/tcp.json",
+			"sha256": "bcdac4f4fe4f9bfbf83ab92c792086d915cee77dd1201dc2be876d303060ef15"
 		},
 		{
 			"path": "schemas/machine/v1/fixtures/valid.json",
@@ -367,7 +407,8 @@
 			"sha256": "a07629dd6528bc0c284310d2e6d11f83e28a4aac4f404fb52e33106a40853f13"
 		},
 		{
-			"path": "schemas/terminal/v1/fixtures/paste-file-input.bin"
+			"path": "schemas/terminal/v1/fixtures/paste-file-input.bin",
+			"sha256": "f9c3c0662e482c29834de7844dad0b4caaed68cf26194a1f6bde03c92a97a780"
 		},
 		{
 			"path": "schemas/terminal/v1/fixtures/paste-input.bin",
@@ -421,10 +462,12 @@
 			"sha256": "4c4b736e820ae0da1a860bd7becc4ca76d0ca391fd732ba04a7f23c3af39c8d1"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-agent-catalog-doubao-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-agent-catalog-doubao-conformance-v1.json",
+			"sha256": "3ef8f78437a35ca03cbe809928722a074a358834309e31698d7a94bacfd55b8d"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-agent-draft-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-agent-draft-conformance-v1.json",
+			"sha256": "447b53bc90422d38f62b82d766a89d3db37b3b7c8e1df73ff1e70c934ec06e0d"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-agent-integration-conformance-v1.json",
@@ -438,79 +481,99 @@
 			"sha256": "7dc6d26991b2b81032097af74cdd14a7dad647c0988d39de3c810fd2a08c85cc"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-areas-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-areas-conformance-v1.json",
+			"sha256": "b8d2535217b3adde9cc88d8be0b925c9b7e840ce56540386df9adcc4495d2dac"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-client-view-area-crossing-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-client-view-area-crossing-conformance-v1.json",
+			"sha256": "2ad260a6c8e00e34fc958bf8181ae11071b5819835a2c2b5e1aaac13e61ad6ad"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-client-view-client-kind-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-client-view-client-kind-conformance-v1.json",
+			"sha256": "68c9bf5e245693f727d13f1ce15f67d37362930dd91e86e04c2c1dd78a0fe954"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-client-view-conformance-v1.json",
 			"sha256": "69d31d923b077ab66f285610266a01869fa122c46b2a02e4fa4e3d264c103a93"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-client-view-content-focus-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-client-view-content-focus-conformance-v1.json",
+			"sha256": "367acf7a9c63750f82a55df38d345197fbc1ae562610c30702890c68ba11a14a"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-client-view-peek-conformance-v1.json",
+			"sha256": "7c93efaf5eed8779b8767e6c134295d573fea671755ccc9a3efa46238d6d5a21"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-client-view-shown-tabs-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-client-view-shown-tabs-conformance-v1.json",
+			"sha256": "63a7ac9a4d1c1df6c1b5d96723e167fd852a0ff7ac4dfa8a686244a57982b675"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-client-view-terminal-focus-conformance-v1.json",
+			"sha256": "ab77e0b735f63e1dd87f0ea91972fc1fa787db65e336b8dbd3e6504e0af86494"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-client-view-unsaved-contents-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-client-view-unsaved-contents-conformance-v1.json",
+			"sha256": "b3eceda55010c250048e7fc48ee2fcfd5681aeb766231b714a7280114e33fa1c"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-client-view-workspace-view-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-client-view-workspace-view-conformance-v1.json",
+			"sha256": "a45ef6026cba25994010b782dd8170f86d9791b564904e43ce46227d3cb9a50a"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-agent-draft-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-agent-draft-conformance-v1.json",
+			"sha256": "b3cd6a2497e9c67aeb6057d151d76de08933fc66474d0321838a3220e39872a2"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-agent-start-conformance-v1.json"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-areas-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-areas-conformance-v1.json",
+			"sha256": "01b8a6a86f7d1af941225b6c9d79c1a3ac6088f8a7da35ead14810a3a2b34624"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-child-terminal-actions-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-child-terminal-actions-conformance-v1.json",
+			"sha256": "5ffdb84159fd67fd95b692aa2c39f01a24c80ea7ec57788abdcf3d70cdd90dd3"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-child-terminal-label-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-child-terminal-label-conformance-v1.json",
+			"sha256": "4fdd767bab78a54f16b93a8efef5d17c2cb1a9cb5c4fae3e40014fb595eea521"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-conformance-v1.json",
 			"sha256": "8954393d430427f97bd8a4299a135d89c5fdba8cd4db288daad5b2e8163b48a1"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-machine-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-machine-conformance-v1.json",
+			"sha256": "3371f0e50a840494433c5623cdc69b65fc181fd79a0551b6f2b70655b8476466"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-machine-disconnected-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-machine-disconnected-conformance-v1.json",
+			"sha256": "52856a2dbedc5f5feef08333d74a6c089b6cb19779e90d1014cfc696e26526c3"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-processes-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-processes-conformance-v1.json",
+			"sha256": "2151943747d3aef4f9d7ef4d548cb6e084a88a04c1343a69784b7ae2966d816d"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-project-identity-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-project-identity-conformance-v1.json",
+			"sha256": "b7969f657c7dfdd1ca05e068a4b4cd86bd27bb3bd8298715bad9592b08dee55f"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-terminal-limit-reached-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-terminal-limit-reached-conformance-v1.json",
+			"sha256": "222d5e8e08fad05dfc8888e849319c249d37883c784a69c3c6a451a2718fbb91"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-web-pages-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-web-pages-conformance-v1.json",
+			"sha256": "db6abc2a8092418fb8c4a2198f27df9684e4315946e1aa73ea70a5b6506e72b7"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-configuration-conformance-v1.json",
 			"sha256": "ff671c45cddb42dc1f8bb18e640d05b97ee4204b46c1a8011e3d4f138ed7af76"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-configuration-worktrees-path-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-configuration-worktrees-path-conformance-v1.json",
+			"sha256": "56e513f973b53a42f1416090546de9cd8ef5742ca6b5061fe0ab121fb7a9ac45"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-configured-command-conformance-v1.json",
@@ -529,27 +592,32 @@
 			"sha256": "40b2cc6e5e2a70b947d6bc0a99f3b4c9696d6906119ce3fcb02dc6c6e80ba3bd"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-current-directory-home-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-current-directory-home-conformance-v1.json",
+			"sha256": "904b5b16768bf2fa75b3450b7a9aea32b692797f91a315e94a27b5045084038b"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-ended-before-restart-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-ended-before-restart-conformance-v1.json",
+			"sha256": "d5eecaabd964c2f27dac2a9f7aff6ed4e92ee8f1fc299f8fb07a52de2e39e63d"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-events-conformance-v1.json",
 			"sha256": "b114f51c03bf92ac74e1f432d4e9a31dc416f4455df6a161ee4ec452ca82bb94"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-launch-failure-cause-conformance-v1.json",
+			"sha256": "00b680a0be1f2ff7babbafd04e1eebcf79f8bd95ff3000049edaf1dd69f3f014"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-machine-release-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-machine-release-conformance-v1.json",
+			"sha256": "62a532e67951177798afd3e2ce30172b0703527f602a32d78633d60486ee00cd"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-multiplex-conformance-v1.json",
 			"sha256": "959f732691bd98bd366976652f5665d62902f72e43a22ca17c8609f3ba083ba1"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-multiplex-files-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-multiplex-files-conformance-v1.json",
+			"sha256": "bd98b4631f4f864a96d0f28823512cccfcf7870bf5aa6c5323b0642f95b5b5ac"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-multiplex-outcome-unknown-conformance-v1.json",
@@ -563,16 +631,20 @@
 			"sha256": "77ad864db5814ab38df414b3ae644656fc6aad28c41bb335020e94c3aa075d0b"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-page-leave-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-page-leave-conformance-v1.json",
+			"sha256": "f98138c1c833b7d57d25cc7e830f99392ad7b08256c8ccfa0b5a1d04fe3255e7"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-pages-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-pages-conformance-v1.json",
+			"sha256": "70b1a72e5a2ee7e58b4ffc77fa87f0311441d220b3577cb1cd006be88202160c"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-completion-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-completion-conformance-v1.json",
+			"sha256": "4c9474a9bc7b53d86698a0085fd442dbf967a735bda56b61f1c8685b89627842"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-confirmation-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-confirmation-conformance-v1.json",
+			"sha256": "9b973663a13e4b2a36a9410229540342b08447f1f81baf82d7e5149763da9ae1"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-conformance-v1.json",
@@ -588,7 +660,8 @@
 			"path": "schemas/workbench/v1/workbench-panel-agent-interface-surface-conformance-v1.json"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-orchestration-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-orchestration-conformance-v1.json",
+			"sha256": "51bef2961b9deb547427b553b2c5ec39deb38b962b53be5f50d8260580556ef6"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-start-conformance-v1.json"
@@ -606,10 +679,12 @@
 			"sha256": "57db6b7d16b53fa12030edf9108803cb1b0f64be7b7a77ff615873a62310e375"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-processes-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-processes-conformance-v1.json",
+			"sha256": "b6c83925544dfa5f2d8b6ef5e5ad733a4e2df86f0586f165833939f43bbb3507"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-processes-content-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-processes-content-conformance-v1.json",
+			"sha256": "809cedadc05ecb4a5b06588d50280f92963db2e56fac114d3791d79b283aecb0"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-session-stop-conformance-v1.json",
@@ -628,29 +703,36 @@
 			"sha256": "175b5c401db50aefec8daa44befdd9c9fbe8e0077a5d878144c749df717d2ab8"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-terminal-runtime-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-terminal-runtime-conformance-v1.json",
+			"sha256": "2567ca790edb5ddc4af68da8f153f02bce41ff3fcaf56daadff4309292349df4"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-terminal-runtime-hub-elevated-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-terminal-runtime-hub-elevated-conformance-v1.json",
+			"sha256": "f1a60aa53cda5bee0f8f37cd501f6f83172285fc0e085981ab6e624a2798ae31"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-terminal-runtime-machine-updates-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-terminal-runtime-machine-updates-conformance-v1.json",
+			"sha256": "028a845b591166aef4b391ae1bda7e678d32634eb436bfad8111ac023ff35eca"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-update-check-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-update-check-conformance-v1.json",
+			"sha256": "0b6b6ee64e4b87ff7488705c4f0cce6420919484cb1e4d47a1f047329d2f694f"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-update-phases-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-update-phases-conformance-v1.json",
+			"sha256": "c8dff877f0ea554e4c5a88870e3bf70cd2aaec1f621b1edb251902cd36ab2ae5"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-web-pages-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-web-pages-conformance-v1.json",
+			"sha256": "989f4f7c4594e22c051c6285ab24636cacd0e3aa1cdaae1df86f00ba6ad3df15"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-window-title-conformance-v1.json",
 			"sha256": "cf86012e47f031025416e0bd3ecd1dc643291364dc115ad54d91938724c22de7"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-workspace-git-changes-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-workspace-git-changes-conformance-v1.json",
+			"sha256": "fc8c13d7da6685adea6bf5a9d8a57c4f1a9c5aec3d3bcdbbc19c5825aa769d8c"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-workspace-git-conformance-v1.json",
@@ -661,7 +743,8 @@
 			"sha256": "87f26b58d832a1e02578fd735ffc849fe459d2720b5ba68b98aada30e7a4cc24"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-workspace-idle-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-workspace-idle-conformance-v1.json",
+			"sha256": "dc553d32951f92d52029f0985b8d1c0867bdeb9989122e249e83ae7836cd6abf"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-workspace-metadata-conformance-v1.json",
@@ -671,21 +754,24 @@
 			"path": "schemas/workbench/v1/workbench-worktree-agent-start-conformance-v1.json"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-worktree-branch-removal-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-worktree-branch-removal-conformance-v1.json",
+			"sha256": "d10b5f0a38ebcc7b9895530af7d36aa4f529d6837f7f0558decbbb26d02770b8"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-worktree-conformance-v1.json",
 			"sha256": "005986d34820dc6c7bf796416e846b2230ff84cf96b4df572b50051400442a88"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-worktree-progress-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-worktree-progress-conformance-v1.json",
+			"sha256": "d9e034c4890cfbdb986332189c0ee15332cbace3cdf5dccc838fee7583533fed"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-worktree-query-conformance-v1.json",
 			"sha256": "43618229a7ca31136d1deccd801cc1c9e00405db41b0602cf4a9ae6affa472c0"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-worktree-removal-facts-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-worktree-removal-facts-conformance-v1.json",
+			"sha256": "e5928f73930aca105349ec4542d1828431d2ffc4c801b2e0b0aaedc47b2cfbe9"
 		}
 	]
 }
