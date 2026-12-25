@@ -369,7 +369,7 @@ impl ClientControlLane {
 
 /// A run that never started: every notification lands, and stopping it waits for nothing.
 #[cfg(any(test, feature = "test-support"))]
-struct Unstarted;
+pub(in crate::workbench_client) struct Unstarted;
 #[cfg(any(test, feature = "test-support"))]
 impl ClientControlRun for Unstarted {
     fn notify(&self) -> bool {

@@ -6,7 +6,7 @@ use orchbee_workbench_protocol::{
     ClientLayoutAdjustment, ClientViewCompletion, ClientViewCompletionOutcome, ClientViewControl,
     ClientViewControlReason as Reason, ClientViewIntent, ClientViewObservation, ClientViewSequence,
 };
-use std::rc::Rc;
+use std::{rc::Rc, time::Duration};
 
 mod adjustment;
 mod desktop;
@@ -15,6 +15,9 @@ use crate::workbench_client::client_control::{ClientControlLane, ClientControlOr
 use adjustment::SharedAdjustment;
 pub use local_resize::LocalResizeFeedback;
 use local_resize::{LocalResizePending, ReleasedDivider, UnlandedDrafts};
+
+/// How long this window waits after a lane ended before it opens another.
+const REOPEN_PAUSE: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
 enum FocusModes {
@@ -223,6 +226,8 @@ pub struct ClientControl {
     origin: Rc<dyn ClientControlOrigin>,
     clock: Clock,
     lane: Option<ClientControlLane>,
+    /// When the next lane may open, once one ended.
+    reopen: Option<Instant>,
     stopped: bool,
     heartbeat: u64,
     revision: u64,
@@ -268,6 +273,7 @@ impl ClientControl {
             origin,
             clock,
             lane: None,
+            reopen: None,
             stopped: false,
             heartbeat: 0,
             revision: 0,
@@ -347,14 +353,17 @@ impl ClientControl {
         };
         let view_changed = self.observed.as_ref() != Some(&view);
         let Some(sample) = self.sample(view, native) else {
-            self.close();
+            self.lose_lane();
             return false;
         };
         if self.lane.is_none() {
+            if self.reopen.is_some_and(|reopen| self.clock.now() < reopen) {
+                return false;
+            }
             match ClientControlLane::open(&*self.origin, session_id.clone()) {
                 Ok(lane) => self.lane = Some(lane),
                 Err(_) => {
-                    self.close();
+                    self.lose_lane();
                     return false;
                 }
             }
@@ -386,13 +395,13 @@ impl ClientControl {
             false
         };
         if lane.failed() || !lane.publish(sample.clone()) {
-            self.close();
+            self.lose_lane();
             return false;
         }
         if let Some(delivery) = lane.take_control() {
             let command = delivery.command;
             if self.pending.is_some() {
-                self.close();
+                self.lose_lane();
                 return false;
             }
             let reason = if self.local_resize.is_some() {
@@ -421,7 +430,7 @@ impl ClientControl {
                         outcome: ClientViewCompletionOutcome::Rejected { reason },
                     },
                 ) {
-                    self.close();
+                    self.lose_lane();
                 }
                 return false;
             }
@@ -441,7 +450,7 @@ impl ClientControl {
                             outcome: ClientViewCompletionOutcome::Rejected { reason },
                         },
                     ) {
-                        self.close();
+                        self.lose_lane();
                     }
                     return false;
                 }
@@ -481,7 +490,7 @@ impl ClientControl {
                                         outcome: ClientViewCompletionOutcome::Rejected { reason },
                                     },
                                 ) {
-                                    self.close();
+                                    self.lose_lane();
                                 }
                                 return false;
                             }
@@ -501,7 +510,7 @@ impl ClientControl {
                                 outcome,
                             },
                         ) {
-                            self.close();
+                            self.lose_lane();
                         }
                         return false;
                     }
@@ -522,7 +531,7 @@ impl ClientControl {
                                 outcome: *outcome,
                             },
                         ) {
-                            self.close();
+                            self.lose_lane();
                         }
                         // Layout reads and no-neighbor decisions have no display side effects.
                         return false;
@@ -561,11 +570,11 @@ impl ClientControl {
                 };
                 self.pending = None;
                 let Some((_, view)) = native.control_observation(shell_blocked) else {
-                    self.close();
+                    self.lose_lane();
                     return false;
                 };
                 let Some(sample) = self.sample(view, native) else {
-                    self.close();
+                    self.lose_lane();
                     return false;
                 };
                 if !self
@@ -573,7 +582,7 @@ impl ClientControl {
                     .as_ref()
                     .is_some_and(|lane| lane.complete(sample, completion))
                 {
-                    self.close();
+                    self.lose_lane();
                 }
                 view_changed
             }
@@ -595,11 +604,11 @@ impl ClientControl {
                 self.pending = None;
                 // The observation is resampled after the last attempted semantic step.
                 let Some((_, view)) = native.control_observation(shell_blocked) else {
-                    self.close();
+                    self.lose_lane();
                     return true;
                 };
                 let Some(sample) = self.sample(view, native) else {
-                    self.close();
+                    self.lose_lane();
                     return true;
                 };
                 if !self
@@ -607,7 +616,7 @@ impl ClientControl {
                     .as_ref()
                     .is_some_and(|lane| lane.complete(sample, completion))
                 {
-                    self.close();
+                    self.lose_lane();
                 }
                 true
             }
@@ -649,7 +658,7 @@ impl ClientControl {
                 })
             });
         let Some(sample) = self.sample(view, native) else {
-            self.close();
+            self.lose_lane();
             return;
         };
         let Some(lane) = &self.lane else {
@@ -659,14 +668,25 @@ impl ClientControl {
             if lane.complete(sample, completion) {
                 self.pending = None;
             } else {
-                self.close();
+                self.lose_lane();
             }
         } else if !lane.publish(sample) {
-            self.close();
+            self.lose_lane();
         }
     }
+    /// Stops for good, as when another machine shows.
     pub fn close(&mut self) {
         self.stopped = true;
+        self.end_lane();
+    }
+    /// Ends the lane until a later tick opens another, which registers this window anew: one answer
+    /// that came too late, as after a moment without the network, must not cost it resizing,
+    /// configured commands and the CLI until it is closed.
+    fn lose_lane(&mut self) {
+        self.end_lane();
+        self.reopen = Some(self.clock.now() + REOPEN_PAUSE);
+    }
+    fn end_lane(&mut self) {
         self.queued_divider = None;
         if self.local_resize.take().is_some() {
             self.local_resize_feedback = Some(LocalResizeFeedback::Notice(

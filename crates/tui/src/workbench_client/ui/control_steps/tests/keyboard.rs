@@ -1,9 +1,49 @@
 use super::*;
 use crate::client_view::{Notice, PanelDirection, SidebarSurface};
+use crate::workbench_client::client_control::{ClientControlRun, ControlHandoff, Unstarted};
 use orchbee_workbench_protocol::{
-    PanelNode, WorkbenchAction, WorkbenchRevision, WorkbenchSnapshotOutcome, WorkbenchSplitRatio,
+    PanelNode, SessionId, WorkbenchAction, WorkbenchRevision, WorkbenchSnapshotOutcome,
+    WorkbenchSplitRatio,
 };
 use ratatui::layout::Rect;
+use std::{cell::RefCell, sync::Arc};
+
+/// An origin whose runs never start; each lane's handoff stays with the test.
+struct HeldRuns(Rc<RefCell<Vec<ControlHandoff>>>);
+impl ClientControlOrigin for HeldRuns {
+    fn client_control_run(
+        &self,
+        handoff: ControlHandoff,
+        _session_id: SessionId,
+    ) -> std::io::Result<Box<dyn ClientControlRun>> {
+        self.0.borrow_mut().push(handoff);
+        Ok(Box::new(Unstarted))
+    }
+}
+
+/// One exchange that got no answer in time once cost a window resizing until it was closed.
+#[test]
+fn a_window_resizes_again_after_its_lane_ended() {
+    let (mut native, mailbox, clock, elapsed) = ready_split_ui();
+    let poll = mailbox.try_recv().unwrap().unwrap();
+    mailbox.finish_lease(poll).unwrap();
+    let runs = Rc::new(RefCell::new(Vec::new()));
+    let mut control = ClientControl::new(Rc::new(HeldRuns(Rc::clone(&runs))), clock.clock());
+    control.observe_geometry(Rect::new(0, 0, 120, 40), SidebarSurface::Hidden);
+    control.tick(&mut native, false);
+    let ended = Arc::clone(&runs.borrow()[0].0);
+    ended.0.lock().unwrap().failed = true;
+    control.tick(&mut native, false);
+    control.tick(&mut native, false);
+    assert_eq!(runs.borrow().len(), 1, "the next lane waits a moment");
+
+    elapsed.fetch_add(2_000, std::sync::atomic::Ordering::SeqCst);
+    control.tick(&mut native, false);
+    control.resize(&native, PanelDirection::Right);
+    let next = Arc::clone(&runs.borrow()[1].0);
+    let next = next.0.lock().unwrap();
+    assert!(next.sample.is_some() && next.layout.is_some());
+}
 
 #[test]
 fn known_keyboard_commit_waits_through_an_older_refresh_without_resubmission_until_expiry() {
