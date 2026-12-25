@@ -482,12 +482,15 @@ function runInstallDesktop(
 		running,
 		sessionRunning = false,
 		quitBehavior = 'exits',
+		goesOver = false,
 		helperSupported = true,
 		locale = 'en_US.UTF-8',
 	}: {
 		readonly existingVersion: string | null;
 		readonly newVersion?: string;
 		readonly running: boolean;
+		/** Whether the open window switches to the store's version by itself, as its launcher does. */
+		readonly goesOver?: boolean;
 		readonly sessionRunning?: boolean;
 		readonly quitBehavior?: 'exits' | 'stays-running' | 'hangs';
 		readonly helperSupported?: boolean;
@@ -521,6 +524,30 @@ function runInstallDesktop(
 		];
 		if (runningProcesses.length > 0) {
 			writeFileSync(path.join(scratch, 'bundle-running'), `${runningProcesses.join('\n')}\n`);
+		}
+		if (goesOver) {
+			const newBundle = `${toPosixPath(path.join(archiveBuild, windowFolder))}/Orchbee.app`;
+			writeExecutableScript(
+				path.join(
+					archiveBuild,
+					windowFolder,
+					'Orchbee.app',
+					'Contents',
+					'Resources',
+					'cohort',
+					'orchbee',
+				),
+				`#!/bin/sh
+printf '{"schema": "orchbee.install", "version": 1, "result": {"activated": true}}\\n'
+rm -f ${JSON.stringify(runningMarkerPosix)}
+(
+	sleep 1
+	rm -rf ${JSON.stringify(expectedTargetPosix)}
+	cp -R ${JSON.stringify(newBundle)} ${JSON.stringify(expectedTargetPosix)}
+	printf '%s\\n' ${JSON.stringify(`${expectedTargetPosix}/Contents/MacOS/Orchbee`)} >${JSON.stringify(runningMarkerPosix)}
+) </dev/null >/dev/null 2>&1 &
+`,
+			);
 		}
 
 		writeExecutableScript(
@@ -577,6 +604,8 @@ ob_window_name=${JSON.stringify(windowName)}
 ob_quit_polls=2
 ob_quit_poll_sleep=0.01
 ob_quit_check_sleep=0.01
+ob_stay_polls=2
+ob_follow_poll_sleep=0.05
 ${quitBehavior === 'hangs' ? 'ob_quit_timeout=1' : ''}
 tar -c -f "$ob_tmp/$ob_window_name" -C ${JSON.stringify(toPosixPath(archiveBuild))} "$ob_window_folder"
 ob_install_desktop
@@ -639,7 +668,24 @@ describe('install.sh --desktop live hot-swap', { timeout: 2 * RUN_DEADLINE_MS },
 		expect(en.installedVersion).toBe('0.2.0');
 	});
 
-	it('stages first, quits an older running bundle gracefully, swaps it and reopens it', () => {
+	it('leaves the application to an open window that goes over to the new version by itself', () => {
+		const toolchain = requirePosixShellToolchain();
+		const followed = runInstallDesktop(toolchain, {
+			existingVersion: '0.1.0',
+			newVersion: '0.2.0',
+			running: true,
+			goesOver: true,
+		});
+		expect(followed.status).toBe(0);
+		expect(followed.stderr).toBe('');
+		expect(followed.stdout).toContain('Updated Orchbee.app to 0.2.0 and reopened it');
+		expect(followed.osascriptTargets).toEqual([]);
+		expect(followed.openTargets).toEqual([]);
+		expect(followed.installedVersion).toBe('0.2.0');
+		expect(followed.appsEntries).toEqual(['Orchbee.app']);
+	});
+
+	it('stages first, quits an older running bundle that stays open, swaps it and reopens it', () => {
 		const toolchain = requirePosixShellToolchain();
 		const updated = runInstallDesktop(toolchain, {
 			existingVersion: '0.1.0',

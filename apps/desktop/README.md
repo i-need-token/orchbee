@@ -308,8 +308,8 @@ three Test builds: they join the `desktop-test` Session, so the release Session 
 Keep a terminal with a long-running command open through every step (`ping -t 127.0.0.1` on
 Windows, `sleep 600` on macOS). On Windows, clear Launch Orchbee on Setup's last page, so that the
 window's own switch is what moves it. On macOS, install each newer build with `orchbee update` or
-the `--installer-window` install, not with `install.sh --desktop`, which quits the window first,
-and not by copying from the `.dmg`, which needs the app to quit.
+the `--installer-window` install, not with `install.sh --desktop`, which asks a window that stays
+open to quit, and not by copying from the `.dmg`, which needs the app to quit.
 
 1. Install the oldest build and start it. Install the next one without closing the window: its
    window version lands in `desktop\versions\<newer>\` (on macOS,

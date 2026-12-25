@@ -27,17 +27,21 @@
 #    --installer-window, so the application can update itself, then copies the application
 #    into /Applications when that folder is writable and otherwise into ~/Applications, replacing an
 #    older copy there, and verifies its signature. When the target bundle is already running the
-#    same release, nothing is stopped or replaced; when it runs an older release, the new bundle is
-#    staged and verified first, the open window is asked to quit gracefully (keeping terminals and
-#    Agents running), the bundle is swapped in place and reopened, or, if the window stays open past
-#    the wait, the staged version remains ready in the store for Update. A release whose window
-#    updates are not switched on yet does not know that word; its application is copied alone. A
-#    download through curl carries no quarantine attribute, so the application opens without the
-#    Gatekeeper prompt a browser download meets.
+#    same release, nothing is stopped or replaced. An open window of an older release goes over to
+#    the store's version by itself: it quits, and its launcher replaces the application and opens it
+#    again, so the script leaves the application alone and waits for that. A window that stays open,
+#    such as one before 0.1.0-beta.31 or one with unsaved edits, is asked to quit gracefully
+#    (keeping terminals and Agents running) once the new bundle is staged and verified, and the
+#    bundle is swapped in place and reopened, or, if the window stays open past the wait, the staged
+#    version remains ready in the store for Update. A release whose window updates are not switched
+#    on yet does not know that word; its application is copied alone. A download through curl
+#    carries no quarantine attribute, so the application opens without the Gatekeeper prompt a
+#    browser download meets.
 #    With --desktop on Linux, the window archive is a .tar.gz, checked the same way; after the
 #    install the application's bundled Client adds that window version to the store with
 #    --installer-window, which also writes its application menu entry and icons, and nothing is
-#    copied elsewhere. An open window of an older version offers Update to switch to it.
+#    copied elsewhere. An open window of an older version switches to it by itself, or offers Update
+#    while something holds it.
 #    Either way, the bundled Client of a release up to 0.1.0-beta.24 is asked with
 #    --installer-window-v1, the only spelling of that word it knows.
 # 5. Removes the temporary folder on every exit, interrupted or not.
@@ -573,6 +577,62 @@ ob_window_running() {
 	ob_running_under "$1/Contents/MacOS/"
 }
 
+# Whether the application bundle $1 is a whole copy of the release in the bundle $2, its signature
+# intact.
+ob_same_release() {
+	[ -f "$1/Contents/Resources/cohort/release.json" ] &&
+		[ -f "$2/Contents/Resources/cohort/release.json" ] &&
+		cmp -s "$1/Contents/Resources/cohort/release.json" "$2/Contents/Resources/cohort/release.json" &&
+		{ [ ! -f "$2/Contents/Info.plist" ] || cmp -s "$1/Contents/Info.plist" "$2/Contents/Info.plist"; } &&
+		codesign --verify --deep --strict "$1" </dev/null >/dev/null 2>&1
+}
+
+# Whether the window open before the store changed still runs: on macOS from the folder $ob_open_in,
+# on Linux from any version folder beside the new one, $ob_release.
+ob_older_window_runs() {
+	if [ "$ob_os" = linux ]; then
+		ob_running_matching "^$(ob_regex "${ob_release%/*}")/[^/]+/$(ob_regex "$ob_stem")-desktop( |\$)"
+	else
+		ob_window_running "$ob_open_in/$ob_name"
+	fi
+}
+
+# Whether the new version's window runs. On macOS the launcher puts the application where the older
+# window ran or, when that folder is not writable, into ~/Applications.
+ob_newer_window_runs() {
+	if [ "$ob_os" = linux ]; then
+		ob_running_under "$ob_release/$ob_stem-desktop"
+		return
+	fi
+	for ob_folder in "$ob_open_in" "$HOME/Applications"; do
+		if ob_window_running "$ob_folder/$ob_name" &&
+			ob_same_release "$ob_folder/$ob_name" "$ob_application"; then
+			return 0
+		fi
+	done
+	return 1
+}
+
+# Waits while the open window goes over to the version the store now names active. Fails when the
+# older window stays for 30 seconds, or when none has opened again after three minutes.
+ob_window_goes_over() {
+	ob_say "Waiting for the open Orchbee window to switch to $ob_window_version..." \
+		"正在等待已打开的 Orchbee 窗口切换到 ${ob_window_version}…"
+	ob_stays=${ob_stay_polls:-60}
+	ob_tries=${ob_follow_polls:-360}
+	while [ "$ob_stays" -gt 0 ] && [ "$ob_tries" -gt 0 ]; do
+		if ob_newer_window_runs; then
+			return 0
+		fi
+		if ob_older_window_runs; then
+			ob_stays=$((ob_stays - 1))
+		fi
+		sleep "${ob_follow_poll_sleep:-0.5}" 2>/dev/null || sleep 1
+		ob_tries=$((ob_tries - 1))
+	done
+	return 1
+}
+
 # Asks the application bundle $1 to quit gracefully, which settles window state and leaves the
 # Session's Server, Worker and terminals running. Passed through argv so no path character is parsed
 # as AppleScript.
@@ -638,12 +698,16 @@ ob_install_linux_desktop() {
 	# The installed version's folder, desktop/versions/<version>; the single window that may run
 	# has its program `<stem>-desktop` in one such folder.
 	ob_release=$(printf '%s\n' "$ob_answer" | sed -n 's/^[[:space:]]*"releasePath": "\([^"\\]*\)",*$/\1/p')
-	if [ -n "$ob_release" ] && ob_running_under "$ob_release/$ob_stem-desktop"; then
+	if [ -n "$ob_release" ] && ob_newer_window_runs; then
 		ob_say "Orchbee $ob_window_version is already running." "Orchbee $ob_window_version 已在运行。"
-	elif [ -n "$ob_release" ] &&
-		ob_running_matching "^$(ob_regex "${ob_release%/*}")/[^/]+/$(ob_regex "$ob_stem")-desktop( |\$)"; then
-		ob_say "Added Orchbee $ob_window_version; click Update in the open Orchbee window to switch to it." \
-			"已添加 Orchbee ${ob_window_version}；请在已打开的 Orchbee 窗口中点击“更新”切换过去。"
+	elif [ -n "$ob_release" ] && ob_older_window_runs; then
+		if ob_window_goes_over; then
+			ob_say "Updated the open Orchbee window to $ob_window_version (terminals kept running)." \
+				"已将打开的 Orchbee 窗口更新到 ${ob_window_version}（终端继续运行）。"
+		else
+			ob_say "Added Orchbee $ob_window_version; click Update in the open Orchbee window to switch to it." \
+				"已添加 Orchbee ${ob_window_version}；请在已打开的 Orchbee 窗口中点击“更新”切换过去。"
+		fi
 	else
 		ob_say "Installed Orchbee $ob_window_version; open it from the application menu." \
 			"已安装 Orchbee ${ob_window_version}；请从应用菜单打开。"
@@ -677,9 +741,19 @@ ob_install_desktop() {
 	if [ ! -f "$ob_helper" ] || [ ! -x "$ob_helper" ]; then
 		ob_fail "$ob_name holds no runnable $ob_stem; $ob_partial." "$ob_name 中没有可运行的 ${ob_stem}；${ob_partial_zh}。"
 	fi
-	# The store's copy of this window version, which the application switches to at Update. One
-	# orchbee.install document answers; a build without window updates refuses the word as a usage
-	# error (exit 2) and answers none.
+	ob_applications "$ob_name"
+	ob_target="$ob_destination/$ob_name"
+	# An open window goes over as soon as the store names the new version active, so it is looked for
+	# before that.
+	ob_open_in=''
+	for ob_folder in "$ob_destination" /Applications "$HOME/Applications"; do
+		if [ -z "$ob_open_in" ] && ob_window_running "$ob_folder/$ob_name"; then
+			ob_open_in=$ob_folder
+		fi
+	done
+	# The store's copy of this window version, which the application switches to. One orchbee.install
+	# document answers; a build without window updates refuses the word as a usage error (exit 2) and
+	# answers none.
 	ob_window_stored=0
 	ob_answer=$("$ob_helper" "$(ob_window_helper_word)" </dev/null 2>"$ob_tmp/window.err")
 	ob_code=$?
@@ -700,21 +774,25 @@ ob_install_desktop() {
 		fi
 		;;
 	esac
-	ob_applications "$ob_name"
-	ob_target="$ob_destination/$ob_name"
 	ob_was_running=0
 	if [ -d "$ob_target" ] && ob_bundle_running "$ob_target"; then
 		ob_was_running=1
 	fi
-	if [ "$ob_was_running" = 1 ] &&
-		[ -f "$ob_target/Contents/Resources/cohort/release.json" ] &&
-		[ -f "$ob_application/Contents/Resources/cohort/release.json" ] &&
-		cmp -s "$ob_target/Contents/Resources/cohort/release.json" "$ob_application/Contents/Resources/cohort/release.json" &&
-		{ [ ! -f "$ob_application/Contents/Info.plist" ] || cmp -s "$ob_target/Contents/Info.plist" "$ob_application/Contents/Info.plist"; } &&
-		codesign --verify --deep --strict "$ob_target" </dev/null >/dev/null 2>&1; then
+	if [ "$ob_was_running" = 1 ] && ob_same_release "$ob_target" "$ob_application"; then
 		ob_say "$ob_name $ob_window_version is already running in $ob_destination." \
 			"$ob_destination 中的 $ob_name 已在运行 ${ob_window_version}。"
 		return 0
+	fi
+	if [ "$ob_window_stored" = 1 ] && [ -n "$ob_open_in" ]; then
+		if ob_window_goes_over; then
+			ob_say "Updated $ob_name to $ob_window_version and reopened it (terminals kept running)." \
+				"已将 $ob_name 更新到 $ob_window_version 并重新打开（终端继续运行）。"
+			return 0
+		fi
+		# The window was open when the script began, so it is opened again even when it has gone since.
+		if [ "$ob_open_in" = "$ob_destination" ]; then
+			ob_was_running=1
+		fi
 	fi
 	ob_staged="$ob_destination/.$ob_name.install-$$"
 	rm -rf "$ob_staged"
