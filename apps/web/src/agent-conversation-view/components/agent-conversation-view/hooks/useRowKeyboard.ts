@@ -3,13 +3,12 @@ import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'rea
 
 import type { ConversationRow } from '../../../../agent-conversation-policy';
 import type { ConversationViewport } from '../../../ConversationViewport';
+import { TEXT_FIELD } from '../utils/text-field';
 
 /** Where a row the keys move to shows when it was out of sight, below the list's top edge. */
 const KEYED_OFFSET = 48;
 /** Where the keys keep to themselves: a text field, and controls that take the arrows. */
-const OWN_KEYS =
-	'input, textarea, select, [contenteditable]:not([contenteditable="false"]), ' +
-	'[role="menu"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="slider"]';
+const OWN_KEYS = `${TEXT_FIELD}, [role="menu"], [role="listbox"], [role="radiogroup"], [role="tablist"], [role="slider"]`;
 
 function rowElement(list: HTMLElement | null, key: string): HTMLElement | null {
 	return list?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(key)}"]`) ?? null;

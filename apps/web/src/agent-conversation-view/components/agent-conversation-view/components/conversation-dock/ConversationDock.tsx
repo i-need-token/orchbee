@@ -102,6 +102,8 @@ interface ConversationDockProps {
 	/** Where another run of the Agent has the conversation open too; null for none. */
 	readonly elsewhere: ConversationElsewhere | null;
 	readonly switches: ConversationSwitches;
+	/** Whether the person works with a finger, whose tap alone puts the keys in a text field. */
+	readonly touch: boolean;
 	/** Takes the input box's place, as where the conversation is only read. */
 	readonly input?: ReactNode | undefined;
 }
@@ -124,6 +126,7 @@ export const ConversationDock = memo(function ConversationDock({
 	revealItem,
 	snapshot,
 	switches,
+	touch,
 }: ConversationDockProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const root = useRef<HTMLDivElement>(null);
@@ -145,7 +148,7 @@ export const ConversationDock = memo(function ConversationDock({
 		return from !== null && (active === from || active === document.body);
 	});
 	const focusComposer = useMemoizedFn(() => {
-		if (!focusInput()) focusList();
+		if (touch || !focusInput()) focusList();
 	});
 	const noteFailure = useMemoizedFn(
 		(said: string, reason: string | null, cause?: ConversationHindrance) =>
@@ -291,11 +294,13 @@ export const ConversationDock = memo(function ConversationDock({
 					ref={page}
 					act={actOnShown}
 					page={agentPage}
+					platform={host.ports.shortcutPlatform}
 					points={points}
 					rewindLoss={lossAt}
 					source={snapshot.conversation.source}
 					stop={stopsTurn ? stop : null}
 					takesFocus={pageTakesFocus}
+					touch={touch}
 					unread={agentScreenUnread}
 					onLeave={focusComposer}
 				/>
@@ -350,6 +355,7 @@ export const ConversationDock = memo(function ConversationDock({
 					stopping={activity?.stopping ?? false}
 					subagent={snapshot.conversation.parent !== null}
 					switches={switches}
+					touch={touch}
 					usage={snapshot.usage}
 					waitsOn={composerWait(snapshot)}
 				/>

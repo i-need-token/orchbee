@@ -34,7 +34,7 @@ export function UnreadPage({ act, agent, shown, stop }: UnreadPageProps): ReactN
 	const { run, slow, trouble } = usePageSteps(leave, '');
 	if (shown === 'request') {
 		return (
-			<section className={styles['card']}>
+			<section className={styles['card']} data-card=''>
 				<div className={styles['words']} role='status'>
 					<h3 className={styles['title']}>{intl.formatMessage(messages.unreadRequest)}</h3>
 					<p className={styles['said']}>{intl.formatMessage(messages.unreadRequestBody)}</p>
@@ -52,7 +52,7 @@ export function UnreadPage({ act, agent, shown, stop }: UnreadPageProps): ReactN
 				: intl.formatMessage(messages.failed, { reason: trouble.reason });
 	}
 	return (
-		<section className={styles['card']}>
+		<section className={styles['card']} data-card=''>
 			<div className={styles['words']}>
 				<h3 className={styles['title']}>{intl.formatMessage(messages.unread, { agent })}</h3>
 				<p className={styles['said']}>

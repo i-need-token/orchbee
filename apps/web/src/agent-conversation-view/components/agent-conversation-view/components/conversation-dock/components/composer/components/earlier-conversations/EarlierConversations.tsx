@@ -25,6 +25,8 @@ interface EarlierConversationsProps {
 	readonly manage: (() => void) | null;
 	readonly picker: ConversationEarlierPicker;
 	readonly now: () => number;
+	/** Whether the person works with a finger, whose tap alone puts the keys in the search field. */
+	readonly touch: boolean;
 	/** Hands the keys back to the input box once the list closes. */
 	readonly onClosed: () => void;
 }
@@ -77,6 +79,7 @@ export function EarlierConversations({
 	now,
 	onClosed,
 	picker,
+	touch,
 }: EarlierConversationsProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const listId = useId();
@@ -148,7 +151,7 @@ export function EarlierConversations({
 		);
 	}
 	return (
-		<section aria-label={label} className={styles['root']}>
+		<section aria-label={label} className={styles['root']} data-card=''>
 			<div className={styles['search']}>
 				<span className={styles['icon']}>
 					<ProductIcon name='search' />
@@ -159,7 +162,7 @@ export function EarlierConversations({
 					aria-controls={listId}
 					aria-expanded
 					aria-label={search}
-					autoFocus
+					autoFocus={!touch}
 					className={styles['input']}
 					placeholder={search}
 					role='combobox'

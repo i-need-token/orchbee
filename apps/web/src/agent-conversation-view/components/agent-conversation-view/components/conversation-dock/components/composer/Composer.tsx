@@ -18,6 +18,7 @@ import {
 	useSyncExternalStore,
 	type ClipboardEvent,
 	type KeyboardEvent,
+	type MouseEvent,
 	type ReactNode,
 	type Ref,
 } from 'react';
@@ -146,6 +147,8 @@ interface ComposerProps {
 	readonly switches: ConversationSwitches;
 	/** What the Agent starts with, for a conversation whose Agent has not started; null for any other. */
 	readonly start: ConversationStart | null;
+	/** Whether the person works with a finger, whose tap alone puts the keys in the box. */
+	readonly touch: boolean;
 }
 
 /** A message the box recalled with ↑: which, counting back from the last, and its text. */
@@ -179,6 +182,8 @@ const PASTE_PIECE_LINES = 10;
 const PASTE_PIECE_CHARACTERS = 1_000;
 /** How long the box says that something worked which shows nowhere else, as a copy. */
 const DONE_NOTE_MS = 3_000;
+/** What in the box's frame a press is for, besides its text. */
+const PRESSED_IN_BOX = 'button, input, textarea, p, section, ul, [role]';
 
 const PLACEHOLDERS: Readonly<Record<ConversationSendMode, MessageDescriptor>> = {
 	'after-turn': messages.placeholderAfterTurn,
@@ -307,6 +312,7 @@ export const Composer = memo(function Composer({
 	stopping,
 	subagent,
 	switches,
+	touch,
 	usage,
 	waitsOn,
 }: ComposerProps): ReactNode {
@@ -514,7 +520,7 @@ export const Composer = memo(function Composer({
 			.then((files) => {
 				if (files === null || files.length === 0) return;
 				attachments.addPicked(files);
-				focus();
+				goOn();
 			})
 			// A dialog that did not show picked nothing, as one the person cancelled did.
 			.catch(() => undefined);
@@ -556,7 +562,7 @@ export const Composer = memo(function Composer({
 		agentDraft,
 		attaches: (held) => capabilities.readsPaths && comesBack(held).files.length > 0,
 		cameBack: (asked) => {
-			if (asked) focus();
+			if (asked) goOn();
 			else note(intl.formatMessage(messages.handedBack), 'info');
 		},
 		empty: text === '' && !withPieces,
@@ -896,7 +902,7 @@ export const Composer = memo(function Composer({
 			return;
 		}
 		restoreText(message);
-		focus();
+		goOn();
 	});
 	// What comes back goes before the draft, so the box takes it once it holds that.
 	const hasDraft = draft.kept !== null;
@@ -922,7 +928,7 @@ export const Composer = memo(function Composer({
 			run: () => {
 				setNotes((current) => current.filter((one) => one.action !== action));
 				restoreText(back.text);
-				focus();
+				goOn();
 			},
 		};
 		note(intl.formatMessage(messages.unsure), 'info', action);
@@ -966,10 +972,15 @@ export const Composer = memo(function Composer({
 	const stopAgain = useMemoizedFn(() => {
 		stopRequest.request();
 	});
+	// The buttons at the box's end go or take no press once they did what they are for, and the box is
+	// where the person goes on, as after Enter there.
 	const stopFromBox = useMemoizedFn(() => {
+		goOn();
 		requestStop();
-		// Its button goes with the turn, and the box is where the person goes on.
-		input.current?.focus();
+	});
+	const sendFromBox = useMemoizedFn((mode: ConversationSendMode | null) => {
+		goOn();
+		send(mode);
 	});
 
 	const history = (): readonly string[] =>
@@ -1082,7 +1093,7 @@ export const Composer = memo(function Composer({
 			// A menu opens only for what the person types there.
 			setReturned(before + insert + after);
 		}
-		focus();
+		goOn();
 	});
 	const addFiles = useMemoizedFn((paths: readonly string[], forShell: string) => {
 		// A command takes its files as the shell does.
@@ -1091,11 +1102,11 @@ export const Composer = memo(function Composer({
 			return;
 		}
 		attachments.addPicked(paths.map((path) => ({ image: null, name: fileName(path), path })));
-		focus();
+		goOn();
 	});
 	const addDropped = useMemoizedFn((files: readonly File[]) => {
 		attachments.add(files, placesOf?.());
-		focus();
+		goOn();
 	});
 	const dragging = useInputOffer({
 		addDropped,
@@ -1213,7 +1224,7 @@ export const Composer = memo(function Composer({
 	);
 	const removePasted = useMemoizedFn((key: number) => {
 		changePasted(pasted.filter((piece) => piece.key !== key));
-		input.current?.focus();
+		goOn();
 	});
 
 	/** Does what the person asked of a queued message, which waits until the Agent answers. */
@@ -1229,7 +1240,7 @@ export const Composer = memo(function Composer({
 			const settle = (result: ConversationActionResult): void => {
 				setQueueWork((current) => without(current, message.id, work));
 				// The button that had the keys is gone.
-				if (document.activeElement === document.body) input.current?.focus();
+				if (document.activeElement === document.body) goOn();
 				if (result.kind === 'done') done();
 				else
 					note(
@@ -1295,6 +1306,18 @@ export const Composer = memo(function Composer({
 		if (!canType && !away) return false;
 		input.current?.focus();
 		return true;
+	});
+	/** Gives the box the keys for the person to go on writing, which a finger asks for by itself. */
+	const goOn = useMemoizedFn(() => {
+		if (!touch) focus();
+	});
+	/** A press beside what stands in the box's frame is one on its text. */
+	const pressBox = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
+		const { button, currentTarget, defaultPrevented, target } = event;
+		if (button !== 0 || defaultPrevented || !(target instanceof Element)) return;
+		const pressed = target.closest(PRESSED_IN_BOX);
+		if (pressed !== null && currentTarget.contains(pressed)) return;
+		if (focus()) event.preventDefault();
 	});
 	const rests = useMemoizedFn(
 		(): boolean => text === '' && document.activeElement === input.current,
@@ -1377,7 +1400,7 @@ export const Composer = memo(function Composer({
 					showOutput={waitsOn === null ? showOutput : null}
 					stopTask={waitsOn === null ? (actions.stopBackground ?? null) : null}
 					tasks={background}
-					onFocusLost={focus}
+					onFocusLost={goOn}
 					onShowFailed={showOutputFailed}
 					onStopFailed={stopTaskFailed}
 				/>
@@ -1408,13 +1431,15 @@ export const Composer = memo(function Composer({
 					className={styles['box']}
 					data-disabled={canType ? undefined : ''}
 					data-dragging={dragging ? '' : undefined}
+					onMouseDown={pressBox}
 				>
 					{switches.picker === null ? null : (
 						<EarlierConversations
 							manage={away ? null : manageEarlier}
 							now={host.now}
 							picker={switches.picker}
-							onClosed={() => (canType ? input : reopenButton).current?.focus()}
+							touch={touch}
+							onClosed={() => (canType ? goOn() : reopenButton.current?.focus())}
 						/>
 					)}
 					{suggestions.trigger === null ? null : (
@@ -1536,7 +1561,7 @@ export const Composer = memo(function Composer({
 							otherWayKeys={conversationShortcutKeys('send-other-way', host.ports.shortcutPlatform)}
 							stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
 							stopping={stopping || stopRequest.since !== null}
-							onSend={send}
+							onSend={sendFromBox}
 							onStop={stopFromBox}
 						/>
 					</div>

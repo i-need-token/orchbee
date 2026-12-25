@@ -1,5 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useOrchbeeIntl } from '@orchbee/i18n';
+import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import {
 	memo,
 	useContext,
@@ -45,10 +46,16 @@ interface AgentPageCardProps {
 	readonly rewindLoss: RewindLossOf;
 	/** Whether focus is free to move into a page as it opens: in an input box that holds nothing. */
 	readonly takesFocus: () => boolean;
+	/** Whether the person works with a finger, whose tap alone puts the keys in a page's box. */
+	readonly touch: boolean;
+	/** Whose keys the person types with. */
+	readonly platform: KeyboardShortcutPlatform;
 	/** Hands focus back to the input box. */
 	readonly onLeave: () => void;
 }
 
+/** The box of a page, which a finger's tap alone gives the keys. */
+const FIELD = '[data-page-field]:not(:disabled)';
 /**
  * Where focus lands in a page: the answer to its question that changes nothing; the text of one that
  * ends in buttons, to be read before anything in it is agreed to; its box, the row its mark stands
@@ -57,7 +64,7 @@ interface AgentPageCardProps {
 const LANDINGS = [
 	'[data-page-ask]',
 	'[data-page-reads]',
-	'[data-page-field]:not(:disabled)',
+	FIELD,
 	'[data-page-marked] [data-page-row]',
 	'[data-page-row]',
 	'[data-page-body]',
@@ -73,12 +80,14 @@ export const AgentPageCard = memo(function AgentPageCard({
 	act,
 	onLeave,
 	page,
+	platform,
 	points,
 	ref,
 	rewindLoss,
 	source,
 	stop,
 	takesFocus,
+	touch,
 	unread,
 }: AgentPageCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -86,6 +95,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 	const root = useRef<HTMLDivElement>(null);
 	const focus = useMemoizedFn((): boolean => {
 		for (const landing of LANDINGS) {
+			if (touch && landing === FIELD) continue;
 			const target = root.current?.querySelector<HTMLElement>(landing);
 			if (target === null || target === undefined) continue;
 			target.focus();
@@ -108,6 +118,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 				agent={agent}
 				openLink={capabilities.messagePorts.openLink}
 				page={page}
+				platform={platform}
 				points={points}
 				rewindLoss={rewindLoss}
 				onLeave={onLeave}

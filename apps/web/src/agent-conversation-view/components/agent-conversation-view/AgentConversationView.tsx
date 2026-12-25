@@ -8,7 +8,6 @@ import {
 	useRef,
 	useState,
 	useSyncExternalStore,
-	type KeyboardEvent,
 	type ReactNode,
 } from 'react';
 
@@ -84,7 +83,9 @@ import { useConversationViewport } from './hooks/useConversationViewport';
 import { useFileMenu } from './hooks/useFileMenu';
 import { useHoverless } from './hooks/useHoverless';
 import { useKeysAcrossExit } from './hooks/useKeysAcrossExit';
+import { useKeysToInput } from './hooks/useKeysToInput';
 import { useMarkdownMessage } from './hooks/useMarkdownMessage';
+import { useMouseLeavesKeys } from './hooks/useMouseLeavesKeys';
 import { useRowKeyboard } from './hooks/useRowKeyboard';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
 import { useTitleTooltip } from './hooks/useTitleTooltip';
@@ -139,8 +140,6 @@ export interface AgentConversationViewProps {
 const HIGHLIGHTS_KEPT = 256;
 /** How many names of files the view keeps what the application found them to name. */
 const PROBES_KEPT = 512;
-/** Where focus is in a text box, whose keys the shortcuts that move through the list leave to it. */
-const TEXT_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 /** Shared, so that a feed that asks no side questions changes nothing between snapshots. */
 const NO_SIDE_QUESTIONS: readonly ConversationSideQuestion[] = [];
 
@@ -370,6 +369,7 @@ export function AgentConversationView({
 		[ports.highlight, ports.openLink, ports.probeFile],
 	);
 	const frame = useRef<HTMLDivElement>(null);
+	const mouse = useMouseLeavesKeys(frame);
 	const latestConversation = useMemoizedFn(() => snapshot.conversation);
 	const lostBackTo = useMemoizedFn(
 		(messageId: string) => changedSince(latestConversation(), messageId) ?? NOTHING_LOST,
@@ -383,7 +383,7 @@ export function AgentConversationView({
 	});
 	const wentBack = useMemoizedFn(() => {
 		followEndAfterSending();
-		dock.current?.focusInput();
+		if (!touch) dock.current?.focusInput();
 	});
 	const noteFailure = useMemoizedFn(
 		(said: string, reason: string | null, cause?: ConversationHindrance) =>
@@ -473,15 +473,26 @@ export function AgentConversationView({
 	// The view's shortcuts act wherever focus is inside it; a key the view has nothing to do for is
 	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
 	// the arrows a text box moves its caret with.
-	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
-		const inText = event.target instanceof Element && event.target.closest(TEXT_FIELD) !== null;
-		const action = conversationShortcutAction(event.nativeEvent, ports.shortcutPlatform, inText);
-		if (action === null) return;
+	const runShortcut = useMemoizedFn((event: KeyboardEvent, inText: boolean): boolean => {
+		const action = conversationShortcutAction(event, ports.shortcutPlatform, inText);
+		if (action === null) return false;
 		if (action === 'find') find.show();
 		else if (action === 'previous-message') jumps.toMessage('previous');
 		else if (action === 'next-message') jumps.toMessage('next');
-		else if (dock.current?.run(action) !== true) return;
-		event.preventDefault();
+		else return dock.current?.run(action) === true;
+		return true;
+	});
+	const keyDown = useKeysToInput({
+		focusInput,
+		frame,
+		platform: ports.shortcutPlatform,
+		runShortcut,
+	});
+	// A button in the list's corner goes as it is pressed: the list takes the keys it had, from where
+	// they scroll on.
+	const pressCorner = useMemoizedFn((act: () => void) => {
+		act();
+		if (document.activeElement instanceof HTMLButtonElement) focusList();
 	});
 	const trailBar = useMemo(() => (trail === null ? null : <TrailBar trail={trail} />), [trail]);
 	useConversationHeading({
@@ -562,7 +573,12 @@ export function AgentConversationView({
 			ref={frame}
 			className={styles['frame']}
 			data-touch={touch ? '' : undefined}
+			// A press beside everything in the view keeps the keys in it.
+			tabIndex={-1}
+			onClickCapture={mouse.onClickCapture}
 			onKeyDown={keyDown}
+			onMouseDown={mouse.onMouseDown}
+			onPointerDown={mouse.onPointerDown}
 		>
 			<div className={styles['body']}>
 				{list}
@@ -584,12 +600,12 @@ export function AgentConversationView({
 				{find.open ? <FindBar find={find} /> : null}
 				{jumps.canGoBack ? (
 					<div className={styles['corner']}>
-						<BackButton onClick={jumps.goBack} />
+						<BackButton onClick={() => pressCorner(jumps.goBack)} />
 					</div>
 				) : null}
 				{view.moreBelow ? (
 					<div className={styles['latest']}>
-						<LatestButton fresh={fresh} onClick={followEnd} />
+						<LatestButton fresh={fresh} onClick={() => pressCorner(followEnd)} />
 					</div>
 				) : null}
 			</div>
@@ -612,6 +628,7 @@ export function AgentConversationView({
 					revealItem={revealItem}
 					snapshot={snapshot}
 					switches={switches}
+					touch={touch}
 				/>
 			</ConversationViewContext>
 		</div>

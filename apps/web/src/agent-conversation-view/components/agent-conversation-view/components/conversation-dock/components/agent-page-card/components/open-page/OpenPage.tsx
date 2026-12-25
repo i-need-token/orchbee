@@ -1,4 +1,5 @@
 import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import {
 	Button,
 	ProductIcon,
@@ -16,6 +17,8 @@ import type {
 } from '../../../../../../../../../agent-conversation-model';
 import type { RewindPoint } from '../../../../../../../../../agent-conversation-policy';
 import type { ConversationActions } from '../../../../../../../../agent-conversation-view-ports';
+import { TEXT_FIELD } from '../../../../../../utils/text-field';
+import { typesText } from '../../../../../../utils/typesText';
 import { leavesCard } from '../../../../utils/card-keys';
 import { useBoxFocus } from '../../hooks/useBoxFocus';
 import { usePageField } from '../../hooks/usePageField';
@@ -54,6 +57,8 @@ interface OpenPageProps {
 	readonly act: ConversationActions['actOnPage'];
 	readonly rewindLoss: RewindLossOf;
 	readonly openLink: (href: string) => void;
+	/** Whose keys the person types with. */
+	readonly platform: KeyboardShortcutPlatform;
 	/** Hands the keys back to the input box. */
 	readonly onLeave: () => void;
 }
@@ -125,6 +130,7 @@ export function OpenPage({
 	onLeave,
 	openLink,
 	page,
+	platform,
 	points,
 	rewindLoss,
 }: OpenPageProps): ReactNode {
@@ -186,9 +192,16 @@ export function OpenPage({
 	const goBack = (): void => run(press('back'));
 	const answer = (key: string): void => run(press(key, askedChoice(page)));
 	const close = (): void => run({ kind: 'close' });
+	/** What the person types on a row goes on into the box that searches the page, as in any such list. */
+	const searchOn = ({ currentTarget, nativeEvent, target }: KeyboardEvent<HTMLElement>): void => {
+		if (field?.search !== true || !typesText(nativeEvent, platform)) return;
+		if (!(target instanceof Element) || target.closest(TEXT_FIELD) !== null) return;
+		currentTarget.querySelector<HTMLElement>('[data-page-field]:not(:disabled)')?.focus();
+	};
 	const keyDown = (event: KeyboardEvent<HTMLElement>): void => {
 		if (!leavesCard(event.nativeEvent)) {
 			moveFocus(event);
+			searchOn(event);
 			return;
 		}
 		event.preventDefault();
@@ -341,6 +354,7 @@ export function OpenPage({
 			ref={card}
 			aria-label={intl.formatMessage(messages.label, { agent, title })}
 			className={styles['card']}
+			data-card=''
 			onKeyDown={keyDown}
 		>
 			<div className={styles['head']}>

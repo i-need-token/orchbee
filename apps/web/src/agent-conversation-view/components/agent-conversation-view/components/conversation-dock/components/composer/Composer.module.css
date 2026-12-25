@@ -63,6 +63,10 @@
 	padding: 0 var(--ob-ref-space-2) var(--ob-ref-space-2);
 }
 
+.box:not([data-disabled]) .footer {
+	cursor: text;
+}
+
 @container (max-inline-size: 24rem) {
 	.footer {
 		gap: var(--ob-ref-space-1);
