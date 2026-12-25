@@ -1,7 +1,7 @@
 id = "qodercli"
-version = "2026.11.19.3"
+version = "2026.12.24.1"
 min_engine_version = 4
-updated_at = "2026-11-19T00:00:00Z"
+updated_at = "2026-12-24T00:00:00Z"
 aliases = ["qoderclicn", "qoder", "qodercn"]
 
 # Orchbee: the composer is the `>` row between two separator rules; the first separator is the area's top.
@@ -62,13 +62,23 @@ any = [
 	] },
 ]
 
+# Orchbee: Qoder CLI words its screen in Chinese for a person who chose that language; the Chinese words in this file
+# are read from its 1.2.5 program. A question waits behind a still spinner, which alone reads as a running turn.
+[[rules]]
+id = "confirmation_blocker_chinese"
+state = "blocked"
+priority = 300
+region = "whole_recent"
+visible_blocker = true
+line_regex = ['^\s*[\u2800-\u28FF]\s+正在等待用户确认']
+
 [[rules]]
 id = "cancel_hint_working"
 state = "working"
 priority = 100
 region = "whole_recent"
 visible_working = true
-contains = ["(esc to cancel,"]
+any = [{ contains = ["(esc to cancel,"] }, { contains = ["（按 esc 取消，"] }]
 
 [[rules]]
 id = "spinner_working"
@@ -79,14 +89,23 @@ visible_working = true
 line_regex = ['^\s*[\u2800-\u28FF]\s+.*\p{Alphabetic}']
 
 # Orchbee: Qoder CLI 1.1.93 asks whether to trust a new folder before its first turn; the question and its
-# navigation footer are both required.
+# navigation footer are both required, in either language.
 [[rules]]
 id = "folder_trust_blocker"
 state = "blocked"
 priority = 300
 region = "bottom_non_empty_lines(24)"
 visible_blocker = true
-contains = ["do you trust the files in this folder?", "enter select"]
+any = [
+	{ contains = [
+		"do you trust the files in this folder?",
+		"enter select",
+	] },
+	{ contains = [
+		"你信任此文件夹中的文件吗？",
+		"enter 选择",
+	] },
+]
 
 # Orchbee: the idle composer is the `>` row between separator rows, above the `ctx N%` status line that ends
 # the screen; `? for shortcuts` sits above the top separator. A running turn shows the composer too, so the
@@ -97,8 +116,8 @@ state = "idle"
 priority = 10
 region = "bottom_non_empty_lines(7)"
 visible_idle = true
-contains = ["? for shortcuts"]
-line_regex = ['^\s*>\s', 'ctx\s+\S+\s+\d+%']
+any = [{ contains = ["? for shortcuts"] }, { contains = ["按 ? 查看快捷键"] }]
+line_regex = ['^\s*>\s', '(ctx|上下文)\s+\S+\s+\d+%']
 
 # Orchbee: Qoder CLI 1.1.93 shows its mode line instead of the `? for shortcuts` hint on a fresh screen; the placeholder row marks the same idle composer.
 [[rules]]
@@ -107,5 +126,12 @@ state = "idle"
 priority = 10
 region = "bottom_non_empty_lines(7)"
 visible_idle = true
-contains = ["type your message or @path/to/file"]
-line_regex = ['^\s*>\s', 'ctx\s+\S+\s+\d+%']
+any = [
+	{ contains = [
+		"type your message or @path/to/file",
+	] },
+	{ contains = [
+		"输入消息或 @path/to/file",
+	] },
+]
+line_regex = ['^\s*>\s', '(ctx|上下文)\s+\S+\s+\d+%']

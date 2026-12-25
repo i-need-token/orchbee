@@ -988,6 +988,29 @@ fn qoder_droid_codebuddy_deveco_and_mastracode_follow_real_turn_captures() {
     }
 }
 
+#[test]
+fn qoder_reads_the_same_in_chinese() {
+    // The screens of Qoder CLI above, and its question for a permission, in the Chinese words its 1.2.5 program holds
+    // for a person who chose them; they are not captures.
+    const TRUST: &str = " 你信任此文件夹中的文件吗？\n────────────────────────────────────────\n C:\\work\\scratch\n\n  ❯ 1. 信任文件夹\n    2. 不信任并退出\n\n ↑/↓ 导航 · Enter 选择 · Esc 返回\n";
+    const WORKING: &str = " ⠹ 正在生成... （按 esc 取消，4s）                            按 ? 查看快捷键\n────────────────────────────────────────\n >   输入消息或 @path/to/file\n────────────────────────────────────────\n Model name · 上下文 ░░░░░░░░░░ 2%\n";
+    const ASKING: &str =
+        " ⠏ 正在等待用户确认……\n\n  ❯ 1. Allow once\n    2. Reject and type something\n    3. No\n";
+    const IDLE: &str = "                                                                按 ? 查看快捷键\n────────────────────────────────────────\n >   输入消息或 @path/to/file\n────────────────────────────────────────\n Model name · 上下文 ░░░░░░░░░░ 2%\n";
+    const FRESH: &str = "────────────────────────────────────────\n >   输入消息或 @path/to/file\n────────────────────────────────────────\n Model name · 上下文 ░░░░░░░░░░ 0%\n";
+    let engine = ScreenDetector::bundled().unwrap();
+    for (screen, expected) in [
+        (TRUST, Blocked),
+        (WORKING, Working),
+        (ASKING, Blocked),
+        (IDLE, Idle),
+        (FRESH, Idle),
+    ] {
+        let detected = engine.detect(Some(Provider::Qoder), input(screen)).unwrap();
+        assert_eq!(detected.state, expected, "{screen}");
+    }
+}
+
 fn one(rules: &str) -> Manifest {
     Manifest::parse(Provider::Codex, &format!("id='codex'\n{rules}")).unwrap()
 }

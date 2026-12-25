@@ -85,7 +85,9 @@ Prime Agent) and J-Code's y/n/d setup questions. Each needs its live choices or 
 an answered question stays unknown. Only Snow's tool confirmation has been observed; the other CLIs
 ran the captured shell command without asking, so their approval screens have no rule apart from
 MiMo Code's OpenCode 1.x permission rule.
-`agent_screen/tests.rs` covers these rules with redacted excerpts.
+`agent_screen/tests.rs` covers these rules with redacted excerpts. Qoder CLI can word its screen in
+Chinese, a language its person chooses; its rules know those words from its 1.2.5 program, not from
+captures, and its confirmation question, whose answers stay English, is a blocker in both languages.
 
 Orchbee also authored the OpenClaw rules, from Windows captures of OpenClaw 2026.11 running
 `openclaw chat`, its local embedded TUI. Its status line sits directly above the
