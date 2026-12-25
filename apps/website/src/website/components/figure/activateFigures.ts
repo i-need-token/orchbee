@@ -3,6 +3,9 @@ import { createFigurePlayer, type FigurePlayer } from './createFigurePlayer';
 
 // How long the last picture of a story takes to give way to its first, in milliseconds.
 const FADE = 260;
+// How far into the screen, from its top or bottom edge, a figure reaches before it plays. How much of its
+// area shows says nothing: on a phone most of a wide figure lies past the screen's right edge.
+const EDGES = '-20% 0px';
 
 // Plays every drawn figure of the page that tells a story (`data-figure`) while it is on the screen, over
 // and over, except those a demo plays by itself (`data-demo-figure`). While the visitor has the page's
@@ -64,7 +67,7 @@ export function activateFigures({ document, reducedMotion }: ActivationContext):
 			}
 			follow();
 		},
-		{ threshold: 0.35 },
+		{ rootMargin: EDGES },
 	);
 	for (const figure of figures) observer.observe(figure);
 	document.addEventListener('visibilitychange', follow);
