@@ -234,11 +234,10 @@ applications menu on Linux.
 orchbee update
 ```
 
-Installs the newest version beside the one you have. Running terminals and Agents are not
-interrupted: they keep the old version until they are restarted. Open Orchbee again to use the new
-one. The desktop app also offers **Update** when a newer version is ready. Version 0.1.0-beta.1 has
-no update command, so from it install the next version once by hand, with the installer or npm as
-above.
+Installs the newest version beside the one you have. Running terminals and Agents keep running; open
+Orchbee again to use the new one. The desktop app also offers **Update** when a newer version is
+ready. Version 0.1.0-beta.1 has no update command, so from it install the next version once by hand,
+with the installer or npm as above.
 
 ### Uninstall
 
