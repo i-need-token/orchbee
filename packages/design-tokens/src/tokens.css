@@ -2089,6 +2089,19 @@
 	--ob-ref-length-website-cell: 1ch;
 }
 
+/* The width a drawn window's holder gives it, its nearest container's, which the window zooms to. It is
+ * registered as a length because browsers disagree on a container unit beside zoom: Safari before 27
+ * takes one inside atan2() for a bare number, and Safari and Firefox leave one inside a zoomed window
+ * as large as outside it. A length they all measure once, on the window, and zoom like any other. */
+@property --ob-comp-website-window-room {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+[data-drawn-window] {
+	--ob-comp-website-window-room: 100cqw;
+}
+
 /* Chinese headings keep their natural spacing: the negative tracking that tightens the Latin
  * display type would crowd Han characters together. The home page's slogan, the largest of them,
  * keeps a slight tightening. */

@@ -6,6 +6,16 @@
 	.scale {
 		zoom: 0.62;
 	}
+	/* Safari scales it instead, as it does the window's other sizes. */
+	@supports (hanging-punctuation: first) {
+		.scale {
+			width: calc(100% / 0.62);
+			height: calc(100% / 0.62);
+			zoom: 1;
+			scale: 0.62;
+			transform-origin: 0 0;
+		}
+	}
 }
 /* The Areas share the window, its Tab row's height included, 1 px apart on the product's divider: a
    column of up to two, and one at its end. One that is not there yet leaves its room to the others. */

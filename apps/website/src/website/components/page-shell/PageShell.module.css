@@ -1,6 +1,9 @@
 :global(html) {
 	scroll-padding-top: var(--ob-ref-length-website-80);
 	background: var(--ob-sys-color-website-bg);
+	/* A phone enlarges the text of a part wider than its screen, as the drawn windows are. */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 :global(html[data-motion]) {
 	scroll-behavior: smooth;

@@ -53,6 +53,7 @@ export function DesktopWindow({
 	return (
 		<div
 			className={styles['window']}
+			data-drawn-window=''
 			data-size={size}
 			data-pan={column?.still}
 			data-pans={trackOf(column)}

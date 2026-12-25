@@ -80,10 +80,17 @@ A picture that moves is a `Figure` (`components/figure/`) that tells a story. `t
 The home page draws the product from its real interface as HTML, never as screenshots. A window is built from parts that each work alone, so a later figure composes the parts it needs:
 
 - A window keeps its real pixel size and zooms to the width of its nearest container with
-  `zoom: min(tan(atan2(100cqw, <width>)), 1.3)`, which needs no script; a holder that is a
-  container as wide as the window keeps it at scale 1. A picture that a narrow screen would shrink
-  past reading keeps its size and runs off its field's right edge; a demo's window moves over to the
-  column its story has come to (`column`).
+  `zoom: min(tan(atan2(var(--ob-comp-website-window-room), <width>)), 1.3)`, which needs no script; a
+  holder that is a container as wide as the window keeps it at scale 1. A picture that a narrow
+  screen would shrink past reading keeps its size and runs off its field's right edge; a demo's
+  window moves over to the column its story has come to (`column`).
+- The window's root measures that width, `--ob-comp-website-window-room`, in its `data-drawn-window`
+  attribute's rule. Write no container unit in its `zoom` or inside it: before version 27 Safari
+  reads one there as another length.
+- Safari scales a window with `scale` instead of zooming it, because before version 27 its `zoom`
+  leaves lengths in `rem`, as the product's tokens are, at their full size. Every other browser
+  zooms, because scaling blurs a window's hairlines. A rule that sizes or moves a window exists in
+  both forms.
 - The desktop application's drawn parts copy the product's metrics and use the product's own tokens (`--ob-sys-color-*`,
   `--ob-comp-workbench-*`, the product type roles) rather than website tokens. Every window shows the
   product's light look: its root sets `data-theme='light'`, and a drawn terminal takes the
@@ -92,6 +99,8 @@ The home page draws the product from its real interface as HTML, never as screen
 - Nothing keeps the drawings in step with the product. After adding or changing a drawn part, and
   after the product changes one, compare it with the product's own interface, which `pnpm web:demo`
   shows over a simulated Session: every difference is a fault of the drawing.
+- A drawn terminal draws the signs `⏺` and `⏸` as shapes (`TerminalText`): outside a Mac a font
+  shows them as emoji or wider than their cell.
 - Terminal contents are English in every language; the chrome around them takes its words from the
   product's own message descriptors (`workbenchMessages`, `sessionSwitcherMessages`) or from
   `websiteHomeMessages`.
@@ -140,4 +149,4 @@ The site stores nothing in the browser. Production has no cookies, third-party f
 
 Run the applicable root gate in [Verification](../../docs/VERIFICATION.md), plus `pnpm website:build` when changing pages, static generation, fonts, or delivery. `pnpm --filter @orchbee/website test` checks the server-free rendering rules for every page in both languages and both release states: one headline, no `style` attribute, same-origin resources only, each release state's calls to action, and the canonical and language links of each page.
 
-Review the generated site through `pnpm website:preview` in a real browser: full-page pictures at desktop and narrow widths in both languages, the published and unpublished states, and the 404 pages. Also check keyboard focus, the menu at narrow widths, copy buttons, language links, reduced motion, disabled JavaScript, and the absence of requests to other origins. On the home page, watch the three demos and every figure play a whole round, press the demos' lines and the pause button, and scroll past them while they play, at desktop and phone sizes. A computer whose animation effects are off, as in Windows' accessibility settings, asks every page for reduced motion, so check there that the browser does not before judging how the page moves. These browser checks are manual evidence, not covered by the unit suite.
+Review the generated site through `pnpm website:preview` in a real browser: full-page pictures at desktop and narrow widths in both languages, the published and unpublished states, and the 404 pages. Look at them in Chrome, Firefox and Safari's engine, and in that engine's older versions too, where drawn windows and Chinese line ends have gone wrong while every other browser was right; Playwright brings the engine to every system, and an older Playwright release brings an older one. Also check keyboard focus, the menu at narrow widths, copy buttons, language links, reduced motion, disabled JavaScript, and the absence of requests to other origins. On the home page, watch the three demos and every figure play a whole round, press the demos' lines and the pause button, and scroll past them while they play, at desktop and phone sizes. A computer whose animation effects are off, as in Windows' accessibility settings, asks every page for reduced motion, so check there that the browser does not before judging how the page moves. These browser checks are manual evidence, not covered by the unit suite.

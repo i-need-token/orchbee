@@ -30,7 +30,13 @@ export function TuiWindow({
 	children: ReactNode;
 }): ReactElement {
 	return (
-		<div className={styles['window']} data-theme='light' role='img' aria-label={label}>
+		<div
+			className={styles['window']}
+			data-drawn-window=''
+			data-theme='light'
+			role='img'
+			aria-label={label}
+		>
 			<div className={styles['bar']}>
 				{shell === undefined ? null : (
 					<span className={styles['title']} data-cut='' data-cue={cueOf(shell.shows)}>

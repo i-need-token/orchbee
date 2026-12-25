@@ -4,7 +4,7 @@
 	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
 	width: var(--ob-ref-length-website-820);
 	height: var(--ob-ref-length-website-500);
-	zoom: min(tan(atan2(100cqw, var(--ob-ref-length-website-820))), 1.3);
+	zoom: min(tan(atan2(var(--ob-comp-website-window-room), var(--ob-ref-length-website-820))), 1.3);
 	overflow: hidden;
 	border-radius: var(--ob-ref-length-website-10);
 	background: var(--ob-sys-color-website-terminal-background);
@@ -16,6 +16,17 @@
 	cursor: default;
 	-webkit-user-select: none;
 	user-select: none;
+}
+/* Safari scales it instead, as it does the desktop application's window. */
+@supports (hanging-punctuation: first) {
+	.window {
+		zoom: 1;
+		scale: min(
+			tan(atan2(var(--ob-comp-website-window-room), var(--ob-ref-length-website-820))),
+			1.3
+		);
+		transform-origin: 0 0;
+	}
 }
 .window * {
 	min-width: 0;

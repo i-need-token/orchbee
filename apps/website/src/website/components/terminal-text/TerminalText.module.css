@@ -119,6 +119,29 @@
 .row [data-tone='agy-subtle'] {
 	color: var(--ob-sys-color-website-agent-agy-subtle);
 }
+/* The dot before what Claude Code says and does, and the two bars before its mode, each in the middle of
+   its cell and as large as a Mac's terminal draws it. */
+.sign {
+	display: inline-grid;
+	place-items: center;
+	width: var(--ob-ref-length-website-cell);
+	height: 1lh;
+	text-indent: 0;
+	vertical-align: bottom;
+}
+.sign::before {
+	width: calc(0.55 * var(--ob-ref-length-website-letter));
+	height: calc(0.55 * var(--ob-ref-length-website-letter));
+	border-radius: 50%;
+	background: currentcolor;
+	content: '';
+}
+.sign[data-sign='pause']::before {
+	height: calc(0.48 * var(--ob-ref-length-website-letter));
+	border-radius: 0;
+	background-color: transparent;
+	background-image: linear-gradient(90deg, currentcolor 39%, transparent 39% 61%, currentcolor 61%);
+}
 /* The terminal's cursor: a block on the cell after the text. */
 .cursor {
 	display: inline-block;
@@ -133,7 +156,7 @@
 }
 /* What each Agent turns while it works, at the pace it turns it, while its figure plays. The signs stand
    one under the other, and the strip steps up past the cell, which costs the page nothing between two of
-   its pictures. */
+   its pictures. U+FE0E keeps the one sign that is also an emoji a character. */
 .spinner {
 	display: inline-block;
 	width: var(--ob-ref-length-website-cell);
@@ -147,7 +170,7 @@
 	display: block;
 }
 .spinner[data-spinner='claude']::before {
-	content: '✻\A✽\A✻\A✶\A✳\A✢\A·\A✢\A✳\A✶';
+	content: '✻\A✽\A✻\A✶\A✳\FE0E\A✢\A·\A✢\A✳\FE0E\A✶';
 }
 .spinner[data-spinner='agy']::before {
 	content: '⣾\A⣽\A⣻\A⢿\A⡿\A⣟\A⣯\A⣷';

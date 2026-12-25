@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { joinClassNames } from '../../joinClassNames';
 import { cueOf, present, stillOf, trackOf, typedOf } from '../figure/figure-attributes';
@@ -10,8 +10,29 @@ import type { TerminalRow, TerminalSegment } from './terminal-row';
  * plain console of another terminal. */
 type TerminalHost = 'terminal' | 'desktop' | 'console';
 
-function Segment({ segment }: { segment: TerminalSegment }): ReactElement | string {
-	if (typeof segment === 'string') return segment;
+// The signs of an Agent's screen that a phone has only as a colored emoji, by the name the style draws
+// each under.
+const SIGNS = new Map([
+	['⏺', 'record'],
+	['⏸', 'pause'],
+]);
+
+/** Text as its row shows it, with every one of the signs above drawn in its cell, and the star of a
+ * finished turn, which some fonts have wider than a cell, as the one that turned before it, at rest. */
+function Characters({ text }: { text: string }): ReactNode {
+	return byPosition(text.split(/([⏺⏸✻])/u)).map(({ key, item: part }) => {
+		if (part === '✻') return <span key={key} className={styles['spinner']} data-spinner='claude' />;
+		const sign = SIGNS.get(part);
+		return sign === undefined ? (
+			part
+		) : (
+			<span key={key} className={styles['sign']} data-sign={sign} />
+		);
+	});
+}
+
+function Segment({ segment }: { segment: TerminalSegment }): ReactElement {
+	if (typeof segment === 'string') return <Characters text={segment} />;
 	if ('typed' in segment) return <span data-typed={typedOf(segment.typing)}>{segment.typed}</span>;
 	if ('clock' in segment)
 		return (
@@ -28,7 +49,11 @@ function Segment({ segment }: { segment: TerminalSegment }): ReactElement | stri
 	// Antigravity CLI writes its blue and its gold in bold.
 	if (segment.tone === 'agy' || segment.tone === 'agy-gold')
 		return <b data-tone={segment.tone}>{segment.text}</b>;
-	return <span data-tone={segment.tone}>{segment.text}</span>;
+	return (
+		<span data-tone={segment.tone}>
+			<Characters text={segment.text} />
+		</span>
+	);
 }
 
 // A row's identity is its line on the screen, and a segment's its place in the row: rows are

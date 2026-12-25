@@ -200,6 +200,7 @@ export const designTokenNames = [
 	'--ob-comp-virtual-tree-thumb-opacity',
 	'--ob-comp-virtual-tree-thumb-size',
 	'--ob-comp-virtual-tree-thumb-start',
+	'--ob-comp-website-window-room',
 	'--ob-comp-workbench-child-terminal-drawer-block-start',
 	'--ob-comp-workbench-child-terminal-strip-height',
 	'--ob-comp-workbench-drop-tab-inline-size',
