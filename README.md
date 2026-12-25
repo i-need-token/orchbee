@@ -18,7 +18,7 @@ Free and open source · Windows, macOS, and Linux · No telemetry
 
 [Features](#features) · [Privacy](#privacy) · [Install](#install) · [Tech Stack](#tech-stack) · [Community](#community)
 
-<a href="https://orchbee.com"><img src="resources/readme/hero.webp" alt="One prompt to Claude Code: three lead Agents, a Tab each, start 48 sub-Agents; a sub-Agent needs you and you approve it in place; Claude Code commits, pushes and opens one pull request" width="880" /></a>
+<a href="https://orchbee.com"><img src="resources/readme/hero.webp" alt="The Orchbee app in three scenes: Claude Code puts Antigravity CLI and Codex to work; a yellow mark shows which of five agents needs an answer; a click on one part of a web page tells Claude Code what to change" width="838" /></a>
 
 </div>
 
@@ -39,31 +39,97 @@ The name combines **orch**estrator with **bee**—independent workers coordinati
 
 ## Features
 
-**Agents orchestrate each other.** One Agent starts others, gives each a part of the work and waits for them to finish.
+### Runs the agents you already use
 
-<img src="resources/readme/orchestration.webp" alt="Claude Code and the three Agents it started, in the desktop app" width="840" />
+Same installs, same logins, same settings. More than 30 agents in all.
 
-**Every sub-Agent in its own terminal.** An Agent starts each one in a child terminal of its Panel, and the Sidebar lists them under it with their states.
+<img src="resources/readme/agents.webp" alt="The marks of fifteen agents: Claude Code, Codex, Antigravity CLI, Grok, Oh My Pi, Pi, OpenCode, GitHub Copilot, Cursor, Cline, Amp, Kilo Code, Kimi, Qwen Code and Kiro CLI" width="838" />
 
-<img src="resources/readme/sub-agents.webp" alt="Codex and the sub-Agents it started in child terminals, in the desktop app" width="840" />
+### In ten terminals, you go looking. In Orchbee, you just see it.
 
-**One Session, three ways in.** The desktop app, the terminal interface and the command line all reach the same Agents.
+One of your agents is waiting for an answer. In the sidebar, it’s the yellow one.
 
-<img src="resources/readme/session.webp" alt="The same Session in the desktop app, the terminal interface and the command line" width="840" />
+<img src="resources/readme/compare.webp" alt="Left, terminal windows piled on each other, the one that asks something under the others; right, the same agents in Orchbee’s sidebar, that one marked in yellow" width="838" />
 
-**Your other computers, in the same Session.** Add one you reach over SSH, and a Workspace, a Tab or a single terminal can run there.
+### One prompt, 48 sub-agents at work
 
-<img src="resources/readme/machines.webp" alt="Workspaces and terminals on this computer and two others, in the desktop app" width="840" />
+Your agent splits a big job and starts the sub-agents itself. Each has a terminal of its own, so you can look in or step in at any time.
 
-**Review every change in the desktop app.** The File Bar lists the Workspace's files, and Source Control each change with its diff.
+<img src="resources/readme/crew.webp" alt="Three lead agents in the Orchbee app, and the 48 sub-agents they started listed under them with their states" width="838" />
 
-<img src="resources/readme/review.webp" alt="A diff and Source Control in the File Bar of the desktop app" width="840" />
+### Close the window. Pick up anywhere.
 
-**Find any Agent, Workspace, action or setting.** Search in the desktop app and the terminal interface puts the Agents waiting for you first, and the desktop app finds files too.
+The agents run in the background on your computer, not in the window. Open them again in the app or in any terminal.
 
-<img src="resources/readme/search.webp" alt="Search in the desktop app, with the Agent waiting for you as the top hit" width="840" />
+<img src="resources/readme/back.webp" alt="The same agents in the Orchbee app and, after its window is closed, in a terminal" width="838" />
 
-See at a glance which Agent needs you. Close the window, and the Agents keep working. Claude Code, Codex and 30+ other Agent CLIs run as they are.
+### Everything else, in the same window
+
+Branches, reviews, servers and your other computers, without switching apps.
+
+<img src="resources/readme/worktrees.webp" alt="A new worktree is added to the sidebar of the Orchbee app and Codex starts in it, then a merged one is removed" align="right" width="520" />
+
+#### Give every job its own branch
+
+Open a Git worktree from the sidebar, and agents never touch each other’s files. Once it’s merged, remove it together with its branch.
+
+<br clear="both" />
+
+<img src="resources/readme/commands.webp" alt="Codex starts Claude Code with a command, reads its answer and sends it one more line, in two terminals of the Orchbee app" align="left" width="520" />
+
+#### Agents can run agents
+
+With one command, an agent starts another, hands it work and reads its answer.
+
+<br clear="both" />
+
+<img src="resources/readme/search.webp" alt="Search in the Orchbee app: a word typed, and the agent, the workspace and the files that match it" align="right" width="520" />
+
+#### Find anything
+
+Agents, workspaces, files and settings. The agents waiting for you come first.
+
+<br clear="both" />
+
+<img src="resources/readme/tabs.webp" alt="A web page and a file are dragged out of the tab row of the Orchbee app and stand beside and below the agent" align="left" width="520" />
+
+#### Put anything side by side
+
+Agents, files, web pages and terminals are all tabs. Drag one to an edge to split the window, or let it float on top.
+
+<br clear="both" />
+
+<img src="resources/readme/review.webp" alt="A changed file and the list of all changes in the Orchbee app" align="right" width="520" />
+
+#### Read every change before it ships
+
+Go through what an agent changed, file by file, and commit it right there.
+
+<br clear="both" />
+
+<img src="resources/readme/ports.webp" alt="The servers that run in each workspace in the Orchbee app, with their ports" align="left" width="520" />
+
+#### Know what runs where
+
+Every server your agents started, by workspace. Stop the one you forgot.
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="The commits of all branches as one graph in the Orchbee app" align="right" width="520" />
+
+#### See every branch
+
+Compare, merge and rebase your agents’ branches right in the graph.
+
+<br clear="both" />
+
+<img src="resources/readme/machines.webp" alt="Workspaces and terminals on this computer and two others in the Orchbee app" align="left" width="520" />
+
+#### Use your other computers too
+
+Add any machine you reach over SSH. Its agents show up in the same list.
+
+<br clear="both" />
 
 ## Privacy
 

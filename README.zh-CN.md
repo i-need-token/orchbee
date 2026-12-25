@@ -18,7 +18,7 @@ Claude Code、Codex、Antigravity CLI 等 30 多种 Agent 同时开工，还能�
 
 [核心特性](#核心特性) · [隐私](#隐私) · [安装](#安装) · [技术栈](#技术栈) · [社区](#社区)
 
-<a href="https://orchbee.com/zh-CN/"><img src="resources/readme/hero.webp" alt="给 Claude Code 一个提示：三个带队的 Agent 各用一个标签页，共启动 48 个子 Agent；一个子 Agent 需要你，你直接在原处批准；Claude Code 提交、推送，并开一个 PR" width="880" /></a>
+<a href="https://orchbee.com/zh-CN/"><img src="resources/readme/hero.webp" alt="Orchbee 应用的三段演示：Claude Code 给 Antigravity CLI 和 Codex 派活；五个 Agent 里，等你回答的那个标成黄色；在网页上点一处，就告诉 Claude Code 要改哪里" width="838" /></a>
 
 </div>
 
@@ -39,31 +39,97 @@ Orchbee 可识别 30 多种 CLI Agent，直观呈现每个 Agent 的状态，并
 
 ## 核心特性
 
-**Agent 之间互相调度。** 一个 Agent 启动其他 Agent，给每个分一部分工作，再等它们完成。
+### 你在用的 Agent，直接就能跑
 
-<img src="resources/readme/orchestration.webp" alt="桌面应用里的 Claude Code 和它启动的三个 Agent" width="840" />
+安装、登录和设置都照旧，一共支持 30 多种 Agent。
 
-**每个子 Agent 都有自己的终端。** Agent 在自己面板的子终端里启动子 Agent，边栏把它们连同状态列在它下面。
+<img src="resources/readme/agents.webp" alt="十五种 Agent 的标志：Claude Code、Codex、Antigravity CLI、Grok、Oh My Pi、Pi、OpenCode、GitHub Copilot、Cursor、Cline、Amp、Kilo Code、Kimi、Qwen Code 和 Kiro CLI" width="838" />
 
-<img src="resources/readme/sub-agents.webp" alt="桌面应用里的 Codex 和它在子终端里启动的子 Agent" width="840" />
+### 开十个终端，你得一个个找。在 Orchbee 里，一眼就看到。
 
-**一个会话，三种入口。** 桌面应用、终端界面和命令行连到的是同一批 Agent。
+有个 Agent 正等着你回答，在边栏里，它是黄色的那个。
 
-<img src="resources/readme/session.webp" alt="桌面应用、终端界面和命令行里的同一个会话" width="840" />
+<img src="resources/readme/compare.webp" alt="左边是叠在一起的终端窗口，正在提问的那个被压在下面；右边是 Orchbee 边栏里同样的 Agent，提问的那个标成黄色" width="838" />
 
-**你的其他电脑，同在一个会话里。** 添加一台能通过 SSH 连上的电脑，工作区、标签页或单个终端就能在那里运行。
+### 一句话，48 个子 Agent 开工
 
-<img src="resources/readme/machines.webp" alt="桌面应用里这台电脑和另外两台电脑上的工作区和终端" width="840" />
+大活儿由你的 Agent 自己拆分，再启动子 Agent 去做。每个子 Agent 都有自己的终端，你随时可以进去看，也可以插手。
 
-**在桌面应用里审阅每处改动。** 文件栏列出工作区的文件，源代码管理列出每处改动及其差异。
+<img src="resources/readme/crew.webp" alt="Orchbee 应用里的三个主 Agent，下面列出它们启动的 48 个子 Agent 和各自的状态" width="838" />
 
-<img src="resources/readme/review.webp" alt="桌面应用里的差异和文件栏中的源代码管理" width="840" />
+### 关掉窗口也不停，在哪儿都能接上
 
-**Agent、工作区、操作和设置，一搜就到。** 桌面应用和终端界面的搜索都把等你处理的 Agent 排在最前，桌面应用还能搜到文件。
+Agent 在你电脑的后台运行，不依赖窗口。从应用或任意终端都能重新打开。
 
-<img src="resources/readme/search.webp" alt="桌面应用里的搜索，最佳匹配是等你处理的 Agent" width="840" />
+<img src="resources/readme/back.webp" alt="同一批 Agent 先在 Orchbee 应用里，关掉窗口以后又在终端里" width="838" />
 
-一眼看出哪个 Agent 需要你。关掉窗口，Agent 照常工作。Claude Code、Codex 等 30 多种 Agent CLI 照原样运行。
+### 其他的事，也都在这个窗口里
+
+看分支、审改动、管服务、用别的电脑，都不用切换应用。
+
+<img src="resources/readme/worktrees.webp" alt="Orchbee 应用的边栏里新建了一个工作树，Codex 在里面开工，随后移除了一个已合并的工作树" align="right" width="520" />
+
+#### 一件活，一个分支
+
+在边栏里新建一个 Git 工作树，几个 Agent 就不会改到同一份文件。合并以后，工作树和分支一起移除。
+
+<br clear="both" />
+
+<img src="resources/readme/commands.webp" alt="Orchbee 应用的两个终端里，Codex 用一条命令启动 Claude Code，读到它的回答，又补了一句" align="left" width="520" />
+
+#### Agent 也能指挥 Agent
+
+Agent 用一条命令就能启动另一个 Agent，把活交给它，再读它的回答。
+
+<br clear="both" />
+
+<img src="resources/readme/search.webp" alt="Orchbee 应用里的搜索：输入一个词，列出匹配的 Agent、工作区和文件" align="right" width="520" />
+
+#### 想找什么，搜一下就到
+
+Agent、工作区、文件和设置都能搜，等你处理的 Agent 排在最前面。
+
+<br clear="both" />
+
+<img src="resources/readme/tabs.webp" alt="从 Orchbee 应用的标签栏拖出一个网页和一个文件，分别放到 Agent 的旁边和下方" align="left" width="520" />
+
+#### 什么都能并排放
+
+Agent、文件、网页和终端都是标签页。拖到边上就能分屏，也可以让它浮在最上面。
+
+<br clear="both" />
+
+<img src="resources/readme/review.webp" alt="Orchbee 应用里一个改过的文件和全部改动的列表" align="right" width="520" />
+
+#### 提交之前，先看清每处改动
+
+Agent 改了什么，一个文件一个文件看，看完当场提交。
+
+<br clear="both" />
+
+<img src="resources/readme/ports.webp" alt="Orchbee 应用里各个工作区正在运行的服务和它们的端口" align="left" width="520" />
+
+#### 什么在跑，一看就知道
+
+Agent 启动的服务，按工作区全部列出。忘了关的，在这里停掉。
+
+<br clear="both" />
+
+<img src="resources/readme/graph.webp" alt="Orchbee 应用里所有分支的提交连成的一张图" align="right" width="520" />
+
+#### 所有分支，一眼看全
+
+Agent 的分支，直接在图上比较、合并、变基。
+
+<br clear="both" />
+
+<img src="resources/readme/machines.webp" alt="Orchbee 应用里这台电脑和另外两台电脑上的工作区和终端" align="left" width="520" />
+
+#### 其他电脑也能一起用
+
+SSH 能连上的机器都可以加进来，上面的 Agent 也出现在同一个列表里。
+
+<br clear="both" />
 
 ## 隐私
 
