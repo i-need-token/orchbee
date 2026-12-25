@@ -2956,8 +2956,12 @@ untouched and emit no markers. Its invoked child scope keeps skipped or repeated
 from returning out of the surrounding initializer. The wrapper captures `$?` as its first
 statement, retains StrictMode/debugger behavior, then emits P/B at the already-rendered prompt's
 input boundary. P marks prompt semantics without A's fresh-line action, so reader entry preserves
-the cursor and prompt text. Windows startup, RIS and ResetTerminal default to retaining prompt
-cells during resize because PSReadLine/ConPTY does not redraw them on every geometry change.
+the cursor and prompt text. Ahead of both it turns Win32 key reports (DEC 9001) off: a program
+ended by force leaves the console in that mode, which types a report into the next line in the
+place of each key and never runs it. The Host cannot end the mode from its side of ConPTY, whose
+own request for such reports to the Host stays on.
+Windows startup, RIS and ResetTerminal default to retaining prompt cells during resize because
+PSReadLine/ConPTY does not redraw them on every geometry change.
 An explicit OSC 133 `A;redraw=...` still overrides that default until reset. Deterministic stream
 and application-reset checks cover preservation, explicit redraw and default restoration.
 The legacy reader delegates to
@@ -3028,8 +3032,9 @@ the anchor, so a second line waits for a new prompt. The line mutates no input-o
 
 On Windows, an interactive cmd launch receives prompt marks through its own environment. The
 adapter wraps the `PROMPT` of the environment it builds for the child, launch values included, or
-cmd's default `$P$G` when it is unset or empty, between `$E]133;P$E\` and `$E]133;B$E\`. A value
-already wrapped by an outer Orchbee cmd is kept, and no registry value, AutoRun entry, or file
+cmd's default `$P$G` when it is unset or empty, between `$E]133;P$E\` and `$E]133;B$E\`, with
+`$E[?9001l` first, which turns Win32 key reports off as managed PowerShell does. A value already
+wrapped by an outer Orchbee cmd is not wrapped again, and no registry value, AutoRun entry, or file
 changes. `P` has no fresh-line action, so the prompt text and cursor stay where cmd draws them.
 cmd has no preexec and sends no `C`: a command it runs keeps the old anchor, and the typed command
 already advanced the input sequence. After `echo off`, or after the user changes `PROMPT` in the

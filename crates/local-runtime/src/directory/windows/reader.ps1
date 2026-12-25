@@ -19,11 +19,11 @@ try {
 	$context = & $module { $ExecutionContext }
 	$e = [char]27
 	$wrapped = {
-		[System.Diagnostics.DebuggerHidden()]
+		[Diagnostics.DebuggerHidden()]
 		param()
 		$status = $?
 		Microsoft.PowerShell.Core\Set-StrictMode -Off
-		[Console]::Write("$e]133;P`a$e]133;B`a${e}_orchbee.command.v1;ready$e\")
+		[Console]::Write("$e[?9001l$e]133;P`a$e]133;B`a${e}_orchbee.command.v1;ready$e\")
 		$options = [Microsoft.PowerShell.PSConsoleReadLine]::GetOptions()
 		$history = $options.AddToHistoryHandler
 		$options.AddToHistoryHandler = { param($line) if ($line -cmatch '\A<#orchbee-run:[0-9a-f]{32}#> ') { $false } elseif ($history) { $history.Invoke($line) } else { $true } }.GetNewClosure()
