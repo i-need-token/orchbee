@@ -300,9 +300,11 @@ reader's correlated markers, else the OSC 133 prompt marks on a complete frame's
 full-screen view or a delta frame reports nothing. The process sample proves a shell only when its
 root is an interactive shell of its platform's family by the rule `orchbee-agent-observation-protocol`
 shares with Agent start (`cmd`, PowerShell and `pwsh` on Windows; `sh`, `bash`, `zsh` and `fish`
-elsewhere) and no other member except a console host holds the console. A command reported running or a
-program holding the console asks. A shell at its prompt closes even when its sample is refused,
-unavailable or late; a silent shell is judged by its sample alone. A fact the budget leaves unread
+elsewhere) and no other member except a console host holds the console. For a Windows shell the
+Host's own record of the launch counts before that rule, since a shell from before an update carries
+an earlier managed startup. A command reported running or a program holding the console asks. A
+shell at its prompt closes even when its sample is refused, unavailable or late; a silent shell is
+judged by its sample alone. A fact the budget leaves unread
 counts as silence or as unknown, so at expiry an unread terminal closes only on its shell's prompt
 report. A busy or stopped sampler, a refused observation attach, an uncertain viewer cleanup, or a
 missing or failed lifecycle read asks. A program the sample cannot see and the shell does not report still closes unasked,

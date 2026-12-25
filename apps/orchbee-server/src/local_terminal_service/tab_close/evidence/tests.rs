@@ -233,6 +233,12 @@ fn a_sample_counts_only_what_holds_the_console() {
     root.processes[0].command_line = Some("pwsh.exe -File build.ps1".into());
     root.processes[0].image = Some("pwsh.exe".into());
     assert_eq!(CloseSample::of(&root), CloseSample::Program);
+    // A shell an earlier Orchbee opened carries that one's managed startup.
+    let mut root = sample(vec![]);
+    root.processes[0].command_line = Some("pwsh.exe -NoExit -Command \"earlier startup\"".into());
+    assert_eq!(CloseSample::of(&root), CloseSample::Program);
+    root.launch_kind = Some(TerminalLaunchKind::ManagedPowershell);
+    assert_eq!(CloseSample::of(&root), CloseSample::ShellOnly);
     let mut root = sample(vec![]);
     root.root_pid = 9;
     assert_eq!(CloseSample::of(&root), CloseSample::Unknown);

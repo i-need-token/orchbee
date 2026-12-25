@@ -10,8 +10,8 @@
 use crate::session_coordinator::root_shell;
 use orchbee_agent_observation_protocol::{ShellRoot, is_console_host};
 use orchbee_terminal_protocol::{
-    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalProcessConsole, TerminalProcessInfo, TerminalTextFrame,
-    TerminalTextRow,
+    MAXIMUM_PROCESS_SAMPLE_ROWS, TerminalLaunchKind, TerminalProcessConsole, TerminalProcessInfo,
+    TerminalTextFrame, TerminalTextRow,
 };
 
 /// What a shell's own integration says about the terminal's foreground. Neither fact below is
@@ -100,7 +100,14 @@ impl CloseSample {
             .processes
             .iter()
             .find(|row| row.pid == sample.root_pid)
-            .map_or(ShellRoot::Unreadable, root_shell);
+            .map_or(ShellRoot::Unreadable, |root| match sample.launch_kind {
+                // A Windows root stays the program its Host started. Its command line can hold the
+                // managed startup of an earlier Orchbee, whose terminals an update takes over.
+                Some(TerminalLaunchKind::ManagedPowershell | TerminalLaunchKind::Cmd) => {
+                    ShellRoot::Interactive
+                }
+                _ => root_shell(root),
+            });
         match shell {
             ShellRoot::Interactive => {}
             ShellRoot::Other => return Self::Program,

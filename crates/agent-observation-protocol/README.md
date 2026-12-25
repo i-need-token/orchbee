@@ -200,8 +200,9 @@ reuse it rather than keeping their own tables.
   `--noprofile`, `--norc`) and the one it gives a managed startup with (`--rcfile <file>` for `bash`,
   `--init-command=<command>` for `fish`), whose argv[0] may name any shell of the family or start
   with `-`. A shell of the other family is another program. `is_console_host` names the console host a Windows Terminal's
-  process tree carries beside its shell. The Server's idle close and the native Agent start read a
-  root through this one rule and keep their own verdicts over the rest of the sample.
+  process tree carries beside its shell. The Server's idle close, unless the Host's own record of the
+  launch names the shell, and the native Agent start read a root through this one rule and keep their
+  own verdicts over the rest of the sample.
 
 `evaluate_agent_sample` turns one complete sample of `AgentProcessRow` values into an
 `AgentSampleVerdict`: the outermost candidate anchor with its evidence (interactive, unclassified
