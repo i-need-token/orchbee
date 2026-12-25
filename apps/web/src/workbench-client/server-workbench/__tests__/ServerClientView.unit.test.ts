@@ -152,10 +152,12 @@ function settle(): Promise<void> {
 function start(initial: ServerClientViewSample) {
 	const connection = new FakeConnection();
 	const controls: string[] = [];
+	const stops: boolean[] = [];
 	let current = initial;
 	const clientView = ServerClientView.open({
 		connection,
 		onControl: ({ operationId }) => controls.push(operationId),
+		onStopped: (named) => stops.push(named),
 		sample: () => current,
 		sessionId: SESSION_ID,
 	});
@@ -164,12 +166,12 @@ function start(initial: ServerClientViewSample) {
 		current = next;
 		clientView.changed();
 	};
-	return { clientView, connection, controls, show };
+	return { clientView, connection, controls, show, stops };
 }
 
 describe('ServerClientView', () => {
 	it('advances the heartbeat with each Synchronize and the view revision only with the view', async () => {
-		const { clientView, connection, show } = start(shows(PANEL_A));
+		const { clientView, connection, show, stops } = start(shows(PANEL_A));
 		// A control queued before the stream opens would go unannounced, so nothing goes until then.
 		clientView.changed();
 		expect(connection.exchanges).toHaveLength(0);
@@ -198,6 +200,8 @@ describe('ServerClientView', () => {
 		]);
 		expect(connection.exchanges.map(({ frameKind }) => frameKind)).toEqual([25, 25, 25, 25]);
 		expect(connection.closedLanes).toEqual([LANE_ID]);
+		// Its owner hears of it once, and publishes anew.
+		expect(stops).toEqual([true]);
 	});
 
 	it('runs a delivered control once and answers it in the view it was drawn in', async () => {

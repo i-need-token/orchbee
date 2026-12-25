@@ -65,6 +65,11 @@ interface ServerClientViewOptions {
 	readonly connection: Pick<ServerConnection, 'closeLane' | 'exchange' | 'openLane' | 'subscribe'>;
 	/** Runs a control delivered while the window still shows the view it was admitted against. */
 	readonly onControl: (control: ServerClientViewControl) => void;
+	/**
+	 * Publishing stopped other than by a dispose, and whether the Server had named this window's record
+	 * by then.
+	 */
+	readonly onStopped: (named: boolean) => void;
 	/** Reads what the window shows now, or null while that is not settled enough to report. */
 	readonly sample: () => ServerClientViewSample | null;
 	readonly sessionId: string;
@@ -117,13 +122,15 @@ const MAXIMUM_SEQUENCE = 2n ** 64n - 1n;
  * the view and settles a control the window never answered. A Synchronize is always its own exchange,
  * since it can carry a control back. The window synchronizes when its view changes, when it answers a
  * control, and when a commit invalidation says a control may wait for it, never on a timer. A failed or
- * refused Synchronize stops publishing, and nothing is ever sent again.
+ * refused Synchronize stops publishing, and this view never sends again; its owner opens another, on a
+ * lane and with a record of its own.
  */
 export class ServerClientView {
 	readonly #clientKind: ServerClientViewOptions['clientKind'];
 	readonly #connection: ServerClientViewOptions['connection'];
 	readonly #laneId: bigint;
 	readonly #onControl: ServerClientViewOptions['onControl'];
+	readonly #onStopped: ServerClientViewOptions['onStopped'];
 	readonly #sample: ServerClientViewOptions['sample'];
 	readonly #sessionId: string;
 	/** The view the Server last acknowledged, and the record it holds of it. */
@@ -161,6 +168,7 @@ export class ServerClientView {
 		this.#connection = options.connection;
 		this.#laneId = laneId;
 		this.#onControl = options.onControl;
+		this.#onStopped = options.onStopped;
 		this.#sample = options.sample;
 		this.#sessionId = options.sessionId;
 	}
@@ -212,6 +220,11 @@ export class ServerClientView {
 			);
 			this.#binds.add(bind);
 		});
+	}
+
+	/** Whether publishing ended, after which this view answers nothing. */
+	get stopped(): boolean {
+		return this.#stopped;
 	}
 
 	/** Reports the window's view again if it changed. */
@@ -311,7 +324,7 @@ export class ServerClientView {
 	}
 
 	dispose(): void {
-		this.#stop();
+		this.#end();
 	}
 
 	#watch(): void {
@@ -488,6 +501,12 @@ export class ServerClientView {
 	}
 
 	#stop(): void {
+		if (this.#stopped) return;
+		this.#end();
+		this.#onStopped(this.#clientId !== null);
+	}
+
+	#end(): void {
 		if (this.#stopped) return;
 		this.#stopped = true;
 		this.#acknowledged = null;

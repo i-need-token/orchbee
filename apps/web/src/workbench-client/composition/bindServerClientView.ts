@@ -27,6 +27,9 @@ import { readServerWorkspaceView } from './readServerWorkspaceView';
 
 /** How long a control waits for the publication it names before the window gives up on it. */
 const PUBLICATION_WAIT_MILLISECONDS = 5_000;
+/** How long the window waits before it publishes again after a view stopped, doubled by each failure. */
+const RENEWAL_WAIT_MILLISECONDS = 1_000;
+const RENEWAL_WAIT_MAXIMUM_MILLISECONDS = 30_000;
 /** The most file contents a view names unsaved; any past them go unreported. */
 const WORKBENCH_MAXIMUM_UNSAVED_CONTENTS = 256;
 /** The most Areas of Tabs whose shown Tab a view names; any past them go unreported. */
@@ -56,7 +59,7 @@ interface Answer {
 export interface BoundServerClientView {
 	/** Binds a view the window showed to the Server's record of it, as the TUI binds a command. */
 	bind(sample: ServerClientViewSample): Promise<ServerClientViewBinding>;
-	/** The Server's name for this window's record, once it named one; null once the view stopped. */
+	/** The Server's name for this window's record, once it named one; null where it named none. */
 	clientId(): Promise<string | null>;
 	dispose(): void;
 	/** What the window shows now, or null while that is not settled enough to report. */
@@ -67,7 +70,10 @@ export interface BoundServerClientView {
  * Reports what this window shows to the Server and shows what the CLI asks of it, so that a Workspace,
  * Tab, Panel or terminal focus, a zoom and a split's ratio reach the window as they reach the TUI. The
  * window reports itself ready throughout and answers a control once the change is drawn: after React
- * commits what the runtime now holds. Returns null when the connection holds no lane for the view.
+ * commits what the runtime now holds. A view that stopped, as one whose answer did not come in time on a
+ * busy computer, is followed by another under a new record, so that one lost answer does not cut the
+ * window off from links, Agents' pages and the CLI. Returns null when the connection holds no lane for
+ * the first view.
  */
 export function bindServerClientView({
 	areaCommands = false,
@@ -318,30 +324,65 @@ export function bindServerClientView({
 		return failed('interrupted');
 	};
 
-	const clientView = ServerClientView.open({
-		...(clientKind ? { clientKind: 'desktop' as const } : {}),
-		connection,
-		onControl: (control) => {
-			void execute(control).then(
-				({ outcome, view }) => clientView?.complete(control.operationId, outcome, view),
-				() =>
-					clientView?.complete(control.operationId, { kind: 'incomplete', reason: 'interrupted' }),
-			);
-		},
-		sample,
-		sessionId: session.snapshot.sessionId,
-	});
-	if (clientView === null) return null;
-	const changed = (): void => clientView.changed();
+	/** The view published now; null between one that stopped and the next. */
+	let clientView: ServerClientView | null = null;
+	let renewal: ReturnType<typeof setTimeout> | undefined;
+	let renewalWait = RENEWAL_WAIT_MILLISECONDS;
+	const publish = (): ServerClientView | null => {
+		if (disposed) return null;
+		clearTimeout(renewal);
+		const opened = ServerClientView.open({
+			...(clientKind ? { clientKind: 'desktop' as const } : {}),
+			connection,
+			onControl: (control) => {
+				void execute(control).then(
+					({ outcome, view }) => opened?.complete(control.operationId, outcome, view),
+					() =>
+						opened?.complete(control.operationId, { kind: 'incomplete', reason: 'interrupted' }),
+				);
+			},
+			onStopped: (named) => {
+				if (named) renewalWait = RENEWAL_WAIT_MILLISECONDS;
+				publishLater();
+			},
+			sample,
+			sessionId: session.snapshot.sessionId,
+		});
+		if (opened === null) publishLater();
+		// The subscription a view opens with may have stopped it already.
+		clientView = opened?.stopped === false ? opened : null;
+		return clientView;
+	};
+	const publishLater = (): void => {
+		clientView = null;
+		clearTimeout(renewal);
+		renewal = setTimeout(publish, renewalWait);
+		renewalWait = Math.min(2 * renewalWait, RENEWAL_WAIT_MAXIMUM_MILLISECONDS);
+	};
+	if (publish() === null) {
+		clearTimeout(renewal);
+		return null;
+	}
+	const changed = (): void => clientView?.changed();
 	const stopView = runtime.subscribeClientView(changed);
 	const stopPublication = session.subscribe(changed);
 	const stopRelease = areaCommands
-		? runtime.bindUnsavedContentsRelease((contentIds) => clientView.released(contentIds))
+		? runtime.bindUnsavedContentsRelease(
+				(contentIds) => clientView?.released(contentIds) ?? Promise.resolve(),
+			)
 		: () => undefined;
-	const stopHolds = areaCommands ? watchHeldElsewhere(runtime, clientView) : () => undefined;
+	const stopHolds = areaCommands
+		? watchHeldElsewhere(runtime, () => clientView?.heldElsewhere() ?? Promise.resolve(null))
+		: () => undefined;
 	return {
-		bind: (shown) => clientView.bind(shown),
-		clientId: () => (disposed ? Promise.resolve(null) : clientView.clientId()),
+		bind: (shown) =>
+			(clientView ?? publish())?.bind(shown) ?? Promise.resolve({ kind: 'unavailable' }),
+		clientId: async () => {
+			const named = (await clientView?.clientId()) ?? null;
+			if (named !== null) return disposed ? null : named;
+			// What asks for the record does not wait out the pause before the next view.
+			return (await (clientView ?? publish())?.clientId()) ?? null;
+		},
 		dispose: () => {
 			if (disposed) return;
 			disposed = true;
@@ -351,7 +392,9 @@ export function bindServerClientView({
 			stopHolds();
 			for (const timer of timers) clearTimeout(timer);
 			timers.clear();
-			clientView.dispose();
+			clearTimeout(renewal);
+			clientView?.dispose();
+			clientView = null;
 		},
 		sample,
 	};
@@ -363,7 +406,7 @@ export function bindServerClientView({
  */
 function watchHeldElsewhere(
 	runtime: WorkbenchProjectWorkspaceRuntime,
-	clientView: Pick<ServerClientView, 'heldElsewhere'>,
+	heldElsewhere: () => Promise<ReadonlySet<string> | null>,
 ): () => void {
 	let stopped = false;
 	let reading = false;
@@ -376,7 +419,7 @@ function watchHeldElsewhere(
 			return;
 		}
 		reading = true;
-		void clientView.heldElsewhere().then((held) => {
+		void heldElsewhere().then((held) => {
 			reading = false;
 			if (stopped) return;
 			if (held !== null) runtime.holdElsewhere(held);
