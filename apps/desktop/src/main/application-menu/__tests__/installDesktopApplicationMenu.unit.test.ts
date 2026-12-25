@@ -67,16 +67,6 @@ describe('installDesktopApplicationMenu', () => {
 		const fullScreenItem = installedMenu?.getMenuItemById(ITEM_IDS.toggleFullScreen);
 		const maximizedItem = installedMenu?.getMenuItemById(ITEM_IDS.toggleMaximized);
 		expect(fullScreenItem?.accelerator).toBe('Control+Command+F');
-		// Workbench resolves these keys first; the native items stay clickable.
-		for (const [id, role] of [
-			[ITEM_IDS.reload, 'reload'],
-			[ITEM_IDS.forceReload, 'forceReload'],
-		] as const) {
-			expect(installedMenu?.getMenuItemById(id)).toMatchObject({
-				registerAccelerator: false,
-				role,
-			});
-		}
 		secureItem?.click({ triggeredByAccelerator: false }, undefined, undefined);
 		fullScreenItem?.click({ triggeredByAccelerator: true }, undefined, undefined);
 		maximizedItem?.click({ triggeredByAccelerator: false }, undefined, undefined);
@@ -95,15 +85,18 @@ describe('installDesktopApplicationMenu', () => {
 		expect(menuApi.setApplicationMenu).toHaveBeenLastCalledWith(previousMenu);
 	});
 
-	it('gives no key to what closes the window', () => {
+	it('gives no key to what closes the window or loads it again', () => {
 		for (const platform of ['darwin', 'linux', 'win32'] as const) {
 			const menuApi = createMenuApi(null);
 			installDesktopApplicationMenu(createActions(), englishText, platform, menuApi);
 			const installedMenu = menuApi.setApplicationMenu.mock.calls[0]?.[0];
-			expect(installedMenu?.getMenuItemById(ITEM_IDS.closeWindow)).toMatchObject({
-				registerAccelerator: false,
-				role: 'close',
-			});
+			for (const [id, role] of [
+				[ITEM_IDS.closeWindow, 'close'],
+				[ITEM_IDS.reload, 'reload'],
+				[ITEM_IDS.forceReload, 'forceReload'],
+			] as const) {
+				expect(installedMenu?.getMenuItemById(id)).toMatchObject({ accelerator: '', role });
+			}
 		}
 	});
 

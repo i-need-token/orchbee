@@ -37,6 +37,12 @@ const DESKTOP_APPLICATION_MENU_ROOT_IDS = {
 } as const;
 
 /**
+ * Takes away the key an item's role brings. `registerAccelerator` cannot: on macOS, Electron makes
+ * every key an item shows work.
+ */
+const NO_KEY = '';
+
+/**
  * What the menu's labels are formatted with. Every root and item carries a label of its own, so
  * none shows Electron's English default.
  */
@@ -121,13 +127,12 @@ export function installDesktopApplicationMenu(
 	const diagnostics = actions.saveDiagnosticBundle;
 
 	const separator = (): MenuItemConstructorOptions => ({ type: 'separator' });
-	// The item registers no key: Workbench closes a terminal, a file or a web page with the key it
+	// The item has no key: Workbench closes a terminal, a file or a web page with the key its role
 	// would take, which must not close the window where nothing else takes it.
 	const closeWindow = (descriptor: MessageDescriptor): MenuItemConstructorOptions => ({
+		...standard('close', descriptor),
+		accelerator: NO_KEY,
 		id: DESKTOP_APPLICATION_MENU_ITEM_IDS.closeWindow,
-		label: format(descriptor),
-		registerAccelerator: false,
-		role: 'close',
 	});
 	const root = (
 		id: string,
@@ -206,19 +211,17 @@ export function installDesktopApplicationMenu(
 				]),
 	];
 	const viewMenu: MenuItemConstructorOptions[] = [
-		// Reload and Force Reload stay clickable but register no key, so the page's own binding for
-		// the key (panel resizing among them) resolves first.
+		// Reload and Force Reload stay clickable but have no key, so one that the page binds itself or
+		// that reloads a web page never loads the whole window again.
 		{
+			...standard('reload', desktopMenuMessages.reload),
+			accelerator: NO_KEY,
 			id: DESKTOP_APPLICATION_MENU_ITEM_IDS.reload,
-			label: format(desktopMenuMessages.reload),
-			registerAccelerator: false,
-			role: 'reload',
 		},
 		{
+			...standard('forceReload', desktopMenuMessages.forceReload),
+			accelerator: NO_KEY,
 			id: DESKTOP_APPLICATION_MENU_ITEM_IDS.forceReload,
-			label: format(desktopMenuMessages.forceReload),
-			registerAccelerator: false,
-			role: 'forceReload',
 		},
 		standard('toggleDevTools', desktopMenuMessages.toggleDeveloperTools),
 		separator(),
