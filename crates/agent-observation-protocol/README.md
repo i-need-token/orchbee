@@ -150,9 +150,10 @@ reuse it rather than keeping their own tables.
   there any name of the same family names a Python (`python3` running `python3.12` or macOS's
   framework `Python`) or a POSIX shell (`sh` re-executed as `bash`, a login `-zsh`); another
   program's name still forges. A `node` or `bun` image without a Windows suffix whose only argument
-  is an alias has written its process title over its arguments: it names that provider with an
-  unreadable command line, so the run shows without a proven mode. Windows images keep the exact
-  argv[0] rule.
+  is an alias, or a title an entry lists, has written its process title over its arguments: it names
+  that provider with an unreadable command line, so the run shows without a proven mode. An entry
+  lists a title where no unique alias says it, such as MiniMax Code's `minimax-code` and Pi's `pi`.
+  Windows images keep the exact argv[0] rule.
 - Script operands: on POSIX a package manager installs a JavaScript Agent as a bin link, and the
   shebang hands the runtime that link (`node /opt/homebrew/bin/copilot`), where npm's Windows shim
   hands it the package entry itself. `unverified_script_operand` names the argv index of such a
@@ -180,9 +181,9 @@ reuse it rather than keeping their own tables.
 - Runtime entries: the runtime skips its own listed options before the script, including the
   value-less `--expose-gc` that Qwen's `cli-entry.js` passes when it re-executes `cli.js`. Both Qwen
   files are package entries, so the outer `cli-entry.js` run anchors a Qwen sample.
-- `AGENT_PROVIDER_REGISTRY_VERSION` is 17. It changes whenever an entry's recognition meaning
-  changes: a provider, alias, install root, version root, renamed image root or form, package entry
-  or grammar option joining or leaving the registry.
+- `AGENT_PROVIDER_REGISTRY_VERSION` is 18. It changes whenever an entry's recognition meaning
+  changes: a provider, alias, install root, version root, renamed image root or form, package entry,
+  title or grammar option joining or leaving the registry.
 - Results: `AgentProcessIdentity` is `agent` with grade `confirmed` or `recognized`, `none`,
   `unknown` with one `AgentIdentityUnknownReason`, or `unsupported` with one
   `AgentIdentityUnsupportedReason`. The Server owns the state that produces it. Its wire form is

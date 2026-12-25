@@ -6,7 +6,7 @@ use super::mode::{AgentModeGrammar, grammar};
 use crate::AgentReportProvider;
 
 /// Registry data version; it changes whenever an entry's recognition meaning changes.
-pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 17;
+pub const AGENT_PROVIDER_REGISTRY_VERSION: u32 = 18;
 
 /// How much a bare process name proves about its provider.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -87,6 +87,10 @@ pub struct AgentProviderEntry {
     pub updater_renames: &'static [AgentRenamedImage],
     /// Script path suffixes, at a path-segment boundary, of package entries.
     pub package_entries: &'static [&'static str],
+    /// What this provider's program writes over its arguments as the process title of its
+    /// JavaScript runtime, where a unique alias does not say it already. It proves the provider only
+    /// there; as a name it proves nothing.
+    pub titles: &'static [&'static str],
     pub bundled_runtimes: &'static [AgentBundledRuntime],
     /// Python modules whose `-m` launch is this provider.
     pub python_modules: &'static [&'static str],
@@ -137,6 +141,7 @@ const fn entry(
         renamed_image_roots: &[],
         updater_renames: &[],
         package_entries,
+        titles: NONE,
         bundled_runtimes: &[],
         python_modules: NONE,
         grammar,
@@ -154,6 +159,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 AgentInstallRoot(&["node_modules", "@earendil-works", "pi-coding-agent"]),
                 AgentInstallRoot(&["node_modules", "@mariozechner", "pi-coding-agent"]),
             ],
+            titles: &["pi"],
             ..entry(
                 P::Pi,
                 &[shared("pi")],
@@ -234,12 +240,15 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
                 &grammar::COPILOT,
             )
         },
-        entry(
-            P::Kimi,
-            &[unique("kimi")],
-            &["node_modules/@moonshot-ai/kimi-code/dist/main.mjs"],
-            &grammar::KIMI,
-        ),
+        AgentProviderEntry {
+            titles: &["kimi-code"],
+            ..entry(
+                P::Kimi,
+                &[unique("kimi")],
+                &["node_modules/@moonshot-ai/kimi-code/dist/main.mjs"],
+                &grammar::KIMI,
+            )
+        },
         entry(P::Kiro, &[unique("kiro-cli")], NONE, &grammar::DEFAULT),
         entry(P::Droid, &[unique("droid")], NONE, &grammar::DROID),
         AgentProviderEntry {
@@ -385,6 +394,7 @@ pub static AGENT_PROVIDER_REGISTRY: [AgentProviderEntry; 37] = {
         },
         AgentProviderEntry {
             install_roots: &[AgentInstallRoot(&["node_modules", "@minimax-ai", "code"])],
+            titles: &["minimax-code"],
             ..entry(
                 P::MinimaxCode,
                 &[shared("mcode")],

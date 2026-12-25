@@ -1565,7 +1565,7 @@ fn posix_launch_shapes_name_providers_as_windows_shapes_do() {
     const CLAUDE_RELEASE: &str = "/Users/u/.local/share/claude/versions/2.0.14";
     const PYTHON: &str = "/Library/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python";
     let unreadable = |provider| unresolved(Some(provider), U::CommandLineUnreadable);
-    let rows: [(&str, &str, Option<&[&str]>, AgentProcessRecognition); 28] = [
+    let rows: [(&str, &str, Option<&[&str]>, AgentProcessRecognition); 30] = [
         // A shebang run through a package manager's bin link: the link path is the script.
         (
             "node bin link",
@@ -1603,6 +1603,14 @@ fn posix_launch_shapes_name_providers_as_windows_shapes_do() {
             Some(&["copilot"]),
             unresolved(Some(P::Copilot), U::UnverifiedProvenance),
         ),
+        // A title the registry lists: no alias at all, and an alias that proves nothing by itself.
+        (
+            "retitled",
+            NVM_NODE,
+            Some(&["minimax-code"]),
+            unreadable(P::MinimaxCode),
+        ),
+        ("retitled", NVM_NODE, Some(&["pi"]), unreadable(P::Pi)),
         ("retitled", BREW_NODE, Some(&["vite"]), NOT),
         ("retitled", BREW_NODE, Some(&["node"]), NOT),
         ("retitled", BREW_NODE, Some(&["claude", "x.js"]), NOT),

@@ -266,11 +266,11 @@ fn names_image(first: &str, image: &str, stem: &str, host: Host) -> bool {
 
 /// A JavaScript runtime that sets its process title on POSIX writes the title over its whole
 /// argument area, so its command line becomes that one word and the script and its arguments are
-/// gone. A title that is an alias names the provider as a script of that name would, with
-/// unreadable arguments, so it shows the run without proving its mode. Two or more arguments, or
-/// the runtime's own name, are not a title. Windows keeps a command line apart from the arguments
-/// a program holds, so an image with a Windows suffix such as `node.exe` never retitles and its
-/// argv[0] stays a forgery.
+/// gone. A title the registry lists names its provider, and one that is an alias names it as a
+/// script of that name would, both with unreadable arguments, so they show the run without proving
+/// its mode. Two or more arguments, or the runtime's own name, are not a title. Windows keeps a
+/// command line apart from the arguments a program holds, so an image with a Windows suffix such as
+/// `node.exe` never retitles and its argv[0] stays a forgery.
 fn retitled_runtime(
     host: Host,
     image: &str,
@@ -286,7 +286,14 @@ fn retitled_runtime(
     {
         return None;
     }
-    Some(match resolve_name(title) {
+    let listed = AGENT_PROVIDER_REGISTRY
+        .iter()
+        .find(|entry| entry.titles.contains(&title.as_str()));
+    let name = listed.map_or_else(
+        || resolve_name(title),
+        |entry| Name::Provider(entry.provider),
+    );
+    Some(match name {
         Name::Provider(provider) => {
             Resolved::provider(provider, AgentInstallShape::PackageEntry, None)
         }
