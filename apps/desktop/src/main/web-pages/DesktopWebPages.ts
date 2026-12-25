@@ -122,8 +122,12 @@ interface Attachment {
 	readonly port: MessagePortMain;
 }
 
+/** Why a page that opens again takes the keyboard: the one before had it, or the document asked since. */
+type KeyboardClaim = 'asked' | 'had';
+
 /** A page that unloaded for the Server, until the Server's change shows in the catalog. */
 interface UnloadedPage {
+	keyboard: KeyboardClaim | null;
 	readonly page: DesktopWebPage;
 	readonly timer: NodeJS.Timeout;
 }
@@ -179,6 +183,8 @@ export class DesktopWebPages {
 	/** The page that has the keyboard, and the one that gets it once the window is activated again. */
 	#keyboard: DesktopWebPage | null = null;
 	#keyboardAtBlur: DesktopWebPage | null = null;
+	/** The content whose page takes the keyboard in the next layout. */
+	#keyboardAwaited: { readonly claim: KeyboardClaim; readonly contentId: string } | null = null;
 	/** Whether Electron hands a page the keyboard now because the document asked for it. */
 	#focusRequested = false;
 	/** The shown pages bottom to top, as the window's views stack them. */
@@ -385,6 +391,7 @@ export class DesktopWebPages {
 	async unload(contentId: string): Promise<boolean> {
 		const page = this.#pages.get(contentId);
 		if (page === undefined) return true;
+		const keyboard = this.#holdsKeyboard(page) ? 'had' : null;
 		const left = await page.unload();
 		if (!left || this.#pages.get(contentId) !== page) return left;
 		const address = page.address;
@@ -392,7 +399,7 @@ export class DesktopWebPages {
 		if (this.#catalog.has(contentId) && address !== undefined) {
 			this.#reopenAt.set(contentId, address);
 		}
-		this.#holdUnloaded(contentId, page);
+		this.#holdUnloaded(contentId, page, keyboard);
 		this.#clearTemporaryPartitions();
 		this.#report(contentId);
 		return true;
@@ -611,18 +618,17 @@ export class DesktopWebPages {
 		message: Extract<DesktopWebPagesRendererMessage, { readonly contentId: string }>,
 	): void {
 		const page = this.#page(message.contentId);
-		if (page === undefined) return;
+		if (page === undefined) {
+			// The menu that changes a page's profile gives the keyboard back when the page already ended.
+			const unloaded = this.#unloaded.get(message.contentId);
+			if (unloaded !== undefined && message.type === 'desktop-web-page-focus-requested') {
+				unloaded.keyboard = 'asked';
+			}
+			return;
+		}
 		switch (message.type) {
 			case 'desktop-web-page-focus-requested':
-				// Focusing a page brings its window to the front, so a window the person left gives the page
-				// the keyboard once they return.
-				if (this.#window.isFocused()) {
-					this.#focusRequested = true;
-					page.focus();
-					this.#focusRequested = false;
-				} else {
-					this.#keyboardAtBlur = page;
-				}
+				this.#giveKeyboard(page, 'asked');
 				return;
 			case 'desktop-web-page-still-shown':
 				page.stillShown(message.stillId);
@@ -674,6 +680,7 @@ export class DesktopWebPages {
 			if (entry !== undefined && page.serves(entry)) continue;
 			// A machine or profile change is a new page instance, opened again at the address it had.
 			const address = page.address;
+			if (this.#holdsKeyboard(page)) this.#keyboardAwaited = { claim: 'had', contentId };
 			this.#close(page);
 			if (entry !== undefined && address !== undefined) this.#reopenAt.set(contentId, address);
 		}
@@ -716,6 +723,10 @@ export class DesktopWebPages {
 		}
 		this.#stack = stack;
 		this.#restack();
+		const awaited = this.#keyboardAwaited;
+		this.#keyboardAwaited = null;
+		const page = stack.find((shown) => shown.contentId === awaited?.contentId);
+		if (awaited !== null && page !== undefined) this.#giveKeyboard(page, awaited.claim);
 	}
 
 	/** Stacks the shown pages' views as the layout orders them, each page's popups over it. */
@@ -811,21 +822,32 @@ export class DesktopWebPages {
 
 	/**
 	 * Keeps content `contentId` unloaded for a while after its page `page` unloaded, or lets the
-	 * layout load it again for null.
+	 * layout load it again for null. `keyboard` is the claim the page left.
 	 */
-	#holdUnloaded(contentId: string, page: DesktopWebPage | null): void {
+	#holdUnloaded(
+		contentId: string,
+		page: DesktopWebPage | null,
+		keyboard: KeyboardClaim | null = null,
+	): void {
 		const held = this.#unloaded.get(contentId);
-		if (held !== undefined) {
-			clearTimeout(held.timer);
-			this.#unloaded.delete(contentId);
-		}
+		if (held !== undefined) this.#releaseUnloaded(contentId, held);
 		if (page === null) return;
 		const timer = setTimeout(() => {
-			if (this.#unloaded.get(contentId)?.timer !== timer) return;
-			this.#unloaded.delete(contentId);
+			const unloaded = this.#unloaded.get(contentId);
+			if (unloaded?.timer !== timer) return;
+			this.#releaseUnloaded(contentId, unloaded);
 			this.#layout();
 		}, UNLOADED_MILLISECONDS);
-		this.#unloaded.set(contentId, { page, timer });
+		this.#unloaded.set(contentId, { keyboard, page, timer });
+	}
+
+	/** Lets the layout load content `contentId` again, with the claim its last page left. */
+	#releaseUnloaded(contentId: string, unloaded: UnloadedPage): void {
+		clearTimeout(unloaded.timer);
+		this.#unloaded.delete(contentId);
+		if (unloaded.keyboard !== null) {
+			this.#keyboardAwaited = { claim: unloaded.keyboard, contentId };
+		}
 	}
 
 	/**
@@ -1076,6 +1098,28 @@ export class DesktopWebPages {
 			if (used.has(partition)) continue;
 			clearPartition(partition).catch(() => undefined);
 			this.#temporaryPartitions.delete(partition);
+		}
+	}
+
+	/** Whether `page` has the keyboard, or gets it once the window is activated again. */
+	#holdsKeyboard(page: DesktopWebPage): boolean {
+		if (this.#window.isDestroyed()) return false;
+		return (this.#window.isFocused() ? this.#keyboard : this.#keyboardAtBlur) === page;
+	}
+
+	/**
+	 * Gives `page` the keyboard. Focusing a page brings its window to the front, so a window the
+	 * person left gives it the keyboard once they return. The document takes back what it asked for
+	 * once something else in it has the focus, which Chromium gives a control when a page ends: a page
+	 * that had the keyboard gets it by itself.
+	 */
+	#giveKeyboard(page: DesktopWebPage, claim: KeyboardClaim): void {
+		if (this.#window.isFocused()) {
+			this.#focusRequested = claim === 'asked';
+			page.focus();
+			this.#focusRequested = false;
+		} else {
+			this.#keyboardAtBlur = page;
 		}
 	}
 
