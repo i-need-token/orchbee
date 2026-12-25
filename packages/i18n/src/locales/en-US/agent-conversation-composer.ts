@@ -203,7 +203,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.mode.notOffered': '{agent} doesn’t offer this mode here',
 	'agentConversationComposer.mode.plan': 'Plan',
 	'agentConversationComposer.mode.planDescription':
-		'Only investigates and writes a plan; changes nothing',
+		'Investigates and writes a plan before making changes',
 	'agentConversationComposer.mode.readOnly': 'Read only',
 	'agentConversationComposer.mode.readOnlyDescription':
 		'Can only look; asks before editing files or running commands',

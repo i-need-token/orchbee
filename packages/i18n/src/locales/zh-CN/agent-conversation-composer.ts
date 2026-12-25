@@ -182,7 +182,7 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.mode.fullAccessDescription': '什么都不问，也没有沙箱',
 	'agentConversationComposer.mode.notOffered': '{agent} 在这里没有这个模式',
 	'agentConversationComposer.mode.plan': '计划',
-	'agentConversationComposer.mode.planDescription': '只调查和写计划，不改任何东西',
+	'agentConversationComposer.mode.planDescription': '先调查、写出计划，再动手',
 	'agentConversationComposer.mode.readOnly': '只读',
 	'agentConversationComposer.mode.readOnlyDescription': '只能看；改文件、运行命令都要问',
 	'agentConversationComposer.mode.sandboxAutoDescription': '在沙箱里自动做',

@@ -719,11 +719,11 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	modePlan: message(
 		'agentConversationComposer.mode.plan',
-		"The Agent's mode that only investigates and plans.",
+		"The Agent's mode that investigates and plans first.",
 	),
 	modePlanDescription: message(
 		'agentConversationComposer.mode.planDescription',
-		'What the Agent does in its plan mode.',
+		'What the Agent does in its plan mode. It is only told to plan first, and what it does all the same may ask nobody, so this promises no more than the order.',
 	),
 	modeReadOnly: message(
 		'agentConversationComposer.mode.readOnly',
