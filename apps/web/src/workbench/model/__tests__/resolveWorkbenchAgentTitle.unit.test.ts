@@ -45,6 +45,14 @@ describe('resolveWorkbenchAgentTitle', () => {
 		).toBe('Login fix');
 		expect(title(conversing, { ...reported, name: null })).toBe('Ship login');
 		expect(title(conversing, { ...UNNAMED, terminalTitle: 'Run tests' })).toBe('Cart totals');
+		// Where the Session sends none, the one this window read stands in, but not a stand-in for one.
+		const inFolder = { ...UNNAMED, terminalTitle: 'shop-api' };
+		const read = (words: string | null) => ({
+			...uncustomized,
+			shownConversation: { title: words, untitled: 'New conversation' },
+		});
+		expect(title(read('Totals'), inFolder)).toBe('Totals');
+		expect(title(read(null), inFolder)).toBe('shop-api');
 		expect(title(uncustomized, { ...UNNAMED, terminalTitle: 'Run tests' })).toBe('Run tests');
 		expect(title(uncustomized, UNNAMED)).toBe('review');
 		// Until the Server has read the terminal's title, the one this window saw stands in.
