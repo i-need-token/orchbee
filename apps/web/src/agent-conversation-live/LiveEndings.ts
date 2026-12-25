@@ -48,7 +48,9 @@ function endedAs(turn: ConversationTurn, { error }: ConversationEnding): Convers
 /**
  * How turns ended that a person stopped, or an error ended, which the Agent's record leaves out. Its
  * screen says so above the input box of the last turn alone, until something else comes there, so
- * what it said is kept for the turn. What the record holds of a turn after that counts instead.
+ * what it said is kept for the turn. What the record holds of a turn after that counts instead. After
+ * a new start the screen says that a turn was stopped where the end of the run before cut it off too,
+ * as the record may, so of a turn that an earlier run left neither tells that the person stopped it.
  */
 export class LiveEndings {
 	readonly #endings: Map<string, ConversationEnding>;
@@ -60,7 +62,7 @@ export class LiveEndings {
 	/** The turns as they ended, so that one that stays as it was is the same. */
 	readonly #shown = new WeakMap<
 		ConversationTurn,
-		{ readonly ending: ConversationEnding; readonly turn: ConversationTurn }
+		{ readonly ending: ConversationEnding | null; readonly turn: ConversationTurn }
 	>();
 	/** Whether the Agent has worked since the last ending was placed. */
 	#worked = false;
@@ -88,11 +90,11 @@ export class LiveEndings {
 	 * the record is still to take. An error tells by its step, which comes after `lastStep`, the last
 	 * that the record holds. Where the Agent numbers none, it is not `turn` that finished, that is known
 	 * to have ended before the Agent worked last, or otherwise, or that has only `started`. The record
-	 * takes the last of a turn after its screen says it ended.
+	 * takes the last of a turn after its screen says it ended. An earlier run may have `left` it.
 	 */
-	place(turn: ConversationTurn, lastStep: number | null, started: boolean): void {
+	place(turn: ConversationTurn, lastStep: number | null, started: boolean, left: boolean): void {
 		const said = this.#said;
-		if (said === null) return;
+		if (said === null || (said.kind === 'interrupted' && left)) return;
 		const afterItem = turn.items.at(-1)?.id ?? null;
 		const placed = this.#placed;
 		if (placed !== null) {
@@ -118,13 +120,18 @@ export class LiveEndings {
 		this.#keep({ afterItem, error: errorOf(said, turn), step, turn: turn.id });
 	}
 
-	/** The turn as it ended, where the screen said so and the record does not. */
-	shown(turn: ConversationTurn): ConversationTurn {
-		const ending = this.#of(turn);
-		if (ending === undefined || turn.ending === 'completed') return turn;
+	/**
+	 * The turn as it ended, where the screen said so and the record does not. One that an earlier run
+	 * `left`, and that its record only says was called off, may not have finished.
+	 */
+	shown(turn: ConversationTurn, left: boolean): ConversationTurn {
+		const ending = this.#of(turn) ?? null;
+		const cutOff = ending === null && left && turn.calledOff === true;
+		if ((ending === null && !cutOff) || turn.ending === 'completed') return turn;
 		const kept = this.#shown.get(turn);
-		if (kept?.ending === ending) return kept.turn;
-		const shown = endedAs(turn, ending);
+		if (kept !== undefined && kept.ending === ending) return kept.turn;
+		const shown: ConversationTurn =
+			ending === null ? { ...turn, ending: 'unfinished' } : endedAs(turn, ending);
 		this.#shown.set(turn, { ending, turn: shown });
 		return shown;
 	}

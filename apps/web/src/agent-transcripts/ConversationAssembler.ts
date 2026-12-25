@@ -19,6 +19,8 @@ export interface DraftTurn extends Mutable<Omit<ConversationTurn, 'items' | 'unr
 	closed: boolean;
 	/** Whether the Agent compacted the conversation in the middle of it, and went on in another turn. */
 	compacted: boolean;
+	/** Whether an earlier run of the Agent left it, whose end may have cut it off, and with which it is over. */
+	left: boolean;
 	/** When the last of its records was written. */
 	lastTime: number | null;
 }
@@ -84,6 +86,7 @@ export class ConversationAssembler {
 			items: [],
 			kind: 'turn',
 			lastTime: time,
+			left: false,
 			prompt,
 			startedAt: time,
 			unrecognized: [],
@@ -175,7 +178,7 @@ export class ConversationAssembler {
 		const turns = this.#entries.filter((entry): entry is DraftTurn => entry.kind === 'turn');
 		const lastTurn = turns.at(-1);
 		const settled = (turn: DraftTurn, last: boolean): ConversationTurn => {
-			const { ending, items } = turn;
+			const { calledOff, ending, items } = turn;
 			settle(turn, last);
 			let { durationMs } = turn;
 			// A turn with nothing after its prompt does not say how long it took.
@@ -188,6 +191,7 @@ export class ConversationAssembler {
 				durationMs = Math.max(0, turn.lastTime - turn.startedAt);
 			}
 			const entry: ConversationTurn = {
+				...(turn.calledOff === true ? { calledOff: true } : {}),
 				...(turn.compacted ? { compacted: true } : {}),
 				continued: turn.continued,
 				durationMs,
@@ -199,6 +203,7 @@ export class ConversationAssembler {
 				startedAt: turn.startedAt,
 				unrecognized: [...turn.unrecognized],
 			};
+			turn.calledOff = calledOff;
 			turn.ending = ending;
 			turn.items = items;
 			return entry;

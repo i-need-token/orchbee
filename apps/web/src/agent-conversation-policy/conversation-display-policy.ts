@@ -1,21 +1,22 @@
-import type {
-	AgentConversation,
-	ConversationActivity,
-	ConversationAskedQuestions,
-	ConversationAssistantMessage,
-	ConversationError,
-	ConversationFileChange,
-	ConversationItem,
-	ConversationNotice,
-	ConversationPlan,
-	ConversationRequestRecord,
-	ConversationSubagent,
-	ConversationSubagentState,
-	ConversationText,
-	ConversationThinking,
-	ConversationToolStep,
-	ConversationTurn,
-	ConversationUserMessage,
+import {
+	endsAtRefusal,
+	type AgentConversation,
+	type ConversationActivity,
+	type ConversationAskedQuestions,
+	type ConversationAssistantMessage,
+	type ConversationError,
+	type ConversationFileChange,
+	type ConversationItem,
+	type ConversationNotice,
+	type ConversationPlan,
+	type ConversationRequestRecord,
+	type ConversationSubagent,
+	type ConversationSubagentState,
+	type ConversationText,
+	type ConversationThinking,
+	type ConversationToolStep,
+	type ConversationTurn,
+	type ConversationUserMessage,
 } from '../agent-conversation-model';
 import type {
 	ActivityPresentation,
@@ -539,19 +540,6 @@ export function stepOutcome(step: ConversationToolStep): StepOutcome {
 		case 'unknown':
 			return { kind: 'unknown' };
 	}
-}
-
-/**
- * Whether a turn stopped as the person declined a step: that one is its last, but for calls that were
- * made along with it and were cut short by the refusal.
- */
-function endsAtRefusal(process: readonly ConversationItem[]): boolean {
-	for (let index = process.length - 1; index >= 0; index -= 1) {
-		const item = process[index];
-		if (item?.kind !== 'tool') return false;
-		if (item.status !== 'interrupted') return item.status === 'denied';
-	}
-	return false;
 }
 
 function failed(outcome: StepOutcome): boolean {

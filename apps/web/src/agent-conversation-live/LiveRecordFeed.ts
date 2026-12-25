@@ -45,6 +45,7 @@ import type {
 	LiveInterfaceRefusal,
 } from './live-interface-contract';
 import { inputCapabilities } from './inputCapabilities';
+import { leftByEarlierRun } from './leftByEarlierRun';
 import { LiveBackground } from './LiveBackground';
 import { LiveControls } from './LiveControls';
 import { LiveConversationSwitch } from './LiveConversationSwitch';
@@ -652,6 +653,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	setAgentStart(at: number | null): void {
 		if (at === this.#agentStartedAt) return;
 		this.#agentStartedAt = at;
+		this.#placeEnding();
 		this.#changed();
 	}
 
@@ -802,7 +804,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const last = entries.at(-1);
 		if (last?.kind !== 'turn') return;
 		const started = this.#terminal?.startedTurn(this.#conversation) === true;
-		this.#endings.place(last, lastStep, started);
+		this.#endings.place(last, lastStep, started, leftByEarlierRun(last, this.#agentStartedAt));
+	}
+
+	/** The turn as it ended, as far as more than its record tells it. */
+	#endedTurn(turn: ConversationTurn): ConversationTurn {
+		return this.#endings.shown(turn, leftByEarlierRun(turn, this.#agentStartedAt));
 	}
 
 	/**
@@ -811,7 +818,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 */
 	#startsTurn(): boolean {
 		const last = this.#conversation.entries.at(-1);
-		if (last?.kind !== 'turn' || this.#endings.shown(last) !== last) return false;
+		if (last?.kind !== 'turn' || this.#endedTurn(last) !== last) return false;
 		return this.#terminal?.startedTurn(this.#conversation) === true;
 	}
 
@@ -864,7 +871,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#settleTurn(activity: LiveConversationActivity): void {
 		const last = this.#conversation.entries.at(-1);
 		if (last?.kind !== 'turn') return;
-		const busy = !this.#leaves() && (activity === 'working' || activity === 'waiting');
+		const busy =
+			!this.#leaves() &&
+			(activity === 'working' || activity === 'waiting') &&
+			!leftByEarlierRun(last, this.#agentStartedAt);
 		// One a message sent here started is under way, whatever was read before.
 		if (!busy && this.#startsTurn()) return;
 		this.#turnEnds.read(last, { busy, rests: betweenTurns(this.#screenActivity) }, this.now());
@@ -927,7 +937,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	/** The turn with what the record leaves out of it; `underWay` is the one that goes on, if any does. */
 	#shownTurn(turn: ConversationTurn, underWay: ConversationTurn | null): ConversationTurn {
-		const ended = turn === underWay ? turn : this.#turnEnds.shown(this.#endings.shown(turn));
+		const ended = turn === underWay ? turn : this.#turnEnds.shown(this.#endedTurn(turn));
 		let stated = this.#statedTurns.get(ended);
 		if (stated === undefined) {
 			stated = withSubagentStates(ended, this.#subagentStates, this.#endedSubagents);
@@ -963,7 +973,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 * yet; null where one of them does, or nothing came for a moment.
 	 */
 	#heldUntil(turn: ConversationTurn): number | null {
-		if (this.#endings.shown(turn) !== turn) return null;
+		if (this.#endedTurn(turn) !== turn) return null;
 		return this.#turnEnds.heldUntil(turn, this.now());
 	}
 

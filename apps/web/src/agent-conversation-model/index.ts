@@ -90,6 +90,7 @@ export type {
 	PendingRequest,
 	PlanProgress,
 } from './conversation-requests';
+export { endsAtRefusal } from './endsAtRefusal';
 export {
 	asMessage,
 	asTyped,

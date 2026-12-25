@@ -383,6 +383,12 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   person stopped a turn, which the row `⎿  Interrupted · …` says; the error uses up the number of a
   step there, so the record goes on with one step left out. The surface carries both as `ended`,
   while they are the last thing above the box.
+- An agy that opens a conversation again draws `⎿  Interrupted · …` below a last turn that the end of
+  its earlier run cut off as well. The record tells that end no better: of a step under way it holds
+  nothing after a crash, and `CANCELED` after its terminal closed, as after Esc in a call. Only an
+  answer that Esc stopped has the error `context canceled by user`. The first message of each run has
+  agy record a notice that a restart stopped all background tasks, so whoever shows the turn before
+  that message, or a last turn older than the run, cannot say that a person stopped it.
 - When the model's service is overloaded, out of quota or cannot be reached, agy 1.6.1 asks again,
   eight times at most, after a wait that grows to half a minute. The spinner then counts down,
   `Model unavailable (attempt 1/9), retrying in 3s...`, cut at the screen's right edge, which the

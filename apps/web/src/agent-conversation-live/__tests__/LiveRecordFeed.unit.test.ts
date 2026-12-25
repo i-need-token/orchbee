@@ -11,6 +11,7 @@ import type {
 	ConversationPlan,
 	ConversationSeparator,
 	ConversationToolStep,
+	ConversationTurn,
 } from '../../agent-conversation-model';
 import type {
 	LiveInterfaceAct,
@@ -398,6 +399,41 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(endings()).toEqual([expect.anything(), 'interrupted', null]);
 		await vi.advanceTimersByTimeAsync(1_000);
 		expect(endings()).toEqual([expect.anything(), 'interrupted', 'failed']);
+	});
+
+	it('was not stopped by the person where an earlier run left it, unless they were seen to', () => {
+		const stopped = inputBox({ ended: { kind: 'interrupted' } });
+		const recorded = (about: Partial<ConversationTurn>): AgentConversation => ({
+			...record([]),
+			entries: [{ ...turn('0', 'one'), ending: 'unfinished', startedAt: 50_000, ...about }],
+		});
+		const ending = (feed: LiveRecordFeed) => {
+			const [entry] = feed.current().conversation.entries;
+			return entry?.kind === 'turn' ? entry.ending : null;
+		};
+
+		// The start of a run is known only once the Session finds it in the conversation.
+		const { feed: open } = opened(recorded({}));
+		open.setAgentStart(Infinity);
+		open.setInterface(stopped);
+		expect(ending(open)).toBe('unfinished');
+		open.setAgentStart(90_000);
+		expect(ending(open)).toBe('unfinished');
+		open.setAgentStart(40_000);
+		expect(ending(open)).toBe('interrupted');
+
+		const calledOff = recorded({ calledOff: true, ending: 'interrupted' });
+		const { feed: closed } = opened(calledOff);
+		closed.setAgentStart(40_000);
+		expect(ending(closed)).toBe('interrupted');
+		closed.setAgentStart(90_000);
+		expect(ending(closed)).toBe('unfinished');
+
+		const { feed: seen } = opened(calledOff);
+		seen.setAgentStart(40_000);
+		seen.setInterface(stopped);
+		seen.setAgentStart(90_000);
+		expect(ending(seen)).toBe('interrupted');
 	});
 
 	it('goes on for a moment after its record has it, which the screen may still be about to tell', async () => {

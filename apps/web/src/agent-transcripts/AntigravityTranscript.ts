@@ -1,22 +1,23 @@
 import { z } from 'zod';
 
 import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-conversation-coverage';
-import type {
-	AgentConversation,
-	ConversationImage,
-	ConversationItem,
-	ConversationLink,
-	ConversationNotice,
-	ConversationPlanEntry,
-	ConversationQuestion,
-	ConversationQuestionAnswer,
-	ConversationSubagent,
-	ConversationSubagentState,
-	ConversationTarget,
-	ConversationTaskReport,
-	ConversationText,
-	ConversationToolAction,
-	ConversationToolStatus,
+import {
+	endsAtRefusal,
+	type AgentConversation,
+	type ConversationImage,
+	type ConversationItem,
+	type ConversationLink,
+	type ConversationNotice,
+	type ConversationPlanEntry,
+	type ConversationQuestion,
+	type ConversationQuestionAnswer,
+	type ConversationSubagent,
+	type ConversationSubagentState,
+	type ConversationTarget,
+	type ConversationTaskReport,
+	type ConversationText,
+	type ConversationToolAction,
+	type ConversationToolStatus,
 } from '../agent-conversation-model';
 import { antigravityError } from './antigravityError';
 import { BackgroundTasks } from './BackgroundTasks';
@@ -123,7 +124,7 @@ const TOOL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
 ]);
 
 const STATUSES: ReadonlyMap<string, ConversationToolStatus> = new Map([
-	// The person stopped the turn while the step went on.
+	// The person stopped the turn while the step went on, or Antigravity itself ended meanwhile.
 	['CANCELED', 'interrupted'],
 	['DONE', 'succeeded'],
 	['ERROR', 'failed'],
@@ -372,7 +373,7 @@ function askedQuestions(args: ToolArguments): ConversationQuestion[] | null {
 /**
  * What became of the questions of an `ask_question` call, as the lines of its result say: each
  * answer, with a question the person skipped left without one, or nothing read where the result has
- * no such lines, as the terminal took the answers. A call the person stopped the turn over has none.
+ * no such lines, as the terminal took the answers. A call that ended with its turn has none.
  */
 function settledQuestions(
 	questions: readonly ConversationQuestion[],
@@ -521,6 +522,11 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #rewritten = new Set<ConversationItem>();
 	/** The last turn before a fork, until the fork's first message says how it ended. */
 	#leftByFork: DraftTurn | null = null;
+	/**
+	 * The turn that the person's last message ended, where nothing recorded says for certain how; null
+	 * for one that does. Where Antigravity then says that it started again, an earlier run left it.
+	 */
+	#endedUntold: DraftTurn | null = null;
 	/** Until when the calls of the last response went on; null where nothing says, or it made none. */
 	#calledUntil: number | null = null;
 	#firstPrompt: string | null = null;
@@ -636,7 +642,10 @@ export class AntigravityTranscript implements TranscriptReader {
 			const lastItem = turn.items.at(-1);
 			if (lastItem?.kind === 'error' && turn.ending !== 'interrupted') turn.ending = 'failed';
 			else if (this.#answered.has(turn)) turn.ending = 'completed';
-			else if (!last && turn.ending === 'unfinished') turn.ending = leftTurnEnding(turn);
+			else if (turn.ending !== 'failed' && endsAtRefusal(turn.items)) {
+				turn.calledOff = undefined;
+				turn.ending = 'interrupted';
+			} else if (!last && turn.ending === 'unfinished') turn.ending = leftTurnEnding(turn);
 			placeRequests(turn, this.#questions);
 			settleUnresolvedSteps(turn, this.#resolved, (subagent) => this.#tells(subagent));
 		});
@@ -715,12 +724,15 @@ export class AntigravityTranscript implements TranscriptReader {
 	/**
 	 * The person's next message is here: `failed` says an error the record leaves out ended the turn
 	 * before it. A call whose result never came, or a request that was to be made again, was cut short
-	 * by the person.
+	 * by the person, unless the message turns out to be the first of a new run.
 	 */
 	#endTurn(failed: boolean): void {
 		const turn = this.#assembler.turn ?? this.#leftByFork;
 		this.#leftByFork = null;
+		const told = turn === null || (turn.ending === 'interrupted' && turn.calledOff !== true);
+		this.#endedUntold = told ? null : turn;
 		if (turn === null) return;
+		turn.calledOff = undefined;
 		if (failed) turn.ending = 'failed';
 		else if (
 			[...this.#pending.values()].some((call) => call.turn === turn) ||
@@ -874,6 +886,12 @@ export class AntigravityTranscript implements TranscriptReader {
 		time: number | null,
 	): ConversationNotice | null {
 		if (RESTARTED.test(said)) {
+			const left = this.#endedUntold;
+			this.#endedUntold = null;
+			if (left !== null) {
+				left.ending = 'unfinished';
+				left.left = true;
+			}
 			const ended =
 				this.#background.list().length > 0 ||
 				[...this.#subagents.values()].some(
@@ -1079,9 +1097,13 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 		// Its connection broke: agy records that as an error next, and asks its model again in the turn.
 		if (brokeOff) return;
-		if (record.error === STOPPED) turn.ending = 'interrupted';
-		else this.#answered.add(turn);
-		if (content.trim() !== '' || record.error === STOPPED) turn.closed = true;
+		const calledOff = STATUSES.get(record.status ?? '') === 'interrupted';
+		const stopped = calledOff || record.error === STOPPED;
+		if (stopped) {
+			turn.calledOff = calledOff;
+			turn.ending = 'interrupted';
+		} else this.#answered.add(turn);
+		if (content.trim() !== '' || stopped) turn.closed = true;
 		// One with nothing in it agy records as an error next, and asks its model again in the same turn.
 		else if (!turn.closed) turn.lastTime = time ?? turn.lastTime;
 	}
@@ -1432,8 +1454,9 @@ export class AntigravityTranscript implements TranscriptReader {
 		if (turn !== null && turn === call.turn) {
 			if (until !== null) turn.lastTime = Math.max(turn.lastTime ?? until, until);
 			if (status === 'interrupted') {
-				turn.ending = 'interrupted';
+				turn.calledOff = true;
 				turn.closed = true;
+				turn.ending = 'interrupted';
 			}
 		}
 		if (step.subagent !== null) {

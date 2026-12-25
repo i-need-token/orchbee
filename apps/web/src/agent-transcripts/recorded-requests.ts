@@ -11,6 +11,7 @@ import type {
 	ConversationToolStep,
 } from '../agent-conversation-model';
 import type { DraftToolStep, DraftTurn } from './ConversationAssembler';
+import { mayGoOn } from './transcript-reader';
 
 /** Who asked, for a request a conversation's own record holds. */
 export const OWN_AGENT: ConversationRequestOrigin = { kind: 'main' };
@@ -97,12 +98,9 @@ export function recordedOption(kind: ApprovalOption['kind']): ApprovalOption {
 }
 
 /** The record of what became of a call's questions, or null where the call stays a step. */
-function questionsRecord(
-	call: QuestionCall,
-	ending: DraftTurn['ending'],
-): ConversationRequestRecord | null {
+function questionsRecord(call: QuestionCall, turn: DraftTurn): ConversationRequestRecord | null {
 	const { settled, step } = call;
-	if (settled === 'failed' || (settled === null && ending === 'unfinished')) return null;
+	if (settled === 'failed' || (settled === null && mayGoOn(turn))) return null;
 	const { answers, note, outcome } = settled ?? VOID;
 	return {
 		blocking: call.blocking,
@@ -132,7 +130,7 @@ export function placeRequests(
 	let placed: ConversationItem[] | null = null;
 	turn.items.forEach((item, index) => {
 		const call = questions.get(item);
-		const record = call === undefined ? null : questionsRecord(call, turn.ending);
+		const record = call === undefined ? null : questionsRecord(call, turn);
 		const approval = approvals.get(item);
 		if (record === null && approval === undefined) {
 			placed?.push(item);

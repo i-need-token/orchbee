@@ -511,6 +511,69 @@ describe('Antigravity transcripts', () => {
 		expect(text(next?.prompt?.text)).toBe('stop');
 	});
 
+	const makes = record(1, 'PLANNER_RESPONSE', {
+		tool_calls: [{ args: { CommandLine: 'make' }, name: 'run_command' }],
+	});
+	const refused = record(2, 'GENERIC', {
+		error:
+			'permission check failed for command "make": user denied permission to run command:\nmake',
+		status: 'ERROR',
+	});
+	const canceled = record(2, 'GENERIC', { content: 'Step was canceled', status: 'CANCELED' });
+	const begins = (about: object): object =>
+		record(1, 'PLANNER_RESPONSE', { content: 'The first', ...about });
+	it.each([
+		{ how: 'finished', left: [begins({})], next: 2, now: 'completed', again: 'completed' },
+		{
+			how: 'stopped in the middle of an answer',
+			left: [begins({ error: 'context canceled by user', status: 'ERROR' })],
+			next: 2,
+			now: 'interrupted',
+			again: 'interrupted',
+		},
+		{
+			how: 'stopped by a refusal',
+			left: [makes, refused],
+			next: 3,
+			now: 'interrupted',
+			again: 'interrupted',
+		},
+		{ how: 'left before an answer', left: [], next: 1, now: 'interrupted', again: 'unfinished' },
+		{ how: 'left in a call', left: [makes], next: 3, now: 'interrupted', again: 'unfinished' },
+		{
+			how: 'left with its call canceled',
+			left: [makes, canceled],
+			next: 3,
+			now: 'interrupted',
+			again: 'unfinished',
+		},
+		{
+			how: 'left with its answer canceled',
+			left: [begins({ status: 'CANCELED' })],
+			next: 2,
+			now: 'interrupted',
+			again: 'unfinished',
+		},
+		{ how: 'left at a step no line holds', left: [], next: 2, now: 'failed', again: 'unfinished' },
+	])(
+		'says of a turn $how that the person stopped it only where that is certain once agy started again',
+		async ({ again, left, next, now }) => {
+			const asked = (step: number): object =>
+				record(step, 'USER_INPUT', { content: '<USER_REQUEST>build</USER_REQUEST>' });
+			const restarted = record(next + 1, 'SYSTEM_MESSAGE', {
+				content:
+					'[Notice] All your subagents and background tasks have been stopped due to server restart.',
+				source: 'SYSTEM',
+			});
+			const ending = async (after: readonly object[]) => {
+				const lines = transcript([asked(0), ...left, asked(next), ...after]);
+				const { entries } = await read(new AntigravityTranscript(CONTEXT), lines);
+				return turnsOf(entries)[0]?.ending;
+			};
+			expect([await ending([]), await ending([restarted])]).toEqual([now, again]);
+		},
+	);
+
 	it('tells a call the person declined, without what agy tells the model of it, from one that failed or that a rule or a hook blocked', async () => {
 		const call = (step: number, command: string): object =>
 			record(step, 'PLANNER_RESPONSE', {

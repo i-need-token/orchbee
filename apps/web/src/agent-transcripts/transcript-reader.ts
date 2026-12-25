@@ -331,17 +331,24 @@ export function quietTurn(turn: DraftTurn): boolean {
 }
 
 /**
- * How a turn ended that its record goes on after without saying so: cut short, but for one that went
- * on after a compaction, and one with only what reached the Agent, or what it noted by itself as a
- * recap, which has nothing of the model's.
+ * How a turn ended that its record goes on after without saying so: stopped by the person, or cut off
+ * with the run of the Agent that left it, but for one that went on after a compaction, and one with
+ * only what reached the Agent, or what it noted by itself as a recap, which has nothing of the model's.
  */
 export function leftTurnEnding({
 	compacted,
 	items,
+	left,
 	prompt,
-}: DraftTurn): 'completed' | 'interrupted' {
+}: DraftTurn): 'completed' | 'interrupted' | 'unfinished' {
 	const noted = prompt === null && items.every((item) => item.kind === 'notice');
-	return compacted || noted ? 'completed' : 'interrupted';
+	if (compacted || noted) return 'completed';
+	return left ? 'unfinished' : 'interrupted';
+}
+
+/** Whether `turn` may be under way: neither its own records nor a later run of the Agent say it ended. */
+export function mayGoOn({ ending, left }: DraftTurn): boolean {
+	return ending === 'unfinished' && !left;
 }
 
 /**
@@ -356,7 +363,7 @@ export function settleUnresolvedSteps(
 	tells: (subagent: ConversationSubagent) => boolean = () => false,
 ): void {
 	let status: ConversationToolStatus = 'unknown';
-	if (turn.ending === 'unfinished') status = 'running';
+	if (mayGoOn(turn)) status = 'running';
 	else if (turn.ending === 'interrupted') status = 'interrupted';
 	// A settled step is a copy in the step's place, so a conversation that is finished again as its
 	// record grows settles each step afresh.
@@ -364,10 +371,7 @@ export function settleUnresolvedSteps(
 		if (item.kind !== 'tool') return item;
 		const { subagent } = item;
 		const untold =
-			subagent !== null &&
-			subagentOnItsWay(subagent) &&
-			turn.ending !== 'unfinished' &&
-			!tells(subagent);
+			subagent !== null && subagentOnItsWay(subagent) && !mayGoOn(turn) && !tells(subagent);
 		const unresolved = !resolved.has(item) && item.status === 'unknown';
 		if (!untold && !unresolved) return item;
 		const step: DraftToolStep = { ...item };

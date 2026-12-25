@@ -69,6 +69,11 @@ export interface ConversationTurn {
 	readonly items: readonly ConversationItem[];
 	/** Null while the turn goes on, as a source that follows the Agent as it works reports. */
 	readonly ending: ConversationTurnEnding | null;
+	/**
+	 * For an interrupted turn, whether its record says only that it was called off, as it does both
+	 * where the person stopped it and where the Agent's program ended; absent where the person did.
+	 */
+	readonly calledOff?: boolean | undefined;
 	readonly startedAt: number | null;
 	/**
 	 * How long the Agent worked, as recorded or from the first to the last record's time; null while
