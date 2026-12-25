@@ -658,7 +658,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': "Couldn't find {product}.",
 	'workbench.agentStart.exited': '{product} exited · see its Tab',
 	'workbench.agentStart.unsupportedShell':
-		"Couldn't start {product}: Orchbee can't start Agents in this shell. Run it there yourself, or make a PowerShell, zsh, bash or fish launch profile the default.",
+		"Couldn't start {product}: Orchbee can't start Agents in this shell. Run it there yourself, or make a PowerShell, zsh, bash or fish 3.1+ launch profile the default.",
 	'workbench.agentStart.notAtPrompt':
 		'Nothing was typed: the shell is not at an empty prompt. Finish the running command, or clear the line and press Enter for a new prompt, then try again.',
 	'workbench.agentStart.terminalTooOld':
@@ -790,7 +790,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'Orchbee lost its connection while starting {agent}. If {agent} doesn’t start, send again',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'{agent} can’t start from your default launch profile. In {place}, choose “{button}” for a PowerShell, zsh, bash or fish profile, then send again',
+		'{agent} can’t start from your default launch profile. In {place}, choose “{button}” for a PowerShell, zsh, bash or fish 3.1+ profile, then send again',
 	'workbench.panels.conversation.area.input': '{agent}’s input box',
 	'workbench.panels.conversation.area.keys': 'Click to use the keyboard here',
 	'workbench.panels.conversation.area.models': '{agent}’s model list',

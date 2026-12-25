@@ -77,20 +77,22 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
         defer arena_state.deinit();
         const arena = arena_state.allocator();
 
+        const executable_candidates = try executableCandidates(arena, &environment, launch.executable);
         const integration = try @import("posix_shell_integration.zig").prepare(
             arena,
             &environment,
             launch.executable,
+            executable_candidates,
             launch.arguments,
         );
+        const executable = integration.executable orelse launch.executable;
         const argument_count = integration.arguments.len + 1;
         const argv = try arena.allocSentinel(?[*:0]const u8, argument_count, null);
-        argv[0] = (try arena.dupeZ(u8, launch.executable)).ptr;
+        argv[0] = (try arena.dupeZ(u8, executable)).ptr;
         for (integration.arguments, 1..) |argument, index| {
             argv[index] = (try arena.dupeZ(u8, argument)).ptr;
         }
         const environment_pointer = (try environment.createPosixBlock(arena, .{})).slice.ptr;
-        const executable_candidates = try executableCandidates(arena, &environment, launch.executable);
 
         var pty = try pty_module.Pty.open(allocator, .{
             .columns = launch.columns,
@@ -110,7 +112,7 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
             _ = posix.system.close(fd);
         };
         const plan: fork_launch.Plan = .{
-            .executable = launch.executable,
+            .executable = executable,
             .argv = argv,
             .environment = environment_pointer,
             .candidates = executable_candidates,

@@ -1,7 +1,7 @@
 # Orchbee's managed fish startup. The Terminal Host gives an interactive fish one more argument,
 # --init-command, which reads this file after fish has read every startup file of the person's and
-# before the first prompt. None of those files is ever written. It runs in fish 3.4 and later. The
-# marks use the managed PowerShell's private grammar:
+# before the first prompt. None of those files is ever written. It runs in fish 3.1 and later; the
+# Host gives it to no older one. The marks use the managed PowerShell's private grammar:
 #   before each prompt: APC ready, then the prompt ends with OSC 133 P and OSC 133 B, and a right
 #     prompt, which fish draws after it, stands between OSC 133 P;k=r and OSC 133 B;
 #   when a line runs: OSC 133 C, then APC start;<token> once ORCHBEE_RUN_TOKEN holds it;
@@ -59,9 +59,15 @@ end
 
 function __orchbee_prompt --on-event fish_prompt
     set -l code $status
-    # Not the prompt yet: the start's own event, or a `read` that runs, as fish 3.4 reports it.
-    test "$argv" = __orchbee; or set -q ORCHBEE_RUN_TOKEN
+    test "$argv" = __orchbee
     and return
+    # The prompt of a `read`, which fish up to 3.4 reports too, in a command, named by `$_`, or in
+    # the start. A command that runs no more was ended by Ctrl+C: fish 3.1 reports no end of it.
+    if set -q ORCHBEE_RUN_TOKEN
+        test "$_" = fish; and not set -q __orchbee_start[1]
+        or return
+        __orchbee_end_command $code
+    end
     # Ctrl+C ended the start, which takes the function that runs it along.
     set -q __orchbee_start[1]
     and __orchbee_end_start $code
@@ -93,7 +99,10 @@ end
 function __orchbee_postexec --on-event fish_postexec
     set -l code $status
     set -q ORCHBEE_RUN_TOKEN
-    or return
+    and __orchbee_end_command $code
+end
+
+function __orchbee_end_command --argument-names code
     test -n "$__orchbee_marks_commands"
     and builtin printf '\e]133;D;%s\a' $code
     __orchbee_mark_finish $code

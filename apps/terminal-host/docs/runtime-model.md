@@ -3042,7 +3042,10 @@ bash gets `--rcfile shell-integration/bash/orchbee.bash` ahead of its arguments.
 shell, so `shopt login_shell` is off, `logout` refuses and `~/.bash_logout` does not run. fish gets
 one more argument, `--init-command`, which reads `shell-integration/fish/orchbee.fish` after every
 startup file and before the first prompt, in a login shell too; a startup file that puts another
-program in the shell's place leaves that program without marks. No file of the person's is written.
+program in the shell's place leaves that program without marks. A fish before 3.1 runs as given: it
+cannot read that script, and before 2.7 it ends at an option it does not know. The Host tells the
+versions apart by the functions installed beside the program, where `eval` is one up to 3.0 and
+`fish_add_path` from 3.2 on. No file of the person's is written.
 The scripts emit the managed PowerShell's grammar: at each prompt
 `OSC 133;P`, `OSC 133;B` and APC `ready` (zsh from its `zle-line-init` hook, after the line editor
 drew `PROMPT` and `RPROMPT`, so `B` is the input position; bash at the end of `PS1`, with `ready`
@@ -3059,11 +3062,15 @@ delete the history entry. An `ORCHBEE_AGENT_START` value runs once before the fi
 the person's startup files, with APC `start` and `finish` and no `C` or `D`, as managed PowerShell
 runs it. fish runs it from its init command, since it gives the terminal to no program that an
 event handler or a prompt function starts; its startup files have run by then, so unlike those of
-zsh and bash they see the variable. zsh before 5.3 has no line editor hooks to chain, so its prompts
-carry no marks while its commands still do; bash 3.2, as macOS ships it, and fish 3.4 are fully
-served. Any other launch, and a launch
-whose scripts are missing, runs as given; `ORCHBEE_ZSH_ZDOTDIR`, `ORCHBEE_BASH_LOGIN` and, for an
-unmanaged launch, `ORCHBEE_AGENT_START` are removed from its environment.
+zsh and bash they see the variable. It takes the terminal back from that start only while it ignores
+`SIGTTOU`, as it does by itself from 3.2 on; with a start, the Host runs fish 3.1 through a
+`/bin/sh` that ignores the signal and becomes it. zsh before 5.3 has no line editor hooks to chain,
+so its prompts carry no marks while its commands still do; bash 3.2, as macOS ships it, and fish 3.2
+are fully served. fish 3.1 reports nothing after Ctrl+C ended a command until the next Enter, whose
+prompt then carries that command's `D` and `finish`, and it draws `> ` in place of a prompt wider
+than the terminal, so that one carries no marks. Any other launch, and a launch whose scripts are
+missing, runs as given; `ORCHBEE_ZSH_ZDOTDIR`, `ORCHBEE_BASH_LOGIN` and, for an unmanaged launch,
+`ORCHBEE_AGENT_START` are removed from its environment.
 
 The adapter records the launch kind beside the interactive-shell classification:
 `managed-powershell` for PowerShell receiving the managed startup, `cmd` for an interactive cmd

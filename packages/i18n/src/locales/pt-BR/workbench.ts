@@ -683,7 +683,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': 'Não foi possível encontrar {product}.',
 	'workbench.agentStart.exited': '{product} foi encerrado · veja a aba dele',
 	'workbench.agentStart.unsupportedShell':
-		'Não foi possível iniciar {product}: o Orchbee não consegue iniciar agentes neste shell. Execute-o você mesmo nele ou use como padrão um perfil de inicialização de PowerShell, zsh, bash ou fish.',
+		'Não foi possível iniciar {product}: o Orchbee não consegue iniciar agentes neste shell. Execute-o você mesmo nele ou use como padrão um perfil de inicialização de PowerShell, zsh, bash ou fish 3.1+.',
 	'workbench.agentStart.notAtPrompt':
 		'Nada foi digitado: o shell não está em um prompt vazio. Termine o comando em execução ou limpe a linha e pressione Enter para obter um novo prompt; depois, tente novamente.',
 	'workbench.agentStart.terminalTooOld':
@@ -823,7 +823,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'O Orchbee perdeu a conexão enquanto iniciava o {agent}. Se o {agent} não iniciar, envie de novo',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'O {agent} não pode ser iniciado a partir do seu perfil de inicialização padrão. Em {place}, escolha “{button}” em um perfil de PowerShell, zsh, bash ou fish e envie de novo',
+		'O {agent} não pode ser iniciado a partir do seu perfil de inicialização padrão. Em {place}, escolha “{button}” em um perfil de PowerShell, zsh, bash ou fish 3.1+ e envie de novo',
 	'workbench.panels.conversation.area.input': 'Caixa de entrada do {agent}',
 	'workbench.panels.conversation.area.keys': 'Clique para usar o teclado aqui',
 	'workbench.panels.conversation.area.models': 'Lista de modelos do {agent}',

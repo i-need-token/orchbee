@@ -5,8 +5,8 @@
 //! login was asked for; and fish gets `--init-command` to read its script after its own startup
 //! files. The person's own startup files run in each, and the scripts mark the prompt and its
 //! commands. Only a shell given nothing but plain interactive or login flags is managed; any other
-//! launch, and every launch whose script is missing, runs as given, and the variables only a
-//! managed launch reads are removed from it.
+//! launch, a fish before 3.1, and every launch whose script is missing, runs as given, and the
+//! variables only a managed launch reads are removed from it.
 const std = @import("std");
 const process_types = @import("process_types.zig");
 const thread_sync = @import("thread_sync.zig");
@@ -17,6 +17,8 @@ const zsh_directory_variable = "ORCHBEE_ZSH_ZDOTDIR";
 const bash_login_variable = "ORCHBEE_BASH_LOGIN";
 
 pub const Prepared = struct {
+    /// What starts in place of the launch's own program and then becomes it.
+    executable: ?[]const u8 = null,
     arguments: []const []const u8,
     launch_kind: process_types.LaunchKind,
 };
@@ -33,17 +35,18 @@ pub fn managedShell(executable: []const u8, arguments: []const []const u8) ?Shel
 }
 
 /// The arguments and environment that give `executable` the managed startup, completing
-/// `environment` in place.
+/// `environment` in place. A name without a folder runs from the first of `candidates` there is.
 pub fn prepare(
     arena: std.mem.Allocator,
     environment: *std.process.Environ.Map,
     executable: []const u8,
+    candidates: []const [*:0]const u8,
     arguments: []const []const u8,
 ) !Prepared {
     const managed: ?Prepared = if (managedShell(executable, arguments)) |shell| switch (shell) {
         .zsh => try zsh(arena, environment, arguments, integrationDirectory(arena)),
         .bash => try bash(arena, environment, arguments, integrationDirectory(arena)),
-        .fish => try fish(arena, arguments, integrationDirectory(arena)),
+        .fish => try fish(arena, environment, executable, candidates, arguments, integrationDirectory(arena)),
     } else null;
     const prepared = managed orelse unmanaged(arguments);
     if (prepared.launch_kind != .managed_zsh) _ = environment.orderedRemove(zsh_directory_variable);
@@ -107,13 +110,24 @@ fn bash(
 /// fish runs `--init-command` after every startup file and before its first prompt, for a login
 /// shell too, so the given flags stay. One argument holds the option and its command, in which the
 /// script's path is a fish single-quoted word.
+///
+/// The functions installed with a fish tell its version without running it. Up to 3.0 `eval` is
+/// one: such a fish cannot read the script, and before 2.7 it ends at an option it does not know.
+/// From 3.2 on `fish_add_path` is one. fish 3.1 takes the terminal back from an Agent start only
+/// while it ignores SIGTTOU, which later ones do by themselves, so a shell that ignores the signal
+/// becomes that fish; it gives the programs it runs the default again.
 fn fish(
     arena: std.mem.Allocator,
+    environment: *const std.process.Environ.Map,
+    executable: []const u8,
+    candidates: []const [*:0]const u8,
     arguments: []const []const u8,
     root: ?[]const u8,
 ) !?Prepared {
     const directory = try std.fs.path.join(arena, &.{ root orelse return null, "fish" });
     if (!readable(arena, directory, "orchbee.fish")) return null;
+    const functions = fishFunctions(arena, executable, candidates);
+    if (functions) |own| if (readable(arena, own, "eval.fish")) return null;
     var option: std.ArrayList(u8) = .empty;
     try option.appendSlice(arena, "--init-command=source '");
     for (try std.fs.path.join(arena, &.{ directory, "orchbee.fish" })) |byte| {
@@ -124,7 +138,32 @@ fn fish(
     const prepared = try arena.alloc([]const u8, arguments.len + 1);
     @memcpy(prepared[0..arguments.len], arguments);
     prepared[arguments.len] = option.items;
-    return .{ .arguments = prepared, .launch_kind = .managed_fish };
+    const ignores = if (functions) |own| readable(arena, own, "fish_add_path.fish") else true;
+    if (ignores or environment.get(agent_start_variable) == null)
+        return .{ .arguments = prepared, .launch_kind = .managed_fish };
+    const ignoring = [_][]const u8{ "-c", "trap '' TTOU; exec \"$0\" \"$@\"", executable };
+    return .{
+        .executable = "/bin/sh",
+        .arguments = try std.mem.concat(arena, []const u8, &.{ &ignoring, prepared }),
+        .launch_kind = .managed_fish,
+    };
+}
+
+/// The folder of the functions installed with the fish a launch runs. Null when there is none
+/// beside the program, as with a fish in one file, which only later versions come as.
+fn fishFunctions(arena: std.mem.Allocator, executable: []const u8, candidates: []const [*:0]const u8) ?[]const u8 {
+    const io = thread_sync.io();
+    var buffer: [std.fs.max_path_bytes]u8 = undefined;
+    const length = if (std.mem.indexOfScalar(u8, executable, '/') != null)
+        std.Io.Dir.cwd().realPathFile(io, executable, &buffer) catch return null
+    else for (candidates) |candidate| {
+        break std.Io.Dir.cwd().realPathFile(io, std.mem.span(candidate), &buffer) catch continue;
+    } else return null;
+    const programs = std.fs.path.dirnamePosix(buffer[0..length]) orelse return null;
+    const prefix = std.fs.path.dirnamePosix(programs) orelse return null;
+    const functions = std.fs.path.join(arena, &.{ prefix, "share/fish/functions" }) catch return null;
+    std.Io.Dir.accessAbsolute(io, functions, .{}) catch return null;
+    return functions;
 }
 
 fn integrationDirectory(arena: std.mem.Allocator) ?[]const u8 {

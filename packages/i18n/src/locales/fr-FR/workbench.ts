@@ -689,7 +689,7 @@ export const frFRWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': '{product} est introuvable.',
 	'workbench.agentStart.exited': '{product} s’est arrêté · voir son onglet',
 	'workbench.agentStart.unsupportedShell':
-		'Impossible de démarrer {product} : Orchbee ne peut pas démarrer d’agents dans ce shell. Exécutez-le vous-même dans ce shell ou utilisez par défaut un profil de lancement PowerShell, zsh, bash ou fish.',
+		'Impossible de démarrer {product} : Orchbee ne peut pas démarrer d’agents dans ce shell. Exécutez-le vous-même dans ce shell ou utilisez par défaut un profil de lancement PowerShell, zsh, bash ou fish 3.1+.',
 	'workbench.agentStart.notAtPrompt':
 		'Rien n’a été saisi : le shell n’est pas sur une invite vide. Terminez la commande en cours, ou effacez la ligne et appuyez sur Enter pour obtenir une nouvelle invite, puis réessayez.',
 	'workbench.agentStart.terminalTooOld':
@@ -830,7 +830,7 @@ export const frFRWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'Orchbee a perdu sa connexion pendant le démarrage de {agent}. Si {agent} ne démarre pas, envoyez à nouveau',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'{agent} ne peut pas démarrer avec votre profil de lancement par défaut. Dans {place}, choisissez « {button} » pour un profil PowerShell, zsh, bash ou fish, puis envoyez à nouveau',
+		'{agent} ne peut pas démarrer avec votre profil de lancement par défaut. Dans {place}, choisissez « {button} » pour un profil PowerShell, zsh, bash ou fish 3.1+, puis envoyez à nouveau',
 	'workbench.panels.conversation.area.input': 'Zone de saisie de {agent}',
 	'workbench.panels.conversation.area.keys': 'Cliquez pour utiliser le clavier ici',
 	'workbench.panels.conversation.area.models': 'Liste des modèles de {agent}',

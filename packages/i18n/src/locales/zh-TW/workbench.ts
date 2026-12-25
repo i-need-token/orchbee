@@ -613,7 +613,7 @@ export const zhTWWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': '找不到 {product}。',
 	'workbench.agentStart.exited': '{product} 已結束 · 請查看它的分頁',
 	'workbench.agentStart.unsupportedShell':
-		'無法啟動 {product}：Orchbee 無法在這個 Shell 中啟動代理程式。可以自行在其中執行 {product}，或將 PowerShell、zsh、bash 或 fish 的啟動設定檔設為預設。',
+		'無法啟動 {product}：Orchbee 無法在這個 Shell 中啟動代理程式。可以自行在其中執行 {product}，或將 PowerShell、zsh、bash 或 fish 3.1+ 的啟動設定檔設為預設。',
 	'workbench.agentStart.notAtPrompt':
 		'未輸入任何內容：Shell 不在空白的提示字元上。請先結束正在執行的命令，或清除該行並按 Enter 取得新的提示字元，然後再試一次。',
 	'workbench.agentStart.terminalTooOld':
@@ -738,7 +738,7 @@ export const zhTWWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'啟動 {agent} 時 Orchbee 的連線中斷了。如果 {agent} 沒有啟動，請再傳送一次',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'無法從你的預設啟動設定檔啟動 {agent}。請在 {place} 中，為 PowerShell、zsh、bash 或 fish 的設定檔選擇「{button}」，然後再傳送一次',
+		'無法從你的預設啟動設定檔啟動 {agent}。請在 {place} 中，為 PowerShell、zsh、bash 或 fish 3.1+ 的設定檔選擇「{button}」，然後再傳送一次',
 	'workbench.panels.conversation.area.input': '{agent} 的輸入框',
 	'workbench.panels.conversation.area.keys': '按一下即可在這裡使用鍵盤',
 	'workbench.panels.conversation.area.models': '{agent} 的模型清單',

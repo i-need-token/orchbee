@@ -612,7 +612,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.agentStart.notFoundUnbound': '没能找到 {product}。',
 	'workbench.agentStart.exited': '{product} 已退出 · 请查看其标签页',
 	'workbench.agentStart.unsupportedShell':
-		'没能启动 {product}：Orchbee 没法在这个 shell 里启动 Agent。可以自己在里面运行 {product}，或把 PowerShell、zsh、bash 或 fish 的启动配置设为默认。',
+		'没能启动 {product}：Orchbee 没法在这个 shell 里启动 Agent。可以自己在里面运行 {product}，或把 PowerShell、zsh、bash 或 fish 3.1+ 的启动配置设为默认。',
 	'workbench.agentStart.notAtPrompt':
 		'未输入任何内容：shell 不在空的提示符上。请先结束正在运行的命令，或清空输入行后按回车获得新的提示符，再重试。',
 	'workbench.agentStart.terminalTooOld':
@@ -733,7 +733,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.start.unknown':
 		'启动 {agent} 时 Orchbee 的连接断了。如果 {agent} 没有启动，再发一次',
 	'workbench.panels.conversation.start.unsupportedShell':
-		'{agent} 没法从默认的启动配置启动。在 {place} 中给 PowerShell、zsh、bash 或 fish 的配置点“{button}”，再发一次',
+		'{agent} 没法从默认的启动配置启动。在 {place} 中给 PowerShell、zsh、bash 或 fish 3.1+ 的配置点“{button}”，再发一次',
 	'workbench.panels.conversation.area.input': '{agent} 的输入框',
 	'workbench.panels.conversation.area.keys': '点一下就能在这里用键盘',
 	'workbench.panels.conversation.area.models': '{agent} 的模型列表',
