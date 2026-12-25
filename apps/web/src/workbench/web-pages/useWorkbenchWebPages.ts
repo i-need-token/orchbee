@@ -200,10 +200,15 @@ export function useWorkbenchWebPages({
 			}
 		});
 	}, [closeByKey, commands, keys, projectWorkspaceRuntime, slots, webPages]);
-	React.useEffect(
-		() => (slots === null ? undefined : projectWorkspaceRuntime.bindPageInputFocus(slots.giveKeys)),
-		[projectWorkspaceRuntime, slots],
-	);
+	React.useEffect(() => {
+		if (slots === null) return undefined;
+		const unbindFocus = projectWorkspaceRuntime.bindPageInputFocus(slots.giveKeys);
+		const unbindRelease = projectWorkspaceRuntime.bindPageInputRelease(slots.releaseKeys);
+		return () => {
+			unbindFocus();
+			unbindRelease();
+		};
+	}, [projectWorkspaceRuntime, slots]);
 	return React.useMemo(
 		() =>
 			webPages === undefined || slots === null || !ready

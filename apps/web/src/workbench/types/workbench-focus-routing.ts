@@ -29,6 +29,11 @@ export interface WorkbenchFront {
 export interface WorkbenchContentFocusTarget {
 	/** Gives the content's view the keys. */
 	readonly focus: (contentId: string) => void;
+	/**
+	 * Takes the keys back from the web page that has them or still waits for them, as a terminal is
+	 * given them: a page holds them outside the document, where the terminal's focus does not reach.
+	 */
+	readonly release: () => void;
 	/** The content the focused Panel shows; null while it shows a terminal or there is none. */
 	readonly resolve: () => string | null;
 }

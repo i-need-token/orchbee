@@ -133,6 +133,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
 	private readonly pageFocuses = new Set<(contentId: string) => void>();
+	private readonly pageReleases = new Set<() => void>();
 	private closeFileViews: CloseFileContents | undefined;
 	private askLeavingPages: AskToLeavePages | undefined;
 	private showAreaInFront: ShowArea | undefined;
@@ -201,6 +202,19 @@ export class WorkbenchProjectWorkspaceRuntime {
 	/** Gives the keyboard to the Panel that shows a page, once it does. */
 	public focusPage(contentId: string): void {
 		for (const focus of this.pageFocuses) focus(contentId);
+	}
+
+	/** The mounted pages of a kind that hold the keyboard outside the document let go of it. */
+	public bindPageInputRelease(release: () => void): () => void {
+		this.pageReleases.add(release);
+		return () => {
+			this.pageReleases.delete(release);
+		};
+	}
+
+	/** Takes the keyboard back from whichever page has it or waits for it. */
+	public releasePages(): void {
+		for (const release of this.pageReleases) release();
 	}
 
 	/** The mounted file views close the file contents a close from this window removes. */

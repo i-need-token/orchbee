@@ -415,9 +415,10 @@ export interface WorkbenchWebPageHost {
 	readonly dismissSandboxWarning: () => void;
 	/**
 	 * Gives a page the keyboard once it shows uncovered, unless the window's focus is by then in
-	 * `keepIn`, its Panel's own controls, or in a dialog or a menu.
+	 * `keepIn`, its Panel's own controls, or in a dialog or a menu. What it returns takes this back
+	 * while the page still waits for the keyboard.
 	 */
-	readonly focus: (contentId: string, keepIn: Element) => void;
+	readonly focus: (contentId: string, keepIn: Element) => () => void;
 	readonly isCovered: (contentId: string) => boolean;
 	/** The saved machines' connections, which the pages of a machine that is not connected wait for. */
 	readonly machines: WorkbenchMachineConnections | undefined;

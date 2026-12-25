@@ -141,6 +141,7 @@ export function useWorkbenchFocusRouting({
 		}
 		terminalFocusSequenceReference.current += 1;
 		updateOwner('terminal');
+		contentTarget?.release();
 		setTerminalFocusRequest({
 			presentationId,
 			sequence: terminalFocusSequenceReference.current,

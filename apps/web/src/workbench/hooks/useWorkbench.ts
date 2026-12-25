@@ -795,8 +795,12 @@ export function useWorkbench({
 		else projectWorkspaceRuntime.focusPage(contentId);
 	});
 	const contentFocusTarget = React.useMemo(
-		() => ({ focus: focusContent, resolve: resolveContentFocusTarget }),
-		[focusContent, resolveContentFocusTarget],
+		() => ({
+			focus: focusContent,
+			release: () => projectWorkspaceRuntime.releasePages(),
+			resolve: resolveContentFocusTarget,
+		}),
+		[focusContent, projectWorkspaceRuntime, resolveContentFocusTarget],
 	);
 	const watchFocusedArea = useMemoizedFn(() => {
 		const before = readKeysArea(projectWorkspaceRuntime);

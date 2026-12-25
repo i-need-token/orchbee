@@ -93,8 +93,11 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	#clientId: (() => Promise<string | null>) | null = null;
 	#disposed = false;
 	readonly #events = new Set<(event: WorkbenchWebPageEvent) => void>();
-	/** What had the document's focus when it last asked a page to take the keyboard. */
-	#focusedAtRequest: Element | null = null;
+	/**
+	 * The last ask that a page take the keyboard, with what had the document's focus then; null once
+	 * the document has asked for the keyboard itself.
+	 */
+	#pageAsked: { readonly focused: Element | null } | null = null;
 	readonly #listeners = new Set<() => void>();
 	/** Each leave check of every page Main has not answered yet, by the document's number for it. */
 	readonly #leaves = new Map<number, (asking: readonly string[]) => void>();
@@ -270,11 +273,12 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 	};
 
 	readonly focus = (contentId: string): void => {
-		this.#focusedAtRequest = document.activeElement;
+		this.#pageAsked = { focused: document.activeElement };
 		this.#send({ contentId, type: 'desktop-web-page-focus-requested' });
 	};
 
 	readonly focusWindow = (): void => {
+		this.#pageAsked = null;
 		this.#send({ type: 'desktop-web-pages-window-focus-requested' });
 	};
 
@@ -468,16 +472,18 @@ export class DesktopWebPagesClient implements WorkbenchWebPages {
 			case 'desktop-web-page-focused': {
 				// What the person went on to since this document asked for the page keeps the keyboard, as
 				// the address field of a page they just opened does, though the closing menu gave it back
-				// to the page before.
-				const focused = document.activeElement;
-				if (
-					message.requested &&
-					focused !== null &&
-					focused !== document.body &&
-					focused !== this.#focusedAtRequest
-				) {
-					this.focusWindow();
-					return;
+				// to the page before. Main hands it back where the document asked for it itself since.
+				if (message.requested) {
+					if (this.#pageAsked === null) return;
+					const focused = document.activeElement;
+					if (
+						focused !== null &&
+						focused !== document.body &&
+						focused !== this.#pageAsked.focused
+					) {
+						this.focusWindow();
+						return;
+					}
 				}
 				this.#emit({ contentId: message.contentId, kind: 'focused' });
 				return;

@@ -544,7 +544,7 @@ export class DesktopWebPages {
 				this.#keys = message.keys;
 				return;
 			case 'desktop-web-pages-window-focus-requested':
-				this.#window.webContents.focus();
+				this.#returnKeyboard();
 				return;
 			case 'desktop-web-page-download-cancel-requested': {
 				const download = this.#downloads.get(message.downloadId);

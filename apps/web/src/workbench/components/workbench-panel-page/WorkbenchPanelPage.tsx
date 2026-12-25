@@ -172,10 +172,12 @@ export function WorkbenchPanelPage({
 			shown && slot !== null ? { covered, element: slot, popupHeader } : null,
 		);
 	}, [contentId, covered, host, popupHeader, shown, slot]);
+	// The keys may go elsewhere while the page still waits for them, as they go to the Agent a picked
+	// element is sent to; the page then leaves them there.
 	React.useEffect(() => {
-		if (!autoFocus || blank || root === null) return;
-		if (root.contains(root.ownerDocument.activeElement)) return;
-		host.focus(contentId, root);
+		if (!autoFocus || blank || root === null) return undefined;
+		if (root.contains(root.ownerDocument.activeElement)) return undefined;
+		return host.focus(contentId, root);
 	}, [autoFocus, blank, contentId, host, root]);
 
 	const popup = state?.popup ?? null;

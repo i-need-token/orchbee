@@ -78,6 +78,11 @@ interface Registration {
 	placement: WorkbenchWebPageSlotPlacement | null;
 }
 
+/** A page that waits for the keyboard, unless the focus is by then in its own controls, `keepIn`. */
+interface FocusRequest {
+	readonly keepIn: Element;
+}
+
 interface Shown {
 	readonly box: Box;
 	readonly element: HTMLElement;
@@ -188,7 +193,7 @@ export class WebPageSlots {
 	#covered: ReadonlyMap<string, WorkbenchWebPageStand | null> = new Map();
 	readonly #coveredListeners = new Set<() => void>();
 	readonly #document: Document;
-	readonly #focusRequests = new Map<string, Element>();
+	readonly #focusRequests = new Map<string, FocusRequest>();
 	#frame: number | null = null;
 	#mutations: MutationObserver | null = null;
 	/** The elements whose notices are followed. */
@@ -197,14 +202,14 @@ export class WebPageSlots {
 	#noticesStand = false;
 	/** What waits until they have; null while no notice shows. */
 	#noticesWait: ReturnType<typeof setTimeout> | null = null;
-	readonly #port: Pick<WorkbenchWebPages, 'focus' | 'layout'>;
+	readonly #port: Pick<WorkbenchWebPages, 'focus' | 'focusWindow' | 'layout'>;
 	readonly #registrations = new Set<Registration>();
 	#resizes: ResizeObserver | null = null;
 	readonly #stepAside: (shareLeft: (small: Box) => number) => void;
 	#stopFollowing: (() => void) | null = null;
 
 	constructor(
-		port: Pick<WorkbenchWebPages, 'focus' | 'layout'>,
+		port: Pick<WorkbenchWebPages, 'focus' | 'focusWindow' | 'layout'>,
 		ownerDocument: Document,
 		stepAside: (shareLeft: (small: Box) => number) => void,
 	) {
@@ -238,9 +243,13 @@ export class WebPageSlots {
 		};
 	};
 
-	readonly focus = (contentId: string, keepIn: Element): void => {
-		this.#focusRequests.set(contentId, keepIn);
+	readonly focus = (contentId: string, keepIn: Element): (() => void) => {
+		const request = { keepIn };
+		this.#focusRequests.set(contentId, request);
 		this.#schedule();
+		return () => {
+			if (this.#focusRequests.get(contentId) === request) this.#focusRequests.delete(contentId);
+		};
 	};
 
 	readonly isCovered = (contentId: string): boolean => this.#covered.has(contentId);
@@ -271,6 +280,12 @@ export class WebPageSlots {
 	focused(contentId: string): void {
 		this.#handlersOf(contentId)?.onFocused();
 	}
+
+	/** Takes the keyboard back from the page that has it, and from those that still wait for it. */
+	readonly releaseKeys = (): void => {
+		this.#focusRequests.clear();
+		this.#port.focusWindow();
+	};
 
 	/** The window gives the keyboard to the Panel that shows the page. */
 	readonly giveKeys = (contentId: string): void => {
@@ -662,7 +677,7 @@ export class WebPageSlots {
 		covered: ReadonlyMap<string, unknown>,
 	): void {
 		if (this.#document.querySelector(MOVING_WINDOW) !== null) return;
-		for (const [contentId, keepIn] of this.#focusRequests) {
+		for (const [contentId, { keepIn }] of this.#focusRequests) {
 			if (!shown.has(contentId)) continue;
 			this.#focusRequests.delete(contentId);
 			const active = this.#document.activeElement;
