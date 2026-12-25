@@ -22,6 +22,7 @@ import {
 	workbenchWebPageReferenceCopyInput,
 	workbenchWebPageReferenceSendInput,
 	type WorkbenchActionCatalog,
+	type WorkbenchWebPeekMoveInput,
 } from '../actions/workbench-action-ids';
 import type { WorkbenchWebPagePicked, WorkbenchWebPages } from '../types/workbench-web-pages';
 
@@ -175,11 +176,12 @@ export function registerWebPageReferenceActions({
 						if (way(presentationId) === null) return NOT_TAKEN;
 						// The page goes beside the Agent first, so the person sees both the page and the input.
 						if (inPeek(contentId)) {
-							const moved = await typedRuntime.execute(
-								WORKBENCH_ACTION_IDS.moveWebPeek,
-								{ terminal: presentationId, to: 'beside' },
-								{ scope, source: context.source },
-							).completion;
+							// The Peek registers its move itself, which only the runtime all parts share runs.
+							const beside: WorkbenchWebPeekMoveInput = { terminal: presentationId, to: 'beside' };
+							const moved = await runtime.execute(WORKBENCH_ACTION_IDS.moveWebPeek, beside, {
+								scope,
+								source: context.source,
+							}).completion;
 							if (moved.kind === 'cancelled') return { kind: 'cancelled' };
 							if (moved.kind !== 'completed') return SCOPE_CHANGED;
 						}

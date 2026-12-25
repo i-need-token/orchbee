@@ -79,7 +79,8 @@ function setUp({ moves = true }: { readonly moves?: boolean } = {}) {
 			}),
 		);
 	}
-	typedRuntime.register(
+	// The Peek registers its move with a typed runtime of its own, as in the window.
+	createTypedActionRuntime<WorkbenchActionCatalog>(runtime).register(
 		scope,
 		defineAction({
 			category: { id: 'web-page', title: webPageMessages.category },
