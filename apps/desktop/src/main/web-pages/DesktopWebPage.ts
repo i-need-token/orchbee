@@ -1092,13 +1092,15 @@ export class DesktopWebPage {
 		origin: string,
 		answer: (granted: boolean) => void,
 	): void {
-		// Nothing is asked for what the person does not see, so none takes a camera unnoticed.
+		const decided = (grant: DesktopWebPageGrant) => this.#decisions.get(`${origin}\n${grant}`);
+		// Nothing is asked for what the person does not see, so none takes a camera unnoticed. A page
+		// they let notify them does so from behind too, where its notifications are of use.
 		if (!this.shown || this.#top() !== surface) {
-			answer(false);
+			answer(grants.every((grant) => grant === 'notifications' && decided(grant) === true));
 			return;
 		}
-		const open = grants.filter((grant) => !this.#decisions.has(`${origin}\n${grant}`));
-		if (grants.some((grant) => this.#decisions.get(`${origin}\n${grant}`) === false)) {
+		const open = grants.filter((grant) => decided(grant) === undefined);
+		if (grants.some((grant) => decided(grant) === false)) {
 			answer(false);
 			return;
 		}
