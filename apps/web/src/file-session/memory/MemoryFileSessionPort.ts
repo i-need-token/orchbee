@@ -409,11 +409,12 @@ export class MemoryFileSessionPort implements FileSessionPort {
 				grant: (path, source, signal) =>
 					this.answering.answer(session, signal, () => {
 						const node = this.files.node(path);
-						if (node === null) return failure('not-found');
-						if (node.kind === 'directory') return failure('is-directory');
+						// A Save As destination need not exist yet: it is admitted all the same, with no entry.
+						if (node === null && source !== 'save-as') return failure('not-found');
+						if (node?.kind === 'directory') return failure('is-directory');
 						session.granted.add(filePathKey(path, rules));
 						this.admitted.push({ path, source, workspaceId });
-						return ok(this.files.entry(node));
+						return ok(node === null ? null : this.files.entry(node));
 					}),
 				ungrant: (paths) => {
 					for (const path of paths) session.granted.delete(filePathKey(path, rules));
