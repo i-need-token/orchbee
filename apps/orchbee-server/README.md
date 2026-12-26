@@ -2168,8 +2168,10 @@ the watchers and keeps the revision, and only a Client whose handshake answer li
 Every Tab, split, Workspace or Worktree creation that carried `agentStart` hands its started
 terminal to one Session thread, which makes sure the start happens without any Client typing it:
 managed PowerShell, and on POSIX the Host's managed zsh, bash or fish, runs it as its first command, and
-a cmd the Host marks gets the bare line once through the prompt gate. A start that did not happen
-publishes a one-shot `agentStartFailure` on the Presentation; a `not-found` also marks that
+a cmd the Host marks gets the bare line once through the prompt gate. A `typed-start` Panel Agent
+action hands the same thread a terminal that already runs, where every marked shell gets the line
+once through the gate, at an idle prompt only. A start that did not happen
+publishes a one-shot `agentStartFailure` on the Presentation; a creation's `not-found` also marks that
 provider's checked [catalog](#agent-catalog) row `not-found` until the next completed lookup
 answers again. The thread shares resume's prompt readiness rule, process reads and gated send. The
 [start delivery contract](docs/agent-start-delivery.md) owns the states, guards and outcomes.

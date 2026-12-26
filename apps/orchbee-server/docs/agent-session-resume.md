@@ -639,7 +639,9 @@ at a fresh, empty prompt it confirmed. A silent shell is tried too: the Client v
 Panel resizes it within the settle, and the console host's repaint, or zsh's and bash's redraw of
 the prompt line, erases the prompt's marks from every later frame while the Host's gate still holds
 that prompt. With no Client input or command since the restore and the shell alone in its console,
-nothing else can be waiting for input there. Agent start delivery does not count silence.
+nothing else can be waiting for input there. A creation's Agent start delivery does not count
+silence; a [typed start](agent-start-delivery.md#typed-start), whose terminal already ran and may
+have been repainted, tries a silent shell too.
 
 The shell-only rule is the strict idle-shell rule an Agent start uses, shared in
 `orchbee-agent-observation-protocol`. The directory, the reported one else the root's, must equal

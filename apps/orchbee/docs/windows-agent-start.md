@@ -517,6 +517,13 @@ Client, original absolute deadline and wake; process-read failures still reach o
 detach, and the Paste/optional Codex Right/Enter line is typed at most once; it is submitted
 again only after a `settling` refusal that typed nothing.
 
+`orchbee_local_runtime::typed_agent_start` owns the typed line itself: its form for each shell
+family, its 8000-byte bound and the run mark. The Server composes with it too, for the
+[typed start](../../orchbee-server/docs/agent-start-delivery.md#typed-start) that a window's Start
+Agent in this terminal asks for and for a resume line's run mark, so every caller types the same
+text into the same shell. Whether and when a line is typed stays with each caller; the checks above
+are this workflow's.
+
 `src/cli/agent_start.rs` retains CLI selection, the reference and own-Panel check, the new-Panel
 attempt loop and signal finalization; `src/cli/agent_start/place.rs` creates the new Tab or split;
 `src/cli/agent_start/report.rs` projects domain facts into the existing CLI failure, status and
