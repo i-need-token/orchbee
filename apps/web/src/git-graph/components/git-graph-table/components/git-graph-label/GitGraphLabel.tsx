@@ -17,8 +17,8 @@ interface GitGraphLabelProps {
 }
 
 /**
- * What a label shows before its name: the mark of what is checked out, or what tells its kind. A
- * branch's icon is drawn smaller than the others, as the product's other history draws it.
+ * What a label shows before its name: the mark of what is checked out, or what tells its kind, at
+ * the small icon size, which leaves the icon room inside the pill.
  */
 function LabelIcon({
 	current,
@@ -27,9 +27,7 @@ function LabelIcon({
 	readonly current: boolean;
 	readonly kind: GraphLabel['reference']['kind'];
 }): ReactNode {
-	if (current) return <ProductIcon name='target' />;
-	if (kind === 'branch') return <ProductIcon name={REFERENCE_ICONS[kind]} size='disclosure' />;
-	return <ProductIcon name={REFERENCE_ICONS[kind]} />;
+	return <ProductIcon name={current ? 'target' : REFERENCE_ICONS[kind]} size='disclosure' />;
 }
 
 /** A branch or tag as its commit's row shows it, with the remotes that have the branch there too. */

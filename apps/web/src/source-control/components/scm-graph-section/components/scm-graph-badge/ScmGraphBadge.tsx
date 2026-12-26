@@ -24,12 +24,7 @@ export function ScmGraphBadge({
 			<span className={styles['content']}>
 				{count > 1 ? <span className={styles['count']}>{count}</span> : null}
 				<span className={styles['icon']}>
-					{icon === 'git-branch' ? (
-						// VS Code draws a branch's icon smaller than the others.
-						<ProductIcon name={icon} size='disclosure' />
-					) : (
-						<ProductIcon name={icon} />
-					)}
+					<ProductIcon name={icon} size='disclosure' />
 				</span>
 				{name === null ? null : <span className={styles['name']}>{name}</span>}
 			</span>
