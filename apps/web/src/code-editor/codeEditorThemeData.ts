@@ -23,6 +23,12 @@ type EditorColor = readonly [id: string, token: string, use: ColorUse];
 /** How much of a change's color its mark beside the scrollbar takes, in percent. */
 const RULER_MARK = 30;
 
+/**
+ * How much of the stronger surface the changed text within a changed line takes, in percent: enough
+ * to show within its line, and no more than the syntax roles stay readable on.
+ */
+const CHANGED_TEXT = 50;
+
 /** The canvas the editor paints, as the terminal does, with its text, cursor and line numbers. */
 const TEXT_COLORS: readonly EditorColor[] = [
 	['editor.background', '--ob-sys-color-surface-canvas', 'as-is'],
@@ -64,7 +70,8 @@ const TEXT_COLORS: readonly EditorColor[] = [
  * What marks text. A selection is the selected surface, and what the editor marks by itself (the
  * word at the cursor elsewhere, a matched bracket, a line it points at) the lighter hovered one, so
  * that none of it reads as selected; what a find matched is the warning tint the Markdown preview
- * paints its matches in, and the match the person is at the solid one, with the canvas for its text.
+ * paints its matches in, with the primary text color for its text, since no syntax role reads on
+ * that tint, and the match the person is at the solid one, with the canvas for its text.
  */
 const MARK_COLORS: readonly EditorColor[] = [
 	['editor.selectionBackground', '--ob-sys-color-surface-selected', 'as-is'],
@@ -77,6 +84,7 @@ const MARK_COLORS: readonly EditorColor[] = [
 	['editor.findMatchBackground', '--ob-sys-color-status-warning', 'on-canvas'],
 	['editor.findMatchForeground', '--ob-sys-color-surface-canvas', 'on-canvas'],
 	['editor.findMatchHighlightBackground', '--ob-sys-color-status-warning', 35],
+	['editor.findMatchHighlightForeground', '--ob-sys-color-text-primary', 'as-is'],
 	['editor.findRangeHighlightBackground', '--ob-sys-color-surface-hovered', 'as-is'],
 ];
 
@@ -203,13 +211,17 @@ const WIDGET_COLORS: readonly EditorColor[] = [
 
 /**
  * A diff: additions and removals take the success and danger roles, the line in the quiet surface
- * and the changed text within it one step stronger.
+ * and the changed text within it a part of the stronger one.
  */
 const DIFF_COLORS: readonly EditorColor[] = [
 	['diffEditor.insertedLineBackground', '--ob-sys-color-status-success-surface', 'as-is'],
-	['diffEditor.insertedTextBackground', '--ob-sys-color-status-success-surface-hover', 'as-is'],
+	[
+		'diffEditor.insertedTextBackground',
+		'--ob-sys-color-status-success-surface-hover',
+		CHANGED_TEXT,
+	],
 	['diffEditor.removedLineBackground', '--ob-sys-color-status-danger-surface', 'as-is'],
-	['diffEditor.removedTextBackground', '--ob-sys-color-status-danger-surface-hover', 'as-is'],
+	['diffEditor.removedTextBackground', '--ob-sys-color-status-danger-surface-hover', CHANGED_TEXT],
 	['diffEditorGutter.insertedLineBackground', '--ob-sys-color-status-success-surface', 'as-is'],
 	['diffEditorGutter.removedLineBackground', '--ob-sys-color-status-danger-surface', 'as-is'],
 	['diffEditorOverview.insertedForeground', '--ob-sys-color-status-success', RULER_MARK],

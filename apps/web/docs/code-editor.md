@@ -42,6 +42,11 @@ Code's workbench defines. A surface role is opaque in the dark theme, so what mu
 through it in both themes, such as a mark over text or the block on a diff's overview, takes a part
 of a color's own alpha instead.
 
+A syntax role stays readable, 4.5:1, on every tint the editor lays under code: the current line, a
+selection, a diff's lines and the changed text within them. A tint too strong for that either takes
+less of its color, as a diff's changed text does, or gives its text one ink in place of the syntax
+roles, as a find's matches do.
+
 ## File languages
 
 A file opens in the language its name selects, by VS Code's association rule, or else the one its
