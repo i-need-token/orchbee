@@ -537,6 +537,40 @@ terminals and recorded stops it holds, for a stopped Session's Delete confirmati
   describes the Session, and tried again a second later; removal failures and repeated causes are
   reported once as diagnostics. The record never fails a save or a stop.
 
+## Record of icon choices
+
+A Session keeps the icon a person chose for each Project and each Workspace
+([wire contract](../../../schemas/workbench/README.md#project-and-workspace-icon-choices)). The
+Workbench authority owns the choices beside the Workbench, not in it: a choice moves no Workbench
+revision, and the choices have a revision of their own that starts at 1 with each Server process. A
+choice is taken only for a Project or Workspace the Session keeps now, stays with a Workspace that
+moves between Projects, and goes with its Project or Workspace: each read, each choice and each look
+of the record's writer first drops the choices of what the Workbench no longer holds, which costs
+one comparison while the Workbench revision stands, and publishes that as a change. Two Clients that
+choose at once are served in the order the Session's single owner takes them, so the later choice
+stands and both see it.
+
+A managed Session keeps the choices in `navigation-icons.json` in its Session folder, not in the
+checkpoint: images would not fit the checkpoint's bound, every commit would write them again, and a
+checkpoint version that knew them would lock earlier releases out of the Session.
+`navigation_icon_record.rs` owns the document, `version` 1 with `extensions` written back unread and
+each choice in its wire shape, so a change of the wire shape is a change of this format;
+`local_worker_service/managed/checkpoint/navigation_icons.rs` owns when it is written; the
+[storage contract](../../../crates/local-runtime/docs/windows-checkpoint-storage.md#record-of-icon-choices)
+carries its bytes. The saver writes the record half a second after the first unwritten change, and
+each final and exact capture writes it at once. A write that fails is reported by its stage and
+cause and fails no save, stop or restart: the record then holds the earlier choices, and the next
+look tries again. No choice, image or data address reaches a log, a diagnostic or a refusal.
+
+Startup gives the record's choices to the authority before the saver starts and before any Client is
+served. The authority takes each choice as far as it keeps such a choice now, for a Project or
+Workspace the restored Workbench holds; a record that held more is written again, so a choice never
+reaches a later Workspace that takes the same identity. A record of a later version is neither used
+nor replaced, so that the release that wrote it finds its choices again, and the Session then keeps
+choices in memory only. Any other record this build cannot read counts as none and stays until a
+change replaces it. An absent record means no choices, and nothing migrates. A direct Server, which
+has no store, keeps choices in memory only, and `session create --copy` carries none.
+
 ## Terminal output replay
 
 The `restoreTerminals` preference (`terminal.restore_after_restart`, on by default) keeps each
@@ -626,6 +660,11 @@ the kept output it names, one pair per released format in the Server-load witnes
 `record-samples/`, restore without a notice and replay that output. The Server-load witnesses run
 in a POSIX folder on macOS too, and the restore witness checks that a restored terminal launches in
 its saved directory.
+
+Icon choice tests cover a choice that stays with a moved Workspace and goes with its Project or
+Workspace, each refusal leaving the choices as they were, and a restore that keeps only what the
+Session keeps now. The record's tests decode its stored sample, write it back unchanged with a later
+release's members, leave a later version alone and count damage as no record.
 
 Terminal output tests cover the line and byte caps and that only the named Presentation replays,
 with a foreign file removed; they and the record-sample witness run on macOS too. The Windows

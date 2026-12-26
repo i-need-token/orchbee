@@ -466,6 +466,17 @@ also checks that the
 [Agent start rows corpus](../../schemas/workbench/README.md#cross-client-parity-sources) is well
 formed against the catalog schema; the row model that must produce its rows belongs to the GUI.
 
+## Project and Workspace icon choices
+
+`workbench-navigation-icons-contract.ts` joins the main request/response unions with
+`workbench.navigation-icons`, its `current` and `choose` actions and its `current`/`chosen`/`failed`
+outcomes. A requested choice parses with unchecked strings and a published one with every bound, as
+the [schema contract](../../schemas/workbench/README.md#project-and-workspace-icon-choices) states
+them. Its test checks the
+[shared corpus](../../schemas/workbench/v1/workbench-navigation-icons-conformance-v1.json) against
+the [schema](../../schemas/workbench/v1/workbench-navigation-icons.schema.json) and this binding,
+beside the independent Rust binding.
+
 ## Terminal-runtime reads
 
 `workbench-terminal-runtime-contract.ts` joins the main request/response unions with

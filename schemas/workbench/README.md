@@ -1804,6 +1804,39 @@ The [shared corpus](v1/workbench-processes-conformance-v1.json) holds the cases 
 The [Server](../../apps/orchbee-server/docs/ports-and-processes.md) owns what counts as a service and
 what a stop ends.
 
+## Project and Workspace icon choices
+
+[`workbench-navigation-icons.schema.json`](v1/workbench-navigation-icons.schema.json) owns
+`workbench.navigation-icons` and its `.result`, OBWP kinds 97/98, which a Session serves where its
+handshake answer lists the `client-server` capability `navigation-icons`. The request's `action` is
+`current`, which reads every choice and is the only action a State stream follows, or `choose`,
+which keeps `choice` for one Project or Workspace and removes the choice where `choice` is `null` or
+empty. The answer is `current` with the whole document, `chosen` with the revision that holds the
+choice, or `failed`.
+
+A choice is the Client's own model: an optional `color` as `#rrggbb` in lowercase and an optional
+`picture`, which is `letters` with optional text, a `symbol` name, a `shape` code or an `image`
+address. A request carries each part as an unchecked string, so that the Server answers a choice it
+does not keep by name, as `invalid-choice` or `image-too-large`, instead of a contract failure;
+every published choice is checked. An image is only a `data:image/png;base64,` or
+`data:image/webp;base64,` address with padded base64 of at most 128 KiB decoded, and all images of
+one document hold at most 2 MiB decoded, past which a further image is refused as `full`. Letters
+hold 1 to 64 bytes without control characters, a symbol name at most 48 bytes of lowercase words
+joined by hyphens, and a shape code at most 32 lowercase letters and digits. The Server checks only
+the form of a symbol name and of a shape code: which symbols exist and what a code draws belong to
+the Client, so a Client leaves out a symbol it has no drawing for.
+
+The document lists Projects and Workspaces in ascending identity order, each at most once and never
+with an empty choice. Its `revision` counts the choices' own changes from 1 within one Server
+process, apart from the Workbench revision, which a choice never moves; a Client keeps the later of
+two documents of one connection. A request holds at most 512 KiB, so that an image several times
+its bound is still refused by name, and an answer at most 4 MiB. The
+[shared corpus](v1/workbench-navigation-icons-conformance-v1.json) checks closed shapes, each bound
+and the two image types against the schema and both bindings; an invalid case's `boundary` says
+whether the schema refuses it or the bindings alone. The
+[Server](../../apps/orchbee-server/docs/workbench-checkpoint.md#record-of-icon-choices) owns the
+choices and their record.
+
 ## Workspace idle reads
 
 [`workbench-workspace-idle.schema.json`](v1/workbench-workspace-idle.schema.json) owns

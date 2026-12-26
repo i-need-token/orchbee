@@ -665,7 +665,8 @@ file named `<record>-v<version>` beside the tests of the store that opens it:
 Session details, the plugin registry and the plugins a Session enables, Workbench Client keeps the machine and TUI position
 records, `orchbee-files` keeps the parent-folder repository consents, the Server's checkpoint load
 tests keep a checkpoint slot with the kept terminal output it names, since the Server parses both
-payloads, and the Server's binding record tests keep a binding record. A format change adds its
+payloads, the Server's binding record tests keep a binding record, and its icon record tests keep a
+record of icon choices. A format change adds its
 sample beside the earlier ones and removes none, and no sample changes: the first automatic-update
 release sealed the formats it ships. The `layouts` folder has no sample, since nothing reads it.
 
@@ -711,6 +712,12 @@ or restores, `inspect_records` does not list it, and a reader that cannot use it
 ([Session checkpoint store](#session-checkpoint-store)). Cold recovery reads its Host entry to admit
 a generation that adopts a running Host
 ([cold adoption](docs/windows-crash-recovery.md#cold-adoption)).
+
+The record of icon choices, `sessions/<session>/navigation-icons.json`, keeps the same `version` 1
+and `extensions` rules without being a versioned record either: it never migrates or restores, and
+`inspect_records` does not list it. Its one reader, the Server that holds the store, leaves a record
+of a later version as it is and treats any other record it cannot use as absent
+([Session checkpoint store](#session-checkpoint-store)).
 
 Each store keeps an `extensions` object it reads as opaque and writes back unchanged, so a later
 release adds an optional field there without a migration. `session.json` reads four members
@@ -1016,7 +1023,8 @@ and a name two folders spell. Any spelling of a name deletes the Session created
 admitted stopped receipt (or never-activated runtime), free lifetime, checkpoint and TUI position
 locks, and absent endpoints are required before publishing the durable Deleting record, which fences
 activation and survives partial cleanup. The owner removes only known Session and runtime files,
-including `terminal-output/` entries, the binding record, its settings, saved machines, the
+including `terminal-output/` entries, the binding record, the record of icon choices, its settings,
+saved machines, the
 last-seen list an earlier release wrote and details, a `layouts/` folder an earlier build kept, and the Terminal
 Host's `host-fatal.json`, `host-fatal.previous.json` and `host-diagnostics.jsonl` records and its
 Keeper's `keeper-fatal.json`, `keeper-fatal.previous.json` and `keeper-diagnostics.jsonl` in the
@@ -1039,7 +1047,8 @@ has its own store. Private ancestor handles, private new folders, no-link admiss
 file checks apply on every host. A private `state.lock`
 is held exclusively for the store lifetime; a competing owner receives `WouldBlock`. `release`
 frees it for a restart's successor, after which every writer of the store, the checkpoint slots,
-kept terminal output, the binding record and the restore notice, refuses `WouldBlock` until
+kept terminal output, the binding record, the record of icon choices and the restore notice, refuses
+`WouldBlock` until
 `retake` takes the lock back.
 
 The store retains three versioned, integrity-checked slots, ordered by their private generation.
@@ -1070,6 +1079,13 @@ the holder also reads it back bounded and removes it. `read_session_bindings` re
 store. It keeps one copy without a frame, so nothing falls back, archives or restores it, and a
 reader that cannot use it treats it as absent. See the
 [storage contract](docs/windows-checkpoint-storage.md#binding-record).
+
+The store keeps the record of icon choices the same way, as `navigation-icons.json`: one opaque
+document of at most `MAXIMUM_NAVIGATION_ICON_RECORD_BYTES` (4 MiB) that only the store holder
+publishes, after the caller's validation accepts it, through a flushed private
+`navigation-icons.pending` and the same atomic replacement, and reads back bounded. Nothing reads it
+without the store. See the
+[storage contract](docs/windows-checkpoint-storage.md#record-of-icon-choices).
 
 The store does not interpret JSON, select a default data directory, relaunch a process, replay an
 operation or grant Session restart authority. The Server owns startup/stop use of this primitive;

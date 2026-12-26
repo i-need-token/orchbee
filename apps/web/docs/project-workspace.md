@@ -185,9 +185,15 @@ results, the Move to Project and Other Workspace menus, the narrow layout's Tab 
 headings of the Ports page and of a web page's services. Where a Workspace is only mentioned beside
 something else, its name stays plain text.
 
-Icons are kept by the authority's optional `navigationIcons` port, and a Client without it draws
-every Workspace as before. No Server authority supplies the port yet, so no released Client shows an
-icon; the TUI keeps its rows as they are and draws none.
+The Session keeps the icons: its Server stores one choice for each Project and each Workspace and
+publishes them to every Client, so two windows show the same icon at once, and a choice outlasts a
+Server restart, stays with a Workspace that moves between Projects and goes with its Project or
+Workspace. A window reads and changes them through the authority's optional `navigationIcons` port,
+which the Server authority supplies where the Session's handshake lists `navigation-icons`; without
+the port, as with an earlier Server, a window offers no chooser and draws every Workspace as before.
+A choice shows at once and goes to the Session after it. One the Session does not keep returns to
+what the Session keeps, and a notice says why: the image is too large, the Session keeps no more
+images, or it keeps no icon of that kind. The TUI keeps its rows as they are and draws none.
 
 ## Project navigation action menus
 

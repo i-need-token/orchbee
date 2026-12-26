@@ -127,6 +127,22 @@ The single-writer rule covers it. The model gives each take of `state.lock` its 
 only the take that holds the lock publish (`PublishBindings`); no writer of an earlier take replaces
 the record once a later take published it (`BindingsCurrent`).
 
+## Record of icon choices
+
+`navigation-icons.json` beside the slots keeps one opaque document of at most 4 MiB: the icons a
+person chose for the Session's Projects and Workspaces. Only the holder of `state.lock` writes it,
+as it writes the binding record: after the caller's validation accepts the bytes, it flushes one
+private `navigation-icons.pending` file and atomically replaces the record. A store open discards a
+leftover pending file. The store reads the record back bounded, and nothing reads it without the
+store. It keeps one copy and no frame, so there is no fallback, corrupt archive or backup restore.
+The
+[Server checkpoint contract](../../../apps/orchbee-server/docs/workbench-checkpoint.md#record-of-icon-choices)
+owns the document, when it is written and what a record it cannot use means. Session delete removes
+it and its pending file with the other owned checkpoint files.
+
+It is no new kind of writer: it publishes under the same guard as the binding record, whose
+single-writer property the model states, and the model does not name it.
+
 ## Restore notices
 
 The Server publishes a bounded private restore notice before making its managed Client endpoint
