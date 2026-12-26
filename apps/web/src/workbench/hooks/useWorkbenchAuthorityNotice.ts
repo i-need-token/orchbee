@@ -62,6 +62,7 @@ import type {
 	WorkbenchWorktrees,
 } from '../types/workbench-worktrees';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
+import { isWorkbenchTerminalUnderFloatingFrame } from '../utils/workbench-floating-frame-dom';
 import type { WorkbenchSessionUpdateOffer } from './useWorkbenchClientUpdate';
 import type { WorkbenchSessionSwitcherNotice } from './useWorkbenchSessionSwitcher';
 import { formatWorkbenchAgentProvider } from '../utils/workbench-agent-names';
@@ -766,7 +767,11 @@ export function useWorkbenchAuthorityNotice(
 					hiddenDockedAreas,
 				),
 			);
-			const next = news(agentConfirmations.getSnapshot(), (id) => shown.has(id));
+			// One the large floating window lies over is not in front of the person.
+			const next = news(
+				agentConfirmations.getSnapshot(),
+				(id) => shown.has(id) && !isWorkbenchTerminalUnderFloatingFrame(document, id),
+			);
 			if (next === null) return;
 			// As in the TUI, a newer answer replaces an older one and nothing else still being read.
 			setNotice((current) =>

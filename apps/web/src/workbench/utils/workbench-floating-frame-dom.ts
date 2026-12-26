@@ -74,3 +74,28 @@ export function pressesWorkbenchPageStillUnderFrame(root: ParentNode, target: El
 		over.left < box.right && box.left < over.right && over.top < box.bottom && box.top < over.bottom
 	);
 }
+
+/**
+ * Whether the terminal or the conversation a Presentation shows is drawn mostly under the frame that
+ * shows large, where the person cannot read it; false for one that is not drawn.
+ */
+export function isWorkbenchTerminalUnderFloatingFrame(
+	root: ParentNode,
+	presentationId: string,
+): boolean {
+	const frame = root.querySelector(WORKBENCH_LARGE_FLOATING_FRAME);
+	if (frame === null) return false;
+	for (const viewport of root.querySelectorAll(
+		'[data-terminal-presentation-id], [data-conversation-presentation-id]',
+	)) {
+		const id =
+			viewport.getAttribute('data-terminal-presentation-id') ??
+			viewport.getAttribute('data-conversation-presentation-id');
+		if (id !== presentationId || frame.contains(viewport)) continue;
+		const box = viewport.getBoundingClientRect();
+		if (box.width > 0 && box.height > 0) {
+			return isMostlyUnderFloatingFrame(frame.getBoundingClientRect(), box);
+		}
+	}
+	return false;
+}

@@ -27,10 +27,12 @@ function shownIn(context: WorkbenchTerminalContext): TerminalPresentationId[] {
 }
 
 /**
- * Every terminal the person can see in the active Workspace: those its floating window shows while it
- * lies over the docked Areas, else those its docked Areas show. Shrunk to picture in picture, the
- * window shows only a small picture of a terminal, which counts as none, as a docked Area does that
- * the window keeps out of view, as behind a maximized one. None where no Workspace is open.
+ * Every terminal the active Workspace shows: those its docked Areas show, and those its floating
+ * window shows while it lies large over the layout. The window has no scrim, so a docked terminal
+ * beside it shows as ever; one the window lies over is for who reads the drawn window to leave out.
+ * Shrunk to picture in picture, the window shows only a small picture of a terminal, which counts as
+ * none, as a docked Area does that is kept out of view, as behind a maximized one. None where no
+ * Workspace is open.
  */
 export function listShownTerminalPresentationIds(
 	projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime,
@@ -43,14 +45,11 @@ export function listShownTerminalPresentationIds(
 			? workspaces.find(({ id }) => id === activeLocation.workspaceId)
 			: undefined;
 	if (workspace === undefined) return [];
-	const { areaId, mode } = floatingWindows.of(workspace.id);
+	const { areaId } = floatingWindows.of(workspace.id);
 	const hidden = hiddenDockedAreas.getSnapshot();
 	const inWindow = areaId !== null && floatingWindows.showsArea(areaId) ? [areaId] : [];
-	const shown =
-		mode.kind === 'open'
-			? inWindow
-			: listWorkspaceDockedContexts(workspace).filter((id) => !hidden.has(id));
-	return shown
+	const docked = listWorkspaceDockedContexts(workspace).filter((id) => !hidden.has(id));
+	return [...inWindow, ...docked]
 		.flatMap((id) => {
 			const context = projectWorkspaceRuntime.getTerminalContext(id);
 			return context === null ? [] : [context];

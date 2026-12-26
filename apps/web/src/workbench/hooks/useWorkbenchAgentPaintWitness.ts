@@ -5,6 +5,7 @@ import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedA
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentSnapshot } from '../types/workbench-agent-observation';
 import { listShownTerminalPresentationIds } from '../utils/listShownTerminalPresentationIds';
+import { isMostlyUnderWorkbenchFloatingFrame } from '../utils/workbench-floating-frame-dom';
 
 /** Receives the exact states a visible window painted, focused or not. */
 type WorkbenchAgentPaintWitness = (
@@ -17,7 +18,8 @@ type WorkbenchAgentPaintWitness = (
  * them, so an Agent notification about a state already in front of them is withheld. Only the
  * active Workspace's terminals can be seen, so none are while no Workspace is open; of those, every
  * terminal its docked Areas or its floating window shows, as `listShownTerminalPresentationIds` has
- * them, counts once its terminal layer is active and ready, a visible browser frame after the change.
+ * them, counts once its terminal layer is active and ready, a visible browser frame after the change,
+ * unless the large floating window lies over most of it.
  * A Panel that shows its Agent's conversation in the terminal's place shows the state there, so the
  * terminal counts once the conversation shows.
  */
@@ -55,7 +57,8 @@ export function useWorkbenchAgentPaintWitness(
 						const id =
 							viewport.getAttribute('data-terminal-presentation-id') ??
 							viewport.getAttribute('data-conversation-presentation-id');
-						if (id !== null && visiblePresentations.has(id)) displayed.add(id);
+						if (id === null || !visiblePresentations.has(id)) continue;
+						if (!isMostlyUnderWorkbenchFloatingFrame(element, viewport)) displayed.add(id);
 					}
 					painted(observation, displayed);
 				});
