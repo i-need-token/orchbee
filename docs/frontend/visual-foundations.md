@@ -252,6 +252,15 @@ Restore does on a maximized Panel, stands on the selected surface and takes that
 step. Two icon buttons side by side are two tiles a gap apart, never halves of one, so each lights
 alone. Every one names itself in a tooltip under [`tooltips.md`](tooltips.md).
 
+A switch between the views of one thing, as Preview and Code of a file or the two lists of a page,
+is one track with its choices in it: `--ob-sys-color-surface-subtle` with `space-0-5` of padding, as
+tall as the icon buttons it stands beside, `control-xs` in a Panel's bar or a page's toolbar and
+`control-sm` in a row of Tabs. The track takes `radius-ui-sm` at `control-xs` and `radius-ui-md` at
+`control-sm`, and a choice that radius less the padding. Choices read in `control-sm` type and the
+secondary text role; the one under the pointer takes the primary role, and the chosen one the
+primary role on `--ob-sys-color-surface-canvas`. The track has no border and the chosen choice no
+shadow.
+
 ### Native scrollbars
 
 The shared UI base layer normalizes CSS-native scrollbars across product applications. The track

@@ -9,8 +9,15 @@
 	background: var(--ob-sys-color-surface-subtle);
 }
 
+/* In a Panel's bar the track is as tall as that bar's buttons and takes the corner of its height,
+   and the choices that corner less the track's padding. */
 .root[data-size='icon-xs'] {
 	height: var(--ob-ref-size-control-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
+}
+
+.root[data-size='icon-xs'] .choice {
+	border-radius: var(--ob-ref-radius-sm);
 }
 
 .choice {
