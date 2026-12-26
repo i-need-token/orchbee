@@ -7,7 +7,7 @@ import type { RowNote } from '../model/row-notes';
 const ROW_PX = VIRTUAL_TREE_ROW_HEIGHT;
 const TWO_LINES_PX = 44;
 const NOTE_PX = 16;
-/** What parts the last note from the end of the row's tile. */
+/** The room notes add to a row, so that the last one does not touch the end of the row's tile. */
 const NOTES_END_PX = 2;
 
 /**
