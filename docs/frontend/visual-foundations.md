@@ -369,7 +369,8 @@ built on them takes the numbers below from them and restates none.
   never raised.
 - **One axis at the row's end.** The heading's last tool, a group's count and the rows' letters
   stand in the middle of the same `18px`, which end `space-3` from the column's edge, beneath the
-  top row's last button. A row's tools stand before its letter or count and never move it.
+  top row's last button. A row's tools stand before its letter and never move it; a count either
+  stays behind them or gives them its place while they show.
 - **A heading reads as a label.** Its chevron stands in the rows' chevron column and its title where
   first-level names start, so heading and rows share their left edges. A description after the
   title takes the muted text role. Its tools show while the pointer or focus is in the section.

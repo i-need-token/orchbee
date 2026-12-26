@@ -32,7 +32,7 @@ function ScmWelcomeEntry({ item, props }: ScmWelcomeEntryProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const text = (message: string): ReactNode => <p className={styles['text']}>{message}</p>;
 	const button = (label: string, onPress: () => void): ReactNode => (
-		<Button className={styles['button']} type='button' onClick={onPress}>
+		<Button className={styles['button']} size='sm' type='button' onClick={onPress}>
 			{label}
 		</Button>
 	);
@@ -65,6 +65,7 @@ function ScmWelcomeEntry({ item, props }: ScmWelcomeEntryProps): ReactNode {
 						className={styles['button']}
 						nativeButton={false}
 						render={<a href={GIT_DOWNLOADS[os]} rel='noreferrer' target='_blank' />}
+						size='sm'
 					>
 						{intl.formatMessage(GIT_DOWNLOAD_MESSAGES[os])}
 					</Button>

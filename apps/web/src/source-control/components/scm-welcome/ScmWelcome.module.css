@@ -1,18 +1,21 @@
-/* VS Code's welcome view: paragraphs across the view's width, 20px from its sides, and buttons at
-   most 300px wide, centered beneath them. */
+/* The welcome view, on the grid of the lists it stands in for: paragraphs from where their names
+   start to 12px before the column's edge, and buttons as wide as their tiles, at most 300px,
+   centered beneath the paragraphs. */
 .root {
 	display: flex;
 	box-sizing: border-box;
 	flex-direction: column;
 	align-items: center;
-	padding: var(--ob-ref-space-3) var(--ob-ref-space-5) var(--ob-ref-space-4);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-4);
 	overflow: auto;
 }
 
 .text {
+	box-sizing: border-box;
 	width: 100%;
 	margin: 0 0 var(--ob-ref-space-3);
-	color: var(--ob-sys-color-text-primary);
+	padding-inline: calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5)) var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 	overflow-wrap: anywhere;
 	user-select: text;
