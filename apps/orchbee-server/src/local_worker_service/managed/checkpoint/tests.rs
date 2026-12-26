@@ -3,7 +3,9 @@ use orchbee_local_runtime::{
     CheckpointRestoreNotice, LockAttempt, SessionCatalog, SessionName, SessionScope,
 };
 use orchbee_server::WorkbenchAuthority;
-use orchbee_workbench_protocol::{SessionId, WorkerId};
+use orchbee_workbench_protocol::{
+    NavigationIconsOutcome, NavigationIconsRequest, SessionId, WorkerId,
+};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -324,4 +326,121 @@ fn every_stored_sample_restores_its_checkpoint_and_kept_output() {
         outputs.is_empty(),
         "kept output samples without a checkpoint: {outputs:?}"
     );
+}
+
+/// The Session each Server of the icon witness serves, and the Workspace its stored Workbench
+/// holds.
+const ICON_SESSION: &str = "0000000000000000000000000000012c";
+const ICON_WORKSPACE: &str = "00000000000000000000000000000004";
+
+/// One Server's hold of the Session's store over the Workbench the stored checkpoint restores: its
+/// terminal service and the writer of the record of icon choices, after startup gave the record's
+/// choices back.
+fn serve_icons(
+    fixture: &Fixture,
+    session: &ModeCheckedLocalSessionRendezvous,
+) -> (LocalTerminalService, navigation_icons::Writer) {
+    let (store, checkpoint, _record, _) = load_from(&fixture.root(), session).unwrap();
+    let worker = WorkerId::parse(&format!("{:032x}", 400)).unwrap();
+    let workbench = checkpoint
+        .expect("the stored checkpoint restores")
+        .reconstruct(SessionId::parse(ICON_SESSION).unwrap(), &worker)
+        .unwrap();
+    let terminals = LocalTerminalService::over(
+        Arc::new(Mutex::new(crate::worker_registry::WorkerRegistry::new())),
+        workbench,
+    );
+    let mut writer = navigation_icons::Writer::load(Arc::new(Mutex::new(store)));
+    writer.restore(&terminals);
+    (terminals, writer)
+}
+
+fn choose_icon_color(terminals: &LocalTerminalService, color: &str) {
+    let request: NavigationIconsRequest = serde_json::from_value(json!({
+        "protocolVersion": 1,
+        "requestId": format!("{:032x}", 500),
+        "sessionId": ICON_SESSION,
+        "action": {
+            "kind": "choose",
+            "target": { "kind": "workspace", "workspaceId": ICON_WORKSPACE },
+            "choice": { "color": color },
+        },
+    }))
+    .unwrap();
+    let outcome = terminals.execute_navigation_icons(request).outcome;
+    assert!(
+        matches!(outcome, NavigationIconsOutcome::Chosen { .. }),
+        "{outcome:?}"
+    );
+}
+
+/// The color chosen for each Workspace the Session keeps an icon of.
+fn icon_colors(terminals: &LocalTerminalService) -> Vec<Option<String>> {
+    terminals
+        .navigation_icons_capture()
+        .unwrap()
+        .workspaces
+        .into_iter()
+        .map(|icon| icon.choice.color)
+        .collect()
+}
+
+/// The record of icon choices follows the Session's store through the writer the saver drives: a
+/// choice is written once it has waited, a final capture writes the last one at once, the next
+/// Server gives the choices back before it serves anyone, a record that held more than the Session
+/// keeps is written again without the rest, and a record a later release wrote is neither used
+/// nor replaced.
+#[test]
+fn icon_choices_outlast_the_server_that_took_them() {
+    let fixture = Fixture::new();
+    let session = fixture.start();
+    let state = fixture.state(&session);
+    write_private(
+        &state.join("checkpoint.json"),
+        &fs::read(samples().join("checkpoint-v3.bin")).unwrap(),
+    );
+    let record = state.join("navigation-icons.json");
+
+    let (terminals, mut writer) = serve_icons(&fixture, &session);
+    choose_icon_color(&terminals, "#0f766e");
+    let chosen = Instant::now();
+    writer.look(&terminals, chosen);
+    assert!(!record.exists(), "a choice waits before it is written");
+    writer.look(&terminals, chosen + Duration::from_secs(1));
+    assert!(record.exists(), "a choice that waited is written");
+    choose_icon_color(&terminals, "#b91c1c");
+    writer.write_final(&terminals);
+    drop((terminals, writer));
+
+    let (terminals, writer) = serve_icons(&fixture, &session);
+    assert_eq!(icon_colors(&terminals), [Some("#b91c1c".to_owned())]);
+    drop((terminals, writer));
+
+    let mut stored: Value = serde_json::from_slice(&fs::read(&record).unwrap()).unwrap();
+    stored["workspaces"].as_array_mut().unwrap().push(json!({
+        "workspaceId": format!("{:032x}", 0x77),
+        "choice": { "color": "#3b82f6" },
+    }));
+    write_private(&record, &serde_json::to_vec(&stored).unwrap());
+    let (terminals, mut writer) = serve_icons(&fixture, &session);
+    let started = Instant::now();
+    writer.look(&terminals, started);
+    writer.look(&terminals, started + Duration::from_secs(1));
+    let rewritten: Value = serde_json::from_slice(&fs::read(&record).unwrap()).unwrap();
+    assert_eq!(
+        rewritten["workspaces"].as_array().unwrap().len(),
+        1,
+        "the record holds what the Session keeps"
+    );
+    drop((terminals, writer));
+
+    stored["version"] = 2.into();
+    let later = serde_json::to_vec(&stored).unwrap();
+    write_private(&record, &later);
+    let (terminals, mut writer) = serve_icons(&fixture, &session);
+    assert!(icon_colors(&terminals).is_empty());
+    choose_icon_color(&terminals, "#0f766e");
+    writer.look(&terminals, Instant::now() + Duration::from_secs(1));
+    writer.write_final(&terminals);
+    assert_eq!(fs::read(&record).unwrap(), later);
 }

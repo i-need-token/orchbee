@@ -139,7 +139,7 @@ impl Saver {
                 }
                 // So does the record of icon choices.
                 if let Ok(mut icons) = icons.lock() {
-                    icons.look(&terminals);
+                    icons.look(&terminals, Instant::now());
                 }
                 match receive.recv_timeout(POLL) {
                     Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => break,

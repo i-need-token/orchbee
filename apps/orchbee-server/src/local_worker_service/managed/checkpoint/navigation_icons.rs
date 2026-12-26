@@ -106,13 +106,12 @@ impl Writer {
         };
     }
 
-    /// One look from the saver: notes a change and writes once the first unwritten change waited
-    /// [`DEBOUNCE`].
-    pub(super) fn look(&mut self, terminals: &LocalTerminalService) {
+    /// One look from the saver at `now`: notes a change and writes once the first unwritten change
+    /// waited [`DEBOUNCE`].
+    pub(super) fn look(&mut self, terminals: &LocalTerminalService, now: Instant) {
         if self.untouched || !self.restored {
             return;
         }
-        let now = Instant::now();
         match terminals.navigation_icons_revision() {
             Ok(revision) if self.written != Some(revision) => {
                 self.due.get_or_insert(now + DEBOUNCE);

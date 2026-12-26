@@ -664,7 +664,10 @@ its saved directory.
 Icon choice tests cover a choice that stays with a moved Workspace and goes with its Project or
 Workspace, each refusal leaving the choices as they were, and a restore that keeps only what the
 Session keeps now. The record's tests decode its stored sample, write it back unchanged with a later
-release's members, leave a later version alone and count damage as no record.
+release's members, leave a later version alone and count damage as no record. A writer witness
+drives the record through the store over a restored Workbench: a choice is written once it has
+waited and at a final capture, the next Server gives it back, a record that held more is written
+again without the rest, and a later release's record stays byte for byte.
 
 Terminal output tests cover the line and byte caps and that only the named Presentation replays,
 with a foreign file removed; they and the record-sample witness run on macOS too. The Windows

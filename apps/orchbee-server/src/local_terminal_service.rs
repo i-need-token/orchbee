@@ -163,6 +163,15 @@ impl LocalTerminalService {
         Self::from_identity(workers, random_session_id())
     }
 
+    /// A service over a Workbench a test restored itself.
+    #[cfg(test)]
+    pub(crate) fn over(
+        workers: Arc<Mutex<WorkerRegistry>>,
+        workbench: orchbee_server::WorkbenchAuthority,
+    ) -> Self {
+        Self::from_workbench(workers, Some(workbench))
+    }
+
     fn from_identity(
         workers: Arc<Mutex<WorkerRegistry>>,
         identity: std::io::Result<orchbee_workbench_protocol::SessionId>,
