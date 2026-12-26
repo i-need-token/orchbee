@@ -1,22 +1,24 @@
 //! Delivers the Agent start of every Tab, split, Workspace or Worktree creation that carried one,
-//! so no Client types it: one candidate per started terminal, which types at most one line and
-//! publishes at most one `agentStartFailure` on its Presentation. It never starts an Agent in an
-//! existing shell, reserves a name, or replays a line. The reference is
-//! `apps/orchbee-server/docs/agent-start-delivery.md`.
+//! and every typed start a person asked for in a terminal that already runs, so no Client types
+//! it: one candidate per terminal, which types at most one line and publishes at most one
+//! `agentStartFailure` on its Presentation. It never types into a running program, reserves a
+//! name, or replays a line. The reference is `apps/orchbee-server/docs/agent-start-delivery.md`.
 //!
 //! # Candidate
 //!
 //! States, by the Host's launch kind once a read shows it:
 //! - `Unread`: no process sample has been read yet.
-//! - `Offering`: a marked cmd waits for a confirmed prompt to take the line.
+//! - `Offering`: a creation's marked cmd, or a typed start's marked shell, waits for a prompt worth
+//!   the Host's gate to take the line.
 //! - `Sending`: the one line is at the Host's prompt gate.
-//! - `Watching`: a managed shell, PowerShell, zsh, bash or fish, runs the start as its first command,
-//!   or the Host typed the line; the early check reads the terminal until the watch ends.
+//! - `Watching`: a creation's managed shell, PowerShell, zsh, bash or fish, runs the start as its
+//!   first command, or the Host typed the line; the early check reads the terminal until the watch
+//!   ends.
 //! - `Overtime`: that command still runs past its watch with no process of the provider seen;
 //!   slower reads wait for it to start the Agent or return to the prompt.
 //! - `Ended`.
 //!
-//! Transitions, with the launch's acceptance as `accepted`:
+//! Transitions of a creation's candidate, with the launch's acceptance as `accepted`:
 //! - `Unread`, a sample with launch kind managed PowerShell, zsh, bash or fish: `Watching` until
 //!   `accepted` + 10 s, nothing typed. Marked cmd: `Offering`. Another program: ends
 //!   `unsupported-shell`. No launch kind: ends `terminal-too-old`. A read without a sample reads
@@ -40,7 +42,27 @@
 //! - Any state, the Presentation left or rebound, its terminal of the launch's generation stopped
 //!   answering, or a guard refused the send before anything was typed: ends with no fact.
 //!
-//! The Server stopping drops every candidate with nothing typed and no fact.
+//! A typed start's candidate, with its request as `accepted`, differs where its terminal already
+//! ran, so that the person who asked is told why nothing was typed:
+//! - `Unread`, a sample with any marked launch kind, managed PowerShell, zsh, bash or fish, or
+//!   marked cmd: `Offering`. A read without a sample at `accepted` + 10 s: ends
+//!   `prompt-unconfirmed`.
+//! - `Offering`, a read that shows Client input since the request, or a command running in the
+//!   shell: ends `prompt-unconfirmed`. A read at `accepted` + 10 s or later: the same. A read that
+//!   shows the shell idle at its prompt, or idle and silent, where only the Host's gate can tell:
+//!   `Sending`. A shell command the terminal echoed before the request is no refutation.
+//! - `Sending`, a refusal because the prompt still settles or the shell has marked none since its
+//!   launch: `Offering` again as a creation's, unless that reaches `accepted` + 10 s. Any other
+//!   refusal that typed nothing, or Client input admitted before the send: ends
+//!   `prompt-unconfirmed`.
+//! - `Watching`, a shell that reports its command still running is not idle yet, whatever its
+//!   processes show.
+//! - Its end publishes its fact and touches nothing the terminal's creation left: no first
+//!   message, draft, new conversation or catalog row.
+//!
+//! A terminal carries one candidate at a time: a typed start for a terminal that has one is refused
+//! before anything is taken. The Server stopping drops every candidate with nothing typed and no
+//! fact.
 mod driver;
 mod model;
 #[cfg(test)]

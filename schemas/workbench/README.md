@@ -137,8 +137,9 @@ it, so each fact costs one revision. Clients show each fact once while it is fre
 [resume owner](../../apps/orchbee-server/docs/agent-session-resume.md#what-clients-show) defines.
 
 An optional `agentStartFailure` is the Server's one-shot fact that the Agent start a Tab, split or
-Workspace creation carried did not happen in the current binding's terminal: `at`, the Unix
-milliseconds the Server found it, from 1 through 2^53 − 1, the startable `providerId` the creation
+Workspace creation carried, or a `typed-start` Panel Agent action asked for in a terminal that
+already ran, did not happen in the current binding's terminal: `at`, the Unix milliseconds the
+Server found it, from 1 through 2^53 − 1, the startable `providerId` the creation or the action
 named, and the closed `reason`, `not-found`, `exited`, `unsupported-shell`, `prompt-unconfirmed` or
 `terminal-too-old`. Its `providerId` uses the same closed startable catalog as the creation's
 `agentStart`, so this schema keeps its own copy of that enum. One that names `doubao` reaches only a
@@ -1444,6 +1445,23 @@ expected one `binding-changed`. A Client sends it only after the Server's handsh
 lists the `client-server` capability `agent-completion-acknowledge`. Shared conformance cases
 in `workbench-panel-agent-completion-conformance-v1.json` cover the action, both outcomes and
 the rejected shapes.
+
+`typed-start` takes one Presentation ID, the binding the Client expects and a startable
+`providerId`, and has the Server start that Agent in the Presentation's terminal, which already
+runs: the Server types the start a creation would give a new shell there, with the person's launch
+settings, once, at an idle prompt its Host confirms as fresh and empty, and never into a running
+program. The request carries no command text. The `typed-start-accepted` outcome carries the
+Presentation ID and its binding and says only that the Server took the start: nothing is typed
+yet, and a start that types nothing, or whose Agent is not found or exits at once, follows as the
+Presentation's `agentStartFailure`, as a creation's does. A Presentation without a terminal fails
+`unbound`, another terminal than the expected one `binding-changed`, and a terminal that does not
+answer, launch settings that cannot be read, or a start already under way in that terminal
+`unavailable`; nothing is taken then, and no fact follows. Its `providerId` uses the same closed
+startable catalog as a creation's `agentStart`, so this schema keeps its own copy of that enum. A
+Client sends it only after the Server's handshake answer lists the `client-server` capability
+`agent-typed-start`. Shared conformance cases in
+`workbench-panel-agent-typed-start-conformance-v1.json` cover the action, its outcome and the
+rejected shapes.
 
 `conversation` takes one Presentation ID and names the record the Agent in that terminal writes
 now, which a Client follows while it shows that conversation, and by which the CLI tells the

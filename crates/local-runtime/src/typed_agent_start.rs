@@ -1,0 +1,79 @@
+//! The line an Agent start types at the prompt of a shell that already runs, and the run mark a
+//! typed line carries: one composition for every caller that types one, a Client's start in a Panel
+//! and the Server's typed start and resume, so all of them type the same text into the same
+//! shells. It builds text only; whether and when a line is typed stays with its caller.
+use crate::command::posix_command_line;
+use crate::directory::{windows_cmd_agent_start_line, windows_powershell_agent_start_line};
+
+/// The family of shell a line is typed into, as the Host's launch record names the shell.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TypedLineShell {
+    /// Managed PowerShell, which strips a run mark and echoes its token.
+    Powershell,
+    /// A marked cmd, which takes its line bare.
+    Cmd,
+    /// Managed zsh, bash or fish, which strip a run mark and echo its token.
+    Posix,
+}
+
+impl TypedLineShell {
+    /// The family of line this platform's shells read, for a budget check before any effect: a
+    /// Windows Host starts PowerShell or cmd, a macOS or Linux Host zsh, bash or fish.
+    pub const NATIVE: Self = if cfg!(windows) {
+        Self::Cmd
+    } else {
+        Self::Posix
+    };
+
+    /// Whether the shell strips a run mark and runs the line with its token: managed PowerShell,
+    /// zsh, bash and fish do; cmd takes the line bare.
+    #[must_use]
+    pub const fn takes_run_mark(self) -> bool {
+        match self {
+            Self::Powershell | Self::Posix => true,
+            Self::Cmd => false,
+        }
+    }
+}
+
+/// The most bytes of an Agent start's line before its run mark. The line is typed into an existing
+/// shell, and every shell keeps cmd.exe's smaller limit.
+const TYPED_LIMIT: usize = 8000;
+
+/// The line that starts `program` with `arguments` when typed at `shell`'s prompt. Each shell
+/// resolves the program as it resolves a line the person types, so their own alias or function of
+/// that name runs, and every argument reaches the program as the literal word it is. Nothing when
+/// the shell cannot carry a word, or when the line is longer than 8000 bytes, the limit of cmd.exe
+/// that every shell keeps.
+#[must_use]
+pub fn typed_agent_start_line(
+    shell: TypedLineShell,
+    program: &str,
+    arguments: &[String],
+) -> Option<String> {
+    match shell {
+        TypedLineShell::Powershell => windows_powershell_agent_start_line(program, arguments),
+        TypedLineShell::Cmd => windows_cmd_agent_start_line(program, arguments),
+        TypedLineShell::Posix => posix_command_line(program, arguments),
+    }
+    .filter(|line| line.len() <= TYPED_LIMIT)
+}
+
+/// `line` as typed, marked with `run_token` for a shell that [strips the
+/// mark](TypedLineShell::takes_run_mark): managed PowerShell's `<#orchbee-run:<token>#> ` comment,
+/// or managed zsh's, bash's and fish's `: orchbee-run:<token>; ` no-op (`orchbee.zsh`,
+/// `orchbee.bash`, `orchbee.fish`). Either shell runs the command with that token, echoes it in the
+/// command's start and finish marks, and keeps neither form in the person's history. A marked
+/// PowerShell without the managed wrapper reads its prefix as a block comment, and zsh, bash or
+/// fish without it run the no-op first; both then run the command unchanged. cmd gets no mark, and
+/// neither does a line without a token.
+#[must_use]
+pub fn run_marked_line(line: &str, shell: TypedLineShell, run_token: Option<&str>) -> String {
+    match (run_token, shell) {
+        (Some(token), TypedLineShell::Powershell) => format!("<#orchbee-run:{token}#> {line}"),
+        (Some(token), TypedLineShell::Posix) => format!(": orchbee-run:{token}; {line}"),
+        (_, TypedLineShell::Powershell | TypedLineShell::Cmd | TypedLineShell::Posix) => {
+            line.to_owned()
+        }
+    }
+}

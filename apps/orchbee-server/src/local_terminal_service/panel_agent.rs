@@ -7,6 +7,7 @@ mod explanation;
 mod orchestration;
 mod presentation_titles;
 mod titles;
+mod typed_start;
 impl LocalTerminalService {
     pub(crate) fn execute_panel_agent(&self, request: PanelAgentRequest) -> PanelAgentResult {
         if matches!(
@@ -49,6 +50,19 @@ impl LocalTerminalService {
                 | orchbee_workbench_protocol::PanelAgentAction::Directories { .. }
         ) {
             return self.execute_agent_orchestration(&request);
+        }
+        if let orchbee_workbench_protocol::PanelAgentAction::TypedStart {
+            presentation_id,
+            expected_binding,
+            provider_id,
+        } = &request.action
+        {
+            return self.execute_typed_agent_start(
+                &request,
+                presentation_id,
+                expected_binding,
+                *provider_id,
+            );
         }
         if matches!(
             request.action,
@@ -136,7 +150,8 @@ impl LocalTerminalService {
                 | orchbee_workbench_protocol::PanelAgentAction::StartedBy { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::LastAnswer { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::MessageArrived { .. }
-                | orchbee_workbench_protocol::PanelAgentAction::Directories { .. } => {
+                | orchbee_workbench_protocol::PanelAgentAction::Directories { .. }
+                | orchbee_workbench_protocol::PanelAgentAction::TypedStart { .. } => {
                     return unavailable;
                 }
             };

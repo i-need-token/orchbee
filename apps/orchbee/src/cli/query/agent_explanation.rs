@@ -247,6 +247,7 @@ fn terminal_explanation(
         | PanelAgentOutcome::LastAnswer { .. }
         | PanelAgentOutcome::MessageArrived { .. }
         | PanelAgentOutcome::Directories { .. }
+        | PanelAgentOutcome::TypedStartAccepted { .. }
         | PanelAgentOutcome::CompletionAcknowledged { .. }
         | PanelAgentOutcome::Identified { .. }
         | PanelAgentOutcome::PresentationsRead { .. }

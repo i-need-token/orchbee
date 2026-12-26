@@ -40,6 +40,15 @@ pub(super) fn request(
     .ok()
 }
 
+/// A fresh run token for a line whose shell strips a run mark: 16 bytes of operating-system entropy
+/// as 32 lowercase hex digits. Nothing when entropy is unavailable, which skips the line rather
+/// than reusing a predictable token.
+pub(super) fn run_token() -> Option<String> {
+    let mut bytes = [0_u8; 16];
+    getrandom::fill(&mut bytes).ok()?;
+    Some(format!("{:032x}", u128::from_be_bytes(bytes)))
+}
+
 /// Reads one gated send's result. Only a refusal that typed nothing is a refusal.
 pub(super) fn answer(message: &ServerMessage) -> Answer {
     let ServerMessage::TerminalSendResult(result) = message else {

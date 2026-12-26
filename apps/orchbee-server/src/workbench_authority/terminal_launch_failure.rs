@@ -54,6 +54,30 @@ impl WorkbenchAuthority {
         })
     }
 
+    /// Publishes, in exactly one revision on the Presentation still bound as `binding`, that a
+    /// typed start in its terminal, which already ran, did not happen for `reason`, found at `at`
+    /// Unix milliseconds. A new conversation there is another start's: its Agent still runs or
+    /// leaves by itself, so it stays. Returns whether a fact was published; nothing later clears
+    /// it except a rebinding, a removal or the end of this Server's lifetime.
+    pub fn record_typed_start_failure(
+        &mut self,
+        presentation_id: &TerminalPresentationId,
+        binding: &PresentationBinding,
+        provider_id: AgentStartSelector,
+        reason: AgentStartFailureReason,
+        at: u64,
+    ) -> bool {
+        let fact = PresentationAgentStartFailure {
+            at,
+            provider_id,
+            reason,
+        };
+        self.commit_presentation_fact(presentation_id, binding, |presentation| {
+            presentation.agent_start_failure = Some(Box::new(fact));
+            true
+        })
+    }
+
     /// Ends, in exactly one revision, the new conversation of the Presentation bound as `binding`,
     /// whose Agent left its terminal. Returns whether one ended; nothing advances when no
     /// Presentation bound so names one.

@@ -1,34 +1,17 @@
 //! Literal launch text for the shell that types it, constructed before runtime admission.
 use crate::agent_provider::{chooses_session, executable, launch_arguments, launch_session_option};
 use orchbee_agent_observation_protocol::AgentRunToken;
+// The shell a start's line is typed into, as the Host's launch record names it: the family whose
+// line and run mark the Server's typed start composes too.
+pub(super) use orchbee_local_runtime::TypedLineShell as Shell;
 use orchbee_workbench_protocol::{AgentStartSelector, UserAgentLaunch};
-
-/// The shell a start's line is typed into, as the Host's launch record names it.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Shell {
-    /// Managed PowerShell, which strips a run prefix and echoes its token.
-    Powershell,
-    /// A marked cmd.
-    Cmd,
-    /// Managed zsh, bash or fish, which strip a run prefix and echo its token.
-    Posix,
-}
-
-impl Shell {
-    /// The family of line this platform's shells read, for the budget check before any effect:
-    /// a Windows Host starts PowerShell or cmd, a macOS or Linux Host zsh, bash or fish.
-    const NATIVE: Self = if cfg!(windows) {
-        Self::Cmd
-    } else {
-        Self::Posix
-    };
-}
 
 /// The line that starts `provider` in `shell`: its command, or `edition`, that of its other edition
 /// where the machine has only that one; its fixed launch arguments, then its launch session option
 /// with `session`, when given and the provider has one, then `args`. It is the line the Server
-/// composes for a new terminal's shell, so the person's own alias or function of the command's name
-/// applies to both.
+/// composes for a new terminal's shell and types into a running one, so the person's own alias or
+/// function of the command's name applies to all of them. Nothing when the line is longer than a
+/// typed line may be.
 pub(super) fn launch(
     provider: &str,
     edition: Option<&str>,
@@ -38,18 +21,8 @@ pub(super) fn launch(
 ) -> Option<String> {
     let program = edition.or_else(|| executable(provider))?;
     let arguments = arguments(provider, args, session);
-    match shell {
-        Shell::Powershell => {
-            orchbee_local_runtime::windows_powershell_agent_start_line(program, &arguments)
-        }
-        Shell::Cmd => orchbee_local_runtime::windows_cmd_agent_start_line(program, &arguments),
-        Shell::Posix => orchbee_local_runtime::posix_command_line(program, &arguments),
-    }
-    .filter(|text| text.len() <= TYPED_LIMIT)
+    orchbee_local_runtime::typed_agent_start_line(shell, program, &arguments)
 }
-
-/// Launch text is typed into an existing shell; every shell keeps cmd.exe's smaller limit.
-const TYPED_LIMIT: usize = 8000;
 
 fn arguments(provider: &str, args: &[String], session: Option<&str>) -> Vec<String> {
     let session = session.and_then(|id| Some([launch_session_option(provider)?, id]));
@@ -176,19 +149,10 @@ pub(super) fn fits(provider: &str, args: &[String]) -> bool {
     .is_some()
 }
 
-/// `text` as typed, marked with `run_token` for a shell that strips the mark: managed
-/// PowerShell's `<#orchbee-run:<token>#> ` comment, or managed zsh's, bash's and fish's
-/// `: orchbee-run:<token>; ` no-op (`orchbee.zsh`, `orchbee.bash`, `orchbee.fish`). Either shell
-/// runs the command with that token, echoes it in the command's start and finish marks, and keeps
-/// neither form in the person's history. A marked PowerShell without the managed wrapper reads its
-/// prefix as a block comment, and zsh, bash or fish without it run the no-op first; both then run
-/// the command unchanged. cmd gets no mark.
+/// `text` as typed, marked with `run_token` for a shell that strips the mark: the shared run mark
+/// of every typed line, which managed PowerShell, zsh, bash and fish strip and cmd never gets.
 pub(super) fn typed_line(text: &str, shell: Shell, run_token: Option<&AgentRunToken>) -> String {
-    match (run_token, shell) {
-        (Some(token), Shell::Powershell) => format!("<#orchbee-run:{token}#> {text}"),
-        (Some(token), Shell::Posix) => format!(": orchbee-run:{token}; {text}"),
-        (_, Shell::Powershell | Shell::Cmd | Shell::Posix) => text.to_owned(),
-    }
+    orchbee_local_runtime::run_marked_line(text, shell, run_token.map(AgentRunToken::as_str))
 }
 
 #[cfg(test)]

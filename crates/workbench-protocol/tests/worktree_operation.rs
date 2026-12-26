@@ -94,7 +94,7 @@ fn shared_worktree_corpus_keeps_rust_and_typescript_semantics_aligned() {
         assert_eq!(canonical, case["canonical"], "{}", case["name"]);
     }
 }
-/// Each schema keeps its own copy of the startable catalog; both must name exactly the catalog the
+/// Each schema keeps its own copy of the startable catalog; all must name exactly the catalog the
 /// Rust binding admits, or a binding accepts what another refuses.
 #[test]
 fn schema_agent_start_enums_match_the_startable_catalog() {
@@ -110,6 +110,10 @@ fn schema_agent_start_enums_match_the_startable_catalog() {
         (
             "workbench-worktree",
             include_str!("../../../schemas/workbench/v1/workbench-worktree.schema.json"),
+        ),
+        (
+            "workbench-panel-agent",
+            include_str!("../../../schemas/workbench/v1/workbench-panel-agent.schema.json"),
         ),
     ] {
         let schema: serde_json::Value = serde_json::from_str(schema).unwrap();

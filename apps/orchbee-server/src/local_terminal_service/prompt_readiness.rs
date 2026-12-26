@@ -47,6 +47,20 @@ pub(in crate::local_terminal_service) enum MarkedShell {
     ManagedFish,
 }
 
+impl MarkedShell {
+    /// The family whose typed line and run mark this shell takes.
+    pub(in crate::local_terminal_service) const fn family(
+        self,
+    ) -> orchbee_local_runtime::TypedLineShell {
+        use orchbee_local_runtime::TypedLineShell as Family;
+        match self {
+            Self::ManagedPowerShell => Family::Powershell,
+            Self::Cmd => Family::Cmd,
+            Self::ManagedZsh | Self::ManagedBash | Self::ManagedFish => Family::Posix,
+        }
+    }
+}
+
 /// Why a read refutes the line.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(in crate::local_terminal_service) enum Refusal {

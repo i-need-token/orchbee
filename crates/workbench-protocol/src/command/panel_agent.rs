@@ -267,6 +267,17 @@ pub enum PanelAgentAction {
     Directories {
         presentation_ids: Vec<TerminalPresentationId>,
     },
+    /// Starts the provider's Agent in the Presentation's terminal, which already runs: the Server
+    /// types the start, with the person's launch settings, once at an idle prompt of that
+    /// terminal's shell, as a creation's start is delivered, and never into a running program. The
+    /// answer says only that the Server took the start; why nothing was typed, or that the Agent
+    /// did not start, comes as the Presentation's `agentStartFailure`. Sent only to a Server whose
+    /// handshake answer lists `agent-typed-start`.
+    TypedStart {
+        presentation_id: TerminalPresentationId,
+        expected_binding: PresentationBinding,
+        provider_id: crate::AgentStartSelector,
+    },
 }
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -354,7 +365,8 @@ impl PanelAgentRequest {
             | PanelAgentAction::ConfirmationDecline { .. }
             | PanelAgentAction::CompletionAcknowledge { .. }
             | PanelAgentAction::Interface { .. }
-            | PanelAgentAction::MessageArrived { .. } => Ok(()),
+            | PanelAgentAction::MessageArrived { .. }
+            | PanelAgentAction::TypedStart { .. } => Ok(()),
             PanelAgentAction::InterfaceAct { intent, .. } => {
                 if intent.valid() {
                     Ok(())
@@ -599,6 +611,12 @@ pub enum PanelAgentOutcome {
     Directories {
         presentations: Vec<PresentationDirectoryRow>,
     },
+    /// The Presentation's terminal, which the Server took an Agent's typed start for. Nothing was
+    /// typed yet: the start's failure, if any, follows as the Presentation's `agentStartFailure`.
+    TypedStartAccepted {
+        presentation_id: TerminalPresentationId,
+        binding: PresentationBinding,
+    },
     Failed {
         reason: PanelAgentFailure,
     },
@@ -723,6 +741,7 @@ impl PanelAgentResult {
             PanelAgentOutcome::CompletionAcknowledged { .. }
             | PanelAgentOutcome::StartRecorded { .. }
             | PanelAgentOutcome::MessageArrived { .. }
+            | PanelAgentOutcome::TypedStartAccepted { .. }
             | PanelAgentOutcome::Failed { .. } => true,
         };
         if valid {
@@ -898,6 +917,17 @@ impl PanelAgentResult {
                 PanelAgentAction::Directories { presentation_ids } => {
                     matches!(&self.outcome, PanelAgentOutcome::Directories { presentations }
                         if presentation_ids.iter().eq(presentations.iter().map(|r| &r.presentation_id)))
+                        || shared_failure
+                }
+                PanelAgentAction::TypedStart {
+                    presentation_id,
+                    expected_binding,
+                    ..
+                } => {
+                    matches!(&self.outcome, PanelAgentOutcome::TypedStartAccepted {
+                            presentation_id: actual,
+                            binding,
+                        } if presentation_id == actual && expected_binding == binding)
                         || shared_failure
                 }
             }

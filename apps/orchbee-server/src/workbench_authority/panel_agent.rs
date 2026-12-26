@@ -403,7 +403,8 @@ impl WorkbenchAuthority {
             | Action::StartedBy { .. }
             | Action::LastAnswer { .. }
             | Action::MessageArrived { .. }
-            | Action::Directories { .. } => Err(Failure::Unavailable),
+            | Action::Directories { .. }
+            | Action::TypedStart { .. } => Err(Failure::Unavailable),
             Action::CompletionAcknowledge {
                 presentation_id,
                 expected_binding,
@@ -537,7 +538,8 @@ impl WorkbenchAuthority {
                     | Action::StartedBy { .. }
                     | Action::LastAnswer { .. }
                     | Action::MessageArrived { .. }
-                    | Action::Directories { .. } => None,
+                    | Action::Directories { .. }
+                    | Action::TypedStart { .. } => None,
                 };
                 let binding = if let Some(id) = presentation_id {
                     if membership.owners.get(id) != Some(panel_id) {

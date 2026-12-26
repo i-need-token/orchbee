@@ -84,6 +84,7 @@ pub fn settled_states(
         | PanelAgentOutcome::LastAnswer { .. }
         | PanelAgentOutcome::MessageArrived { .. }
         | PanelAgentOutcome::Directories { .. }
+        | PanelAgentOutcome::TypedStartAccepted { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

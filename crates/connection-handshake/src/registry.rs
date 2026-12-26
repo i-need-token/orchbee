@@ -106,6 +106,12 @@ pub const AGENT_NEW_CONVERSATION: &str = "agent-new-conversation";
 /// read answers. Any other Client reads each checkpoint without it and says no time for the state.
 pub const AGENT_STATE_SINCE: &str = "agent-state-since";
 
+/// The `client-server` capability before a Client may send the `typed-start` Panel Agent action,
+/// which has the Server type an Agent's start, with the person's launch settings, at the idle
+/// prompt of a terminal that already runs. A Client without it types that line itself through
+/// `prompt-gated-input`, or offers no start in a running terminal.
+pub const AGENT_TYPED_START: &str = "agent-typed-start";
+
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
 /// Agent catalog after a release sealed it: in a row or the Recent list of
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
@@ -522,6 +528,7 @@ impl ConnectionKind {
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
                 AGENT_STATE_SINCE,
+                AGENT_TYPED_START,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
                 CLIENT_KIND,
@@ -607,6 +614,7 @@ impl ConnectionKind {
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
                 AGENT_STATE_SINCE,
+                AGENT_TYPED_START,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
                 CLIENT_KIND,

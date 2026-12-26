@@ -1,7 +1,8 @@
-//! Resolves a Workbench Agent start request into the first command of a new shell, names the start
-//! a settled creation leaves for the Server to deliver, publishes that start's failure fact or
-//! returns a draft's start to its draft, and records the Session's Agent starts in its catalog's
-//! Recent list. Whether and when anything is typed belongs to the start delivery.
+//! Resolves a Workbench Agent start request into the first command of a new shell or the command a
+//! typed start types into a running one, names the start a settled creation leaves for the Server
+//! to deliver, publishes a start's failure fact or returns a draft's start to its draft, and
+//! records the Session's Agent starts in its catalog's Recent list. Whether and when anything is
+//! typed belongs to the start delivery.
 use super::{LaunchCapture, SessionCoordinator};
 use crate::agent_catalog::AgentCatalog;
 use orchbee_capability_node_protocol::{
@@ -18,7 +19,9 @@ const MAXIMUM_UNIX_MILLISECONDS: u64 = 9_007_199_254_740_991;
 
 /// The Agent start of a creation whose terminal started: the Presentation and the binding the
 /// creation committed, the provider it named, the command its new shell received, and the person's
-/// first message for the Agent until the start delivery takes it.
+/// first message for the Agent until the start delivery takes it. A typed start in a running
+/// terminal is named the same way, by the Presentation and binding its request named and the
+/// command its line carries, with no message and no draft.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AgentStartLaunch {
     pub(crate) presentation: TerminalPresentationId,
@@ -110,6 +113,44 @@ impl SessionCoordinator {
             launch.provider,
             reason,
             at,
+        )
+    }
+
+    /// Publishes the same fact for a typed start in a running terminal, on the Presentation still
+    /// bound as its request named it. A new conversation there is not that start's and stays.
+    /// Returns whether a fact was published.
+    pub(crate) fn publish_typed_start_failure(
+        &mut self,
+        launch: &AgentStartLaunch,
+        reason: AgentStartFailureReason,
+    ) -> bool {
+        let (Some(workbench), Some(at)) = (self.workbench.as_mut(), unix_milliseconds()) else {
+            return false;
+        };
+        workbench.record_typed_start_failure(
+            &launch.presentation,
+            &launch.binding,
+            launch.provider,
+            reason,
+            at,
+        )
+    }
+
+    /// The command a typed start of `selector` types into a terminal of `worker` that already
+    /// runs: the one a creation gives a new shell there, with the person's launch settings as
+    /// `capture` read them. An error when those settings hold arguments that cannot be read.
+    pub(crate) fn typed_agent_start_command(
+        &self,
+        selector: &AgentStartSelector,
+        capture: &LaunchCapture,
+        worker: WorkerId,
+    ) -> Result<AgentStartCommand, ProtocolError> {
+        agent_start_command(
+            selector,
+            None,
+            capture,
+            self.agent_catalog.as_deref(),
+            worker,
         )
     }
 }

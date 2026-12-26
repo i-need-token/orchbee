@@ -175,6 +175,7 @@ fn read_presentation_agent<G: Guard>(
         | PanelAgentOutcome::LastAnswer { .. }
         | PanelAgentOutcome::MessageArrived { .. }
         | PanelAgentOutcome::Directories { .. }
+        | PanelAgentOutcome::TypedStartAccepted { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }
@@ -230,6 +231,7 @@ fn fence_presentation_agent<G: Guard>(
         | PanelAgentOutcome::LastAnswer { .. }
         | PanelAgentOutcome::MessageArrived { .. }
         | PanelAgentOutcome::Directories { .. }
+        | PanelAgentOutcome::TypedStartAccepted { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

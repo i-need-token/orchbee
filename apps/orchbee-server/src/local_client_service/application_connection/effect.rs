@@ -230,6 +230,7 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
             | PanelAgentAction::ConfirmationDecline { .. }
             | PanelAgentAction::CompletionAcknowledge { .. }
             | PanelAgentAction::StartedBy { .. }
+            | PanelAgentAction::TypedStart { .. }
             | PanelAgentAction::InterfaceAct { .. } => Intent,
         },
         WorkbenchRequest::PanelMetadata(request) => {

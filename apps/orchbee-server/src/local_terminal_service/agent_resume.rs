@@ -503,7 +503,7 @@ impl LocalTerminalService {
         };
         let powershell = shell == MarkedShell::ManagedPowerShell;
         let token = if plan::takes_run_prefix(shell) {
-            match plan::run_token() {
+            match prompt_line::run_token() {
                 Some(token) => Some(token),
                 None => return Delivery::Done(self.consume(candidate, Reason::TokenUnavailable)),
             }

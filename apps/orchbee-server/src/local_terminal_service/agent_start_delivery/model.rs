@@ -1,6 +1,8 @@
-//! The decision of one Agent start delivery: from the new terminal's launch kind, each read of it,
-//! and the answers to the one line it may type, what to do next and which failure fact, if any,
-//! ends it. Time is given by the caller; nothing here reads a clock, takes a lock or types.
+//! The decision of one Agent start delivery: from the terminal's launch kind, each read of it, and
+//! the answers to the one line it may type, what to do next and which failure fact, if any, ends
+//! it. A creation's start goes into the terminal it made; a typed start goes into a terminal that
+//! already ran, whose shell takes the line only at an idle prompt. Time is given by the caller;
+//! nothing here reads a clock, takes a lock or types.
 use orchbee_terminal_protocol::TerminalLaunchKind;
 use orchbee_workbench_protocol::AgentStartFailureReason;
 use std::time::{Duration, Instant};
@@ -19,6 +21,9 @@ pub(super) const LATE_WATCH: Duration = Duration::from_secs(3);
 /// How long, from the launch's acceptance, a marked cmd may take to accept the line, and a
 /// terminal may take to be read at all; in overtime, how long it may go without a sample.
 pub(super) const DEADLINE: Duration = Duration::from_secs(30);
+/// How long, from its request, a typed start waits for its running terminal to be read and for a
+/// shell that still starts to mark its first prompt, as a Client's own typed start waits for one.
+pub(super) const RUNNING_DEADLINE: Duration = Duration::from_secs(10);
 /// The time between two reads, and after a refused send before the next read.
 pub(super) const POLL: Duration = Duration::from_millis(250);
 /// The time between two reads in overtime, where a slow command is worth fewer process samples.
@@ -26,6 +31,21 @@ pub(super) const OVERTIME_POLL: Duration = Duration::from_secs(1);
 /// The wait after the Host found the prompt younger than its quiet period.
 pub(super) const SETTLING: Duration =
     Duration::from_millis(orchbee_terminal_protocol::PROMPT_LINE_QUIET_MILLISECONDS);
+
+/// What the prompt readiness rule, which resume also uses, made of one read.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Prompt {
+    /// Worth one gated send now: the shell is idle, and its own prompt marks say it waits for
+    /// input.
+    Marked,
+    /// Idle and silent, with no prompt mark left on its screen: only the Host's gate can tell
+    /// whether it waits at its prompt.
+    Silent,
+    /// The shell's own report, or another program in its console, says a command runs.
+    Busy,
+    /// The read cannot tell.
+    Unknown,
+}
 
 /// What one process sample of the terminal showed.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,31 +56,45 @@ pub(super) struct Observation {
     pub(super) idle: bool,
     /// A process of the started provider runs.
     pub(super) provider: bool,
-    /// The shell is worth one gated send now, by the prompt readiness rule resume also uses: idle,
-    /// and its own prompt marks say it waits for input.
-    pub(super) prompt: bool,
+    /// What the prompt readiness rule made of the same read.
+    pub(super) prompt: Prompt,
+}
+
+/// Why the Host's gate typed nothing.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Refusal {
+    /// The prompt is younger than the Host's quiet period.
+    Settling,
+    /// The shell has marked no prompt since its launch, as one that still starts.
+    Unmarked,
+    /// A command runs, the line holds text, a full-screen program shows, or the screen changed.
+    Unconfirmed,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Event {
-    /// One read of the terminal, whose binding and generation are still the launch's: the sample,
-    /// when one was read, and whether Client input or a shell command reached the terminal.
+    /// One read of the terminal, whose binding and generation are still the start's: the sample,
+    /// when one was read, and whether Client input or a shell command reached the terminal since
+    /// the start was taken.
     Read {
         observation: Option<Observation>,
         touched: bool,
     },
     /// The Host typed the line.
     Accepted,
-    /// The Host typed nothing: its prompt was not confirmed, or only settling.
-    Refused { settling: bool },
+    /// The Host typed nothing: its prompt was not confirmed.
+    Refused(Refusal),
+    /// Client input or a shell command reached the terminal before the send was admitted, so
+    /// nothing was typed.
+    Touched,
     /// The Host typed nothing because it predates the prompt gate.
     GateUnsupported,
     /// This shell cannot carry the command's arguments within its prompt line bounds.
     CommandUnsupported,
     /// Any other send result; part of the line may have been typed.
     Failed,
-    /// The Presentation left or rebound, its terminal stopped answering, or a guard refused the
-    /// send before anything was typed.
+    /// The Presentation left or rebound, or its terminal stopped answering, before anything was
+    /// typed.
     Refuted,
 }
 
@@ -84,22 +118,64 @@ enum State {
     Ended,
 }
 
-/// One launch's candidate, from its acceptance on.
+/// Which terminal a candidate delivers into.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Origin {
+    /// The terminal the start's own creation made: a managed shell runs the start as its first
+    /// command, and only a marked cmd is typed into.
+    Created,
+    /// A terminal that already ran when a person asked for the start: every marked shell takes the
+    /// line, at an idle prompt only, and every refusal says why.
+    Running,
+}
+
+/// One start's candidate, from its acceptance on.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Delivery {
     accepted: Instant,
+    origin: Origin,
     state: State,
     /// The Host accepted the line; it is never sent again.
     typed: bool,
 }
 
 impl Delivery {
+    /// The candidate of a creation's start, accepted with its launch.
     pub(super) const fn new(accepted: Instant) -> Self {
         Self {
             accepted,
+            origin: Origin::Created,
             state: State::Unread,
             typed: false,
         }
+    }
+
+    /// The candidate of a typed start in a terminal that already ran, accepted with its request.
+    pub(super) const fn in_running_terminal(accepted: Instant) -> Self {
+        Self {
+            accepted,
+            origin: Origin::Running,
+            state: State::Unread,
+            typed: false,
+        }
+    }
+
+    /// When a terminal never read, or a prompt never confirmed, ends the candidate.
+    fn deadline(&self) -> Instant {
+        self.accepted
+            + match self.origin {
+                Origin::Created => DEADLINE,
+                Origin::Running => RUNNING_DEADLINE,
+            }
+    }
+
+    /// Nothing was typed and nothing will be. A creation's start ends with no fact; a person who
+    /// asked for a start in a running terminal is told its prompt was not confirmed.
+    const fn untyped(&self) -> Command {
+        Command::End(match self.origin {
+            Origin::Created => None,
+            Origin::Running => Some(AgentStartFailureReason::PromptUnconfirmed),
+        })
     }
 
     /// Whether the Host accepted the line.
@@ -117,7 +193,7 @@ impl Delivery {
     }
 
     fn transition(&mut self, event: Event, now: Instant) -> Command {
-        let deadline = self.accepted + DEADLINE;
+        let deadline = self.deadline();
         match (self.state, event) {
             (State::Ended, _) | (_, Event::Refuted) => Command::End(None),
             (
@@ -136,14 +212,20 @@ impl Delivery {
                     | TerminalLaunchKind::ManagedZsh
                     | TerminalLaunchKind::ManagedBash
                     | TerminalLaunchKind::ManagedFish,
-                ) => {
+                ) if self.origin == Origin::Created => {
                     self.state = State::Watching {
                         until: self.accepted + FIRST_COMMAND_WATCH,
                         seen: false,
                     };
                     self.watch(Some(observation), now)
                 }
-                Some(TerminalLaunchKind::Cmd) => {
+                Some(
+                    TerminalLaunchKind::ManagedPowershell
+                    | TerminalLaunchKind::ManagedZsh
+                    | TerminalLaunchKind::ManagedBash
+                    | TerminalLaunchKind::ManagedFish
+                    | TerminalLaunchKind::Cmd,
+                ) => {
                     self.state = State::Offering {
                         not_before: self.accepted,
                     };
@@ -155,7 +237,7 @@ impl Delivery {
                 Event::Read {
                     observation: None, ..
                 },
-            ) if now >= deadline => Command::End(None),
+            ) if now >= deadline => self.untyped(),
             (State::Unread, Event::Read { .. }) => Command::ReadAt(now + POLL),
             (
                 State::Offering { .. },
@@ -172,14 +254,26 @@ impl Delivery {
                 };
                 Command::ReadAt(now + POLL)
             }
-            (State::Sending, Event::Refused { settling }) => {
-                let not_before = now + if settling { SETTLING } else { POLL };
+            // A running terminal's shell that is not at a fresh, empty prompt stays so until the
+            // person acts, so only a prompt still settling or a shell still starting is asked again.
+            (State::Sending, Event::Refused(Refusal::Unconfirmed))
+                if self.origin == Origin::Running =>
+            {
+                Command::End(Some(AgentStartFailureReason::PromptUnconfirmed))
+            }
+            (State::Sending, Event::Refused(refusal)) => {
+                let pause = match refusal {
+                    Refusal::Settling => SETTLING,
+                    Refusal::Unmarked | Refusal::Unconfirmed => POLL,
+                };
+                let not_before = now + pause;
                 if not_before >= deadline {
                     return Command::End(Some(AgentStartFailureReason::PromptUnconfirmed));
                 }
                 self.state = State::Offering { not_before };
                 Command::ReadAt(not_before)
             }
+            (State::Sending, Event::Touched) => self.untyped(),
             (State::Sending, Event::GateUnsupported) => {
                 Command::End(Some(AgentStartFailureReason::TerminalTooOld))
             }
@@ -198,19 +292,30 @@ impl Delivery {
         }
     }
 
-    /// A marked cmd before its line was accepted: Client input or a command ends it silently, a
-    /// confirmed prompt takes the line, and the deadline ends it as unconfirmed.
+    /// A shell before its line was accepted. Client input or a command ends a creation's marked
+    /// cmd silently and a running terminal as unconfirmed; a prompt worth the Host's gate takes the
+    /// line; the deadline ends it as unconfirmed. A running terminal's shell is also worth the gate
+    /// while silent, since a repainted screen keeps no prompt mark, and ends as unconfirmed at once
+    /// when a command runs in it.
     fn offer(&mut self, observation: Option<Observation>, touched: bool, now: Instant) -> Command {
         let State::Offering { not_before } = self.state else {
             return Command::End(None);
         };
         if touched {
-            return Command::End(None);
+            return self.untyped();
         }
-        if now >= self.accepted + DEADLINE {
+        let prompt = observation.map_or(Prompt::Unknown, |observation| observation.prompt);
+        let worth = match self.origin {
+            Origin::Created => prompt == Prompt::Marked,
+            Origin::Running if prompt == Prompt::Busy => {
+                return Command::End(Some(AgentStartFailureReason::PromptUnconfirmed));
+            }
+            Origin::Running => matches!(prompt, Prompt::Marked | Prompt::Silent),
+        };
+        if now >= self.deadline() {
             return Command::End(Some(AgentStartFailureReason::PromptUnconfirmed));
         }
-        if now >= not_before && observation.is_some_and(|observation| observation.prompt) {
+        if now >= not_before && worth {
             self.state = State::Sending;
             return Command::Send;
         }
@@ -219,8 +324,11 @@ impl Delivery {
 
     /// The early check: the shell idle again after a process of the provider was seen is
     /// `exited`; idle at the end of the watch with none seen is `not-found`; busy then with none
-    /// seen goes into overtime; anything else, an unread sample included, ends with no fact.
+    /// seen goes into overtime; anything else, an unread sample included, ends with no fact. A
+    /// running terminal's shell that reports its command still running is not idle yet: the
+    /// person's own function of the Agent's name may run with no process to show.
     fn watch(&mut self, observation: Option<Observation>, now: Instant) -> Command {
+        let running = self.origin == Origin::Running;
         let State::Watching { until, seen } = &mut self.state else {
             return Command::End(None);
         };
@@ -233,7 +341,8 @@ impl Delivery {
             };
         };
         *seen |= observation.provider;
-        if observation.idle && (*seen || settled) {
+        let command_runs = running && observation.prompt == Prompt::Busy;
+        if observation.idle && !command_runs && (*seen || settled) {
             return Command::End(Some(if *seen {
                 AgentStartFailureReason::Exited
             } else {
@@ -268,7 +377,7 @@ impl Delivery {
                 };
                 return Command::ReadAt(now + POLL);
             }
-            Some(observation) if observation.prompt => {
+            Some(observation) if observation.prompt == Prompt::Marked => {
                 return Command::End(Some(AgentStartFailureReason::NotFound));
             }
             Some(_) => *sampled = now,

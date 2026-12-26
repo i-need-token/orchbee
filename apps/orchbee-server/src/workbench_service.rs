@@ -222,6 +222,8 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::StartedBy { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. } => self.policy.manage_navigation,
+                // It types into a terminal as an intent does, and starts a program as a creation does.
+                orchbee_workbench_protocol::PanelAgentAction::TypedStart { .. } => self.policy.manage_navigation && self.policy.create_terminal,
             },
             WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) => self.policy.read,
             WorkbenchRequest::WorkspaceMetadata(request) => match request.action {

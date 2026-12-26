@@ -69,9 +69,9 @@ pub struct Presentation {
     /// Boxed so a Panel's inline primary Presentation stays small.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_not_resumed: Option<Box<PresentationAgentNotResumed>>,
-    /// The Server's one-shot fact that the Agent start its creation carried did not happen in the
-    /// current binding's terminal. Never persisted or carried across a rebinding. Boxed so a
-    /// Panel's inline primary Presentation stays small.
+    /// The Server's one-shot fact that the Agent start its creation carried, or a typed start in
+    /// its running terminal, did not happen in the current binding's terminal. Never persisted or
+    /// carried across a rebinding. Boxed so a Panel's inline primary Presentation stays small.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_start_failure: Option<Box<PresentationAgentStartFailure>>,
     pub binding: Option<PresentationBinding>,
@@ -363,13 +363,14 @@ pub enum AgentNotResumedReason {
 }
 
 /// The Server found that the Agent start a Tab, split or Workspace creation carried did not happen
-/// in the new terminal. It names the provider and why. Clients show it once, near `at`.
+/// in the new terminal, or that a `typed-start` Panel Agent action did not happen in the running
+/// terminal it named. It names the provider and why. Clients show it once, near `at`.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PresentationAgentStartFailure {
     /// When the Server found it, in Unix milliseconds: at least 1 and at most 2^53 - 1.
     pub at: u64,
-    /// The startable provider the creation named.
+    /// The startable provider the creation or the typed start named.
     pub provider_id: crate::AgentStartSelector,
     pub reason: AgentStartFailureReason,
 }
@@ -394,7 +395,8 @@ pub enum AgentStartFailureReason {
     Exited,
     /// The shell takes no start command: neither a managed shell nor a cmd Orchbee marks.
     UnsupportedShell,
-    /// The cmd shell's prompt could not be confirmed in time, so nothing was typed.
+    /// The shell's prompt could not be confirmed, so nothing was typed: a creation's cmd not in
+    /// time, a typed start's shell not at a fresh, empty prompt.
     PromptUnconfirmed,
     /// The terminal's Host predates the prompt gate, so nothing was typed.
     TerminalTooOld,

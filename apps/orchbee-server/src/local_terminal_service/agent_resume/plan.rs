@@ -37,13 +37,7 @@ fn resume_program(session: &RetainedAgentSession) -> &'static str {
 /// Whether `shell` strips a run prefix and runs the line with its token: managed PowerShell, zsh,
 /// bash and fish do; cmd takes the line bare.
 pub(super) const fn takes_run_prefix(shell: MarkedShell) -> bool {
-    match shell {
-        MarkedShell::ManagedPowerShell
-        | MarkedShell::ManagedZsh
-        | MarkedShell::ManagedBash
-        | MarkedShell::ManagedFish => true,
-        MarkedShell::Cmd => false,
-    }
+    shell.family().takes_run_mark()
 }
 
 /// The line typed for `session`, with the argument tokens of [`resume_arguments`], which shares
@@ -55,8 +49,8 @@ pub(super) const fn takes_run_prefix(shell: MarkedShell) -> bool {
 /// function of the program's name runs, as for a line they typed; every token is a plain word
 /// there. `token` is the run prefix's token and is given exactly when the shell
 /// [takes one](takes_run_prefix): PowerShell's `<#orchbee-run:<token>#> ` comment, or zsh's, bash's
-/// and fish's `: orchbee-run:<token>; ` no-op, which the managed shells strip. Nothing when a word
-/// cannot be typed.
+/// and fish's `: orchbee-run:<token>; ` no-op, which the managed shells strip: the run mark every
+/// typed line shares. Nothing when a word cannot be typed.
 pub(super) fn text(
     session: &RetainedAgentSession,
     shell: MarkedShell,
@@ -78,22 +72,9 @@ pub(super) fn text(
             orchbee_local_runtime::posix_command_line(program, &arguments)?
         }
     };
-    Some(match (token, shell) {
-        (Some(token), MarkedShell::ManagedPowerShell) => format!("<#orchbee-run:{token}#> {line}"),
-        (
-            Some(token),
-            MarkedShell::ManagedZsh | MarkedShell::ManagedBash | MarkedShell::ManagedFish,
-        ) => {
-            format!(": orchbee-run:{token}; {line}")
-        }
-        (_, MarkedShell::Cmd) | (None, _) => line,
-    })
-}
-
-/// A fresh run token: 16 bytes of operating-system entropy as 32 lowercase hex digits. Nothing
-/// when entropy is unavailable, which skips the resume rather than reusing a predictable token.
-pub(super) fn run_token() -> Option<String> {
-    let mut bytes = [0_u8; 16];
-    getrandom::fill(&mut bytes).ok()?;
-    Some(format!("{:032x}", u128::from_be_bytes(bytes)))
+    Some(orchbee_local_runtime::run_marked_line(
+        &line,
+        shell.family(),
+        token,
+    ))
 }

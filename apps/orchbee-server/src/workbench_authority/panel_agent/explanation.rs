@@ -51,6 +51,7 @@ impl WorkbenchAuthority {
             | Outcome::LastAnswer { .. }
             | Outcome::MessageArrived { .. }
             | Outcome::Directories { .. }
+            | Outcome::TypedStartAccepted { .. }
             | Outcome::PresentationsRead { .. }
             | Outcome::Explained { .. }
             | Outcome::Identified { .. }

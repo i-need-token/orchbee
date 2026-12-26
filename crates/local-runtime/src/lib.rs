@@ -122,6 +122,8 @@ mod command_outcome;
 pub use command_outcome::{CommandFailure, CommandOutput};
 mod command;
 pub use command::{posix_command_line, posix_shell_word, windows_raw_command_encoded};
+mod typed_agent_start;
+pub use typed_agent_start::{TypedLineShell, run_marked_line, typed_agent_start_line};
 mod activation_record;
 mod cohort;
 mod data_root;

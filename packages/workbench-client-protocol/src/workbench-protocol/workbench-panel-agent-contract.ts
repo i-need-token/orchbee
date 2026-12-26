@@ -3,6 +3,7 @@ import {
 	SessionIdSchema,
 	TerminalPresentationIdSchema,
 	WORKBENCH_PROTOCOL_VERSION,
+	WorkbenchAgentStartProviderSchema,
 	WorkbenchRequestIdSchema,
 	WorkbenchRevisionSchema,
 	WorkbenchPanelIdSchema,
@@ -654,6 +655,19 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 				.readonly(),
 		})
 		.readonly(),
+	/**
+	 * Starts the provider's Agent in the Presentation's terminal, which already runs: the Server
+	 * types the start, with the person's launch settings, once at an idle prompt of its shell and
+	 * never into a running program. Sent only to a Server that lists `agent-typed-start`.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('typed-start'),
+			presentationId: TerminalPresentationIdSchema,
+			expectedBinding: WorkbenchPresentationBindingSchema,
+			providerId: WorkbenchAgentStartProviderSchema,
+		})
+		.readonly(),
 ]);
 /** Server-owned completion acknowledgement, independent of provider status and Client unread state. */
 const AgentCompletionSchema = z.enum(['none', 'awaiting-input', 'acknowledged']);
@@ -1238,6 +1252,17 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 				.max(64)
 				.refine((rows) => new Set(rows.map((row) => row.presentationId)).size === rows.length)
 				.readonly(),
+		})
+		.readonly(),
+	/**
+	 * The Server took the typed start and typed nothing yet: a start that does not happen follows as
+	 * the Presentation's `agentStartFailure`.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('typed-start-accepted'),
+			presentationId: TerminalPresentationIdSchema,
+			binding: WorkbenchPresentationBindingSchema,
 		})
 		.readonly(),
 	z.strictObject({ kind: z.literal('failed'), reason: PanelAgentFailureSchema }).readonly(),

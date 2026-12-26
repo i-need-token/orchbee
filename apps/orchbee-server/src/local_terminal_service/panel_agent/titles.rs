@@ -70,6 +70,7 @@ fn state_context(
         | PanelAgentOutcome::LastAnswer { .. }
         | PanelAgentOutcome::MessageArrived { .. }
         | PanelAgentOutcome::Directories { .. }
+        | PanelAgentOutcome::TypedStartAccepted { .. }
         | PanelAgentOutcome::PresentationsRead { .. }
         | PanelAgentOutcome::Explained { .. }
         | PanelAgentOutcome::Identified { .. }

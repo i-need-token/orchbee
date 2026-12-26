@@ -1,7 +1,10 @@
 use super::model::{
-    Command, DEADLINE, Delivery, Event, OVERTIME, OVERTIME_POLL, Observation, POLL,
+    Command, DEADLINE, Delivery, Event, OVERTIME, OVERTIME_POLL, Observation, POLL, Prompt,
+    RUNNING_DEADLINE, Refusal, TYPED_WATCH,
 };
-use orchbee_terminal_protocol::TerminalLaunchKind::{self, Cmd, ManagedPowershell, Other};
+use orchbee_terminal_protocol::TerminalLaunchKind::{
+    self, Cmd, ManagedBash, ManagedFish, ManagedPowershell, ManagedZsh, Other,
+};
 use orchbee_workbench_protocol::AgentStartFailureReason::{
     self as Fact, Exited, NotFound, PromptUnconfirmed, TerminalTooOld, UnsupportedShell,
 };
@@ -28,7 +31,26 @@ type TimedCase<'a> = (
     RangeInclusive<Duration>,
 );
 
+/// What the readiness rule makes of a read whose shell is, or is not, at its marked prompt.
+const fn marked(prompt: bool) -> Prompt {
+    if prompt {
+        Prompt::Marked
+    } else {
+        Prompt::Unknown
+    }
+}
+
 const fn read(kind: Option<TerminalLaunchKind>, idle: bool, provider: bool, prompt: bool) -> Event {
+    shows(kind, idle, provider, marked(prompt))
+}
+
+/// One read with what the readiness rule made of it.
+const fn shows(
+    kind: Option<TerminalLaunchKind>,
+    idle: bool,
+    provider: bool,
+    prompt: Prompt,
+) -> Event {
     Event::Read {
         observation: Some(Observation {
             kind,
@@ -76,12 +98,29 @@ fn drive(script: Script, answers: &[Event]) -> Run {
     drive_timed(script, answers).0
 }
 
-/// Drives one candidate as the driver does, on a controlled clock: a read at every instant it
-/// asks for, and `answers` in order to its sends. Also returns when, from the launch's
-/// acceptance, it ended.
+/// Drives a creation's candidate.
 fn drive_timed(script: Script, answers: &[Event]) -> (Run, Duration) {
+    drive_from(Delivery::new, script, answers)
+}
+
+/// Drives the candidate of a typed start in a terminal that already ran.
+fn drive_running(
+    script: impl Fn(Duration, Option<Duration>) -> Event,
+    answers: &[Event],
+) -> (Run, Duration) {
+    drive_from(Delivery::in_running_terminal, script, answers)
+}
+
+/// Drives one candidate as the driver does, on a controlled clock: a read at every instant it
+/// asks for, and `answers` in order to its sends. Also returns when, from the start's
+/// acceptance, it ended.
+fn drive_from(
+    candidate: fn(Instant) -> Delivery,
+    script: impl Fn(Duration, Option<Duration>) -> Event,
+    answers: &[Event],
+) -> (Run, Duration) {
     let accepted = Instant::now();
-    let mut delivery = Delivery::new(accepted);
+    let mut delivery = candidate(accepted);
     let mut now = accepted;
     let mut typed_at = None;
     let mut sends = 0;
@@ -118,8 +157,8 @@ fn drive_timed(script: Script, answers: &[Event]) -> (Run, Duration) {
 /// fact, if any, ends the candidate.
 #[test]
 fn launch_kind_and_reads_decide_the_line_and_the_fact() {
-    let refused = Event::Refused { settling: false };
-    let settling = Event::Refused { settling: true };
+    let refused = Event::Refused(Refusal::Unconfirmed);
+    let settling = Event::Refused(Refusal::Settling);
     // One gated send every poll from the launch's acceptance until the deadline.
     let refusals_until_deadline = usize::try_from(DEADLINE.as_millis() / POLL.as_millis()).unwrap();
     let cases: [Case<'_>; 17] = [
@@ -408,7 +447,7 @@ fn client_input_before_the_send_types_nothing() {
                 kind: Some(Cmd),
                 idle: true,
                 provider: false,
-                prompt,
+                prompt: marked(prompt),
             }),
             touched: true,
         }
@@ -446,7 +485,7 @@ fn client_input_before_the_send_types_nothing() {
                         kind: Some(Cmd),
                         idle: false,
                         provider: true,
-                        prompt: false,
+                        prompt: Prompt::Unknown,
                     }),
                     touched: true,
                 },
@@ -468,7 +507,7 @@ fn client_input_before_the_send_types_nothing() {
                     kind: Some(ManagedPowershell),
                     idle: t.is_zero(),
                     provider: !t.is_zero(),
-                    prompt: false,
+                    prompt: Prompt::Unknown,
                 }),
                 touched: !t.is_zero(),
             },
@@ -490,7 +529,7 @@ fn client_input_before_the_send_types_nothing() {
                         kind: Some(ManagedPowershell),
                         idle: back,
                         provider: false,
-                        prompt: back,
+                        prompt: marked(back),
                     }),
                     touched: t >= s(15),
                 }
@@ -504,4 +543,317 @@ fn client_input_before_the_send_types_nothing() {
         },
         "input to PowerShell's first command past its watch"
     );
+}
+
+/// The shells a Host launches with prompt marks.
+const MARKED_SHELLS: [TerminalLaunchKind; 5] =
+    [ManagedPowershell, Cmd, ManagedZsh, ManagedBash, ManagedFish];
+
+/// A typed start that ends at the very step it was taken or sent in.
+const AT_ONCE: RangeInclusive<Duration> = Duration::ZERO..=Duration::ZERO;
+
+/// One row of a typed start's table: its name, the terminal's script, the answers to its sends,
+/// the run it must come to, and when, from its request, it may end.
+type TypedStartCase<'a> = (&'a str, Script, &'a [Event], Run, RangeInclusive<Duration>);
+
+fn assert_typed_starts<'a>(cases: impl IntoIterator<Item = TypedStartCase<'a>>) {
+    for (name, script, answers, run, ended) in cases {
+        let (actual, at) = drive_running(script, answers);
+        assert_eq!(actual, run, "{name}");
+        assert!(ended.contains(&at), "{name}: ended at {at:?}");
+    }
+}
+
+/// A run the Host typed nothing for.
+const fn untyped(sends: usize, fact: Option<Fact>) -> Run {
+    Run {
+        sends,
+        typed: false,
+        fact,
+    }
+}
+
+/// A run whose one send the Host typed.
+const fn typed_once(fact: Option<Fact>) -> Run {
+    Run {
+        sends: 1,
+        typed: true,
+        fact,
+    }
+}
+
+/// The shell's own report, or another program in its console, says a command runs.
+const fn command_runs(kind: TerminalLaunchKind, idle: bool) -> Event {
+    shows(Some(kind), idle, false, Prompt::Busy)
+}
+
+/// An idle shell with no prompt mark left on its screen.
+const fn silent(kind: TerminalLaunchKind) -> Event {
+    shows(Some(kind), true, false, Prompt::Silent)
+}
+
+/// An idle shell whose read cannot tell whether it waits at its prompt.
+const fn undecided(kind: TerminalLaunchKind) -> Event {
+    read(Some(kind), true, false, false)
+}
+
+/// A typed start goes into a terminal that already ran. Every shell the Host marks takes its
+/// line, once, when a read shows it idle at its prompt, or idle and silent where only the Host's
+/// gate can tell; the Agent that then runs ends the candidate with no fact.
+#[test]
+fn a_typed_start_types_once_into_any_marked_shell_at_an_idle_prompt() {
+    for kind in MARKED_SHELLS {
+        for prompt in [Prompt::Marked, Prompt::Silent] {
+            let (run, _) = drive_running(
+                |t, typed| match typed {
+                    Some(typed) if t > typed => running(kind),
+                    _ => shows(Some(kind), true, false, prompt),
+                },
+                &[Event::Accepted],
+            );
+            assert_eq!(run, typed_once(None), "{kind:?} {prompt:?}");
+        }
+    }
+}
+
+/// A typed start never types into a running program, after Client input that followed its
+/// request, at a prompt the Host does not confirm as fresh and empty, or into a terminal whose
+/// Host marks no prompt, and whoever asked for it is told why nothing was typed. Only a prompt
+/// still settling and a shell still starting are asked again, and only until the deadline. A send
+/// that may have typed part of the line is never replayed, and a Presentation that left says
+/// nothing.
+#[test]
+fn a_typed_start_types_nothing_unless_its_prompt_is_confirmed() {
+    let unconfirmed = Event::Refused(Refusal::Unconfirmed);
+    let settling = Event::Refused(Refusal::Settling);
+    let unmarked = Event::Refused(Refusal::Unmarked);
+    // One gated send every poll from the request until the deadline.
+    let sends_until_deadline =
+        usize::try_from(RUNNING_DEADLINE.as_millis() / POLL.as_millis()).unwrap();
+    let cases: [TypedStartCase<'_>; 17] = [
+        (
+            "another program runs in the shell",
+            |_, _| command_runs(ManagedZsh, false),
+            &[],
+            untyped(0, Some(PromptUnconfirmed)),
+            AT_ONCE,
+        ),
+        (
+            "the shell reports its own command running, with no other process",
+            |_, _| command_runs(ManagedBash, true),
+            &[],
+            untyped(0, Some(PromptUnconfirmed)),
+            AT_ONCE,
+        ),
+        (
+            "a command starts while the read cannot tell yet",
+            |t, _| {
+                if t < s(1) {
+                    undecided(ManagedFish)
+                } else {
+                    command_runs(ManagedFish, false)
+                }
+            },
+            &[],
+            untyped(0, Some(PromptUnconfirmed)),
+            s(1)..=s(1),
+        ),
+        (
+            "a read that never tells ends at the deadline",
+            |_, _| undecided(Cmd),
+            &[],
+            untyped(0, Some(PromptUnconfirmed)),
+            RUNNING_DEADLINE..=RUNNING_DEADLINE + POLL,
+        ),
+        (
+            "a terminal never sampled ends at the deadline",
+            |_, _| Event::Read {
+                observation: None,
+                touched: false,
+            },
+            &[],
+            untyped(0, Some(PromptUnconfirmed)),
+            RUNNING_DEADLINE..=RUNNING_DEADLINE + POLL,
+        ),
+        (
+            "Client input after the request, seen by a read",
+            |t, _| {
+                if t < ms(500) {
+                    undecided(ManagedPowershell)
+                } else {
+                    Event::Read {
+                        observation: Some(Observation {
+                            kind: Some(ManagedPowershell),
+                            idle: true,
+                            provider: false,
+                            prompt: Prompt::Marked,
+                        }),
+                        touched: true,
+                    }
+                }
+            },
+            &[],
+            untyped(0, Some(PromptUnconfirmed)),
+            ms(500)..=ms(500),
+        ),
+        (
+            "Client input after the request, seen by the send's own admission",
+            |_, _| at_prompt(ManagedBash),
+            &[Event::Touched],
+            untyped(1, Some(PromptUnconfirmed)),
+            AT_ONCE,
+        ),
+        (
+            "a silent shell the Host does not find at a fresh, empty prompt is not asked again",
+            |_, _| silent(ManagedPowershell),
+            &[unconfirmed],
+            untyped(1, Some(PromptUnconfirmed)),
+            AT_ONCE,
+        ),
+        (
+            "a prompt still settling and a shell still starting are asked again",
+            |t, typed| match typed {
+                Some(typed) if t > typed => running(ManagedPowershell),
+                _ => at_prompt(ManagedPowershell),
+            },
+            &[settling, unmarked, Event::Accepted],
+            Run {
+                sends: 3,
+                typed: true,
+                fact: None,
+            },
+            TYPED_WATCH..=TYPED_WATCH + s(1),
+        ),
+        (
+            "a shell that never marks a prompt is asked until the deadline",
+            |_, _| silent(ManagedZsh),
+            &[unmarked; 200],
+            untyped(sends_until_deadline, Some(PromptUnconfirmed)),
+            RUNNING_DEADLINE - POLL..=RUNNING_DEADLINE,
+        ),
+        (
+            "another program's terminal",
+            |_, _| at_prompt(Other),
+            &[],
+            untyped(0, Some(UnsupportedShell)),
+            AT_ONCE,
+        ),
+        (
+            "a Host without launch kinds is too old",
+            |_, _| read(None, true, false, true),
+            &[],
+            untyped(0, Some(TerminalTooOld)),
+            AT_ONCE,
+        ),
+        (
+            "the Host has no prompt gate",
+            |_, _| at_prompt(ManagedZsh),
+            &[Event::GateUnsupported],
+            untyped(1, Some(TerminalTooOld)),
+            AT_ONCE,
+        ),
+        (
+            "the line does not fit the shell's prompt line",
+            |_, _| at_prompt(Cmd),
+            &[Event::CommandUnsupported],
+            untyped(1, Some(UnsupportedShell)),
+            AT_ONCE,
+        ),
+        (
+            "a send that may have typed part of the line is never replayed",
+            |_, _| at_prompt(ManagedPowershell),
+            &[Event::Failed],
+            untyped(1, None),
+            AT_ONCE,
+        ),
+        (
+            "the Presentation leaves before a prompt is read",
+            |t, _| {
+                if t < s(1) {
+                    undecided(Cmd)
+                } else {
+                    Event::Refuted
+                }
+            },
+            &[],
+            untyped(0, None),
+            s(1)..=s(1),
+        ),
+        (
+            "the Presentation leaves as the line is sent",
+            |_, _| at_prompt(Cmd),
+            &[Event::Refuted],
+            untyped(1, None),
+            AT_ONCE,
+        ),
+    ];
+    assert_typed_starts(cases);
+}
+
+/// Once its line was typed, a typed start is watched as a creation's typed line is: the shell
+/// idle again with no Agent seen is `not-found`, and after one was seen `exited`. A shell that
+/// reports the typed command still running is not idle yet, since the person's own function of
+/// the Agent's name may run with no process to show, and input then is the person using what
+/// runs.
+#[test]
+fn a_typed_start_is_watched_once_its_line_was_typed() {
+    let cases: [TypedStartCase<'_>; 5] = [
+        (
+            "the command is not found",
+            |_, _| at_prompt(ManagedZsh),
+            &[Event::Accepted],
+            typed_once(Some(NotFound)),
+            TYPED_WATCH..=TYPED_WATCH + POLL,
+        ),
+        (
+            "the Agent exits at once",
+            |t, typed| match typed {
+                Some(typed) if t > typed && t < typed + s(1) => running(ManagedBash),
+                _ => at_prompt(ManagedBash),
+            },
+            &[Event::Accepted],
+            typed_once(Some(Exited)),
+            s(1)..=s(1) + POLL,
+        ),
+        (
+            "the shell's own command of the Agent's name starts the Agent late",
+            |t, typed| match typed {
+                Some(typed) if t > typed && t < typed + s(5) => command_runs(ManagedZsh, true),
+                Some(_) => running(ManagedZsh),
+                None => at_prompt(ManagedZsh),
+            },
+            &[Event::Accepted],
+            typed_once(None),
+            s(8)..=s(8) + POLL,
+        ),
+        (
+            "the shell's own command of the Agent's name returns with no Agent",
+            |t, typed| match typed {
+                Some(typed) if t > typed && t < typed + s(5) => command_runs(ManagedFish, true),
+                _ => at_prompt(ManagedFish),
+            },
+            &[Event::Accepted],
+            typed_once(Some(NotFound)),
+            s(5)..=s(5) + OVERTIME_POLL,
+        ),
+        (
+            "input after the line is the person using the Agent",
+            |t, typed| match typed {
+                Some(typed) if t > typed => Event::Read {
+                    observation: Some(Observation {
+                        kind: Some(Cmd),
+                        idle: false,
+                        provider: true,
+                        prompt: Prompt::Unknown,
+                    }),
+                    touched: true,
+                },
+                _ => at_prompt(Cmd),
+            },
+            &[Event::Accepted],
+            typed_once(None),
+            TYPED_WATCH..=TYPED_WATCH + POLL,
+        ),
+    ];
+    assert_typed_starts(cases);
 }

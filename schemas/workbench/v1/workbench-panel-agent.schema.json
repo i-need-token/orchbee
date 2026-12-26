@@ -153,6 +153,48 @@
 				}
 			]
 		},
+		"agentStartProvider": {
+			"enum": [
+				"pi",
+				"claude-code",
+				"codex",
+				"gemini",
+				"cursor",
+				"devin",
+				"antigravity",
+				"cline",
+				"omp",
+				"mastracode",
+				"opencode",
+				"github-copilot",
+				"kimi",
+				"kiro",
+				"droid",
+				"amp",
+				"grok",
+				"hermes",
+				"kilo",
+				"qodercli",
+				"qwen-code",
+				"letta",
+				"maki",
+				"muse",
+				"atomcode",
+				"codebuddy",
+				"command-code",
+				"deveco",
+				"mimo",
+				"reasonix",
+				"snow",
+				"minimax-code",
+				"mothx",
+				"jcode",
+				"openclaw",
+				"prime-agent",
+				"doubao"
+			],
+			"$comment": "The startable Agent catalog of orchbee-agent-observation-protocol, in its order; the same set as workbench-command's agentStartProvider."
+		},
 		"action": {
 			"oneOf": [
 				{
@@ -521,6 +563,26 @@
 						}
 					},
 					"required": ["kind", "presentationIds"]
+				},
+				{
+					"$comment": "Sent only to a Server that lists agent-typed-start.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "typed-start"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"expectedBinding": {
+							"$ref": "#/$defs/binding"
+						},
+						"providerId": {
+							"$ref": "#/$defs/agentStartProvider"
+						}
+					},
+					"required": ["kind", "presentationId", "expectedBinding", "providerId"]
 				}
 			]
 		},
@@ -1082,6 +1144,22 @@
 						}
 					},
 					"required": ["kind", "presentations"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "typed-start-accepted"
+						},
+						"presentationId": {
+							"$ref": "#/$defs/identity"
+						},
+						"binding": {
+							"$ref": "#/$defs/binding"
+						}
+					},
+					"required": ["kind", "presentationId", "binding"]
 				}
 			]
 		},

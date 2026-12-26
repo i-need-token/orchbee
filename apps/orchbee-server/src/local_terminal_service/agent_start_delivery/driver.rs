@@ -1,16 +1,17 @@
-//! The one thread that carries every Agent start candidate of a Session: it reads each new
-//! terminal through the process observer's on-demand lane, types a marked cmd's line through the
-//! Host's prompt gate, and publishes the failure fact the decision names. Candidates are offered
-//! under the registry and coordinator locks the creation settled under, and Client input is noted
-//! under the coordinator lock, so input either precedes a send's admission or follows its send.
-//! The state lock is a leaf: nothing is acquired while it is held. Every wait runs on this thread,
-//! which holds no lock while it waits.
-use super::model::{Command, Delivery, Event, Observation};
+//! The one thread that carries every Agent start candidate of a Session: it reads each terminal
+//! through the process observer's on-demand lane, types the line of a creation's marked cmd or of
+//! a typed start through the Host's prompt gate, and publishes the failure fact the decision
+//! names. Candidates are offered under the registry and coordinator locks their creation settled
+//! under or their request was checked under, and Client input is noted under the coordinator lock,
+//! so input either precedes a send's admission or follows its send. The state lock is a leaf:
+//! nothing is acquired while it is held. Every wait runs on this thread, which holds no lock while
+//! it waits.
+use super::model::{Command, Delivery, Event, Observation, Prompt, Refusal};
 use crate::local_terminal_service::{
     LocalTerminalService,
     controller_connection::ControlTarget,
     prompt_line::{self, Answer},
-    prompt_readiness::{Readiness, ResumeFacts, readiness},
+    prompt_readiness::{MarkedShell, Readiness, Refusal as Unready, ResumeFacts, readiness},
     serving_placement,
 };
 use crate::{
@@ -23,7 +24,10 @@ use crate::{
 use orchbee_agent_observation_protocol::{ShellRoot, idle_shell_only};
 use orchbee_client_server_protocol::SendPromptState;
 use orchbee_terminal_protocol::MAXIMUM_PROCESS_SAMPLE_ROWS;
-use orchbee_workbench_protocol::{AgentStartFailureReason, AgentStartStop};
+use orchbee_workbench_protocol::{
+    AgentStartFailureReason, AgentStartSelector, AgentStartStop, PanelAgentFailure,
+    PresentationBinding, TerminalPresentationId,
+};
 use std::{
     collections::BTreeMap,
     io,
@@ -35,11 +39,24 @@ use std::{
 /// A wait with nothing due still wakes now and then; offers and stops wake it at once.
 const IDLE_WAIT: Duration = Duration::from_secs(3600);
 
-/// One launch's start: what it started, the terminal and generation it started in, its decision,
-/// and when it is next due.
+/// Where a candidate's start came from.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Source {
+    /// A creation's launch. Any command its new shell echoes refutes the line, and the creation's
+    /// first message, draft and catalog row follow how the start ends.
+    Creation,
+    /// A person's typed start in a terminal that already ran. Only Client input after the request
+    /// refutes the line: the shell has echoed commands before, and the Host's gate alone confirms
+    /// its prompt. Its end touches nothing the terminal's creation left.
+    Running,
+}
+
+/// One start: what it starts, the terminal and generation it starts in, where it came from, its
+/// decision, and when it is next due.
 struct Candidate {
     launch: AgentStartLaunch,
     target: ProcessObservationTarget,
+    source: Source,
     delivery: Delivery,
     due: Instant,
 }
@@ -51,7 +68,8 @@ struct State {
     stop: bool,
     /// Candidates offered since the thread last took them.
     offered: Vec<Candidate>,
-    /// Each live candidate's terminal, and whether Client input reached it since its launch.
+    /// Each live candidate's terminal, and whether Client input reached it since the candidate
+    /// was offered.
     touched: BTreeMap<ControlTarget, bool>,
 }
 
@@ -68,15 +86,19 @@ impl Signals {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Hands a candidate to the running thread; false when none runs or the Server is stopping.
+    /// Hands a candidate to the running thread; false when none runs or the Server is stopping,
+    /// and for a typed start whose terminal already has a live candidate, which keeps the terminal:
+    /// two starts never share one prompt.
     fn offer(&self, candidate: Candidate) -> bool {
         let mut state = self.state();
         if !state.running || state.stop {
             return false;
         }
-        state
-            .touched
-            .insert(ControlTarget::from(candidate.target.target), false);
+        let target = ControlTarget::from(candidate.target.target);
+        if candidate.source == Source::Running && state.touched.contains_key(&target) {
+            return false;
+        }
+        state.touched.insert(target, false);
         state.offered.push(candidate);
         self.changed.notify_all();
         true
@@ -262,6 +284,7 @@ impl LocalTerminalService {
         let candidate = Candidate {
             launch: launch.clone(),
             target,
+            source: Source::Creation,
             delivery: Delivery::new(now),
             due: now,
         };
@@ -271,8 +294,64 @@ impl LocalTerminalService {
         }
     }
 
+    /// Takes a person's typed start of `provider` in the terminal the Presentation shows, which
+    /// already runs, as one candidate: the line a creation would give a new shell there, with the
+    /// person's launch settings, typed once at an idle prompt the Host confirms and never into a
+    /// running program. Nothing is typed here; the candidate's failure fact says why nothing was,
+    /// or that the Agent did not start. Refused with nothing taken when the Presentation shows no
+    /// terminal or another than `expected`, no started terminal answers for it, the launch
+    /// settings hold arguments that cannot be read, a start is already under way in that terminal,
+    /// or the thread does not run.
+    pub(in crate::local_terminal_service) fn take_typed_agent_start(
+        &self,
+        presentation: &TerminalPresentationId,
+        expected: &PresentationBinding,
+        provider: AgentStartSelector,
+    ) -> Result<(), PanelAgentFailure> {
+        // Read before any lock, as a creation reads it.
+        let capture = self.launch_capture();
+        let (Ok(workers), Ok(coordinator)) = (self.workers.lock(), self.coordinator.lock()) else {
+            return Err(PanelAgentFailure::Unavailable);
+        };
+        // The generation serving the terminal's own Worker now, on whichever node it runs.
+        let current = |worker| serving_placement(&workers, worker);
+        let target = match coordinator.agent_resume_target(presentation, current) {
+            ResumeTarget::Started(target) if target.binding == *expected => target,
+            ResumeTarget::Started(_) => return Err(PanelAgentFailure::BindingChanged),
+            ResumeTarget::Unavailable(binding) if binding != *expected => {
+                return Err(PanelAgentFailure::BindingChanged);
+            }
+            ResumeTarget::Unavailable(_) => return Err(PanelAgentFailure::Unavailable),
+            ResumeTarget::Gone => return Err(PanelAgentFailure::Unbound),
+        };
+        let command = coordinator
+            .typed_agent_start_command(&provider, &capture, target.target.worker.worker_id)
+            .map_err(|_| PanelAgentFailure::Unavailable)?;
+        let now = Instant::now();
+        let candidate = Candidate {
+            launch: AgentStartLaunch {
+                presentation: presentation.clone(),
+                binding: expected.clone(),
+                provider,
+                command,
+                message: None,
+                draft: None,
+            },
+            target,
+            source: Source::Running,
+            delivery: Delivery::in_running_terminal(now),
+            due: now,
+        };
+        if self.agent_start_delivery.signals.offer(candidate) {
+            Ok(())
+        } else {
+            report("dropped:not-taken");
+            Err(PanelAgentFailure::Unavailable)
+        }
+    }
+
     /// A Client's typed input, paste or send was admitted for `target`. The caller holds the
-    /// coordinator lock.
+    /// coordinator lock. A typed start's own line is no Client's input and is never noted here.
     pub(in crate::local_terminal_service) fn note_agent_start_input(
         &self,
         target: BindingViewerTarget,
@@ -283,12 +362,16 @@ impl LocalTerminalService {
     /// One due step of `candidate`: its guards and a read, then the send its decision asks for.
     /// True when the candidate ended.
     fn advance_agent_start(&self, signals: &Signals, candidate: &mut Candidate) -> bool {
+        // The marked shell this step's read names, which the line of a send in this step is for.
+        let mut shell = None;
         let event = match self.guard_agent_start(signals, candidate) {
             Guard::Refuted => Event::Refuted,
             Guard::Kept { target, touched } => {
                 let facts = self.request_resume_facts(target).unwrap_or_default();
+                let (observation, marked) = observe(&facts, candidate.launch.provider.agent().id());
+                shell = marked;
                 Event::Read {
-                    observation: observe(&facts, candidate.launch.provider.agent().id()),
+                    observation,
                     touched,
                 }
             }
@@ -301,7 +384,7 @@ impl LocalTerminalService {
                     return false;
                 }
                 Command::Send => {
-                    let event = self.send_agent_start(signals, candidate);
+                    let event = self.send_agent_start(signals, candidate, shell);
                     command = candidate.delivery.step(event, Instant::now());
                 }
                 Command::End(reason) => {
@@ -312,8 +395,9 @@ impl LocalTerminalService {
         }
     }
 
-    /// Checks under the registry and coordinator locks that the Presentation keeps the launch's
-    /// binding and generation, and whether Client input or a shell command reached its terminal.
+    /// Checks under the registry and coordinator locks that the Presentation keeps the start's
+    /// binding and generation, and whether Client input, or for a creation a shell command, reached
+    /// its terminal.
     fn guard_agent_start(&self, signals: &Signals, candidate: &Candidate) -> Guard {
         let (Ok(workers), Ok(coordinator)) = (self.workers.lock(), self.coordinator.lock()) else {
             return Guard::Refuted;
@@ -326,7 +410,8 @@ impl LocalTerminalService {
                     && target.target == candidate.target.target =>
             {
                 let touched = signals.touched(target.target)
-                    || coordinator.agent_resume_command_observed(&target);
+                    || (candidate.source == Source::Creation
+                        && coordinator.agent_resume_command_observed(&target));
                 Guard::Kept { target, touched }
             }
             ResumeTarget::Started(_) | ResumeTarget::Unavailable(_) | ResumeTarget::Gone => {
@@ -335,49 +420,97 @@ impl LocalTerminalService {
         }
     }
 
-    /// Sends the bare line once through the Host's prompt gate. The guards are checked again
-    /// under the send's own locks, so Client input admitted before the send refutes it.
-    fn send_agent_start(&self, signals: &Signals, candidate: &Candidate) -> Event {
+    /// Sends the start's line once through the Host's prompt gate, as `shell` takes it: the line
+    /// every typed start composes, with a fresh run mark where the shell strips one, which keeps
+    /// the line out of the person's history. A creation's marked cmd takes it bare. The guards are
+    /// checked again under the send's own locks, so Client input admitted before the send refutes
+    /// it; a typed start's admitted line then counts as that person's own input to the terminal.
+    fn send_agent_start(
+        &self,
+        signals: &Signals,
+        candidate: &Candidate,
+        shell: Option<MarkedShell>,
+    ) -> Event {
+        let Some(shell) = shell else {
+            return Event::Failed;
+        };
+        let family = shell.family();
         let command = &candidate.launch.command;
-        let Some(line) = orchbee_local_runtime::windows_cmd_agent_start_line(
+        let Some(line) = orchbee_local_runtime::typed_agent_start_line(
+            family,
             command.program(),
             command.arguments(),
         ) else {
             return Event::CommandUnsupported;
         };
-        let Some(request) = prompt_line::request(&candidate.target, &line, false) else {
+        // Without entropy the line goes bare, as a Client types it then.
+        let token = family
+            .takes_run_mark()
+            .then(prompt_line::run_token)
+            .flatten();
+        let line = orchbee_local_runtime::run_marked_line(&line, family, token.as_deref());
+        let powershell = shell == MarkedShell::ManagedPowerShell;
+        let Some(request) = prompt_line::request(&candidate.target, &line, powershell) else {
             return Event::Failed;
         };
-        let mut admitted = false;
+        let mut admission = Admission::Gone;
         let message = self.deliver_send(&request, |coordinator, sent| {
-            admitted = matches!(
-                coordinator
-                    .agent_resume_target(&candidate.launch.presentation, |_| Some(sent.worker)),
+            admission = match coordinator
+                .agent_resume_target(&candidate.launch.presentation, |_| Some(sent.worker))
+            {
                 ResumeTarget::Started(target)
                     if target.binding == candidate.target.binding
                         && target.target == candidate.target.target
-                        && target.target == *sent
-                        && !signals.touched(target.target)
-                        && !coordinator.agent_resume_command_observed(&target)
-            );
-            admitted
+                        && target.target == *sent =>
+                {
+                    if signals.touched(target.target)
+                        || (candidate.source == Source::Creation
+                            && coordinator.agent_resume_command_observed(&target))
+                    {
+                        Admission::Touched
+                    } else {
+                        Admission::Admitted
+                    }
+                }
+                ResumeTarget::Started(_) | ResumeTarget::Unavailable(_) | ResumeTarget::Gone => {
+                    Admission::Gone
+                }
+            };
+            if admission == Admission::Admitted && candidate.source == Source::Running {
+                // As a Client's send does, it refutes a resume line or an interface intent still
+                // pending for this terminal.
+                self.note_client_input(*sent);
+                self.note_interface_input(*sent);
+            }
+            admission == Admission::Admitted
         });
-        if !admitted {
-            return Event::Refuted;
+        match admission {
+            Admission::Gone => return Event::Refuted,
+            Admission::Touched => return Event::Touched,
+            Admission::Admitted => {}
         }
         match prompt_line::answer(&message) {
             Answer::Accepted => Event::Accepted,
-            Answer::Refused(state) => Event::Refused {
-                settling: state == SendPromptState::Settling,
-            },
+            Answer::Refused(state) => Event::Refused(match state {
+                SendPromptState::Settling => Refusal::Settling,
+                SendPromptState::Unmarked => Refusal::Unmarked,
+                SendPromptState::NotShell
+                | SendPromptState::Busy
+                | SendPromptState::FullScreen
+                | SendPromptState::NotAtPrompt
+                | SendPromptState::InputPending
+                | SendPromptState::Changed => Refusal::Unconfirmed,
+            }),
             Answer::GateUnsupported => Event::GateUnsupported,
             Answer::Failed => Event::Failed,
         }
     }
 
-    /// Ends the candidate: publishes its fact on the Presentation still bound as the launch
-    /// committed it, unless a draft's start went back to its draft for it, and lets a `not-found`
-    /// mark its catalog row.
+    /// Ends the candidate: publishes its fact on the Presentation still bound as the start found
+    /// it, unless a draft's start went back to its draft for it, and lets a creation's `not-found`
+    /// mark its catalog row. A typed start only publishes its fact: the first message, the draft
+    /// and the new conversation of that terminal belong to its creation, and a command missing in a
+    /// shell that already ran says nothing about a new one.
     fn end_agent_start(&self, candidate: &Candidate, reason: Option<AgentStartFailureReason>) {
         report(match (reason, candidate.delivery.typed()) {
             (None, false) => "ended",
@@ -391,6 +524,12 @@ impl LocalTerminalService {
         let Some(reason) = reason else {
             return;
         };
+        if candidate.source == Source::Running {
+            if let Ok(mut coordinator) = self.coordinator.lock() {
+                coordinator.publish_typed_start_failure(&candidate.launch, reason);
+            }
+            return;
+        }
         self.fail_first_message(
             &candidate.launch.binding,
             match reason {
@@ -418,8 +557,34 @@ impl LocalTerminalService {
     }
 }
 
-/// What one read showed, or nothing when it held no process sample.
-fn observe(facts: &ResumeFacts, provider: &str) -> Option<Observation> {
+/// How a send's admission found the candidate's terminal under the send's own locks.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Admission {
+    /// The Presentation keeps the start's terminal, and nothing reached it: the line goes.
+    Admitted,
+    /// Client input, or for a creation a shell command, reached the terminal first.
+    Touched,
+    /// The Presentation left or rebound, or its terminal is not the one the send reaches.
+    Gone,
+}
+
+/// What one read showed, or nothing when it held no process sample, and the marked shell the
+/// readiness rule names as worth the Host's gate.
+fn observe(facts: &ResumeFacts, provider: &str) -> (Option<Observation>, Option<MarkedShell>) {
+    let (prompt, shell) = match readiness(facts, None) {
+        Readiness::Try(shell) => (Prompt::Marked, Some(shell)),
+        Readiness::Silent(shell) => (Prompt::Silent, Some(shell)),
+        Readiness::Refuse(Unready::NotIdle) => (Prompt::Busy, None),
+        Readiness::Wait
+        | Readiness::Refuse(
+            Unready::UnsupportedShell | Unready::TerminalTooOld | Unready::DirectoryMismatch,
+        ) => (Prompt::Unknown, None),
+    };
+    (observation(facts, provider, prompt), shell)
+}
+
+/// The process sample of one read, with what the readiness rule made of that read.
+fn observation(facts: &ResumeFacts, provider: &str, prompt: Prompt) -> Option<Observation> {
     let sample = facts.sample.as_ref()?;
     let others = sample
         .processes
@@ -438,7 +603,7 @@ fn observe(facts: &ResumeFacts, provider: &str) -> Option<Observation> {
         kind: sample.launch_kind,
         idle,
         provider: names_provider(sample, provider),
-        prompt: matches!(readiness(facts, None), Readiness::Try(_)),
+        prompt,
     })
 }
 
