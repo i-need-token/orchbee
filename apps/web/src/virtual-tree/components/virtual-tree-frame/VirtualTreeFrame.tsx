@@ -56,6 +56,7 @@ export function VirtualTreeFrame<K, T>({
 			role='tree'
 			tabIndex={0}
 		>
+			{dropOnTree ? <div aria-hidden='true' className={styles['dropTile']} /> : null}
 			{children}
 			<div aria-hidden='true' className={styles['scrollbar']} ref={scrollbarReference}>
 				<div className={styles['thumb']} />

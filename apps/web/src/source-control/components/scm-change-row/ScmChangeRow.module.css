@@ -1,5 +1,6 @@
-/* VS Code's resource label: the name, its quieter folder 6px after it, the inline buttons, and the
-   status letter or dot at the far end, 16px before the edge as the Explorer's marks. */
+/* A changed file: the name, its quieter folder 6px after it, the row's tools, and the status letter
+   or dot at the far end, in the middle of the 18px that end 12px before the column's edge, where
+   the heading's last tool and a group's count stand. */
 .root {
 	display: flex;
 	min-width: 0;
@@ -26,36 +27,37 @@
 	min-width: 0;
 	flex: 0 100000 auto;
 	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-/* The buttons fill the room up to the count or letter, at its far side; without them the text has all
-   the room, as in VS Code. */
+/* The tools fill the room up to the count or letter, at its far side; without them the text has all
+   the room. */
 .actions {
 	display: flex;
 	flex: 1 0 auto;
 	justify-content: flex-end;
+	gap: var(--ob-ref-space-0-5);
 }
 
 .actions:last-child {
-	margin-inline-end: var(--ob-ref-space-2);
+	margin-inline-end: var(--ob-ref-space-3);
 }
 
 .mark {
 	display: flex;
+	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
 	align-items: center;
-	margin-inline-end: var(--ob-ref-space-4);
-	padding-inline-start: var(--ob-ref-space-1);
+	justify-content: center;
+	margin-inline-end: var(--ob-ref-space-3);
 	font: var(--ob-sys-typography-label-sm);
 }
 
 /* The dot for changes below a folder, as the Explorer draws it. */
 .mark[data-descendants] {
-	margin-inline-end: calc(var(--ob-ref-space-4) - var(--ob-ref-space-0-5));
 	opacity: var(--ob-sys-opacity-muted);
 }
 
@@ -95,8 +97,8 @@
 	color: var(--ob-sys-color-git-untracked);
 }
 
-/* VS Code's count badge at the end of a group row, 12px before its edge as the commit button's end
-   and centered over the letters. */
+/* The count at the end of a group's row: a quiet pill 12px before the column's edge, over the
+   letters of the rows below it. */
 .count {
 	box-sizing: border-box;
 	min-width: var(--ob-ref-size-control-2xs);

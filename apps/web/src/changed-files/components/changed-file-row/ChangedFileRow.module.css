@@ -1,12 +1,13 @@
-/* VS Code's label of a listed file, whose icon stands 8px in where its folder's twistie would, and the
-   letter at the row's end. */
+/* A listed file, whose icon stands 8px in where its folder's twistie would, and the letter at the
+   row's end, in the middle of the 18px that end 12px before the list's edge, as a list's row-end
+   marks do. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-3);
 }
 
 .name {
@@ -27,7 +28,7 @@
 	min-width: 0;
 	flex: 0 100000 auto;
 	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -39,9 +40,11 @@
 }
 
 .letter {
+	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
 	margin-inline-start: auto;
-	font: var(--ob-sys-typography-label-sm-strong);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: center;
 }
 
 .beside + .letter {

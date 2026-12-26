@@ -1,7 +1,11 @@
 /* A row sits at its own offset in its layer: in the content, which moves as the tree scrolls, so a
-   scroll leaves the row where it is, or among the sticky rows. Each level indents by VS Code's
-   default 8 px; the twistie column is there for every row unless an icon takes its place, so
-   labels at one level line up whether or not their rows expand. */
+   scroll leaves the row where it is, or among the sticky rows. The pointer and the keys reach a row
+   across the whole column; what it shows of them stands on its tile, 8 px in from the column's
+   edges, as the Sidebar's rows and the File Bar's top row are, and a hairline short of the rows
+   above and below, so that rows selected together read as a stack of tiles and never as a band.
+   Each level indents by 8 px, so the first level starts at the tile's start; the twistie column is
+   there for every row unless an icon takes its place, so labels at one level line up whether or not
+   their rows expand. */
 .row {
 	position: absolute;
 	inset-inline: 0;
@@ -18,40 +22,52 @@
 	cursor: default;
 }
 
-/* A lead takes the row's start and then the row's levels indent. */
+/* The tile, behind what the row shows. */
+.row::before {
+	position: absolute;
+	inset-block: var(--ob-ref-border-width-default);
+	inset-inline: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	content: '';
+	pointer-events: none;
+}
+
+/* A lead takes the tile's start and then the row's levels indent. */
 .row[data-lead] {
-	padding-inline-start: 0;
+	padding-inline-start: var(--ob-ref-space-2);
 }
 
 .lead {
+	position: relative;
 	display: flex;
 	flex: none;
 	padding-inline-end: calc(var(--ob-ref-space-2) * var(--ob-comp-virtual-tree-row-depth));
 }
 
-.row:hover {
+.row:hover::before {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
-.row[aria-selected='true'] {
+.row[aria-selected='true']::before {
 	background: var(--ob-sys-color-surface-selected);
 }
 
-.row[aria-selected='true']:hover {
+.row[aria-selected='true']:hover::before {
 	background: var(--ob-sys-color-surface-selected-hover);
 }
 
 /* The rows a drag would drop into light up over their selection, where VS Code paints its drop
    background. */
-.row[data-drop-target],
-.row[data-drop-target]:hover {
+.row[data-drop-target]::before,
+.row[data-drop-target]:hover::before {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
-/* A drop between two rows shows a line where they meet, as a drop among the overlay's tabs does. */
+/* A drop between two rows shows a line where they meet, as wide as their tiles, as a drop among the
+   overlay's tabs does. */
 .row[data-drop-side]::after {
 	position: absolute;
-	inset-inline: 0;
+	inset-inline: var(--ob-ref-space-2);
 	height: var(--ob-ref-border-width-strong);
 	background: var(--ob-sys-color-border-focus);
 	content: '';
@@ -74,10 +90,13 @@
 	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
 }
 
-/* A held row passes above the others and paints its selection over the File Bar's surface, which the
-   sticky rows paint, so that no row it passes shows through. */
+/* A held row passes above the others, and its tile paints its selection over the File Bar's surface,
+   which the sticky rows paint, so that no row it passes shows through. */
 .row[data-reorder]:not([data-reorder='shifted']) {
 	z-index: var(--ob-ref-layer-raised);
+}
+
+.row[data-reorder]:not([data-reorder='shifted'])::before {
 	background:
 		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
 		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
@@ -93,22 +112,28 @@
 	transition: translate var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
 }
 
-/* A row that holds its own controls paints no hover or selection, as VS Code's `force-no-hover`. */
-.row[data-control],
-.row[data-control]:hover,
-.row[data-control][aria-selected='true'],
-.row[data-control][aria-selected='true']:hover {
+/* A row that holds its own controls starts at the tile's start whatever its level, so that a field or
+   a button in it can be as wide as the tiles around it, and paints no hover or selection. */
+.row[data-control] {
+	padding-inline-start: var(--ob-ref-space-2);
+}
+
+.row[data-control]::before,
+.row[data-control]:hover::before,
+.row[data-control][aria-selected='true']::before,
+.row[data-control][aria-selected='true']:hover::before {
 	background: none;
 }
 
-/* The focused row carries the ring while the tree has keyboard focus. */
-[role='tree']:focus-visible .row[data-focused] {
+/* The focused row's tile carries the focus line while the tree has keyboard focus. */
+[role='tree']:focus-visible .row[data-focused]::before {
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
 }
 
-/* VS Code's twistie column: 16 px for the chevron and 6 px after it, with the chevron in its middle,
-   where VS Code shifts it 3 px, so it turns in place. */
+/* The twistie column: 16 px for the chevron and 6 px after it, with the chevron in its middle, so
+   it turns in place. It stands over the tile, as the row's content does. */
 .twistie {
+	position: relative;
 	display: inline-flex;
 	flex: none;
 	width: calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
@@ -133,6 +158,7 @@
 }
 
 .content {
+	position: relative;
 	display: flex;
 	min-width: 0;
 	flex: 1;

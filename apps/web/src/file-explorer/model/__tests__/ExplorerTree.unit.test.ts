@@ -7,6 +7,7 @@ import {
 	type FileWorkspaceSession,
 	MemoryFileSessionPort,
 } from '../../../file-session';
+import { EXPLORER_ROW_HEIGHT } from '../../constants/explorer-row-height';
 import { ExplorerTree, type ExplorerTreeState } from '../ExplorerTree';
 import { ExplorerViewMemory } from '../ExplorerViewMemory';
 
@@ -294,7 +295,7 @@ describe('ExplorerTree', () => {
 			'/w/a.txt',
 		]);
 		expect(model.focus).toBe('/w/src');
-		expect(model.scrollTop).toBe(22);
+		expect(model.scrollTop).toBe(EXPLORER_ROW_HEIGHT);
 		expect(listed).toEqual(['/w']);
 		port.flush();
 		await settle();

@@ -1,4 +1,5 @@
 export { VirtualTree } from './VirtualTree';
+export { VIRTUAL_TREE_ROW_HEIGHT } from './constants/virtual-tree-row-height';
 export type { VirtualTreeProps } from './VirtualTree';
 export { VirtualTreeLabel } from './components/virtual-tree-label/VirtualTreeLabel';
 export { VirtualTreeMenu } from './components/virtual-tree-menu/VirtualTreeMenu';

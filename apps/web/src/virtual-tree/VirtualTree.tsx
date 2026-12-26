@@ -50,7 +50,7 @@ export interface VirtualTreeProps<K, T> {
 	/** The tree's accessible name. */
 	readonly label: string;
 	/**
-	 * Every row's height in CSS pixels, VS Code's 22 by default, or a function that reads a row's.
+	 * Every row's height in CSS pixels, a list row's 24 by default, or a function that reads a row's.
 	 * A function is read for every row whenever it changes identity, so keep it stable.
 	 */
 	readonly rowHeight?: VirtualTreeRowHeight<K, T>;

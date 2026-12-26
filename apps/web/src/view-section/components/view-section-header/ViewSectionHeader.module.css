@@ -1,14 +1,15 @@
-/* VS Code's 22px pane header: the twistie at the start, the title beside it, and the Actions ending
-   8px from the edge. */
+/* A section's heading, as tall as a row of its list: the chevron in the rows' twistie column, the
+   title where their names start, and the Actions ending where the rows' tools, letters and counts
+   end, 12px from the column's edge. */
 .root,
 .pressable {
 	display: flex;
 	box-sizing: border-box;
-	height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
+	height: var(--ob-ref-size-control-xs);
 	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
-	padding-inline-end: var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-3);
 }
 
 /* A badge that is a button follows the title, so the disclosure ends with it and reaches across the
@@ -31,36 +32,45 @@
 	position: relative;
 }
 
-/* However little room the Actions leave, the twistie and VS Code's first 20px of the title stay. */
+/* However little room the Actions leave, the chevron and the first of the title stay. */
 .heading {
 	display: flex;
-	min-width: calc(2 * var(--ob-ref-space-5));
+	min-width: calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5) + 2 * var(--ob-ref-space-5));
 	height: 100%;
 	flex: 1;
 	margin: 0;
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* Without a disclosure the title starts 20px in, where it stands beside a twistie and near the
-   top-level names below it. */
+/* Without a disclosure the title starts where it stands beside one: after the rows' twistie column,
+   over the top-level names below it. */
 .name {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
-	gap: var(--ob-ref-space-0-5);
 	margin: 0;
-	padding: 0 0 0 var(--ob-ref-space-5);
+	padding: 0 0 0 calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
 	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
-	color: var(--ob-sys-color-icon-secondary);
+	color: var(--ob-sys-color-icon-muted);
 	cursor: default;
 	font: var(--ob-sys-typography-label-sm);
 	text-align: start;
 }
 
+/* The chevron stands in the middle of that column, as a row's does. */
 .name[data-disclosure] {
-	padding-inline-start: var(--ob-ref-space-0-5);
+	padding-inline-start: calc(
+		(var(--ob-ref-space-4) + var(--ob-ref-space-1-5) - var(--ob-ref-size-icon-xs)) / 2
+	);
+}
+
+.name[data-disclosure] > :first-child {
+	margin-inline-end: calc(
+		(var(--ob-ref-space-4) + var(--ob-ref-space-1-5) - var(--ob-ref-size-icon-xs)) / 2
+	);
 }
 
 .name:focus-visible,
@@ -82,24 +92,24 @@
 	white-space: nowrap;
 }
 
-/* VS Code's description recedes beside the title and gives way before it. */
+/* The description recedes beside the title and gives way before it. */
 .description {
 	min-width: 0;
 	flex-shrink: 100000;
 	overflow: hidden;
-	margin-inline-start: var(--ob-ref-space-1-5);
-	color: var(--ob-sys-color-text-secondary);
+	margin-inline-start: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-/* VS Code's count badge with a word in it. */
+/* A count badge with a word in it: a quiet pill, as a list's counts are. */
 .badge {
 	flex: none;
-	margin-inline-start: var(--ob-ref-space-1);
-	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-sm);
+	margin-inline-start: var(--ob-ref-space-1-5);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-xs);

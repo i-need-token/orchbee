@@ -146,19 +146,19 @@ export function ScmActionButtonView({
 						className={styles['icon']}
 						data-spinning={primary.icon === 'syncing' ? '' : undefined}
 					>
-						<ProductIcon name={iconName(primary.icon)} size='section-action' />
+						<ProductIcon name={iconName(primary.icon)} />
 					</span>
 					<span className={styles['label']}>{titleText(intl, title)}</span>
 					{title.kind === 'sync' && title.behind > 0 ? (
 						<span className={styles['count']}>
 							{intl.formatNumber(title.behind)}
-							<ProductIcon name='arrow-down' size='section-action' />
+							<ProductIcon name='arrow-down' />
 						</span>
 					) : null}
 					{title.kind === 'sync' && title.ahead > 0 ? (
 						<span className={styles['count']}>
 							{intl.formatNumber(title.ahead)}
-							<ProductIcon name='arrow-up' size='section-action' />
+							<ProductIcon name='arrow-up' />
 						</span>
 					) : null}
 				</TooltipTrigger>
@@ -186,7 +186,7 @@ export function ScmActionButtonView({
 									/>
 								}
 							>
-								<ProductIcon name='chevron-down' size='section-action' />
+								<ProductIcon name='chevron-down' />
 							</TooltipTrigger>
 							<TooltipContent side='bottom'>{moreActions}</TooltipContent>
 						</Tooltip>

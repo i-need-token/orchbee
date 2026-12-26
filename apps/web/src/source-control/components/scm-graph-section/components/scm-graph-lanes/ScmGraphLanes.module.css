@@ -40,11 +40,13 @@
 	color: var(--ob-sys-color-git-graph-remote);
 }
 
+/* A lane keeps its line's width where it is stretched to the row's height. */
 .lane {
 	composes: colored;
 	fill: none;
 	stroke: currentcolor;
 	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
 }
 
 .ring {

@@ -52,6 +52,7 @@ async function openTree(items: readonly Item[], expanded: readonly string[] = []
 	const viewport = new TreeViewport(model);
 	// The view follows the model only while something listens, as the tree's components do.
 	viewport.subscribe(() => undefined);
+	viewport.setRowHeight(22);
 	viewport.setSize(300, 220);
 	const opened: VirtualTreeOpenEvent<string, Item>[] = [];
 	const open = (event: VirtualTreeOpenEvent<string, Item>) => {

@@ -1,7 +1,8 @@
-/* VS Code's message in place of the list. */
+/* A message in place of the list, which starts where the rows' names would. */
 .empty {
 	margin: 0;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-5);
-	color: var(--ob-sys-color-text-secondary);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-2)
+		calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 }

@@ -17,6 +17,43 @@ whose algorithm follows VS Code's closely carries VS Code's license in its `NOTI
 `vscode-*.json` fixtures hold what that commit does with their inputs, so moving to another commit
 means generating them again, outside this repository.
 
+## Look
+
+VS Code specifies none of the look. The views are drawn in the product's own forms: rows, section
+headings, row-end marks, fields and buttons follow
+[List rows, section headings, and labels](../../../docs/frontend/visual-foundations.md#list-rows-section-headings-and-labels),
+menus follow [Menus](../../../docs/frontend/menus.md), and every color is one of the product's roles.
+What a module keeps of VS Code's numbers is behavior: the indentation a level, how a graph's lanes
+are laid out, which rows stick.
+
+A path's Git state shows as a letter at its row's end, and in the Explorer and the open editors on
+its name too, in `--ob-sys-color-git-*`. In the default themes these are as light as muted text:
+new and added paths share a green, deleted and conflicting ones a red, the colors a count of lines
+takes. A named theme supplies its own.
+
+### History lanes, commit dots and labels
+
+Source Control's graph sets how a history is drawn, and every other history, such as
+[Git Graph](git-graph.md)'s, follows it:
+
+- **Colors.** A lane takes one of `--ob-sys-color-git-graph-*`: `current` for the branch checked
+  out, which is the product's own blue, `remote` and `base` for its upstream and its base branch, and
+  `lane-1` to `lane-5` for the others. In the default themes the lanes are as light as one another,
+  so that a thin line reads as well on either background; only `base` is stronger, which keeps it
+  apart from the orange lane beside it.
+- **Lane.** A round line `1.5px` wide in its lane's color, the line the product's icons are drawn
+  with; the lane that leads to an expanded commit's files is `3px`. A lane is one unbroken line from
+  row to row, whatever the rows' height: Source Control lays its lanes out as VS Code does, `11px`
+  apart in rows of `22px`, and stretches them to the list's row.
+- **Commit dot.** A disc `8px` across in its lane's color, with `2px` of clear room around it where
+  the lanes stop. The commit checked out is a ring `12px` across, a merge a dot in a ring, and
+  incoming and outgoing changes a dashed ring. A dot does not change under the pointer; its row's
+  tile does.
+- **Label.** A branch or a tag on a commit is the label of the visual foundations: a pill tinted
+  with a sixth of its lane's color, its icon in that color and its name in the primary text role. The
+  branch checked out is known by the blue of its icon, and its commit by the ring and a medium
+  subject; no label is a block of its color.
+
 ## Module boundaries
 
 - `code-editor/` alone imports `monaco-editor`, and is reached only through its lazy loader; no store
@@ -570,8 +607,8 @@ Beyond those:
   the repository's row in Source Control, after Refresh, where the Git Graph extension puts its own in
   VS Code; Action search, the title of Source Control's graph, the menus of a repository, a commit, a
   file and a folder, and the Workspace's menu open it too. The New Tab menus leave it out: it is not
-  opened often enough for a row there. Source Control's own graph stays as VS Code has it, because it
-  shows one branch beside the changes and fits a narrow column.
+  opened often enough for a row there. Source Control's own graph keeps what VS Code's shows and how
+  it lays it out, because it shows one branch beside the changes and fits a narrow column.
 - Reveal in the file manager shows only for files on this computer, Download only for files on another.
 - Worktree commands run Orchbee's worktree flows, and a worktree opens in a new Workspace where VS Code
   opens a window.

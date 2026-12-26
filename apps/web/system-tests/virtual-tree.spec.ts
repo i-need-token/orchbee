@@ -12,7 +12,7 @@ import { z } from 'zod';
 
 const webRoot = path.resolve(import.meta.dirname, '..');
 const fixtureEntry = 'virtual-tree-fixture';
-const rowHeight = 22;
+const rowHeight = 24;
 const treeHeight = 600;
 const largeFolderRows = 100_003;
 

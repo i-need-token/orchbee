@@ -1,6 +1,6 @@
 /* Over the rows and under the scrollbar, on the File Bar's surface, which it shares with the
-   Sidebar, so the rows scrolling beneath stay out of sight. A hairline marks its lower edge, where
-   VS Code draws its sticky scroll shadow. */
+   Sidebar, so the rows scrolling beneath stay out of sight. A hairline as wide as the rows' tiles
+   marks its lower edge, where the list goes on beneath it. */
 .sticky {
 	position: absolute;
 	inset-block-start: 0;
@@ -18,7 +18,7 @@
 .sticky::after {
 	position: absolute;
 	inset-block-end: 0;
-	inset-inline: 0;
+	inset-inline: var(--ob-ref-space-2);
 	height: var(--ob-ref-border-width-default);
 	background: var(--ob-sys-color-border-subtle);
 	content: '';

@@ -1,5 +1,5 @@
-/* VS Code's provider row: the repo icon, the name and its quieter description, then the buttons at
-   the far end, whose words give up their room before the name gives up any. The name goes next; no
+/* A repository's row: the repo icon, the name and its quieter description, then the buttons at the
+   far end, whose words give up their room before the name gives up any. The name goes next; no
    button gives up its place. */
 .root {
 	display: flex;
@@ -27,7 +27,7 @@
 	min-width: 0;
 	flex: 0 100000 auto;
 	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -39,17 +39,14 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--ob-ref-space-0-5);
-	margin-inline-end: var(--ob-ref-space-2);
+	margin-inline-end: var(--ob-ref-space-3);
 }
 
-/* A column is never narrower than an item without its words: its icon between its paddings. */
+/* A column is never narrower than an item without its words, which is the tile of a row's tool. */
 .items {
 	display: grid;
 	gap: var(--ob-ref-space-0-5);
-	grid-auto-columns: minmax(
-		calc(var(--ob-ref-size-icon-section-action) + 2 * var(--ob-ref-space-1)),
-		auto
-	);
+	grid-auto-columns: minmax(var(--ob-ref-size-control-2xs), auto);
 	grid-auto-flow: column;
 }
 
@@ -60,8 +57,9 @@
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 	margin: 0;
-	padding: 0 var(--ob-ref-space-1);
+	padding: 0 var(--ob-ref-space-0-5);
 	border: none;
+	overflow: hidden;
 	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
 	color: var(--ob-sys-color-text-secondary);
@@ -88,7 +86,7 @@ button.item:focus-visible {
 	flex: none;
 }
 
-/* VS Code's `sync~spin` while a pull, push or sync runs. */
+/* The icon turns while a pull, push or sync runs. */
 .icon[data-spinning] {
 	animation: repository-sync-spin var(--ob-sys-motion-duration-spin)
 		var(--ob-sys-motion-easing-spin) infinite;
@@ -106,9 +104,12 @@ button.item:focus-visible {
 	}
 }
 
+/* Words keep a little more room before the tile's end than a glyph does, and give all of theirs up
+   without leaving a sliver. */
 .label {
 	min-width: 0;
 	overflow: hidden;
+	margin-inline-end: var(--ob-ref-space-0-5);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

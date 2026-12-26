@@ -9,6 +9,7 @@ import type { FileOverlayGitDecorations, FileOverlayOpenFile } from '../../file-
 import { FILE_SEARCH_ACTION_IDS, SEARCH_EDITOR_OPEN_ACTION_IDS } from '../../file-search-actions';
 import type { FileResource, FileWorkspaceSession } from '../../file-session';
 import {
+	VIRTUAL_TREE_ROW_HEIGHT,
 	VirtualTree,
 	VirtualTreeMenu,
 	type VirtualTreeRow,
@@ -48,8 +49,8 @@ import type {
 import { searchReplaceState } from './utils/searchReplaceState';
 import styles from './SearchView.module.css';
 
-/** VS Code's 22px result rows, which also leave one row of room below the last. */
-const ROW_HEIGHT = 22;
+/** The result rows, as high as every list row, which also leave one row of room below the last. */
+const ROW_HEIGHT = VIRTUAL_TREE_ROW_HEIGHT;
 
 export interface SearchViewProps {
 	/** Where the view's Actions register. */

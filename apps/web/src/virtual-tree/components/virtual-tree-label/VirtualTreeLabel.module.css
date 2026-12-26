@@ -1,4 +1,5 @@
-/* VS Code colors the characters a find matched with its list highlight foreground, a link blue. */
+/* The characters a find matched take the link's blue, as a match does in the quick pick and in
+   Settings. */
 .highlight {
 	color: var(--ob-sys-color-text-link);
 }

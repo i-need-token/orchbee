@@ -39,7 +39,7 @@ const INPUT_EDITOR_OPTIONS = {
 	occurrencesHighlight: 'off',
 	overviewRulerBorder: false,
 	overviewRulerLanes: 0,
-	padding: { bottom: 2, top: 2 },
+	padding: { bottom: 3, top: 3 },
 	quickSuggestions: false,
 	renderLineHighlight: 'none',
 	renderWhitespace: 'none',
@@ -59,7 +59,7 @@ const INPUT_EDITOR_OPTIONS = {
 const DEFAULT_FONT_SIZE = 13;
 
 /** The padding above and below the text, which the content height includes. */
-const VERTICAL_PADDING = 4;
+const VERTICAL_PADDING = 6;
 
 /** VS Code's `scm.inputMaxLineCount`: the input grows up to ten lines and scrolls beyond them. */
 const MAX_LINES = 10;

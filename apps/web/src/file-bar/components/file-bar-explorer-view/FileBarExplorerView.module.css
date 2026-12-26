@@ -18,20 +18,14 @@
 	flex: 1 1 0;
 }
 
-/* Below VS Code's 22px header, the open editors' list keeps the height it was dragged to, from what
-   shows the first of it to what shows it all, as far as the room reaches. */
+/* Below its heading, the open editors' list keeps the height it was dragged to, from what shows the
+   first of it to what shows it all, as far as the room reaches. */
 .section[data-section='open-editors']:not([data-collapsed]) {
-	min-height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
+	min-height: var(--ob-ref-size-control-xs);
 	block-size: clamp(
-		calc(
-			var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5) +
-				var(--ob-comp-file-bar-open-editors-min-block-size)
-		),
+		calc(var(--ob-ref-size-control-xs) + var(--ob-comp-file-bar-open-editors-min-block-size)),
 		var(--ob-comp-file-bar-open-editors-block-size),
-		calc(
-			var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5) +
-				var(--ob-comp-file-bar-open-editors-max-block-size)
-		)
+		calc(var(--ob-ref-size-control-xs) + var(--ob-comp-file-bar-open-editors-max-block-size))
 	);
 	flex: 0 1 auto;
 }
@@ -52,7 +46,11 @@
 	min-height: min(var(--ob-comp-file-bar-section-min-block-size), 33%);
 }
 
+/* A section below another one draws a hairline along its heading's top edge, as wide as the rows'
+   tiles: the list above it scrolls on its own and ends there. */
 .section + .section,
 [data-slot='view-section-sash'] + .section {
-	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	padding-block-start: var(--ob-ref-border-width-default);
+	background: linear-gradient(var(--ob-sys-color-border-subtle), var(--ob-sys-color-border-subtle))
+		no-repeat top center / calc(100% - 2 * var(--ob-ref-space-2)) var(--ob-ref-border-width-default);
 }

@@ -1,5 +1,6 @@
-/* VS Code's tree find widget, as a band above the rows in place of the 30 px it pads the tree by.
-   It stacks over the rows and their sticky layer so its message can cover the first of them. */
+/* The tree's find, as a band above the rows, whose field is as wide as their tiles up to its close
+   button. It stacks over the rows and their sticky layer so its message can cover the first of
+   them; the rows' own hairline shows once they scroll beneath it. */
 .band {
 	position: relative;
 	z-index: var(--ob-ref-layer-overlay);
@@ -7,11 +8,10 @@
 	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-0-5);
-	padding: var(--ob-ref-space-1);
-	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
 }
 
-/* The toggles sit inside the input's end, as in VS Code's find input. */
+/* The toggles sit inside the field's end, as the find bar's do. */
 .field {
 	position: relative;
 	min-width: var(--ob-ref-space-0);
@@ -35,7 +35,7 @@
 .toggles {
 	position: absolute;
 	inset-block-start: 50%;
-	inset-inline-end: var(--ob-ref-space-1);
+	inset-inline-end: var(--ob-ref-space-0-5);
 	display: flex;
 	gap: var(--ob-ref-space-0-5);
 	transform: translateY(-50%);
@@ -59,11 +59,11 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
-/* VS Code's warning message under the input, opaque over the rows it covers. */
+/* The warning message under the field, opaque over the rows it covers. */
 .message {
 	position: absolute;
 	inset-block-start: 100%;
-	inset-inline: var(--ob-ref-space-1);
+	inset-inline: var(--ob-ref-space-2);
 	margin: var(--ob-ref-space-0);
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-warning-border);

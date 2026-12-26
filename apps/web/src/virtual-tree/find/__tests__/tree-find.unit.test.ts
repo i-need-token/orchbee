@@ -34,6 +34,7 @@ async function openTree(
 	const viewport = new TreeViewport(model);
 	// The view follows the model only while something listens, as the tree's components do.
 	viewport.subscribe(() => undefined);
+	viewport.setRowHeight(22);
 	viewport.setSize(300, 220);
 	let treeFocus = 0;
 	const find = new TreeFind(viewport, {

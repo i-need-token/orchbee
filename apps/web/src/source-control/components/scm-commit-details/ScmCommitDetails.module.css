@@ -4,14 +4,17 @@
 	gap: var(--ob-ref-space-2);
 }
 
+/* Who and when: the name in the text's ink, the icons and the time quieter beside it. */
 .head {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-secondary);
 }
 
 .author {
+	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-label-md);
 }
 
@@ -33,6 +36,10 @@ button.author:hover {
 	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
+.statistics {
+	color: var(--ob-sys-color-text-secondary);
+}
+
 .references {
 	display: flex;
 	min-width: 0;
@@ -45,10 +52,11 @@ button.author:hover {
 	column-gap: var(--ob-ref-space-1);
 }
 
+/* Counts of lines take the colors every count of lines does. */
 .insertions {
-	color: var(--ob-sys-color-git-added);
+	color: var(--ob-sys-color-git-lines-added);
 }
 
 .deletions {
-	color: var(--ob-sys-color-git-deleted);
+	color: var(--ob-sys-color-git-lines-removed);
 }

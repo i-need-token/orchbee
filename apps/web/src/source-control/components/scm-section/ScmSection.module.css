@@ -1,6 +1,6 @@
 .root {
 	display: flex;
-	min-height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
+	min-height: var(--ob-ref-size-control-xs);
 	flex: 0 1 auto;
 	flex-direction: column;
 	overflow: hidden;
@@ -8,7 +8,7 @@
 
 /* A section that takes the room the others leave keeps a row of its tree in sight. */
 .root[data-fill]:not([data-collapsed]) {
-	min-height: calc(2 * (var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5)));
+	min-height: calc(2 * var(--ob-ref-size-control-xs));
 	flex: 1 1 0;
 }
 
@@ -26,8 +26,11 @@
 	block-size: var(--ob-comp-source-control-section-height);
 }
 
-/* A section below another one draws VS Code's pane separator along its header's top edge. */
+/* A section below another one draws a hairline along its heading's top edge, as wide as the rows'
+   tiles: the list above it scrolls on its own and ends there. */
 .root + .root,
 [data-slot='view-section-sash'] + .root {
-	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	padding-block-start: var(--ob-ref-border-width-default);
+	background: linear-gradient(var(--ob-sys-color-border-subtle), var(--ob-sys-color-border-subtle))
+		no-repeat top center / calc(100% - 2 * var(--ob-ref-space-2)) var(--ob-ref-border-width-default);
 }

@@ -179,7 +179,7 @@ tokens exist for Tailwind or shadcn compatibility and are not additional design 
 | ----------------------- | -------- | ----------------------------------------------------------------- |
 | `--ob-ref-radius-none`  | `0`      | Edge-to-edge content surfaces, joined rows, and internal dividers |
 | `--ob-ref-radius-sm`    | `4px`    | Tiny badges, compact tags, and subtle inline surfaces             |
-| `--ob-ref-radius-ui-sm` | `6px`    | Compact controls and small icon buttons                           |
+| `--ob-ref-radius-ui-sm` | `6px`    | Compact controls, small icon buttons, and the tile of a list row  |
 | `--ob-ref-radius-ui-md` | `8px`    | Standard controls and dense tree-navigation rows                  |
 | `--ob-ref-radius-ui-lg` | `10px`   | Standalone navigation selections, menus, overlays, shell sheets   |
 | `--ob-ref-radius-xl`    | `12px`   | Grouped settings cards and medium content cards                   |
@@ -244,7 +244,8 @@ responsibilities.
 
 An icon-only button is one tile wherever it stands: `control-sm` in a row of Tabs or a column's top
 row, `control-xs` in a Panel's bar, `control-2xs` inside a navigation row, each with an `icon-sm`
-glyph. At rest it has no fill and takes the secondary icon role, or the muted one in a Panel's bar.
+glyph; a [list row and a section heading](#list-rows-section-headings-and-labels) take the
+`control-2xs` tile too. At rest it has no fill and takes the secondary icon role, or the muted one in a Panel's bar.
 Under the pointer, and while the menu it opens is shown, it takes `--ob-sys-color-surface-hovered`
 and its glyph `--ob-sys-color-icon-hover`, on the ground as on a sheet and in both themes; a row
 tool follows its row and takes the primary icon role. A button that shows something switched on, as
@@ -335,6 +336,55 @@ The existing footer switches to the nested task's cancel and submit actions; `Es
 operate on that innermost task first, then the original Dialog actions return. The visible close
 control has a localized accessible name. Dialog implementations with the same structure reuse the
 shared form and footer owner instead of repeating cancellation, validation, or submit logic.
+
+## List rows, section headings, and labels
+
+The lists of a column on the window's ground share one row, one heading and one family of marks:
+the File Bar's views, and every list that follows them, such as Git Graph's and Ports & Processes'.
+`apps/web/src/virtual-tree` draws the row and `apps/web/src/view-section` the heading, so a list
+built on them takes the numbers below from them and restates none.
+
+| Part                 | Baseline                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------- |
+| Row                  | `24px` high (`VIRTUAL_TREE_ROW_HEIGHT`), `body-sm`, primary text                                     |
+| Row tile             | `space-2` in from the column's edges, `1px` short of the rows above and below, `radius-ui-sm`        |
+| Level                | `space-2` a level; the first level starts at the tile's start                                        |
+| Fold chevron         | `icon-xs` in the middle of a `22px` column, so a first-level name starts `30px` from the column edge |
+| Secondary text       | `label-sm`, muted text, `space-1-5` after the name                                                   |
+| Row end              | Tools, letters, counts and labels end `space-3` from the column's edge                               |
+| Row tool             | `control-2xs` tile, `space-0-5` apart, shown while the row is hovered or focused                     |
+| Section heading      | `24px` high, `label-sm`, `--ob-sys-color-text-label`, no capitals; tools as `control-2xs` tiles      |
+| Status letter        | `label-sm` in its state's color, in the middle of the last `18px` of the row                         |
+| Count                | Pill at least `18px` wide, `radius-full`, selected surface, secondary text, `label-sm`               |
+| Label                | Pill `18px` high, `radius-full`, a sixth of its color as the fill, primary text, `label-sm`          |
+| Field, action button | As wide as the tiles, `control-sm` high, with the radius its UI component owns                       |
+
+- **A row is a tile, never a band.** The pointer and the keys reach a row across the whole column,
+  and what it shows of them stands on its tile: `--ob-sys-color-surface-hovered` under the pointer
+  and as a drop target, `--ob-sys-color-surface-selected` when selected, its hover step when both,
+  and the focus line inside the tile. Rows selected together read as a stack of tiles. The raised
+  surface stays the column's one current place, its view in the top row: a selection in a list is
+  never raised.
+- **One axis at the row's end.** The heading's last tool, a group's count and the rows' letters
+  stand in the middle of the same `18px`, which end `space-3` from the column's edge, beneath the
+  top row's last button. A row's tools stand before its letter or count and never move it.
+- **A heading reads as a label.** Its chevron stands in the rows' chevron column and its title where
+  first-level names start, so heading and rows share their left edges. A description after the
+  title takes the muted text role. Its tools show while the pointer or focus is in the section.
+- **Marks are quiet.** A letter, a count or a label is never louder than the name it stands beside:
+  a state's color is as light as muted text, a count stands on the selected surface, and a label
+  that names something, such as a branch or a tag, is tinted with
+  `color-mix(in srgb, <its color role> 16%, transparent)` and shows that color on its icon alone.
+  A label without a color of its own takes the selected surface. None is a block of saturated color.
+- **A list draws one kind of line.** A `--ob-sys-color-border-subtle` hairline as wide as the tiles
+  marks where a list goes on out of sight: along the top of a section below another, which scrolls
+  on its own, and under a heading or sticky rows once rows have scrolled beneath them. Nothing else
+  in a list is separated by a line, and a sash between two sections shows none.
+- **A field or an action button in a list** stands in a row of its own, as wide as the tiles, with
+  `space-1` above and below it; a field of one line and the button below it are the same height.
+
+A list on a sheet or in a popup keeps the same row, tile and marks, with its own distance from the
+edges of that surface.
 
 ## Actions and status
 

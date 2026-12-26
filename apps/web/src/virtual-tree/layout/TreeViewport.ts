@@ -1,4 +1,5 @@
 import { HeightIndex } from '../../list-scrolling';
+import { VIRTUAL_TREE_ROW_HEIGHT } from '../constants/virtual-tree-row-height';
 import type { VirtualTreeModel } from '../model/VirtualTreeModel';
 import type {
 	VirtualTreeEvent,
@@ -93,8 +94,7 @@ interface StickyRow<K, T> {
 /** An element the pointer can be over: the one showing the row at an index, or a sticky row's. */
 export type TreeRowElement = { readonly row: number } | { readonly sticky: number };
 
-/** VS Code's tree row height, in CSS pixels. */
-const DEFAULT_ROW_HEIGHT = 22;
+const DEFAULT_ROW_HEIGHT = VIRTUAL_TREE_ROW_HEIGHT;
 
 /** VS Code's `workbench.tree.stickyScrollMaxItemCount` default. */
 const DEFAULT_MAX_STICKY_ROWS = 7;
@@ -274,7 +274,7 @@ export class TreeViewport<K, T> {
 		if (reveal !== null && nextHeight > 0) this.reveal(reveal);
 	}
 
-	/** Changes how tall rows are, VS Code's 22 px by default; a height function is read for every row. */
+	/** Changes how tall rows are, a list row's 24 px by default; a height function is read for every row. */
 	setRowHeight(rowHeight: VirtualTreeRowHeight<K, T> = DEFAULT_ROW_HEIGHT): void {
 		if (rowHeight === this.rowHeight) return;
 		this.rowHeight = checkRowHeight(rowHeight);

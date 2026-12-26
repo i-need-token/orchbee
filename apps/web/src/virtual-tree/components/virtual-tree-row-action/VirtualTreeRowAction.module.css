@@ -1,4 +1,4 @@
-/* VS Code's inline action: a 16px icon with 2px around it, square, filled while hovered. */
+/* A row's tool: the 18px tile of every row tool around its glyph, lit while hovered. */
 .action {
 	display: inline-flex;
 	width: var(--ob-ref-size-control-2xs);

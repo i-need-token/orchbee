@@ -1,2 +1,4 @@
-/** VS Code's timeline rows are 22px high. */
-export const TIMELINE_ROW_HEIGHT = 22;
+import { VIRTUAL_TREE_ROW_HEIGHT } from '../../virtual-tree';
+
+/** The timeline's rows are as high as every list row. */
+export const TIMELINE_ROW_HEIGHT = VIRTUAL_TREE_ROW_HEIGHT;

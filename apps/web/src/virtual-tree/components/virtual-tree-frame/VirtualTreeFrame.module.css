@@ -19,11 +19,12 @@
 	pointer-events: none;
 }
 
-/* A hairline shows once rows have scrolled out of sight above, where VS Code draws its shadow. */
+/* A hairline shows once rows have scrolled out of sight above: the one place a tree draws a line,
+   because there space alone would not say that the list goes on above. */
 .frame::before {
 	position: absolute;
 	inset-block-start: 0;
-	inset-inline: 0;
+	inset-inline: var(--ob-ref-space-2);
 	z-index: var(--ob-ref-layer-raised);
 	height: var(--ob-ref-border-width-default);
 	background: var(--ob-sys-color-border-subtle);
@@ -36,9 +37,15 @@
 	visibility: visible;
 }
 
-/* A drag that would drop into the whole tree lights it up behind its rows. */
-.frame[data-drop-target] {
+/* A drag that would drop into the whole tree lights it up behind its rows, as one tile as wide as
+   theirs. */
+.dropTile {
+	position: absolute;
+	inset-block: var(--ob-ref-border-width-default);
+	inset-inline: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: var(--ob-sys-color-surface-hovered);
+	pointer-events: none;
 }
 
 /* The Panels' scrollbar, as the Sidebar shows it, only while the rows overflow: the thumb shows as

@@ -98,7 +98,7 @@ function ScmRepositoryItem({
 		<>
 			{icon === null ? null : (
 				<span className={styles['icon']} data-spinning={spinning ? '' : undefined}>
-					<ProductIcon name={icon} size='section-action' />
+					<ProductIcon name={icon} />
 				</span>
 			)}
 			{label === null ? null : <span className={styles['label']}>{label}</span>}
@@ -158,7 +158,7 @@ export function ScmRepositoryRow({
 			data-tree-hover={intl.formatMessage(sourceControlMessages.repositoryTitle, { path })}
 		>
 			<span className={styles['repo']}>
-				<ProductIcon name={icon} size='section-action' />
+				<ProductIcon name={icon} />
 			</span>
 			<span className={styles['name']}>{name}</span>
 			{description === null ? null : <span className={styles['description']}>{description}</span>}

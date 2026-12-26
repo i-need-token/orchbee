@@ -1,4 +1,5 @@
-/* VS Code's 4px sash, centered on the boundary, whose line shows once the pointer rests on it. */
+/* A 4px sash, centered on the boundary. The pointer's shape alone marks it, under the pointer and
+   during a drag, as every resize edge of the window. */
 .sash {
 	position: relative;
 	z-index: var(--ob-ref-layer-raised);
@@ -7,11 +8,4 @@
 	margin-inline: calc(var(--ob-ref-space-0-5) * -1);
 	cursor: ew-resize;
 	touch-action: none;
-}
-
-.sash:hover,
-.sash:active {
-	background: var(--ob-sys-color-border-focus);
-	transition: background-color var(--ob-sys-motion-duration-instant)
-		var(--ob-sys-motion-easing-standard) var(--ob-sys-motion-duration-slow);
 }

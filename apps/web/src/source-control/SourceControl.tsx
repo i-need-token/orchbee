@@ -150,7 +150,7 @@ function startsWithFileIcon({ element }: VirtualTreeRow<string, ScmTreeItem>): b
 	return element.kind === 'resource';
 }
 
-/** VS Code's Changes row heights: the input's content and padding, the button's, and 22 otherwise. */
+/** The Changes row heights: the input's content and padding, the button's, and a list row's otherwise. */
 function changeRowHeight({ element }: VirtualTreeRow<string, ScmTreeItem>): number {
 	switch (element.kind) {
 		case 'input':

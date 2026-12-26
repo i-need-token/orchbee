@@ -46,22 +46,26 @@ each row's content in `VirtualTree`. The public API and its contracts are the TS
 - `VirtualTree` fills its container, which must give it a definite height. A resize observer hands
   it its size, so it reads no layout while it renders or scrolls, and the rows for a new size paint
   in the frame that resized it.
-- `renderRow` draws a row's content; the tree draws the row around it, with VS Code's 8 px a level
-  of indentation and its twistie column, 16 px and 6 px after it. It runs only when a slot shows
+- `renderRow` draws a row's content; the tree draws the row around it: its tile, which shows hover,
+  selection, focus and a drop, 8 px a level of indentation from the tile's start, and the twistie
+  column, 16 px and 6 px after it. The row's numbers are the
+  [visual foundations'](../../../docs/frontend/visual-foundations.md#list-rows-section-headings-and-labels),
+  and a view sets none of them again. It runs only when a slot shows
   another row or the row's revision, position, focus, selection or hover changes, which includes the
   characters the find highlights in it, so content that depends on other data subscribes to that
   data itself. Draw a row's inline buttons only while they show, which the row's state tells: hidden
   ones cost every row that scrolls in. No row counts as hovered while the tree scrolls, so the rows
   that pass under a resting pointer draw none. A row that `controlKey` names an element for, such as Source Control's commit input,
   draws no twistie and paints no hover or selection, as VS Code's `force-no-twistie` and
-  `force-no-hover`, and keeps that element while it is in sight, so its controls keep their focus
-  and state as rows come and go above it.
+  `force-no-hover`, starts at the tile's start whatever its level, so that a field or a button in it
+  is as wide as the tiles around it, and keeps that element while it is in sight, so its controls
+  keep their focus and state as rows come and go above it.
 - A row that cannot expand and that `alignIconWithTwistie` names draws no twistie either, so the
   icon its content starts with takes the twistie's place and lines up with the twisties of the
   rows beside it, as VS Code's trees align file icons when the file icon theme has none for
   folders; the Explorer names its files, since Seti has no folder icons. Name only rows that start
   with an icon: any other row keeps the room, so its label stays in line with the others.
-- Rows are VS Code's 22 px unless `rowHeight` says otherwise. A function reads each row's height
+- Rows are 24 px, `VIRTUAL_TREE_ROW_HEIGHT`, unless `rowHeight` says otherwise. A function reads each row's height
   into a Fenwick index, which answers position and row lookups in O(log n); it is read for every
   row whenever its identity changes or rows change in place, and for inserted rows otherwise, so
   keep it stable and cheap. The index, `HeightIndex`, and the wheel arithmetic below live in
@@ -420,6 +424,11 @@ the model without identities; the one its trees use takes 88 ms for 100,000 leav
 - **The open and expand modes are VS Code's defaults.** A click opens its row and a click on an
   expandable row's label toggles it, as `workbench.list.openMode` and `workbench.tree.expandMode`
   set by default; the File Bar has neither setting.
+- **A row is a tile.** VS Code paints hover, selection and focus across the list's whole width, in
+  rows of 22 px; here a row is 24 px and paints them on a tile 8 px in from the list's edges and
+  1 px short of its neighbors, so rows selected together read as a stack. The pointer and the keys
+  still reach a row across the whole width. A row that starts with a lead, such as a graph's lanes,
+  starts at the tile's start, and a drop between two rows draws its line as wide as the tiles.
 - **The focus ring shows once a key is pressed.** The focused row's ring follows `:focus-visible`,
   so a click shows the selection without a ring and the next key shows it. VS Code outlines the
   focused row whenever the list has focus.

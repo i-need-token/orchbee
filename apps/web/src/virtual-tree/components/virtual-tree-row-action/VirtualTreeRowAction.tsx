@@ -51,11 +51,11 @@ export function VirtualTreeRowAction({
 			>
 				{restIcon === undefined ? null : (
 					<span className={styles['rest']}>
-						<ProductIcon name={restIcon} size='section-action' />
+						<ProductIcon name={restIcon} />
 					</span>
 				)}
 				<span className={styles['icon']}>
-					<ProductIcon name={icon} size='section-action' />
+					<ProductIcon name={icon} />
 				</span>
 			</TooltipTrigger>
 			<TooltipContent side='bottom'>{label}</TooltipContent>

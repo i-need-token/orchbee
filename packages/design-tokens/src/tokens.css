@@ -6,18 +6,23 @@
 	--ob-ref-color-agent-error-light: #e1423e;
 	--ob-ref-color-agent-working-dark: #e5e5e5;
 	--ob-ref-color-agent-working-light: #383a42;
-	/* VS Code's Git decoration and source control graph colors; each -on-light value is its light
-	   theme's. The graph's lanes differ from VS Code's, which has one set for both: each is as light as
-	   the others here, so that a thin line reads as well on either background. */
+	/* The colors of a path's Git state and of the history graph, in Orchbee's own values; each
+	   -on-light value is the light theme's. A state's color is as quiet as the muted text its letter
+	   stands beside, one lightness for all of them, so that no letter in a list is louder than the
+	   names: new and added paths share a green, deleted and conflicting ones a red, and both are the
+	   colors a count of lines takes below. The graph's lanes are as light as one another, so that a
+	   thin line reads as well on either background; the lane of the branch checked out takes the
+	   product's own blue, and only the base branch's orange is stronger than the others, which keeps
+	   it apart from the orange lane beside it. */
 	--ob-ref-color-git-added: #81b88b;
-	--ob-ref-color-git-added-on-light: #587c0c;
-	--ob-ref-color-git-conflicting: #e4676b;
-	--ob-ref-color-git-conflicting-on-light: #ad0707;
-	--ob-ref-color-git-deleted: #c74e39;
-	--ob-ref-color-git-deleted-on-light: #ad0707;
+	--ob-ref-color-git-added-on-light: #4c7335;
+	--ob-ref-color-git-conflicting: #d87a6b;
+	--ob-ref-color-git-conflicting-on-light: #aa4941;
+	--ob-ref-color-git-deleted: #d87a6b;
+	--ob-ref-color-git-deleted-on-light: #aa4941;
 	--ob-ref-color-git-graph-base: #ea5c00;
 	--ob-ref-color-git-graph-current: #59a4f9;
-	--ob-ref-color-git-graph-current-on-light: #0063d3;
+	--ob-ref-color-git-graph-current-on-light: #2778c1;
 	--ob-ref-color-git-graph-lane-1: #dca64b;
 	--ob-ref-color-git-graph-lane-1-on-light: #9c6900;
 	--ob-ref-color-git-graph-lane-2: #f28eab;
@@ -29,18 +34,17 @@
 	--ob-ref-color-git-graph-lane-5: #76c783;
 	--ob-ref-color-git-graph-lane-5-on-light: #378848;
 	--ob-ref-color-git-graph-remote: #b180d7;
-	--ob-ref-color-git-graph-remote-on-light: #652d90;
+	--ob-ref-color-git-graph-remote-on-light: #865faf;
 	--ob-ref-color-git-ignored: #8c8c8c;
 	--ob-ref-color-git-ignored-on-light: #8e8e90;
 	--ob-ref-color-git-modified: #e2c08d;
-	--ob-ref-color-git-modified-on-light: #895503;
+	--ob-ref-color-git-modified-on-light: #8f5f14;
 	--ob-ref-color-git-submodule: #8db9e2;
-	--ob-ref-color-git-submodule-on-light: #1258a7;
-	--ob-ref-color-git-untracked: #73c991;
-	--ob-ref-color-git-untracked-on-light: #007100;
-	/* A count of the lines a change adds or removes, in colors of Orchbee's own: quieter than a path's
-	   state, as light as the muted text such a count stands beside. The dark count of added lines
-	   takes the added green above, which is that quiet already. */
+	--ob-ref-color-git-submodule-on-light: #346ca3;
+	--ob-ref-color-git-untracked: #81b88b;
+	--ob-ref-color-git-untracked-on-light: #4c7335;
+	/* A count of the lines a change adds or removes: as light as the muted text such a count stands
+	   beside. The dark count of added lines takes the added green above. */
 	--ob-ref-color-git-lines-added-on-light: #4c7335;
 	--ob-ref-color-git-lines-removed: #d87a6b;
 	--ob-ref-color-git-lines-removed-on-light: #aa4941;

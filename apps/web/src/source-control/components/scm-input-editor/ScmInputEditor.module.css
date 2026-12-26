@@ -1,11 +1,11 @@
-/* VS Code's SCM input: a bordered box across the row, 12px from its sides, around an editor that
-   grows with its message. */
+/* The commit message's field: a bordered box as wide as the tiles of the list around it, with the
+   corners and the edge of the product's text field, around an editor that grows with its message. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
-	padding-inline: var(--ob-ref-space-3);
+	padding-inline-end: var(--ob-ref-space-2);
 }
 
 .box {
@@ -13,12 +13,12 @@
 	min-width: 0;
 	flex: 1;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-lg);
 	font: var(--ob-sys-typography-body-sm);
 }
 
-/* VS Code outlines the input in the focus color while its text has focus, and in the warning
-   color whenever it has a warning. */
+/* The box's edge takes the focus color while its text has focus, and the warning color whenever it
+   has a warning. */
 .box:focus-within {
 	border-color: var(--ob-sys-color-border-focus);
 }
@@ -38,7 +38,7 @@
 	height: var(--ob-comp-source-control-input-height);
 	flex: 1;
 	overflow: hidden;
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-lg);
 }
 
 /* The editor shows the box's surface rather than the editor theme's, as VS Code's input does. */
@@ -69,7 +69,7 @@
 	overflow: visible;
 }
 
-/* VS Code's validation message: a warning strip as wide as the box, below it. */
+/* The validation message: a warning strip as wide as the box, below it. */
 .validation {
 	position: fixed;
 	z-index: var(--ob-ref-layer-dropdown);
@@ -82,8 +82,8 @@
 	padding: var(--ob-ref-space-0-5);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-warning-border);
 	border-top: none;
-	border-end-end-radius: var(--ob-ref-radius-ui-sm);
-	border-end-start-radius: var(--ob-ref-radius-ui-sm);
+	border-end-end-radius: var(--ob-ref-radius-ui-lg);
+	border-end-start-radius: var(--ob-ref-radius-ui-lg);
 	background: var(--ob-sys-color-status-warning-surface);
 	color: var(--ob-sys-color-status-warning-text);
 	font: var(--ob-sys-typography-label-sm);

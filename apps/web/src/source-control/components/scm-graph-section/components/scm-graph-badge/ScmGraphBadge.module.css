@@ -1,4 +1,5 @@
-/* VS Code's badge: 18px high and round, in its lane's color, its icon and name in the surface's. */
+/* A branch or tag on its commit: a quiet pill 18px high, tinted with its lane's color, whose icon
+   takes that color and whose name the text's ink. Never a block of the color. */
 .root {
 	composes: colored from '../scm-graph-lanes/ScmGraphLanes.module.css';
 	display: inline-flex;
@@ -7,14 +8,46 @@
 	flex: none;
 	align-items: center;
 	border-radius: var(--ob-ref-radius-full);
-	background: currentcolor;
+}
+
+/* The tint: a sixth of the lane's color over whatever the row shows. */
+.root[data-color='base'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-base) 16%, transparent);
+}
+
+.root[data-color='current'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-current) 16%, transparent);
+}
+
+.root[data-color='lane-1'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-1) 16%, transparent);
+}
+
+.root[data-color='lane-2'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-2) 16%, transparent);
+}
+
+.root[data-color='lane-3'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-3) 16%, transparent);
+}
+
+.root[data-color='lane-4'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-4) 16%, transparent);
+}
+
+.root[data-color='lane-5'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-5) 16%, transparent);
+}
+
+.root[data-color='remote'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-remote) 16%, transparent);
 }
 
 .content {
 	display: inline-flex;
 	min-width: 0;
 	align-items: center;
-	color: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-label-sm);
 }
 
@@ -23,15 +56,18 @@
 	background: var(--ob-sys-color-surface-selected);
 }
 
-.root:not([data-color]) > .content {
-	color: var(--ob-sys-color-text-primary);
+.root:not([data-color]) .icon {
+	color: var(--ob-sys-color-icon-secondary);
 }
 
 .count {
-	padding-inline-start: var(--ob-ref-space-1);
+	padding-inline-start: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-secondary);
 }
 
+/* The icon alone carries the lane's color. */
 .icon {
+	composes: colored from '../scm-graph-lanes/ScmGraphLanes.module.css';
 	display: inline-flex;
 	width: var(--ob-ref-size-control-2xs);
 	flex: none;
@@ -42,7 +78,7 @@
 .name {
 	min-width: 0;
 	overflow: hidden;
-	padding-inline-end: var(--ob-ref-space-1);
+	padding-inline-end: var(--ob-ref-space-1-5);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

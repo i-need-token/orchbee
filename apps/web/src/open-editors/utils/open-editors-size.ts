@@ -1,5 +1,7 @@
-/** VS Code's row height, in CSS pixels. */
-export const OPEN_EDITOR_ROW_HEIGHT = 22;
+import { VIRTUAL_TREE_ROW_HEIGHT } from '../../virtual-tree';
+
+/** A list row's height, in CSS pixels. */
+export const OPEN_EDITOR_ROW_HEIGHT = VIRTUAL_TREE_ROW_HEIGHT;
 
 /** VS Code's `explorer.openEditors.visible` by default: the rows the list keeps in sight. */
 const VISIBLE_ROWS = 9;
