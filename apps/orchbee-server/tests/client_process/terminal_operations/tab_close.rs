@@ -18,11 +18,11 @@ use std::num::NonZeroU64;
 /// The idle Clients that hold every controller grant of one Worker between them.
 const IDLE_CLIENTS: usize = 8;
 
-fn workbench_id(value: u128) -> TestResult<WorkbenchRequestId> {
+pub(super) fn workbench_id(value: u128) -> TestResult<WorkbenchRequestId> {
     Ok(WorkbenchRequestId::parse(&format!("{value:032x}"))?)
 }
 
-fn snapshot(client: &mut UnixStream, value: u128) -> TestResult<Snapshot> {
+pub(super) fn snapshot(client: &mut UnixStream, value: u128) -> TestResult<Snapshot> {
     let request_id = workbench_id(value)?;
     write_workbench_request(
         client,
@@ -41,7 +41,7 @@ fn snapshot(client: &mut UnixStream, value: u128) -> TestResult<Snapshot> {
     Ok(snapshot)
 }
 
-fn tabs(snapshot: &Snapshot) -> TestResult<&[Tab]> {
+pub(super) fn tabs(snapshot: &Snapshot) -> TestResult<&[Tab]> {
     Ok(&snapshot
         .terminal_contexts
         .iter()
@@ -79,7 +79,7 @@ fn command(
 /// Creates the Workspace whose Terminal Context these witnesses open Tabs in, because a fresh
 /// Session has none, gives it the primary directory a Workspace Tab launches in, and returns the
 /// snapshot that includes both.
-fn open_workspace(client: &mut UnixStream, value: u128) -> TestResult<Snapshot> {
+pub(super) fn open_workspace(client: &mut UnixStream, value: u128) -> TestResult<Snapshot> {
     let before = snapshot(client, value)?;
     let created = command(
         client,
@@ -142,7 +142,7 @@ fn outdated(outcome: &WorkbenchCommandOutcome) -> bool {
 /// Server also publishes revisions of its own, such as the Close of a Panel whose Shell exited,
 /// and a command such a revision outdates committed nothing, so it is rebuilt on a newer
 /// snapshot under new ids.
-fn current_command(
+pub(super) fn current_command(
     client: &mut UnixStream,
     value: u128,
     action: impl Fn(&Snapshot) -> TestResult<WorkbenchAction>,
@@ -185,7 +185,7 @@ fn create_tab(client: &mut UnixStream, value: u128) -> TestResult<(Snapshot, Tab
     Ok((after, tab))
 }
 
-fn attach(
+pub(super) fn attach(
     client: &mut UnixStream,
     snapshot: &Snapshot,
     tab: &Tab,
@@ -229,7 +229,7 @@ fn attach(
     Ok(attachment_id)
 }
 
-fn acquire(
+pub(super) fn acquire(
     client: &mut UnixStream,
     attachment_id: &orchbee_client_server_protocol::ViewerId,
     value: u128,
@@ -253,7 +253,7 @@ fn acquire(
     Ok(controller_id)
 }
 
-fn input(
+pub(super) fn input(
     client: &mut UnixStream,
     attachment_id: &orchbee_client_server_protocol::ViewerId,
     controller: &ControllerId,

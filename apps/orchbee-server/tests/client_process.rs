@@ -488,18 +488,25 @@ struct RunningServer {
 
 impl RunningServer {
     fn start() -> TestResult<Self> {
+        Self::start_with(|_| {})
+    }
+
+    /// Starts the Server once `environment` has set what it starts with besides its endpoints.
+    fn start_with(environment: impl FnOnce(&mut Command)) -> TestResult<Self> {
         let directory = TestDirectory::new("client-server")?;
         let worker_endpoint = directory.path().join("worker.sock");
         let client_endpoint = directory.path().join("client.sock");
-        let mut child = Command::new(env!("CARGO_BIN_EXE_orchbee-server"))
+        let mut command = Command::new(env!("CARGO_BIN_EXE_orchbee-server"));
+        command
             .arg("--local-endpoint")
             .arg(&worker_endpoint)
             .arg("--client-endpoint")
             .arg(&client_endpoint)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+            .stderr(Stdio::piped());
+        environment(&mut command);
+        let mut child = command.spawn()?;
         let mut stdout = child
             .stdout
             .take()

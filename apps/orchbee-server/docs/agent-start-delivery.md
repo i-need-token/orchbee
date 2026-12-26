@@ -246,3 +246,10 @@ program's terminal, an older Host, a Host without the gate, a line over the boun
 Presentation that leaves; a failed send is never sent again and ends with no fact. After the line,
 the watch ends not found, exited, with an Agent the shell's own command starts late, with a command
 that returns without one, and with input after the line, which ends nothing.
+
+On macOS a process witness runs this build's Server, Worker and Terminal Host with zsh as a new
+terminal starts it, in a home of its own, with a script under the Agent's command name. At the
+shell's first prompt the line is typed once and the command runs with the launch arguments of the
+settings. A shell that runs a program, or whose line holds typed text, is typed nothing and ends
+`prompt-unconfirmed`. A second request while the first start lives is refused `unavailable`, and
+the command runs once.

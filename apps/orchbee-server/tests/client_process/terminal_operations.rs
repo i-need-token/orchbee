@@ -212,6 +212,23 @@ struct RealTerminalRuntime {
 
 impl RealTerminalRuntime {
     fn start(server: &RunningServer) -> TestResult<Self> {
+        Self::start_with(
+            server,
+            |_| {},
+            |worker| {
+                worker.env("SHELL", "/bin/sh");
+            },
+        )
+    }
+
+    /// Starts the Host and the Worker once `host_environment` and `worker_environment` have set
+    /// what each starts with besides its arguments. The Worker's `SHELL` names the shell a default
+    /// launch runs, and that shell starts with the Host's environment.
+    fn start_with(
+        server: &RunningServer,
+        host_environment: impl FnOnce(&mut Command),
+        worker_environment: impl FnOnce(&mut Command),
+    ) -> TestResult<Self> {
         let host_directory = HostDirectory::new()?;
         let runtime = host_directory.0.as_path();
         std::fs::set_permissions(runtime, std::fs::Permissions::from_mode(0o700))?;
@@ -228,13 +245,13 @@ impl RealTerminalRuntime {
                 binary.display()
             );
         }
-        let mut host = ChildGuard::spawn(
-            Command::new(host_binary)
-                .args(["serve", "--runtime-directory"])
-                .arg(runtime)
-                .args(["--endpoint-id", endpoint_id]),
-            false,
-        )?;
+        let mut host_command = Command::new(host_binary);
+        host_command
+            .args(["serve", "--runtime-directory"])
+            .arg(runtime)
+            .args(["--endpoint-id", endpoint_id]);
+        host_environment(&mut host_command);
+        let mut host = ChildGuard::spawn(&mut host_command, false)?;
         let deadline = Instant::now() + PROCESS_TIMEOUT;
         while !endpoint.exists() {
             if let Some(status) = host.0.try_wait()? {
@@ -249,16 +266,15 @@ impl RealTerminalRuntime {
             }
             thread::sleep(Duration::from_millis(5));
         }
-        let worker = ChildGuard::spawn(
-            Command::new(worker_binary)
-                .env("SHELL", "/bin/sh")
-                .args(["--local-endpoint"])
-                .arg(server.worker_endpoint())
-                .arg("--terminal-host-runtime-directory")
-                .arg(runtime)
-                .args(["--terminal-host-endpoint-id", endpoint_id]),
-            true,
-        )?;
+        let mut worker_command = Command::new(worker_binary);
+        worker_command
+            .args(["--local-endpoint"])
+            .arg(server.worker_endpoint())
+            .arg("--terminal-host-runtime-directory")
+            .arg(runtime)
+            .args(["--terminal-host-endpoint-id", endpoint_id]);
+        worker_environment(&mut worker_command);
+        let worker = ChildGuard::spawn(&mut worker_command, true)?;
         super::wait_for_worker_registration(server)?;
         Ok(Self {
             worker: Some(worker),
@@ -433,3 +449,8 @@ mod workspace;
 
 #[path = "terminal_operations/tab_close.rs"]
 mod tab_close;
+
+// Drives zsh as a new terminal starts it on macOS.
+#[cfg(target_os = "macos")]
+#[path = "terminal_operations/typed_agent_start.rs"]
+mod typed_agent_start;
