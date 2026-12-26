@@ -5,8 +5,9 @@ import {
 	TooltipTrigger,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
+import { useToolTextRoom } from './hooks/useToolTextRoom';
 import styles from './ViewSectionTool.module.css';
 
 interface ViewSectionToolProps {
@@ -15,7 +16,7 @@ interface ViewSectionToolProps {
 	/** The button's name and tooltip. */
 	readonly label: string;
 	readonly onPress: () => void;
-	/** What shows beside the icon, such as what the tool last picked. */
+	/** What shows beside the icon, such as what the tool last picked, while a few letters of it fit. */
 	readonly text?: string | undefined;
 }
 
@@ -30,6 +31,8 @@ export function ViewSectionTool({
 	onPress,
 	text,
 }: ViewSectionToolProps): ReactNode {
+	const textReference = useRef<HTMLSpanElement>(null);
+	useToolTextRoom(textReference, text);
 	return (
 		<Tooltip>
 			<TooltipTrigger
@@ -44,8 +47,12 @@ export function ViewSectionTool({
 					/>
 				}
 			>
-				<ProductIcon name={icon} size='section-action' />
-				{text === undefined ? null : <span className={styles['text']}>{text}</span>}
+				<ProductIcon name={icon} />
+				{text === undefined ? null : (
+					<span className={styles['text']} ref={textReference}>
+						{text}
+					</span>
+				)}
 			</TooltipTrigger>
 			<TooltipContent side='bottom'>{label}</TooltipContent>
 		</Tooltip>

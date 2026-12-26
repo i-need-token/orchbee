@@ -35,6 +35,13 @@
 	white-space: nowrap;
 }
 
+/* With room for less than a few letters the text does not show, and the icon stands alone at the
+   end of the tool's room, beside the tools that follow it. */
+.tool[data-text-short] .text {
+	order: -1;
+	visibility: hidden;
+}
+
 .tool:hover:not([aria-disabled]) {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-primary);
