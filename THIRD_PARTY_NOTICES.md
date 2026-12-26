@@ -655,8 +655,7 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - Use in Orchbee: unmodified glyphs rendered with Orchbee theme colors and sizes, in the code
   editor's own widgets, whose font the `monaco-editor` package carries, and in the website's drawings
   of the desktop application; Orchbee's own controls draw Orchbee's own icons
-- License text: none; the license asks for its text or a link to it, and the `License` item above
-  links it
+- License text: [`Codicons-LICENSE.txt`](apps/web/licenses/Codicons-LICENSE.txt)
 - Carried by: Desktop application, website
 
 Codicons is licensed separately from Orchbee. The upstream copyright and license remain with their respective owners.
