@@ -79,6 +79,7 @@ impl Saver {
         worker: WorkerId,
         suppress_initial_empty: bool,
         bindings: Arc<Mutex<super::bindings::Writer>>,
+        icons: Arc<Mutex<super::navigation_icons::Writer>>,
     ) -> io::Result<Self> {
         let mut suppressed_payload = if suppress_initial_empty {
             let (_, bytes) = terminals.cached_checkpoint(&worker)?;
@@ -135,6 +136,10 @@ impl Saver {
                 // it back.
                 if let Ok(mut bindings) = bindings.lock() {
                     bindings.look(&terminals, &worker);
+                }
+                // So does the record of icon choices.
+                if let Ok(mut icons) = icons.lock() {
+                    icons.look(&terminals);
                 }
                 match receive.recv_timeout(POLL) {
                     Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => break,

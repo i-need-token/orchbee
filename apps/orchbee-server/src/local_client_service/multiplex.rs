@@ -1137,6 +1137,8 @@ fn stream_revision(
         signal.processes_revision()
     } else if request.follows_pages() {
         signal.pages_revision()
+    } else if request.follows_navigation_icons() {
+        signal.navigation_icons_revision()
     } else if request.follows_titles() {
         signal
             .commit_revision()

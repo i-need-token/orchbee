@@ -59,6 +59,7 @@ pub use checkpoint::{
 pub use creation_machine::{CreationMachine, OtherMachineLaunch};
 mod agent_reports;
 mod machine_stops;
+mod navigation_icons;
 mod panel_agent;
 mod report_membership;
 pub use panel_agent::{
@@ -411,6 +412,9 @@ pub struct WorkbenchAuthority {
     machine_stops: machine_stops::MachineStops,
     // The folder each open Workspace last used on each machine it left.
     workspace_folders: workspace_folders::WorkspaceFolders,
+    // The icon a person chose for each Project and Workspace, which the Session's store keeps in
+    // a record of its own.
+    navigation_icons: navigation_icons::NavigationIcons,
     // The file contents whose text some Client holds unsaved changes for, which the Client view
     // registry fills; no request removes one.
     unsaved: crate::UnsavedEdits,
@@ -461,6 +465,7 @@ impl WorkbenchAuthority {
             layout_lineage: checkpoint::LayoutLineage::default(),
             machine_stops: machine_stops::MachineStops::default(),
             workspace_folders: workspace_folders::WorkspaceFolders::default(),
+            navigation_icons: navigation_icons::NavigationIcons::default(),
             unsaved: crate::UnsavedEdits::default(),
             peeks: peek_pages::PeekPages::default(),
             new_workspace_file_bar: orchbee_workbench_protocol::FileBarSide::Right,

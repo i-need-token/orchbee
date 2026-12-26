@@ -258,6 +258,7 @@ pub mod private_filesystem;
 pub use session_store::{
     CheckpointLoad, CheckpointRestoreNotice, SessionStore,
     bindings::{MAXIMUM_BINDING_RECORD_BYTES, read_session_bindings},
+    navigation_icons::MAXIMUM_NAVIGATION_ICON_RECORD_BYTES,
 };
 #[cfg(test)]
 mod tests;

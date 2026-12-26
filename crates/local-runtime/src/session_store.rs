@@ -1,5 +1,6 @@
 //! Private checkpoint transport in the Session folder: bounded checkpoint payloads, restore facts,
-//! kept terminal output and the binding record. The Server owns the retained documents' meaning;
+//! kept terminal output, the binding record and the record of icon choices. The Server owns the
+//! retained documents' meaning;
 //! the private filesystem adapter owns admission and atomic publication.
 use crate::{
     DataRoot, HeldLock, ModeCheckedLocalSessionRendezvous,
@@ -13,6 +14,7 @@ use std::{
 };
 
 pub(crate) mod bindings;
+pub(crate) mod navigation_icons;
 mod restore;
 pub(crate) mod restore_notice;
 mod terminal_output;
@@ -63,6 +65,7 @@ impl SessionStore {
         };
         store.cleanup_pending()?;
         remove_if_present(&store.directory.join(bindings::PENDING))?;
+        remove_if_present(&store.directory.join(navigation_icons::PENDING))?;
         restore_notice::remove_pending(&store.directory.join(restore_notice::PENDING))?;
         Ok(store)
     }

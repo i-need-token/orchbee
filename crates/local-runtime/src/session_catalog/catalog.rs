@@ -70,6 +70,8 @@ const SESSION_FILES: &[&str] = &[
     crate::session_store::restore_notice::PENDING,
     crate::session_store::bindings::FILE,
     crate::session_store::bindings::PENDING,
+    crate::session_store::navigation_icons::FILE,
+    crate::session_store::navigation_icons::PENDING,
     // The TUI position record, `data_root::TUI_POSITION_RECORD`, with its lock and staging file.
     "tui-position.json",
     TUI_POSITION_LOCK,

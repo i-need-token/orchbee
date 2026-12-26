@@ -432,8 +432,10 @@ impl WorkbenchService {
                     self.terminals.execute_terminal_runtime(request.clone()),
                 ));
             }
-            WorkbenchRequest::NavigationIcons(_) => {
-                return WorkbenchExecution::Response(unavailable_or_denied(request, false));
+            WorkbenchRequest::NavigationIcons(request) => {
+                return WorkbenchExecution::Response(WorkbenchResponse::NavigationIcons(
+                    self.terminals.execute_navigation_icons(request.clone()),
+                ));
             }
             WorkbenchRequest::WorkspaceIdle(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::WorkspaceIdle(
@@ -1654,6 +1656,7 @@ impl WorkbenchClientConnection<'_> {
         self.service.terminals.watch_terminal_runtime(signal);
         self.service.terminals.watch_processes(signal);
         self.service.terminals.watch_agent_confirmations(signal);
+        self.service.terminals.watch_navigation_icons(signal);
     }
     /// Metadata expiry and the page registry's are owner deadlines; the carrier waits without
     /// holding the Session gate.

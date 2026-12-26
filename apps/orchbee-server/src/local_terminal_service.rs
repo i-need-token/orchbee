@@ -58,6 +58,7 @@ mod file_bar;
 mod file_transfer;
 mod moves_report;
 pub(crate) use moves_report::MovesEnd;
+mod navigation_icons;
 mod operation_maintenance;
 mod other_machine;
 mod panel_agent;
@@ -145,6 +146,8 @@ pub(crate) struct LocalTerminalService {
     remote_nodes: std::sync::OnceLock<Arc<dyn RemoteNodes>>,
     processes: Arc<crate::session_processes::SessionProcesses>,
     port_forwards: Arc<port_forwards::PortForwards>,
+    /// The Client connections that follow the icons chosen for Projects and Workspaces.
+    navigation_icon_watchers: orchbee_server::SessionChangeSource,
     workers: Arc<Mutex<WorkerRegistry>>,
     coordinator: RecordedLock<SessionCoordinator>,
     controllers: Mutex<
@@ -226,6 +229,7 @@ impl LocalTerminalService {
             remote_nodes: std::sync::OnceLock::new(),
             processes: Arc::default(),
             port_forwards: Arc::default(),
+            navigation_icon_watchers: orchbee_server::SessionChangeSource::default(),
             workers,
             coordinator: RecordedLock::new(
                 SessionCoordinator::new(workbench).with_agent_catalog(catalog),

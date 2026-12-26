@@ -294,6 +294,15 @@ impl ApplicationRequest {
             {
                 false
             }
+            // Each evaluation would choose again; a stream reads `current`.
+            ApplicationRequestKind::Workbench(WorkbenchRequest::NavigationIcons(request))
+                if !matches!(
+                    request.action,
+                    orchbee_workbench_protocol::NavigationIconsAction::Current {}
+                ) =>
+            {
+                false
+            }
             // Each evaluation would run the operation on the page again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::PageOperation(_)) => false,
             // Each evaluation would report, answer or register again; only the attachment is a
@@ -356,6 +365,11 @@ impl ApplicationRequest {
     /// An Agent catalog read, whose value changes only with the catalog's own revisions.
     pub(super) fn follows_agent_catalog(&self) -> bool {
         matches!(self.workbench(), Some(WorkbenchRequest::AgentCatalog(_)))
+    }
+    /// A read of the icons chosen for Projects and Workspaces, whose value changes only with the
+    /// choices' own revisions.
+    pub(super) fn follows_navigation_icons(&self) -> bool {
+        matches!(self.workbench(), Some(WorkbenchRequest::NavigationIcons(_)))
     }
     /// A terminal-runtime read, whose value changes only with that state's own revisions.
     pub(super) fn follows_terminal_runtime(&self) -> bool {

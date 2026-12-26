@@ -1,6 +1,6 @@
 //! Commit, output, published-title, Agent catalog, terminal-runtime, process-reading, Agent
-//! confirmation, terminal-directory and page-registry invalidation fanout. A listener owns its wait; publishers
-//! never wait for delivery.
+//! confirmation, terminal-directory, page-registry and icon-choice invalidation fanout. A listener
+//! owns its wait; publishers never wait for delivery.
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::Duration;
 
@@ -42,6 +42,9 @@ impl SessionChangeSource {
     pub fn notify_pages(&self) {
         self.each(|listener| listener.notify_pages());
     }
+    pub fn notify_navigation_icons(&self) {
+        self.each(|listener| listener.notify_navigation_icons());
+    }
     fn each(&self, mut signal: impl FnMut(&SessionChangeSignal)) {
         let listeners = self
             .0
@@ -69,6 +72,7 @@ struct SignalState {
     agent_confirmations: u64,
     directories: u64,
     pages: u64,
+    navigation_icons: u64,
     wake: u64,
 }
 impl SessionChangeSignal {
@@ -170,6 +174,17 @@ impl SessionChangeSignal {
         state.wake = state.wake.wrapping_add(1);
         self.changed.notify_all();
     }
+    /// The icons chosen for Projects and Workspaces changed. It is neither commit nor output, so
+    /// only the streams that follow the choices reevaluate.
+    pub fn notify_navigation_icons(&self) {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.navigation_icons = state.navigation_icons.wrapping_add(1);
+        state.wake = state.wake.wrapping_add(1);
+        self.changed.notify_all();
+    }
     /// Carrier mailbox activity is a wakeup, never a semantic publication.
     pub fn wake(&self) {
         let mut state = self
@@ -232,6 +247,12 @@ impl SessionChangeSignal {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .pages
+    }
+    pub fn navigation_icons_revision(&self) -> u64 {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .navigation_icons
     }
     pub fn wake_revision(&self) -> u64 {
         self.state

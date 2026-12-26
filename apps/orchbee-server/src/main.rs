@@ -39,6 +39,8 @@ mod local_worker_service;
 #[cfg(any(unix, windows))]
 mod localization;
 #[cfg(any(unix, windows))]
+mod navigation_icon_record;
+#[cfg(any(unix, windows))]
 mod notification_registry;
 #[cfg(any(unix, windows))]
 mod page_registry;

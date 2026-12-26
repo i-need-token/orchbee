@@ -9,6 +9,7 @@ mod area_moves;
 mod launch_profile;
 mod layout_create;
 mod navigation_configuration;
+mod navigation_icons;
 mod panel_labels;
 mod request_replay;
 mod split_ratios;

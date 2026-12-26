@@ -19,6 +19,7 @@ use std::{thread, time::Duration};
 pub(super) mod autosave;
 mod bindings;
 mod moves;
+mod navigation_icons;
 pub(super) use moves::NodeTurns;
 
 /// The store a Session's saves publish to and, once the Session runs, the saver that publishes
@@ -31,6 +32,9 @@ pub(super) struct Kept {
     /// What keeps the binding record; the saver and the final capture write through it, one at a
     /// time.
     bindings: Arc<Mutex<bindings::Writer>>,
+    /// What keeps the record of icon choices; the saver and the final capture write through it,
+    /// one at a time.
+    icons: Arc<Mutex<navigation_icons::Writer>>,
     /// The move turns of a Worker that adopted its Hosts, which record each rebinding through the
     /// binding record before the next turn.
     turns: Option<moves::Turns>,
@@ -46,12 +50,17 @@ impl Kept {
         terminals: &Arc<LocalTerminalService>,
         worker: orchbee_workbench_protocol::WorkerId,
     ) -> io::Result<()> {
+        // The record's choices come back before the saver looks at them and any Client is served.
+        if let Ok(mut icons) = self.icons.lock() {
+            icons.restore(terminals);
+        }
         self.saver = Some(autosave::Saver::start(
             Arc::clone(&self.store),
             Arc::clone(terminals),
             worker,
             self.suppress_initial_empty,
             Arc::clone(&self.bindings),
+            Arc::clone(&self.icons),
         )?);
         self.nodes.resume();
         Ok(())
@@ -108,6 +117,7 @@ impl Kept {
     ) -> io::Result<()> {
         autosave::publish_final(&self.store, bytes)?;
         terminals.after_checkpoint_save(bytes);
+        self.write_icons_final(terminals);
         if let Ok(mut bindings) = self.bindings.lock() {
             bindings.write_final(terminals, worker);
         }
@@ -125,10 +135,20 @@ impl Kept {
     ) -> io::Result<()> {
         autosave::publish_final(&self.store, bytes)?;
         terminals.after_checkpoint_save(bytes);
+        self.write_icons_final(terminals);
         self.bindings
             .lock()
             .map_err(|_| io::Error::other("the binding record writer failed"))?
             .write_exact(terminals, worker)
+    }
+
+    /// Writes the record of icon choices of the same moment as a final or exact capture. A record
+    /// that cannot be written is reported and keeps the choices it held; it never fails the
+    /// capture.
+    fn write_icons_final(&self, terminals: &LocalTerminalService) {
+        if let Ok(mut icons) = self.icons.lock() {
+            icons.write_final(terminals);
+        }
     }
 
     /// Writes the binding record a restart's successor describes once its Worker adopted the Host,
@@ -184,6 +204,9 @@ impl Kept {
         }
         if let Ok(mut bindings) = self.bindings.lock() {
             bindings.forget_written();
+        }
+        if let Ok(mut icons) = self.icons.lock() {
+            icons.forget_written();
         }
         Ok(())
     }
@@ -260,6 +283,9 @@ pub(super) fn load(
         RetainedSessionRecord::retain(&root, session)?,
     )));
     let kept = Kept {
+        icons: Arc::new(Mutex::new(navigation_icons::Writer::load(Arc::clone(
+            &store,
+        )))),
         store,
         saver: None,
         suppress_initial_empty,
@@ -294,6 +320,9 @@ pub(super) fn take(
         RetainedSessionRecord::retain(root, session)?,
     )));
     let kept = Kept {
+        icons: Arc::new(Mutex::new(navigation_icons::Writer::load(Arc::clone(
+            &store,
+        )))),
         store,
         saver: None,
         suppress_initial_empty: false,

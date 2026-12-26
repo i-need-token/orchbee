@@ -1,0 +1,64 @@
+{
+	"version": 1,
+	"extensions": {
+		"later": {
+			"kept": true
+		}
+	},
+	"projects": [
+		{
+			"projectId": "0000000000000000000000000000000a",
+			"choice": {
+				"color": "#0f766e"
+			}
+		},
+		{
+			"projectId": "0000000000000000000000000000000b",
+			"choice": {
+				"picture": {
+					"kind": "symbol",
+					"symbol": "folder-open"
+				}
+			}
+		}
+	],
+	"workspaces": [
+		{
+			"workspaceId": "00000000000000000000000000000011",
+			"choice": {
+				"color": "#3b82f6",
+				"picture": {
+					"kind": "letters",
+					"text": "OB"
+				}
+			}
+		},
+		{
+			"workspaceId": "00000000000000000000000000000012",
+			"choice": {
+				"picture": {
+					"kind": "letters"
+				}
+			}
+		},
+		{
+			"workspaceId": "00000000000000000000000000000013",
+			"choice": {
+				"color": "#b91c1c",
+				"picture": {
+					"kind": "shape",
+					"shape": "01ef1212"
+				}
+			}
+		},
+		{
+			"workspaceId": "00000000000000000000000000000014",
+			"choice": {
+				"picture": {
+					"kind": "image",
+					"source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+				}
+			}
+		}
+	]
+}
