@@ -19,10 +19,11 @@
 	flex: 1;
 }
 
-/* What is left of VS Code's welcome view: one sentence where the tree would start. */
+/* One sentence where the tree would start, from where its rows' names would. */
 .empty {
 	margin: 0;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-5);
-	color: var(--ob-sys-color-text-secondary);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-2)
+		calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 }

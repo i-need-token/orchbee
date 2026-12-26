@@ -7,6 +7,7 @@
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
+	padding-inline-end: var(--ob-ref-space-3);
 }
 
 .repo {
@@ -39,7 +40,6 @@
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--ob-ref-space-0-5);
-	margin-inline-end: var(--ob-ref-space-3);
 }
 
 /* A column is never narrower than an item without its words, which is the tile of a row's tool. */

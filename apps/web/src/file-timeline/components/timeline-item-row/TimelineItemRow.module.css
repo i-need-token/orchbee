@@ -1,5 +1,5 @@
-/* VS Code's timeline row: the item's icon, its label, its quieter description 6px after it, and at
-   the far end when it happened and its buttons. */
+/* A timeline row: the item's icon, its label, its quieter description 6px after it, and at the far
+   end when it happened and its tools, which end 12px before the column's edge. */
 .root {
 	position: relative;
 	display: flex;
@@ -8,6 +8,15 @@
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
+	padding-inline-end: var(--ob-ref-space-3);
+}
+
+/* The icon in the middle of the 16px a file's icon takes, so labels start where names do. */
+.icon {
+	display: flex;
+	width: var(--ob-ref-space-4);
+	flex: none;
+	justify-content: center;
 }
 
 .label {
@@ -24,7 +33,7 @@
 	min-width: 0;
 	flex: 0 100000 auto;
 	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -36,21 +45,23 @@
 	flex: 1 0 auto;
 	align-items: center;
 	justify-content: flex-end;
-	margin-inline-end: var(--ob-ref-space-1);
+	gap: var(--ob-ref-space-0-5);
 }
 
 .time {
-	margin-inline: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-secondary);
+	margin-inline-start: var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
-/* A time that reads as the one above's is a line down the list instead. */
+/* A time that reads as the one above's is a line down the list instead, on the axis of the lists'
+   row-end marks. */
 .time[data-same]::before {
 	position: absolute;
 	inset-block: 0;
-	inset-inline-end: var(--ob-ref-space-2);
+	inset-inline-end: calc(var(--ob-ref-space-3) + var(--ob-ref-size-control-2xs) / 2);
 	border-inline-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	content: '';
 }

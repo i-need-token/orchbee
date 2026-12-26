@@ -1,6 +1,6 @@
 import type { GitRemote, GitRepositorySummary } from '../../file-session';
 
-/** The codicon VS Code's checkout item starts with. */
+/** The icon the checkout item starts with, by what is checked out, as in VS Code. */
 type ScmCheckoutIcon =
 	| 'git-branch'
 	| 'git-branch-changes'

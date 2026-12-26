@@ -9,7 +9,7 @@ export type ScmActionButtonCommand =
 	| { readonly kind: 'commit'; readonly post: ScmPostCommit }
 	| { readonly kind: 'commit-amend' | 'publish' | 'sync' };
 
-/** The codicon a title starts with; `syncing` is VS Code's `sync~spin`. */
+/** The icon a title starts with; `syncing` is the sync icon turning, VS Code's `sync~spin`. */
 export type ScmActionButtonIcon = 'arrow-up' | 'check' | 'cloud-upload' | 'sync' | 'syncing';
 
 /** A title's words after its icon. */

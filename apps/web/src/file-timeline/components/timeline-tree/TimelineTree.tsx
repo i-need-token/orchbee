@@ -31,9 +31,14 @@ interface TimelineTreeProps {
 	readonly workspaceId: string;
 }
 
+/** An item's row starts with its icon, which stands in the chevron's place, as a file's does. */
+function startsWithIcon({ element }: VirtualTreeRow<string, TimelineTreeItem>): boolean {
+	return element.kind === 'item';
+}
+
 /**
- * The timeline's list: VS Code's tree of items without twisties, whose rows show their hover beside
- * the list. A click previews what an item opens and leaves the keys in the list.
+ * The timeline's list: a tree of items without chevrons, whose rows show their hover beside the
+ * list. A click previews what an item opens and leaves the keys in the list.
  */
 export function TimelineTree({
 	commands,
@@ -130,6 +135,7 @@ export function TimelineTree({
 	return (
 		<VirtualTreeMenu menu={menu}>
 			<VirtualTree
+				alignIconWithTwistie={startsWithIcon}
 				hoverCard={hoverCard}
 				keyboardNavigationLabel={navigationLabel}
 				keyboardScope={{ widget: 'timeline' }}

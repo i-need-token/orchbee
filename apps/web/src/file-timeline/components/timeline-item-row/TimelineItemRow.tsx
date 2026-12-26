@@ -36,14 +36,18 @@ export function TimelineItemRow({
 	if (onRename !== null) {
 		return (
 			<span className={styles['root']}>
-				<ProductIcon name={item.icon} />
+				<span className={styles['icon']}>
+					<ProductIcon name={item.icon} />
+				</span>
 				<TimelineNameInput initial={item.rename?.value ?? item.label} onFinish={onRename} />
 			</span>
 		);
 	}
 	return (
 		<span className={styles['root']}>
-			<ProductIcon name={item.icon} />
+			<span className={styles['icon']}>
+				<ProductIcon name={item.icon} />
+			</span>
 			<span className={styles['label']}>{item.label}</span>
 			{item.description === null ? null : (
 				<span className={styles['description']}>{item.description}</span>

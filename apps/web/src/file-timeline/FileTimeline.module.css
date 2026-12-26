@@ -19,14 +19,16 @@
 	flex: 1;
 }
 
-/* What VS Code says in place of items, over the empty list, which keeps the pointer. */
+/* What it says in place of items, over the empty list, which keeps the pointer: from where the
+   rows' names would start. */
 .message {
 	position: absolute;
 	inset-block-start: 0;
 	inset-inline: 0;
 	margin: 0;
-	padding: var(--ob-ref-space-2-5) var(--ob-ref-space-5) 0;
-	color: var(--ob-sys-color-text-secondary);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) 0
+		calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 	pointer-events: none;
 }

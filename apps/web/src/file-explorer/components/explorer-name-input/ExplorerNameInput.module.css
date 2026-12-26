@@ -1,20 +1,23 @@
-/* VS Code's inline input takes the label's place: the file icon's column, then the input over the
-   rest of the row. */
+/* The inline input takes the label's place: the file icon's column, then the input over the rest of
+   the row, up to the end of the row's tile. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
+	margin-inline-end: calc(var(--ob-ref-space-2) - var(--ob-ref-space-3));
 }
 
-/* VS Code's 20 px input without padding, its focus border drawn inside it, on the input's own surface
-   rather than the row's selection. */
+/* As high as the row's tile and with its corner, so the field stands where the tile does, on the
+   input's own surface rather than the row's selection; the name inside keeps the row's type and
+   its place, so it does not move as the field comes and goes. */
 .input {
-	height: calc(var(--ob-ref-size-control-2xs) + var(--ob-ref-space-0-5));
+	height: calc(var(--ob-ref-size-control-xs) - 2 * var(--ob-ref-border-width-default));
 	min-width: var(--ob-ref-space-0);
 	flex: 1;
-	padding: var(--ob-ref-space-0) var(--ob-ref-space-0-5);
+	margin-inline-start: calc(-1 * var(--ob-ref-space-1) - var(--ob-ref-border-width-default));
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-ui-sm);
 	background: var(--ob-sys-color-surface-canvas);
 	font: var(--ob-sys-typography-body-sm);
@@ -33,7 +36,7 @@
 	border-color: var(--ob-sys-color-status-warning-border);
 }
 
-/* VS Code's message below the input, over the rows below it. */
+/* The message below the input, over the rows below it. */
 .message {
 	position: fixed;
 	z-index: var(--ob-ref-layer-dropdown);

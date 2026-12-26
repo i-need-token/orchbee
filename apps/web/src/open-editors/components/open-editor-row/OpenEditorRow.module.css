@@ -1,11 +1,12 @@
-/* VS Code's row: 8px, the button, the icon's 16px column, 6px, the name and its quieter folder. */
+/* An open editor's row: the button in the middle of the chevron column of the lists around it, the
+   icon's 16px column, 6px, the name and its quieter folder. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
-	padding-inline-start: var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-0-5) var(--ob-ref-space-3);
 }
 
 /* The button's room, whether or not it shows. */
@@ -41,32 +42,39 @@
 	min-width: 0;
 	flex: 0 100000 auto;
 	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	font-style: inherit;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-/* Git's letter and the lock at the row's far end, 16px before its edge, as VS Code's label ends. */
+/* Git's letter and the lock at the row's far end: they end 12px before the column's edge, and one
+   alone stands in the middle of the last 18px there, as every list's row-end marks do. */
 .marks {
 	display: flex;
+	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
 	align-items: center;
+	justify-content: center;
 	gap: var(--ob-ref-space-1);
-	margin-inline: auto var(--ob-ref-space-4);
-	color: var(--ob-sys-color-text-secondary);
+	margin-inline-start: auto;
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* A file gone from disk strikes its label through in the error color, as VS Code decorates an
-   orphaned file's editor; a Git color below takes over. */
+.marks:empty {
+	display: none;
+}
+
+/* A file gone from disk strikes its label through in the error color; a Git color below takes
+   over. */
 .root[data-deleted] :is(.name, .description) {
 	color: var(--ob-sys-color-status-danger-text);
 	text-decoration: var(--ob-sys-text-decoration-deleted);
 }
 
-/* Git colors the label and the letter, as VS Code's gitDecoration colors do. */
+/* A path's Git state colors the label and the letter. */
 .root[data-git-color='added'] :is(.name, .description, .marks) {
 	color: var(--ob-sys-color-git-added);
 }

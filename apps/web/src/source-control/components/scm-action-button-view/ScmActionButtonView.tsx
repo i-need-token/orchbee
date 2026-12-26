@@ -86,7 +86,7 @@ function tooltipText(intl: IntlShape, tooltip: ScmActionButtonTooltip): string {
 	}
 }
 
-/** The codicon a title starts with; a spinning sync draws `sync` and turns. */
+/** The icon a title starts with; a spinning sync draws `sync` and turns. */
 function iconName(icon: ScmActionButtonIcon): ProductIconName {
 	return icon === 'syncing' ? 'sync' : icon;
 }

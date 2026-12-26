@@ -7,6 +7,7 @@
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
+	padding-inline-end: var(--ob-ref-space-3);
 }
 
 .name {
@@ -42,17 +43,12 @@
 	gap: var(--ob-ref-space-0-5);
 }
 
-.actions:last-child {
-	margin-inline-end: var(--ob-ref-space-3);
-}
-
 .mark {
 	display: flex;
 	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	margin-inline-end: var(--ob-ref-space-3);
 	font: var(--ob-sys-typography-label-sm);
 }
 
@@ -103,7 +99,6 @@
 	box-sizing: border-box;
 	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
-	margin-inline-end: var(--ob-ref-space-3);
 	padding-inline: var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-sys-color-surface-selected);
