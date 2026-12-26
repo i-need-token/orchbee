@@ -68,8 +68,14 @@ interface WorkbenchFloatingWindowProps {
 	}) => React.ReactNode;
 	/** Draws the Panels of the shown Tab of the window's Area. */
 	readonly renderPanels: (context: WorkbenchTerminalContext) => React.ReactNode;
-	/** Draws the window's one row of Tabs, those of its Area and of this Client's own views. */
-	readonly renderTabs: (context: WorkbenchTerminalContext | null) => React.ReactNode;
+	/**
+	 * Draws the window's one row of Tabs, those of its Area and of this Client's own views, whose
+	 * blank space answers a double click with `onBlankDoubleClick`.
+	 */
+	readonly renderTabs: (
+		context: WorkbenchTerminalContext | null,
+		onBlankDoubleClick: () => void,
+	) => React.ReactNode;
 	/** Gives the keys back to the docked layout. */
 	readonly returnToTerminal: () => void;
 	readonly shortcuts: WorkbenchFloatingWindowShortcuts;
@@ -82,6 +88,9 @@ interface WorkbenchFloatingWindowProps {
 	readonly windows: WorkbenchFloatingWindows;
 	readonly workspaceId: string;
 }
+
+/** What stands in the window's row and answers a double click itself: the strip and every control. */
+const ROW_PART = '[data-horizontal-track], button, a, input, [role="tab"], [role="button"]';
 
 const NO_SHORTCUTS: WorkbenchFloatingWindowShortcuts = {
 	close: undefined,
@@ -176,8 +185,6 @@ export function WorkbenchFloatingWindow({
 	const areaInFront = context !== null && front === 'area';
 	// Everything its row holds, whichever of it shows.
 	const count = (summary?.count ?? 0) + ownViewCount;
-	const fileAlone = summary?.fileAlone === true;
-	const picture = pip && !fileAlone;
 	const pipPosition = useFloatingWindowPipPosition(layout, pip || offersPlace, workspaceId);
 	const bodyReference = React.useRef<HTMLDivElement | null>(null);
 	const [body, setBody] = React.useState<HTMLDivElement | null>(null);
@@ -188,24 +195,39 @@ export function WorkbenchFloatingWindow({
 	const [stage, setStage] = React.useState<HTMLDivElement | null>(null);
 	const presentationId = summary?.presentationId ?? null;
 	const lastLine = useFloatingWindowLastLine(
-		picture && areaInFront ? lastLines : undefined,
+		pip && areaInFront ? lastLines : undefined,
 		presentationId,
 	);
-	useFloatingWindowPicture({
-		active: picture,
-		body,
-		lastLine,
-		panelId: summary?.panelId ?? null,
-		stage,
-	});
+	// Shrunk, the window shows a picture of its content, which keeps its size: nothing lays out anew
+	// on the way there or back, however long the text is.
+	const shownPanelId = summary?.panelId ?? null;
+	const shownPanel = React.useMemo(
+		() => (shownPanelId === null ? null : { panelId: shownPanelId }),
+		[shownPanelId],
+	);
+	useFloatingWindowPicture({ active: pip, body, lastLine, shows: shownPanel, stage });
 	const [titleActions, setTitleActions] = React.useState<HTMLDivElement | null>(null);
 	const [row, setRow] = React.useState<HTMLDivElement | null>(null);
 	const share = useTabRowShare(row, count, String(dock !== null && areaInFront));
 	const titleActionsMost = share.titleActions;
 	const [ownContent, setOwnContent] = React.useState<HTMLDivElement | null>(null);
+	// What the own views show, between their breadcrumbs and their info row, which stay where they are.
+	const [ownView, setOwnView] = React.useState<HTMLElement | null>(null);
+	const shownOwnView = React.useMemo(
+		() => (ownView === null ? null : { view: ownView }),
+		[ownView],
+	);
+	useFloatingWindowPicture({
+		active: pip && !areaInFront,
+		body,
+		lastLine: null,
+		shows: shownOwnView,
+		stage: ownContent,
+	});
 	const [ownPipTitle, setOwnPipTitle] = React.useState<HTMLDivElement | null>(null);
 	const slots = React.useMemo(
 		(): FileOverlayWindowSlots => ({
+			attachView: setOwnView,
 			content: ownContent,
 			count,
 			pipTitle: ownPipTitle,
@@ -241,11 +263,22 @@ export function WorkbenchFloatingWindow({
 		(): FloatingFrameClose => ({ label: closeLabel, run: close, shortcut: closeShortcut }),
 		[close, closeLabel, closeShortcut],
 	);
+	// The row is the window's title bar: a double click on its blank space makes the window as large
+	// as it goes, and another gives its size back, as a desktop window's title bar does. The strip
+	// hands over its own blank space itself; Tabs and buttons keep their double click.
+	const toggleFullSize = useMemoizedFn(() => frame.dispatch({ type: 'full-toggled' }));
+	const toggleFullFromBlank = useMemoizedFn((event: React.MouseEvent<HTMLElement>) => {
+		const { target } = event;
+		if (event.button !== 0 || !(target instanceof Element)) return;
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		if (target.closest(ROW_PART) === null) toggleFullSize();
+	});
 	return (
 		<>
 			<FloatingFrame
 				close={frameClose}
-				contentReference={areaInFront && !fileAlone ? null : bodyReference}
+				contentLaysOutSmall={false}
+				contentReference={areaInFront && summary?.kind !== 'file' ? null : bodyReference}
 				dispatch={frame.dispatch}
 				dropLit={takesDrag && lit}
 				dropPlace={dropPlace}
@@ -295,6 +328,7 @@ export function WorkbenchFloatingWindow({
 					data-pip={pip || undefined}
 					data-slot='workbench-floating-window-row'
 					inert={pip}
+					onDoubleClick={toggleFullFromBlank}
 					ref={setRow}
 					style={
 						{
@@ -307,7 +341,7 @@ export function WorkbenchFloatingWindow({
 						data-slot='workbench-floating-area'
 						data-terminal-context-id={context?.terminalContextId}
 					>
-						{context === null && ownViewCount === 0 ? null : renderTabs(context)}
+						{context === null && ownViewCount === 0 ? null : renderTabs(context, toggleFullSize)}
 					</div>
 					<FloatingFrameTitleActions
 						close={frameClose}
@@ -318,9 +352,7 @@ export function WorkbenchFloatingWindow({
 								: undefined
 						}
 						full={mode.tier === 'full'}
-						onToggleFull={() => {
-							frame.dispatch({ type: 'full-toggled' });
-						}}
+						onToggleFull={toggleFullSize}
 						toggleFullShortcut={toggleFull}
 					/>
 				</div>
@@ -342,8 +374,7 @@ export function WorkbenchFloatingWindow({
 							key={context.terminalContextId}
 							className={styles['areaContent']}
 							data-behind={!areaInFront || undefined}
-							data-laid-out={fileAlone || undefined}
-							data-picture={picture || undefined}
+							data-picture={pip || undefined}
 							data-slot='workbench-floating-area'
 							data-terminal-context-id={context.terminalContextId}
 							data-workbench-focus-region='terminal'
@@ -355,6 +386,7 @@ export function WorkbenchFloatingWindow({
 					)}
 					<div
 						className={styles['ownContent']}
+						data-picture={pip || undefined}
 						hidden={areaInFront}
 						inert={pip}
 						ref={setOwnContent}

@@ -35,6 +35,7 @@ const regionsArbitrary = fc
 const positionArbitrary: fc.Arbitrary<FloatingFramePipPosition | null> = fc.option(
 	fc.record({
 		corner: fc.constantFrom(...FLOATING_FRAME_PIP_CORNERS),
+		within: fc.constantFrom('terminal', 'window'),
 		x: fc.integer({ max: 5000, min: 0 }),
 		y: fc.integer({ max: 5000, min: 0 }),
 	}),
@@ -72,14 +73,19 @@ function sideOf(box: FloatingFrameBox, side: Side): number {
 	return box.top + box.height;
 }
 
-/** Whether `box` lies inside the terminal area. */
-function insideTerminalArea({ terminal }: FloatingFrameRegions, box: FloatingFrameBox): boolean {
+/** Whether `box` lies inside `area`. */
+function inside(area: FloatingFrameBox, box: FloatingFrameBox): boolean {
 	return (
-		box.left >= terminal.left &&
-		box.top >= terminal.top &&
-		box.left + box.width <= terminal.left + terminal.width + 1e-9 &&
-		box.top + box.height <= terminal.top + terminal.height + 1e-9
+		box.left >= area.left &&
+		box.top >= area.top &&
+		box.left + box.width <= area.left + area.width + 1e-9 &&
+		box.top + box.height <= area.top + area.height + 1e-9
 	);
+}
+
+/** The window below its top row, which drags the Desktop window: the Sidebar and File Bar included. */
+function belowTopRow({ terminal, width }: FloatingFrameRegions): FloatingFrameBox {
+	return { height: terminal.height, left: 0, top: terminal.top, width };
 }
 
 const WIDE: FloatingFrameRegions = {
@@ -90,17 +96,18 @@ const WIDE: FloatingFrameRegions = {
 };
 
 describe('picture-in-picture geometry', () => {
-	it('stays inside the terminal area', () => {
+	it('stays inside the room its position names, and never over the top row', () => {
 		fc.assert(
 			fc.property(regionsArbitrary, positionArbitrary, sizeArbitrary, (regions, position, size) => {
-				expect(insideTerminalArea(regions, floatingFramePipBox(regions, position, size))).toBe(
-					true,
-				);
+				const box = floatingFramePipBox(regions, position, size);
+				const room = position?.within === 'window' ? belowTopRow(regions) : regions.terminal;
+				expect(inside(room, box)).toBe(true);
+				expect(box.top).toBeGreaterThanOrEqual(regions.terminal.top);
 			}),
 		);
 	});
 
-	it('keeps a drag inside the terminal area', () => {
+	it('lets a drag take it anywhere below the top row, the sidebars included, at its size', () => {
 		fc.assert(
 			fc.property(
 				regionsArbitrary,
@@ -111,7 +118,7 @@ describe('picture-in-picture geometry', () => {
 				(regions, position, size, deltaX, deltaY) => {
 					const origin = floatingFramePipBox(regions, position, size);
 					const moved = moveFloatingFramePip(regions, origin, deltaX, deltaY);
-					expect(insideTerminalArea(regions, moved)).toBe(true);
+					expect(inside(belowTopRow(regions), moved)).toBe(true);
 					expect(moved.width).toBe(origin.width);
 					expect(moved.height).toBe(origin.height);
 				},
@@ -119,8 +126,12 @@ describe('picture-in-picture geometry', () => {
 		);
 		const origin = floatingFramePipBox(WIDE, null, null);
 		expect(moveFloatingFramePip(WIDE, origin, -5000, -5000)).toMatchObject({
-			left: WIDE.terminal.left,
+			left: 0,
 			top: WIDE.terminal.top,
+		});
+		expect(moveFloatingFramePip(WIDE, origin, 5000, 5000)).toMatchObject({
+			left: WIDE.width - origin.width,
+			top: WIDE.terminal.top + WIDE.terminal.height - origin.height,
 		});
 	});
 
@@ -144,19 +155,20 @@ describe('picture-in-picture geometry', () => {
 		);
 	});
 
-	it('keeps to its nearest corner as the terminal area changes', () => {
+	it('keeps to the nearest corner of the terminal area while it lies inside it', () => {
 		const first = floatingFramePipBox(WIDE, null, null);
-		const nearTopLeft = moveFloatingFramePip(WIDE, first, -2000, -2000);
-		const moved = moveFloatingFramePip(WIDE, nearTopLeft, 40, 30);
+		const { terminal: wide } = WIDE;
+		const moved = { ...first, left: wide.left + 40, top: wide.top + 30 };
 		const position = floatingFramePipPosition(WIDE, moved);
-		expect(position).toEqual({ corner: 'top-left', x: 40, y: 30 });
+		expect(position).toEqual({ corner: 'top-left', within: 'terminal', x: 40, y: 30 });
 
-		const atBottomRight = moveFloatingFramePip(WIDE, first, 2000, 2000);
-		const nearBottomRight = floatingFramePipPosition(
-			WIDE,
-			moveFloatingFramePip(WIDE, atBottomRight, -24, -20),
-		);
-		expect(nearBottomRight.corner).toBe('bottom-right');
+		const nearBottomRight = floatingFramePipPosition(WIDE, {
+			...first,
+			left: wide.left + wide.width - first.width - 24,
+			top: wide.top + wide.height - first.height - 20,
+		});
+		expect(nearBottomRight).toEqual({ corner: 'bottom-right', within: 'terminal', x: 24, y: 20 });
+		// The Sidebar closes and the File Bar takes more: the terminal area's corners move, and it follows.
 		const narrower: FloatingFrameRegions = {
 			fileBar: null,
 			sidebar: 0,
@@ -170,7 +182,29 @@ describe('picture-in-picture geometry', () => {
 		expect(floatingFramePipBox(narrower, position, null)).toMatchObject({ left: 40, top: 66 });
 	});
 
-	it('keeps a resize inside the terminal area, moving only the sides it holds', () => {
+	it('keeps to the window where a drag took it over a sidebar', () => {
+		const first = floatingFramePipBox(WIDE, null, null);
+		const overSidebar = moveFloatingFramePip(WIDE, first, -5000, 5000);
+		const position = floatingFramePipPosition(
+			WIDE,
+			moveFloatingFramePip(WIDE, overSidebar, 16, -12),
+		);
+		expect(position).toEqual({ corner: 'bottom-left', within: 'window', x: 16, y: 12 });
+		// A wider Sidebar moves the terminal area, not what stands over the Sidebar.
+		const widerSidebar: FloatingFrameRegions = {
+			fileBar: null,
+			sidebar: 400,
+			terminal: { height: 864, left: 400, top: 36, width: 900 },
+			width: 1600,
+		};
+		expect(floatingFramePipBox(widerSidebar, position, floatingFramePipSize(first))).toEqual({
+			...first,
+			left: 16,
+			top: 36 + 864 - 12 - first.height,
+		});
+	});
+
+	it('keeps a resize below the top row, moving only the sides it holds', () => {
 		fc.assert(
 			fc.property(
 				regionsArbitrary,
@@ -182,9 +216,12 @@ describe('picture-in-picture geometry', () => {
 				(regions, position, size, handle, deltaX, deltaY) => {
 					const origin = floatingFramePipBox(regions, position, size);
 					const resized = resizeFloatingFramePip(regions, origin, handle, deltaX, deltaY);
-					expect(insideTerminalArea(regions, resized)).toBe(true);
-					expect(resized.width).toBeGreaterThanOrEqual(Math.min(200, regions.terminal.width));
-					expect(resized.height).toBeGreaterThanOrEqual(Math.min(120, regions.terminal.height));
+					expect(inside(belowTopRow(regions), resized)).toBe(true);
+					// Never below 200 × 120 px, unless it was smaller already or the window is.
+					expect(resized.width).toBeGreaterThanOrEqual(Math.min(200, origin.width, regions.width));
+					expect(resized.height).toBeGreaterThanOrEqual(
+						Math.min(120, origin.height, regions.terminal.height),
+					);
 					const kept = (['bottom', 'left', 'right', 'top'] as const).filter(
 						(side) => !HELD_SIDES[handle].includes(side),
 					);
@@ -201,9 +238,7 @@ describe('picture-in-picture geometry', () => {
 			top: origin.top - 30,
 			width: origin.width + 40,
 		});
-		expect(resizeFloatingFramePip(WIDE, origin, 'left', -5000, 0)).toMatchObject({
-			left: WIDE.terminal.left,
-		});
+		expect(resizeFloatingFramePip(WIDE, origin, 'left', -5000, 0)).toMatchObject({ left: 0 });
 		expect(resizeFloatingFramePip(WIDE, origin, 'bottom-right', -5000, -5000)).toMatchObject({
 			height: 120,
 			width: 200,

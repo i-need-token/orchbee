@@ -29,7 +29,8 @@ interface FileOverlayWindowViewsProps {
 /**
  * The views this window alone holds, such as a new file's text or what Git wrote, in the Workspace's
  * floating window: while it shows one of them, its content, title and title actions take the places of
- * the Area's. The window's row draws their Tabs.
+ * the Area's. The window's row draws their Tabs. Shrunk, the window shows a picture of the content,
+ * which keeps the size and the parts it has in the open window.
  */
 export function FileOverlayWindowViews({
 	drop,
@@ -69,7 +70,11 @@ export function FileOverlayWindowViews({
 				? null
 				: createPortal(
 						<FileOverlayWindowPart attach={setContent} lit={lit} place='content'>
-							<FileOverlayFrameBody inert={false} pip={pip} />
+							<FileOverlayFrameBody
+								contentReference={slots.attachView}
+								inert={false}
+								pip={pip ? 'picture' : null}
+							/>
 						</FileOverlayWindowPart>,
 						slots.content,
 					)}

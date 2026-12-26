@@ -9,15 +9,27 @@ import {
 	type FloatingFramePipSize,
 } from './floating-frame-pip';
 
-const FLOATING_FRAME_PIP_POSITION_STORAGE_KEY = 'orchbee:file-overlay:pip-position:v1';
+const FLOATING_FRAME_PIP_POSITION_STORAGE_KEY = 'orchbee:file-overlay:pip-position:v2';
+/**
+ * What releases wrote before picture-in-picture could leave the terminal area: a corner of that area.
+ * Read while the device holds no later record, and never written.
+ */
+const FLOATING_FRAME_PIP_TERMINAL_POSITION_STORAGE_KEY = 'orchbee:file-overlay:pip-position:v1';
 const FLOATING_FRAME_PIP_SIZE_STORAGE_KEY = 'orchbee:file-overlay:pip-size:v1';
 const FLOATING_FRAME_INSETS_STORAGE_KEY = 'orchbee:floating-frame:insets:v2';
 /** Farther from a corner or an edge, or larger, than any window reaches, so nothing this device kept. */
 const MAXIMUM_PIP_PIXELS = 100_000;
+const StoredPipOffsetSchema = z.number().int().min(0).max(MAXIMUM_PIP_PIXELS);
 const StoredFloatingFramePipPositionSchema = z.strictObject({
 	corner: z.enum(FLOATING_FRAME_PIP_CORNERS),
-	x: z.number().int().min(0).max(MAXIMUM_PIP_PIXELS),
-	y: z.number().int().min(0).max(MAXIMUM_PIP_PIXELS),
+	within: z.enum(['terminal', 'window']),
+	x: StoredPipOffsetSchema,
+	y: StoredPipOffsetSchema,
+});
+const StoredFloatingFramePipTerminalPositionSchema = z.strictObject({
+	corner: z.enum(FLOATING_FRAME_PIP_CORNERS),
+	x: StoredPipOffsetSchema,
+	y: StoredPipOffsetSchema,
 });
 const StoredFloatingFramePipSizeSchema = z.strictObject({
 	height: z.number().int().min(FLOATING_FRAME_PIP_MINIMUM_HEIGHT).max(MAXIMUM_PIP_PIXELS),
@@ -47,12 +59,22 @@ export function readFloatingFramePipPosition(
 
 	try {
 		const serializedValue = storage.getItem(FLOATING_FRAME_PIP_POSITION_STORAGE_KEY);
-		if (serializedValue === null) return null;
+		if (serializedValue === null) return readTerminalPosition(storage);
 		const result = StoredFloatingFramePipPositionSchema.safeParse(JSON.parse(serializedValue));
 		return result.success ? result.data : null;
 	} catch {
 		return null;
 	}
+}
+
+/** The earlier record's position, which lay inside the terminal area. */
+function readTerminalPosition(storage: FloatingFrameStorage): FloatingFramePipPosition | null {
+	const serializedValue = storage.getItem(FLOATING_FRAME_PIP_TERMINAL_POSITION_STORAGE_KEY);
+	if (serializedValue === null) return null;
+	const result = StoredFloatingFramePipTerminalPositionSchema.safeParse(
+		JSON.parse(serializedValue),
+	);
+	return result.success ? { ...result.data, within: 'terminal' } : null;
 }
 
 /** Keeps where a drag left picture-in-picture; one the record cannot hold keeps the stored one. */

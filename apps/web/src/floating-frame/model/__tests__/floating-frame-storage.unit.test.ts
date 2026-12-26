@@ -8,7 +8,12 @@ import {
 } from '../floating-frame-storage';
 import type { FloatingFramePipPosition, FloatingFramePipSize } from '../floating-frame-pip';
 
-const STORED_POSITION: FloatingFramePipPosition = { corner: 'top-left', x: 40, y: 12 };
+const STORED_POSITION: FloatingFramePipPosition = {
+	corner: 'top-left',
+	within: 'window',
+	x: 40,
+	y: 12,
+};
 const STORED_SIZE: FloatingFramePipSize = { height: 300, width: 480 };
 
 function storageHolding(value: string | null) {
@@ -26,12 +31,13 @@ describe('picture-in-picture position storage', () => {
 		null,
 		'not-json',
 		'null',
-		'{"corner":"top-left","x":40}',
-		'{"corner":"top-left","x":40,"y":12,"extra":true}',
-		'{"corner":"middle","x":40,"y":12}',
-		'{"corner":"top-left","x":-1,"y":12}',
-		'{"corner":"top-left","x":40,"y":100001}',
-		'{"corner":"top-left","x":40.5,"y":12}',
+		'{"corner":"top-left","within":"window","x":40}',
+		'{"corner":"top-left","within":"window","x":40,"y":12,"extra":true}',
+		'{"corner":"middle","within":"window","x":40,"y":12}',
+		'{"corner":"top-left","within":"sidebar","x":40,"y":12}',
+		'{"corner":"top-left","within":"window","x":-1,"y":12}',
+		'{"corner":"top-left","within":"window","x":40,"y":100001}',
+		'{"corner":"top-left","within":"window","x":40.5,"y":12}',
 	])('places picture-in-picture at its first corner from %s', (storedValue) => {
 		expect(readFloatingFramePipPosition(storageHolding(storedValue))).toBeNull();
 	});
@@ -42,16 +48,45 @@ describe('picture-in-picture position storage', () => {
 		writeFloatingFramePipPosition(storage, STORED_POSITION);
 
 		expect(storage.setItem).toHaveBeenCalledWith(
-			'orchbee:file-overlay:pip-position:v1',
-			'{"corner":"top-left","x":40,"y":12}',
+			'orchbee:file-overlay:pip-position:v2',
+			'{"corner":"top-left","within":"window","x":40,"y":12}',
 		);
 		expect(readFloatingFramePipPosition(storage)).toEqual(STORED_POSITION);
+	});
+
+	it('reads what an earlier release kept as a corner of the terminal area, and leaves it', () => {
+		const records = new Map([
+			['orchbee:file-overlay:pip-position:v1', '{"corner":"bottom-right","x":24,"y":20}'],
+		]);
+		const storage = {
+			getItem: (key: string) => records.get(key) ?? null,
+			setItem: (key: string, value: string) => void records.set(key, value),
+		};
+
+		expect(readFloatingFramePipPosition(storage)).toEqual({
+			corner: 'bottom-right',
+			within: 'terminal',
+			x: 24,
+			y: 20,
+		});
+
+		writeFloatingFramePipPosition(storage, STORED_POSITION);
+
+		expect(readFloatingFramePipPosition(storage)).toEqual(STORED_POSITION);
+		expect(records.get('orchbee:file-overlay:pip-position:v1')).toBe(
+			'{"corner":"bottom-right","x":24,"y":20}',
+		);
 	});
 
 	it('keeps the stored position when asked to write one it cannot hold', () => {
 		const storage = storageHolding(JSON.stringify(STORED_POSITION));
 
-		writeFloatingFramePipPosition(storage, { corner: 'bottom-right', x: Number.NaN, y: 0 });
+		writeFloatingFramePipPosition(storage, {
+			corner: 'bottom-right',
+			within: 'window',
+			x: Number.NaN,
+			y: 0,
+		});
 
 		expect(storage.setItem).not.toHaveBeenCalled();
 		expect(readFloatingFramePipPosition(storage)).toEqual(STORED_POSITION);

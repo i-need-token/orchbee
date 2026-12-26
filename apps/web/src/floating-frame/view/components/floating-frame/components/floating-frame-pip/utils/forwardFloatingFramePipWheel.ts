@@ -14,16 +14,21 @@ function legacyDeltas(wheel: WheelEvent): { wheelDeltaX?: number; wheelDeltaY?: 
 	};
 }
 
-/** The content's element at a point, which inert content keeps from hit testing. */
+/**
+ * The content's element at a point. Beneath the shield the content is inert, itself or in the parts
+ * that hold what it shows, which keeps it from hit testing.
+ */
 function contentAt(content: HTMLElement, clientX: number, clientY: number): Element | undefined {
-	const inert = content.inert;
-	content.inert = false;
+	const inert = [content, ...content.querySelectorAll<HTMLElement>('[inert]')].filter(
+		(each) => each.inert,
+	);
+	for (const each of inert) each.inert = false;
 	try {
 		return content.ownerDocument
 			.elementsFromPoint(clientX, clientY)
 			.find((element) => element !== content && content.contains(element));
 	} finally {
-		content.inert = inert;
+		for (const each of inert) each.inert = true;
 	}
 }
 

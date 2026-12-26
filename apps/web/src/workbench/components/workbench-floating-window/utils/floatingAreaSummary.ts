@@ -9,8 +9,6 @@ import {
 export interface FloatingAreaSummary {
 	/** How many Tabs the Area holds. */
 	readonly count: number;
-	/** Whether the shown Tab holds one file and nothing beside it. */
-	readonly fileAlone: boolean;
 	/** The kind of content it shows: the focused Panel's in the shown Tab; null while it has none. */
 	readonly kind: PanelContent['kind'] | null;
 	/** The shown Tab's name, as its row has it. */
@@ -34,7 +32,6 @@ export function floatingAreaSummary(
 	const shown = panel?.content;
 	return {
 		count: state.tabs.length,
-		fileAlone: panels.length === 1 && shown?.kind === 'file',
 		kind: shown?.kind ?? null,
 		name: tabs.find((each) => each.id === tab?.tabId)?.title ?? '',
 		panelId: panel?.id ?? null,

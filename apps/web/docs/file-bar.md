@@ -304,10 +304,12 @@ same frame (`src/floating-frame/`), which behaves as follows.
 - A File Bar shown over the terminal area, in a narrow window or the mobile layout, covers
   picture-in-picture where they meet rather than picture-in-picture covering its list; closing the
   File Bar shows picture-in-picture again where it was.
-- Picture-in-picture stays inside the terminal area: a move or a resize stops at its edges, and it
-  keeps to the corner and the distances a move left it at, so a terminal area that no longer holds
-  it there, as when the Sidebar or the File Bar widens or the window narrows, moves it back inside
-  in the same frame and gives the place back once there is room again.
+- Picture-in-picture stays below the `36px` row, which drags the Desktop window: a move or a resize
+  stops there and at the window's other edges, so it stands over the Sidebar and the File Bar as
+  well. It keeps to the corner and the distances a move left it at, the terminal area's while it lies
+  inside that area and the window's otherwise, so a room that no longer holds it there, as when the
+  Sidebar or the File Bar widens or the window narrows, moves it back inside in the same frame and
+  gives the place back once there is room again.
 - It is non-modal: a `region` landmark, never a dialog, so focus routing does not treat it as an
   exclusive surface, and it joins the region cycle after the File Bar, except while a File Bar over
   the terminal area hides its picture-in-picture.
@@ -321,8 +323,11 @@ same frame (`src/floating-frame/`), which behaves as follows.
   to the overlay. Only what asks for the terminal itself gives it the keys.
 - Escape is no shortcut binding: the overlay hears it as it bubbles, after the focused widget, field
   or drag, so it never takes an Escape that one of them needs.
-- Picture-in-picture shows the same mounted editor laid out again at the same font size, so shrinking
-  and restoring load nothing. A later run restores an overlay that way even if it was open, because
+- Picture-in-picture shows the same mounted editor, so shrinking and restoring load nothing. The
+  floating window shows a picture of it at the size it keeps, as
+  [`workbench.md`](workbench.md#panel-workspace) says, so nothing lays out again either; the frame
+  of a Server without the Area commands lays it out again at the same font size, without its
+  breadcrumbs and its info row. A later run restores an overlay that way even if it was open, because
   the terminal takes the keys as a Workspace first shows.
 
 ## Files in Panels
@@ -364,13 +369,12 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   row's other Actions on that editor, docked or floating. A narrow Panel's row keeps only the cursor's
   position and the language, and picture in picture shows none, as a file rendered as a page, a
   document or a video does, of which the row has nothing to say.
-- A file alone in its Tab has no title bar of its own: its title actions stand at the end of its
-  Area's Tab row, docked or floating, as VS Code's editor title shows them. In a Tab of several
-  Panels its view draws them in its Panel's title bar, before the Panel menu. They are what the
-  content adds, such as Open Preview or the change navigation, the tab's buttons, such as Accept
-  Local Changes, and the content's own menu while it holds a row, which a saved file's does not. That
-  menu's rows start the ⋯ the place already has, a docked row's or the Panel menu, so a row shows one
-  ⋯; the floating window's row has none of its own and draws More Actions for them. The row's groups,
+- A file's view draws its title actions in its Panel's title bar, before the Panel menu, alone in
+  its Tab or beside other Panels, docked or floating. They are what the content adds, such as Open
+  Preview or the change navigation, the tab's buttons, such as Accept Local Changes, and the
+  content's own menu while it holds a row, which a saved file's does not. That menu's rows start the
+  Panel menu, so a title bar shows one ⋯; the floating window's row, where the title actions of its
+  own views stand, has no ⋯ of its own and draws More Actions for them. The row's groups,
   such as Close All and Show Opened Editors, act on the
   row's tabs and stay in the frame. A press on them leaves the keys in the view, and a press or
   focus in a view makes its Panel the focused one, as one on a terminal does. An open a view's
@@ -382,9 +386,9 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   way to the close glyph under the pointer, as VS Code's editor tab does, and keeps that button
   where it fits beside the Tab's icon; a pinned Tab, or one too narrow for it, draws the dot on its
   icon's corner.
-- A Panel's view shows its file as it is whatever the overlay does: the overlay's picture in
-  picture makes only the frame's own editors and images compact, and its undo, find and lists keep
-  to the frame's.
+- A Panel's view shows its file as it is whatever the overlay does: shrunk, the floating window
+  shows a picture of its views and makes none of them compact, and the overlay's undo, find and
+  lists keep to its own views.
 - The keyboard given back to the terminal area, as Escape in the File Bar or the overlay or a closed
   menu gives it, goes to the view of the file the focused Panel shows, as VS Code gives it back to
   the active editor, and so does the region cycle's stop at an Area of Tabs. The floating window's
@@ -483,7 +487,8 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | `orchbee:file-bar:ignored-watch-limits:v1`                           | `workbench/file-bar-host/` | Each Workspace                                                      |
 | `orchbee:file-explorer:expanded-folders:v1`                          | `file-explorer/`           | Each Workspace, by absolute path, so a root that returns finds them |
 | `orchbee:file-overlay:{tabs,tab-positions}:v1`                       | `file-overlay/`            | Each Workspace                                                      |
-| `orchbee:file-overlay:{pip-position,pip-size}:v1`                    | `floating-frame/`          | The device                                                          |
+| `orchbee:file-overlay:pip-position:v2`                               | `floating-frame/`          | The device                                                          |
+| `orchbee:file-overlay:pip-size:v1`                                   | `floating-frame/`          | The device                                                          |
 | `orchbee:file-overlay:{diff-view,preview-tabs,breadcrumbs}:v1`       | `file-overlay/`            | The device                                                          |
 | `orchbee:file-overlay:file-views:v1`                                 | `file-overlay/`            | The device, for each kind of file                                   |
 | `orchbee:code-editor:find-history:v1`                                | `code-editor/`             | Each Workspace                                                      |
@@ -507,6 +512,12 @@ path, so it names no machine and stays as the Workspace moves. Its entries on ev
 the Workspace. Tree selection and scroll, the tabs'
 most-recent order, the reopen list and the selected tabs stay in memory, and a commit message tab and
 Git Output are not restored.
+
+Picture-in-picture's place reads `orchbee:file-overlay:pip-position:v2`, which says whether its
+corner is the terminal area's or the window's. Without one it reads
+`orchbee:file-overlay:pip-position:v1`, which every release up to 0.1.0-beta.36 wrote as a corner of
+the terminal area, takes it as that, and writes nothing to it. No end is set for reading `v1`; ending
+it is a decision of its own.
 
 ## Settings
 

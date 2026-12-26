@@ -37,8 +37,11 @@ export interface FloatingFrameInsets {
 	readonly top: number;
 }
 
-/** The window below the 36px row, which an open frame never leaves. */
-function floatingFrameBounds({ terminal, width }: FloatingFrameRegions): FloatingFrameBox {
+/**
+ * The window below the 36px row, which a floating frame never leaves, open or shrunk: the row drags
+ * the Desktop window, and the Sidebar and the File Bar below it may lie under the frame.
+ */
+export function floatingFrameBounds({ terminal, width }: FloatingFrameRegions): FloatingFrameBox {
 	return { height: terminal.height, left: 0, top: terminal.top, width };
 }
 

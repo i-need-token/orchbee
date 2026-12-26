@@ -166,9 +166,12 @@ export function FileTabRow({ dropEdge, idPrefix, panelId, shown }: FileTabRowPro
 		}
 		giveKeys();
 	});
-	// VS Code's tab bar opens a new text file on a double-click on its free end, not on a tab.
+	// The row is the frame's title bar: a double click on its free end, not on a tab, makes the frame
+	// as large as it goes, and another gives its size back, as a desktop window's title bar does.
 	const onDoubleClick = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
-		if (event.target === event.currentTarget) commands.newUntitledFile('pointer');
+		if (event.target !== event.currentTarget || event.button !== 0) return;
+		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		commands.toggleFull();
 	});
 	// The whole row takes the context menu, so its free end past the tabs has the tab bar's.
 	return (

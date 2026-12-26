@@ -13,7 +13,7 @@ import {
 import type { FileResource } from '../../../../../../../../../../file-session';
 import { fileViewKind } from '../../../../../../../../../file-previews';
 import {
-	useFileOverlayHostContentInPip,
+	useFileOverlayHostContentAlone,
 	useFileOverlayHostEditor,
 	useFileOverlayHostFocusRequest,
 	useFileOverlayHostOfferContentFocus,
@@ -90,9 +90,9 @@ export function FileTabImage({
 	);
 	const image = showsImage ? handle : null;
 	const images = useFileTabFolderImages(resource);
-	// Picture-in-picture shows the image alone, whether it is the overlay's or a Panel's.
+	// Picture-in-picture that lays the image out anew shows it alone, the overlay's or a Panel's.
 	const root = useRef<HTMLDivElement>(null);
-	const overlayInPip = useFileOverlayHostContentInPip();
+	const overlayInPip = useFileOverlayHostContentAlone();
 	const isCompact = () => codeEditorCompactness.isCompact(root.current);
 	const panelInPip = useSyncExternalStore(codeEditorCompactness.subscribe, isCompact);
 	const svg = fileViewKind(name) === 'svg';

@@ -582,9 +582,8 @@ export function Workbench({
 	const fileBar = fileBarView?.fileBar;
 	const fileOverlay = fileBarView?.fileOverlay;
 	const newUntitledFile = useMemoizedFn(() => fileOverlay?.newUntitledFile('pointer'));
-	// New File, which opens in the floating window, as a double click on its row's blank space does.
+	// New File, which opens in the floating window.
 	const filesOpen = fileOverlay !== undefined;
-	const newFloatingFile = filesOpen ? newUntitledFile : undefined;
 	const newFileFromMenu = useMemoizedFn(() => view.afterMenu(newUntitledFile));
 	const [newFileInWindow, newFileFromLayout] = React.useMemo(
 		() =>
@@ -1566,7 +1565,10 @@ export function Workbench({
 		/>
 	);
 	// The floating window's one row: the Tabs of its Area, and those of this window's own views.
-	const renderFloatingTabRow = (context: WorkbenchTerminalContext | null): React.ReactNode => {
+	const renderFloatingTabRow = (
+		context: WorkbenchTerminalContext | null,
+		onBlankDoubleClick: () => void,
+	): React.ReactNode => {
 		if (shownWorkspace === undefined) return null;
 		const tabCallbacks = context === null ? null : tabCallbacksOf(context);
 		const areaId = context?.terminalContextId;
@@ -1576,10 +1578,10 @@ export function Workbench({
 				actionRuntime={actionRuntime}
 				areaMenu={areaId === undefined ? undefined : () => view.floatingAreas.menu(areaId)}
 				contentDrops={tabRowContentDrops}
-				newFile={newFloatingFile}
 				newTabSections={
 					areaId === undefined ? undefined : view.newTabSections(areaId, newFileInWindow)
 				}
+				onBlankDoubleClick={onBlankDoubleClick}
 				onNewTerminal={areaId === undefined ? undefined : (request) => view.newTab(areaId, request)}
 				onTabDragDetach={areaId === undefined ? undefined : carryTabFrom(areaId)}
 				onCloseTabs={tabCallbacks?.onCloseTabs}

@@ -39,9 +39,14 @@ interface FloatingFrameProps {
 	readonly children: React.ReactNode;
 	readonly close: FloatingFrameClose;
 	/**
-	 * The content that picture-in-picture lays out at its own size: its editors and images turn
-	 * compact there, and it hears the wheel turned over it. Null where picture-in-picture shows no
-	 * more than a picture of the content.
+	 * Whether picture-in-picture lays the content out at its own size, where its editors and images
+	 * turn compact; false where it shows a picture of the content at the size it has in the open
+	 * frame, so that nothing lays out as the frame shrinks or grows.
+	 */
+	readonly contentLaysOutSmall?: boolean | undefined;
+	/**
+	 * The content that hears the wheel turned over picture-in-picture. Null where what it shows does
+	 * not scroll under the wheel there, as a terminal's picture.
 	 */
 	readonly contentReference: React.RefObject<HTMLElement | null> | null;
 	readonly dispatch: (event: FloatingFrameModeEvent) => void;
@@ -129,6 +134,7 @@ interface FloatingFrameProps {
 export function FloatingFrame({
 	children,
 	close,
+	contentLaysOutSmall = true,
 	contentReference,
 	dispatch,
 	dropLit = false,
@@ -198,7 +204,7 @@ export function FloatingFrame({
 	const pip = kind === 'pip';
 	const present = shown && measured !== null;
 	useFloatingFrameEscape({ dispatch, focusTerminal, frameReference, present, shrunk: pip });
-	useFloatingFrameCompactEditors(present && pip ? contentReference : null);
+	useFloatingFrameCompactEditors(present && pip && contentLaysOutSmall ? contentReference : null);
 	const keepOpen = useMemoizedFn((current: FloatingFrameRegions, landed: FloatingFrameBox) => {
 		resizeOpen(floatingFrameInsets(current, landed));
 	});

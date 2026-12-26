@@ -67,9 +67,11 @@
 	visibility: hidden;
 }
 
-/* A picture of the content: as large as it is in the large window, drawn smaller where
-   picture-in-picture shows one Panel of it, and nothing of the others. */
-.areaContent[data-picture] {
+/* A picture of the content: as large as it is in the large window, so that nothing in it lays out as
+   the window shrinks or grows, drawn smaller where picture-in-picture shows one Panel of it, or what
+   this window's own views show from its top, and nothing else. */
+.areaContent[data-picture],
+.ownContent[data-picture] {
 	inset: 0 auto auto 0;
 	width: calc(
 		var(--ob-comp-floating-frame-open-inline-size) - 2 * var(--ob-ref-border-width-default)
@@ -98,12 +100,12 @@
 	);
 }
 
-[data-slot='floating-frame'][data-motion] .areaContent {
+[data-slot='floating-frame'][data-motion] :is(.areaContent, .ownContent) {
 	animation-duration: var(--ob-sys-motion-duration-slow);
 	animation-timing-function: var(--ob-sys-motion-easing-standard);
 }
 
-[data-slot='floating-frame'][data-motion='shrink'] .areaContent[data-picture] {
+[data-slot='floating-frame'][data-motion='shrink'] :is(.areaContent, .ownContent)[data-picture] {
 	animation-name: floating-window-picture-shrink;
 }
 
@@ -113,7 +115,7 @@
 	animation-fill-mode: backwards;
 }
 
-[data-slot='floating-frame'][data-motion='grow'] .areaContent:not([data-laid-out]) {
+[data-slot='floating-frame'][data-motion='grow'] :is(.areaContent, .ownContent) {
 	animation-name: floating-window-picture-grow;
 	transform-origin: 0 0;
 }

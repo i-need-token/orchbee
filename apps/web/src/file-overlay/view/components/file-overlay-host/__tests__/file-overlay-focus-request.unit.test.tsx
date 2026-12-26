@@ -213,6 +213,7 @@ function createWindowOverlay() {
 					kind: 'window',
 					panelViews,
 					slots: {
+						attachView: () => undefined,
 						content,
 						count: 1,
 						pipTitle: null,

@@ -39,8 +39,8 @@ interface WorkbenchFloatingTabRowProps extends Pick<
 	| 'terminalContextId'
 	| 'unsavedContents'
 > {
-	/** Starts a new file; absent where the window opens none. */
-	readonly newFile: (() => void) | undefined;
+	/** What a double click on the row's blank space does, in place of the strip's new Tab. */
+	readonly onBlankDoubleClick: () => void;
 	/** The Tabs of the views this window alone holds; null until it can show any. */
 	readonly ownViewTabs: WorkbenchOwnViewTabs | null;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
@@ -53,8 +53,8 @@ const NO_OWN_IDS: ReadonlySet<string> = new Set();
 /**
  * The one row of Tabs of a Workspace's floating window: those of its Area and, among them, those of
  * the views this window alone holds, such as a new file's text. Each stands, moves, pins, closes and
- * takes the keyboard as any Tab does, whoever holds what it shows. A double click on the row's blank
- * space starts a new file, as in VS Code.
+ * takes the keyboard as any Tab does, whoever holds what it shows. The row is the window's title bar,
+ * so a double click on its blank space is the window's to answer, not the strip's new Tab.
  */
 export function WorkbenchFloatingTabRow({
 	actionRuntime,
@@ -62,8 +62,8 @@ export function WorkbenchFloatingTabRow({
 	contentDrops,
 	groupMenuItems,
 	moveMenu,
-	newFile,
 	newTabSections,
+	onBlankDoubleClick,
 	onCloseTabs,
 	onNewTerminal,
 	onSelectTab,
@@ -156,7 +156,7 @@ export function WorkbenchFloatingTabRow({
 			groupMenuItems={groupMenuItems}
 			moveMenu={moveMenu}
 			newTabSections={newTabSections}
-			onBlankDoubleClick={newFile}
+			onBlankDoubleClick={onBlankDoubleClick}
 			onCloseTabs={callbacks.onCloseTabs}
 			onNewTerminal={onNewTerminal}
 			onSelectTab={callbacks.onSelectTab}

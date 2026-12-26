@@ -550,6 +550,29 @@ export function useFileOverlayHostContentInPip(): boolean {
 	return pip && !inPanel;
 }
 
+const FileOverlayHostContentAloneContext = createContext(false);
+
+/** Tells the content below whether picture-in-picture lays it out anew at its own size. */
+export function FileOverlayHostContentAlone({
+	alone,
+	children,
+}: {
+	readonly alone: boolean;
+	readonly children: ReactNode;
+}): ReactNode {
+	return createElement(FileOverlayHostContentAloneContext.Provider, { value: alone }, children);
+}
+
+/**
+ * Whether picture-in-picture lays the content below out anew at its own size, where it shows alone,
+ * without what frames it or stands beside it: the frame of an overlay without Areas while it is
+ * shrunk. A floating window shows a picture of its content instead, which keeps its size and all of
+ * its parts, so that nothing lays out as the window shrinks or grows.
+ */
+export function useFileOverlayHostContentAlone(): boolean {
+	return useContext(FileOverlayHostContentAloneContext);
+}
+
 /**
  * Reads the shown overlay's state as it is now, for a handler that runs after the render that set it
  * up, as when the overlay goes away around it.

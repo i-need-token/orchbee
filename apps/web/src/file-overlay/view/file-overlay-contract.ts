@@ -641,6 +641,11 @@ export interface FileOverlayFrameLayout {
 
 /** The places of the overlay's own views in a floating window; each null until the window shows it. */
 export interface FileOverlayWindowSlots {
+	/**
+	 * Hears the element of the active tab's content itself, between its breadcrumbs and its info row,
+	 * as it comes and goes: what the window's picture shows of the views while it is shrunk.
+	 */
+	readonly attachView: (view: HTMLElement | null) => void;
 	/** Where the active tab's content shows, below the window's row or its title. */
 	readonly content: HTMLElement | null;
 	/** How many views the window holds, those of its Area included. */

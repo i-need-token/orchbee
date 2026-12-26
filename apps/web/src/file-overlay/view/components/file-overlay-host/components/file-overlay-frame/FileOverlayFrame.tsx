@@ -123,7 +123,7 @@ export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): React
 					<FileOverlayFrameBody
 						contentReference={contentReference}
 						inert={pip}
-						pip={pip}
+						pip={pip ? 'alone' : null}
 						tabRow={{ idPrefix, panelId }}
 					/>
 				</div>

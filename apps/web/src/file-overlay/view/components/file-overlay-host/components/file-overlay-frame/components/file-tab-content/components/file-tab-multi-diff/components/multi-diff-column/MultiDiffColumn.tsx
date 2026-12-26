@@ -5,8 +5,8 @@ import { ColumnSash } from '../../../../../../../../../../../../column-sash';
 import { DEFAULT_FILE_OVERLAY_DIFF_VIEW } from '../../../../../../../../../../../model';
 import {
 	useFileOverlayHostChangeDiffView,
+	useFileOverlayHostContentAlone,
 	useFileOverlayHostDiffView,
-	useFileOverlayHostContentInPip,
 } from '../../../../../../../../contexts/file-overlay-host-store';
 import styles from './MultiDiffColumn.module.css';
 
@@ -21,13 +21,13 @@ interface MultiDiffColumnProps {
 /**
  * The column beside a multi-diff's diffs that its file list fills, on the side of them VS Code's
  * position says. Dragging its edge resizes it, and a double-click there gives it VS Code's width
- * back; where the tab is too narrow, the diffs keep theirs first. Picture-in-picture, which only
- * shows the content, leaves all of itself to the diffs.
+ * back; where the tab is too narrow, the diffs keep theirs first. Picture-in-picture that lays the
+ * content out anew leaves all of itself to the diffs.
  */
 export function MultiDiffColumn({ children }: MultiDiffColumnProps): ReactNode {
 	const { fileList } = useFileOverlayHostDiffView();
 	const changeDiffView = useFileOverlayHostChangeDiffView();
-	const pip = useFileOverlayHostContentInPip();
+	const pip = useFileOverlayHostContentAlone();
 	const columnReference = useRef<HTMLDivElement>(null);
 	const startWidth = useRef(0);
 	const [dragged, setDragged] = useState<number | null>(null);
