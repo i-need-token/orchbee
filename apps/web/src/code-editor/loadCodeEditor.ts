@@ -1,6 +1,8 @@
 import type { OrchbeeLocale } from '@orchbee/i18n';
 
 import type * as CodeEditorRuntimeModule from './code-editor-runtime';
+import { codeEditorTextStyle } from './code-editor-text-style';
+import { loadCodeEditorFonts } from './loadCodeEditorFonts';
 
 type CodeEditorRuntime = typeof CodeEditorRuntimeModule;
 
@@ -42,7 +44,11 @@ const MONACO_MESSAGE_TABLES: Readonly<Record<OrchbeeLocale, (() => Promise<unkno
 	};
 
 async function importCodeEditorRuntime(locale: OrchbeeLocale): Promise<CodeEditorRuntime> {
+	// The faces of the editors' text arrive beside the chunk, before the first editor measures them.
+	const fonts = loadCodeEditorFonts(window, codeEditorTextStyle.getFaces());
 	// Monaco reads its messages while its modules evaluate, so the table must be in place first.
 	await MONACO_MESSAGE_TABLES[locale]?.();
-	return import('./code-editor-runtime');
+	const loaded = await import('./code-editor-runtime');
+	await fonts;
+	return loaded;
 }

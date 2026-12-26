@@ -42,10 +42,30 @@ Code's workbench defines. A surface role is opaque in the dark theme, so what mu
 through it in both themes, such as a mark over text or the block on a diff's overview, takes a part
 of a color's own alpha instead.
 
-A syntax role stays readable, 4.5:1, on every tint the editor lays under code: the current line, a
-selection, a diff's lines and the changed text within them. A tint too strong for that either takes
-less of its color, as a diff's changed text does, or gives its text one ink in place of the syntax
-roles, as a find's matches do.
+In the light and the dark theme a syntax role stays readable, 4.5:1, on every tint the editor lays
+under code: the current line, a selection, a diff's lines and the changed text within them. A tint
+too strong for that either takes less of its color, as a diff's changed text does, or gives its text
+one ink in place of the syntax roles, as a find's matches do.
+
+## Text
+
+Every editor sets its text as the product sets code, on every system: the family the terminal sets
+its text in, with its symbols (`ORCHBEE_TERMINAL_FONT_FAMILY` of `terminal-presentation`), at 13 px,
+the terminal's default, on 19 px lines. Monaco's own choice, a font and a size for the system it
+finds the page on, is VS Code's look and is not taken. `code-editor-text-style.ts` owns the style and
+an editor takes it as it shows, the sides of a diff, the items of a multi-file diff, the change peek
+and the output view included; what Monaco derives from it, such as a hover over code or a code lens,
+follows. The page that shows a Mac's windows to everyone sets a Mac's text instead (`setMac`).
+
+Monaco measures a font once, as the first editor shows, and places the caret and every selection by
+those widths. The page registers the faces without fetching them, and a page that has shown no
+terminal has fetched none, so `loadCodeEditor` fetches the upright and the italic face beside the
+editor's chunk and waits for them, at most a second. Whenever the page has finished fetching faces,
+`followCodeEditorFonts` has Monaco measure again (`remeasureFonts`), which brings an editor that
+showed before its face arrived onto the face's own widths.
+
+The code of a Markdown preview does not follow: it takes the `code` type roles, as inline code does
+everywhere, and those name the system's monospace fonts.
 
 ## File languages
 

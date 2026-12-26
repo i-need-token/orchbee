@@ -12,6 +12,7 @@ import { codeEditorFindHistory } from './code-editor-find-history';
 import { codeEditorFontZoom } from './code-editor-font-zoom';
 import { codeEditorTokenization } from './code-editor-tokenization';
 import { followCodeEditorFindHistory } from './followCodeEditorFindHistory';
+import { followCodeEditorFonts } from './followCodeEditorFonts';
 import { followCodeEditorFontZoom } from './followCodeEditorFontZoom';
 import { followCodeEditorTheme } from './followCodeEditorTheme';
 import { followCodeEditorTokenizers } from './followCodeEditorTokenizers';
@@ -25,6 +26,7 @@ followCodeEditorFindHistory(codeEditorFindHistory, { editor });
 followCodeEditorTheme(window, { editor }, codeEditorTokenization);
 followCodeEditorTokenizers(codeEditorTokenization, { editor, languages });
 followCodeEditorFontZoom(codeEditorFontZoom, { editor });
+followCodeEditorFonts(document.fonts, { editor });
 followCodeEditorFileLinks(codeEditorFileLinks, { editor });
 
 export { editor, languages, Uri };
