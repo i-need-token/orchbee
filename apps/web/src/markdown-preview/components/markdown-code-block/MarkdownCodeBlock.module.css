@@ -7,7 +7,7 @@
 	overflow: auto;
 	padding: var(--ob-ref-space-4);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 	font: var(--ob-sys-typography-code-md);
 	white-space: pre;
