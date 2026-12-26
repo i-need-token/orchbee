@@ -26,7 +26,12 @@ export function measureFloatingFrameRegions({
 	if (root.current === null || terminalArea === null) return null;
 	const origin = root.current.getBoundingClientRect();
 	const area = terminalArea.getBoundingClientRect();
-	const bar = fileBar === null ? null : shared(area, fileBar.getBoundingClientRect());
+	const barBox = fileBar?.getBoundingClientRect() ?? null;
+	const bar = barBox === null ? null : shared(area, barBox);
+	// A File Bar with a column of its own stands beside the terminal area, in the window below the
+	// 36px row all the same, where the frame may lie over it.
+	const below = new DOMRectReadOnly(origin.left, area.top, origin.width, area.height);
+	const docked = barBox === null ? null : shared(below, barBox);
 	const beside = bar !== null && bar.height > area.height - 1;
 	const atLeft = beside && bar.left < area.left + 1;
 	const atRight = beside && !atLeft && bar.right > area.right - 1;
@@ -39,7 +44,7 @@ export function measureFloatingFrameRegions({
 		width: rect.width,
 	});
 	return {
-		dockedFileBar: bar === null ? null : boxOf(bar),
+		dockedFileBar: docked === null ? null : boxOf(docked),
 		fileBar: bar === null || atLeft || atRight ? null : boxOf(bar),
 		sidebar: area.left - origin.left,
 		terminal: boxOf(new DOMRectReadOnly(left, area.top, right - left, area.height)),
