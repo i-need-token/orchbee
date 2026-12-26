@@ -19,8 +19,8 @@ const BOTTOM_BAR_ITEM_CLOSE_MIN_WIDTH_PX = 102;
 const BOTTOM_BAR_SHOWN_ITEM_CLOSE_MIN_WIDTH_PX = 48;
 /** The `+N` item's width, `--ob-ref-size-control-lg`. */
 const BOTTOM_BAR_OVERFLOW_WIDTH_PX = 36;
-/** + alone, `--ob-ref-size-control-sm`, and + with ⌄ after it, as the Tab strip's + ⌄. */
-const BOTTOM_BAR_ADD_WIDTH_PX = { button: 28, none: 0, split: 56 } as const;
+/** + alone, `--ob-ref-size-control-sm`, and + with the 20 px ⌄ 2 px after it, as the Tab strip's + ⌄. */
+const BOTTOM_BAR_ADD_WIDTH_PX = { button: 28, none: 0, split: 50 } as const;
 /** The gap between the bar's items, `--ob-ref-space-0-5`. */
 const BOTTOM_BAR_GAP_PX = 2;
 

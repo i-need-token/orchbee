@@ -242,6 +242,16 @@ the action or text role instead. The visible control may be `24px` while its reu
 provides a larger invisible pointer hit area; visual density and touch accessibility are separate
 responsibilities.
 
+An icon-only button is one tile wherever it stands: `control-sm` in a row of Tabs or a column's top
+row, `control-xs` in a Panel's bar, `control-2xs` inside a navigation row, each with an `icon-sm`
+glyph. At rest it has no fill and takes the secondary icon role, or the muted one in a Panel's bar.
+Under the pointer, and while the menu it opens is shown, it takes `--ob-sys-color-surface-hovered`
+and its glyph `--ob-sys-color-icon-hover`, on the ground as on a sheet and in both themes; a row
+tool follows its row and takes the primary icon role. A button that shows something switched on, as
+Restore does on a maximized Panel, stands on the selected surface and takes that surface's hover
+step. Two icon buttons side by side are two tiles a gap apart, never halves of one, so each lights
+alone. Every one names itself in a tooltip under [`tooltips.md`](tooltips.md).
+
 ### Native scrollbars
 
 The shared UI base layer normalizes CSS-native scrollbars across product applications. The track

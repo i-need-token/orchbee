@@ -1,9 +1,10 @@
-/* The Tab strip's + ⌄: + alone, or + as a split button's wide part with the narrower ⌄ after it, the
-   two meeting with square inner corners so either one lit reads as half of one button. */
+/* The Tab strip's + ⌄: + alone, or + with the narrower ⌄ 2 px after it, each a tile of its own that
+   lights alone under the pointer, as every icon button of the window does. */
 .root {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
+	gap: var(--ob-ref-space-0-5);
 	white-space: nowrap;
 }
 
@@ -18,7 +19,7 @@
 	margin: 0;
 	padding: 0;
 	border: none;
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background-color: transparent;
 	color: var(--ob-sys-color-icon-secondary);
 	cursor: default;
@@ -32,30 +33,21 @@
 	width: var(--ob-ref-size-control-sm);
 }
 
-/* ⌄ is found among the later siblings, not right after +: while its menu is open, the menu sets
-   focus guards beside ⌄, and + would narrow and move both until the menu closed. */
-.add:has(~ .menu) {
-	width: var(--ob-ref-size-control-lg);
-	border-start-end-radius: 0;
-	border-end-end-radius: 0;
-}
-
 /* The arrow and 3 px either side, as the Tab strip's menu button. */
 .menu {
 	width: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
-	border-start-start-radius: 0;
-	border-end-start-radius: 0;
 }
 
+/* An open menu keeps its button lit, as the pointer lights it. */
 .add:hover,
-.menu:hover {
+.menu:hover,
+.menu[data-popup-open] {
 	background-color: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-icon-hover);
 }
 
 .add:active,
-.menu:active,
-.menu[data-popup-open] {
+.menu:active {
 	background-color: var(--ob-sys-color-surface-pressed);
 	color: var(--ob-sys-color-icon-primary);
 }

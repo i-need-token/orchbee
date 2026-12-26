@@ -32,6 +32,7 @@ Everything else stays without one: a tooltip that repeats visible text; one that
 - Keyboard focus must reveal the same information and must not require pointer movement. Escape and focus departure close the tooltip according to the UI primitive's accessibility behavior. Focus that script leaves on a control only until something else can take it, as on a tab while its content loads, opens nothing.
 - Touch users cannot depend on hover. A tooltip never carries information required to discover or complete an action.
 - The trigger's hit target, disabled behavior, and focus indication remain owned by the underlying control. Do not add an invisible tooltip-only overlay that changes its interaction geometry.
+- A trigger that needs an `id` takes it on `TooltipTrigger`, never on the element it renders: the primitive finds its trigger by that `id`, and one set on the rendered element replaces it, after which the tooltip opens for neither the pointer nor the keys.
 - Place the tooltip where it does not cover the trigger or the immediate target of the action. Prefer the primitive's collision handling over viewport-specific coordinates.
 
 ## Verification

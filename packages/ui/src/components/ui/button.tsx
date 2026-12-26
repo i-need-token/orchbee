@@ -19,8 +19,14 @@ const buttonVariants = cva(
 					'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
 				secondary:
 					'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+				/*
+				 * Orchbee adaptation: a ghost button lights with the neutral hover surface
+				 * (`--ob-sys-color-surface-hovered`), a wash of the ink that shows on the window's
+				 * ground and on a sheet alike in both themes, where upstream's `bg-muted` is the
+				 * ground's own color and cannot be seen on it.
+				 */
 				ghost:
-					'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
+					'hover:bg-[var(--ob-sys-color-surface-hovered)] hover:text-foreground aria-expanded:bg-[var(--ob-sys-color-surface-hovered)] aria-expanded:text-foreground',
 				/*
 				 * Orchbee adaptation: destructive tint fills match the resolved status-tint steps
 				 * (`10%/15%` light, `15%/20%` dark) through the `--destructive` alias instead of

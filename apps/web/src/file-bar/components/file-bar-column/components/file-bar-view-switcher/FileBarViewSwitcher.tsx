@@ -96,7 +96,10 @@ export function FileBarViewSwitcher({
 				const count = view === 'source-control' && changes !== null && changes > 0 ? changes : null;
 				return (
 					<Tooltip key={view}>
+						{/* The trigger owns the element's id: one set on the button instead would replace
+						    the id its tooltip knows it by, and the tooltip would never open. */}
 						<TooltipTrigger
+							id={tabIdOf(view)}
 							render={
 								<button
 									aria-controls={selected ? viewId : undefined}
@@ -109,7 +112,6 @@ export function FileBarViewSwitcher({
 									className={styles['tab']}
 									data-slot='file-bar-view-toggle'
 									data-view={view}
-									id={tabIdOf(view)}
 									role='tab'
 									tabIndex={selected ? 0 : -1}
 									type='button'

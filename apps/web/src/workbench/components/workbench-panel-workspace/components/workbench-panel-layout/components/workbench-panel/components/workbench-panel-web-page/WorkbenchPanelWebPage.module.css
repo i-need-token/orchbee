@@ -1,4 +1,11 @@
+/* The page bar's Close: quiet at rest, and the hover ink under the pointer and at the keys, as the
+   bar's other buttons. */
 .close {
 	flex: none;
 	color: var(--ob-sys-color-icon-muted);
+}
+
+.close:hover,
+.close:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
 }

@@ -18,10 +18,10 @@ interface WorkbenchChildTerminalButtonProps {
 }
 
 /**
- * A Panel bottom bar's New child terminal, drawn as the Tab strip's + ⌄: + starts one with the
- * default launch profile, and ⌄, or a right-click on either, opens every launch profile and Agent
- * under a search field. With the default profile the only choice, + stands alone. Its tooltips and
- * menu open above it, away from the Panel's edge.
+ * A Panel bottom bar's New child terminal, drawn as the Tab strip's + ⌄, two tiles side by side: +
+ * starts one with the default launch profile, and ⌄, or a right-click on either, opens every launch
+ * profile and Agent under a search field. With the default profile the only choice, + stands alone.
+ * Its tooltips and menu open above it, away from the Panel's edge.
  */
 export function WorkbenchChildTerminalButton({
 	creation,

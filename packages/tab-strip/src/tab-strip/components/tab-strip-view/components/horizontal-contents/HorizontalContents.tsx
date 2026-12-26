@@ -27,7 +27,7 @@ import {
 	HORIZONTAL_CONTROL_GAP,
 	HORIZONTAL_CONTROLS_END_SPACE,
 	LAYOUT_CONSTANTS,
-	NEW_TAB_SPLIT_BUTTON_WIDTH,
+	NEW_TAB_MENU_BUTTON_OFFSET,
 } from '../../../../layout/layout-constants';
 import { horizontalControlsWidth } from '../../../../layout/horizontalControlsWidth';
 import { DEFAULT_TAB_STYLE_METRICS } from '../../../../layout/tab-style-metrics';
@@ -621,7 +621,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 						);
 					}}
 					onContextMenu={openNewTabMenu}
-					inlineStart={newTabButtonStart + NEW_TAB_SPLIT_BUTTON_WIDTH}
+					inlineStart={newTabButtonStart + NEW_TAB_MENU_BUTTON_OFFSET}
 				/>
 			) : null}
 		</div>

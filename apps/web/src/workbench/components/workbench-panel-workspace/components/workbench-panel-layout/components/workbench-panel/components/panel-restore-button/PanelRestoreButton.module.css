@@ -5,3 +5,8 @@
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-icon-primary);
 }
+
+/* Under the pointer its surface goes one step further, as a selected surface does. */
+.root:hover {
+	background: var(--ob-sys-color-surface-selected-hover);
+}

@@ -185,6 +185,11 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
+.mutedAction:hover,
+.mutedAction:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
+}
+
 /* Every mounted child takes the whole content area; only the shown one is visible. */
 .content {
 	position: relative;

@@ -4,7 +4,15 @@ import {
 	useOrchbeeIntl,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
-import { Input, ProductIcon, ViewProgress } from '@orchbee/ui/components';
+import {
+	Input,
+	Kbd,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+	ViewProgress,
+} from '@orchbee/ui/components';
 import * as React from 'react';
 
 import {
@@ -225,15 +233,25 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 						</div>
 						<div ref={page.noticeReference} className={styles['notices']} />
 					</main>
-					<button
-						aria-label={closeLabel}
-						className={styles['close']}
-						data-settings-close
-						type='button'
-						onClick={props.onRequestClose}
-					>
-						<ProductIcon name='close' />
-					</button>
+					<Tooltip>
+						<TooltipTrigger
+							render={
+								<button
+									aria-label={closeLabel}
+									className={styles['close']}
+									data-settings-close
+									type='button'
+									onClick={props.onRequestClose}
+								/>
+							}
+						>
+							<ProductIcon name='close' />
+						</TooltipTrigger>
+						<TooltipContent side='bottom'>
+							{closeLabel}
+							<Kbd>Esc</Kbd>
+						</TooltipContent>
+					</Tooltip>
 				</SettingsSurfaceSlotsContext.Provider>
 			</div>
 		</div>

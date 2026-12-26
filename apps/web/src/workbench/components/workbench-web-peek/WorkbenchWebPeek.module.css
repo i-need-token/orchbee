@@ -40,6 +40,11 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
+.command:hover,
+.command:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
+}
+
 /* Before Desktop names the page: its Close button, and the line of a page that loads. */
 .opening {
 	display: flex;

@@ -29,6 +29,14 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
+/* Quiet at rest, it takes the hover ink under the pointer, at the keys and while its menu is open,
+   as every icon button of the window does. */
+.command:hover,
+.command:focus-visible,
+.command[aria-expanded='true'] {
+	color: var(--ob-sys-color-icon-hover);
+}
+
 .root .field {
 	height: var(--ob-ref-size-control-sm);
 	min-width: var(--ob-ref-space-0);

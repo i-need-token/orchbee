@@ -4,6 +4,7 @@ import {
 	ContextMenuTrigger,
 	DropdownMenu,
 	DropdownMenuTrigger,
+	Kbd,
 	ProductIcon,
 	Tooltip,
 	TooltipContent,
@@ -245,9 +246,8 @@ export function WorkbenchPanelHeader({
 						<ProductIcon name='close' />
 					</TooltipTrigger>
 					<TooltipContent side='bottom'>
-						{closeShortcut === undefined
-							? view.messages.close
-							: `${view.messages.close} (${closeShortcut})`}
+						{view.messages.close}
+						{closeShortcut === undefined ? null : <Kbd>{closeShortcut}</Kbd>}
 					</TooltipContent>
 				</Tooltip>
 			</div>

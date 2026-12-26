@@ -54,6 +54,7 @@ export function TabRowAreaMenu({
 		];
 	};
 	const restore = intl.formatMessage(workbenchMessages.areasRestore);
+	const more = intl.formatMessage(workbenchMessages.areasMenu);
 	return (
 		<>
 			{onRestore === undefined ? null : (
@@ -75,20 +76,29 @@ export function TabRowAreaMenu({
 					<TooltipContent side='bottom'>{restore}</TooltipContent>
 				</Tooltip>
 			)}
-			<DropdownMenu onOpenChange={setOpen} open={open}>
-				<DropdownMenuTrigger
-					render={
-						<Button
-							aria-label={intl.formatMessage(workbenchMessages.areasMenu)}
-							size='icon-sm'
-							variant='ghost'
-						/>
-					}
-				>
-					<ProductIcon name='ellipsis' />
-				</DropdownMenuTrigger>
-				<WorkbenchActionDropdownMenuContent align='end' entries={open ? rows() : []} />
-			</DropdownMenu>
+			{/* The button names itself under the pointer, except while its menu stands there. */}
+			<Tooltip disabled={open}>
+				<DropdownMenu onOpenChange={setOpen} open={open}>
+					<DropdownMenuTrigger
+						render={
+							<TooltipTrigger
+								render={
+									<Button
+										aria-label={more}
+										className={styles['more']}
+										size='icon-sm'
+										variant='ghost'
+									/>
+								}
+							/>
+						}
+					>
+						<ProductIcon name='ellipsis' />
+					</DropdownMenuTrigger>
+					<WorkbenchActionDropdownMenuContent align='end' entries={open ? rows() : []} />
+				</DropdownMenu>
+				<TooltipContent side='bottom'>{more}</TooltipContent>
+			</Tooltip>
 		</>
 	);
 }

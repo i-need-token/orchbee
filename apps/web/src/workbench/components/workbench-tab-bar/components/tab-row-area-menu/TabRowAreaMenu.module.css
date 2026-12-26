@@ -1,3 +1,15 @@
+/* The row's plain button takes the ink of the row's other icon buttons: secondary at rest, and the
+   hover ink under the pointer, at the keys and while its menu is open. */
+.more {
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.more:hover,
+.more:focus-visible,
+.more[aria-expanded='true'] {
+	color: var(--ob-sys-color-icon-hover);
+}
+
 /* Restore stands on a surface of its own beside the row's plain buttons, as what is switched on does:
    the Area is maximized until it is pressed. */
 .restore {
@@ -5,4 +17,9 @@
 	margin-inline-end: var(--ob-ref-space-0-5);
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-icon-primary);
+}
+
+/* Under the pointer its surface goes one step further, as a selected surface does. */
+.restore:hover {
+	background: var(--ob-sys-color-surface-selected-hover);
 }

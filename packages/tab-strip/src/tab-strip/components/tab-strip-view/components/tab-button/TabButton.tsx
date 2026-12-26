@@ -246,6 +246,8 @@ export const TabButton = memo(function TabButton({
 			{childVisibility.showClose ? (
 				<TabCloseButton
 					tabTitle={tab.title}
+					tooltipDisabled={tooltipDisabled}
+					tooltipSide={tooltipSide}
 					touchUi={touchUi}
 					unsaved={unsaved}
 					onClose={(event, pointerType) =>

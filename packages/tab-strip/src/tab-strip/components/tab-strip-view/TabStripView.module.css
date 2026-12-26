@@ -883,7 +883,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-icon-secondary);
 	background-color: transparent;
 	pointer-events: none;
@@ -904,24 +904,11 @@
 	position: absolute;
 	top: var(--ob-comp-tab-strip-length-4);
 }
-/* With a menu button after it, + is a split button's wide part, at the same height. */
-.ct-new-tab:has(+ .ct-new-tab-menu),
-.ct-new-tab:has(+ .ct-new-tab-menu) .ct-tab-strip-control-button__target {
-	width: var(--ob-comp-tab-strip-length-36);
-}
-/* The menu button sits right after +, narrower, as a split button's arrow part does. */
+/* The menu button stands right after +, narrower and a tile of its own: each lights alone under the
+   pointer, as every icon button of the window's rows does. */
 .ct-new-tab-menu,
 .ct-new-tab-menu .ct-tab-strip-control-button__target {
 	width: var(--ob-comp-tab-strip-length-20);
-}
-/* The two parts meet with square inner corners, so either one lit reads as half of one button. */
-.ct-new-tab:has(+ .ct-new-tab-menu) .ct-tab-strip-control-button__target {
-	border-start-end-radius: 0;
-	border-end-end-radius: 0;
-}
-.ct-new-tab-menu .ct-tab-strip-control-button__target {
-	border-start-start-radius: 0;
-	border-end-start-radius: 0;
 }
 .ct-new-tab[data-frame-condensed],
 .ct-new-tab-menu[data-frame-condensed] {
@@ -935,9 +922,13 @@
 	color: var(--ob-sys-color-icon-hover);
 	background-color: var(--ob-sys-color-surface-hovered);
 }
-.ct-new-tab:active .ct-tab-strip-control-button__target,
-.ct-new-tab-menu:active .ct-tab-strip-control-button__target,
+/* An open menu keeps its button lit, as the pointer lights it. */
 .ct-new-tab-menu[aria-expanded='true'] .ct-tab-strip-control-button__target {
+	color: var(--ob-sys-color-icon-hover);
+	background-color: var(--ob-sys-color-surface-hovered);
+}
+.ct-new-tab:active .ct-tab-strip-control-button__target,
+.ct-new-tab-menu:active .ct-tab-strip-control-button__target {
 	color: var(--ob-sys-color-icon-primary);
 	background-color: var(--ob-sys-color-surface-pressed);
 }

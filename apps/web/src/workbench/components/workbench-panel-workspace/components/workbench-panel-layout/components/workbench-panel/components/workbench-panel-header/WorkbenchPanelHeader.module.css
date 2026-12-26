@@ -85,6 +85,14 @@
 	content: '';
 }
 
+/* The bar's buttons stay quiet at rest and take the hover ink under the pointer, at the keys and
+   while their menu is open, as every icon button of the window does. */
 .mutedAction {
 	color: var(--ob-sys-color-icon-muted);
+}
+
+.mutedAction:hover,
+.mutedAction:focus-visible,
+.mutedAction[aria-expanded='true'] {
+	color: var(--ob-sys-color-icon-hover);
 }

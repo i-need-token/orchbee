@@ -41,6 +41,8 @@ Outside the generated shadcn boundary, do not use:
 
 Inline style objects may contain only registered `--ob-comp-*` keys for measured or user-controlled runtime geometry. Product-semantic composition and application layout never use Tailwind utilities.
 
+A CSS Module's rules are unlayered and the generated utilities sit in a cascade layer, so a module rule wins over a primitive's utility whatever its specificity, state utilities included. A module that sets a property of a shared primitive at rest therefore also sets it for each state the primitive styles: a class that gives a ghost button its ink at rest gives it its ink under the pointer and while its menu is open, or the button no longer answers the pointer.
+
 ## Pointer cursors
 
 At rest every Orchbee control shows the default arrow, including rows, headings, panel titles, tabs, and buttons. A held drag of a Tab, Panel, sidebar row, or any other item shows `grabbing` on every element from the moment it starts until its release or cancellation, whatever the pointer crosses: its owner calls `holdDragCursor` from `@orchbee/ui/components`, and the package stylesheet's document rule overrides every element's own cursor. Surfaces never add their own `grab` or `grabbing` rules. Text inputs and terminal text keep the text cursor, resize splitters keep their resize cursors, and `pointer` belongs only to links.

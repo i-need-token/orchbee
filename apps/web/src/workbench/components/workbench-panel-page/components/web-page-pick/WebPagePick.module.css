@@ -4,9 +4,19 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
+.pick:hover,
+.pick:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
+}
+
 .pick[aria-pressed='true'] {
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-icon-primary);
+}
+
+/* Under the pointer its surface goes one step further, as a selected surface does. */
+.pick[aria-pressed='true']:hover {
+	background: var(--ob-sys-color-surface-selected-hover);
 }
 
 /* An Agent's state glyph in the box of a menu row's icon, so every name starts at one offset. */

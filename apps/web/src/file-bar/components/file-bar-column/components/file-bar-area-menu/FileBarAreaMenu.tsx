@@ -7,6 +7,9 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
 } from '@orchbee/ui/components';
 import type { ReactNode, RefObject } from 'react';
 
@@ -32,31 +35,48 @@ export function FileBarAreaMenu({ entries, rowReference }: FileBarAreaMenuProps)
 	const label = intl.formatMessage(fileBarMessages.menu);
 	return (
 		<span className={styles['root']}>
-			<DropdownMenu onOpenChange={menu.onOpenChange} open={menu.open}>
-				<DropdownMenuTrigger
-					render={<Button aria-label={label} size='icon-sm' title={label} variant='ghost' />}
-				>
-					<ProductIcon name='ellipsis' />
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align='end' className={styles['menu']} finalFocus={menu.finalFocus}>
-					{menu.entries.map((entry) =>
-						entry.kind === 'separator' ? (
-							<DropdownMenuSeparator key={entry.id} />
-						) : (
-							<DropdownMenuItem
-								disabled={entry.disabled}
-								key={entry.id}
-								onClick={() => menu.choose(entry)}
-							>
-								{entry.kind === 'command' ? (
-									<ProductIcon name={entry.icon} size='menu-leading' />
-								) : null}
-								{entry.label}
-							</DropdownMenuItem>
-						),
-					)}
-				</DropdownMenuContent>
-			</DropdownMenu>
+			{/* The button names itself under the pointer, except while its menu stands there. */}
+			<Tooltip disabled={menu.open}>
+				<DropdownMenu onOpenChange={menu.onOpenChange} open={menu.open}>
+					<DropdownMenuTrigger
+						render={
+							<TooltipTrigger
+								render={
+									<Button
+										aria-label={label}
+										className={styles['more']}
+										size='icon-sm'
+										variant='ghost'
+									/>
+								}
+							/>
+						}
+					>
+						<ProductIcon name='ellipsis' />
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align='end' className={styles['menu']} finalFocus={menu.finalFocus}>
+						{menu.entries.map((entry) =>
+							entry.kind === 'separator' ? (
+								<DropdownMenuSeparator key={entry.id} />
+							) : (
+								<DropdownMenuItem
+									disabled={entry.disabled}
+									key={entry.id}
+									onClick={() => menu.choose(entry)}
+								>
+									{entry.kind === 'command' ? (
+										<ProductIcon name={entry.icon} size='menu-leading' />
+									) : null}
+									{entry.label}
+								</DropdownMenuItem>
+							),
+						)}
+					</DropdownMenuContent>
+				</DropdownMenu>
+				<TooltipContent align='end' side='bottom'>
+					{label}
+				</TooltipContent>
+			</Tooltip>
 		</span>
 	);
 }

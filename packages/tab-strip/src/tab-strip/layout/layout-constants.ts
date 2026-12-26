@@ -22,14 +22,15 @@ export const LAYOUT_CONSTANTS = {
 	verticalTabStripUncollapsedMaxWidth: 400,
 } as const;
 
-/** The horizontal strip's + alone. */
+/** The horizontal strip's +, alone or with its New Tab menu button after it. */
 export const NEW_TAB_BUTTON_WIDTH = 28;
-/** The horizontal strip's + with its New Tab menu button after it. */
-export const NEW_TAB_SPLIT_BUTTON_WIDTH = 36;
+/** The gap between + and the menu button, each a tile of its own. */
+const NEW_TAB_MENU_BUTTON_GAP = 2;
 const NEW_TAB_MENU_BUTTON_WIDTH = 20;
-/** What that pair takes beyond + alone, which the Tabs also leave room for. */
-export const NEW_TAB_MENU_EXTRA_WIDTH =
-	NEW_TAB_SPLIT_BUTTON_WIDTH + NEW_TAB_MENU_BUTTON_WIDTH - NEW_TAB_BUTTON_WIDTH;
+/** Where the menu button starts, from where + does. */
+export const NEW_TAB_MENU_BUTTON_OFFSET = NEW_TAB_BUTTON_WIDTH + NEW_TAB_MENU_BUTTON_GAP;
+/** What the menu button takes beyond + alone, which the Tabs also leave room for. */
+export const NEW_TAB_MENU_EXTRA_WIDTH = NEW_TAB_MENU_BUTTON_GAP + NEW_TAB_MENU_BUTTON_WIDTH;
 /** The gap before the New Tab control, after the last Tab. */
 export const HORIZONTAL_CONTROL_GAP = 4;
 /** What the horizontal strip keeps free after its last control. */

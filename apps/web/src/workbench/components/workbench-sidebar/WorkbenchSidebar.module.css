@@ -202,7 +202,7 @@
 .settings:hover,
 .settings:focus-visible {
 	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-icon-primary);
+	color: var(--ob-sys-color-icon-hover);
 }
 
 .settings:active {
