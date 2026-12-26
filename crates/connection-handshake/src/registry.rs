@@ -112,6 +112,13 @@ pub const AGENT_STATE_SINCE: &str = "agent-state-since";
 /// `prompt-gated-input`, or offers no start in a running terminal.
 pub const AGENT_TYPED_START: &str = "agent-typed-start";
 
+/// The `client-server` capability before a Client may send `workbench.navigation-icons`: the
+/// Session keeps the icon a person chose for a Project or a Workspace, its picture included, and
+/// gives every such Client the choices as they change. A Client without it sends no such request
+/// and draws automatic icons; a Client that meets a Server without it offers no chooser, because
+/// nothing would keep the choice.
+pub const NAVIGATION_ICONS: &str = "navigation-icons";
+
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
 /// Agent catalog after a release sealed it: in a row or the Recent list of
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
@@ -547,6 +554,7 @@ impl ConnectionKind {
                 MACHINE_PLACEMENT,
                 MACHINE_RELEASE,
                 MANAGED_FISH,
+                NAVIGATION_ICONS,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,
@@ -633,6 +641,7 @@ impl ConnectionKind {
                 MACHINE_PLACEMENT,
                 MACHINE_RELEASE,
                 MANAGED_FISH,
+                NAVIGATION_ICONS,
                 PROJECT_IDENTITY,
                 PROMPT_GATED_INPUT,
                 RECONNECT,

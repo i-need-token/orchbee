@@ -1,0 +1,973 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "current-read",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "current"
+				}
+			}
+		},
+		{
+			"name": "choose-workspace-letters",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					},
+					"choice": {
+						"color": "#3b82f6",
+						"picture": {
+							"kind": "letters",
+							"text": "OB"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "choose-workspace-letters-of-the-name",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					},
+					"choice": {
+						"picture": {
+							"kind": "letters"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "choose-project-symbol",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "project",
+						"projectId": "0000000000000000000000000000000a"
+					},
+					"choice": {
+						"picture": {
+							"kind": "symbol",
+							"symbol": "folder-open"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "choose-project-shape",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "project",
+						"projectId": "0000000000000000000000000000000a"
+					},
+					"choice": {
+						"color": "#0f766e",
+						"picture": {
+							"kind": "shape",
+							"shape": "01ef1212"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "choose-workspace-picture",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000012"
+					},
+					"choice": {
+						"picture": {
+							"kind": "image",
+							"source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "choose-removal",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					},
+					"choice": null
+				}
+			}
+		},
+		{
+			"name": "choose-nothing-removes",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "project",
+						"projectId": "0000000000000000000000000000000a"
+					},
+					"choice": {}
+				}
+			}
+		},
+		{
+			"name": "choose-unkept-color-still-parses",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					},
+					"choice": {
+						"color": "red"
+					}
+				}
+			}
+		},
+		{
+			"name": "choose-unkept-picture-still-parses",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					},
+					"choice": {
+						"picture": {
+							"kind": "image",
+							"source": "https://example.com/icon.svg"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "current-choices",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [
+							{
+								"projectId": "0000000000000000000000000000000a",
+								"choice": {
+									"color": "#0f766e"
+								}
+							},
+							{
+								"projectId": "0000000000000000000000000000000b",
+								"choice": {
+									"picture": {
+										"kind": "symbol",
+										"symbol": "folder-open"
+									}
+								}
+							}
+						],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"color": "#3b82f6",
+									"picture": {
+										"kind": "letters",
+										"text": "OB"
+									}
+								}
+							},
+							{
+								"workspaceId": "00000000000000000000000000000012",
+								"choice": {
+									"picture": {
+										"kind": "letters"
+									}
+								}
+							},
+							{
+								"workspaceId": "00000000000000000000000000000013",
+								"choice": {
+									"color": "#b91c1c",
+									"picture": {
+										"kind": "shape",
+										"shape": "01ef1212"
+									}
+								}
+							},
+							{
+								"workspaceId": "00000000000000000000000000000014",
+								"choice": {
+									"picture": {
+										"kind": "image",
+										"source": "data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA"
+									}
+								}
+							}
+						]
+					}
+				}
+			}
+		},
+		{
+			"name": "current-without-choices",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "1",
+						"projects": [],
+						"workspaces": []
+					}
+				}
+			}
+		},
+		{
+			"name": "chosen",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "chosen",
+					"revision": "8"
+				}
+			}
+		},
+		{
+			"name": "failed-denied",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "failed",
+					"reason": "denied"
+				}
+			}
+		},
+		{
+			"name": "failed-unavailable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "failed",
+					"reason": "unavailable"
+				}
+			}
+		},
+		{
+			"name": "failed-not-found",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "failed",
+					"reason": "not-found"
+				}
+			}
+		},
+		{
+			"name": "failed-invalid-choice",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "failed",
+					"reason": "invalid-choice"
+				}
+			}
+		},
+		{
+			"name": "failed-image-too-large",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "failed",
+					"reason": "image-too-large"
+				}
+			}
+		},
+		{
+			"name": "failed-full",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "failed",
+					"reason": "full"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "choose-without-choice",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "choose-unknown-picture-kind",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					},
+					"choice": {
+						"picture": {
+							"kind": "emoji",
+							"emoji": "x"
+						}
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "choose-null-color",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					},
+					"choice": {
+						"color": null
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "choose-target-of-both",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "project",
+						"projectId": "0000000000000000000000000000000a",
+						"workspaceId": "00000000000000000000000000000011"
+					},
+					"choice": null
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "choose-target-of-another-form",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "choose",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "Workspace-1"
+					},
+					"choice": null
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-with-a-target",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.navigation-icons",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "current",
+					"target": {
+						"kind": "workspace",
+						"workspaceId": "00000000000000000000000000000011"
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-revision-zero",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "0",
+						"projects": [],
+						"workspaces": []
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "chosen-revision-zero",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "chosen",
+					"revision": "0"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-choice-of-nothing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-uppercase-color",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"color": "#3B82F6"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-short-color",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"color": "#38f"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-svg-picture",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "image",
+										"source": "data:image/svg+xml;base64,PHN2Zy8+"
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-remote-picture",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "image",
+										"source": "https://example.com/icon.png"
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-picture-of-broken-base64",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "image",
+										"source": "data:image/png;base64,iVBOR"
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-picture-without-data",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "image",
+										"source": "data:image/png;base64,"
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-letters-with-a-control-character",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "letters",
+										"text": "A\u0007"
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-letters-of-nothing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "letters",
+										"text": ""
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-symbol-of-another-form",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "symbol",
+										"symbol": "Folder_Open"
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-shape-of-another-form",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "shape",
+										"shape": "01-ef"
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "failed-unknown-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "failed",
+					"reason": "busy"
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "current-letters-past-their-bytes",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"picture": {
+										"kind": "letters",
+										"text": "工工工工工工工工工工工工工工工工工工工工工工"
+									}
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "current-rows-out-of-order",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [],
+						"workspaces": [
+							{
+								"workspaceId": "00000000000000000000000000000012",
+								"choice": {
+									"color": "#3b82f6"
+								}
+							},
+							{
+								"workspaceId": "00000000000000000000000000000011",
+								"choice": {
+									"color": "#3b82f6"
+								}
+							}
+						]
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "current-row-twice",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.navigation-icons.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"outcome": {
+					"kind": "current",
+					"icons": {
+						"revision": "7",
+						"projects": [
+							{
+								"projectId": "0000000000000000000000000000000a",
+								"choice": {
+									"color": "#3b82f6"
+								}
+							},
+							{
+								"projectId": "0000000000000000000000000000000a",
+								"choice": {
+									"color": "#0f766e"
+								}
+							}
+						],
+						"workspaces": []
+					}
+				}
+			},
+			"boundary": "semantic"
+		}
+	]
+}

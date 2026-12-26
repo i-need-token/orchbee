@@ -226,6 +226,11 @@ impl WorkbenchService {
                 orchbee_workbench_protocol::PanelAgentAction::TypedStart { .. } => self.policy.manage_navigation && self.policy.create_terminal,
             },
             WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) => self.policy.read,
+            // Reading the choices is a read; choosing an icon changes how the Session's navigation shows.
+            WorkbenchRequest::NavigationIcons(request) => match &request.action {
+                orchbee_workbench_protocol::NavigationIconsAction::Current {} => self.policy.read,
+                orchbee_workbench_protocol::NavigationIconsAction::Choose { .. } => self.policy.manage_navigation,
+            },
             WorkbenchRequest::WorkspaceMetadata(request) => match request.action {
                 orchbee_workbench_protocol::WorkspaceMetadataAction::Read { .. } => self.policy.read,
                 orchbee_workbench_protocol::WorkspaceMetadataAction::Report { .. } => self.policy.manage_navigation,
@@ -426,6 +431,9 @@ impl WorkbenchService {
                 return WorkbenchExecution::Response(WorkbenchResponse::TerminalRuntime(
                     self.terminals.execute_terminal_runtime(request.clone()),
                 ));
+            }
+            WorkbenchRequest::NavigationIcons(_) => {
+                return WorkbenchExecution::Response(unavailable_or_denied(request, false));
             }
             WorkbenchRequest::WorkspaceIdle(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::WorkspaceIdle(
@@ -1084,6 +1092,20 @@ pub(crate) fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> 
                         orchbee_workbench_protocol::AgentCatalogFailure::Denied
                     } else {
                         orchbee_workbench_protocol::AgentCatalogFailure::Unavailable
+                    },
+                },
+            })
+        }
+        WorkbenchRequest::NavigationIcons(request) => {
+            WorkbenchResponse::NavigationIcons(orchbee_workbench_protocol::NavigationIconsResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                session_id: request.session_id,
+                outcome: orchbee_workbench_protocol::NavigationIconsOutcome::Failed {
+                    reason: if denied {
+                        orchbee_workbench_protocol::NavigationIconsFailure::Denied
+                    } else {
+                        orchbee_workbench_protocol::NavigationIconsFailure::Unavailable
                     },
                 },
             })

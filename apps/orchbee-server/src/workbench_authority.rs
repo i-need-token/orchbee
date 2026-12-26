@@ -253,6 +253,7 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
             | WorkbenchRequest::AgentCatalog(_)
             | WorkbenchRequest::AgentLookup(_)
             | WorkbenchRequest::TerminalRuntime(_)
+            | WorkbenchRequest::NavigationIcons(_)
             | WorkbenchRequest::Processes(_)
             | WorkbenchRequest::WorkspaceIdle(_)
             | WorkbenchRequest::ConfiguredCommand(_)

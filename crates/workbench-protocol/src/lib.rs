@@ -104,6 +104,15 @@ pub use command::{
     ServiceStarter, TerminalProcesses,
 };
 pub use command::{
+    MAXIMUM_ENCODED_NAVIGATION_ICONS_REQUEST_BYTES, MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES,
+    MAXIMUM_NAVIGATION_ICON_IMAGE_BYTES, MAXIMUM_NAVIGATION_ICON_IMAGES_BYTES,
+    MAXIMUM_NAVIGATION_ICON_LETTERS_BYTES, MAXIMUM_NAVIGATION_ICON_SHAPE_BYTES,
+    MAXIMUM_NAVIGATION_ICON_SYMBOL_BYTES, NavigationIconChoice, NavigationIconPicture,
+    NavigationIconTarget, NavigationIconsAction, NavigationIconsFailure, NavigationIconsOutcome,
+    NavigationIconsRequest, NavigationIconsResult, ProjectNavigationIcon, WorkbenchNavigationIcons,
+    WorkspaceNavigationIcon,
+};
+pub use command::{
     MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,
     TERMINAL_RUNTIME_STOPS_MAX, TerminalRuntimeFailure, TerminalRuntimeHolder,
     TerminalRuntimeMachine, TerminalRuntimeMachineState, TerminalRuntimeOutcome,

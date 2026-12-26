@@ -37,6 +37,7 @@
 				{ "name": "machine-placement", "addedIn": "0.1.0-beta.27" },
 				{ "name": "machine-release", "addedIn": "0.1.0-beta.27" },
 				{ "name": "managed-fish", "addedIn": "0.1.0-beta.36" },
+				{ "name": "navigation-icons", "addedIn": "0.1.0-beta.37" },
 				{ "name": "project-identity", "addedIn": "0.1.0-beta.23" },
 				{ "name": "prompt-gated-input", "addedIn": "0.1.0" },
 				{ "name": "reconnect", "addedIn": "0.1.0-beta.23" },
@@ -624,6 +625,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-multiplex-outcome-unknown-conformance-v1.json",
 			"sha256": "7604c230950ffd9a38e1fdf87028be0eba5f8bcf8cc74f50adb668d26fc5ee7c"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-navigation-icons-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-new-conversation-conformance-v1.json"

@@ -53,6 +53,12 @@ import {
 	WORKBENCH_MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES,
 } from './workbench-processes-contract';
 import {
+	NavigationIconsRequestSchema,
+	NavigationIconsResultSchema,
+	WORKBENCH_MAXIMUM_ENCODED_NAVIGATION_ICONS_REQUEST_BYTES,
+	WORKBENCH_MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES,
+} from './workbench-navigation-icons-contract';
+import {
 	WORKBENCH_MAXIMUM_ENCODED_WORKSPACE_IDLE_RESULT_BYTES,
 	WorkspaceIdleRequestSchema,
 	WorkspaceIdleResultSchema,
@@ -1159,6 +1165,7 @@ export const WorkbenchRequestSchema = z
 		AgentLookupRequestSchema,
 		TerminalRuntimeRequestSchema,
 		ProcessesRequestSchema,
+		NavigationIconsRequestSchema,
 		WorkspaceIdleRequestSchema,
 		AgentManifestsRequestSchema,
 		ConfigurationRequestSchema,
@@ -1239,6 +1246,8 @@ export const WorkbenchRequestSchema = z
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WEB_PAGE_REQUEST_BYTES;
 		if (value.kind === 'workbench.page-host')
 			maximum = WORKBENCH_MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES;
+		if (value.kind === 'workbench.navigation-icons')
+			maximum = WORKBENCH_MAXIMUM_ENCODED_NAVIGATION_ICONS_REQUEST_BYTES;
 		return encodedBytes(value) <= maximum;
 	}, 'Workbench request exceeds its encoded limit');
 
@@ -1323,6 +1332,7 @@ export const WorkbenchResponseSchema = z
 		AgentLookupResultSchema,
 		TerminalRuntimeResultSchema,
 		ProcessesResultSchema,
+		NavigationIconsResultSchema,
 		WorkspaceIdleResultSchema,
 		AgentManifestsResultSchema,
 		ConfigurationResultSchema,
@@ -1398,6 +1408,8 @@ export const WorkbenchResponseSchema = z
 			maximum = WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES;
 		} else if (value.kind === 'workbench.processes.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES;
+		} else if (value.kind === 'workbench.navigation-icons.result') {
+			maximum = WORKBENCH_MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES;
 		} else if (value.kind === 'workbench.worktree-list.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_WORKTREE_LIST_RESULT_BYTES;
 		} else if (value.kind === 'workbench.current-directory.result') {

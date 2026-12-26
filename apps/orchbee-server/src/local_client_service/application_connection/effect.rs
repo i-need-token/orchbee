@@ -118,6 +118,18 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
         | WorkbenchRequest::TabCloseResume(_)
         | WorkbenchRequest::WorkspaceCloseResume(_) => Intent,
         WorkbenchRequest::Pages(_) => Read,
+        // Reading the choices changes nothing; choosing an icon is the person's intent, which a
+        // restart's hold refuses so that nothing changes after the state it hands over.
+        WorkbenchRequest::NavigationIcons(request) => {
+            if matches!(
+                request.action,
+                orchbee_workbench_protocol::NavigationIconsAction::Current {}
+            ) {
+                Read
+            } else {
+                Intent
+            }
+        }
         WorkbenchRequest::Processes(request) => {
             if request.action.reads() {
                 Read

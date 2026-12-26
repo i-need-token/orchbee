@@ -109,6 +109,7 @@ impl RenameServer {
                             | WorkbenchRequest::PageOperation(_)
                             | WorkbenchRequest::PageHost(_)
                             | WorkbenchRequest::Processes(_)
+                            | WorkbenchRequest::NavigationIcons(_)
                             | WorkbenchRequest::LaunchProfileCatalogRead(_) => {
                                 return Err(io::Error::other(
                                     "Rename unexpectedly issued a non-command request",

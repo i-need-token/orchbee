@@ -251,6 +251,16 @@ pub use agent_catalog::{
     AgentCatalogResult, MAXIMUM_AGENT_CATALOG_ROWS, MAXIMUM_ENCODED_AGENT_CATALOG_BYTES,
     MAXIMUM_RECENT_AGENTS, NEGOTIATED_AGENT_PROVIDER_IDS, WorkbenchAgentCatalog,
 };
+mod navigation_icons;
+pub use navigation_icons::{
+    MAXIMUM_ENCODED_NAVIGATION_ICONS_REQUEST_BYTES, MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES,
+    MAXIMUM_NAVIGATION_ICON_IMAGE_BYTES, MAXIMUM_NAVIGATION_ICON_IMAGES_BYTES,
+    MAXIMUM_NAVIGATION_ICON_LETTERS_BYTES, MAXIMUM_NAVIGATION_ICON_SHAPE_BYTES,
+    MAXIMUM_NAVIGATION_ICON_SYMBOL_BYTES, NavigationIconChoice, NavigationIconPicture,
+    NavigationIconTarget, NavigationIconsAction, NavigationIconsFailure, NavigationIconsOutcome,
+    NavigationIconsRequest, NavigationIconsResult, ProjectNavigationIcon, WorkbenchNavigationIcons,
+    WorkspaceNavigationIcon,
+};
 mod terminal_runtime;
 pub use terminal_runtime::{
     MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES, TERMINAL_RUNTIME_MACHINES_MAX,
@@ -1671,6 +1681,8 @@ pub enum WorkbenchRequest {
     TerminalRuntime(TerminalRuntimeRequest),
     #[serde(rename = "workbench.processes")]
     Processes(ProcessesRequest),
+    #[serde(rename = "workbench.navigation-icons")]
+    NavigationIcons(NavigationIconsRequest),
     #[serde(rename = "workbench.workspace-idle")]
     WorkspaceIdle(WorkspaceIdleRequest),
     #[serde(rename = "workbench.pages")]
@@ -2284,6 +2296,8 @@ pub enum WorkbenchResponse {
     TerminalRuntime(TerminalRuntimeResult),
     #[serde(rename = "workbench.processes.result")]
     Processes(ProcessesResult),
+    #[serde(rename = "workbench.navigation-icons.result")]
+    NavigationIcons(NavigationIconsResult),
     #[serde(rename = "workbench.workspace-idle.result")]
     WorkspaceIdle(WorkspaceIdleResult),
     #[serde(rename = "workbench.pages.result")]
@@ -2550,6 +2564,9 @@ fn request_byte_limit(request: &WorkbenchRequest) -> usize {
     if matches!(request, WorkbenchRequest::Settings(_)) {
         return MAXIMUM_SETTINGS_REQUEST_BYTES;
     }
+    if matches!(request, WorkbenchRequest::NavigationIcons(_)) {
+        return MAXIMUM_ENCODED_NAVIGATION_ICONS_REQUEST_BYTES;
+    }
     if matches!(request, WorkbenchRequest::PageHost(_)) {
         return MAXIMUM_ENCODED_PAGE_HOST_REQUEST_BYTES;
     }
@@ -2781,6 +2798,10 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         }
         WorkbenchResponse::Processes(result) => {
             enforce_encoded_limit(encoded, MAXIMUM_ENCODED_PROCESSES_RESULT_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::NavigationIcons(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_NAVIGATION_ICONS_RESULT_BYTES)?;
             result.validate()
         }
         WorkbenchResponse::WorkspaceIdle(result) => {

@@ -1,0 +1,362 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://orchbee.dev/schemas/workbench/v1/workbench-navigation-icons.schema.json",
+	"title": "Project and Workspace icon choices",
+	"$comment": "A `choose` request carries any strings, so that the Server answers a choice it does not keep with `invalid-choice` or `image-too-large` instead of an invalid frame; every published choice has the strict form. Rust and TypeScript additionally enforce rows in ascending identity order with each identity once, the 64-byte UTF-8 limit of an icon's characters, the 131072 decoded bytes of one picture, the 2097152 decoded bytes of all pictures together, and the 524288-byte request and 4194304-byte result encoded limits.",
+	"$defs": {
+		"target": {
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "projectId"],
+					"properties": {
+						"kind": {
+							"const": "project"
+						},
+						"projectId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+						}
+					}
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["kind", "workspaceId"],
+					"properties": {
+						"kind": {
+							"const": "workspace"
+						},
+						"workspaceId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+						}
+					}
+				}
+			]
+		},
+		"requestedChoice": {
+			"$comment": "The shape of a choice with unchecked strings. A choice with no member removes the choice, as null does.",
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"color": {
+					"type": "string"
+				},
+				"picture": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "letters"
+								},
+								"text": {
+									"type": "string"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "symbol"],
+							"properties": {
+								"kind": {
+									"const": "symbol"
+								},
+								"symbol": {
+									"type": "string"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "shape"],
+							"properties": {
+								"kind": {
+									"const": "shape"
+								},
+								"shape": {
+									"type": "string"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "source"],
+							"properties": {
+								"kind": {
+									"const": "image"
+								},
+								"source": {
+									"type": "string"
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		"choice": {
+			"$comment": "A kept choice: at least one member, each in the form the Server keeps.",
+			"type": "object",
+			"additionalProperties": false,
+			"minProperties": 1,
+			"properties": {
+				"color": {
+					"type": "string",
+					"pattern": "^#[0-9a-f]{6}$"
+				},
+				"picture": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "letters"
+								},
+								"text": {
+									"$comment": "The characters as the person typed them; left out, those of the name.",
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 64,
+									"pattern": "^[^\\u0000-\\u001F\\u007F-\\u009F]*$"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "symbol"],
+							"properties": {
+								"kind": {
+									"const": "symbol"
+								},
+								"symbol": {
+									"$comment": "A name in the Client's own set of symbols; the Server checks its form only.",
+									"type": "string",
+									"maxLength": 48,
+									"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "shape"],
+							"properties": {
+								"kind": {
+									"const": "shape"
+								},
+								"shape": {
+									"$comment": "A drawn shape's code, which says the whole shape to a Client; the Server checks its form only.",
+									"type": "string",
+									"pattern": "^[a-z0-9]{1,32}$"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "source"],
+							"properties": {
+								"kind": {
+									"const": "image"
+								},
+								"source": {
+									"$comment": "The address of the picture's data: PNG or WebP as base64 with its padding.",
+									"type": "string",
+									"pattern": "^data:image/(?:png|webp);base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$"
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		"icons": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["revision", "projects", "workspaces"],
+			"properties": {
+				"revision": {
+					"$comment": "Starts at 1 with each Server process and advances on any change of the rows.",
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision",
+					"not": {
+						"const": "0"
+					}
+				},
+				"projects": {
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["projectId", "choice"],
+						"properties": {
+							"projectId": {
+								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+							},
+							"choice": {
+								"$ref": "#/$defs/choice"
+							}
+						}
+					}
+				},
+				"workspaces": {
+					"type": "array",
+					"maxItems": 1024,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"required": ["workspaceId", "choice"],
+						"properties": {
+							"workspaceId": {
+								"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+							},
+							"choice": {
+								"$ref": "#/$defs/choice"
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"oneOf": [
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "action"],
+			"properties": {
+				"kind": {
+					"const": "workbench.navigation-icons"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"action": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind"],
+							"properties": {
+								"kind": {
+									"const": "current"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "target", "choice"],
+							"properties": {
+								"kind": {
+									"const": "choose"
+								},
+								"target": {
+									"$ref": "#/$defs/target"
+								},
+								"choice": {
+									"anyOf": [
+										{
+											"$ref": "#/$defs/requestedChoice"
+										},
+										{
+											"type": "null"
+										}
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		},
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "workbench.navigation-icons.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"outcome": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "icons"],
+							"properties": {
+								"kind": {
+									"const": "current"
+								},
+								"icons": {
+									"$ref": "#/$defs/icons"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "revision"],
+							"properties": {
+								"kind": {
+									"const": "chosen"
+								},
+								"revision": {
+									"$comment": "The revision of the choices that hold the choice; the answer repeats no picture.",
+									"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision",
+									"not": {
+										"const": "0"
+									}
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "reason"],
+							"properties": {
+								"kind": {
+									"const": "failed"
+								},
+								"reason": {
+									"enum": [
+										"denied",
+										"unavailable",
+										"not-found",
+										"invalid-choice",
+										"image-too-large",
+										"full"
+									]
+								}
+							}
+						}
+					]
+				}
+			}
+		}
+	]
+}

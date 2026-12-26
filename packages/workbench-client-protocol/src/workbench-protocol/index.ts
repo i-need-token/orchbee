@@ -1,4 +1,5 @@
 export type { WorkbenchAgentCatalog } from './workbench-agent-catalog-contract';
+export type { WorkbenchNavigationIcons } from './workbench-navigation-icons-contract';
 export type {
 	WorkbenchAgentLookup,
 	WorkbenchAgentLookupOutcome,

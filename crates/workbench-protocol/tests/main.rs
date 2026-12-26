@@ -14,6 +14,7 @@ mod current_directory;
 mod events;
 mod machine_release;
 mod multiplex_conformance;
+mod navigation_icons;
 mod notification;
 mod pages;
 mod pane_graphics;
