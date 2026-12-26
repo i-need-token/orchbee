@@ -350,6 +350,7 @@ built on them takes the numbers below from them and restates none.
 | Row tile             | `space-2` in from the column's edges, `1px` short of the rows above and below, `radius-ui-sm`        |
 | Level                | `space-2` a level; the first level starts at the tile's start                                        |
 | Fold chevron         | `icon-xs` in the middle of a `22px` column, so a first-level name starts `30px` from the column edge |
+| Leading icon         | A row that cannot fold starts with its icon in the chevron's column: `16px`, `space-1-5` to the name |
 | Secondary text       | `label-sm`, muted text, `space-1-5` after the name                                                   |
 | Row end              | Tools, letters, counts and labels end `space-3` from the column's edge                               |
 | Row tool             | `control-2xs` tile, `space-0-5` apart, shown while the row is hovered or focused                     |
@@ -357,7 +358,8 @@ built on them takes the numbers below from them and restates none.
 | Status letter        | `label-sm` in its state's color, in the middle of the last `18px` of the row                         |
 | Count                | Pill at least `18px` wide, `radius-full`, selected surface, secondary text, `label-sm`               |
 | Label                | Pill `18px` high, `radius-full`, a sixth of its color as the fill, primary text, `label-sm`          |
-| Field, action button | As wide as the tiles, `control-sm` high, with the radius its UI component owns                       |
+| Field, action button | As wide as the tiles, `control-sm` high, `label-md`, with the radius its UI component owns           |
+| Toggle in a field    | `control-xs` tile, `space-0-5` from the field's end and apart, selected surface while it is on       |
 
 - **A row is a tile, never a band.** The pointer and the keys reach a row across the whole column,
   and what it shows of them stands on its tile: `--ob-sys-color-surface-hovered` under the pointer
@@ -382,6 +384,13 @@ built on them takes the numbers below from them and restates none.
   in a list is separated by a line, and a sash between two sections shows none.
 - **A field or an action button in a list** stands in a row of its own, as wide as the tiles, with
   `space-1` above and below it; a field of one line and the button below it are the same height.
+  Every field of a view takes that one form, whatever it filters. A field that a fold chevron
+  stands before starts where first-level names start, with the chevron in the rows' chevron column,
+  and a label above a field takes the heading's size in muted text.
+- **A tool shows what its press does.** A tool that changes a list between two forms, such as a
+  tree and a flat list, carries the picture and the name of the form its press gives. A tool that
+  turns something on keeps its picture and its name, and stands on the selected surface while it
+  is on.
 
 A list on a sheet or in a popup keeps the same row, tile and marks, with its own distance from the
 edges of that surface.

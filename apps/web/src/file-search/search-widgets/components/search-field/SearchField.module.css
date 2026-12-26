@@ -11,11 +11,6 @@
 	font: var(--ob-sys-typography-label-md);
 }
 
-.root[data-compact] .box {
-	height: var(--ob-ref-size-control-xs);
-	font: var(--ob-sys-typography-label-sm);
-}
-
 /* The text behind a box of several lines gives it its height: VS Code's 134px at most, seven lines,
    past which it scrolls. */
 .growing {
@@ -93,7 +88,7 @@
 .toggles {
 	position: absolute;
 	inset-block-start: 50%;
-	inset-inline-end: var(--ob-ref-space-1);
+	inset-inline-end: var(--ob-ref-space-0-5);
 	display: flex;
 	gap: var(--ob-ref-space-0-5);
 	transform: translateY(-50%);

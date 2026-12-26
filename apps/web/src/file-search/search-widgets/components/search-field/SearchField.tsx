@@ -14,8 +14,6 @@ import { useSearchBoxHistory } from './hooks/useSearchBoxHistory';
 import styles from './SearchField.module.css';
 
 interface SearchFieldBaseProps {
-	/** Takes the height of a pattern box, which is shorter than the search box. */
-	readonly compact?: boolean | undefined;
 	/** Names what says why the box's text could not be used; undefined while it can. */
 	readonly errorId?: string | undefined;
 	/** What the box held before, which Up and Down go through. */
@@ -50,7 +48,6 @@ interface SearchTextFieldProps extends SearchFieldBaseProps {
  */
 export function SearchField(props: SearchLineFieldProps | SearchTextFieldProps): ReactNode {
 	const {
-		compact = false,
 		errorId,
 		history,
 		id,
@@ -129,7 +126,6 @@ export function SearchField(props: SearchLineFieldProps | SearchTextFieldProps):
 	return (
 		<div
 			className={styles['root']}
-			data-compact={compact ? '' : undefined}
 			data-multiline={props.multiline === true ? '' : undefined}
 			data-toggles={toggles?.count}
 		>

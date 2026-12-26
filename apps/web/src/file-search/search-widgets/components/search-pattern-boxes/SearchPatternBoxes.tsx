@@ -50,7 +50,6 @@ export function SearchPatternBoxes({
 			</label>
 			<SearchField
 				boxReference={includesBoxReference}
-				compact
 				history={histories?.includes}
 				id={`${id}-includes`}
 				onChange={(includes) => onChange({ includes })}
@@ -62,9 +61,8 @@ export function SearchPatternBoxes({
 						<>
 							{changes === undefined ? null : (
 								<SearchToggle
-									compact
 									disabled={!changes}
-									icon='edit-code'
+									icon='source-control'
 									label={intl.formatMessage(fileSearchMessages.viewOnlyChangedFiles)}
 									onPressedChange={(pressed, event) =>
 										onOnlyChange(pressed ? 'changed-files' : null, event)
@@ -73,8 +71,7 @@ export function SearchPatternBoxes({
 								/>
 							)}
 							<SearchToggle
-								compact
-								icon='book'
+								icon='files'
 								label={intl.formatMessage(fileSearchMessages.viewOnlyOpenEditors)}
 								onPressedChange={(pressed, event) =>
 									onOnlyChange(pressed ? 'open-editors' : null, event)
@@ -92,7 +89,6 @@ export function SearchPatternBoxes({
 			</label>
 			<SearchField
 				boxReference={excludesBoxReference}
-				compact
 				history={histories?.excludes}
 				id={`${id}-excludes`}
 				onChange={(excludes) => onChange({ excludes })}
@@ -102,7 +98,6 @@ export function SearchPatternBoxes({
 				toggles={{
 					content: (
 						<SearchToggle
-							compact
 							icon='exclude'
 							label={intl.formatMessage(fileSearchMessages.viewUseExcludeSettings)}
 							onPressedChange={onUseExcludeSettingsChange}

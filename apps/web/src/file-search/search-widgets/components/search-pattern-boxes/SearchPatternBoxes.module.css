@@ -1,9 +1,9 @@
-/* VS Code's 11px labels over its 25px pattern boxes. */
+/* A pattern box's label, in a list heading's form: small, in the quiet ink. */
 .label {
-	padding-block-start: var(--ob-ref-space-1);
+	padding-block: var(--ob-ref-space-1-5) var(--ob-ref-space-0-5);
 	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-xs);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

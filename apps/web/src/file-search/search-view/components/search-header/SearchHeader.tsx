@@ -65,7 +65,7 @@ function SearchHeaderTool({ disabled, icon, label, onPress }: SearchHeaderToolPr
  * The Search view's title, which VS Code merges into its container's, and its title Actions in
  * VS Code's order: Cancel Search while a search is slow, else Refresh; Clear Search Results; Open New
  * Search Editor; View as Tree over the list of results, and View as List over their tree, each with the
- * icon of the layout that shows; and Collapse All while a row shows expanded, else Expand All.
+ * icon of the layout its press gives; and Collapse All while a row shows expanded, else Expand All.
  */
 export function SearchHeader({
 	canCollapse,
@@ -116,7 +116,7 @@ export function SearchHeader({
 				/>
 				<SearchHeaderTool
 					disabled={!hasResults}
-					icon={layout === 'tree' ? 'list-tree' : 'list-flat'}
+					icon={layout === 'tree' ? 'list-flat' : 'list-tree'}
 					label={intl.formatMessage(
 						layout === 'tree' ? fileSearchMessages.viewAsList : fileSearchMessages.viewAsTree,
 					)}

@@ -1,11 +1,12 @@
-/* VS Code's search result labels: a name, its quieter folder 6px after it, and the count badge
-   12px from the row's end. */
+/* A search result's label: a name, its quieter folder 6px after it, and at the row's end Git's
+   letter, the count and the row's tools, which end 12px before the column's edge. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
+	padding-inline-end: var(--ob-ref-space-3);
 }
 
 .label {
@@ -30,25 +31,27 @@
 	min-width: 0;
 	flex: 0 100000 auto;
 	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-/* Git's letter, 16px before the count badge, as VS Code's label ends with it. */
+/* Git's letter, in the middle of its 18px, before the count. */
 .mark {
+	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
-	margin-inline: auto calc(var(--ob-ref-space-4) - var(--ob-ref-space-1-5));
-	color: var(--ob-sys-color-text-secondary);
+	margin-inline-start: auto;
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+	text-align: center;
 }
 
 .mark + .count {
 	margin-inline-start: var(--ob-ref-space-0);
 }
 
-/* Git colors the file's label, as VS Code's gitDecoration colors do. */
+/* A path's Git state colors the file's label. */
 .root[data-git-color='added'] :is(.name, .description, .mark) {
 	color: var(--ob-sys-color-git-added);
 }
@@ -85,12 +88,12 @@
 	color: var(--ob-sys-color-git-untracked);
 }
 
-/* VS Code's count badge at the row's end. */
+/* The count at the row's end: a quiet pill, as every list's counts are. */
 .count {
 	box-sizing: border-box;
 	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
-	margin-inline: auto var(--ob-ref-space-3);
+	margin-inline-start: auto;
 	padding-inline: var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-sys-color-surface-selected);
@@ -99,10 +102,10 @@
 	text-align: center;
 }
 
-/* VS Code's +N before a match that spans more lines, quieter than the text. */
+/* The +N before a match that spans more lines, quieter than the text. */
 .lines {
 	flex: none;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-xs);
 }
 
@@ -132,12 +135,13 @@
 	background: var(--ob-sys-color-status-success-surface-hover);
 }
 
-/* The row's buttons sit at its end, 12px in, as in VS Code's narrow Search view. Git's letter or a
-   count before them leaves them no room to take up. */
+/* The row's tools sit at its end. Git's letter or a count before them leaves them no room to
+   take up. */
 .actions {
 	display: flex;
 	flex: none;
-	margin-inline: auto var(--ob-ref-space-3);
+	gap: var(--ob-ref-space-0-5);
+	margin-inline-start: auto;
 }
 
 .mark ~ .actions,

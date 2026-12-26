@@ -1,12 +1,13 @@
-/* VS Code's search messages: 22px in at both ends, 8px above the results, and in the dimmer color
-   it gives the result count. */
+/* The search messages: from where the boxes above and the rows' names below start to 12px before
+   the column's edge, 8px above the results, in the quiet ink of a list's secondary text. */
 .root {
 	display: flex;
 	flex: none;
 	flex-direction: column;
 	gap: var(--ob-ref-space-1);
-	padding: var(--ob-ref-space-0) var(--ob-ref-space-5) var(--ob-ref-space-2);
-	color: var(--ob-sys-color-text-secondary);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-3) var(--ob-ref-space-2)
+		calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	overflow-wrap: anywhere;
 	cursor: default;

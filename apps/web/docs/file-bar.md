@@ -31,6 +31,11 @@ its name too, in `--ob-sys-color-git-*`. In the default themes these are as ligh
 new and added paths share a green, deleted and conflicting ones a red, the colors a count of lines
 takes. A named theme supplies its own.
 
+The Search view's boxes start where its title and the rows' names start and end where the tiles
+end, with Toggle Replace before them in the rows' chevron column. Its tool for the results' layout
+carries the picture of the layout its press gives, as its name does, where VS Code draws the one
+that shows.
+
 ### History lanes, commit dots and labels
 
 Source Control's graph sets how a history is drawn, and every other history, such as

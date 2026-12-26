@@ -12,8 +12,6 @@ import type { ReactNode, Ref } from 'react';
 import styles from './SearchToggle.module.css';
 
 interface SearchToggleProps {
-	/** Fits a pattern box, which is shorter than the search box. */
-	readonly compact?: boolean | undefined;
 	/** Takes no press, though it takes focus, as VS Code's disabled toggle does. */
 	readonly disabled?: boolean | undefined;
 	readonly icon: ProductIconName;
@@ -27,7 +25,6 @@ interface SearchToggleProps {
 
 /** A toggle inside the end of one of VS Code's search boxes, or after it. */
 export function SearchToggle({
-	compact = false,
 	disabled = false,
 	icon,
 	keyLabel,
@@ -44,7 +41,6 @@ export function SearchToggle({
 						aria-disabled={disabled ? true : undefined}
 						aria-label={label}
 						className={styles['root']}
-						data-compact={compact ? '' : undefined}
 						onPressedChange={(next, details) => {
 							if (!disabled) onPressedChange(next, details.event);
 						}}

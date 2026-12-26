@@ -1,15 +1,15 @@
-/* VS Code's search widgets: 6px above and below, the boxes 20px in, where the title starts, and
-   12px from the end. */
+/* The search widgets: 6px above and below, the boxes from where the title and the rows' names
+   start to where the rows' tiles end, 8px before the column's edge. */
 .root {
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-3) var(--ob-ref-space-1-5)
-		var(--ob-ref-space-5);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-1-5)
+		calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
 }
 
-/* The search box and the replace box, with VS Code's 16px Toggle Replace in the room before them,
-   2px from the view's edge. */
+/* The search box and the replace box, with Toggle Replace in the room before them: an 18px tile as
+   high as the boxes, in the middle of the chevron column of the rows below. */
 .widget {
 	position: relative;
 	display: flex;
@@ -20,9 +20,11 @@
 .toggleReplace {
 	position: absolute;
 	inset-block: var(--ob-ref-space-0);
-	inset-inline-start: calc(-1 * (var(--ob-ref-space-4) + var(--ob-ref-space-0-5)));
+	inset-inline-start: calc(
+		var(--ob-ref-space-0-5) - var(--ob-ref-space-4) - var(--ob-ref-space-1-5)
+	);
 	display: inline-flex;
-	width: var(--ob-ref-space-4);
+	width: var(--ob-ref-size-control-2xs);
 	align-items: center;
 	justify-content: center;
 	margin: 0;
@@ -49,7 +51,7 @@
 .replaceRow {
 	display: flex;
 	align-items: flex-start;
-	gap: var(--ob-ref-space-0-5);
+	gap: var(--ob-ref-space-1);
 }
 
 .replaceAll {
@@ -64,12 +66,13 @@
 	border: none;
 	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
-	color: var(--ob-sys-color-icon-primary);
+	color: var(--ob-sys-color-icon-secondary);
 	cursor: default;
 }
 
 .replaceAll:hover {
 	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
 }
 
 .replaceAll[aria-disabled='true'] {

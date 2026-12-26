@@ -1,8 +1,8 @@
-/* VS Code's Toggle Search Details, a 16px high button. */
+/* Toggle Search Details: a tile as high as a row's tool and as wide as a field's toggle. */
 .root {
 	display: inline-flex;
 	width: var(--ob-ref-size-control-xs);
-	height: var(--ob-ref-space-4);
+	height: var(--ob-ref-size-control-2xs);
 	align-items: center;
 	justify-content: center;
 	margin: 0;

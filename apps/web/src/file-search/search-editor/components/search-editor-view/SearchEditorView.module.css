@@ -50,7 +50,7 @@
 /* Toggle Search Details stands at the end, beside the first label, as VS Code's does. */
 .details {
 	position: relative;
-	min-height: var(--ob-ref-space-4);
+	min-height: var(--ob-ref-size-control-2xs);
 }
 
 .toggleDetails {
@@ -74,7 +74,7 @@
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
 

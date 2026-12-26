@@ -1,13 +1,15 @@
-/* VS Code's 22px title: the title 20px in, where the boxes below start, and its Actions ending 8px
-   from the edge. A view alone in its container shows its title Actions at all times. */
+/* The view's title, as a section's heading: 24px high, the title where the boxes below and the
+   rows' names start, and its tools ending 12px before the column's edge. A view alone in its
+   container shows its tools at all times. */
 .root {
 	display: flex;
 	box-sizing: border-box;
-	height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
+	height: var(--ob-ref-size-control-xs);
 	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
-	padding-inline: var(--ob-ref-space-5) var(--ob-ref-space-2);
+	padding-inline: calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5))
+		var(--ob-ref-space-3);
 }
 
 .title {
