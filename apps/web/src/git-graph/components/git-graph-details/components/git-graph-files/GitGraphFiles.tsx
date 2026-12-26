@@ -125,6 +125,7 @@ export function GitGraphFiles({
 				platform={platform}
 				renderRow={renderRow}
 				rowHeight={ROW_HEIGHT}
+				surface='sheet'
 				treeReference={list}
 				onContextMenu={openMenu}
 				onEscape={() => {

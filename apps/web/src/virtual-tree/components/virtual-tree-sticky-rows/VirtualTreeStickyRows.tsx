@@ -5,6 +5,7 @@ import type {
 	VirtualTreeRowLeadRenderer,
 	VirtualTreeRowRenderer,
 } from '../../types/virtual-tree-row-renderer';
+import type { VirtualTreeSurface } from '../../types/virtual-tree-surface';
 import { VirtualTreeRowView } from '../virtual-tree-row-view/VirtualTreeRowView';
 import styles from './VirtualTreeStickyRows.module.css';
 
@@ -12,6 +13,8 @@ interface VirtualTreeStickyRowsProps<K, T> {
 	readonly viewport: TreeViewport<K, T>;
 	readonly renderLead: VirtualTreeRowLeadRenderer<K, T> | undefined;
 	readonly renderRow: VirtualTreeRowRenderer<K, T>;
+	/** The surface the tree stands on, whose color the sticky rows paint. */
+	readonly surface: VirtualTreeSurface;
 }
 
 /**
@@ -23,6 +26,7 @@ interface VirtualTreeStickyRowsProps<K, T> {
 export function VirtualTreeStickyRows<K, T>({
 	renderLead,
 	renderRow,
+	surface,
 	viewport,
 }: VirtualTreeStickyRowsProps<K, T>): React.ReactNode {
 	const count = React.useSyncExternalStore(viewport.subscribe, () => viewport.stickyCount);
@@ -45,6 +49,7 @@ export function VirtualTreeStickyRows<K, T>({
 		<div
 			aria-hidden='true'
 			className={styles['sticky']}
+			data-surface={surface}
 			style={{ '--ob-comp-virtual-tree-sticky-height': `${height}px` }}
 		>
 			{rows}

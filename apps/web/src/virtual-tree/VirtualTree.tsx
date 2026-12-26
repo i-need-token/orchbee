@@ -43,6 +43,7 @@ import type {
 	VirtualTreeRowLeadRenderer,
 	VirtualTreeRowRenderer,
 } from './types/virtual-tree-row-renderer';
+import type { VirtualTreeSurface } from './types/virtual-tree-surface';
 import styles from './VirtualTree.module.css';
 
 export interface VirtualTreeProps<K, T> {
@@ -64,6 +65,8 @@ export interface VirtualTreeProps<K, T> {
 	 * VS Code's 7 by default; 0 turns sticky scroll off. They never cover more than 40% of the tree.
 	 */
 	readonly maxStickyRows?: number;
+	/** The surface the tree stands on, which its sticky rows paint; the window's ground by default. */
+	readonly surface?: VirtualTreeSurface;
 	/**
 	 * Whether several rows may be selected at once, as in VS Code's trees by default; its source
 	 * control graph and outline select one row at most.
@@ -196,6 +199,7 @@ export function VirtualTree<K, T>({
 	renderRow,
 	rowHeight,
 	selectionNavigation = false,
+	surface = 'ground',
 	treeReference,
 }: VirtualTreeProps<K, T>): React.ReactNode {
 	const treeId = React.useId();
@@ -357,7 +361,12 @@ export function VirtualTree<K, T>({
 						viewport={viewport}
 					/>
 				</VirtualTreeContent>
-				<VirtualTreeStickyRows renderLead={renderLead} renderRow={renderRow} viewport={viewport} />
+				<VirtualTreeStickyRows
+					renderLead={renderLead}
+					renderRow={renderRow}
+					surface={surface}
+					viewport={viewport}
+				/>
 			</VirtualTreeFrame>
 			<VirtualTreeHover hover={hover} />
 		</div>

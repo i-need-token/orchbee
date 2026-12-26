@@ -179,6 +179,7 @@ export function BreadcrumbsFolder({
 							platform={platform}
 							renderRow={renderRow}
 							rowHeight={VIRTUAL_TREE_ROW_HEIGHT}
+							surface='popup'
 							treeReference={treeReference}
 							onOpen={open}
 						/>

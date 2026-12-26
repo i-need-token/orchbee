@@ -133,6 +133,7 @@ export function MultiDiffFileList({
 			platform={platform}
 			renderRow={renderRow}
 			rowHeight={VIRTUAL_TREE_ROW_HEIGHT}
+			surface='sheet'
 			treeReference={treeReference}
 			onOpen={open}
 		/>
