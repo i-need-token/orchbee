@@ -19,7 +19,7 @@ import {
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import type { WorkbenchTabRowDrag } from '../../../model/WorkbenchTabRowDrag';
-import { areaBoundaryAt } from '../../../model/workbench-floating-row';
+import { areaBoundaryAt } from '../../../model/workbench-own-view-row';
 import type { WorkbenchDragGhost } from '../../../types/workbench-drag-ghost';
 import { measureTabRow, type TabRowItemBox } from '../utils/measureTabRow';
 import { tabRowDropPlace, type TabRowDropPlace } from '../utils/tabRowDropPlace';

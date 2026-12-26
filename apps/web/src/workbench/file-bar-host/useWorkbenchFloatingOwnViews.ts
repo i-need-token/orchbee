@@ -10,7 +10,7 @@ import {
 	type FileOverlayRegistry,
 	type FileOverlayStore,
 } from '../../file-overlay';
-import { NO_OWN_VIEWS, type WorkbenchFloatingOwnViews } from '../model/workbench-floating-row';
+import { NO_OWN_VIEWS, type WorkbenchRowOwnViews } from '../model/workbench-own-view-row';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 
 interface UseWorkbenchFloatingOwnViewsOptions {
@@ -40,20 +40,18 @@ export function useWorkbenchFloatingOwnViews({
 }: UseWorkbenchFloatingOwnViewsOptions): void {
 	const intl = useOrchbeeIntl();
 	/** The views of its own an overlay holds, beside the files that Panels show. */
-	const ownViewsOf = useMemoizedFn(
-		(overlay: FileOverlayStore | null): WorkbenchFloatingOwnViews => {
-			if (overlay === null) return NO_OWN_VIEWS;
-			const { activeId, stickyCount, tabs } = projectFileOverlayRow(overlay).state.getState().tabs;
-			return {
-				shownId: activeId,
-				tabs: tabs.map((tab, index) => ({
-					id: tab.id,
-					pinned: index < stickyCount,
-					title: fileTabName(tab, splitFileTabPath(fileTabPath(tab.input)).name, intl),
-				})),
-			};
-		},
-	);
+	const ownViewsOf = useMemoizedFn((overlay: FileOverlayStore | null): WorkbenchRowOwnViews => {
+		if (overlay === null) return NO_OWN_VIEWS;
+		const { activeId, stickyCount, tabs } = projectFileOverlayRow(overlay).state.getState().tabs;
+		return {
+			shownId: activeId,
+			tabs: tabs.map((tab, index) => ({
+				id: tab.id,
+				pinned: index < stickyCount,
+				title: fileTabName(tab, splitFileTabPath(fileTabPath(tab.input)).name, intl),
+			})),
+		};
+	});
 	React.useLayoutEffect(() => {
 		if (!areas) return undefined;
 		const followWindows = (): void => {

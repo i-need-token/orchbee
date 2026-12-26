@@ -1,23 +1,23 @@
 /** A view this Client alone holds in a floating window, such as a new file's text, as a Tab. */
-export interface WorkbenchFloatingOwnView {
+export interface WorkbenchRowOwnView {
 	readonly id: string;
 	readonly pinned: boolean;
 	readonly title: string;
 }
 
 /** The views this Client alone holds in a floating window. */
-export interface WorkbenchFloatingOwnViews {
+export interface WorkbenchRowOwnViews {
 	/** The one that shows while they are in front; null for none. */
 	readonly shownId: string | null;
 	/** In their own order, which the window's row keeps, the pinned ones first. */
-	readonly tabs: readonly WorkbenchFloatingOwnView[];
+	readonly tabs: readonly WorkbenchRowOwnView[];
 }
 
 /**
  * Where the own views stand among the Area's Tabs in a floating window's row. The Area's Session
  * holds only its own Tabs, so this Client keeps the order of both together, for as long as it runs.
  */
-export interface WorkbenchFloatingRowOrder {
+export interface WorkbenchOwnViewRowOrder {
 	/** The Tabs the row held last, in its order. */
 	readonly kept: readonly string[];
 	/**
@@ -34,8 +34,8 @@ interface PlacedTab {
 	readonly pinned: boolean;
 }
 
-export const NO_OWN_VIEWS: WorkbenchFloatingOwnViews = { shownId: null, tabs: [] };
-export const NO_ROW_ORDER: WorkbenchFloatingRowOrder = { kept: [], proposed: null };
+export const NO_OWN_VIEWS: WorkbenchRowOwnViews = { shownId: null, tabs: [] };
+export const NO_ROW_ORDER: WorkbenchOwnViewRowOrder = { kept: [], proposed: null };
 
 /** Which Tabs stand where, whatever they are called. */
 export function arrangementOf(tabs: readonly PlacedTab[]): string {
@@ -90,7 +90,7 @@ function ownBoundaries(
 /** The ids of the row's Tabs that are pinned, or of those that are not. */
 function orderSegment(
 	areaTabs: readonly PlacedTab[],
-	ownViews: readonly WorkbenchFloatingOwnView[],
+	ownViews: readonly WorkbenchRowOwnView[],
 	order: readonly string[],
 	pinned: boolean,
 ): readonly string[] {
@@ -106,10 +106,10 @@ function orderSegment(
  * the own views in their order among them, each behind the Tab it stood behind last and never inside
  * a group. New ones of either kind come last. The pinned of both lead.
  */
-export function orderFloatingRow(
+export function orderOwnViewRow(
 	areaTabs: readonly PlacedTab[],
-	ownViews: readonly WorkbenchFloatingOwnView[],
-	{ kept, proposed }: WorkbenchFloatingRowOrder,
+	ownViews: readonly WorkbenchRowOwnView[],
+	{ kept, proposed }: WorkbenchOwnViewRowOrder,
 ): readonly string[] {
 	const order = proposed !== null && holdsArea(proposed, areaTabs) ? proposed : kept;
 	return [

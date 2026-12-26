@@ -10,8 +10,8 @@ import {
 	type TabStripSelectCallback,
 } from '@orchbee/tab-strip';
 
-import { arrangementOf } from '../../../model/workbench-floating-row';
-import type { WorkbenchFloatingRow } from '../../../model/WorkbenchFloatingRow';
+import { arrangementOf } from '../../../model/workbench-own-view-row';
+import type { WorkbenchOwnViewRow } from '../../../model/WorkbenchOwnViewRow';
 import type { WorkbenchFloatingWindows } from '../../../model/WorkbenchFloatingWindows';
 import type { WorkbenchOwnViewTabs } from '../../../types/workbench-own-view-tabs';
 
@@ -19,17 +19,17 @@ type RowChange = Parameters<TabStripChangeCallback>[1];
 type RowTabs = ReturnType<TabModel['getSnapshot']>['tabs'];
 
 /** What a row does with its Tabs; absent for a window without an Area. */
-interface FloatingRowCallbacks {
+interface OwnViewRowCallbacks {
 	readonly onCloseTabs: TabStripCloseCallback | undefined;
 	readonly onSelectTab: TabStripSelectCallback | undefined;
 	readonly onTabsChange: TabStripChangeCallback | undefined;
 }
 
-interface UseFloatingRowCallbacksOptions extends FloatingRowCallbacks {
+interface UseOwnViewRowCallbacksOptions extends OwnViewRowCallbacks {
 	/** The row's Tabs that show views this window alone holds. */
 	readonly ownIds: ReadonlySet<string>;
 	readonly ownViewTabs: WorkbenchOwnViewTabs | null;
-	readonly row: WorkbenchFloatingRow;
+	readonly row: WorkbenchOwnViewRow;
 	readonly windows: WorkbenchFloatingWindows;
 	readonly workspaceId: string;
 }
@@ -89,7 +89,7 @@ function arrangedBy(
  * them, and this window arranges, pins and closes its views itself. A row without such views does what
  * its Area's does.
  */
-export function useFloatingRowCallbacks({
+export function useOwnViewRowCallbacks({
 	onCloseTabs,
 	onSelectTab,
 	onTabsChange,
@@ -98,7 +98,7 @@ export function useFloatingRowCallbacks({
 	row,
 	windows,
 	workspaceId,
-}: UseFloatingRowCallbacksOptions): FloatingRowCallbacks {
+}: UseOwnViewRowCallbacksOptions): OwnViewRowCallbacks {
 	const inArea = (tabIds: readonly string[]) => tabIds.filter((id) => !ownIds.has(id));
 	const own = (tabIds: readonly string[]) => tabIds.filter((id) => ownIds.has(id));
 

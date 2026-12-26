@@ -3,18 +3,18 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import type { TabStripDragDetach, TabStripTabCreationIntent } from '@orchbee/tab-strip';
 import * as React from 'react';
 
-import { WorkbenchFloatingRow } from '../../model/WorkbenchFloatingRow';
+import { WorkbenchOwnViewRow } from '../../model/WorkbenchOwnViewRow';
 import type { WorkbenchFloatingWindows } from '../../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchOwnViewTabs } from '../../types/workbench-own-view-tabs';
 import { WorkbenchActionContextMenuItems } from '../workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
 import { WorkbenchTabBar } from '../workbench-tab-bar/WorkbenchTabBar';
-import { useFloatingRowCallbacks } from './hooks/useFloatingRowCallbacks';
+import { useOwnViewRowCallbacks } from './hooks/useOwnViewRowCallbacks';
 
 type TabBarProps = React.ComponentProps<typeof WorkbenchTabBar>;
 
 /** The row of the window's Area as any Area's; without an Area it has neither its Tabs nor its menu. */
-interface WorkbenchFloatingTabRowProps extends Pick<
+interface WorkbenchOwnViewTabRowProps extends Pick<
 	TabBarProps,
 	| 'actionRuntime'
 	| 'areaMenu'
@@ -56,7 +56,7 @@ const NO_OWN_IDS: ReadonlySet<string> = new Set();
  * takes the keyboard as any Tab does, whoever holds what it shows. The row is the window's title bar,
  * so a double click on its blank space is the window's to answer, not the strip's new Tab.
  */
-export function WorkbenchFloatingTabRow({
+export function WorkbenchOwnViewTabRow({
 	actionRuntime,
 	areaMenu,
 	contentDrops,
@@ -84,10 +84,10 @@ export function WorkbenchFloatingTabRow({
 	unsavedContents,
 	windows,
 	workspaceId,
-}: WorkbenchFloatingTabRowProps): React.ReactNode {
+}: WorkbenchOwnViewTabRowProps): React.ReactNode {
 	const showOwnView = useMemoizedFn((tabId: string) => ownViewTabs?.show(tabId));
 	const [row] = React.useState(
-		() => new WorkbenchFloatingRow({ runtime, showOwnView, windows, workspaceId }),
+		() => new WorkbenchOwnViewRow({ runtime, showOwnView, windows, workspaceId }),
 	);
 	const tabModel = React.useSyncExternalStore(row.subscribe, row.getModel, row.getModel);
 	const readOwnTabs = () => windows.of(workspaceId).ownViews.tabs;
@@ -97,7 +97,7 @@ export function WorkbenchFloatingTabRow({
 		[ownTabs],
 	);
 	const own = ownIds.size === 0 ? null : ownViewTabs;
-	const callbacks = useFloatingRowCallbacks({
+	const callbacks = useOwnViewRowCallbacks({
 		onCloseTabs,
 		onSelectTab,
 		onTabsChange,

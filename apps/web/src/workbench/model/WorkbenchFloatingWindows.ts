@@ -9,9 +9,9 @@ import {
 import {
 	NO_OWN_VIEWS,
 	NO_ROW_ORDER,
-	type WorkbenchFloatingOwnViews,
-	type WorkbenchFloatingRowOrder,
-} from './workbench-floating-row';
+	type WorkbenchRowOwnViews,
+	type WorkbenchOwnViewRowOrder,
+} from './workbench-own-view-row';
 
 /** What a floating window shows: a Tab of its Area, or one of the views this Client alone holds. */
 export type WorkbenchFloatingWindowFront = 'area' | 'own-views';
@@ -22,10 +22,10 @@ export interface WorkbenchFloatingWindow {
 	readonly areaId: string | null;
 	readonly front: WorkbenchFloatingWindowFront;
 	readonly mode: FloatingFrameMode;
-	readonly ownViews: WorkbenchFloatingOwnViews;
+	readonly ownViews: WorkbenchRowOwnViews;
 	/** What was in front, the latest first: an own view by its id, null for a Tab of the Area. */
 	readonly recent: readonly (string | null)[];
-	readonly rowOrder: WorkbenchFloatingRowOrder;
+	readonly rowOrder: WorkbenchOwnViewRowOrder;
 }
 
 const NO_AREAS: ReadonlyMap<string, string> = new Map();
@@ -43,10 +43,7 @@ function sameIds(first: readonly string[] | null, second: readonly string[] | nu
 	return first.length === second.length && first.every((id, index) => id === second[index]);
 }
 
-function sameOwnViews(
-	first: WorkbenchFloatingOwnViews,
-	second: WorkbenchFloatingOwnViews,
-): boolean {
+function sameOwnViews(first: WorkbenchRowOwnViews, second: WorkbenchRowOwnViews): boolean {
 	return (
 		first.shownId === second.shownId &&
 		first.tabs.length === second.tabs.length &&
@@ -63,7 +60,7 @@ function sameOwnViews(
  */
 function withViewsRenamed(
 	window: WorkbenchFloatingWindow,
-	{ tabs }: WorkbenchFloatingOwnViews,
+	{ tabs }: WorkbenchRowOwnViews,
 ): WorkbenchFloatingWindow {
 	const { ownViews, recent, rowOrder } = window;
 	const index = ownViews.tabs.findIndex(({ id }, at) => id !== tabs[at]?.id);
@@ -86,7 +83,7 @@ function withViewsRenamed(
 /** What is in front once the own views are `ownViews`: what was before one that closed in front. */
 function frontWithout(
 	{ areaId, front, ownViews, recent }: WorkbenchFloatingWindow,
-	{ tabs }: WorkbenchFloatingOwnViews,
+	{ tabs }: WorkbenchRowOwnViews,
 ): WorkbenchFloatingWindowFront {
 	const held = new Set<string | null>(tabs.map(({ id }) => id));
 	if (areaId === null || front === 'area' || held.has(ownViews.shownId)) return front;
@@ -239,7 +236,7 @@ export class WorkbenchFloatingWindows {
 	public readonly followOwnViews = (
 		workspaceId: string,
 		shown: FloatingFrameMode['kind'],
-		ownViews: WorkbenchFloatingOwnViews,
+		ownViews: WorkbenchRowOwnViews,
 	): void => {
 		const before = this.of(workspaceId);
 		const { areaId, front, mode } = before;
@@ -275,10 +272,7 @@ export class WorkbenchFloatingWindows {
 	 * Follows which views this Client alone holds in a window that holds some. One that closes in front
 	 * gives way to what was in front before it, be that a Tab of the Area.
 	 */
-	public readonly renewOwnViews = (
-		workspaceId: string,
-		ownViews: WorkbenchFloatingOwnViews,
-	): void => {
+	public readonly renewOwnViews = (workspaceId: string, ownViews: WorkbenchRowOwnViews): void => {
 		const before = this.of(workspaceId);
 		if (before.ownViews.tabs.length === 0 || ownViews.tabs.length === 0) return;
 		const window = withViewsRenamed(before, ownViews);

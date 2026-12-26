@@ -1,14 +1,14 @@
 import type { ActionResult } from '@orchbee/actions';
 import { TabModel, type TabData } from '@orchbee/tab-strip';
 
-import { arrangementOf, orderFloatingRow } from './workbench-floating-row';
+import { arrangementOf, orderOwnViewRow } from './workbench-own-view-row';
 import type { WorkbenchFloatingWindows } from './WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
 type AreaSnapshot = ReturnType<TabModel['getSnapshot']>;
 type RowTab = Pick<TabData, 'group' | 'id' | 'pinned' | 'title'>;
 
-interface WorkbenchFloatingRowOptions {
+interface WorkbenchOwnViewRowOptions {
 	readonly runtime: Pick<WorkbenchProjectWorkspaceRuntime, 'getTerminalContext' | 'subscribe'>;
 	/** Shows one of the own views, without giving it the keys. */
 	readonly showOwnView: (tabId: string) => void;
@@ -31,7 +31,7 @@ function holdsSameTabs(first: readonly RowTab[], second: readonly RowTab[]): boo
  * It stays the same model while only names, groups or what shows change, because the strip ends a
  * drag once it is given another.
  */
-export class WorkbenchFloatingRow {
+export class WorkbenchOwnViewRow {
 	private area: TabModel | null = null;
 	/** The arrangement last taken from the Area and the own views; null while the row is the Area's. */
 	private arrangement: string | null = null;
@@ -41,12 +41,12 @@ export class WorkbenchFloatingRow {
 	private held = 0;
 	private readonly listeners = new Set<() => void>();
 	private model: TabModel = this.empty;
-	private readonly options: WorkbenchFloatingRowOptions;
+	private readonly options: WorkbenchOwnViewRowOptions;
 	private stopArea = NOTHING_TO_STOP;
 	private stopModel = NOTHING_TO_STOP;
 	private stopSources = NOTHING_TO_STOP;
 
-	public constructor(options: WorkbenchFloatingRowOptions) {
+	public constructor(options: WorkbenchOwnViewRowOptions) {
 		this.options = options;
 		this.area = this.readArea();
 		this.model = this.follow();
@@ -175,7 +175,7 @@ export class WorkbenchFloatingRow {
 		const held = new Map<string, RowTab>();
 		for (const { group, id, pinned, title } of areaTabs) held.set(id, { group, id, pinned, title });
 		for (const view of ownViews.tabs) held.set(view.id, { ...view, group: null });
-		return orderFloatingRow(areaTabs, ownViews.tabs, rowOrder).flatMap((id) => held.get(id) ?? []);
+		return orderOwnViewRow(areaTabs, ownViews.tabs, rowOrder).flatMap((id) => held.get(id) ?? []);
 	}
 
 	/** What was chosen together stays so while the same Tab shows. */

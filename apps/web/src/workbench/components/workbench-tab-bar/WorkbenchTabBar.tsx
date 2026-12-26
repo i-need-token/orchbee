@@ -34,7 +34,7 @@ import {
 import { useTabRowShare } from '../../hooks/useTabRowShare';
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import { useWorkbenchUnsavedTabs } from '../../hooks/useWorkbenchUnsavedTabs';
-import { rowBoundaryOf } from '../../model/workbench-floating-row';
+import { rowBoundaryOf } from '../../model/workbench-own-view-row';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import { subscribeToNothing } from '../../utils/subscribeToNothing';
 import { NameDialog } from '../name-dialog/NameDialog';

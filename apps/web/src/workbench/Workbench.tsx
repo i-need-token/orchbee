@@ -67,7 +67,7 @@ import { WorkbenchSearchSurface } from './components/workbench-search-surface/Wo
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchAreaDrop } from './components/workbench-area-drop/WorkbenchAreaDrop';
-import { WorkbenchFloatingTabRow } from './components/workbench-floating-tab-row/WorkbenchFloatingTabRow';
+import { WorkbenchOwnViewTabRow } from './components/workbench-own-view-tab-row/WorkbenchOwnViewTabRow';
 import { WorkbenchFloatingWindow } from './components/workbench-floating-window/WorkbenchFloatingWindow';
 import type { FileOverlayFrameLayout, FileOverlayWindowLayout } from '../file-overlay';
 import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowDrop';
@@ -1586,7 +1586,7 @@ export function Workbench({
 		const tabCallbacks = context === null ? null : tabCallbacksOf(context);
 		const areaId = context?.terminalContextId;
 		return (
-			<WorkbenchFloatingTabRow
+			<WorkbenchOwnViewTabRow
 				key={shownWorkspace.id}
 				actionRuntime={actionRuntime}
 				areaMenu={areaId === undefined ? undefined : () => view.floatingAreas.menu(areaId)}

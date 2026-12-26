@@ -1,4 +1,4 @@
-import { orderFloatingRow } from './workbench-floating-row';
+import { orderOwnViewRow } from './workbench-own-view-row';
 import type { WorkbenchFloatingWindows } from './WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
@@ -13,5 +13,5 @@ export function readFloatingRow(
 ): readonly string[] {
 	const { areaId, ownViews, rowOrder } = windows.of(workspaceId);
 	const area = areaId === null ? null : runtime.getTerminalContext(areaId);
-	return orderFloatingRow(area?.tabModel.getSnapshot().tabs ?? [], ownViews.tabs, rowOrder);
+	return orderOwnViewRow(area?.tabModel.getSnapshot().tabs ?? [], ownViews.tabs, rowOrder);
 }

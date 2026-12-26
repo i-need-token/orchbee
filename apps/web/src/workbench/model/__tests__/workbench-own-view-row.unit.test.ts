@@ -1,8 +1,8 @@
 import { TabModel } from '@orchbee/tab-strip';
 import { describe, expect, it } from 'vitest';
 
-import { NO_ROW_ORDER, orderFloatingRow } from '../workbench-floating-row';
-import { WorkbenchFloatingRow } from '../WorkbenchFloatingRow';
+import { NO_ROW_ORDER, orderOwnViewRow } from '../workbench-own-view-row';
+import { WorkbenchOwnViewRow } from '../WorkbenchOwnViewRow';
 import { WorkbenchFloatingWindows } from '../WorkbenchFloatingWindows';
 
 const WORKSPACE = 'workspace';
@@ -26,7 +26,7 @@ function floatingWindow(...ownIds: readonly string[]) {
 	});
 	const [first] = ownIds;
 	if (first !== undefined) windows.followOwnViews(WORKSPACE, 'open', holds(first, ownIds));
-	const row = new WorkbenchFloatingRow({
+	const row = new WorkbenchOwnViewRow({
 		runtime: {
 			getTerminalContext: () => ({ tabModel: area }) as never,
 			subscribe: () => () => undefined,
@@ -42,16 +42,16 @@ describe('the order of a floating window’s row', () => {
 	it('leaves an own view behind the Tab it stood behind as the Session moves its Tabs', () => {
 		const views = [ownView('note')];
 		expect(
-			orderFloatingRow([areaTab('two'), areaTab('one')], views, kept('one', 'note', 'two')),
+			orderOwnViewRow([areaTab('two'), areaTab('one')], views, kept('one', 'note', 'two')),
 		).toEqual(['two', 'one', 'note']);
 		expect(
-			orderFloatingRow([areaTab('two'), areaTab('three')], views, kept('one', 'note', 'two')),
+			orderOwnViewRow([areaTab('two'), areaTab('three')], views, kept('one', 'note', 'two')),
 		).toEqual(['note', 'two', 'three']);
 	});
 
 	it('puts new Tabs of either kind last', () => {
 		expect(
-			orderFloatingRow([areaTab('one'), areaTab('two')], [ownView('note')], NO_ROW_ORDER),
+			orderOwnViewRow([areaTab('one'), areaTab('two')], [ownView('note')], NO_ROW_ORDER),
 		).toEqual(['one', 'two', 'note']);
 	});
 
@@ -59,7 +59,7 @@ describe('the order of a floating window’s row', () => {
 		const top = { ...areaTab('top'), pinned: true };
 		const grouped = ['one', 'two'].map((id) => ({ ...areaTab(id), group: 'group' }));
 		expect(
-			orderFloatingRow(
+			orderOwnViewRow(
 				[top, ...grouped],
 				[ownView('plan', true), ownView('note')],
 				kept('one', 'note', 'two', 'top', 'plan'),
@@ -70,10 +70,8 @@ describe('the order of a floating window’s row', () => {
 	it('takes the order a change asked for once the Session has made it', () => {
 		const order = { kept: ['one', 'note', 'two'], proposed: ['two', 'note', 'one'] };
 		const views = [ownView('note')];
-		expect(orderFloatingRow([areaTab('one'), areaTab('two')], views, order)).toEqual(order.kept);
-		expect(orderFloatingRow([areaTab('two'), areaTab('one')], views, order)).toEqual(
-			order.proposed,
-		);
+		expect(orderOwnViewRow([areaTab('one'), areaTab('two')], views, order)).toEqual(order.kept);
+		expect(orderOwnViewRow([areaTab('two'), areaTab('one')], views, order)).toEqual(order.proposed);
 	});
 });
 
@@ -107,7 +105,7 @@ describe('the row of a floating window', () => {
 		windows.renewOwnViews(WORKSPACE, holds('note.txt', ['note.txt', 'other']));
 		const { front, ownViews, rowOrder } = windows.of(WORKSPACE);
 		expect(front).toBe('own-views');
-		expect(orderFloatingRow(area.getSnapshot().tabs, ownViews.tabs, rowOrder)).toEqual([
+		expect(orderOwnViewRow(area.getSnapshot().tabs, ownViews.tabs, rowOrder)).toEqual([
 			'one',
 			'note.txt',
 			'two',
