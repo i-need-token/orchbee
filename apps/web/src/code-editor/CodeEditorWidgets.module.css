@@ -127,6 +127,14 @@
 	background-color: var(--ob-sys-color-border-strong);
 }
 
+/* An inline diff keeps the original's line numbers in a column of their own, and beside the lines a
+   change adds Monaco fills that column with the tint of removed lines, which only shows where a
+   theme gives the gutter a tint, as this one does. It takes the added lines' own tint there, so an
+   added line's gutter is one color across both columns of numbers. */
+.widgets :global(.monaco-diff-editor .editor.original .margin-view-zones > .gutter-delete) {
+	background-color: var(--ob-sys-color-status-success-surface);
+}
+
 /* A scrollbar's thumb, rounded as the page's own; `code-editor-parts.ts` sizes it. */
 .widgets :global(.monaco-scrollable-element > .scrollbar > .slider) {
 	border-radius: var(--ob-ref-radius-full);
