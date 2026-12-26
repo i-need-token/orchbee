@@ -1658,7 +1658,13 @@
 	--ob-sys-color-machine-slate: var(--ob-ref-color-slate-400);
 	--ob-sys-color-machine-grey: var(--ob-ref-color-neutral-400);
 	/* Highlighted code: each role keeps 4.5:1 on the canvas, the current line and a selection. */
-	--ob-sys-color-syntax-comment: var(--ob-ref-color-neutral-400);
+	/* A quarter of the way from one neutral step to the next: the least that keeps a comment readable
+	   (4.5:1) on the changed text of an added line, and still quieter than every other syntax role. */
+	--ob-sys-color-syntax-comment: color-mix(
+		in srgb,
+		var(--ob-ref-color-neutral-400) 75%,
+		var(--ob-ref-color-neutral-300)
+	);
 	--ob-sys-color-syntax-keyword: var(--ob-ref-color-purple-300);
 	--ob-sys-color-syntax-string: var(--ob-ref-color-green-300);
 	--ob-sys-color-syntax-constant: var(--ob-ref-color-orange-300);
