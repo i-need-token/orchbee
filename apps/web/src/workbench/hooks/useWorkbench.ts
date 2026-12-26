@@ -1612,6 +1612,9 @@ export function useWorkbench({
 				{ presentationId: terminal.data, providerId },
 				'menu',
 			);
+			// The Agent starts where the person answers it, so the keys go to that terminal once the
+			// menu that chose it has closed, whichever of the Panel's menus it was.
+			focusRouting.beginTerminalHandover().complete();
 		},
 	);
 	const pagesOpen = webPagesShown && authorityNotice.authority.webContents !== undefined;
