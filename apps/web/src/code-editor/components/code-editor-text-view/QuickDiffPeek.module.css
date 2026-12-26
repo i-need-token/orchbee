@@ -1,5 +1,7 @@
-/* VS Code's peek: it lies over the space the editor leaves for it below a line, in a frame in the
-   color of what the change did. The arrow that points at the line has the space above the frame. */
+/* A peek at a change, over the space the editor leaves for it below a line: its title on a strip of
+   the window's ground and under it the change, between two hairlines. What the change did shows in
+   the gutter mark that opened it and in the lines inside, so the frame takes no color of it. The
+   arrow that points at the line has the space above the frame. */
 .peek {
 	position: absolute;
 	z-index: var(--ob-ref-layer-raised);
@@ -17,7 +19,7 @@
 	inset-inline: 0;
 	flex-direction: column;
 	overflow: hidden;
-	border-block: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-info);
+	border-block: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
 	background: var(--ob-sys-color-surface-canvas);
 }
 
@@ -25,7 +27,7 @@
 	box-sizing: border-box;
 	flex: none;
 	height: var(--ob-comp-code-editor-peek-title-size);
-	background: var(--ob-sys-color-surface-raised);
+	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-primary);
 }
 
@@ -33,20 +35,11 @@
 	position: relative;
 	flex: 1;
 	min-height: 0;
-	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-info);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
-.frame[data-change='added'],
-.frame[data-change='added'] .body {
-	border-color: var(--ob-sys-color-status-success);
-}
-
-.frame[data-change='deleted'],
-.frame[data-change='deleted'] .body {
-	border-color: var(--ob-sys-color-status-danger);
-}
-
-/* VS Code's 4px sash, on the frame's lower edge. */
+/* The frame's lower edge takes the drag that resizes the peek, four pixels of it. The pointer's shape
+   alone marks it, as on every resize edge. */
 .sash {
 	position: absolute;
 	bottom: calc(var(--ob-comp-code-editor-peek-arrow-size) - var(--ob-ref-space-0-5));
@@ -56,25 +49,10 @@
 	touch-action: none;
 }
 
-.sash:hover,
-.sash:active {
-	background: var(--ob-sys-color-border-focus);
-	transition: background-color var(--ob-sys-motion-duration-instant)
-		var(--ob-sys-motion-easing-standard) var(--ob-sys-motion-duration-slow);
-}
-
 /* The arrow below the line, which the editor draws over the line's own box. */
 .arrow {
 	bottom: calc(var(--ob-comp-code-editor-peek-arrow-size) * -1);
 	margin-left: calc(var(--ob-comp-code-editor-peek-arrow-size) * -1);
 	border: var(--ob-comp-code-editor-peek-arrow-size) solid transparent;
-	border-bottom-color: var(--ob-sys-color-status-info);
-}
-
-.arrow.added {
-	border-bottom-color: var(--ob-sys-color-status-success);
-}
-
-.arrow.deleted {
-	border-bottom-color: var(--ob-sys-color-status-danger);
+	border-bottom-color: var(--ob-sys-color-border-strong);
 }

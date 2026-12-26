@@ -18,8 +18,9 @@
 	overflow: clip;
 }
 
-/* VS Code's compact header: all of it but the file's actions collapses the file. Its height is
-   `MULTI_DIFF_HEADER_HEIGHT`. */
+/* A file's header: all of it but the file's actions collapses the file. Its height is
+   `MULTI_DIFF_HEADER_HEIGHT`. It is a strip of the window's ground, as the lines a diff folds away
+   are, so that the files read as sheets of code one after another. */
 .header {
 	position: sticky;
 	top: 0;
@@ -30,19 +31,19 @@
 	height: var(--ob-ref-size-control-md);
 	align-items: center;
 	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	background: var(--ob-sys-color-surface-raised);
+	background: var(--ob-sys-color-surface-subtle);
 }
 
-/* Both lie over the surface, since the header may stand over the file's diff. */
+/* Both lie over the strip, since the header may stand over the file's diff. */
 .header:hover {
 	background:
-		linear-gradient(var(--ob-sys-color-surface-hovered) 0 0), var(--ob-sys-color-surface-raised);
+		linear-gradient(var(--ob-sys-color-surface-hovered) 0 0), var(--ob-sys-color-surface-subtle);
 }
 
 /* The active file's header, while the keys are in the file. */
 .item:focus-within .header {
 	background:
-		linear-gradient(var(--ob-sys-color-surface-selected) 0 0), var(--ob-sys-color-surface-raised);
+		linear-gradient(var(--ob-sys-color-surface-selected) 0 0), var(--ob-sys-color-surface-subtle);
 }
 
 .toggle {
