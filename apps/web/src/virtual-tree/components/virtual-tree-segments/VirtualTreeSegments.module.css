@@ -21,9 +21,10 @@
 	text-decoration: var(--ob-sys-text-decoration-link-focus);
 }
 
-/* The item a drag would drop on lights up alone, where VS Code paints its drop background. */
+/* The item a drag would drop on takes the surface of every drop in the window alone, where VS Code
+   paints its drop background. */
 .segment[data-drop-target] > .name {
-	background: var(--ob-sys-color-surface-hovered);
+	background: var(--ob-comp-drop-surface);
 }
 
 /* VS Code dims the separator and keeps 2 px on each side. */

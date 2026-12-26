@@ -38,13 +38,13 @@
 }
 
 /* A drag that would drop into the whole tree lights it up behind its rows, as one tile as wide as
-   theirs. */
+   theirs, in the surface of every drop in the window. */
 .dropTile {
 	position: absolute;
 	inset-block: var(--ob-ref-border-width-default);
 	inset-inline: var(--ob-ref-space-2);
 	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-surface-hovered);
+	background: var(--ob-comp-drop-surface);
 	pointer-events: none;
 }
 

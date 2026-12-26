@@ -56,11 +56,11 @@
 	background: var(--ob-sys-color-surface-selected-hover);
 }
 
-/* The rows a drag would drop into light up over their selection, where VS Code paints its drop
-   background. */
+/* The rows a drag would drop into take the surface of every drop in the window, over their
+   selection, where VS Code paints its drop background. */
 .row[data-drop-target]::before,
 .row[data-drop-target]:hover::before {
-	background: var(--ob-sys-color-surface-hovered);
+	background: var(--ob-comp-drop-surface);
 }
 
 /* A drop between two rows shows a line where they meet, as wide as their tiles, as a drop among the
