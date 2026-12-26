@@ -16,7 +16,7 @@
 .message {
 	max-width: var(--ob-ref-layout-prose-width);
 	margin: 0;
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-md);
 	overflow-wrap: anywhere;
 	user-select: text;

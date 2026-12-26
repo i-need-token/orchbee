@@ -26,7 +26,7 @@ export function CodeEditorPlaceholder({ actions, message }: CodeEditorPlaceholde
 				{actions.length === 0 ? null : (
 					<div className={styles['actions']}>
 						{actions.map((action) => (
-							<Button key={action.label} onClick={action.run}>
+							<Button key={action.label} size='sm' variant='outline' onClick={action.run}>
 								{action.label}
 							</Button>
 						))}

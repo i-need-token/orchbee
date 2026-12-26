@@ -1,3 +1,5 @@
+/* Why nothing shows, as a Panel says it of its own content: the sentence in the secondary text
+   color, and under it what can change that, as quiet buttons. */
 .root {
 	box-sizing: border-box;
 	display: grid;
@@ -19,7 +21,7 @@
 
 .message {
 	margin: 0;
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-md);
 	overflow-wrap: anywhere;
 	user-select: text;

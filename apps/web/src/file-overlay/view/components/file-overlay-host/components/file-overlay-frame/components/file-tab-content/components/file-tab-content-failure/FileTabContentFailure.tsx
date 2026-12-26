@@ -15,7 +15,9 @@ export function FileTabContentFailure({ onRetry }: FileTabContentFailureProps): 
 	return (
 		<div className={styles['root']} data-slot='file-tab-content-failure'>
 			<p className={styles['message']}>{intl.formatMessage(codeEditorMessages.failed)}</p>
-			<Button onClick={onRetry}>{intl.formatMessage(codeEditorMessages.retry)}</Button>
+			<Button size='sm' variant='outline' onClick={onRetry}>
+				{intl.formatMessage(codeEditorMessages.retry)}
+			</Button>
 		</div>
 	);
 }
