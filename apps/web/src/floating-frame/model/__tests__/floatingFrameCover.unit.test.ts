@@ -46,11 +46,14 @@ test('the open frame leaves a File Bar among the Areas clear wherever a part bes
 					'default',
 					null,
 				);
-				const apart =
-					box.left >= fileBar.left + fileBar.width ||
-					box.left + box.width <= fileBar.left ||
-					box.top >= fileBar.top + fileBar.height ||
-					box.top + box.height <= fileBar.top;
+				// Clear of the File Bar: the frame shares no area with it.
+				const sharedWidth =
+					Math.min(box.left + box.width, fileBar.left + fileBar.width) -
+					Math.max(box.left, fileBar.left);
+				const sharedHeight =
+					Math.min(box.top + box.height, fileBar.top + fileBar.height) -
+					Math.max(box.top, fileBar.top);
+				const apart = sharedWidth <= 0 || sharedHeight <= 0;
 				const roomBeside =
 					Math.max(fileBar.left - 250, 250 + width - fileBar.left - fileBar.width) >= 408 ||
 					Math.max(fileBar.top - 36, 36 + height - fileBar.top - fileBar.height) >= 288;
