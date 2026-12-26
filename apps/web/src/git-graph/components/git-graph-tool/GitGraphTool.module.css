@@ -1,8 +1,9 @@
-/* A button of the view that is an icon alone, as every icon button of a Panel's bar: quiet at rest,
-   with the hover ink under the pointer, at the keys and while its menu is open. */
+/* A button of the view that is an icon alone, as every icon button of a Panel's bar: its tile and
+   corners, quiet at rest, with the hover ink under the pointer, at the keys and while its menu is
+   open. */
 .tool {
 	flex: none;
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-icon-muted);
 }
 
@@ -22,11 +23,12 @@
 	background: var(--ob-sys-color-surface-selected-hover);
 }
 
-/* In a row or a list's heading it is the 18px tile of every row tool. */
+/* In a row or a list's heading it is the 18px tile of every row tool, with that tile's corners. */
 .row {
 	composes: tool;
 	width: var(--ob-ref-size-control-2xs);
 	height: var(--ob-ref-size-control-2xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	color: var(--ob-sys-color-icon-secondary);
 }
 

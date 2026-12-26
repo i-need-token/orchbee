@@ -1,5 +1,5 @@
 import { gitGraphMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
-import { ProductIcon } from '@orchbee/ui/components';
+import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import { memo, type ReactNode } from 'react';
 
 import type { GitCommitSummary } from '../../../../../file-session';
@@ -96,6 +96,7 @@ export const GitGraphRow = memo(function GitGraphRow({
 	start,
 }: GitGraphRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const menuLabel = intl.formatMessage(gitGraphMessages.rowMenu);
 	const summary = content.kind === 'commit' ? content.summary : null;
 	const time = content.kind === 'stash' ? content.timeMs : summary?.authorTimeMs;
 	const { end, lines: labelLines } = labels;
@@ -155,15 +156,22 @@ export const GitGraphRow = memo(function GitGraphRow({
 					{content.kind === 'commit' ? content.commit.slice(0, SHORT_COMMIT) : null}
 				</div>
 			) : null}
-			<button
-				aria-label={intl.formatMessage(gitGraphMessages.rowMenu)}
-				className={styles['menu']}
-				data-row-menu=''
-				tabIndex={-1}
-				type='button'
-			>
-				<ProductIcon name='ellipsis' />
-			</button>
+			<Tooltip>
+				<TooltipTrigger
+					render={
+						<button
+							aria-label={menuLabel}
+							className={styles['menu']}
+							data-row-menu=''
+							tabIndex={-1}
+							type='button'
+						/>
+					}
+				>
+					<ProductIcon name='ellipsis' />
+				</TooltipTrigger>
+				<TooltipContent>{menuLabel}</TooltipContent>
+			</Tooltip>
 		</div>
 	);
 });
