@@ -16,8 +16,11 @@ import styles from './PageList.module.css';
 
 /** The commands of the page's lists in the shortcut catalog, and the list's own keys. */
 const KEYBOARD_SCOPE = { widget: 'processes-page' };
-/** Every row starts with the room of a fold's chevron, so that all of them stand under the headings. */
-const LEAD: VirtualTreeRowLead = { content: null, depth: 1, twistie: true };
+/**
+ * Every row starts at its tile's start with the room of a fold's chevron, so that all of them stand
+ * under the headings and a name starts where every list's first level does.
+ */
+const LEAD: VirtualTreeRowLead = { content: null, depth: 0, twistie: true };
 
 function renderLead(): VirtualTreeRowLead {
 	return LEAD;

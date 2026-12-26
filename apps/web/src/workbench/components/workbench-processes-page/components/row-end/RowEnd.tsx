@@ -81,7 +81,7 @@ export function RowEnd({ children, status, tools }: RowEndProps): React.ReactNod
 									/>
 								}
 							>
-								<ProductIcon name='ellipsis' size='section-action' />
+								<ProductIcon name='ellipsis' />
 							</DropdownMenuTrigger>
 							<TooltipContent side='bottom'>{moreActions}</TooltipContent>
 						</Tooltip>
