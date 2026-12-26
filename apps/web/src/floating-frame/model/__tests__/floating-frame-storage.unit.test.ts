@@ -1,12 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+	forgetFloatingFrameBoxes,
+	readFloatingFrameBoxes,
 	readFloatingFramePipPosition,
 	readFloatingFramePipSize,
+	writeFloatingFrameBox,
 	writeFloatingFramePipPosition,
 	writeFloatingFramePipSize,
 } from '../floating-frame-storage';
 import type { FloatingFramePipPosition, FloatingFramePipSize } from '../floating-frame-pip';
+import type { FloatingFrameBox } from '../floatingFrameCover';
 
 const STORED_POSITION: FloatingFramePipPosition = {
 	corner: 'top-left',
@@ -144,5 +148,89 @@ describe('picture-in-picture size storage', () => {
 
 		expect(storage.setItem).not.toHaveBeenCalled();
 		expect(readFloatingFramePipSize(storage)).toEqual(STORED_SIZE);
+	});
+});
+
+const WORKSPACE = 'a'.repeat(32);
+const OTHER_WORKSPACE = 'b'.repeat(32);
+const BOX: FloatingFrameBox = { height: 480, left: 60, top: 80, width: 900 };
+const OTHER_BOX: FloatingFrameBox = { height: 300, left: 400, top: 120, width: 500 };
+
+/** One device's record, as a window of each of its Sessions reads and writes it. */
+function deviceRecord(initial: string | null = null) {
+	let stored = initial;
+	return (session = 'default') => ({
+		getItem: () => stored,
+		scopeOf: () => ({ machine: 'local', session }),
+		setItem: (_key: string, value: string) => {
+			stored = value;
+		},
+	});
+}
+
+describe('open frame place storage', () => {
+	it.each([
+		'not-json',
+		'null',
+		'{"last":null}',
+		'{"last":null,"workspaces":[],"extra":true}',
+		'{"last":{"height":480,"left":-1,"top":80,"width":900},"workspaces":[]}',
+		'{"last":{"height":480.5,"left":60,"top":80,"width":900},"workspaces":[]}',
+		'{"last":null,"workspaces":[{"box":{"height":480,"left":60,"top":80,"width":900},"session":"default","workspaceId":"nope"}]}',
+	])('opens every frame where it first stands from %s', (storedValue) => {
+		const boxes = readFloatingFrameBoxes(deviceRecord(storedValue)());
+
+		expect(boxes.last).toBeNull();
+		expect(boxes.workspaces.size).toBe(0);
+	});
+
+	it('gives a Workspace its own place back, and one without its own the last place kept', () => {
+		const storage = deviceRecord()();
+		writeFloatingFrameBox(storage, WORKSPACE, BOX);
+		writeFloatingFrameBox(storage, OTHER_WORKSPACE, OTHER_BOX);
+
+		const boxes = readFloatingFrameBoxes(storage);
+
+		expect(boxes.workspaces.get(WORKSPACE)).toEqual(BOX);
+		expect(boxes.workspaces.get(OTHER_WORKSPACE)).toEqual(OTHER_BOX);
+		expect(boxes.last).toEqual(OTHER_BOX);
+	});
+
+	it("forgets a Workspace's place and the last one once its frame is put back", () => {
+		const storage = deviceRecord()();
+		writeFloatingFrameBox(storage, WORKSPACE, BOX);
+		writeFloatingFrameBox(storage, OTHER_WORKSPACE, OTHER_BOX);
+
+		writeFloatingFrameBox(storage, OTHER_WORKSPACE, null);
+
+		const boxes = readFloatingFrameBoxes(storage);
+		expect(boxes.workspaces.has(OTHER_WORKSPACE)).toBe(false);
+		expect(boxes.last).toBeNull();
+		expect(boxes.workspaces.get(WORKSPACE)).toEqual(BOX);
+	});
+
+	it('forgets the places of Workspaces that are gone and keeps the last one', () => {
+		const storage = deviceRecord()();
+		writeFloatingFrameBox(storage, WORKSPACE, BOX);
+		writeFloatingFrameBox(storage, OTHER_WORKSPACE, OTHER_BOX);
+
+		forgetFloatingFrameBoxes(storage, [WORKSPACE]);
+
+		const boxes = readFloatingFrameBoxes(storage);
+		expect(boxes.workspaces.has(WORKSPACE)).toBe(false);
+		expect(boxes.workspaces.get(OTHER_WORKSPACE)).toEqual(OTHER_BOX);
+		expect(boxes.last).toEqual(OTHER_BOX);
+	});
+
+	it("keeps another Session's Workspace of the same ID apart", () => {
+		const windowOf = deviceRecord();
+		writeFloatingFrameBox(windowOf('first'), WORKSPACE, BOX);
+
+		expect(readFloatingFrameBoxes(windowOf('second')).workspaces.size).toBe(0);
+
+		writeFloatingFrameBox(windowOf('second'), WORKSPACE, OTHER_BOX);
+		forgetFloatingFrameBoxes(windowOf('second'), [WORKSPACE]);
+
+		expect(readFloatingFrameBoxes(windowOf('first')).workspaces.get(WORKSPACE)).toEqual(BOX);
 	});
 });
