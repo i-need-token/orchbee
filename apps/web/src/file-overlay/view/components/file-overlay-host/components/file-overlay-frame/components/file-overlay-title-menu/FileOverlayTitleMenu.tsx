@@ -103,6 +103,7 @@ export function FileOverlayTitleMenu({
 									aria-label={label}
 									className={styles['trigger']}
 									data-kind={kind}
+									data-size={size}
 									data-slot={`file-overlay-${kind}`}
 									ref={triggerReference}
 									size={size}

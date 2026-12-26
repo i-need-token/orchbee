@@ -2,6 +2,11 @@
 	color: var(--ob-sys-color-icon-secondary);
 }
 
+/* In a Panel's title bar it is as quiet at rest as that bar's own buttons. */
+.action[data-size='icon-xs'] {
+	color: var(--ob-sys-color-icon-muted);
+}
+
 .action:is(:hover, :focus-visible) {
 	color: var(--ob-sys-color-icon-hover);
 }

@@ -47,6 +47,7 @@ export function TitleActionButton({
 						aria-label={label}
 						aria-pressed={pressed}
 						className={styles['action']}
+						data-size={size}
 						data-slot={slot}
 						disabled={disabled}
 						size={size}
