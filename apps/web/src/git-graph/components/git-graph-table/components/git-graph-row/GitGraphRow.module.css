@@ -45,11 +45,11 @@
 	background: var(--ob-sys-color-surface-selected-hover);
 }
 
-/* What a drag would be dropped on lights up over its selection; for a branch or tag, its label shows
-   it as well. */
+/* What a drag would be dropped on takes the surface of every drop in the window, over its selection;
+   for a branch or tag, its label shows it as well. */
 .root[data-drop-target]::before,
 .root[data-drop-target]:hover::before {
-	background: var(--ob-sys-color-surface-hovered);
+	background: var(--ob-comp-drop-surface);
 }
 
 /* What the row shows stands over its tile. */
