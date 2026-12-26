@@ -25,6 +25,7 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
 import { PanelRestoreButton } from '../panel-restore-button/PanelRestoreButton';
 import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
+import { usePanelTerminalFind } from './hooks/usePanelTerminalFind';
 import styles from './WorkbenchPanelHeader.module.css';
 
 interface WorkbenchPanelHeaderProps {
@@ -113,23 +114,40 @@ export function WorkbenchPanelHeader({
 			? view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)
 			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
-	const splitTookFocus = React.useRef(false);
+	// Whether a row handed the keys on: a split to its new Panel's terminal, Find to the find it opened.
+	const rowTookFocus = React.useRef(false);
+	// Find looks in the terminal the Panel shows: the child its drawer is open on, else the main
+	// terminal, unless a conversation stands in that one's place.
+	let findPresentationId: string | null = null;
+	if (shown.kind === 'terminal') {
+		findPresentationId =
+			shown.activeChildPresentationId ??
+			(agentView?.shown === 'conversation' ? null : shown.primaryPresentation.presentationId);
+	}
+	const terminalFind = usePanelTerminalFind({
+		onOpened: () => {
+			rowTookFocus.current = true;
+		},
+		presentationId: findPresentationId,
+		view,
+	});
 	const panelMenuEntries = buildWorkbenchPanelMenuEntries({
 		close: { run: (source) => view.requestClose(panel.id, source), shortcut: closeShortcut },
+		find: terminalFind.entry,
 		panelId: panel.id,
 		rename: true,
 		source: 'menu',
 		split: (direction) => {
-			splitTookFocus.current = view.splitPanel(panel.id, direction, 'menu') !== null;
+			rowTookFocus.current = view.splitPanel(panel.id, direction, 'menu') !== null;
 		},
 		view,
 	});
-	// The new panel's terminal takes focus after a split, and a dialog a row opened, such as Rename,
-	// takes it as the menu closes. Base UI returns focus unconditionally for a callback, so returning
-	// it to this header would undo either.
+	// The new panel's terminal takes focus after a split, the terminal's find after Find, and a dialog
+	// a row opened, such as Rename, takes it as the menu closes. Base UI returns focus unconditionally
+	// for a callback, so returning it to this header would undo any of them.
 	const menuFinalFocus = (): boolean => {
-		const tookFocus = splitTookFocus.current;
-		splitTookFocus.current = false;
+		const tookFocus = rowTookFocus.current;
+		rowTookFocus.current = false;
 		const dialog =
 			headerRef.current?.ownerDocument.querySelector('[role="dialog"], [role="alertdialog"]') ??
 			null;
@@ -184,7 +202,10 @@ export function WorkbenchPanelHeader({
 				)}
 				<PanelRestoreButton panelId={panel.id} tooltipSide='bottom' view={view} />
 				<Tooltip>
-					<DropdownMenu>
+					<DropdownMenu
+						onOpenChange={terminalFind.dropdownMenu.onOpenChange}
+						onOpenChangeComplete={terminalFind.dropdownMenu.onOpenChangeComplete}
+					>
 						<DropdownMenuTrigger
 							render={
 								<TooltipTrigger
@@ -234,7 +255,10 @@ export function WorkbenchPanelHeader({
 	);
 
 	return (
-		<ContextMenu>
+		<ContextMenu
+			onOpenChange={terminalFind.contextMenu.onOpenChange}
+			onOpenChangeComplete={terminalFind.contextMenu.onOpenChangeComplete}
+		>
 			<ContextMenuTrigger render={<div className={styles['contextTrigger']} />}>
 				{header}
 			</ContextMenuTrigger>

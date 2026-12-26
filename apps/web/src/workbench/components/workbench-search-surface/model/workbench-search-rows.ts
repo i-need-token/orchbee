@@ -1,7 +1,7 @@
 import { workbenchMessages, type IntlShape, type MessageDescriptor } from '@orchbee/i18n';
 
 import type { WorkbenchSearchFilter, WorkbenchSearchKind } from '../../../types/workbench-search';
-import { formatWorkbenchActionMessage } from './project-workbench-search-catalog';
+import { formatWorkbenchActionMessage } from '../../../utils/formatWorkbenchActionMessage';
 import type { WorkbenchQuickPickRow } from './workbench-quick-pick-row';
 import {
 	matchWorkbenchSearchOptions,

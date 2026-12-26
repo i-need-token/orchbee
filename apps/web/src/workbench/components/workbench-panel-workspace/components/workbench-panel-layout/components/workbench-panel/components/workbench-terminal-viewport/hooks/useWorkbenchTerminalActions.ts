@@ -1,12 +1,11 @@
 import type {
 	ActionDisposable,
-	ActionMessageDescriptor,
 	ActionRuntime,
 	ActionScope,
 	PreparedActionInvocation,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
+import { useOrchbeeIntl } from '@orchbee/i18n';
 import type { ProductIconName } from '@orchbee/ui/components';
 import * as React from 'react';
 
@@ -19,6 +18,7 @@ import type {
 	WorkbenchTerminalActionContextCapture,
 	WorkbenchTerminalActionContextProvider,
 } from '../../../../../../../../../types/workbench-terminal-surface';
+import { formatWorkbenchActionMessage } from '../../../../../../../../../utils/formatWorkbenchActionMessage';
 
 interface UseWorkbenchTerminalActionsOptions {
 	readonly onFindOpened: () => void;
@@ -187,7 +187,7 @@ export function useWorkbenchTerminalActions({
 				icon: terminalActionIcons[actionId],
 				id: `terminal-action:${actionId}`,
 				kind: 'command',
-				label: formatActionMessage(result.descriptor.title),
+				label: formatWorkbenchActionMessage(intl, result.descriptor.title),
 				onSelect: () => executePrepared(result.invocation),
 				...(shortcut === undefined ? {} : { shortcut }),
 			};
@@ -205,15 +205,6 @@ export function useWorkbenchTerminalActions({
 			) {
 				onFindOpened();
 			}
-		}
-
-		function formatActionMessage(message: ActionMessageDescriptor): string {
-			const descriptor: MessageDescriptor = {
-				...(message.defaultMessage === undefined ? {} : { defaultMessage: message.defaultMessage }),
-				...(message.description === undefined ? {} : { description: message.description }),
-				...(message.id === undefined ? {} : { id: message.id }),
-			};
-			return intl.formatMessage(descriptor, message.values);
 		}
 	}, [
 		intl,

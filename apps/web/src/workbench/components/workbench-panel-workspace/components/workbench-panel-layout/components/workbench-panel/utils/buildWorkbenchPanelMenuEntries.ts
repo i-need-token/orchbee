@@ -22,6 +22,11 @@ interface WorkbenchPanelMenuOptions {
 				readonly shortcut: string | undefined;
 		  }
 		| undefined;
+	/**
+	 * Find in the terminal the Panel shows, which only the header's menus pass: the terminal's
+	 * right-click menu has it among the terminal's own rows.
+	 */
+	readonly find?: WorkbenchActionMenuCommand | undefined;
 	readonly panelId: string;
 	/**
 	 * Only the header's menu offers Rename, for the terminal the Panel holds, as a file and a page name
@@ -37,7 +42,8 @@ interface WorkbenchPanelMenuOptions {
 
 /**
  * A panel's menu: Rename only in the panel header's menu, which names the panel's terminal, then Split
- * right and Split below; New child terminal with the page of ports and processes for a terminal;
+ * right and Split below; Find in the header's menus, then New child terminal with the page of ports
+ * and processes, for a terminal;
  * Maximize only beside another panel, Move to where the authority moves contents, Take control only
  * while another Client holds the panel's size and Change machine where the Session offers it; then the
  * red Close. What makes another Tab, as New Web Page does, stays with the Tab row's New Tab menu. The
@@ -48,6 +54,7 @@ interface WorkbenchPanelMenuOptions {
 export function buildWorkbenchPanelMenuEntries({
 	afterPageRows = false,
 	close,
+	find,
 	panelId,
 	rename = false,
 	source,
@@ -60,6 +67,7 @@ export function buildWorkbenchPanelMenuEntries({
 	const panel = view.activeTab === null ? null : findPanel(view.activeTab.root, panelId);
 	const floatRow = view.contentFloatRow(panelId, source);
 	const newEntries: readonly WorkbenchActionMenuEntry[] = [
+		...(find === undefined ? [] : [find]),
 		...childTerminalEntries(panelId, source, view),
 		// What runs in the terminals, asked of a terminal; other contents run nothing there.
 		...(view.processesPageRow === undefined || panel?.content.kind !== 'terminal'
@@ -116,7 +124,7 @@ export function buildWorkbenchPanelMenuEntries({
 		...(newEntries.length === 0
 			? panelActions
 			: [
-					{ id: 'panel-child-terminal-actions', kind: 'separator' } as const,
+					{ id: 'panel-terminal-actions', kind: 'separator' } as const,
 					...newEntries,
 					...(panelActions.length === 0
 						? []

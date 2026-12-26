@@ -1,16 +1,16 @@
 import type {
 	ActionDiscoveryResult,
-	ActionMessageDescriptor,
 	ActionRuntime,
 	ActionScope,
 	PreparedActionInvocation,
 	UnboundActionInvocation,
 } from '@orchbee/actions';
-import type { IntlShape, MessageDescriptor } from '@orchbee/i18n';
+import type { IntlShape } from '@orchbee/i18n';
 
 import { alternateIntl } from '../../../../search-match';
 import { TERMINAL_ACTION_IDS } from '../../../actions/terminal-action-contracts';
 import { WORKBENCH_ACTION_IDS } from '../../../actions/workbench-action-ids';
+import { formatWorkbenchActionMessage } from '../../../utils/formatWorkbenchActionMessage';
 import type {
 	WorkbenchSearchArgumentPicker,
 	WorkbenchSearchCatalog,
@@ -196,16 +196,4 @@ function projectActionResult(
 			...(suggestion < 0 ? {} : { suggestion }),
 		},
 	];
-}
-
-export function formatWorkbenchActionMessage(
-	intl: IntlShape,
-	message: ActionMessageDescriptor,
-): string {
-	const descriptor: MessageDescriptor = {
-		...(message.defaultMessage === undefined ? {} : { defaultMessage: message.defaultMessage }),
-		...(message.description === undefined ? {} : { description: message.description }),
-		...(message.id === undefined ? {} : { id: message.id }),
-	};
-	return intl.formatMessage(descriptor, message.values);
 }
