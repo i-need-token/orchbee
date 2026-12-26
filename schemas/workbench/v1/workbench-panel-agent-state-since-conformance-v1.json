@@ -1,0 +1,307 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "states-say-when-a-display-state-began",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "states",
+					"workbenchRevision": "3",
+					"reportRevision": "5",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"snapshot": {
+								"binding": {
+									"presentationId": "33333333333333333333333333333333",
+									"generation": "44444444444444444444444444444444",
+									"hostEpoch": "55555555555555555555555555555555",
+									"hostTerminalId": "66666666666666666666666666666666"
+								},
+								"sequence": "2",
+								"agent": "codex",
+								"state": "working",
+								"completion": "none",
+								"displayStateSince": 1766000000000
+							}
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"snapshot": null
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "states-say-the-latest-time-a-number-holds-exactly",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "states",
+					"workbenchRevision": "3",
+					"reportRevision": "5",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"snapshot": {
+								"binding": {
+									"presentationId": "33333333333333333333333333333333",
+									"generation": "44444444444444444444444444444444",
+									"hostEpoch": "55555555555555555555555555555555",
+									"hostTerminalId": "66666666666666666666666666666666"
+								},
+								"sequence": "2",
+								"agent": "codex",
+								"state": "working",
+								"completion": "none",
+								"displayStateSince": 9007199254740991
+							}
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"snapshot": null
+						}
+					]
+				}
+			}
+		},
+		{
+			"name": "states-say-no-time",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "states",
+					"workbenchRevision": "3",
+					"reportRevision": "5",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"snapshot": {
+								"binding": {
+									"presentationId": "33333333333333333333333333333333",
+									"generation": "44444444444444444444444444444444",
+									"hostEpoch": "55555555555555555555555555555555",
+									"hostTerminalId": "66666666666666666666666666666666"
+								},
+								"sequence": "2",
+								"agent": "codex",
+								"state": "working",
+								"completion": "none"
+							}
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"snapshot": null
+						}
+					]
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "display-state-since-zero",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "states",
+					"workbenchRevision": "3",
+					"reportRevision": "5",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"snapshot": {
+								"binding": {
+									"presentationId": "33333333333333333333333333333333",
+									"generation": "44444444444444444444444444444444",
+									"hostEpoch": "55555555555555555555555555555555",
+									"hostTerminalId": "66666666666666666666666666666666"
+								},
+								"sequence": "2",
+								"agent": "codex",
+								"state": "working",
+								"completion": "none",
+								"displayStateSince": 0
+							}
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"snapshot": null
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "display-state-since-null",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "states",
+					"workbenchRevision": "3",
+					"reportRevision": "5",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"snapshot": {
+								"binding": {
+									"presentationId": "33333333333333333333333333333333",
+									"generation": "44444444444444444444444444444444",
+									"hostEpoch": "55555555555555555555555555555555",
+									"hostTerminalId": "66666666666666666666666666666666"
+								},
+								"sequence": "2",
+								"agent": "codex",
+								"state": "working",
+								"completion": "none",
+								"displayStateSince": null
+							}
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"snapshot": null
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "display-state-since-a-fraction",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "states",
+					"workbenchRevision": "3",
+					"reportRevision": "5",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"snapshot": {
+								"binding": {
+									"presentationId": "33333333333333333333333333333333",
+									"generation": "44444444444444444444444444444444",
+									"hostEpoch": "55555555555555555555555555555555",
+									"hostTerminalId": "66666666666666666666666666666666"
+								},
+								"sequence": "2",
+								"agent": "codex",
+								"state": "working",
+								"completion": "none",
+								"displayStateSince": 1766000000000.5
+							}
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"snapshot": null
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "display-state-since-beyond-an-exact-number",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "states",
+					"workbenchRevision": "3",
+					"reportRevision": "5",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"snapshot": {
+								"binding": {
+									"presentationId": "33333333333333333333333333333333",
+									"generation": "44444444444444444444444444444444",
+									"hostEpoch": "55555555555555555555555555555555",
+									"hostTerminalId": "66666666666666666666666666666666"
+								},
+								"sequence": "2",
+								"agent": "codex",
+								"state": "working",
+								"completion": "none",
+								"displayStateSince": 9007199254740992
+							}
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"snapshot": null
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "display-state-since-text",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "states",
+					"workbenchRevision": "3",
+					"reportRevision": "5",
+					"presentations": [
+						{
+							"presentationId": "33333333333333333333333333333333",
+							"snapshot": {
+								"binding": {
+									"presentationId": "33333333333333333333333333333333",
+									"generation": "44444444444444444444444444444444",
+									"hostEpoch": "55555555555555555555555555555555",
+									"hostTerminalId": "66666666666666666666666666666666"
+								},
+								"sequence": "2",
+								"agent": "codex",
+								"state": "working",
+								"completion": "none",
+								"displayStateSince": "1766000000000"
+							}
+						},
+						{
+							"presentationId": "77777777777777777777777777777777",
+							"snapshot": null
+						}
+					]
+				}
+			},
+			"boundary": "schema"
+		}
+	]
+}

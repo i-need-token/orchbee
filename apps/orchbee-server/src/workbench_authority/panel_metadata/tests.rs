@@ -585,7 +585,8 @@ fn metadata_revision_failure_prevents_the_companion_agent_exit_commit() {
                 fallback: None,
                 exited: true
             },
-            now
+            now,
+            crate::TerminalAgentClock::default(),
         ),
         Err(orchbee_workbench_protocol::PanelAgentFailure::RevisionExhausted)
     );
@@ -601,6 +602,7 @@ fn metadata_revision_failure_prevents_the_companion_agent_exit_commit() {
         },
         &[fact],
         now,
+        crate::TerminalAgentClock::default(),
     );
     let orchbee_workbench_protocol::PanelAgentOutcome::Read {
         report_revision,

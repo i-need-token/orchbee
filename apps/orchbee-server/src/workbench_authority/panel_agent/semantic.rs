@@ -1,5 +1,8 @@
 //! Prepared, bounded semantic history belongs to the physical report resource.
-use super::{Failure, Reports, Resource, TerminalAgentBinding, retained_bytes};
+use super::{
+    Failure, Reports, Resource, TerminalAgentBinding, TerminalAgentClock,
+    display_time::DisplayTime, retained_bytes,
+};
 use orchbee_workbench_protocol::{
     MAXIMUM_TERMINAL_AGENT_CHANGES, PanelAgentView, TerminalAgentChange, WorkbenchRevision,
 };
@@ -77,17 +80,21 @@ impl Resource {
         reports: Reports,
         explicit_revision: u64,
         prior: Option<&Self>,
+        clock: TerminalAgentClock,
     ) -> Result<Self, Failure> {
         let prior = prior.filter(|r| r.physical == physical);
         let mut semantic = prior.map_or_else(SemanticHistory::default, |r| r.semantic.clone());
         let before = prior.map_or_else(PanelAgentView::default, |r| r.reports.view());
-        semantic.advance(&before, &reports.view())?;
+        let after = reports.view();
+        semantic.advance(&before, &after)?;
+        let shown = DisplayTime::after(prior.map(|r| &r.shown), &after, clock);
         let bytes = retained_bytes(&reports)? + semantic.bytes;
         Ok(Self {
             physical,
             reports,
             explicit_revision,
             semantic,
+            shown,
             bytes,
         })
     }

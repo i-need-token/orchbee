@@ -96,6 +96,9 @@ pub(crate) struct SessionCoordinator {
     terminals: TerminalCoordinator,
     workbench: Option<WorkbenchAuthority>,
     process_samples: process_observation::Samples,
+    /// When this Server began to watch its terminals' processes, in sample row creation-time
+    /// units. An Agent whose process started later has shown every state in the Server's sight.
+    watch_started: Option<u64>,
     /// Agent recognitions that wait for their Terminal's next generation, or that a binding record
     /// carried from the Server this one replaced.
     carried_recognitions: process_observation::CarriedRecognitions,
@@ -114,6 +117,15 @@ pub(crate) struct SessionCoordinator {
     agent_messages: agent_messages::Messages,
 }
 
+/// The wall clock for a change to a terminal's Agent. `watched_from_start` says whether the Server
+/// has watched that Agent since its process started.
+fn agent_clock(watched_from_start: bool) -> orchbee_server::TerminalAgentClock {
+    orchbee_server::TerminalAgentClock {
+        unix_ms: agent_start::unix_milliseconds(),
+        watched_from_start,
+    }
+}
+
 #[cfg(test)]
 mod tests;
 
@@ -123,6 +135,7 @@ impl SessionCoordinator {
             terminals: TerminalCoordinator::new(),
             workbench,
             process_samples: process_observation::Samples::new(),
+            watch_started: None,
             carried_recognitions: process_observation::CarriedRecognitions::new(),
             followed_directories: directory_label::FollowedDirectories::new(),
             terminal_observations: semantic_events::Observations::new(),
@@ -276,7 +289,7 @@ impl SessionCoordinator {
         if let Some(terminal) = self.input_binding(&target)
             && let Some(workbench) = self.workbench.as_mut()
         {
-            let _ = workbench.acknowledge_terminal_agent_input(&terminal);
+            let _ = workbench.acknowledge_terminal_agent_input(&terminal, agent_clock(false));
         }
     }
 
@@ -341,7 +354,24 @@ impl SessionCoordinator {
         };
         let release = matches!(&request.action, orchbee_workbench_protocol::PanelAgentAction::Report { report, .. }
             if matches!(report.as_ref(), orchbee_workbench_protocol::PanelAgentReport::Release { .. }));
-        let result = self.workbench.as_mut()?.panel_agent(request, &facts, now);
+        // Only a report can show an Agent for the first time here.
+        let watched = if let orchbee_workbench_protocol::PanelAgentAction::Report {
+            expected_binding,
+            ..
+        }
+        | orchbee_workbench_protocol::PanelAgentAction::ReportPresentation {
+            expected_binding,
+            ..
+        } = &request.action
+        {
+            self.agent_watched_from_start(expected_binding)
+        } else {
+            false
+        };
+        let result =
+            self.workbench
+                .as_mut()?
+                .panel_agent(request, &facts, now, agent_clock(watched));
         if let orchbee_workbench_protocol::PanelAgentOutcome::Reported {
             binding,
             disposition,

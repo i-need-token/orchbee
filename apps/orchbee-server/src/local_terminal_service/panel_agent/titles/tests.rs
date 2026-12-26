@@ -23,6 +23,7 @@ fn result(binding: AgentLaunchBinding) -> PanelAgentResult {
                     sequence: WorkbenchRevision::new(7),
                     agent: Some("codex".into()),
                     state: PanelAgentState::Working,
+                    display_state_since: None,
                 }),
             }],
         },

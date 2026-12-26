@@ -39,6 +39,7 @@ impl WorkbenchAuthority {
                         .get(&super::key(&physical.binding))
                         .filter(|r| r.physical == *physical);
                     let view = resource.map_or_else(Default::default, |r| r.reports.view());
+                    let display_state_since = resource.and_then(|r| r.shown.since(&view));
                     let hex = |bytes: [u8; 16]| format!("{:032x}", u128::from_be_bytes(bytes));
                     Ok::<_, Failure>(TerminalAgentStateSnapshot {
                         binding: AgentLaunchBinding {
@@ -65,6 +66,7 @@ impl WorkbenchAuthority {
                         agent: view.agent,
                         state: view.state,
                         completion: view.completion,
+                        display_state_since,
                     })
                 })
                 .transpose()?;

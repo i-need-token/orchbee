@@ -62,8 +62,9 @@ mod machine_stops;
 mod panel_agent;
 mod report_membership;
 pub use panel_agent::{
-    SessionAgent, TerminalAgentBinding, TerminalAgentExplainContext, TerminalAgentNameOwner,
-    TerminalAgentProcessObservation, TerminalAgentProcessOutcome, TerminalAgentScreenObservation,
+    SessionAgent, TerminalAgentBinding, TerminalAgentClock, TerminalAgentExplainContext,
+    TerminalAgentNameOwner, TerminalAgentProcessObservation, TerminalAgentProcessOutcome,
+    TerminalAgentScreenObservation,
 };
 mod panel_machine;
 pub use panel_machine::{PanelMachineChange, PanelMachinePreflight, PreparedPanelMachine};

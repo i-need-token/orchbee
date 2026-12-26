@@ -2169,6 +2169,8 @@ pub(crate) struct Naming {
     /// `managed-fish`: the launch kind of a fish given the managed startup, which the Client's
     /// terminal connections name.
     pub(crate) managed_fish: bool,
+    /// `agent-state-since`: when the Agent of a state checkpoint began to show its display state.
+    pub(crate) agent_state_since: bool,
 }
 impl Naming {
     /// How this Client reads the projection.
@@ -2289,7 +2291,9 @@ fn earlier_client_worktree(status: &mut orchbee_workbench_protocol::WorktreeOper
 /// `agent-drafts` would refuse a Presentation that holds a draft of an Agent's start, so it reads
 /// that Presentation without it, unbound as one whose terminal has not started. One without
 /// `agent-new-conversation` would refuse a Presentation a draft's start names by its new
-/// conversation, so it reads that Presentation without it, named as any terminal.
+/// conversation, so it reads that Presentation without it, named as any terminal. One without
+/// `agent-state-since` would refuse a state checkpoint that says when its display state began, so
+/// it reads each checkpoint without that time.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     use orchbee_workbench_protocol::{
@@ -2329,6 +2333,11 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 presentation.new_conversation = None;
             }
         })
+    };
+    let execution = if named.agent_state_since {
+        execution
+    } else {
+        without_agent_state_times(execution)
     };
     match execution {
         WorkbenchExecution::Response(WorkbenchResponse::Snapshot(mut result))
@@ -2546,6 +2555,24 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
         }
         execution => execution,
     }
+}
+
+/// `execution` with every state checkpoint it answers lacking the time its display state began.
+fn without_agent_state_times(execution: WorkbenchExecution) -> WorkbenchExecution {
+    let WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(mut result)) = execution else {
+        return execution;
+    };
+    if let orchbee_workbench_protocol::PanelAgentOutcome::States { presentations, .. } =
+        &mut result.outcome
+    {
+        for snapshot in presentations
+            .iter_mut()
+            .filter_map(|row| row.snapshot.as_mut())
+        {
+            snapshot.display_state_since = None;
+        }
+    }
+    WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(result))
 }
 
 /// `execution` with `visit` applied to every Presentation its Snapshots, Deltas and layout events

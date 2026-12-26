@@ -101,6 +101,11 @@ pub const AGENT_DRAFTS: &str = "agent-drafts";
 /// reads that Presentation without it and names it as any terminal.
 pub const AGENT_NEW_CONVERSATION: &str = "agent-new-conversation";
 
+/// The `client-server` capability before a Server sends a state checkpoint's `displayStateSince`:
+/// when the Agent began to show its display state, by the Server's clock, in the rows a `states`
+/// read answers. Any other Client reads each checkpoint without it and says no time for the state.
+pub const AGENT_STATE_SINCE: &str = "agent-state-since";
+
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
 /// Agent catalog after a release sealed it: in a row or the Recent list of
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
@@ -516,6 +521,7 @@ impl ConnectionKind {
                 AGENT_PROVIDER_DOUBAO,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
+                AGENT_STATE_SINCE,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
                 CLIENT_KIND,
@@ -600,6 +606,7 @@ impl ConnectionKind {
                 AGENT_PROVIDER_DOUBAO,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
+                AGENT_STATE_SINCE,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
                 CLIENT_KIND,

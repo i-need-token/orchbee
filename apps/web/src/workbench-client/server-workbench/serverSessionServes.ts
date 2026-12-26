@@ -69,6 +69,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A new conversation hands its first message to the Agent as it starts, and answers its folder
 	// trust prompt, only where it is listed.
 	['agent-start-message', ['send-agent-first-message']],
+	// An Agent row says how long its state has lasted only where it is listed; elsewhere the Session
+	// sends no time, and the row says none.
+	['agent-state-since', []],
 	['child-terminal-actions', ['manage-child-terminals']],
 	// The window tells the Session it is a Desktop window, which the CLI then names, only where it is
 	// listed.

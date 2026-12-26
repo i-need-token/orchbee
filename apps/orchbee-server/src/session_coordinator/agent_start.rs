@@ -115,7 +115,7 @@ impl SessionCoordinator {
 }
 
 /// Now in Unix milliseconds, when the clock reads within the range the Workbench protocol carries.
-fn unix_milliseconds() -> Option<u64> {
+pub(super) fn unix_milliseconds() -> Option<u64> {
     let elapsed = SystemTime::now().duration_since(UNIX_EPOCH).ok()?;
     u64::try_from(elapsed.as_millis())
         .ok()

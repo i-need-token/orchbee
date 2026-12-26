@@ -81,8 +81,14 @@ fn completion_is_a_server_fact_visible_to_a_client_that_never_observed_working()
         answer["presentations"][0]["snapshot"]["completion"], "awaiting-input",
         "a late Client must read completion from the Server, while raw Idle remains Idle"
     );
-    assert!(!a.acknowledge_terminal_agent_input(&physical(1, 2)).unwrap());
-    assert!(a.acknowledge_terminal_agent_input(&facts[0]).unwrap());
+    assert!(
+        !a.acknowledge_terminal_agent_input(&physical(1, 2), TerminalAgentClock::default())
+            .unwrap()
+    );
+    assert!(
+        a.acknowledge_terminal_agent_input(&facts[0], TerminalAgentClock::default())
+            .unwrap()
+    );
     let acknowledged = serde_json::to_value(invoke(&mut a, checkpoint(), &facts)).unwrap();
     let before = &answer["presentations"][0]["snapshot"];
     let after = &acknowledged["presentations"][0]["snapshot"];
@@ -92,7 +98,10 @@ fn completion_is_a_server_fact_visible_to_a_client_that_never_observed_working()
         after["sequence"], before["sequence"],
         "input must not create unread provider activity"
     );
-    assert!(!a.acknowledge_terminal_agent_input(&facts[0]).unwrap());
+    assert!(
+        !a.acknowledge_terminal_agent_input(&facts[0], TerminalAgentClock::default())
+            .unwrap()
+    );
     let replacement =
         serde_json::to_value(invoke(&mut a, checkpoint(), &[physical(1, 2)])).unwrap();
     assert_eq!(
@@ -266,7 +275,12 @@ fn invoke(a: &mut WorkbenchAuthority, action: Action, facts: &[TerminalAgentBind
         session_id: a.session_id().clone(),
         action,
     };
-    let result = a.panel_agent(request.clone(), facts, Instant::now());
+    let result = a.panel_agent(
+        request.clone(),
+        facts,
+        Instant::now(),
+        TerminalAgentClock::default(),
+    );
     assert!(result.answers(&request));
     result.outcome
 }
@@ -490,6 +504,7 @@ fn process_exit_commits_metadata_cleanup_and_blocks_late_reports_without_droppin
             &facts,
             observation,
             now + std::time::Duration::from_millis(30),
+            TerminalAgentClock::default(),
         )
         .unwrap();
     assert!(result.changed);
@@ -521,6 +536,7 @@ fn process_exit_commits_metadata_cleanup_and_blocks_late_reports_without_droppin
             ..observation
         },
         now + std::time::Duration::from_millis(40),
+        TerminalAgentClock::default(),
     )
     .unwrap();
     metadata(
@@ -558,15 +574,27 @@ fn failed_process_commit_preserves_metadata_and_report_state_and_clock_keeps_sam
         exited: true,
     };
     assert_eq!(
-        a.observe_terminal_agent(&fact, &facts, observation, now),
+        a.observe_terminal_agent(
+            &fact,
+            &facts,
+            observation,
+            now,
+            TerminalAgentClock::default()
+        ),
         Err(Failure::RevisionExhausted)
     );
     assert_eq!(metadata_read(&mut a, now), before);
     assert!(a.panel_agent.resources.is_empty());
     a.panel_agent.revision = 0;
     let later = now + std::time::Duration::from_millis(30);
-    a.observe_terminal_agent(&fact, &facts, observation, later)
-        .unwrap();
+    a.observe_terminal_agent(
+        &fact,
+        &facts,
+        observation,
+        later,
+        TerminalAgentClock::default(),
+    )
+    .unwrap();
     let state = serde_json::to_value(&a.panel_agent.resources[&key(&binding(1))].reports).unwrap();
     assert_eq!(state["observed_at"], json!((1_u64 << 63) - 30_000_000));
     assert_eq!(a.panel_agent.time(now).unwrap(), (1_u64 << 63) - 30_000_000);
@@ -699,6 +727,7 @@ fn per_binding_explicit_input_stamp_ignores_process_writes_and_other_bindings() 
                 exited: false,
             },
             now,
+            TerminalAgentClock::default(),
         )
         .unwrap();
     assert_eq!(owner.terminal_agent_input_revision(&fact), stamp);
@@ -864,8 +893,14 @@ fn a_finished_turn_records_one_completion_for_the_workspace_that_shows_the_termi
             }),
             exited: false,
         };
-        a.observe_terminal_agent(&fact, &facts, observation, at)
-            .unwrap();
+        a.observe_terminal_agent(
+            &fact,
+            &facts,
+            observation,
+            at,
+            TerminalAgentClock::default(),
+        )
+        .unwrap();
     };
     let workspace = WorkbenchWorkspaceId::parse(&format!("{:032x}", 1)).unwrap();
     observe(&mut a, State::Working);
@@ -878,4 +913,76 @@ fn a_finished_turn_records_one_completion_for_the_workspace_that_shows_the_termi
     observe(&mut a, State::Working);
     observe(&mut a, State::Idle);
     assert_eq!(journal.agent_completions(1), (2, vec![workspace]));
+}
+
+/// A state checkpoint says when its display state began only where the Server saw that begin.
+#[test]
+fn a_display_state_is_timed_only_from_a_beginning_the_server_saw() {
+    use orchbee_agent_observation_protocol::AgentReportProvider as Provider;
+    use orchbee_workbench_protocol::PanelAgentState as State;
+    let fact = physical(1, 1);
+    let facts = [fact.clone()];
+    let mut at = Instant::now();
+    let mut observe = |a: &mut WorkbenchAuthority, state: State, unix_ms: u64, watched: bool| {
+        at += std::time::Duration::from_millis(10);
+        a.observe_terminal_agent(
+            &fact,
+            &facts,
+            TerminalAgentProcessObservation {
+                observed_at: at,
+                agent: Some(Provider::Codex),
+                fallback: Some(TerminalAgentScreenObservation {
+                    state,
+                    visible_blocker: false,
+                }),
+                exited: false,
+            },
+            at,
+            TerminalAgentClock {
+                unix_ms: Some(unix_ms),
+                watched_from_start: watched,
+            },
+        )
+        .unwrap();
+    };
+    let since = |a: &mut WorkbenchAuthority| {
+        let checkpoint = Action::States {
+            presentation_ids: vec![
+                orchbee_workbench_protocol::TerminalPresentationId::parse(&format!("{:032x}", 4))
+                    .unwrap(),
+            ],
+        };
+        let answer = serde_json::to_value(invoke(a, checkpoint, &facts)).unwrap();
+        answer["presentations"][0]["snapshot"]["displayStateSince"].clone()
+    };
+
+    // An Agent the Server has watched since it started: its first state began in sight.
+    let mut a = owner();
+    observe(&mut a, State::Opening, 1_000, true);
+    assert_eq!(since(&mut a), Value::Null);
+    observe(&mut a, State::Working, 2_000, true);
+    assert_eq!(since(&mut a), json!(2_000));
+    // A while the Server could not read the Agent begins nothing: the work goes on from when it began.
+    observe(&mut a, State::Unknown, 3_000, true);
+    assert_eq!(since(&mut a), Value::Null);
+    observe(&mut a, State::Working, 4_000, true);
+    assert_eq!(since(&mut a), json!(2_000));
+    // The finished turn began when the work ended, and the turn a person saw when they saw it.
+    observe(&mut a, State::Idle, 5_000, true);
+    assert_eq!(since(&mut a), json!(5_000));
+    let seen = TerminalAgentClock {
+        unix_ms: Some(6_000),
+        watched_from_start: false,
+    };
+    assert!(a.acknowledge_terminal_agent_input(&fact, seen).unwrap());
+    assert_eq!(since(&mut a), json!(6_000));
+
+    // An Agent that ran before the Server watched: the state it is found in began out of sight,
+    // and the next one in sight.
+    let mut a = owner();
+    observe(&mut a, State::Opening, 1_000, false);
+    observe(&mut a, State::Working, 2_000, false);
+    assert_eq!(since(&mut a), Value::Null);
+    observe(&mut a, State::Idle, 3_000, false);
+    assert_eq!(since(&mut a), json!(3_000));
 }

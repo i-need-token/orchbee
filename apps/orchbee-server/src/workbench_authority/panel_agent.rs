@@ -18,6 +18,8 @@ use std::{
 };
 const MAXIMUM_RESOURCES: usize = 4096;
 const MAXIMUM_BYTES: usize = 32 * 1024 * 1024;
+mod display_time;
+pub use display_time::TerminalAgentClock;
 mod explanation;
 pub use explanation::TerminalAgentExplainContext;
 mod observation;
@@ -46,6 +48,7 @@ struct Resource {
     reports: Reports,
     explicit_revision: u64,
     semantic: semantic::SemanticHistory,
+    shown: display_time::DisplayTime,
     bytes: usize,
 }
 #[derive(Default)]
@@ -167,6 +170,7 @@ impl WorkbenchAuthority {
     pub fn acknowledge_terminal_agent_input(
         &mut self,
         target: &TerminalAgentBinding,
+        clock: TerminalAgentClock,
     ) -> Result<bool, Failure> {
         let key = key(&target.binding);
         let Some(prior) = self
@@ -187,6 +191,7 @@ impl WorkbenchAuthority {
             reports,
             prior.explicit_revision,
             Some(prior),
+            clock,
         )?;
         let bytes = self
             .panel_agent
@@ -287,9 +292,10 @@ impl WorkbenchAuthority {
         request: PanelAgentRequest,
         facts: &[TerminalAgentBinding],
         now: Instant,
+        clock: TerminalAgentClock,
     ) -> PanelAgentResult {
         let outcome = self
-            .panel_agent_outcome(&request, facts, now)
+            .panel_agent_outcome(&request, facts, now, clock)
             .unwrap_or_else(|reason| Outcome::Failed { reason });
         PanelAgentResult {
             protocol_version: ProtocolVersion,
@@ -336,6 +342,7 @@ impl WorkbenchAuthority {
         request: &PanelAgentRequest,
         facts: &[TerminalAgentBinding],
         now: Instant,
+        clock: TerminalAgentClock,
     ) -> Result<Outcome, Failure> {
         serialize_workbench_request(&WorkbenchRequest::PanelAgent(request.clone()))
             .map_err(|_| Failure::InvalidRequest)?;
@@ -420,7 +427,7 @@ impl WorkbenchAuthority {
                     changed,
                 };
                 admit_result(&outcome(false))?;
-                let changed = self.acknowledge_terminal_agent_input(&target)?;
+                let changed = self.acknowledge_terminal_agent_input(&target, clock)?;
                 Ok(outcome(changed))
             }
             Action::States { presentation_ids } => {
@@ -557,7 +564,7 @@ impl WorkbenchAuthority {
                 let before_view = current.view();
                 let transition = current.transition(event(report)?, self.panel_agent.time(now)?);
                 let mut candidate =
-                    Resource::prepare((*physical).clone(), transition.next, 0, prior)?;
+                    Resource::prepare((*physical).clone(), transition.next, 0, prior, clock)?;
                 let (next_bytes, bytes) = if transition.changed {
                     let next_bytes = candidate.bytes;
                     let bytes = self
@@ -706,6 +713,7 @@ impl WorkbenchAuthority {
         facts: &[TerminalAgentBinding],
         observation: TerminalAgentProcessObservation,
         now: Instant,
+        clock: TerminalAgentClock,
     ) -> Result<TerminalAgentProcessOutcome, Failure> {
         if self.retired {
             return Err(Failure::Unavailable);
@@ -780,6 +788,7 @@ impl WorkbenchAuthority {
                 .filter(|r| &r.physical == target)
                 .map_or(0, |r| r.explicit_revision),
             prior,
+            clock,
         )?;
         let (next_bytes, bytes, revision) = if changed {
             let next_bytes = candidate.bytes;

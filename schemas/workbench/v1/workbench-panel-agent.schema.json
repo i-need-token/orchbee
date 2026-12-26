@@ -1228,6 +1228,12 @@
 				},
 				"completion": {
 					"enum": ["none", "awaiting-input", "acknowledged"]
+				},
+				"displayStateSince": {
+					"$comment": "Unix milliseconds by the Server's clock; sent only under agent-state-since.",
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991
 				}
 			},
 			"required": ["binding", "sequence", "agent", "state"]

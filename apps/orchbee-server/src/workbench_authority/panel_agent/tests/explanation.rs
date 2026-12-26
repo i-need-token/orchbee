@@ -27,6 +27,7 @@ fn detect(a: &mut WorkbenchAuthority, facts: &[TerminalAgentBinding], provider: 
             exited: false,
         },
         now,
+        TerminalAgentClock::default(),
     )
     .unwrap();
 }

@@ -30,7 +30,8 @@ impl WorkbenchAuthority {
             binding: binding.clone(),
             after_sequence: None,
         };
-        let result = self.panel_agent(probe, facts, now);
+        // A read changes no Agent, so the clock has nothing to say.
+        let result = self.panel_agent(probe, facts, now, super::TerminalAgentClock::default());
         let (workbench_revision, report_revision, view) = match result.outcome {
             Outcome::Observed {
                 workbench_revision,

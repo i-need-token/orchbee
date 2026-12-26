@@ -1075,6 +1075,14 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 									agent: normalizedLabel.nullable(),
 									state: PanelAgentStateSchema,
 									completion: AgentCompletionSchema.optional(),
+									// When the Agent began to show its display state, in Unix milliseconds by the
+									// Server's clock; a Server sends it only under `agent-state-since`.
+									displayStateSince: z
+										.number()
+										.int()
+										.min(1)
+										.max(Number.MAX_SAFE_INTEGER)
+										.optional(),
 								})
 								.readonly()
 								.nullable(),

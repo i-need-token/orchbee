@@ -9,6 +9,7 @@ pub(crate) fn state(n: u64, agent: Option<&str>) -> TerminalAgentStateSnapshot {
         sequence: WorkbenchRevision::new(4),
         agent: agent.map(str::to_owned),
         state: PanelAgentState::Idle,
+        display_state_since: None,
     }
 }
 pub(crate) fn summary(id: &str, n: u64, provider: &str) -> AgentSessionSummary {

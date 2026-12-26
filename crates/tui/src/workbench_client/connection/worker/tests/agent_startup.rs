@@ -61,6 +61,7 @@ fn observe(harness: &Harness, target: &machine_agents::Target, changed: bool) ->
                         sequence: WorkbenchRevision::new(8),
                         agent: Some(target.agent.clone()),
                         state: PanelAgentState::Working,
+                        display_state_since: None,
                     }),
                 }],
             },

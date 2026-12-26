@@ -48,6 +48,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         agent_drafts: true,
         agent_new_conversation: true,
         managed_fish: true,
+        agent_state_since: true,
     };
     for (reason, named, older) in [
         (
@@ -1130,4 +1131,52 @@ fn an_identity_or_explanation_names_a_later_provider_only_to_a_client_that_negot
         assert_eq!(named_for_client(every.clone(), named), every);
         assert_eq!(named_for_client(every, Naming::default()), earlier);
     }
+}
+
+/// A Client whose handshake answer lacks `agent-state-since` decodes a state checkpoint only
+/// without `displayStateSince`, so it reads each checkpoint without it; one that lists it reads
+/// when the display state began.
+#[test]
+fn a_state_checkpoint_says_when_its_state_began_only_to_a_client_that_negotiated_it() {
+    use orchbee_workbench_protocol::PanelAgentResult;
+    let states = |since: Option<u64>| {
+        let mut snapshot = serde_json::json!({
+            "binding": {
+                "presentationId": "3".repeat(32),
+                "generation": "4".repeat(32),
+                "hostEpoch": "5".repeat(32),
+                "hostTerminalId": "6".repeat(32),
+            },
+            "sequence": "2",
+            "agent": "codex",
+            "state": "working",
+        });
+        if let Some(since) = since {
+            snapshot["displayStateSince"] = since.into();
+        }
+        WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(
+            serde_json::from_value::<PanelAgentResult>(serde_json::json!({
+                "protocolVersion": 1,
+                "requestId": "1".repeat(32),
+                "sessionId": "2".repeat(32),
+                "outcome": {
+                    "kind": "states",
+                    "workbenchRevision": "7",
+                    "reportRevision": "8",
+                    "presentations": [
+                        { "presentationId": "3".repeat(32), "snapshot": snapshot },
+                        { "presentationId": "9".repeat(32), "snapshot": null },
+                    ],
+                },
+            }))
+            .unwrap(),
+        ))
+    };
+    let named = Naming {
+        agent_state_since: true,
+        ..Naming::default()
+    };
+    let timed = states(Some(1_766_000_000_000));
+    assert_eq!(named_for_client(timed.clone(), named), timed);
+    assert_eq!(named_for_client(timed, Naming::default()), states(None));
 }

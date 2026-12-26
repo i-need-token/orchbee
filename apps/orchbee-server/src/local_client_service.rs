@@ -21,16 +21,16 @@ use std::{
 use orchbee_connection_handshake::{
     AGENT_COMMAND_LIST, AGENT_CONVERSATION, AGENT_DRAFTS, AGENT_INTERFACE_SURFACE,
     AGENT_NEW_CONVERSATION, AGENT_PROVIDER_DOUBAO, AGENT_START_CHOICES, AGENT_START_MESSAGE,
-    AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE, CLIENT_KIND,
-    CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName, CohortIdentity, ConnectionKind, Decision,
-    DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES, FILES_EDIT, FILES_GRAPH,
-    FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED,
-    MANAGED_FISH, ProductVersion, RECONNECT, ReadError, RequestKind, RequestName,
-    STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED,
-    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS, WORKBENCH_PROCESSES,
-    WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS,
-    WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
+    AGENT_STATE_SINCE, AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE,
+    CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName, CohortIdentity, ConnectionKind,
+    Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES, FILES_EDIT,
+    FILES_GRAPH, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE,
+    MACHINE_DISCONNECTED, MANAGED_FISH, ProductVersion, RECONNECT, ReadError, RequestKind,
+    RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
+    TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES,
+    TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS,
+    WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL,
+    WORKTREE_PROGRESS, WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -459,6 +459,7 @@ fn handle_candidate_control(
                 agent_drafts: answer.capabilities.contains(AGENT_DRAFTS),
                 agent_new_conversation: answer.capabilities.contains(AGENT_NEW_CONVERSATION),
                 managed_fish: answer.capabilities.contains(MANAGED_FISH),
+                agent_state_since: answer.capabilities.contains(AGENT_STATE_SINCE),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

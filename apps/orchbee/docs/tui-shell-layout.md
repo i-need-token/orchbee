@@ -244,7 +244,9 @@ secondary text, or the provider alone in primary text;
 [Agent navigation](native-agent-navigation.md#sidebar-display-identity) owns what names it. The
 name gives way first: it truncates at its end so the provider stays whole while the name keeps at
 least three cells before its ellipsis, and a row too narrow for that shows the name alone, cut at
-its end. Its state glyph carries state. Explicitly
+its end. Its state glyph carries state. The row says no time for that state: the desktop window's
+Agent rows say [how long it has lasted](../../web/docs/project-workspace.md), and the terminal
+interface's counterpart is not built. Explicitly
 configured Agent rows retain their selected tokens and line count.
 Project and Recents groups reserve at least one blank row
 after preceding items; configured gaps can widen it. A Project's first Workspace sits directly

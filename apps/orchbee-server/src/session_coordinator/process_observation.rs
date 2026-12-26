@@ -323,6 +323,17 @@ pub(crate) fn host_time_as_creation(unix_nanoseconds: std::num::NonZeroU64) -> O
     (unix_nanoseconds.get() / 100).checked_add(UNIX_EPOCH_FILETIME)
 }
 
+/// This Server's clock now in row creation-time units, when it reads after the Unix epoch. A
+/// remote Worker's rows follow that machine's clock, so a comparison is off by the two clocks'
+/// difference.
+fn now_as_creation() -> Option<u64> {
+    let elapsed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    let nanoseconds = u64::try_from(elapsed.as_nanos()).ok()?;
+    host_time_as_creation(std::num::NonZeroU64::new(nanoseconds)?)
+}
+
 /// One sample's rows, read through `proof`, and verdict, placed against `run`, the Terminal's
 /// settled run, while its exact anchor is still in the sample.
 fn evaluate(
@@ -456,6 +467,10 @@ impl SessionCoordinator {
         else {
             return false;
         };
+        if self.watch_started.is_none() {
+            self.watch_started = now_as_creation();
+        }
+        let watch_started = self.watch_started;
         // Discard tracking only, never emit an exit from missing coordinator facts.
         self.retain_process_samples(&facts);
         self.retain_carried_agent_sessions(&facts);
@@ -601,6 +616,9 @@ impl SessionCoordinator {
                         exited,
                     },
                     now,
+                    super::agent_clock(retained.is_some_and(|run| {
+                        watch_started.is_some_and(|since| run.created >= since)
+                    })),
                 )
                 .is_err()
         {
@@ -938,6 +956,7 @@ impl SessionCoordinator {
         // The next successful sample's screen then publishes whatever it shows, even its old state.
         sample.screen = Stability::new(Detection::fallback(true));
         let physical = sample.target.clone();
+        let watched = self.watch_started.is_some_and(|since| run.created >= since);
         let Ok(facts) = self.terminal_agent_bindings() else {
             return;
         };
@@ -956,8 +975,20 @@ impl SessionCoordinator {
                     exited: false,
                 },
                 now,
+                super::agent_clock(watched),
             );
         }
+    }
+    /// Whether the Agent that reports from `binding`'s terminal began in this Server's sight: its
+    /// published run's process started after the Server began to watch, or the terminal has been
+    /// sampled and shows no run yet, so the Agent that reports there is new.
+    pub(super) fn agent_watched_from_start(&self, binding: &PresentationBinding) -> bool {
+        let Some(since) = self.watch_started else {
+            return false;
+        };
+        self.process_samples
+            .get(&key(binding))
+            .is_some_and(|sample| sample.published().is_none_or(|run| run.created >= since))
     }
     /// Scheduling hint only; publication still validates the complete physical/process identity.
     pub(crate) fn process_observation_has_agent(&self, target: &ProcessObservationTarget) -> bool {

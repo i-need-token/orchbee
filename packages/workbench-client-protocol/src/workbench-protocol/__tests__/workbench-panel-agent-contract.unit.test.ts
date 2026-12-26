@@ -18,6 +18,7 @@ const corpusFiles = [
 	'workbench-panel-agent-interface-surface-conformance-v1.json',
 	'workbench-panel-agent-orchestration-conformance-v1.json',
 	'workbench-panel-agent-start-conformance-v1.json',
+	'workbench-panel-agent-state-since-conformance-v1.json',
 ];
 describe('Panel Agent reports', () => {
 	it('rejects unpaired title surrogates while admitting complete Unicode and explicit clear', () => {

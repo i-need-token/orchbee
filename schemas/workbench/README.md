@@ -1102,6 +1102,18 @@ Missing membership refuses the batch; no current physical observation yields nul
 the report revision. Rust/TypeScript share strict shapes, unique/order checks and the conformance
 corpus; Server retains current Worker and physical identity admission.
 
+A snapshot may carry `displayStateSince`: when the Agent began to show its display state, which is
+its state with the completion, in Unix milliseconds by the Server's clock, from 1
+to 9007199254740991. The Server gives it only for a state it saw begin: one that followed another in
+its sight, or the first state of an Agent it has watched since the Agent's process started.
+`unknown` begins nothing, so an Agent that shows the same state after it keeps the earlier time, and
+`opening` begins another run. An Agent the Server finds already running, as after the Server's own
+restart, has no time until its state changes. The Server sends the member only to a Client whose
+handshake answer lists the `client-server` capability `agent-state-since`; any other Client reads
+each snapshot without it. Shared conformance cases in
+`workbench-panel-agent-state-since-conformance-v1.json` cover a time, its upper bound, its absence
+and the rejected values.
+
 The `agent-focus` ClientView intent retains an exact context/Tab/Panel/Presentation and a canonical
 Session or full physical Agent target. Bindings validate nonzero physical identity and presentation
 correspondence; applied receipts require the exact Ready Client selection. It uses the existing

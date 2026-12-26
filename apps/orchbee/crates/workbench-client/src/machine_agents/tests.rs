@@ -80,6 +80,7 @@ fn state(member: &TerminalPresentationId) -> TerminalAgentStateRow {
             sequence: WorkbenchRevision::new(8),
             agent: (n == 12 || n == 23).then(|| "codex".into()),
             state: PanelAgentState::Working,
+            display_state_since: None,
         }),
     }
 }

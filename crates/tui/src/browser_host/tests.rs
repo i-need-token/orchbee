@@ -113,6 +113,7 @@ impl FakePage {
                                         agent: Some(AGENT.to_owned()),
                                         state: PanelAgentState::Working,
                                         completion: Default::default(),
+                                        display_state_since: None,
                                     }),
                                     presentation_id,
                                 })
