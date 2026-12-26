@@ -112,6 +112,7 @@ export interface WorkbenchFileBarHostOptions {
 		| 'activateWorkspace'
 		| 'activeWorkspaceElsewhere'
 		| 'activeWorkspaceMachineDeleted'
+		| 'afterMenu'
 		| 'closeSurfacesOverContent'
 		| 'coverTerminal'
 		| 'floatingFrame'

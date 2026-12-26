@@ -17,6 +17,7 @@ export {
 	fileTabPath,
 	fileTabSide,
 	isFileTabChangeList,
+	isFileTabInRow,
 	isReadonlyFileTab,
 	selectedFileTabs,
 	shownFileTabs,

@@ -9,9 +9,13 @@ import {
 import {
 	NO_OWN_VIEWS,
 	NO_ROW_ORDER,
-	type WorkbenchRowOwnViews,
+	sameRowIds,
+	sameRowOwnViews,
 	type WorkbenchOwnViewRowOrder,
+	type WorkbenchOwnViewRowSource,
+	type WorkbenchRowOwnViews,
 } from './workbench-own-view-row';
+import { WorkbenchDockedOwnViews } from './WorkbenchDockedOwnViews';
 
 /** What a floating window shows: a Tab of its Area, or one of the views this Client alone holds. */
 export type WorkbenchFloatingWindowFront = 'area' | 'own-views';
@@ -36,22 +40,6 @@ type DockedAskListener = (workspaceId: string, terminalContextId: string) => voi
 /** Whether a floating window shows its Area's Tabs large, rather than shrunk or behind own views. */
 function showsFloatingArea({ front, mode }: WorkbenchFloatingWindow): boolean {
 	return mode.kind === 'open' && front === 'area';
-}
-
-function sameIds(first: readonly string[] | null, second: readonly string[] | null): boolean {
-	if (first === null || second === null) return first === second;
-	return first.length === second.length && first.every((id, index) => id === second[index]);
-}
-
-function sameOwnViews(first: WorkbenchRowOwnViews, second: WorkbenchRowOwnViews): boolean {
-	return (
-		first.shownId === second.shownId &&
-		first.tabs.length === second.tabs.length &&
-		first.tabs.every(({ id, pinned, title }, index) => {
-			const other = second.tabs[index];
-			return id === other?.id && pinned === other.pinned && title === other.title;
-		})
-	);
 }
 
 /**
@@ -95,9 +83,9 @@ function sameWindow(first: WorkbenchFloatingWindow, second: WorkbenchFloatingWin
 		first.areaId === second.areaId &&
 		first.front === second.front &&
 		first.mode === second.mode &&
-		sameOwnViews(first.ownViews, second.ownViews) &&
-		sameIds(first.rowOrder.kept, second.rowOrder.kept) &&
-		sameIds(first.rowOrder.proposed, second.rowOrder.proposed)
+		sameRowOwnViews(first.ownViews, second.ownViews) &&
+		sameRowIds(first.rowOrder.kept, second.rowOrder.kept) &&
+		sameRowIds(first.rowOrder.proposed, second.rowOrder.proposed)
 	);
 }
 
@@ -109,7 +97,8 @@ function sameWindow(first: WorkbenchFloatingWindow, second: WorkbenchFloatingWin
  * open, and again once they go back into it. One that nothing
  * here asked to show, which another Client or an Agent opened or a later run finds, starts shrunk, so
  * the terminal keeps the keys; one that appears while this Client waits for what it asked for starts
- * large, as does the one this window was left large with.
+ * large, as does the one this window was left large with. Beside the windows it keeps the views this
+ * Client alone holds in the rows of docked Areas, which a request for such an Area's Tabs goes behind.
  */
 export class WorkbenchFloatingWindows {
 	/** A Workspace's window that holds nothing. */
@@ -126,12 +115,16 @@ export class WorkbenchFloatingWindows {
 	private beside: ReadonlySet<string> = new Set();
 	private expected = 0;
 	private readonly listeners = new Set<() => void>();
+	private readonly rows = new Map<string, WorkbenchOwnViewRowSource>();
 	private windows: ReadonlyMap<string, WorkbenchFloatingWindow> = new Map();
 
 	/** Takes the floating Areas there already, by their Workspaces, which it finds as any other. */
 	public constructor(areas: ReadonlyMap<string, string> = NO_AREAS) {
 		this.followAreas(areas);
 	}
+
+	/** The views this Client alone holds in the rows of docked Areas, as a new file made there. */
+	public readonly docked = new WorkbenchDockedOwnViews();
 
 	public readonly getSnapshot = (): ReadonlyMap<string, WorkbenchFloatingWindow> => this.windows;
 
@@ -172,6 +165,22 @@ export class WorkbenchFloatingWindows {
 	public readonly askDocked = (workspaceId: string, terminalContextId: string): void => {
 		this.keysWent(workspaceId, 'layout');
 		for (const listener of this.askListeners) listener(workspaceId, terminalContextId);
+		// What was asked for is a Tab of the Area, which shows in front of this Client's views there.
+		this.docked.showArea(terminalContextId);
+	};
+
+	/**
+	 * A request named a view this Client alone holds in the row of a docked Area: the keys go there,
+	 * the view comes in front in its row, and who hears it lets the window give way as for a Tab of
+	 * that Area. It answers the Area; null for a view that no docked row holds.
+	 */
+	public readonly askDockedView = (workspaceId: string, tabId: string): string | null => {
+		const areaId = this.docked.holderOf(tabId);
+		if (areaId === null) return null;
+		this.keysWent(workspaceId, 'layout');
+		for (const listener of this.askListeners) listener(workspaceId, areaId);
+		this.docked.showView(tabId);
+		return areaId;
 	};
 
 	/** Hears each docked Area a request names, by its Workspace and its terminal context. */
@@ -293,8 +302,32 @@ export class WorkbenchFloatingWindows {
 		this.put(workspaceId, { ...window, rowOrder: { ...window.rowOrder, proposed: ids } });
 	};
 
+	/** A Workspace's window as the one row of its Tabs keeps it, the same while the Workspace is there. */
+	public readonly rowOf = (workspaceId: string): WorkbenchOwnViewRowSource => {
+		const held = this.rows.get(workspaceId);
+		if (held !== undefined) return held;
+		const row: WorkbenchOwnViewRowSource = {
+			keepOrder: (ids) => {
+				this.keepRowOrder(workspaceId, ids);
+			},
+			proposeOrder: (ids) => {
+				this.proposeRowOrder(workspaceId, ids);
+			},
+			read: () => this.of(workspaceId),
+			showArea: () => {
+				this.bringForward(workspaceId);
+			},
+			subscribe: this.subscribe,
+		};
+		this.rows.set(workspaceId, row);
+		return row;
+	};
+
 	/** Drops the windows of Workspaces that are gone. */
 	public readonly retain = (workspaceIds: ReadonlySet<string>): void => {
+		for (const workspaceId of this.rows.keys()) {
+			if (!workspaceIds.has(workspaceId)) this.rows.delete(workspaceId);
+		}
 		const kept = [...this.windows].filter(([workspaceId]) => workspaceIds.has(workspaceId));
 		const beside = [...this.beside].filter((workspaceId) => workspaceIds.has(workspaceId));
 		if (kept.length === this.windows.size && beside.length === this.beside.size) return;

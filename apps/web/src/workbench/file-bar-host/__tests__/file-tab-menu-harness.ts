@@ -170,6 +170,7 @@ export function createFileTabMenuHarness(): FileTabMenuHarness {
 		},
 		openings: store.openings,
 		previews: registry,
+		rowHolds: () => false,
 		quickNavigateKeys: () => [],
 		tabPicker: {
 			navigate: () => false,

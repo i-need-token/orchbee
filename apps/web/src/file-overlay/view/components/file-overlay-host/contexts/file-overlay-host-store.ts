@@ -20,11 +20,12 @@ import type {
 	ImagePreviewHandle,
 } from '../../../../../code-editor';
 import type { FileChangeSide } from '../../../../file-tab-inputs';
-import type {
-	FileOverlayDiffView,
-	FileOverlayEvent,
-	FileOverlayState,
-	FileTab,
+import {
+	isFileTabInRow,
+	type FileOverlayDiffView,
+	type FileOverlayEvent,
+	type FileOverlayState,
+	type FileTab,
 } from '../../../../model';
 import type { FileOverlayStore, FileTabContents, FileTabShown } from '../../../../workspace-stores';
 import type {
@@ -364,13 +365,14 @@ export function FileOverlayHostRow({
 
 /**
  * Whether the overlay's own row acts for the Workspace's overlay `store`: unless the active tab is one
- * a Panel shows, whose view then takes the asks for the keys while the row and its layer leave them.
+ * a Panel shows or a docked row holds, whose view then takes the asks for the keys while the row and
+ * its layer leave them.
  */
 export function useFileOverlayRowActs(store: FileOverlayStore): boolean {
-	return useStore(
-		store.state,
-		({ tabs }) => tabs.tabs.find((tab) => tab.id === tabs.activeId)?.panel !== true,
-	);
+	return useStore(store.state, ({ tabs }) => {
+		const active = tabs.tabs.find((tab) => tab.id === tabs.activeId);
+		return active === undefined || isFileTabInRow(active);
+	});
 }
 
 /** The tab the overlay's own row shows while it shows; null while it is closed or empty. */

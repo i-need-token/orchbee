@@ -10,7 +10,7 @@ import {
 } from '@orchbee/actions';
 import { fileOverlayMessages, workbenchMessages } from '@orchbee/i18n';
 
-import type { FileOverlayEvent, FileOverlayState } from '../../file-overlay';
+import { isFileTabInRow, type FileOverlayEvent, type FileOverlayState } from '../../file-overlay';
 import {
 	WORKBENCH_ACTION_IDS,
 	workbenchFileOverlayTabInput,
@@ -101,11 +101,11 @@ export function registerWorkbenchFileTabCloseActions({
 		for (const event of events) dispatch(event);
 		return getState() === before ? UNCHANGED : { kind: 'completed' };
 	};
-	/** The active tab where the overlay's own row holds it; null for a Panel's. */
+	/** The active tab where the overlay's own row holds it; null for a Panel's or a docked row's. */
 	const activeOwn = (): string | null => {
 		const { activeId, tabs } = getState().tabs;
 		const active = tabs.find(({ id }) => id === activeId);
-		return active === undefined || active.panel === true ? null : active.id;
+		return active === undefined || !isFileTabInRow(active) ? null : active.id;
 	};
 	/** Asks for a close; VS Code's group gives the keys to what it shows next, and a list's close too. */
 	const close = (
@@ -255,15 +255,13 @@ export function registerWorkbenchFileTabCloseActions({
 				},
 				getAvailability: () => ({
 					kind:
-						getState().tabs.tabs.every(({ panel }) => panel === true) &&
-						(floatingArea?.() ?? null) === null
+						!getState().tabs.tabs.some(isFileTabInRow) && (floatingArea?.() ?? null) === null
 							? 'hidden'
 							: 'enabled',
 				}),
 				handler: {
 					execute: async (context): Promise<ActionResult<void>> => {
-						const isEmpty = (): boolean =>
-							getState().tabs.tabs.every(({ panel }) => panel === true);
+						const isEmpty = (): boolean => !getState().tabs.tabs.some(isFileTabInRow);
 						// A floating window closes whole: its Area's Tabs, which ask first, then the overlay's.
 						const terminalContextId = floatingArea?.() ?? null;
 						if (terminalContextId !== null) {

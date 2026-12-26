@@ -1,0 +1,14 @@
+/* What the Area shows of its own lies in the Area's place as if nothing stood around it. */
+.behind {
+	display: contents;
+}
+
+/* Behind a view of this window's own it keeps its size, so that its terminals keep theirs. */
+.behind[data-behind] {
+	visibility: hidden;
+}
+
+.body {
+	position: absolute;
+	inset: 0;
+}

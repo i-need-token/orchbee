@@ -1,10 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import {
-	useOrchbeeIntl,
-	webPageMessages,
-	workbenchMessages,
-	workbenchTabMessages,
-} from '@orchbee/i18n';
+import { useOrchbeeIntl, webPageMessages, workbenchTabMessages } from '@orchbee/i18n';
 import type { TabStripNewTabChoice, TabStripNewTabSection } from '@orchbee/tab-strip';
 import type {
 	UserLaunchProfile,
@@ -52,12 +47,8 @@ interface WorkbenchNewTabChoices {
 	) => readonly TabStripNewTabSection[] | undefined;
 }
 
-/** New File in a New Tab menu. */
-interface WorkbenchNewFileChoice {
-	/** Whether the menu stands in the layout, so it names the floating window the file opens in. */
-	readonly elsewhere: boolean;
-	readonly open: () => void;
-}
+/** New File in a New Tab menu: starts a new file in the row of the Area the menu stands in. */
+type WorkbenchNewFileChoice = (terminalContextId: string) => void;
 
 /**
  * Where a new terminal runs on another machine than this computer, which starts only that machine's
@@ -151,7 +142,6 @@ export function useWorkbenchNewTabChoices({
 	const pagesOpen = createWebPageIn !== undefined;
 	// A new identity whenever the Agents or launch profiles change, so the rows draw their menu again.
 	const newTabSections = React.useMemo(() => {
-		const place = intl.formatMessage(workbenchMessages.floatingWindowLabel);
 		const known = new Map<
 			string,
 			{
@@ -172,9 +162,7 @@ export function useWorkbenchNewTabChoices({
 			);
 			const all = withOtherChoices(sections, [
 				...(pagesOpen ? [webPageChoice(intl, () => openPageIn(terminalContextId))] : []),
-				...(newFile === undefined
-					? []
-					: [newFileChoice(intl, newFile.open, newFile.elsewhere ? place : undefined)]),
+				...(newFile === undefined ? [] : [newFileChoice(intl, () => newFile(terminalContextId))]),
 			]);
 			known.set(terminalContextId, { newFile, sections: all });
 			return all;
@@ -271,17 +259,15 @@ function webPageChoice(
 	};
 }
 
-/** New File, with the place it opens in where that is not where the menu stands. */
+/** New File, which stands in the row its menu is in, so the row names no place for it. */
 function newFileChoice(
 	intl: ReturnType<typeof useOrchbeeIntl>,
 	select: () => void,
-	place: string | undefined,
 ): TabStripNewTabChoice {
 	return {
 		icon: 'new-file',
 		id: 'new-file',
 		label: intl.formatMessage(workbenchTabMessages.newTabFile),
-		note: place,
 		select,
 	};
 }

@@ -33,7 +33,9 @@ import {
 	collectPanelLeaves,
 	type PanelFileContent,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import { readDockedOwnViewInFront } from '../model/readDockedOwnViewInFront';
 import { readFloatingRow } from '../model/readFloatingRow';
+import { orderOwnViewRow } from '../model/workbench-own-view-row';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
@@ -88,7 +90,7 @@ interface UseWorkbenchFileContentsOptions {
 	 */
 	readonly floatingWindows: Pick<
 		WorkbenchFloatingWindows,
-		'expect' | 'keepRowOrder' | 'keysBeside' | 'of' | 'subscribe'
+		'askDockedView' | 'docked' | 'expect' | 'keepRowOrder' | 'keysBeside' | 'of' | 'subscribe'
 	>;
 	/** Gives the active tab's view the keyboard, while `stands` holds where it says when. */
 	readonly focusFiles: (stands?: () => boolean) => void;
@@ -554,9 +556,9 @@ export function useWorkbenchFileContents({
 	};
 	/**
 	 * Makes the overlay's tabs follow the Workspaces' file contents, and its active tab the file the
-	 * focused Panel shows, unless a view of the overlay's own row shows in the large floating window
-	 * that has the keys, or has them itself; with `toPanel`, as the keys are given to that Panel's
-	 * file, the file's tab acts wherever they are.
+	 * focused Panel shows, unless a view of the overlay's own shows in the large floating window that
+	 * has the keys or in the docked row over that Panel, or has the keys itself; with `toPanel`, as the
+	 * keys are given to that Panel's file, the file's tab acts wherever they are.
 	 */
 	const syncTabs = useMemoizedFn((toPanel: boolean) => {
 		settlePending();
@@ -611,7 +613,9 @@ export function useWorkbenchFileContents({
 				front === 'own-views' && mode.kind === 'open' && !floatingWindows.keysBeside(workspace.id);
 			const inOwnViews =
 				document.activeElement?.closest('[data-slot="file-overlay-window-part"]') ?? null;
-			if (!toPanel && (ownViewShows || inOwnViews !== null)) continue;
+			// So does one that shows in the docked row of the Area the keys act on, over this Panel.
+			const dockedShows = readDockedOwnViewInFront(runtime, floatingWindows) !== null;
+			if (!toPanel && (ownViewShows || dockedShows || inOwnViews !== null)) continue;
 			if (store.state.getState().tabs.activeId !== active.id) {
 				store.dispatch({ id: active.id, type: 'tab-activated' });
 			}
@@ -924,6 +928,13 @@ export function useWorkbenchFileContents({
 		return places;
 	});
 	const show = useMemoizedFn((id: string, fileTab: string): void => {
+		// A view of this window's own that a docked row holds comes in front there, in the Area that
+		// has the keys from then on.
+		const dockedArea = floatingWindows.askDockedView(id, fileTab);
+		if (dockedArea !== null) {
+			runtime.focusArea(dockedArea);
+			return;
+		}
 		const workspace = findWorkbenchWorkspace(runtime.getSnapshot(), id);
 		if (workspace === undefined) return;
 		const workspaceMachine = machineOf(id);
@@ -998,29 +1009,47 @@ export function useWorkbenchFileContents({
 		};
 	};
 	/**
-	 * The place of the floating window's own view that shows the file already, as that of a new file just
-	 * saved does, past the Tabs pinned there, with the row it stands in; null without one.
+	 * The place of this window's own view that shows the file already, as that of a new file just saved
+	 * does, in the floating window's row or a docked Area's: past the Tabs pinned there, with the row it
+	 * stands in and what keeps that row's order; null without one.
 	 */
 	const ownViewPlace = (
 		id: string,
 		fileTab: string,
-	): { readonly destination: FileOpenDestination; readonly row: readonly string[] } | null => {
+	): {
+		readonly destination: FileOpenDestination;
+		readonly keep: (row: readonly string[]) => void;
+		readonly row: readonly string[];
+	} | null => {
+		/** The place among an Area's Tabs of the view that stands in `row` with the own views `ownIds`. */
+		const among = (
+			terminalContextId: string,
+			row: readonly string[],
+			ownIds: ReadonlySet<string>,
+		): FileOpenDestination => {
+			const before = row.slice(0, row.indexOf(fileTab)).filter((tabId) => !ownIds.has(tabId));
+			const tabs = runtime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot().tabs ?? [];
+			const pinned = tabs.filter((tab) => tab.pinned).length;
+			return { index: Math.max(before.length, pinned), kind: 'new-tab', terminalContextId };
+		};
+		const dockedArea = floatingWindows.docked.holderOf(fileTab);
+		if (dockedArea !== null) {
+			const docked = floatingWindows.docked.rowOf(dockedArea);
+			const { ownViews: held, rowOrder } = docked.read();
+			const tabs = runtime.getTerminalContext(dockedArea)?.tabModel.getSnapshot().tabs ?? [];
+			const row = orderOwnViewRow(tabs, held.tabs, rowOrder);
+			const heldIds = new Set(held.tabs.map((view) => view.id));
+			return { destination: among(dockedArea, row, heldIds), keep: docked.keepOrder, row };
+		}
 		const { areaId, ownViews } = floatingWindows.of(id);
 		const ownIds = new Set(ownViews.tabs.map((view) => view.id));
 		if (!ownIds.has(fileTab)) return null;
 		const row = readFloatingRow(runtime, floatingWindows, id);
-		if (areaId === null) return { destination: { kind: 'float' }, row };
-		const before = row.slice(0, row.indexOf(fileTab)).filter((tabId) => !ownIds.has(tabId));
-		const tabs = runtime.getTerminalContext(areaId)?.tabModel.getSnapshot().tabs ?? [];
-		const pinned = tabs.filter((tab) => tab.pinned).length;
-		return {
-			destination: {
-				index: Math.max(before.length, pinned),
-				kind: 'new-tab',
-				terminalContextId: areaId,
-			},
-			row,
+		const keep = (kept: readonly string[]): void => {
+			floatingWindows.keepRowOrder(id, kept);
 		};
+		if (areaId === null) return { destination: { kind: 'float' }, keep, row };
+		return { destination: among(areaId, row, ownIds), keep, row };
 	};
 	/** The Workspace's preview as its Panels hold it now; null once it is kept, moved or gone. */
 	const previewIn = (
@@ -1125,8 +1154,7 @@ export function useWorkbenchFileContents({
 		const place = { panelId, tabId, terminalContextId };
 		// The Session orders its own Tabs alone, so this window says between which others the Tab stands.
 		if (ownView !== null) {
-			const row = ownView.row.map((each) => (each === fileTab ? tabId : each));
-			floatingWindows.keepRowOrder(id, row);
+			ownView.keep(ownView.row.map((each) => (each === fileTab ? tabId : each)));
 		}
 		if (inPreview) markPreview(id, { ...place, contentId }, fileTab);
 		const shownHere = reveal(contentId, place, workspace);

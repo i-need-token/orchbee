@@ -21,6 +21,13 @@ export type FileTabChosenEditor = 'markdown-preview' | 'text-editor';
 
 export interface FileTab {
 	/**
+	 * The Area of Tabs whose docked row holds it, as the overlay's host names the Area, where this
+	 * window stood it as a view of its own, as a new file made from that row's menu: such a tab stays
+	 * out of the overlay's own row and after its tabs, as one a Panel shows does, is neither sticky
+	 * nor a preview, and only a close that names it takes it. No content names it until it is saved.
+	 */
+	readonly area?: string | undefined;
+	/**
 	 * Its file is gone from disk while its content keeps the text, as VS Code's orphaned file, which
 	 * only its label shows.
 	 */
@@ -168,6 +175,8 @@ export type FileTabsEvent =
 	 * drop on the row puts its tab before the tab with the id `before`, or last for null.
 	 */
 	| {
+			/** The Area whose docked row holds a new tab; absent for the overlay's own row. */
+			readonly area?: string | undefined;
 			readonly before?: string | null | undefined;
 			/** The editor a new tab shows its file in; absent for the one the file's name opens in. */
 			readonly editor?: FileTabChosenEditor | undefined;
@@ -259,6 +268,12 @@ export type FileTabsEvent =
 			readonly terminal: string | undefined;
 			readonly type: 'tabs-rehomed';
 	  }
+	/**
+	 * Views of this window's own stand in the docked row of the Area `area` from now on, or with null
+	 * in the overlay's own row again, behind its tabs. A tab that a Panel shows stays where its Panel
+	 * stands.
+	 */
+	| { readonly area: string | null; readonly ids: readonly string[]; readonly type: 'tabs-docked' }
 	/**
 	 * The file contents of a Workspace laid out in Areas, which are its tabs there: a content no tab
 	 * shows yet joins the row as a pinned tab, behind the active one, and a tab no content names
@@ -509,10 +524,11 @@ function sameItems<Item>(left: readonly Item[], right: readonly Item[]): boolean
 
 /** The draft as state, keeping the earlier state, or its arrays, wherever nothing changed. */
 function settle(draft: FileTabsDraft, earlier: FileTabs): FileTabs {
-	// The Panels' tabs stand after the overlay's own row, so the row's places are the tabs' own.
-	const row = draft.tabs.filter((tab) => tab.panel !== true);
+	// The tabs that Panels show or docked rows hold stand after the overlay's own row, so the row's
+	// places are the tabs' own.
+	const row = draft.tabs.filter(isFileTabInRow);
 	if (row.length < draft.tabs.length) {
-		draft.tabs = [...row, ...draft.tabs.filter((tab) => tab.panel === true)];
+		draft.tabs = [...row, ...draft.tabs.filter((tab) => !isFileTabInRow(tab))];
 	}
 	const tabs = sameItems(draft.tabs, earlier.tabs) ? earlier.tabs : draft.tabs;
 	const recent = sameItems(draft.recent, earlier.recent) ? earlier.recent : draft.recent;
@@ -560,9 +576,17 @@ function isStickyIndex(draft: FileTabsDraft, index: number): boolean {
 	return index >= 0 && index < draft.stickyCount;
 }
 
-/** Whether a tab stands in the overlay's own row, which no Panel's content shows. */
+/**
+ * Whether a tab stands in the overlay's own row: no Panel's content shows it and no docked row holds
+ * it.
+ */
+export function isFileTabInRow(tab: FileTab): boolean {
+	return tab.panel !== true && tab.area === undefined;
+}
+
+/** Whether a tab stands in the overlay's own row. */
 function isOwn(tab: FileTab | undefined): boolean {
-	return tab !== undefined && tab.panel !== true;
+	return tab !== undefined && isFileTabInRow(tab);
 }
 
 /** How many tabs the overlay's own row holds: they lead those that Panels show. */
@@ -700,7 +724,8 @@ function move(draft: FileTabsDraft, id: string, toIndex: number): boolean {
 
 function stick(draft: FileTabsDraft, id: string): void {
 	const index = indexOfTab(draft, id);
-	if (index < 0 || isStickyIndex(draft, index)) return;
+	// A docked row keeps the pins of the views it holds.
+	if (index < 0 || isStickyIndex(draft, index) || draft.tabs[index]?.area !== undefined) return;
 	pin(draft, id);
 	move(draft, id, draft.stickyCount);
 	draft.stickyCount += 1;
@@ -710,6 +735,21 @@ function unstick(draft: FileTabsDraft, id: string): void {
 	if (!isStickyIndex(draft, indexOfTab(draft, id))) return;
 	move(draft, id, draft.stickyCount - 1);
 	draft.stickyCount -= 1;
+}
+
+/**
+ * Stands a view of this window's own in the docked row of an Area, where it is neither sticky nor a
+ * preview, or for null in the overlay's own row again.
+ */
+function dock(draft: FileTabsDraft, id: string, area: string | null): void {
+	const tab = draft.tabs[indexOfTab(draft, id)];
+	const docked = area ?? undefined;
+	if (tab === undefined || tab.panel === true || tab.area === docked) return;
+	if (docked !== undefined) {
+		unstick(draft, id);
+		pin(draft, id);
+	}
+	draft.tabs[indexOfTab(draft, id)] = { ...tab, area: docked };
 }
 
 /** Removes a tab from Reopen Closed Editor's batches, as opening it again does. */
@@ -868,7 +908,11 @@ function sync(
 			} else if (existing.terminal === terminal) {
 				continue;
 			}
-			draft.tabs[indexOfTab(draft, id)] = { ...existing, panel: true, terminal };
+			// A view a docked row held stands where its content does from then on.
+			draft.tabs[indexOfTab(draft, id)] =
+				existing.area === undefined
+					? { ...existing, panel: true, terminal }
+					: { ...existing, area: undefined, panel: true, terminal };
 			continue;
 		}
 		forget(draft, id);
@@ -1070,7 +1114,8 @@ export function selectedFileTabs(tabs: FileTabs, id: string): readonly FileTab[]
 
 /**
  * The tabs in the order the window shows them: the files in the Workspace's Panels, Area by Area,
- * then the overlay's own, which the floating window's row ends with.
+ * then the overlay's own, which the floating window's row ends with, and after them the views that
+ * docked rows hold.
  */
 export function shownFileTabs({ tabs }: Pick<FileTabs, 'tabs'>): readonly FileTab[] {
 	const inPanels = tabs.filter(({ panel }) => panel === true);
@@ -1229,6 +1274,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 				sticky: false,
 				terminal: event.terminal,
 			});
+			if (event.area !== undefined) {
+				dock(draft, fileTabId(event.input, event.machine), event.area);
+			}
 			break;
 		case 'diff-replaced':
 			replaceDiff(draft, event.id, event.input);
@@ -1311,6 +1359,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 				const tab = draft.tabs[index];
 				if (tab !== undefined) draft.tabs[index] = { ...tab, terminal: event.terminal };
 			}
+			break;
+		case 'tabs-docked':
+			for (const id of event.ids) dock(draft, id, event.area);
 			break;
 		case 'tabs-discarded': {
 			// A close waiting on the save question keeps its tabs; their files show as deleted.

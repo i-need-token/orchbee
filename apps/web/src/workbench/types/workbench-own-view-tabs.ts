@@ -6,8 +6,9 @@ import type { WorkbenchActionMenuEntry } from './workbench-action-menu';
 type OwnViewTabsAnswer = ActionResult<void> | Promise<ActionResult<void>>;
 
 /**
- * What the Tabs of the views this window alone holds, such as a new file's text, show in the floating
- * window's row, and what the row's own gestures and commands do with them.
+ * What the Tabs of the views this window alone holds, such as a new file's text, show in the row
+ * that holds them, the floating window's or a docked Area's, and what the row's own gestures and
+ * commands do with them.
  */
 export interface WorkbenchOwnViewTabs {
 	/**
@@ -20,7 +21,10 @@ export interface WorkbenchOwnViewTabs {
 	readonly keep: (tabId: string) => void;
 	/** The rows a Tab's menu adds for what its view shows. */
 	readonly menuRows: (tabId: string) => readonly WorkbenchActionMenuEntry[];
-	/** Moves them together among each other, to stand before one of them or, for null, last. */
+	/**
+	 * Moves them together among each other in the floating window's row, to stand before one of them
+	 * or, for null, last.
+	 */
 	readonly move: (
 		context: ActionExecutionContext,
 		tabIds: readonly string[],
@@ -28,10 +32,11 @@ export interface WorkbenchOwnViewTabs {
 	) => OwnViewTabsAnswer;
 	/** The one whose place the next view opened for a look takes; null for none. */
 	readonly previewId: string | null;
-	/** The menu of the row's blank space while the window holds only such views. */
+	/** The menu of the blank space of the floating window's row while the window holds only such views. */
 	readonly rowMenu: () => readonly WorkbenchActionMenuEntry[];
 	/** Shows one and gives it the keys. */
 	readonly select: (context: ActionExecutionContext, tabId: string) => OwnViewTabsAnswer;
+	/** Pins or unpins them in the floating window's row. */
 	readonly setPinned: (
 		context: ActionExecutionContext,
 		tabIds: readonly string[],

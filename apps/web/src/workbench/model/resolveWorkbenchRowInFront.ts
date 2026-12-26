@@ -1,4 +1,4 @@
-import { readFloatingRow } from './readFloatingRow';
+import { orderOwnViewRow, type WorkbenchOwnViewRowState } from './workbench-own-view-row';
 import type { WorkbenchFloatingWindows } from './WorkbenchFloatingWindows';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -37,33 +37,50 @@ function areaRow(context: WorkbenchTerminalContext | null): WorkbenchRowInFront 
 	};
 }
 
+/** The row of an Area with the views this window alone holds among its Tabs, as its window keeps it. */
+function rowWithOwnViews(
+	context: WorkbenchTerminalContext | null,
+	{ front, ownViews, rowOrder }: WorkbenchOwnViewRowState,
+	workspaceId: string,
+): WorkbenchRowInFront {
+	const area = areaRow(context);
+	const held = new Map<string, WorkbenchRowTab>(area.tabs.map((tab) => [tab.id, tab]));
+	for (const { id, pinned } of ownViews.tabs) {
+		held.set(id, { group: null, id, kind: 'own-view', pinned, workspaceId });
+	}
+	const { shownId } = ownViews;
+	const order = orderOwnViewRow(
+		context?.tabModel.getSnapshot().tabs ?? [],
+		ownViews.tabs,
+		rowOrder,
+	);
+	return {
+		...(front === 'area'
+			? area
+			: { selectedIds: new Set(shownId === null ? [] : [shownId]), shownId }),
+		tabs: order.flatMap((id) => held.get(id) ?? []),
+	};
+}
+
 /**
  * The row that the next, the previous and the numbered Tab are in and that the commands for the active
- * Tab act on: the large floating window's, which holds its Area's Tabs and the views this window alone
- * has among them, else that of the Area the keys act on.
+ * Tab act on: the large floating window's, else that of the Area the keys act on. Either holds its
+ * Area's Tabs and, among them, the views this window alone has there.
  */
 export function resolveWorkbenchRowInFront(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	windows: WorkbenchFloatingWindows,
 ): WorkbenchRowInFront {
 	const { activeLocation } = runtime.getSnapshot();
-	if (activeLocation.kind === 'workspace') {
-		const { workspaceId } = activeLocation;
-		const { areaId, front, mode, ownViews } = windows.of(workspaceId);
-		if (mode.kind === 'open' && !windows.keysBeside(workspaceId) && ownViews.tabs.length > 0) {
-			const area = areaRow(areaId === null ? null : runtime.getTerminalContext(areaId));
-			const held = new Map<string, WorkbenchRowTab>(area.tabs.map((tab) => [tab.id, tab]));
-			for (const { id, pinned } of ownViews.tabs) {
-				held.set(id, { group: null, id, kind: 'own-view', pinned, workspaceId });
-			}
-			const { shownId } = ownViews;
-			return {
-				...(front === 'area'
-					? area
-					: { selectedIds: new Set(shownId === null ? [] : [shownId]), shownId }),
-				tabs: readFloatingRow(runtime, windows, workspaceId).flatMap((id) => held.get(id) ?? []),
-			};
-		}
+	const focused = runtime.getFocusedTerminalContext();
+	if (activeLocation.kind !== 'workspace') return areaRow(focused);
+	const { workspaceId } = activeLocation;
+	const window = windows.of(workspaceId);
+	const { areaId, mode, ownViews } = window;
+	if (mode.kind === 'open' && !windows.keysBeside(workspaceId) && ownViews.tabs.length > 0) {
+		const context = areaId === null ? null : runtime.getTerminalContext(areaId);
+		return rowWithOwnViews(context, window, workspaceId);
 	}
-	return areaRow(runtime.getFocusedTerminalContext());
+	const docked = focused === null ? null : windows.docked.of(focused.terminalContextId);
+	return docked === null ? areaRow(focused) : rowWithOwnViews(focused, docked, workspaceId);
 }

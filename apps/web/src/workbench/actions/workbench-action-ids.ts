@@ -733,8 +733,14 @@ export interface WorkbenchFileOverlayTabSelectInput extends WorkbenchFileOverlay
 	readonly selection?: FileTabSelection | undefined;
 }
 
-/** Where a new file's tab opens: at the row's end, or right of the active tab without input. */
-export type WorkbenchNewUntitledFileInput = void | { readonly at: 'end' };
+/**
+ * Where a new file's tab opens: right of the active tab without input, else at the end of a row, the
+ * overlay's own or, with `area`, that of the docked Area of Tabs it names by its terminal context.
+ */
+export type WorkbenchNewUntitledFileInput = void | {
+	readonly area?: string | undefined;
+	readonly at: 'end';
+};
 
 /**
  * The Workbench's Actions, with the file overlay's, those that open a search editor or a Git graph
@@ -1345,8 +1351,10 @@ export const workbenchNewUntitledFileInput: ActionInputValidation<WorkbenchNewUn
 	name: 'WorkbenchNewUntitledFileInput',
 	parse: (input) => {
 		if (input === undefined) return { data: undefined, success: true };
-		return isRecord(input) && input['at'] === 'end'
-			? { data: { at: 'end' }, success: true }
+		const area = isRecord(input) && input['at'] === 'end' ? input['area'] : null;
+		if (area === undefined) return { data: { at: 'end' }, success: true };
+		return typeof area === 'string'
+			? { data: { area, at: 'end' }, success: true }
 			: { code: 'expected-workbench-new-untitled-file-input', success: false };
 	},
 };

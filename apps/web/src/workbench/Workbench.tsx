@@ -71,7 +71,9 @@ import { WorkbenchOwnViewTabRow } from './components/workbench-own-view-tab-row/
 import { WorkbenchFloatingWindow } from './components/workbench-floating-window/WorkbenchFloatingWindow';
 import type { FileOverlayFrameLayout, FileOverlayWindowLayout } from '../file-overlay';
 import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowDrop';
-import { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
+import type { WorkbenchTabBar } from './components/workbench-tab-bar/WorkbenchTabBar';
+import { WorkbenchDockedOwnView } from './components/workbench-docked-own-view/WorkbenchDockedOwnView';
+import { useWorkbenchDockedOwnViewPanels } from './hooks/useWorkbenchDockedOwnViewPanels';
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
 import { WorkbenchWebPeek } from './components/workbench-web-peek/WorkbenchWebPeek';
@@ -583,20 +585,14 @@ export function Workbench({
 	});
 	const fileBar = fileBarView?.fileBar;
 	const fileOverlay = fileBarView?.fileOverlay;
-	const newUntitledFile = useMemoizedFn(() => fileOverlay?.newUntitledFile('pointer'));
-	// New File, which opens in the floating window.
+	// New File stands in the row whose menu asks for it: the floating window's, or a docked Area's.
 	const filesOpen = fileOverlay !== undefined;
-	const newFileFromMenu = useMemoizedFn(() => view.afterMenu(newUntitledFile));
-	const [newFileInWindow, newFileFromLayout] = React.useMemo(
-		() =>
-			filesOpen
-				? [
-						{ elsewhere: false, open: newFileFromMenu },
-						{ elsewhere: true, open: newFileFromMenu },
-					]
-				: [undefined, undefined],
-		[filesOpen, newFileFromMenu],
-	);
+	const newFileInWindow = useMemoizedFn(() => {
+		view.afterMenu(() => fileOverlay?.newUntitledFile('pointer'));
+	});
+	const newFileInRow = useMemoizedFn((terminalContextId: string) => {
+		view.afterMenu(() => fileOverlay?.newUntitledFileIn(terminalContextId, 'pointer'));
+	});
 	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them,
 	// and hands a Tab dragged out of it to the window, which carries it to the other Areas.
 	const movesContents = view.authority.changeAreas !== undefined;
@@ -738,6 +734,11 @@ export function Workbench({
 	const FileBarGitSession = fileBarGitSession?.GitSession ?? null;
 	const fileOverlayHost = fileOverlay?.host ?? null;
 	const FileOverlayHost = fileOverlayHost?.content ?? null;
+	// The views of this window's own that docked rows show in front are drawn beside the Panels'.
+	const ownViewPanels = useWorkbenchDockedOwnViewPanels(
+		floatingWindows.docked,
+		fileOverlayHost?.panelViews,
+	);
 	// The save question asked before a quit or a Workspace's close.
 	const FileSaveQuestion = fileOverlay?.SaveQuestion ?? null;
 	const notificationSession = useMemoizedFn(() =>
@@ -1474,10 +1475,14 @@ export function Workbench({
 		const { terminalContextId } = context;
 		const tabCallbacks = tabCallbacksOf(context);
 		return (
-			<WorkbenchTabBar
+			<WorkbenchOwnViewTabRow
+				key={terminalContextId}
 				actionRuntime={actionRuntime}
 				contentDrops={tabRowContentDrops}
-				newTabSections={view.newTabSections(terminalContextId, newFileFromLayout)}
+				newTabSections={view.newTabSections(
+					terminalContextId,
+					filesOpen ? newFileInRow : undefined,
+				)}
 				onNewTerminal={(request) => view.newTab(terminalContextId, request)}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
 				onBlankPointerDown={
@@ -1503,8 +1508,10 @@ export function Workbench({
 					place.top && place.start && view.sidebarPresentation !== 'docked'
 				}
 				reserveWindowControlsSpace={place.top && place.end}
+				ownViewTabs={fileBarView?.ownViewTabs ?? null}
 				panelWorkspaceStore={context.panelWorkspaceStore}
-				tabModel={context.tabModel}
+				runtime={projectWorkspaceRuntime}
+				source={floatingWindows.docked.rowOf(terminalContextId)}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
 				areaMenu={dockedTreeAreas.length > 1 ? areaMenuOf(terminalContextId) : undefined}
@@ -1589,11 +1596,21 @@ export function Workbench({
 			<WorkbenchOwnViewTabRow
 				key={shownWorkspace.id}
 				actionRuntime={actionRuntime}
-				areaMenu={areaId === undefined ? undefined : () => view.floatingAreas.menu(areaId)}
-				contentDrops={tabRowContentDrops}
-				newTabSections={
-					areaId === undefined ? undefined : view.newTabSections(areaId, newFileInWindow)
+				// The window that holds only this window's own views has their row's menu.
+				areaMenu={
+					areaId === undefined
+						? fileBarView?.ownViewTabs?.rowMenu
+						: () => view.floatingAreas.menu(areaId)
 				}
+				contentDrops={tabRowContentDrops}
+				floating
+				focusRequest={0}
+				newTabSections={
+					areaId === undefined
+						? undefined
+						: view.newTabSections(areaId, filesOpen ? newFileInWindow : undefined)
+				}
+				// The row is the window's title bar, so a double click on its blank space is the window's.
 				onBlankDoubleClick={onBlankDoubleClick}
 				onNewTerminal={areaId === undefined ? undefined : (request) => view.newTab(areaId, request)}
 				onTabDragDetach={areaId === undefined ? undefined : carryTabFrom(areaId)}
@@ -1604,7 +1621,9 @@ export function Workbench({
 				ownViewTabs={fileBarView?.ownViewTabs ?? null}
 				parentActionScope={view.actionScope}
 				panelWorkspaceStore={context?.panelWorkspaceStore}
+				reserveSidebarToggleSpace={false}
 				runtime={projectWorkspaceRuntime}
+				source={floatingWindows.rowOf(shownWorkspace.id)}
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
 				groupMenuItems={areaId === undefined ? undefined : groupMenuItemsOf(areaId)}
@@ -1615,8 +1634,6 @@ export function Workbench({
 				tabStripMessages={tabStripMessages}
 				terminalContextId={areaId}
 				unsavedContents={unsavedContents}
-				windows={floatingWindows}
-				workspaceId={shownWorkspace.id}
 			/>
 		);
 	};
@@ -1940,6 +1957,30 @@ export function Workbench({
 						target.kind === 'terminal' && target.terminalContextId === terminalContextId,
 				);
 		const shown = !first || view.hasVisibleTerminalTabs;
+		const ownContent = (
+			<>
+				{context !== null && shown ? renderPanelWorkspace(context, false) : null}
+				{!first || (context !== null && shown) ? null : (
+					<div
+						className={styles['emptyWindow']}
+						data-slot='workbench-empty-window'
+						onDoubleClick={context === null ? undefined : view.onEmptyContentDoubleClick}
+					>
+						{view.emptyWorkspace === null ? null : (
+							<WorkbenchEmptyWorkspace
+								fact={view.emptyWorkspace.fact}
+								newTabLabel={view.emptyWorkspace.newTabLabel}
+								newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
+								startAgentLabel={view.emptyWorkspace.startAgentLabel}
+								startAgentShortcutLabel={shortcutLabelForAction(
+									WORKBENCH_ACTION_IDS.openAgentStart,
+								)}
+							/>
+						)}
+					</div>
+				)}
+			</>
+		);
 		return (
 			<div
 				className={styles['dockedArea']}
@@ -1962,25 +2003,17 @@ export function Workbench({
 					{progress === undefined ? null : (
 						<ViewProgress label={intl.formatMessage(progress.label)} />
 					)}
-					{context !== null && shown ? renderPanelWorkspace(context, false) : null}
-					{!first || (context !== null && shown) ? null : (
-						<div
-							className={styles['emptyWindow']}
-							data-slot='workbench-empty-window'
-							onDoubleClick={context === null ? undefined : view.onEmptyContentDoubleClick}
+					{/* A view of this window's own that the Area's row shows in front lies over its content. */}
+					{context === null ? (
+						ownContent
+					) : (
+						<WorkbenchDockedOwnView
+							areaId={context.terminalContextId}
+							docked={floatingWindows.docked}
+							onBody={ownViewPanels.setBody}
 						>
-							{view.emptyWorkspace === null ? null : (
-								<WorkbenchEmptyWorkspace
-									fact={view.emptyWorkspace.fact}
-									newTabLabel={view.emptyWorkspace.newTabLabel}
-									newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
-									startAgentLabel={view.emptyWorkspace.startAgentLabel}
-									startAgentShortcutLabel={shortcutLabelForAction(
-										WORKBENCH_ACTION_IDS.openAgentStart,
-									)}
-								/>
-							)}
-						</div>
+							{ownContent}
+						</WorkbenchDockedOwnView>
 					)}
 				</div>
 				{context === null ? null : renderAreaDrop(context)}
@@ -2046,7 +2079,7 @@ export function Workbench({
 					renderFileOverlay({
 						front: shown === 'own-views',
 						kind: 'window',
-						panelViews: fileOverlayHost?.panelViews ?? [],
+						panelViews: ownViewPanels.panelViews,
 						slots,
 					})
 				}

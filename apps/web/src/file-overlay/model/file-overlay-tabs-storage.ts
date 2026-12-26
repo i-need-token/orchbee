@@ -15,7 +15,7 @@ import {
 } from './file-overlay-state';
 import { encodeFileContentEditor } from './file-content-editor';
 import { FILE_TAB_RESTORABLE_INPUT_SCHEMAS } from './file-tab-input-schemas';
-import type { FileTab } from './file-tabs';
+import { isFileTabInRow, type FileTab } from './file-tabs';
 
 /**
  * Each Workspace's overlay, kept on this device so that its tabs come back in the next run with their
@@ -175,9 +175,9 @@ function withTabs(state: FileOverlayState, keeps: (tab: FileTab) => boolean): Fi
 	return { ...state, tabs: { ...state.tabs, tabs: state.tabs.tabs.filter(keeps) } };
 }
 
-/** The overlay without the tabs Panels show, which hold no view of the overlay's own. */
+/** The overlay with its own row's tabs alone: without those Panels show and those docked rows hold. */
 function ownViews(state: FileOverlayState): FileOverlayState {
-	return withTabs(state, (tab) => tab.panel !== true);
+	return withTabs(state, isFileTabInRow);
 }
 
 /** Whether a Panel's file content can show the tab's view. */

@@ -330,6 +330,7 @@ export function useWorkbenchFileBarHost({
 	const fileOverlay = useWorkbenchFileOverlay({
 		actionRuntime,
 		actionScope: view.actionScope,
+		afterMenu: view.afterMenu,
 		areas: areaCommands,
 		changes: () => fileBar.gitSession?.changes ?? null,
 		coverTerminal: view.coverTerminal,
@@ -361,6 +362,7 @@ export function useWorkbenchFileBarHost({
 		supplyFocusRegion: view.supplyFocusRegion,
 		tabContent: lateTabContent,
 		tabMachine,
+		tabRows: !view.mobileLayout,
 		workspaceId,
 		workspaces: view.projectWorkspaceState.workspaces,
 	});

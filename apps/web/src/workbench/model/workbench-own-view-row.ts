@@ -1,21 +1,24 @@
-/** A view this Client alone holds in a floating window, such as a new file's text, as a Tab. */
+/**
+ * A view this Client alone holds, such as a new file's text, as a Tab of the row it stands in: the
+ * floating window's, or a docked Area's.
+ */
 export interface WorkbenchRowOwnView {
 	readonly id: string;
 	readonly pinned: boolean;
 	readonly title: string;
 }
 
-/** The views this Client alone holds in a floating window. */
+/** The views this Client alone holds in one row. */
 export interface WorkbenchRowOwnViews {
 	/** The one that shows while they are in front; null for none. */
 	readonly shownId: string | null;
-	/** In their own order, which the window's row keeps, the pinned ones first. */
+	/** In their own order, which the row keeps, the pinned ones first. */
 	readonly tabs: readonly WorkbenchRowOwnView[];
 }
 
 /**
- * Where the own views stand among the Area's Tabs in a floating window's row. The Area's Session
- * holds only its own Tabs, so this Client keeps the order of both together, for as long as it runs.
+ * Where the own views stand among the Area's Tabs in a row. The Area's Session holds only its own
+ * Tabs, so this Client keeps the order of both together, for as long as it runs.
  */
 export interface WorkbenchOwnViewRowOrder {
 	/** The Tabs the row held last, in its order. */
@@ -27,6 +30,41 @@ export interface WorkbenchOwnViewRowOrder {
 	readonly proposed: readonly string[] | null;
 }
 
+/** A row's Area, what shows in it and the own views among its Tabs, as its window keeps them. */
+export interface WorkbenchOwnViewRowState {
+	/** The row's Area of Tabs, by its terminal context; null for a row that holds only own views. */
+	readonly areaId: string | null;
+	/** What the row shows: a Tab of its Area, or one of the own views. */
+	readonly front: 'area' | 'own-views';
+	readonly ownViews: WorkbenchRowOwnViews;
+	readonly rowOrder: WorkbenchOwnViewRowOrder;
+}
+
+/**
+ * A row that views of this Client's own stand in among its Area's Tabs, as its window keeps it: the
+ * floating window's, or a docked Area's.
+ */
+export interface WorkbenchOwnViewRowSource {
+	/** Keeps the order the row holds its Tabs in, which settles any change it waited for. */
+	readonly keepOrder: (ids: readonly string[]) => void;
+	/**
+	 * Arranges the own views among each other and pins them, in a row that keeps both itself, as a
+	 * docked row does; absent where the list they come from keeps both, as the floating window's.
+	 */
+	readonly own?:
+		| {
+				readonly order: (ids: readonly string[]) => void;
+				readonly pin: (ids: readonly string[], pinned: boolean) => void;
+		  }
+		| undefined;
+	/** The order the row takes once the Area's Session has made a change; null for none. */
+	readonly proposeOrder: (ids: readonly string[] | null) => void;
+	readonly read: () => WorkbenchOwnViewRowState;
+	/** Puts the Area's Tabs in front of the own views. */
+	readonly showArea: () => void;
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
 /** A Tab as a row places it: the pinned ones come first, and a group's stand together. */
 interface PlacedTab {
 	readonly group: string | null;
@@ -36,6 +74,28 @@ interface PlacedTab {
 
 export const NO_OWN_VIEWS: WorkbenchRowOwnViews = { shownId: null, tabs: [] };
 export const NO_ROW_ORDER: WorkbenchOwnViewRowOrder = { kept: [], proposed: null };
+
+export function sameRowIds(
+	first: readonly string[] | null,
+	second: readonly string[] | null,
+): boolean {
+	if (first === null || second === null) return first === second;
+	return first.length === second.length && first.every((id, index) => id === second[index]);
+}
+
+export function sameRowOwnViews(
+	first: WorkbenchRowOwnViews,
+	second: WorkbenchRowOwnViews,
+): boolean {
+	return (
+		first.shownId === second.shownId &&
+		first.tabs.length === second.tabs.length &&
+		first.tabs.every(({ id, pinned, title }, index) => {
+			const other = second.tabs[index];
+			return id === other?.id && pinned === other.pinned && title === other.title;
+		})
+	);
+}
 
 /** Which Tabs stand where, whatever they are called. */
 export function arrangementOf(tabs: readonly PlacedTab[]): string {
@@ -102,7 +162,7 @@ function orderSegment(
 }
 
 /**
- * The ids of a floating window's row in its order: its Area's Tabs as their Session orders them, and
+ * The ids of a row in its order: its Area's Tabs as their Session orders them, and
  * the own views in their order among them, each behind the Tab it stood behind last and never inside
  * a group. New ones of either kind come last. The pinned of both lead.
  */

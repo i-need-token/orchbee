@@ -90,7 +90,10 @@ function useOwnViewIcons(tabs: readonly FileTab[]): ReadonlyMap<string, React.Re
 	}, [tabs]);
 }
 
-/** The Tabs of the views this window alone holds in the shown Workspace; null outside a Workspace. */
+/**
+ * The Tabs of the views this window alone holds in the shown Workspace, in its floating window's row
+ * and in those of its docked Areas; null outside a Workspace.
+ */
 export function useWorkbenchOwnViewTabs({
 	actionScope,
 	changes,
@@ -106,7 +109,14 @@ export function useWorkbenchOwnViewTabs({
 		readTabs,
 		readTabs,
 	);
-	const tabs = state?.tabs ?? NO_TABS;
+	// The views that docked rows hold are this window's own as well, whose Tabs show the same.
+	const readAll = () => store?.state.getState().tabs.tabs ?? NO_TABS;
+	const all = React.useSyncExternalStore(
+		store?.state.subscribe ?? subscribeToNothing,
+		readAll,
+		readAll,
+	);
+	const tabs = React.useMemo(() => all.filter((tab) => tab.panel !== true), [all]);
 	const icons = useOwnViewIcons(tabs);
 	const unsavedLists = useUnsavedFileTabLists(tabs, changes);
 	const unsavedIds = React.useMemo(

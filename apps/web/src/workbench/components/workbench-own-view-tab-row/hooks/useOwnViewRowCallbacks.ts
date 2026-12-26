@@ -10,15 +10,17 @@ import {
 	type TabStripSelectCallback,
 } from '@orchbee/tab-strip';
 
-import { arrangementOf } from '../../../model/workbench-own-view-row';
+import {
+	arrangementOf,
+	type WorkbenchOwnViewRowSource,
+} from '../../../model/workbench-own-view-row';
 import type { WorkbenchOwnViewRow } from '../../../model/WorkbenchOwnViewRow';
-import type { WorkbenchFloatingWindows } from '../../../model/WorkbenchFloatingWindows';
 import type { WorkbenchOwnViewTabs } from '../../../types/workbench-own-view-tabs';
 
 type RowChange = Parameters<TabStripChangeCallback>[1];
 type RowTabs = ReturnType<TabModel['getSnapshot']>['tabs'];
 
-/** What a row does with its Tabs; absent for a window without an Area. */
+/** What a row does with its Tabs; absent for a row without an Area. */
 interface OwnViewRowCallbacks {
 	readonly onCloseTabs: TabStripCloseCallback | undefined;
 	readonly onSelectTab: TabStripSelectCallback | undefined;
@@ -30,8 +32,8 @@ interface UseOwnViewRowCallbacksOptions extends OwnViewRowCallbacks {
 	readonly ownIds: ReadonlySet<string>;
 	readonly ownViewTabs: WorkbenchOwnViewTabs | null;
 	readonly row: WorkbenchOwnViewRow;
-	readonly windows: WorkbenchFloatingWindows;
-	readonly workspaceId: string;
+	/** The row as its window keeps it: the floating window's, or a docked Area's. */
+	readonly source: WorkbenchOwnViewRowSource;
 }
 
 const NOTHING_TO_DO: ActionResult<void> = { kind: 'unchanged' };
@@ -84,10 +86,10 @@ function arrangedBy(
 }
 
 /**
- * What a floating window's row does with its Tabs where views this window alone holds stand among
- * those of its Area: the Session hears of its own Tabs alone, in the words of a row that holds just
- * them, and this window arranges, pins and closes its views itself. A row without such views does what
- * its Area's does.
+ * What a row does with its Tabs where views this window alone holds stand among those of its Area, in
+ * the floating window or over a docked Area: the Session hears of its own Tabs alone, in the words of
+ * a row that holds just them, and this window arranges, pins and closes its views itself. A row
+ * without such views does what its Area's does.
  */
 export function useOwnViewRowCallbacks({
 	onCloseTabs,
@@ -96,8 +98,7 @@ export function useOwnViewRowCallbacks({
 	ownIds,
 	ownViewTabs,
 	row,
-	windows,
-	workspaceId,
+	source,
 }: UseOwnViewRowCallbacksOptions): OwnViewRowCallbacks {
 	const inArea = (tabIds: readonly string[]) => tabIds.filter((id) => !ownIds.has(id));
 	const own = (tabIds: readonly string[]) => tabIds.filter((id) => ownIds.has(id));
@@ -121,24 +122,32 @@ export function useOwnViewRowCallbacks({
 			if (together.length > 1) {
 				row.getArea()?.setSelection(together, activeTabId, { expandGroups: false });
 			}
-			windows.bringForward(workspaceId);
+			source.showArea();
 			return chosen ?? NOTHING_TO_DO;
 		});
 	});
 
-	/** Tells the list of the own views what the change does to them. */
+	/**
+	 * Tells who keeps the own views' order and pins what the change does to them: the row itself, else
+	 * the list they come from.
+	 */
 	const arrangeOwn = (context: ActionExecutionContext, change: RowChange, after: RowTabs): void => {
 		const moved = own(movedTabs(change));
-		if (ownViewTabs === null || moved.length === 0) return;
+		if (moved.length === 0) return;
 		if (change.kind === 'tabs-pinned-set') {
-			void ownViewTabs.setPinned(context, moved, change.pinned);
+			if (source.own !== undefined) source.own.pin(moved, change.pinned);
+			else void ownViewTabs?.setPinned(context, moved, change.pinned);
 			return;
 		}
 		const order = own(after.map(({ id }) => id));
-		const before = windows.of(workspaceId).ownViews.tabs;
+		const before = source.read().ownViews.tabs;
 		if (order.every((id, index) => id === before[index]?.id)) return;
+		if (source.own !== undefined) {
+			source.own.order(order);
+			return;
+		}
 		const last = order.map((id) => moved.includes(id)).lastIndexOf(true);
-		void ownViewTabs.move(context, moved, order[last + 1] ?? null);
+		void ownViewTabs?.move(context, moved, order[last + 1] ?? null);
 	};
 	/** What the change asks of the Area's Session; null where its Tabs stay as they are. */
 	const changeInArea = (change: RowChange, after: RowTabs): RowChange | null => {
@@ -169,7 +178,7 @@ export function useOwnViewRowCallbacks({
 			const areaChange = changeInArea(asked, after);
 			arrangeOwn(context, asked, after);
 			if (areaChange !== null) return row.propose(order, () => ask(areaChange));
-			windows.keepRowOrder(workspaceId, order);
+			source.keepOrder(order);
 			context.markCommitted();
 			return { kind: 'completed' };
 		});
@@ -196,7 +205,7 @@ export function useOwnViewRowCallbacks({
 			if (next !== null && ownIds.has(next)) ownViewTabs.show(next);
 			else if (next !== null && closing.length > 0) {
 				row.getArea()?.setSelection([next], next, { expandGroups: false });
-				windows.bringForward(workspaceId);
+				source.showArea();
 			}
 			request.markLeft?.();
 		};
@@ -205,7 +214,7 @@ export function useOwnViewRowCallbacks({
 		if (closing.length === 0) return closeRest();
 		const closed = row.hold(() => {
 			const answer = ownViewTabs.close(context, closing);
-			const { tabs } = windows.of(workspaceId).ownViews;
+			const { tabs } = source.read().ownViews;
 			// A question about unsaved text leaves the Tab where it is meanwhile.
 			if (!tabs.some(({ id }) => closing.includes(id))) leave();
 			return answer;

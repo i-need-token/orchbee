@@ -31,6 +31,7 @@ export {
 	fileTabsWithin,
 	fileTabTooltip,
 	isFileTabChangeList,
+	isFileTabInRow,
 	isReadonlyFileTab,
 	isSearchEditorPath,
 	keepFileOverlayOwnViews,

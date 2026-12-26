@@ -10,10 +10,10 @@ import {
 import {
 	EMPTY_FILE_TABS,
 	fileTabId,
+	isFileTabInRow,
 	restoreFileTabs,
 	snapshotFileTabs,
 	transitionFileTabs,
-	type FileTab,
 	type FileTabs,
 	type FileTabsEffect,
 	type FileTabsEvent,
@@ -71,9 +71,10 @@ export function transitionFileOverlay(
 		}
 		default: {
 			const { effects, tabs } = transitionFileTabs(state.tabs, event);
-			// The tabs Panels show are no part of the overlay's own row, which alone opens it.
+			// The tabs that Panels show or docked rows hold are no part of the overlay's own row, which
+			// alone opens it.
 			let mode = state.mode;
-			if (!tabs.tabs.some(isRowTab)) mode = closeFloatingFrameMode(mode);
+			if (!tabs.tabs.some(isFileTabInRow)) mode = closeFloatingFrameMode(mode);
 			else if (shows(event, state.tabs, tabs)) mode = openFloatingFrameMode(mode);
 			else if (mode.kind === 'closed') mode = shrunk(openFloatingFrameMode(mode));
 			if (tabs === state.tabs && mode === state.mode) return { effects, state };
@@ -92,7 +93,8 @@ function shrunk(mode: FloatingFrameMode): FloatingFrameMode {
  * an open tab, a reopen that brought a tab back, or a close that waits on the save question.
  */
 function shows(event: FileTabsEvent, before: FileTabs, after: FileTabs): boolean {
-	const inRow = (id: string): boolean => after.tabs.some((tab) => tab.id === id && isRowTab(tab));
+	const inRow = (id: string): boolean =>
+		after.tabs.some((tab) => tab.id === id && isFileTabInRow(tab));
 	switch (event.type) {
 		case 'file-opened':
 			return inRow(fileTabId(event.input, event.machine));
@@ -100,7 +102,7 @@ function shows(event: FileTabsEvent, before: FileTabs, after: FileTabs): boolean
 		case 'tab-selected':
 			return inRow(event.id);
 		case 'reopen-requested':
-			return after.tabs.filter(isRowTab).length > before.tabs.filter(isRowTab).length;
+			return after.tabs.filter(isFileTabInRow).length > before.tabs.filter(isFileTabInRow).length;
 		case 'close-requested':
 			return (
 				before.pendingClose === null &&
@@ -110,11 +112,6 @@ function shows(event: FileTabsEvent, before: FileTabs, after: FileTabs): boolean
 		default:
 			return false;
 	}
-}
-
-/** A tab of the overlay's own row, which no Panel's content shows. */
-function isRowTab(tab: FileTab): boolean {
-	return tab.panel !== true;
 }
 
 /**

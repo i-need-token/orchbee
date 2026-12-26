@@ -68,6 +68,7 @@ import {
 	type WorkbenchFocusAfterTabClose,
 } from '../actions/workbench-tab-close-focus';
 import type { TerminalCloseImpact } from '../model/terminal-close-impact';
+import { readDockedOwnViewInFront } from '../model/readDockedOwnViewInFront';
 import { resolveWorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
 import { WorkbenchPanelFocusTrail } from '../model/WorkbenchPanelFocusTrail';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -739,7 +740,10 @@ export function useWorkbenchActions({
 				workbenchActionNotAppliedDescriptor(actionId),
 			),
 	);
-	/** The view this window alone has that its floating window shows over the layout; null for none. */
+	/**
+	 * The view this window alone has that shows where the keys are: in its floating window over the
+	 * layout, or in the row of the docked Area the keys act on; null for none.
+	 */
 	const ownViewInFront = (): WorkbenchFileOverlayTabTargetInput | null => {
 		const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
 		if (activeLocation.kind !== 'workspace') return null;
@@ -747,7 +751,8 @@ export function useWorkbenchActions({
 		const { front, mode, ownViews } = floatingWindows.of(workspaceId);
 		const inFront =
 			mode.kind === 'open' && front === 'own-views' && !floatingWindows.keysBeside(workspaceId);
-		return inFront && ownViews.shownId !== null ? { tabId: ownViews.shownId, workspaceId } : null;
+		if (inFront && ownViews.shownId !== null) return { tabId: ownViews.shownId, workspaceId };
+		return readDockedOwnViewInFront(projectWorkspaceRuntime, floatingWindows);
 	};
 	const closeShown = useMemoizedFn((source: ActionInvocationSource): boolean => {
 		const invocation = { scope, source };

@@ -12,7 +12,7 @@ import {
 import { fileOverlayMessages, workbenchMessages } from '@orchbee/i18n';
 import { TAB_STRIP_ACTION_IDS } from '@orchbee/tab-strip';
 
-import type { FileOverlayEvent, FileOverlayState } from '../../file-overlay';
+import { isFileTabInRow, type FileOverlayEvent, type FileOverlayState } from '../../file-overlay';
 import { executePreparedDescendantAction } from '../actions/executePreparedDescendantAction';
 import {
 	prepareDescendantAction,
@@ -243,9 +243,9 @@ export function registerWorkbenchFileTabRowActions({
 			? SCOPE_CHANGED
 			: run(context, prepareRowTabSelection({ context, runtime: actionRuntime, scope, tab }));
 	};
-	/** The overlay's own tabs, which lead those its Panels show. */
+	/** The tabs of the overlay's own row, which lead those that Panels show or docked rows hold. */
 	const ownIds = (): readonly string[] =>
-		getState().tabs.tabs.flatMap(({ id, panel }) => (panel === true ? [] : [id]));
+		getState().tabs.tabs.flatMap((tab) => (isFileTabInRow(tab) ? [tab.id] : []));
 	/** Moves tabs along the overlay's own row, one after another. */
 	const move = (ids: readonly string[], to: FileTabMove['to']): ActionResult<void> => {
 		const before = getState();

@@ -1,11 +1,11 @@
-import type { FileOverlayState } from '../model';
+import { isFileTabInRow, type FileOverlayState } from '../model';
 import type { FileOverlayStore } from './FileOverlayRegistry';
 
 const ROWS = new WeakMap<FileOverlayStore, FileOverlayStore>();
 
 /**
  * The overlay's own row of a Workspace whose files Panels show: the views this window alone holds,
- * the most recent of them in front, without the tabs Panels show. Its events go to the Workspace's
+ * the most recent of them in front, without the tabs that Panels show or docked rows hold. Its events go to the Workspace's
  * overlay, whose closes take only that row unless they name their tabs.
  */
 export function projectFileOverlayRow(store: FileOverlayStore): FileOverlayStore {
@@ -39,9 +39,9 @@ export function projectFileOverlayRow(store: FileOverlayStore): FileOverlayStore
 
 function rowOf(state: FileOverlayState): FileOverlayState {
 	const { tabs } = state;
-	if (!tabs.tabs.some((tab) => tab.panel === true)) return state;
-	// The sticky tabs lead the row, which the tabs Panels show follow.
-	const row = tabs.tabs.filter((tab) => tab.panel !== true);
+	if (tabs.tabs.every(isFileTabInRow)) return state;
+	// The sticky tabs lead the row, which the tabs that Panels show or docked rows hold follow.
+	const row = tabs.tabs.filter(isFileTabInRow);
 	const ids = new Set(row.map((tab) => tab.id));
 	const kept = (id: string | null): string | null => (id !== null && ids.has(id) ? id : null);
 	const recent = tabs.recent.filter((id) => ids.has(id));

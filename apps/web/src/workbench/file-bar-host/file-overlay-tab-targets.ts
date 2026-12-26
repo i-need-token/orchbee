@@ -4,6 +4,11 @@ import type { WorkbenchPanelFilePlace } from '../types/workbench-panel-file';
 
 /** Where the files of a Workspace laid out in Areas stand. */
 export interface FileTabAreas {
+	/**
+	 * The ids of a docked Area's Tabs now in its row's order, the overlay's own that the row holds among
+	 * them.
+	 */
+	readonly dockedRow: (areaId: string) => readonly string[];
 	/** The Area of Tabs in the Workspace's floating window now; null for none. */
 	readonly floatingArea: () => string | null;
 	/** The ids of that window's Tabs now in its row's order, the overlay's own among them. */
@@ -14,7 +19,7 @@ export interface FileTabAreas {
 
 /** A tab that an Action acts on, as the row that holds it has it. */
 export interface FileTabTarget {
-	/** Where the Panel that shows its file stands; null for a tab of the overlay's own row. */
+	/** Where the Panel that shows its file stands; null for a view of the overlay's own. */
 	readonly place: WorkbenchPanelFilePlace | null;
 	readonly preview: boolean;
 	/** Whether it is pinned in its row, as a Panel's file is with the Tab that holds the Panel. */
@@ -73,9 +78,10 @@ export function actedFileTabs(
 
 /**
  * The shown Workspace's tabs as its Actions take them. The overlay's own tabs are one row. In a
- * Workspace laid out in Areas, each Area's files are a row, and the floating window's holds the
- * overlay's own tabs among them. There a file behind another Tab is not the one the person works in,
- * so nothing without input acts on it, and a file whose Panel is gone is no target.
+ * Workspace laid out in Areas, each Area's files are a row, which holds the overlay's own tabs that
+ * stand in it among them: the floating window's, and a docked Area's where its row holds some. There
+ * a file behind another Tab is not the one the person works in, so nothing without input acts on it,
+ * and a file whose Panel is gone is no target.
  */
 export function createFileTabTargets({
 	areas,
@@ -115,12 +121,17 @@ export function createFileTabTargets({
 			const beside = input?.others === undefined ? named(input) : null;
 			if (beside === null) return [...shown, ...own];
 			const floating = areas?.floatingArea() ?? null;
-			const area = beside.place === null ? floating : beside.place.terminalContextId;
-			const inArea = shown.filter(({ place }) => place?.terminalContextId === area);
-			if (area !== floating) return inArea;
-			const order = areas?.floatingRow() ?? [];
+			// A view of the overlay's own stands in the docked row that holds it, else in the window's.
+			const areaOf = ({ place, tab }: FileTabTarget): string | null =>
+				place === null ? (tab.area ?? floating) : place.terminalContextId;
+			const area = areaOf(beside);
+			const inArea = shown.filter((target) => areaOf(target) === area);
+			const ownInArea = own.filter((target) => areaOf(target) === area);
+			if (ownInArea.length === 0) return inArea;
+			const order =
+				(area === null || area === floating ? areas?.floatingRow() : areas?.dockedRow(area)) ?? [];
 			const at = ({ place, tab }: FileTabTarget) => order.indexOf(place?.tabId ?? tab.id);
-			return [...inArea, ...own].sort((left, right) => at(left) - at(right));
+			return [...inArea, ...ownInArea].sort((left, right) => at(left) - at(right));
 		},
 	};
 }

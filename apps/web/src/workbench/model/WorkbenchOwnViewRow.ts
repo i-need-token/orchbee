@@ -1,8 +1,11 @@
 import type { ActionResult } from '@orchbee/actions';
 import { TabModel, type TabData } from '@orchbee/tab-strip';
 
-import { arrangementOf, orderOwnViewRow } from './workbench-own-view-row';
-import type { WorkbenchFloatingWindows } from './WorkbenchFloatingWindows';
+import {
+	arrangementOf,
+	orderOwnViewRow,
+	type WorkbenchOwnViewRowSource,
+} from './workbench-own-view-row';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
 type AreaSnapshot = ReturnType<TabModel['getSnapshot']>;
@@ -12,8 +15,8 @@ interface WorkbenchOwnViewRowOptions {
 	readonly runtime: Pick<WorkbenchProjectWorkspaceRuntime, 'getTerminalContext' | 'subscribe'>;
 	/** Shows one of the own views, without giving it the keys. */
 	readonly showOwnView: (tabId: string) => void;
-	readonly windows: WorkbenchFloatingWindows;
-	readonly workspaceId: string;
+	/** The row as its window keeps it: the floating window's, or a docked Area's. */
+	readonly source: WorkbenchOwnViewRowSource;
 }
 
 const NOTHING_TO_STOP = (): void => undefined;
@@ -24,9 +27,9 @@ function holdsSameTabs(first: readonly RowTab[], second: readonly RowTab[]): boo
 }
 
 /**
- * The Tabs of a Workspace's floating window as the one row the person sees: those of its Area, which
- * the Session keeps, and among them the views this Client alone holds, such as a new file's text.
- * Without such views the row is the Area's own model. With them it is a model of its own that follows
+ * The Tabs of a row as the one row the person sees, in a Workspace's floating window or over a docked
+ * Area: those of its Area, which the Session keeps, and among them the views this Client alone holds
+ * there, such as a new file's text. Without such views the row is the Area's own model. With them it is a model of its own that follows
  * both, so that the strip draws, arranges, chooses and folds them all as it does the Tabs of any row.
  * It stays the same model while only names, groups or what shows change, because the strip ends a
  * drag once it is given another.
@@ -61,8 +64,8 @@ export class WorkbenchOwnViewRow {
 	public readonly subscribe = (listener: () => void): (() => void) => {
 		this.listeners.add(listener);
 		if (this.listeners.size === 1) {
-			const { runtime, windows } = this.options;
-			const stops = [runtime.subscribe(this.refresh), windows.subscribe(this.refresh)];
+			const { runtime, source } = this.options;
+			const stops = [runtime.subscribe(this.refresh), source.subscribe(this.refresh)];
 			this.stopSources = () => {
 				for (const stop of stops) stop();
 			};
@@ -98,18 +101,16 @@ export class WorkbenchOwnViewRow {
 		order: readonly string[],
 		ask: () => ActionResult<void> | Promise<ActionResult<void>>,
 	): Promise<ActionResult<void>> => {
-		const { windows, workspaceId } = this.options;
+		const { source } = this.options;
 		this.asked = arrangementOf(this.area?.getSnapshot().tabs ?? []);
-		windows.proposeRowOrder(workspaceId, order);
+		source.proposeOrder(order);
 		let agreed = false;
 		try {
 			const result = await ask();
 			agreed = result.kind === 'completed';
 			return result;
 		} finally {
-			if (!agreed && windows.of(workspaceId).rowOrder.proposed === order) {
-				windows.proposeRowOrder(workspaceId, null);
-			}
+			if (!agreed && source.read().rowOrder.proposed === order) source.proposeOrder(null);
 		}
 	};
 
@@ -137,15 +138,14 @@ export class WorkbenchOwnViewRow {
 	};
 
 	private readArea(): TabModel | null {
-		const { runtime, windows, workspaceId } = this.options;
-		const { areaId } = windows.of(workspaceId);
+		const { runtime, source } = this.options;
+		const { areaId } = source.read();
 		return areaId === null ? null : (runtime.getTerminalContext(areaId)?.tabModel ?? null);
 	}
 
 	/** The model that shows the Area and the own views as they are now. */
 	private follow(): TabModel {
-		const { windows, workspaceId } = this.options;
-		const { front, ownViews, rowOrder } = windows.of(workspaceId);
+		const { front, ownViews, rowOrder } = this.options.source.read();
 		if (ownViews.tabs.length === 0) {
 			this.arrangement = null;
 			this.asked = null;
@@ -170,8 +170,7 @@ export class WorkbenchOwnViewRow {
 	}
 
 	private arrange(areaTabs: AreaSnapshot['tabs']): readonly RowTab[] {
-		const { windows, workspaceId } = this.options;
-		const { ownViews, rowOrder } = windows.of(workspaceId);
+		const { ownViews, rowOrder } = this.options.source.read();
 		const held = new Map<string, RowTab>();
 		for (const { group, id, pinned, title } of areaTabs) held.set(id, { group, id, pinned, title });
 		for (const view of ownViews.tabs) held.set(view.id, { ...view, group: null });
@@ -219,12 +218,9 @@ export class WorkbenchOwnViewRow {
 
 	/** Remembers where the own views stand now, unless the row still waits for the Session's answer. */
 	private keepOrder(): void {
-		const { windows, workspaceId } = this.options;
-		if (windows.of(workspaceId).ownViews.tabs.length === 0 || this.asked !== null) return;
-		windows.keepRowOrder(
-			workspaceId,
-			this.arrange(this.area?.getSnapshot().tabs ?? []).map(({ id }) => id),
-		);
+		const { source } = this.options;
+		if (source.read().ownViews.tabs.length === 0 || this.asked !== null) return;
+		source.keepOrder(this.arrange(this.area?.getSnapshot().tabs ?? []).map(({ id }) => id));
 	}
 
 	/**
@@ -234,9 +230,9 @@ export class WorkbenchOwnViewRow {
 	private readonly tell = (): void => {
 		const { area } = this;
 		if (this.held > 0 || this.model === area) return;
-		const { showOwnView, windows, workspaceId } = this.options;
+		const { showOwnView, source } = this.options;
 		const { activeTabId, groups } = this.model.getSnapshot();
-		const { front, ownViews } = windows.of(workspaceId);
+		const { front, ownViews } = source.read();
 		const folded = groups.filter(({ collapsed, id }) => {
 			const kept = area?.getGroup(id) ?? null;
 			return kept !== null && kept.collapsed !== collapsed;
@@ -252,7 +248,7 @@ export class WorkbenchOwnViewRow {
 				return;
 			}
 			area?.setSelection([activeTabId], activeTabId, { expandGroups: false });
-			windows.bringForward(workspaceId);
+			source.showArea();
 		});
 	};
 }

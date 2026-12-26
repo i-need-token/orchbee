@@ -114,6 +114,8 @@ interface RegisterWorkbenchFileOverlayActionsOptions {
 	readonly previews: Pick<FileOverlayRegistry, 'previewsEnabled' | 'setPreviewsEnabled'>;
 	/** The modifier keys of each chord bound to an Action now, which quick navigate waits on. */
 	readonly quickNavigateKeys: (actionId: string) => readonly WorkbenchQuickNavigateKeys[];
+	/** Whether a docked Area's row of Tabs, by its terminal context, holds a new file made from its menu. */
+	readonly rowHolds: (area: string) => boolean;
 	readonly scope: ActionScope;
 	readonly tabPicker: FileTabPicker;
 	readonly targets: FileTabTargets;
@@ -283,6 +285,7 @@ export function registerWorkbenchFileOverlayActions({
 	openings,
 	previews,
 	quickNavigateKeys,
+	rowHolds,
 	scope,
 	tabPicker,
 	targets,
@@ -503,9 +506,16 @@ export function registerWorkbenchFileOverlayActions({
 						let number = 1;
 						while (taken(untitledName(number))) number += 1;
 						const input = { kind: 'untitled', name: untitledName(number) } as const;
-						const result = apply({ input, preview: false, type: 'file-opened' });
+						// A docked row whose menu asked holds the new file at its end, as a view this window
+						// alone has there; any other ask opens it in the overlay's own row.
+						const asked = place === undefined ? undefined : place.area;
+						const area = asked !== undefined && rowHolds(asked) ? asked : undefined;
+						const result = apply({ area, input, preview: false, type: 'file-opened' });
 						const row = getState().tabs;
-						if (place !== undefined && row.activeId !== null) {
+						if (area !== undefined && row.activeId !== null) {
+							// Its row shows it, in the Area that has the keys from then on.
+							dispatch({ id: row.activeId, type: 'tab-activated' });
+						} else if (place !== undefined && row.activeId !== null) {
 							dispatch({ id: row.activeId, index: row.tabs.length, type: 'tab-moved' });
 						}
 						fileOpened();

@@ -59,6 +59,7 @@ function createHarness(paths: readonly string[]) {
 		openings: store.openings,
 		previews: registry,
 		quickNavigateKeys: () => [],
+		rowHolds: () => false,
 		tabPicker: {
 			navigate: () => false,
 			pick: () => Promise.resolve(null),

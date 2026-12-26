@@ -156,12 +156,13 @@ class ReferenceOverlay {
 			case 'markdown-preview-changed':
 			case 'search-changed':
 			case 'tab-previewed':
+			case 'tabs-docked':
 			case 'tabs-rehomed':
 			case 'tabs-synced':
 			case 'words-changed':
 				// The generated events open no diff, no Markdown preview and no search editor, type no
 				// text, open no terminal's files and lay no Workspace out in Areas, whose Panels alone
-				// mark a file of theirs as the preview.
+				// mark a file of theirs as the preview and whose docked rows alone hold a view.
 				return [];
 			case 'editor-chosen': {
 				const tab = this.tab(event.id);
@@ -867,5 +868,63 @@ describe('the file overlay model', () => {
 		});
 		expect(effects).toMatchObject([{ kind: 'revert', tabs: [{ input: untitled }] }]);
 		expect(closed.tabs.tabs.map(({ input }) => input)).toEqual([files]);
+	});
+
+	it('keeps a view a docked row holds out of its own row, which alone opens it', () => {
+		const untitled = { kind: 'untitled', name: 'Untitled-1' } as const;
+		const id = fileTabId(untitled, undefined);
+		const docked = transitionFileOverlay(createFileOverlayState(), {
+			area: 'area',
+			input: untitled,
+			preview: false,
+			type: 'file-opened',
+		}).state;
+		expect(docked.mode.kind).toBe('closed');
+		expect(docked.tabs).toMatchObject({ activeId: id, tabs: [{ area: 'area', id }] });
+
+		// A close of the row leaves it, and one that names it takes it.
+		const rowClosed = transitionFileOverlay(docked, {
+			target: { kind: 'overlay' },
+			type: 'close-requested',
+		}).state;
+		expect(rowClosed.tabs.tabs).toHaveLength(1);
+		const named = transitionFileOverlay(docked, {
+			target: { ids: [id], kind: 'tabs' },
+			type: 'close-requested',
+		}).state;
+		expect(named.tabs.tabs).toHaveLength(0);
+
+		// In its own row again it shows shrunk, and back in the docked one the overlay is away.
+		const inRow = transitionFileOverlay(docked, {
+			area: null,
+			ids: [id],
+			type: 'tabs-docked',
+		}).state;
+		expect(inRow.mode.kind).toBe('pip');
+		expect(inRow.tabs.tabs[0]?.area).toBeUndefined();
+		const back = transitionFileOverlay(inRow, {
+			area: 'area',
+			ids: [id],
+			type: 'tabs-docked',
+		}).state;
+		expect(back.mode.kind).toBe('closed');
+	});
+
+	it('lets a docked view stand where its content does once a Panel shows its file', () => {
+		const file = { kind: 'file', resource: { key: '/w/a', path: '/w/a' } } as const;
+		const docked = transitionFileOverlay(createFileOverlayState(), {
+			area: 'area',
+			input: file,
+			preview: false,
+			type: 'file-opened',
+		}).state;
+		const synced = transitionFileOverlay(docked, {
+			closed: [],
+			contents: [{ input: file, machine: undefined, terminal: undefined }],
+			type: 'tabs-synced',
+		}).state;
+		expect(synced.tabs.tabs).toHaveLength(1);
+		expect(synced.tabs.tabs[0]).toMatchObject({ panel: true });
+		expect(synced.tabs.tabs[0]?.area).toBeUndefined();
 	});
 });

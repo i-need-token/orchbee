@@ -32,8 +32,7 @@ function floatingWindow(...ownIds: readonly string[]) {
 			subscribe: () => () => undefined,
 		},
 		showOwnView: () => undefined,
-		windows,
-		workspaceId: WORKSPACE,
+		source: windows.rowOf(WORKSPACE),
 	});
 	return { area, holds, row, windows };
 }

@@ -8,7 +8,12 @@ import {
 	type TypedActionRuntime,
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { fileOverlayMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	fileOverlayMessages,
+	useOrchbeeIntl,
+	workbenchMessages,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { CodeEditorSearchSeed } from '../../code-editor';
@@ -55,7 +60,11 @@ import type {
 	FileSessionRegistry,
 } from '../../file-session';
 import type { FloatingFrameStorage } from '../../floating-frame';
-import type { WorkbenchWorkspace } from '../../project-workspace';
+import {
+	findWorkbenchWorkspace,
+	listWorkspaceDockedContexts,
+	type WorkbenchWorkspace,
+} from '../../project-workspace';
 import {
 	registerWorkbenchFileOverlayActions,
 	type FileTabPickOptions,
@@ -67,7 +76,9 @@ import { registerWorkbenchFileTabCloseActions } from './registerWorkbenchFileTab
 import { registerWorkbenchFileTabRowActions } from './registerWorkbenchFileTabRowActions';
 import { useWorkbenchFileHistoryButtons } from './useWorkbenchFileHistoryButtons';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
+import { readDockedOwnViewInFront } from '../model/readDockedOwnViewInFront';
 import { readFloatingRow } from '../model/readFloatingRow';
+import { orderOwnViewRow } from '../model/workbench-own-view-row';
 import { resolveWorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchFloatingFrame } from '../types/workbench-floating-frame';
@@ -79,6 +90,7 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { useWorkbenchFileContents } from './useWorkbenchFileContents';
 import { useWorkbenchFileOverlayMigration } from './useWorkbenchFileOverlayMigration';
+import { useWorkbenchDockedOwnViews } from './useWorkbenchDockedOwnViews';
 import { useWorkbenchFloatingOwnViews } from './useWorkbenchFloatingOwnViews';
 import {
 	buildFileOverlayTitleActions,
@@ -120,6 +132,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly actionScope: ActionScope;
 	/** Source Control's changes in the active Workspace; null until the File Bar serves them. */
 	readonly changes: () => FileOverlayChanges | null;
+	/** Runs what a menu's row asks for once the menu has given the keys back. */
+	readonly afterMenu: WorkbenchFocusRouting['afterMenu'];
 	/** Marks the terminal covered while the shown overlay is open over it. */
 	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
 	/** Whether the File Bar shows over the terminal area, where it hides picture-in-picture. */
@@ -193,6 +207,11 @@ interface UseWorkbenchFileOverlayOptions {
 		workspaceId: string,
 		terminal: string | null | undefined,
 	) => string | undefined;
+	/**
+	 * Whether docked Areas draw their rows of Tabs, which then hold a new file made from their menu:
+	 * not in the narrow layout, whose bar lists an Area's Tabs alone.
+	 */
+	readonly tabRows: boolean;
 	/** The window's Workspaces and their terminals, whose Panels show file contents where they are laid out in Areas. */
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	/** The active Workspace; null outside a Workspace. */
@@ -293,8 +312,13 @@ export interface WorkbenchFileOverlayView {
 		preview?: boolean,
 		place?: Pick<FileTab, 'machine' | 'terminal'>,
 	) => void;
-	/** Starts a new file in the shown Workspace, as a double click on a row's blank space does. */
+	/** Starts a new file in the shown Workspace's floating window. */
 	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
+	/**
+	 * Starts a new file at the end of a docked Area's row of Tabs in the shown Workspace, as a view this
+	 * window alone holds there until it is saved; in the floating window where no such row is drawn.
+	 */
+	readonly newUntitledFileIn: (area: string, source: FileOverlayCommandSource) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
 	/** The menu of the blank space of the floating window's row while it holds only own views. */
@@ -378,6 +402,7 @@ type FileOverlayTabActionId =
 export function useWorkbenchFileOverlay({
 	actionRuntime,
 	actionScope,
+	afterMenu,
 	areas,
 	changes,
 	coverTerminal,
@@ -409,6 +434,7 @@ export function useWorkbenchFileOverlay({
 	tabContent = NO_TAB_CONTENT,
 	runtime,
 	tabMachine,
+	tabRows,
 	workspaceId,
 	workspaces,
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
@@ -465,6 +491,12 @@ export function useWorkbenchFileOverlay({
 	// The active Workspace's overlay is created the first time anything asks for it.
 	const store = workspaceId === null ? null : registry.store(workspaceId);
 	useWorkbenchFloatingOwnViews({ areas, registry, store, windows: floatingWindows, workspaceId });
+	useWorkbenchDockedOwnViews({
+		registry,
+		rows: areas && tabRows,
+		runtime,
+		windows: floatingWindows,
+	});
 	const isShown = React.useMemo(
 		() => (store === null ? neverShown : () => store.state.getState().mode.kind !== 'closed'),
 		[store],
@@ -486,6 +518,20 @@ export function useWorkbenchFileOverlay({
 		store?.state.subscribe ?? subscribeToNothing,
 		isHoldingFiles,
 		isHoldingFiles,
+	);
+	// A view of this window's own that a docked Area's row holds is drawn there, whatever the overlay's
+	// own row shows.
+	const isHoldingDocked = React.useMemo(
+		() =>
+			store === null || !areas
+				? neverShown
+				: () => store.state.getState().tabs.tabs.some((tab) => tab.area !== undefined),
+		[areas, store],
+	);
+	const holdsDocked = React.useSyncExternalStore(
+		store?.state.subscribe ?? subscribeToNothing,
+		isHoldingDocked,
+		isHoldingDocked,
 	);
 	// Where files show in Panels, the overlay opens over the terminal area for its own row alone.
 	const isOpen = React.useMemo(
@@ -520,8 +566,14 @@ export function useWorkbenchFileOverlay({
 	);
 	// The row keeps the keys on its own tabs.
 	const contentKeys = useMemoizedFn((target: FileOverlayStore): (() => void) | null => {
-		if (target !== store || target.state.getState().mode.kind !== 'open') return null;
+		if (target !== store) return null;
 		const held = document.activeElement;
+		// A view in front in a docked row gives its keys back as the terminal under it would get
+		// them: to the view of this window's own that its row shows next, else to the terminal of the
+		// Area's Tab.
+		const docked = held?.closest('[data-slot="workbench-docked-own-view"]') ?? null;
+		if (docked !== null) return focusTerminal;
+		if (target.state.getState().mode.kind !== 'open') return null;
 		if (resolveWorkbenchFocusRegionFromTarget(held) !== 'file-overlay') return null;
 		if (held?.closest('[data-slot="file-tab-row"]') !== null) return null;
 		return () => {
@@ -668,6 +720,24 @@ export function useWorkbenchFileOverlay({
 			}),
 		);
 	});
+	// A docked row's menu asks for the new file at that row's end.
+	const invokeNewUntitledFileIn = useMemoizedFn(
+		(area: string, source: FileOverlayCommandSource) => {
+			const input = { area, at: 'end' } as const;
+			reportActionOutcome(source, () =>
+				typedRuntime.execute(WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab, input, {
+					scope: actionScope,
+					source,
+				}),
+			);
+		},
+	);
+	// A docked Area of the shown Workspace whose row of Tabs is drawn holds a new file made from it.
+	const rowHolds = useMemoizedFn((area: string): boolean => {
+		if (!areas || !tabRows || workspaceId === null) return false;
+		const workspace = findWorkbenchWorkspace(runtime.getSnapshot(), workspaceId);
+		return workspace !== undefined && listWorkspaceDockedContexts(workspace).includes(area);
+	});
 	const invokeTabAction = useMemoizedFn(
 		(
 			actionId: FileOverlayTabActionId,
@@ -751,11 +821,47 @@ export function useWorkbenchFileOverlay({
 			? []
 			: buildPanelFileTabRows({ ...menuOptions(file[0], workspaceId), others: [] });
 	});
-	const ownViewRows = useMemoizedFn((tabId: string): readonly WorkbenchActionMenuCommand[] =>
-		workspaceId === null
-			? []
-			: buildOwnViewTabRows({ ...menuOptions(tabId, workspaceId), others: [] }),
-	);
+	/**
+	 * The row that moves a view of this window's own between the row of a docked Area and the floating
+	 * window, so that either move has its way back: one a docked row holds goes into the window, and a
+	 * new file in the window goes to the end of the row of the docked Area that last had the keys.
+	 */
+	const ownViewMoveRow = (tabId: string): WorkbenchActionMenuCommand | null => {
+		if (workspaceId === null || store === null || !areas) return null;
+		const tab = store.state.getState().tabs.tabs.find(({ id }) => id === tabId);
+		if (tab === undefined || tab.panel === true) return null;
+		const moveTo = (area: string | null) => (): void => {
+			afterMenu(() => {
+				store.dispatch({ area, ids: [tabId], type: 'tabs-docked' });
+				dispatch({ id: tabId, type: 'tab-activated' });
+				focusOverlay(true);
+			});
+		};
+		if (tab.area !== undefined) {
+			return {
+				icon: 'open-in-window',
+				id: 'move-float',
+				kind: 'command',
+				label: intl.formatMessage(workbenchMessages.floatingWindowMoveInto),
+				onSelect: moveTo(null),
+			};
+		}
+		const workspace = findWorkbenchWorkspace(runtime.getSnapshot(), workspaceId);
+		if (!tabRows || tab.input.kind !== 'untitled' || workspace === undefined) return null;
+		return {
+			icon: 'layout',
+			id: 'move-float',
+			kind: 'command',
+			label: intl.formatMessage(workbenchMessages.floatingWindowMoveOut),
+			onSelect: moveTo(runtime.getCurrentDockedArea(workspace)),
+		};
+	};
+	const ownViewRows = useMemoizedFn((tabId: string): readonly WorkbenchActionMenuCommand[] => {
+		if (workspaceId === null) return [];
+		const rows = buildOwnViewTabRows({ ...menuOptions(tabId, workspaceId), others: [] });
+		const move = ownViewMoveRow(tabId);
+		return move === null ? rows : [...rows, move];
+	});
 	const ownViewRowMenu = useMemoizedFn((): readonly WorkbenchActionMenuCommand[] =>
 		workspaceId === null ? [] : buildOwnViewRowMenu(menuOptions(null, workspaceId)),
 	);
@@ -928,6 +1034,37 @@ export function useWorkbenchFileOverlay({
 			return true;
 		});
 	}, [coverTerminal, focusOverlay, keysBeside, open, store]);
+	// A view of this window's own that shows in the row of the docked Area the keys act on stands over
+	// that Area's terminal in the same way: the keyboard given back comes to the view.
+	const readDockedFront = (): string | null =>
+		areas ? (readDockedOwnViewInFront(runtime, floatingWindows)?.tabId ?? null) : null;
+	const subscribeDockedFront = useMemoizedFn((listener: () => void) => {
+		const stops = [
+			runtime.subscribe(listener),
+			runtime.subscribeClientView(listener),
+			floatingWindows.subscribe(listener),
+			floatingWindows.docked.subscribe(listener),
+		];
+		return () => {
+			for (const stop of stops) stop();
+		};
+	});
+	const dockedFront = React.useSyncExternalStore(
+		subscribeDockedFront,
+		readDockedFront,
+		readDockedFront,
+	);
+	const focusDockedFront = useMemoizedFn((): boolean => {
+		const front = readDockedFront();
+		if (front === null) return false;
+		dispatch({ id: front, type: 'tab-activated' });
+		focusOverlay(true);
+		return true;
+	});
+	React.useEffect(() => {
+		if (dockedFront === null || (open && !keysBeside)) return undefined;
+		return coverTerminal(focusDockedFront);
+	}, [coverTerminal, dockedFront, focusDockedFront, keysBeside, open]);
 	const { placesOf } = fileContents;
 	React.useEffect(() => {
 		if (frame === null || store === null || workspaceId === null) return undefined;
@@ -939,6 +1076,13 @@ export function useWorkbenchFileOverlay({
 					? null
 					: {
 							floatingArea,
+							dockedRow: (areaId) => {
+								const row = floatingWindows.docked.of(areaId);
+								const tabs = runtime.getTerminalContext(areaId)?.tabModel.getSnapshot().tabs ?? [];
+								return row === null
+									? tabs.map(({ id }) => id)
+									: orderOwnViewRow(tabs, row.ownViews.tabs, row.rowOrder);
+							},
 							floatingRow: () => readFloatingRow(runtime, floatingWindows, workspaceId),
 							places: () => placesOf(workspaceId),
 						},
@@ -966,6 +1110,7 @@ export function useWorkbenchFileOverlay({
 				openings: store.openings,
 				previews: registry,
 				quickNavigateKeys,
+				rowHolds,
 				tabPicker,
 				untitledName,
 			}),
@@ -1006,6 +1151,7 @@ export function useWorkbenchFileOverlay({
 		placesOf,
 		quickNavigateKeys,
 		registry,
+		rowHolds,
 		runtime,
 		store,
 		tabMachine,
@@ -1025,8 +1171,9 @@ export function useWorkbenchFileOverlay({
 			typedRuntime.execute(actionId, undefined, { scope: actionScope, source: 'pointer' }),
 		);
 	});
-	// The overlay's chunk draws the views of the Panels that show files too, closed or not.
-	const drawn = shown || (fileContents.panelViews?.length ?? 0) > 0;
+	// The overlay's chunk draws the views of the Panels that show files too, and those that docked
+	// rows hold, closed or not.
+	const drawn = shown || holdsDocked || (fileContents.panelViews?.length ?? 0) > 0;
 	// A failed load says so on a card, and tries again from its button or the next time an overlay
 	// or a Panel's file shows.
 	if (!drawn && load.kind === 'failed') setLoad(IDLE_LOAD);
@@ -1118,6 +1265,7 @@ export function useWorkbenchFileOverlay({
 		heldSearchSeed,
 		host,
 		newUntitledFile: invokeNewUntitledFile,
+		newUntitledFileIn: invokeNewUntitledFileIn,
 		openEditor,
 		openFile,
 		ownViewRowMenu,
