@@ -26,7 +26,10 @@ import type {
 	WorkbenchFloatingFrameLayout,
 } from '../types/workbench-floating-frame';
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
-import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
+import {
+	listenForWorkbenchFocus,
+	resolveWorkbenchFocusRegionFromTarget,
+} from '../utils/workbench-focus-dom';
 import { pipCornersByPreference } from '../utils/workbench-pip-corners';
 
 /** What lies over the layout: the frame itself, and the Peek above it. */
@@ -192,11 +195,12 @@ export function useWorkbenchFloatingFrame({
 	React.useEffect(() => {
 		const root = rootReference.current;
 		if (frame === null || root === null) return undefined;
-		const onFocusIn = (event: FocusEvent): void => {
-			if (covers(event.target)) frame.dispatch({ type: 'terminal-replaced' });
-		};
-		root.addEventListener('focusin', onFocusIn);
-		return () => root.removeEventListener('focusin', onFocusIn);
+		// Where a choice of a menu opened the frame, as Move to Floating Window does, the closing menu
+		// gives the keys back to what the frame now covers; the frame stays, and the keys follow what
+		// moved.
+		return listenForWorkbenchFocus(root.ownerDocument, (event, givenBack) => {
+			if (!givenBack && covers(event.target)) frame.dispatch({ type: 'terminal-replaced' });
+		});
 	}, [covers, frame, rootReference]);
 	return {
 		covers,

@@ -4,7 +4,10 @@ import * as React from 'react';
 import { listWorkspaceDockedContexts, workspaceHoldsArea } from '../../project-workspace';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
-import { resolveWorkbenchFloatingAreaFromTarget } from '../utils/workbench-focus-dom';
+import {
+	listenForWorkbenchFocus,
+	resolveWorkbenchFloatingAreaFromTarget,
+} from '../utils/workbench-focus-dom';
 
 /** A docked Area of Tabs: its Tab row and the terminal area its Panels fill. */
 const DOCKED_AREA = '[data-slot="workbench-docked-area"]';
@@ -118,10 +121,14 @@ export function useWorkbenchAreaFocus(
 			runtime.focusArea(docked);
 		};
 		ownerDocument.addEventListener('pointerdown', take, true);
-		ownerDocument.addEventListener('focusin', take, true);
+		// The keys a closing menu gives back leave the Area as its choice set it, as one that moved
+		// what it was opened on into another Area does.
+		const stopListening = listenForWorkbenchFocus(ownerDocument, (event, givenBack) => {
+			if (!givenBack) take(event);
+		});
 		return () => {
 			ownerDocument.removeEventListener('pointerdown', take, true);
-			ownerDocument.removeEventListener('focusin', take, true);
+			stopListening();
 		};
 	}, [rootReference, runtime, windows]);
 	React.useLayoutEffect(() => {

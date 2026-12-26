@@ -154,6 +154,25 @@ export function isWorkbenchExclusiveFocusTarget(
 	return surface !== null && !(exceptCommandSurface && isInCommandSurface(surface));
 }
 
+/**
+ * Hears each focus change in `ownerDocument` outside a menu or dialog, with whether a closing menu
+ * or dialog made it: one gives the keys back to what had them before it opened, which is not the
+ * person going there, so what a choice of that menu did with the keys stands.
+ */
+export function listenForWorkbenchFocus(
+	ownerDocument: Document,
+	hear: (event: FocusEvent, givenBack: boolean) => void,
+): () => void {
+	let inSurface = isWorkbenchExclusiveFocusTarget(ownerDocument.activeElement);
+	const onFocusIn = (event: FocusEvent): void => {
+		const givenBack = inSurface;
+		inSurface = isWorkbenchExclusiveFocusTarget(event.target);
+		if (!inSurface) hear(event, givenBack);
+	};
+	ownerDocument.addEventListener('focusin', onFocusIn, true);
+	return () => ownerDocument.removeEventListener('focusin', onFocusIn, true);
+}
+
 /** With `exceptCommandSurface`, the command surface and what it holds do not count. */
 export function hasWorkbenchExclusiveFocusSurface(
 	root: ParentNode,
