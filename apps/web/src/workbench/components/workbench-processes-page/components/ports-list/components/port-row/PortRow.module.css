@@ -5,7 +5,7 @@
 	grid-template-columns:
 		var(--ob-ref-space-10) minmax(0, 2fr) minmax(0, 3fr) minmax(0, 3fr)
 		calc(3.5 * var(--ob-ref-size-control-xs));
-	grid-template-rows: var(--ob-ref-size-control-sm);
+	grid-template-rows: var(--ob-ref-size-control-xs);
 	grid-auto-rows: var(--ob-ref-space-4);
 	align-items: center;
 	column-gap: var(--ob-ref-space-3);
@@ -55,7 +55,7 @@
 	min-width: 0;
 	align-self: start;
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 	grid-column: 2 / -1;
 }
 

@@ -1,17 +1,19 @@
+/* The heading of a group, as a section's heading in a list: in the ink of labels, with how many it
+   holds ending where the rows' ends do. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
-	padding-inline-end: var(--ob-ref-space-2);
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-sm-strong);
+	padding-inline-end: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-label);
+	font: var(--ob-sys-typography-label-sm);
 }
 
+/* What stands back behind the services. */
 .root[data-quiet] {
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
+	color: var(--ob-sys-color-text-muted);
 }
 
 .name {
@@ -25,12 +27,21 @@
 	flex: none;
 	padding-inline-start: var(--ob-ref-space-1);
 	color: var(--ob-sys-color-status-warning-text);
-	font: var(--ob-sys-typography-label-sm);
 }
 
+/* A count of the product: a pill on the selected surface. */
 .count {
-	padding-inline-start: var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
+	display: inline-flex;
+	box-sizing: border-box;
+	min-width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	margin-inline-start: auto;
+	padding-inline: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-secondary);
 	font-variant-numeric: tabular-nums;
 }

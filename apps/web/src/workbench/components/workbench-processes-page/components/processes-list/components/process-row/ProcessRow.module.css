@@ -6,7 +6,7 @@
 	grid-template-columns:
 		minmax(0, 1fr) calc(2.5 * var(--ob-ref-size-control-xs)) calc(3 * var(--ob-ref-size-control-xs))
 		calc(4 * var(--ob-ref-size-control-xs) + var(--ob-ref-space-3));
-	grid-template-rows: var(--ob-ref-size-control-sm);
+	grid-template-rows: var(--ob-ref-size-control-xs);
 	grid-auto-rows: var(--ob-ref-space-4);
 	align-items: center;
 	column-gap: var(--ob-ref-space-2);
@@ -81,7 +81,7 @@
 	min-width: 0;
 	align-self: start;
 	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 	grid-column: 1 / -1;
 }
 

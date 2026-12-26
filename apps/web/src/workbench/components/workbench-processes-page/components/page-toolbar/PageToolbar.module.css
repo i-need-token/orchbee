@@ -1,5 +1,6 @@
 /* The page's toolbar. Git Graph's, which may be the next Tab of the same row, has the same height,
-   switch and field, so that nothing jumps between the two. */
+   switch and field, so that nothing jumps between the two. Nothing but space parts it from the
+   list, whose own heading follows it. */
 .root {
 	display: flex;
 	flex: none;
@@ -7,10 +8,10 @@
 	justify-content: space-between;
 	gap: var(--ob-ref-space-2);
 	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
-	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
-/* A switch in one trough: the shown category stands on it as a plate. */
+/* The switch between the two categories, as every switch of the window: a subtle track on which the
+   shown one is filled with the sheet's color. */
 .categories {
 	display: flex;
 	box-sizing: border-box;
@@ -18,8 +19,8 @@
 	flex: none;
 	align-items: stretch;
 	padding: var(--ob-ref-space-0-5);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-surface-hovered);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
 }
 
 .category {
@@ -37,8 +38,7 @@
 }
 
 .category[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-raised);
-	box-shadow: var(--ob-sys-shadow-raised);
+	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
 }
 
@@ -57,6 +57,7 @@
 .lead {
 	padding-block: 0;
 	padding-inline-start: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-icon-muted);
 }
 
 .filter {
@@ -66,11 +67,20 @@
 
 .trail {
 	padding-block: 0;
-	padding-inline-end: var(--ob-ref-space-1);
+	padding-inline-end: var(--ob-ref-space-0-5);
 }
 
+/* A row's tool inside the field, whose corners follow the field's, 2px inside it. Quiet at rest, it
+   takes the hover ink under the pointer and at the keys, as every icon button of the window does. */
 .clear {
 	width: var(--ob-ref-size-control-2xs);
 	height: var(--ob-ref-size-control-2xs);
 	margin-inline-end: 0;
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.clear:hover,
+.clear:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
 }

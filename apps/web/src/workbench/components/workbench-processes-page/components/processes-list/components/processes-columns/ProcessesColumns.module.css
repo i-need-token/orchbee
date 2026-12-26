@@ -1,4 +1,5 @@
-/* The columns of the rows below: `ProcessRow.module.css` has the same ones. */
+/* The columns of the rows below, as the heading of a list: `ProcessRow.module.css` has the same
+   ones. The list draws its own hairline once rows scroll out of sight beneath it. */
 .root {
 	display: grid;
 	flex: none;
@@ -9,7 +10,6 @@
 	column-gap: var(--ob-ref-space-2);
 	/* A row's own start, and the end it leaves free. */
 	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-3);
-	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
 .root[data-narrow] {
@@ -30,8 +30,8 @@
 	border: none;
 	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
+	color: var(--ob-sys-color-text-label);
+	font: var(--ob-sys-typography-label-sm);
 	white-space: nowrap;
 }
 
