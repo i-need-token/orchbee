@@ -62,7 +62,7 @@ const NO_ITEMS: readonly FileTabTitleItem[] = [];
 const FORMAT_ITEMS: readonly FileTabTitleItem[] = [
 	{
 		actionId: CODE_EDITOR_ACTION_IDS.formatDocument,
-		icon: 'json',
+		icon: 'list-tree',
 		id: FORMAT_DOCUMENT_COMMAND,
 		input: undefined,
 		label: codeEditorMessages.formatDocument,

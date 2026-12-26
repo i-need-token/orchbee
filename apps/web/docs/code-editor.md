@@ -271,19 +271,18 @@ where Orchbee's own elements, such as the Quick Diff peek, are sized as the page
 
 ## Codicons
 
-Monaco ships a newer Codicon font than the product's `@vscode/codicons` 0.0.45 under the same
-`codicon` family, and its stylesheet sizes every codicon on the page. The web build therefore
-rewrites that stylesheet: Monaco's font becomes `monaco-codicon`, and its codicon rule applies only
-under `.monaco-editor`, `.monaco-diff-editor` and `.monaco-component`, the roots Monaco themes.
-Once the editor loads, product icons keep the product's font and sizes, while Monaco's icons keep
-the newer font, which draws 117 code points the product's lacks. The build fails when Monaco's
-stylesheet no longer matches the rewrite.
+Only Monaco's own widgets draw Codicons. The product's icons are its own pictures, and the page
+loads no Codicon font but the one Monaco ships. Monaco's stylesheet declares that font under the
+family `codicon` and sizes every element named for a codicon on the page, so the web build rewrites
+it: the font becomes `monaco-codicon`, and its codicon rule applies only under `.monaco-editor`,
+`.monaco-diff-editor` and `.monaco-component`, the roots Monaco themes. Nothing outside those roots
+takes Monaco's font or its sizes, whatever it is named. The build fails when Monaco's stylesheet no
+longer matches the rewrite.
 
-Monaco's icon rules, written at runtime, still give every element named for a codicon Monaco's
-code point for that name, product icons included, so a product icon keeps its glyph only while both
-packages agree on its code point. In 0.58.0 every product icon does; among the names both define,
-only `git-fetch` and `vm-pending` differ. Menus that Monaco draws in a shadow root still name
-`codicon` and take their marks from the product's font, which has them.
+Monaco's icon rules, written at runtime, give every element named for a codicon Monaco's code point
+for that name, so product markup names none. Monaco draws its own context menu in a shadow root
+under the family `codicon`, which the page does not declare; every editor switches that menu off
+(`contextmenu: false`) and the product's menus stand in its place.
 
 ## Size
 

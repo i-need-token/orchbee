@@ -1,10 +1,12 @@
-/* VS Code's label of a listed file or folder: the file icon's 16px column, 6px, then the name. */
+/* A listed file or folder: the file icon's 16px column, 6px, then the name, which ends where a
+   list's row-end marks do, 12px before the list's edge. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
+	padding-inline-end: var(--ob-ref-space-3);
 }
 
 .name {
@@ -14,19 +16,20 @@
 	white-space: nowrap;
 }
 
-/* Git's letter, or the dot for changes below a folder, at the row's far end as the Explorer sets it. */
+/* Git's letter, or the dot for changes below a folder, at the row's end as every list sets its
+   marks: in the middle of the row's last 18px, as quiet as muted text until Git colors it. */
 .mark {
 	display: flex;
+	min-width: var(--ob-ref-size-control-2xs);
 	flex: none;
 	align-items: center;
-	margin-inline: auto var(--ob-ref-space-4);
-	padding-inline-start: var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-secondary);
+	justify-content: center;
+	margin-inline-start: auto;
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
 
 .mark[data-below] {
-	margin-inline-end: calc(var(--ob-ref-space-4) - var(--ob-ref-space-0-5));
 	opacity: var(--ob-sys-opacity-muted);
 }
 

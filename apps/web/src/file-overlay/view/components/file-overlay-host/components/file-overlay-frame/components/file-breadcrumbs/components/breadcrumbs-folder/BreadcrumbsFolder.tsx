@@ -13,6 +13,7 @@ import {
 
 import {
 	isVirtualTreeHover,
+	VIRTUAL_TREE_ROW_HEIGHT,
 	VirtualTree,
 	type VirtualTreeOpenEvent,
 	type VirtualTreeRowState,
@@ -32,9 +33,6 @@ import type {
 	BreadcrumbsFolderTreeRow,
 } from './model/BreadcrumbsFolderTree';
 import styles from './BreadcrumbsFolder.module.css';
-
-/** VS Code's height of a row. */
-const ROW_HEIGHT = 22;
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 
@@ -156,7 +154,7 @@ export function BreadcrumbsFolder({
 					'--ob-comp-file-overlay-breadcrumbs-folder-inline-size': `${box.width}px`,
 					'--ob-comp-file-overlay-breadcrumbs-folder-inline-start': `${box.left}px`,
 					'--ob-comp-file-overlay-breadcrumbs-folder-most-rows': `${box.mostRows}px`,
-					'--ob-comp-file-overlay-breadcrumbs-folder-rows': `${rowCount * ROW_HEIGHT}px`,
+					'--ob-comp-file-overlay-breadcrumbs-folder-rows': `${rowCount * VIRTUAL_TREE_ROW_HEIGHT}px`,
 				} satisfies CSSProperties
 			}
 			onKeyDownCapture={onKeyDown}
@@ -180,7 +178,7 @@ export function BreadcrumbsFolder({
 							multipleSelection={false}
 							platform={platform}
 							renderRow={renderRow}
-							rowHeight={ROW_HEIGHT}
+							rowHeight={VIRTUAL_TREE_ROW_HEIGHT}
 							treeReference={treeReference}
 							onOpen={open}
 						/>

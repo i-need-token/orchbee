@@ -23,6 +23,7 @@ import {
 } from '../../../../../../../../../../../../changed-files';
 import type { CodeEditorMultiDiffHandle } from '../../../../../../../../../../../../code-editor';
 import {
+	VIRTUAL_TREE_ROW_HEIGHT,
 	VirtualTree,
 	VirtualTreeSegments,
 	type VirtualTreeOpenEvent,
@@ -30,9 +31,6 @@ import {
 } from '../../../../../../../../../../../../virtual-tree';
 import type { FileOverlayPlace } from '../../../../../../../../../../file-overlay-contract';
 import type { MultiDiffEntry } from '../../types/multi-diff-entry';
-
-/** VS Code's file list row height. */
-const ROW_HEIGHT = 22;
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 
@@ -134,7 +132,7 @@ export function MultiDiffFileList({
 			model={model.tree}
 			platform={platform}
 			renderRow={renderRow}
-			rowHeight={ROW_HEIGHT}
+			rowHeight={VIRTUAL_TREE_ROW_HEIGHT}
 			treeReference={treeReference}
 			onOpen={open}
 		/>

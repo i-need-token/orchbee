@@ -5,9 +5,10 @@ import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
 
 import { developmentServerPorts } from '../../scripts/development-server-ports.mjs';
 
-// Monaco's codicon stylesheet declares its own font under the product's `codicon` family and
-// sizes every codicon on the page. Renamed, and limited to the roots Monaco themes, it leaves the
-// product's icons on the product's font and sizes once the editor loads.
+// Monaco's codicon stylesheet declares its font under the family `codicon` and sizes every element
+// named for a codicon on the page. Only Monaco's own widgets draw Codicons, so the font is renamed
+// and the rule limited to the roots Monaco themes: nothing outside them takes Monaco's font or its
+// sizes, whatever it is named.
 const MONACO_CODICON_REWRITES = [
 	['font-family: "codicon";', 'font-family: "monaco-codicon";'],
 	[
