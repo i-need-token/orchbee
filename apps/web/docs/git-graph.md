@@ -59,6 +59,14 @@ works on this module reads its source.
   message that starts in another place on every row cannot be read, and a graph wider than its text
   has no use.
 - Lines are drawn in blocks of rows as SVG, and only the rows near those in sight are in the page.
+- The look is the one every history and every list of the product has: lanes, commit dots and labels
+  follow [History lanes, commit dots and labels](file-bar.md#history-lanes-commit-dots-and-labels),
+  and rows, the columns' names and the branches beside the table follow
+  [List rows, section headings, and labels](../../../docs/frontend/visual-foundations.md#list-rows-section-headings-and-labels).
+  Two marks are this view's own: a stash is an open square and uncommitted changes an open ring,
+  neither filled, as nothing of them is in the history.
+- The table scrolls with a scroll bar whose room is always kept, so a row's tile ends where that room
+  starts, and no column moves as the bar comes and goes.
 
 ## Working on the repository
 
