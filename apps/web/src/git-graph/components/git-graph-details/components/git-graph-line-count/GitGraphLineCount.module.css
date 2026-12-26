@@ -1,9 +1,26 @@
-/* How many lines came and went, as a row's second text. */
+/* How many lines came and went, as a row's second text, in the colors every count of lines takes. */
 .root {
 	display: inline-flex;
 	flex: none;
-	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 	gap: var(--ob-ref-space-1);
+}
+
+.insertions {
+	color: var(--ob-sys-color-git-lines-added);
+}
+
+.deletions {
+	color: var(--ob-sys-color-git-lines-removed);
+}
+
+/* A selected row's tile is too deep for a count's colors in the light theme: there the count takes
+   the colors of Git's states, the same hues a little deeper, as the letter beside it does. */
+.root[data-selected] > .insertions {
+	color: var(--ob-sys-color-git-added);
+}
+
+.root[data-selected] > .deletions {
+	color: var(--ob-sys-color-git-deleted);
 }

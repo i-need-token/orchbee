@@ -45,8 +45,8 @@
 	--ob-ref-color-git-untracked: #81b88b;
 	--ob-ref-color-git-untracked-on-light: #456830;
 	/* A count of the lines a change adds or removes: as light as the muted text such a count stands
-	   beside, and lighter than a state's color in the light theme, as no selected row shows a count.
-	   The dark count of added lines takes the added green above. */
+	   beside, and lighter than a state's color in the light theme, so a count on a selected row takes
+	   its state's color there. The dark count of added lines takes the added green above. */
 	--ob-ref-color-git-lines-added-on-light: #4c7335;
 	--ob-ref-color-git-lines-removed: #d87a6b;
 	--ob-ref-color-git-lines-removed-on-light: #aa4941;

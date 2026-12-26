@@ -104,7 +104,7 @@ export function GitGraphFiles({
 						showsFolder={view === 'list'}
 						state={state}
 					>
-						<GitGraphLineCount lines={element.file.change.change} />
+						<GitGraphLineCount lines={element.file.change.change} selected={state.selected} />
 					</ChangedFileRow>
 				) : (
 					<VirtualTreeSegments
