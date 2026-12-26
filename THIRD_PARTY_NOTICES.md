@@ -652,8 +652,12 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - Creator: Microsoft Corporation and contributors
 - Source: <https://github.com/microsoft/vscode-codicons>
 - License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
-- Use in Orchbee: unmodified glyphs rendered with Orchbee theme colors and sizes, in the product and in the website's drawings of the desktop application; the Desktop application carries them as the `@vscode/codicons` package, whose license its generated notices reproduce
-- Carried by: website
+- Use in Orchbee: unmodified glyphs rendered with Orchbee theme colors and sizes, in the code
+  editor's own widgets, whose font the `monaco-editor` package carries, and in the website's drawings
+  of the desktop application; Orchbee's own controls draw Orchbee's own icons
+- License text: none; the license asks for its text or a link to it, and the `License` item above
+  links it
+- Carried by: Desktop application, website
 
 Codicons is licensed separately from Orchbee. The upstream copyright and license remain with their respective owners.
 
