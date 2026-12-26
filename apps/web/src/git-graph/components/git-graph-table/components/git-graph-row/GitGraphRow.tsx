@@ -43,6 +43,8 @@ interface GitGraphRowProps {
 	readonly content: GraphRowContent;
 	/** What on it takes the drag above it: `commit`, or a label by the full name of its branch or tag. */
 	readonly drop: string | null;
+	/** Whether it is the commit checked out. */
+	readonly head: boolean;
 	readonly id: string;
 	/** Its branches and tags, which decide how many lines it takes. */
 	readonly labels: LaidLabels;
@@ -83,6 +85,7 @@ export const GitGraphRow = memo(function GitGraphRow({
 	columns,
 	content,
 	drop,
+	head,
 	id,
 	labels,
 	lines,
@@ -109,6 +112,7 @@ export const GitGraphRow = memo(function GitGraphRow({
 			className={styles['root']}
 			data-active={active ? '' : undefined}
 			data-drop-target={drop === null ? undefined : ''}
+			data-head={head ? '' : undefined}
 			data-menu-open={menuOpen ? '' : undefined}
 			data-quiet={quiet ? '' : undefined}
 			data-row={row}

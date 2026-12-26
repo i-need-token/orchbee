@@ -13,15 +13,25 @@
 	flex: 0 1 auto;
 }
 
-/* The box for all stays in place above the rows, in line with theirs. */
+/* The box for all stays in place above the rows, in line with theirs, over a hairline as wide as
+   their tiles. */
 .all {
+	position: relative;
 	display: flex;
 	flex: none;
 	align-items: center;
-	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	color: var(--ob-sys-color-text-secondary);
 	gap: var(--ob-ref-space-2);
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+}
+
+.all::after {
+	position: absolute;
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-subtle);
+	content: '';
+	inset-block-end: 0;
+	inset-inline: var(--ob-ref-space-1);
 }
 
 .rows {

@@ -11,7 +11,7 @@
 .way {
 	display: grid;
 	align-items: center;
-	border-radius: var(--ob-ref-radius-ui-md);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	column-gap: var(--ob-ref-space-2);
 	grid-template-columns: auto minmax(0, 1fr) auto;
 	overflow-wrap: anywhere;

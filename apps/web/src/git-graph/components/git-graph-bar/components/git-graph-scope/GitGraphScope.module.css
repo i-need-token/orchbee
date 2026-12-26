@@ -1,4 +1,5 @@
-/* A switch in one trough: what is chosen stands on it as a plate. */
+/* The switch between all branches and one, as every switch of the window: a subtle track on which
+   what is chosen is filled with the sheet's color. */
 .root {
 	display: flex;
 	box-sizing: border-box;
@@ -6,8 +7,8 @@
 	height: var(--ob-ref-size-control-xs);
 	flex: 0 1 auto;
 	align-items: stretch;
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-surface-hovered);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
 	padding: var(--ob-ref-space-0-5);
 }
 
@@ -39,8 +40,7 @@
 
 .choice[aria-pressed='true'],
 .picked {
-	background: var(--ob-sys-color-surface-raised);
-	box-shadow: var(--ob-sys-shadow-raised);
+	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
 }
 
@@ -56,6 +56,7 @@
 	text-overflow: ellipsis;
 }
 
+/* The way to end what was picked: a small tile inside its plate. */
 .end {
 	display: inline-flex;
 	width: var(--ob-ref-space-4);
@@ -69,5 +70,5 @@
 
 .end:hover {
 	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-icon-hover);
 }

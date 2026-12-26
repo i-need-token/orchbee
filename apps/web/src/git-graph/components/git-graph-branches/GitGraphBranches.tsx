@@ -56,14 +56,7 @@ interface GitGraphBranchesProps {
 	readonly platform: KeyboardShortcutPlatform;
 }
 
-/** Headings are taller, so that the groups stand apart. */
-const ROW_HEIGHT = 24;
-const HEADING_HEIGHT = 30;
-
-function heightOf({ element }: VirtualTreeRow<string, GraphBranchTreeItem>): number {
-	return element.kind === 'group' ? HEADING_HEIGHT : ROW_HEIGHT;
-}
-/** Rows start at the edge, their icons in line with the headings' chevrons. */
+/** Rows start where their tiles do, their icons in the column of the headings' chevrons. */
 const NO_INDENT: VirtualTreeRowLead = { content: null, depth: 0, twistie: false };
 
 function renderLead({
@@ -381,7 +374,6 @@ export function GitGraphBranches({
 						platform={platform}
 						renderLead={renderLead}
 						renderRow={renderRow}
-						rowHeight={heightOf}
 						treeReference={treeReference}
 						onContextMenu={askMenu}
 						onOpen={open}

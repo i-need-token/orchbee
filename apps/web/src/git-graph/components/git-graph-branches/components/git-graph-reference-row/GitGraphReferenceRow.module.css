@@ -3,7 +3,7 @@
 	flex: none;
 	align-items: center;
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -13,17 +13,18 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
+/* Where the branch is checked out, or who works on it: a row's tool around what it shows. */
 .place {
 	display: inline-flex;
 	height: var(--ob-ref-size-control-2xs);
 	flex: none;
 	align-items: center;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	color: var(--ob-sys-color-icon-muted);
 	padding-inline: var(--ob-ref-space-0-5);
 }
 
 .place:hover {
 	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-icon-primary);
 }

@@ -85,12 +85,14 @@ export function GitGraphChanges({
 								label={intl.formatMessage(
 									view === 'tree' ? gitGraphMessages.filesList : gitGraphMessages.filesTree,
 								)}
+								row
 								onClick={() => onView(view === 'tree' ? 'list' : 'tree')}
 							/>
 							{onOpenAll === null ? null : (
 								<GitGraphTool
 									icon='diff-multiple'
 									label={intl.formatMessage(gitGraphMessages.openAll)}
+									row
 									onClick={onOpenAll}
 								/>
 							)}

@@ -1,9 +1,9 @@
-/* One chunk of the graph's lines, over the rows it belongs to: it takes no pointer but at the ends of
-   lines that were cut, which lead on. */
+/* One chunk of the graph's lines, over the rows it belongs to, from where their tiles start: it takes
+   no pointer but at the ends of lines that were cut, which lead on. */
 .root {
 	position: absolute;
 	top: 0;
-	left: 0;
+	left: var(--ob-ref-space-2);
 	overflow: visible;
 	pointer-events: none;
 	transform: translateY(var(--ob-comp-git-graph-start));

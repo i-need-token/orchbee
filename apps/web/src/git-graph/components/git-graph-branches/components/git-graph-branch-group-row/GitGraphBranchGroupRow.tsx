@@ -22,8 +22,8 @@ export function GitGraphBranchGroupRow({
 	return (
 		<span className={styles['root']} data-hidden={hidden ? '' : undefined}>
 			<span className={styles['label']}>{label}</span>
-			<span className={styles['count']}>{intl.formatNumber(count)}</span>
 			<span className={styles['action']}>{action}</span>
+			<span className={styles['count']}>{intl.formatNumber(count)}</span>
 		</span>
 	);
 }

@@ -34,10 +34,12 @@ interface LabelsRequest {
 	readonly whole: boolean;
 }
 
-/** What a label takes beside its names, in pixels: its edges, its icon and the space around them. */
-const LABEL_EXTRA = 28;
-/** What a remote takes beside its name: the line before it and the space around that. */
-const REMOTE_EXTRA = 9;
+/** What a label takes beside its names, in pixels: its icon's column and the room after them. */
+const LABEL_EXTRA = 24;
+/** What a remote takes beside its name: the space before it. */
+const REMOTE_EXTRA = 6;
+/** What the count of the labels left out takes beside its text: the room at both ends of its pill. */
+const COUNT_EXTRA = 12;
 /** The space between what stands on a line. */
 const GAP = 6;
 /** How much of its line the message keeps, and which part of a short one. */
@@ -95,12 +97,12 @@ export function layLabels(request: LabelsRequest): LaidLabels {
 	const all = left < message ? [...lines, []] : lines;
 	if (all.length <= MOST_LINES) return { end: null, lines: all };
 	if (whole) {
-		if (left < textWidth(less)) lines.push([]);
+		if (left < textWidth(less) + COUNT_EXTRA) lines.push([]);
 		return { end: { leftOut: [], line: lines.length - 1 }, lines: [...lines, []] };
 	}
 	const few = lines.slice(0, FEW_LINES);
 	const last = few.at(-1) ?? [];
-	const count = textWidth(`+${labels.length}`);
+	const count = textWidth(`+${labels.length}`) + COUNT_EXTRA;
 	while (last.length > 0 && leftOf(last, room) < count) last.pop();
 	const beside = leftOf(last, room) - count - GAP;
 	return {

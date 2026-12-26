@@ -1,11 +1,14 @@
+/* What Git is in the middle of, and the ways on: a block on the sheet, as wide as the rows' tiles, with the
+   same edge on all its sides. */
 .root {
 	display: flex;
 	flex: none;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
+	margin: 0 var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
-	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	font: var(--ob-sys-typography-body-sm);
 	gap: var(--ob-ref-space-2) var(--ob-ref-space-4);
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);

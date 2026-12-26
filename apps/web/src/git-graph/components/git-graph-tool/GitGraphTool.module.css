@@ -1,10 +1,40 @@
-.inField {
-	width: var(--ob-ref-size-control-2xs);
-	height: var(--ob-ref-size-control-2xs);
-	margin-inline-end: 0;
+/* A button of the view that is an icon alone, as every icon button of a Panel's bar: quiet at rest,
+   with the hover ink under the pointer, at the keys and while its menu is open. */
+.tool {
+	flex: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-icon-muted);
 }
 
-.inField[aria-pressed='true'] {
+.tool:hover,
+.tool:focus-visible,
+.tool[aria-expanded='true'] {
+	color: var(--ob-sys-color-icon-hover);
+}
+
+/* What it switched on shows on the selected surface, which goes a step further under the pointer. */
+.tool[aria-pressed='true'] {
 	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+.tool[aria-pressed='true']:hover {
+	background: var(--ob-sys-color-surface-selected-hover);
+}
+
+/* In a row or a list's heading it is the 18px tile of every row tool. */
+.row {
+	composes: tool;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+/* In a field it is as small, and its corners follow the field's. */
+.inField {
+	composes: tool;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	border-radius: var(--ob-ref-radius-sm);
+	margin-inline-end: 0;
 }

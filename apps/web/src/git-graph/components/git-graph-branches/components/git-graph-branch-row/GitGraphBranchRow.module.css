@@ -1,18 +1,22 @@
-/* Its icon has the color of the branch's line, which ties the two together; what the graph leaves out
-   has none. */
+/* A row of the list: its icon in the column of the headings' chevrons, its name where theirs start,
+   and what follows ending 12px from the list's edge, as every row's end does. The icon has the color
+   of the branch's line, which ties the two together; what the graph leaves out has none. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+	padding-inline-end: var(--ob-ref-space-3);
 }
 
 .icon {
 	composes: colored from '../../../git-graph-table/components/git-graph-lines/GitGraphLines.module.css';
 	display: inline-flex;
+	width: calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
 	flex: none;
+	justify-content: center;
+	margin-inline-end: calc(-1 * var(--ob-ref-space-1-5));
 }
 
 .name {
@@ -37,7 +41,7 @@
 .trailing {
 	flex: none;
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -45,4 +49,5 @@
 	display: flex;
 	flex: none;
 	align-items: center;
+	gap: var(--ob-ref-space-0-5);
 }

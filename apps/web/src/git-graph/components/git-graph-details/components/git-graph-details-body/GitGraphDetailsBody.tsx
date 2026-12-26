@@ -73,6 +73,7 @@ export function GitGraphDetailsBody({
 				content: said,
 				fixed,
 				id: 'message',
+				inset: true,
 				least: above ? LEAST_MESSAGE_HEIGHT : LEAST_MESSAGE_WIDTH,
 				most: dragged === null ? USUAL_MESSAGE_SHARE : undefined,
 				onReset: () => model.setPanes(above ? { messageHeight: null } : { messageWidth: null }),

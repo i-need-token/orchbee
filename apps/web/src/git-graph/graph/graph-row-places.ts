@@ -1,5 +1,7 @@
-/** The height of a row, in pixels. */
-export const GRAPH_ROW = 26;
+import { VIRTUAL_TREE_ROW_HEIGHT } from '../../virtual-tree';
+
+/** The height of a row, in pixels: the one every list of the product has. */
+export const GRAPH_ROW = VIRTUAL_TREE_ROW_HEIGHT;
 /** What each further line of labels adds to a row's height, in pixels. */
 export const GRAPH_LINE = 22;
 

@@ -1,8 +1,9 @@
+/* How many lines came and went, as a row's second text. */
 .root {
 	display: inline-flex;
 	flex: none;
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 	gap: var(--ob-ref-space-1);
 }

@@ -15,6 +15,8 @@ interface GraphSidePane {
 	/** Whether it keeps its size whatever a person does. */
 	readonly fixed?: boolean | undefined;
 	readonly id: string;
+	/** Whether it shares the surface of what it stands beside, as wide as whose tiles its edge then is. */
+	readonly inset?: boolean | undefined;
 	/** The least size it can be used at. */
 	readonly least: number;
 	/** The largest share it takes of the room, from 0 to 1; all of it where nothing is said. */
@@ -121,9 +123,10 @@ export function GitGraphSplit({
 			{content}
 		</ResizablePanel>
 	);
-	const edgeOf = ({ fixed = false, onReset }: GraphSidePane): ReactNode => (
+	const edgeOf = ({ fixed = false, inset = false, onReset }: GraphSidePane): ReactNode => (
 		<ResizableHandle
 			className={styles['edge']}
+			data-inset={inset ? '' : undefined}
 			disabled={fixed}
 			onDoubleClick={fixed ? undefined : onReset}
 		/>

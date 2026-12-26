@@ -10,7 +10,7 @@
 
 .count {
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }

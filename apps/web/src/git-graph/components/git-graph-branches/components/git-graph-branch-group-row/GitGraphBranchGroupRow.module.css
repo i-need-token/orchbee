@@ -1,12 +1,14 @@
+/* The heading of a group, as a section's heading in a list: as high as a row, in the ink of labels,
+   its tool and its count ending where the rows' ends do. */
 .root {
 	display: flex;
 	min-width: 0;
 	flex: 1;
-	align-items: baseline;
-	color: var(--ob-sys-color-text-secondary);
+	align-items: center;
+	color: var(--ob-sys-color-text-label);
 	font: var(--ob-sys-typography-label-sm);
-	gap: var(--ob-ref-space-1-5);
-	padding-inline-end: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-1);
+	padding-inline-end: var(--ob-ref-space-3);
 }
 
 .root[data-hidden] {
@@ -16,18 +18,28 @@
 .label {
 	overflow: hidden;
 	min-width: 0;
+	flex: 1;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.count {
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
-	font-variant-numeric: tabular-nums;
-}
-
 .action {
 	display: flex;
-	align-self: center;
-	margin-inline-start: auto;
+	flex: none;
+}
+
+/* How many it holds, as a count of the product: a pill on the selected surface. */
+.count {
+	display: inline-flex;
+	box-sizing: border-box;
+	min-width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-secondary);
+	font-variant-numeric: tabular-nums;
+	padding-inline: var(--ob-ref-space-1-5);
 }

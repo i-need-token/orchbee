@@ -98,6 +98,8 @@ export function GitGraphSync({
 						render={
 							<Button
 								aria-label={label}
+								className={styles['button']}
+								data-named={wide ? '' : undefined}
 								disabled={disabled}
 								size={wide || count > 0 ? 'xs' : 'icon-xs'}
 								variant='ghost'

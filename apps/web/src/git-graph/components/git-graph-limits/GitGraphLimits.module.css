@@ -1,27 +1,34 @@
+/* What limits the history shown, between the bar and the list: each a label without a color, a pill
+   on the selected surface with the way to end it. */
 .root {
 	display: flex;
 	flex: none;
 	flex-wrap: wrap;
 	align-items: center;
-	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 	gap: var(--ob-ref-space-1-5);
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
+	padding: 0 var(--ob-ref-space-2) var(--ob-ref-space-1-5);
 }
 
 .limit {
 	display: inline-flex;
 	height: var(--ob-ref-size-control-2xs);
 	align-items: center;
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-hovered);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
 	gap: var(--ob-ref-space-1);
-	padding-inline: var(--ob-ref-space-1-5) var(--ob-ref-space-0-5);
+	padding-inline: var(--ob-ref-space-1-5) var(--ob-ref-border-width-default);
+}
+
+.limit > :first-child {
+	color: var(--ob-sys-color-icon-secondary);
 }
 
 .end {
 	composes: end from '../git-graph-bar/components/git-graph-scope/GitGraphScope.module.css';
+	border-radius: var(--ob-ref-radius-full);
 }
 
 .matches {

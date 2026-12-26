@@ -5,10 +5,32 @@
 	gap: var(--ob-ref-space-0-5);
 }
 
+/* One with its name beside its icon reads as text; an icon alone is as quiet as the bar's others. */
+.button {
+	composes: tool from '../../../git-graph-tool/GitGraphTool.module.css';
+}
+
+.button[data-named] {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.button[data-named]:hover,
+.button[data-named]:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
+}
+
+/* How many commits wait, as a count of the product: a pill on the selected surface. */
 .count {
-	border-radius: var(--ob-ref-radius-ui-md);
+	display: inline-flex;
+	box-sizing: border-box;
+	min-width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-sys-color-surface-selected);
-	font: var(--ob-sys-typography-label-xs);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 	padding-inline: var(--ob-ref-space-1-5);
 }

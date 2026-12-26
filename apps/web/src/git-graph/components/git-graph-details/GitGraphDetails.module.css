@@ -9,6 +9,7 @@
 	background: var(--ob-sys-color-surface-canvas);
 }
 
+/* Its name starts where its words below do, and its buttons end where the rows' tiles do. */
 .head {
 	display: flex;
 	min-width: 0;
@@ -16,7 +17,7 @@
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 	padding-block: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-1-5);
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
 }
 
 .title {

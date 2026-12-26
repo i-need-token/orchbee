@@ -1,3 +1,4 @@
+/* A field of the view, as high as the buttons it stands among. */
 .root {
 	min-width: 0;
 	height: var(--ob-ref-size-control-xs);
@@ -5,6 +6,7 @@
 }
 
 .lead {
+	color: var(--ob-sys-color-icon-muted);
 	padding-block: 0;
 	padding-inline-start: var(--ob-ref-space-1-5);
 }
@@ -17,11 +19,19 @@
 .trail {
 	gap: var(--ob-ref-space-1);
 	padding-block: 0;
-	padding-inline-end: var(--ob-ref-space-1);
+	padding-inline-end: var(--ob-ref-space-0-5);
 }
 
+/* Its corners follow the field's, 2px inside it. */
 .clear {
 	width: var(--ob-ref-size-control-2xs);
 	height: var(--ob-ref-size-control-2xs);
+	border-radius: var(--ob-ref-radius-sm);
+	color: var(--ob-sys-color-icon-muted);
 	margin-inline-end: 0;
+}
+
+.clear:hover,
+.clear:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
 }

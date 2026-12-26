@@ -33,6 +33,11 @@
 	background: var(--ob-sys-color-surface-selected);
 }
 
+/* Under the pointer the chosen one goes a step further, as a selected surface does. */
+.row:has(:checked):hover {
+	background: var(--ob-sys-color-surface-selected-hover);
+}
+
 .row:has(:focus-visible) {
 	outline: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(-1 * var(--ob-ref-border-width-strong));

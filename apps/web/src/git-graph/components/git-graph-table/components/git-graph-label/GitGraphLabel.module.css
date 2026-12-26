@@ -1,5 +1,7 @@
-/* A branch or tag on its commit: quiet, with its line's color on the icon alone; the branch checked
-   out is filled with it, the one thing that stands out. */
+/* A branch or tag on its commit, as every history of the product labels one: a quiet pill 18px high,
+   tinted with its line's color, whose icon takes that color and whose name the text's ink. The
+   branch checked out shows the mark of what is checked out in its icon's place; no label is a block
+   of its color. */
 .root {
 	composes: colored from '../git-graph-lines/GitGraphLines.module.css';
 	display: inline-flex;
@@ -8,18 +10,52 @@
 	height: var(--ob-ref-size-control-2xs);
 	flex: 0 1 auto;
 	align-items: center;
-	gap: var(--ob-ref-space-1);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-canvas);
-	font: var(--ob-sys-typography-label-xs);
-	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-full);
+	font: var(--ob-sys-typography-label-sm);
+	padding-inline-end: var(--ob-ref-space-1-5);
 }
 
+/* The tint: a sixth of the line's color over whatever the row shows. */
+.root[data-color='base'],
+.root[data-color='uncommitted'] {
+	background: color-mix(in srgb, var(--ob-sys-color-icon-muted) 16%, transparent);
+}
+
+.root[data-color='current'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-current) 16%, transparent);
+}
+
+.root[data-color='lane-1'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-1) 16%, transparent);
+}
+
+.root[data-color='lane-2'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-2) 16%, transparent);
+}
+
+.root[data-color='lane-3'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-3) 16%, transparent);
+}
+
+.root[data-color='lane-4'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-4) 16%, transparent);
+}
+
+.root[data-color='lane-5'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-lane-5) 16%, transparent);
+}
+
+.root[data-color='remote'] {
+	background: color-mix(in srgb, var(--ob-sys-color-git-graph-remote) 16%, transparent);
+}
+
+/* The icon alone carries the line's color, in a column as wide as the pill is high. */
 .icon {
-	composes: colored from '../git-graph-lines/GitGraphLines.module.css';
 	display: inline-flex;
+	width: var(--ob-ref-size-control-2xs);
 	flex: none;
+	align-items: center;
+	justify-content: center;
 }
 
 .name {
@@ -29,20 +65,11 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
+/* The remotes that have the branch at the same commit follow its name as a row's second text does. */
 .remote {
 	flex: none;
-	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	color: var(--ob-sys-color-text-muted);
-	padding-inline-start: var(--ob-ref-space-1);
-}
-
-.root[data-current] {
-	border-color: transparent;
-	background: currentcolor;
-}
-
-.root[data-current] > * {
-	color: var(--ob-sys-color-surface-canvas);
+	color: var(--ob-sys-color-text-secondary);
+	padding-inline-start: var(--ob-ref-space-1-5);
 }
 
 .root[data-drop-target] {

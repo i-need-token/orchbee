@@ -243,7 +243,11 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 						orientation='horizontal'
 					>
 						<GitGraphSplit
-							after={details === null ? null : { content: details, id: 'details', ...detailsRoom }}
+							after={
+								details === null
+									? null
+									: { content: details, id: 'details', inset: true, ...detailsRoom }
+							}
 							before={null}
 							id='list'
 							least={beside ? LEAST_GRAPH_WIDTH : LEAST_GRAPH_HEIGHT}

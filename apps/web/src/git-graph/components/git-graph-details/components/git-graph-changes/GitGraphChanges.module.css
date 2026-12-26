@@ -9,21 +9,24 @@
 /* The words of the button line up with those below it. */
 .against {
 	flex: none;
-	padding-inline: var(--ob-ref-space-1);
+	padding-inline: calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5)) var(--ob-ref-space-1);
 }
 
+/* The files' heading, as a section's heading in a list: as high as a row, in the ink of labels, its
+   words over the files' names and its tools ending where the rows' ends do. */
 .heading {
 	display: flex;
 	min-height: var(--ob-ref-size-control-xs);
 	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-2);
-	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+	padding-inline: calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5))
+		var(--ob-ref-space-3);
 }
 
 .count {
 	margin: 0;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-label);
 	font: var(--ob-sys-typography-label-sm);
 	white-space: nowrap;
 }
@@ -31,6 +34,7 @@
 .tools {
 	display: inline-flex;
 	flex: none;
+	gap: var(--ob-ref-space-0-5);
 	margin-inline-start: auto;
 }
 
@@ -42,7 +46,8 @@
 	animation-delay: calc(var(--ob-sys-motion-duration-fast) * 4);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
-	padding-inline: var(--ob-ref-space-3);
+	padding-inline: calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5))
+		var(--ob-ref-space-3);
 }
 
 @keyframes appear {
@@ -59,7 +64,8 @@
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 	gap: var(--ob-ref-space-2);
-	padding-inline: var(--ob-ref-space-3);
+	padding-inline: calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5))
+		var(--ob-ref-space-3);
 }
 
 .reason {

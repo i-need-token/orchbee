@@ -1,3 +1,5 @@
+/* The view's bar: its buttons, its switch and its search. Nothing but space parts it from the list,
+   whose own heading follows it. */
 .root {
 	position: relative;
 	display: flex;
@@ -5,7 +7,6 @@
 	min-width: 0;
 	flex: none;
 	align-items: center;
-	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	gap: var(--ob-ref-space-2);
 	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
 }

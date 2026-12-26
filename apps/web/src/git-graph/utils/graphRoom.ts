@@ -13,8 +13,10 @@ export interface GraphRoom {
 const DATE = { from: 380, takes: 112 };
 const AUTHOR = { from: 620, takes: 152 };
 const COMMIT = { from: 760, takes: 88 };
-/** What is left free at the end of a row. */
-const END = 32;
+/** What a row's tile stands in from the list's edge, where its lines start. */
+const START = 8;
+/** What is left free at the end of a row, for its tool and the room around that. */
+const END = 28;
 /** How much width one line side by side with the others is worth. */
 const WIDTH_PER_LANE = 90;
 const FEWEST_LANES = 4;
@@ -23,7 +25,7 @@ const MOST_LANES = 14;
 export function graphRoom(width: number): GraphRoom {
 	const taken = [AUTHOR, COMMIT, DATE]
 		.filter(({ from }) => width >= from)
-		.reduce((sum, { takes }) => sum + takes, END);
+		.reduce((sum, { takes }) => sum + takes, START + END);
 	return {
 		columns: {
 			author: width >= AUTHOR.from,

@@ -5,9 +5,25 @@
 	flex-direction: column;
 }
 
+/* The edge of a pane: the edge of its surface where it has one of its own, and where it shares the
+   surface of what it stands beside, a hairline as wide as the tiles of their rows. Nothing lights up
+   under the pointer, whose own shape says that the edge can be dragged. */
 .edge {
 	z-index: var(--ob-ref-layer-raised);
 	background: var(--ob-sys-color-border-subtle);
+}
+
+/* The handle keeps its own length, and its line is drawn short of both ends. */
+.edge[data-inset] {
+	background-clip: content-box;
+}
+
+.edge[data-inset][aria-orientation='vertical'] {
+	padding-block: var(--ob-ref-space-2);
+}
+
+.edge[data-inset][aria-orientation='horizontal'] {
+	padding-inline: var(--ob-ref-space-2);
 }
 
 /* As wide to the pointer as the group takes a drag, so that a double click counts wherever one does. */
@@ -18,10 +34,6 @@
 .edge[data-slot='resizable-handle'][aria-orientation='horizontal']::after {
 	top: 50%;
 	height: var(--ob-ref-space-2-5);
-}
-
-.edge:is([data-separator='hover'], [data-separator='active']) {
-	background: var(--ob-sys-color-border-strong);
 }
 
 .edge:focus-visible {

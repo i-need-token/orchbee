@@ -24,26 +24,40 @@ interface GitGraphLinesProps {
 	readonly places: GraphRowPlaces;
 }
 
-const LINE = 2;
+/** A line of the product's icons. */
+const LINE = 1.5;
 /** Half the side of what takes the pointer at the end of a cut line. */
 const TARGET = 9;
 
-/** How a commit's mark is drawn: what it fills, and the ring around it, each by its radius. */
-const MARKS: Readonly<
-	Record<GraphMark, { readonly fill: number; readonly hole: number; readonly ring: number }>
-> = {
-	commit: { fill: 4, hole: 0, ring: 0 },
-	head: { fill: 3, hole: 7, ring: 6 },
-	merge: { fill: 3, hole: 0, ring: 0 },
-	stash: { fill: 0, hole: 5, ring: 4 },
-	uncommitted: { fill: 0, hole: 5, ring: 4 },
+interface Mark {
+	/** The radius of the disc in its middle; none for 0. */
+	readonly dot: number;
+	/** How far from its middle the lines stop, which leaves it 2 pixels of clear room. */
+	readonly hole: number;
+	/** The radius of the ring around it, to the middle of the ring's line; none for 0. */
+	readonly ring: number;
+	/** The width of the ring's line. */
+	readonly stroke: number;
+}
+
+/**
+ * How a commit's mark is drawn, as every history of the product draws it: a commit is a disc 8
+ * pixels wide, the one checked out a ring of 12, a merge a dot in a ring. A stash and what is
+ * uncommitted are open, as nothing of them is in the history.
+ */
+const MARKS: Readonly<Record<GraphMark, Mark>> = {
+	commit: { dot: 4, hole: 6, ring: 0, stroke: 0 },
+	head: { dot: 0, hole: 8, ring: 5, stroke: 2 },
+	merge: { dot: 2, hole: 7, ring: 4.5, stroke: 1 },
+	stash: { dot: 0, hole: 7, ring: 4, stroke: LINE },
+	uncommitted: { dot: 0, hole: 7, ring: 4, stroke: LINE },
 };
 
 /** The corners of the square a stash is drawn as. */
 const STASH_CORNER = 1.5;
 
 function Ring({ dot: { color, mark, x, y } }: { readonly dot: GraphDot }): ReactNode {
-	const { ring } = MARKS[mark];
+	const { ring, stroke } = MARKS[mark];
 	if (ring === 0) return null;
 	return mark === 'stash' ? (
 		<rect
@@ -51,7 +65,7 @@ function Ring({ dot: { color, mark, x, y } }: { readonly dot: GraphDot }): React
 			data-color={color}
 			height={2 * ring}
 			rx={STASH_CORNER}
-			strokeWidth={LINE}
+			strokeWidth={stroke}
 			width={2 * ring}
 			x={x - ring}
 			y={y - ring}
@@ -63,7 +77,7 @@ function Ring({ dot: { color, mark, x, y } }: { readonly dot: GraphDot }): React
 			cy={y}
 			data-color={color}
 			r={ring}
-			strokeWidth={LINE}
+			strokeWidth={stroke}
 		/>
 	);
 }
@@ -82,7 +96,6 @@ export const GitGraphLines = memo(function GitGraphLines({
 	const first = chunk * GRAPH_CHUNK;
 	const start = places.top(first);
 	const height = places.top(Math.min(first + GRAPH_CHUNK, places.count)) - start;
-	const holes = dots.filter(({ mark }) => MARKS[mark].hole > 0);
 	const lines = (
 		<>
 			{paths.map(({ color, d, dashed }) => (
@@ -115,7 +128,7 @@ export const GitGraphLines = memo(function GitGraphLines({
 			style={{ '--ob-comp-git-graph-start': `${start}px` }}
 			width={width}
 		>
-			{holes.length === 0 ? (
+			{dots.length === 0 ? (
 				lines
 			) : (
 				<>
@@ -128,7 +141,7 @@ export const GitGraphLines = memo(function GitGraphLines({
 						y={-GRAPH_ROW}
 					>
 						<rect fill='white' height={height + 2 * GRAPH_ROW} width={width} y={-GRAPH_ROW} />
-						{holes.map(({ mark, row, x, y }) => (
+						{dots.map(({ mark, row, x, y }) => (
 							<circle cx={x} cy={y} fill='black' key={row} r={MARKS[mark].hole} />
 						))}
 					</mask>
@@ -138,13 +151,15 @@ export const GitGraphLines = memo(function GitGraphLines({
 			{dots.map((dot) => (
 				<Fragment key={dot.row}>
 					<Ring dot={dot} />
-					<circle
-						className={styles['dot']}
-						cx={dot.x}
-						cy={dot.y}
-						data-color={dot.color}
-						r={MARKS[dot.mark].fill}
-					/>
+					{MARKS[dot.mark].dot === 0 ? null : (
+						<circle
+							className={styles['dot']}
+							cx={dot.x}
+							cy={dot.y}
+							data-color={dot.color}
+							r={MARKS[dot.mark].dot}
+						/>
+					)}
 				</Fragment>
 			))}
 			{stubs.map(({ row, rows, up, x, y }) =>

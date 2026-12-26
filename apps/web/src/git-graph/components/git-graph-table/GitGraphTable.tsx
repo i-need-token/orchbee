@@ -193,6 +193,8 @@ export function GitGraphTable({
 		if (element === null) return;
 		followScroll();
 		rememberPlace(element);
+		// The header draws its line only over rows that went out of sight beneath it.
+		element.toggleAttribute('data-scrolled', element.scrollTop >= 1);
 	});
 	// The row at the top stays there as the history moves above it, as labels take more or fewer lines,
 	// and as the view comes back.
@@ -407,6 +409,7 @@ export function GitGraphTable({
 				columns={columns}
 				content={content}
 				drop={drag.place?.key === key ? (drag.place.label ?? 'commit') : null}
+				head={row === headRow}
 				id={`${id}-${key}`}
 				key={key}
 				labels={labels.get(row) ?? NO_LABELS}

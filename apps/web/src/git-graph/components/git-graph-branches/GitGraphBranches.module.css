@@ -8,26 +8,27 @@
 	background: var(--ob-sys-color-surface-subtle);
 }
 
+/* The filter and the list's menu, from where the rows' tiles start to where they end. */
 .head {
 	display: flex;
 	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-1-5) var(--ob-ref-space-1-5)
-		var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
 }
 
+/* It starts where the names would. */
 .none {
 	margin: 0;
 	color: var(--ob-sys-color-text-muted);
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	font: var(--ob-sys-typography-label-sm);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-1)
+		calc(var(--ob-ref-space-2) + var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
 }
 
 /* It starts where the names above it do. */
 .more {
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
-	padding-inline-start: calc(
-		var(--ob-ref-space-3) + var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5)
-	);
+	padding-inline-start: calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5));
 }

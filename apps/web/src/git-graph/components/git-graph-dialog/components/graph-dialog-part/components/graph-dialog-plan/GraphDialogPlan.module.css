@@ -45,7 +45,7 @@
 	justify-content: center;
 	background: transparent;
 	border: none;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	color: var(--ob-sys-color-text-muted);
 	outline: none;
 	padding: 0;

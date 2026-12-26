@@ -1,5 +1,6 @@
 /* The list scrolls natively, its header in place above the rows. The rows are as wide without the scroll
-   bar, so that its coming moves no label to another line. */
+   bar, so that its coming moves no label to another line; its room is what parts the rows' tiles
+   from the list's end, as 8px part them from its start. */
 .root {
 	position: relative;
 	overflow: hidden auto;
@@ -13,6 +14,8 @@
 	user-select: none;
 }
 
+/* The columns' names, as the heading of a list: as high as a row, in the ink of labels, from where
+   the rows' tiles start to where their columns end. */
 .header {
 	position: sticky;
 	z-index: var(--ob-ref-layer-raised);
@@ -22,11 +25,27 @@
 	height: var(--ob-ref-size-control-xs);
 	align-items: center;
 	background: var(--ob-sys-color-surface-canvas);
-	color: var(--ob-sys-color-text-muted);
+	color: var(--ob-sys-color-text-label);
 	column-gap: var(--ob-ref-space-4);
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 	grid-template-columns: var(--ob-comp-git-graph-columns);
-	padding-inline-end: var(--ob-ref-space-8);
+	padding-inline: var(--ob-ref-space-2) calc(var(--ob-ref-space-6) + var(--ob-ref-space-1));
+}
+
+/* A hairline as wide as the tiles shows once rows have scrolled out of sight beneath the header: the
+   one place the list draws a line, because there space alone would not say that it goes on above. */
+.header::after {
+	position: absolute;
+	height: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-subtle);
+	content: '';
+	inset-block-end: 0;
+	inset-inline: var(--ob-ref-space-2) 0;
+	visibility: hidden;
+}
+
+.root[data-scrolled] .header::after {
+	visibility: visible;
 }
 
 .subject {
@@ -38,7 +57,7 @@
 	height: var(--ob-comp-git-graph-content-size);
 }
 
-.root:focus-visible .content > [data-active] {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
+/* The row the keys are on carries the focus line on its tile while the list has keyboard focus. */
+.root:focus-visible .content > [data-active]::before {
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
 }

@@ -4,8 +4,12 @@ import { GRAPH_ROW, type GraphRowPlaces } from './graph-row-places';
 
 /** A column's width, in pixels. */
 const GRAPH_COLUMN = 14;
-/** The space beside the first and the last column, in pixels. */
-const GRAPH_MARGIN = 6;
+/**
+ * The space beside the first and the last column, in pixels. With it a single line stands in the
+ * middle of 22 pixels, as a list's chevron does, so a message beside it starts where a list's
+ * names do.
+ */
+const GRAPH_MARGIN = 4;
 
 /** How far a bend runs on in its column before it leaves it, as a part of a row. */
 const BEND = 0.62;

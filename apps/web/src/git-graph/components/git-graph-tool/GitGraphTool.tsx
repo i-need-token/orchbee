@@ -24,6 +24,8 @@ interface GitGraphToolProps {
 	readonly opensMenu?: boolean | undefined;
 	/** For one that is on or off: which of the two. */
 	readonly pressed?: boolean | undefined;
+	/** Whether it is a tool of a row or of a list's heading, which is a smaller tile. */
+	readonly row?: boolean | undefined;
 }
 
 /** A button of the graph that is an icon alone, whose tooltip names it. */
@@ -36,12 +38,14 @@ export function GitGraphTool({
 	onClick,
 	opensMenu = false,
 	pressed,
+	row = false,
 }: GitGraphToolProps): ReactNode {
+	const small = inField ? styles['inField'] : styles['row'];
 	const button = (
 		<Button
 			aria-label={label}
 			aria-pressed={pressed}
-			className={inField ? styles['inField'] : undefined}
+			className={inField || row ? small : styles['tool']}
 			disabled={disabled}
 			size='icon-xs'
 			variant='ghost'
