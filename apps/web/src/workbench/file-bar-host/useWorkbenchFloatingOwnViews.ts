@@ -28,7 +28,8 @@ interface UseWorkbenchFloatingOwnViewsOptions {
  * Keeps each Workspace's overlay and its floating window saying the same of the views this window
  * alone holds, such as a new file's text: the floating window follows which there are, what they are
  * called and when one opens, and the overlay is open while the window shows them large, rather than
- * shrunk or with a Tab of its Area in front.
+ * shrunk or with a Tab of its Area in front. A view that comes up large takes the keys from the
+ * layout beside the window.
  */
 export function useWorkbenchFloatingOwnViews({
 	areas,
@@ -67,12 +68,14 @@ export function useWorkbenchFloatingOwnViews({
 					overlay.dispatch(
 						shownId === null ? { type: 'pip-restored' } : { id: shownId, type: 'tab-activated' },
 					);
-				} else if (!shown && kind === 'open') overlay.dispatch({ type: 'terminal-replaced' });
+				} else if (!shown && kind === 'open') overlay.dispatch({ type: 'gave-way' });
 			}
 		};
 		const stopWindows = windows.subscribe(followWindows);
 		const stopOverlays = registry.subscribeModes((id, kind) => {
 			windows.followOwnViews(id, kind, ownViewsOf(registry.peek(id)));
+			// A view that comes up large takes the keys, in a window that was large already too.
+			if (kind === 'open') windows.keysWent(id, 'window');
 		});
 		const stopTabs = registry.subscribeTabs(() => {
 			for (const id of windows.getSnapshot().keys()) {
@@ -85,6 +88,14 @@ export function useWorkbenchFloatingOwnViews({
 			stopTabs();
 		};
 	}, [areas, ownViewsOf, registry, windows]);
+	// Where Workspaces have no Areas, the overlay's own frame is the one over the layout, and takes
+	// the keys as it comes up large.
+	React.useLayoutEffect(() => {
+		if (areas) return undefined;
+		return registry.subscribeModes((id, kind) => {
+			if (kind === 'open') windows.keysWent(id, 'window');
+		});
+	}, [areas, registry, windows]);
 	// An overlay starts with what the device kept of it, which no change says, and what its views are
 	// called follows the language.
 	React.useLayoutEffect(() => {

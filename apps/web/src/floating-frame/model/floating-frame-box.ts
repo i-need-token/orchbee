@@ -1,8 +1,15 @@
 import type { FloatingFrameTier } from './floating-frame-mode';
 import type { FloatingFrameBox, FloatingFrameRegions } from './floatingFrameCover';
 
-/** How far inside what it stands over an open frame stands before a resize, and expanded. */
+/** How far inside what it stands over an open frame first stands, and expanded. */
 const OPEN_INSET = 24;
+/**
+ * How far from the window's left edge the frame first stands where its room starts at the Sidebar:
+ * it runs left over the Sidebar and leaves this much of it free.
+ */
+const FLOATING_FRAME_SIDEBAR_MARGIN = 60;
+/** How far from a docked File Bar the frame stands once it has cleared it. */
+const FILE_BAR_CLEARANCE = 8;
 /**
  * A resize never makes the open frame smaller than this, room for its row and some of what it
  * shows, unless the window below the 36px row is smaller.
@@ -25,19 +32,6 @@ export const FLOATING_FRAME_HANDLES = [
 export type FloatingFrameHandle = (typeof FLOATING_FRAME_HANDLES)[number];
 
 /**
- * Where a resize left the open frame: how far each of its edges stands inside the same edge of the
- * room it opens in, in whole pixels, below zero where the resize took it past that edge. It keeps
- * them as the window or what lies beneath changes, so the frame grows and shrinks with its room, and
- * only a resize takes it over the Sidebar or the File Bar.
- */
-export interface FloatingFrameInsets {
-	readonly bottom: number;
-	readonly left: number;
-	readonly right: number;
-	readonly top: number;
-}
-
-/**
  * The window below the 36px row, which a floating frame never leaves, open or shrunk: the row drags
  * the Desktop window, and the Sidebar and the File Bar below it may lie under the frame.
  */
@@ -58,8 +52,9 @@ export function floatingFrameWithin(
 }
 
 /**
- * The room the open frame opens in: the terminal area, or beside a File Bar among its Areas the
- * largest part of it that the File Bar leaves free, where one has room for a frame.
+ * The room what opens over the layout by itself opens in: the terminal area, or beside a File Bar
+ * among its Areas the largest part of it that the File Bar leaves free, where one has room for a
+ * frame.
  */
 export function floatingFrameRoom({ fileBar, terminal }: FloatingFrameRegions): FloatingFrameBox {
 	if (fileBar === null) return terminal;
@@ -101,35 +96,43 @@ function openLeast(bounds: FloatingFrameBox): Pick<FloatingFrameBox, 'height' | 
 }
 
 /**
+ * Where the open frame first stands, before a move or a resize: 24 px inside its room, which leaves
+ * the docked File Bar clear, and from there left over the Sidebar to 60 px from the window's left
+ * edge, where the room starts at the Sidebar.
+ */
+function firstBox(regions: FloatingFrameRegions): FloatingFrameBox {
+	const room = floatingFrameRoom(regions);
+	const box = inset(room, OPEN_INSET);
+	const besideSidebar = regions.sidebar > 0 && room.left === regions.sidebar;
+	if (!besideSidebar || box.left <= FLOATING_FRAME_SIDEBAR_MARGIN) return box;
+	return {
+		...box,
+		left: FLOATING_FRAME_SIDEBAR_MARGIN,
+		width: box.width + box.left - FLOATING_FRAME_SIDEBAR_MARGIN,
+	};
+}
+
+/**
  * The open frame's box. Expanded, it stands 24 px inside the window below the 36px row; otherwise
- * at the insets a resize left it at, no smaller than 360 × 240 px, or before a resize 24 px inside
- * its room, which leaves the Sidebar and the File Bar clear.
+ * at the box a move or a resize left it at, or before one where it first stands. A window too small
+ * for that box shows it smaller, never under 360 × 240 px, and moved the least distance that keeps
+ * it inside; what is kept stays, so the window growing again gives the box back.
  */
 export function floatingFrameOpenBox(
 	regions: FloatingFrameRegions,
 	tier: FloatingFrameTier,
-	insets: FloatingFrameInsets | null,
+	kept: FloatingFrameBox | null,
 ): FloatingFrameBox {
 	const bounds = floatingFrameBounds(regions);
 	if (tier === 'full') return inset(bounds, OPEN_INSET);
-	const room = floatingFrameRoom(regions);
-	if (insets === null) return inset(room, OPEN_INSET);
+	const box = kept ?? firstBox(regions);
 	const least = openLeast(bounds);
-	const box = {
-		height: Math.max(least.height, room.height - insets.top - insets.bottom),
-		left: room.left + insets.left,
-		top: room.top + insets.top,
-		width: Math.max(least.width, room.width - insets.left - insets.right),
-	};
-	// A room that has become too small for it moves it over what the resize took it to before anything
-	// else.
-	const reach = {
-		height: room.height - Math.min(0, insets.top) - Math.min(0, insets.bottom),
-		left: room.left + Math.min(0, insets.left),
-		top: room.top + Math.min(0, insets.top),
-		width: room.width - Math.min(0, insets.left) - Math.min(0, insets.right),
-	};
-	return floatingFrameWithin(bounds, floatingFrameWithin(reach, box));
+	return floatingFrameWithin(bounds, {
+		height: Math.max(least.height, Math.min(box.height, bounds.height)),
+		left: box.left,
+		top: box.top,
+		width: Math.max(least.width, Math.min(box.width, bounds.width)),
+	});
 }
 
 /**
@@ -176,16 +179,93 @@ export function resizeFloatingFrame(
 	return resizeFloatingFrameBox(bounds, openLeast(bounds), origin, handle, deltaX, deltaY);
 }
 
-/** The insets that keep the open frame where `box` is. */
-export function floatingFrameInsets(
+/** The open frame moved from `origin` by the pointer's travel, inside the window below the 36px row. */
+export function moveFloatingFrame(
+	regions: FloatingFrameRegions,
+	origin: FloatingFrameBox,
+	deltaX: number,
+	deltaY: number,
+): FloatingFrameBox {
+	return floatingFrameWithin(floatingFrameBounds(regions), {
+		...origin,
+		left: origin.left + deltaX,
+		top: origin.top + deltaY,
+	});
+}
+
+/** `box` in whole pixels, as the device keeps the open frame's place and size. */
+export function floatingFrameKeptBox(box: FloatingFrameBox): FloatingFrameBox {
+	return {
+		height: Math.round(box.height),
+		left: Math.round(box.left),
+		top: Math.round(box.top),
+		width: Math.round(box.width),
+	};
+}
+
+/** How much of two boxes' area they share. */
+function sharedArea(first: FloatingFrameBox, second: FloatingFrameBox): number {
+	const width =
+		Math.min(first.left + first.width, second.left + second.width) -
+		Math.max(first.left, second.left);
+	const height =
+		Math.min(first.top + first.height, second.top + second.height) -
+		Math.max(first.top, second.top);
+	return width > 0 && height > 0 ? width * height : 0;
+}
+
+/**
+ * Whether `box` lies mostly under `frame`: more than half of its area. The frame gives way to what
+ * the person asks for there, and stays for what it leaves mostly in sight.
+ */
+export function isMostlyUnderFloatingFrame(
+	frame: FloatingFrameBox,
+	box: FloatingFrameBox,
+): boolean {
+	return sharedArea(frame, box) * 2 > box.width * box.height;
+}
+
+/**
+ * `box`, the open frame as it shows, off the docked File Bar: moved the least distance that clears
+ * it, by 8 px, where a part of the window beside the File Bar holds the box, and otherwise made
+ * smaller as little as fits the part that keeps the most of it, never under the frame's least size.
+ * The same `box` where it is clear already, or where no part beside the File Bar holds a frame.
+ */
+export function floatingFrameClearOfFileBar(
 	regions: FloatingFrameRegions,
 	box: FloatingFrameBox,
-): FloatingFrameInsets {
-	const room = floatingFrameRoom(regions);
-	return {
-		bottom: Math.round(room.top + room.height - box.top - box.height),
-		left: Math.round(box.left - room.left),
-		right: Math.round(room.left + room.width - box.left - box.width),
-		top: Math.round(box.top - room.top),
-	};
+): FloatingFrameBox {
+	const bar = regions.dockedFileBar;
+	if (bar === null || sharedArea(bar, box) === 0) return box;
+	const bounds = floatingFrameBounds(regions);
+	const least = openLeast(bounds);
+	const boundsRight = bounds.left + bounds.width;
+	const boundsBottom = bounds.top + bounds.height;
+	const barRight = bar.left + bar.width + FILE_BAR_CLEARANCE;
+	const barBottom = bar.top + bar.height + FILE_BAR_CLEARANCE;
+	const parts: readonly FloatingFrameBox[] = [
+		{ ...bounds, width: bar.left - FILE_BAR_CLEARANCE - bounds.left },
+		{ ...bounds, left: barRight, width: boundsRight - barRight },
+		{ ...bounds, height: bar.top - FILE_BAR_CLEARANCE - bounds.top },
+		{ ...bounds, height: boundsBottom - barBottom, top: barBottom },
+	];
+	let best: {
+		readonly box: FloatingFrameBox;
+		readonly lost: number;
+		readonly moved: number;
+	} | null = null;
+	for (const part of parts) {
+		if (part.width < least.width || part.height < least.height) continue;
+		const placed = floatingFrameWithin(part, {
+			...box,
+			height: Math.min(box.height, part.height),
+			width: Math.min(box.width, part.width),
+		});
+		const lost = box.width * box.height - placed.width * placed.height;
+		const moved = Math.hypot(placed.left - box.left, placed.top - box.top);
+		if (best === null || lost < best.lost || (lost === best.lost && moved < best.moved)) {
+			best = { box: placed, lost, moved };
+		}
+	}
+	return best?.box ?? box;
 }

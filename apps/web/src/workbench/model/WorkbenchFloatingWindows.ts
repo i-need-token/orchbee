@@ -30,6 +30,9 @@ export interface WorkbenchFloatingWindow {
 
 const NO_AREAS: ReadonlyMap<string, string> = new Map();
 
+/** Hears a docked Area a request named, by its Workspace and its terminal context. */
+type DockedAskListener = (workspaceId: string, terminalContextId: string) => void;
+
 /** Whether a floating window shows its Area's Tabs large, rather than shrunk or behind own views. */
 function showsFloatingArea({ front, mode }: WorkbenchFloatingWindow): boolean {
 	return mode.kind === 'open' && front === 'area';
@@ -104,7 +107,9 @@ function sameWindow(first: WorkbenchFloatingWindow, second: WorkbenchFloatingWin
 /**
  * The floating window of each Workspace: the one pop-up that holds the Workspace's floating Area of
  * Tabs and the views this Client alone has. It is there while it holds either. It lies large over the
- * layout or shrinks to picture-in-picture, and keeps the tier it was last large at. One that nothing
+ * layout or shrinks to picture-in-picture, and keeps the tier it was last large at. Large, it has the
+ * keys from when it comes up until the person takes them into the layout beside it, where it stays
+ * open, and again once they go back into it. One that nothing
  * here asked to show, which another Client or an Agent opened or a later run finds, starts shrunk, so
  * the terminal keeps the keys; one that appears while this Client waits for what it asked for starts
  * large, as does the one this window was left large with.
@@ -119,6 +124,9 @@ export class WorkbenchFloatingWindows {
 		recent: [],
 		rowOrder: NO_ROW_ORDER,
 	};
+	private readonly askListeners = new Set<DockedAskListener>();
+	/** The Workspaces whose keys the person took into the layout beside their large window. */
+	private beside: ReadonlySet<string> = new Set();
 	private expected = 0;
 	private readonly listeners = new Set<() => void>();
 	private windows: ReadonlyMap<string, WorkbenchFloatingWindow> = new Map();
@@ -146,6 +154,35 @@ export class WorkbenchFloatingWindows {
 			if (window.areaId === terminalContextId) return showsFloatingArea(window);
 		}
 		return false;
+	};
+
+	/**
+	 * Whether the keys are in the layout beside a Workspace's large window, or beside the file
+	 * overlay's own frame where Workspaces have no Areas, rather than in it. It says nothing of a
+	 * window that is shrunk or away, which takes the keys as it next comes up large.
+	 */
+	public readonly keysBeside = (workspaceId: string): boolean => this.beside.has(workspaceId);
+
+	/** The person's keys went into a Workspace's docked layout, or into its window. */
+	public readonly keysWent = (workspaceId: string, to: 'layout' | 'window'): void => {
+		if (this.setKeysBeside(workspaceId, to === 'layout')) this.notify();
+	};
+
+	/**
+	 * A request named a docked Area of a Workspace, as a jump to an Agent does: the keys go there, and
+	 * who hears it lets the window give way where it lies mostly over what was asked for.
+	 */
+	public readonly askDocked = (workspaceId: string, terminalContextId: string): void => {
+		this.keysWent(workspaceId, 'layout');
+		for (const listener of this.askListeners) listener(workspaceId, terminalContextId);
+	};
+
+	/** Hears each docked Area a request names, by its Workspace and its terminal context. */
+	public readonly subscribeDockedAsks = (listener: DockedAskListener): (() => void) => {
+		this.askListeners.add(listener);
+		return () => {
+			this.askListeners.delete(listener);
+		};
 	};
 
 	/** Whether an Area of Tabs is a floating window's. */
@@ -265,8 +302,10 @@ export class WorkbenchFloatingWindows {
 	/** Drops the windows of Workspaces that are gone. */
 	public readonly retain = (workspaceIds: ReadonlySet<string>): void => {
 		const kept = [...this.windows].filter(([workspaceId]) => workspaceIds.has(workspaceId));
-		if (kept.length === this.windows.size) return;
+		const beside = [...this.beside].filter((workspaceId) => workspaceIds.has(workspaceId));
+		if (kept.length === this.windows.size && beside.length === this.beside.size) return;
 		this.windows = new Map(kept);
+		this.beside = new Set(beside);
 		this.notify();
 	};
 
@@ -303,11 +342,26 @@ export class WorkbenchFloatingWindows {
 	}
 
 	private put(workspaceId: string, window: WorkbenchFloatingWindow): void {
-		if (sameWindow(this.of(workspaceId), window)) return;
+		const before = this.of(workspaceId);
+		if (sameWindow(before, window)) return;
 		const inFront = window.front === 'area' ? null : window.ownViews.shownId;
 		const recent = [inFront, ...window.recent.filter((each) => each !== inFront)];
 		this.windows = new Map(this.windows).set(workspaceId, { ...window, recent });
+		// A window that comes up large has the keys.
+		if (window.mode.kind === 'open' && before.mode.kind !== 'open') {
+			this.setKeysBeside(workspaceId, false);
+		}
 		this.notify();
+	}
+
+	/** Whether that changed where a Workspace's keys are. */
+	private setKeysBeside(workspaceId: string, beside: boolean): boolean {
+		if (this.beside.has(workspaceId) === beside) return false;
+		const next = new Set(this.beside);
+		if (beside) next.add(workspaceId);
+		else next.delete(workspaceId);
+		this.beside = next;
+		return true;
 	}
 
 	private notify(): void {

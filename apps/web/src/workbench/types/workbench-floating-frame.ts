@@ -1,13 +1,11 @@
 import type {
 	FloatingFrameBox,
-	FloatingFrameInsets,
 	FloatingFrameMode,
 	FloatingFrameModeEvent,
 	FloatingFramePipPlace,
 	FloatingFramePipPosition,
 	FloatingFramePipSize,
 } from '../../floating-frame';
-import type { PointerDropTarget } from '../../pointer-drag';
 
 /**
  * The frame that lies over the shown Workspace's layout: its floating window, or the file overlay's
@@ -17,28 +15,36 @@ export interface WorkbenchFloatingFrame {
 	readonly dispatch: (event: FloatingFrameModeEvent) => void;
 	/** How the frame shows now. */
 	readonly getMode: () => FloatingFrameMode;
+	/** Hears that how the frame shows may have changed. */
+	readonly subscribe: (listener: () => void) => () => void;
 }
 
-/** Where that frame lays itself out, which the frame of every Workspace shares. */
+/**
+ * Where that frame lays itself out: picture-in-picture the same for every Workspace, the open frame
+ * where its own Workspace left it.
+ */
 export interface WorkbenchFloatingFrameLayout extends FloatingFramePipPlace {
+	/** Whether the keys are in the layout beside the open frame, which shows quieter meanwhile. */
+	readonly inactive: boolean;
+	/**
+	 * Keeps where a move or a resize left the shown Workspace's open frame, or null as a double click
+	 * on a side or corner puts it back where a frame first stands.
+	 */
+	readonly keepOpen: (box: FloatingFrameBox | null) => void;
 	/** Keeps where a drag left picture-in-picture. */
 	readonly movePip: (position: FloatingFramePipPosition) => void;
-	/** Where a resize left the open frame; null opens it inside the terminal area. */
-	readonly openInsets: FloatingFrameInsets | null;
+	/**
+	 * Where a move or a resize left the shown Workspace's open frame, else where one last left any
+	 * Workspace's; null opens it where a frame first stands.
+	 */
+	readonly openBox: FloatingFrameBox | null;
 	/** The box picture-in-picture last left to make room for what it lay over, from which it glides. */
 	readonly pipGlideFrom: FloatingFrameBox | null;
-	/** Keeps where a resize left the open frame, or null as a double click on a side puts it back. */
-	readonly resizeOpen: (insets: FloatingFrameInsets | null) => void;
 	/** Keeps where and how large a resize left picture-in-picture. */
 	readonly resizePip: (position: FloatingFramePipPosition, size: FloatingFramePipSize) => void;
 	/**
-	 * Takes drops on the scrim, which covers the current terminal, as a drop on that terminal; null
-	 * where nothing drops there.
-	 */
-	readonly scrimDrop: PointerDropTarget | null;
-	/**
-	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
-	 * frame; showing it there shrinks the frame, so it covers picture-in-picture where they meet.
+	 * Whether the File Bar shows over the terminal area rather than docked, where it lies over the
+	 * frame, open or shrunk, wherever they meet.
 	 */
 	readonly underFileBar: boolean;
 }

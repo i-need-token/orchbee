@@ -158,6 +158,7 @@ export function createFileTabMenuHarness(): FileTabMenuHarness {
 				store.dispatch(event);
 			},
 			getMode: () => store.state.getState().mode,
+			subscribe: store.state.subscribe,
 		},
 		machineOfTerminal: () => undefined,
 		// Desktop's file manager on Windows, whose name VS Code's titles below carry.

@@ -67,6 +67,7 @@ export function WebPageStill({
 			<img
 				alt=''
 				className={styles['still']}
+				data-slot='web-page-still'
 				data-stand={stand ?? undefined}
 				draggable={false}
 				ref={image}

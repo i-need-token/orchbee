@@ -50,7 +50,7 @@ export function resolveWorkbenchRowInFront(
 	if (activeLocation.kind === 'workspace') {
 		const { workspaceId } = activeLocation;
 		const { areaId, front, mode, ownViews } = windows.of(workspaceId);
-		if (mode.kind === 'open' && ownViews.tabs.length > 0) {
+		if (mode.kind === 'open' && !windows.keysBeside(workspaceId) && ownViews.tabs.length > 0) {
 			const area = areaRow(areaId === null ? null : runtime.getTerminalContext(areaId));
 			const held = new Map<string, WorkbenchRowTab>(area.tabs.map((tab) => [tab.id, tab]));
 			for (const { id, pinned } of ownViews.tabs) {

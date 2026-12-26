@@ -17,14 +17,13 @@ const regionsArbitrary = fc
 	.map(({ divider, fileBar, height, row, sidebar, terminal }): FloatingFrameRegions => {
 		const terminalLeft = sidebar === null ? 0 : sidebar + divider;
 		return {
+			dockedFileBar: null,
 			fileBar: null,
 			sidebar: terminalLeft,
 			terminal: { height, left: terminalLeft, top: row, width: terminal },
 			width: terminalLeft + terminal + divider + fileBar,
 		};
 	});
-
-const tierArbitrary = fc.constantFrom('default', 'full');
 
 test('the open frame leaves a File Bar among the Areas clear wherever a part beside it has room', () => {
 	const share = fc.double({ max: 1, min: 0, noNaN: true });
@@ -43,7 +42,7 @@ test('the open frame leaves a File Bar among the Areas clear wherever a part bes
 					top: terminal.top + (height - bar.height) * y,
 				};
 				const box = floatingFrameOpenBox(
-					{ fileBar, sidebar: 250, terminal, width: 250 + width },
+					{ dockedFileBar: fileBar, fileBar, sidebar: 250, terminal, width: 250 + width },
 					'default',
 					null,
 				);
@@ -62,24 +61,10 @@ test('the open frame leaves a File Bar among the Areas clear wherever a part bes
 });
 
 describe('floatingFrameCover', () => {
-	it('starts every tier below the 36px row and reaches the window bottom', () => {
-		fc.assert(
-			fc.property(regionsArbitrary, tierArbitrary, (regions, tier) => {
-				const cover = floatingFrameCover(regions, tier);
-				expect(cover.top).toBe(regions.terminal.top);
-				expect(cover.height).toBe(regions.terminal.height);
-			}),
-		);
-	});
-
-	it('dims what stands beside the terminal area only expanded', () => {
+	it('covers the terminal area alone, below the 36px row and down to the window bottom', () => {
 		fc.assert(
 			fc.property(regionsArbitrary, (regions) => {
-				const open = floatingFrameCover(regions, 'default');
-				expect(open).toMatchObject({ ...regions.terminal, gap: null });
-				const full = floatingFrameCover(regions, 'full');
-				expect(full.left).toBe(0);
-				expect(full.width).toBe(regions.width);
+				expect(floatingFrameCover(regions)).toMatchObject({ ...regions.terminal, gap: null });
 			}),
 		);
 	});

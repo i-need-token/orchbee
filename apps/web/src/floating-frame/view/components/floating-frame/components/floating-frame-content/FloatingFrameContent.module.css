@@ -1,0 +1,8 @@
+/* The frame's rows and content, below picture-in-picture's title. */
+.content {
+	position: relative;
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+}

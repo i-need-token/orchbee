@@ -13,12 +13,12 @@ import type { ComponentType, ReactNode, Ref } from 'react';
 import type { CodeEditorSearchSeed, CodeEditorTextHandle } from '../../code-editor';
 import type { FileEntry, FilePathRules, FileResource, FileResult } from '../../file-session';
 import type {
-	FloatingFrameInsets,
+	FloatingFrameBox,
 	FloatingFramePipPosition,
 	FloatingFramePipSize,
 	FloatingFrameRegionElements,
 } from '../../floating-frame';
-import type { PointerDrag, PointerDropTarget } from '../../pointer-drag';
+import type { PointerDrag } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
 import type { FileOverlayDiffView, FileOverlayEvent, FileTab, FileTabSelection } from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
@@ -614,27 +614,27 @@ export interface FileOverlayPanelView {
 /** Where the overlay shows in a floating frame of its own, over the terminal area. */
 export interface FileOverlayFrameLayout {
 	readonly kind: 'frame';
+	/** Whether the keys are in the layout beside the open overlay, which shows quieter meanwhile. */
+	readonly inactive: boolean;
+	/**
+	 * Keeps where a move or a resize left the Workspace's open overlay, or null as a double click on a
+	 * side or corner puts it back where it first stands.
+	 */
+	readonly keepOpen: (box: FloatingFrameBox | null) => void;
 	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */
 	readonly movePip: (position: FloatingFramePipPosition) => void;
-	/** Where a resize left the open overlay; null opens it inside the terminal area. */
-	readonly openInsets: FloatingFrameInsets | null;
+	/** Where a move or a resize left the open overlay; null opens it where it first stands. */
+	readonly openBox: FloatingFrameBox | null;
 	/** Where picture-in-picture shows; null places it at the terminal area's top right. */
 	readonly pipPosition: FloatingFramePipPosition | null;
 	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
 	readonly pipSize: FloatingFramePipSize | null;
 	readonly regions: FloatingFrameRegionElements;
-	/** Keeps where a resize left the open overlay, which every Workspace's overlay shares. */
-	readonly resizeOpen: (insets: FloatingFrameInsets | null) => void;
 	/** Keeps where and how large a resize left picture-in-picture, which every Workspace's overlay shares. */
 	readonly resizePip: (position: FloatingFramePipPosition, size: FloatingFramePipSize) => void;
 	/**
-	 * Takes drops on the scrim, which covers the current terminal, as a drop on that terminal; null
-	 * where nothing drops there.
-	 */
-	readonly scrimDrop: PointerDropTarget | null;
-	/**
-	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
-	 * overlay; showing it there shrinks the overlay, so it covers picture-in-picture where they meet.
+	 * Whether the File Bar shows over the terminal area rather than docked, where it lies over the
+	 * overlay, open or shrunk, wherever they meet.
 	 */
 	readonly underFileBar: boolean;
 }

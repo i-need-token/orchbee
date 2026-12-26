@@ -1,32 +1,43 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
+import type { FileRecordStorage } from '../../file-session';
 import {
+	createFloatingFrameMode,
+	floatingFrameClearOfFileBar,
+	floatingFrameKeptBox,
+	floatingFrameOpenBox,
 	floatingFramePipAside,
 	floatingFramePipSize,
+	forgetFloatingFrameBoxes,
 	measureFloatingFrameRegions,
-	readFloatingFrameInsets,
+	readFloatingFrameBoxes,
 	readFloatingFramePipPosition,
 	readFloatingFramePipSize,
-	writeFloatingFrameInsets,
+	writeFloatingFrameBox,
 	writeFloatingFramePipPosition,
 	writeFloatingFramePipSize,
 	type FloatingFrameBox,
-	type FloatingFrameInsets,
+	type FloatingFrameBoxes,
+	type FloatingFrameMode,
 	type FloatingFramePipPosition,
 	type FloatingFramePipSize,
 	type FloatingFrameRegionElements,
 	type FloatingFrameStorage,
 } from '../../floating-frame';
-import { findWorkbenchWorkspace } from '../../project-workspace';
-import type { WorkbenchTerminalPathDrops } from '../file-bar-host/WorkbenchTerminalPathDrops';
-import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type {
 	WorkbenchFloatingFrame,
 	WorkbenchFloatingFrameLayout,
 } from '../types/workbench-floating-frame';
-import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
 import {
+	findWorkbenchDockedAsk,
+	isMostlyUnderWorkbenchFloatingFrame,
+	pressesWorkbenchPageStillUnderFrame,
+	resolveWorkbenchDockedAsk,
+} from '../utils/workbench-floating-frame-dom';
+import {
+	isWorkbenchExclusiveFocusTarget,
 	listenForWorkbenchFocus,
 	resolveWorkbenchFocusRegionFromTarget,
 } from '../utils/workbench-focus-dom';
@@ -34,37 +45,53 @@ import { pipCornersByPreference } from '../utils/workbench-pip-corners';
 
 /** What lies over the layout: the frame itself, and the Peek above it. */
 const IN_FRONT = '[data-slot="floating-frame"], [data-slot="workbench-web-peek-layer"]';
-/** What of the open frame lies over the layout: the frame, and the scrim that dims beneath it. */
-const OVER_LAYOUT = ['[data-slot="floating-frame"]', '[data-slot="floating-frame-scrim"]'];
 
 const SMALL_WINDOW = '[data-slot="floating-frame"][data-pip]';
+
+const PANEL = '[data-slot="workbench-panel"]';
+
+/** How a Workspace without a frame shows it. */
+const NO_FRAME: FloatingFrameMode = createFloatingFrameMode();
+
+function subscribeToNothing(): () => void {
+	return () => {};
+}
 
 interface UseWorkbenchFloatingFrameOptions {
 	/** Changes with the docked layout, which can move what the frame lies over without resizing it. */
 	readonly arrangement: string;
-	/** The docked File Bar's element, which the frame leaves clear; null while it does not dock. */
+	/** The docked File Bar's element; null while it does not dock. */
 	readonly fileBar: HTMLElement | null;
-	/**
-	 * Whether the File Bar shows over the terminal area, where the scrim lies beneath it: the keys
-	 * entering it shrink the frame, whose picture-in-picture it then covers.
-	 */
+	/** Whether the File Bar shows over the terminal area, where it lies over the frame, open or shrunk. */
 	readonly fileBarOverContent: boolean;
 	/** The frame over the shown Workspace's layout; null where none can show. */
 	readonly frame: WorkbenchFloatingFrame | null;
+	/**
+	 * Where each Workspace's open frame keeps its place and size on this device; without it they are
+	 * kept for this run alone.
+	 */
+	readonly recordStorage: FileRecordStorage | undefined;
 	/** The Workbench root, which places the frame. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
-	readonly runtime: WorkbenchProjectWorkspaceRuntime;
 	/**
-	 * Where the open frame's insets and picture-in-picture's position and size persist, read once as
+	 * Where picture-in-picture's position and size persist, the same for every Workspace, read once as
 	 * the Workbench starts.
 	 */
 	readonly storage: FloatingFrameStorage | undefined;
-	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
-	readonly terminalPathDrops: WorkbenchTerminalPathDrops | undefined;
+	/** Which Workspace's keys are in the layout beside its frame, and the docked Areas requests name. */
+	readonly windows: WorkbenchFloatingWindows;
+	/** The shown Workspace, whose frame this is; null outside a Workspace. */
+	readonly workspaceId: string | null;
+	/** Every Workspace the window lists; one that leaves the list has its frame's place forgotten. */
+	readonly workspaceIds: readonly string[];
 }
 
 interface WorkbenchFloatingFrameView {
-	/** Whether the open frame lies over an element, which then cannot take the keys without it shrinking. */
+	/**
+	 * Whether the open frame lies over most of an element's Panel, or of the element where no Panel
+	 * holds it: keys given back there would be given to something out of sight, so they go to what
+	 * shows in front.
+	 */
 	readonly covers: (target: EventTarget | null) => boolean;
 	readonly layout: WorkbenchFloatingFrameLayout;
 	/**
@@ -72,48 +99,94 @@ interface WorkbenchFloatingFrameView {
 	 * `shareLeft` says that a box of the window leaves some of it; it stays where no corner does.
 	 */
 	readonly stepAside: (shareLeft: (box: DOMRectReadOnly) => number) => void;
-	/** Takes the terminal area's element, whose box the scrim dims. */
+	/** Takes the terminal area's element, which the frame first stands in. */
 	readonly terminalAreaReference: (element: HTMLDivElement | null) => void;
 }
 
-/** Whether two boxes share some of their area. */
-function overlap(first: DOMRect, second: DOMRect): boolean {
-	return (
-		first.left < second.right &&
-		second.left < first.right &&
-		first.top < second.bottom &&
-		second.top < first.bottom
-	);
+/** The open frames' places as this run has them, read from the record that keeps them. */
+interface KeptBoxes {
+	readonly boxes: FloatingFrameBoxes;
+	readonly storage: FileRecordStorage | undefined;
+}
+
+function readKeptBoxes(storage: FileRecordStorage | undefined): KeptBoxes {
+	return { boxes: readFloatingFrameBoxes(storage), storage };
+}
+
+/** The boxes once a Workspace's frame was left at `box`, or put back where a frame first stands. */
+function withKeptBox(
+	{ workspaces }: FloatingFrameBoxes,
+	workspaceId: string,
+	box: FloatingFrameBox | null,
+): FloatingFrameBoxes {
+	const next = new Map(workspaces);
+	if (box === null) next.delete(workspaceId);
+	else next.set(workspaceId, box);
+	return { last: box, workspaces: next };
 }
 
 /**
- * Lays out the frame over the shown Workspace's layout and keeps it out of the way of the keys: focus
- * moving into a place the open frame covers replaces what it covered, as region cycling into the
- * terminal does, so the frame shrinks and the keys stay where they went.
+ * Lays out the frame over the shown Workspace's layout. The open frame is a window within the window:
+ * it stands where a move or a resize left it in its Workspace, kept on this device, and a Workspace
+ * without a place of its own starts from the last one any Workspace kept. Nothing beside the frame
+ * shrinks it. It gives way by itself, to picture in picture, only for what the person asks for that
+ * lies mostly under it: a docked Panel that a press or the keys go to, what a docked Area shows as a
+ * Tab of its row is pressed, a docked Area that a request names, as a jump to an Agent does, once it
+ * is drawn, and the still of a docked web page it lies over any of, since a page cannot show under
+ * it. As a file opened from the File Bar brings the frame up over the docked File Bar, the frame
+ * moves the least distance that clears it, and shrinks only where moving cannot.
  */
 export function useWorkbenchFloatingFrame({
 	arrangement,
 	fileBar,
 	fileBarOverContent,
 	frame,
+	recordStorage,
 	rootReference,
-	runtime,
 	storage,
-	terminalPathDrops,
+	windows,
+	workspaceId,
+	workspaceIds,
 }: UseWorkbenchFloatingFrameOptions): WorkbenchFloatingFrameView {
 	const [terminalArea, setTerminalArea] = React.useState<HTMLDivElement | null>(null);
 	const regions = React.useMemo<FloatingFrameRegionElements>(
 		() => ({ arrangement, fileBar, root: rootReference, terminalArea }),
 		[arrangement, fileBar, rootReference, terminalArea],
 	);
-	// Every Workspace's frame opens where a resize last left one.
-	const [openInsets, setOpenInsets] = React.useState<FloatingFrameInsets | null>(() =>
-		readFloatingFrameInsets(storage),
-	);
-	const resizeOpen = useMemoizedFn((insets: FloatingFrameInsets | null) => {
-		setOpenInsets(insets);
-		writeFloatingFrameInsets(storage, insets);
+	const [kept, setKept] = React.useState(() => readKeptBoxes(recordStorage));
+	// The record arrives with the file session, after the Workbench.
+	if (kept.storage !== recordStorage) setKept(readKeptBoxes(recordStorage));
+	const openBox =
+		workspaceId === null ? null : (kept.boxes.workspaces.get(workspaceId) ?? kept.boxes.last);
+	const keepOpen = useMemoizedFn((box: FloatingFrameBox | null) => {
+		if (workspaceId === null) return;
+		const landed = box === null ? null : floatingFrameKeptBox(box);
+		setKept((current) => ({
+			...current,
+			boxes: withKeptBox(current.boxes, workspaceId, landed),
+		}));
+		writeFloatingFrameBox(recordStorage, workspaceId, landed);
 	});
+	// Only a Workspace this window listed and then saw leave is gone; one that another Session's window
+	// holds, or that has not arrived yet, keeps its place.
+	const listed = React.useRef<{
+		readonly ids: readonly string[];
+		readonly storage: FileRecordStorage | undefined;
+	} | null>(null);
+	React.useEffect(() => {
+		const before = listed.current;
+		listed.current = { ids: workspaceIds, storage: recordStorage };
+		if (before === null || before.storage !== recordStorage) return;
+		const held = new Set(workspaceIds);
+		const gone = before.ids.filter((id) => !held.has(id));
+		if (gone.length === 0) return;
+		forgetFloatingFrameBoxes(recordStorage, gone);
+		setKept((current) => {
+			const workspaces = new Map(current.boxes.workspaces);
+			for (const id of gone) workspaces.delete(id);
+			return { ...current, boxes: { ...current.boxes, workspaces } };
+		});
+	}, [recordStorage, workspaceIds]);
 	// Every Workspace's picture-in-picture shows where a drag last left one, as large as a resize
 	// last left one.
 	const [pipPosition, setPipPosition] = React.useState<FloatingFramePipPosition | null>(() =>
@@ -157,63 +230,120 @@ export function useWorkbenchFloatingFrame({
 		if (pipSize === null) movePip(aside.position);
 		else resizePip(aside.position, floatingFramePipSize(aside.box));
 	});
-	const coveredTerminal = useMemoizedFn((): string | null => {
-		const state = runtime.getSnapshot();
-		const workspace =
-			state.activeLocation.kind === 'workspace'
-				? findWorkbenchWorkspace(state, state.activeLocation.workspaceId)
-				: undefined;
-		return workspace === undefined
-			? null
-			: resolveActiveTerminalPresentationId(
-					runtime,
-					runtime.getTerminalContext(runtime.getCurrentDockedArea(workspace)),
-				);
-	});
-	// Typing into the terminal replaces what the frame covered, so the frame shrinks out of its way.
-	const uncoverTerminal = useMemoizedFn(() => frame?.dispatch({ type: 'terminal-replaced' }));
-	const scrimDrop = React.useMemo(
-		() => terminalPathDrops?.currentTerminalTarget(coveredTerminal, uncoverTerminal) ?? null,
-		[coveredTerminal, terminalPathDrops, uncoverTerminal],
+	const readMode = (): FloatingFrameMode => frame?.getMode() ?? NO_FRAME;
+	const mode = React.useSyncExternalStore(
+		frame?.subscribe ?? subscribeToNothing,
+		readMode,
+		readMode,
 	);
-	// The open frame lies over what it or its scrim shares any of its box with: everything in the
-	// terminal area but the docked File Bar, which the scrim leaves out, and that or the Sidebar where
-	// a resize or Expand took the frame over them; the 36px row stays clear.
-	const covers = useMemoizedFn((target: EventTarget | null): boolean => {
-		const mode = frame?.getMode();
-		if (mode?.kind !== 'open' || !(target instanceof Element)) return false;
-		if (target.closest(IN_FRONT) !== null) return false;
-		if (resolveWorkbenchFocusRegionFromTarget(target) === null) return false;
-		const box = target.getBoundingClientRect();
-		return OVER_LAYOUT.some((selector) => {
-			const over = rootReference.current?.querySelector(selector);
-			if (over === null || over === undefined) return false;
-			if (over.hasAttribute('data-gap') && fileBar?.contains(target) === true) return false;
-			return overlap(over.getBoundingClientRect(), box);
-		});
+	const readKeysBeside = (): boolean => workspaceId !== null && windows.keysBeside(workspaceId);
+	const keysBeside = React.useSyncExternalStore(windows.subscribe, readKeysBeside, readKeysBeside);
+	// Whether the person's last press or key outside a menu or a dialog was in the File Bar: what
+	// then brings the frame up is something they opened from there.
+	const inFileBar = React.useRef(false);
+	React.useEffect(() => {
+		const ownerDocument = rootReference.current?.ownerDocument;
+		if (ownerDocument === undefined) return undefined;
+		const note = (event: Event): void => {
+			if (isWorkbenchExclusiveFocusTarget(event.target)) return;
+			inFileBar.current = resolveWorkbenchFocusRegionFromTarget(event.target) === 'file-bar';
+		};
+		ownerDocument.addEventListener('pointerdown', note, true);
+		ownerDocument.addEventListener('keydown', note, true);
+		return () => {
+			ownerDocument.removeEventListener('pointerdown', note, true);
+			ownerDocument.removeEventListener('keydown', note, true);
+		};
+	}, [rootReference]);
+	// A file opened from the File Bar that brings the frame up finds the docked File Bar clear of it:
+	// the person works there. A frame they left large over the File Bar stays where they put it, and
+	// so does one that comes back as its Workspace shows again.
+	const shown = React.useRef<{
+		readonly kind: FloatingFrameMode['kind'];
+		readonly workspaceId: string | null;
+	} | null>(null);
+	React.useLayoutEffect(() => {
+		const before = shown.current;
+		shown.current = { kind: mode.kind, workspaceId };
+		if (before === null || before.workspaceId !== workspaceId) return;
+		if (mode.kind !== 'open' || before.kind === 'open' || !inFileBar.current) return;
+		const measured = measureFloatingFrameRegions(regions);
+		if (frame === null || measured === null) return;
+		// Expanded, it would lie over the whole of the File Bar.
+		frame.dispatch({ type: 'file-bar-control-activated' });
+		const box = floatingFrameOpenBox(measured, 'default', openBox);
+		const clear = floatingFrameClearOfFileBar(measured, box);
+		if (clear !== box) keepOpen(clear);
+	}, [frame, keepOpen, mode.kind, openBox, regions, workspaceId]);
+	/** Shrinks the open frame where `asked`, of the docked layout, lies mostly under it. */
+	const giveWayFor = useMemoizedFn((asked: Element | null): void => {
+		const root = rootReference.current;
+		if (frame === null || root === null || asked === null) return;
+		if (frame.getMode().kind !== 'open') return;
+		if (isMostlyUnderWorkbenchFloatingFrame(root, asked)) frame.dispatch({ type: 'gave-way' });
+	});
+	const giveWayForPress = useMemoizedFn((target: EventTarget | null): void => {
+		const root = rootReference.current;
+		if (frame === null || root === null) return;
+		if (!(target instanceof Element) || !root.contains(target)) return;
+		if (pressesWorkbenchPageStillUnderFrame(root, target)) frame.dispatch({ type: 'gave-way' });
+		else giveWayFor(resolveWorkbenchDockedAsk(target, true));
+	});
+	const giveWayForKeys = useMemoizedFn((target: EventTarget | null): void => {
+		const root = rootReference.current;
+		if (root === null || !(target instanceof Element) || !root.contains(target)) return;
+		giveWayFor(resolveWorkbenchDockedAsk(target, false));
+	});
+	const giveWayForArea = useMemoizedFn((askedWorkspaceId: string, terminalContextId: string) => {
+		const root = rootReference.current;
+		if (root === null || askedWorkspaceId !== workspaceId) return;
+		giveWayFor(findWorkbenchDockedAsk(root, terminalContextId));
 	});
 	React.useEffect(() => {
-		const root = rootReference.current;
-		if (frame === null || root === null) return undefined;
-		// Where a choice of a menu opened the frame, as Move to Floating Window does, the closing menu
-		// gives the keys back to what the frame now covers; the frame stays, and the keys follow what
-		// moved.
-		return listenForWorkbenchFocus(root.ownerDocument, (event, givenBack) => {
-			if (!givenBack && covers(event.target)) frame.dispatch({ type: 'terminal-replaced' });
+		const ownerDocument = rootReference.current?.ownerDocument;
+		const view = ownerDocument?.defaultView ?? null;
+		if (ownerDocument === undefined || view === null) return undefined;
+		const press = (event: PointerEvent): void => giveWayForPress(event.target);
+		ownerDocument.addEventListener('pointerdown', press, true);
+		// Keys a closing menu or dialog gives back are not the person going there: where a choice of
+		// that menu brought the frame up, as Move to Floating Window does, the frame stays.
+		const stopFocus = listenForWorkbenchFocus(ownerDocument, (event, givenBack) => {
+			if (!givenBack) giveWayForKeys(event.target);
 		});
-	}, [covers, frame, rootReference]);
+		let pending = 0;
+		const stopAsks = windows.subscribeDockedAsks((askedWorkspaceId, terminalContextId) => {
+			view.cancelAnimationFrame(pending);
+			// The Workspace, the Tab and the Panel a request names are drawn by the next frame.
+			pending = view.requestAnimationFrame(() => {
+				giveWayForArea(askedWorkspaceId, terminalContextId);
+			});
+		});
+		return () => {
+			ownerDocument.removeEventListener('pointerdown', press, true);
+			stopFocus();
+			stopAsks();
+			view.cancelAnimationFrame(pending);
+		};
+	}, [giveWayForArea, giveWayForKeys, giveWayForPress, rootReference, windows]);
+	const covers = useMemoizedFn((target: EventTarget | null): boolean => {
+		const root = rootReference.current;
+		if (frame?.getMode().kind !== 'open' || root === null) return false;
+		if (!(target instanceof Element) || target.closest(IN_FRONT) !== null) return false;
+		if (resolveWorkbenchFocusRegionFromTarget(target) === null) return false;
+		return isMostlyUnderWorkbenchFloatingFrame(root, target.closest(PANEL) ?? target);
+	});
 	return {
 		covers,
 		layout: {
+			inactive: mode.kind === 'open' && keysBeside,
+			keepOpen,
 			movePip,
-			openInsets,
+			openBox,
 			pipGlideFrom,
 			pipPosition,
 			pipSize,
 			regions,
-			resizeOpen,
 			resizePip,
-			scrimDrop,
 			underFileBar: fileBarOverContent,
 		},
 		stepAside,

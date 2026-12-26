@@ -361,7 +361,6 @@ export function useWorkbenchFileBarHost({
 		supplyFocusRegion: view.supplyFocusRegion,
 		tabContent: lateTabContent,
 		tabMachine,
-		terminalContext: view.terminalContext,
 		workspaceId,
 		workspaces: view.projectWorkspaceState.workspaces,
 	});

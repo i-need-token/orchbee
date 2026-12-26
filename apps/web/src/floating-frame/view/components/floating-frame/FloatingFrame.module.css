@@ -1,5 +1,5 @@
-/* The frame lies over the Workbench without taking part in its layout. Only the scrim and the frame
-   take the pointer, so the 36px row and the columns the tier leaves uncovered stay operable. */
+/* The frame lies over the Workbench without taking part in its layout. Only the frame takes the
+   pointer, so the 36px row and everything beside the frame stay operable. */
 .layer {
 	position: absolute;
 	z-index: var(--ob-ref-layer-overlay);
@@ -22,18 +22,6 @@
 	pointer-events: none;
 }
 
-/* The Sidebar under a frame that a resize took over it, dimmed from the line that ends the 36px row
-   on, as the scrim beside it is. */
-.sidebarDim {
-	position: absolute;
-	top: calc(var(--ob-comp-floating-frame-cover-block-start) - var(--ob-ref-border-width-default));
-	left: 0;
-	width: var(--ob-comp-floating-frame-sidebar-inline-size);
-	height: calc(var(--ob-comp-floating-frame-cover-block-size) + var(--ob-ref-border-width-default));
-	background: var(--ob-sys-color-surface-scrim-subtle);
-	pointer-events: none;
-}
-
 /* What would open here lights the whole frame up. */
 .frame::after {
 	position: absolute;
@@ -49,7 +37,9 @@
 	background-color: var(--ob-comp-drop-surface);
 }
 
-/* The frame stands at the box the layer gives it, open or shrunk, and fades in there as it opens. */
+/* The frame stands at the box the layer gives it, open or shrunk, and fades in there as it opens.
+   Nothing dims beneath it: its shadow and one even edge on all four sides say that it lies over the
+   layout. */
 .frame {
 	position: absolute;
 	top: var(--ob-comp-floating-frame-block-start);
@@ -64,7 +54,10 @@
 	background: var(--ob-sys-color-surface-canvas);
 	box-shadow: var(--ob-comp-floating-frame-shadow);
 	pointer-events: auto;
-	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
+	transition:
+		opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter),
+		border-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		box-shadow var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
 @starting-style {
@@ -73,13 +66,17 @@
 	}
 }
 
-/* Its rows and content, below picture-in-picture's title. */
-.content {
-	position: relative;
-	display: flex;
-	min-height: 0;
-	flex: 1;
-	flex-direction: column;
+/* While the keys are in the layout beside it, the open frame stays where it is and shows quieter, as
+   a desktop window that is not the active one does: its edge as light as the layout's own lines, and
+   the shadow of something nearer the layout. */
+.frame[data-inactive] {
+	border-color: var(--ob-sys-color-border-default);
+	box-shadow: var(--ob-comp-floating-frame-pip-shadow);
+}
+
+/* A move carries the open frame by its own translation, which the compositor alone follows. */
+.frame[data-dragging] {
+	will-change: translate;
 }
 
 /* Between its two boxes the frame itself moves, while what it shows lies at its final size from the
@@ -90,7 +87,7 @@
 	animation-timing-function: var(--ob-sys-motion-easing-standard);
 }
 
-.frame[data-motion] > .content {
+.frame[data-motion] > [data-slot='floating-frame-content'] {
 	width: calc(var(--ob-comp-floating-frame-inline-size) - 2 * var(--ob-ref-border-width-default));
 	height: calc(var(--ob-comp-floating-frame-block-size) - 2 * var(--ob-ref-border-width-default));
 	flex: none;

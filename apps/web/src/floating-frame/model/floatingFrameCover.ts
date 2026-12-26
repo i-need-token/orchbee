@@ -1,5 +1,3 @@
-import type { FloatingFrameTier } from './floating-frame-mode';
-
 /** A box in the Workbench root's coordinates, in CSS pixels. */
 export interface FloatingFrameBox {
 	readonly height: number;
@@ -10,6 +8,11 @@ export interface FloatingFrameBox {
 
 /** What a floating frame lies over, measured in the Workbench root. */
 export interface FloatingFrameRegions {
+	/**
+	 * The docked File Bar wherever it stands, among the Areas or beside them from top to bottom; null
+	 * while none is docked.
+	 */
+	readonly dockedFileBar: FloatingFrameBox | null;
 	/** A File Bar docked among the Areas of the terminal area; null where it stands beside them. */
 	readonly fileBar: FloatingFrameBox | null;
 	/** How much of the window's width the Sidebar takes at its left. */
@@ -23,7 +26,7 @@ export interface FloatingFrameRegions {
 	readonly width: number;
 }
 
-/** What the scrim of an open frame dims, in the Workbench root's coordinates. */
+/** What a scrim dims under what opens over the layout, in the Workbench root's coordinates. */
 export interface FloatingFrameCover extends FloatingFrameBox {
 	/** A File Bar inside it, which it leaves out. */
 	readonly gap: FloatingFrameBox | null;
@@ -35,26 +38,14 @@ export interface FloatingFrameCover extends FloatingFrameBox {
 }
 
 /**
- * The part of the window the scrim of an open frame dims at its tier: the terminal area, which
- * leaves the Sidebar clear and, wherever it docks, the File Bar, or expanded the whole width. Both
- * start below the 36px row and reach the window's bottom, so the row stays uncovered.
+ * The part of the window a scrim dims under what opens over the layout by itself, as the Peek does:
+ * the terminal area, which leaves the Sidebar clear and, wherever it docks, the File Bar. It starts
+ * below the 36px row and reaches the window's bottom, so the row stays uncovered. A floating frame
+ * has no scrim.
  */
-export function floatingFrameCover(
-	regions: FloatingFrameRegions,
-	tier: FloatingFrameTier,
-): FloatingFrameCover {
-	const { fileBar, sidebar, terminal, width } = regions;
-	if (tier !== 'full') {
-		return { ...terminal, gap: fileBar, line: { left: terminal.left, width: terminal.width } };
-	}
-	// A File Bar at the left stands between the Sidebar and the terminal area.
-	const start = terminal.left > sidebar ? terminal.left : 0;
-	return {
-		gap: null,
-		height: terminal.height,
-		left: 0,
-		line: { left: start, width: terminal.left + terminal.width - start },
-		top: terminal.top,
-		width,
-	};
+export function floatingFrameCover({
+	fileBar,
+	terminal,
+}: FloatingFrameRegions): FloatingFrameCover {
+	return { ...terminal, gap: fileBar, line: { left: terminal.left, width: terminal.width } };
 }

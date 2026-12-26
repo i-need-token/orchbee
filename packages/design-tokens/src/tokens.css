@@ -1271,8 +1271,9 @@
 	--ob-comp-file-overlay-breadcrumbs-folder-inline-start: 0px;
 	--ob-comp-file-overlay-breadcrumbs-folder-most-rows: 0px;
 	--ob-comp-file-overlay-breadcrumbs-folder-rows: 0px;
-	/* The part of the window the scrim of the large floating frame dims at its tier, measured in the
-	   Workbench root. */
+	/* The part of the window the Peek's scrim dims, measured in the Workbench root. A floating frame,
+	   which has no scrim, sets the block pair to the window below the 36px row, which bounds its
+	   sides and corners. */
 	--ob-comp-floating-frame-cover-inline-start: 0px;
 	--ob-comp-floating-frame-cover-block-start: 0px;
 	--ob-comp-floating-frame-cover-inline-size: 0px;
@@ -1280,12 +1281,11 @@
 	/* The stretch of the line right above it that dims with it, measured in the scrim. */
 	--ob-comp-floating-frame-line-inline-start: 0px;
 	--ob-comp-floating-frame-line-inline-size: 0px;
-	/* The docked File Bar the scrim leaves out, measured in the scrim, and the Sidebar's width. */
+	/* The docked File Bar the scrim leaves out, measured in the scrim. */
 	--ob-comp-floating-frame-gap-inline-start: 0px;
 	--ob-comp-floating-frame-gap-block-start: 0px;
 	--ob-comp-floating-frame-gap-inline-end: 0px;
 	--ob-comp-floating-frame-gap-block-end: 0px;
-	--ob-comp-floating-frame-sidebar-inline-size: 0px;
 	/* How far the frame's row starts its first Tab from the frame's side: as far as a Tab keeps from
 	   the row's top. The open frame's corner is that Tab's corner carried out through this gap and
 	   the frame's own border, so that the two corners run parallel. */
@@ -1294,11 +1294,15 @@
 		var(--ob-ref-radius-ui-md) + var(--ob-comp-floating-frame-tab-inset) +
 			var(--ob-ref-border-width-default)
 	);
-	/* What the floating frame, and it shrunk to picture-in-picture, cast on what they float over,
-	   which no surface beneath sets them apart from. A shadow deepens with the theme's scrim. */
+	/* What the floating frame casts on the layout it lies over. Nothing dims beneath the frame, so its
+	   shadow and its edge alone say that it stands above: a long fall, a nearer one that seats it,
+	   and a soft one on every side, the top too. The second shadow is what it casts nearer the
+	   layout: shrunk to picture-in-picture, and open while the keys are in the layout beside it. A
+	   shadow deepens with the theme's scrim. */
 	--ob-comp-floating-frame-shadow:
 		0 32px 80px -16px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 55%, transparent),
-		0 12px 28px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 30%, transparent);
+		0 12px 28px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 30%, transparent),
+		0 8px 48px -8px var(--ob-sys-color-surface-scrim-subtle);
 	--ob-comp-floating-frame-pip-shadow:
 		0 16px 40px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 60%, transparent),
 		0 4px 12px -2px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 35%, transparent);

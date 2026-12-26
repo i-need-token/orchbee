@@ -5,24 +5,17 @@ import styles from './FloatingFrameScrim.module.css';
 
 interface FloatingFrameScrimProps {
 	readonly cover: FloatingFrameCover;
-	/** Whether a drag over it would drop on what it covers, which lights it up. */
-	readonly dropLit?: boolean;
-	/** Whether it is out of the way: it fades there and back, and takes no pointer meanwhile. */
-	readonly hidden?: boolean;
-	readonly reference?: React.Ref<HTMLDivElement>;
 	readonly slot: string;
 	readonly onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => void;
 }
 
 /**
- * What dims the layout under a frame that opened over it, and takes the pointer there. A File Bar
- * docked among the Areas stays clear, to the eye and to the pointer.
+ * What dims the layout under the Peek, which opens over it, and takes the pointer there. A File Bar
+ * docked among the Areas stays clear, to the eye and to the pointer. A floating frame has no scrim:
+ * the layout beside it stays as it is.
  */
 export function FloatingFrameScrim({
 	cover,
-	dropLit = false,
-	hidden = false,
-	reference,
 	slot,
 	onPointerDown,
 }: FloatingFrameScrimProps): React.ReactNode {
@@ -33,11 +26,8 @@ export function FloatingFrameScrim({
 		<div
 			aria-hidden='true'
 			className={styles['scrim']}
-			data-drop-target={dropLit || undefined}
 			data-gap={cover.gap === null ? undefined : ''}
-			data-hidden={hidden ? '' : undefined}
 			data-slot={slot}
-			ref={reference}
 			style={
 				{
 					'--ob-comp-floating-frame-cover-block-size': `${cover.height}px`,

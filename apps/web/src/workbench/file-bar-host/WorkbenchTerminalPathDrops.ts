@@ -40,9 +40,9 @@ interface DropAnswer {
 /**
  * Drops of the File Bar's files and folders on terminals. A drop types their paths into a terminal
  * through its `terminal.paths.insert`, as a drop of files from the system types theirs, formatted for
- * the shell of the machine that holds them. Terminal viewports register while they show, so a drop
- * that goes to the current terminal, such as one on the overlay's scrim, finds that terminal too, and
- * so does the Explorer's Insert Path into Terminal, which types paths as a drop does.
+ * the shell of the machine that holds them. Terminal viewports register while they show, so the
+ * Explorer's Insert Path into Terminal, which types paths into the current terminal as a drop does,
+ * finds that terminal too.
  */
 export class WorkbenchTerminalPathDrops {
 	readonly #runtime: ActionRuntime;
@@ -68,31 +68,12 @@ export class WorkbenchTerminalPathDrops {
 		this.#scopes.set(presentationId, scope);
 		const unregisterTarget = registerPointerDropTarget(
 			viewport,
-			this.#target(
-				() => scope,
-				showDropTarget,
-				() => undefined,
-			),
+			this.#target(() => scope, showDropTarget),
 		);
 		return () => {
 			unregisterTarget();
 			if (this.#scopes.get(presentationId) === scope) this.#scopes.delete(presentationId);
 		};
-	}
-
-	/**
-	 * A target whose drops go to the terminal `currentPresentationId` names, of those registered.
-	 * `beforeDrop` runs as a drop lands, before the paths are typed; the target shows nothing itself.
-	 */
-	currentTerminalTarget(
-		currentPresentationId: () => string | null,
-		beforeDrop: () => void,
-	): PointerDropTarget {
-		return this.#target(
-			() => this.#currentScope(currentPresentationId),
-			() => undefined,
-			beforeDrop,
-		);
 	}
 
 	/**
@@ -138,7 +119,6 @@ export class WorkbenchTerminalPathDrops {
 	#target(
 		resolveScope: () => ActionScope | null,
 		showDropTarget: (shown: boolean) => void,
-		beforeDrop: () => void,
 	): PointerDropTarget {
 		return {
 			drop: (drag) => {
@@ -147,7 +127,6 @@ export class WorkbenchTerminalPathDrops {
 				const scope = resolveScope();
 				const input = pathsInput(drag);
 				if (scope === null || input === undefined) return;
-				beforeDrop();
 				this.#report(
 					'pointer',
 					() =>

@@ -75,10 +75,7 @@ import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
-import type {
-	WorkbenchProjectWorkspaceRuntime,
-	WorkbenchTerminalContext,
-} from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { useWorkbenchFileContents } from './useWorkbenchFileContents';
 import { useWorkbenchFileOverlayMigration } from './useWorkbenchFileOverlayMigration';
@@ -198,8 +195,6 @@ interface UseWorkbenchFileOverlayOptions {
 	) => string | undefined;
 	/** The window's Workspaces and their terminals, whose Panels show file contents where they are laid out in Areas. */
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	/** The active Workspace's terminals, which the terminal area shows; null outside a Workspace. */
-	readonly terminalContext: WorkbenchTerminalContext | null;
 	/** The active Workspace; null outside a Workspace. */
 	readonly workspaceId: string | null;
 	/** The window's Workspaces, whose overlays live while they exist. */
@@ -356,7 +351,6 @@ const NO_TAB_CONTENT: FileTabContentPort = {
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 const NO_TITLE_ACTIONS: FileOverlayTitleActions = { buttons: [], more: [] };
-const noActiveTab = (): null => null;
 const noActiveInput = (): null => null;
 const neverShown = (): boolean => false;
 
@@ -415,7 +409,6 @@ export function useWorkbenchFileOverlay({
 	tabContent = NO_TAB_CONTENT,
 	runtime,
 	tabMachine,
-	terminalContext,
 	workspaceId,
 	workspaces,
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
@@ -469,13 +462,6 @@ export function useWorkbenchFileOverlay({
 		() => createTypedActionRuntime<WorkbenchActionCatalog>(actionRuntime),
 		[actionRuntime],
 	);
-	const panels = terminalContext?.panelWorkspaceStore ?? null;
-	const activeTabId = React.useSyncExternalStore(
-		panels?.subscribe ?? subscribeToNothing,
-		panels?.getActiveTabId ?? noActiveTab,
-		panels?.getActiveTabId ?? noActiveTab,
-	);
-	const terminalContextId = terminalContext?.terminalContextId ?? null;
 	// The active Workspace's overlay is created the first time anything asks for it.
 	const store = workspaceId === null ? null : registry.store(workspaceId);
 	useWorkbenchFloatingOwnViews({ areas, registry, store, windows: floatingWindows, workspaceId });
@@ -620,7 +606,13 @@ export function useWorkbenchFileOverlay({
 	});
 	const ownFrame = React.useMemo(
 		(): WorkbenchFloatingFrame | null =>
-			store === null ? null : { dispatch, getMode: () => store.state.getState().mode },
+			store === null
+				? null
+				: {
+						dispatch,
+						getMode: () => store.state.getState().mode,
+						subscribe: store.state.subscribe,
+					},
 		[dispatch, store],
 	);
 	const frame = areas ? floatingFrame : ownFrame;
@@ -888,8 +880,16 @@ export function useWorkbenchFileOverlay({
 			focusOverlay(true);
 		},
 	);
+	const readKeysBeside = (): boolean =>
+		workspaceId !== null && floatingWindows.keysBeside(workspaceId);
+	const keysBeside = React.useSyncExternalStore(
+		floatingWindows.subscribe,
+		readKeysBeside,
+		readKeysBeside,
+	);
+	// The open overlay is in front for the keys while it has them; beside it, the layout is.
 	const focusFront = useMemoizedFn(() => {
-		if (store?.state.getState().mode.kind === 'open') focusOverlay(true);
+		if (store?.state.getState().mode.kind === 'open' && !readKeysBeside()) focusOverlay(true);
 		else returnToTerminal();
 	});
 	const focusRow = useMemoizedFn(() => overlayReference.current?.focusRow());
@@ -905,13 +905,6 @@ export function useWorkbenchFileOverlay({
 		focusWaiting.current = null;
 		overlay.focus(waiting.stands);
 	});
-	// A floating window hears of it from the layout itself, whose other Areas' Tabs count too.
-	React.useEffect(() => {
-		if (areas) return;
-		registry.showTerminal(
-			workspaceId === null ? null : { tabId: activeTabId, terminalContextId, workspaceId },
-		);
-	}, [activeTabId, areas, registry, terminalContextId, workspaceId]);
 	React.useEffect(() => {
 		registry.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);
@@ -923,16 +916,18 @@ export function useWorkbenchFileOverlay({
 		if (areas || !reached) return undefined;
 		return supplyFocusRegion('file-overlay', focusRow);
 	}, [areas, focusRow, reached, supplyFocusRegion]);
-	// The open overlay covers the terminal, which then takes no keys by itself, as when focus leaves
-	// for nowhere, and the keyboard given back comes to the overlay rather than going behind it.
+	// While the open overlay has the keys, the terminal takes none by itself, as when focus leaves for
+	// nowhere, and the keyboard given back comes to the overlay rather than going beside it. Once the
+	// person takes the keys into the layout beside the overlay, the terminal there takes them as
+	// anywhere.
 	React.useEffect(() => {
-		if (!open) return undefined;
+		if (!open || keysBeside) return undefined;
 		return coverTerminal(() => {
 			if (store?.state.getState().mode.kind !== 'open') return false;
 			focusOverlay(true);
 			return true;
 		});
-	}, [coverTerminal, focusOverlay, open, store]);
+	}, [coverTerminal, focusOverlay, keysBeside, open, store]);
 	const { placesOf } = fileContents;
 	React.useEffect(() => {
 		if (frame === null || store === null || workspaceId === null) return undefined;

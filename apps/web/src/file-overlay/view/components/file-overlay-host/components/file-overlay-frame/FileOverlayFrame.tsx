@@ -48,7 +48,7 @@ interface FileOverlayFrameProps {
  * tab's title actions and the frame's own, whose Close closes every tab; below it is the active tab's
  * content. Files dragged over the frame light it up as they light up VS Code's editor area, and drop
  * on it whole, since the overlay has one group; over the row of tabs, a line shows between which two
- * they would open instead. Files dragged over the scrim drop on the terminal it covers.
+ * they would open instead.
  */
 export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -80,6 +80,7 @@ export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): React
 		}),
 		[commands, intl, shortcutLabels],
 	);
+	const shrink = useMemoizedFn(() => dispatch({ type: 'dismissed' }));
 	const pip = mode.kind === 'pip';
 	return (
 		<FloatingFrame
@@ -95,24 +96,30 @@ export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): React
 			mode={mode}
 			movePip={layout.movePip}
 			onFrame={attachFrame}
-			openInsets={layout.openInsets}
+			inactive={layout.inactive}
+			keepOpen={layout.keepOpen}
+			openBox={layout.openBox}
 			pipPosition={layout.pipPosition}
 			pipSize={layout.pipSize}
 			pipTitle={<FileOverlayPipTitle />}
 			regions={layout.regions}
-			resizeOpen={layout.resizeOpen}
 			resizePip={layout.resizePip}
 			restoreLabel={intl.formatMessage(fileOverlayMessages.restorePip)}
 			returnFocus={returnFocus}
-			scrimDrop={layout.scrimDrop}
 			underFileBar={layout.underFileBar}
 		>
 			<FileOverlayFrameStoreProvider>
-				<div className={styles['row']} data-slot='file-overlay-row' hidden={pip}>
+				<div
+					className={styles['row']}
+					data-floating-frame-handle=''
+					data-slot='file-overlay-row'
+					hidden={pip}
+				>
 					<FileTabRow dropEdge={edge} idPrefix={idPrefix} panelId={panelId} shown={!pip} />
 					<FloatingFrameTitleActions
 						close={close}
 						full={mode.tier === 'full'}
+						onShrink={shrink}
 						onToggleFull={commands.toggleFull}
 						toggleFullShortcut={shortcutLabels.toggleFull}
 					>

@@ -15,6 +15,8 @@ interface FloatingFrameTitleActionsProps {
 	readonly dock?: { readonly label: string; readonly run: () => void } | undefined;
 	/** Whether the frame covers the whole width, so that Restore shows in place of Expand. */
 	readonly full: boolean;
+	/** Shrinks the frame to picture-in-picture, which a click shows again at the same place and size. */
+	readonly onShrink: () => void;
 	/** Covers the whole width, or goes back to what the frame covered before. */
 	readonly onToggleFull: () => void;
 	/** The keys that run it, as its tooltip shows them. */
@@ -24,8 +26,8 @@ interface FloatingFrameTitleActionsProps {
 /**
  * The end of a floating frame's row. As VS Code's editor title, it has the title actions of what the
  * frame shows, then, past a divider, the frame's own, as VS Code's modal editor ends with them: the
- * move into the layout, Expand, or Restore while the frame covers the whole width, then Close, which
- * closes everything it holds.
+ * move into the layout, Picture in Picture, Expand, or Restore while the frame covers the whole
+ * width, then Close, which closes everything it holds.
  */
 export function FloatingFrameTitleActions({
 	children,
@@ -33,6 +35,7 @@ export function FloatingFrameTitleActions({
 	contentActions,
 	dock,
 	full,
+	onShrink,
 	onToggleFull,
 	toggleFullShortcut,
 }: FloatingFrameTitleActionsProps): ReactNode {
@@ -53,6 +56,14 @@ export function FloatingFrameTitleActions({
 						onPress={dock.run}
 					/>
 				)}
+				<TitleActionButton
+					icon='picture-in-picture'
+					label={intl.formatMessage(workbenchMessages.floatingWindowPictureInPicture)}
+					shortcut={undefined}
+					size='icon-sm'
+					slot='floating-frame-shrink'
+					onPress={onShrink}
+				/>
 				<TitleActionButton
 					icon={full ? 'screen-normal' : 'screen-full'}
 					label={intl.formatMessage(

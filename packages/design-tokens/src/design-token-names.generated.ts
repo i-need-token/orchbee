@@ -84,7 +84,6 @@ export const designTokenNames = [
 	'--ob-comp-floating-frame-pip-shadow',
 	'--ob-comp-floating-frame-radius',
 	'--ob-comp-floating-frame-shadow',
-	'--ob-comp-floating-frame-sidebar-inline-size',
 	'--ob-comp-floating-frame-tab-inset',
 	'--ob-comp-git-graph-branches-size',
 	'--ob-comp-git-graph-columns',

@@ -690,6 +690,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.floating.label': 'Floating window',
 	'workbench.floating.expand': 'Expand',
 	'workbench.floating.restore': 'Restore',
+	'workbench.floating.pictureInPicture': 'Picture in Picture',
 	'workbench.floating.close': 'Close Floating Window',
 	'workbench.floating.close.title': 'Close Floating Window?',
 	'workbench.floating.closeCount': 'Close Floating Window ({count} Tabs)',

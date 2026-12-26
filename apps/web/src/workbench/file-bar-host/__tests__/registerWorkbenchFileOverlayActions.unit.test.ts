@@ -52,6 +52,7 @@ function createHarness(paths: readonly string[]) {
 				store.dispatch(event);
 			},
 			getMode: () => store.state.getState().mode,
+			subscribe: store.state.subscribe,
 		},
 		localFileHost: null,
 		machineOfTerminal: () => undefined,

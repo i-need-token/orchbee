@@ -17,8 +17,8 @@ export interface FloatingFramePipPlace {
 }
 
 /**
- * The room a floating frame opens in and what its scrim dims, in the Workbench root's coordinates,
- * for what shows there by itself. It follows the terminal area while `active`; null until it is
+ * The room what shows over the layout by itself opens in, as the Peek does, and what its scrim dims,
+ * in the Workbench root's coordinates. It follows the terminal area while `active`; null until it is
  * measured.
  */
 export function useFloatingFrameCover(
@@ -28,5 +28,5 @@ export function useFloatingFrameCover(
 	const measured = useFloatingFrameRegions(regions, active);
 	return measured === null
 		? null
-		: { cover: floatingFrameCover(measured, 'default'), room: floatingFrameRoom(measured) };
+		: { cover: floatingFrameCover(measured), room: floatingFrameRoom(measured) };
 }

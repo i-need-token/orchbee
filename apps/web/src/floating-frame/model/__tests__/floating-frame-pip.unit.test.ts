@@ -25,6 +25,7 @@ const regionsArbitrary = fc
 	})
 	.map(
 		({ fileBar, height, row, sidebar, terminal }): FloatingFrameRegions => ({
+			dockedFileBar: null,
 			fileBar: null,
 			sidebar,
 			terminal: { height, left: sidebar, top: row, width: terminal },
@@ -89,6 +90,7 @@ function belowTopRow({ terminal, width }: FloatingFrameRegions): FloatingFrameBo
 }
 
 const WIDE: FloatingFrameRegions = {
+	dockedFileBar: null,
 	fileBar: null,
 	sidebar: 300,
 	terminal: { height: 864, left: 300, top: 36, width: 1000 },
@@ -170,6 +172,7 @@ describe('picture-in-picture geometry', () => {
 		expect(nearBottomRight).toEqual({ corner: 'bottom-right', within: 'terminal', x: 24, y: 20 });
 		// The Sidebar closes and the File Bar takes more: the terminal area's corners move, and it follows.
 		const narrower: FloatingFrameRegions = {
+			dockedFileBar: null,
 			fileBar: null,
 			sidebar: 0,
 			terminal: { height: 600, left: 0, top: 36, width: 900 },
@@ -192,6 +195,7 @@ describe('picture-in-picture geometry', () => {
 		expect(position).toEqual({ corner: 'bottom-left', within: 'window', x: 16, y: 12 });
 		// A wider Sidebar moves the terminal area, not what stands over the Sidebar.
 		const widerSidebar: FloatingFrameRegions = {
+			dockedFileBar: null,
 			fileBar: null,
 			sidebar: 400,
 			terminal: { height: 864, left: 400, top: 36, width: 900 },

@@ -643,6 +643,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.floating.label': '浮窗',
 	'workbench.floating.expand': '展开',
 	'workbench.floating.restore': '还原',
+	'workbench.floating.pictureInPicture': '画中画',
 	'workbench.floating.close': '关闭浮窗',
 	'workbench.floating.close.title': '关闭浮窗？',
 	'workbench.floating.closeCount': '关闭浮窗（{count} 个标签页）',

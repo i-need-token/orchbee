@@ -2621,6 +2621,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Button at the end of the Tab row of a widened floating window or file overlay that returns it to its size before.',
 	},
+	floatingWindowPictureInPicture: {
+		id: 'workbench.floating.pictureInPicture',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.pictureInPicture'],
+		description:
+			'Button at the end of the Tab row of the floating window or the file overlay that shrinks it to picture in picture, the small card that a click shows again as the window, at the same place and size.',
+	},
 	floatingWindowClose: {
 		id: 'workbench.floating.close',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.close'],

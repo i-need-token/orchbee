@@ -21,7 +21,8 @@ function sameRegions(left: FloatingFrameRegions, right: FloatingFrameRegions): b
 		left.width === right.width &&
 		left.sidebar === right.sidebar &&
 		sameBox(left.terminal, right.terminal) &&
-		sameBox(left.fileBar, right.fileBar)
+		sameBox(left.fileBar, right.fileBar) &&
+		sameBox(left.dockedFileBar, right.dockedFileBar)
 	);
 }
 

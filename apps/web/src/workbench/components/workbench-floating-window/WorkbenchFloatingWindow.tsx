@@ -267,6 +267,7 @@ export function WorkbenchFloatingWindow({
 	// as it goes, and another gives its size back, as a desktop window's title bar does. The strip
 	// hands over its own blank space itself; Tabs and buttons keep their double click.
 	const toggleFullSize = useMemoizedFn(() => frame.dispatch({ type: 'full-toggled' }));
+	const shrink = useMemoizedFn(() => frame.dispatch({ type: 'dismissed' }));
 	const toggleFullFromBlank = useMemoizedFn((event: React.MouseEvent<HTMLElement>) => {
 		const { target } = event;
 		if (event.button !== 0 || !(target instanceof Element)) return;
@@ -289,7 +290,9 @@ export function WorkbenchFloatingWindow({
 				label={intl.formatMessage(workbenchMessages.floatingWindowLabel)}
 				mode={mode}
 				movePip={layout.movePip}
-				openInsets={layout.openInsets}
+				inactive={layout.inactive}
+				keepOpen={layout.keepOpen}
+				openBox={layout.openBox}
 				pipGlideFrom={layout.pipGlideFrom}
 				pipPosition={pipPosition}
 				pipSize={layout.pipSize}
@@ -309,7 +312,6 @@ export function WorkbenchFloatingWindow({
 					)
 				}
 				regions={layout.regions}
-				resizeOpen={layout.resizeOpen}
 				resizePip={layout.resizePip}
 				restoreLabel={
 					areaInFront && summary !== null
@@ -319,12 +321,12 @@ export function WorkbenchFloatingWindow({
 						: intl.formatMessage(workbenchMessages.floatingWindowRestore)
 				}
 				returnFocus={returnToTerminal}
-				scrimDrop={layout.scrimDrop}
 				takesDrag={takesDrag}
 				underFileBar={layout.underFileBar}
 			>
 				<div
 					className={styles['row']}
+					data-floating-frame-handle=''
 					data-pip={pip || undefined}
 					data-slot='workbench-floating-window-row'
 					inert={pip}
@@ -346,6 +348,7 @@ export function WorkbenchFloatingWindow({
 					<FloatingFrameTitleActions
 						close={frameClose}
 						contentActions={setTitleActions}
+						onShrink={shrink}
 						dock={
 							areaInFront && dock !== null
 								? { label: dock.label, run: () => dock.run('button') }

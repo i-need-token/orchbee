@@ -83,15 +83,6 @@ interface FileOverlayUnsavedTab {
 	readonly workspaceId: string;
 }
 
-/** What the terminal area shows behind a Workspace's overlay. */
-interface FileOverlayTerminalView {
-	/** The Workspace's active Tab, or null while it shows none. */
-	readonly tabId: string | null;
-	/** The terminal context the Tab belongs to, or null while the Workspace's is not loaded. */
-	readonly terminalContextId: string | null;
-	readonly workspaceId: string;
-}
-
 const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 
 /** The tabs of Panels' file contents that this window's own change moved to another file or closed. */
@@ -210,7 +201,6 @@ export class FileOverlayRegistry {
 	/** The Workspaces the window listed last, whose disappearance drops what the device keeps. */
 	private listed: ReadonlySet<string> = new Set();
 	private previews: boolean;
-	private shown: FileOverlayTerminalView | null = null;
 	private readonly storage: FileRecordStorage | undefined;
 	/**
 	 * Whether the Workspaces' files show as contents of their Panels, where the Session holds them:
@@ -347,23 +337,6 @@ export class FileOverlayRegistry {
 	/** Delivers an event to a Workspace's overlay; one that was never asked for has nothing to change. */
 	public notify(workspaceId: string, event: FileOverlayEvent): readonly FileOverlayEffect[] {
 		return this.stores.get(workspaceId)?.dispatch(event) ?? NO_EFFECTS;
-	}
-
-	/**
-	 * Records what the terminal area shows, null outside any Workspace. Showing another Workspace or
-	 * another Tab replaces the terminal behind the overlay that was in front, which shrinks to
-	 * picture-in-picture. A terminal context that arrives or reloads for the same Workspace replaces
-	 * nothing.
-	 */
-	public showTerminal(view: FileOverlayTerminalView | null): void {
-		const before = this.shown;
-		this.shown = view;
-		if (before === null) return;
-		const sameTerminal =
-			view !== null &&
-			view.workspaceId === before.workspaceId &&
-			(view.terminalContextId !== before.terminalContextId || view.tabId === before.tabId);
-		if (!sameTerminal) this.notify(before.workspaceId, { type: 'terminal-replaced' });
 	}
 
 	/**

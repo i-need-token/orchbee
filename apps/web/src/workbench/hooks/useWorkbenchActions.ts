@@ -745,9 +745,9 @@ export function useWorkbenchActions({
 		if (activeLocation.kind !== 'workspace') return null;
 		const { workspaceId } = activeLocation;
 		const { front, mode, ownViews } = floatingWindows.of(workspaceId);
-		return mode.kind === 'open' && front === 'own-views' && ownViews.shownId !== null
-			? { tabId: ownViews.shownId, workspaceId }
-			: null;
+		const inFront =
+			mode.kind === 'open' && front === 'own-views' && !floatingWindows.keysBeside(workspaceId);
+		return inFront && ownViews.shownId !== null ? { tabId: ownViews.shownId, workspaceId } : null;
 	};
 	const closeShown = useMemoizedFn((source: ActionInvocationSource): boolean => {
 		const invocation = { scope, source };

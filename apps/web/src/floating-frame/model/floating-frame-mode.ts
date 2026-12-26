@@ -1,6 +1,6 @@
 /**
- * How an open floating frame stands below the 36px row: at the box a resize left it at, or before
- * one inside the terminal area, or expanded across the whole width.
+ * How an open floating frame stands below the 36px row: at the box a move or a resize left it at, or
+ * before one at its first place, or expanded across the whole width.
  */
 export type FloatingFrameTier = 'default' | 'full';
 
@@ -16,27 +16,25 @@ export interface FloatingFrameMode {
 /** What changes a frame's mode or tier rather than what it holds. */
 export type FloatingFrameModeEvent =
 	/**
-	 * The scrim was pressed, `at` a point of the window, or an Esc reached the frame with nothing else
-	 * consuming it.
+	 * The frame's own picture-in-picture button was pressed, or an Esc reached the frame with nothing
+	 * else consuming it.
 	 */
-	| {
-			readonly at?: { readonly x: number; readonly y: number } | undefined;
-			readonly type: 'dismissed';
-	  }
+	| { readonly type: 'dismissed' }
 	/**
 	 * A File Bar control was activated: a view toggle, the File Bar's button, or an item of the
-	 * toggles row's menu.
+	 * toggles row's menu. A file the File Bar opened that brings the frame up counts as one.
 	 */
 	| { readonly type: 'file-bar-control-activated' }
 	/** Expand or Restore at the end of the tab row, or `Mod+K Mod+M`. */
 	| { readonly type: 'full-toggled' }
-	/** Picture-in-picture was clicked, or activated with Enter or Space. */
-	| { readonly type: 'pip-restored' }
 	/**
-	 * Something replaced what the terminal area showed behind the frame: another Tab or Workspace,
-	 * focus moving into a region the frame covers, or an Action writing into the current terminal.
+	 * What the person asked for lies mostly under the frame, as a Panel the keys go to does, or in the
+	 * way of a drag that goes on over the layout; or the frame came to hold what nothing here asked
+	 * to show.
 	 */
-	| { readonly type: 'terminal-replaced' };
+	| { readonly type: 'gave-way' }
+	/** Picture-in-picture was clicked, or activated with Enter or Space. */
+	| { readonly type: 'pip-restored' };
 
 export function createFloatingFrameMode(): FloatingFrameMode {
 	return { kind: 'closed', tier: 'default' };
@@ -53,10 +51,9 @@ export function closeFloatingFrameMode(mode: FloatingFrameMode): FloatingFrameMo
 }
 
 /**
- * Dismissing the frame or replacing the terminal behind it shrinks it to picture-in-picture, and
- * restoring that shows it again at its tier. Expand and Restore apply only to the open frame,
- * whose row shows them. A File Bar control restores an expanded frame before it acts, so the File
- * Bar it acts on shows.
+ * Dismissing the frame or its giving way shrinks it to picture-in-picture, and restoring that shows
+ * it again at its tier. Expand and Restore apply only to the open frame, whose row shows them. A File
+ * Bar control restores an expanded frame before it acts, so the File Bar it acts on shows.
  */
 export function transitionFloatingFrameMode(
 	mode: FloatingFrameMode,
@@ -64,7 +61,7 @@ export function transitionFloatingFrameMode(
 ): FloatingFrameMode {
 	switch (event.type) {
 		case 'dismissed':
-		case 'terminal-replaced':
+		case 'gave-way':
 			return mode.kind === 'open' ? { ...mode, kind: 'pip' } : mode;
 		case 'pip-restored':
 			return mode.kind === 'pip' ? { ...mode, kind: 'open' } : mode;

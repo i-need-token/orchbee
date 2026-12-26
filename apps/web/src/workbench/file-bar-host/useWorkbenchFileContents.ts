@@ -86,7 +86,10 @@ interface UseWorkbenchFileContentsOptions {
 	 * A file this window opens into the floating window shows it large from the start, and a view this
 	 * window alone has acts while the large one shows it.
 	 */
-	readonly floatingWindows: Pick<WorkbenchFloatingWindows, 'expect' | 'keepRowOrder' | 'of'>;
+	readonly floatingWindows: Pick<
+		WorkbenchFloatingWindows,
+		'expect' | 'keepRowOrder' | 'keysBeside' | 'of' | 'subscribe'
+	>;
 	/** Gives the active tab's view the keyboard, while `stands` holds where it says when. */
 	readonly focusFiles: (stands?: () => boolean) => void;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
@@ -551,9 +554,9 @@ export function useWorkbenchFileContents({
 	};
 	/**
 	 * Makes the overlay's tabs follow the Workspaces' file contents, and its active tab the file the
-	 * focused Panel shows, unless a view of the overlay's own row shows in the large floating window,
-	 * or has the keys; with `toPanel`, as the keys are given to that Panel's file, the file's tab acts
-	 * wherever they are.
+	 * focused Panel shows, unless a view of the overlay's own row shows in the large floating window
+	 * that has the keys, or has them itself; with `toPanel`, as the keys are given to that Panel's
+	 * file, the file's tab acts wherever they are.
 	 */
 	const syncTabs = useMemoizedFn((toPanel: boolean) => {
 		settlePending();
@@ -604,7 +607,8 @@ export function useWorkbenchFileContents({
 			if (active === null || store === null) continue;
 			// The overlay's own row acts while the window shows it, also before its view can take the keys.
 			const { front, mode } = floatingWindows.of(workspace.id);
-			const ownViewShows = front === 'own-views' && mode.kind === 'open';
+			const ownViewShows =
+				front === 'own-views' && mode.kind === 'open' && !floatingWindows.keysBeside(workspace.id);
 			const inOwnViews =
 				document.activeElement?.closest('[data-slot="file-overlay-window-part"]') ?? null;
 			if (!toPanel && (ownViewShows || inOwnViews !== null)) continue;
@@ -632,11 +636,27 @@ export function useWorkbenchFileContents({
 		sync();
 		const stopPublications = runtime.subscribe(sync);
 		const stopViews = runtime.subscribeClientView(sync);
+		// The keys going into the layout beside the window, or back into it, change which file acts.
+		const readKeysBeside = (): boolean =>
+			workspaceId !== null && floatingWindows.keysBeside(workspaceId);
+		let beside = readKeysBeside();
+		let stopped = false;
+		const stopKeys = floatingWindows.subscribe(() => {
+			const now = readKeysBeside();
+			if (now === beside) return;
+			beside = now;
+			// Once what moved them has settled: an overlay may be telling of its own change right now.
+			queueMicrotask(() => {
+				if (!stopped) sync();
+			});
+		});
 		return () => {
+			stopped = true;
 			stopPublications();
 			stopViews();
+			stopKeys();
 		};
-	}, [areas, runtime, sync, workspaceId, workspaces]);
+	}, [areas, floatingWindows, runtime, sync, workspaceId, workspaces]);
 	/**
 	 * Asks the Session to show another file in a content, which shows it here meanwhile; whether it
 	 * does, or that the content is gone.

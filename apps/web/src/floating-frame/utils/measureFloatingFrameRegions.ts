@@ -39,6 +39,7 @@ export function measureFloatingFrameRegions({
 		width: rect.width,
 	});
 	return {
+		dockedFileBar: bar === null ? null : boxOf(bar),
 		fileBar: bar === null || atLeft || atRight ? null : boxOf(bar),
 		sidebar: area.left - origin.left,
 		terminal: boxOf(new DOMRectReadOnly(left, area.top, right - left, area.height)),

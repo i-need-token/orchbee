@@ -117,9 +117,12 @@ export class WorkbenchDragHover {
 		const { drag, floatingWindows } = this;
 		const { front, mode } = floatingWindows.of(workspaceId);
 		if (drag === null || mode.kind !== 'open') return;
-		floatingWindows.dispatch(workspaceId, { type: 'terminal-replaced' });
+		const beside = floatingWindows.keysBeside(workspaceId);
+		floatingWindows.dispatch(workspaceId, { type: 'gave-way' });
 		drag.undo.push(() => {
 			floatingWindows.show(workspaceId, front);
+			// It comes back as it was left: beside what has the keys, where they were there.
+			if (beside) floatingWindows.keysWent(workspaceId, 'layout');
 		});
 	};
 

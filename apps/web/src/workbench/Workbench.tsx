@@ -454,13 +454,15 @@ export function Workbench({
 		onManageMachines,
 		otherMachines,
 	});
-	// While the floating window lies large over the layout, no docked terminal takes the keys by itself,
-	// whichever of the window's views is in front.
+	// While the floating window lies large over the layout with the keys, no docked terminal takes them
+	// by itself, whichever of the window's views is in front. Once the person takes the keys into the
+	// layout beside the window, the terminal they go to takes them as anywhere.
 	const readWindowLarge = () => {
 		const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
 		return (
 			activeLocation.kind === 'workspace' &&
-			view.floatingWindows.of(activeLocation.workspaceId).mode.kind === 'open'
+			view.floatingWindows.of(activeLocation.workspaceId).mode.kind === 'open' &&
+			!view.floatingWindows.keysBeside(activeLocation.workspaceId)
 		);
 	};
 	const windowLarge = React.useSyncExternalStore(
@@ -672,15 +674,22 @@ export function Workbench({
 	// The one frame over the layout: the shown Workspace's floating window or, where the authority
 	// moves no Areas, its file overlay.
 	const { floatingWindows } = view;
+	const { workspaces: workspacesWithFrames } = view.projectWorkspaceState;
+	const frameWorkspaceIds = React.useMemo(
+		() => workspacesWithFrames.map(({ id }) => id),
+		[workspacesWithFrames],
+	);
 	const floatingFrame = useWorkbenchFloatingFrame({
 		arrangement: JSON.stringify([fileBar?.position, dockedTree, maximizedArea]),
 		fileBar: fileBarColumn === null ? null : fileBarElement,
 		fileBarOverContent: fileBarOverlay !== null,
 		frame: fileOverlay === undefined ? view.floatingFrame : fileOverlay.frame,
+		recordStorage: fileBarView?.recordStorage,
 		rootReference: view.shortcutScopeReference,
-		runtime: projectWorkspaceRuntime,
 		storage: layoutStorage,
-		terminalPathDrops: fileBarView?.terminalPathDrops,
+		windows: floatingWindows,
+		workspaceId: shownWorkspace?.id ?? null,
+		workspaceIds: frameWorkspaceIds,
 	});
 	const floatingContext = view.floatingTerminalContext;
 	const closeFloatingWindow = useMemoizedFn(() => {

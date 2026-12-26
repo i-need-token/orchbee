@@ -79,7 +79,7 @@ class ReferenceOverlay {
 				if (this.kind !== 'open') return [];
 				this.kind = 'pip';
 				return [{ kind: 'focus-terminal' }];
-			case 'terminal-replaced':
+			case 'gave-way':
 				if (this.kind === 'open') this.kind = 'pip';
 				return [];
 			case 'pip-restored':
@@ -558,8 +558,8 @@ type ModeEventType =
 	| 'dismissed'
 	| 'file-bar-control-activated'
 	| 'full-toggled'
-	| 'pip-restored'
-	| 'terminal-replaced';
+	| 'gave-way'
+	| 'pip-restored';
 
 /** The production state in the reference's terms. */
 function view(state: FileOverlayState): unknown {
@@ -779,8 +779,8 @@ const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
 			{ type: 'dismissed' },
 			{ type: 'file-bar-control-activated' },
 			{ type: 'full-toggled' },
+			{ type: 'gave-way' },
 			{ type: 'pip-restored' },
-			{ type: 'terminal-replaced' },
 		),
 		weight: 4,
 	},

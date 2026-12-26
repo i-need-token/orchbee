@@ -60,8 +60,8 @@ export function transitionFileOverlay(
 		case 'dismissed':
 		case 'file-bar-control-activated':
 		case 'full-toggled':
-		case 'pip-restored':
-		case 'terminal-replaced': {
+		case 'gave-way':
+		case 'pip-restored': {
 			const mode = transitionFloatingFrameMode(state.mode, event);
 			if (mode === state.mode) return { effects: NO_EFFECTS, state };
 			return {
@@ -82,9 +82,9 @@ export function transitionFileOverlay(
 	}
 }
 
-/** An open overlay shrunk to picture-in-picture, as a replaced terminal shrinks it. */
+/** An open overlay shrunk to picture-in-picture, as one that gives way is. */
 function shrunk(mode: FloatingFrameMode): FloatingFrameMode {
-	return transitionFloatingFrameMode(mode, { type: 'terminal-replaced' });
+	return transitionFloatingFrameMode(mode, { type: 'gave-way' });
 }
 
 /**

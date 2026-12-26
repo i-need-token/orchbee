@@ -11,12 +11,15 @@ export type {
 } from './floating-frame-mode';
 export {
 	FLOATING_FRAME_HANDLES,
-	floatingFrameInsets,
+	floatingFrameClearOfFileBar,
+	floatingFrameKeptBox,
 	floatingFrameOpenBox,
 	floatingFrameRoom,
+	isMostlyUnderFloatingFrame,
+	moveFloatingFrame,
 	resizeFloatingFrame,
 } from './floating-frame-box';
-export type { FloatingFrameHandle, FloatingFrameInsets } from './floating-frame-box';
+export type { FloatingFrameHandle } from './floating-frame-box';
 export {
 	FLOATING_FRAME_PIP_LOWER_POSITION,
 	floatingFramePipAside,
@@ -29,14 +32,15 @@ export {
 } from './floating-frame-pip';
 export type { FloatingFramePipPosition, FloatingFramePipSize } from './floating-frame-pip';
 export {
-	readFloatingFrameInsets,
+	forgetFloatingFrameBoxes,
+	readFloatingFrameBoxes,
 	readFloatingFramePipPosition,
 	readFloatingFramePipSize,
-	writeFloatingFrameInsets,
+	writeFloatingFrameBox,
 	writeFloatingFramePipPosition,
 	writeFloatingFramePipSize,
 } from './floating-frame-storage';
-export type { FloatingFrameStorage } from './floating-frame-storage';
+export type { FloatingFrameBoxes, FloatingFrameStorage } from './floating-frame-storage';
 export { floatingFrameCover } from './floatingFrameCover';
 export type {
 	FloatingFrameBox,

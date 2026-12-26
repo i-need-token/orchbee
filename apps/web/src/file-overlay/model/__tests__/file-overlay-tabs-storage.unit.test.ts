@@ -276,7 +276,7 @@ describe('file overlay tabs storage', () => {
 	it('brings shrunk overlays back shrunk and lets closed ones leave the record', () => {
 		const { storage, value } = memoryStorage();
 		const id = workspaceId(1);
-		const shown = changed(storage, id, [opened('/w/A.ts'), { type: 'terminal-replaced' }]);
+		const shown = changed(storage, id, [opened('/w/A.ts'), { type: 'gave-way' }]);
 		expect(readFileOverlayTabs(storage, id)?.mode.kind).toBe('pip');
 
 		changed(storage, id, [{ target: { kind: 'overlay' }, type: 'close-requested' }], shown);
