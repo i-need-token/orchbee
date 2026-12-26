@@ -18,10 +18,6 @@
 	font-size: var(--ob-ref-size-icon-xs);
 }
 
-.ob-product-icon[data-icon][data-icon-size='section-action'] {
-	font-size: var(--ob-ref-size-icon-section-action);
-}
-
 .ob-product-icon[data-icon][data-icon-size='menu-leading'] {
 	font-size: var(--ob-ref-size-icon-md);
 }

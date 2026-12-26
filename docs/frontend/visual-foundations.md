@@ -214,27 +214,26 @@ Control, icon, and overlay sizes are finite because inconsistent chrome makes th
 unstable. Component consumers select a documented component `size` variant instead of assigning
 width or height locally.
 
-| Variable                            | Value   | Use when                                                                       |
-| ----------------------------------- | ------- | ------------------------------------------------------------------------------ |
-| `--ob-ref-size-control-2xs`         | `18px`  | Row tool inside a dense navigation row, such as fold, add, more, or close      |
-| `--ob-ref-size-control-xs`          | `24px`  | Small button, inline action, compact icon button, or dense utility control     |
-| `--ob-ref-size-control-sm`          | `28px`  | Toolbar, compact select, or secondary desktop control                          |
-| `--ob-ref-size-control-navigation`  | `30px`  | Persistent sidebar navigation rows that need a distinct compact rhythm         |
-| `--ob-ref-size-control-md`          | `32px`  | Default button, input, select, and ordinary interactive control                |
-| `--ob-ref-size-control-lg`          | `36px`  | Primary field, prominent action, or deliberately comfortable desktop input     |
-| `--ob-ref-size-icon-xs`             | `12px`  | Status glyph, badge icon, compact metadata, or subordinate indicator           |
-| `--ob-ref-size-icon-section-action` | `13px`  | Quiet action aligned with a compact section heading                            |
-| `--ob-ref-size-icon-sm`             | `14px`  | Default product, navigation, menu, field, toolbar, and button icon             |
-| `--ob-ref-size-icon-md`             | `16px`  | Deliberately emphasized icon with an explicit component requirement            |
-| `--ob-ref-size-icon-lg`             | `20px`  | Prominent standalone action or empty-state support icon                        |
-| `--ob-ref-size-dialog`              | `480px` | Default form and confirmation dialogs; constrained by viewport size            |
-| `--ob-ref-size-menu`                | `250px` | Dropdown, context, menubar, and submenu surfaces; constrained by viewport size |
-| `--ob-ref-size-menu-wide`           | `320px` | File Bar and file overlay menu surfaces; constrained by viewport size          |
-| `--ob-ref-size-scrollbar-track`     | `12px`  | Native scrollbar layout box on either axis                                     |
-| `--ob-ref-size-scrollbar-thumb`     | `6px`   | Native scrollbar thumb across rest, hover, and pressed states                  |
+| Variable                           | Value   | Use when                                                                       |
+| ---------------------------------- | ------- | ------------------------------------------------------------------------------ |
+| `--ob-ref-size-control-2xs`        | `18px`  | Row tool inside a dense navigation row, such as fold, add, more, or close      |
+| `--ob-ref-size-control-xs`         | `24px`  | Small button, inline action, compact icon button, or dense utility control     |
+| `--ob-ref-size-control-sm`         | `28px`  | Toolbar, compact select, or secondary desktop control                          |
+| `--ob-ref-size-control-navigation` | `30px`  | Persistent sidebar navigation rows that need a distinct compact rhythm         |
+| `--ob-ref-size-control-md`         | `32px`  | Default button, input, select, and ordinary interactive control                |
+| `--ob-ref-size-control-lg`         | `36px`  | Primary field, prominent action, or deliberately comfortable desktop input     |
+| `--ob-ref-size-icon-xs`            | `12px`  | Status glyph, badge icon, compact metadata, or subordinate indicator           |
+| `--ob-ref-size-icon-sm`            | `14px`  | Default product, navigation, menu, field, toolbar, and button icon             |
+| `--ob-ref-size-icon-md`            | `16px`  | Deliberately emphasized icon with an explicit component requirement            |
+| `--ob-ref-size-icon-lg`            | `20px`  | Prominent standalone action or empty-state support icon                        |
+| `--ob-ref-size-dialog`             | `480px` | Default form and confirmation dialogs; constrained by viewport size            |
+| `--ob-ref-size-menu`               | `250px` | Dropdown, context, menubar, and submenu surfaces; constrained by viewport size |
+| `--ob-ref-size-menu-wide`          | `320px` | File Bar and file overlay menu surfaces; constrained by viewport size          |
+| `--ob-ref-size-scrollbar-track`    | `12px`  | Native scrollbar layout box on either axis                                     |
+| `--ob-ref-size-scrollbar-thumb`    | `6px`   | Native scrollbar thumb across rest, hover, and pressed states                  |
 
-Use one icon size within a control. A compact section-heading action uses `icon-section-action`;
-a `control-2xs` row tool uses `icon-sm`, or `icon-xs` for a fold chevron beside compact text; a
+Use one icon size within a control. A `control-2xs` row tool, in a row or in a section heading,
+uses `icon-sm`, or `icon-xs` for a fold chevron beside compact text; a
 dense `control-xs` or `control-sm` normally uses `icon-xs` or `icon-sm`; a default `control-md`
 normally uses `icon-sm` or `icon-md`. An icon next to text
 uses a `space-1-5` or `space-2` gap. Do not enlarge a decorative icon to create emphasis; promote

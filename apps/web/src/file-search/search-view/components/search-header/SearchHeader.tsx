@@ -54,7 +54,7 @@ function SearchHeaderTool({ disabled, icon, label, onPress }: SearchHeaderToolPr
 					/>
 				}
 			>
-				<ProductIcon name={icon} size='section-action' />
+				<ProductIcon name={icon} />
 			</TooltipTrigger>
 			<TooltipContent side='bottom'>{label}</TooltipContent>
 		</Tooltip>

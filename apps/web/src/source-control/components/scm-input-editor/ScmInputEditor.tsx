@@ -146,7 +146,7 @@ export function ScmInputEditor({
 								onClick={dismissValidation}
 								onMouseDown={(event) => event.preventDefault()}
 							>
-								<ProductIcon name='close' size='section-action' />
+								<ProductIcon name='close' />
 							</button>
 						</div>,
 						document.body,
