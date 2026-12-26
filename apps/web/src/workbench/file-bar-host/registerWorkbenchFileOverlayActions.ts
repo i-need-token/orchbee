@@ -20,6 +20,7 @@ import {
 import {
 	FILE_OVERLAY_ACTION_IDS,
 	fileOverlayOpenInput,
+	fileTabId,
 	isSearchEditorPath,
 	type FileOverlayEvent,
 	type FileOverlayOpenFile,
@@ -511,12 +512,16 @@ export function registerWorkbenchFileOverlayActions({
 						const asked = place === undefined ? undefined : place.area;
 						const area = asked !== undefined && rowHolds(asked) ? asked : undefined;
 						const result = apply({ area, input, preview: false, type: 'file-opened' });
-						const row = getState().tabs;
-						if (area !== undefined && row.activeId !== null) {
+						// The file just made, by its own tab: the keys another view held may make another
+						// tab the active one as it opens.
+						const id = fileTabId(input, undefined);
+						const row = getState().tabs.tabs;
+						const made = row.some((tab) => tab.id === id);
+						if (made && area !== undefined) {
 							// Its row shows it, in the Area that has the keys from then on.
-							dispatch({ id: row.activeId, type: 'tab-activated' });
-						} else if (place !== undefined && row.activeId !== null) {
-							dispatch({ id: row.activeId, index: row.tabs.length, type: 'tab-moved' });
+							dispatch({ id, type: 'tab-activated' });
+						} else if (made && place !== undefined) {
+							dispatch({ id, index: row.length, type: 'tab-moved' });
 						}
 						fileOpened();
 						// VS Code opens the new file's editor pinned, with the keys.

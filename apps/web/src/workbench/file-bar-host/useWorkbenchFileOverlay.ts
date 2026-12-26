@@ -568,11 +568,19 @@ export function useWorkbenchFileOverlay({
 	const contentKeys = useMemoizedFn((target: FileOverlayStore): (() => void) | null => {
 		if (target !== store) return null;
 		const held = document.activeElement;
-		// A view in front in a docked row gives its keys back as the terminal under it would get
-		// them: to the view of this window's own that its row shows next, else to the terminal of the
-		// Area's Tab.
+		// A view in front in a docked row hands its keys on as another tab becomes the active one.
+		// While its own tab stays, the active one takes them wherever it shows, as a new file made
+		// from another row's menu does. Once its tab is gone they go back as the terminal under it
+		// would get them: to the view of this window's own that its row shows next, else to the
+		// terminal of the Area's Tab.
 		const docked = held?.closest('[data-slot="workbench-docked-own-view"]') ?? null;
-		if (docked !== null) return focusTerminal;
+		if (docked !== null) {
+			const holder = target.state.getState().tabs.activeId;
+			return () => {
+				if (target.state.getState().tabs.tabs.some(({ id }) => id === holder)) focusOverlay(true);
+				else focusTerminal();
+			};
+		}
 		if (target.state.getState().mode.kind !== 'open') return null;
 		if (resolveWorkbenchFocusRegionFromTarget(held) !== 'file-overlay') return null;
 		if (held?.closest('[data-slot="file-tab-row"]') !== null) return null;
