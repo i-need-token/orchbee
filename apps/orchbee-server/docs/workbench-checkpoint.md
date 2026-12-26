@@ -667,7 +667,10 @@ Session keeps now. The record's tests decode its stored sample, write it back un
 release's members, leave a later version alone and count damage as no record. A writer witness
 drives the record through the store over a restored Workbench: a choice is written once it has
 waited and at a final capture, the next Server gives it back, a record that held more is written
-again without the rest, and a later release's record stays byte for byte.
+again without the rest, and a later release's record stays byte for byte. A stream witness shows
+that a choice reevaluates the read of the choices alone, and that neither a commit nor output
+reevaluates that read. A process witness has one Client choose and another read the same choices
+from this build's Server, with each refusal answered by name.
 
 Terminal output tests cover the line and byte caps and that only the named Presentation replays,
 with a foreign file removed; they and the record-sample witness run on macOS too. The Windows

@@ -1364,3 +1364,94 @@ fn an_awaited_page_operation_answers_after_the_pages_change_and_a_close_withdraw
     drop(peer);
     let _closed = task.join().unwrap();
 }
+
+/// A read of the icon choices follows the choices' own changes: a choice reevaluates it and no
+/// other stream, and neither a commit nor output reevaluates it, so the Session never reads every
+/// picture again for a change that holds none.
+#[test]
+fn icon_choices_wake_only_their_read() {
+    use orchbee_workbench_protocol::{NavigationIconsAction, NavigationIconsRequest, SessionId};
+    let (mut peer, server) = bounded_pair();
+    let signal = Arc::new(SessionChangeSignal::default());
+    let waker = Arc::clone(&signal);
+    let (changes, pending) = std::sync::mpsc::channel::<fn(&SessionChangeSignal)>();
+    let task = thread::spawn(move || {
+        let mut value = 0u8;
+        let publisher = Arc::clone(&signal);
+        run(
+            &server,
+            open(1, 1, StreamMode::State),
+            IntentUnknown::ClosesStream,
+            signal,
+            |_, _| {
+                value += 1;
+                Ok(vec![value])
+            },
+            Vec::new,
+            no_job_read,
+            no_file_chunk,
+            |_| {},
+            |_| {},
+            // A change is published as a pass begins, before any stream is evaluated, so one
+            // pass sees it whole whenever the test asks for it.
+            || {
+                for publish in pending.try_iter() {
+                    publish(&publisher);
+                }
+                Ok(None)
+            },
+            None,
+        )
+    });
+    let publish = |change: fn(&SessionChangeSignal)| {
+        changes.send(change).unwrap();
+        waker.wake();
+    };
+    fn frame(peer: &mut LocalStream, expected: u64, kind: StreamFrameKind) {
+        let MultiplexMessage::StreamFrame {
+            stream_id,
+            kind: found,
+            ..
+        } = read_multiplex_message(peer).unwrap()
+        else {
+            panic!("stream frame");
+        };
+        assert_eq!((stream_id.value(), found), (expected, kind));
+    }
+    frame(&mut peer, 1, StreamFrameKind::Snapshot);
+    let mut request = Vec::new();
+    write_workbench_request(
+        &mut request,
+        &WorkbenchRequest::NavigationIcons(NavigationIconsRequest {
+            protocol_version: ProtocolVersion,
+            request_id: WorkbenchRequestId::parse(&format!("{:032x}", 2)).unwrap(),
+            session_id: SessionId::parse(&format!("{:032x}", 3)).unwrap(),
+            action: NavigationIconsAction::Current {},
+        }),
+    )
+    .unwrap();
+    write_multiplex_message(
+        &mut peer,
+        &MultiplexMessage::StreamOpen {
+            stream_id: MultiplexStreamId::new(2).unwrap(),
+            lane_id: MultiplexLaneId::new(1).unwrap(),
+            mode: StreamMode::State,
+            request,
+        },
+    )
+    .unwrap();
+    frame(&mut peer, 2, StreamFrameKind::Snapshot);
+    // Streams evaluate in identity order and every evaluation yields a new value, so each frame
+    // names a stream that reevaluated: one that reevaluated without cause would stand before the
+    // frame the next change is awaited with.
+    publish(SessionChangeSignal::notify_navigation_icons);
+    frame(&mut peer, 2, StreamFrameKind::Update);
+    publish(SessionChangeSignal::notify);
+    frame(&mut peer, 1, StreamFrameKind::Update);
+    publish(SessionChangeSignal::notify_output);
+    frame(&mut peer, 1, StreamFrameKind::Update);
+    publish(SessionChangeSignal::notify);
+    frame(&mut peer, 1, StreamFrameKind::Update);
+    peer.shutdown(std::net::Shutdown::Both).unwrap();
+    let _closed = task.join().unwrap();
+}

@@ -450,6 +450,9 @@ mod workspace;
 #[path = "terminal_operations/tab_close.rs"]
 mod tab_close;
 
+#[path = "terminal_operations/navigation_icons.rs"]
+mod navigation_icons;
+
 // Drives zsh as a new terminal starts it on macOS.
 #[cfg(target_os = "macos")]
 #[path = "terminal_operations/typed_agent_start.rs"]
