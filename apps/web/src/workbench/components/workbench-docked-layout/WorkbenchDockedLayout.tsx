@@ -76,6 +76,11 @@ interface WorkbenchDockedLayoutProps {
 	 */
 	readonly hiddenAreas: ReadonlySet<string>;
 	/**
+	 * Whether the keys act on the open floating window over the Areas, whose row then has the one
+	 * raised Tab.
+	 */
+	readonly keysAbove: boolean;
+	/**
 	 * What lies over the docked Areas below their top row, as the floating window does, and stays as the
 	 * Areas change; it covers a File Bar between Areas, never one at the layout's end.
 	 */
@@ -106,6 +111,7 @@ export function WorkbenchDockedLayout({
 	besideSidebar,
 	fileBar,
 	hiddenAreas,
+	keysAbove,
 	layer,
 	layout,
 	renderArea,
@@ -127,6 +133,7 @@ export function WorkbenchDockedLayout({
 		<div
 			className={styles['region']}
 			data-beside-sidebar={areasBesideSidebar || undefined}
+			data-keys-above={keysAbove || undefined}
 			data-slot='workbench-docked-region'
 		>
 			{content}

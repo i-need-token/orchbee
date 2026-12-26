@@ -327,6 +327,7 @@ export function WorkbenchFloatingWindow({
 				<div
 					className={styles['row']}
 					data-floating-frame-handle=''
+					data-keys-beside={layout.inactive || undefined}
 					data-pip={pip || undefined}
 					data-slot='workbench-floating-window-row'
 					inert={pip}

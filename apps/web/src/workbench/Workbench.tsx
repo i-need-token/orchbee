@@ -1402,8 +1402,11 @@ export function Workbench({
 	// The shown Workspace's docked Areas as this window lays them out, the File Bar on its side.
 	const dockedLayout = placeWorkbenchFileBar(dockedTree, fileBar?.position ?? 'right');
 	const dockedAreas = listDockedAreaContexts(dockedLayout);
-	// With several docked Areas, the one the keys act on marks its Tab row.
-	const markedArea = dockedAreas.length > 1 ? keysArea : null;
+	// With several rows of Tabs in sight, the docked Areas' and the open floating window's, the Area
+	// the keys act on marks its Tab row, and while that is the window's no docked row is marked.
+	const windowQuiet = view.floatingFrame !== null && floatingFrame.layout.inactive;
+	const keysInWindow = view.floatingFrame !== null && windowLarge;
+	const markedArea = dockedAreas.length > 1 || windowQuiet ? keysArea : null;
 	// A request to focus the Tab row reaches the docked Area the keys acted on as it was made, else the
 	// first.
 	const tabRowFocusArea =
@@ -2218,6 +2221,7 @@ export function Workbench({
 								besideSidebar={view.sidebarPresentation === 'docked'}
 								fileBar={dockedFileBar}
 								hiddenAreas={hiddenAreas}
+								keysAbove={keysInWindow}
 								layer={dockedLayer}
 								layout={dockedLayout}
 								renderArea={renderDockedArea}

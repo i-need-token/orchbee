@@ -21,6 +21,20 @@
 	visibility: hidden;
 }
 
+/* While the keys act on a docked Area the row's active Tab lies flat, as a docked row's does that
+   the keys do not act on, so one Tab alone is raised in the window. */
+.row[data-keys-beside]
+	[role='tablist']:not([data-marked])
+	[data-active]
+	> :is([data-tab-surface], [data-group-surface]) {
+	background-color: transparent;
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
+}
+
+.row[data-keys-beside] [role='tablist']:not([data-marked]) [role='tab'][data-active] {
+	color: var(--ob-sys-color-text-secondary);
+}
+
 /* The Tabs take what the title actions leave of the row, whose blank space after the last of them has
    the window's menu. */
 .tabs {

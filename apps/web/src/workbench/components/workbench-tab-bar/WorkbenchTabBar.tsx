@@ -109,7 +109,7 @@ interface WorkbenchTabBarProps {
 	 * place for the window's own controls.
 	 */
 	readonly floating?: boolean | undefined;
-	/** Whether the keys act on this row's Area, where the window shows several docked ones. */
+	/** Whether the keys act on this row's Area, where the window shows several rows of Tabs. */
 	readonly marked?: boolean | undefined;
 	/** The keyboard's Move to menu of one of the row's Tabs, open below it; absent while closed. */
 	readonly moveMenu?:
