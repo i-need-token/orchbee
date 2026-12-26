@@ -379,6 +379,9 @@ describe('useWorkbenchActions', () => {
 						// Only an authority that reads the Session's Agent catalog starts an Agent.
 						actionId !== WORKBENCH_ACTION_IDS.openAgentStart &&
 						actionId !== WORKBENCH_ACTION_IDS.startAgent &&
+						// Only one whose Server also starts an Agent in a terminal that already runs starts
+						// one there.
+						actionId !== WORKBENCH_ACTION_IDS.startAgentInTerminal &&
 						// Worktree Actions exist only where an authority reaches Git.
 						!actionId.startsWith('workbench.worktree.') &&
 						// A page's Actions, and the browser profiles', register with the commands of the pages
