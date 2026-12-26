@@ -341,11 +341,11 @@ says beside the overlay's own tabs; a Server without them keeps its file tabs al
 same frame (`src/floating-frame/`), which behaves as follows.
 
 - It renders over the Workbench root, outside the panel group, so it never resizes the terminal area
-  or a PTY. Every tier starts below the `36px` row, and the scrim dims only what the tier covers,
-  without a File Bar docked among the Areas.
-- A File Bar shown over the terminal area, in a narrow window or the mobile layout, covers
-  picture-in-picture where they meet rather than picture-in-picture covering its list; closing the
-  File Bar shows picture-in-picture again where it was.
+  or a PTY. It stays below the `36px` row at every tier and has no scrim: the layout beside it stays
+  as it is, and in use.
+- A File Bar shown over the terminal area, in a narrow window or the mobile layout, covers the frame
+  where they meet, open or shrunk, rather than the frame covering its list; closing the File Bar
+  shows the frame again where it was.
 - Picture-in-picture stays below the `36px` row, which drags the Desktop window: a move or a resize
   stops there and at the window's other edges, so it stands over the Sidebar and the File Bar as
   well. It keeps to the corner and the distances a move left it at, the terminal area's while it lies
@@ -355,14 +355,17 @@ same frame (`src/floating-frame/`), which behaves as follows.
 - It is non-modal: a `region` landmark, never a dialog, so focus routing does not treat it as an
   exclusive surface, and it joins the region cycle after the File Bar, except while a File Bar over
   the terminal area hides its picture-in-picture.
-- What replaces the terminal behind it (another Tab or Workspace, focus entering a region it covers,
-  an Action that types into the current terminal) shrinks it to picture-in-picture. The overlay
-  derives these from Workbench state and focus, not from individual controls, so a new control needs
-  no wiring.
-- While it is open, the terminal it covers takes no keys by itself: focus that leaves for no element,
-  as when the window loses focus or a press lands on an empty part of the Sidebar, stays nowhere, and
-  the keys given back, as by Escape in a view or a close that leaves the same terminal showing, go
-  to the overlay. Only what asks for the terminal itself gives it the keys.
+- A press beside it leaves it open. It gives way to picture-in-picture by itself only for what the
+  person asks for that lies mostly under it, as [`workbench.md`](workbench.md#panel-workspace) says:
+  a docked Panel that a press or the keys go to, a docked Tab pressed, a docked Area that a request
+  names. The frame derives these from presses, focus and the Areas requests name, not from
+  individual controls, so a new control needs no wiring. Another Tab or Workspace shown leaves it as
+  it is.
+- While it is open with the keys, no terminal beside it takes them by itself: focus that leaves for
+  no element, as when the window loses focus or a press lands on an empty part of the Sidebar, stays
+  nowhere, and the keys given back, as by Escape in a view or a close that leaves the same terminal
+  showing, go to the overlay. A press or the keys going into a docked Area take them there with the
+  overlay still open, which has them again once the person goes back into it.
 - Escape is no shortcut binding: the overlay hears it as it bubbles, after the focused widget, field
   or drag, so it never takes an Escape that one of them needs.
 - Picture-in-picture shows the same mounted editor, so shrinking and restoring load nothing. The
@@ -531,6 +534,7 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | `orchbee:file-overlay:{tabs,tab-positions}:v1`                       | `file-overlay/`            | Each Workspace                                                      |
 | `orchbee:file-overlay:pip-position:v2`                               | `floating-frame/`          | The device                                                          |
 | `orchbee:file-overlay:pip-size:v1`                                   | `floating-frame/`          | The device                                                          |
+| `orchbee:floating-frame:workspace-boxes:v1`                          | `floating-frame/`          | Each Workspace, on any machine, and the last one kept               |
 | `orchbee:file-overlay:{diff-view,preview-tabs,breadcrumbs}:v1`       | `file-overlay/`            | The device                                                          |
 | `orchbee:file-overlay:file-views:v1`                                 | `file-overlay/`            | The device, for each kind of file                                   |
 | `orchbee:code-editor:find-history:v1`                                | `code-editor/`             | Each Workspace                                                      |
@@ -546,14 +550,14 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | `orchbee:file-saves:hidden-dot-files:v1`                             | `workbench/file-bar-host/` | Each Workspace                                                      |
 
 They may live there because they hold only how the person arranged the window, the paths of files
-they opened, and what they typed into search and commit boxes, never a file's text, a search's results
-or a secret; losing one loses only that. A Workspace's entry names its Session, outside which a
-Workspace ID is not unique, and the machine that holds its files, whose paths it records, so a
-Workspace that changes machine finds what it kept on that one; whether the File Bar shows records no
-path, so it names no machine and stays as the Workspace moves. Its entries on every machine go with
-the Workspace. Tree selection and scroll, the tabs'
-most-recent order, the reopen list and the selected tabs stay in memory, and a commit message tab and
-Git Output are not restored.
+they opened, and what they typed into search and commit boxes, never a file's text, a search's
+results or a secret; losing one loses only that. A Workspace's entry names its Session, outside
+which a Workspace ID is not unique, and the machine that holds its files, whose paths it records, so
+a Workspace that changes machine finds what it kept on that one; whether the File Bar shows records
+no path, and neither does where its floating window stands, so they name no machine and stay as the
+Workspace moves. Its entries on every machine go with the Workspace. Tree selection and scroll, the
+tabs' most-recent order, the reopen list and the selected tabs stay in memory, and a commit message
+tab and Git Output are not restored.
 
 Picture-in-picture's place reads `orchbee:file-overlay:pip-position:v2`, which says whether its
 corner is the terminal area's or the window's. Without one it reads
@@ -598,8 +602,7 @@ Beyond those:
   numbers always show, where VS Code's show under the pointer.
 - Escape in the Explorer ends at the open overlay, or at the terminal without one, after it closed
   find, cancelled a cut and cleared the selection.
-- Files dropped on a terminal are typed in the format of the machine that holds them; on the scrim
-  they go to the terminal behind it.
+- Files dropped on a terminal are typed in the format of the machine that holds them.
 - A relative path in a terminal link starts where the terminal stands as the link is followed: where
   its shell last reported, or else its process's directory. VS Code starts where the shell stood for
   the link's line, or else where the terminal started. Without a shell's report the Workspace's root
