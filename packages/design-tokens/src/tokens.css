@@ -9,17 +9,18 @@
 	/* The colors of a path's Git state and of the history graph, in Orchbee's own values; each
 	   -on-light value is the light theme's. A state's color is as quiet as the muted text its letter
 	   stands beside, one lightness for all of them, so that no letter in a list is louder than the
-	   names: new and added paths share a green, deleted and conflicting ones a red, and both are the
-	   colors a count of lines takes below. The graph's lanes are as light as one another, so that a
-	   thin line reads as well on either background; the lane of the branch checked out takes the
-	   product's own blue, and only the base branch's orange is stronger than the others, which keeps
-	   it apart from the orange lane beside it. */
+	   names: new and added paths share a green, deleted and conflicting ones a red. The light values
+	   are as deep as a selected row asks, where the muted text deepens with the row and a color does
+	   not: 4.5:1 on that row, the muted text's own contrast there. The graph's lanes are as light as
+	   one another, so that a thin line reads as well on either background; the lane of the branch
+	   checked out takes the product's own blue, and only the base branch's orange is stronger than
+	   the others, which keeps it apart from the orange lane beside it. */
 	--ob-ref-color-git-added: #81b88b;
-	--ob-ref-color-git-added-on-light: #4c7335;
+	--ob-ref-color-git-added-on-light: #456830;
 	--ob-ref-color-git-conflicting: #d87a6b;
-	--ob-ref-color-git-conflicting-on-light: #aa4941;
+	--ob-ref-color-git-conflicting-on-light: #9c433c;
 	--ob-ref-color-git-deleted: #d87a6b;
-	--ob-ref-color-git-deleted-on-light: #aa4941;
+	--ob-ref-color-git-deleted-on-light: #9c433c;
 	--ob-ref-color-git-graph-base: #ea5c00;
 	--ob-ref-color-git-graph-current: #59a4f9;
 	--ob-ref-color-git-graph-current-on-light: #2778c1;
@@ -38,13 +39,14 @@
 	--ob-ref-color-git-ignored: #8c8c8c;
 	--ob-ref-color-git-ignored-on-light: #8e8e90;
 	--ob-ref-color-git-modified: #e2c08d;
-	--ob-ref-color-git-modified-on-light: #8f5f14;
+	--ob-ref-color-git-modified-on-light: #825612;
 	--ob-ref-color-git-submodule: #8db9e2;
-	--ob-ref-color-git-submodule-on-light: #346ca3;
+	--ob-ref-color-git-submodule-on-light: #2f6193;
 	--ob-ref-color-git-untracked: #81b88b;
-	--ob-ref-color-git-untracked-on-light: #4c7335;
+	--ob-ref-color-git-untracked-on-light: #456830;
 	/* A count of the lines a change adds or removes: as light as the muted text such a count stands
-	   beside. The dark count of added lines takes the added green above. */
+	   beside, and lighter than a state's color in the light theme, as no selected row shows a count.
+	   The dark count of added lines takes the added green above. */
 	--ob-ref-color-git-lines-added-on-light: #4c7335;
 	--ob-ref-color-git-lines-removed: #d87a6b;
 	--ob-ref-color-git-lines-removed-on-light: #aa4941;
