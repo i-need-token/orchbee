@@ -32,6 +32,7 @@ export { ServerAgentConversations } from './ServerAgentConversations';
 export type { FollowServerAgentRecord } from './ServerAgentConversations';
 export { ServerAgentInterfaces } from './ServerAgentInterfaces';
 export { ServerProcesses } from './ServerProcesses';
+export { ServerNavigationIcons } from './ServerNavigationIcons';
 export { ServerAgentNameSource } from './ServerAgentNameSource';
 export { ServerTerminalAgentSource } from './ServerTerminalAgentSource';
 export { ServerTerminalDefaultSettingsClient } from './ServerTerminalDefaultSettingsClient';

@@ -83,6 +83,22 @@ export const navigationIconMessages = defineMessages({
 		'navigationIcon.image.failed',
 		'Shown under the button after a person chose or dropped a file the browser cannot draw as an image.',
 	),
+	refusedFailed: message(
+		'navigationIcon.refused.failed',
+		'Notice shown after a person chose an icon for a Project or a Workspace and the Session did not keep it, where no nearer cause is known. The icon shows what it did before.',
+	),
+	refusedUnusable: message(
+		'navigationIcon.refused.unusable',
+		'Notice shown after a person chose an icon that the Session, which may run an older Orchbee, cannot keep, such as a kind of picture it does not know. The icon shows what it did before.',
+	),
+	refusedImageTooLarge: message(
+		'navigationIcon.refused.imageTooLarge',
+		'Notice shown after a person chose an image of their own for an icon and the Session refused it as too large. The icon shows what it did before.',
+	),
+	refusedImagesFull: message(
+		'navigationIcon.refused.imagesFull',
+		'Notice shown after a person chose an image of their own for an icon while the Session already keeps as many icon images as it can. “Reset Icon” is the context menu command that returns an icon to what it is without a choice.',
+	),
 });
 
 /**

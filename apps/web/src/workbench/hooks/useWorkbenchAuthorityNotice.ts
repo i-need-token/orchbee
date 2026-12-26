@@ -1,6 +1,11 @@
 import type { ActionExecution, ActionInvocationSource } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, workbenchMessages, type IntlShape } from '@orchbee/i18n';
+import {
+	navigationIconMessages,
+	useOrchbeeIntl,
+	workbenchMessages,
+	type IntlShape,
+} from '@orchbee/i18n';
 import * as React from 'react';
 
 import {
@@ -37,6 +42,7 @@ import { formatWorkbenchConfiguredCommandName } from '../model/workbench-configu
 import { listClosedPanels } from '../model/listClosedPanels';
 import { workbenchWorktreeFailureDescriptor } from '../model/workbench-worktree-failure';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
+import type { WorkbenchNavigationIconRefusal } from '../types/workbench-navigation-icons';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
@@ -127,6 +133,16 @@ export interface WorkbenchAuthorityNoticeView {
 	/** A folder field now shows why its folder was refused, so the status line no longer says it. */
 	readonly withdrawDirectoryRefusal: () => void;
 }
+
+/** What the window says for each reason a Session did not keep a chosen icon. */
+const NAVIGATION_ICON_REFUSAL_MESSAGES: Readonly<
+	Record<WorkbenchNavigationIconRefusal['reason'], WorkbenchAuthorityNotice['descriptor']>
+> = {
+	failed: navigationIconMessages.refusedFailed,
+	'image-too-large': navigationIconMessages.refusedImageTooLarge,
+	'images-full': navigationIconMessages.refusedImagesFull,
+	unusable: navigationIconMessages.refusedUnusable,
+};
 
 /** The same lifetime a TUI status line gives a transient notice. */
 const TIMED_NOTICE_MILLISECONDS = 4_000;
@@ -754,6 +770,20 @@ export function useWorkbenchAuthorityNotice(
 				);
 			}),
 		[agentStartNotices, startNoticeFor, setNotice],
+	);
+	const navigationIconRefusals = authority.navigationIcons?.subscribeToRefusals;
+	React.useEffect(
+		() =>
+			navigationIconRefusals?.((refusal) => {
+				const next: WorkbenchAuthorityNotice = {
+					descriptor: NAVIGATION_ICON_REFUSAL_MESSAGES[refusal.reason],
+					lifetime: 'timed',
+				};
+				setNotice((current) =>
+					current?.lifetime === 'until-press' || sameWords(current, next) ? current : next,
+				);
+			}),
+		[navigationIconRefusals, setNotice],
 	);
 	const agentConfirmations = authority.agentConfirmations;
 	React.useEffect(() => {

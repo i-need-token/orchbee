@@ -605,6 +605,7 @@ async function run(
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),
 		webPageCommands: carriesWebPages,
 		showsProcesses: serverSessionServes(bootstrap.negotiatedCapabilities, 'show-processes'),
+		navigationIcons: serverSessionServes(bootstrap.negotiatedCapabilities, 'keep-navigation-icons'),
 		worktreeRemovalFacts: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'check-worktree-removals',

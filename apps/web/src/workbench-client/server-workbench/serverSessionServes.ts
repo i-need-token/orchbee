@@ -24,6 +24,7 @@ type ServerSessionAction =
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
 	| 'hold-agent-drafts'
+	| 'keep-navigation-icons'
 	| 'open-file-sessions'
 	| 'release-machines'
 	| 'report-client-kind'
@@ -92,6 +93,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// Removing a saved machine asks the Session to release it first only where it is listed;
 	// elsewhere the record goes, and the Session's terminals there keep running.
 	['machine-release', ['release-machines']],
+	// A Project and a Workspace offer Change Icon…, and every place that names one shows the icon
+	// chosen for it, only where it is listed; elsewhere each shows as it does without a choice.
+	['navigation-icons', ['keep-navigation-icons']],
 	// Only the TUI's start in the focused Panel needs it, which the window lacks.
 	['prompt-gated-input', []],
 	// A paste or drop of files into a terminal on another machine sends copies there only where it

@@ -54,6 +54,7 @@ export type {
 	WorkbenchAgentStartProvider,
 	WorkbenchCommand,
 	WorkbenchCommandResult,
+	WorkbenchNavigationIcons,
 	WorkbenchPanelNode,
 	WorkbenchPresentation,
 	WorkbenchRequest,

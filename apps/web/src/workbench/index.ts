@@ -152,6 +152,12 @@ export type {
 	WorkbenchProcessesReport,
 } from './types/workbench-processes';
 export type {
+	WorkbenchNavigationIconChoices,
+	WorkbenchNavigationIconRefusal,
+	WorkbenchNavigationIcons,
+	WorkbenchNavigationIconTarget,
+} from './types/workbench-navigation-icons';
+export type {
 	WorkbenchBrowserProfile,
 	WorkbenchBrowserProfiles,
 	WorkbenchWebContentOpened,

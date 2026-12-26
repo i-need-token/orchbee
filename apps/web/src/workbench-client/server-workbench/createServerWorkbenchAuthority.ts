@@ -17,6 +17,7 @@ import type {
 	WorkbenchAreaChangeReceipt,
 	WorkbenchFileContentOpened,
 	WorkbenchFocusedPanel,
+	WorkbenchNavigationIcons,
 	WorkbenchProcesses,
 	WorkbenchProjectCreationReceipt,
 } from '../../workbench';
@@ -102,6 +103,8 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly pagesConfirmingLeave?: Pick<ServerPagesConfirmingLeave, 'watch'> | undefined;
 	/** What runs in the Session's terminals, where the Session lists it. */
 	readonly processes?: WorkbenchProcesses | undefined;
+	/** The icons people chose for Projects and Workspaces, where the Session keeps them. */
+	readonly navigationIcons?: WorkbenchNavigationIcons | undefined;
 	/** Absent where the Session takes no completion acknowledgement besides typed input. */
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** Absent where the Session does not act on its Agents' screens for the person. */
@@ -427,6 +430,7 @@ export function createServerWorkbenchAuthority({
 	machinePlacement = false,
 	pagesConfirmingLeave,
 	processes,
+	navigationIcons,
 	session,
 	terminalStopped,
 	worktreeRemovalFacts = false,
@@ -505,6 +509,7 @@ export function createServerWorkbenchAuthority({
 			? {}
 			: { webContents: createServerWebContents(session, pagesConfirmingLeave) }),
 		...(processes === undefined ? {} : { processes }),
+		...(navigationIcons === undefined ? {} : { navigationIcons }),
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(actOnAgentInterface === undefined ? {} : { actOnAgentInterface }),
 		...(startAgentInTerminal === undefined ? {} : { startAgentInTerminal }),

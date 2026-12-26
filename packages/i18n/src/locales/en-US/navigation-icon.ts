@@ -19,6 +19,12 @@ export const enUSNavigationIconMessages = {
 	'navigationIcon.shape': 'Shape {number}',
 	'navigationIcon.image.choose': 'Choose Image…',
 	'navigationIcon.image.failed': 'This file can’t be shown as an image.',
+	'navigationIcon.refused.failed': 'Couldn’t change the icon.',
+	'navigationIcon.refused.unusable': 'This Session can’t keep this icon. Choose another one.',
+	'navigationIcon.refused.imageTooLarge':
+		'This image is too large for an icon. Choose a smaller one.',
+	'navigationIcon.refused.imagesFull':
+		'This Session can’t keep more icon images. Use Reset Icon on an icon that shows an image first.',
 	'navigationIcon.symbol.folder': 'Folder',
 	'navigationIcon.symbol.folderOpen': 'Open Folder',
 	'navigationIcon.symbol.folderGit': 'Git Folder',

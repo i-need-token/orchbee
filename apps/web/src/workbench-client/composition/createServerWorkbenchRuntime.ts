@@ -73,6 +73,7 @@ import {
 	ServerAgentNameSource,
 	ServerAgentCatalog,
 	ServerLeaving,
+	ServerNavigationIcons,
 	ServerPagesConfirmingLeave,
 	ServerTerminalAgentSource,
 	ServerTerminalEndObserver,
@@ -260,6 +261,12 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly showsProcesses?: boolean | undefined;
 	/**
+	 * Whether the Session keeps the icons people choose for Projects and Workspaces, as its handshake
+	 * answer lists `navigation-icons`. Without it, the window offers no chooser and shows each as it
+	 * does without a choice.
+	 */
+	readonly navigationIcons?: boolean | undefined;
+	/**
 	 * Whether the Session's Server answers Agent confirmations, as its handshake answer lists
 	 * `agent-confirmation`. Without it, the window neither reads nor changes them.
 	 */
@@ -347,6 +354,7 @@ export function createServerWorkbenchRuntime({
 	worktreeRemovalFacts = false,
 	webPageCommands = false,
 	showsProcesses = false,
+	navigationIcons = false,
 	agentConfirmations = false,
 	agentConversations,
 	agentInterfaceActions = false,
@@ -540,6 +548,9 @@ export function createServerWorkbenchRuntime({
 		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
 		: undefined;
 	const processes = showsProcesses ? new ServerProcesses(connection, session) : undefined;
+	const navigationIconChoices = navigationIcons
+		? new ServerNavigationIcons({ connection, session, sessionId: session.snapshot.sessionId })
+		: undefined;
 	const authority = createServerWorkbenchAuthority({
 		areaCommands,
 		childTerminalActions,
@@ -549,6 +560,7 @@ export function createServerWorkbenchRuntime({
 		worktreeRemovalFacts,
 		pagesConfirmingLeave,
 		processes,
+		navigationIcons: navigationIconChoices,
 		acknowledgeAgentCompletion: agentCompletionAcknowledgement
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,
@@ -904,6 +916,7 @@ export function createServerWorkbenchRuntime({
 					() => stopTerminalRuntimeObservation?.(),
 					() => terminalRuntimeSource?.dispose(),
 					() => processes?.dispose(),
+					() => navigationIconChoices?.dispose(),
 					() => agentObservationSource.dispose(),
 					() => confirmations?.dispose(),
 					() => conversations?.dispose(),

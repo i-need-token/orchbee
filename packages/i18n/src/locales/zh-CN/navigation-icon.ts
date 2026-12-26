@@ -20,6 +20,11 @@ export const zhCNNavigationIconMessages = {
 	'navigationIcon.shape': '图形 {number}',
 	'navigationIcon.image.choose': '选择图片…',
 	'navigationIcon.image.failed': '这个文件无法作为图片显示。',
+	'navigationIcon.refused.failed': '没能更换图标。',
+	'navigationIcon.refused.unusable': '此会话无法保存这个图标，请换一个。',
+	'navigationIcon.refused.imageTooLarge': '这张图片太大，不能用作图标，请换一张更小的。',
+	'navigationIcon.refused.imagesFull':
+		'此会话无法保存更多图标图片，请先对一个显示图片的图标使用“恢复默认图标”。',
 	'navigationIcon.symbol.folder': '文件夹',
 	'navigationIcon.symbol.folderOpen': '打开的文件夹',
 	'navigationIcon.symbol.folderGit': 'Git 文件夹',
