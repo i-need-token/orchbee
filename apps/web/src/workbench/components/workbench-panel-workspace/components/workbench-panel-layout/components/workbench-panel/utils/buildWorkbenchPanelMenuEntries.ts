@@ -27,6 +27,12 @@ interface WorkbenchPanelMenuOptions {
 	 * right-click menu has it among the terminal's own rows.
 	 */
 	readonly find?: WorkbenchActionMenuCommand | undefined;
+	/**
+	 * The terminal Start Agent in this terminal starts in: the one a right-click menu opened on, or the
+	 * one the header's Panel shows. Absent or null where the menu stands for no terminal, as while a
+	 * conversation stands in the main terminal's place.
+	 */
+	readonly agentStartPresentationId?: string | null | undefined;
 	readonly panelId: string;
 	/**
 	 * Only the header's menu offers Rename, for the terminal the Panel holds, as a file and a page name
@@ -42,8 +48,8 @@ interface WorkbenchPanelMenuOptions {
 
 /**
  * A panel's menu: Rename only in the panel header's menu, which names the panel's terminal, then Split
- * right and Split below; Find in the header's menus, then New child terminal with the page of ports
- * and processes, for a terminal;
+ * right and Split below; Find in the header's menus, then Start Agent in this terminal, New child
+ * terminal and the page of ports and processes, for a terminal;
  * Maximize only beside another panel, Move to where the authority moves contents, Take control only
  * while another Client holds the panel's size and Change machine where the Session offers it; then the
  * red Close. What makes another Tab, as New Web Page does, stays with the Tab row's New Tab menu. The
@@ -53,6 +59,7 @@ interface WorkbenchPanelMenuOptions {
  */
 export function buildWorkbenchPanelMenuEntries({
 	afterPageRows = false,
+	agentStartPresentationId = null,
 	close,
 	find,
 	panelId,
@@ -68,6 +75,7 @@ export function buildWorkbenchPanelMenuEntries({
 	const floatRow = view.contentFloatRow(panelId, source);
 	const newEntries: readonly WorkbenchActionMenuEntry[] = [
 		...(find === undefined ? [] : [find]),
+		...terminalAgentStartEntries(panelId, agentStartPresentationId, view),
 		...childTerminalEntries(panelId, source, view),
 		// What runs in the terminals, asked of a terminal; other contents run nothing there.
 		...(view.processesPageRow === undefined || panel?.content.kind !== 'terminal'
@@ -182,4 +190,29 @@ function childTerminalEntries(
 			label: view.messages.newChildTerminal,
 		},
 	];
+}
+
+/**
+ * Start Agent in this terminal, one row above New child terminal: the Agents the New Tab menu lists,
+ * under a search field, and the one chosen starts in the terminal the menu stands for, at its shell's
+ * prompt, with the person's launch settings. A terminal that already runs an Agent keeps the row,
+ * unavailable. A menu that stands for no terminal has no such row, nor has one where the window
+ * starts no Agent in a running terminal.
+ */
+function terminalAgentStartEntries(
+	panelId: string,
+	presentationId: string | null,
+	view: WorkbenchPanelWorkspaceView,
+): readonly WorkbenchActionMenuEntry[] {
+	const catalog =
+		presentationId === null ? undefined : view.terminalAgentStart?.(panelId, presentationId);
+	if (presentationId === null || catalog === undefined) return [];
+	const row = {
+		icon: 'agent',
+		id: 'start-agent-in-terminal',
+		label: view.messages.startAgentInTerminal,
+	} as const;
+	return view.presentationAgentStatuses.has(presentationId)
+		? [{ ...row, disabled: true, kind: 'command', onSelect: () => undefined }]
+		: [{ ...row, ...catalog, kind: 'search-submenu' }];
 }

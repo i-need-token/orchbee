@@ -19,6 +19,7 @@ import type {
 	WorkbenchWebPageMenu,
 } from '../../../types/workbench-web-pages';
 import type {
+	WorkbenchActionMenuCatalog,
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
@@ -78,6 +79,8 @@ export interface PanelWorkspaceMessages {
 	readonly restore: string;
 	/** The Panel menu's and the terminal right-click menu's New child terminal. */
 	readonly newChildTerminal: string;
+	/** The Panel menu's and the terminal right-click menu's Start Agent in this terminal. */
+	readonly startAgentInTerminal: string;
 	/** The bottom bar's +N item and what it is named. */
 	readonly overflow: (count: number) => string;
 	readonly overflowLabel: (count: number) => string;
@@ -211,6 +214,13 @@ export interface WorkbenchPanelWorkspaceView {
 	 * leaves the bottom bar's + and the Panel menu's row out.
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
+	/**
+	 * The Agents a terminal of a Panel can start while it already runs, each starting in it; absent
+	 * where the window starts no Agent in a running terminal, which leaves the Panel menu's row out.
+	 */
+	readonly terminalAgentStart?:
+		| ((panelId: string, presentationId: string) => WorkbenchActionMenuCatalog | undefined)
+		| undefined;
 	/**
 	 * Where every child terminal drawer in the window starts below the top of its Panel's terminal
 	 * area, as a share of that area, as this device last kept it; null before a person has moved a

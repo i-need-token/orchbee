@@ -616,6 +616,7 @@ export const zhCNWorkbenchMessages = {
 		'未输入任何内容：shell 不在空的提示符上。请先结束正在运行的命令，或清空输入行后按回车获得新的提示符，再重试。',
 	'workbench.agentStart.terminalTooOld':
 		'未输入任何内容：这个终端由旧版 Orchbee 启动。请新开一个终端。',
+	'workbench.agentStart.notTaken': '没能启动 Agent。请检查它的面板。',
 	'workbench.agentConfirmation.offer': '让 Orchbee 自动允许 {agent} 的常规确认？',
 	'workbench.agentConfirmation.run': '仅此 Agent',
 	'workbench.agentConfirmation.agentType': '{agent} 始终允许',
@@ -629,6 +630,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': '没能应用更改。',
 	'workbench.panels.actions.newChildTerminal': '新建子终端',
 	'workbench.panels.actions.newChildTerminalMenu': '新建子终端菜单',
+	'workbench.panels.actions.startAgentInTerminal': '在当前终端启动 Agent',
 	'workbench.panels.childTerminals.close': '关闭 {name}',
 	'workbench.panels.childTerminals.collapse': '收起',
 	'workbench.panels.childTerminals.closeTitle': '关闭子终端 {name}？',

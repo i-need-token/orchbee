@@ -93,6 +93,7 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly actionRuntime: ActionRuntime;
 	readonly authority: WorkbenchAuthority;
 	readonly childTerminalCreation: WorkbenchPanelWorkspaceView['childTerminalCreation'];
+	readonly terminalAgentStart?: WorkbenchPanelWorkspaceView['terminalAgentStart'];
 	readonly childTerminalDrawerStart: WorkbenchPanelWorkspaceView['childTerminalDrawerStart'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
@@ -208,6 +209,7 @@ export function useWorkbenchPanelWorkspace({
 	actionRuntime,
 	authority,
 	childTerminalCreation,
+	terminalAgentStart,
 	childTerminalDrawerStart,
 	closeChildTerminal,
 	requestTerminalFocus,
@@ -314,6 +316,7 @@ export function useWorkbenchPanelWorkspace({
 			maximize: intl.formatMessage(workbenchMessages.panelMenuMaximize),
 			more: intl.formatMessage(workbenchMessages.panelMore),
 			newChildTerminal: intl.formatMessage(workbenchMessages.panelNewChildTerminal),
+			startAgentInTerminal: intl.formatMessage(workbenchMessages.panelStartAgentInTerminal),
 			overflow: (count) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflow, { count }),
 			overflowLabel: (count) =>
@@ -1188,6 +1191,7 @@ export function useWorkbenchPanelWorkspace({
 		terminalNotifications,
 		terminalWebLinks,
 		childTerminalCreation,
+		terminalAgentStart,
 		childTerminalDrawerStart,
 		resizeChildTerminalDrawer,
 		// A Panel runs where its main terminal runs, or where its page does, where the Session changes a

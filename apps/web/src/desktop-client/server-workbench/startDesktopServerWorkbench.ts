@@ -561,6 +561,10 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'acknowledge-agent-completion',
 		),
+		agentTypedStart: serverSessionServes(
+			bootstrap.negotiatedCapabilities,
+			'start-agents-in-terminals',
+		),
 		childTerminalActions: serverSessionServes(
 			bootstrap.negotiatedCapabilities,
 			'manage-child-terminals',

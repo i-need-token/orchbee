@@ -459,6 +459,8 @@ export function useWorkbenchAuthorityNotice(
 			processes: authority.processes,
 			navigationIcons: authority.navigationIcons,
 			acknowledgeAgentCompletion: authority.acknowledgeAgentCompletion,
+			// Its Action says when the Session took no start, and the start's own notice says the rest.
+			startAgentInTerminal: authority.startAgentInTerminal,
 			// What comes of each intent shows in the conversation that asked, so it needs no notice here.
 			actOnAgentInterface: authority.actOnAgentInterface,
 			agentCatalog: authority.agentCatalog,

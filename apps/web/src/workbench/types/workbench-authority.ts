@@ -654,6 +654,19 @@ export interface WorkbenchAuthority {
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
 	/**
+	 * Starts an Agent in the terminal a Presentation shows, which already runs: the Session types the
+	 * start, with the person's launch settings, at an idle prompt of its shell and never into a running
+	 * program. Resolves to whether the Session took the start; one it took that then types nothing, or
+	 * whose Agent does not run, says why through `agentStartNotices`. Absent where no Server starts an
+	 * Agent in a running terminal.
+	 */
+	readonly startAgentInTerminal?:
+		| ((
+				presentationId: TerminalPresentationId,
+				providerId: WorkbenchAgentStartProvider,
+		  ) => Promise<boolean>)
+		| undefined;
+	/**
 	 * Carries out an intent of the person on the screen of the Agent in a Presentation's terminal, while
 	 * that terminal is still the one they saw; absent where no Server acts on Agents' screens.
 	 */

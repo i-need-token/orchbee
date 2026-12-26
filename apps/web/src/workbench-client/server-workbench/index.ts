@@ -26,6 +26,7 @@ export { ServerPagesConfirmingLeave } from './ServerPagesConfirmingLeave';
 export { acknowledgeServerAgentCompletion } from './acknowledgeServerAgentCompletion';
 export { actOnServerAgentInterface } from './actOnServerAgentInterface';
 export { askServerAgentLookup } from './askServerAgentLookup';
+export { startServerAgentInTerminal } from './startServerAgentInTerminal';
 export { ServerAgentConfirmations } from './ServerAgentConfirmations';
 export { ServerAgentConversations } from './ServerAgentConversations';
 export type { FollowServerAgentRecord } from './ServerAgentConversations';

@@ -66,6 +66,7 @@ import {
 	acknowledgeServerAgentCompletion,
 	actOnServerAgentInterface,
 	askServerAgentLookup,
+	startServerAgentInTerminal,
 	ServerAgentConfirmations,
 	ServerAgentConversations,
 	ServerAgentInterfaces,
@@ -214,6 +215,11 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 * handshake answer lists `agent-completion-acknowledge`.
 	 */
 	readonly agentCompletionAcknowledgement?: boolean | undefined;
+	/**
+	 * Whether the Session's Server starts an Agent in a terminal that already runs, as its handshake
+	 * answer lists `agent-typed-start`.
+	 */
+	readonly agentTypedStart?: boolean | undefined;
 	/** The Session serves the Area commands, as {@link serverServesAreaCommands} decides. */
 	readonly areaCommands?: boolean | undefined;
 	/** The Session negotiated Agent starts and scoped closes for child terminals. */
@@ -331,6 +337,7 @@ export interface CreateServerWorkbenchRuntimeOptions {
  */
 export function createServerWorkbenchRuntime({
 	agentCompletionAcknowledgement = false,
+	agentTypedStart = false,
 	areaCommands = false,
 	childTerminalActions = false,
 	clientKind = false,
@@ -547,6 +554,10 @@ export function createServerWorkbenchRuntime({
 			: undefined,
 		actOnAgentInterface: agentInterfaceActions
 			? (presentationId, intent) => actOnServerAgentInterface(session, presentationId, intent)
+			: undefined,
+		startAgentInTerminal: agentTypedStart
+			? (presentationId, providerId) =>
+					startServerAgentInTerminal(session, presentationId, providerId)
 			: undefined,
 		agentCatalog,
 		agentConfirmations: confirmations,

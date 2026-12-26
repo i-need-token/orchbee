@@ -83,6 +83,7 @@ export function WorkbenchTerminalViewport({
 	);
 	const closeTerminal = terminalClose(terminalRole, panelId, terminal, view);
 	const panelEntries = buildWorkbenchPanelMenuEntries({
+		agentStartPresentationId: terminal.presentationId,
 		close:
 			closeTerminal === undefined
 				? undefined

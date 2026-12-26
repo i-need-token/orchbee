@@ -661,6 +661,7 @@ export const enUSWorkbenchMessages = {
 		'Nothing was typed: the shell is not at an empty prompt. Finish the running command, or clear the line and press Enter for a new prompt, then try again.',
 	'workbench.agentStart.terminalTooOld':
 		'Nothing was typed: this terminal was started by an older Orchbee. Open a new terminal.',
+	'workbench.agentStart.notTaken': "Couldn't start the Agent. Check its Panel.",
 	'workbench.agentConfirmation.offer': 'Let Orchbee allow routine {agent} confirmations?',
 	'workbench.agentConfirmation.run': 'This Agent only',
 	'workbench.agentConfirmation.agentType': 'Always for {agent}',
@@ -675,6 +676,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': "Couldn't apply the change.",
 	'workbench.panels.actions.newChildTerminal': 'New child terminal',
 	'workbench.panels.actions.newChildTerminalMenu': 'New child terminal menu',
+	'workbench.panels.actions.startAgentInTerminal': 'Start Agent in this terminal',
 	'workbench.panels.childTerminals.close': 'Close {name}',
 	'workbench.panels.childTerminals.collapse': 'Collapse',
 	'workbench.panels.childTerminals.closeTitle': 'Close child terminal {name}?',

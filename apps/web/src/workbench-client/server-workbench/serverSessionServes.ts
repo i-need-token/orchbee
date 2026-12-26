@@ -29,6 +29,7 @@ type ServerSessionAction =
 	| 'report-client-kind'
 	| 'send-agent-first-message'
 	| 'show-processes'
+	| 'start-agents-in-terminals'
 	| 'transfer-terminal-files'
 	| 'use-web-pages';
 
@@ -72,6 +73,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// An Agent row says how long its state has lasted only where it is listed; elsewhere the Session
 	// sends no time, and the row says none.
 	['agent-state-since', []],
+	// A terminal's menus start an Agent in the terminal they stand for only where it is listed;
+	// elsewhere they have no such row.
+	['agent-typed-start', ['start-agents-in-terminals']],
 	['child-terminal-actions', ['manage-child-terminals']],
 	// The window tells the Session it is a Desktop window, which the CLI then names, only where it is
 	// listed.

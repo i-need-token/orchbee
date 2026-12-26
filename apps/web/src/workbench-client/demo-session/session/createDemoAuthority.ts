@@ -509,6 +509,13 @@ export function createDemoAuthority(session: DemoSession): WorkbenchAuthority {
 		acknowledgeAgentCompletion: (presentationId) => {
 			session.agentReports.acknowledge(presentationId);
 		},
+		// As the Server does, it types nothing into a terminal whose shell is not at its prompt.
+		startAgentInTerminal: (presentationId, providerId) => {
+			const label = DEMO_PROVIDERS.get(providerId);
+			return Promise.resolve(
+				label !== undefined && session.startAgentInTerminal(presentationId, label),
+			);
+		},
 		agentCatalog: {
 			getSnapshot: () => catalogSnapshot,
 			refresh: () => undefined,

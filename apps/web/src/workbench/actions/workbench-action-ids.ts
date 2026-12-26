@@ -129,6 +129,7 @@ export const WORKBENCH_ACTION_IDS = {
 	increaseTerminalFontSize: 'workbench.terminal.font-size.increase',
 	openAgentStart: 'workbench.agent.start',
 	startAgent: 'workbench.agent.start-provider',
+	startAgentInTerminal: 'workbench.agent.start-in-terminal',
 	openSearch: 'workbench.search.open',
 	openSettings: 'workbench.settings.open',
 	openSetting: 'workbench.settings.open-setting',
@@ -251,6 +252,12 @@ export const WORKBENCH_ACTION_IDS = {
 export interface WorkbenchAgentConfirmationChooseInput {
 	readonly answer: WorkbenchAgentConfirmationAnswer;
 	readonly presentationId: TerminalPresentationId;
+}
+
+/** The terminal an Agent starts in, which already runs, and the Agent. */
+interface WorkbenchTerminalAgentStartInput {
+	readonly presentationId: TerminalPresentationId;
+	readonly providerId: WorkbenchAgentStartProvider;
 }
 
 export interface WorkbenchAgentNavigateInput {
@@ -847,6 +854,8 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.increaseTerminalFontSize]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.openAgentStart]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.startAgent]: ActionSignature<WorkbenchAgentStartInput>;
+	/** Starts an Agent in a terminal that already runs, at its shell's idle prompt. */
+	readonly [WORKBENCH_ACTION_IDS.startAgentInTerminal]: ActionSignature<WorkbenchTerminalAgentStartInput>;
 	readonly [WORKBENCH_ACTION_IDS.openSearch]: ActionSignature<WorkbenchSearchOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.openSettings]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.openSetting]: ActionSignature<WorkbenchSettingOpenInput>;
@@ -1153,6 +1162,26 @@ export const workbenchAgentStartOption: ActionInputValidation<WorkbenchAgentStar
 			: { success: false, code: 'expected-workbench-agent-start-option' };
 	},
 };
+
+export const workbenchTerminalAgentStartInput: ActionInputValidation<WorkbenchTerminalAgentStartInput> =
+	{
+		name: 'WorkbenchTerminalAgentStartInput',
+		parse: (input) => {
+			const failed = {
+				code: 'expected-workbench-terminal-agent-start',
+				success: false,
+			} as const;
+			if (!isRecord(input)) return failed;
+			const presentationId = TerminalPresentationIdSchema.safeParse(input['presentationId']);
+			const providerId = WorkbenchAgentStartProviderSchema.safeParse(input['providerId']);
+			return presentationId.success && providerId.success
+				? {
+						data: { presentationId: presentationId.data, providerId: providerId.data },
+						success: true,
+					}
+				: failed;
+		},
+	};
 
 export const workbenchAgentStartInput: ActionInputValidation<WorkbenchAgentStartInput> = {
 	name: 'WorkbenchAgentStartInput',

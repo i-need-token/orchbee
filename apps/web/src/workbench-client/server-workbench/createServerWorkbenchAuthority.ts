@@ -106,6 +106,8 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly acknowledgeAgentCompletion?: WorkbenchAuthority['acknowledgeAgentCompletion'];
 	/** Absent where the Session does not act on its Agents' screens for the person. */
 	readonly actOnAgentInterface?: WorkbenchAuthority['actOnAgentInterface'];
+	/** Absent where the Session starts no Agent in a terminal that already runs. */
+	readonly startAgentInTerminal?: WorkbenchAuthority['startAgentInTerminal'];
 	/** The Session's Agent catalog, which Start Agent reads over this window's connection. */
 	readonly agentCatalog?: WorkbenchAgentCatalogSource | undefined;
 	/** Absent where the Session does not answer Agent confirmations. */
@@ -407,6 +409,7 @@ export function createServerWorkbenchAuthority({
 	childTerminalActions = false,
 	acknowledgeAgentCompletion,
 	actOnAgentInterface,
+	startAgentInTerminal,
 	agentCatalog,
 	agentConfirmations,
 	agentConversations,
@@ -504,6 +507,7 @@ export function createServerWorkbenchAuthority({
 		...(processes === undefined ? {} : { processes }),
 		...(acknowledgeAgentCompletion === undefined ? {} : { acknowledgeAgentCompletion }),
 		...(actOnAgentInterface === undefined ? {} : { actOnAgentInterface }),
+		...(startAgentInTerminal === undefined ? {} : { startAgentInTerminal }),
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
 		...(agentConversations === undefined ? {} : { agentConversations }),

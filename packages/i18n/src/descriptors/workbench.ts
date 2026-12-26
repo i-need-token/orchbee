@@ -2463,6 +2463,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Status notice when an Agent start typed nothing because the new terminal was started by an Orchbee that cannot confirm a prompt.',
 	},
+	agentStartNotTaken: {
+		id: 'workbench.agentStart.notTaken',
+		defaultMessage: enUSWorkbenchMessages['workbench.agentStart.notTaken'],
+		description:
+			'Notice when the Session did not take a start of an Agent in a terminal that already runs, or its answer was lost, so nothing says whether the Agent starts. The TUI says the same after its own start in this Panel.',
+	},
 	heldRestoreNotStarted: {
 		id: 'workbench.heldRestore.notStarted',
 		defaultMessage: enUSWorkbenchMessages['workbench.heldRestore.notStarted'],
@@ -2532,6 +2538,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.agentConfirmation.notChanged'],
 		description:
 			'Status notice when a choice about answering Agent confirmations did not reach the Server or was refused, so nothing changed.',
+	},
+	panelStartAgentInTerminal: {
+		id: 'workbench.panels.actions.startAgentInTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.startAgentInTerminal'],
+		description:
+			'Row of the Panel menu and of the terminal right-click menu, and name of its Action: it lists the Agents, and the one chosen starts in that terminal, which already runs, at the prompt of its shell.',
 	},
 	panelNewChildTerminal: {
 		id: 'workbench.panels.actions.newChildTerminal',

@@ -137,6 +137,7 @@ function renderPanel(
 			more: 'Panel options',
 			restore: 'Restore',
 			newChildTerminal: 'New child terminal',
+			startAgentInTerminal: 'Start Agent in this terminal',
 			overflow: (count) => `+${count}`,
 			overflowLabel: (count) => `${count} more child terminals`,
 			splitBelow: 'Split below',

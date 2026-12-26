@@ -23,6 +23,7 @@ import { registerWorkbenchAgentConfirmationAction } from '../actions/registerWor
 import { registerWorkbenchAgentPanelViewAction } from '../actions/registerWorkbenchAgentPanelViewAction';
 import { registerWorkbenchAgentNavigationAction } from '../actions/registerWorkbenchAgentNavigationAction';
 import { registerWorkbenchAgentStartActions } from '../actions/registerWorkbenchAgentStartActions';
+import { registerWorkbenchTerminalAgentStartAction } from '../actions/registerWorkbenchTerminalAgentStartAction';
 import { registerWorkbenchChildTerminalAction } from '../actions/registerWorkbenchChildTerminalAction';
 import { registerWorkbenchConfiguredCommandActions } from '../actions/registerWorkbenchConfiguredCommandActions';
 import { registerWorkbenchActiveTerminalActions } from '../actions/registerWorkbenchActiveTerminalActions';
@@ -420,6 +421,16 @@ export function useWorkbenchActions({
 						scope,
 						typedRuntime,
 					})),
+			...(authority.agentCatalog === undefined || authority.startAgentInTerminal === undefined
+				? []
+				: [
+						registerWorkbenchTerminalAgentStartAction({
+							agentCatalog: authority.agentCatalog,
+							scope,
+							startAgentInTerminal: authority.startAgentInTerminal,
+							typedRuntime,
+						}),
+					]),
 			...(authority.machinePlacement === true
 				? registerWorkbenchMachineActions({
 						authority,

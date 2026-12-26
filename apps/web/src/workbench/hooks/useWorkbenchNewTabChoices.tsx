@@ -18,7 +18,11 @@ import type {
 	WorkbenchChildTerminalCreation,
 	WorkbenchChildTerminalCreationSource,
 } from '../types/workbench-child-terminal-creation';
-import type { WorkbenchAgentCatalogSource } from '../types/workbench-agent-start';
+import type { WorkbenchActionMenuCatalog } from '../types/workbench-action-menu';
+import type {
+	WorkbenchAgentCatalogSnapshot,
+	WorkbenchAgentCatalogSource,
+} from '../types/workbench-agent-start';
 import type { WorkbenchLaunchProfiles } from '../types/workbench-authority';
 import { newTabCatalog } from '../utils/new-tab-menu';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
@@ -30,6 +34,17 @@ interface WorkbenchNewTabChoices {
 	 * offers no menu.
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
+	/**
+	 * The Agents a terminal of a Panel can start while it already runs, each starting in it, as the
+	 * Start Agent in this terminal rows of the Panel menu and the terminal's right-click menu list
+	 * them. Absent where the Session starts no Agent in a running terminal, starts none now or found
+	 * none installed, and for a Panel whose terminals run on another machine, whose Agents nothing
+	 * reads yet.
+	 */
+	readonly terminalAgentStart: (
+		panelId: string,
+		presentationId: string,
+	) => WorkbenchActionMenuCatalog | undefined;
 	/** The New Tab menu of an Area of Tabs, whose choices start their Tab there. */
 	readonly newTabSections: (
 		terminalContextId: string,
@@ -83,6 +98,13 @@ interface UseWorkbenchNewTabChoicesOptions {
 		terminalContextId: string,
 		providerId: WorkbenchAgentStartProvider,
 	) => void;
+	/**
+	 * Runs `workbench.agent.start-in-terminal` for a terminal that already runs; absent where the
+	 * Session starts no Agent in a running terminal.
+	 */
+	readonly startAgentInTerminal:
+		| ((presentationId: string, providerId: WorkbenchAgentStartProvider) => void)
+		| undefined;
 }
 
 /**
@@ -105,6 +127,7 @@ export function useWorkbenchNewTabChoices({
 	inWorkspace,
 	launchProfiles,
 	startAgentIn,
+	startAgentInTerminal,
 }: UseWorkbenchNewTabChoicesOptions): WorkbenchNewTabChoices {
 	const intl = useOrchbeeIntl();
 	const markPrefix = React.useId();
@@ -209,9 +232,30 @@ export function useWorkbenchNewTabChoices({
 			profileCatalog,
 		],
 	);
+	const startInTerminal = useMemoizedFn(
+		(presentationId: string, providerId: WorkbenchAgentStartProvider) =>
+			startAgentInTerminal?.(presentationId, providerId),
+	);
+	const startsInTerminals = startAgentInTerminal !== undefined;
+	// A new identity whenever the Agents change, so the memoized Panels that list them draw them again.
+	const terminalAgentStart = React.useMemo(
+		() =>
+			(panelId: string, presentationId: string): WorkbenchActionMenuCatalog | undefined => {
+				// A Panel's terminals run where its main terminal runs.
+				if (!startsInTerminals || agents?.startable !== true || elsewhere.child(panelId)) {
+					return undefined;
+				}
+				const choices = agentChoices(agents, markPrefix, (providerId) =>
+					startInTerminal(presentationId, providerId),
+				);
+				// As the New Tab menu leaves its Agents out while none is installed.
+				return choices.length === 0 ? undefined : newTabCatalog([{ choices, id: 'agents' }], intl);
+			},
+		[agents, elsewhere, intl, markPrefix, startInTerminal, startsInTerminals],
+	);
 	return React.useMemo(
-		() => ({ childTerminalCreation, newTabSections }),
-		[childTerminalCreation, newTabSections],
+		() => ({ childTerminalCreation, newTabSections, terminalAgentStart }),
+		[childTerminalCreation, newTabSections, terminalAgentStart],
 	);
 }
 
@@ -311,10 +355,28 @@ function buildNewTabSections(
 	);
 	const sections: TabStripNewTabSection[] = [{ choices: profileChoices, id: 'profiles' }];
 	if (agents?.startable !== true) return sections;
+	sections.push({
+		choices: agentChoices(agents, markPrefix, chooseAgent),
+		id: 'agents',
+		label: intl.formatMessage(workbenchTabMessages.newTabAgentsHeading),
+		submenuIcon: 'agent',
+	});
+	return sections;
+}
+
+/**
+ * The Agents a menu starts directly, the Recent then the Installed rows of Start Agent, each by its
+ * product name and mark, and each starting what `choose` starts.
+ */
+function agentChoices(
+	agents: WorkbenchAgentCatalogSnapshot,
+	markPrefix: string,
+	choose: (providerId: WorkbenchAgentStartProvider) => void,
+): TabStripNewTabChoice[] {
 	const productNames = new Map(
 		agents.agents.map((entry) => [entry.providerId, entry.productName] as const),
 	);
-	const agentChoices = projectWorkbenchAgentLaunchChoices(agents).map(
+	return projectWorkbenchAgentLaunchChoices(agents).map(
 		(providerId): TabStripNewTabChoice => ({
 			icon: 'agent',
 			id: `agent:${providerId}`,
@@ -322,14 +384,7 @@ function buildNewTabSections(
 			leadingMark: (
 				<AgentProviderMark gradientPrefix={`${markPrefix}-${providerId}`} providerId={providerId} />
 			),
-			select: () => chooseAgent(providerId),
+			select: () => choose(providerId),
 		}),
 	);
-	sections.push({
-		choices: agentChoices,
-		id: 'agents',
-		label: intl.formatMessage(workbenchTabMessages.newTabAgentsHeading),
-		submenuIcon: 'agent',
-	});
-	return sections;
 }

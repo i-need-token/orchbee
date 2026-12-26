@@ -654,6 +654,17 @@ export class DemoSession {
 	}
 
 	/**
+	 * Starts `label`'s CLI in a terminal that already runs, as the Session types an Agent's start at
+	 * its shell's idle prompt. False, with nothing typed, where no shell waits at its prompt there.
+	 */
+	public startAgentInTerminal(presentationId: string, label: DemoAgentLabel): boolean {
+		const shell = this.shellIn(presentationId);
+		if (shell === null || this.busy(presentationId)) return false;
+		shell.run(posixCommandLine(demoAgentLook(label).command, []));
+		return true;
+	}
+
+	/**
 	 * Publishes the Session to a new Workbench model. `view` chooses what this Client first shows
 	 * from the publication; the Workbench's default otherwise.
 	 */

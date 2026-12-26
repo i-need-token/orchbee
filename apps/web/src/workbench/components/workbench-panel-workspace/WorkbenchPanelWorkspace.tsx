@@ -40,6 +40,7 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly actionRuntime: ActionRuntime;
 	readonly authority: WorkbenchAuthority;
 	readonly childTerminalCreation: WorkbenchPanelWorkspaceView['childTerminalCreation'];
+	readonly terminalAgentStart?: WorkbenchPanelWorkspaceView['terminalAgentStart'];
 	readonly childTerminalDrawerStart: WorkbenchPanelWorkspaceView['childTerminalDrawerStart'];
 	readonly closeChildTerminal: WorkbenchChildTerminalClose;
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
@@ -91,6 +92,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	actionRuntime,
 	authority,
 	childTerminalCreation,
+	terminalAgentStart,
 	childTerminalDrawerStart,
 	closeChildTerminal,
 	createPanelTerminal,
@@ -128,6 +130,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		actionRuntime,
 		authority,
 		childTerminalCreation,
+		terminalAgentStart,
 		childTerminalDrawerStart,
 		closeChildTerminal,
 		createPanelTerminal,

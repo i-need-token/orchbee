@@ -26,9 +26,10 @@ import {
 	type TabStripTabCreationIntent,
 } from '@orchbee/tab-strip';
 import * as React from 'react';
-import type {
-	UserLaunchProfile,
-	WorkbenchAgentStartProvider,
+import {
+	TerminalPresentationIdSchema,
+	type UserLaunchProfile,
+	type WorkbenchAgentStartProvider,
 } from '@orchbee/workbench-client-protocol';
 
 import {
@@ -439,6 +440,8 @@ export interface WorkbenchView {
 	readonly newTabSections: ReturnType<typeof useWorkbenchNewTabChoices>['newTabSections'];
 	/** How a new child terminal of a Panel starts, with the New Tab menu's choices. */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
+	/** The Agents a terminal that already runs can start, as its Panel's menus list them. */
+	readonly terminalAgentStart: ReturnType<typeof useWorkbenchNewTabChoices>['terminalAgentStart'];
 	/**
 	 * Where every child terminal drawer starts below the top of its Panel's terminal area, as a share
 	 * of that area, as this device last kept it; null before a person has moved a drawer's top edge.
@@ -1600,8 +1603,19 @@ export function useWorkbench({
 			actions.invoke(WORKBENCH_ACTION_IDS.createChildTerminal, { panelId, ...launch }, source);
 		},
 	);
+	const startTerminalAgent = useMemoizedFn(
+		(presentationId: string, providerId: WorkbenchAgentStartProvider) => {
+			const terminal = TerminalPresentationIdSchema.safeParse(presentationId);
+			if (!terminal.success) return;
+			actions.invoke(
+				WORKBENCH_ACTION_IDS.startAgentInTerminal,
+				{ presentationId: terminal.data, providerId },
+				'menu',
+			);
+		},
+	);
 	const pagesOpen = webPagesShown && authorityNotice.authority.webContents !== undefined;
-	const { childTerminalCreation, newTabSections } = useWorkbenchNewTabChoices({
+	const { childTerminalCreation, newTabSections, terminalAgentStart } = useWorkbenchNewTabChoices({
 		childTerminalActions: authorityNotice.authority.childTerminalActions === true,
 		agentCatalog: authorityNotice.authority.agentCatalog,
 		createChildTerminal: createChildTerminalWith,
@@ -1611,6 +1625,8 @@ export function useWorkbench({
 		inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
 		launchProfiles: authorityNotice.authority.launchProfiles,
 		startAgentIn,
+		startAgentInTerminal:
+			authorityNotice.authority.startAgentInTerminal === undefined ? undefined : startTerminalAgent,
 	});
 	const invokeLocationActivation = useMemoizedFn(
 		(targetLocation: WorkbenchActiveLocation, source: 'button' | 'keyboard' | 'pointer') => {
@@ -2173,6 +2189,7 @@ export function useWorkbench({
 		newTab,
 		newTabSections,
 		childTerminalCreation,
+		terminalAgentStart,
 		childTerminalDrawerStart,
 		resizeChildTerminalDrawer,
 		onCloseTabs: closeTabs,

@@ -48,6 +48,7 @@ const WORKBENCH_ACTION_NOT_APPLIED: Readonly<Partial<Record<string, WorkbenchNot
 	[WORKBENCH_ACTION_IDS.splitActivePanelBelow]: workbenchMessages.panelsSplitNotApplied,
 	[WORKBENCH_ACTION_IDS.splitActivePanelLeft]: workbenchMessages.panelsSplitNotApplied,
 	[WORKBENCH_ACTION_IDS.splitActivePanelRight]: workbenchMessages.panelsSplitNotApplied,
+	[WORKBENCH_ACTION_IDS.startAgentInTerminal]: workbenchMessages.agentStartNotTaken,
 	[WORKBENCH_ACTION_IDS.updateWorkspace]: workbenchMessages.workspaceRenameNotApplied,
 	[PANEL_ACTION_IDS.close]: workbenchMessages.panelCloseNotApplied,
 	[PANEL_ACTION_IDS.move]: workbenchMessages.panelsMoveNotApplied,

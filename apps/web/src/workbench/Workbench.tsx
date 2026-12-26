@@ -1527,6 +1527,7 @@ export function Workbench({
 			actionRuntime={actionRuntime}
 			authority={view.authority}
 			childTerminalCreation={view.childTerminalCreation}
+			terminalAgentStart={view.terminalAgentStart}
 			childTerminalDrawerStart={view.childTerminalDrawerStart}
 			closeChildTerminal={view.closeAgentPanel}
 			createPanelTerminal={view.createPanelTerminal}

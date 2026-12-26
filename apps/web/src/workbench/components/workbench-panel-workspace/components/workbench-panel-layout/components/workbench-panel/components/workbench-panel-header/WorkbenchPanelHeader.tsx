@@ -133,6 +133,7 @@ export function WorkbenchPanelHeader({
 		view,
 	});
 	const panelMenuEntries = buildWorkbenchPanelMenuEntries({
+		agentStartPresentationId: findPresentationId,
 		close: { run: (source) => view.requestClose(panel.id, source), shortcut: closeShortcut },
 		find: terminalFind.entry,
 		panelId: panel.id,
