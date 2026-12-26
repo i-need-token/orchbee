@@ -1,0 +1,7 @@
+/* It stands on a surface of its own among the bar's plain buttons, as what is switched on does: the
+   Panel is maximized until it is pressed. */
+.root {
+	flex: none;
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-icon-primary);
+}

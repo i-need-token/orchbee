@@ -3,7 +3,8 @@
 }
 
 /* The title leads and the actions end the row, so every Panel says what it holds at one place, its top
-   start. The actions keep their width, and a long title is cut before them. */
+   start, under its Tab's icon and title. The actions keep their width, and a long title is cut before
+   them. */
 .root {
 	box-sizing: border-box;
 	display: flex;
@@ -32,8 +33,8 @@
 	min-width: 0;
 	flex: 1;
 	align-items: center;
-	gap: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-2);
+	padding-inline: var(--ob-comp-workbench-panel-title-inset) var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 }
@@ -43,11 +44,14 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
+/* What leads the title stands centered in a box as wide as a Tab's icon, whatever its own size. */
 .agentGlyph,
 .kindIcon {
 	display: flex;
+	width: var(--ob-ref-size-icon-md);
 	flex: none;
 	align-items: center;
+	justify-content: center;
 }
 
 .kindIcon {

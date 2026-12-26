@@ -106,7 +106,6 @@ function renderPanel(
 		childTerminalDrawerStart: null,
 		resizeChildTerminalDrawer: () => undefined,
 		panelMachineMenu: () => undefined,
-		newWebPage: () => null,
 		closeChildTerminal: () => undefined,
 		contentDrags: undefined,
 		contentFloatRow: () => null,
@@ -138,10 +137,8 @@ function renderPanel(
 			more: 'Panel options',
 			restore: 'Restore',
 			newChildTerminal: 'New child terminal',
-			newWebPage: 'New Web Page',
 			overflow: (count) => `+${count}`,
 			overflowLabel: (count) => `${count} more child terminals`,
-			startInNewChildTerminal: 'Start in new child terminal',
 			splitBelow: 'Split below',
 			splitRight: 'Split right',
 			visualSelectionFocusLabel: 'Choose a panel to focus.',
@@ -202,21 +199,19 @@ function renderPanel(
 }
 
 describe('WorkbenchPanel', () => {
-	it('gives a singleton primary terminal the full panel without chrome', () => {
+	it('gives a singleton primary terminal no bottom bar and no focus scrim', () => {
 		const markup = renderPanel(createPanel(null), 1);
 
 		expect(markup).toContain('data-terminal-role="primary"');
 		expect(markup).toContain('data-terminal-presentation-id="terminal-1"');
-		expect(markup).not.toContain('data-slot="workbench-panel-header"');
 		expect(markup).not.toContain('data-slot="workbench-panel-bottom-bar"');
 		expect(markup).not.toContain('data-slot="workbench-panel-focus-scrim"');
 	});
 
-	it('gives a singleton Panel with a child terminal its bottom bar and no header', () => {
+	it('gives a singleton Panel with a child terminal its bottom bar', () => {
 		const markup = renderPanel(createPanel(terminalPresentationId('terminal-2')), 1);
 
 		expect(markup).toContain('data-terminal-role="child"');
-		expect(markup).not.toContain('data-slot="workbench-panel-header"');
 		expect(markup).toContain('data-slot="workbench-panel-bottom-bar"');
 		expect(markup).not.toContain('data-icon="arrow-left"');
 	});

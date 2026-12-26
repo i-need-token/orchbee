@@ -10,12 +10,14 @@ import {
 import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { NavigationIcon } from '../../../../../../../navigation-icon';
 import type {
 	ProjectWorkspaceState,
 	WorkbenchWorkspace,
 } from '../../../../../../../project-workspace';
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchAgentNavigationInput } from '../../../../../../model/project-workbench-agent-overview';
+import { workspaceIconView } from '../../../../../../model/workbench-navigation-icon-views';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../../../model/workbench-terminal-location-activation';
 import type { WorkbenchActionMenuEntry } from '../../../../../../types/workbench-action-menu';
 import type {
@@ -32,6 +34,7 @@ import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWor
 import type { WorkspaceAgentMenu } from '../../../../hooks/useWorkspaceAgentMenu';
 import type { WorkspaceWorktreeMenu } from '../../../../hooks/useWorkspaceWorktrees';
 import type {
+	SidebarNavigationIcons,
 	WorkbenchProjectNavigationMessages,
 	WorkspaceFileBarMenu,
 	WorkspaceMachineMenu,
@@ -142,6 +145,8 @@ interface WorkspaceNavigationRowProps {
 	readonly deleteWorkspace: (workspaceId: string) => void;
 	/** Held by a drag: it stands where it would land, its disclosure and Agent rows tucked away. */
 	readonly dragging: boolean;
+	/** The icons of Projects and Workspaces, where the Session keeps what people choose for them. */
+	readonly icons: SidebarNavigationIcons | undefined;
 	/** The machine the Workspace runs on where it is another than this computer; line 1 ends with it. */
 	readonly machineMark: WorkbenchWorkspaceMachineMark | null;
 	readonly location: WorkbenchSidebarWorkspaceLocation | undefined;
@@ -171,6 +176,9 @@ interface WorkspaceNavigationRowProps {
  * open while the Agent rows show, or on another machine than this computer with a server in that
  * machine's color, which a disconnect sign in the warning color replaces while the machine is
  * disconnected; under the pointer or focus a Workspace with Agents shows its fold chevron there.
+ * A Workspace's own icon leads in place of the folder and of the other machine's sign, which the
+ * end of the line names anyway: the letters of its name in a color of its own while it is in a
+ * Project, and whatever a person chose for it anywhere.
  * The name follows, and another machine's name ends the line; under the pointer or focus the row
  * tools take its place, in room kept for the wider of the two, so the name keeps its width. Line 2
  * names the branch, else the folder, and ends with the uncommitted line counts. On a disconnected
@@ -218,6 +226,7 @@ export function WorkspaceNavigationRow(
 		fileBarMenu,
 		deleteWorkspace,
 		dragging,
+		icons,
 		location,
 		menuFocus,
 		messages,
@@ -270,6 +279,12 @@ export function WorkspaceNavigationRow(
 			: messages.workspaceMachineDisconnected;
 	let lead: WorkspaceLead = 'folder';
 	if (machineMark !== null) lead = disconnected ? 'disconnected' : 'machine';
+	// A Workspace's own icon leads its name; the line's end already names another machine, and only
+	// its disconnect sign still takes the icon's place.
+	const icon = lead === 'disconnected' ? null : workspaceIconView(icons?.choices, workspace, name);
+	const iconChanged = icons?.choices.workspaces[workspace.id] !== undefined;
+	const choosingIcon =
+		icons?.choosing?.kind === 'workspace' && icons.choosing.workspaceId === workspace.id;
 	// A Workspace Git lists as a linked worktree stays with its repository.
 	const machineEntry = machineMenu?.submenu(startTarget, worktrees.linked);
 	const menuEntries: readonly WorkbenchActionMenuEntry[] = [
@@ -279,6 +294,7 @@ export function WorkspaceNavigationRow(
 			: [...fileBarMenu.entries(workspace.id), FILE_BAR_SEPARATOR]),
 		...(agentMenu === undefined ? [] : [agentMenu.submenu(startTarget)]),
 		workspaceMoveToProjectMenu({
+			icons: icons?.choices,
 			messages,
 			setWorkspaceProject,
 			showWorkspaceProjectCreation,
@@ -293,6 +309,29 @@ export function WorkspaceNavigationRow(
 			label: messages.workspaceMenuRename,
 			onSelect: () => showWorkspaceRename(workspace.id),
 		},
+		...(icons === undefined
+			? []
+			: [
+					{
+						icon: 'icon-tile' as const,
+						id: 'workspace-icon',
+						kind: 'command' as const,
+						label: messages.iconMenu,
+						onSelect: () => icons.showChooser({ kind: 'workspace', workspaceId: workspace.id }),
+					},
+					// A changed icon can return to what a Workspace shows by itself.
+					...(iconChanged
+						? [
+								{
+									icon: 'discard' as const,
+									id: 'workspace-icon-reset',
+									kind: 'command' as const,
+									label: messages.iconMenuReset,
+									onSelect: () => icons.reset({ kind: 'workspace', workspaceId: workspace.id }),
+								},
+							]
+						: []),
+				]),
 		...(worktrees.entry === null ? [] : [worktrees.entry]),
 		{ id: 'close-workspace-separator', kind: 'separator' },
 		{
@@ -337,9 +376,12 @@ export function WorkspaceNavigationRow(
 							<div
 								ref={rowReference}
 								className={styles['row']}
+								data-choosing-icon={choosingIcon || undefined}
 								data-current={(active && !currentAgentBelow) || undefined}
 								data-current-agent-below={currentAgentBelow || undefined}
 								data-disconnected={disconnected || undefined}
+								data-machine-mark-host=''
+								data-navigation-icon-row=''
 								data-navigation-reorder-row='true'
 								onClick={activate}
 								onContextMenuCapture={suppressDuplicateNavigationContextMenu}
@@ -375,13 +417,17 @@ export function WorkspaceNavigationRow(
 						<span className={styles['line1']}>
 							<span className={styles['lead']} data-lead={lead}>
 								<span className={styles['leadIcon']}>
-									{props.progress === undefined ? (
-										<ProductIcon name={leadIcon(lead, expanded)} />
-									) : (
+									{props.progress === undefined ? null : (
 										<span className={styles['spinner']}>
 											<ProductIcon name='loading' />
 										</span>
 									)}
+									{props.progress === undefined && icon !== null ? (
+										<NavigationIcon view={icon} />
+									) : null}
+									{props.progress === undefined && icon === null ? (
+										<ProductIcon name={leadIcon(lead, expanded)} />
+									) : null}
 								</span>
 								{!foldable || dragging ? null : (
 									<button

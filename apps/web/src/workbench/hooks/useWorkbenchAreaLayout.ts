@@ -43,6 +43,8 @@ export interface WorkbenchAreaLayout {
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	/** The docked Area each Workspace shows over its whole layout in this window. */
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
+	/** Shows the whole layout again, from the Restore button of the maximized Area's Tab row. */
+	readonly restoreMaximized: (terminalContextId: string) => void;
 	/** Moves the File Bar to that side of the shown Workspace's layout; absent without the commands. */
 	readonly moveFileBar: ((side: 'left' | 'right') => Promise<ActionResult<void>>) | undefined;
 	/** Whether the authority moves whole Areas, which their menus and dividers need. */
@@ -104,6 +106,17 @@ export function useWorkbenchAreaLayout({
 			if (docked.length < 2 || !docked.includes(terminalContextId)) return [];
 			const maximized = maximizedAreas.of(workspace.id) === terminalContextId;
 			return [
+				// In the order a Panel's menu has them: Maximize, the move out, then the red Close.
+				{
+					icon: maximized ? 'screen-normal' : 'screen-full',
+					id: 'maximize-area',
+					kind: 'command',
+					label: intl.formatMessage(
+						maximized ? workbenchMessages.areasRestore : workbenchMessages.areasMaximize,
+					),
+					onSelect: () =>
+						invoke(WORKBENCH_ACTION_IDS.toggleMaximizeArea, { terminalContextId }, source),
+				},
 				{
 					icon: 'open-in-window',
 					id: 'float-area',
@@ -120,27 +133,21 @@ export function useWorkbenchAreaLayout({
 							source,
 						),
 				},
-				{
-					icon: maximized ? 'screen-normal' : 'screen-full',
-					id: 'maximize-area',
-					kind: 'command',
-					label: intl.formatMessage(
-						maximized ? workbenchMessages.areasRestore : workbenchMessages.areasMaximize,
-					),
-					onSelect: () =>
-						invoke(WORKBENCH_ACTION_IDS.toggleMaximizeArea, { terminalContextId }, source),
-				},
 				{ id: 'close-area-separator', kind: 'separator' },
 				{
+					destructive: true,
 					icon: 'close',
 					id: 'close-area',
 					kind: 'command',
-					label: intl.formatMessage(workbenchMessages.areasClose),
+					label: intl.formatMessage(workbenchMessages.areasMenuClose),
 					onSelect: () => invoke(WORKBENCH_ACTION_IDS.closeArea, { terminalContextId }, source),
 				},
 			];
 		},
 	);
+	const restoreMaximized = useMemoizedFn((terminalContextId: string): void => {
+		invoke(WORKBENCH_ACTION_IDS.toggleMaximizeArea, { terminalContextId }, 'button');
+	});
 	const floatingDock = useMemoizedFn(
 		(terminalContextId: string): WorkbenchFloatingDockCommand | null => {
 			const workspace = holderOf(terminalContextId);
@@ -191,8 +198,18 @@ export function useWorkbenchAreaLayout({
 			maximizedAreas,
 			moveFileBar: serves ? moveFileBar : undefined,
 			resizeSplit: serves ? resizeSplit : undefined,
+			restoreMaximized,
 			serves,
 		}),
-		[dockedMenu, floatingDock, hiddenDockedAreas, maximizedAreas, moveFileBar, resizeSplit, serves],
+		[
+			dockedMenu,
+			floatingDock,
+			hiddenDockedAreas,
+			maximizedAreas,
+			moveFileBar,
+			resizeSplit,
+			restoreMaximized,
+			serves,
+		],
 	);
 }

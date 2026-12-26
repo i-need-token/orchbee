@@ -91,6 +91,7 @@ function agent(
 		presentationId: TerminalPresentationIdSchema.parse(id),
 		primary: true,
 		providerId: 'claude',
+		since: null,
 		status,
 		tabId: `tab-${id}`,
 		terminalContextId: `context-${id}`,
@@ -172,6 +173,7 @@ function project(
 		runtime,
 		snapshot: {
 			agentOverviews: [],
+			icons: null,
 			locations: new Map(),
 			machines: null,
 			state: state(),

@@ -125,20 +125,10 @@ export function WorkbenchPanel({
 		}
 		view.requestTerminalFocus();
 	});
-	// A lone Panel needs no header: its Tab names it, and its child terminal drawer the child it shows.
-	// Only a main terminal on another machine than its Tab's gets one, to name that machine, and a
-	// Panel whose Agent's conversation can show, whose bar carries the switch between it and the
-	// terminal. A lone file's own title actions stand at the end of its Tab's row, as in VS Code's
-	// editor title, and in a header only where that row has no place for them. A running page's
-	// address bar is its header.
-	const { rowContentActions, webPages } = view;
-	const showHeader =
-		(view.panelCount > 1 && (shown.kind !== 'web' || webPages === null)) ||
-		machine !== undefined ||
-		conversationAgent !== undefined ||
-		startShown ||
-		(shown.kind === 'file' && rowContentActions === undefined);
-	const rowPlace = layer.mode === 'active' ? (rowContentActions ?? null) : null;
+	// Every Panel has its title bar, alone in its Tab or beside others, so that its menu, its Close and
+	// its grip stand in one place whatever it shows. A running page's address bar is its title bar.
+	const { webPages } = view;
+	const showHeader = shown.kind !== 'web' || webPages === null;
 	const warmChildren = useWarmChildTerminals(content);
 	const [element, setElement] = React.useState<HTMLElement | null>(null);
 	const [fileTitleActions, setFileTitleActions] = React.useState<HTMLDivElement | null>(null);
@@ -356,11 +346,9 @@ export function WorkbenchPanel({
 							view.activeTab?.focusedPanelId === panel.id
 						}
 						content={shown}
-						offerTitleMenu={showHeader ? setFileMenuRows : rowPlace?.offerMenu}
+						offerTitleMenu={setFileMenuRows}
 						panelId={panel.id}
-						titleActions={showHeader ? fileTitleActions : (rowPlace?.element ?? null)}
-						titleActionsMost={showHeader ? undefined : rowPlace?.most}
-						titleActionsSize={showHeader ? 'icon-xs' : 'icon-sm'}
+						titleActions={fileTitleActions}
 						view={view}
 						waits={layer.mode === 'incoming'}
 					/>

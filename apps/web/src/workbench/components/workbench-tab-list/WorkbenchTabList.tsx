@@ -30,6 +30,7 @@ import { type KeyboardEvent, type ReactNode, useState, useSyncExternalStore } fr
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { WorkbenchTabBar, type WorkbenchPreviewTab } from '../workbench-tab-bar/WorkbenchTabBar';
 import { WorkbenchTabsButton } from '../workbench-tabs-button/WorkbenchTabsButton';
+import { WorkbenchWorkspaceIcon } from '../workbench-workspace-icon/WorkbenchWorkspaceIcon';
 import { useWorkbenchTabListChoice } from './hooks/useWorkbenchTabListChoice';
 import styles from './WorkbenchTabList.module.css';
 
@@ -65,6 +66,8 @@ interface WorkbenchTabListProps {
 	readonly preview?: WorkbenchPreviewTab | undefined;
 	/** The file contents with unsaved text, whose Tabs show the unsaved dot. */
 	readonly unsavedContents?: ReadonlySet<string> | undefined;
+	/** The current Workspace, whose icon leads its name. */
+	readonly workspaceId: string | null;
 	/** The current Workspace's name, which heads its Tabs. */
 	readonly workspaceName: string | null;
 }
@@ -100,6 +103,7 @@ export function WorkbenchTabList({
 	tabStripMessages,
 	touch,
 	unsavedContents,
+	workspaceId,
 	workspaceName,
 }: WorkbenchTabListProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -240,6 +244,7 @@ export function WorkbenchTabList({
 			>
 				{workspaceName === null ? null : (
 					<div className={styles['heading']}>
+						{workspaceId === null ? null : <WorkbenchWorkspaceIcon workspaceId={workspaceId} />}
 						<span className={styles['headingName']}>{workspaceName}</span>
 					</div>
 				)}

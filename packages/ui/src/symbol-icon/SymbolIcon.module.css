@@ -1,0 +1,7 @@
+/* A symbol fills the box its owner gives it; the picture's own size attributes give way to it. */
+.root {
+	display: block;
+	width: 100%;
+	height: 100%;
+	flex: none;
+}

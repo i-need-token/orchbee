@@ -2,10 +2,11 @@ import { projectedTerminalMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	formatKeyboardShortcutChord,
 	matchesKeyboardShortcutChord,
-	type KeyboardShortcutChord,
 	type KeyboardShortcutPlatform,
 } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
+
+import { FIND_BAR_OPTION_KEYS, type FindBarOptionName } from '../../../../../find-bar';
 
 import type {
 	TerminalFindController,
@@ -13,28 +14,9 @@ import type {
 	TerminalFindSnapshot,
 } from '../../../TerminalFindController';
 
-type TerminalFindOption = 'caseSensitive' | 'regex' | 'wholeWord';
+type TerminalFindOption = FindBarOptionName;
 
-/**
- * Fixed keys of the Find surface, like Enter and Escape. Apple adds Command because Option with a
- * letter types a character there.
- */
-const OPTION_KEYS: Readonly<
-	Record<TerminalFindOption, Readonly<Record<KeyboardShortcutPlatform, KeyboardShortcutChord>>>
-> = {
-	caseSensitive: {
-		apple: { code: 'KeyC', modifiers: ['alt', 'mod'] },
-		standard: { code: 'KeyC', modifiers: ['alt'] },
-	},
-	regex: {
-		apple: { code: 'KeyR', modifiers: ['alt', 'mod'] },
-		standard: { code: 'KeyR', modifiers: ['alt'] },
-	},
-	wholeWord: {
-		apple: { code: 'KeyW', modifiers: ['alt', 'mod'] },
-		standard: { code: 'KeyW', modifiers: ['alt'] },
-	},
-};
+const OPTION_KEYS = FIND_BAR_OPTION_KEYS;
 const OPTIONS: readonly TerminalFindOption[] = ['caseSensitive', 'wholeWord', 'regex'];
 
 interface UseTerminalFindSurfaceOptions {

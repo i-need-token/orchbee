@@ -166,6 +166,7 @@
 	flex: none;
 	height: var(--ob-ref-size-control-sm);
 	align-items: center;
+	gap: var(--ob-ref-space-1);
 	margin-inline: var(--ob-ref-space-2);
 	padding: var(--ob-ref-space-0) var(--ob-ref-space-1) var(--ob-ref-space-0) var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-muted);

@@ -1,0 +1,41 @@
+/* Eight 32 px cells a row, each holding a 20 px picture. More rows than fit scroll, with the
+   scrollbar in the room the chooser keeps at the end. */
+.root {
+	display: grid;
+	height: 100%;
+	grid-template-columns: repeat(8, var(--ob-ref-size-control-md));
+	align-content: start;
+	overflow: hidden auto;
+	scrollbar-gutter: stable;
+}
+
+.option {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-md);
+	height: var(--ob-ref-size-control-md);
+	align-items: center;
+	justify-content: center;
+	padding: var(--ob-ref-space-0);
+	border: none;
+	border-radius: var(--ob-ref-radius-lg);
+	outline: none;
+	background: none;
+	color: var(--ob-sys-color-icon-secondary);
+	transition: background-color var(--ob-sys-motion-duration-fast)
+		var(--ob-sys-motion-easing-standard);
+}
+
+/* A picture answers the pointer with its cell, and the chosen one keeps a marked cell. */
+.option:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+.option[aria-checked='true'] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.option:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}

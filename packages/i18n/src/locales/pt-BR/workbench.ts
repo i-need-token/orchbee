@@ -478,8 +478,6 @@ export const ptBRWorkbenchMessages = {
 		'{count, plural, =1 {Fechar} other {Fechar as # abas selecionadas…}}',
 	'workbench.tabs.menu.closeOthers':
 		'{count, plural, one {Fechar # outra aba…} other {Fechar # outras abas…}}',
-	'workbench.tabs.menu.duplicate':
-		'{count, plural, =1 {Duplicar} other {Duplicar as # abas selecionadas}}',
 	'workbench.tabs.menu.newGroup': 'Novo grupo…',
 	'workbench.tabs.menu.pin': '{count, plural, =1 {Fixar} other {Fixar as # abas selecionadas}}',
 	'workbench.tabs.menu.removeFromGroup':
@@ -703,7 +701,6 @@ export const ptBRWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': 'Não foi possível aplicar a alteração.',
 	'workbench.panels.actions.newChildTerminal': 'Novo terminal filho',
 	'workbench.panels.actions.newChildTerminalMenu': 'Menu Novo terminal filho',
-	'workbench.panels.actions.startInNewChildTerminal': 'Iniciar em novo terminal filho',
 	'workbench.panels.childTerminals.close': 'Fechar {name}',
 	'workbench.panels.childTerminals.collapse': 'Recolher',
 	'workbench.panels.childTerminals.closeTitle': 'Fechar o terminal filho {name}?',
@@ -730,10 +727,11 @@ export const ptBRWorkbenchMessages = {
 	'workbench.areas.move.notApplied': 'Não foi possível mover a área.',
 	'workbench.areas.resize.notApplied': 'Não foi possível redimensionar as áreas.',
 	'workbench.areas.menu': 'Mais Ações…',
-	'workbench.areas.maximize': 'Maximizar área',
-	'workbench.areas.restore': 'Restaurar área',
+	'workbench.areas.maximize': 'Maximizar',
+	'workbench.areas.restore': 'Restaurar',
 	'workbench.areas.maximizeToggle': 'Maximizar ou restaurar área',
 	'workbench.areas.close': 'Fechar área',
+	'workbench.areas.menu.close': 'Fechar',
 	'workbench.areas.close.title': 'Fechar área?',
 	'workbench.areas.relocate': 'Mover área',
 	'workbench.areas.mergeAction': 'Unir área',

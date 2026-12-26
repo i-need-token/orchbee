@@ -1,0 +1,35 @@
+/* The area is 84 px high, which with its gap is three of the six rows of pictures below it. */
+.root {
+	position: relative;
+	height: calc(var(--ob-ref-space-20) + var(--ob-ref-space-1));
+	border-radius: var(--ob-ref-radius-md);
+	outline: none;
+	background: var(--ob-comp-navigation-icon-picker-area);
+	cursor: crosshair;
+	touch-action: none;
+}
+
+.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-ref-border-width-default);
+}
+
+/* The thumb is the color itself in a ring of the surface's color, and stays inside the area. */
+.thumb {
+	position: absolute;
+	bottom: calc(
+		var(--ob-ref-size-icon-xs) / 2 + (100% - var(--ob-ref-size-icon-xs)) *
+			var(--ob-comp-navigation-icon-picker-value)
+	);
+	left: calc(
+		var(--ob-ref-size-icon-xs) / 2 + (100% - var(--ob-ref-size-icon-xs)) *
+			var(--ob-comp-navigation-icon-picker-saturation)
+	);
+	width: var(--ob-ref-size-icon-xs);
+	height: var(--ob-ref-size-icon-xs);
+	border: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-surface-overlay);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-comp-navigation-icon-picker-color);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-strong);
+	translate: -50% 50%;
+}

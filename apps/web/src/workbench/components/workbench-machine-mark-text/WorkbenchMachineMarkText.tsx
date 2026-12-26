@@ -16,6 +16,12 @@ interface WorkbenchMachineMarkTextProps {
 	/** Beside a glyph, the mark sits on the glyph's center line, as the title it follows does (G19). */
 	readonly besideGlyph?: boolean | undefined;
 	/**
+	 * Folded to `@` alone, in the machine's color, for a list whose rows each name a machine: there
+	 * the names would take the titles' room. The mark shows its name while its host, the ancestor
+	 * marked `data-machine-mark-host`, is current, under the pointer, focused or has its menu open.
+	 */
+	readonly folds?: boolean | undefined;
+	/**
 	 * At the end of its line, apart from the title, as a Workspace row's or an Agent row's: the mark
 	 * has no cap, a name of up to eight characters stays whole, and a longer one keeps more of its
 	 * start.
@@ -31,13 +37,15 @@ interface WorkbenchMachineMarkTextProps {
  * title's color differs from its line's, the place that shows both gives the mark the title's.
  * Short of room the mark gives way before the title: a name over twelve characters shortens
  * first, in its middle, so that `@`, an ellipsis and its last three characters stay, and only then
- * does the title shorten. At a line's end the mark shows the whole name while there is room.
+ * does the title shorten. At a line's end the mark shows the whole name while there is room. A mark
+ * that folds is `@` alone until its host asks for the name, and then reads as any other.
  *
  * The mark only names its machine: a press on it is a press on the row, Tab or header it stands in,
  * whose own menu holds Change machine.
  */
 export function WorkbenchMachineMarkText({
 	besideGlyph = false,
+	folds = false,
 	lineEnd = false,
 	mark,
 }: WorkbenchMachineMarkTextProps): React.ReactNode {
@@ -54,6 +62,7 @@ export function WorkbenchMachineMarkText({
 			className={styles['mark']}
 			data-beside-glyph={besideGlyph || undefined}
 			data-fitted={fitted === undefined ? undefined : ''}
+			data-folds={folds || undefined}
 			data-line-end={lineEnd || undefined}
 			data-plain={plain}
 			data-shortens={shortens}

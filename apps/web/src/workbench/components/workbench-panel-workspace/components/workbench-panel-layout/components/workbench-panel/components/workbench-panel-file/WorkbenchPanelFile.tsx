@@ -12,15 +12,11 @@ interface WorkbenchPanelFileProps {
 	 */
 	readonly autoFocus: boolean;
 	readonly content: PanelFileContent;
-	/** Takes the rows of the file's More Actions into the menu of the place its title actions are in. */
-	readonly offerTitleMenu: ((rows: ReactNode) => void) | undefined;
+	/** Takes the rows of the file's More Actions into the Panel's menu. */
+	readonly offerTitleMenu: (rows: ReactNode) => void;
 	readonly panelId: string;
-	/** The place for the file's own title actions; null while there is none. */
+	/** The place in the Panel's title bar for the file's own title actions; null while there is none. */
 	readonly titleActions: HTMLElement | null;
-	/** How many buttons that place has room for; absent where it is the Panel's own title bar. */
-	readonly titleActionsMost: number | undefined;
-	/** The size of the controls there. */
-	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
 	readonly view: WorkbenchPanelWorkspaceView;
 	/** Whether the Panel is not in sight yet, so that another one that shows the file keeps its view. */
 	readonly waits: boolean;
@@ -36,8 +32,6 @@ export function WorkbenchPanelFile({
 	offerTitleMenu,
 	panelId,
 	titleActions,
-	titleActionsMost,
-	titleActionsSize,
 	view,
 	waits,
 }: WorkbenchPanelFileProps): ReactNode {
@@ -45,10 +39,9 @@ export function WorkbenchPanelFile({
 	const focusContent = view.focusFileContent;
 	const { contentId } = content;
 	const bodyReference = useRef<HTMLDivElement>(null);
-	const panelTitleRoom = usePanelTitleRoom(bodyReference);
-	const most = titleActionsMost ?? panelTitleRoom;
-	// A rename or Save As changes the content in place, and the row's room for buttons changes as it
-	// narrows: neither moves the view.
+	const most = usePanelTitleRoom(bodyReference);
+	// A rename or Save As changes the content in place, and the title bar's room for buttons changes as
+	// it narrows: neither moves the view.
 	useLayoutEffect(() => {
 		const body = bodyReference.current;
 		return body === null ? undefined : fileViews?.stand(contentId, body, waits);
@@ -63,9 +56,8 @@ export function WorkbenchPanelFile({
 			panelId,
 			titleActions,
 			titleActionsMost: most,
-			titleActionsSize,
 		});
-	}, [content, fileViews, most, offerTitleMenu, panelId, titleActions, titleActionsSize]);
+	}, [content, fileViews, most, offerTitleMenu, panelId, titleActions]);
 	useEffect(() => {
 		const body = bodyReference.current;
 		if (!autoFocus || body === null || focusContent === undefined) return;

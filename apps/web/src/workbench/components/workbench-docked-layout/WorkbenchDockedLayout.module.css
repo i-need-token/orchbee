@@ -1,9 +1,35 @@
-/* The docked Areas the floating windows lie over, with that layer above them. */
+/* The docked Areas the floating windows lie over, with that layer above them. They keep from the
+   window's sides and foot what their sheets keep from each other. */
 .region {
 	position: relative;
+	box-sizing: border-box;
 	height: 100%;
 	min-height: 0;
 	min-width: 0;
+	padding: var(--ob-ref-space-0) var(--ob-comp-workbench-region-inset)
+		var(--ob-comp-workbench-region-inset);
+}
+
+/* Where the docked Sidebar stands at their start, its rows' end inset is the distance, so the Areas
+   add none: a sheet keeps its own inset from the Sidebar's edge. */
+.region[data-beside-sidebar] {
+	padding-inline-start: var(--ob-ref-space-0);
+}
+
+/* Among several rows, the active Tab of one the keys do not act on lies flat: an outline in place of
+   the raised surface, and its title in the second ink, so one Tab alone is raised in the window. */
+.region:has([role='tablist'][data-marked])
+	[role='tablist']:not([data-marked])
+	[data-active]
+	> :is([data-tab-surface], [data-group-surface]) {
+	background-color: transparent;
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
+}
+
+.region:has([role='tablist'][data-marked])
+	[role='tablist']:not([data-marked])
+	[role='tab'][data-active] {
+	color: var(--ob-sys-color-text-secondary);
 }
 
 /* An Area's place and the element that stands in it, which lay out as the Area itself. */
@@ -12,14 +38,83 @@
 	display: contents;
 }
 
-/* A divider between two Areas, one line across the split as the File Bar's is. */
+/* A divider is the ground between what it divides, and nothing more: the element is that gap and the
+   group takes it as the target as it is, so a divider never lies over a sheet, a scrollbar at a
+   sheet's edge or a row's first Tab. The ground runs on across it and the pointer's shape alone says
+   it moves, so its line shows only with focus. */
 .divider {
 	z-index: var(--ob-ref-layer-raised);
-	background: var(--ob-sys-color-border-default);
+	background: transparent;
 }
 
-/* A divider that moves, as the File Bar's does: its cursor follows the split, and hover, a drag and
-   focus strengthen its line. */
+.divider[data-slot='resizable-handle']::after {
+	content: none;
+}
+
+/* Side by side: both sheets' insets and the divider between them. */
+.divider[aria-orientation='vertical'] {
+	width: calc(var(--ob-comp-workbench-sheet-inset) * 2 + var(--ob-ref-border-width-default));
+	margin-inline: calc(-1 * var(--ob-comp-workbench-sheet-inset));
+}
+
+/* One above the other: the upper sheet's inset and what the lower row keeps above its Tabs, with no
+   room of the divider's own between them. */
+.divider[aria-orientation='horizontal'] {
+	height: calc(var(--ob-comp-workbench-sheet-inset) + var(--ob-ref-space-1));
+	margin-block: calc(-1 * var(--ob-comp-workbench-sheet-inset)) calc(-1 * var(--ob-ref-space-1));
+}
+
+/* Beside the File Bar at the layout's end, the Areas keep the window's inset from it as well as their
+   sheets' own: the divider is all of that on their side and its own width, and none of the File Bar. */
+.divider[data-file-bar-edge] {
+	width: calc(
+		var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset) +
+			var(--ob-ref-border-width-default)
+	);
+}
+
+.divider[data-file-bar-edge='right'] {
+	margin-inline: calc(
+			-1 * (var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset))
+		)
+		var(--ob-ref-space-0);
+}
+
+.divider[data-file-bar-edge='left'] {
+	margin-inline: var(--ob-ref-space-0)
+		calc(-1 * (var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset)));
+}
+
+.divider::before {
+	position: absolute;
+	background: transparent;
+	content: '';
+}
+
+.divider[aria-orientation='vertical']::before {
+	inset-block: 0;
+	inset-inline-start: var(--ob-comp-workbench-sheet-inset);
+	width: var(--ob-ref-border-width-default);
+}
+
+.divider[aria-orientation='horizontal']::before {
+	inset-inline: 0;
+	inset-block-start: var(--ob-comp-workbench-sheet-inset);
+	height: var(--ob-ref-border-width-default);
+}
+
+/* The File Bar's line stands on the divider's own width, against the File Bar. */
+.divider[data-file-bar-edge='right']::before {
+	inset-inline-start: calc(
+		var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset)
+	);
+}
+
+.divider[data-file-bar-edge='left']::before {
+	inset-inline-start: var(--ob-ref-space-0);
+}
+
+/* A divider that moves: its cursor follows the split, and focus shows its line. */
 .divider[data-resizable][aria-orientation='vertical'] {
 	cursor: col-resize;
 }
@@ -28,14 +123,13 @@
 	cursor: row-resize;
 }
 
-.divider[data-resizable]:hover,
-.divider[data-separator='hover'],
-.divider[data-separator='active'] {
-	background: var(--ob-sys-color-border-strong);
-}
-
+/* The line is the one sign of focus, with no ring around the gap. */
 .divider:focus-visible {
 	outline: none;
+	box-shadow: none;
+}
+
+.divider:focus-visible::before {
 	background: var(--ob-sys-color-border-focus);
 	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-focus);
 }

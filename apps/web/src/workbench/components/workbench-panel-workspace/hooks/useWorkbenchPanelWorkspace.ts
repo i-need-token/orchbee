@@ -1,4 +1,4 @@
-import { useOrchbeeIntl, webPageMessages, workbenchMessages } from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
@@ -100,7 +100,6 @@ interface UseWorkbenchPanelWorkspaceOptions {
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly fileViews?: WorkbenchPanelWorkspaceView['fileViews'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
-	readonly rowContentActions?: WorkbenchPanelWorkspaceView['rowContentActions'];
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
 	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
 	readonly processesPages: WorkbenchPanelWorkspaceView['processesPages'];
@@ -215,7 +214,6 @@ export function useWorkbenchPanelWorkspace({
 	createPanelTerminal,
 	fileViews,
 	focusFileContent,
-	rowContentActions,
 	webPageMenu,
 	webPages,
 	processesPages,
@@ -321,8 +319,6 @@ export function useWorkbenchPanelWorkspace({
 			overflowLabel: (count) =>
 				intl.formatMessage(workbenchMessages.panelChildTerminalsOverflowLabel, { count }),
 			restore: intl.formatMessage(workbenchMessages.panelMenuRestore),
-			startInNewChildTerminal: intl.formatMessage(workbenchMessages.panelStartInNewChildTerminal),
-			newWebPage: intl.formatMessage(webPageMessages.newWebPage),
 			splitBelow: intl.formatMessage(workbenchMessages.panelSplitBelow),
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
 			visualSelectionFocusLabel: intl.formatMessage(
@@ -1219,21 +1215,6 @@ export function useWorkbenchPanelWorkspace({
 						terminalContextId,
 					});
 		},
-		newWebPage: (panelId, source) => {
-			if (activeTab === null) return null;
-			const actionId = WORKBENCH_ACTION_IDS.createWebPage;
-			const input = { kind: 'after-panel', panelId, tabId: activeTab.tabId, terminalContextId };
-			const invocation = { scope: panelActions.scope, source };
-			const resolved = actionRuntime.resolveAction(actionId, input, invocation);
-			if (resolved === null || resolved.availability.kind !== 'enabled') return null;
-			return () => {
-				reportActionOutcome(
-					source,
-					() => actionRuntime.execute(actionId, input, invocation),
-					workbenchActionNotAppliedDescriptor(actionId),
-				);
-			};
-		},
 		cancelPanelVisualSelection,
 		cancelClose: () => pendingConfirmationRef.current?.(false),
 		canCloseChildTerminal: authority.childTerminalActions === true,
@@ -1329,7 +1310,6 @@ export function useWorkbenchPanelWorkspace({
 		},
 		fileViews,
 		focusFileContent,
-		rowContentActions,
 		webPageMenu,
 		webPages,
 		processesPages,

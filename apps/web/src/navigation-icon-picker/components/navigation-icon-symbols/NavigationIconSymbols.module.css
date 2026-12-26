@@ -1,0 +1,24 @@
+/* The search field stays while the symbols scroll under it: 24 px, 8 px, and five rows. */
+.root {
+	display: grid;
+	height: 100%;
+	grid-template-rows: auto minmax(0, 1fr);
+	gap: var(--ob-ref-space-2);
+}
+
+/* The field is as wide as the rows of symbols, short of the room kept for their scrollbar. */
+.search {
+	width: calc(100% - var(--ob-ref-space-3));
+	height: var(--ob-ref-size-control-xs);
+	padding-inline: var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.none {
+	margin: var(--ob-ref-space-0);
+	padding-block-start: var(--ob-ref-space-6);
+	padding-inline-end: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: center;
+}

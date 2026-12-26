@@ -18,7 +18,6 @@ export const DEFAULT_TAB_STRIP_MESSAGES = {
 	formatClosedTabsAnnouncement: (count) => `Closed ${count} tabs`,
 	formatCloseOtherTabs: (count) => `Close ${count} other ${count === 1 ? 'Tab' : 'Tabs'}…`,
 	formatCloseTabs: (count) => (count === 1 ? 'Close' : `Close selected ${count} Tabs…`),
-	formatDuplicateTabs: (count) => (count === 1 ? 'Duplicate' : `Duplicate selected ${count} Tabs`),
 	formatDragCompleteAnnouncement: (label, position, count) =>
 		`${label} moved to position ${position} of ${count}`,
 	formatGroupAccessibleName: getGroupAccessibleName,

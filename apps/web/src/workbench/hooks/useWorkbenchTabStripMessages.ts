@@ -68,7 +68,6 @@ export function useWorkbenchTabStripMessages(): TabStripMessages {
 				format(workbenchTabMessages.closedTabsAnnouncement, { count }),
 			formatCloseOtherTabs: (count) => format(workbenchTabMessages.tabMenuCloseOthers, { count }),
 			formatCloseTabs: (count) => format(workbenchTabMessages.tabMenuClose, { count }),
-			formatDuplicateTabs: (count) => format(workbenchTabMessages.tabMenuDuplicate, { count }),
 			formatDragCompleteAnnouncement: (label, position, count) =>
 				format(workbenchTabMessages.dragCompleteAnnouncement, { label, position, count }),
 			formatGroupAccessibleName: (group, tabs) => {

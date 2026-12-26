@@ -22,7 +22,6 @@ import type {
 	WorkbenchFloatingFrameLayout,
 } from '../../types/workbench-floating-frame';
 import type { WorkbenchFocusRouting } from '../../types/workbench-focus-routing';
-import type { WorkbenchRowContentPlace } from '../../types/workbench-panel-file';
 import type { WorkbenchTerminalLastLines } from '../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
 import { WorkbenchFloatDropPlace } from '../workbench-float-drop-place/WorkbenchFloatDropPlace';
@@ -67,14 +66,8 @@ interface WorkbenchFloatingWindowProps {
 		readonly front: WorkbenchFloatingWindowFront;
 		readonly slots: FileOverlayWindowSlots;
 	}) => React.ReactNode;
-	/**
-	 * Draws the Panels of the shown Tab of the window's Area: `rowActions` is the place in the window's
-	 * row for the title actions of a file alone in that Tab, null while the row shows none of them.
-	 */
-	readonly renderPanels: (
-		context: WorkbenchTerminalContext,
-		rowActions: WorkbenchRowContentPlace | null,
-	) => React.ReactNode;
+	/** Draws the Panels of the shown Tab of the window's Area. */
+	readonly renderPanels: (context: WorkbenchTerminalContext) => React.ReactNode;
 	/** Draws the window's one row of Tabs, those of its Area and of this Client's own views. */
 	readonly renderTabs: (context: WorkbenchTerminalContext | null) => React.ReactNode;
 	/** Gives the keys back to the docked layout. */
@@ -209,10 +202,6 @@ export function WorkbenchFloatingWindow({
 	const [row, setRow] = React.useState<HTMLDivElement | null>(null);
 	const share = useTabRowShare(row, count, String(dock !== null && areaInFront));
 	const titleActionsMost = share.titleActions;
-	const rowActions = React.useMemo(
-		() => (titleActions === null ? null : { element: titleActions, most: titleActionsMost }),
-		[titleActions, titleActionsMost],
-	);
 	const [ownContent, setOwnContent] = React.useState<HTMLDivElement | null>(null);
 	const [ownPipTitle, setOwnPipTitle] = React.useState<HTMLDivElement | null>(null);
 	const slots = React.useMemo(
@@ -307,6 +296,11 @@ export function WorkbenchFloatingWindow({
 					data-slot='workbench-floating-window-row'
 					inert={pip}
 					ref={setRow}
+					style={
+						{
+							'--ob-comp-tab-strip-row-start-inset': 'var(--ob-comp-floating-frame-tab-inset)',
+						} satisfies React.CSSProperties
+					}
 				>
 					<div
 						className={styles['tabs']}
@@ -335,6 +329,13 @@ export function WorkbenchFloatingWindow({
 					data-pip={pip || undefined}
 					data-surface={areaInFront && summary?.kind === 'terminal' ? 'terminal' : undefined}
 					ref={attachBody}
+					// A Panel's title stands under its Tab's, which this row starts further in.
+					style={
+						{
+							'--ob-comp-workbench-panel-title-inset':
+								'calc(var(--ob-comp-floating-frame-tab-inset) + var(--ob-comp-workbench-tab-icon-inset))',
+						} satisfies React.CSSProperties
+					}
 				>
 					{context === null ? null : (
 						<div
@@ -349,7 +350,7 @@ export function WorkbenchFloatingWindow({
 							inert={pip || !areaInFront}
 							ref={setStage}
 						>
-							{renderPanels(context, areaInFront ? rowActions : null)}
+							{renderPanels(context)}
 						</div>
 					)}
 					<div

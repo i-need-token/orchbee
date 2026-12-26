@@ -48,6 +48,9 @@ export function FileBarAreaMenu({ entries, rowReference }: FileBarAreaMenuProps)
 								key={entry.id}
 								onClick={() => menu.choose(entry)}
 							>
+								{entry.kind === 'command' ? (
+									<ProductIcon name={entry.icon} size='menu-leading' />
+								) : null}
 								{entry.label}
 							</DropdownMenuItem>
 						),

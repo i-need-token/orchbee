@@ -3,7 +3,9 @@ import type { IntlShape } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { ProjectWorkspaceState } from '../../../../project-workspace';
+import { useWorkbenchNavigationIconChoices } from '../../../hooks/useWorkbenchNavigationIconChoices';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../../types/workbench-agent-overview';
+import type { WorkbenchNavigationIcons } from '../../../types/workbench-navigation-icons';
 import type { WorkbenchOtherMachines } from '../../../types/workbench-other-machines';
 import type {
 	WorkbenchWorkspaceLocation,
@@ -22,6 +24,8 @@ export interface WorkbenchSearchPlacesSource {
 	readonly agentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 	/** Where each Workspace stands, read while Search is open as while the sidebar shows. */
 	readonly locationSource: WorkbenchWorkspaceLocationSource | undefined;
+	/** The icons people chose for Workspaces, where the Session keeps them. */
+	readonly navigationIcons: WorkbenchNavigationIcons | undefined;
 	readonly otherMachines: WorkbenchOtherMachines | undefined;
 	readonly state: ProjectWorkspaceState;
 }
@@ -66,6 +70,7 @@ export function useWorkbenchSearchPlaces({
 		readMachines,
 		readMachines,
 	);
+	const icons = useWorkbenchNavigationIconChoices(source?.navigationIcons);
 	const agentOverviews = source?.agentOverviews;
 	const state = source?.state;
 	return React.useMemo(
@@ -76,8 +81,8 @@ export function useWorkbenchSearchPlaces({
 						actions,
 						intl,
 						runtime,
-						snapshot: { agentOverviews, locations, machines, state },
+						snapshot: { agentOverviews, icons, locations, machines, state },
 					}),
-		[actions, agentOverviews, intl, locations, machines, runtime, state],
+		[actions, agentOverviews, icons, intl, locations, machines, runtime, state],
 	);
 }

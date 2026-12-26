@@ -1197,7 +1197,6 @@ export function useWorkbenchFileContents({
 								tabId: fileContentTab(shown, workspaceMachine)?.id ?? null,
 								titleActions: file.titleActions,
 								titleActionsMost: file.titleActionsMost,
-								titleActionsSize: file.titleActionsSize,
 							},
 						];
 					}),

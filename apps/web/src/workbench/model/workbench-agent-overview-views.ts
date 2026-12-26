@@ -50,6 +50,17 @@ export interface WorkbenchAgentRowFolds {
 	readonly unfoldedPanelIds: ReadonlySet<string>;
 }
 
+/**
+ * The states a row says the length of: how long the Agent has worked, has waited for the person, or
+ * how long ago it finished or failed. An Agent at rest has nothing under way to time.
+ */
+const TIMED_STATES: ReadonlySet<WorkbenchAgentState> = new Set([
+	'blocked',
+	'done',
+	'error',
+	'working',
+]);
+
 export const NO_WORKBENCH_AGENT_ROW_FOLDS: WorkbenchAgentRowFolds = {
 	foldedWorkspaceIds: new Set(),
 	unfoldedPanelIds: new Set(),
@@ -162,6 +173,7 @@ export function buildWorkbenchAgentOverviewViews({
 			presentationId: destination.presentationId,
 			primary: destination.terminalPosition.kind === 'primary',
 			providerId: observation.agent,
+			since: TIMED_STATES.has(observation.state) ? (observation.displayStateSince ?? null) : null,
 			status,
 			tabId: destination.tabId,
 			terminalContextId: destination.terminalContextId,

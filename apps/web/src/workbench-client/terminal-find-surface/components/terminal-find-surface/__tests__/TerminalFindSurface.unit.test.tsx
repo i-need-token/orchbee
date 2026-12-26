@@ -187,10 +187,10 @@ describe('TerminalFindSurface', () => {
 		expect(statusId === null ? null : document.getElementById(statusId)?.textContent).toBe(
 			'1 of 9 matches',
 		);
-		expect(
-			mounted.container.querySelector('[data-slot="terminal-find-result-count"]')?.textContent,
-		).toBe('1/9');
-		expect(mounted.container.querySelector('[data-slot="terminal-find-message"]')).toBeNull();
+		expect(mounted.container.querySelector('[data-slot="find-bar-count"]')?.textContent).toBe(
+			'1/9',
+		);
+		expect(mounted.container.querySelector('[data-slot="find-bar-message"]')).toBeNull();
 		expect(mounted.container.querySelector('[data-icon="search"]')).toBeNull();
 		expect(input.getAttribute('aria-invalid')).toBe('false');
 
@@ -210,10 +210,10 @@ describe('TerminalFindSurface', () => {
 			await Promise.resolve();
 		});
 
-		expect(mounted.container.querySelector('[data-slot="terminal-find-result-count"]')).toBeNull();
-		expect(
-			mounted.container.querySelector('[data-slot="terminal-find-message"]')?.textContent,
-		).toBe('Enter a valid regular expression.');
+		expect(mounted.container.querySelector('[data-slot="find-bar-count"]')).toBeNull();
+		expect(mounted.container.querySelector('[data-slot="find-bar-message"]')?.textContent).toBe(
+			'Enter a valid regular expression.',
+		);
 		expect(input.getAttribute('aria-invalid')).toBe('true');
 		await mounted.dispose();
 	});

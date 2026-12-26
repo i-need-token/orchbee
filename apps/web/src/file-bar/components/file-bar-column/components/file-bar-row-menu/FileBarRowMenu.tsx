@@ -4,6 +4,7 @@ import {
 	ContextMenuItem,
 	ContextMenuSeparator,
 	ContextMenuShortcut,
+	ProductIcon,
 } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
@@ -17,8 +18,9 @@ interface FileBarRowMenuProps {
 }
 
 /**
- * The toggles row's menu as VS Code draws its activity bar menu: rows of text without icons, a check
- * on each section and each view's toggle that shows, and each item's shortcut.
+ * The toggles row's menu: a check on each section and each view's toggle that shows, as VS Code draws
+ * its activity bar menu, then the File Bar's Area commands, each led by its icon, and each item's
+ * shortcut.
  */
 export function FileBarRowMenu({ entries, finalFocus, onChoose }: FileBarRowMenuProps): ReactNode {
 	return (
@@ -50,6 +52,7 @@ export function FileBarRowMenu({ entries, finalFocus, onChoose }: FileBarRowMenu
 								disabled={entry.disabled}
 								onClick={() => onChoose(entry)}
 							>
+								<ProductIcon name={entry.icon} size='menu-leading' />
 								{entry.label}
 								{entry.shortcut === undefined ? null : (
 									<ContextMenuShortcut>{entry.shortcut}</ContextMenuShortcut>

@@ -18,19 +18,16 @@
 	}
 }
 
-/* The active Tab's shape, which covers the row's line and reaches down to the content, since the Tab
-   shows once it is there. */
+/* The active Tab's shape, since the Tab shows once it is there. */
 .surface {
 	position: absolute;
-	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-11) 0;
+	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-11);
 	display: flex;
 	box-sizing: border-box;
 	align-items: center;
 	padding-inline: var(--ob-comp-tab-strip-length-7);
-	padding-block-end: var(--ob-comp-tab-strip-length-4);
 	border: var(--ob-comp-tab-strip-length-1) solid var(--ob-sys-color-border-focus);
-	border-block-end: none;
-	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-comp-drop-content-surface);
 	color: var(--ob-sys-color-text-primary);
 	gap: var(--ob-comp-tab-strip-length-8);

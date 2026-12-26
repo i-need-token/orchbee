@@ -1,0 +1,38 @@
+/* The picture and its field stand in the middle of the page. */
+.root {
+	display: grid;
+	height: 100%;
+	align-content: center;
+	justify-items: center;
+	gap: var(--ob-ref-space-3);
+}
+
+/* The picture is a control of its own size, with the tile's corner. Plain, it is in muted text. */
+.picture {
+	display: inline-flex;
+	padding: var(--ob-ref-space-0);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-xl);
+	outline: none;
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	transition: background-color var(--ob-sys-motion-duration-fast)
+		var(--ob-sys-motion-easing-standard);
+}
+
+.picture:hover:not([aria-pressed='true']) {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.picture:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-sys-focus-ring-width);
+}
+
+/* The field holds two characters, in the middle, as the picture above shows them. */
+.field {
+	width: var(--ob-ref-space-24);
+	height: var(--ob-ref-size-control-sm);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: center;
+}

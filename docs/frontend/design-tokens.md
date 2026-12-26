@@ -80,7 +80,7 @@ The system tier is a finite cross-component language. Choose the closest existin
 | Syntax     | comment, keyword, string, constant, type, tag, attribute, and variable for highlighted code; each keeps body contrast on the canvas, current line, and selection |
 | File type  | Seti's icon hues blue, green, grey, grey-light, ignore, orange, pink, purple, red, white, and yellow; the Orchbee pair keeps Seti's own colors                   |
 | Typography | body sm/md/lg/xl, display sm/md/lg, control sm, label xs/sm/md/lg, heading xs/sm/md/lg/xl, and code sm/md                                                        |
-| Other      | link decoration rest/hover/focus, semantic motion duration/easing, focus-ring geometry, disabled/muted opacity, and raised/overlay shadow                        |
+| Other      | link decoration rest/hover/focus, semantic motion duration/easing, focus-ring geometry, disabled/muted opacity, and raised/overlay/dialog/sheet/current shadow   |
 
 Every `--ob-sys-color-*` token has explicit `[data-theme='light']` and `[data-theme='dark']` mappings; `:root` shares the light mapping as its fallback. Package tests enforce equal inventories and ensure theme scopes contain no reference or component tokens. Status and typography matrices are also regression-tested so deleting one state cannot leave an apparently valid but incomplete registry.
 

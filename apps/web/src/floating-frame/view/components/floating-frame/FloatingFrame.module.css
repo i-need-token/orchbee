@@ -60,7 +60,7 @@
 	flex-direction: column;
 	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
-	border-radius: var(--ob-ref-radius-2xl);
+	border-radius: var(--ob-comp-floating-frame-radius);
 	background: var(--ob-sys-color-surface-canvas);
 	box-shadow: var(--ob-comp-floating-frame-shadow);
 	pointer-events: auto;
@@ -172,7 +172,7 @@
 	from {
 		width: var(--ob-comp-floating-frame-from-inline-size);
 		height: var(--ob-comp-floating-frame-from-block-size);
-		border-radius: var(--ob-ref-radius-2xl);
+		border-radius: var(--ob-comp-floating-frame-radius);
 		translate: var(--ob-comp-floating-frame-from-inline-offset)
 			var(--ob-comp-floating-frame-from-block-offset);
 	}

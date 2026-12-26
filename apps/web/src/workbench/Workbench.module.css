@@ -81,11 +81,14 @@ button.statusNoticeText {
 	z-index: var(--ob-ref-layer-raised);
 }
 
+/* The window's ground: the Sidebar, the File Bar and every Tab row lie on it, and what an Area shows
+   stands on a sheet set into it. */
 .layout {
 	height: 100%;
 	min-height: 0;
 	/* The content's own layers stay under the sidebar overlay and the toggle. */
 	isolation: isolate;
+	background: var(--ob-sys-color-surface-subtle);
 }
 
 /* A narrow window: the sidebar opens at full height over the content, which keeps its size, as the
@@ -110,10 +113,12 @@ button.statusNoticeText {
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
+/* Over the content the Sidebar brings the ground's tint with it. */
 .sidebarOverlay > .leftPanel,
 .sidebarFill > .leftPanel {
 	flex: 1;
 	min-width: var(--ob-ref-space-0);
+	background: var(--ob-sys-color-surface-subtle);
 }
 
 /* Without room to dock, the File Bar opens over the terminal area at its own place in the layout, at
@@ -180,10 +185,12 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
+/* Over the terminal area the File Bar brings the ground's tint with it. */
 .fileBarOverlay .fileBarPanel,
 .fileBarFill .fileBarPanel {
 	flex: 1;
 	min-width: var(--ob-ref-space-0);
+	background: var(--ob-sys-color-surface-subtle);
 }
 
 /* The mobile layout: the sidebar list or the File Bar fills the window and covers the terminal
@@ -267,10 +274,10 @@ button.statusNoticeText {
 	min-width: 0;
 }
 
+/* Docked, the Sidebar lies on the window's ground. */
 .leftPanel {
 	overflow: hidden;
 	position: relative;
-	background: var(--ob-sys-color-surface-subtle);
 }
 
 /* The file overlay's focus region adds no box, so the overlay lies over the Workbench root. */
@@ -278,13 +285,12 @@ button.statusNoticeText {
 	display: contents;
 }
 
-/* The File Bar shares the Sidebar's surface. */
+/* Docked, the File Bar lies on the window's ground, as the Sidebar does. */
 .fileBarPanel {
 	overflow: hidden;
 	position: relative;
 	height: 100%;
 	min-height: 0;
-	background: var(--ob-sys-color-surface-subtle);
 }
 
 /* A place that shows the File Bar, with the element that moves between the places and holds its
@@ -335,59 +341,53 @@ button.statusNoticeText {
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
-.resizeHandle {
+/* The Sidebar's edge is the ground between its rows and what stands beside them: the rows' 8 px end
+   inset and the 2 px a sheet keeps from the Sidebar. The element is that channel and the group takes
+   it as the target as it is, so the edge never lies over a row, a Tab or a sheet, and it takes no
+   room of its own. The pointer's shape alone says it moves; its line runs down the channel only
+   with focus. The list's scrollbar stands in the same channel, over the edge, and takes its own
+   presses. */
+.sidebarEdge {
 	position: relative;
 	z-index: var(--ob-ref-layer-raised);
-	width: var(--ob-ref-border-width-default);
-	background: var(--ob-sys-color-border-default);
+	width: calc(var(--ob-ref-space-2) + var(--ob-comp-workbench-sheet-inset));
+	margin-inline: calc(-1 * var(--ob-ref-space-2)) calc(-1 * var(--ob-comp-workbench-sheet-inset));
+	background: transparent;
 	cursor: col-resize;
 }
 
-/* Keep shadcn's `after:left-1/2` + `after:-translate-x-1/2` centering and widen `::after` to 17 px to match `WORKBENCH_RESIZE_TARGET_SIZE_PX.fine`. */
-.resizeHandle[data-slot='resizable-handle']::after {
+.sidebarEdge[data-slot='resizable-handle']::after {
+	content: none;
+}
+
+.sidebarEdge::before {
 	position: absolute;
 	inset-block: 0;
-	left: 50%;
-	right: auto;
-	width: calc(var(--ob-ref-space-2) * 2 + var(--ob-ref-border-width-default));
-	height: auto;
+	inset-inline-start: var(--ob-ref-space-1);
+	width: var(--ob-ref-border-width-default);
+	background: transparent;
 	content: '';
 }
 
-.resizeHandle:hover,
-.resizeHandle[data-separator='hover'] {
-	background: var(--ob-sys-color-border-strong);
-}
-
-.resizeHandle[data-separator='active'] {
-	background: var(--ob-sys-color-border-strong);
-}
-
-/* Focused, the divider takes ← and → in 10 px steps; a double-click returns it to 250 px. */
-.resizeHandle:focus-visible {
+/* Focused, the edge takes ← and → in 10 px steps; a double-click returns it to 250 px. Its line is
+   the one sign of focus, with no ring around the channel. */
+.sidebarEdge:focus-visible {
 	outline: none;
+	box-shadow: none;
+}
+
+.sidebarEdge:focus-visible::before {
 	background: var(--ob-sys-color-border-focus);
 	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-focus);
 }
 
-/* A docked Area of Tabs: its Tab row over its terminal area. */
+/* A docked Area of Tabs: its Tab row, on the window's ground, over the sheet that holds what its
+   active Tab shows. The row's first Tab stands where the sheet starts. */
 .dockedArea {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	background: var(--ob-sys-color-surface-raised);
-}
-
-/* The row's active Tab joins what its Tab shows first, so over a terminal it has the terminal's own
-   color; a file and a page lie on the canvas, as the strip has it. */
-.dockedArea:has(
-		[data-presentation-mode='active']
-			[data-slot='workbench-panel'][data-under-row][data-surface='terminal']
-	)
-	[data-active]
-	> :is([data-tab-surface], [data-group-surface]) {
-	background-color: var(--ob-comp-workbench-terminal-surface);
 }
 
 .noWorkspaceChrome {
@@ -408,12 +408,19 @@ button.statusNoticeText {
 	inset-block-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 
+/* The sheet: set into the ground on three sides, under the row its Tabs stand in. Its corners cut
+   what it holds, and the hairline and shadow around it lift it off the ground. */
 .tabContent {
 	position: relative;
 	min-height: 0;
 	min-width: 0;
 	flex: 1;
+	margin: var(--ob-ref-space-0) var(--ob-comp-workbench-sheet-inset)
+		var(--ob-comp-workbench-sheet-inset);
 	overflow: hidden;
+	border-radius: var(--ob-comp-workbench-sheet-radius);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-sheet);
 }
 
 .emptyWindow {

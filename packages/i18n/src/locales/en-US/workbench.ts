@@ -464,8 +464,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.tabs.menu.close': '{count, plural, =1 {Close} other {Close selected # Tabs…}}',
 	'workbench.tabs.menu.closeOthers':
 		'{count, plural, one {Close # other Tab…} other {Close # other Tabs…}}',
-	'workbench.tabs.menu.duplicate':
-		'{count, plural, =1 {Duplicate} other {Duplicate selected # Tabs}}',
 	'workbench.tabs.menu.newGroup': 'New group…',
 	'workbench.tabs.menu.pin': '{count, plural, =1 {Pin} other {Pin selected # Tabs}}',
 	'workbench.tabs.menu.removeFromGroup':
@@ -677,7 +675,6 @@ export const enUSWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': "Couldn't apply the change.",
 	'workbench.panels.actions.newChildTerminal': 'New child terminal',
 	'workbench.panels.actions.newChildTerminalMenu': 'New child terminal menu',
-	'workbench.panels.actions.startInNewChildTerminal': 'Start in new child terminal',
 	'workbench.panels.childTerminals.close': 'Close {name}',
 	'workbench.panels.childTerminals.collapse': 'Collapse',
 	'workbench.panels.childTerminals.closeTitle': 'Close child terminal {name}?',
@@ -704,10 +701,11 @@ export const enUSWorkbenchMessages = {
 	'workbench.areas.move.notApplied': "Couldn't move the Area.",
 	'workbench.areas.resize.notApplied': "Couldn't resize the Areas.",
 	'workbench.areas.menu': 'More Actions…',
-	'workbench.areas.maximize': 'Maximize Area',
-	'workbench.areas.restore': 'Restore Area',
+	'workbench.areas.maximize': 'Maximize',
+	'workbench.areas.restore': 'Restore',
 	'workbench.areas.maximizeToggle': 'Maximize or Restore Area',
 	'workbench.areas.close': 'Close Area',
+	'workbench.areas.menu.close': 'Close',
 	'workbench.areas.close.title': 'Close Area?',
 	'workbench.areas.relocate': 'Move Area',
 	'workbench.areas.mergeAction': 'Merge Area',

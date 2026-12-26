@@ -23,7 +23,6 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { ProductIcon } from '@orchbee/ui/components';
 import {
 	memo,
-	useLayoutEffect,
 	useMemo,
 	useState,
 	useSyncExternalStore,
@@ -33,7 +32,6 @@ import {
 } from 'react';
 
 import { useTabRowShare } from '../../hooks/useTabRowShare';
-import type { WorkbenchRowContentPlaceGiver } from '../../hooks/useWorkbenchRowContentActions';
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import { useWorkbenchUnsavedTabs } from '../../hooks/useWorkbenchUnsavedTabs';
 import { rowBoundaryOf } from '../../model/workbench-floating-row';
@@ -85,13 +83,8 @@ interface WorkbenchTabBarProps {
 	 * end too; absent for a Workspace's only docked Area of Tabs.
 	 */
 	readonly areaMenu?: (() => readonly WorkbenchActionMenuEntry[]) | undefined;
-	/**
-	 * Takes the place at the row's end, before its own controls, where a file alone in the shown Tab
-	 * draws its title actions, as VS Code's editor title does; absent where the row offers none.
-	 */
-	readonly contentActions?: WorkbenchRowContentPlaceGiver | undefined;
-	/** The rows that file's More Actions adds to the row's ⋯; null without any. */
-	readonly contentMenuRows?: ReactNode;
+	/** Shows the other Areas again; present only for the Area that is maximized. */
+	readonly onRestoreArea?: (() => void) | undefined;
 	/**
 	 * Drops of a dragged content or whole Panel, which becomes a new Tab of `terminalContextId`, this
 	 * row's Area; absent where contents do not move.
@@ -189,9 +182,8 @@ interface WorkbenchTabBarProps {
 export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	actionRuntime,
 	areaMenu,
-	contentActions,
+	onRestoreArea,
 	contentDrops,
-	contentMenuRows = null,
 	fill = false,
 	floating = false,
 	newTabSections,
@@ -279,8 +271,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	].join();
 	const share = useTabRowShare(docked ? root : null, tabCount, parts);
 	useRowSparesSession(docked ? root : null, leadingPlace, tabCount, parts, below, onSparesSession);
-	const { titleActions } = share;
-	useLayoutEffect(() => contentActions?.spare(titleActions), [contentActions, titleActions]);
 	const choices = (newTabSections ?? []).reduce((sum, section) => sum + section.choices.length, 0);
 	const newTabInMenu = docked && (!share.newTab || (!share.newTabMenu && choices > 1));
 	const leading = reserveSidebarToggleSpace ? (
@@ -355,19 +345,12 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					horizontalTrailingActions={
 						floating ? null : (
 							<>
-								{contentActions === undefined ? null : (
-									<div
-										className={styles['contentActions']}
-										data-slot='workbench-tab-bar-content-actions'
-										ref={contentActions.attach}
-									/>
-								)}
-								{areaMenu === undefined && contentMenuRows === null && !newTabInMenu ? null : (
+								{areaMenu === undefined && !newTabInMenu ? null : (
 									<div className={styles['areaMenu']} data-slot='workbench-tab-bar-area-menu'>
 										<TabRowAreaMenu
 											entries={areaMenu}
-											fileRows={contentMenuRows}
 											newTabSections={newTabInMenu ? newTabSections : undefined}
+											onRestore={onRestoreArea}
 										/>
 									</div>
 								)}

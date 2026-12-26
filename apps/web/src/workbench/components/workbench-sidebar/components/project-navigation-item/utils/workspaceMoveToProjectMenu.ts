@@ -2,13 +2,18 @@ import type {
 	ProjectWorkspaceState,
 	WorkbenchWorkspace,
 } from '../../../../../../project-workspace';
+import { projectIconView } from '../../../../../model/workbench-navigation-icon-views';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
 } from '../../../../../types/workbench-action-menu';
+import type { WorkbenchNavigationIconChoices } from '../../../../../types/workbench-navigation-icons';
+import { navigationIconMark } from '../../../../../utils/navigation-icon-mark';
 import type { WorkbenchProjectNavigationMessages } from '../../../types/workbench-sidebar-types';
 
 interface WorkspaceMoveToProjectMenuOptions {
+	/** What people chose for the icons of Projects; undefined where the Session keeps none. */
+	readonly icons: WorkbenchNavigationIconChoices | undefined;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
 	readonly showWorkspaceProjectCreation: (workspaceId: string) => void;
@@ -18,9 +23,11 @@ interface WorkspaceMoveToProjectMenuOptions {
 
 /**
  * A Workspace's Move to Project submenu, as the TUI composes it: the other Projects in navigation
- * order, then New Project and, for a grouped Workspace, Remove from Project.
+ * order, then New Project and, for a grouped Workspace, Remove from Project. A Project that has an
+ * icon leads with it.
  */
 export function workspaceMoveToProjectMenu({
+	icons,
 	messages,
 	setWorkspaceProject,
 	showWorkspaceProjectCreation,
@@ -56,6 +63,7 @@ export function workspaceMoveToProjectMenu({
 							id: project.id,
 							kind: 'command',
 							label: project.name,
+							leadingMark: navigationIconMark(projectIconView(icons, project)),
 							onSelect: () => setWorkspaceProject(workspace.id, project.id),
 						}),
 					),

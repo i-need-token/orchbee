@@ -1,9 +1,10 @@
-import type {
-	WorkbenchAgentNames,
-	WorkbenchAgentNameSource,
-	WorkbenchAgentObservation,
-	WorkbenchAgentSnapshot,
-	WorkbenchAgentSource,
+import {
+	resolveWorkbenchAgentDisplayState,
+	type WorkbenchAgentNames,
+	type WorkbenchAgentNameSource,
+	type WorkbenchAgentObservation,
+	type WorkbenchAgentSnapshot,
+	type WorkbenchAgentSource,
 } from '../../../workbench';
 import type { DemoAgentReport } from '../terminal';
 
@@ -15,6 +16,8 @@ interface DemoAgentEntry {
 	readonly completion: DemoCompletion;
 	readonly report: DemoAgentReport;
 	readonly sequence: bigint;
+	/** When the Agent began to show the state its row shows, as the Server stamps it. */
+	readonly since: number;
 	readonly task: string | null;
 	/** Whether a turn is under way that ends in a completion: the Agent worked since it last rested. */
 	readonly turn: boolean;
@@ -44,6 +47,14 @@ function completionAfter(
 		case 'opening':
 			return { completion, turn };
 	}
+}
+
+/** The state a row shows for an entry: its report with the completion. */
+function shownState(entry: Pick<DemoAgentEntry, 'completion' | 'report'>) {
+	return resolveWorkbenchAgentDisplayState({
+		completion: entry.completion,
+		state: entry.report.state,
+	});
 }
 
 /**
@@ -88,11 +99,17 @@ export class DemoAgentReports {
 			if (!moved && previous.task === task) return;
 			if (moved) this.#sequence += 1n;
 			const { completion, turn } = moved ? completionAfter(previous, binding, report) : previous;
+			// The same Agent that goes on showing the same state keeps the time it began to.
+			const lasting =
+				previous?.binding === binding &&
+				previous.report.label === report.label &&
+				shownState(previous) === shownState({ completion, report });
 			this.#entries.set(presentationId, {
 				binding,
 				completion,
 				report,
 				sequence: moved ? this.#sequence : previous.sequence,
+				since: lasting ? previous.since : Date.now(),
 				task,
 				turn,
 			});
@@ -107,7 +124,11 @@ export class DemoAgentReports {
 	public acknowledge(presentationId: string): void {
 		const entry = this.#entries.get(presentationId);
 		if (entry?.completion !== 'awaiting-input') return;
-		this.#entries.set(presentationId, { ...entry, completion: 'acknowledged' });
+		const seen: DemoAgentEntry = { ...entry, completion: 'acknowledged' };
+		this.#entries.set(
+			presentationId,
+			shownState(seen) === shownState(entry) ? seen : { ...seen, since: Date.now() },
+		);
 		this.#changed();
 	}
 
@@ -138,6 +159,7 @@ export class DemoAgentReports {
 					agent: entry.report.label,
 					binding: entry.binding,
 					completion: entry.completion,
+					displayStateSince: entry.since,
 					sequence: entry.sequence,
 					state: entry.report.state,
 				});

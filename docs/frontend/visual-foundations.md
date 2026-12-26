@@ -59,7 +59,7 @@ in the table below have none.
 | `--ob-sys-typography-control-sm`      | `400 13px/18px`   | Compact Desktop field labels, buttons, and other terse control text                | Body copy, page navigation, or a control needing emphasis |
 | `--ob-sys-typography-label-xs`        | `400 11px/16px`   | Low-priority metadata in persistent panel chrome                                   | Controls, section labels, or truncation workarounds       |
 | `--ob-sys-typography-label-sm`        | `400 12px/16px`   | Section labels and quiet category headings                                         | Body descriptions or clickable control labels             |
-| `--ob-sys-typography-label-sm-strong` | `600 12px/16px`   | The current row among navigation rows set in `label-sm`, such as the current Agent | General emphasis or a heading                             |
+| `--ob-sys-typography-label-sm-strong` | `600 12px/16px`   | An emphasized label among others set in `label-sm`, such as a list's group heading | General emphasis or a heading                             |
 | `--ob-sys-typography-label-md`        | `500 13px/18px`   | Buttons, tabs, inputs, and compact controls needing explicit emphasis              | Page titles or explanatory paragraphs                     |
 | `--ob-sys-typography-label-lg`        | `500 14px/20px`   | Prominent control labels and a primary panel toolbar                               | A substitute for a heading                                |
 | `--ob-sys-typography-heading-xs`      | `400 14px/20px`   | Compact one-task Dialog or card title with established spatial hierarchy           | Page, settings, or primary panel title                    |
@@ -74,6 +74,10 @@ Apply these hierarchy rules:
 
 - The shared UI stylesheet applies WebKit antialiasing and macOS Firefox grayscale smoothing at
   the page boundary. Components must not override font smoothing locally.
+- Latin interface text is set in a Mac's own interface fonts where the system has them and in the
+  product's own face, Inter under the family `Orchbee Interface`, everywhere else. A client
+  registers that face and waits for it before its first view, so text is measured and shown in the
+  face it keeps; text beyond its Latin range keeps the system's fonts.
 - Start with `body-sm` for compact desktop product UI.
 - Keep a title and its supporting description at different roles or colors; do not make both
   larger.
@@ -102,8 +106,8 @@ In the expressions below, `color @ N%` means
 | ------------- | --------------------------------- | --------------- | ------------------------------------------------------------------------- |
 | Heading       | `--ob-sys-color-text-heading`     | `#141414 @ 92%` | Page and panel headings                                                   |
 | Primary       | `--ob-sys-color-text-primary`     | `#141414 @ 92%` | Task-critical content, row titles, values, user content, and control text |
-| Secondary     | `--ob-sys-color-text-secondary`   | `#141414 @ 70%` | Descriptions and supporting copy directly attached to primary content     |
-| Section label | `--ob-sys-color-text-label`       | `#141414 @ 70%` | Category and section labels                                               |
+| Secondary     | `--ob-sys-color-text-secondary`   | `#141414 @ 76%` | Descriptions and supporting copy directly attached to primary content     |
+| Section label | `--ob-sys-color-text-label`       | `#141414 @ 76%` | Category and section labels                                               |
 | Tertiary      | `--ob-sys-color-text-muted`       | `#141414 @ 62%` | Timestamps, low-priority metadata, hints, and de-emphasized context       |
 | Placeholder   | `--ob-sys-color-text-placeholder` | `#141414 @ 32%` | Empty editable-control hints only                                         |
 | Disabled      | `--ob-sys-color-text-disabled`    | Theme-mapped    | Unavailable content or controls                                           |
@@ -118,9 +122,11 @@ Do not set `opacity` on a text container to create hierarchy: it also fades icon
 focus indicators, and status colors. Apply the semantic color to the exact text or icon instead.
 Status and link colors communicate meaning or interaction and must not replace a hierarchy level.
 
-Persistent navigation uses secondary text and icon roles at rest. Hover, keyboard focus, and the
-current or active state use primary text and icon roles. Hover and active share the same foreground
-roles; the persistent selection surface, not darker text, distinguishes the active destination.
+Persistent navigation uses secondary text and icon roles at rest, except the name of the unit a list
+is made of, such as a Workspace's, which is primary so that the list reads by it. Hover, keyboard
+focus, and the current or active state use primary text and icon roles. Hover and active share the
+same foreground roles; the persistent selection surface, not darker text, distinguishes the active
+destination.
 
 Menu content, trigger disclosure, and nested interaction states follow [`menus.md`](menus.md).
 
@@ -175,7 +181,7 @@ tokens exist for Tailwind or shadcn compatibility and are not additional design 
 | `--ob-ref-radius-sm`    | `4px`    | Tiny badges, compact tags, and subtle inline surfaces             |
 | `--ob-ref-radius-ui-sm` | `6px`    | Compact controls and small icon buttons                           |
 | `--ob-ref-radius-ui-md` | `8px`    | Standard controls and dense tree-navigation rows                  |
-| `--ob-ref-radius-ui-lg` | `10px`   | Standalone navigation selections, compact menus, and overlays     |
+| `--ob-ref-radius-ui-lg` | `10px`   | Standalone navigation selections, menus, overlays, shell sheets   |
 | `--ob-ref-radius-xl`    | `12px`   | Grouped settings cards and medium content cards                   |
 | `--ob-ref-radius-2xl`   | `16px`   | Dialogs and large floating surfaces that need stronger separation |
 | `--ob-ref-radius-full`  | `9999px` | Avatars, status dots, circular controls, and intentional pills    |
@@ -189,11 +195,18 @@ Apply these radius rules:
 - A grouped list rounds the outer container. Internal rows remain square so the group reads as
   one object.
 - A nested visible surface uses the same radius as its parent or the next smaller approved radius;
-  it never exceeds its parent radius.
+  it never exceeds its parent radius. Where a rounded surface stands inside another with a small
+  even gap, the two corners share a center: the outer radius is the inner one plus the gap, so the
+  gap is as wide around the corner as along the sides. Such an outer radius is a component token
+  that adds the inner radius, the gap and the border in a `calc()`, as
+  `--ob-comp-floating-frame-radius` does; it is the one radius that may fall between the approved
+  values, and it is never written as a number.
+- A popup's edge never lies on another surface's edge: it stands at least a gap inside it.
 - Use `radius-full` only when the geometry is actually circular or pill-shaped, not to avoid
   choosing a component radius.
 - Do not add radius to an edge-to-edge content surface, navigation rail, or main pane merely to make
-  it look like a card.
+  it look like a card. The Workbench's sheets are the shell's own exception: what an Area shows
+  stands on a sheet set into the window's ground, rounded by `--ob-comp-workbench-sheet-radius`.
 
 ## Control, icon, overlay, and scrollbar sizes
 
@@ -249,6 +262,12 @@ Use `--ob-ref-border-width-default` (`1px`) for dividers and ordinary outlines. 
 `--ob-ref-border-width-strong` (`2px`) for focus geometry or a deliberately emphasized boundary.
 Do not use a thicker product border without a component-specific requirement.
 
+Keyboard focus has one form: a solid `--ob-ref-border-width-strong` line in
+`--ob-sys-color-border-focus`, with no glow or ring around it. A control whose surface is the one
+around it draws the line inside its own edge; a control filled with a color of its own, where an
+inner line would not read, draws it `2px` outside. A text field shows focus by its border alone,
+which takes the focus color, and an invalid field by the danger border.
+
 A keyboard-focus indicator remains complete and unobscured in every layout state, including after
 a menu or Dialog restores focus to its trigger. Dense controls and controls placed against a
 scrolling or clipping boundary use inset focus geometry so the indicator does not depend on space
@@ -258,28 +277,39 @@ layout space for an outer indicator.
 
 | Variable                                | Light baseline  | Use when                                              |
 | --------------------------------------- | --------------- | ----------------------------------------------------- |
-| `--ob-sys-color-border-subtle`          | `#141414 @ 5%`  | Divider inside one grouped object                     |
-| `--ob-sys-color-border-default`         | `#141414 @ 12%` | Standard control outline or panel boundary            |
-| `--ob-sys-color-border-strong`          | `#141414 @ 20%` | Boundary requiring more separation than default       |
+| `--ob-sys-color-border-subtle`          | `#141414 @ 7%`  | Divider inside one grouped object                     |
+| `--ob-sys-color-border-default`         | `#141414 @ 10%` | Standard control outline or panel boundary            |
+| `--ob-sys-color-border-strong`          | `#141414 @ 18%` | Boundary requiring more separation than default       |
 | `--ob-sys-color-border-focus`           | `#2778c1`       | Keyboard-focus outline only                           |
-| `--ob-sys-color-surface-canvas`         | `#fcfcfc`       | Application and page background                       |
+| `--ob-sys-color-surface-canvas`         | `#fcfcfc`       | Page and content background, and the shell's sheets   |
 | `--ob-sys-color-surface-inactive`       | `#141414 @ 6%`  | Mask over the panes that a visual selection offers    |
 | `--ob-sys-color-surface-raised`         | `#fcfcfc`       | Persistent panel above the canvas                     |
 | `--ob-sys-color-surface-overlay`        | `#fcfcfc`       | Menu, popover, dialog, or temporary floating surface  |
-| `--ob-sys-color-surface-subtle`         | `#141414 @ 4%`  | Quiet grouped card or inset region                    |
+| `--ob-sys-color-surface-subtle`         | `#f3f1ed`       | Window ground, quiet grouped card, or inset region    |
 | `--ob-sys-color-surface-hovered`        | `#141414 @ 8%`  | Hover feedback for a neutral interactive region       |
-| `--ob-sys-color-surface-selected`       | `#141414 @ 11%` | Current navigation item or selected neutral region    |
+| `--ob-sys-color-surface-selected`       | `#141414 @ 11%` | Current or selected neutral region within a sheet     |
 | `--ob-sys-color-surface-selected-hover` | `#141414 @ 14%` | Hover feedback for an already selected neutral region |
 
 The selected surface sits one step above hover, and its hover one step above that, in both themes,
-so a current row under the pointer still reads as current.
+so a current row under the pointer still reads as current. On the window's ground, what is current
+is raised instead: a Sidebar row, a row's active Tab, and the File Bar's view take
+`--ob-sys-color-surface-overlay` with `--ob-sys-shadow-current`, one raised place in each list or
+row, and the pointer changes nothing on it.
 
-Prefer a surface change or divider over a shadow in persistent shell chrome. Use
-`--ob-sys-shadow-raised` for persistent raised content and `--ob-sys-shadow-overlay` for
-temporary overlays only. A shadow does not replace the correct surface or border role.
+The window is one ground, `--ob-sys-color-surface-subtle`, which the Sidebar, the File Bar, and
+every Tab row lie on, and what an Area shows stands on a sheet set into it. Regions on the ground
+have no line between them, and the pointer's shape alone marks a resize edge under the pointer and
+during a drag: its line shows only with keyboard focus. Each shadow has one use: `--ob-sys-shadow-sheet` lifts a sheet off the ground,
+`--ob-sys-shadow-current` what is current on the ground, with `--ob-sys-shadow-current-inset` where
+a list's rows touch and the hairline must lie inside the row, over the ground's color so that it is
+the same line on every side, `--ob-sys-shadow-raised` other
+persistent raised content, `--ob-sys-shadow-overlay` temporary overlays, and
+`--ob-sys-shadow-dialog` Dialogs.
+The sheet and current shadows carry their own hairline, so their owner adds no border. A shadow
+does not replace the correct surface or border role.
 
 Default Dialog and Alert Dialog containers use the shared `480px` width, constrained by the
-viewport, and overlay shadow instead of an outer outline. Their action footers remain on the same
+viewport, and the dialog shadow instead of an outer outline. Their action footers remain on the same
 surface and separate from content through spacing, not a divider or tinted boxed band. Fields and
 controls retain their own boundaries and focus geometry.
 

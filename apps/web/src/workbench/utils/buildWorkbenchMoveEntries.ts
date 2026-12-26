@@ -6,6 +6,7 @@ import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
 } from '../types/workbench-action-menu';
+import { navigationIconMark } from './navigation-icon-mark';
 import { WORKBENCH_AREA_SIDE_ICONS, WORKBENCH_AREA_SIDES } from './workbench-area-sides';
 
 /** The words of a Move to list. */
@@ -117,15 +118,17 @@ export function buildWorkbenchMoveEntries({
 			: [
 					{
 						entries: () =>
-							workspaces.map(({ name, project, terminalContextId }) =>
-								command(
+							workspaces.map(({ icon, name, project, terminalContextId }) => ({
+								...command(
 									`workspace-${terminalContextId}`,
 									'folder',
 									name,
 									() => toArea(terminalContextId),
 									project,
 								),
-							),
+								// A Workspace leads with the icon the Sidebar shows for it.
+								leadingMark: navigationIconMark(icon),
+							})),
 						icon: 'folder',
 						id: 'other-workspace',
 						kind: 'menu',

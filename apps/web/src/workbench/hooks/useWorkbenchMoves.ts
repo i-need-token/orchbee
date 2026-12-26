@@ -77,6 +77,13 @@ export function useWorkbenchMoves({
 	tabMenu,
 }: UseWorkbenchMovesOptions): WorkbenchMoves | undefined {
 	const intl = useOrchbeeIntl();
+	// A menu reads where things can move as it opens, with the icons Workspaces show then.
+	const readScene = (terminalContextId: string) =>
+		readWorkbenchMoveScene(
+			projectWorkspaceRuntime,
+			terminalContextId,
+			authority.navigationIcons?.getSnapshot() ?? null,
+		);
 	const tabMenuTarget = React.useSyncExternalStore(
 		tabMenu.subscribe,
 		tabMenu.getSnapshot,
@@ -102,7 +109,7 @@ export function useWorkbenchMoves({
 				| { readonly kind: 'layout'; readonly terminalContextId: string },
 		) => void,
 	): WorkbenchActionMenuCommand | null => {
-		const scene = readWorkbenchMoveScene(projectWorkspaceRuntime, terminalContextId);
+		const scene = readScene(terminalContextId);
 		if (scene === null) return null;
 		const { beside, floating } = scene;
 		return {
@@ -131,7 +138,7 @@ export function useWorkbenchMoves({
 	};
 	const tabEntries = useMemoizedFn((terminalContextId: string, tabId: string) => {
 		const [panel, ...otherPanels] = panelsOf(terminalContextId, tabId);
-		const scene = readWorkbenchMoveScene(projectWorkspaceRuntime, terminalContextId);
+		const scene = readScene(terminalContextId);
 		if (panel === undefined || scene === null) return [];
 		const { beside, floating, tabs } = scene;
 		const relocate = (destination: WorkbenchTabDestination) =>
@@ -213,7 +220,7 @@ export function useWorkbenchMoves({
 		if (panelsOf(terminalContextId, tabId).length < 2) {
 			return tabEntries(terminalContextId, tabId);
 		}
-		const scene = readWorkbenchMoveScene(projectWorkspaceRuntime, terminalContextId);
+		const scene = readScene(terminalContextId);
 		if (scene === null) return [];
 		const move = (destination: WorkbenchContentDestination) =>
 			invoke(WORKBENCH_ACTION_IDS.moveContent, { ...content, destination }, 'menu');

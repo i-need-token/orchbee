@@ -45,6 +45,7 @@ import { WorkbenchKeyboardScopeContext } from '../workbench-keyboard-scopes';
 import { WorkbenchAgentConfirmationOffer } from './components/workbench-agent-confirmation-offer/WorkbenchAgentConfirmationOffer';
 import { WorkbenchStatusOffer } from './components/workbench-status-offer/WorkbenchStatusOffer';
 import type { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftChannel';
+import { workspaceIconReader } from './model/workbench-navigation-icon-views';
 import { WorkbenchTerminalsLeftDialog } from './components/workbench-terminals-left-dialog/WorkbenchTerminalsLeftDialog';
 import { WorkbenchAgentStartDialog } from './components/workbench-agent-start-dialog/WorkbenchAgentStartDialog';
 import { WorkbenchActionContextMenuItems } from './components/workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
@@ -53,7 +54,6 @@ import type {
 	WorkbenchActionMenuEntry,
 } from './types/workbench-action-menu';
 import type { WorkbenchPanelAgentConversations } from './types/workbench-panel-agent-conversations';
-import type { WorkbenchRowContentPlace } from './types/workbench-panel-file';
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
@@ -88,7 +88,9 @@ import {
 	FileContentIconContext,
 	readNoFileContentIcon,
 } from './contexts/file-content-icon-context';
+import { WorkspaceIconContext } from './contexts/workspace-icon-context';
 import { useWorkbench } from './hooks/useWorkbench';
+import { useWorkbenchNavigationIconChoices } from './hooks/useWorkbenchNavigationIconChoices';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
 import { useWorkbenchFloatingFrame } from './hooks/useWorkbenchFloatingFrame';
 import { useWorkbenchTerminalsLeft } from './hooks/useWorkbenchTerminalsLeft';
@@ -96,7 +98,6 @@ import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessi
 import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShortcutLabel';
 import { useWorkbenchMachineMenu } from './hooks/useWorkbenchMachineMenu';
 import { useWorkbenchRepositoryStar } from './hooks/useWorkbenchRepositoryStar';
-import { useWorkbenchRowContentActions } from './hooks/useWorkbenchRowContentActions';
 import { useWorkbenchStarHint } from './hooks/useWorkbenchStarHint';
 import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
@@ -144,7 +145,7 @@ import { WorkbenchAgentStarts } from './model/WorkbenchAgentStarts';
 import { WorkbenchConversationSessions } from './model/WorkbenchConversationSessions';
 import { WorkbenchRecentCommands } from './model/WorkbenchRecentCommands';
 import type { WorkbenchStarHintModel } from './model/WorkbenchStarHintModel';
-import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
+import { WORKBENCH_GROUND_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
 	findFileBarPlace,
 	findFileBarSplit,
@@ -166,6 +167,7 @@ import {
 	type WorkbenchShortcutBindings,
 } from './utils/workbench-shortcuts';
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
+import { captureDividerPointer } from './utils/captureDividerPointer';
 import { subscribeToNothing } from './utils/subscribeToNothing';
 import { useWorkbenchProcessesPages } from './processes-page/useWorkbenchProcessesPages';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
@@ -693,7 +695,6 @@ export function Workbench({
 			? null
 			: view.areaLayout.floatingDock(floatingContext.terminalContextId);
 	const focusOwnViews = useMemoizedFn(() => fileOverlay?.focusRow());
-	const rowContentActions = useWorkbenchRowContentActions();
 	const webPeek = useWorkbenchWebPeek({
 		actionRuntime,
 		coverTerminal: view.coverTerminal,
@@ -1156,6 +1157,19 @@ export function Workbench({
 			return menu;
 		};
 	}, [dockedMenu, servesAreas]);
+	// The maximized Area's Restore, the same function for an Area across renders.
+	const { restoreMaximized } = view.areaLayout;
+	const restoreAreaOf = React.useMemo(() => {
+		const restores = new Map<string, () => void>();
+		return (terminalContextId: string) => {
+			let restore = restores.get(terminalContextId);
+			if (restore === undefined) {
+				restore = () => restoreMaximized(terminalContextId);
+				restores.set(terminalContextId, restore);
+			}
+			return restore;
+		};
+	}, [restoreMaximized]);
 	const tabMoveMenuOf = (
 		context: WorkbenchTerminalContext,
 	): React.ComponentProps<typeof WorkbenchTabBar>['moveMenu'] => {
@@ -1277,6 +1291,7 @@ export function Workbench({
 				onShortcuts={view.shortcuts}
 				machineMarks={machineMarks}
 				machineMenu={machineMenu}
+				navigationIcons={view.authority.navigationIcons}
 				reorderModifier={shortcutPlatform === 'apple' ? 'meta' : 'ctrl'}
 				returnToTerminal={view.returnToTerminal}
 				projectLabel={view.projectLabel}
@@ -1450,9 +1465,7 @@ export function Workbench({
 		return (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
-				contentActions={rowContentActions.giver(terminalContextId)}
 				contentDrops={tabRowContentDrops}
-				contentMenuRows={rowContentActions.menuOf(terminalContextId)}
 				newTabSections={view.newTabSections(terminalContextId, newFileFromLayout)}
 				onNewTerminal={(request) => view.newTab(terminalContextId, request)}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
@@ -1484,6 +1497,9 @@ export function Workbench({
 				statusAdornments={agentPresentation.tabStatusAdornments}
 				tabIdentityIcons={agentPresentation.tabIdentityIcons}
 				areaMenu={dockedTreeAreas.length > 1 ? areaMenuOf(terminalContextId) : undefined}
+				onRestoreArea={
+					maximizedArea === terminalContextId ? restoreAreaOf(terminalContextId) : undefined
+				}
 				groupMenuItems={groupMenuItemsOf(terminalContextId)}
 				moveMenu={tabMoveMenuOf(context)}
 				tabMenuItems={tabMenuItemsOf(terminalContextId)}
@@ -1507,7 +1523,6 @@ export function Workbench({
 	const renderPanelWorkspace = (
 		context: WorkbenchTerminalContext,
 		floating: boolean,
-		rowActions: WorkbenchRowContentPlace | null | undefined,
 	): React.ReactNode => (
 		<WorkbenchPanelWorkspace
 			actionRuntime={actionRuntime}
@@ -1518,7 +1533,6 @@ export function Workbench({
 			createPanelTerminal={view.createPanelTerminal}
 			fileViews={fileBarView?.fileOverlay.panelFiles}
 			focusFileContent={view.focusFileContent}
-			rowContentActions={rowActions}
 			webPageMenu={webPageMenu}
 			webPages={webPageHost}
 			processesPages={processesPages.host}
@@ -1759,15 +1773,6 @@ export function Workbench({
 		fileBar === undefined ? null : (
 			<div className={styles['fileBarPlace']} ref={fileBar.surface.standIn} />
 		);
-	const fileBarHandle =
-		fileBarColumn === null ? null : (
-			<ResizableHandle
-				aria-label={fileBarColumn.label}
-				className={styles['resizeHandle']}
-				onDoubleClick={fileBarColumn.onDividerDoubleClick}
-				onKeyDown={fileBarColumn.onDividerKeyDown}
-			/>
-		);
 	// The File Bar's place in the docked layout, which this window docks it in while it has the room.
 	const dockedFileBar: WorkbenchDockedFileBar | null =
 		fileBar === undefined
@@ -1780,10 +1785,12 @@ export function Workbench({
 							: {
 									content: fileBarPlace,
 									defaultSize: fileBarColumn.defaultSize,
-									handle: fileBarHandle,
+									dividerLabel: fileBarColumn.label,
 									id: fileBarColumn.id,
 									minSize: fileBarColumn.minSize,
 									neighborMinSize: fileBarColumn.neighborMinSize,
+									onDividerDoubleClick: fileBarColumn.onDividerDoubleClick,
+									onDividerKeyDown: fileBarColumn.onDividerKeyDown,
 									onResize: fileBarColumn.onResize,
 									panelReference: fileBarColumn.panelReference,
 								},
@@ -1924,6 +1931,12 @@ export function Workbench({
 				data-slot='workbench-docked-area'
 				data-terminal-context-id={context?.terminalContextId}
 				key={terminalContextId}
+				// The row's first Tab stands where the sheet starts.
+				style={
+					{
+						'--ob-comp-tab-strip-row-start-inset': 'var(--ob-comp-workbench-sheet-inset)',
+					} satisfies CSSProperties
+				}
 			>
 				{renderDockedTabRow(context, place)}
 				<div
@@ -1934,13 +1947,7 @@ export function Workbench({
 					{progress === undefined ? null : (
 						<ViewProgress label={intl.formatMessage(progress.label)} />
 					)}
-					{context !== null && shown
-						? renderPanelWorkspace(
-								context,
-								false,
-								view.mobileLayout ? undefined : rowContentActions.of(context.terminalContextId),
-							)
-						: null}
+					{context !== null && shown ? renderPanelWorkspace(context, false) : null}
 					{!first || (context !== null && shown) ? null : (
 						<div
 							className={styles['emptyWindow']}
@@ -2028,9 +2035,9 @@ export function Workbench({
 						slots,
 					})
 				}
-				renderPanels={(context, rowActions) => (
+				renderPanels={(context) => (
 					<>
-						{renderPanelWorkspace(context, true, rowActions)}
+						{renderPanelWorkspace(context, true)}
 						{renderAreaDrop(context, false)}
 					</>
 				)}
@@ -2048,6 +2055,13 @@ export function Workbench({
 				workspaceId={shownWorkspace.id}
 			/>
 		);
+	// Every place that names a Workspace shows the icon the Sidebar shows for it.
+	const navigationIconChoices = useWorkbenchNavigationIconChoices(view.authority.navigationIcons);
+	const listedWorkspaces = view.projectWorkspaceState.workspaces;
+	const readWorkspaceIcon = React.useMemo(
+		() => workspaceIconReader(navigationIconChoices, listedWorkspaces),
+		[listedWorkspaces, navigationIconChoices],
+	);
 	const workbench = (
 		<div
 			className={styles['root']}
@@ -2148,6 +2162,7 @@ export function Workbench({
 					tabStripMessages={tabStripMessages}
 					touch={view.touchSizes}
 					unsavedContents={unsavedContents}
+					workspaceId={activeLocation.kind === 'workspace' ? activeLocation.workspaceId : null}
 					workspaceName={view.activeWorkspaceName}
 				/>
 			)}
@@ -2160,7 +2175,7 @@ export function Workbench({
 					disableCursor
 					onLayoutChanged={view.onLayoutChanged}
 					orientation='horizontal'
-					resizeTargetMinimumSize={WORKBENCH_RESIZE_TARGET_SIZE_PX}
+					resizeTargetMinimumSize={WORKBENCH_GROUND_RESIZE_TARGET_SIZE_PX}
 				>
 					{view.sidebarPresentation === 'docked' && (
 						<>
@@ -2176,9 +2191,10 @@ export function Workbench({
 								{sidebarPanel}
 							</ResizablePanel>
 							<ResizableHandle
-								className={styles['resizeHandle']}
+								className={styles['sidebarEdge']}
 								onDoubleClick={view.resetSidebarWidth}
 								onKeyDown={view.onSidebarDividerKeyDown}
+								onPointerDown={captureDividerPointer}
 							/>
 						</>
 					)}
@@ -2187,6 +2203,7 @@ export function Workbench({
 					<ResizablePanel id='workbench-main'>
 						<div className={styles['rightPanel']} data-slot='workbench-right-panel'>
 							<WorkbenchDockedLayout
+								besideSidebar={view.sidebarPresentation === 'docked'}
 								fileBar={dockedFileBar}
 								hiddenAreas={hiddenAreas}
 								layer={dockedLayer}
@@ -2281,6 +2298,7 @@ export function Workbench({
 					places={{
 						agentOverviews: agentPresentation.workspaceAgentOverviews,
 						locationSource: workspaceLocationSource,
+						navigationIcons: view.authority.navigationIcons,
 						otherMachines,
 						state: view.projectWorkspaceState,
 					}}
@@ -2369,7 +2387,9 @@ export function Workbench({
 			<FileContentIconContext.Provider
 				value={fileBarView?.readFileContentIcon ?? readNoFileContentIcon}
 			>
-				{workbench}
+				<WorkspaceIconContext.Provider value={readWorkspaceIcon}>
+					{workbench}
+				</WorkspaceIconContext.Provider>
 			</FileContentIconContext.Provider>
 		</WorkbenchKeyboardScopeContext.Provider>
 	);

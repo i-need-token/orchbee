@@ -1,64 +1,114 @@
+/* A Workspace's Agent rows touch, as they touch its own row. */
 .list {
 	display: grid;
 	min-width: 0;
-	gap: var(--ob-ref-space-0-5);
+	gap: var(--ob-ref-space-0);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
 /* One level in: the state glyphs start at the Workspace name's edge, their 2 px of hexagon inset
-   taken back, and a 1 px guide runs down under its folder's center, from 2 px inside the first row
-   to 2 px inside the last. Each cell spans the row's height, so its tooltip opens 4 px below the
-   row. The row's fills span the Workspace row's full width: the current Agent takes the current
-   fill, which its Workspace then leaves to it, a selection-accent stretch of the guide, a heavier
-   title and a full-strength product mark, and the pointer takes the hover fill and raises the title
-   and mark. The title keeps its whole width while the end gives way, down to the least the end
-   keeps, and only then shortens: the end's column takes what the title leaves. */
+   taken back. A hairline ties each row to what started it: one runs down under the Workspace's
+   folder, from 4 px inside the first row, and turns into each main Agent's glyph, ending with the
+   last; a second, under a main Agent's glyph, turns into each of its sub-Agents'. Each cell spans
+   the row's height, so its tooltip opens 4 px below the row. The row's fills span the Workspace
+   row's full width: the current Agent is raised, which its Workspace then leaves to it, with a
+   heavier title, and the pointer takes the hover fill and raises the title. A title is the size of
+   a Workspace's name and the second ink, so the two read alike. The title keeps its whole width
+   while the end gives way, down to the least the end keeps, and only then shortens: the end's
+   column takes what the title leaves. The row's end stands 12 px in, where the Workspace row's own
+   machine name and counts end, so every figure and name down the Sidebar's end shares one edge. */
 .row {
 	position: relative;
 	display: grid;
-	grid-template-columns: var(--ob-ref-size-icon-sm) minmax(0, max-content) 1fr;
+	grid-template-columns: var(--ob-ref-size-control-2xs) minmax(0, max-content) 1fr;
 	grid-template-rows: var(--ob-ref-size-control-sm);
 	column-gap: var(--ob-ref-space-1-5);
-	padding: 0 var(--ob-ref-space-2) 0
+	padding: 0 var(--ob-ref-space-3) 0
 		calc(
 			var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5) -
 				var(--ob-ref-space-0-5)
 		);
 	border-radius: var(--ob-ref-radius-ui-md);
-	color: var(--ob-sys-color-text-muted);
+	color: var(--ob-sys-color-text-secondary);
 	cursor: default;
 	transition:
 		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
 		color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
+/* The turn into the row's glyph: down the line the row hangs from to the middle of its first line,
+   then across with a 6 px curve, to 4 px short of the glyph. The first line is the grid's first
+   row, which a positioned box placed in it takes as its block axis, so the turn needs no height. */
 .row::before {
 	position: absolute;
-	inset-block: calc(var(--ob-ref-space-0-5) / -2);
+	grid-row: 1 / 2;
+	inset-block: 0 50%;
+	inset-inline-start: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) / 2 - var(--ob-ref-border-width-default) / 2
+	);
+	box-sizing: border-box;
+	width: calc(
+		var(--ob-ref-size-icon-sm) / 2 + var(--ob-ref-border-width-default) / 2 +
+			var(--ob-ref-space-0-5)
+	);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-end-start-radius: var(--ob-ref-radius-ui-sm);
+	content: '';
+	pointer-events: none;
+}
+
+.row[data-first]::before {
+	inset-block-start: var(--ob-ref-space-1);
+}
+
+/* A sub-Agent's turn comes out of the line under its main Agent's hexagon, to 4 px short of its
+   own, and after the first it reaches back up to where the turn above it left that line. */
+.row[data-level='sub-agent']::before {
+	inset-inline-start: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5) -
+			var(--ob-ref-space-0-5) + var(--ob-ref-size-icon-sm) / 2 -
+			var(--ob-ref-border-width-default) / 2
+	);
+	width: calc(
+		var(--ob-ref-size-control-2xs) + var(--ob-ref-space-1-5) - var(--ob-ref-size-icon-sm) / 2 +
+			var(--ob-ref-border-width-default) / 2 - var(--ob-ref-space-0-5)
+	);
+}
+
+.row[data-level='sub-agent'] + .row[data-level='sub-agent']::before {
+	inset-block-start: calc(-50% - var(--ob-ref-radius-ui-sm));
+}
+
+/* Past a row that a main Agent follows, the Workspace's line runs on: from where the turn left it
+   in a main Agent's row, and through the whole of a sub-Agent's. */
+.row[data-main-follows]::after {
+	position: absolute;
+	inset-block: calc(var(--ob-ref-size-control-sm) / 2 - var(--ob-ref-radius-ui-sm)) 0;
 	inset-inline-start: calc(
 		var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) / 2 - var(--ob-ref-border-width-default) / 2
 	);
 	width: var(--ob-ref-border-width-default);
-	background: var(--ob-sys-color-border-subtle);
+	background: var(--ob-sys-color-border-default);
 	content: '';
+	pointer-events: none;
 }
 
-.row[data-first]::before {
-	inset-block-start: var(--ob-ref-space-0-5);
+.row[data-level='sub-agent'][data-main-follows]::after {
+	inset-block-start: 0;
 }
 
-.row[data-last]::before {
-	inset-block-end: var(--ob-ref-space-0-5);
-}
+/* The lines run on across the current row as across any other, so the raised row keeps its place
+   among the rows it stands with. */
 
-/* A sub-Agent row sits one level deeper than its main Agent row: its glyph starts at the main
-   row's title. */
+/* A sub-Agent row sits one level deeper than its main Agent row: its sign starts at the main row's
+   title. */
 .row[data-level='sub-agent'] {
 	padding-inline-start: calc(
-		var(--ob-ref-space-2) + (var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5)) * 2 -
-			var(--ob-ref-space-0-5)
+		var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5) * 2 -
+			var(--ob-ref-space-0-5) + var(--ob-ref-size-control-2xs)
 	);
 }
 
@@ -79,33 +129,18 @@
 	margin-block-start: calc(var(--ob-ref-space-1) * -1);
 }
 
-/* The current Agent's stretch of the guide in the selection accent: 2 px over the 1 px guide,
-   centered on it, inset 4 px from the row's ends. */
-.row[data-current]::after {
-	position: absolute;
-	inset-block: var(--ob-ref-space-1);
-	inset-inline-start: calc(
-		var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) / 2 - var(--ob-ref-border-width-strong) / 2
-	);
-	width: var(--ob-ref-border-width-strong);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-border-selected);
-	content: '';
-}
-
 .row:hover {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-text-primary);
 }
 
-/* Current sits one step above hover, as on the Workspace row. */
-.row[data-current] {
-	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
-}
-
+/* Current is raised, as on the Workspace row, and the pointer changes nothing on it. Its hairline
+   lies inside the row's box, so the Workspace's row above the first Agent hides none of it. */
+.row[data-current],
 .row[data-current]:hover {
-	background: var(--ob-sys-color-surface-selected-hover);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current-inset);
+	color: var(--ob-sys-color-text-primary);
 }
 
 .row:has(> .rowMain:active) {
@@ -133,18 +168,16 @@
 	outline: none;
 }
 
-/* Focus scrolls a row clear of its Workspace's row, which stays at the top of the list: 38 px and
-   the 2 px gap. */
+/* Focus scrolls a row clear of its Workspace's row, which stays at the top of the list: 38 px under
+   the 4 px it keeps from the list's edge. */
 .rowMain {
 	scroll-margin-block-start: calc(
-		var(--ob-ref-space-1) * 2 + var(--ob-ref-size-control-2xs) + var(--ob-ref-space-3) +
-			var(--ob-ref-space-0-5)
+		var(--ob-ref-space-1) * 3 + var(--ob-ref-size-control-2xs) + var(--ob-ref-space-3)
 	);
 }
 
 .glyph,
-.text,
-.mark {
+.text {
 	position: relative;
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
@@ -156,21 +189,71 @@
 .lead {
 	grid-column: 1;
 	grid-row: 1;
-	justify-content: center;
 }
 
 .text {
 	grid-row: 1;
 }
 
-/* A main Agent row with sub-Agents shows its fold arrow in its glyph's place under the pointer or
-   focus, as a Workspace shows its chevron in its folder's place; touch, which has no pointer
-   presence, always shows the arrow. */
+/* The row's sign, in a box the size of the fold arrow's: the state's hexagon at the size it leads a
+   row at and, at its lower end corner, the product's mark at half the box, in a round bite that
+   clears the mark by 2 px, so a mark that fills its box to the corners still stands free of the
+   hexagon. The hexagon stands 2 px above the row's center line and the mark hangs from that line,
+   so the two balance on it. The hexagon keeps its state's color whatever the row's state. The mark
+   keeps its product's own colors, in the primary text color where the product draws it in one ink,
+   and is a little transparent on every row: the list has some color of its own, and the states'
+   colors still lead it. A row without a product mark keeps its hexagon whole on the center line,
+   and the sign's room, so the titles line up down the Sidebar. */
+.state {
+	display: flex;
+	flex: none;
+}
+
+.state[data-marked] {
+	translate: 0 calc(var(--ob-ref-space-0-5) * -1);
+	mask-image: radial-gradient(
+		circle calc(var(--ob-ref-size-control-2xs) / 4 + var(--ob-ref-space-0-5)) at
+			calc(var(--ob-ref-size-control-2xs) * 0.75) calc(var(--ob-ref-size-control-2xs) * 0.75),
+		transparent
+			calc(
+				var(--ob-ref-size-control-2xs) / 4 + var(--ob-ref-space-0-5) -
+					var(--ob-ref-border-width-default) / 2
+			),
+		var(--ob-sys-color-surface-canvas)
+			calc(var(--ob-ref-size-control-2xs) / 4 + var(--ob-ref-space-0-5))
+	);
+}
+
+.mark {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-start: calc(var(--ob-ref-size-control-2xs) / 2);
+	display: flex;
+	color: var(--ob-sys-color-text-primary);
+	opacity: var(--ob-sys-opacity-muted);
+	pointer-events: none;
+}
+
+.mark > svg {
+	width: calc(var(--ob-ref-size-control-2xs) / 2);
+	height: calc(var(--ob-ref-size-control-2xs) / 2);
+}
+
+/* A main Agent row with sub-Agents shows its fold arrow in its sign's place under the pointer or
+   focus, as a Workspace shows its chevron in its folder's place: the arrow alone, in the middle of
+   the sign's box, which is its button. Touch, which has no pointer presence, always shows the
+   arrow, so there the product's mark stays at its corner. */
 .lead {
 	position: relative;
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
 	align-items: center;
+}
+
+/* The sign takes no press of its own there, so the arrow under it does. */
+.lead > .glyph {
+	align-self: stretch;
+	pointer-events: none;
 }
 
 .fold {
@@ -240,9 +323,24 @@
 	visibility: hidden;
 }
 
+/* The mark shows through its hidden sign there, and the arrow stands where the hexagon stood: at
+   the sign's start and, beside a mark, 2 px above the row's center line. */
+:global([data-workbench-touch]) .lead > .glyph > .mark {
+	visibility: visible;
+}
+
+:global([data-workbench-touch]) .foldIcon {
+	translate: calc((var(--ob-ref-size-icon-sm) - var(--ob-ref-size-control-2xs)) / 2) 0;
+}
+
+:global([data-workbench-touch]) .lead:has(.state[data-marked]) .foldIcon {
+	translate: calc((var(--ob-ref-size-icon-sm) - var(--ob-ref-size-control-2xs)) / 2)
+		calc(var(--ob-ref-space-0-5) * -1);
+}
+
 .text {
 	grid-column: 2;
-	font: var(--ob-sys-typography-label-sm);
+	font: var(--ob-sys-typography-body-sm);
 	white-space: nowrap;
 }
 
@@ -263,10 +361,6 @@
 	min-width: 0;
 }
 
-.row[data-current] .title {
-	font: var(--ob-sys-typography-label-sm-strong);
-}
-
 /* The provider stays whole while the title truncates first (ORC-319). */
 .provider {
 	flex: 0 0 auto;
@@ -279,9 +373,8 @@
 	content: '·';
 }
 
-/* The row's end: the machine's mark, where the row names one, then the product's mark, an
-   icon-label gap apart. A row without a product mark keeps its room, so the machine marks line up
-   down the Sidebar. */
+/* The row's end: the machine's mark, where the row names one, then how long the row's state has
+   lasted, which stands last so that the rows' times end at one edge. */
 .end {
 	display: flex;
 	grid-column: 3;
@@ -296,21 +389,6 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-.end > [data-slot='workbench-machine-mark']:last-child {
-	margin-inline-end: calc(var(--ob-ref-size-icon-md) + var(--ob-ref-space-1-5));
-}
-
-/* The title leads the row; the product is a quieter cue beside it, at full strength on the current
-   Agent and under the pointer. */
-.mark {
-	flex: none;
-	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
-}
-
-.row:not([data-current], :hover) .mark {
-	opacity: var(--ob-sys-opacity-muted);
-}
-
 /* Touch sizes (D18): an Agent row is a 44 px row. */
 :global([data-workbench-touch]) .row {
 	grid-template-rows: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
@@ -320,10 +398,16 @@
 	grid-template-rows: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2)) auto;
 }
 
+:global([data-workbench-touch]) .row[data-level='agent'][data-main-follows]::after {
+	inset-block-start: calc(
+		(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2)) / 2 - var(--ob-ref-radius-ui-sm)
+	);
+}
+
 /* A touch Workspace row is 12 px taller at each end. */
 :global([data-workbench-touch]) .rowMain {
 	scroll-margin-block-start: calc(
-		(var(--ob-ref-space-1) + var(--ob-ref-space-2)) * 2 + var(--ob-ref-size-control-2xs) +
-			var(--ob-ref-space-3) + var(--ob-ref-space-0-5)
+		var(--ob-ref-space-1) + (var(--ob-ref-space-1) + var(--ob-ref-space-2)) * 2 +
+			var(--ob-ref-size-control-2xs) + var(--ob-ref-space-3)
 	);
 }

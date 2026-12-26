@@ -592,14 +592,12 @@ export interface FileOverlayPanelView {
 	readonly contentId: string;
 	readonly element: HTMLElement;
 	/**
-	 * The place in the Panel's title bar, or in its Tab's row, for the content's own title actions, as
-	 * VS Code's editors add theirs to the editor title; null while there is none.
+	 * The place in the Panel's title bar for the content's own title actions, as VS Code's editors add
+	 * theirs to the editor title; null while there is none.
 	 */
 	readonly titleActions: HTMLElement | null;
 	/** How many buttons that place has room for; absent, it has room for them all. */
 	readonly titleActionsMost?: number | undefined;
-	/** The size of the controls there. */
-	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
 	/**
 	 * Takes the rows of the content's More Actions into the menu that place has of its own, null while
 	 * there are none, so it shows one menu; absent where it has none, and they get their own.

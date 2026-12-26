@@ -141,7 +141,8 @@
 }
 
 /* An item with room for its close button: the item keeps the cell's width and leaves the button its
-   inline end, where it always shows, as on a Tab. */
+   inline end. As on a Tab, the button shows on the selected item, under the pointer and with focus,
+   and always where no pointer hovers; its room stays, so a name never moves. */
 .cell {
 	position: relative;
 	display: inline-flex;
@@ -156,4 +157,11 @@
 .close {
 	position: absolute;
 	inset-inline-end: var(--ob-ref-space-0-5);
+	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+@media (hover: hover) {
+	.cell:not(:hover, :focus-within, :has(.item[data-selected])) .close {
+		opacity: 0;
+	}
 }

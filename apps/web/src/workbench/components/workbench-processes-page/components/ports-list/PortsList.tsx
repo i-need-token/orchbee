@@ -3,6 +3,7 @@ import { processesPageMessages, useOrchbeeIntl, workbenchMessages } from '@orchb
 import * as React from 'react';
 
 import type { VirtualTreeRow, VirtualTreeRowState } from '../../../../../virtual-tree';
+import type { WorkbenchRunningClock } from '../../../../model/WorkbenchRunningClock';
 import { processActivityKey } from '../../../../processes-page/activity-keys';
 import type { WorkbenchWorkspaceMachineMark } from '../../../../types/workbench-other-machines';
 import type {
@@ -12,7 +13,6 @@ import type {
 import type { WorkbenchProcessesPageHost } from '../../../../types/workbench-processes-page';
 import { usePageRowMenu } from '../../hooks/usePageRowMenu';
 import { useRowHeight } from '../../hooks/useRowHeight';
-import type { PageClock } from '../../model/PageClock';
 import { filteredPort, readPageFilter } from '../../model/page-filter';
 import type { PageMachines } from '../../model/page-machines';
 import type { PageTerminal } from '../../model/pageTerminals';
@@ -68,7 +68,7 @@ function hasTerminal(item: PortsItem): boolean {
 }
 
 interface PortsListProps {
-	readonly clock: PageClock;
+	readonly clock: WorkbenchRunningClock;
 	/** What the filter's field holds. */
 	readonly filter: string;
 	readonly host: WorkbenchProcessesPageHost;
@@ -145,6 +145,7 @@ export function PortsList({
 								count={collapsed ? item.rows.length : null}
 								mark={item.mark}
 								name={item.name}
+								workspaceId={item.workspaceId}
 							/>
 						);
 					case 'forwards':

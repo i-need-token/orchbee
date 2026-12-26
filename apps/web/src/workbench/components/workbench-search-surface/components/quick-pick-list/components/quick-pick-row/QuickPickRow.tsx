@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { SearchMatchText } from '../../../../../../../search-match';
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
+import { NavigationIcon } from '../../../../../../../navigation-icon';
 import type { WorkbenchQuickPickListPort } from '../../../../model/workbench-quick-pick-list-port';
 import type { WorkbenchQuickPickRow } from '../../../../model/workbench-quick-pick-row';
 import { keepFocus } from '../../../../utils/keepFocus';
@@ -116,7 +117,7 @@ export const QuickPickRow = React.memo(function QuickPickRow({
 						tabIndex={-1}
 					/>
 				)}
-				<RowIcon icon={row.icon} />
+				<RowIcon icon={row.icon} quiet={disabled || row.dimmed === true} />
 			</span>
 			<span className={styles['rowContent']} data-italic={row.italic ? '' : undefined}>
 				<span className={styles['rowLabel']}>
@@ -155,10 +156,19 @@ function RowDescription({
 	);
 }
 
-function RowIcon({ icon }: { readonly icon: QuickPickItem['icon'] }): React.ReactNode {
+function RowIcon({
+	icon,
+	quiet,
+}: {
+	readonly icon: QuickPickItem['icon'];
+	/** Whether the row is grey, as one that cannot run: an icon of its own color then goes grey too. */
+	readonly quiet: boolean;
+}): React.ReactNode {
 	switch (icon?.kind) {
 		case undefined:
 			return null;
+		case 'navigation':
+			return <NavigationIcon plain={quiet} size='inline' view={icon.view} />;
 		case 'agent':
 			return <AgentStateGlyph status={icon.status} />;
 		case 'file':

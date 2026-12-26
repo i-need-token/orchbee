@@ -24,6 +24,8 @@ export {
 	gitGraphOperationsMessages,
 	keyboardShortcutMessages,
 	markdownPreviewMessages,
+	navigationIconMessages,
+	navigationIconSymbolMessages,
 	processesPageMessages,
 	projectedTerminalMessages,
 	sessionConnectionMessages,

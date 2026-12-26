@@ -11,14 +11,20 @@ interface WorkbenchDropBoxProps {
 }
 
 /**
- * What a release would put here, as it will stand: its Tab row or title bar with its icon and name
- * over the place of its content, in the accent's tint. It fills the place that holds it.
+ * What a release would put here, as it will stand: a new Area's Tab over its sheet, or a Panel's
+ * title bar over the place of its content, with its icon and name, in the accent's tint. It fills
+ * the place that holds it.
  */
 export function WorkbenchDropBox({ ghost, head }: WorkbenchDropBoxProps): React.ReactNode {
 	return (
-		<div aria-hidden='true' className={styles['root']} data-slot='workbench-drop-box'>
+		<div
+			aria-hidden='true'
+			className={styles['root']}
+			data-head={head}
+			data-slot='workbench-drop-box'
+		>
 			{ghost === null ? null : (
-				<div className={styles['head']} data-head={head}>
+				<div className={styles['head']}>
 					<div className={styles['name']}>
 						<span className={styles['icon']}>{ghost.icon}</span>
 						<span className={styles['title']}>{ghost.title}</span>

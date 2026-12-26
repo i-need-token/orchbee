@@ -135,6 +135,8 @@
 	--ob-sys-color-git-conflicting: #ffb0a2;
 	--ob-sys-color-git-deleted: #ffb0a2;
 	--ob-sys-color-git-ignored: #d2c2ad;
+	--ob-sys-color-git-lines-added: #c5cb57;
+	--ob-sys-color-git-lines-removed: #ffb0a2;
 	--ob-sys-color-git-modified: #f9b849;
 	--ob-sys-color-git-renamed: #c5cb57;
 	--ob-sys-color-git-stage-deleted: #ffb0a2;
@@ -302,6 +304,8 @@
 	--ob-sys-color-git-conflicting: #ff92ab;
 	--ob-sys-color-git-deleted: #ff92ab;
 	--ob-sys-color-git-ignored: #b4afcc;
+	--ob-sys-color-git-lines-added: #75bcd7;
+	--ob-sys-color-git-lines-removed: #ff92ab;
 	--ob-sys-color-git-modified: #f6c177;
 	--ob-sys-color-git-renamed: #75bcd7;
 	--ob-sys-color-git-stage-deleted: #ff92ab;
@@ -469,6 +473,8 @@
 	--ob-sys-color-git-conflicting: #ff9db5;
 	--ob-sys-color-git-deleted: #ff9db5;
 	--ob-sys-color-git-ignored: #afbad1;
+	--ob-sys-color-git-lines-added: #a6e3a1;
+	--ob-sys-color-git-lines-removed: #ff9db5;
 	--ob-sys-color-git-modified: #f9e2af;
 	--ob-sys-color-git-renamed: #a6e3a1;
 	--ob-sys-color-git-stage-deleted: #ff9db5;
@@ -636,6 +642,8 @@
 	--ob-sys-color-git-conflicting: #ff7c69;
 	--ob-sys-color-git-deleted: #ff7c69;
 	--ob-sys-color-git-ignored: #a7a39a;
+	--ob-sys-color-git-lines-added: #97ad4c;
+	--ob-sys-color-git-lines-removed: #ff7c69;
 	--ob-sys-color-git-modified: #d0a215;
 	--ob-sys-color-git-renamed: #97ad4c;
 	--ob-sys-color-git-stage-deleted: #ff7c69;
@@ -803,6 +811,8 @@
 	--ob-sys-color-git-conflicting: #ff9ead;
 	--ob-sys-color-git-deleted: #ff9ead;
 	--ob-sys-color-git-ignored: #b3bac3;
+	--ob-sys-color-git-lines-added: #90c5a9;
+	--ob-sys-color-git-lines-removed: #ff9ead;
 	--ob-sys-color-git-modified: #dbc074;
 	--ob-sys-color-git-renamed: #90c5a9;
 	--ob-sys-color-git-stage-deleted: #ff9ead;
@@ -970,6 +980,8 @@
 	--ob-sys-color-git-conflicting: #ffc1b9;
 	--ob-sys-color-git-deleted: #ffc1b9;
 	--ob-sys-color-git-ignored: #bad0ff;
+	--ob-sys-color-git-lines-added: #50fa7b;
+	--ob-sys-color-git-lines-removed: #ffc1b9;
 	--ob-sys-color-git-modified: #f1fa8c;
 	--ob-sys-color-git-renamed: #50fa7b;
 	--ob-sys-color-git-stage-deleted: #ffc1b9;
@@ -1137,6 +1149,8 @@
 	--ob-sys-color-git-conflicting: #ff92a2;
 	--ob-sys-color-git-deleted: #ff92a2;
 	--ob-sys-color-git-ignored: #a2b2d5;
+	--ob-sys-color-git-lines-added: #9ece6a;
+	--ob-sys-color-git-lines-removed: #ff92a2;
 	--ob-sys-color-git-modified: #e0af68;
 	--ob-sys-color-git-renamed: #9ece6a;
 	--ob-sys-color-git-stage-deleted: #ff92a2;
@@ -1304,6 +1318,8 @@
 	--ob-sys-color-git-conflicting: #ff9890;
 	--ob-sys-color-git-deleted: #ff9890;
 	--ob-sys-color-git-ignored: #b4b4b4;
+	--ob-sys-color-git-lines-added: #b5bd68;
+	--ob-sys-color-git-lines-removed: #ff9890;
 	--ob-sys-color-git-modified: #f0c674;
 	--ob-sys-color-git-renamed: #b5bd68;
 	--ob-sys-color-git-stage-deleted: #ff9890;
@@ -1471,6 +1487,8 @@
 	--ob-sys-color-git-conflicting: #ffa098;
 	--ob-sys-color-git-deleted: #ffa098;
 	--ob-sys-color-git-ignored: #bbbaab;
+	--ob-sys-color-git-lines-added: #a0c493;
+	--ob-sys-color-git-lines-removed: #ffa098;
 	--ob-sys-color-git-modified: #d3b67d;
 	--ob-sys-color-git-renamed: #a0c493;
 	--ob-sys-color-git-stage-deleted: #ffa098;
@@ -1638,6 +1656,8 @@
 	--ob-sys-color-git-conflicting: #a4212f;
 	--ob-sys-color-git-deleted: #a4212f;
 	--ob-sys-color-git-ignored: #534c45;
+	--ob-sys-color-git-lines-added: #325e40;
+	--ob-sys-color-git-lines-removed: #a4212f;
 	--ob-sys-color-git-modified: #8a4100;
 	--ob-sys-color-git-renamed: #325e40;
 	--ob-sys-color-git-stage-deleted: #a4212f;
@@ -1805,6 +1825,8 @@
 	--ob-sys-color-git-conflicting: #ae0006;
 	--ob-sys-color-git-deleted: #ae0006;
 	--ob-sys-color-git-ignored: #60524a;
+	--ob-sys-color-git-lines-added: #585800;
+	--ob-sys-color-git-lines-removed: #ae0006;
 	--ob-sys-color-git-modified: #734e00;
 	--ob-sys-color-git-renamed: #585800;
 	--ob-sys-color-git-stage-deleted: #ae0006;
@@ -1972,6 +1994,8 @@
 	--ob-sys-color-git-conflicting: #a52320;
 	--ob-sys-color-git-deleted: #a52320;
 	--ob-sys-color-git-ignored: #575652;
+	--ob-sys-color-git-lines-added: #495d00;
+	--ob-sys-color-git-lines-removed: #a52320;
 	--ob-sys-color-git-modified: #6d5200;
 	--ob-sys-color-git-renamed: #495d00;
 	--ob-sys-color-git-stage-deleted: #a52320;
@@ -2139,6 +2163,8 @@
 	--ob-sys-color-git-conflicting: #8d425c;
 	--ob-sys-color-git-deleted: #8d425c;
 	--ob-sys-color-git-ignored: #5c5868;
+	--ob-sys-color-git-lines-added: #20617b;
+	--ob-sys-color-git-lines-removed: #8d425c;
 	--ob-sys-color-git-modified: #824f00;
 	--ob-sys-color-git-renamed: #20617b;
 	--ob-sys-color-git-stage-deleted: #8d425c;
@@ -2306,6 +2332,8 @@
 	--ob-sys-color-git-conflicting: #b10000;
 	--ob-sys-color-git-deleted: #b10000;
 	--ob-sys-color-git-ignored: #555753;
+	--ob-sys-color-git-lines-added: #306200;
+	--ob-sys-color-git-lines-removed: #b10000;
 	--ob-sys-color-git-modified: #685400;
 	--ob-sys-color-git-renamed: #306200;
 	--ob-sys-color-git-stage-deleted: #b10000;

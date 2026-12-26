@@ -7,6 +7,7 @@ import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/W
 import { CutText } from '../../../workbench-processes-page/components/cut-text/CutText';
 import { TerminalName } from '../../../workbench-processes-page/components/terminal-name/TerminalName';
 import { usePageInSight } from '../../../workbench-processes-page/hooks/usePageInSight';
+import { WorkbenchWorkspaceIcon } from '../../../workbench-workspace-icon/WorkbenchWorkspaceIcon';
 import { useShownReport } from '../../../workbench-processes-page/hooks/useShownReport';
 import { pageMachines } from '../../../workbench-processes-page/model/page-machines';
 import { pageTerminals } from '../../../workbench-processes-page/model/pageTerminals';
@@ -61,9 +62,10 @@ export function WebPageServices({ contentId, host, shown }: WebPageServicesProps
 				<h2 className={styles['heading']}>
 					{intl.formatMessage(processesPageMessages.webPageRunning)}
 				</h2>
-				{groups.map(({ key, mark, name, rows }) => (
+				{groups.map(({ key, mark, name, rows, workspaceId: groupWorkspaceId }) => (
 					<div key={key} className={styles['group']}>
 						<h3 className={styles['workspace']}>
+							<WorkbenchWorkspaceIcon workspaceId={groupWorkspaceId} />
 							<span className={styles['workspaceName']}>{name}</span>
 							{mark === null ? null : <WorkbenchMachineMarkText mark={mark} />}
 						</h3>

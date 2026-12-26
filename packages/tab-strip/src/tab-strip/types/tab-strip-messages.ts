@@ -18,7 +18,6 @@ export interface TabStripMessages {
 	readonly formatClosedTabsAnnouncement: (count: number) => string;
 	readonly formatCloseOtherTabs: (count: number) => string;
 	readonly formatCloseTabs: (count: number) => string;
-	readonly formatDuplicateTabs: (count: number) => string;
 	readonly formatDragCompleteAnnouncement: (
 		label: string,
 		position: number,

@@ -11,20 +11,12 @@ export interface WorkbenchPanelFile {
 		readonly machine: string;
 	};
 	readonly panelId: string;
-	/**
-	 * The place for the file's own title actions, in the Panel's title bar or, for a file alone in its
-	 * Tab, at the end of the Tab's row; null while there is none.
-	 */
+	/** The place for the file's own title actions in the Panel's title bar; null while there is none. */
 	readonly titleActions: HTMLElement | null;
 	/** How many buttons that place has room for; absent, it has room for them all. */
 	readonly titleActionsMost?: number | undefined;
-	/** The size of the controls there. */
-	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
-	/**
-	 * Takes the rows of the file's More Actions into the menu that place has of its own, null while
-	 * there are none; absent where it has none.
-	 */
-	readonly offerTitleMenu?: ((rows: ReactNode) => void) | undefined;
+	/** Takes the rows of the file's More Actions into the Panel's menu, null while there are none. */
+	readonly offerTitleMenu: (rows: ReactNode) => void;
 }
 
 /** Where a Panel's file stands: in which Tab of which Area. */
@@ -46,13 +38,4 @@ export interface WorkbenchPanelFileViews {
 	 * runs. A Panel that `waits`, as its Tab is not in sight yet, has the view only while no other does.
 	 */
 	readonly stand: (contentId: string, body: HTMLElement, waits: boolean) => () => void;
-}
-
-/** Where a file alone in its Tab puts its title actions: the end of the Tab's row. */
-export interface WorkbenchRowContentPlace {
-	readonly element: HTMLElement;
-	/** How many buttons the row has room for there. */
-	readonly most: number;
-	/** Takes the rows of the file's More Actions into the row's own menu; absent where it has none. */
-	readonly offerMenu?: ((rows: ReactNode) => void) | undefined;
 }

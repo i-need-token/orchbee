@@ -1,0 +1,8 @@
+/* Restore stands on a surface of its own beside the row's plain buttons, as what is switched on does:
+   the Area is maximized until it is pressed. */
+.restore {
+	flex: none;
+	margin-inline-end: var(--ob-ref-space-0-5);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-icon-primary);
+}

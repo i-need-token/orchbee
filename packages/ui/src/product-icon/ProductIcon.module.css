@@ -3,20 +3,8 @@
 	flex: none;
 }
 
-.account {
-	composes: codicon-account from global;
-}
-
 .action {
 	composes: codicon-terminal-cmd from global;
-}
-
-.add {
-	composes: codicon-add from global;
-}
-
-.agent {
-	composes: codicon-robot from global;
 }
 
 .appearance {
@@ -27,36 +15,12 @@
 	composes: codicon-archive from global;
 }
 
-.arrowDown {
-	composes: codicon-arrow-down from global;
-}
-
-.arrowLeft {
-	composes: codicon-arrow-left from global;
-}
-
-.arrowRight {
-	composes: codicon-arrow-right from global;
-}
-
 .arrowSwap {
 	composes: codicon-arrow-swap from global;
 }
 
-.arrowUp {
-	composes: codicon-arrow-up from global;
-}
-
-.bell {
-	composes: codicon-bell from global;
-}
-
 .book {
 	composes: codicon-book from global;
-}
-
-.caseSensitive {
-	composes: codicon-case-sensitive from global;
 }
 
 .checklist {
@@ -67,36 +31,12 @@
 	composes: codicon-clippy from global;
 }
 
-.chevronDown {
-	composes: codicon-chevron-down from global;
-}
-
-.chevronRight {
-	composes: codicon-chevron-right from global;
-}
-
-.check {
-	composes: codicon-check from global;
-}
-
 .circleOutline {
 	composes: codicon-circle-outline from global;
 }
 
-.clearAll {
-	composes: codicon-clear-all from global;
-}
-
-.close {
-	composes: codicon-close from global;
-}
-
 .closeAll {
 	composes: codicon-close-all from global;
-}
-
-.cloud {
-	composes: codicon-cloud from global;
 }
 
 .cloudUpload {
@@ -107,10 +47,6 @@
 	composes: codicon-collapse-all from global;
 }
 
-.color {
-	composes: codicon-symbol-color from global;
-}
-
 .compareChanges {
 	composes: codicon-compare-changes from global;
 }
@@ -119,36 +55,12 @@
 	composes: codicon-circle-filled from global;
 }
 
-.copy {
-	composes: codicon-copy from global;
-}
-
-.debugDisconnect {
-	composes: codicon-debug-disconnect from global;
-}
-
 .diffMultiple {
 	composes: codicon-diff-multiple from global;
 }
 
-.discard {
-	composes: codicon-discard from global;
-}
-
-.edit {
-	composes: codicon-edit from global;
-}
-
 .editCode {
 	composes: codicon-edit-code from global;
-}
-
-.ellipsis {
-	composes: codicon-ellipsis from global;
-}
-
-.error {
-	composes: codicon-error from global;
 }
 
 .exclude {
@@ -159,40 +71,8 @@
 	composes: codicon-expand-all from global;
 }
 
-.eye {
-	composes: codicon-eye from global;
-}
-
-.eyeClosed {
-	composes: codicon-eye-closed from global;
-}
-
-.file {
-	composes: codicon-file from global;
-}
-
 .fileCode {
 	composes: codicon-file-code from global;
-}
-
-.files {
-	composes: codicon-files from global;
-}
-
-.filter {
-	composes: codicon-filter from global;
-}
-
-.folder {
-	composes: codicon-folder from global;
-}
-
-.folderOpened {
-	composes: codicon-folder-opened from global;
-}
-
-.gitBranch {
-	composes: codicon-git-branch from global;
 }
 
 .gitBranchChanges {
@@ -235,52 +115,16 @@
 	composes: codicon-git-stash-pop from global;
 }
 
-.globe {
-	composes: codicon-globe from global;
-}
-
-.goToFile {
-	composes: codicon-go-to-file from global;
-}
-
 .goToSearch {
 	composes: codicon-go-to-search from global;
-}
-
-.gripper {
-	composes: codicon-gripper from global;
-}
-
-.history {
-	composes: codicon-history from global;
-}
-
-.info {
-	composes: codicon-info from global;
-}
-
-.inspect {
-	composes: codicon-inspect from global;
 }
 
 .json {
 	composes: codicon-json from global;
 }
 
-.keyboard {
-	composes: codicon-keyboard from global;
-}
-
 .layout {
 	composes: codicon-layout from global;
-}
-
-.link {
-	composes: codicon-link from global;
-}
-
-.linkExternal {
-	composes: codicon-link-external from global;
 }
 
 .listFilter {
@@ -299,36 +143,12 @@
 	composes: codicon-list-tree from global;
 }
 
-.loading {
-	composes: codicon-loading from global;
-}
-
-.lockSmall {
-	composes: codicon-lock-small from global;
-}
-
-.machine {
-	composes: codicon-vm from global;
-}
-
 .map {
 	composes: codicon-map from global;
 }
 
-.moreVertical {
-	composes: codicon-kebab-vertical from global;
-}
-
-.newFile {
-	composes: codicon-new-file from global;
-}
-
 .newFolder {
 	composes: codicon-new-folder from global;
-}
-
-.openInWindow {
-	composes: codicon-open-in-window from global;
 }
 
 .openPreview {
@@ -339,34 +159,6 @@
 	composes: codicon-output from global;
 }
 
-.panels {
-	composes: codicon-split-horizontal from global;
-}
-
-.pictureInPicture {
-	composes: codicon-multiple-windows from global;
-}
-
-.pin {
-	composes: codicon-pinned from global;
-}
-
-.pinOutline {
-	composes: codicon-pin from global;
-}
-
-.pinUnsaved {
-	composes: codicon-pinned-dirty from global;
-}
-
-.play {
-	composes: codicon-play from global;
-}
-
-.plug {
-	composes: codicon-plug from global;
-}
-
 .preserveCase {
 	composes: codicon-preserve-case from global;
 }
@@ -375,20 +167,8 @@
 	composes: codicon-preview from global;
 }
 
-.question {
-	composes: codicon-question from global;
-}
-
-.refresh {
-	composes: codicon-refresh from global;
-}
-
 .regex {
 	composes: codicon-regex from global;
-}
-
-.remove {
-	composes: codicon-remove from global;
 }
 
 .replace {
@@ -415,24 +195,8 @@
 	composes: codicon-repo-selected from global;
 }
 
-.restore {
-	composes: codicon-discard from global;
-}
-
-.save {
-	composes: codicon-save from global;
-}
-
 .saveAll {
 	composes: codicon-save-all from global;
-}
-
-.saveAs {
-	composes: codicon-save-as from global;
-}
-
-.search {
-	composes: codicon-search from global;
 }
 
 .searchFuzzy {
@@ -443,56 +207,8 @@
 	composes: codicon-search-stop from global;
 }
 
-.screenFull {
-	composes: codicon-screen-full from global;
-}
-
-.screenNormal {
-	composes: codicon-screen-normal from global;
-}
-
 .selectAll {
 	composes: codicon-selection from global;
-}
-
-.settings {
-	composes: codicon-settings-gear from global;
-}
-
-.sidebarLeft {
-	composes: codicon-layout-sidebar-left from global;
-}
-
-.sidebarLeftOff {
-	composes: codicon-layout-sidebar-left-off from global;
-}
-
-.sidebarRight {
-	composes: codicon-layout-sidebar-right from global;
-}
-
-.sidebarRightOff {
-	composes: codicon-layout-sidebar-right-off from global;
-}
-
-.sourceControl {
-	composes: codicon-source-control from global;
-}
-
-.splitDown {
-	composes: codicon-split-vertical from global;
-}
-
-.stop {
-	composes: codicon-debug-stop from global;
-}
-
-.sync {
-	composes: codicon-sync from global;
-}
-
-.tabs {
-	composes: codicon-window from global;
 }
 
 .tag {
@@ -503,32 +219,8 @@
 	composes: codicon-target from global;
 }
 
-.terminal {
-	composes: codicon-terminal from global;
-}
-
 .thinking {
 	composes: codicon-lightbulb from global;
-}
-
-.tools {
-	composes: codicon-tools from global;
-}
-
-.trash {
-	composes: codicon-trash from global;
-}
-
-.ungroup {
-	composes: codicon-ungroup-by-ref-type from global;
-}
-
-.unsaved {
-	composes: codicon-circle-filled from global;
-}
-
-.warning {
-	composes: codicon-warning from global;
 }
 
 .whitespace {
@@ -545,12 +237,4 @@
 
 .worktree {
 	composes: codicon-worktree from global;
-}
-
-.zoomIn {
-	composes: codicon-zoom-in from global;
-}
-
-.zoomOut {
-	composes: codicon-zoom-out from global;
 }

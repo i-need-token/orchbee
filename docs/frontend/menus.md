@@ -82,7 +82,9 @@ not implement parallel mutations for those invocation paths.
 - A context menu holds only the frequent Actions of its target; lower-frequency Actions stay
   discoverable in Action search.
 - A File Bar or file overlay menu instead follows its VS Code counterpart: the items VS Code shows
-  there, in VS Code's groups and order, with a leading icon only where VS Code shows one. A parity
+  there, in VS Code's groups and order, with a leading icon only where VS Code shows one. The rows
+  such a menu ends with that are Orchbee's own, as the File Bar's Area commands, carry their icon
+  like every other command. A parity
   test holds the menu to VS Code at a pinned commit and names each VS Code item the menu leaves out,
   with the reason. The other rules here still apply.
 - When one action model has a dropdown trigger and a context-menu trigger, both menus show the same

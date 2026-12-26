@@ -3,10 +3,12 @@ import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
 
 // A consumer's bundle keeps one entry's code, with every export any of its chunks uses, in a single
-// chunk, so the file icons are an entry of their own that only the code drawing them loads.
+// chunk, so the file icons and the symbols are entries of their own that only the code drawing them
+// loads.
 const codeEntries = {
 	'components/index': './src/components/index.ts',
 	'file-icon/index': './src/file-icon/index.ts',
+	'symbol-icon/index': './src/symbol-icon/index.ts',
 };
 
 export default defineConfig({

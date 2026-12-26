@@ -1,16 +1,7 @@
-import {
-	Button,
-	Input,
-	Kbd,
-	ProductIcon,
-	Toggle,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@orchbee/ui/components';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import type * as React from 'react';
 
+import { FindBar } from '../../../../find-bar';
 import { useTerminalFindSurface } from './hooks/useTerminalFindSurface';
 import styles from './TerminalFindSurface.module.css';
 import type { TerminalFindController } from '../../TerminalFindController';
@@ -23,184 +14,78 @@ export interface TerminalFindSurfaceProps {
 	readonly restoreFocus: () => void;
 }
 
+/** A terminal's find: the find bar every content shares, floating over the terminal's corner. */
 export function TerminalFindSurface(props: TerminalFindSurfaceProps): React.ReactNode {
 	const view = useTerminalFindSurface(props);
 	if (!view.snapshot.isOpen) return null;
 
 	return (
-		<section
-			aria-label={view.findLabel}
+		<div
 			className={styles['root']}
-			data-search-state={view.snapshot.searchState}
+			data-slot='terminal-find'
 			// The terminal's menu, whose trigger holds this box, copies from and pastes into the terminal.
 			onContextMenu={(event) => event.stopPropagation()}
 			onKeyDown={view.onSurfaceKeyDown}
-			role='search'
 		>
-			<div className={styles['queryField']} data-slot='terminal-find-query'>
-				<Input
-					aria-describedby={view.statusId}
-					aria-invalid={view.snapshot.searchErrorKind === 'invalid-query'}
-					aria-label={view.findLabel}
-					className={styles['input']}
-					onChange={view.onInputChange}
-					onKeyDown={view.onInputKeyDown}
-					placeholder={view.placeholder}
-					ref={view.inputReference}
-					value={view.snapshot.query}
-				/>
-				<div className={styles['optionControls']} onKeyDown={view.onOptionControlsKeyDown}>
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<Toggle
-									aria-label={view.caseSensitiveLabel}
-									className={styles['option']}
-									onPressedChange={(pressed, details) =>
-										view.onCaseSensitiveChange(pressed, details.event)
-									}
-									pressed={view.snapshot.caseSensitive}
-									size='sm'
-									variant='default'
-								/>
+			<FindBar
+				close={{ label: view.closeLabel, run: view.onClose }}
+				count={view.compactStatusText}
+				field={{
+					inputRef: view.inputReference,
+					invalid: view.snapshot.searchErrorKind === 'invalid-query',
+					onChange: view.onInputChange,
+					onKeyDown: view.onInputKeyDown,
+					placeholder: view.placeholder,
+					value: view.snapshot.query,
+				}}
+				floating
+				label={view.findLabel}
+				message={
+					view.messageStatusText === null
+						? null
+						: {
+								text: view.messageStatusText,
+								tone: view.snapshot.searchState === 'error' ? 'danger' : 'muted',
 							}
-						>
-							Aa
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>
-							{view.caseSensitiveLabel}
-							<Kbd>{view.caseSensitiveKeyLabel}</Kbd>
-						</TooltipContent>
-					</Tooltip>
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<Toggle
-									aria-label={view.wholeWordLabel}
-									className={styles['option']}
-									onPressedChange={(pressed, details) =>
-										view.onWholeWordChange(pressed, details.event)
-									}
-									pressed={view.snapshot.wholeWord}
-									size='sm'
-									variant='default'
-								/>
-							}
-						>
-							W
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>
-							{view.wholeWordLabel}
-							<Kbd>{view.wholeWordKeyLabel}</Kbd>
-						</TooltipContent>
-					</Tooltip>
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<Toggle
-									aria-label={view.regexLabel}
-									className={styles['option']}
-									onPressedChange={(pressed, details) => view.onRegexChange(pressed, details.event)}
-									pressed={view.snapshot.regex}
-									size='sm'
-									variant='default'
-								/>
-							}
-						>
-							.*
-						</TooltipTrigger>
-						<TooltipContent side='bottom'>
-							{view.regexLabel}
-							<Kbd>{view.regexKeyLabel}</Kbd>
-						</TooltipContent>
-					</Tooltip>
-				</div>
-			</div>
-			{view.compactStatusText === null ? null : (
-				<span
-					aria-hidden='true'
-					className={styles['resultCount']}
-					data-slot='terminal-find-result-count'
-				>
-					{view.compactStatusText}
-				</span>
-			)}
-			<div className={styles['actions']}>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Button
-								aria-label={view.previousLabel}
-								className={styles['action']}
-								disabled={view.snapshot.resultCount === 0}
-								onClick={view.onPrevious}
-								size='icon-xs'
-								variant='ghost'
-							/>
-						}
-					>
-						<span className={styles['previousIcon']}>
-							<ProductIcon name='arrow-down' />
-						</span>
-					</TooltipTrigger>
-					<TooltipContent side='bottom'>
-						{view.previousLabel}
-						<Kbd>⇧↵</Kbd>
-					</TooltipContent>
-				</Tooltip>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Button
-								aria-label={view.nextLabel}
-								className={styles['action']}
-								disabled={view.snapshot.resultCount === 0}
-								onClick={view.onNext}
-								size='icon-xs'
-								variant='ghost'
-							/>
-						}
-					>
-						<ProductIcon name='arrow-down' />
-					</TooltipTrigger>
-					<TooltipContent side='bottom'>
-						{view.nextLabel}
-						<Kbd>↵</Kbd>
-					</TooltipContent>
-				</Tooltip>
-				<Tooltip>
-					<TooltipTrigger
-						render={
-							<Button
-								aria-label={view.closeLabel}
-								className={styles['action']}
-								onClick={view.onClose}
-								size='icon-xs'
-								variant='ghost'
-							/>
-						}
-					>
-						<ProductIcon name='close' />
-					</TooltipTrigger>
-					<TooltipContent side='bottom'>
-						{view.closeLabel}
-						<Kbd>Esc</Kbd>
-					</TooltipContent>
-				</Tooltip>
-			</div>
-			{view.messageStatusText === null ? null : (
-				<p
-					aria-hidden='true'
-					className={styles['message']}
-					data-slot='terminal-find-message'
-					data-tone={view.snapshot.searchState === 'error' ? 'danger' : 'muted'}
-				>
-					{view.messageStatusText}
-				</p>
-			)}
-			<p aria-live='polite' className={styles['liveRegion']} id={view.statusId} role='status'>
-				{view.statusText}
-			</p>
-		</section>
+				}
+				next={{
+					disabled: view.snapshot.resultCount === 0,
+					label: view.nextLabel,
+					run: view.onNext,
+				}}
+				onOptionsKeyDown={view.onOptionControlsKeyDown}
+				options={[
+					{
+						glyph: 'Aa',
+						keys: view.caseSensitiveKeyLabel,
+						label: view.caseSensitiveLabel,
+						onPressedChange: view.onCaseSensitiveChange,
+						pressed: view.snapshot.caseSensitive,
+					},
+					{
+						glyph: 'W',
+						keys: view.wholeWordKeyLabel,
+						label: view.wholeWordLabel,
+						onPressedChange: view.onWholeWordChange,
+						pressed: view.snapshot.wholeWord,
+					},
+					{
+						glyph: '.*',
+						keys: view.regexKeyLabel,
+						label: view.regexLabel,
+						onPressedChange: view.onRegexChange,
+						pressed: view.snapshot.regex,
+					},
+				]}
+				previous={{
+					disabled: view.snapshot.resultCount === 0,
+					label: view.previousLabel,
+					run: view.onPrevious,
+				}}
+				state={view.snapshot.searchState}
+				status={{ id: view.statusId, text: view.statusText }}
+				tooltipSide='bottom'
+			/>
+		</div>
 	);
 }

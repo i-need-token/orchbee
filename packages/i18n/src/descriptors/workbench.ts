@@ -2545,12 +2545,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Name of the arrow beside a Panel bottom bar's New child terminal button that opens every launch profile and Agent to start the child terminal with.",
 	},
-	panelStartInNewChildTerminal: {
-		id: 'workbench.panels.actions.startInNewChildTerminal',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.startInNewChildTerminal'],
-		description:
-			"Row of a Panel's menu and its terminal's right-click menu, after New child terminal, that opens every launch profile and Agent under a search field to start one in a new child terminal of the Panel.",
-	},
 	panelChildTerminalCollapse: {
 		id: 'workbench.panels.childTerminals.collapse',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.childTerminals.collapse'],
@@ -2697,12 +2691,13 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.maximize',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.maximize'],
 		description:
-			'Area menu row that shows the Area over the whole layout in this window only, the other Areas and the File Bar out of sight until restored.',
+			'Row of the menu at the end of an Area’s Tab row that shows the Area over the whole layout in this window only, the other Areas and the File Bar out of sight until restored. The menu acts on its Area, so the row is only the verb, as a Panel menu’s Maximize is.',
 	},
 	areasRestore: {
 		id: 'workbench.areas.restore',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.restore'],
-		description: 'Area menu row of a maximized Area that shows the whole layout again.',
+		description:
+			'Row of a maximized Area’s menu, and name of the button beside it, that shows the whole layout again. Only the verb, as a Panel menu’s Restore is.',
 	},
 	areasMaximizeToggle: {
 		id: 'workbench.areas.maximizeToggle',
@@ -2714,7 +2709,13 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.close',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.close'],
 		description:
-			"Area menu row that closes every Tab of the docked Area, asking first as closing Tabs does, after which the Area leaves the layout; the layout's last Area of Tabs has none.",
+			"Name, in Search, of the Action that closes every Tab of the docked Area, asking first as closing Tabs does, after which the Area leaves the layout; the layout's last Area of Tabs has none.",
+	},
+	areasMenuClose: {
+		id: 'workbench.areas.menu.close',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.menu.close'],
+		description:
+			'Red row of the menu at the end of an Area’s Tab row that closes every Tab of that Area, asking first. Only the verb, as a Panel menu’s Close is.',
 	},
 	areasCloseTitle: {
 		id: 'workbench.areas.close.title',

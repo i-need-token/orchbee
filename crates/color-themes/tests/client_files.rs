@@ -398,13 +398,16 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         colors.push((format!("file-type-{hue}"), color.to_string()));
     }
     // A path's Git state takes the Tab-group accent of its VS Code hue, already at body contrast,
-    // and an ignored path the comment grey.
+    // and an ignored path the comment grey. A count of added or removed lines takes its state's
+    // accent: only the Orchbee pair has quieter colors of its own for it.
     let accents = &roles.tab_groups;
     for (state, color) in [
         ("added", accents.green),
         ("conflicting", accents.red),
         ("deleted", accents.red),
         ("ignored", accents.grey),
+        ("lines-added", accents.green),
+        ("lines-removed", accents.red),
         ("modified", accents.yellow),
         ("renamed", accents.green),
         ("stage-deleted", accents.red),

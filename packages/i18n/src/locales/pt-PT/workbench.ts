@@ -481,8 +481,6 @@ export const ptPTWorkbenchMessages = {
 		'{count, plural, =1 {Fechar} other {Fechar os # separadores selecionados…}}',
 	'workbench.tabs.menu.closeOthers':
 		'{count, plural, one {Fechar o outro separador…} other {Fechar os outros # separadores…}}',
-	'workbench.tabs.menu.duplicate':
-		'{count, plural, =1 {Duplicar} other {Duplicar os # separadores selecionados}}',
 	'workbench.tabs.menu.newGroup': 'Novo grupo…',
 	'workbench.tabs.menu.pin':
 		'{count, plural, =1 {Afixar} other {Afixar os # separadores selecionados}}',
@@ -710,7 +708,6 @@ export const ptPTWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': 'Não foi possível aplicar a alteração.',
 	'workbench.panels.actions.newChildTerminal': 'Novo terminal filho',
 	'workbench.panels.actions.newChildTerminalMenu': 'Menu de novo terminal filho',
-	'workbench.panels.actions.startInNewChildTerminal': 'Iniciar num novo terminal filho',
 	'workbench.panels.childTerminals.close': 'Fechar {name}',
 	'workbench.panels.childTerminals.collapse': 'Reduzir',
 	'workbench.panels.childTerminals.closeTitle': 'Fechar o terminal filho {name}?',
@@ -737,10 +734,11 @@ export const ptPTWorkbenchMessages = {
 	'workbench.areas.move.notApplied': 'Não foi possível mover a área.',
 	'workbench.areas.resize.notApplied': 'Não foi possível redimensionar as áreas.',
 	'workbench.areas.menu': 'Mais ações…',
-	'workbench.areas.maximize': 'Maximizar área',
-	'workbench.areas.restore': 'Restaurar área',
+	'workbench.areas.maximize': 'Maximizar',
+	'workbench.areas.restore': 'Restaurar',
 	'workbench.areas.maximizeToggle': 'Maximizar ou restaurar área',
 	'workbench.areas.close': 'Fechar área',
+	'workbench.areas.menu.close': 'Fechar',
 	'workbench.areas.close.title': 'Fechar a área?',
 	'workbench.areas.relocate': 'Mover área',
 	'workbench.areas.mergeAction': 'Unir área',

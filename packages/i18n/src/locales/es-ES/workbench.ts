@@ -480,8 +480,6 @@ export const esESWorkbenchMessages = {
 		'{count, plural, =1 {Cerrar} other {Cerrar las # pestañas seleccionadas…}}',
 	'workbench.tabs.menu.closeOthers':
 		'{count, plural, one {Cerrar # otra pestaña…} other {Cerrar las otras # pestañas…}}',
-	'workbench.tabs.menu.duplicate':
-		'{count, plural, =1 {Duplicar} other {Duplicar las # pestañas seleccionadas}}',
 	'workbench.tabs.menu.newGroup': 'Nuevo grupo…',
 	'workbench.tabs.menu.pin':
 		'{count, plural, =1 {Anclar} other {Anclar las # pestañas seleccionadas}}',
@@ -705,7 +703,6 @@ export const esESWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': 'No se pudo aplicar el cambio.',
 	'workbench.panels.actions.newChildTerminal': 'Nuevo terminal hijo',
 	'workbench.panels.actions.newChildTerminalMenu': 'Menú Nuevo terminal hijo',
-	'workbench.panels.actions.startInNewChildTerminal': 'Iniciar en un nuevo terminal hijo',
 	'workbench.panels.childTerminals.close': 'Cerrar {name}',
 	'workbench.panels.childTerminals.collapse': 'Contraer',
 	'workbench.panels.childTerminals.closeTitle': '¿Cerrar el terminal hijo {name}?',
@@ -732,10 +729,11 @@ export const esESWorkbenchMessages = {
 	'workbench.areas.move.notApplied': 'No se pudo mover el área.',
 	'workbench.areas.resize.notApplied': 'No se pudo cambiar el tamaño de las áreas.',
 	'workbench.areas.menu': 'Más acciones…',
-	'workbench.areas.maximize': 'Maximizar área',
-	'workbench.areas.restore': 'Restaurar área',
+	'workbench.areas.maximize': 'Maximizar',
+	'workbench.areas.restore': 'Restaurar',
 	'workbench.areas.maximizeToggle': 'Maximizar o restaurar área',
 	'workbench.areas.close': 'Cerrar área',
+	'workbench.areas.menu.close': 'Cerrar',
 	'workbench.areas.close.title': '¿Cerrar el área?',
 	'workbench.areas.relocate': 'Mover área',
 	'workbench.areas.mergeAction': 'Combinar área',

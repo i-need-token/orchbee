@@ -11,7 +11,7 @@ import * as React from 'react';
 interface SidebarScrollbarReferences {
 	/** The section around the list: it carries the edge and overflow attributes and thumb geometry. */
 	readonly sectionReference: React.RefObject<HTMLDivElement | null>;
-	/** The gutter that takes the scrollbar's presses, drags and wheel. */
+	/** The lane the thumb moves in; the thumb in it takes the scrollbar's presses, drags and wheel. */
 	readonly scrollbarReference: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -20,10 +20,12 @@ const WHEEL_LINE_PIXELS = 16;
 
 /**
  * Gives the list the Panels' scrollbar, counted in pixels where a Panel counts rows: it shows as the
- * list scrolls and fades once the list has been still for the Panels' delay, a thumb press drags it
- * and a track press jumps there. It also marks the edges where rows have scrolled out of sight. It
- * writes the section's attributes and custom properties directly, so scrolling never renders the
- * list again.
+ * list scrolls, stays while the pointer is on it and fades once the list has been still for the
+ * Panels' delay, and a press on the thumb drags it. Only the thumb takes a press, and only while it
+ * shows: it stands in the Sidebar's resize edge, so it claims its presses in the window's capture
+ * phase, before the layout's resize edges see them. It also marks the edges where rows have scrolled
+ * out of sight. It writes the section's attributes and custom properties directly, so scrolling never
+ * renders the list again.
  */
 export function useSidebarScrollbar(
 	regionReference: React.RefObject<HTMLElement | null>,
@@ -55,6 +57,10 @@ export function useSidebarScrollbar(
 			section.toggleAttribute('data-scrolled-end', scrollHeight - clientHeight - scrollTop > 1);
 			const projection = project();
 			section.toggleAttribute('data-overflowing', projection !== null);
+			section.toggleAttribute(
+				'data-thumb-shown',
+				projection !== null && projection.thumb.opacity > 0,
+			);
 			if (projection === null) return;
 			section.style.setProperty(
 				'--ob-comp-workbench-sidebar-thumb-start',
@@ -87,11 +93,14 @@ export function useSidebarScrollbar(
 		};
 		const pointerOffset = (event: PointerEvent) =>
 			event.clientY - scrollbar.getBoundingClientRect().top;
+		const onScrollbar = (event: Event): boolean =>
+			event.target instanceof Node && scrollbar.contains(event.target);
 		const onPointerDown = (event: PointerEvent) => {
-			if (event.button !== 0 || gesture !== null) return;
+			if (!onScrollbar(event) || event.button !== 0 || gesture !== null) return;
 			const projection = project();
 			if (projection === null) return;
-			// The press neither moves focus nor selects text.
+			// The press neither moves focus nor selects text, and a resize edge under the thumb, which
+			// leaves a prevented press alone, does not start with it.
 			event.preventDefault();
 			const start = beginHistoryScrollbarDrag(projection, pointerOffset(event));
 			gesture = { drag: start.drag, pointerId: event.pointerId };
@@ -123,7 +132,18 @@ export function useSidebarScrollbar(
 			}
 			show();
 		};
-		// The gutter lies over the list rather than in it, so its wheel scrolls the list here.
+		// A double-click on the thumb is not one on the resize edge under it, which would reset the width.
+		const onDoubleClick = (event: MouseEvent) => {
+			if (onScrollbar(event)) event.preventDefault();
+		};
+		// The thumb stays while the pointer is on it, so it never goes from under a press.
+		const onPointerEnter = () => {
+			cancelFade();
+		};
+		const onPointerLeave = () => {
+			if (gesture === null) show();
+		};
+		// The thumb lies over the list rather than in it, so its wheel scrolls the list here.
 		const onWheel = (event: WheelEvent) => {
 			let scale = 1;
 			if (event.deltaMode === 1) scale = WHEEL_LINE_PIXELS;
@@ -133,7 +153,10 @@ export function useSidebarScrollbar(
 
 		update();
 		region.addEventListener('scroll', show, { passive: true });
-		scrollbar.addEventListener('pointerdown', onPointerDown);
+		ownerWindow.addEventListener('pointerdown', onPointerDown, true);
+		ownerWindow.addEventListener('dblclick', onDoubleClick, true);
+		scrollbar.addEventListener('pointerenter', onPointerEnter, true);
+		scrollbar.addEventListener('pointerleave', onPointerLeave, true);
 		scrollbar.addEventListener('pointermove', onPointerMove);
 		scrollbar.addEventListener('pointerup', finish);
 		scrollbar.addEventListener('pointercancel', finish);
@@ -146,7 +169,10 @@ export function useSidebarScrollbar(
 		return () => {
 			cancelFade();
 			region.removeEventListener('scroll', show);
-			scrollbar.removeEventListener('pointerdown', onPointerDown);
+			ownerWindow.removeEventListener('pointerdown', onPointerDown, true);
+			ownerWindow.removeEventListener('dblclick', onDoubleClick, true);
+			scrollbar.removeEventListener('pointerenter', onPointerEnter, true);
+			scrollbar.removeEventListener('pointerleave', onPointerLeave, true);
 			scrollbar.removeEventListener('pointermove', onPointerMove);
 			scrollbar.removeEventListener('pointerup', finish);
 			scrollbar.removeEventListener('pointercancel', finish);

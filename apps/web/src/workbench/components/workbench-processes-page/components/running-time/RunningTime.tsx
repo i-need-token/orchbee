@@ -1,11 +1,11 @@
 import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { PageClock } from '../../model/PageClock';
+import type { WorkbenchRunningClock } from '../../../../model/WorkbenchRunningClock';
 import { formatRunningTime } from '../../utils/page-figures';
 
 interface RunningTimeProps {
-	readonly clock: PageClock;
+	readonly clock: WorkbenchRunningClock;
 	/** In Unix milliseconds. */
 	readonly startedAt: number;
 }

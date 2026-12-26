@@ -1,0 +1,86 @@
+/* The color in one 24 px row: its sample, its digits and the strip of hues, 8 px apart. */
+.root {
+	display: flex;
+	height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+}
+
+/* The sample is a button: the color as a dot and an arrow that says there is more below. */
+.sample {
+	display: inline-flex;
+	height: var(--ob-ref-size-control-xs);
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-1);
+	border: none;
+	border-radius: var(--ob-ref-radius-md);
+	outline: none;
+	background: none;
+	color: var(--ob-sys-color-icon-secondary);
+	transition: background-color var(--ob-sys-motion-duration-fast)
+		var(--ob-sys-motion-easing-standard);
+}
+
+.sample:hover,
+.sample[aria-expanded='true'] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-primary);
+}
+
+.sample:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+/* The color as chosen, whole, with a hairline that keeps a color near the surface's in sight. */
+.dot {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-comp-navigation-icon-picker-color);
+	box-shadow: inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
+}
+
+/* Seven characters, `#` and six digits. */
+.hex {
+	width: calc(var(--ob-ref-space-16) + var(--ob-ref-space-2));
+	height: var(--ob-ref-size-control-xs);
+	flex: none;
+	padding-inline: var(--ob-ref-space-1-5);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* The strip takes the rest of the row. Its thumb is 14 px and stays inside it, so the hue under a
+   press is the one the thumb's middle lands on. */
+.hues {
+	position: relative;
+	height: var(--ob-ref-space-2-5);
+	flex: 1;
+	border-radius: var(--ob-ref-radius-full);
+	outline: none;
+	background: var(--ob-comp-navigation-icon-picker-hues);
+	cursor: pointer;
+	touch-action: none;
+}
+
+.thumb {
+	position: absolute;
+	top: 50%;
+	left: calc(
+		var(--ob-ref-size-icon-sm) / 2 + (100% - var(--ob-ref-size-icon-sm)) *
+			var(--ob-comp-navigation-icon-picker-hue)
+	);
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+	border: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-surface-overlay);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-comp-navigation-icon-picker-color);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-strong);
+	translate: -50% -50%;
+}
+
+.hues:focus-visible .thumb {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-ref-border-width-default);
+}

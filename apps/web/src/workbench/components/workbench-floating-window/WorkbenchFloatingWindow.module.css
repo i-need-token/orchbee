@@ -1,5 +1,5 @@
-/* The Tabs and then the title actions, in the tint and over the one line that the strip draws as its
-   own where it lies. */
+/* The Tabs and then the title actions, in the tint of a docked row. No line closes the row: the
+   content under it has a color of its own. */
 .row {
 	position: relative;
 	display: flex;
@@ -9,29 +9,6 @@
 	background:
 		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
 		var(--ob-sys-color-surface-raised);
-}
-
-/* Over a terminal the active Tab has the terminal's own color, as in a docked Area's row. */
-.row:has(
-		~ .body
-			> .areaContent:not([data-behind])
-			[data-presentation-mode='active']
-			[data-slot='workbench-panel'][data-under-row][data-surface='terminal']
-	)
-	.tabs
-	[data-active]
-	> :is([data-tab-surface], [data-group-surface]) {
-	background-color: var(--ob-comp-workbench-terminal-surface);
-}
-
-.row::before {
-	position: absolute;
-	inset-block-end: 0;
-	inset-inline: 0;
-	height: var(--ob-ref-border-width-default);
-	background: var(--ob-sys-color-border-default);
-	content: '';
-	pointer-events: none;
 }
 
 /* Picture-in-picture says what it shows in its own title. The row keeps the size it has in the large

@@ -8,21 +8,279 @@
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
-.codicon[class*='codicon-'] {
+.codicon:is([class*='codicon-'], [data-icon]) {
 	font-size: var(--ob-ref-size-icon-sm);
 }
 
-.codicon[class*='codicon-'][data-icon-size='disclosure'] {
+.codicon:is([class*='codicon-'], [data-icon])[data-icon-size='disclosure'] {
 	font-size: var(--ob-ref-size-icon-xs);
 }
 
-.codicon[class*='codicon-'][data-icon-size='section-action'] {
+.codicon:is([class*='codicon-'], [data-icon])[data-icon-size='section-action'] {
 	font-size: var(--ob-ref-size-icon-section-action);
 }
 
-.codicon[class*='codicon-'][data-icon-size='menu-leading'] {
+.codicon:is([class*='codicon-'], [data-icon])[data-icon-size='menu-leading'] {
 	font-size: var(--ob-ref-size-icon-md);
 }
+
+/* Orchbee's own pictures. A name the component no longer maps to a Codicons glyph is drawn from its
+   file under product-icon/icons: a 16px grid, a 1.5px round line, and a tint for the part of a
+   layout a picture is about. The picture takes the text color through a mask. */
+.codicon[data-icon]:not([class*='codicon-'])::before {
+	display: block;
+	width: 1em;
+	height: 1em;
+	background: currentcolor;
+	content: '';
+	forced-color-adjust: preserve-parent-color;
+	mask-position: center;
+	mask-repeat: no-repeat;
+	mask-size: contain;
+}
+
+/* product-icons:start */
+.codicon[data-icon='account']::before {
+	mask-image: url('./product-icon/icons/account.svg');
+}
+.codicon[data-icon='add']::before {
+	mask-image: url('./product-icon/icons/add.svg');
+}
+.codicon[data-icon='agent']::before {
+	mask-image: url('./product-icon/icons/agent.svg');
+}
+.codicon[data-icon='arrow-down']::before {
+	mask-image: url('./product-icon/icons/arrow-down.svg');
+}
+.codicon[data-icon='arrow-left']::before {
+	mask-image: url('./product-icon/icons/arrow-left.svg');
+}
+.codicon[data-icon='arrow-right']::before {
+	mask-image: url('./product-icon/icons/arrow-right.svg');
+}
+.codicon[data-icon='arrow-up']::before {
+	mask-image: url('./product-icon/icons/arrow-up.svg');
+}
+.codicon[data-icon='bell']::before {
+	mask-image: url('./product-icon/icons/bell.svg');
+}
+.codicon[data-icon='case-sensitive']::before {
+	mask-image: url('./product-icon/icons/case-sensitive.svg');
+}
+.codicon[data-icon='check']::before {
+	mask-image: url('./product-icon/icons/check.svg');
+}
+.codicon[data-icon='chevron-down']::before {
+	mask-image: url('./product-icon/icons/chevron-down.svg');
+}
+.codicon[data-icon='chevron-right']::before {
+	mask-image: url('./product-icon/icons/chevron-right.svg');
+}
+.codicon[data-icon='clear-all']::before {
+	mask-image: url('./product-icon/icons/clear-all.svg');
+}
+.codicon[data-icon='close']::before {
+	mask-image: url('./product-icon/icons/close.svg');
+}
+.codicon[data-icon='cloud']::before {
+	mask-image: url('./product-icon/icons/cloud.svg');
+}
+.codicon[data-icon='color']::before {
+	mask-image: url('./product-icon/icons/color.svg');
+}
+.codicon[data-icon='copy']::before {
+	mask-image: url('./product-icon/icons/copy.svg');
+}
+.codicon[data-icon='debug-disconnect']::before {
+	mask-image: url('./product-icon/icons/debug-disconnect.svg');
+}
+.codicon[data-icon='discard']::before {
+	mask-image: url('./product-icon/icons/discard.svg');
+}
+.codicon[data-icon='edit']::before {
+	mask-image: url('./product-icon/icons/edit.svg');
+}
+.codicon[data-icon='ellipsis']::before {
+	mask-image: url('./product-icon/icons/ellipsis.svg');
+}
+.codicon[data-icon='error']::before {
+	mask-image: url('./product-icon/icons/error.svg');
+}
+.codicon[data-icon='eye']::before {
+	mask-image: url('./product-icon/icons/eye.svg');
+}
+.codicon[data-icon='eye-closed']::before {
+	mask-image: url('./product-icon/icons/eye-closed.svg');
+}
+.codicon[data-icon='file']::before {
+	mask-image: url('./product-icon/icons/file.svg');
+}
+.codicon[data-icon='files']::before {
+	mask-image: url('./product-icon/icons/files.svg');
+}
+.codicon[data-icon='filter']::before {
+	mask-image: url('./product-icon/icons/filter.svg');
+}
+.codicon[data-icon='folder']::before {
+	mask-image: url('./product-icon/icons/folder.svg');
+}
+.codicon[data-icon='folder-opened']::before {
+	mask-image: url('./product-icon/icons/folder-opened.svg');
+}
+.codicon[data-icon='git-branch']::before {
+	mask-image: url('./product-icon/icons/git-branch.svg');
+}
+.codicon[data-icon='globe']::before {
+	mask-image: url('./product-icon/icons/globe.svg');
+}
+.codicon[data-icon='go-to-file']::before {
+	mask-image: url('./product-icon/icons/go-to-file.svg');
+}
+.codicon[data-icon='gripper']::before {
+	mask-image: url('./product-icon/icons/gripper.svg');
+}
+.codicon[data-icon='history']::before {
+	mask-image: url('./product-icon/icons/history.svg');
+}
+.codicon[data-icon='icon-tile']::before {
+	mask-image: url('./product-icon/icons/icon-tile.svg');
+}
+.codicon[data-icon='info']::before {
+	mask-image: url('./product-icon/icons/info.svg');
+}
+.codicon[data-icon='inspect']::before {
+	mask-image: url('./product-icon/icons/inspect.svg');
+}
+.codicon[data-icon='keyboard']::before {
+	mask-image: url('./product-icon/icons/keyboard.svg');
+}
+.codicon[data-icon='link']::before {
+	mask-image: url('./product-icon/icons/link.svg');
+}
+.codicon[data-icon='link-external']::before {
+	mask-image: url('./product-icon/icons/link-external.svg');
+}
+.codicon[data-icon='loading']::before {
+	mask-image: url('./product-icon/icons/loading.svg');
+}
+.codicon[data-icon='lock-small']::before {
+	mask-image: url('./product-icon/icons/lock-small.svg');
+}
+.codicon[data-icon='machine']::before {
+	mask-image: url('./product-icon/icons/machine.svg');
+}
+.codicon[data-icon='more-vertical']::before {
+	mask-image: url('./product-icon/icons/more-vertical.svg');
+}
+.codicon[data-icon='new-file']::before {
+	mask-image: url('./product-icon/icons/new-file.svg');
+}
+.codicon[data-icon='open-in-window']::before {
+	mask-image: url('./product-icon/icons/open-in-window.svg');
+}
+.codicon[data-icon='panels']::before {
+	mask-image: url('./product-icon/icons/panels.svg');
+}
+.codicon[data-icon='picture-in-picture']::before {
+	mask-image: url('./product-icon/icons/picture-in-picture.svg');
+}
+.codicon[data-icon='pin']::before {
+	mask-image: url('./product-icon/icons/pin.svg');
+}
+.codicon[data-icon='pin-outline']::before {
+	mask-image: url('./product-icon/icons/pin-outline.svg');
+}
+.codicon[data-icon='pin-unsaved']::before {
+	mask-image: url('./product-icon/icons/pin-unsaved.svg');
+}
+.codicon[data-icon='play']::before {
+	mask-image: url('./product-icon/icons/play.svg');
+}
+.codicon[data-icon='plug']::before {
+	mask-image: url('./product-icon/icons/plug.svg');
+}
+.codicon[data-icon='question']::before {
+	mask-image: url('./product-icon/icons/question.svg');
+}
+.codicon[data-icon='refresh']::before {
+	mask-image: url('./product-icon/icons/refresh.svg');
+}
+.codicon[data-icon='remove']::before {
+	mask-image: url('./product-icon/icons/remove.svg');
+}
+.codicon[data-icon='restore']::before {
+	mask-image: url('./product-icon/icons/restore.svg');
+}
+.codicon[data-icon='save']::before {
+	mask-image: url('./product-icon/icons/save.svg');
+}
+.codicon[data-icon='save-as']::before {
+	mask-image: url('./product-icon/icons/save-as.svg');
+}
+.codicon[data-icon='screen-full']::before {
+	mask-image: url('./product-icon/icons/screen-full.svg');
+}
+.codicon[data-icon='screen-normal']::before {
+	mask-image: url('./product-icon/icons/screen-normal.svg');
+}
+.codicon[data-icon='search']::before {
+	mask-image: url('./product-icon/icons/search.svg');
+}
+.codicon[data-icon='settings']::before {
+	mask-image: url('./product-icon/icons/settings.svg');
+}
+.codicon[data-icon='sidebar-left']::before {
+	mask-image: url('./product-icon/icons/sidebar-left.svg');
+}
+.codicon[data-icon='sidebar-left-off']::before {
+	mask-image: url('./product-icon/icons/sidebar-left-off.svg');
+}
+.codicon[data-icon='sidebar-right']::before {
+	mask-image: url('./product-icon/icons/sidebar-right.svg');
+}
+.codicon[data-icon='sidebar-right-off']::before {
+	mask-image: url('./product-icon/icons/sidebar-right-off.svg');
+}
+.codicon[data-icon='source-control']::before {
+	mask-image: url('./product-icon/icons/source-control.svg');
+}
+.codicon[data-icon='split-down']::before {
+	mask-image: url('./product-icon/icons/split-down.svg');
+}
+.codicon[data-icon='stop']::before {
+	mask-image: url('./product-icon/icons/stop.svg');
+}
+.codicon[data-icon='sync']::before {
+	mask-image: url('./product-icon/icons/sync.svg');
+}
+.codicon[data-icon='tabs']::before {
+	mask-image: url('./product-icon/icons/tabs.svg');
+}
+.codicon[data-icon='terminal']::before {
+	mask-image: url('./product-icon/icons/terminal.svg');
+}
+.codicon[data-icon='tools']::before {
+	mask-image: url('./product-icon/icons/tools.svg');
+}
+.codicon[data-icon='trash']::before {
+	mask-image: url('./product-icon/icons/trash.svg');
+}
+.codicon[data-icon='ungroup']::before {
+	mask-image: url('./product-icon/icons/ungroup.svg');
+}
+.codicon[data-icon='unsaved']::before {
+	mask-image: url('./product-icon/icons/unsaved.svg');
+}
+.codicon[data-icon='warning']::before {
+	mask-image: url('./product-icon/icons/warning.svg');
+}
+.codicon[data-icon='zoom-in']::before {
+	mask-image: url('./product-icon/icons/zoom-in.svg');
+}
+.codicon[data-icon='zoom-out']::before {
+	mask-image: url('./product-icon/icons/zoom-out.svg');
+}
+/* product-icons:end */
 
 /* Codicons have no picture of a whole history, so this one is ours: a branch that leaves its lane and
    comes back, on their 16px grid and in their 1px line. */
@@ -185,6 +443,12 @@
 
 	* {
 		@apply border-border outline-ring/50;
+	}
+
+	/* Text that names no type role of its own, as the generated primitives' does, is set in the
+	   interface's family, as the product's type roles are. */
+	:root {
+		--font-sans: var(--ob-sys-font-family-sans);
 	}
 
 	body {

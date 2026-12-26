@@ -286,7 +286,6 @@ describe('the file overlay focus request', () => {
 						label: 'a.ts',
 						tabId: panelTabId,
 						titleActions: null,
-						titleActionsSize: 'icon-xs',
 					},
 				],
 			}),

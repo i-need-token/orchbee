@@ -1,5 +1,6 @@
 import type { ActionExecution } from '@orchbee/actions';
 
+import type { NavigationIconPickerMessages } from '../../../../navigation-icon-picker';
 import type {
 	WorkbenchWorktreeCheckoutInput,
 	WorkbenchWorktreeCreationInput,
@@ -8,6 +9,10 @@ import type {
 	WorkbenchWorktreeResumeInput,
 } from '../../../actions/workbench-action-ids';
 import type { WorkbenchActionMenuEntry } from '../../../types/workbench-action-menu';
+import type {
+	WorkbenchNavigationIconChoices,
+	WorkbenchNavigationIconTarget,
+} from '../../../types/workbench-navigation-icons';
 import type {
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
@@ -32,7 +37,25 @@ export interface WorkbenchWorktreeCommands {
 	readonly resume: (input: WorkbenchWorktreeResumeInput) => ActionExecution<void>;
 }
 
+/** The icons of the list's Projects and Workspaces, where the Session keeps what people choose. */
+export interface SidebarNavigationIcons {
+	readonly choices: WorkbenchNavigationIconChoices;
+	/** The Project or Workspace whose chooser is open; its row keeps the look of one with a menu open. */
+	readonly choosing: WorkbenchNavigationIconTarget | null;
+	readonly closeChooser: () => void;
+	/** Returns an icon to what it is without a choice. */
+	readonly reset: (target: WorkbenchNavigationIconTarget) => void;
+	/** Opens the chooser of an icon beside its row. */
+	readonly showChooser: (target: WorkbenchNavigationIconTarget) => void;
+}
+
 export interface WorkbenchProjectNavigationMessages {
+	/** The row of a Project's and a Workspace's menu that opens the chooser of its icon. */
+	readonly iconMenu: string;
+	/** The row of those menus that returns a changed icon to what it is without a choice. */
+	readonly iconMenuReset: string;
+	/** The words of that chooser. */
+	readonly iconPicker: NavigationIconPickerMessages;
 	readonly agentMenuClose: string;
 	/** The Agent row's Allow confirmations submenu and its two answers that name no Agent type. */
 	readonly agentMenuConfirmations: string;

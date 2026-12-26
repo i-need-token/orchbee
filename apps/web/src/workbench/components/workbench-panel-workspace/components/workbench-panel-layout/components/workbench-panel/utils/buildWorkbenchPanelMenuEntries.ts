@@ -9,10 +9,7 @@ import type {
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
 interface WorkbenchPanelMenuOptions {
-	/**
-	 * Whether the rows follow a web page's own in its address bar's `⋯`, which has its machine's
-	 * already, and stands right under New Tab, where pages are made.
-	 */
+	/** Whether the rows follow a web page's own in its address bar's `⋯`, which has its machine's already. */
 	readonly afterPageRows?: boolean | undefined;
 	/**
 	 * The red Close, absent where there is none: the header's menus close the Panel, and a terminal's
@@ -39,14 +36,14 @@ interface WorkbenchPanelMenuOptions {
 }
 
 /**
- * A panel's menu, composed as the TUI's pane menu with no GUI-only section: Rename only in the
- * panel header's menu, which names the panel's terminal, then Split right and Split below; the New child
- * terminal group, with New Web Page where this window opens pages and the page of ports and processes
- * for a terminal; Maximize only beside another
- * panel, Move to where the authority moves contents, Take control only while another Client holds the
- * panel's size and Change machine where the Session offers it; then the red Close. The other split directions, resizing and equalizing stay in Search and their
- * shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut does what the row
- * does, and Close shows the Close key only where that key closes what the row closes.
+ * A panel's menu: Rename only in the panel header's menu, which names the panel's terminal, then Split
+ * right and Split below; New child terminal with the page of ports and processes for a terminal;
+ * Maximize only beside another panel, Move to where the authority moves contents, Take control only
+ * while another Client holds the panel's size and Change machine where the Session offers it; then the
+ * red Close. What makes another Tab, as New Web Page does, stays with the Tab row's New Tab menu. The
+ * other split directions, resizing and equalizing stay in Search and their shortcuts. Opening the menu
+ * focuses its panel, so a row's active-panel shortcut does what the row does, and Close shows the
+ * Close key only where that key closes what the row closes.
  */
 export function buildWorkbenchPanelMenuEntries({
 	afterPageRows = false,
@@ -62,20 +59,8 @@ export function buildWorkbenchPanelMenuEntries({
 	const machine = afterPageRows ? undefined : view.panelMachineMenu(panelId);
 	const panel = view.activeTab === null ? null : findPanel(view.activeTab.root, panelId);
 	const floatRow = view.contentFloatRow(panelId, source);
-	const newWebPage = afterPageRows ? null : view.newWebPage(panelId, source);
 	const newEntries: readonly WorkbenchActionMenuEntry[] = [
 		...childTerminalEntries(panelId, source, view),
-		...(newWebPage === null
-			? []
-			: [
-					{
-						icon: 'globe',
-						id: 'new-web-page',
-						kind: 'command',
-						label: view.messages.newWebPage,
-						onSelect: newWebPage,
-					} satisfies WorkbenchActionMenuCommand,
-				]),
 		// What runs in the terminals, asked of a terminal; other contents run nothing there.
 		...(view.processesPageRow === undefined || panel?.content.kind !== 'terminal'
 			? []
@@ -155,10 +140,10 @@ export function buildWorkbenchPanelMenuEntries({
 }
 
 /**
- * The New child terminal group, where the New Tab button offers choices: New child terminal starts
- * one with the default launch profile, and where there is more to choose, Start in new child
- * terminal opens every launch profile and Agent under a search field. Only a terminal has child
- * terminals, so a Panel that shows a file or a page has no such group.
+ * New child terminal, one row: where the New Tab button offers choices it opens every launch profile,
+ * the default first, and every Agent under a search field, and where the default profile is the only
+ * choice it starts one with it. Only a terminal has child terminals, so a Panel that shows a file or a
+ * page has no such row.
  */
 function childTerminalEntries(
 	panelId: string,
@@ -169,22 +154,24 @@ function childTerminalEntries(
 	if (panel?.content.kind !== 'terminal') return [];
 	const creation = view.childTerminalCreation(panelId);
 	if (creation === undefined) return [];
-	const create: WorkbenchActionMenuCommand = {
-		icon: 'add',
-		id: 'new-child-terminal',
-		kind: 'command',
-		label: view.messages.newChildTerminal,
-		onSelect: () => creation.create(source),
-	};
-	if (creation.catalog === undefined) return [create];
+	if (creation.catalog === undefined) {
+		return [
+			{
+				icon: 'add',
+				id: 'new-child-terminal',
+				kind: 'command',
+				label: view.messages.newChildTerminal,
+				onSelect: () => creation.create(source),
+			},
+		];
+	}
 	return [
-		create,
 		{
 			...creation.catalog,
-			icon: 'agent',
-			id: 'start-in-new-child-terminal',
+			icon: 'add',
+			id: 'new-child-terminal',
 			kind: 'search-submenu',
-			label: view.messages.startInNewChildTerminal,
+			label: view.messages.newChildTerminal,
 		},
 	];
 }

@@ -779,6 +779,25 @@ export function buildVisualItems(snapshot: TabModelSnapshot): VisualItem[] {
 	return items;
 }
 
+/** The families a group's title is measured in where the document names none for its interface. */
+const GROUP_TITLE_SYSTEM_FAMILIES =
+	'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
+/**
+ * The font a group's title is measured in: the family the document sets its interface text in,
+ * which the title's own type role names, at the title's size and a weight above its own, so that a
+ * title never comes out wider than its measure.
+ */
+function groupTitleMeasurementFont(): string {
+	const family =
+		typeof document === 'undefined'
+			? ''
+			: getComputedStyle(document.documentElement)
+					.getPropertyValue('--ob-sys-font-family-sans')
+					.trim();
+	return `600 12px ${family === '' ? GROUP_TITLE_SYSTEM_FAMILIES : family}`;
+}
+
 let groupTitleMeasurementContext: OffscreenCanvasRenderingContext2D | null | undefined;
 
 export function measuredGroupTitleWidth(title: string): number {
@@ -786,8 +805,7 @@ export function measuredGroupTitleWidth(title: string): number {
 		groupTitleMeasurementContext =
 			typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
 		if (groupTitleMeasurementContext) {
-			groupTitleMeasurementContext.font =
-				'600 12px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+			groupTitleMeasurementContext.font = groupTitleMeasurementFont();
 		}
 	}
 	return groupTitleMeasurementContext?.measureText(title).width ?? title.length * 7.2;

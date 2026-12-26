@@ -58,7 +58,6 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 		tabId,
 		titleActions,
 		titleActionsMost,
-		titleActionsSize,
 	} = view;
 	const intl = useOrchbeeIntl();
 	const dispatch = useFileOverlayHostDispatch();
@@ -141,7 +140,7 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 														keysArea={keysArea}
 														most={titleActionsMost}
 														rowGroups={false}
-														size={titleActionsSize}
+														size='icon-xs'
 														tabId={tabId}
 													/>,
 													titleActions,

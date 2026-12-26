@@ -1,4 +1,9 @@
-import { useOrchbeeIntl, workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
+import {
+	navigationIconMessages,
+	useOrchbeeIntl,
+	workbenchMessages,
+	workbenchTabMessages,
+} from '@orchbee/i18n';
 import type {
 	ActionConfirmation,
 	ActionAvailability,
@@ -160,6 +165,7 @@ import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTermi
 import { resolveFocusedPanelContent } from '../utils/workbench-focused-panel-content';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
+import { navigationIconPickerMessages } from '../utils/navigationIconPickerMessages';
 import { useWorkbenchMobileFocusRouter } from './useWorkbenchMobileFocusRouter';
 import { useWorkbenchMoves, type WorkbenchMoves } from './useWorkbenchMoves';
 import { useWorkbenchSidebarPresentation } from './useWorkbenchSidebarPresentation';
@@ -2452,6 +2458,9 @@ function projectWorkbenchNavigationMessages(
 		recents: intl.formatMessage(workbenchMessages.recents),
 		workspaceMenuClose: intl.formatMessage(workbenchMessages.workspaceMenuClose),
 		workspaceMenuNewProject: intl.formatMessage(workbenchMessages.workspaceMenuNewProject),
+		iconMenu: intl.formatMessage(navigationIconMessages.menuChange),
+		iconMenuReset: intl.formatMessage(navigationIconMessages.menuReset),
+		iconPicker: navigationIconPickerMessages(intl),
 		workspaceMenuRename: intl.formatMessage(workbenchMessages.workspaceMenuRename),
 		workspaceMachineBlocked: intl.formatMessage(workbenchMessages.workspaceMachineBlocked),
 		workspaceMachineDisconnected: intl.formatMessage(

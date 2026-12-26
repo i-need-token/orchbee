@@ -277,8 +277,8 @@ is 4 ms.
   the column keeps a top row of its own, its part of the title bar, which holds only the places of
   the buttons floating over it: the Sidebar button's at the window's start and the File Bar button's
   and the window controls' at its end. Opened over the terminal area the File Bar starts below the
-  Tab row. The Sidebar keeps its own top row, surface and divider from the window's top to its
-  bottom.
+  Tab row. The Sidebar keeps its own top row and resize edge from the window's top to its bottom,
+  and both lie on the window's ground.
 - The view toggles sit at the column's top as tabs, in the toggles row, as tall as a Panel's title row
   and level with it, so none reads as a second File Bar button.
 - The File Bar button is one element in every state rather than one per row, so it keeps focus as it

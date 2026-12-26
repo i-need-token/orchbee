@@ -17,15 +17,15 @@
 	list-style: none;
 }
 
+/* The fixed rows start where the list's lead icons and names do, with the list's corners. */
 .primaryItem {
 	height: var(--ob-ref-size-control-navigation);
 	width: 100%;
 	justify-content: flex-start;
 	gap: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-1);
-	padding-inline-end: var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-2);
 	border: none;
-	border-radius: var(--ob-ref-radius-ui-lg);
+	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 	white-space: normal;
@@ -49,7 +49,7 @@
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	width: var(--ob-ref-size-icon-lg);
+	width: var(--ob-ref-size-icon-sm);
 	color: var(--ob-sys-color-icon-secondary);
 }
 
@@ -131,32 +131,46 @@
 }
 
 /* The Panels' scrollbar, only while the list overflows: its thumb shows as the list scrolls and fades
-   once it is still. Its gutter reaches only the rows' inset, so their end tools keep their clicks;
-   the thumb keeps the Panels' 8 px width 2 px from the edge. */
+   once it is still. It stands in the rows' 8 px end inset, which is part of the Sidebar's resize
+   edge: one layer above that edge, 2 px clear of the rows and against the Sidebar's own edge, a
+   sheet's inset from the sheet. Nothing here takes a press but the thumb while it shows, so what
+   cannot be seen is never pressed and the rest of the inset stays the resize edge's. */
 .scrollbar {
 	position: absolute;
 	inset-block: 0;
 	inset-inline-end: 0;
-	z-index: var(--ob-ref-layer-raised);
+	z-index: calc(var(--ob-ref-layer-raised) + 1);
 	display: none;
-	width: var(--ob-ref-space-3);
-	touch-action: none;
+	width: var(--ob-ref-space-2);
+	pointer-events: none;
 }
 
 .projectSection[data-overflowing] .scrollbar {
 	display: block;
 }
 
+/* The thumb's target is the inset's whole width; the bar drawn in it is 6 px. */
 .scrollThumb {
 	position: absolute;
 	inset-block-start: var(--ob-comp-workbench-sidebar-thumb-start);
-	inset-inline-end: var(--ob-ref-space-0-5);
-	width: var(--ob-ref-space-2);
+	inset-inline: 0;
 	height: var(--ob-comp-workbench-sidebar-thumb-size);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-scrollbar-overlay-thumb);
 	opacity: var(--ob-comp-workbench-sidebar-thumb-opacity);
 	pointer-events: none;
+	touch-action: none;
+}
+
+.scrollThumb::before {
+	position: absolute;
+	inset-block: 0;
+	inset-inline: var(--ob-ref-space-0-5) 0;
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-scrollbar-overlay-thumb);
+	content: '';
+}
+
+.projectSection[data-thumb-shown] .scrollThumb {
+	pointer-events: auto;
 }
 
 .footer {

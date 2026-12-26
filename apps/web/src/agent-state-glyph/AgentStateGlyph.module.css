@@ -12,6 +12,11 @@
 	justify-content: flex-start;
 }
 
+.glyph[data-size='sign'] {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+}
+
 .shape {
 	display: block;
 	width: 100%;
@@ -47,8 +52,15 @@
 		var(--ob-sys-motion-easing-agent-breath) infinite;
 }
 
+/* Completed is the state a list shows most and the one that asks nothing of the person, so its sign
+   takes the palette's green with a share of the Idle gray in it: green at a glance, and no louder
+   than the states that ask for the person. */
 .glyph[data-tone='success'] {
-	color: var(--ob-sys-color-status-agent-done);
+	color: color-mix(
+		in oklab,
+		var(--ob-sys-color-status-agent-done) 78%,
+		var(--ob-sys-color-status-agent-idle)
+	);
 }
 
 .glyph[data-tone='idle'] {

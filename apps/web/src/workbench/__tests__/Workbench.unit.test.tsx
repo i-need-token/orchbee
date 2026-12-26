@@ -167,7 +167,6 @@ describe('Workbench', () => {
 		expect(markup).toContain('data-slot="workbench-panel"');
 		expect(markup).toContain('data-slot="workbench-terminal-viewport"');
 		expect(markup).toContain('data-terminal-role="primary"');
-		expect(markup).not.toContain('data-slot="workbench-panel-header"');
 		expect(markup).not.toContain('data-slot="workbench-panel-bottom-bar"');
 	});
 

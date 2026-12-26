@@ -16,6 +16,7 @@ import { WorkbenchPanelPage } from '../../../../../../../workbench-panel-page/Wo
 import type { PanelWebContent } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
+import { PanelRestoreButton } from '../panel-restore-button/PanelRestoreButton';
 import styles from './WorkbenchPanelWebPage.module.css';
 
 interface WorkbenchPanelWebPageProps {
@@ -33,9 +34,8 @@ interface WorkbenchPanelWebPageProps {
 
 /**
  * A Panel's web page, whose address bar is the Panel's title bar too, so that a page's Panel has one
- * bar and one `⋯` as any other: the Panel's own rows follow the page's there. Beside other Panels the
- * bar is as tall as their title bars, starts with the grip that drags the Panel, and ends with its
- * Close; alone in its Tab, the Tab drags and closes it.
+ * bar and one `⋯` as any other: the Panel's own rows follow the page's there. As every title bar, it
+ * starts with what drags the Panel, here a grip, and ends with the Panel's Close.
  */
 export function WorkbenchPanelWebPage({
 	autoFocus,
@@ -46,15 +46,15 @@ export function WorkbenchPanelWebPage({
 	shown,
 	view,
 }: WorkbenchPanelWebPageProps): React.ReactNode {
-	const beside = view.panelCount > 1;
+	// As a title bar drags its Panel: a lone Panel has somewhere to go only where contents move between
+	// Areas of Tabs.
+	const canDrag = view.panelCount > 1 || view.contentDrags !== undefined;
 	const closeShortcut = view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal);
 	/** A split from the menu gives the keyboard to the new Panel's terminal. */
 	const splitTookKeys = React.useRef(false);
 	const entries = buildWorkbenchPanelMenuEntries({
 		afterPageRows: true,
-		close: beside
-			? { run: (source) => view.requestClose(panelId, source), shortcut: closeShortcut }
-			: undefined,
+		close: { run: (source) => view.requestClose(panelId, source), shortcut: closeShortcut },
 		panelId,
 		source: 'menu',
 		split: (direction) => {
@@ -92,9 +92,10 @@ export function WorkbenchPanelWebPage({
 	return (
 		<WorkbenchPanelPage
 			autoFocus={autoFocus}
+			buttons={<PanelRestoreButton panelId={panelId} tooltipSide='top' view={view} />}
 			content={content}
 			covered={covered}
-			end={beside ? close : undefined}
+			end={close}
 			host={host}
 			machineMenu={view.panelMachineMenu(panelId)}
 			mark={view.machineMarks?.pages[content.contentId]}
@@ -107,7 +108,7 @@ export function WorkbenchPanelWebPage({
 			profile={content.profile}
 			shown={shown}
 			start={
-				beside ? (
+				canDrag ? (
 					<WebPageGrip
 						dragging={view.panelDrag.draggingPanelId !== null}
 						onPointerDown={(event) => {
@@ -117,7 +118,7 @@ export function WorkbenchPanelWebPage({
 					/>
 				) : undefined
 			}
-			titleBar={beside}
+			titleBar
 			onClose={() => view.requestClose(panelId, 'button')}
 			// A press in the page reaches no element of the window, so its Panel takes focus here.
 			onFocused={() => view.focusPanel(panelId, 'pointer')}

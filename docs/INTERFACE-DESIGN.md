@@ -110,18 +110,19 @@ to common roles as follows; the mapping does not require identical token names o
 | Primary action                                   | `--ob-sys-color-action-primary` and its control variants                                                                       | `accent-action` on the action control                             |
 | Pointer hover                                    | `--ob-sys-color-surface-hovered` or the control's declared hover variant                                                       | `surface-hover` across the effective hit target                   |
 | Pointer press                                    | The control's declared pressed feedback under frontend foundations                                                             | `surface-pressed` with independent focus and identity cues        |
-| Persistent current context                       | Neutral `--ob-sys-color-surface-selected` in navigation                                                                        | Neutral `surface-current`                                         |
+| Persistent current context                       | Raised `--ob-sys-color-surface-overlay` on the window's ground, neutral `--ob-sys-color-surface-selected` in a sheet           | Neutral `surface-current`                                         |
 | Provisional selection                            | Selection surface and indicator owned by the control                                                                           | `surface-selection` and `accent-selection`                        |
 | Checked value                                    | The control's checked indicator for its declared value model, independent of its navigation cursor                             | Stable checked glyph with `accent-selection`                      |
 | Success, warning, error, and information         | `--ob-sys-color-status-success`, `--ob-sys-color-status-warning`, `--ob-sys-color-status-danger`, `--ob-sys-color-status-info` | `status-success`, `status-warning`, `status-error`, `status-info` |
 | Work in progress                                 | Busy indicator and localized operation text                                                                                    | `status-pending` indicator and localized operation text           |
 | Canvas, persistent chrome, and temporary overlay | `--ob-sys-color-surface-canvas`, `--ob-sys-color-surface-raised`, `--ob-sys-color-surface-overlay` as the surface requires     | `surface-canvas`, `surface-chrome`, `surface-overlay`             |
 
-The current Agent's row takes the current fill, and a Workspace listed directly above its current
-Agent leaves that fill to it, since two fills meeting read as one block, keeping its name in primary
-text; folding the Agents returns the fill to the Workspace. The current Agent also shows a stretch of
-its guide in the selection accent, the GUI's `--ob-sys-color-border-selected` and the TUI's
-`accent-focus`, and stronger primary text; under the pointer an Agent row takes the hover fill.
+The current Agent's row takes the current surface, the GUI's raised row and the TUI's current fill,
+and a Workspace listed directly above its current Agent leaves it to that row, since two current
+rows meeting read as one block, keeping its name in primary text; folding the Agents returns it to
+the Workspace. The current Agent also shows stronger primary text, and in the TUI a stretch of its
+guide in `accent-focus`, where the GUI ends the guide at the raised row; under the pointer an Agent
+row takes the hover fill.
 While its Agent rows scroll beneath it, a Workspace's row stays at the top of the list, so the list
 always names whose Agents it shows. A double-click on a Done Agent's row tells the Session the
 person saw it finish, as typing into its terminal does. An Agent state glyph's color names the

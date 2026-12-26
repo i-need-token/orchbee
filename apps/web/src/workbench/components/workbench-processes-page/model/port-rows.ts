@@ -40,6 +40,7 @@ interface WorkspaceItem {
 	readonly mark: WorkbenchWorkspaceMachineMark | null;
 	readonly name: string;
 	readonly rows: readonly ServiceItem[];
+	readonly workspaceId: string;
 }
 
 /** A forwarded port whose service is not listed, which can still be ended. */
@@ -172,6 +173,7 @@ export function portRows({
 			mark: machines.markOfWorkspace(terminal.workspaceId),
 			name: terminal.workspaceName,
 			rows,
+			workspaceId: terminal.workspaceId,
 		};
 		if (terminal.workspaceId === workspaceId) workspaces.unshift(workspace);
 		else workspaces.push(workspace);

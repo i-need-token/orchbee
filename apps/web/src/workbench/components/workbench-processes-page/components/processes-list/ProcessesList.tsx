@@ -2,13 +2,13 @@ import { processesPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { VirtualTreeRow, VirtualTreeRowState } from '../../../../../virtual-tree';
+import type { WorkbenchRunningClock } from '../../../../model/WorkbenchRunningClock';
 import { processActivityKey } from '../../../../processes-page/activity-keys';
 import type { WorkbenchProcessesReport } from '../../../../types/workbench-processes';
 import type { WorkbenchProcessesPageHost } from '../../../../types/workbench-processes-page';
 import { useHeldOrder } from '../../hooks/useHeldOrder';
 import { usePageRowMenu } from '../../hooks/usePageRowMenu';
 import { useRowHeight } from '../../hooks/useRowHeight';
-import type { PageClock } from '../../model/PageClock';
 import { readPageFilter } from '../../model/page-filter';
 import type { PageMachines } from '../../model/page-machines';
 import type { PageTerminal } from '../../model/pageTerminals';
@@ -29,7 +29,7 @@ function neverTwoLines(): boolean {
 }
 
 interface ProcessesListProps {
-	readonly clock: PageClock;
+	readonly clock: WorkbenchRunningClock;
 	/** What the filter's field holds. */
 	readonly filter: string;
 	readonly host: WorkbenchProcessesPageHost;

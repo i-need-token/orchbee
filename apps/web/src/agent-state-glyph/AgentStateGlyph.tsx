@@ -9,6 +9,11 @@ interface AgentStateGlyphProps {
 	 * start, where a line of glyphs begins at a text edge.
 	 */
 	readonly alignment?: 'center' | 'start';
+	/**
+	 * The status-glyph size (`icon-xs`) by default; `sign` is the size at which the glyph leads a
+	 * row, with the Agent's product mark at its corner.
+	 */
+	readonly size?: 'sign' | 'status';
 	readonly status: AgentStateLook;
 }
 
@@ -20,10 +25,14 @@ const SHAPE_PATHS: Readonly<Record<AgentStateLook['shape'], string>> = {
 };
 
 /**
- * One Agent state's glyph in its tone, always at the status-glyph size (`icon-xs`). The state's
- * words come from its owner.
+ * One Agent state's glyph in its tone, at the status-glyph size (`icon-xs`) unless its owner asks
+ * for a sign's. The state's words come from its owner.
  */
-export function AgentStateGlyph({ alignment = 'center', status }: AgentStateGlyphProps): ReactNode {
+export function AgentStateGlyph({
+	alignment = 'center',
+	size = 'status',
+	status,
+}: AgentStateGlyphProps): ReactNode {
 	return (
 		<span
 			aria-hidden='true'
@@ -31,6 +40,7 @@ export function AgentStateGlyph({ alignment = 'center', status }: AgentStateGlyp
 			data-agent-state-glyph=''
 			data-alignment={alignment}
 			data-shape={status.shape}
+			data-size={size}
 			data-tone={status.tone}
 		>
 			<svg className={styles['shape']} viewBox='0 0 14 14'>

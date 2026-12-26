@@ -1,0 +1,137 @@
+/* The bar fills the width its host gives it: the field takes what the count and the buttons leave. */
+.root {
+	box-sizing: border-box;
+	display: grid;
+	width: 100%;
+	padding: var(--ob-ref-space-1);
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-items: center;
+	column-gap: var(--ob-ref-space-0-5);
+	row-gap: var(--ob-ref-space-1);
+	position: relative;
+	color: var(--ob-sys-color-text-primary);
+	container-type: inline-size;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+/* Over what it searches, the bar is a surface of its own. */
+.root[data-floating] {
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}
+
+.queryField {
+	position: relative;
+	min-width: var(--ob-ref-space-0);
+	grid-column: 1;
+}
+
+.queryField .input {
+	min-width: var(--ob-ref-space-0);
+	height: var(--ob-ref-size-control-sm);
+	font: var(--ob-sys-typography-label-md);
+}
+
+/* The field keeps its text clear of the options at its end, one toggle's width and gap for each. */
+.root[data-options='1'] .input {
+	padding-inline-end: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-2));
+}
+
+.root[data-options='2'] .input {
+	padding-inline-end: calc(
+		var(--ob-ref-size-control-xs) + var(--ob-ref-size-control-xs) + var(--ob-ref-space-0-5) +
+			var(--ob-ref-space-2)
+	);
+}
+
+.root[data-options='3'] .input {
+	padding-inline-end: calc(
+		var(--ob-ref-size-control-xs) + var(--ob-ref-size-control-xs) + var(--ob-ref-size-control-xs) +
+			var(--ob-ref-space-0-5) + var(--ob-ref-space-0-5) + var(--ob-ref-space-2)
+	);
+}
+
+.optionControls {
+	position: absolute;
+	inset-block-start: 50%;
+	inset-inline-end: var(--ob-ref-space-0-5);
+	display: flex;
+	gap: var(--ob-ref-space-0-5);
+	transform: translateY(-50%);
+}
+
+.option {
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	min-width: var(--ob-ref-size-control-xs);
+	padding: var(--ob-ref-space-0);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-xs);
+}
+
+.option[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.resultCount {
+	min-width: var(--ob-ref-space-10);
+	grid-column: 2;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.actions {
+	display: flex;
+	grid-column: 3;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+}
+
+.action {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+/* In a narrow place the field takes a row of its own, so what is typed in it stays in sight. */
+@container (width < 24rem) {
+	.queryField {
+		grid-column: 1 / -1;
+	}
+
+	.resultCount {
+		grid-column: 1;
+		justify-self: start;
+	}
+}
+
+.message {
+	min-width: var(--ob-ref-space-0);
+	margin: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1) var(--ob-ref-space-1);
+	grid-column: 1 / -1;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.message[data-tone='danger'] {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+/* Heard, not seen: the count beside the field says the same in figures. */
+.status {
+	position: absolute;
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-border-width-default);
+	margin: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

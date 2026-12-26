@@ -367,7 +367,8 @@ function observeRows(
 			prior.binding === binding &&
 			prior.sequence === sequence &&
 			prior.state === snapshot.state &&
-			prior.completion === (snapshot.completion ?? 'none')
+			prior.completion === (snapshot.completion ?? 'none') &&
+			prior.displayStateSince === snapshot.displayStateSince
 		) {
 			observed.set(presentationId, prior);
 			continue;
@@ -378,6 +379,9 @@ function observeRows(
 			sequence,
 			state: snapshot.state,
 			completion: snapshot.completion ?? 'none',
+			...(snapshot.displayStateSince === undefined
+				? {}
+				: { displayStateSince: snapshot.displayStateSince }),
 		});
 		TERMINAL_BINDINGS.set(observation, snapshot.binding);
 		observed.set(presentationId, observation);

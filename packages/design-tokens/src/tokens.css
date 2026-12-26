@@ -38,6 +38,17 @@
 	--ob-ref-color-git-submodule-on-light: #1258a7;
 	--ob-ref-color-git-untracked: #73c991;
 	--ob-ref-color-git-untracked-on-light: #007100;
+	/* A count of the lines a change adds or removes, in colors of Orchbee's own: quieter than a path's
+	   state, as light as the muted text such a count stands beside. The dark count of added lines
+	   takes the added green above, which is that quiet already. */
+	--ob-ref-color-git-lines-added-on-light: #4c7335;
+	--ob-ref-color-git-lines-removed: #d87a6b;
+	--ob-ref-color-git-lines-removed-on-light: #aa4941;
+	/* The colors a person gives the icon of a Project or a Workspace, in Orchbee's own values. Each
+	   has a fill, the clear color the icon's tile shows at about a quarter over any surface of the
+	   sidebar, and a drawn shape and the color's sample in the chooser show whole, and an ink for the
+	   letters or symbol on that tile: dark enough on a light theme, and light enough on a dark one,
+	   to read at 4.5:1 there. */
 	--ob-ref-color-groknight-gray: #585858;
 	--ob-ref-color-overlay-scrollbar-gray: rgb(128 128 128);
 	/* The Seti file-icon palette; each -on-light shade is VS Code's light-theme 90% value. */
@@ -72,9 +83,12 @@
 	/* system-ui precedes the CJK families so that a Linux system with none of the fonts before it sets
 	   Latin text in its own interface font, not in a CJK font whose quotes and apostrophes are full
 	   width. */
+	/* Orchbee Interface is the product's own interface face wherever a Mac's is missing: Inter, under
+	   a name that only a client registers. A client that does sets its Latin text in it, so it reads
+	   alike on every system, and a page that serves Inter for something else keeps its own type. */
 	--ob-ref-font-family-sans:
-		-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial,
-		system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif,
+		-apple-system, BlinkMacSystemFont, 'Orchbee Interface', 'Segoe UI', Roboto, 'Helvetica Neue',
+		'Noto Sans', Arial, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif,
 		'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 	--ob-ref-font-family-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
 	--ob-ref-font-family-mono:
@@ -461,6 +475,15 @@
 	--ob-ref-shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 	--ob-ref-shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
 	--ob-ref-shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+	/* The product's own shadows: each is a tight one for the edge and wider ones for the height, so a
+	   surface reads as lifted without a dark rim. */
+	--ob-ref-shadow-ui-raised: 0 1px 1px 0 rgb(0 0 0 / 0.04), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+	--ob-ref-shadow-ui-overlay:
+		0 1px 2px 0 rgb(0 0 0 / 0.05), 0 6px 16px -4px rgb(0 0 0 / 0.1),
+		0 18px 36px -12px rgb(0 0 0 / 0.16);
+	--ob-ref-shadow-ui-dialog:
+		0 2px 4px 0 rgb(0 0 0 / 0.05), 0 12px 28px -6px rgb(0 0 0 / 0.12),
+		0 32px 64px -16px rgb(0 0 0 / 0.22);
 	--ob-ref-inset-shadow-2xs: inset 0 1px rgb(0 0 0 / 0.05);
 	--ob-ref-inset-shadow-xs: inset 0 1px 1px rgb(0 0 0 / 0.05);
 	--ob-ref-inset-shadow-sm: inset 0 2px 4px rgb(0 0 0 / 0.05);
@@ -514,6 +537,10 @@
 	--ob-ref-color-neutral-0-alpha-15: oklch(1 0 0 / 15%);
 	--ob-ref-color-neutral-0-alpha-20: oklch(1 0 0 / 20%);
 	--ob-ref-color-orchbee-light-surface: #fcfcfc;
+	/* The window's ground under the light theme's sheets: paper, a little warm. */
+	--ob-ref-color-orchbee-light-ground: #f3f1ed;
+	/* The dark theme's sheet, the color of its terminal. */
+	--ob-ref-color-orchbee-dark-surface: #1e1e1e;
 	--ob-ref-color-orchbee-light-text: #141414;
 	--ob-ref-color-orchbee-accent: #2778c1;
 	--ob-ref-color-orchbee-success: #007041;
@@ -611,11 +638,7 @@
 		var(--ob-ref-color-orchbee-light-text) 6%,
 		transparent
 	);
-	--ob-sys-color-surface-subtle: color-mix(
-		in srgb,
-		var(--ob-ref-color-orchbee-light-text) 4%,
-		transparent
-	);
+	--ob-sys-color-surface-subtle: var(--ob-ref-color-orchbee-light-ground);
 	--ob-sys-color-surface-raised: var(--ob-ref-color-orchbee-light-surface);
 	--ob-sys-color-surface-overlay: var(--ob-ref-color-orchbee-light-surface);
 	--ob-sys-color-surface-inverse: var(--ob-ref-color-neutral-900);
@@ -666,12 +689,12 @@
 	);
 	--ob-sys-color-text-secondary: color-mix(
 		in srgb,
-		var(--ob-ref-color-orchbee-light-text) 70%,
+		var(--ob-ref-color-orchbee-light-text) 76%,
 		transparent
 	);
 	--ob-sys-color-text-label: color-mix(
 		in srgb,
-		var(--ob-ref-color-orchbee-light-text) 70%,
+		var(--ob-ref-color-orchbee-light-text) 76%,
 		transparent
 	);
 	--ob-sys-color-text-muted: color-mix(
@@ -698,17 +721,17 @@
 	--ob-sys-color-icon-disabled: var(--ob-ref-color-neutral-400);
 	--ob-sys-color-border-subtle: color-mix(
 		in srgb,
-		var(--ob-ref-color-orchbee-light-text) 5%,
+		var(--ob-ref-color-orchbee-light-text) 7%,
 		transparent
 	);
 	--ob-sys-color-border-default: color-mix(
 		in srgb,
-		var(--ob-ref-color-orchbee-light-text) 12%,
+		var(--ob-ref-color-orchbee-light-text) 10%,
 		transparent
 	);
 	--ob-sys-color-border-strong: color-mix(
 		in srgb,
-		var(--ob-ref-color-orchbee-light-text) 20%,
+		var(--ob-ref-color-orchbee-light-text) 18%,
 		transparent
 	);
 	--ob-sys-color-border-focus: var(--ob-ref-color-orchbee-accent);
@@ -860,6 +883,10 @@
 	--ob-sys-color-git-stage-modified: var(--ob-ref-color-git-modified-on-light);
 	--ob-sys-color-git-submodule: var(--ob-ref-color-git-submodule-on-light);
 	--ob-sys-color-git-untracked: var(--ob-ref-color-git-untracked-on-light);
+	/* A count of the lines a change adds or removes: quieter than a path's state, and with the
+	   contrast of the muted text it stands beside. */
+	--ob-sys-color-git-lines-added: var(--ob-ref-color-git-lines-added-on-light);
+	--ob-sys-color-git-lines-removed: var(--ob-ref-color-git-lines-removed-on-light);
 	/* The lanes of the source control graph: those of the current branch, of its remote one and of
 	   the branch it is based on, and the colors the others take in turn. */
 	--ob-sys-color-git-graph-base: var(--ob-ref-color-git-graph-base);
@@ -976,8 +1003,28 @@
 	--ob-sys-focus-ring-offset: var(--ob-ref-space-1);
 	--ob-sys-opacity-disabled: var(--ob-ref-opacity-50);
 	--ob-sys-opacity-muted: var(--ob-ref-opacity-72);
-	--ob-sys-shadow-raised: var(--ob-ref-shadow-sm);
-	--ob-sys-shadow-overlay: var(--ob-ref-shadow-lg);
+	--ob-sys-shadow-raised: var(--ob-ref-shadow-ui-raised);
+	--ob-sys-shadow-overlay: var(--ob-ref-shadow-ui-overlay);
+	--ob-sys-shadow-dialog: var(--ob-ref-shadow-ui-dialog);
+	/* What lifts a surface off the shell's ground: a sheet of content, and the smaller thing that is
+	   current there, a Sidebar row or a row's active Tab. Each is the hairline around it and a shadow
+	   of its size, which deepens with the theme's scrim. What is current is small enough for its four
+	   edges to be compared at a glance, so its shadow is soft and nearly even, a little heavier
+	   below: a tight band under the bottom edge alone read as a second line there. */
+	--ob-sys-shadow-sheet:
+		0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle),
+		0 1px 2px -1px color-mix(in srgb, var(--ob-sys-color-surface-scrim) 18%, transparent);
+	--ob-sys-shadow-current:
+		0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle),
+		0 1px 3px 0 color-mix(in srgb, var(--ob-sys-color-surface-scrim) 10%, transparent);
+	/* The same raised place in a list whose rows touch: its hairline lies inside the row's own box,
+	   so a neighbour that lies against the row hides none of it, and over the ground's color there,
+	   so it is the line around a Tab, as strong on every side; over the row's own fill it nearly
+	   vanished, and the shadow below was the one edge the row had. */
+	--ob-sys-shadow-current-inset:
+		inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle),
+		inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-surface-subtle),
+		0 1px 3px 0 color-mix(in srgb, var(--ob-sys-color-surface-scrim) 10%, transparent);
 
 	/* Where a drag's release would put what it carries: a tint over what lies there, which stays
 	   legible beneath, and the same tint on a surface of its own, with the row or title bar above. */
@@ -996,7 +1043,21 @@
 	/* A Tab of an ordinary width, as the row of the Area a release would make shows it. */
 	--ob-comp-workbench-drop-tab-inline-size: 11.5rem;
 
+	/* The shell. The window is one ground, which the Sidebar, the File Bar and every Tab row lie on,
+	   and what an Area shows stands on a sheet set into it: how far a sheet keeps from its Area's
+	   sides and foot, how far the docked Areas keep from the window's, and how round a sheet's
+	   corners are. Two sheets stand twice the first inset and their divider apart, which the second
+	   inset makes the distance to the window's edge and to the File Bar too. */
+	--ob-comp-workbench-sheet-inset: 2px;
+	--ob-comp-workbench-region-inset: 3px;
+	--ob-comp-workbench-sheet-radius: var(--ob-ref-radius-ui-lg);
 	--ob-comp-workbench-panel-header-height: var(--ob-ref-size-control-md);
+	/* Where a Tab's icon stands inside the Tab's surface, and where a Panel's title bar starts its
+	   own, so that icon and title stand under their Tab's. A docked row starts its first surface on
+	   the sheet's edge; a floating window's row starts it further in, and its Panels add that
+	   distance. */
+	--ob-comp-workbench-tab-icon-inset: 7px;
+	--ob-comp-workbench-panel-title-inset: var(--ob-comp-workbench-tab-icon-inset);
 	/* The color the person's settings give the terminals, for what stands around one. */
 	--ob-comp-workbench-terminal-surface: var(--ob-sys-color-surface-canvas);
 	/* How much of an unfocused Panel's own color lies over what it shows. */
@@ -1055,6 +1116,23 @@
 	/* A machine's color where its name is written: a --ob-sys-color-machine-* token, or the custom
 	   color as chosen, set on the element that writes it. */
 	--ob-comp-machine-color: currentcolor;
+	/* The color of a Project's or Workspace's icon, set on the element that draws it: the color a
+	   person chose as a light theme shows it and as a dark theme shows it, of which the theme in
+	   force takes its own. The tile behind an icon's letters comes the same way: a thin layer of
+	   that color, and nothing where the icon has no tile. */
+	--ob-comp-navigation-icon-color-on-dark: currentcolor;
+	--ob-comp-navigation-icon-color-on-light: currentcolor;
+	--ob-comp-navigation-icon-tile-on-dark: transparent;
+	--ob-comp-navigation-icon-tile-on-light: transparent;
+	/* The chooser of that color, set on the control that shows them: the color itself, the area of
+	   its hue from white to the full color and down to black, the strip of every hue, and where the
+	   color stands on the strip and in the area, each as a share from 0 to 1. */
+	--ob-comp-navigation-icon-picker-area: none;
+	--ob-comp-navigation-icon-picker-color: currentcolor;
+	--ob-comp-navigation-icon-picker-hue: 0;
+	--ob-comp-navigation-icon-picker-hues: none;
+	--ob-comp-navigation-icon-picker-saturation: 0;
+	--ob-comp-navigation-icon-picker-value: 0;
 	/* A machine's `@name` mark keeps twelve characters before it shortens, as the TUI's does, and
 	   shortened keeps `@`, an ellipsis and its last three characters. At a line's end, apart from the
 	   title, as on a Workspace row, it keeps about 4em of its start. */
@@ -1204,6 +1282,14 @@
 	--ob-comp-floating-frame-gap-inline-end: 0px;
 	--ob-comp-floating-frame-gap-block-end: 0px;
 	--ob-comp-floating-frame-sidebar-inline-size: 0px;
+	/* How far the frame's row starts its first Tab from the frame's side: as far as a Tab keeps from
+	   the row's top. The open frame's corner is that Tab's corner carried out through this gap and
+	   the frame's own border, so that the two corners run parallel. */
+	--ob-comp-floating-frame-tab-inset: var(--ob-ref-space-1);
+	--ob-comp-floating-frame-radius: calc(
+		var(--ob-ref-radius-ui-md) + var(--ob-comp-floating-frame-tab-inset) +
+			var(--ob-ref-border-width-default)
+	);
 	/* What the floating frame, and it shrunk to picture-in-picture, cast on what they float over,
 	   which no surface beneath sets them apart from. A shadow deepens with the theme's scrim. */
 	--ob-comp-floating-frame-shadow:
@@ -1283,6 +1369,9 @@
 	--ob-comp-tab-strip-length-260: 260px;
 	--ob-comp-tab-strip-length-320: 320px;
 	--ob-comp-tab-strip-length-999: 999px;
+	/* How far a horizontal row's first Tab surface stands from the row's start. A host whose content
+	   lies inset below the row names that inset here, so the two share an edge. */
+	--ob-comp-tab-strip-row-start-inset: var(--ob-comp-tab-strip-length-11);
 	--ob-comp-tab-strip-viewport-block-size: 100vh;
 	--ob-comp-tab-strip-opacity-visible: 1;
 	--ob-comp-tab-strip-opacity-dimmed: 0.45;
@@ -1338,14 +1427,14 @@
 	--ob-sys-color-brand-accent: var(--ob-ref-color-amber-300);
 	--ob-sys-color-brand-accent-hover: var(--ob-ref-color-amber-200);
 	--ob-sys-color-brand-on-accent: var(--ob-ref-color-neutral-950);
-	--ob-sys-color-surface-canvas: var(--ob-ref-color-neutral-950);
+	--ob-sys-color-surface-canvas: var(--ob-ref-color-orchbee-dark-surface);
 	--ob-sys-color-surface-inactive: color-mix(
 		in srgb,
 		var(--ob-ref-color-neutral-1000) 12%,
 		transparent
 	);
 	--ob-sys-color-surface-subtle: var(--ob-ref-color-neutral-900);
-	--ob-sys-color-surface-raised: var(--ob-ref-color-neutral-900);
+	--ob-sys-color-surface-raised: var(--ob-ref-color-orchbee-dark-surface);
 	--ob-sys-color-surface-overlay: var(--ob-ref-color-neutral-800);
 	--ob-sys-color-surface-inverse: var(--ob-ref-color-neutral-50);
 	--ob-sys-color-surface-hovered: var(--ob-ref-color-neutral-800);
@@ -1529,6 +1618,10 @@
 	--ob-sys-color-git-stage-modified: var(--ob-ref-color-git-modified);
 	--ob-sys-color-git-submodule: var(--ob-ref-color-git-submodule);
 	--ob-sys-color-git-untracked: var(--ob-ref-color-git-untracked);
+	/* A count of the lines a change adds or removes: quieter than a path's state, and with the
+	   contrast of the muted text it stands beside. */
+	--ob-sys-color-git-lines-added: var(--ob-ref-color-git-added);
+	--ob-sys-color-git-lines-removed: var(--ob-ref-color-git-lines-removed);
 	/* The lanes of the source control graph: those of the current branch, of its remote one and of
 	   the branch it is based on, and the colors the others take in turn. */
 	--ob-sys-color-git-graph-base: var(--ob-ref-color-git-graph-base);

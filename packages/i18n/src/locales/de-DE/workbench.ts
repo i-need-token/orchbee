@@ -487,8 +487,6 @@ export const deDEWorkbenchMessages = {
 		'{count, plural, =1 {Schließen} other {Ausgewählte # Tabs schließen…}}',
 	'workbench.tabs.menu.closeOthers':
 		'{count, plural, one {# anderen Tab schließen…} other {# andere Tabs schließen…}}',
-	'workbench.tabs.menu.duplicate':
-		'{count, plural, =1 {Duplizieren} other {Ausgewählte # Tabs duplizieren}}',
 	'workbench.tabs.menu.newGroup': 'Neue Gruppe…',
 	'workbench.tabs.menu.pin': '{count, plural, =1 {Anheften} other {Ausgewählte # Tabs anheften}}',
 	'workbench.tabs.menu.removeFromGroup':
@@ -713,7 +711,6 @@ export const deDEWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': 'Die Änderung konnte nicht übernommen werden.',
 	'workbench.panels.actions.newChildTerminal': 'Neues Unterterminal',
 	'workbench.panels.actions.newChildTerminalMenu': 'Menü „Neues Unterterminal“',
-	'workbench.panels.actions.startInNewChildTerminal': 'In neuem Unterterminal starten',
 	'workbench.panels.childTerminals.close': '{name} schließen',
 	'workbench.panels.childTerminals.collapse': 'Reduzieren',
 	'workbench.panels.childTerminals.closeTitle': 'Unterterminal {name} schließen?',
@@ -740,10 +737,11 @@ export const deDEWorkbenchMessages = {
 	'workbench.areas.move.notApplied': 'Der Bereich konnte nicht verschoben werden.',
 	'workbench.areas.resize.notApplied': 'Die Größe der Bereiche konnte nicht geändert werden.',
 	'workbench.areas.menu': 'Weitere Aktionen…',
-	'workbench.areas.maximize': 'Bereich maximieren',
-	'workbench.areas.restore': 'Bereich wiederherstellen',
+	'workbench.areas.maximize': 'Maximieren',
+	'workbench.areas.restore': 'Wiederherstellen',
 	'workbench.areas.maximizeToggle': 'Bereich maximieren oder wiederherstellen',
 	'workbench.areas.close': 'Bereich schließen',
+	'workbench.areas.menu.close': 'Schließen',
 	'workbench.areas.close.title': 'Bereich schließen?',
 	'workbench.areas.relocate': 'Bereich verschieben',
 	'workbench.areas.mergeAction': 'Bereich zusammenführen',

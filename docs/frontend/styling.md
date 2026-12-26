@@ -49,12 +49,13 @@ At rest every Orchbee control shows the default arrow, including rows, headings,
 
 - Product controls consume `ProductIcon` from `@orchbee/ui/components` through the Orchbee icon-name allowlist.
 - Product code never imports vendor stylesheets, class names, font characters, or physical icon assets.
-- `@orchbee/ui` maps names to Codicons and loads the provider stylesheet through its style entry. A picture Codicons lack is drawn in that entry, on their `16px` grid and in their `1px` line.
+- `@orchbee/ui` draws a name from Orchbee's own picture, an SVG under `product-icon/icons` that its style entry lists: a `16px` grid, a `1.5px` round line, and a tint for the part of a layout the picture is about. A name that has no picture yet maps to a Codicons glyph, whose provider stylesheet that entry loads; a new name takes a picture.
 - `ProductIcon` is decorative, inherits `currentColor`, and defaults to the `14px` `icon-sm` visual-foundation size; the owning control supplies its accessible name and semantic color. A non-default size requires a documented component variant and explicit component-level requirement.
 - A file's type icon is `FileIcon` from `@orchbee/ui/file-icon`: VS Code's Seti glyph for the file's name and path in a `16px` `icon-md` box, decorative, colored by the `file-type` color roles instead of `currentColor`.
+- A symbol a person picks for something of their own, as a Workspace's icon, is `SymbolIcon` from `@orchbee/ui/symbol-icon`: a Lucide picture under Orchbee's own name, drawn with the product icons' line in the color its owner gives it. It never stands for a control.
 - Generated shadcn source may retain Lucide imports only inside its compatibility boundary.
 
-An icon change updates the allowlist, mapping, focused test, affected package documentation, and third-party notice when provider or license changes. Verify font loading, optical weight, and alignment in a browser.
+An icon change updates the allowlist, its picture or mapping, focused test, affected package documentation, and third-party notice when provider or license changes. Verify loading, optical weight, and alignment in a browser.
 
 ## Stylesheet imports
 

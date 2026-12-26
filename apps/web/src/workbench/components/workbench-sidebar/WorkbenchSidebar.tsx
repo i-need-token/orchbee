@@ -18,12 +18,14 @@ import type { WorkbenchAgentRowMenuHandlers } from '../../utils/workbench-agent-
 import { useWorkspaceCreationActivation } from '../../hooks/useWorkspaceCreationActivation';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../model/workbench-terminal-location-activation';
 import { NameDialog } from '../name-dialog/NameDialog';
+import { SidebarNavigationIconChooser } from './components/sidebar-navigation-icon-chooser/SidebarNavigationIconChooser';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
 import { StarHintCard } from './components/star-hint-card/StarHintCard';
 import { useWorkbenchSidebar } from './hooks/useWorkbenchSidebar';
 import type { WorkbenchDragHover } from '../../model/WorkbenchDragHover';
 import { useSidebarDragRest } from './hooks/useSidebarDragRest';
 import { useSidebarDrag } from './hooks/useSidebarDrag';
+import { useSidebarNavigationIcons } from './hooks/useSidebarNavigationIcons';
 import { useSidebarScrollbar } from './hooks/useSidebarScrollbar';
 import { useWorkbenchSidebarFocusRequest } from './hooks/useWorkbenchSidebarFocusRequest';
 import { useWorkbenchSidebarKeyboard } from './hooks/useWorkbenchSidebarKeyboard';
@@ -42,6 +44,7 @@ import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-
 import type { WorkbenchWorkspaceLocationSource } from '../../types/workbench-workspace-location';
 import type { WorkbenchMachineMarks } from '../../types/workbench-other-machines';
 import type { WorkbenchMachineMenu } from '../../types/workbench-machine-menu';
+import type { WorkbenchNavigationIcons } from '../../types/workbench-navigation-icons';
 import styles from './WorkbenchSidebar.module.css';
 
 interface WorkbenchSidebarProps {
@@ -88,6 +91,8 @@ interface WorkbenchSidebarProps {
 	readonly machineMarks?: WorkbenchMachineMarks | null | undefined;
 	/** Change machine at every level, where the Session offers it. */
 	readonly machineMenu?: WorkbenchMachineMenu | undefined;
+	/** The icons people chose for Projects and Workspaces, where the Session keeps them. */
+	readonly navigationIcons?: WorkbenchNavigationIcons | undefined;
 	readonly projectLabel: string;
 	readonly projectNavigationMessages: WorkbenchProjectNavigationMessages;
 	readonly projectWorkspaceState: ProjectWorkspaceState;
@@ -156,6 +161,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	onShortcuts,
 	machineMarks = null,
 	machineMenu,
+	navigationIcons,
 	projectLabel,
 	projectNavigationMessages,
 	projectWorkspaceState,
@@ -189,6 +195,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	const rootReference = useWorkbenchSidebarFocusRequest(focusRequest);
 	useSidebarDragRest(rootReference, contentDragHover);
 	const view = useWorkbenchSidebar(projectWorkspaceState);
+	const icons = useSidebarNavigationIcons(navigationIcons);
 	const locationNameMessages = {
 		cancel: projectNavigationMessages.cancel,
 		close: projectNavigationMessages.close,
@@ -351,6 +358,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 										drag.held.id === group.project.id
 									}
 									heldWorkspaceId={heldWorkspaceId}
+									icons={icons}
 									messages={projectNavigationMessages}
 									navigateAgent={(input) => {
 										workspaceActivation.cancel();
@@ -500,6 +508,22 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 					)}
 				</div>
 			</aside>
+			{navigationIcons === undefined || icons === undefined || icons.choosing === null ? null : (
+				<SidebarNavigationIconChooser
+					// Each Project and Workspace opens the chooser anew, on the page of its own picture.
+					key={
+						icons.choosing.kind === 'project'
+							? `project-${icons.choosing.projectId}`
+							: `workspace-${icons.choosing.workspaceId}`
+					}
+					choose={navigationIcons.choose}
+					icons={icons}
+					messages={projectNavigationMessages.iconPicker}
+					root={rootReference}
+					state={projectWorkspaceState}
+					target={icons.choosing}
+				/>
+			)}
 			{projectRename === null ? null : (
 				<NameDialog
 					blank={locationNameBlank}

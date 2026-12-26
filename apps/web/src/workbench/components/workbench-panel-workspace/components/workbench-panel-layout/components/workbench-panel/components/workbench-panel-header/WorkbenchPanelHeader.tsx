@@ -23,6 +23,7 @@ import type { PanelContent } from '../../../../../../model/panel-layout-types';
 import { panelContentTitle, type PanelLeaf } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
+import { PanelRestoreButton } from '../panel-restore-button/PanelRestoreButton';
 import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
 import styles from './WorkbenchPanelHeader.module.css';
 
@@ -181,6 +182,7 @@ export function WorkbenchPanelHeader({
 						ref={fileTitleActions}
 					/>
 				)}
+				<PanelRestoreButton panelId={panel.id} tooltipSide='bottom' view={view} />
 				<Tooltip>
 					<DropdownMenu>
 						<DropdownMenuTrigger

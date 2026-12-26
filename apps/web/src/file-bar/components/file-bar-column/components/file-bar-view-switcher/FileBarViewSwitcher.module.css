@@ -1,22 +1,27 @@
 .root {
 	display: flex;
 	flex: none;
-	align-items: stretch;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
 }
 
-/* Each toggle is a tab the row's height, its icon 12 px from each side, which sits over the row's
-   baseline and is positioned for the current tab's frame. */
+/* Each toggle is a tab as tall as a Tab in the rows beside it, its icon 10 px from each side. */
 .tab {
 	position: relative;
 	display: flex;
+	height: var(--ob-ref-size-control-sm);
 	align-items: center;
 	justify-content: center;
 	padding-block: var(--ob-ref-space-0);
-	padding-inline: var(--ob-ref-space-3);
+	padding-inline: var(--ob-ref-space-2-5);
 	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
 	outline: none;
 	background: transparent;
 	color: var(--ob-sys-color-icon-secondary);
+	transition:
+		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		box-shadow var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
 .tab:hover {
@@ -30,19 +35,12 @@
 	color: var(--ob-sys-color-icon-hover);
 }
 
-/* The selected toggle is the column's current view, marked only by its primary icon and the
-   selection accent along its bottom edge over the row's baseline. It takes no fill or frame: the row
-   sits under the Tab bar's bottom border, so a frame would double that line. */
+/* The selected toggle is the column's current view: it stands raised on the row, as the active Tab
+   of an Area does. */
 .tab[aria-selected='true'] {
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
 	color: var(--ob-sys-color-icon-primary);
-}
-
-.tab[aria-selected='true']::after {
-	position: absolute;
-	inset: var(--ob-ref-space-0);
-	border-block-end: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
-	content: '';
-	pointer-events: none;
 }
 
 /* Source Control's count of pending changes, 4 px after its icon in muted label text, without a fill
@@ -59,6 +57,7 @@
    those 44 px, so a count widens it past them on its far side. */
 :global([data-workbench-touch]) .tab {
 	min-width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	height: 100%;
 	padding-inline: calc(
 		(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2) - var(--ob-ref-size-icon-sm)) / 2
 	);

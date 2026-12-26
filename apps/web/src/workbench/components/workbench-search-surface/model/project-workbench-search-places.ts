@@ -11,6 +11,8 @@ import type {
 	WorkbenchMachinePlacement,
 	WorkbenchOtherMachinesSnapshot,
 } from '../../../types/workbench-other-machines';
+import { workspaceIconView } from '../../../model/workbench-navigation-icon-views';
+import type { WorkbenchNavigationIconChoices } from '../../../types/workbench-navigation-icons';
 import type { WorkbenchWorkspaceLocation } from '../../../types/workbench-workspace-location';
 import {
 	workbenchFolderName,
@@ -28,6 +30,8 @@ import type {
 interface WorkbenchSearchPlacesSnapshot {
 	/** Each Workspace's Agents, as the sidebar's overview holds them. */
 	readonly agentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
+	/** What people chose for the icons of Workspaces; null where the Session keeps none. */
+	readonly icons: WorkbenchNavigationIconChoices | null;
 	readonly locations: ReadonlyMap<string, WorkbenchWorkspaceLocation>;
 	/** Where remote nodes run, each level's machine; null where none does. */
 	readonly machines: WorkbenchOtherMachinesSnapshot | null;
@@ -58,7 +62,7 @@ export function projectWorkbenchSearchPlaces({
 	runtime,
 	snapshot,
 }: ProjectWorkbenchSearchPlacesOptions): readonly WorkbenchSearchResult[] {
-	const { agentOverviews, locations, machines, state } = snapshot;
+	const { agentOverviews, icons, locations, machines, state } = snapshot;
 	const workspaces = sidebarOrder(state);
 	const machineOf = machineReader(machines);
 	const notConnected = intl.formatMessage(workbenchMessages.searchMachineNotConnected);
@@ -134,6 +138,8 @@ export function projectWorkbenchSearchPlaces({
 			.filter((part) => part !== null)
 			.join(' ');
 		const isCurrent = workspace.id === current;
+		// A Workspace shows the icon the sidebar shows for it, and the folder where it has none.
+		const icon = workspaceIconView(icons, workspace, name);
 		let end: WorkbenchSearchResult['end'];
 		if (isCurrent) end = { text: currentWord, tone: 'secondary' };
 		else if (machine.offline) end = { text: notConnected, tone: 'muted' };
@@ -150,7 +156,8 @@ export function projectWorkbenchSearchPlaces({
 				dimmed: machine.offline,
 				...(machine.offline && machine.name !== null ? { disconnectedMachine: machine.name } : {}),
 				end,
-				icon: { kind: 'product', name: 'folder' },
+				icon:
+					icon === null ? { kind: 'product', name: 'folder' } : { kind: 'navigation', view: icon },
 				label: name,
 			} satisfies Omit<WorkbenchSearchResult, 'order'>,
 		];

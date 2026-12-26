@@ -34,6 +34,12 @@ export interface WorkbenchWorkspaceAgentRowView {
 	readonly presentationId: TerminalPresentationId;
 	/** Whether the terminal is its Panel's primary one, the only one Panel rename names. */
 	readonly primary: boolean;
+	/**
+	 * Since when the Agent has shown its state, in Unix milliseconds, for a state worth timing: it
+	 * works, waits for the person, has finished or has failed. Null for an Agent at rest and where
+	 * the Server does not say.
+	 */
+	readonly since: number | null;
 	readonly status: WorkbenchAgentStatusView;
 	readonly tabId: string;
 	readonly terminalContextId: string;

@@ -70,8 +70,8 @@
 	-webkit-user-select: none;
 	overflow: hidden;
 }
-/* A horizontal row has the tint of a side column, so its active Tab, in the color of the content under
-   the row, reads as the top of that content. */
+/* A horizontal row has the tint of a side column: the ground its Tabs stand on, each on a surface of
+   its own, above the content the row belongs to. No line closes the row; the content's own edge does. */
 .ct-tab-strip[data-orientation='horizontal'] {
 	width: 100%;
 	height: var(--ob-comp-tab-strip-length-36);
@@ -79,16 +79,6 @@
 		var(--ob-sys-color-surface-subtle),
 		var(--ob-sys-color-surface-subtle)
 	);
-}
-/* The line between the row and the content under it, which the active Tab covers. */
-.ct-tab-strip[data-orientation='horizontal']::before {
-	position: absolute;
-	inset-inline: 0;
-	inset-block-end: 0;
-	height: var(--ob-ref-border-width-default);
-	background: var(--ob-sys-color-border-default);
-	pointer-events: none;
-	content: '';
 }
 .ct-horizontal-contents {
 	position: absolute;
@@ -106,6 +96,14 @@
 	min-width: 0;
 	flex: 1;
 	overflow: hidden;
+}
+/* A row's first Tab surface stands 11 px from the row's start: half of what two Tabs overlap by and
+   half the gap between their surfaces. A host names another distance in
+   --ob-comp-tab-strip-row-start-inset; the track then starts before the row by the difference, the
+   row cuts its empty lead, and the first surface stands at that distance. Leading actions keep the
+   11 px after them. */
+.ct-horizontal-track:first-child {
+	margin-left: calc(var(--ob-comp-tab-strip-row-start-inset) - var(--ob-comp-tab-strip-length-11));
 }
 /* The row's items scroll inside a clip that never scrolls itself, so focus cannot move them behind
    the scroll offset. Presses pass through the clip and the scroller to the track's blank space. */
@@ -135,6 +133,31 @@
 		to right,
 		transparent,
 		var(--ob-sys-color-text-primary) var(--ob-comp-tab-strip-length-24),
+		var(--ob-sys-color-text-primary) calc(100% - var(--ob-comp-tab-strip-length-24)),
+		transparent
+	);
+}
+/* Where the track starts before the row, the fade at the row's start begins at the row's edge. */
+.ct-horizontal-track:first-child .ct-horizontal-viewport[data-goes-on-before] {
+	mask-image: linear-gradient(
+		to right,
+		transparent calc(var(--ob-comp-tab-strip-length-11) - var(--ob-comp-tab-strip-row-start-inset)),
+		var(--ob-sys-color-text-primary)
+			calc(
+				var(--ob-comp-tab-strip-length-11) - var(--ob-comp-tab-strip-row-start-inset) +
+					var(--ob-comp-tab-strip-length-24)
+			)
+	);
+}
+.ct-horizontal-track:first-child .ct-horizontal-viewport[data-goes-on-after][data-goes-on-before] {
+	mask-image: linear-gradient(
+		to right,
+		transparent calc(var(--ob-comp-tab-strip-length-11) - var(--ob-comp-tab-strip-row-start-inset)),
+		var(--ob-sys-color-text-primary)
+			calc(
+				var(--ob-comp-tab-strip-length-11) - var(--ob-comp-tab-strip-row-start-inset) +
+					var(--ob-comp-tab-strip-length-24)
+			),
 		var(--ob-sys-color-text-primary) calc(100% - var(--ob-comp-tab-strip-length-24)),
 		transparent
 	);
@@ -489,9 +512,10 @@
 	cursor: default;
 	pointer-events: none;
 }
+/* The button's surface keeps 4 px to the Tab's edge above and below, as a Tab's own keeps to its row. */
 .ct-tab__close-target {
-	width: var(--ob-ref-size-control-xs);
-	height: var(--ob-ref-size-control-xs);
+	width: var(--ob-comp-tab-strip-length-20);
+	height: var(--ob-comp-tab-strip-length-20);
 	display: grid;
 	place-items: center;
 	border-radius: var(--ob-ref-radius-ui-sm);
@@ -500,7 +524,8 @@
 	pointer-events: auto;
 	transition:
 		color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
-		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 .ct-tab__close-target:hover {
 	color: var(--ob-sys-color-icon-hover);
@@ -563,16 +588,33 @@
 	background: transparent;
 	pointer-events: auto;
 }
-/* Every Tab of a row stands on a surface of its own, 4 px from the next one's: Tabs overlap by 18 px. */
+/* Every Tab of a row stands on a surface of its own, 4 px from the next one's: Tabs overlap by 18 px.
+   At rest the surface is the row's ground, so a row reads as its titles and the one Tab that is raised. */
 .ct-tab[data-orientation='horizontal'] .ct-tab__surface {
 	position: absolute;
 	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-11);
 	min-width: 0;
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	display: flex;
 	align-items: center;
-	background-color: var(--ob-comp-tab-strip-tab-surface);
+	background-color: transparent;
 	pointer-events: none;
+	transition:
+		background-color var(--ob-sys-motion-duration-tab-strip-hover)
+			var(--ob-sys-motion-easing-standard),
+		box-shadow var(--ob-sys-motion-duration-tab-strip-hover) var(--ob-sys-motion-easing-standard);
+}
+/* A Tab at rest keeps its close button out of sight, all but the dot that says it is unsaved: the
+   button shows on the active Tab, under the pointer and with focus, and always where there is no
+   pointer. Its room stays, so the title never moves. */
+.ct-tab[data-orientation='horizontal']:not([data-active], [data-hovered], :focus-within)
+	.ct-tab__close-target:not(:has([data-tab-close-unsaved])) {
+	opacity: 0;
+}
+.ct-tab-strip[data-touch-ui]
+	.ct-tab[data-orientation='horizontal']
+	.ct-tab__close-target:not(:has([data-tab-close-unsaved])) {
+	opacity: var(--ob-comp-tab-strip-opacity-visible);
 }
 .ct-tab[data-orientation='horizontal'] .ct-tab__content {
 	position: relative;
@@ -752,46 +794,20 @@
 	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-10);
 	min-width: 0;
 	padding-inline: var(--ob-comp-tab-strip-length-10);
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	display: flex;
 	align-items: center;
 	background: transparent;
 	pointer-events: none;
 }
-/* The active Tab, or the header of the folded group that holds it, reaches down to the content and
-   joins it, while what it shows stays level with the other Tabs'. */
+/* The active Tab, or the header of the folded group that holds it, is the one raised surface of its
+   row: the nearest surface, with the hairline and the shadow of what is current. It stands among
+   the other Tabs, level with them, and the content's own edge runs on under the row. A host with
+   several rows tells the row the keys act on apart by flattening the others' active Tabs. */
 .ct-tab[data-orientation='horizontal'][data-active] .ct-tab__surface,
 .ct-group-header[data-orientation='horizontal'][data-active] .ct-group-header__surface {
-	inset-block-end: 0;
-	padding-block-end: var(--ob-comp-tab-strip-length-4);
-	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
-	background-color: var(--ob-sys-color-surface-canvas);
-}
-.ct-tab[data-orientation='horizontal'][data-active] .ct-tab__surface::after,
-.ct-group-header[data-orientation='horizontal'][data-active] .ct-group-header__surface::after {
-	position: absolute;
-	z-index: 0;
-	inset: 0;
-	border: var(--ob-comp-tab-strip-length-1) solid var(--ob-sys-color-border-default);
-	border-block-end: none;
-	border-radius: inherit;
-	content: '';
-	pointer-events: none;
-}
-/* Among several rows, the one the keys act on caps its active Tab in the selection's color: a straight
-   bar, whose ends the Tab's round corners cut. */
-.ct-tab-strip[data-marked]
-	.ct-tab[data-orientation='horizontal'][data-active]
-	.ct-tab__surface::after,
-.ct-tab-strip[data-marked]
-	.ct-group-header[data-orientation='horizontal'][data-active]
-	.ct-group-header__surface::after {
-	border-block-start-color: transparent;
-	background: linear-gradient(
-			var(--ob-sys-color-border-selected),
-			var(--ob-sys-color-border-selected)
-		)
-		top / 100% var(--ob-ref-border-width-strong) no-repeat border-box;
+	background-color: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
 }
 .ct-group-header__chip {
 	position: relative;
@@ -975,7 +991,7 @@
 .ct-horizontal-item[data-drag-source]
 	.ct-group-header:not([data-active])
 	.ct-group-header__surface {
-	background-color: var(--ob-sys-color-surface-raised);
+	background-color: var(--ob-sys-color-surface-overlay);
 	background-image:
 		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
 		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle));

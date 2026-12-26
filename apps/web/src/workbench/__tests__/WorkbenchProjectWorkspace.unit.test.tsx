@@ -1194,7 +1194,6 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 			expect(screen.queryByRole('option', { name: new RegExp(`^${newFolder}`, 'u') })).toBeNull();
 			fireEvent.click(screen.getByRole('option', { name: new RegExp(`^${selectFolder}`, 'u') }));
 			let dialog = await screen.findByRole('dialog');
-			expect(dialog.className).toContain('shadow-lg');
 			expect(dialog.className).toContain('sm:max-w-(--ob-ref-size-dialog)');
 			expect(dialog.className).not.toContain('ring-foreground/10');
 			const dialogFooter = dialog.querySelector<HTMLElement>('[data-slot="dialog-footer"]');

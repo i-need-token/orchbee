@@ -1,9 +1,13 @@
+/* The text stands 2 px inside its sheet on every side, its transparent border counted, so that the
+   sheet's room goes to rows and columns. The terminal measures this padding and lays its grid out
+   inside it. */
 .terminalSurface {
 	box-sizing: border-box;
 	height: 100%;
 	min-height: 0;
 	min-width: 0;
 	overflow: hidden;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-border-width-default);
 	border-inline: var(--ob-ref-border-width-default) solid transparent;
 	position: relative;
 	width: 100%;

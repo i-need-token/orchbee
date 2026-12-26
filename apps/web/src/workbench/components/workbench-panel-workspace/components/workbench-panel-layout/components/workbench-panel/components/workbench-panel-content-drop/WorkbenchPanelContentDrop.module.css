@@ -1,9 +1,11 @@
 /* Over everything the Panel draws, letting the pointer through to the drag's targets. It fades in and
-   glides from side to side as the drag moves over the Panel. */
+   glides from side to side as the drag moves over the Panel. It keeps 4 px from the Panel's edges
+   with corners that much tighter than the sheet's, so it nests in a sheet's corner whole. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-overlay);
-	inset: 0;
+	inset: var(--ob-ref-space-1);
+	border-radius: calc(var(--ob-comp-workbench-sheet-radius) - var(--ob-ref-space-1));
 	pointer-events: none;
 	transition:
 		inset var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),

@@ -11,10 +11,12 @@ import {
 import type { PointerEvent, ReactNode } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
+import { NavigationIcon } from '../../../../../navigation-icon';
 import type { ProjectWorkspaceState } from '../../../../../project-workspace';
 import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
 import type { WorkbenchProgress } from '../../../../hooks/useWorkbenchProgress';
 import type { WorkbenchAgentNavigationInput } from '../../../../model/project-workbench-agent-overview';
+import { projectIconView } from '../../../../model/workbench-navigation-icon-views';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../utils/workbench-agent-row-menu';
 
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../model/workbench-terminal-location-activation';
@@ -27,6 +29,7 @@ import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbench
 import type { WorkspaceAgentMenu } from '../../hooks/useWorkspaceAgentMenu';
 import type { WorkspaceWorktreeMenu } from '../../hooks/useWorkspaceWorktrees';
 import type {
+	SidebarNavigationIcons,
 	WorkbenchProjectNavigationMessages,
 	WorkbenchSidebarWorkspaceCreation,
 	WorkspaceFileBarMenu,
@@ -68,6 +71,8 @@ interface ProjectNavigationItemProps {
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	/** The Workspace a drag holds; a folded group shows it alone while it stands there. */
 	readonly heldWorkspaceId: string | null;
+	/** The icons of Projects and Workspaces, where the Session keeps what people choose for them. */
+	readonly icons: SidebarNavigationIcons | undefined;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	readonly navigateAgent: (input: WorkbenchAgentNavigationInput) => void;
 	readonly acknowledgeAgentCompletion?:
@@ -132,6 +137,7 @@ export function ProjectNavigationItem({
 	expanded,
 	machineMarks,
 	heldWorkspaceId,
+	icons,
 	acknowledgeAgentCompletion,
 	menuHandlers,
 	messages,
@@ -209,6 +215,29 @@ export function ProjectNavigationItem({
 						label: messages.projectMenuRename,
 						onSelect: () => showProjectRename(project.id),
 					},
+					...(icons === undefined
+						? []
+						: [
+								{
+									icon: 'icon-tile' as const,
+									id: 'project-icon',
+									kind: 'command' as const,
+									label: messages.iconMenu,
+									onSelect: () => icons.showChooser({ kind: 'project', projectId: project.id }),
+								},
+								// A Project that has an icon can go without one again.
+								...(icons.choices.projects[project.id] === undefined
+									? []
+									: [
+											{
+												icon: 'discard' as const,
+												id: 'project-icon-reset',
+												kind: 'command' as const,
+												label: messages.iconMenuReset,
+												onSelect: () => icons.reset({ kind: 'project', projectId: project.id }),
+											},
+										]),
+							]),
 					{ id: 'dissolve-project-separator', kind: 'separator' },
 					// Dissolving keeps every Workspace, so it is not destructive.
 					{
@@ -220,6 +249,12 @@ export function ProjectNavigationItem({
 					},
 				];
 	const name = project?.name ?? pendingTitle ?? messages.recents;
+	// A Project shows an icon before its name once a person chose one.
+	const icon = project === null ? null : projectIconView(icons?.choices, project);
+	const choosingIcon =
+		project !== null &&
+		icons?.choosing?.kind === 'project' &&
+		icons.choosing.projectId === project.id;
 	const projectFoldLabel = expanded ? messages.collapseProject : messages.expandProject;
 	const recentsFoldLabel = expanded ? messages.collapseRecents : messages.expandRecents;
 	const chevronLabel = project === null ? recentsFoldLabel : `${projectFoldLabel}: ${project.name}`;
@@ -229,6 +264,11 @@ export function ProjectNavigationItem({
 		<>
 			{headerProgress === undefined ? null : (
 				<ViewProgress label={intl.formatMessage(headerProgress.label)} />
+			)}
+			{icon === null ? null : (
+				<span className={styles['headingIcon']}>
+					<NavigationIcon size='heading' view={icon} />
+				</span>
 			)}
 			<SidebarTruncationTooltip content={name} render={<span className={styles['headingName']} />}>
 				{name}
@@ -281,8 +321,10 @@ export function ProjectNavigationItem({
 						render={
 							<div
 								className={styles['heading']}
+								data-choosing-icon={choosingIcon || undefined}
 								data-drag-entry='project'
 								data-drag-id={project.id}
+								data-navigation-icon-row=''
 								data-navigation-reorder-row='true'
 								data-project-reorder-row='true'
 								onContextMenuCapture={suppressDuplicateNavigationContextMenu}
@@ -377,6 +419,7 @@ export function ProjectNavigationItem({
 								fileBarMenu={fileBarMenu}
 								deleteWorkspace={deleteWorkspace}
 								dragging={workspace.id === heldWorkspaceId}
+								icons={icons}
 								location={workspaceLocations.get(workspace.id)}
 								menuFocus={menuFocus}
 								messages={messages}

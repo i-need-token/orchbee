@@ -19,7 +19,8 @@ import {
 	showsDockedArea,
 	type WorkbenchDockedAreaPlace,
 } from '../../model/workbench-docked-layout';
-import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from '../../model/workbench-resize-target';
+import { WORKBENCH_GROUND_RESIZE_TARGET_SIZE_PX } from '../../model/workbench-resize-target';
+import { captureDividerPointer } from '../../utils/captureDividerPointer';
 import styles from './WorkbenchDockedLayout.module.css';
 
 type WorkbenchDockedSplit = Extract<WorkbenchDockedArea, { readonly kind: 'split' }>;
@@ -32,13 +33,15 @@ interface WorkbenchDockedFileBarColumn {
 	/** Its place, which takes its landmark wherever the layout holds it. */
 	readonly content: React.ReactNode;
 	readonly defaultSize: string;
-	/** The divider between it and its neighbor side by side. */
-	readonly handle: React.ReactNode;
+	/** Names the divider between it and its neighbor side by side. */
+	readonly dividerLabel: string;
 	readonly id: string;
 	/** Its least width, in pixels. */
 	readonly minSize: number;
 	/** The least width its neighbor side by side keeps beside it, in pixels. */
 	readonly neighborMinSize: number | undefined;
+	readonly onDividerDoubleClick: () => void;
+	readonly onDividerKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 	readonly onResize: NonNullable<React.ComponentProps<typeof ResizablePanel>['onResize']>;
 	readonly panelReference: React.RefObject<ResizablePanelHandle | null>;
 }
@@ -63,6 +66,8 @@ const ignoreLayout: GroupLayoutChanged = () => undefined;
 const LAYOUT_END_KEY = 'layout-end';
 
 interface WorkbenchDockedLayoutProps {
+	/** Whether the docked Sidebar stands at the layout's start, where the window's side would be. */
+	readonly besideSidebar: boolean;
 	/** Null where the window offers no File Bar. */
 	readonly fileBar: WorkbenchDockedFileBar | null;
 	/**
@@ -98,6 +103,7 @@ type ShowsNode = (node: WorkbenchDockedArea) => boolean;
  * Areas shows their shares. An Area stays mounted as the layout changes around it or moves it.
  */
 export function WorkbenchDockedLayout({
+	besideSidebar,
 	fileBar,
 	hiddenAreas,
 	layer,
@@ -114,9 +120,15 @@ export function WorkbenchDockedLayout({
 	React.useLayoutEffect(() => {
 		surfaces.retain(new Set(areas.map(({ terminalContextId }) => terminalContextId)));
 	});
+	// The Areas start at the Sidebar's edge unless the docked File Bar stands between the two.
+	const areasBesideSidebar = besideSidebar && !(fileBarShown && fileBarEdge(layout) === 'left');
 	// The layer lies over the Areas beside a File Bar at the layout's end, else over the whole layout.
 	const wrapRegion = (content: React.ReactNode): React.ReactNode => (
-		<div className={styles['region']} data-slot='workbench-docked-region'>
+		<div
+			className={styles['region']}
+			data-beside-sidebar={areasBesideSidebar || undefined}
+			data-slot='workbench-docked-region'
+		>
 			{content}
 			{layer}
 		</div>
@@ -216,26 +228,40 @@ function FileBarSplit({
 				{column.content}
 			</ResizablePanel>
 		);
+	// At the layout's end the Areas keep the window's inset from the File Bar, which the divider takes.
+	const layoutEnd = fileBarFirst ? 'left' : 'right';
+	const divider =
+		column === null ? null : (
+			<ResizableHandle
+				aria-label={column.dividerLabel}
+				className={styles['divider']}
+				data-file-bar-edge={wrapNeighbor === undefined ? undefined : layoutEnd}
+				data-resizable
+				onDoubleClick={column.onDividerDoubleClick}
+				onKeyDown={column.onDividerKeyDown}
+				onPointerDown={captureDividerPointer}
+			/>
+		);
 	return (
 		<ResizablePanelGroup
 			disableCursor
 			elementRef={groupElement}
 			onLayoutChanged={fileBar?.onLayoutChanged ?? ignoreLayout}
 			orientation='horizontal'
-			resizeTargetMinimumSize={WORKBENCH_RESIZE_TARGET_SIZE_PX}
+			resizeTargetMinimumSize={WORKBENCH_GROUND_RESIZE_TARGET_SIZE_PX}
 		>
-			{column === null || !fileBarFirst ? null : (
+			{fileBarFirst ? (
 				<>
 					{fileBarPanel}
-					{column.handle}
+					{divider}
 				</>
-			)}
+			) : null}
 			<ResizablePanel id='terminal-area' minSize={column?.neighborMinSize}>
 				{wrapNeighbor === undefined ? neighbor : wrapNeighbor(neighbor)}
 			</ResizablePanel>
-			{column === null || fileBarFirst ? null : (
+			{fileBarFirst ? null : (
 				<>
-					{column.handle}
+					{divider}
 					{fileBarPanel}
 				</>
 			)}
@@ -336,7 +362,7 @@ function AreaSplit({
 			id={split.splitId}
 			onLayoutChanged={onLayoutChanged}
 			orientation={split.orientation}
-			resizeTargetMinimumSize={WORKBENCH_RESIZE_TARGET_SIZE_PX}
+			resizeTargetMinimumSize={WORKBENCH_GROUND_RESIZE_TARGET_SIZE_PX}
 		>
 			<ResizablePanel hidden={hidden === 'first'} id={firstId} minSize={firstMinimum}>
 				{renderNode(split.first)}
@@ -347,6 +373,7 @@ function AreaSplit({
 				disableDoubleClick
 				disabled={!resizable}
 				hidden={hidden !== null}
+				onPointerDown={resizable ? captureDividerPointer : undefined}
 			/>
 			<ResizablePanel hidden={hidden === 'second'} id={secondId} minSize={secondMinimum}>
 				{renderNode(split.second)}

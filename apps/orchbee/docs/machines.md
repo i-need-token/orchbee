@@ -659,7 +659,7 @@ A level of a Workspace names the machine it runs on with a mark one space after 
 - a child terminal, in its Panel's terminal selector and on its drawer, against its main terminal;
 - an Agent row in the sidebar: a main terminal's against its Workspace, a sub-Agent's against its main terminal.
 
-The desktop window ends an Agent row with its product's mark, so there an Agent row's mark stands at the row's end, just before the product's mark, and a row without a product mark keeps its room, so the machine marks line up down the sidebar; a folded Workspace's line that names its one Agent does the same.
+In the desktop window an Agent row's mark stands at the row's end, before the time the row says where it says one, folded to `@` alone in the machine's color, so that the title keeps the row's width; it shows the name while the row is current, under the pointer or focused, or has its menu open. A folded Workspace's line that names its one Agent does the same just before its product's mark, with the Workspace row in the row's place.
 
 A Project's New Workspace menus list each of its folders once on each machine, and a folder on another machine than this computer follows its name with that machine's mark, as in `web` and `web @Windows mini`; choosing that row creates the Workspace in that folder on that machine.
 
@@ -667,7 +667,7 @@ Choose directory for new Workspace… beside a Workspace on another machine than
 
 A Panel alone in its Tab has no title, so where its main terminal runs on another machine than its Tab's, the TUI names that machine at the end of the Tab strip and the desktop window gives the Panel its title bar, with the main terminal's title and the mark; on the Tab's machine neither shows anything.
 
-Short of room, a lower level's mark gives way before its title: the machine's name shortens in its middle, down to `@`, an ellipsis and its last three characters, and only then does the title shorten. A mark at a row's end, a Workspace row's or a desktop window Agent row's, gives way first too, but a machine name of up to eight characters stays whole and a longer one keeps its start before the ellipsis, as in `@build…t-2`. A place that shows a glyph alone, such as a narrow item of a Panel's terminal bar, drops the mark, which its accessible name and its tooltip still say.
+Short of room, a lower level's mark gives way before its title: the machine's name shortens in its middle, down to `@`, an ellipsis and its last three characters, and only then does the title shorten. A mark at a row's end, a Workspace row's or a desktop window Agent row's while it shows the name, gives way first too, but a machine name of up to eight characters stays whole and a longer one keeps its start before the ellipsis, as in `@build…t-2`. A place that shows a glyph alone, such as a narrow item of a Panel's terminal bar, drops the mark, which its accessible name and its tooltip still say.
 
 The TUI reads the marks from the canonical Snapshot in `crate::machine_marks`, and paints them on the sidebar's Workspace and Agent rows, the Tabs on the strip and in the Mobile tier's list, pane titles, a bare pane's strip end, the rows of a Panel's terminal selector, the top edge of its child terminal drawer and a Project's folder rows. The desktop window reads the same Snapshot as its machines surfaces publish, and paints them on the sidebar's Workspace and Agent rows, the Tabs, the Panel title bar, the items of a Panel's terminal bar and the header of its child terminal drawer, and writes them after a Project's folder rows' names.
 

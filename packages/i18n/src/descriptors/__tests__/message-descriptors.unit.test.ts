@@ -27,6 +27,7 @@ import { gitGraphMessages } from '../git-graph';
 import { gitGraphOperationsMessages } from '../git-graph-operations';
 import { keyboardShortcutMessages } from '../keyboard-shortcuts';
 import { markdownPreviewMessages } from '../markdown-preview';
+import { navigationIconMessages, navigationIconSymbolMessages } from '../navigation-icon';
 import { processesPageMessages } from '../processes-page';
 import { projectedTerminalMessages } from '../projected-terminal';
 import { sessionConnectionMessages, sessionPathRefusalMessages } from '../session-connection';
@@ -70,6 +71,8 @@ const descriptorCollections: readonly (readonly [
 	['git graph operations', gitGraphOperationsMessages],
 	['keyboard shortcuts', keyboardShortcutMessages],
 	['Markdown preview', markdownPreviewMessages],
+	['navigation icons', navigationIconMessages],
+	['navigation icon symbols', navigationIconSymbolMessages],
 	['ports and processes', processesPageMessages],
 	['projected terminal', projectedTerminalMessages],
 	['Session connection', sessionConnectionMessages],

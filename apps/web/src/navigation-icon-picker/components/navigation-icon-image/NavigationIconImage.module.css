@@ -1,0 +1,41 @@
+/* The picture and its button stand in the middle of the page, which takes a dropped file anywhere. */
+.root {
+	display: grid;
+	height: 100%;
+	align-content: center;
+	justify-items: center;
+	gap: var(--ob-ref-space-3);
+	border-radius: var(--ob-ref-radius-lg);
+	outline: var(--ob-ref-border-width-default) dashed transparent;
+	outline-offset: calc(var(--ob-ref-border-width-default) * -1);
+}
+
+.root[data-over] {
+	outline-color: var(--ob-sys-color-border-focus);
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+/* Where no picture is chosen yet: the large picture's place, outlined, with a small sign of one. */
+.empty {
+	display: inline-flex;
+	width: var(--ob-ref-space-16);
+	height: var(--ob-ref-space-16);
+	align-items: center;
+	justify-content: center;
+	border: var(--ob-ref-border-width-default) dashed var(--ob-sys-color-border-strong);
+	border-radius: var(--ob-ref-radius-ui-xl);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.emptyPicture {
+	display: block;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+}
+
+.failed {
+	margin: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: center;
+}

@@ -950,28 +950,23 @@ describe('TabStrip', () => {
 		expect(screen.queryByRole('menu')).toBeNull();
 	});
 
-	it('leaves out Rename and Duplicate for a Tab whose host offers neither', () => {
+	it('leaves out Rename for a Tab whose host offers no title', () => {
 		render(
 			<TabStrip
-				getTabCreationAvailability={(intent) =>
-					intent.kind === 'duplicate' && intent.tabIds.includes('loose')
-						? { kind: 'hidden' }
-						: { kind: 'enabled' }
-				}
 				model={createModel()}
 				offersTabTitle={(tabId) => tabId !== 'loose'}
 				onSetTabTitle={() => undefined}
 			/>,
 		);
-		const rowsOf = (name: RegExp) => {
+		const offersRename = (name: RegExp) => {
 			fireEvent.contextMenu(screen.getByRole('tab', { name }), { clientX: 50, clientY: 30 });
-			const rows = screen.getAllByRole('menuitem').map((row) => row.textContent);
+			const offered = screen.queryByRole('menuitem', { name: 'Rename' }) !== null;
 			fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-			return rows.filter((row) => row === 'Rename' || row === 'Duplicate');
+			return offered;
 		};
 
-		expect(rowsOf(/^Loose/)).toEqual([]);
-		expect(rowsOf(/^Research A/)).toEqual(['Rename', 'Duplicate']);
+		expect(offersRename(/^Loose/)).toBe(false);
+		expect(offersRename(/^Research A/)).toBe(true);
 	});
 
 	it('runs group membership commands from the tab context menu', () => {
@@ -1083,8 +1078,6 @@ describe('TabStrip', () => {
 
 		fireEvent.keyDown(menu, { key: 'ArrowDown' });
 		expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Pin' }));
-		fireEvent.keyDown(menu, { key: 'ArrowDown' });
-		expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Duplicate' }));
 		fireEvent.keyDown(menu, { key: 'ArrowDown' });
 		const groupTrigger = screen.getByRole('menuitem', { name: 'Add to group' });
 		expect(document.activeElement).toBe(groupTrigger);

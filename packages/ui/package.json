@@ -31,6 +31,12 @@
 			"import": "./dist/file-icon/index.js",
 			"require": "./dist/file-icon/index.cjs"
 		},
+		"./symbol-icon": {
+			"@orchbee/source": "./src/symbol-icon/index.ts",
+			"types": "./dist/symbol-icon/index.d.ts",
+			"import": "./dist/symbol-icon/index.js",
+			"require": "./dist/symbol-icon/index.cjs"
+		},
 		"./styles.css": {
 			"@orchbee/source": "./src/styles.ts",
 			"default": "./dist/styles.css"

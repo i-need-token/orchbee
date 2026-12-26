@@ -1,0 +1,100 @@
+/* The icon of a Project or a Workspace. Its letters, symbol or drawn shape stand in the icon's own
+   color. A symbol and a shape have nothing behind them; letters stand on a tile, or they would read
+   as the beginning of the name beside them. The color comes as two, the one a light theme shows and
+   the one a dark theme shows, and the theme in force takes its own; the tile comes the same way. A
+   picture is drawn in sixteen units of the icon's side, so it is the same picture at every size. */
+.root {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	color: light-dark(
+		var(--ob-comp-navigation-icon-color-on-light),
+		var(--ob-comp-navigation-icon-color-on-dark)
+	);
+	font: var(--ob-sys-typography-label-sm-strong);
+	user-select: none;
+}
+
+.root[data-size='heading'] {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+}
+
+/* Among other icons, as in a menu or a list of results, the icon takes their 16 px box and is drawn
+   as beside a Workspace's name: its tile and shapes reach a pixel past the box on every side. */
+.root[data-size='inline'] {
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+}
+
+.root[data-size='inline'] > .picture {
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	flex: none;
+}
+
+.root[data-size='inline'] > .symbol {
+	width: 100%;
+	height: 100%;
+}
+
+.root[data-size='option'] {
+	width: var(--ob-ref-size-icon-lg);
+	height: var(--ob-ref-size-icon-lg);
+}
+
+.root[data-size='preview'] {
+	width: var(--ob-ref-space-16);
+	height: var(--ob-ref-space-16);
+}
+
+/* An emoji may reach a little past the icon's box. */
+.picture {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+/* The tile behind letters is a thin layer of the icon's color, so the surface of the row shows
+   through it and the tile follows the pointer and the current row. Its corner grows with the icon.
+   A plain icon is given no tile color. */
+.root[data-kind='letters'] > .picture {
+	border-radius: var(--ob-ref-radius-sm);
+	background: light-dark(
+		var(--ob-comp-navigation-icon-tile-on-light),
+		var(--ob-comp-navigation-icon-tile-on-dark)
+	);
+}
+
+.root[data-kind='letters'][data-size='preview'] > .picture {
+	border-radius: var(--ob-ref-radius-ui-xl);
+}
+
+.letters,
+.shape {
+	fill: currentcolor;
+}
+
+/* A symbol is a product icon's size in the icon's box: sixteen of its eighteen parts. */
+.symbol {
+	display: block;
+	width: calc(100% * 8 / 9);
+	height: calc(100% * 8 / 9);
+}
+
+/* A person's own picture shows whole, with a small control's corner, which grows with the icon. */
+.image {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: var(--ob-ref-radius-sm);
+	object-fit: contain;
+}
+
+.root[data-size='preview'] .image {
+	border-radius: var(--ob-ref-radius-ui-xl);
+}

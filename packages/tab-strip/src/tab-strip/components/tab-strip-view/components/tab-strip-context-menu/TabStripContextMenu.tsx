@@ -59,9 +59,10 @@ function colorSwatch(color: TabGroupColor): ReactNode {
 /**
  * The Tab and group menus follow the TUI's composition: rows count the selected set only when the
  * menu opened on one of several selected Tabs, close rows are destructive, and rows that act on the
- * active Tab rather than the menu's target live in Search's Actions. Duplicate and Close Tabs to the
- * right act on the menu's target, as a browser's Tab menu does. The host's own rows for the Tab stand
- * before the close rows, and its own rows for a group lead that group's menu.
+ * active Tab rather than the menu's target live in Search's Actions. Close Tabs to the right acts on
+ * the menu's target, as a browser's Tab menu does; duplicating has no row here and stays an Action of
+ * the product's command surface. The host's own rows for the Tab stand before the close rows, and
+ * its own rows for a group lead that group's menu.
  */
 export function TabStripContextMenu({
 	actions,
@@ -212,7 +213,6 @@ export function TabStripContextMenu({
 						title: tab.title,
 					});
 	const groupChoices = offerGroups && (otherGroups.length > 0 || nameNewGroup !== null);
-	const duplication = actions.getCreationAvailability({ kind: 'duplicate', tabIds: targetIds });
 
 	return (
 		<ContextMenuContent aria-label={messages.tabOptions}>
@@ -234,21 +234,6 @@ export function TabStripContextMenu({
 				<ProductIcon name='pin' size='menu-leading' />
 				{willPin ? messages.formatPinTabs(count) : messages.formatUnpinTabs(count)}
 			</ContextMenuItem>
-			{duplication.kind === 'hidden' ? null : (
-				<ContextMenuItem
-					disabled={duplication.kind !== 'enabled'}
-					onClick={run(() =>
-						actions.execute(
-							TAB_STRIP_ACTION_IDS.duplicateTabs,
-							{ tabIds: targetIds },
-							'context-menu',
-						),
-					)}
-				>
-					<ProductIcon name='copy' size='menu-leading' />
-					{messages.formatDuplicateTabs(count)}
-				</ContextMenuItem>
-			)}
 			{groupChoices || grouped ? <ContextMenuSeparator /> : null}
 			{groupChoices ? (
 				<ContextMenuSub>

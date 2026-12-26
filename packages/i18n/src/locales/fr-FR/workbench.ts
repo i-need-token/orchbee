@@ -482,8 +482,6 @@ export const frFRWorkbenchMessages = {
 		'{count, plural, =1 {Fermer} other {Fermer les # onglets sélectionnés…}}',
 	'workbench.tabs.menu.closeOthers':
 		'{count, plural, one {Fermer # autre onglet…} other {Fermer les # autres onglets…}}',
-	'workbench.tabs.menu.duplicate':
-		'{count, plural, =1 {Dupliquer} other {Dupliquer les # onglets sélectionnés}}',
 	'workbench.tabs.menu.newGroup': 'Nouveau groupe…',
 	'workbench.tabs.menu.pin':
 		'{count, plural, =1 {Épingler} other {Épingler les # onglets sélectionnés}}',
@@ -709,7 +707,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': 'Impossible d’appliquer la modification.',
 	'workbench.panels.actions.newChildTerminal': 'Nouveau terminal enfant',
 	'workbench.panels.actions.newChildTerminalMenu': 'Menu Nouveau terminal enfant',
-	'workbench.panels.actions.startInNewChildTerminal': 'Démarrer dans un nouveau terminal enfant',
 	'workbench.panels.childTerminals.close': 'Fermer {name}',
 	'workbench.panels.childTerminals.collapse': 'Réduire',
 	'workbench.panels.childTerminals.closeTitle': 'Fermer le terminal enfant {name} ?',
@@ -736,10 +733,11 @@ export const frFRWorkbenchMessages = {
 	'workbench.areas.move.notApplied': 'Impossible de déplacer la zone.',
 	'workbench.areas.resize.notApplied': 'Impossible de redimensionner les zones.',
 	'workbench.areas.menu': 'Plus d’actions…',
-	'workbench.areas.maximize': 'Agrandir la zone',
-	'workbench.areas.restore': 'Restaurer la zone',
+	'workbench.areas.maximize': 'Agrandir',
+	'workbench.areas.restore': 'Restaurer',
 	'workbench.areas.maximizeToggle': 'Agrandir ou restaurer la zone',
 	'workbench.areas.close': 'Fermer la zone',
+	'workbench.areas.menu.close': 'Fermer',
 	'workbench.areas.close.title': 'Fermer la zone ?',
 	'workbench.areas.relocate': 'Déplacer la zone',
 	'workbench.areas.mergeAction': 'Fusionner la zone',

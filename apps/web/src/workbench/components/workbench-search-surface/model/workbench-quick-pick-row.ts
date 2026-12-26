@@ -1,14 +1,16 @@
 import type { ProductIconName } from '@orchbee/ui/components';
 
+import type { NavigationIconView } from '../../../../navigation-icon';
 import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAgentStatus';
 
 /**
- * The icon a pick's item shows before its label: VS Code's icon for a file, one of its own, or an
- * Agent's state glyph as the sidebar draws it.
+ * The icon a pick's item shows before its label: VS Code's icon for a file, one of its own, an
+ * Agent's state glyph as the sidebar draws it, or a Workspace's own icon.
  */
 export type WorkbenchQuickPickIcon =
 	| { readonly kind: 'agent'; readonly status: Pick<WorkbenchAgentStatusView, 'shape' | 'tone'> }
 	| { readonly kind: 'file'; readonly name: string; readonly path: string }
+	| { readonly kind: 'navigation'; readonly view: NavigationIconView }
 	| { readonly kind: 'product'; readonly name: ProductIconName };
 
 /** A span of an item's label or description that matched, `[start, end)` in UTF-16 units. */

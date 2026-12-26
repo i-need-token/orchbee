@@ -1,0 +1,1 @@
+export { registerInterfaceFonts } from './registerInterfaceFonts';

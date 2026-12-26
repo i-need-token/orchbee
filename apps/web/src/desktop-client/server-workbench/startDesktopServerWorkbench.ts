@@ -283,6 +283,7 @@ async function run(
 	system: DesktopSystem,
 	ctrlCCopiesSelection: boolean,
 	storage: DesktopServerWorkbenchStorage,
+	interfaceFonts: Promise<void>,
 ): Promise<void> {
 	const {
 		backgroundStatusPort,
@@ -430,6 +431,8 @@ async function run(
 			loadKeyboardShortcutScopedRules(),
 			conversationsServed ? loadServerAgentRecords() : undefined,
 			loadApplicationCatalog(resolveOrchbeeLocale(preferredLocales)),
+			// The Workbench measures and shows its text in the face it keeps.
+			interfaceFonts,
 		],
 	);
 	const environmentMarker =
@@ -814,6 +817,8 @@ export function startDesktopServerWorkbench(
 	system: DesktopSystem,
 	ctrlCCopiesSelection: boolean,
 	storage: DesktopServerWorkbenchStorage,
+	/** Resolves once the interface's own faces are there, or the wait for them is over. */
+	interfaceFonts: Promise<void>,
 ): void {
 	if (!(rootElement instanceof HTMLElement)) {
 		throw new Error('The Orchbee Desktop application root element is missing.');
@@ -834,6 +839,7 @@ export function startDesktopServerWorkbench(
 		system,
 		ctrlCCopiesSelection,
 		storage,
+		interfaceFonts,
 	).catch(() => {
 		showSessionUnavailable(
 			targetWindow,

@@ -617,10 +617,11 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - Version: 4.1
 - License: SIL Open Font License 1.1
 - Use in Orchbee: the Regular, Medium, SemiBold and Bold web faces of the release, cut to the Latin
-  characters they are declared for with every layout feature kept, which the website serves for the
-  Latin interface text of the windows it draws as a Mac's, where the visitor's system lacks SF Pro
+  characters they are declared for with every layout feature kept: the Desktop application's Latin
+  interface text where the system has no Mac interface fonts, and the Latin interface text of the
+  windows the website draws as a Mac's, where the visitor's system lacks SF Pro
 - License text: [`Inter-OFL.txt`](resources/fonts/Inter-OFL.txt)
-- Carried by: website
+- Carried by: Desktop application, website
 
 ## DejaVu Sans Mono
 

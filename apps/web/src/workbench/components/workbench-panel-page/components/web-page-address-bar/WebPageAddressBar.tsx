@@ -90,7 +90,7 @@ interface WebPageAddressBarProps {
 	/** What the bar shows before Back, at its start. */
 	readonly start?: React.ReactNode;
 	readonly state: WorkbenchWebPageState | null;
-	/** Whether the bar stands in a row with the title bars of other Panels, as tall as they are. */
+	/** Whether the bar is a Panel's title bar, as tall as every Panel's and level with them. */
 	readonly titleBar: boolean;
 }
 

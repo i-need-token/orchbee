@@ -22,6 +22,11 @@ export interface WorkbenchAgentObservation {
 	readonly state: WorkbenchAgentState;
 	/** Server turn acknowledgement, absent when this source cannot report it; never inferred locally. */
 	readonly completion?: 'none' | 'awaiting-input' | 'acknowledged';
+	/**
+	 * When the Agent began to show the state its row shows, which is its state with the completion,
+	 * in Unix milliseconds by the Server's clock; absent where the Server does not say.
+	 */
+	readonly displayStateSince?: number;
 }
 
 export interface WorkbenchAgentSnapshot {

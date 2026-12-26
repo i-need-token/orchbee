@@ -61,7 +61,7 @@ interface WorkbenchPanelPageProps {
 	readonly shown: boolean;
 	/** What the address bar shows before Back, as the page's grip. */
 	readonly start?: React.ReactNode;
-	/** Whether the address bar stands in a row with the title bars of other Panels. */
+	/** Whether the address bar is a Panel's title bar. */
 	readonly titleBar?: boolean;
 }
 
@@ -333,6 +333,7 @@ export function WorkbenchPanelPage({
 					focusRequest={find.request}
 					matchCase={find.matchCase}
 					pages={pages}
+					platform={host.platform}
 					text={find.text}
 					onClose={() => setFind((before) => ({ ...before, open: false }))}
 					onMatchCaseChange={(matchCase) => setFind((before) => ({ ...before, matchCase }))}

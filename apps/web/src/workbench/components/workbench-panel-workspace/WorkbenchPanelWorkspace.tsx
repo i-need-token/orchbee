@@ -45,7 +45,6 @@ interface WorkbenchPanelWorkspaceProps {
 	readonly createPanelTerminal: WorkbenchSharedPanelTerminalCreate;
 	readonly fileViews?: WorkbenchPanelWorkspaceView['fileViews'];
 	readonly focusFileContent?: WorkbenchPanelWorkspaceView['focusFileContent'];
-	readonly rowContentActions?: WorkbenchPanelWorkspaceView['rowContentActions'];
 	readonly webPageMenu: WorkbenchPanelWorkspaceView['webPageMenu'];
 	readonly webPages: WorkbenchPanelWorkspaceView['webPages'];
 	readonly processesPages: WorkbenchPanelWorkspaceView['processesPages'];
@@ -97,7 +96,6 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 	createPanelTerminal,
 	fileViews,
 	focusFileContent,
-	rowContentActions,
 	webPageMenu,
 	webPages,
 	processesPages,
@@ -135,7 +133,6 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		createPanelTerminal,
 		fileViews,
 		focusFileContent,
-		rowContentActions,
 		webPageMenu,
 		webPages,
 		processesPages,

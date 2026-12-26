@@ -18,8 +18,11 @@
 		var(--ob-sys-motion-easing-standard);
 }
 
+/* Under the row the wash lies on the sheet alone, with the sheet's corners. */
 .root[data-below-row]::before {
-	top: var(--ob-comp-workbench-horizontal-chrome-height);
+	inset: var(--ob-comp-workbench-horizontal-chrome-height) var(--ob-comp-workbench-sheet-inset)
+		var(--ob-comp-workbench-sheet-inset);
+	border-radius: var(--ob-comp-workbench-sheet-radius);
 }
 
 .root[data-joins]::before {

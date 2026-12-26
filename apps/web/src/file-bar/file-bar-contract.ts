@@ -1,5 +1,6 @@
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+import type { ProductIconName } from '@orchbee/ui/components';
 import type { ComponentType, PointerEvent, ReactElement } from 'react';
 
 import type { explorerOverlayDecorations, FileExplorerProps } from '../file-explorer';
@@ -55,6 +56,8 @@ export type FileBarRowMenuEntry =
 	  }
 	| {
 			readonly disabled: boolean;
+			/** What leads the row, as every command of a menu has its icon. */
+			readonly icon: ProductIconName;
 			readonly id: string;
 			readonly kind: 'command';
 			readonly label: string;

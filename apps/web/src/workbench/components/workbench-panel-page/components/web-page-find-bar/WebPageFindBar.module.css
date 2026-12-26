@@ -1,50 +1,14 @@
-/* A row under the address bar, as nothing of the window can show over the page. */
+/* A row under the address bar, as nothing of the window can show over the page: the find bar stands
+   at its end, as wide as the one that floats over a terminal's corner, so that a find is in the same
+   place in every content. */
 .root {
 	display: flex;
 	flex: none;
-	align-items: center;
-	gap: var(--ob-ref-space-0-5);
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-2);
+	justify-content: flex-end;
 	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	color: var(--ob-sys-color-text-primary);
 }
 
-.root .input {
-	width: min(var(--ob-ref-container-sm), 100%);
+.bar {
+	width: min(var(--ob-ref-size-dialog), 100%);
 	min-width: var(--ob-ref-space-0);
-	height: var(--ob-ref-size-control-sm);
-	flex: 0 1 auto;
-	font: var(--ob-sys-typography-label-md);
-}
-
-.position {
-	flex: none;
-	padding: 0 var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
-	white-space: nowrap;
-}
-
-.position:empty {
-	display: none;
-}
-
-.action {
-	flex: none;
-	color: var(--ob-sys-color-icon-muted);
-}
-
-.toggle {
-	width: var(--ob-ref-size-control-xs);
-	height: var(--ob-ref-size-control-xs);
-	min-width: var(--ob-ref-size-control-xs);
-	flex: none;
-	padding: var(--ob-ref-space-0);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	color: var(--ob-sys-color-text-secondary);
-}
-
-.toggle[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
 }

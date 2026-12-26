@@ -1,15 +1,18 @@
-/** How often the running times move on. */
-const TICK_MILLISECONDS = 1_000;
-
 /**
- * The time the page's running times count to, taken once a second while the page is in sight and any
- * of them shows.
+ * The time a view's running times count to, taken once a tick while the view is in sight and any of
+ * them shows.
  */
-export class PageClock {
+export class WorkbenchRunningClock {
 	readonly #listeners = new Set<() => void>();
+	readonly #tickMilliseconds: number;
 	#inSight = false;
 	#time = Date.now();
 	#timer: ReturnType<typeof setInterval> | null = null;
+
+	/** `tickMilliseconds` is how often the running times move on. */
+	constructor(tickMilliseconds: number) {
+		this.#tickMilliseconds = tickMilliseconds;
+	}
 
 	/** The time as last taken, the same between two ticks. */
 	readonly time = (): number => this.#time;
@@ -36,7 +39,7 @@ export class PageClock {
 			this.#timer = null;
 			return;
 		}
-		this.#timer = setInterval(this.#tick, TICK_MILLISECONDS);
+		this.#timer = setInterval(this.#tick, this.#tickMilliseconds);
 		this.#tick();
 	}
 

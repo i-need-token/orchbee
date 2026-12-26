@@ -5,6 +5,7 @@ import type {
 	TypedActionRuntime,
 } from '@orchbee/actions';
 import { fileBarMessages, type MessageDescriptor } from '@orchbee/i18n';
+import type { ProductIconName } from '@orchbee/ui/components';
 
 import {
 	FILE_BAR_VIEW_IDS,
@@ -65,6 +66,7 @@ function commandOf(
 		| typeof WORKBENCH_ACTION_IDS.toggleFileBar
 		| typeof WORKBENCH_ACTION_IDS.toggleFileBarPosition,
 	label: MessageDescriptor,
+	icon: ProductIconName,
 	source: FileBarMenuSource,
 	{ formatMessage, report, scope, shortcutLabelForAction, typedRuntime }: FileBarAreaMenuOptions,
 ): FileBarRowMenuEntry | null {
@@ -73,6 +75,7 @@ function commandOf(
 	if (resolved === null || resolved.availability.kind === 'hidden') return null;
 	return {
 		disabled: resolved.availability.kind === 'disabled',
+		icon,
 		id: actionId,
 		kind: 'command',
 		label: formatMessage(label),
@@ -83,7 +86,7 @@ function commandOf(
 
 /**
  * The File Bar's Area menu: Move File Bar Left or Right, which toggles the side as VS Code's does, and
- * Hide File Bar.
+ * Hide File Bar. The move leads with the side the File Bar goes to.
  */
 export function buildFileBarAreaMenu(
 	options: FileBarAreaMenuOptions,
@@ -93,10 +96,17 @@ export function buildFileBarAreaMenu(
 		commandOf(
 			WORKBENCH_ACTION_IDS.toggleFileBarPosition,
 			options.position === 'right' ? fileBarMessages.moveLeft : fileBarMessages.moveRight,
+			options.position === 'right' ? 'sidebar-left' : 'sidebar-right',
 			source,
 			options,
 		),
-		commandOf(WORKBENCH_ACTION_IDS.toggleFileBar, fileBarMessages.hideFileBar, source, options),
+		commandOf(
+			WORKBENCH_ACTION_IDS.toggleFileBar,
+			fileBarMessages.hideFileBar,
+			'eye-closed',
+			source,
+			options,
+		),
 	].filter((entry) => entry !== null);
 }
 

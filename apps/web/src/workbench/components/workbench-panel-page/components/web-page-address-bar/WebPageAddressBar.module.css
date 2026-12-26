@@ -10,9 +10,18 @@
 	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
-/* In a row with the title bars of other Panels, its buttons stand level with theirs. */
+/* A Panel's title bar: as tall as every Panel's above its line, so that its buttons stand level with
+   theirs, and its first one centered where a title bar's icon is, under the Tab's. The grip that
+   drags the Panel stands in that icon's place. */
 .root[data-title-bar] {
-	padding-block: var(--ob-ref-space-0-5);
+	box-sizing: content-box;
+	height: var(--ob-comp-workbench-panel-header-height);
+	padding-block: var(--ob-ref-space-0);
+	padding-inline-start: calc(var(--ob-comp-workbench-panel-title-inset) - var(--ob-ref-space-1));
+}
+
+.root[data-title-bar] > [data-slot='web-page-grip'] {
+	margin-inline-start: var(--ob-ref-space-1);
 }
 
 .command {
@@ -26,6 +35,22 @@
 	flex: 1;
 	margin-inline: var(--ob-ref-space-1);
 	font: var(--ob-sys-typography-body-sm);
+}
+
+/* In a Panel's title bar the field is as tall as the bar's buttons, so that it keeps the same room to
+   the sheet's edge above and to the bar's line below as they do, its address reads in a title's
+   size, and what stands at its end fits inside its outline. */
+.root[data-title-bar] .field {
+	height: var(--ob-ref-size-control-xs);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+
+.root[data-title-bar] .address {
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.root[data-title-bar] .end :global([data-slot='input-group-button']) {
+	height: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
 }
 
 .address {

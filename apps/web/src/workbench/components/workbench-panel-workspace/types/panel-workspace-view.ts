@@ -13,10 +13,7 @@ import type {
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
 import type { WorkbenchProcessesPageHost } from '../../../types/workbench-processes-page';
-import type {
-	WorkbenchPanelFileViews,
-	WorkbenchRowContentPlace,
-} from '../../../types/workbench-panel-file';
+import type { WorkbenchPanelFileViews } from '../../../types/workbench-panel-file';
 import type {
 	WorkbenchWebPageHost,
 	WorkbenchWebPageMenu,
@@ -81,10 +78,6 @@ export interface PanelWorkspaceMessages {
 	readonly restore: string;
 	/** The Panel menu's and the terminal right-click menu's New child terminal. */
 	readonly newChildTerminal: string;
-	/** The row after it that opens every launch profile and Agent to start one in a child terminal. */
-	readonly startInNewChildTerminal: string;
-	/** The Panel menu's New Web Page. */
-	readonly newWebPage: string;
 	/** The bottom bar's +N item and what it is named. */
 	readonly overflow: (count: number) => string;
 	readonly overflowLabel: (count: number) => string;
@@ -231,11 +224,6 @@ export interface WorkbenchPanelWorkspaceView {
 	 * page's.
 	 */
 	readonly panelMachineMenu: (panelId: string) => WorkbenchActionMenuEntry | undefined;
-	/**
-	 * New Web Page from a Panel's menu, which opens a page right after the Panel's Tab: what runs it,
-	 * or null where this window opens no pages.
-	 */
-	readonly newWebPage: (panelId: string, source: ActionInvocationSource) => (() => void) | null;
 	readonly cancelPanelVisualSelection: (restoreSourceFocus: boolean) => void;
 	readonly cancelClose: () => void;
 	/** Whether the Server closes one child terminal, which gives child items their close button. */
@@ -291,11 +279,6 @@ export interface WorkbenchPanelWorkspaceView {
 	 * shows it; absent where Panels show no files.
 	 */
 	readonly focusFileContent?: ((contentId: string) => void) | undefined;
-	/**
-	 * The place at the end of the Area's Tab row for the title actions of a file alone in its Tab;
-	 * null while they show nowhere, and absent where the row has no such place.
-	 */
-	readonly rowContentActions?: WorkbenchRowContentPlace | null | undefined;
 	/** A web page's own rows of a menu, as its card's buttons and its address bar's menu offer them. */
 	readonly webPageMenu: WorkbenchWebPageMenu;
 	/** Desktop's pages, which show in their Panels; null where a page shows as its card. */

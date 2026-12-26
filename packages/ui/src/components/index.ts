@@ -80,6 +80,8 @@ export {
 	ResizablePanelGroup,
 	type ResizablePanelGroupHandle,
 	type ResizablePanelHandle,
+	Popover,
+	PopoverContent,
 	Select,
 	SelectContent,
 	SelectItem,

@@ -2,6 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { processesPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
+import { WorkbenchRunningClock } from '../../model/WorkbenchRunningClock';
 import type { WorkbenchProcessesView } from '../../types/workbench-processes';
 import type { WorkbenchProcessesPageHost } from '../../types/workbench-processes-page';
 import { subscribeToNothing } from '../../utils/subscribeToNothing';
@@ -13,11 +14,13 @@ import { ProcessesList } from './components/processes-list/ProcessesList';
 import { useNarrowPage } from './hooks/useNarrowPage';
 import { usePageInSight } from './hooks/usePageInSight';
 import { useShownReport } from './hooks/useShownReport';
-import { PageClock } from './model/PageClock';
 import { pageMachines } from './model/page-machines';
 import { pageTerminals } from './model/pageTerminals';
 import { ProcessesPageModel } from './model/ProcessesPageModel';
 import styles from './WorkbenchProcessesPage.module.css';
+
+/** How often the page's running times move on. */
+const RUNNING_TIME_TICK_MILLISECONDS = 1_000;
 
 export interface WorkbenchProcessesPageProps {
 	/** Whether the page takes the keyboard, as the focused Panel's content of the shown Tab does. */
@@ -47,7 +50,7 @@ export function WorkbenchProcessesPage({
 	const [model] = React.useState(() => host.modelOf(contentId, () => new ProcessesPageModel()));
 	const { filters, sort } = React.useSyncExternalStore(model.subscribe, model.getSnapshot);
 	const inSight = usePageInSight(shown);
-	const [clock] = React.useState(() => new PageClock());
+	const [clock] = React.useState(() => new WorkbenchRunningClock(RUNNING_TIME_TICK_MILLISECONDS));
 	React.useEffect(() => {
 		clock.show(inSight);
 		return () => clock.show(false);

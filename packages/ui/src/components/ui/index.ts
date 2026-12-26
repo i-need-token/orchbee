@@ -84,6 +84,8 @@ export {
 	type ResizablePanelHandle,
 } from './resizable';
 
+export { Popover, PopoverContent } from './popover';
+
 export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 
 export { Switch } from './switch';

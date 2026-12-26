@@ -1,0 +1,86 @@
+/* The chooser is eight 32 px cells wide inside 12 px on every side, and as tall on every page: the
+   tabs, the color, six rows of pictures and Random, 12 px apart. */
+.root {
+	display: grid;
+	width: calc(var(--ob-ref-size-control-md) * 8 + var(--ob-ref-space-3) * 2);
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-3);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* The tabs are one segmented control, as the Panel's switch between conversation and terminal is: a
+   subtle track with the shown page filled. */
+.pages {
+	display: grid;
+	grid-auto-columns: minmax(0, 1fr);
+	grid-auto-flow: column;
+	padding: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
+}
+
+.page {
+	height: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1);
+	overflow: hidden;
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	outline: none;
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	transition:
+		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.page:hover,
+.page[aria-selected='true'] {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.page[aria-selected='true'] {
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-current);
+}
+
+.page:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+/* The pictures take six rows of 32 px, and three while the color's area shows above them, so the
+   chooser keeps its size. The box reaches into the chooser's own 12 px at the end: a page that
+   scrolls puts its scrollbar there, and one that does not keeps that room free, so the pictures
+   stand in the same place on every page. */
+.pictures {
+	height: calc(var(--ob-ref-size-control-md) * 6);
+	margin-inline-end: calc(-1 * var(--ob-ref-space-3));
+}
+
+.pictures[data-area-open] {
+	height: calc(var(--ob-ref-size-control-md) * 3);
+}
+
+/* The page of a person's own image has neither the color's row above it nor Random below it, and
+   takes their room: two rows of 24 px and their two gaps. */
+.pictures[data-page='image'] {
+	height: calc(
+		var(--ob-ref-size-control-md) * 6 + var(--ob-ref-size-control-xs) * 2 + var(--ob-ref-space-3) *
+			2
+	);
+}
+
+.pictures:is([data-page='text'], [data-page='image']) {
+	padding-inline-end: var(--ob-ref-space-3);
+}
+
+/* Random stands at the end, where a hand leaves the pictures. */
+.actions {
+	display: flex;
+	min-height: var(--ob-ref-size-control-xs);
+	align-items: center;
+	justify-content: flex-end;
+}

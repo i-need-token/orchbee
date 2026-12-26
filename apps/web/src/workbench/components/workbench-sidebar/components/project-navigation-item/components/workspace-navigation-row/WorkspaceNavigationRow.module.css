@@ -1,20 +1,27 @@
 /* The column takes the sidebar's width whatever the row holds, so a long name, branch or main Agent
    line ends in an ellipsis instead of widening the row past the sidebar. */
+/* A Workspace's rows touch: the room between rows lies between Workspaces, so each reads as one
+   block with its Agents. */
 .workspace {
 	position: relative;
 	display: grid;
 	min-width: 0;
 	grid-template-columns: minmax(0, 1fr);
-	gap: var(--ob-ref-space-0-5);
+	gap: var(--ob-ref-space-0);
 }
 
 /* While its Agent rows scroll beneath it, the Workspace's row stays at the top of the list, so the
    list always names whose Agents it shows, until the Workspace's last row pushes it away. It paints
-   the sidebar's own surface, the subtle tint over the raised surface, under the row's fill. */
+   the sidebar's own surface, the subtle tint over the raised surface, under the row's fill: across
+   the list's whole width, its 8 px side insets included, so a raised row passing beneath is covered
+   to the ends of its shadow, and 4 px above the row, so the row at the top keeps that from the
+   list's edge. Those 4 px lie in the room above the Workspace, so no row moves for them. */
 .head {
 	position: sticky;
 	top: 0;
 	z-index: var(--ob-ref-layer-sticky);
+	margin: calc(-1 * var(--ob-ref-space-1)) calc(-1 * var(--ob-ref-space-2)) 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2) 0;
 	background:
 		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
 		var(--ob-sys-color-surface-raised);
@@ -41,28 +48,32 @@
 		color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
+/* A row whose icon is being chosen keeps the fill of a row with its menu open, which ties the
+   chooser beside it to the row; its icon stays in sight, since each choice shows there. */
 .row:hover,
 .row[data-popup-open],
+.row[data-choosing-icon],
 .row:has(.tool[aria-expanded='true']) {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-text-primary);
 }
 
-/* Current sits one step above hover. A current Workspace whose current Agent row shows beneath it
-   leaves the fill to that row, so one row alone is filled; its name and lead icon stay primary. */
-.row[data-current] {
-	background: var(--ob-sys-color-surface-selected);
+/* Current is the one raised place of the list: the nearest surface, with the hairline and shadow of
+   what is current, as a row's active Tab has them, the hairline inside the row's box since the
+   list's rows touch. The pointer changes nothing on it. A current
+   Workspace whose current Agent row shows beneath it leaves that to the row, so one row alone is
+   raised; its lead icon stays primary. */
+.row[data-current],
+.row[data-current]:hover,
+.row[data-current][data-popup-open],
+.row[data-current]:has(.tool[aria-expanded='true']) {
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current-inset);
 	color: var(--ob-sys-color-text-primary);
 }
 
 .row[data-current-agent-below] {
 	color: var(--ob-sys-color-text-primary);
-}
-
-.row[data-current]:hover,
-.row[data-current][data-popup-open],
-.row[data-current]:has(.tool[aria-expanded='true']) {
-	background: var(--ob-sys-color-surface-selected-hover);
 }
 
 .row:has(> .rowMain:active) {
@@ -130,14 +141,14 @@
 	grid-template-columns: auto minmax(0, max-content) minmax(min-content, 1fr);
 }
 
-/* Lines 2 and 3 are label-xs's 16 px line box less 4 px, and start where the name does. */
+/* Lines 2 and 3 are label-sm's 16 px line box less 4 px, and start where the name does. */
 .line2,
 .line3 {
 	display: flex;
 	height: var(--ob-ref-space-3);
 	padding-inline-start: calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 	white-space: nowrap;
 }
 
@@ -159,7 +170,9 @@
 }
 
 /* The lead icon, a folder that opens while the Agent rows show, or another machine's globe in the
-   folder's color, leads the name by the Agent rows' 6 px column gap. Under the pointer or focus a Workspace
+   folder's color, leads the name by the Agent rows' 6 px column gap. Where the Session keeps icons
+   the Workspace's own 18 px icon leads instead, centered on the same column, so it reaches 2 px past
+   the column on each side and stands where the fold chevron does. Under the pointer or focus a Workspace
    with Agents puts its fold chevron in the icon's place; touch, which has no pointer presence,
    always shows the chevron. */
 .lead {
@@ -244,6 +257,13 @@
 	text-overflow: ellipsis;
 }
 
+/* The name is the list's first ink: a Workspace is the unit the list is made of, so its name is in
+   primary text whether or not it is current. It keeps the weight of the list's other text, which
+   reads by ink and place: a heavier name on every Workspace makes the whole list dense. */
+.name {
+	color: var(--ob-sys-color-text-primary);
+}
+
 /* The branch or folder gives way to the changes, which never shrink. */
 .lineText {
 	flex: 0 1 auto;
@@ -277,7 +297,7 @@
 
 .end > [data-slot='workbench-machine-mark'] {
 	margin-inline-end: var(--ob-ref-space-2);
-	font: var(--ob-sys-typography-label-xs);
+	font: var(--ob-sys-typography-label-sm);
 }
 
 .tools {
@@ -320,11 +340,11 @@
 }
 
 .added {
-	color: var(--ob-sys-color-git-added);
+	color: var(--ob-sys-color-git-lines-added);
 }
 
 .removed {
-	color: var(--ob-sys-color-git-deleted);
+	color: var(--ob-sys-color-git-lines-removed);
 }
 
 .disconnected {

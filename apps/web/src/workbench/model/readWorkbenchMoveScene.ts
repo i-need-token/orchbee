@@ -1,4 +1,7 @@
+import type { NavigationIconView } from '../../navigation-icon';
 import { workspaceHoldsArea } from '../../project-workspace';
+import type { WorkbenchNavigationIconChoices } from '../types/workbench-navigation-icons';
+import { workspaceIconView } from './workbench-navigation-icon-views';
 import {
 	listWorkbenchNeighborAreas,
 	nameWorkbenchArea,
@@ -22,9 +25,11 @@ export interface WorkbenchMoveScene {
 	readonly tabs: readonly { readonly tabId: string; readonly title: string }[];
 	/**
 	 * The other Workspaces, whose first Area of Tabs in the layout a content or a Tab can move into, by
-	 * name and Project as the Sidebar shows them.
+	 * name, Project and icon as the Sidebar shows them; a Workspace without an icon of its own has
+	 * none here.
 	 */
 	readonly workspaces: readonly {
+		readonly icon: NavigationIconView | null;
 		readonly name: string;
 		readonly project: string | null;
 		readonly terminalContextId: string;
@@ -35,6 +40,7 @@ export interface WorkbenchMoveScene {
 export function readWorkbenchMoveScene(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	terminalContextId: string,
+	icons: WorkbenchNavigationIconChoices | null,
 ): WorkbenchMoveScene | null {
 	const { projects, workspaces } = runtime.getSnapshot();
 	const workspace = workspaces.find((each) => workspaceHoldsArea(each, terminalContextId));
@@ -50,6 +56,7 @@ export function readWorkbenchMoveScene(
 		workspaces: workspaces
 			.filter((each) => each.id !== workspace.id)
 			.map((each) => ({
+				icon: workspaceIconView(icons, each, each.name),
 				name: each.name,
 				project: projects.find((project) => project.id === each.projectId)?.name ?? null,
 				terminalContextId: each.terminalContextId,
