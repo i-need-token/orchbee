@@ -56,10 +56,13 @@ export function GitGraphViewMenu({
 			/>
 			<DropdownMenuContent align='end' className={styles['menu']}>
 				<DropdownMenuGroup>
-					<DropdownMenuLabel>{intl.formatMessage(gitGraphMessages.viewShow)}</DropdownMenuLabel>
+					<DropdownMenuLabel inset>
+						{intl.formatMessage(gitGraphMessages.viewShow)}
+					</DropdownMenuLabel>
 					{SHOWN.map(({ label, option }) => (
 						<DropdownMenuCheckboxItem
 							checked={options[option]}
+							inset
 							key={option}
 							onCheckedChange={(checked) => onChange({ [option]: checked })}
 						>
@@ -69,10 +72,13 @@ export function GitGraphViewMenu({
 				</DropdownMenuGroup>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
-					<DropdownMenuLabel>{intl.formatMessage(gitGraphMessages.viewCommits)}</DropdownMenuLabel>
+					<DropdownMenuLabel inset>
+						{intl.formatMessage(gitGraphMessages.viewCommits)}
+					</DropdownMenuLabel>
 					{main === null ? null : (
 						<DropdownMenuCheckboxItem
 							checked={options.ownCommits}
+							inset
 							onCheckedChange={(ownCommits) => onChange({ ownCommits })}
 						>
 							{intl.formatMessage(gitGraphMessages.viewOwn, { branch: main })}
@@ -80,6 +86,7 @@ export function GitGraphViewMenu({
 					)}
 					<DropdownMenuCheckboxItem
 						checked={options.foldMerges}
+						inset
 						onCheckedChange={(foldMerges) => onChange({ foldMerges })}
 					>
 						{intl.formatMessage(gitGraphMessages.viewFold)}
@@ -87,10 +94,17 @@ export function GitGraphViewMenu({
 				</DropdownMenuGroup>
 				<DropdownMenuSeparator />
 				<DropdownMenuGroup>
-					<DropdownMenuLabel>{intl.formatMessage(gitGraphMessages.viewOrder)}</DropdownMenuLabel>
+					<DropdownMenuLabel inset>
+						{intl.formatMessage(gitGraphMessages.viewOrder)}
+					</DropdownMenuLabel>
 					<DropdownMenuRadioGroup value={options.order}>
 						{ORDERS.map(({ label, order }) => (
-							<DropdownMenuRadioItem key={order} value={order} onClick={() => onChange({ order })}>
+							<DropdownMenuRadioItem
+								inset
+								key={order}
+								value={order}
+								onClick={() => onChange({ order })}
+							>
 								{intl.formatMessage(label)}
 							</DropdownMenuRadioItem>
 						))}
