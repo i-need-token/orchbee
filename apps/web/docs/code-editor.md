@@ -31,8 +31,16 @@ a 1×1 canvas, which resolves `oklch()` and `color-mix()` into sRGB bytes. Monac
 as opaque, so text colors are painted over the canvas color first; fills keep their alpha and layer
 as the page's do. The syntax roles color the tokens of every language, in the code of a
 [Markdown preview](markdown-preview.md) as in an editor, and the theme inherits no rules from
-Monaco's own, whose colors would show through every named theme. Colors the theme leaves out keep
-Monaco's defaults for the polarity.
+Monaco's own, whose colors would show through every named theme.
+
+The theme names a system role for every color of the parts `monaco-entry.ts` loads, so that no
+default of VS Code's shows: a color Monaco derives from one the theme names follows it, and a part
+loaded later brings its colors into `codeEditorThemeData.ts` with it. Monaco's widgets stay Monaco's,
+in the boxes its own code measures. They take their colors from the theme, and their type, corners
+and shadows from `CodeEditorWidgets.module.css`, since Monaco reads those from sizes that only VS
+Code's workbench defines. A surface role is opaque in the dark theme, so what must show something
+through it in both themes, such as a mark over text or the block on a diff's overview, takes a part
+of a color's own alpha instead.
 
 ## File languages
 

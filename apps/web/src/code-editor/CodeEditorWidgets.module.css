@@ -1,5 +1,13 @@
-/* The shapes, shadows and surfaces that Monaco's widgets take from the sizes and colors of VS Code's
-   workbench, which Monaco outside VS Code leaves undefined. */
+/* Monaco's own widgets in the product's form: `codeEditorThemeData.ts` gives them its colors, and
+   this their type, shapes and shadows, which Monaco takes from the sizes of VS Code's workbench and
+   leaves undefined outside it. The widgets stay Monaco's, in the boxes its own code measures. */
+
+/* Whatever Monaco writes outside the code, such as its find widget, a hover, a message or a diff's
+   folded lines, in the interface's face at the body's size: Monaco's own rule names the system's
+   face. The code sets its font on its own elements, which this does not reach. */
+.widgets :global(.monaco-editor) {
+	font: var(--ob-sys-typography-body-sm);
+}
 
 /* The widgets whose sizes leave out padding and borders, which the page's reset counts in. Orchbee's
    own elements within an editor are sized as the page's are, so this names Monaco's. */
@@ -8,8 +16,8 @@
 	box-sizing: content-box;
 }
 
-/* The find and replace widget. Its shadow reaches farther than Monaco moves the closed widget above
-   the editor, so only the open one has it. */
+/* The find and replace widget, in the find bar's form. Its shadow reaches farther than Monaco moves
+   the closed widget above the editor, so only the open one has it. */
 .widgets :global(.monaco-editor .find-widget) {
 	border-radius: var(--ob-ref-radius-ui-md);
 }
@@ -18,8 +26,32 @@
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
-.widgets :global(.monaco-editor .find-widget .button.toggle) {
+/* What is typed has a field's weight. The rule stays below Monaco's own for the widget, which keeps
+   the line height its code measures the fields by. */
+:where(.widgets) :global(:where(.monaco-editor .find-widget)) {
+	font: var(--ob-sys-typography-label-md);
+}
+
+/* The count of matches, quiet beside the field as the find bar's is; none found stays the error's. */
+.widgets :global(.monaco-editor .find-widget .matchesCount) {
+	align-items: center;
+	padding-block: var(--ob-ref-space-0);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.widgets :global(.monaco-editor .find-widget.no-results .matchesCount) {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+/* Its buttons are icon buttons: a tile whose glyph takes the hover role under the pointer. */
+.widgets :global(.monaco-editor .find-widget .button) {
 	border-radius: var(--ob-ref-radius-ui-sm);
+}
+
+.widgets :global(.monaco-editor .find-widget .button:not(.disabled):hover) {
+	color: var(--ob-sys-color-icon-hover);
 }
 
 /* A hover, whose own frame clips what it says. */
@@ -28,24 +60,93 @@
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
+/* The name a button of Monaco's shows under the pointer, as the product's tooltip names one: the
+   same two roles, inverse to the page, and no pointer. */
+.widgets :global(.monaco-hover.workbench-hover) {
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-surface-canvas);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.widgets :global(.monaco-hover.workbench-hover .hover-contents) {
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-3);
+}
+
+.widgets :global(.workbench-hover-pointer) {
+	display: none;
+}
+
+/* What a field says about its text, such as a regular expression that does not parse; it hangs
+   below the field, so its lower corners are the field's. */
+.widgets :global(.monaco-inputbox-container .monaco-inputbox-message) {
+	border-end-start-radius: var(--ob-ref-radius-sm);
+	border-end-end-radius: var(--ob-ref-radius-sm);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* A message the editor shows at the cursor, such as that a file cannot be edited: a note on the
+   overlay surface with the edge every floating surface has, not a validation box in a status color. */
+.widgets :global(.monaco-editor .monaco-editor-overlaymessage .message) {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border-color: var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	box-shadow: var(--ob-sys-shadow-overlay);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.widgets :global(.monaco-editor .monaco-editor-overlaymessage .anchor.top) {
+	border-bottom-color: var(--ob-sys-color-border-strong);
+}
+
+.widgets :global(.monaco-editor .monaco-editor-overlaymessage .anchor.below) {
+	border-top-color: var(--ob-sys-color-border-strong);
+}
+
+/* The banner over a file with many unusual characters: a quiet strip, its links the product's. */
+.widgets :global(.editor-banner) {
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.widgets :global(.editor-banner .icon-container .codicon) {
+	color: var(--ob-sys-color-status-info);
+}
+
+.widgets :global(.editor-banner .message-actions-container a) {
+	color: var(--ob-sys-color-text-link);
+}
+
+/* The lines a diff folds away: where one drags to show more of them shows a quiet line under the
+   pointer, not the focus color. */
+.widgets :global(.monaco-editor .diff-hidden-lines:not(.dragging) .top:hover),
+.widgets :global(.monaco-editor .diff-hidden-lines:not(.dragging) .bottom:hover),
+.widgets :global(.monaco-editor .diff-hidden-lines .top.dragging),
+.widgets :global(.monaco-editor .diff-hidden-lines .bottom.dragging) {
+	background-color: var(--ob-sys-color-border-strong);
+}
+
 /* A scrollbar's thumb, rounded as the page's own; `code-editor-parts.ts` sizes it. */
 .widgets :global(.monaco-scrollable-element > .scrollbar > .slider) {
 	border-radius: var(--ob-ref-radius-full);
 }
 
-/* Where a diff's overview stands in the diff, quieter than a scrollbar's thumb, which is far
-   narrower, and rounded as one is. */
+/* Where a diff's overview stands in the diff, rounded as a scrollbar's thumb is and far quieter,
+   since it is five times as wide and lies over the marks of what changed, which must show through
+   it in both themes: a part of the thumb's color, more of it under the pointer, and all of it while
+   dragged. */
 .widgets :global(.monaco-diff-editor .diffViewport) {
 	border-radius: var(--ob-ref-radius-ui-sm);
-	background: color-mix(in srgb, var(--ob-sys-color-scrollbar-thumb) 50%, transparent);
+	background: color-mix(in srgb, var(--ob-sys-color-scrollbar-thumb) 30%, transparent);
 }
 
 .widgets :global(.monaco-diff-editor .diffViewport:hover) {
-	background: var(--ob-sys-color-scrollbar-thumb);
+	background: color-mix(in srgb, var(--ob-sys-color-scrollbar-thumb) 60%, transparent);
 }
 
 .widgets :global(.monaco-diff-editor .diffViewport:active) {
-	background: var(--ob-sys-color-scrollbar-thumb-hover);
+	background: var(--ob-sys-color-scrollbar-thumb);
 }
 
 /* The buttons of a toolbar. */
