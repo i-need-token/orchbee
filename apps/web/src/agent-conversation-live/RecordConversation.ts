@@ -101,7 +101,7 @@ export class RecordConversation implements LiveConversation {
 		this.#live = new LiveTranscript(
 			this.#client,
 			source,
-			{ id: context.id, title: null, workspace: context.workspace },
+			{ title: null, workspace: context.workspace },
 			{
 				conversation: (conversation, unread) => {
 					if (this.#disposed || this.#reading.kind === 'failed') return;
@@ -150,7 +150,7 @@ export class RecordConversation implements LiveConversation {
 		};
 	};
 
-	update({ agentStartedAt, endsAt, file, size }: LiveRecord): void {
+	update(id: string, { agentStartedAt, endsAt, file, size }: LiveRecord): void {
 		if (this.#disposed || this.#reading.kind === 'failed') return;
 		if (agentStartedAt !== this.#agentStartedAt) {
 			this.#agentStartedAt = agentStartedAt;
@@ -160,7 +160,7 @@ export class RecordConversation implements LiveConversation {
 				this.#watchSubagents();
 			}
 		}
-		this.#live.update(file, size, endsAt);
+		this.#live.update(id, file, size, endsAt);
 	}
 
 	setActivity(activity: LiveConversationActivity): void {

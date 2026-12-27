@@ -212,7 +212,7 @@ class LiveFileRead {
  */
 export class LiveTranscript {
 	readonly #client: LiveTranscriptClient;
-	readonly #context: TranscriptOpenContext;
+	readonly #context: Omit<TranscriptOpenContext, 'id'>;
 	readonly #listener: LiveTranscriptListener;
 	/** Ends the reads of files beside the record once the conversation is no longer read. */
 	readonly #parts = new AbortController();
@@ -222,7 +222,7 @@ export class LiveTranscript {
 	constructor(
 		client: LiveTranscriptClient,
 		source: AgentConversationSource,
-		context: TranscriptOpenContext,
+		context: Omit<TranscriptOpenContext, 'id'>,
 		listener: LiveTranscriptListener,
 	) {
 		this.#client = client;
@@ -232,10 +232,10 @@ export class LiveTranscript {
 	}
 
 	/**
-	 * The record's file, the bytes it holds now, and where its conversation ends while it does not tell
-	 * so itself; another file than before starts over.
+	 * The conversation's ID, its record's file, the bytes that holds now, and where the conversation
+	 * ends while the file does not tell so itself; another file than before starts over.
 	 */
-	update(file: LiveRecordFile, size: number, endsAt: TranscriptEnd | null): void {
+	update(id: string, file: LiveRecordFile, size: number, endsAt: TranscriptEnd | null): void {
 		if (this.#reading?.file === file) {
 			this.#reading.update(size, endsAt);
 			return;
@@ -247,7 +247,7 @@ export class LiveTranscript {
 			size,
 			endsAt,
 			this.#source,
-			this.#context,
+			{ ...this.#context, id },
 			this.#listener,
 		);
 	}

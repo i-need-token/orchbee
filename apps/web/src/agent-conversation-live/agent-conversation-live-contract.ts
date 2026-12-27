@@ -83,8 +83,11 @@ export interface LiveRecord {
 export interface LiveConversation {
 	readonly getSnapshot: () => LiveConversationReading;
 	readonly subscribe: (listener: () => void) => () => void;
-	/** Reads on in the record as it stands now; another file reads it again from the start. */
-	update(record: LiveRecord): void;
+	/**
+	 * Reads on in the record as it stands now; another file reads it again from the start. `id` is the
+	 * conversation's, which one opened before its first message has only by now.
+	 */
+	update(id: string, record: LiveRecord): void;
 	setActivity(activity: LiveConversationActivity): void;
 	/** What the Session reads of the Agent's screen now, which the conversation shows as cards. */
 	setInterface(reading: LiveInterfaceReading): void;

@@ -36,12 +36,12 @@ export function readSubagentRecord(
 	const transcript = new LiveTranscript(
 		client,
 		source,
-		{ id: link.id, title: null, workspace },
+		{ title: null, workspace },
 		{ conversation: (own) => read(own, content), failed: () => read(null, content) },
 	);
 	const stopReading = readRecord(
 		records.follow(link),
-		({ endsAt, file, size }) => transcript.update(file, size, endsAt),
+		({ endsAt, file, size }) => transcript.update(link.id, file, size, endsAt),
 		() => read(null, content),
 	);
 	return () => {

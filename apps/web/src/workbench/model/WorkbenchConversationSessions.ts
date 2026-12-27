@@ -770,7 +770,7 @@ class WorkbenchConversationSession {
 		}
 		// While the Session finds the file again, the conversation read so far stays.
 		if (followed.kind === 'located' && followed.record !== null) {
-			conversation.live.update(followed.record);
+			conversation.live.update(followed.conversationId, followed.record);
 		}
 		const reading = conversation.live.getSnapshot();
 		if (reading.kind === 'failed') {
