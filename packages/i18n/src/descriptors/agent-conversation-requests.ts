@@ -450,6 +450,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.step.awaiting',
 		'Step row of a step the Agent waits for the person to allow; {subject} says what it would do.',
 	),
+	stepTried: message(
+		'agentConversationRequests.step.tried',
+		'Step row of a step whose result the record does not hold, so that nobody can say whether it was done; {subject} says what it was to do, such as "create notes.md".',
+	),
 	subagentPlanReview: message(
 		'agentConversationRequests.subagent.planReview',
 		"On a subagent's card, what it waits for: the person to review the plan it wrote.",

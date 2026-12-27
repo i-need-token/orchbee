@@ -610,6 +610,7 @@ function stepPresentation(
 		live && step.status === 'running' ? { kind: 'running', since: step.time } : stepOutcome(step);
 	// A step the person declined changed nothing, and lasted only as long as it waited for them.
 	const declined = outcome.kind === 'declined';
+	const linesTold = !declined && outcome.kind !== 'unknown';
 	// A wait's title says how long it lasted.
 	const durationMs =
 		kind !== 'wait' &&
@@ -677,7 +678,7 @@ function stepPresentation(
 					name: step.target.name === null ? null : withoutDirectionControls(step.target.name),
 				};
 	return {
-		added: declined || undone ? null : added,
+		added: linesTold && !undone ? added : null,
 		change:
 			kind === 'change' && step.changes.length === 1 ? (step.changes[0]?.change ?? null) : null,
 		commandLines,
@@ -693,7 +694,7 @@ function stepPresentation(
 		outcome,
 		plan,
 		readRange: kind === 'read' ? step.readRange : null,
-		removed: declined || undone ? null : removed,
+		removed: linesTold && !undone ? removed : null,
 		schedule: step.schedule,
 		scope:
 			(kind === 'search' || kind === 'find') && step.scope !== null
@@ -1885,10 +1886,12 @@ export function turnRows({
 			item.kind === 'plan' && item.path !== null ? [normalizedPath(item.path)] : [],
 		),
 	);
+	// What a turn that broke off was at may never have happened, as where it waited for the person.
+	const told = steps.filter(
+		(step) => ending === 'completed' || stepOutcome(step).kind !== 'unknown',
+	);
 	const changed = changedFiles(
-		steps.filter(
-			({ changes }) => !changes.every(({ path }) => documents.has(normalizedPath(path))),
-		),
+		told.filter(({ changes }) => !changes.every(({ path }) => documents.has(normalizedPath(path)))),
 		workspace,
 	);
 	if (changed.files.length > 0) {

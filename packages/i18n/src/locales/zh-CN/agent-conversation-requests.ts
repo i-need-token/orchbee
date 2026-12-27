@@ -120,6 +120,7 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.record.timedOut': '超时，{agent} 自己决定了：{subject}',
 	'agentConversationRequests.record.void': '没有处理，这一轮已经结束：{subject}',
 	'agentConversationRequests.step.awaiting': '等你允许：{subject}',
+	'agentConversationRequests.step.tried': '尝试{subject}',
 	'agentConversationRequests.subagent.planReview': '等你确认它的计划',
 	'agentConversationRequests.subagent.question': '等你回答：{question}',
 	'agentConversationRequests.subject.access': '访问 {name}',

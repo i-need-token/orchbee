@@ -129,6 +129,7 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.record.timedOut': 'Timed out; {agent} decided: {subject}',
 	'agentConversationRequests.record.void': 'Not handled; the turn ended: {subject}',
 	'agentConversationRequests.step.awaiting': 'Waiting for your OK: {subject}',
+	'agentConversationRequests.step.tried': 'Tried to {subject}',
 	'agentConversationRequests.subagent.planReview': 'Waiting for you to review its plan',
 	'agentConversationRequests.subagent.question': 'Waiting for your answer: {question}',
 	'agentConversationRequests.subject.access': 'open {name}',

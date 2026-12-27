@@ -84,6 +84,21 @@ export function declinedSubject(
 	return asked ? awaitingSubject(presentation) : null;
 }
 
+/**
+ * What a step was to do whose record ends before its result, where its own words would say that it
+ * did it: it may still have waited for the person. Null for any other step, and for a command that
+ * the Agent's description names.
+ */
+export function triedSubject(presentation: StepPresentation): ConversationApprovalSubject | null {
+	const { description, files, kind, outcome } = presentation;
+	if (outcome.kind !== 'unknown') return null;
+	const claimed =
+		kind === 'change'
+			? files <= 1
+			: (kind === 'run' || kind === 'background') && description === null;
+	return claimed ? awaitingSubject(presentation) : null;
+}
+
 /** What a conversation waits on the person for, as the activity line and the subagents' cards say. */
 export interface ConversationWaits {
 	/** When the oldest request that stopped an Agent came; null while none waits. */

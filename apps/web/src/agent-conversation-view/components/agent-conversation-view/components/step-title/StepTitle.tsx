@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import {
 	awaitingSubject,
 	declinedSubject,
+	triedSubject,
 	type PathParts,
 	type StepPresentation,
 } from '../../../../../agent-conversation-policy';
@@ -469,6 +470,16 @@ export function StepTitle({ presentation }: StepTitleProps): ReactNode {
 				emphasis={false}
 				frame={agentConversationRequestsMessages.recordDeclined}
 				subject={declined}
+			/>
+		);
+	}
+	const tried = triedSubject(presentation);
+	if (tried !== null) {
+		return (
+			<RequestSubject
+				emphasis
+				frame={agentConversationRequestsMessages.stepTried}
+				subject={tried}
 			/>
 		);
 	}
