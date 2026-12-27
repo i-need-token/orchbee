@@ -2,6 +2,7 @@ import { gitGraphMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useState, type ReactNode, type RefObject } from 'react';
 
 import type { GitGraphModel, GitGraphState } from '../../model/GitGraphModel';
+import { columnChoices } from '../../utils/columnChoices';
 import { GitGraphTool } from '../git-graph-tool/GitGraphTool';
 import { GitGraphRepositories } from './components/git-graph-repositories/GitGraphRepositories';
 import { GitGraphScope } from './components/git-graph-scope/GitGraphScope';
@@ -50,7 +51,19 @@ export function GitGraphBar({
 	onShowRepository,
 	onToggleBranches,
 	searchField,
-	state: { find, history, live, options, reading, repositories, root, rules, summary },
+	state: {
+		columns,
+		columnsShown,
+		find,
+		history,
+		live,
+		options,
+		reading,
+		repositories,
+		root,
+		rules,
+		summary,
+	},
 	width,
 }: GitGraphBarProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -140,9 +153,11 @@ export function GitGraphBar({
 						/>
 					) : null}
 					<GitGraphViewMenu
+						columns={columnChoices(intl, columns, columnsShown)}
 						main={main[0]?.local ?? null}
 						options={options}
 						onChange={(change) => model.setOptions(change)}
+						onColumns={(change) => model.setColumns(change)}
 						onRefresh={refreshOnBar ? null : refresh}
 					/>
 				</>

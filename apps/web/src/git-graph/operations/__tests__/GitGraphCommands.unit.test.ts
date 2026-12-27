@@ -10,6 +10,7 @@ import {
 	type MemoryGitHistory,
 } from '../../../file-session';
 import type { SourceControlNotifications } from '../../../source-control';
+import { DEFAULT_GRAPH_COLUMNS } from '../../model/graph-columns';
 import { DEFAULT_GRAPH_PANES } from '../../model/graph-panes';
 import { DEFAULT_GRAPH_VIEW_OPTIONS } from '../../model/graph-view-options';
 import { GitGraphModel } from '../../model/GitGraphModel';
@@ -107,6 +108,8 @@ async function commandsAt(places: Places, fetched = places) {
 	});
 	const session = port.open(WORKSPACE);
 	const model = new GitGraphModel({
+		columns: DEFAULT_GRAPH_COLUMNS,
+		onColumns: () => undefined,
 		onOptions: () => undefined,
 		onPanes: () => undefined,
 		options: DEFAULT_GRAPH_VIEW_OPTIONS,

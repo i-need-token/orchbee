@@ -133,9 +133,18 @@ export const gitGraphMessages = defineMessages({
 		'gitGraph.details.chosenMore',
 		'After the first commits of a long selection, how many more are selected.',
 	),
-	columnAuthor: message('gitGraph.list.author', 'Column of who made each commit.'),
-	columnCommit: message('gitGraph.list.commit', 'Column of each commit’s shortened hash.'),
-	columnDate: message('gitGraph.list.date', 'Column of when each commit was made.'),
+	columnAuthor: message(
+		'gitGraph.list.author',
+		'Column of who made each commit, and its row in the menus that turn columns on and off.',
+	),
+	columnCommit: message(
+		'gitGraph.list.commit',
+		'Column of each commit’s shortened hash, and its row in the menus that turn columns on and off.',
+	),
+	columnDate: message(
+		'gitGraph.list.date',
+		'Column of when each commit was made, and its row in the menus that turn columns on and off.',
+	),
 	columnMessage: message(
 		'gitGraph.list.message',
 		'Column of what each commit’s message says first.',
@@ -499,6 +508,10 @@ export const gitGraphMessages = defineMessages({
 		'View menu: keeps the commits of a branch together.',
 	),
 	viewByDate: message('gitGraph.view.byDate', 'View menu: strictly by when commits were made.'),
+	viewColumns: message(
+		'gitGraph.view.columns',
+		'Heading in the view menu above the columns of the list that can be turned on and off.',
+	),
 	viewCommits: message(
 		'gitGraph.view.commits',
 		'Heading in the view menu above what narrows down the commits shown.',
@@ -510,6 +523,10 @@ export const gitGraphMessages = defineMessages({
 	viewMenu: message(
 		'gitGraph.view.menu',
 		'Button that opens the menu of what the graph shows and how it is sorted.',
+	),
+	viewNoRoom: message(
+		'gitGraph.view.noRoom',
+		'At the end of a column’s row in the menus that turn columns on and off: the column is on, but the list is too narrow to show it. A few plain words.',
 	),
 	viewOrder: message(
 		'gitGraph.view.order',

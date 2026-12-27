@@ -25,22 +25,21 @@ import { useGraphMenu } from '../../hooks/useGraphMenu';
 import { useMeasuredWidth } from '../../hooks/useMeasuredWidth';
 import { useTextWidth } from '../../hooks/useTextWidth';
 import type { GitGraphModel, GitGraphState } from '../../model/GitGraphModel';
+import type { GraphColumns } from '../../model/graph-columns';
 import { rowKeyAt, rowOfKey, rowTarget } from '../../model/graph-row-keys';
 import type { GraphExtra, ShownHistory } from '../../model/shown-history';
 import type { GraphMenuGroup, GraphMenuTarget } from '../../types/graph-menu';
+import { columnChoices } from '../../utils/columnChoices';
 import { graphRoom } from '../../utils/graphRoom';
 import { NO_LABELS } from '../../utils/label-lines';
 import { columnsBeside, placeGraphRows } from '../../utils/placed-graph-rows';
 import { changesCounted, worktreeName } from '../../utils/worktree-text';
 import { GitGraphMenu } from '../git-graph-menu/GitGraphMenu';
 import { GitGraphNotice } from '../git-graph-notice/GitGraphNotice';
+import { GitGraphColumnsMenu } from './components/git-graph-columns-menu/GitGraphColumnsMenu';
 import { GitGraphEnd } from './components/git-graph-end/GitGraphEnd';
 import { GitGraphLines } from './components/git-graph-lines/GitGraphLines';
-import {
-	GitGraphRow,
-	type GraphColumnsShown,
-	type GraphRowContent,
-} from './components/git-graph-row/GitGraphRow';
+import { GitGraphRow, type GraphRowContent } from './components/git-graph-row/GitGraphRow';
 import styles from './GitGraphTable.module.css';
 import { useGraphRowDrag } from './hooks/useGraphRowDrag';
 import { useGraphRowRange } from './hooks/useGraphRowRange';
@@ -74,7 +73,7 @@ const AUTHOR = '8.5rem';
 const DATE = '6rem';
 const COMMIT = '4.5rem';
 
-function columnsTemplate({ author, commit, date }: GraphColumnsShown): string {
+function columnsTemplate({ author, commit, date }: GraphColumns): string {
 	return [
 		'minmax(0, 1fr)',
 		...(author ? [AUTHOR] : []),
@@ -157,7 +156,8 @@ export function GitGraphTable({
 	const { layout, rows } = history;
 	const { count } = rows;
 	const header = useRef<HTMLDivElement>(null);
-	const { columns, lanes, message } = graphRoom(useMeasuredWidth(scroller));
+	const width = useMeasuredWidth(scroller);
+	const { columns, lanes, message } = graphRoom(width, state.columns);
 	// The header's words are set in the font the labels have.
 	const textWidth = useTextWidth(header);
 	/** The commits that show all their labels because someone asked, though they take many lines. */
@@ -171,6 +171,16 @@ export function GitGraphTable({
 	useLayoutEffect(() => {
 		model.setLanes(lanes);
 	}, [lanes, model]);
+	// The view's menu says which of the columns left on have no room, which only a list that is drawn
+	// and knows its width can tell.
+	const listShows = count > 0 && width > 0;
+	const { author: authorShown, commit: commitShown, date: dateShown } = columns;
+	useLayoutEffect(() => {
+		model.setColumnsShown(
+			listShows ? { author: authorShown, commit: commitShown, date: dateShown } : null,
+		);
+	}, [authorShown, commitShown, dateShown, listShows, model]);
+	useLayoutEffect(() => () => model.setColumnsShown(null), [model]);
 	const { find, selection } = state;
 	const activeRow = selection.active === null ? NO_ROW : rowOfKey(history, selection.active);
 	const { followPlaced, followScroll, range } = useGraphRowRange(scroller, places, activeRow);
@@ -478,20 +488,28 @@ export function GitGraphTable({
 			onPointerDown={drag.onPointerDown}
 			onScroll={onScroll}
 		>
-			<div className={styles['header']} ref={header} role='row'>
-				<span className={styles['subject']} role='columnheader'>
-					{intl.formatMessage(gitGraphMessages.columnMessage)}
-				</span>
-				{columns.author ? (
-					<span role='columnheader'>{intl.formatMessage(gitGraphMessages.columnAuthor)}</span>
-				) : null}
-				{columns.date ? (
-					<span role='columnheader'>{intl.formatMessage(gitGraphMessages.columnDate)}</span>
-				) : null}
-				{columns.commit ? (
-					<span role='columnheader'>{intl.formatMessage(gitGraphMessages.columnCommit)}</span>
-				) : null}
-			</div>
+			<GitGraphColumnsMenu
+				choices={columnChoices(intl, state.columns, columns)}
+				headings={
+					<div className={styles['header']} role='row'>
+						<span className={styles['subject']} role='columnheader'>
+							{intl.formatMessage(gitGraphMessages.columnMessage)}
+						</span>
+						{columns.author ? (
+							<span role='columnheader'>{intl.formatMessage(gitGraphMessages.columnAuthor)}</span>
+						) : null}
+						{columns.date ? (
+							<span role='columnheader'>{intl.formatMessage(gitGraphMessages.columnDate)}</span>
+						) : null}
+						{columns.commit ? (
+							<span role='columnheader'>{intl.formatMessage(gitGraphMessages.columnCommit)}</span>
+						) : null}
+					</div>
+				}
+				list={scroller}
+				reference={header}
+				onChange={(change) => model.setColumns(change)}
+			/>
 			<div className={styles['content']}>
 				{drawn}
 				{chunks}

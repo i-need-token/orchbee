@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { MemoryFileSessionPort, memoryCommitName } from '../../../file-session';
+import { DEFAULT_GRAPH_COLUMNS } from '../graph-columns';
 import { DEFAULT_GRAPH_PANES } from '../graph-panes';
 import { DEFAULT_GRAPH_VIEW_OPTIONS } from '../graph-view-options';
 import { GitGraphModel } from '../GitGraphModel';
@@ -57,6 +58,8 @@ it('reads what was chosen and searched for while the machine did not answer, onc
 		unsafe: [],
 	});
 	const model = new GitGraphModel({
+		columns: DEFAULT_GRAPH_COLUMNS,
+		onColumns: () => undefined,
 		onOptions: () => undefined,
 		onPanes: () => undefined,
 		options: DEFAULT_GRAPH_VIEW_OPTIONS,

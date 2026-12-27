@@ -9,18 +9,24 @@ import {
 	DropdownMenuRadioGroup,
 	DropdownMenuRadioItem,
 	DropdownMenuSeparator,
+	DropdownMenuShortcut,
 	ProductIcon,
 } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
+import type { GraphColumns } from '../../../../model/graph-columns';
 import type { GraphOrder, GraphViewOptions } from '../../../../model/graph-view-options';
+import type { GraphColumnChoice } from '../../../../utils/columnChoices';
 import { GitGraphTool } from '../../../git-graph-tool/GitGraphTool';
 import styles from './GitGraphViewMenu.module.css';
 
 interface GitGraphViewMenuProps {
+	/** The columns beside the message, as a right-click on their headings lists them too. */
+	readonly columns: readonly GraphColumnChoice[];
 	/** What the repository's main branch is called; null where none can be told. */
 	readonly main: string | null;
 	readonly onChange: (change: Partial<GraphViewOptions>) => void;
+	readonly onColumns: (change: Partial<GraphColumns>) => void;
 	/** Reads the history again; null where the bar has a button for it. */
 	readonly onRefresh: (() => void) | null;
 	readonly options: GraphViewOptions;
@@ -40,10 +46,15 @@ const ORDERS: readonly { readonly label: MessageDescriptor; readonly order: Grap
 	{ label: gitGraphMessages.viewByDate, order: 'date' },
 ];
 
-/** What the graph shows besides branches, what narrows down its commits, and how they are sorted. */
+/**
+ * What the graph shows besides branches, what narrows down its commits, how they are sorted, and
+ * which columns stand beside the message.
+ */
 export function GitGraphViewMenu({
+	columns,
 	main,
 	onChange,
+	onColumns,
 	onRefresh,
 	options,
 }: GitGraphViewMenuProps): ReactNode {
@@ -110,6 +121,25 @@ export function GitGraphViewMenu({
 							</DropdownMenuRadioItem>
 						))}
 					</DropdownMenuRadioGroup>
+				</DropdownMenuGroup>
+				<DropdownMenuSeparator />
+				<DropdownMenuGroup>
+					<DropdownMenuLabel inset>
+						{intl.formatMessage(gitGraphMessages.viewColumns)}
+					</DropdownMenuLabel>
+					{columns.map(({ checked, column, label, note }) => (
+						<DropdownMenuCheckboxItem
+							checked={checked}
+							inset
+							key={column}
+							onCheckedChange={(shown) => onColumns({ [column]: shown })}
+						>
+							<span className={styles['label']}>{label}</span>
+							{note === undefined ? null : (
+								<DropdownMenuShortcut className={styles['note']}>{note}</DropdownMenuShortcut>
+							)}
+						</DropdownMenuCheckboxItem>
+					))}
 				</DropdownMenuGroup>
 				{onRefresh === null ? null : (
 					<>

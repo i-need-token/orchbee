@@ -5,19 +5,13 @@ import { memo, type ReactNode } from 'react';
 import type { GitCommitSummary } from '../../../../../file-session';
 import type { GraphColor } from '../../../../graph/graph-colors';
 import { graphWidth } from '../../../../graph/graph-drawing';
+import type { GraphColumns } from '../../../../model/graph-columns';
 import { formatGraphTime } from '../../../../utils/graph-time';
 import type { LaidLabels } from '../../../../utils/label-lines';
 import { SHORT_COMMIT } from '../../../../utils/short-commit';
 import { GitGraphLabel } from '../git-graph-label/GitGraphLabel';
 import { GitGraphMoreLabels } from '../git-graph-more-labels/GitGraphMoreLabels';
 import styles from './GitGraphRow.module.css';
-
-/** The columns beside the message that have room. */
-export interface GraphColumnsShown {
-	readonly author: boolean;
-	readonly commit: boolean;
-	readonly date: boolean;
-}
 
 /** What a row shows, whatever it stands for. */
 export type GraphRowContent =
@@ -39,7 +33,8 @@ interface GitGraphRowProps {
 	readonly active: boolean;
 	readonly chosen: boolean;
 	readonly color: GraphColor;
-	readonly columns: GraphColumnsShown;
+	/** The columns beside the message that show. */
+	readonly columns: GraphColumns;
 	readonly content: GraphRowContent;
 	/**
 	 * What on it takes the drag above it: `commit`, or a label or a remote's name in one, by the full

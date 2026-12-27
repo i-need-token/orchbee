@@ -1,6 +1,7 @@
 import type { IntlShape } from '@orchbee/i18n';
 
 import type { GitGraphAim } from '../git-graph-actions';
+import { readGraphColumns, writeGraphColumns } from './model/graph-columns-storage';
 import { graphFileSearch } from './model/graph-find';
 import {
 	readGraphOptions,
@@ -38,6 +39,8 @@ export class OpenGitGraph {
 		const place = { machine, repository };
 		this.host = host;
 		this.model = new GitGraphModel({
+			columns: readGraphColumns(storage),
+			onColumns: (change) => writeGraphColumns(storage, change),
 			onOptions: (options) => writeGraphOptions(storage, place, options),
 			onPanes: (change) => writeGraphPanes(storage, change),
 			options: readGraphOptions(storage, place),

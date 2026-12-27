@@ -565,6 +565,7 @@ Each key is declared, validated and bounded in its module's `*-storage.ts`, unde
 | `orchbee:source-control:{branch-publish,rebased-branch}-question:v1` | `source-control/`          | The device                                                          |
 | `orchbee:source-control:{legacy,windows}-git-warning:v1`             | `source-control/`          | The device                                                          |
 | `orchbee:git-graph:view:v1`                                          | `git-graph/`               | Each repository on its machine; the device, for the panes' sizes    |
+| `orchbee:git-graph:columns:v1`                                       | `git-graph/`               | The device                                                          |
 | `orchbee:git-graph:opened-repositories:v1`                           | `workbench/file-bar-host/` | Each Workspace on each machine                                      |
 | `orchbee:file-saves:conflict-help:v1`                                | `workbench/file-bar-host/` | The device                                                          |
 | `orchbee:file-saves:hidden-dot-files:v1`                             | `workbench/file-bar-host/` | Each Workspace                                                      |

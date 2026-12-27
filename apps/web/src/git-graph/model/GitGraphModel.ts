@@ -13,6 +13,7 @@ import { NO_ROW } from '../graph/graph-rows';
 import type { GraphAwayMachine } from '../types/git-graph-host';
 import { CommitSummaries } from './CommitSummaries';
 import { findHere, foundAlone, foundRows } from './found-rows';
+import type { GraphColumns } from './graph-columns';
 import { isGraphQueryEmpty, parseGraphQuery } from './graph-find';
 import { rowKeyAt, rowOfKey, stashKey, UNCOMMITTED_KEY } from './graph-row-keys';
 import { choose, NO_SELECTION, type GraphChoice, type GraphSelection } from './graph-selection';
@@ -66,6 +67,10 @@ export interface GraphAskedTag {
 export interface GitGraphState {
 	/** The machine that has the repository, while it is not connected; null while it is. */
 	readonly away: GraphAwayMachine | null;
+	/** The columns beside the message that a person left on. */
+	readonly columns: GraphColumns;
+	/** Which of them the list has room for; null while no list is drawn to say. */
+	readonly columnsShown: GraphColumns | null;
 	/** The versions compared on purpose, until something else is chosen; null for none. */
 	readonly compared: GraphComparison | null;
 	/** Why the history could not be read last; null while it could. */
@@ -105,6 +110,8 @@ export interface GraphScroll {
 }
 
 interface GitGraphModelOptions {
+	readonly columns: GraphColumns;
+	readonly onColumns: (change: Partial<GraphColumns>) => void;
 	readonly onOptions: (options: GraphViewOptions) => void;
 	readonly onPanes: (change: Partial<GraphPanes>) => void;
 	readonly options: GraphViewOptions;
@@ -166,6 +173,7 @@ function hasChanges({ counts }: GitRepositorySummary): boolean {
  */
 export class GitGraphModel {
 	readonly #listeners = new Set<() => void>();
+	readonly #onColumns: (change: Partial<GraphColumns>) => void;
 	readonly #onOptions: (options: GraphViewOptions) => void;
 	readonly #onPanes: (change: Partial<GraphPanes>) => void;
 	/** The list of branches beside the graph, which keeps its place while the view is away. */
@@ -203,7 +211,16 @@ export class GitGraphModel {
 	/** Whether the first match is still to be shown. */
 	#toFirstFound = false;
 
-	public constructor({ onOptions, onPanes, options, panes, repository }: GitGraphModelOptions) {
+	public constructor({
+		columns,
+		onColumns,
+		onOptions,
+		onPanes,
+		options,
+		panes,
+		repository,
+	}: GitGraphModelOptions) {
+		this.#onColumns = onColumns;
 		this.#onOptions = onOptions;
 		this.#onPanes = onPanes;
 		this.repository = repository;
@@ -215,6 +232,8 @@ export class GitGraphModel {
 		});
 		this.#state = {
 			away: null,
+			columns,
+			columnsShown: null,
 			compared: null,
 			error: null,
 			find: null,
@@ -337,6 +356,17 @@ export class GitGraphModel {
 	public setPanes(change: Partial<GraphPanes>): void {
 		this.#change({ panes: { ...this.#state.panes, ...change } });
 		this.#onPanes(change);
+	}
+
+	/** Turns columns beside the message on or off, for this graph and those opened after it. */
+	public setColumns(change: Partial<GraphColumns>): void {
+		this.#change({ columns: { ...this.#state.columns, ...change } });
+		this.#onColumns(change);
+	}
+
+	/** Which of the columns left on have room, as the list that is drawn says; null as it goes. */
+	public setColumnsShown(shown: GraphColumns | null): void {
+		if (this.#state.columnsShown !== shown) this.#change({ columnsShown: shown });
 	}
 
 	/** Shows every branch again, however the graph was narrowed down; a search stays as it is. */

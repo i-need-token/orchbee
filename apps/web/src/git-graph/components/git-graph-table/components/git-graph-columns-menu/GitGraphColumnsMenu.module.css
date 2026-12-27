@@ -1,0 +1,8 @@
+.label {
+	composes: label from '../../../git-graph-menu/components/git-graph-menu-groups/GitGraphMenuGroups.module.css';
+}
+
+/* Why a column left on does not show: words, which give way after its name. */
+.note {
+	composes: words from '../../../git-graph-menu/components/git-graph-menu-groups/GitGraphMenuGroups.module.css';
+}
