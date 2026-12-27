@@ -103,7 +103,12 @@ Branches stacked on one that is rewritten keep their old commits, as the dialog 
 - **An option of the view:** add it to `GraphViewOptions` with its default. The strict stored shape in
   `graph-view-storage.ts` then drops what older windows stored, and with it only the arrangement.
 - **A way to open it:** run `git-graph.graph.open` with a repository, a commit in it, or a path, whose
-  history then shows alone.
+  history then shows alone; or with the files a door stands for, as a Workspace's row gives the
+  Workspace's own. A door asks which of several repositories is meant only when it cannot know: it
+  takes the one around the file open in front, where it stands for nothing but the files the File
+  Bar shows, then the one that holds the folder its files start at, whatever lies below that, then
+  the one the Workspace showed last, which the device keeps by Session, Workspace and machine
+  (`orchbee:git-graph:opened-repositories:v1`).
 - **What a row or a line looks like:** where rows stand and how high they are is in
   `graph/graph-row-places.ts`, how labels fill them in `utils/label-lines.ts`, the sizes of the
   lines in `graph/graph-drawing.ts`, and their colors in the design tokens `--ob-comp-git-graph-*`.

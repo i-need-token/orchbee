@@ -13,6 +13,7 @@ import {
 	filePathName,
 	isFilePathWithin,
 	relativeFilePath,
+	type FileRecordStorage,
 	type FileResource,
 	type FileSessionRegistry,
 	type FileWorkspaceSession,
@@ -21,11 +22,13 @@ import {
 import {
 	GIT_GRAPH_ACTION_IDS,
 	type GitGraphAim,
+	type GitGraphFiles,
 	type OpenGitGraphInput,
 } from '../../git-graph-actions';
 import { scmActionInput } from '../../source-control';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
+import { readOpenedRepository, writeOpenedRepository } from './git-graph-opened-storage';
 import { looseRulesOf } from './looseRulesOf';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import type { useWorkbenchGitGraphs } from './useWorkbenchGitGraphs';
@@ -46,6 +49,8 @@ interface UseWorkbenchOpenGitGraphOptions {
 	/** The Client's file sessions; without them no graph opens. */
 	readonly sessions: FileSessionRegistry | null;
 	readonly showSourceControl: () => void;
+	/** Where the device keeps what it remembers of Workspaces; absent where it keeps nothing. */
+	readonly storage: FileRecordStorage | undefined;
 	/** The machine a tab of a terminal's files names, where it is not the Workspace's. */
 	readonly tabMachine: (workspaceId: string, terminal: string | null) => string | undefined;
 	/** The terminal whose files the File Bar shows; null for the Workspace's own. */
@@ -80,6 +85,7 @@ const openGitGraphInput = scmActionInput<OpenGitGraphInput>(
 				repository: z.string().min(1),
 			}),
 			z.strictObject({ ...FILES, path: z.string().min(1) }),
+			z.strictObject(FILES),
 		])
 		.optional(),
 );
@@ -89,7 +95,7 @@ async function repositoriesOf(
 	{ git }: FileWorkspaceSession,
 	signal: AbortSignal,
 	withinMs: number,
-): Promise<readonly string[]> {
+): Promise<readonly GitRepositorySummary[]> {
 	const ending = AbortSignal.any([signal, AbortSignal.timeout(withinMs)]);
 	let leave = (): void => undefined;
 	const found = await new Promise<readonly GitRepositorySummary[]>((resolve) => {
@@ -100,7 +106,23 @@ async function repositoriesOf(
 		});
 	});
 	leave();
-	return found.map(({ repository }) => repository);
+	return found;
+}
+
+/**
+ * The repository that holds the folder the files start at: the one whose top folder it is, or else
+ * the innermost around it. Null where that folder lies in none and only has repositories below it.
+ */
+function repositoryHolding(found: readonly GitRepositorySummary[]): string | null {
+	const own = found.find(({ kind }) => kind === 'root');
+	if (own !== undefined) return own.repository;
+	return found
+		.filter(({ kind }) => kind === 'parent')
+		.reduce<string | null>(
+			(inner, { repository }) =>
+				inner !== null && inner.length >= repository.length ? inner : repository,
+			null,
+		);
 }
 
 /** The innermost repository around a file or folder; null outside them all. */
@@ -132,9 +154,12 @@ function historyOf(path: string, repository: string): GitGraphAim | null {
 }
 
 /**
- * Open Git Graph, for the repository it is given, the one around a path, or the shown files' own: with
- * several, the person picks one, as VS Code's Git commands ask, and with none a card leads to Source
- * Control, which says why and what to do.
+ * Open Git Graph, for the repository it is given, the one around a path, or the one of the files it
+ * is given or the File Bar shows. Among several, a door asks only when it cannot know which is meant:
+ * it is the one around the file open in front, where the door stands for the shown files alone; else
+ * the one that holds the folder the files start at, whatever lies below it; else the one their
+ * Workspace showed last; and only then the person picks, as VS Code's Git commands ask. With none a
+ * card leads to Source Control, which says why and what to do.
  */
 export function useWorkbenchOpenGitGraph({
 	actionScope,
@@ -145,23 +170,32 @@ export function useWorkbenchOpenGitGraph({
 	quickInput,
 	sessions,
 	showSourceControl,
+	storage,
 	tabMachine,
 	terminal,
 	workspaceId,
 }: UseWorkbenchOpenGitGraphOptions): void {
 	const intl = useOrchbeeIntl();
+	/** The machine that has the files, as the Server names it. */
+	const machineOfFiles = useMemoizedFn(
+		({ terminal: shownBy, workspaceId: id }: GitGraphFiles): string =>
+			tabMachine(id, shownBy) ?? machineOf(id),
+	);
 	const show = useMemoizedFn(
 		(
 			repository: string,
-			{
-				terminal: shownBy,
-				workspaceId: id,
-			}: Pick<NonNullable<OpenGitGraphInput>, 'terminal' | 'workspaceId'>,
+			files: GitGraphFiles,
 			aim: GitGraphAim | null,
 			/** Whether the files show other repositories too, so that the tab's name says which this is. */
 			several: boolean,
 		) => {
+			const { terminal: shownBy, workspaceId: id } = files;
 			const machine = tabMachine(id, shownBy);
+			writeOpenedRepository(
+				storage,
+				{ machine: machineOfFiles(files), workspaceId: id },
+				repository,
+			);
 			const title = several
 				? intl.formatMessage(gitGraphMessages.titleOf, {
 						repository: filePathName(repository, looseRulesOf(repository)),
@@ -189,14 +223,32 @@ export function useWorkbenchOpenGitGraph({
 		});
 		if (outcome.kind === 'chosen') showSourceControl();
 	});
-	/** The repository to show; null where there is none, undefined where the person chose none. */
+	/**
+	 * The repository to show where the door names none: null where there is none, undefined where the
+	 * person chose none. `shown` is a door that stands for the files the File Bar shows and nothing
+	 * else, where the file open in front tells most.
+	 */
 	const choose = useMemoizedFn(
 		async (
-			repositories: readonly string[],
+			found: readonly GitRepositorySummary[],
+			files: GitGraphFiles,
+			shown: boolean,
 			signal: AbortSignal,
 		): Promise<string | null | undefined> => {
+			const repositories = found.map(({ repository }) => repository);
+			if (repositories.length < 2) return repositories[0] ?? null;
+			const inFront =
+				shown && activeFile !== null ? repositoryAround(repositories, activeFile.path) : null;
+			const last = readOpenedRepository(storage, {
+				machine: machineOfFiles(files),
+				workspaceId: files.workspaceId,
+			});
+			const known =
+				inFront ??
+				repositoryHolding(found) ??
+				(last !== null && repositories.includes(last) ? last : null);
+			if (known !== null) return known;
 			const offered = startingAround(repositories, activeFile);
-			if (offered.length < 2) return offered[0] ?? null;
 			const outcome = await quickInput.pick<string>({
 				entries: offered.map((path) => ({
 					description: path,
@@ -221,7 +273,7 @@ export function useWorkbenchOpenGitGraph({
 			if (sessions === null || workspaceId === null) return SCOPE_CHANGED;
 			const given = input !== undefined && 'repository' in input ? input : null;
 			const around = input !== undefined && 'path' in input ? input.path : null;
-			const files = input ?? { terminal, workspaceId };
+			const files: GitGraphFiles = input ?? { terminal, workspaceId };
 			const hold = sessions.hold(files.workspaceId, files.terminal);
 			try {
 				const found = await repositoriesOf(
@@ -243,7 +295,12 @@ export function useWorkbenchOpenGitGraph({
 					return COMPLETED;
 				}
 				const repository =
-					around === null ? await choose(found, context.signal) : repositoryAround(found, around);
+					around === null
+						? await choose(found, files, input === undefined, context.signal)
+						: repositoryAround(
+								found.map((each) => each.repository),
+								around,
+							);
 				if (repository === undefined) return CANCELLED;
 				context.markCommitted();
 				if (repository === null) void tellNone(around);

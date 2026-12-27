@@ -745,6 +745,7 @@ export function useWorkbenchFileBarHost({
 		quickInput,
 		sessions,
 		showSourceControl,
+		storage: recordStorage,
 		tabMachine,
 		terminal,
 		workspaceId,

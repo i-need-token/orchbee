@@ -5,7 +5,7 @@ import * as React from 'react';
 
 import type { FileBarViewId } from '../../file-bar';
 import type { FileWorkspaceSession } from '../../file-session';
-import { GIT_GRAPH_ACTION_IDS } from '../../git-graph-actions';
+import { GIT_GRAPH_ACTION_IDS, type OpenGitGraphInput } from '../../git-graph-actions';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import type { WorkspaceFileBarMenu } from '../components/workbench-sidebar/types/workbench-sidebar-types';
 import { showFileBarViewActionId } from './file-bar-row-menu';
@@ -39,8 +39,9 @@ interface PendingReveal {
  * Reveal in File Bar, View Changes and Open Git Graph in a Sidebar Workspace's menu, Orchbee's
  * additions: each makes the Workspace current without giving its terminal the keys, then shows the
  * File Bar's Explorer or Source Control with them as Show Explorer and Show Source Control do, over
- * that Workspace's directory, or its repository's graph. Absent where the File Bar cannot show, so a
- * release offers none.
+ * the files the File Bar shows there, or the graph of the Workspace's own repository, the one that
+ * holds its directory, whichever terminal the File Bar follows. Absent where the File Bar cannot
+ * show, so a release offers none.
  */
 export function useWorkbenchWorkspaceFileBarMenu({
 	actionRuntime,
@@ -52,16 +53,20 @@ export function useWorkbenchWorkspaceFileBarMenu({
 }: UseWorkbenchWorkspaceFileBarMenuOptions): WorkspaceFileBarMenu {
 	const intl = useOrchbeeIntl();
 	const pending = React.useRef<PendingReveal | null>(null);
-	const showView = useMemoizedFn((view: Revealed) => {
-		const id = view === 'git-graph' ? GIT_GRAPH_ACTION_IDS.open : showFileBarViewActionId(view);
+	const showView = useMemoizedFn((workspaceId: string, view: Revealed) => {
+		const options = { scope: actionScope, source: 'context-menu' } as const;
+		// The row stands for its Workspace, so the graph is of the Workspace's own files.
+		const ownFiles: OpenGitGraphInput = { terminal: null, workspaceId };
 		reportActionOutcome('context-menu', () =>
-			actionRuntime.execute(id, undefined, { scope: actionScope, source: 'context-menu' }),
+			view === 'git-graph'
+				? actionRuntime.execute(GIT_GRAPH_ACTION_IDS.open, ownFiles, options)
+				: actionRuntime.execute(showFileBarViewActionId(view), undefined, options),
 		);
 	});
 	const reveal = useMemoizedFn((workspaceId: string, view: Revealed) => {
 		if (workspaceId === activeWorkspaceId) {
 			pending.current = null;
-			showView(view);
+			showView(workspaceId, view);
 			return;
 		}
 		const request: PendingReveal = { from: activeWorkspaceId, view, workspaceId };
@@ -91,7 +96,7 @@ export function useWorkbenchWorkspaceFileBarMenu({
 		}
 		if (fileBarSession !== null && fileBarSession.workspaceId !== request.workspaceId) return;
 		pending.current = null;
-		showView(request.view);
+		showView(request.workspaceId, request.view);
 	}, [activeWorkspaceId, fileBarSession, showView]);
 	const revealLabel = intl.formatMessage(fileBarMessages.workspaceRevealInFileBar);
 	const viewChangesLabel = intl.formatMessage(fileBarMessages.workspaceViewChanges);
