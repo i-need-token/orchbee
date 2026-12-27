@@ -27,10 +27,7 @@ const NOT_DOMAINS = new Set(['index.ts', 'messages.ts', 'monaco-editor.ts']);
  * those of the conversation view's preview, a page of the development server, and of the website
  * demo, which speaks en-US and zh-CN only.
  */
-const NOT_IN_RELEASES = new Set([
-	'agent-conversation-preview.ts',
-	'website-demo.ts',
-]);
+const NOT_IN_RELEASES = new Set(['agent-conversation-preview.ts', 'website-demo.ts']);
 
 const isDomain = (path) => path.endsWith('.ts') && !NOT_DOMAINS.has(basename(path));
 
