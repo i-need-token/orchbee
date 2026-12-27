@@ -1,16 +1,15 @@
 //! Private immutable releases under one store root: `versions/<version>/`, the pointer
-//! `active.json`, the ready record `ready.json` and the writer lock `install.lock`. The caller owns
-//! release contents, validation, the meaning of both records and which versions to keep; this owner
-//! serializes writers, publishes whole version directories, replaces either record atomically,
-//! keeps a publication mark `versions/.pending-<version>` while a published version waits for its
-//! completion or first use, cleans its own stage, and removes a version the caller names by
-//! moving it aside as `.remove-<process>-<number>` before deleting it, so `versions/` only ever
-//! holds whole versions. Besides those names it opens only the `.stage-*` and
-//! `.remove-*` folders writers leave, and a folder its caller names for removal the same way, so a
-//! folder another installer keeps in the root, such as `desktop`, is never read; the window part
-//! opens `desktop` as a store root of its own. A stage
-//! creates files at release paths, or, for a macOS window version, at bundle paths, with the
-//! symbolic links that version lists.
+//! `active.json`, the ready record `ready.json`, the release notes `notes.json` and the writer lock
+//! `install.lock`. The caller owns release contents, validation, what those files say and which
+//! versions to keep; this owner serializes writers, publishes whole version directories, replaces
+//! each of the files atomically, keeps a publication mark `versions/.pending-<version>` while a
+//! published version waits for its completion or first use, cleans its own stage, and removes a
+//! version the caller names by moving it aside as `.remove-<process>-<number>` before deleting it,
+//! so `versions/` only ever holds whole versions. Besides those names it opens only the `.stage-*`
+//! and `.remove-*` folders writers leave, and a folder its caller names for removal the same way, so
+//! a folder another installer keeps in the root, such as `desktop`, is never read; the window part
+//! opens `desktop` as a store root of its own. A stage creates files at release paths, or, for a
+//! macOS window version, at bundle paths, with the symbolic links that version lists.
 //!
 //! Creation order: whichever writer comes first creates the root. A missing root is created with a
 //! protected private access rule, so a `desktop` folder written afterwards inherits it; an existing
@@ -45,6 +44,8 @@ use std::{
     time::Duration,
 };
 
+/// The release notes of the version a feed offered last, and of those before it.
+pub(crate) const NOTES: &str = "notes.json";
 /// The name of a version's publication mark in `versions/`, before the version.
 const PENDING_PREFIX: &str = ".pending-";
 /// How long a publication mark keeps its version from the store's cleanup: far longer than any
@@ -97,6 +98,10 @@ impl ReleaseStore {
     /// Replaces the ready record as the pointer is replaced.
     pub(crate) fn replace_ready(&mut self, record: &ReadyRecord) -> io::Result<()> {
         self.lock.replace(READY, &record.encode())
+    }
+    /// Replaces the release notes as the pointer is replaced.
+    pub(crate) fn replace_notes(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.lock.replace(NOTES, bytes)
     }
     /// Removes the ready record; a missing one is already removed.
     pub(crate) fn remove_ready(&mut self) -> io::Result<()> {

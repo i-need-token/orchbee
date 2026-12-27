@@ -20,6 +20,7 @@ mod machine_release;
 mod manifest;
 #[cfg(target_os = "linux")]
 mod menu_entry;
+mod notes;
 mod path_limit;
 mod path_step;
 #[cfg(windows)]

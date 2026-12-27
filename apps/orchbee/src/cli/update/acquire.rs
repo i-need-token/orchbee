@@ -2,7 +2,9 @@
 pub(super) mod system_proxy;
 
 use super::{
-    Context, Error, manifest, platform,
+    Context, Error,
+    feed::NOTES_LIMIT,
+    manifest, platform,
     signature::{DOCUMENT_LIMIT, FEED_LIMIT, MANIFEST_LIMIT},
     source_path::LocalPath,
 };
@@ -36,6 +38,9 @@ const STATUS_PREFIX: &str = "orchbee-http-status ";
 const HTTP_NOT_FOUND: u16 = 404;
 /// curl's own limit for a feed or signature document, which is small.
 const DOCUMENT_SECONDS: u64 = 600;
+/// curl's own limit for the release notes, which a run asks for last and ends without: short, since
+/// whoever waits for the run's answer waits for them too.
+const NOTES_SECONDS: u64 = 30;
 /// The archive transfer's floor: one that averages below this many bytes per second over
 /// [`STALL_SECONDS`] has stalled and ends as `timeout`.
 const FLOOR_BYTES_PER_SECOND: u64 = 4096;
@@ -130,7 +135,7 @@ impl Source {
     }
     /// Reads at most [`MANIFEST_LIMIT`] manifest bytes; a longer manifest is refused unread.
     pub fn manifest(&self, context: &mut Context) -> Result<Vec<u8>, Error> {
-        self.read(None, MANIFEST_LIMIT, context)
+        self.read(None, MANIFEST_LIMIT, Transfer::Document, context)
             .map_err(|error| match error {
                 Fetch::Failed(error) => error,
                 Fetch::Absent => Error::LocalSourceRead,
@@ -141,7 +146,7 @@ impl Source {
     /// Reads at most [`FEED_LIMIT`] feed bytes into memory; a longer feed is refused unread. An
     /// address the server does not know offers no release for this platform and channel.
     pub fn feed(&self, context: &mut Context) -> Result<Vec<u8>, Error> {
-        self.read(None, FEED_LIMIT, context)
+        self.read(None, FEED_LIMIT, Transfer::Document, context)
             .map_err(|error| match error {
                 Fetch::Failed(error) => error,
                 Fetch::Absent => Error::LocalSourceRead,
@@ -152,17 +157,27 @@ impl Source {
     /// Reads at most [`DOCUMENT_LIMIT`] bytes of the signature document beside the manifest or
     /// feed. A missing or oversized local document is a signature refusal, not a read failure.
     pub fn signature(&self, context: &mut Context) -> Result<Vec<u8>, Error> {
-        self.read(Some(SIGNATURE_SUFFIX), DOCUMENT_LIMIT, context)
-            .map_err(|error| match error {
-                Fetch::Failed(error) => error,
-                Fetch::Unknown => Error::Download,
-                Fetch::Absent | Fetch::Oversized => Error::SignatureInvalid,
-            })
+        self.read(
+            Some(SIGNATURE_SUFFIX),
+            DOCUMENT_LIMIT,
+            Transfer::Document,
+            context,
+        )
+        .map_err(|error| match error {
+            Fetch::Failed(error) => error,
+            Fetch::Unknown => Error::Download,
+            Fetch::Absent | Fetch::Oversized => Error::SignatureInvalid,
+        })
+    }
+    /// Reads at most [`NOTES_LIMIT`] bytes of release notes; none when they cannot be had now.
+    pub fn notes(&self, context: &mut Context) -> Option<Vec<u8>> {
+        self.read(None, NOTES_LIMIT, Transfer::Notes, context).ok()
     }
     fn read(
         &self,
         suffix: Option<&str>,
         limit: usize,
+        transfer: Transfer,
         context: &mut Context,
     ) -> Result<Vec<u8>, Fetch> {
         context.check().map_err(Fetch::Failed)?;
@@ -199,8 +214,8 @@ impl Source {
             Self::Https(url) | Self::Loopback(url) => {
                 require_curl(context).map_err(Fetch::Failed)?;
                 let url = format!("{url}{}", suffix.unwrap_or(""));
-                let mut command = curl(&url, limit as u64, self.loopback(), Transfer::Document)
-                    .map_err(Fetch::Failed)?;
+                let mut command =
+                    curl(&url, limit as u64, self.loopback(), transfer).map_err(Fetch::Failed)?;
                 command.args(["--output", "-", "--write-out", STATUS_WRITE_OUT]);
                 // One captured byte beyond the bound proves an oversized document.
                 let result = platform::execute_capturing(command, limit + 1, context)
@@ -301,6 +316,8 @@ enum Fetch {
 enum Transfer {
     /// A feed or signature document, read into memory.
     Document,
+    /// The release notes, read into memory.
+    Notes,
     /// The archive: it ends when it stalls below the floor, and otherwise after
     /// [`transfer_seconds`] of its `--max-filesize`, the signed size.
     Archive,
@@ -329,6 +346,7 @@ fn curl(url: &str, limit: u64, loopback: bool, transfer: Transfer) -> Result<Com
     ]);
     match transfer {
         Transfer::Document => command.arg("--max-time").arg(DOCUMENT_SECONDS.to_string()),
+        Transfer::Notes => command.arg("--max-time").arg(NOTES_SECONDS.to_string()),
         Transfer::Archive => command
             .arg("--speed-limit")
             .arg(FLOOR_BYTES_PER_SECOND.to_string())

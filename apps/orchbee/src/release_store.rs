@@ -15,7 +15,7 @@ mod windows;
 #[cfg(not(target_os = "macos"))]
 pub(crate) use store::numbered_name;
 pub(crate) use store::{
-    PathGrammar, ReleaseStore, mark_release_program, open_listed_file, open_release_file,
+    NOTES, PathGrammar, ReleaseStore, mark_release_program, open_listed_file, open_release_file,
     read_pointer, transient_name, valid_release_path, version_directory_parts, version_path,
 };
 

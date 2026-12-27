@@ -9,7 +9,7 @@ use super::{
     feed::Feed,
     install::{self, Activation, Completion, Probe, Standing, Stored},
     manifest::{self, Release},
-    path_step, retention,
+    notes, path_step, retention,
     signature::{self, Refusal, TrustedKey, TrustedManifest},
     window,
 };
@@ -85,8 +85,8 @@ pub(super) enum RunMode {
     Stage,
     /// The automatic helper while `update.automatic` is off: the feed is read and verified and the
     /// store decides, held versions included, as for the other modes, and `available` names what a
-    /// run that downloads would bring. No lock is taken, and nothing is requested past the feed
-    /// or written.
+    /// run that downloads would bring. Of that version only its release notes are requested, the
+    /// one thing the run writes and holds a lock for.
     Check,
 }
 
@@ -129,7 +129,8 @@ enum Next {
 /// A settings file that cannot be saved or read stops the run with its typed reason in `report`. A
 /// channel switch is the person's choice, so it may move to a lower version. Once that runtime
 /// part succeeded, the window part runs and records itself in `report.desktop`; its failure is
-/// its own and leaves the runtime part's outcome as it was.
+/// its own and leaves the runtime part's outcome as it was. A run that found a newer version for a
+/// store that had one ends with its release notes ([`notes::keep`]), whatever becomes of them.
 ///
 /// # Errors
 /// Returns the runtime part's first refusal or failure; `report` keeps the phase and every
@@ -167,14 +168,35 @@ pub(super) fn run(
     report.version = Some(feed.version.clone());
     report.build_id = Some(feed.build_id.clone());
     let root = inputs.install_root.clone()?;
+    parts(inputs, &source, &feed, &root, context, report)?;
+    let window = report.desktop.as_ref();
+    let found = !report.up_to_date
+        || report.available.is_some()
+        || window.is_some_and(|window| !window.up_to_date);
+    if found && report.active_before.is_some() {
+        notes::keep(&root, &source, &feed, context);
+    }
+    Ok(())
+}
+
+/// The runtime part and the window part of [`run`] once the feed is admitted, up to the ready
+/// record of a run that only stages.
+fn parts(
+    inputs: &Inputs<'_>,
+    source: &Source,
+    feed: &Feed,
+    root: &Path,
+    context: &mut Context,
+    report: &mut Report,
+) -> Result<(), Error> {
     // A store whose latest install ran with `--no-path` keeps the PATH step off for its updates.
     let completion = Completion {
         path: inputs.mode == RunMode::Update
             && complete::PATH_STEP_BUILT
-            && !install::records_no_path(&root),
+            && !install::records_no_path(root),
         allow_downgrade: inputs.channel.is_some(),
     };
-    let staged = runtime(inputs, &source, &feed, &root, completion, context, report)?;
+    let staged = runtime(inputs, source, feed, root, completion, context, report)?;
     let announce = |version: &str, size: u64| (inputs.announce)(Part::Window, version, size);
     let step = match (inputs.mode, &staged) {
         (RunMode::Update, _) => window::Step::Activate,
@@ -187,14 +209,14 @@ pub(super) fn run(
         }
         (RunMode::Check, None) => {
             if report.available.is_none() {
-                report.available = window::left_behind_offer(&root, &feed.window);
+                report.available = window::left_behind_offer(root, &feed.window);
             }
             return Ok(());
         }
     };
     report.desktop = window::update(
-        &root,
-        &source,
+        root,
+        source,
         &feed.window,
         inputs.unpack,
         &announce,
@@ -203,19 +225,19 @@ pub(super) fn run(
     );
     if let Some(entry) = staged {
         // The window part, when the store has one, is ready only once its own files are staged.
-        let window = window::staged_entry(&root, &entry.product);
-        let waits = window.is_none() && window::expects_part(&root, &feed.window, &entry.product);
+        let window = window::staged_entry(root, &entry.product);
+        let waits = window.is_none() && window::expects_part(root, &feed.window, &entry.product);
         if !waits {
-            install::record_ready(&root, entry.clone(), window, context)?;
+            install::record_ready(root, entry.clone(), window, context)?;
             report.ready = Some(entry.product);
         }
     }
     Ok(())
 }
 
-/// The runtime part of [`run`] once the feed is admitted. Under [`RunMode::Stage`] it answers the
-/// version it staged, or the one the ready record already names with the offered manifest, which
-/// alone [`RunMode::Check`] answers; nothing otherwise.
+/// The runtime part of [`parts`]. Under [`RunMode::Stage`] it answers the version it staged, or the
+/// one the ready record already names with the offered manifest, which alone [`RunMode::Check`]
+/// answers; nothing otherwise.
 fn runtime(
     inputs: &Inputs<'_>,
     source: &Source,

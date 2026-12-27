@@ -69,7 +69,7 @@ version; the [feed](#release-feed) names the archive by its address.
 | `orchbee-<version>-<platform>.tar.gz`         | `macos-*`, `linux-*`              | The same, with executable modes kept                                                                                        | Chosen                                                                                          |
 | `orchbee-<version>-<platform>.feed.json`      | `windows-*`, `macos-*`, `linux-*` | The [feed document](#feed-document-version-1) naming that `.zip` or `.tar.gz`                                               | Chosen                                                                                          |
 | `orchbee-<version>-<platform>.feed.json.sig`  | `windows-*`, `macos-*`, `linux-*` | Its signature document, the one file `SHA256SUMS` does not list                                                             | Chosen                                                                                          |
-| `orchbee-<version>.notes.json`                | One per version                   | The release notes of the version and the ones before it, for installations that do not have it yet                          | Chosen; built, not yet read                                                                     |
+| `orchbee-<version>.notes.json`                | One per version                   | The release notes of the version and the ones before it, for installations that do not have it yet                          | Chosen; built                                                                                   |
 | `SHA256SUMS`                                  | One per version                   | One `sha256sum` line, `<64 hex>`, two spaces, file name, LF, for every other file of the version, in name order             | Chosen                                                                                          |
 
 - An archive holds one top-level directory named like the archive without its extension.
@@ -321,8 +321,9 @@ document is never reformatted.
 - Chosen: `extensions.notes` names the [release notes](../../packages/release-notes/README.md) of the
   same version, `orchbee-<version>.notes.json`, one file for all platforms: a closed object of `url`
   and `sha256` under the `archive` member rules, `size` from 1 to 512 KiB, and an optional
-  `extensions`. An update neither waits for the notes nor fails because of them, and the document's
-  form only grows, so a client reads the notes of every later release.
+  `extensions`. The updater fetches the document once an update is done or a check found a version,
+  so an update neither waits for the notes nor fails because of them, and the document's form only
+  grows, so a client reads the notes of every later release.
 - A replayed older feed keeps a client on its version, reported as up to date; there is no expiry
   field, because it would make the owner re-sign on a schedule. A signed feed of another channel or
   platform is refused by its members.

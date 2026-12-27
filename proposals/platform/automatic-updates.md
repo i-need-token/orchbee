@@ -143,8 +143,8 @@ Nothing waits on the owner; each Chosen row stays open to a veto.
   when `desktop\` exists, from the window self-update release on; and it prints only the
   `orchbee.update` document. Like every helper mode, its grammar never changes.
 - `--automatic-update-check` verifies the same feed and decides as that update would, held versions
-  included, and ends there: it takes no lock, downloads and writes nothing, and names the newer
-  version in its document. The Server remembers that version, in memory only, until a run installs
+  included, and ends there: it downloads and stores nothing of the newer version but its [release
+  notes](release-distribution.md#feed-document-version-1), and names it in its document. The Server remembers that version, in memory only, until a run installs
   one or finds nothing newer.
 - Clients learn that a version is ready from the files, so the schedule needs no protocol: each Client reads
   the store's `active.json`, and the window also its window pointer, when it starts and whenever

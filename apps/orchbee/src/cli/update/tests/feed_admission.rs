@@ -2,7 +2,7 @@
 //! signature domain against the manifest's, the document bound, and the reader rules of each
 //! member. Every case is signed with the test key, so a refusal comes from the rule under test.
 use super::super::{
-    feed::{ARCHIVE_LIMIT, Feed, WindowOffer},
+    feed::{ARCHIVE_LIMIT, Feed, NOTES_LIMIT, WindowOffer},
     install::COMPLETION_HELPER,
     signature::{FEED_LIMIT, Refusal, TEST_TABLE, verify, verify_feed},
     window_files::{Rules, WindowFiles},
@@ -217,6 +217,49 @@ fn feed_members_follow_the_version_1_reader_rules() {
     // The same members spelled with other white space are the same feed.
     let spelled = serde_json::to_vec_pretty(&base).unwrap();
     assert_eq!(admit(&spelled).unwrap().version, "0.2.0");
+}
+
+/// Notes that break a rule of theirs read as absent, and the feed still brings its version.
+#[test]
+fn malformed_release_notes_never_refuse_the_feed() {
+    type Case = (&'static str, fn(&mut Value), bool);
+    let cases: [Case; 7] = [
+        ("as written", |_| {}, true),
+        ("largest", |v| v["size"] = json!(NOTES_LIMIT), true),
+        (
+            "extensions",
+            |v| v["extensions"] = json!({"later": 1}),
+            true,
+        ),
+        (
+            "above the bound",
+            |v| v["size"] = json!(NOTES_LIMIT + 1),
+            false,
+        ),
+        ("unknown member", |v| v["format"] = json!("json"), false),
+        (
+            "plain http",
+            |v| v["url"] = json!("http://releases.example.test/n"),
+            false,
+        ),
+        ("not an object", |v| *v = json!("notes"), false),
+    ];
+    for (name, change, named) in cases {
+        let mut notes = json!({
+            "url": "https://releases.example.test/stable/orchbee-0.3.0.notes.json",
+            "size": 90_000, "sha256": "c".repeat(64),
+        });
+        change(&mut notes);
+        let feed = json!({
+            "schemaVersion": 1, "product": "orchbee", "channel": "stable", "platform": PLATFORM,
+            "version": "0.3.0", "buildId": "build.9", "manifest": {"sha256": "a".repeat(64)},
+            "archive": {"format": "zip", "url": "orchbee.zip", "size": 27_000_000,
+                "sha256": "b".repeat(64)},
+            "extensions": {"notes": notes},
+        });
+        let feed = admit(&serde_json::to_vec(&feed).unwrap()).unwrap();
+        assert_eq!(feed.notes.is_some(), named, "{name}");
+    }
 }
 
 #[test]

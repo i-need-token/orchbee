@@ -215,7 +215,7 @@ so a change applies at the next run.
 A run finds the active version of the Server's store by its `active.json`, pins that version's
 folder and Client as Session start does, and runs `<stem> --automatic-update`, spelled
 `--automatic-update-v1` for an active version up to 0.1.0-beta.24, or, for a run that only checks,
-`<stem> --automatic-update-check`, which reads the feed and downloads nothing and which an active
+`<stem> --automatic-update-check`, which reads the feed and downloads no version and which an active
 version before 0.1.0-beta.37 refuses. It runs with the Server's environment, so proxy variables and
 a feed reach it, null standard input, and standard output and error each kept to 64 KiB. Standard
 error is also read line by line as it arrives, past that limit too, for the helper's

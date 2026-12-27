@@ -8,9 +8,10 @@
 //! the offered version is active already and only its window is older, the window follows it. While
 //! `update.automatic` is off the Server runs `--automatic-update-check` instead, which reads and
 //! verifies the same feed, decides from it and the store as the update would, and ends there: it
-//! takes no lock, downloads and writes nothing, and its document's `available` names the newer
-//! version. A build that does not run automatic updates does not know either helper. Their grammar
-//! never changes; help, completion and the Agent guide leave them out.
+//! downloads nothing of the newer version its document's `available` names but the release notes
+//! ([`super::notes`]), which the window shows beside it. A build that does not run automatic updates
+//! does not know either helper. Their grammar never changes; help, completion and the Agent guide
+//! leave them out.
 use super::{
     Output, Report, Settled, answer, document, engine, output, settle, start, update_release,
 };
@@ -21,8 +22,7 @@ pub(crate) fn run(locale: Locale) -> Output {
     helper(engine::RunMode::Stage, locale)
 }
 
-/// Reads the feed for a newer version and downloads nothing. Platform admission ran before
-/// dispatch.
+/// Reads the feed for a newer version and leaves it there. Platform admission ran before dispatch.
 pub(crate) fn check(locale: Locale) -> Output {
     helper(engine::RunMode::Check, locale)
 }

@@ -22,11 +22,11 @@ use super::install_fixture::{
     print_probe, publish_manifest, sha, stage_cohort,
 };
 use super::{sign, sign_feed};
+use crate::release_store::{NOTES, ReleaseStore};
 #[cfg(windows)]
 use crate::{
     invocation::{OutputFormat, Request, parse_selected_request},
     localization::Locale,
-    release_store::ReleaseStore,
 };
 #[cfg(windows)]
 use orchbee_local_runtime::{AUTOMATIC_UPDATE_HELPER, environment_stem};
@@ -279,7 +279,8 @@ fn update_decides_from_the_signed_feed_before_any_archive_request() {
 }
 
 /// The Server's run while automatic downloads are off names the newer version, and requests, locks
-/// and writes nothing for it. A version an earlier run staged needs no download any more.
+/// and writes nothing for it where the feed names no notes. A version an earlier run staged needs no
+/// download any more.
 #[test]
 fn a_run_that_only_checks_names_the_newer_version_and_fetches_nothing() {
     let fixture = Fixture::new();
@@ -326,6 +327,74 @@ fn a_run_that_only_checks_names_the_newer_version_and_fetches_nothing() {
         (&ready["available"], &ready["ready"]),
         (&Value::Null, &json!("0.2.0"))
     );
+}
+
+/// A run that finds a newer version keeps the notes the feed signs for the window, one that only
+/// checks as one that stages, and its answer is the same whatever becomes of them.
+#[test]
+fn the_notes_of_a_newer_version_are_kept_and_change_nothing_about_the_run() {
+    let fixture = Fixture::new();
+    let root = fixture.0.join("install");
+    let (older, older_manifest) = release(&fixture, "older", "0.1.0", "test");
+    let (newer, newer_manifest) = release(&fixture, "newer", "0.2.0", "test");
+    install(&fixture, &older, false);
+    let archive = b"the archive bytes the feed signs";
+    let notes = b"what the version changed";
+    let beside = fixture.0.join("feed").join("notes.json");
+    let offer_with_notes = |version: &str, manifest: &[u8]| {
+        offer(&fixture, version, manifest, archive, |feed| {
+            feed["extensions"] = json!({"notes": {
+                "url": "notes.json", "size": notes.len(), "sha256": sha(notes),
+            }});
+        });
+        fs::write(&beside, notes).unwrap();
+    };
+    let kept = || fs::read(root.join(NOTES)).ok();
+    let check = || {
+        let checked = run(&fixture, engine::RunMode::Check, None, &never_unpack);
+        assert_eq!(checked.code(), "complete", "{}", checked.rendered);
+        checked.rendered
+    };
+
+    // The active version's own notes are asked for by nobody.
+    offer_with_notes("0.1.0", &older_manifest);
+    check();
+    assert_eq!(kept(), None);
+
+    offer_with_notes("0.2.0", &newer_manifest);
+    fs::remove_file(&beside).unwrap();
+    let found = check();
+    assert_eq!(found["result"]["available"], "0.2.0");
+    fs::write(&beside, b"what another one changed").unwrap();
+    assert_eq!(check(), found);
+    fs::write(&beside, notes).unwrap();
+    let held = ReleaseStore::acquire(&root).unwrap();
+    assert_eq!(check(), found);
+    drop(held);
+    assert_eq!(kept(), None);
+    assert_eq!(check(), found);
+    assert_eq!(kept().as_deref(), Some(&notes[..]));
+
+    // A run that finds them there keeps them, and one that does not fetches them again.
+    fs::remove_file(&beside).unwrap();
+    serve(&fixture, archive);
+    let calls = Cell::new(0);
+    let stage = || {
+        let staged = run(
+            &fixture,
+            engine::RunMode::Stage,
+            None,
+            &copying(&newer, &calls),
+        );
+        assert_eq!(staged.rendered["result"]["ready"], "0.2.0");
+    };
+    stage();
+    assert_eq!(kept().as_deref(), Some(&notes[..]));
+    fs::remove_file(root.join(NOTES)).unwrap();
+    fs::write(&beside, notes).unwrap();
+    stage();
+    assert_eq!(kept().as_deref(), Some(&notes[..]));
+    assert_eq!(calls.get(), 1);
 }
 
 #[test]

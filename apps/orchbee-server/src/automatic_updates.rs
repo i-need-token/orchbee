@@ -3,7 +3,7 @@
 //! one the environment names, runs that store's active `orchbee --automatic-update` one minute after
 //! the Session is ready and then every hour, reading `update.automatic` before each run. While it
 //! is off the run is `orchbee --automatic-update-check`, which reads the feed at the same moments
-//! and downloads nothing; the [`UpdateJob`] keeps the newer version it names for the Clients. The
+//! and downloads no version; the [`UpdateJob`] keeps the newer one it names for the Clients. The
 //! helper runs at low priority, in a Job this process holds on Windows and in a process group of
 //! its own on macOS, with bounded output, on the schedule's own thread; no Session work waits on
 //! it, its failure only writes the outcome record, and it ends with the Server. Installing,
