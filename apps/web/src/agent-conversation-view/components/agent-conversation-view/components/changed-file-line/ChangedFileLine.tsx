@@ -1,11 +1,12 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
+import { FileIcon } from '@orchbee/ui/file-icon';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import type { FilePlace } from '../../../../../agent-conversation-policy';
 import { isCutShort } from '../../utils/isCutShort';
 import { ChangePopover } from '../change-popover/ChangePopover';
-
+import { LineCounts } from '../line-counts/LineCounts';
 import styles from './ChangedFileLine.module.css';
 
 /**
@@ -30,10 +31,10 @@ interface ChangedFileLineProps {
 }
 
 /**
- * A changed file in one line: its folders in gray, which give way first when the line is short, its
- * name, what became of it, and its lines added and removed at the end. A line that opens takes the
- * hover fill, and names its whole path in a tooltip while the line cuts it short. The list opens the
- * file's menu on its path.
+ * A changed file in one line, as the File Bar's lists of changes show one: its icon, its name, then
+ * its folder in gray, which gives way first when the line is short, what became of it, and its lines
+ * added and removed at the end. A line that opens takes the hover fill, and names its whole path in a
+ * tooltip while the line cuts it short. The list opens the file's menu on its path.
  */
 export function ChangedFileLine({
 	added,
@@ -64,23 +65,22 @@ export function ChangedFileLine({
 	const whole = `${place.directory}${place.name}`;
 	const content = (
 		<>
+			<FileIcon name={place.name} path={path} />
 			<span ref={pathReference} className={styles['path']} data-file-path={path}>
+				<span className={styles['name']} data-struck-through={deleted ? '' : undefined}>
+					{place.name}
+				</span>
 				{place.directory === '' ? null : (
-					<span className={styles['directory']}>{place.directory}</span>
+					<span className={styles['directory']}>{place.directory.replace(/[\\/]$/u, '')}</span>
 				)}
-				<span className={styles['name']}>{place.name}</span>
 			</span>
 			{tag === null ? null : <span className={styles['tag']}>{tag}</span>}
 			<span className={styles['counts']}>
-				{addedText === null ? null : <span className={styles['added']}>{addedText}</span>}
-				{removedText === null ? null : <span className={styles['removed']}>{removedText}</span>}
+				<LineCounts added={added} removed={removed} />
 			</span>
-			{opens === null ? null : (
-				<ProductIcon
-					name={opens.kind === 'toggle' && opens.open ? 'chevron-down' : 'chevron-right'}
-					size='disclosure'
-				/>
-			)}
+			{opens?.kind === 'toggle' ? (
+				<ProductIcon name={opens.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
+			) : null}
 		</>
 	);
 	// The path's parts are boxes of their own, which would read with a pause between them.

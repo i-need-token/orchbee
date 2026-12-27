@@ -1,0 +1,26 @@
+/* The yes and the menu of what goes further stand close as one; an answer's words may wrap where the
+   box is narrow. */
+.yes {
+	display: inline-flex;
+	gap: var(--ob-ref-space-0-5);
+	min-inline-size: 0;
+}
+
+.answer {
+	block-size: auto;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding-block: var(--ob-ref-space-0-5);
+	white-space: normal;
+}
+
+.option {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.note {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

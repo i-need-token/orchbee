@@ -25,6 +25,7 @@ import { firstLine, lineCount } from '../../utils/conversation-format';
 import { CommandLine } from '../command-line/CommandLine';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { FoldedText } from '../folded-text/FoldedText';
+import { ProcessLine } from '../process-line/ProcessLine';
 import styles from './NoticeLine.module.css';
 
 interface NoticeLineProps {
@@ -198,7 +199,7 @@ function opens(notice: ConversationNotice, task: TaskNotice | null): boolean {
 }
 
 /**
- * A line of gray small text for what neither the person nor the Agent said: what started a turn the
+ * A line of the process for what neither the person nor the Agent said: what started a turn the
  * person did not start, or a notice among the steps. A background task or subagent ending, a
  * subagent's message, and the topics we know, say so in our words, naming a task or subagent as the
  * step that started it does; anything else shows in the Agent's own words, its first line until
@@ -224,18 +225,6 @@ export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	const expandable = opens(notice, task);
 	const command = commandBehind(task);
 	const result = notice.task?.result ?? null;
-	const line = (
-		<>
-			<ProductIcon
-				name={task !== null || row.kind === 'trigger' ? 'bell' : ICONS[notice.topic]}
-				size='menu-leading'
-			/>
-			<span className={styles['text']}>{text}</span>
-			{expandable ? (
-				<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
-			) : null}
-		</>
-	);
 	let details: ReactNode = null;
 	if (expandable && row.open) {
 		let said: ReactNode = null;
@@ -271,18 +260,16 @@ export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	}
 	return (
 		<div className={styles['root']}>
-			{expandable ? (
-				<button
-					aria-expanded={row.open}
-					className={styles['line']}
-					type='button'
-					onClick={() => toggle(row, !row.open)}
-				>
-					{line}
-				</button>
-			) : (
-				<div className={styles['line']}>{line}</div>
-			)}
+			<ProcessLine
+				icon={
+					<ProductIcon
+						name={task !== null || row.kind === 'trigger' ? 'bell' : ICONS[notice.topic]}
+					/>
+				}
+				open={expandable ? row.open : null}
+				words={text}
+				onOpenChange={(open) => toggle(row, open)}
+			/>
 			{details}
 		</div>
 	);

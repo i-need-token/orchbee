@@ -43,6 +43,10 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.conversation.gone',
 		'Why the Agent did not go to an earlier conversation, behind previousConversationFailed or resumeConversationFailed and a colon.',
 	),
+	earlierAll: message(
+		'agentConversationNavigation.earlier.all',
+		'Button beside the last few earlier conversations under the input box of a new one, which lists all of them.',
+	),
 	earlierClose: message(
 		'agentConversationNavigation.earlier.close',
 		"Accessible name and tooltip of the button that closes the list of the Agent's earlier conversations above the input box.",
@@ -114,10 +118,6 @@ export const agentConversationNavigationMessages = defineMessages({
 	elsewhereTab: message(
 		'agentConversationNavigation.elsewhere.tab',
 		"Above the input box, where the Agent has the conversation open in another tab too: two runs of the Agent, neither of which learns what the other is sent; agent is the Agent's name.",
-	),
-	empty: message(
-		'agentConversationNavigation.empty',
-		"Line under the Agent's mark in a conversation with nothing in it yet, which asks the person to send the Agent the first message.",
 	),
 	fileCopyPath: message(
 		'agentConversationNavigation.file.copyPath',
@@ -210,6 +210,18 @@ export const agentConversationNavigationMessages = defineMessages({
 	resumeConversationFailed: message(
 		'agentConversationNavigation.conversation.resumeFailed',
 		'Note above the input box when the earlier conversation the person picked did not open; the reason follows it.',
+	),
+	startTitle: message(
+		'agentConversationNavigation.start.title',
+		"What a new conversation asks over its input box. agent is the Agent's name, a product name, and folder the name of the folder it works in; both may be menu buttons in the sentence.",
+	),
+	startTitleNoFolder: message(
+		'agentConversationNavigation.start.titleNoFolder',
+		"What a new conversation asks over its input box where nothing tells the Agent's folder. agent is the Agent's name, a product name.",
+	),
+	startWorktreeOf: message(
+		'agentConversationNavigation.start.worktreeOf',
+		'In the question of a new conversation, in place of the folder it works in, where the Agent is to work in a new Git worktree of it.',
 	),
 	stepRunning: message(
 		'agentConversationNavigation.step.running',

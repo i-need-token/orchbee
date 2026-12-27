@@ -1,6 +1,16 @@
-import { agentConversationRequestsMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	agentConversationComposerMessages,
+	agentConversationRequestsMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { Button } from '@orchbee/ui/components';
+import {
+	Button,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@orchbee/ui/components';
 import {
 	useId,
 	useMemo,
@@ -18,10 +28,11 @@ import type {
 } from '../../../../../../../../../agent-conversation-model';
 import { landingOption } from '../../../../../../../../../agent-conversation-policy';
 import { firstMarkdownLine } from '../../../../../../utils/conversation-format';
+import { BusyIcon } from '../../../../../busy-icon/BusyIcon';
 import { useArmed } from '../../../../hooks/useArmed';
 import { useSeenToEnd } from '../../hooks/useSeenToEnd';
 import type { QuestionDraft, RequestAnswering, RequestDraft } from '../../types/request-draft';
-import { digitOption, leavesCard, submitsChoice } from '../../../../utils/card-keys';
+import { focusDigitOption, leavesCard, submitsChoice } from '../../../../utils/card-keys';
 import {
 	answered,
 	answersOf,
@@ -33,10 +44,13 @@ import { questionDraftOf } from '../../utils/request-drafts';
 import { requestContentKey } from '../../utils/requestContentKey';
 import { CardMarkdown } from '../card-markdown/CardMarkdown';
 import { Countdown } from '../countdown/Countdown';
+import { FeedbackInput } from '../feedback-input/FeedbackInput';
 import { QuestionChoices } from '../question-choices/QuestionChoices';
 import { QuestionPlace } from '../question-place/QuestionPlace';
 import { QuestionTabs } from '../question-tabs/QuestionTabs';
 import { RequestCard } from '../request-card/RequestCard';
+import { RequestTitle } from '../request-title/RequestTitle';
+import styles from './QuestionCard.module.css';
 
 interface QuestionCardProps {
 	readonly request: PendingQuestions;
@@ -45,17 +59,21 @@ interface QuestionCardProps {
 	readonly pager: ReactNode;
 	readonly answering: RequestAnswering;
 	readonly revealItem: (itemId: string) => void;
+	/** Stops the Agent's turn; null where nothing here can. */
+	readonly stop: (() => void) | null;
 	/** Hands focus back to the input box. */
 	readonly onLeave: () => void;
 }
 
 /**
- * Questions the Agent asks, one at a time with a tab for each where there are several: choosing an
- * answer only chooses it, and "Submit" sends every answer at once, after "Next question" through the
- * rest. Questions left unanswered keep the answer back, or ask once more where the Agent takes it
- * that way. Where the Agent asks several one at a time, the card says which of them this one is, and
- * its answer or the way out brings the next. The way out the Agent offers, and its countdown, show
- * where it has them; a question it asked without stopping can always go unanswered.
+ * Questions the Agent asks. One that takes one answer is answered by the press on it, or in the
+ * person's own words at the card's foot, where the input box's text is otherwise. Where several
+ * answers go, or several questions go at once with a tab for each, choosing only chooses: "Submit"
+ * sends them all, after the way through the rest. Questions left unanswered keep the answer back, or
+ * ask once more where the Agent takes it that way. Where the Agent asks several one at a time, the
+ * card says which of them this one is, and its answer or the way out brings the next. The way out the
+ * Agent offers, and its countdown, show where it has them; a question it asked without stopping can
+ * always go unanswered. The button that stops the Agent stays where the input box has it.
  */
 export function QuestionCard({
 	answering,
@@ -65,6 +83,7 @@ export function QuestionCard({
 	request,
 	revealItem,
 	source,
+	stop,
 }: QuestionCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const messages = agentConversationRequestsMessages;
@@ -102,7 +121,7 @@ export function QuestionCard({
 	});
 	const turnTo = useMemoizedFn((next: number) => {
 		flushSync(() => show(next));
-		form.current?.querySelector<HTMLElement>('[data-landing], input')?.focus();
+		form.current?.querySelector<HTMLElement>('[data-landing], [data-option], input')?.focus();
 	});
 	const answer = useMemoizedFn((update: (current: QuestionDraft) => QuestionDraft) => {
 		if (question === undefined) return;
@@ -112,6 +131,41 @@ export function QuestionCard({
 			...current,
 			answers: { ...current.answers, [question.id]: update(questionDraftOf(current, question)) },
 		}));
+	});
+	const choose = useMemoizedFn((id: string, pressed: HTMLElement) => {
+		if (question === undefined || busy || !armed() || !seen.shown(pressed)) return;
+		const chosen: QuestionDraft = {
+			...questionDraftOf(draft, question),
+			chosen: [id],
+			otherChosen: false,
+		};
+		answer(() => chosen);
+		// With a note to go with it, choosing only chooses.
+		if (chosen.note !== null) return;
+		if (count > 1) {
+			if (ahead !== undefined) turnTo(ahead);
+			return;
+		}
+		answering.answer({
+			answers: answersOf(set, { ...draft, answers: { ...draft.answers, [question.id]: chosen } }),
+			command: null,
+			note: null,
+			optionId: null,
+			requestId: request.id,
+		});
+	});
+	const check = useMemoizedFn((id: string, checked: boolean) => {
+		answer((current) => {
+			const rest = current.chosen.filter((one) => one !== id);
+			return { ...current, chosen: checked ? [...rest, id] : rest };
+		});
+	});
+	const write = useMemoizedFn((other: string) => {
+		answer((current) => {
+			const typed = other.trim() !== '';
+			const chosen = question?.multiple !== true && typed ? [] : current.chosen;
+			return { ...current, chosen, other, otherChosen: typed };
+		});
 	});
 	const send = useMemoizedFn(() => {
 		if (!armed() || busy || !seen.shown(null)) return;
@@ -154,14 +208,7 @@ export function QuestionCard({
 			send();
 			return;
 		}
-		const digit = digitOption(native);
-		if (digit === null || busy) return;
-		const input = event.currentTarget.querySelectorAll<HTMLInputElement>('[data-option]')[digit];
-		if (input === undefined) return;
-		event.preventDefault();
-		if (input.type === 'checkbox' || !input.checked) input.click();
-		const words = input.closest('[data-own]')?.querySelector<HTMLInputElement>('input[type=text]');
-		(words ?? input).focus();
+		if (!busy && focusDigitOption(native, event.currentTarget)) event.preventDefault();
 	});
 	if (question === undefined) return null;
 	const own = questionDraftOf(draft, question);
@@ -185,11 +232,17 @@ export function QuestionCard({
 			count: unanswered.length,
 		});
 	} else if (early) note = intl.formatMessage(messages.answerFirst);
+	const words = question.allowsOther || question.options.length === 0;
+	const written = words && own.other.trim() !== '';
+	/** Whether the press on an option is the whole answer, which leaves nothing to submit but words. */
+	const atOnce =
+		count === 1 && !question.multiple && own.note === null && question.options.length > 0;
+	const stopLabel = intl.formatMessage(agentConversationComposerMessages.stop);
 	return (
 		<RequestCard
 			actions={
 				<>
-					{dismiss === null ? null : (
+					{dismiss === null || (atOnce && written) ? null : (
 						<Button
 							disabled={busy}
 							size='sm'
@@ -204,60 +257,122 @@ export function QuestionCard({
 							{dismiss}
 						</Button>
 					)}
-					<Button disabled={busy} size='sm' type='submit'>
-						{label}
-					</Button>
+					{atOnce && !written ? null : (
+						<Button disabled={busy} size='sm' type='submit'>
+							{busy ? <BusyIcon /> : null}
+							{label}
+						</Button>
+					)}
+					{stop === null || !request.blocking ? null : (
+						<Tooltip>
+							<TooltipTrigger
+								render={
+									<Button
+										aria-label={stopLabel}
+										size='icon-sm'
+										type='button'
+										variant='secondary'
+										onClick={stop}
+									/>
+								}
+							>
+								<ProductIcon name='stop' />
+							</TooltipTrigger>
+							<TooltipContent>{stopLabel}</TooltipContent>
+						</Tooltip>
+					)}
 				</>
 			}
 			busy={busy}
 			cardRef={form}
+			failure={draft.failure}
 			label={firstMarkdownLine(question.title)}
+			lead={
+				words ? (
+					<FeedbackInput
+						key={question.id}
+						disabled={busy}
+						labelledBy={question.options.length === 0 ? titleId : undefined}
+						landing={question.options.length === 0}
+						placeholder={intl.formatMessage(
+							question.options.length === 0
+								? messages.answerPlaceholder
+								: messages.otherPlaceholder,
+						)}
+						value={own.other}
+						onChange={write}
+					/>
+				) : null
+			}
+			note={note}
 			origin={request.origin}
-			pager={pager}
+			pager={null}
 			revealItem={revealItem}
 			seen={seen}
-			failure={draft.failure}
-			note={note}
 			title={null}
 			top={
-				count > 1 || position !== null || request.expiresAt !== null ? (
-					<>
-						{position === null ? null : <QuestionPlace position={position} />}
-						{count > 1 ? (
-							<QuestionTabs
-								answered={(index) => {
-									const at = set.questions[index];
-									return at !== undefined && answered(at, questionDraftOf(draft, at));
-								}}
-								current={page}
-								questions={set.questions}
-								onSelect={show}
-							/>
-						) : null}
-						{request.expiresAt === null ? null : (
-							<Countdown agent={agent} expiresAt={request.expiresAt} />
-						)}
-					</>
+				count > 1 ? (
+					<QuestionTabs
+						answered={(index) => {
+							const at = set.questions[index];
+							return at !== undefined && answered(at, questionDraftOf(draft, at));
+						}}
+						current={page}
+						questions={set.questions}
+						onSelect={show}
+					/>
 				) : null
 			}
 			onKeyDown={keyDown}
 			onSubmit={submit}
 		>
-			<div id={titleId}>
-				<CardMarkdown text={question.title} />
-			</div>
-			<QuestionChoices
-				key={question.id}
-				agent={agent}
-				answer={own}
-				disabled={busy}
-				labelledBy={titleId}
-				landing={landingOption(request, page)}
-				name={`${request.id}:${question.id}`}
-				question={question}
-				onAnswer={answer}
-				onSubmit={send}
-			/>
+			<RequestTitle
+				end={pager ?? (position === null ? null : <QuestionPlace position={position} />)}
+			>
+				<div id={titleId}>
+					<CardMarkdown text={question.title} />
+				</div>
+				{request.expiresAt === null ? null : (
+					<Countdown agent={agent} expiresAt={request.expiresAt} />
+				)}
+			</RequestTitle>
+			{question.options.length === 0 ? null : (
+				<QuestionChoices
+					key={question.id}
+					answer={own}
+					disabled={busy}
+					labelledBy={titleId}
+					landing={landingOption(request, page)}
+					name={`${request.id}:${question.id}`}
+					question={question}
+					onCheck={check}
+					onChoose={choose}
+				/>
+			)}
+			{question.allowsNote ? (
+				<div className={styles['note']}>
+					{own.note === null ? (
+						<Button
+							disabled={busy}
+							size='sm'
+							type='button'
+							variant='ghost'
+							onClick={() => answer((current) => ({ ...current, note: '' }))}
+						>
+							<ProductIcon name='edit' />
+							{intl.formatMessage(messages.addNote)}
+						</Button>
+					) : (
+						<FeedbackInput
+							autoFocus
+							disabled={busy}
+							placeholder={intl.formatMessage(messages.notePlaceholder, { agent })}
+							value={own.note}
+							onChange={(text) => answer((current) => ({ ...current, note: text }))}
+						/>
+					)}
+				</div>
+			) : null}
 		</RequestCard>
 	);
 }

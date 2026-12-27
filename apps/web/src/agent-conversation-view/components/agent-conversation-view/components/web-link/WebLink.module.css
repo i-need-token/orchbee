@@ -10,6 +10,6 @@
 }
 
 .link:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }

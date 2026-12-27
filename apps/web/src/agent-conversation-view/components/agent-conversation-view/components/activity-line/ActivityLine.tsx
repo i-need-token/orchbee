@@ -2,9 +2,11 @@ import { agentConversationMessages, useOrchbeeIntl, type IntlShape } from '@orch
 import type { ReactNode } from 'react';
 
 import type { ActivityPresentation, ActivityRow } from '../../../../../agent-conversation-policy';
+import { AgentStateGlyph, type AgentStateLook } from '../../../../../agent-state-glyph';
 import { useConversationTime } from '../../hooks/useConversationTime';
 import { useSteadyValue } from '../../hooks/useSteadyValue';
 import { ProcessLine } from '../process-line/ProcessLine';
+import { RunningTime } from '../running-time/RunningTime';
 import { StepLine } from '../step-line/StepLine';
 
 interface ActivityLineProps {
@@ -12,6 +14,10 @@ interface ActivityLineProps {
 }
 
 const messages = agentConversationMessages;
+
+const WORKING: AgentStateLook = { shape: 'hex', tone: 'working' };
+/** The Agent is out of touch, so nothing says that it works. */
+const UNKNOWN: AgentStateLook = { shape: 'dot', tone: 'neutral' };
 
 /** What tells one state of the line from another, so that only a change of it counts as one. */
 function lineKey({ activity, current }: ActivityRow): string {
@@ -28,7 +34,6 @@ function lineKey({ activity, current }: ActivityRow): string {
 		case 'compacting':
 		case 'stopping':
 		case 'unknown':
-		case 'waiting':
 		case 'writing':
 			return activity.kind;
 	}
@@ -71,29 +76,31 @@ function activityText(intl: IntlShape, activity: ActivityPresentation, now: numb
 				: intl.formatMessage(messages.activityThinkingHeading, { heading: activity.heading });
 		case 'unknown':
 			return intl.formatMessage(messages.activityUnknown);
-		case 'waiting':
-			return intl.formatMessage(messages.activityWaiting);
 		case 'writing':
 			return intl.formatMessage(messages.activityWriting);
 	}
 }
 
 /**
- * The last line of a turn under way, in plain words with no spinner and no time: the step under way,
- * in the present tense, in a line that opens as the step's own does, and otherwise what the Agent is
- * doing, which is thinking where it says nothing else. A step that ends moves into the lines above,
- * and this line says what comes next in its place. Each state shows for a moment at least, so that
- * steps that come fast do not make it flicker.
+ * The last line of a turn under way, the one place that says it goes on: under the working hexagon
+ * that the Agent's row in the Sidebar shows, the step under way, in the present tense, in a line that
+ * opens as the step's own does, and otherwise what the Agent is doing, which is thinking where it
+ * says nothing else; then how long the turn has gone on. A step that ends moves into the lines
+ * above, and this line says what comes next in its place. Each state shows for a moment at least, so
+ * that steps that come fast do not make it flicker.
  */
 export function ActivityLine({ row }: ActivityLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const now = useConversationTime();
 	const shown = useSteadyValue(row, lineKey(row));
-	if (shown.current !== null) return <StepLine row={shown.current} />;
-	const { activity } = shown;
+	const { activity, current, since } = shown;
+	const elapsed = since === null ? null : <RunningTime since={since} />;
+	if (current !== null) return <StepLine elapsed={elapsed} row={current} />;
+	const unknown = activity.kind === 'unknown';
 	return (
 		<ProcessLine
-			awaiting={activity.kind === 'waiting'}
+			facts={unknown ? null : elapsed}
+			icon={<AgentStateGlyph status={unknown ? UNKNOWN : WORKING} />}
 			open={null}
 			words={activityText(intl, activity, now)}
 		/>

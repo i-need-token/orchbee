@@ -160,14 +160,9 @@ export interface FoldSummary extends StepCounts {
 	readonly ending: 'failed' | 'interrupted' | 'truncated' | null;
 	/**
 	 * How long the turn took, which its first fold says in place of its counts; null on its other
-	 * folds, while it goes on, and where the source does not say.
+	 * folds, and where the source does not say.
 	 */
 	readonly durationMs: number | null;
-	/**
-	 * For a turn under way, the line at the top of its process that says how long it has worked: when
-	 * it started, null where the source does not say. Null once the turn ended.
-	 */
-	readonly working: { readonly since: number | null } | null;
 	/** Whether the turn ended normally without a written answer; only its last fold says it. */
 	readonly noAnswer: boolean;
 	/** The row of a process text much longer than the answer, which the line links to. */
@@ -279,8 +274,8 @@ interface RowBase {
 	/** The fold line whose opened process it shows in; null outside one. */
 	readonly fold: string | null;
 	/**
-	 * 0 at a turn's level, 1 in an opened process, 2 in an opened group. Rows of every depth stand at
-	 * the column's start; the depth says only what holds a row.
+	 * 0 at a turn's level, 1 in an opened process, 2 in an opened group, whose rows alone stand in
+	 * from the column's start.
 	 */
 	readonly depth: 0 | 1 | 2;
 	/** Whether the row itself is open, where it opens. */
@@ -419,7 +414,7 @@ export interface SubagentSibling {
 	readonly link: ConversationLink | null;
 }
 
-/** A subagent as its card shows it, decided once so that the card only words it. */
+/** A subagent as its line shows it, decided once so that the line only words it. */
 export interface SubagentPresentation {
 	readonly name: string | null;
 	readonly state: ConversationSubagentState;
@@ -442,8 +437,6 @@ export interface SubagentRow extends RowBase {
 	readonly step: ConversationToolStep;
 	readonly subagent: ConversationSubagent;
 	readonly presentation: SubagentPresentation;
-	/** Whether it is one of several started together, which shows in one line until opened. */
-	readonly member: boolean;
 }
 
 /** Subagents started together, in one line that counts them by state and opens to each. */
@@ -485,12 +478,12 @@ export type ActivityPresentation =
 	/** Thinking, under the heading the Agent gave its thinking where it gave one. */
 	| { readonly kind: 'thinking'; readonly heading: string | null }
 	| { readonly kind: 'unknown' }
-	| { readonly kind: 'waiting' }
 	| { readonly kind: 'writing' };
 
 /**
  * The last row of a turn under way, which says what the Agent is doing now: the step under way where
- * one is, in a line that opens as that step's own does, or otherwise its activity.
+ * one is, in a line that opens as that step's own does, or otherwise its activity. A turn that waits
+ * for the person has none, since what it waits for says so where they answer it.
  */
 export interface ActivityRow extends RowBase {
 	readonly kind: 'activity';
@@ -500,6 +493,8 @@ export interface ActivityRow extends RowBase {
 	 * opened there stays open for the steps that follow; null where none is.
 	 */
 	readonly current: StepRow | null;
+	/** When the turn started, from which its time counts; null where the source does not say. */
+	readonly since: number | null;
 }
 
 /** What became of something the Agent asked of the person, in a line that opens to the answers. */

@@ -1,5 +1,5 @@
 /* What a box is for above it as a small label with more on it, the box as wide as the card beside its
-   button, and below it what is to be said of its text. */
+   button, and below it what is to be said of its text. A search has its icon in place of a label. */
 .root {
 	display: flex;
 	flex: none;
@@ -10,7 +10,7 @@
 
 .label {
 	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-sm);
+	font: var(--ob-sys-typography-body-sm);
 	overflow-wrap: anywhere;
 }
 
@@ -30,15 +30,26 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-1-5);
 	min-inline-size: 0;
 }
 
 /* As focus brings it into view, what stands above and below it comes along. */
-.root .input {
+.line .field {
 	flex: 1 1 var(--ob-ref-container-3xs);
 	min-inline-size: 0;
 	block-size: var(--ob-ref-size-control-sm);
 	scroll-margin-block: var(--ob-ref-space-12);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+
+.field .icon {
+	padding-block: 0;
+	padding-inline-start: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.field .input {
+	block-size: 100%;
 	font: var(--ob-sys-typography-body-sm);
 }

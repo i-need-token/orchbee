@@ -1,0 +1,69 @@
+/* An error, in the column of signs its hexagon, then what happened as strong as the answer it stands in
+   for, and under that in quieter text what comes next and the Agent's own words. It is the last thing
+   of its turn, so it needs no frame to be found. */
+.root {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-1);
+}
+
+.title {
+	display: flex;
+	align-items: baseline;
+	gap: var(--ob-ref-space-2);
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+
+.sign {
+	display: flex;
+	flex: none;
+	align-items: center;
+	align-self: flex-start;
+	justify-content: center;
+	inline-size: var(--ob-ref-size-icon-md);
+	block-size: 1lh;
+}
+
+.next,
+.text {
+	align-self: stretch;
+	margin: 0;
+	padding-inline-start: var(--ob-ref-space-6);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.next {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--ob-ref-space-3);
+}
+
+.action {
+	margin-block: var(--ob-ref-space-1);
+	margin-inline-start: var(--ob-ref-space-6);
+}
+
+.toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	margin-inline-start: var(--ob-ref-space-6);
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.toggle:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

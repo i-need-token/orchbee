@@ -1,0 +1,27 @@
+/* How far it is, then the step under way in muted text, cut to the line at its end; the steps below it,
+   in line with its words. */
+.words {
+	display: flex;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.count {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.now {
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.steps {
+	max-block-size: 40cqb;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-3) var(--ob-ref-space-2)
+		calc(var(--ob-ref-space-8) + var(--ob-ref-space-1-5));
+	overflow-y: auto;
+}

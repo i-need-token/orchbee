@@ -11,7 +11,7 @@ function plain(event: KeyboardEvent): boolean {
 }
 
 /** The option a digit key picks, from 0; null for any other key, a modified one, or one typed. */
-export function digitOption(event: KeyboardEvent): number | null {
+function digitOption(event: KeyboardEvent): number | null {
 	if (!plain(event) || typingIn(event.target)) return null;
 	if (event.key.length !== 1 || event.key < '1' || event.key > '9') return null;
 	return Number(event.key) - 1;

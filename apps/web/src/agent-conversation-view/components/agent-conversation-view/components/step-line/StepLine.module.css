@@ -1,32 +1,22 @@
 /* A step: a line of the process, with its facts after its words in the quietest face, and its
-   details under it at the same start. */
+   details under its words, past the column of signs. */
 .root {
 	min-inline-size: 0;
-}
-
-.added {
-	flex: none;
-	color: var(--ob-sys-color-status-success-text);
-	font: var(--ob-sys-typography-label-sm);
 }
 
 .fact,
 .status {
 	flex: none;
-	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
 
 .status {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--ob-ref-space-1);
 	min-inline-size: 0;
 }
 
-/* A failure's reason keeps its room while the words give way, up to half the line, and its dot
-   stays. */
+/* A failure's reason keeps its room while the words give way, up to half the line. */
 .status[data-failure] {
+	display: flex;
 	flex: 0 1 auto;
 	max-inline-size: 50%;
 }
@@ -38,19 +28,12 @@
 	white-space: nowrap;
 }
 
-.dot {
-	flex: none;
-	inline-size: var(--ob-ref-space-1-5);
-	block-size: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-sys-color-status-danger);
-}
-
 .details {
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-2);
 	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	padding-inline-start: var(--ob-ref-space-6);
 }
 
 .failure {

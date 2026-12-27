@@ -23,8 +23,9 @@ import type {
 	ConversationControlOption,
 } from '../../../../../../../../../../../agent-conversation-model';
 import { agentName } from '../../../../../../../../utils/agentName';
-import { controlGroupName, controlValueName } from '../../../../../../../../utils/control-names';
+import { controlValueName } from '../../../../../../../../utils/control-names';
 import type { ControlListActions, ShownControl } from '../../types/shown-control';
+import { EffortChoices } from '../effort-choices/EffortChoices';
 import styles from './ControlOptions.module.css';
 
 interface ControlOptionsProps {
@@ -43,8 +44,6 @@ interface ControlOptionsProps {
 const messages = agentConversationComposerMessages;
 /** From how many models on there is a field to find one by. */
 const LONG_LIST = 9;
-/** A model's efforts, which go by the names the effort of any Agent does. */
-const EFFORTS = { category: 'effort', groupLabel: null } as const;
 
 /** What an option says of choosing it now: why it cannot be chosen, or when it would count; null for nothing. */
 function optionNote(
@@ -63,9 +62,23 @@ function optionNote(
 }
 
 /**
- * Values to choose from, each under Orchbee's name with the Agent's beside it and a line of what it
- * does, in the Agent's words where Orchbee has none, those the Agent cannot take now greyed with why,
- * and one that counts only from the next message saying so.
+ * What the Agent says of a model, where that tells it from the others: not what it says of several,
+ * nor in a long list, whose names are what the person looks for.
+ */
+function modelDescription(
+	options: readonly ConversationControlOption[],
+	{ description, id }: ConversationControlOption,
+): string | null {
+	if (description === null || options.length >= LONG_LIST) return null;
+	return options.some((other) => other.id !== id && other.description === description)
+		? null
+		: description;
+}
+
+/**
+ * Values to choose from, each under Orchbee's name with a line of what it does, both in the Agent's
+ * words where Orchbee has none, those the Agent cannot take now greyed with why, and one that counts
+ * only from the next message saying so.
  */
 function OptionRows({
 	control,
@@ -101,7 +114,9 @@ function OptionRows({
 		>
 			{options.map((option) => {
 				const name = controlValueName(intl, source, control, option.original);
-				let description = name.description ?? option.description;
+				let description =
+					name.description ??
+					(control.category === 'model' ? modelDescription(options, option) : option.description);
 				if (description === null && option.danger) {
 					description = intl.formatMessage(messages.modeAsksNothing);
 				}
@@ -117,21 +132,9 @@ function OptionRows({
 						<span className={styles['option']}>
 							<span className={styles['optionName']} data-danger={option.danger ? '' : undefined}>
 								{name.name}
-								{name.original === null ? null : (
-									<span className={styles['original']}>
-										{intl.formatMessage(messages.controlOriginal, { original: name.original })}
-									</span>
-								)}
 							</span>
 							{description === null ? null : (
-								<span
-									className={styles['description']}
-									data-original={
-										control.category === 'model' && name.description === null ? '' : undefined
-									}
-								>
-									{description}
-								</span>
+								<span className={styles['description']}>{description}</span>
 							)}
 							{note === null ? null : <span className={styles['description']}>{note}</span>}
 						</span>
@@ -179,8 +182,8 @@ function FoundModels({
 }
 
 /**
- * The Agent's own list while it is open: its models, where a choice is saved, and the efforts the
- * current model can think with.
+ * The Agent's own list while it is open: its models, the efforts the current one can think with, and
+ * below them that a choice is saved in the Agent's settings and that it has more models, where so.
  */
 function ListedValues({
 	list,
@@ -198,16 +201,15 @@ function ListedValues({
 	const intl = useOrchbeeIntl();
 	const { current, efforts, more, options, writesAgentConfig } = list;
 	const { choosing, control, group } = shown;
+	const agent = agentName(intl, source);
+	const notes: string[] = [];
+	if (more) notes.push(intl.formatMessage(messages.modelListCut, { agent }));
+	if (writesAgentConfig) {
+		notes.push(intl.formatMessage(agentConversationRequestsMessages.writesSettings, { agent }));
+	}
 	const models = (found: readonly ConversationControlOption[]): ReactNode => (
 		<DropdownMenuGroup>
 			<DropdownMenuLabel>{group}</DropdownMenuLabel>
-			{writesAgentConfig ? (
-				<p className={styles['line']}>
-					{intl.formatMessage(agentConversationRequestsMessages.writesSettings, {
-						agent: agentName(intl, source),
-					})}
-				</p>
-			) : null}
 			<OptionRows
 				control={control}
 				held={false}
@@ -217,33 +219,27 @@ function ListedValues({
 				onChoose={onChoose}
 				onKeep={onKeep}
 			/>
-			{more ? (
-				<p className={styles['line']}>
-					{intl.formatMessage(messages.modelListCut, { agent: agentName(intl, source) })}
-				</p>
-			) : null}
 		</DropdownMenuGroup>
 	);
 	return (
 		<>
 			<FoundModels options={options}>{models}</FoundModels>
+			{efforts === null && notes.length === 0 ? null : <DropdownMenuSeparator />}
 			{efforts === null ? null : (
-				<>
-					<DropdownMenuSeparator />
-					<DropdownMenuGroup>
-						<DropdownMenuLabel>{controlGroupName(intl, EFFORTS)}</DropdownMenuLabel>
-						<OptionRows
-							control={EFFORTS}
-							held={false}
-							options={efforts.options}
-							source={source}
-							value={choosing ?? efforts.current}
-							onChoose={onChoose}
-							onKeep={onKeep}
-						/>
-					</DropdownMenuGroup>
-				</>
+				<EffortChoices
+					held={false}
+					options={efforts.options}
+					source={source}
+					value={choosing ?? efforts.current}
+					onChoose={onChoose}
+					onKeep={onKeep}
+				/>
 			)}
+			{notes.map((note) => (
+				<p key={note} className={styles['note']}>
+					{note}
+				</p>
+			))}
 		</>
 	);
 }
@@ -283,6 +279,18 @@ export function ControlOptions({
 	}
 	if (options !== null) {
 		const value = choosing ?? (current.kind === 'option' ? current.optionId : '');
+		if (control.category === 'effort') {
+			return (
+				<EffortChoices
+					held={held !== null}
+					options={options}
+					source={source}
+					value={value}
+					onChoose={choose}
+					onKeep={() => undefined}
+				/>
+			);
+		}
 		const values = (found: readonly ConversationControlOption[]): ReactNode => (
 			<DropdownMenuGroup>
 				<DropdownMenuLabel>{group}</DropdownMenuLabel>

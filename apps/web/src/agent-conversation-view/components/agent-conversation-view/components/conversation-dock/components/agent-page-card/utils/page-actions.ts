@@ -1,3 +1,5 @@
+import type { ProductIconName } from '@orchbee/ui/components';
+
 import type {
 	AgentPage,
 	AgentPageAction,
@@ -43,6 +45,35 @@ const NOTHING: ChoiceActions = { beside: [], press: null, toggle: null };
 const TOGGLES = /^toggle\b/iu;
 /** How a row tells of a subagent that has not ended: what it is at, and for how long so far. */
 const AT_WORK = / · (?:\d+h)?(?:\d+m)?\d+s$/u;
+
+/** The icons of what a page takes on a choice, by its words in lower case. */
+const ICONS: ReadonlyMap<string, ProductIconName> = new Map([
+	['delete', 'trash'],
+	['delete rule', 'trash'],
+	['edit', 'edit'],
+	['edit rule', 'edit'],
+	['install', 'add'],
+	['kill active subagent', 'stop'],
+	['kill task', 'stop'],
+	['preview', 'preview'],
+	['remove task from list', 'close'],
+	['restart', 'refresh'],
+	['rewind', 'restore'],
+	['uninstall', 'trash'],
+	['view', 'preview'],
+	['view diff', 'compare-changes'],
+	['view output', 'output'],
+]);
+
+/** The icon an action on a choice goes by; null for one that goes by its words, as a decision does. */
+export function actionIcon({ label }: AgentPageAction): ProductIconName | null {
+	return ICONS.get(label.toLowerCase()) ?? null;
+}
+
+/** Whether an action takes the choice itself away, which no one comes to a page for. */
+export function takesAway(action: AgentPageAction): boolean {
+	return actionIcon(action) === 'trash';
+}
 
 /** Whether an action the page names for its choices applies to this one. */
 function applies(action: AgentPageAction, choice: PageChoice): boolean {
@@ -168,8 +199,13 @@ export function choiceActions(page: AgentPage, choice: PageChoice): ChoiceAction
 	const press = enter ?? others.find(({ label }) => label === 'Preview') ?? null;
 	const toggle =
 		choice.checked === null ? null : (others.find(({ label }) => TOGGLES.test(label)) ?? press);
+	const beside = others.filter((action) => action !== press && action !== toggle);
 	return {
-		beside: others.filter((action) => action !== press && action !== toggle),
+		// The answer that goes on stands last, as on every card.
+		beside: [
+			...beside.filter(({ label }) => label !== 'Approve'),
+			...beside.filter(({ label }) => label === 'Approve'),
+		],
 		press,
 		toggle,
 	};

@@ -1,6 +1,6 @@
 import { agentConversationRequestsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { Button } from '@orchbee/ui/components';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import { useMemo, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import type {
@@ -16,14 +16,15 @@ import { useSeenToEnd } from '../../hooks/useSeenToEnd';
 import { useTextsToRead } from '../../hooks/useTextsToRead';
 import type { RequestAnswering, RequestDraft } from '../../types/request-draft';
 import { agentName } from '../../utils/agentName';
+import { decisionOf } from '../../utils/decisionOf';
 import { focusDigitOption, leavesCard } from '../../../../utils/card-keys';
 import { requestContentKey } from '../../utils/requestContentKey';
 import { approvalTitle } from '../../utils/request-title';
 import { ApprovalDetails } from '../approval-details/ApprovalDetails';
+import { DecisionButtons } from '../decision-buttons/DecisionButtons';
 import { FeedbackInput } from '../feedback-input/FeedbackInput';
 import { OptionList } from '../option-list/OptionList';
 import { RequestCard } from '../request-card/RequestCard';
-import styles from './ApprovalCard.module.css';
 
 interface ApprovalCardProps {
 	readonly request: PendingApproval;
@@ -38,8 +39,9 @@ interface ApprovalCardProps {
 
 /**
  * An approval the Agent waits for: what it asks in a question, what there is to decide on, and the
- * options its terminal offers, which answer at once. An option that asks what to do instead opens a
- * box for it first, and a command the person may change opens in a box of its own.
+ * answers its terminal offers, which answer at once: a yes and a no at the card's foot, or the options
+ * in rows where they are more than that. An answer that says what to do instead opens a line for it
+ * first, and a command the person may change opens in a box of its own.
  */
 export function ApprovalCard({
 	answering,
@@ -70,7 +72,7 @@ export function ApprovalCard({
 	);
 	/** Whether the card takes an answer now; one too early or not in sight yet is lost. */
 	const ready = (answer: HTMLElement | null): boolean => armed() && !busy && seen.shown(answer);
-	const choose = useMemoizedFn((option: ApprovalOption, answer: HTMLElement) => {
+	const choose = useMemoizedFn((option: ApprovalOption, answer: HTMLElement | null) => {
 		if (!ready(answer)) return;
 		if (option.kind === 'reject-with-feedback') {
 			change((current) => ({ ...current, command: null, feedbackOption: option.id }));
@@ -108,10 +110,15 @@ export function ApprovalCard({
 			});
 		}
 	});
+	/** Leaves off telling the Agent what to do instead, with every answer to choose from again. */
+	const takeBack = useMemoizedFn(() => {
+		change((current) => ({ ...current, feedbackOption: null }));
+	});
 	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLFormElement>) => {
 		if (leavesCard(event.nativeEvent)) {
 			event.preventDefault();
-			onLeave();
+			if (draft.feedbackOption === null) onLeave();
+			else takeBack();
 			return;
 		}
 		if (focusDigitOption(event.nativeEvent, event.currentTarget)) event.preventDefault();
@@ -121,7 +128,11 @@ export function ApprovalCard({
 	const { subject } = approval;
 	const editable =
 		approval.editable && subject.kind === 'command' && allow !== null && editing === null;
+	const agent = intl.formatMessage(agentName(source));
+	const decision = useMemo(() => decisionOf(approval.options), [approval.options]);
+	const landing = landingOption(request);
 	let actions: ReactNode = null;
+	let lead: ReactNode = null;
 	if (editing !== null) {
 		actions = (
 			<>
@@ -139,11 +150,55 @@ export function ApprovalCard({
 			</>
 		);
 	} else if (draft.feedbackOption !== null) {
-		actions = (
-			<Button disabled={busy} size='sm' type='submit' variant='destructive'>
-				{intl.formatMessage(agentConversationRequestsMessages.feedbackSend)}
-			</Button>
+		lead = (
+			<FeedbackInput
+				autoFocus
+				disabled={busy}
+				placeholder={intl.formatMessage(agentConversationRequestsMessages.feedbackPlaceholder)}
+				value={draft.feedback}
+				onChange={(feedback) => change((current) => ({ ...current, feedback }))}
+			/>
 		);
+		actions = (
+			<>
+				<Button disabled={busy} size='sm' type='button' variant='ghost' onClick={takeBack}>
+					{intl.formatMessage(agentConversationRequestsMessages.feedbackCancel)}
+				</Button>
+				<Button disabled={busy} size='sm' type='submit'>
+					{intl.formatMessage(agentConversationRequestsMessages.feedbackSend)}
+				</Button>
+			</>
+		);
+	} else {
+		if (editable) {
+			lead = (
+				<Button
+					disabled={busy}
+					size='sm'
+					type='button'
+					variant='ghost'
+					onClick={() => {
+						if (subject.kind === 'command') edit(subject.command);
+					}}
+				>
+					<ProductIcon name='edit' />
+					{intl.formatMessage(agentConversationRequestsMessages.editCommand)}
+				</Button>
+			);
+		}
+		if (decision !== null) {
+			actions = (
+				<DecisionButtons
+					agent={agent}
+					busy={busy}
+					chosen={draft.sent?.optionId ?? null}
+					decision={decision}
+					landing={landing}
+					wording={approvalOptionWording}
+					onChoose={(option) => choose(option, null)}
+				/>
+			);
+		}
 	}
 	const title = approvalTitle(intl, subject);
 	return (
@@ -151,6 +206,7 @@ export function ApprovalCard({
 			actions={actions}
 			busy={busy}
 			label={firstLine(title)}
+			lead={lead}
 			origin={request.origin}
 			pager={pager}
 			revealItem={revealItem}
@@ -163,35 +219,17 @@ export function ApprovalCard({
 			onSubmit={submit}
 		>
 			<ApprovalDetails approval={approval} editing={editing} onEdit={edit} />
-			{editable ? (
-				<button
-					className={styles['edit']}
-					type='button'
-					onClick={() => {
-						if (subject.kind === 'command') edit(subject.command);
-					}}
-				>
-					{intl.formatMessage(agentConversationRequestsMessages.editCommand)}
-				</button>
-			) : null}
-			{editing === null ? (
+			{editing === null && decision === null ? (
 				<OptionList
-					agent={intl.formatMessage(agentName(source))}
+					agent={agent}
 					busy={busy}
 					chosen={draft.sent?.optionId ?? draft.feedbackOption}
-					landing={landingOption(request)}
+					landing={landing}
 					options={approval.options}
 					wording={approvalOptionWording}
 					onChoose={choose}
 				/>
 			) : null}
-			{draft.feedbackOption === null || editing !== null ? null : (
-				<FeedbackInput
-					placeholder={intl.formatMessage(agentConversationRequestsMessages.feedbackPlaceholder)}
-					value={draft.feedback}
-					onChange={(feedback) => change((current) => ({ ...current, feedback }))}
-				/>
-			)}
 		</RequestCard>
 	);
 }

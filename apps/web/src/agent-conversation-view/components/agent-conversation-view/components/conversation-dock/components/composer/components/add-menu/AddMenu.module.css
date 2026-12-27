@@ -6,11 +6,11 @@
 	align-items: center;
 	justify-content: center;
 	box-sizing: border-box;
-	inline-size: var(--ob-ref-size-control-xs);
-	block-size: var(--ob-ref-size-control-xs);
+	inline-size: var(--ob-ref-size-control-sm);
+	block-size: var(--ob-ref-size-control-sm);
 	padding: 0;
 	border: none;
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: none;
 	color: var(--ob-sys-color-icon-muted);
 }

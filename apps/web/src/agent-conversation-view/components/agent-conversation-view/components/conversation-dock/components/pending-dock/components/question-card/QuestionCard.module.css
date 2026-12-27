@@ -1,0 +1,5 @@
+/* A note to go with the answer, its words where the options' are. */
+.note {
+	display: flex;
+	padding-inline-start: var(--ob-ref-space-6);
+}

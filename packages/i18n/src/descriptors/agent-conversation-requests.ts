@@ -86,6 +86,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.approval.editCommand',
 		'Button that lets the person change a command before allowing it.',
 	),
+	feedbackCancel: message(
+		'agentConversationRequests.approval.feedbackCancel',
+		'Button that leaves off telling the Agent what to do instead, or what to change in a plan, and shows the answers again.',
+	),
 	feedbackPlaceholder: message(
 		'agentConversationRequests.approval.feedbackPlaceholder',
 		'Placeholder of the box where the person tells the Agent what to do instead of what it asked.',
@@ -101,6 +105,10 @@ export const agentConversationRequestsMessages = defineMessages({
 	next: message(
 		'agentConversationRequests.dock.next',
 		'Button that shows the request after the one shown.',
+	),
+	moreOptions: message(
+		'agentConversationRequests.option.more',
+		'Tooltip of the arrow beside the button that allows, which opens a menu of answers that hold for longer.',
 	),
 	nextQuestion: message(
 		'agentConversationRequests.question.next',

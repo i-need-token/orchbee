@@ -10,13 +10,8 @@
 	margin-inline: auto;
 }
 
-/* Before its Agent starts, the input box stands in the middle of the view: the dock takes as much of
-   the height as the conversation above it, from its top. */
-.root[data-draft] {
-	flex: 1 1 0;
-}
-
-/* The background tasks above what takes the input box's place. */
-.background {
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
+/* While nothing is in the conversation, the input box stands a little above the middle of the view: the
+   dock takes three fifths of the height, from its top, or more where what is in it needs that. */
+.root[data-blank] {
+	flex: 3 1 0;
 }

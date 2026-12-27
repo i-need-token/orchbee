@@ -1,14 +1,15 @@
+/* The answers stand as far out as the buttons of any card in the box, the question where all words do. */
 .root {
 	display: flex;
 	flex-direction: column;
-	gap: var(--ob-ref-space-3);
+	gap: var(--ob-ref-space-2);
 	min-inline-size: 0;
 }
 
 .question {
 	margin: 0;
 	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-body-sm);
+	font: var(--ob-sys-typography-body-md);
 	overflow-wrap: anywhere;
 }
 
@@ -16,5 +17,6 @@
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: flex-end;
-	gap: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-1-5);
+	margin-inline: calc(var(--ob-ref-space-2) * -1);
 }

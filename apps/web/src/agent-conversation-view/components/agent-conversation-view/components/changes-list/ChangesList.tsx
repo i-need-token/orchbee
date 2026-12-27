@@ -10,6 +10,7 @@ import {
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { ChangedFileLine } from '../changed-file-line/ChangedFileLine';
 import { FileChangeBody } from '../file-change-body/FileChangeBody';
+import { LineCounts } from '../line-counts/LineCounts';
 import styles from './ChangesList.module.css';
 
 interface ChangesListProps {
@@ -23,8 +24,8 @@ function shownChanges(file: ChangedFile): ChangedFile['changes'] {
 }
 
 /**
- * The files a turn changed with its editing tools, in a card under its answer: the first few, and
- * the rest once asked for. Each file's line opens what the turn changed in it in a popup, so that
+ * The files a turn changed with its editing tools, on a quiet surface under its answer: how many and
+ * by how many lines, then the first few, and the rest once asked for. Each file's line opens what the turn changed in it in a popup, so that
  * reading a diff never moves the conversation.
  */
 export function ChangesList({ row }: ChangesListProps): ReactNode {
@@ -35,20 +36,10 @@ export function ChangesList({ row }: ChangesListProps): ReactNode {
 	return (
 		<div className={styles['root']}>
 			<div className={styles['header']}>
-				<ProductIcon name='edit' size='menu-leading' />
 				<span className={styles['title']}>
 					{intl.formatMessage(agentConversationMessages.changesTitle, { count: row.files.length })}
 				</span>
-				{row.added === null ? null : (
-					<span className={styles['added']}>
-						{intl.formatMessage(agentConversationMessages.linesAdded, { count: row.added })}
-					</span>
-				)}
-				{row.removed === null ? null : (
-					<span className={styles['removed']}>
-						{intl.formatMessage(agentConversationMessages.linesRemoved, { count: row.removed })}
-					</span>
-				)}
+				<LineCounts added={row.added} removed={row.removed} />
 			</div>
 			{row.base === null ? null : <p className={styles['base']}>{row.base}</p>}
 			<ul className={styles['list']}>

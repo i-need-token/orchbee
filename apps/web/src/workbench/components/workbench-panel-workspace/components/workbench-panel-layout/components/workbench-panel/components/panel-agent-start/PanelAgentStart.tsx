@@ -349,7 +349,7 @@ export function PanelAgentStart({
 	});
 	const setControl = useMemoizedFn(async (controlId: string, optionId: string) => {
 		if (draft === null || module === null) return NOT_DONE;
-		const chosen = chosenStart(module.agentOwnSetting, draft.choices, controlId, optionId);
+		const chosen = chosenStart(module.agentOwnSetting, options, draft.choices, controlId, optionId);
 		if (chosen === null) return { kind: 'not-offered' as const };
 		return updated(await store.update(presentationId, { ...draft, choices: chosen.choices }));
 	});

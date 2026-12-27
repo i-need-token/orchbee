@@ -11,7 +11,7 @@ import {
 	withoutDirectionControls,
 	type FileDecision,
 } from '../../../../../../../../agent-conversation-policy';
-import { formatDuration } from '../../../../../utils/conversation-format';
+import { formatDuration, shortTime } from '../../../../../utils/conversation-format';
 import { HOOKS_REVIEW } from '../constants/page-titles';
 import { SIGN_IN_TEXTS } from '../constants/sign-in-texts';
 import type { PageAge, PageChoice, PageFact } from '../types/page-layout';
@@ -536,9 +536,11 @@ export function factText(intl: IntlShape, { label, value }: PageFact): string {
 	}
 }
 
-/** How long ago something was, in words. */
+/** How long ago something was, as the lists of the window say it. */
 export function ageText(intl: IntlShape, { count, unit }: PageAge): string {
-	return intl.formatRelativeTime(-count, unit, { numeric: count === 0 ? 'auto' : 'always' });
+	return count === 0
+		? intl.formatRelativeTime(0, unit, { numeric: 'auto' })
+		: shortTime(count, unit);
 }
 
 /** What stands beside an earlier conversation, its folder first, or beside a folder of them. */

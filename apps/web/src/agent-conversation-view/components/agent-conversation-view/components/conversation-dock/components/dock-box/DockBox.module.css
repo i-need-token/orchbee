@@ -1,0 +1,68 @@
+/* The box is raised as the current tile of the shell is, with the same edge on every side. The tray of
+   the lines is a step larger than the box all round, corners included, so that the box keeps its place
+   and its size as lines come and go. */
+.root {
+	flex: none;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) var(--ob-ref-space-3);
+	background: var(--ob-sys-color-surface-canvas);
+}
+
+.column {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	max-inline-size: var(--ob-ref-container-3xl);
+	min-inline-size: 0;
+	margin-inline: auto;
+	container-type: inline-size;
+}
+
+/* First in the column, so that the lines and the box, which are positioned too, lie over it. */
+.column:has(> .lines:not(:empty))::before {
+	position: absolute;
+	inset: calc(var(--ob-ref-space-1) * -1);
+	border-radius: var(--ob-ref-radius-ui-2xl);
+	background: var(--ob-sys-color-surface-subtle);
+	content: '';
+}
+
+.lines {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	padding-block-end: var(--ob-ref-space-1);
+}
+
+.lines:empty {
+	display: none;
+}
+
+.box {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	border-radius: var(--ob-ref-radius-ui-xl);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
+}
+
+/* The text cursor says where the person writes; the edge only grows a little firmer around it. */
+.box:has(textarea:focus) {
+	outline: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
+}
+
+.box[data-dragging] {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+/* Where no text goes in, the box shows with a card in it, and all of this only with something to say. */
+.root[data-answers-only]:not(:has([data-card], [data-asked-line])) .box {
+	display: none;
+}
+
+.root[data-answers-only]:not(:has([data-card], [data-asked-line], .lines > *)) {
+	display: none;
+}

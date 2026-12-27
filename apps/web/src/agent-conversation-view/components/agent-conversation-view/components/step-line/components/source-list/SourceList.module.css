@@ -43,7 +43,7 @@
 
 .link:focus-visible,
 .toggle:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
@@ -56,17 +56,17 @@
 	padding: 0;
 	border: none;
 	background: none;
-	color: var(--ob-sys-color-text-link);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
 
 .toggle:hover {
-	color: var(--ob-sys-color-text-link-hover);
+	color: var(--ob-sys-color-text-primary);
 }
 
 .box {
 	align-self: stretch;
 	min-inline-size: 0;
-	border-radius: var(--ob-ref-radius-md);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 }

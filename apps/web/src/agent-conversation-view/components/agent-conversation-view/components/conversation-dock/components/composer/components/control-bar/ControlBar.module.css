@@ -1,9 +1,9 @@
 /* Quiet buttons in one line along the input box's bottom, wrapping only once everything that can has
-   gone into "More": the controls from the start, and how much context and quota is used at the end,
-   next to the send button. The line never gets narrower than its widest button, which what stands
-   beside it gives way to. A hidden copy of the buttons, taking no room, gives their widths. A value
-   that lets the Agent act without asking takes the danger color; a context nearly full, the warning
-   color. */
+   gone into "More": the modes from the start, and at the end, next to the send button, how much
+   context and quota is used and the model. The line never gets narrower than its widest button, which
+   what stands beside it gives way to. A hidden copy of the buttons, taking no room, gives their
+   widths. A value that lets the Agent act without asking takes the danger color; a context nearly
+   full, the warning color. */
 .root {
 	position: relative;
 	display: flex;
@@ -24,32 +24,29 @@
 	pointer-events: none;
 }
 
-.trigger,
-.chip {
+.trigger {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 	box-sizing: border-box;
-	min-block-size: var(--ob-ref-size-control-xs);
-	padding: 0 var(--ob-ref-space-1-5);
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 var(--ob-ref-space-2);
 	border: none;
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: none;
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-body-sm);
 	white-space: nowrap;
 }
 
 .trigger:hover,
-.trigger[data-popup-open],
-.chip:hover {
+.trigger[data-popup-open] {
 	background: var(--ob-sys-color-surface-hovered);
 	color: var(--ob-sys-color-text-primary);
 }
 
-.trigger:focus-visible,
-.chip:focus-visible {
+.trigger:focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
@@ -64,12 +61,41 @@
 	color: var(--ob-sys-color-status-danger-text-hover);
 }
 
-.chip[data-warning] {
+.label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chevron {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.usage {
+	color: var(--ob-sys-color-text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.usage + .usage {
+	margin-inline-start: var(--ob-ref-space-1);
+}
+
+.usage[data-warning] {
 	color: var(--ob-sys-color-status-warning-text);
 }
 
-.label {
+/* A row of the menu whose value stands at its end, before the arrow, and gives way first. */
+.rowName {
+	flex: 1 0 auto;
+}
+
+.rowValue {
+	min-inline-size: 0;
 	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

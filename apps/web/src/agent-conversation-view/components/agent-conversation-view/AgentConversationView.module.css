@@ -24,6 +24,11 @@
 	min-block-size: 0;
 }
 
+/* A conversation with nothing in it yet leaves the dock three fifths of the height. */
+.frame[data-blank] .body {
+	flex: 2 1 0;
+}
+
 .root {
 	position: relative;
 	box-sizing: border-box;

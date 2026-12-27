@@ -9,7 +9,7 @@
 	max-inline-size: 100%;
 	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);

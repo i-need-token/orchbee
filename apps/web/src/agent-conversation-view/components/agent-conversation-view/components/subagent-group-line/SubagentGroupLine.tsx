@@ -1,11 +1,12 @@
 import { agentConversationMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
-import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type { ConversationSubagentState } from '../../../../../agent-conversation-model';
 import type { SubagentGroupRow } from '../../../../../agent-conversation-policy';
+import { AgentStateGlyph } from '../../../../../agent-state-glyph';
 import { useConversationView } from '../../contexts/conversation-view-context';
-import styles from './SubagentGroupLine.module.css';
+import { loudestLook } from '../../utils/subagent-look';
+import { ProcessLine } from '../process-line/ProcessLine';
 
 interface SubagentGroupLineProps {
 	readonly row: SubagentGroupRow;
@@ -22,7 +23,10 @@ const COUNTS: Readonly<Record<ConversationSubagentState, MessageDescriptor>> = {
 	waiting: agentConversationMessages.subagentCountWaiting,
 };
 
-/** Subagents started together, in one line that counts them by how they stand and opens to each. */
+/**
+ * Subagents started together, in one line that counts them by how they stand, under the hexagon of
+ * the one that asks most of the person, and opens to each.
+ */
 export function SubagentGroupLine({ row }: SubagentGroupLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { toggle } = useConversationView();
@@ -30,17 +34,14 @@ export function SubagentGroupLine({ row }: SubagentGroupLineProps): ReactNode {
 		.map(({ count, state }) => intl.formatMessage(COUNTS[state], { count }))
 		.join(intl.formatMessage(agentConversationMessages.listSeparator));
 	return (
-		<button
-			aria-expanded={row.open}
-			className={styles['root']}
-			type='button'
-			onClick={() => toggle(row, !row.open)}
-		>
-			<ProductIcon name='agent' size='menu-leading' />
-			<span className={styles['title']}>
-				{intl.formatMessage(agentConversationMessages.subagentGroup, { count: row.count, states })}
-			</span>
-			<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
-		</button>
+		<ProcessLine
+			icon={<AgentStateGlyph status={loudestLook(row.states.map(({ state }) => state))} />}
+			open={row.open}
+			words={intl.formatMessage(agentConversationMessages.subagentGroup, {
+				count: row.count,
+				states,
+			})}
+			onOpenChange={(open) => toggle(row, open)}
+		/>
 	);
 }

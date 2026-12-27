@@ -1,0 +1,16 @@
+/* How many lines came and went, small beside what changed. */
+.root {
+	display: inline-flex;
+	flex: none;
+	gap: var(--ob-ref-space-1);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.added {
+	color: var(--ob-sys-color-git-lines-added);
+}
+
+.removed {
+	color: var(--ob-sys-color-git-lines-removed);
+}

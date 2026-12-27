@@ -1,5 +1,5 @@
-/* A fold line: a line of the process, with how the turn ended beside it in the quiet face of a fact,
-   which only an error that ended the turn turns red. */
+/* A fold line: a line of the process that starts where the answer does, with how the turn ended beside
+   it in the quiet face of a fact. */
 .root {
 	display: flex;
 	flex-wrap: wrap;
@@ -10,17 +10,9 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-.detail {
-	color: var(--ob-sys-color-text-muted);
-}
-
 .ending,
 .note {
 	min-inline-size: 0;
-}
-
-.ending[data-ending='failed'] {
-	color: var(--ob-sys-color-status-danger-text);
 }
 
 .link {
@@ -34,7 +26,7 @@
 }
 
 .link:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 

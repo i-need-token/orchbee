@@ -37,7 +37,7 @@ function moveFocus(event: KeyboardEvent<HTMLOListElement>): void {
 
 /**
  * The answers the Agent offers, as many and in the order its terminal lists them, each a button
- * that answers with it and holds its number for the keys: in Orchbee's words with the Agent's own
+ * that answers with it, its number for the keys at its end: in Orchbee's words with the Agent's own
  * small below where Orchbee can tell what it does and the Agent words it, otherwise in the Agent's
  * words alone. The Agents word theirs in English, so that an interface in English leaves out those
  * that would only say the same again. An option that writes to the Agent's settings says so, and one
@@ -72,9 +72,6 @@ export function OptionList({
 							type='button'
 							onClick={(event) => onChoose(option, event.currentTarget)}
 						>
-							<span aria-hidden className={styles['number']}>
-								{index + 1}
-							</span>
 							<span className={styles['words']}>
 								<span className={styles['label']}>
 									{worded === null
@@ -96,6 +93,9 @@ export function OptionList({
 										{intl.formatMessage(agentConversationRequestsMessages.danger, { agent })}
 									</span>
 								) : null}
+							</span>
+							<span aria-hidden className={styles['number']}>
+								{index + 1}
 							</span>
 						</button>
 					</li>

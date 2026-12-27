@@ -3,7 +3,7 @@ import { CONVERSATION_LIMITS, type ConversationRow } from '../agent-conversation
 
 /** A line of body text, of a step row, and of code, in CSS pixels. */
 const BODY_LINE = 20;
-const ROW_LINE = 28;
+const ROW_LINE = 26;
 const CODE_LINE = 18;
 /** The average advance of a character of body text; CJK is wider and code narrower. */
 const CHARACTER = 7.5;
@@ -49,7 +49,7 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 		case 'unrecognized':
 			return ROW_LINE + 4;
 		case 'fold':
-			return ROW_LINE + 8;
+			return ROW_LINE;
 		case 'request':
 			return row.open ? ROW_LINE + BODY_LINE * 3 : ROW_LINE;
 		case 'asked': {
@@ -73,8 +73,7 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 		case 'thinking':
 			return row.open ? ROW_LINE + BODY_LINE * 3 : ROW_LINE;
 		case 'subagent':
-			if (row.member && !row.open) return ROW_LINE;
-			return row.open ? 220 : ROW_LINE * 2 + 12;
+			return row.open ? 220 : ROW_LINE;
 		case 'notice':
 			return row.open ? ROW_LINE + CODE_LINE * CONVERSATION_LIMITS.messageLines : ROW_LINE;
 		case 'error':
@@ -86,7 +85,7 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 				? row.files.length
 				: Math.min(row.files.length, CONVERSATION_LIMITS.changedFiles);
 			const more = row.files.length > CONVERSATION_LIMITS.changedFiles ? ROW_LINE : 0;
-			return 40 + (row.base === null ? 0 : BODY_LINE) + ROW_LINE * shown + more;
+			return 60 + (row.base === null ? 0 : BODY_LINE) + ROW_LINE * shown + more;
 		}
 		case 'side-answer': {
 			const { answer } = row.question;
@@ -102,8 +101,8 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 		case 'message': {
 			const text = shownText(row.message.text);
 			const lines = lineCount(text, Math.floor(perLine * 0.8), CONVERSATION_LIMITS.messageLines);
-			// The room before a turn, the bubble's padding, and the room kept for its time and copy button.
-			return BODY_LINE * lines + 92;
+			// The room before a turn, the bubble's padding, and the room before what follows it.
+			return BODY_LINE * lines + 72;
 		}
 		case 'text': {
 			const text = row.message.text;

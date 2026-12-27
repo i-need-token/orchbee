@@ -5,7 +5,7 @@ import {
 	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
-import { Button } from '@orchbee/ui/components';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import {
 	memo,
 	useEffect,
@@ -52,7 +52,6 @@ import type {
 	ConversationReturnedMessage,
 	ConversationSnapshot,
 	ConversationStart,
-	ConversationStartChoice,
 } from '../../../../../../agent-conversation-view-ports';
 import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
@@ -62,6 +61,8 @@ import { backgroundName } from '../../../../utils/backgroundName';
 import { BusyIcon } from '../../../busy-icon/BusyIcon';
 import type { ComposerHandle, ComposerHost, ComposerWait } from '../../types/dock-parts';
 import { BackgroundList } from '../background-list/BackgroundList';
+import { DockBox } from '../dock-box/DockBox';
+import { DockLine } from '../dock-line/DockLine';
 import styles from './Composer.module.css';
 import { AddMenu } from './components/add-menu/AddMenu';
 import { AttachmentStrip } from './components/attachment-strip/AttachmentStrip';
@@ -70,9 +71,9 @@ import { ComposerNotes } from './components/composer-notes/ComposerNotes';
 import { ControlBar, type ControlBarHandle } from './components/control-bar/ControlBar';
 import { EarlierConversations } from './components/earlier-conversations/EarlierConversations';
 import type { ControlListActions } from './components/control-bar/types/shown-control';
+import { LastShown } from './components/last-shown/LastShown';
 import { QueueList, type QueueWork } from './components/queue-list/QueueList';
 import { SendControls } from './components/send-controls/SendControls';
-import { StartChoices } from './components/start-choices/StartChoices';
 import { SuggestionMenu } from './components/suggestion-menu/SuggestionMenu';
 import { UsageDetails } from './components/usage-details/UsageDetails';
 import { useAgentDraft } from './hooks/useAgentDraft';
@@ -84,7 +85,7 @@ import { useInputOffer } from './hooks/useInputOffer';
 import { useStopRequest } from './hooks/useStopRequest';
 import type { ComposerNote, ComposerNoteCause, ComposerPasted } from './types/composer-parts';
 import { agentName } from '../../../../utils/agentName';
-import { fileName } from '../../../../utils/conversation-format';
+import { fileName, firstLine } from '../../../../utils/conversation-format';
 import { comesBack } from '../../../../utils/message-files';
 import { plainText } from '../../../../utils/plainText';
 import {
@@ -145,10 +146,20 @@ interface ComposerProps {
 	readonly autoAllow: ConversationAutoAllow | null;
 	/** The ways to another conversation, which the Agent's commands for them take too. */
 	readonly switches: ConversationSwitches;
+	/** Whether the list of earlier conversations opens under the box, as where the view is empty. */
+	readonly below: boolean;
 	/** What the Agent starts with, for a conversation whose Agent has not started; null for any other. */
 	readonly start: ConversationStart | null;
 	/** Whether the person works with a finger, whose tap alone puts the keys in the box. */
 	readonly touch: boolean;
+	/** What the Agent asks, or a page of its own, which stand in the box above its text. */
+	readonly cards: ReactNode;
+	/** Whether those stand in the text's place, as nothing can be sent before they are dealt with. */
+	readonly held: boolean;
+	/** They took the text's place while it had the keys, which they take over. */
+	readonly onHeld: () => void;
+	/** Lines on the conversation above the box, before the box's own. */
+	readonly lines: ReactNode;
 }
 
 /** A message the box recalled with ↑: which, counting back from the last, and its text. */
@@ -182,7 +193,7 @@ const PASTE_PIECE_LINES = 10;
 const PASTE_PIECE_CHARACTERS = 1_000;
 /** How long the box says that something worked which shows nowhere else, as a copy. */
 const DONE_NOTE_MS = 3_000;
-/** What in the box's frame a press is for, besides its text. */
+/** What beside the box's text a press is for. */
 const PRESSED_IN_BOX = 'button, input, textarea, p, section, ul, [role]';
 
 const PLACEHOLDERS: Readonly<Record<ConversationSendMode, MessageDescriptor>> = {
@@ -282,8 +293,10 @@ function namedPath(rest: string): string {
 
 /**
  * The input box with the Agent's background tasks, queued messages and what did not work above it,
- * and below its text, inside it, the "＋", the Agent's modes and model, how much context and usage is
- * left, and sending. Enter sends as the Agent's own box would, which its placeholder says, and
+ * and below its text, inside it, the "＋", the Agent's modes, how much context and usage is left, its
+ * model, and sending. What the Agent asks of the person stands in the box too, above the text, or in
+ * its place while nothing can be sent before it is answered, unless the person was writing just then.
+ * Enter sends as the Agent's own box would, which its placeholder says, and
  * Shift+Enter starts a line; a busy Agent takes the other common way to send with Ctrl+Enter, or
  * ⌘+Enter. A long paste keeps to a piece of its own; a file named after `@` is one piece; the "/" menu
  * lists the Agent's commands by what they are for, and those the conversation has parts of its own
@@ -297,12 +310,17 @@ export const Composer = memo(function Composer({
 	agentState,
 	autoAllow,
 	background,
+	below,
 	capabilities,
+	cards,
 	controls,
 	handedBack,
+	held,
 	hindrances,
 	host,
+	lines,
 	manageEarlier,
+	onHeld,
 	queue,
 	ref,
 	revealItem,
@@ -319,10 +337,10 @@ export const Composer = memo(function Composer({
 	const intl = useOrchbeeIntl();
 	const agent = agentName(intl, source);
 	const input = useRef<HTMLTextAreaElement>(null);
+	const textPart = useRef<HTMLDivElement>(null);
 	const controlBar = useRef<ControlBarHandle>(null);
 	const menuId = useId();
 	const reasonId = useId();
-	const usageId = useId();
 	const [text, setText] = useState('');
 	const [caret, setCaret] = useState(0);
 	const [mentions, setMentions] = useState<Mentions>(NO_MENTIONS);
@@ -558,9 +576,21 @@ export const Composer = memo(function Composer({
 	// A command has no way to take a file.
 	const filesKeep = shell && attachments.items.length > 0;
 	const canSend = sendable && goes && !filesKeep;
+	// What takes the text's place never takes what the person is writing out of sight.
+	const [writing, setWriting] = useState(false);
+	const [wasHeld, setWasHeld] = useState(held);
+	const [keeps, setKeeps] = useState(false);
+	if (wasHeld !== held) {
+		setWasHeld(held);
+		setKeeps(held && writing && filled);
+	}
+	const hides = held && !keeps;
+	useLayoutEffect(() => {
+		if (hides && writing) onHeld();
+	}, [hides, onHeld, writing]);
 	const { copied, over } = useAgentDraft({
 		agentDraft,
-		attaches: (held) => capabilities.readsPaths && comesBack(held).files.length > 0,
+		attaches: (words) => capabilities.readsPaths && comesBack(words).files.length > 0,
 		cameBack: (asked) => {
 			if (asked) goOn();
 			else note(intl.formatMessage(messages.handedBack), 'info');
@@ -571,9 +601,9 @@ export const Composer = memo(function Composer({
 		kept: canType || away ? draft.kept : null,
 		own: () => change(text, caretNow()),
 		restore: restoreText,
-		show: (held) => {
-			setText(held);
-			setCaret(held.length);
+		show: (words) => {
+			setText(words);
+			setCaret(words.length);
 		},
 		taken: (id) => actions.takeHandedBack?.(id),
 		text,
@@ -696,7 +726,7 @@ export const Composer = memo(function Composer({
 				return;
 			case 'usage':
 				takeCommand(back);
-				setUsageOpen(true);
+				controlBar.current?.openUsage();
 		}
 	});
 
@@ -1126,15 +1156,6 @@ export const Composer = memo(function Composer({
 		element?.focus();
 	});
 
-	const chooseStart = useMemoizedFn((choice: ConversationStartChoice) => {
-		const { chooseStart: choosing } = actions;
-		if (choosing === undefined) return;
-		void choosing(choice).then((result) => {
-			if (result.kind === 'done') return;
-			const said = failure(intl, intl.formatMessage(messages.startNotChanged), result.reason);
-			note(said, 'error', null, result.cause ?? null);
-		});
-	});
 	const choose = useMemoizedFn((control: ConversationControl, optionId: string) => {
 		const { setControl } = actions;
 		if (setControl === undefined) return;
@@ -1217,7 +1238,6 @@ export const Composer = memo(function Composer({
 			.then(settle)
 			.catch(() => settle(UNANSWERED));
 	});
-	const toggleUsage = useMemoizedFn(() => setUsageOpen((open) => !open));
 	const toggleQueue = useMemoizedFn(() => setQueueOpen((open) => !open));
 	const togglePasted = useMemoizedFn((key: number) =>
 		setOpenPasted((open) => (open === key ? null : key)),
@@ -1303,7 +1323,7 @@ export const Composer = memo(function Composer({
 
 	const focus = useMemoizedFn((): boolean => {
 		// The box of an Agent that exited keeps the keys until it starts again.
-		if (!canType && !away) return false;
+		if ((!canType && !away) || textPart.current?.hidden === true) return false;
 		input.current?.focus();
 		return true;
 	});
@@ -1311,7 +1331,7 @@ export const Composer = memo(function Composer({
 	const goOn = useMemoizedFn(() => {
 		if (!touch) focus();
 	});
-	/** A press beside what stands in the box's frame is one on its text. */
+	/** A press beside what stands around the text is one on the text. */
 	const pressBox = useMemoizedFn((event: MouseEvent<HTMLDivElement>) => {
 		const { button, currentTarget, defaultPrevented, target } = event;
 		if (button !== 0 || defaultPrevented || !(target instanceof Element)) return;
@@ -1391,192 +1411,213 @@ export const Composer = memo(function Composer({
 	else placeholder = intl.formatMessage(PLACEHOLDERS[defaultMode]);
 	const highlight = suggestions.highlight;
 	return (
-		<div className={styles['root']}>
-			<div className={styles['column']}>
-				<BackgroundList
-					host={host}
-					revealItem={revealItem}
-					// While something waits above, the Agent takes nothing else.
-					showOutput={waitsOn === null ? showOutput : null}
-					stopTask={waitsOn === null ? (actions.stopBackground ?? null) : null}
-					tasks={background}
-					onFocusLost={goOn}
-					onShowFailed={showOutputFailed}
-					onStopFailed={stopTaskFailed}
-				/>
-				{shownQueue.length === 0 ? null : (
-					<QueueList
-						actions={queueActions}
-						afterCommand={awaitsCommand}
-						shellCommands={capabilities.shellCommands}
-						clock={host.clock}
-						editBlocked={text !== ''}
-						messages={shownQueue}
-						open={queueOpen}
-						work={queueWork}
-						onToggle={toggleQueue}
+		<DockBox
+			dragging={dragging}
+			lines={
+				<>
+					{lines}
+					<BackgroundList
+						host={host}
+						revealItem={revealItem}
+						// While something waits above, the Agent takes nothing else.
+						showOutput={waitsOn === null ? showOutput : null}
+						stopTask={waitsOn === null ? (actions.stopBackground ?? null) : null}
+						tasks={background}
+						onFocusLost={goOn}
+						onShowFailed={showOutputFailed}
+						onStopFailed={stopTaskFailed}
 					/>
-				)}
-				<ComposerNotes
-					agent={agent}
-					clock={host.clock}
-					notes={shownNotes}
-					stoppedQueue={stoppedQueue === 'shown' ? shownQueue.length : 0}
-					stoppingSince={busy && !awaitsCommand ? stopRequest.since : null}
-					waitingFiles={attachments.waiting}
-					onDismiss={dismissNote}
-					onStopAgain={stopAgain}
-				/>
-				<div
-					className={styles['box']}
-					data-disabled={canType ? undefined : ''}
-					data-dragging={dragging ? '' : undefined}
-					onMouseDown={pressBox}
-				>
-					{switches.picker === null ? null : (
-						<EarlierConversations
-							manage={away ? null : manageEarlier}
-							now={host.now}
-							picker={switches.picker}
-							touch={touch}
-							onClosed={() => (canType ? goOn() : reopenButton.current?.focus())}
+					{shownQueue.length === 0 ? null : (
+						<QueueList
+							actions={queueActions}
+							afterCommand={awaitsCommand}
+							clock={host.clock}
+							editBlocked={text !== ''}
+							messages={shownQueue}
+							open={queueOpen}
+							shellCommands={capabilities.shellCommands}
+							work={queueWork}
+							onToggle={toggleQueue}
 						/>
 					)}
-					{suggestions.trigger === null ? null : (
-						<SuggestionMenu
-							highlight={highlight?.id ?? null}
-							id={menuId}
-							more={suggestions.more}
-							optionId={elementId}
-							query={suggestions.trigger.query}
-							recent={recent}
-							source={source}
-							suggestions={suggestions.suggestions}
-							trigger={suggestions.trigger.trigger}
-							onPoint={suggestions.point}
-							onTake={(suggestion) => {
-								if (suggestions.trigger !== null) take(suggestions.trigger, suggestion);
-							}}
-						/>
-					)}
-					{reason === null ? null : (
-						<p className={styles['reason']}>
-							<span id={reasonId}>{reason}</span>
-							{reopen === null ? null : (
-								// It goes as the Agent starts, and the input box takes the keys over from it.
-								<Button
-									ref={reopenButton}
-									aria-disabled={reopen.held === null ? undefined : true}
-									size='xs'
-									type='button'
-									variant='outline'
-									onClick={reopen.held === null ? openAgain : undefined}
-								>
-									{reopen.underWay ? <BusyIcon /> : null}
-									{reopen.label}
-								</Button>
-							)}
-						</p>
-					)}
-					{withPieces ? (
-						<AttachmentStrip
-							items={attachments.items}
-							openPasted={openPasted}
-							pasted={pasted}
-							readImage={host.ports.readImage}
-							onRemove={attachments.remove}
-							onRemovePasted={removePasted}
-							onRetry={attachments.retry}
-							onTogglePasted={togglePasted}
+					{hides && filled ? (
+						<DockLine icon={<ProductIcon name='edit' />}>
+							{text.trim() === ''
+								? intl.formatMessage(messages.draftKeptPieces)
+								: intl.formatMessage(messages.draftKept, { text: firstLine(text.trim()) })}
+						</DockLine>
+					) : null}
+					<ComposerNotes
+						agent={agent}
+						clock={host.clock}
+						notes={shownNotes}
+						stoppedQueue={stoppedQueue === 'shown' ? shownQueue.length : 0}
+						stoppingSince={busy && !awaitsCommand ? stopRequest.since : null}
+						waitingFiles={attachments.waiting}
+						onDismiss={dismissNote}
+						onStopAgain={stopAgain}
+					/>
+					{start?.lastShown ? (
+						<LastShown
+							agent={agentName(intl, start.agent)}
+							shown={start.lastShown}
+							showTerminal={host.ports.showTerminal}
+							starting={start.progress !== null}
 						/>
 					) : null}
-					<ComposerInput
-						code={shell}
-						describedBy={reason === null ? undefined : reasonId}
-						hint={hint}
-						inputRef={input}
-						label={intl.formatMessage(messages.inputLabel, { agent })}
-						mentions={marks}
-						menu={
-							suggestions.trigger === null
-								? null
-								: { active: highlight === null ? null : elementId(highlight.id), id: menuId }
-						}
-						placeholder={placeholder}
-						readOnly={!canType}
-						value={text}
-						onCaret={setCaret}
-						onChange={enterText}
-						onKeyDown={keyDown}
-						onPaste={paste}
-					/>
-					<div className={styles['footer']}>
-						<AddMenu
-							disabled={!canType}
-							files={
-								pickFiles !== undefined || actions.attach === undefined
-									? null
-									: attachable(capabilities)
-							}
-							focusAfter={input}
-							onFiles={attachments.add}
-							onMention={
-								pickFiles === undefined && capabilities.mentions && actions.suggest !== undefined
-									? startMention
-									: null
-							}
-							onPick={pickFiles === undefined ? null : pick}
-						/>
-						{start === null ? null : (
-							<StartChoices
-								focusAfter={input}
-								start={start}
-								onChoose={actions.chooseStart === undefined ? null : chooseStart}
-							/>
-						)}
-						<ControlBar
-							ref={controlBar}
-							autoAllow={autoAllow}
-							autoAllowPending={autoAllowPending}
-							controls={controls}
-							focusAfter={input}
-							list={controlList}
-							now={host.now}
-							source={source}
-							switching={switching}
-							usage={usage}
-							usageId={usageId}
-							usageOpen={usageOpen}
-							onChoose={actions.setControl === undefined ? null : choose}
-							onChooseAutoAllow={actions.setAutoAllow === undefined ? null : chooseAutoAllow}
-							onToggleUsage={toggleUsage}
-						/>
-						<SendControls
-							awaitsCommand={awaitsCommand}
-							busy={busy}
-							canSend={canSend}
-							canStop={canStop}
-							filled={filled}
-							modes={typed === null ? modes : []}
-							otherWayKeys={conversationShortcutKeys('send-other-way', host.ports.shortcutPlatform)}
-							stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
-							stopping={stopping || stopRequest.since !== null}
-							onSend={sendFromBox}
-							onStop={stopFromBox}
-						/>
-					</div>
-				</div>
-				{usageOpen && usage !== null ? (
-					<UsageDetails
-						agent={agent}
-						canCompact={canCompact}
-						id={usageId}
+				</>
+			}
+		>
+			{cards}
+			<div
+				ref={textPart}
+				className={styles['text']}
+				data-disabled={canType ? undefined : ''}
+				hidden={hides}
+				onBlur={() => {
+					// Another window in front of this one takes no keys from the box for good.
+					if (document.activeElement !== input.current) setWriting(false);
+				}}
+				onFocus={() => setWriting(document.activeElement === input.current)}
+				onMouseDown={pressBox}
+			>
+				{switches.picker === null ? null : (
+					<EarlierConversations
+						below={below}
+						manage={away ? null : manageEarlier}
 						now={host.now}
-						usage={usage}
-						onCompact={actions.compact === undefined ? null : () => compact(null)}
+						picker={switches.picker}
+						touch={touch}
+						onClosed={() => (canType ? goOn() : reopenButton.current?.focus())}
+					/>
+				)}
+				{suggestions.trigger === null ? null : (
+					<SuggestionMenu
+						highlight={highlight?.id ?? null}
+						id={menuId}
+						more={suggestions.more}
+						optionId={elementId}
+						query={suggestions.trigger.query}
+						recent={recent}
+						source={source}
+						suggestions={suggestions.suggestions}
+						trigger={suggestions.trigger.trigger}
+						onPoint={suggestions.point}
+						onTake={(suggestion) => {
+							if (suggestions.trigger !== null) take(suggestions.trigger, suggestion);
+						}}
+					/>
+				)}
+				{reason === null ? null : (
+					<p className={styles['reason']}>
+						<span id={reasonId}>{reason}</span>
+						{reopen === null ? null : (
+							// It goes as the Agent starts, and the input box takes the keys over from it.
+							<Button
+								ref={reopenButton}
+								aria-disabled={reopen.held === null ? undefined : true}
+								size='sm'
+								type='button'
+								variant='secondary'
+								onClick={reopen.held === null ? openAgain : undefined}
+							>
+								{reopen.underWay ? <BusyIcon /> : null}
+								{reopen.label}
+							</Button>
+						)}
+					</p>
+				)}
+				{withPieces ? (
+					<AttachmentStrip
+						items={attachments.items}
+						openPasted={openPasted}
+						pasted={pasted}
+						readImage={host.ports.readImage}
+						onRemove={attachments.remove}
+						onRemovePasted={removePasted}
+						onRetry={attachments.retry}
+						onTogglePasted={togglePasted}
 					/>
 				) : null}
+				<ComposerInput
+					code={shell}
+					describedBy={reason === null ? undefined : reasonId}
+					hint={hint}
+					inputRef={input}
+					label={intl.formatMessage(messages.inputLabel, { agent })}
+					mentions={marks}
+					menu={
+						suggestions.trigger === null
+							? null
+							: { active: highlight === null ? null : elementId(highlight.id), id: menuId }
+					}
+					placeholder={placeholder}
+					readOnly={!canType}
+					value={text}
+					onCaret={setCaret}
+					onChange={enterText}
+					onKeyDown={keyDown}
+					onPaste={paste}
+				/>
+				<div className={styles['foot']}>
+					<AddMenu
+						disabled={!canType}
+						files={
+							pickFiles !== undefined || actions.attach === undefined
+								? null
+								: attachable(capabilities)
+						}
+						focusAfter={input}
+						onFiles={attachments.add}
+						onMention={
+							pickFiles === undefined && capabilities.mentions && actions.suggest !== undefined
+								? startMention
+								: null
+						}
+						onPick={pickFiles === undefined ? null : pick}
+					/>
+					<ControlBar
+						ref={controlBar}
+						autoAllow={autoAllow}
+						autoAllowPending={autoAllowPending}
+						controls={controls}
+						focusAfter={input}
+						list={controlList}
+						now={host.now}
+						source={source}
+						switching={switching}
+						usage={usage}
+						usageDetails={
+							usageOpen && usage !== null ? (
+								<UsageDetails
+									agent={agent}
+									canCompact={canCompact}
+									now={host.now}
+									usage={usage}
+									onCompact={actions.compact === undefined ? null : () => compact(null)}
+								/>
+							) : null
+						}
+						usageOpen={usageOpen && usage !== null}
+						onChoose={actions.setControl === undefined ? null : choose}
+						onChooseAutoAllow={actions.setAutoAllow === undefined ? null : chooseAutoAllow}
+						onUsageOpen={setUsageOpen}
+					/>
+					<SendControls
+						awaitsCommand={awaitsCommand}
+						busy={busy}
+						canSend={canSend}
+						canStop={canStop}
+						filled={filled}
+						modes={typed === null ? modes : []}
+						otherWayKeys={conversationShortcutKeys('send-other-way', host.ports.shortcutPlatform)}
+						stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
+						stopping={stopping || stopRequest.since !== null}
+						onSend={sendFromBox}
+						onStop={stopFromBox}
+					/>
+				</div>
 			</div>
-		</div>
+		</DockBox>
 	);
 });

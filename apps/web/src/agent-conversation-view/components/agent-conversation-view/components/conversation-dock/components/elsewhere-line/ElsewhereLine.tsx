@@ -1,5 +1,5 @@
 import { agentConversationNavigationMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Button } from '@orchbee/ui/components';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type {
@@ -48,6 +48,7 @@ export function ElsewhereLine({ agent, copy, elsewhere }: ElsewhereLineProps): R
 					)}
 				</>
 			}
+			icon={<ProductIcon name='tabs' />}
 		>
 			{intl.formatMessage(show === null ? messages.elsewhereOutside : messages.elsewhereTab, {
 				agent,

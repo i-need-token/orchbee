@@ -1,24 +1,8 @@
-/* Questions the Agent asked without waiting: a line of gray small text that interrupts nothing, then
-   each question in the primary color with its options' names in muted text, clear of the icon. */
+/* Questions the Agent asked without waiting: a line of the process that interrupts nothing, then each
+   question under its words, with its options' names quieter. */
 .root {
 	min-inline-size: 0;
-	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
-}
-
-.line {
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-space-2);
-	min-inline-size: 0;
-	min-block-size: var(--ob-ref-size-control-sm);
-}
-
-.title {
-	min-inline-size: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .questions {

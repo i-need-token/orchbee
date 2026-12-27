@@ -47,10 +47,6 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.activity.unknown',
 		'Activity line: what the Agent is doing cannot be known, as when the connection to it is lost.',
 	),
-	activityWaiting: message(
-		'agentConversation.activity.waiting',
-		'Activity line: the Agent waits for the person to answer or allow something.',
-	),
 	activityWriting: message(
 		'agentConversation.activity.writing',
 		'Activity line: the Agent is writing text.',
@@ -139,10 +135,6 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.details.exitNote',
 		"Under a command's output: its exit code, which is not 0, and what the Agent said of it, as that a search found nothing; agent is the Agent's name.",
 	),
-	detailsFailure: message(
-		'agentConversation.details.failure',
-		'Heading of what the Agent said of why a step failed.',
-	),
 	detailsFetched: message(
 		'agentConversation.details.fetched',
 		'Button that shows what a web step fetched from the page.',
@@ -223,7 +215,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	durationHours: message(
 		'agentConversation.duration.hours',
-		'How long something took, an hour or more; {minutes} is always two digits.',
+		'How long something took, an hour or more, in a sentence.',
 	),
 	durationInstant: message(
 		'agentConversation.duration.instant',
@@ -231,7 +223,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	durationMinutes: message(
 		'agentConversation.duration.minutes',
-		'How long something took, under an hour; {seconds} is always two digits.',
+		'How long something took, a minute or more and under an hour, in a sentence.',
 	),
 	durationSeconds: message(
 		'agentConversation.duration.seconds',
@@ -352,14 +344,6 @@ export const agentConversationMessages = defineMessages({
 	foldWorkedUntimed: message(
 		'agentConversation.fold.workedUntimed',
 		'Line a part of a turn’s steps fold into, which opens to them, where neither the time nor any counted step can be said.',
-	),
-	foldWorking: message(
-		'agentConversation.fold.working',
-		'Line at the top of a turn under way, whose time counts on: how long the turn has gone on; {duration} is a duration, as "12s".',
-	),
-	foldWorkingUntimed: message(
-		'agentConversation.fold.workingUntimed',
-		'Line at the top of a turn under way, before a second has passed or where the source does not say when the turn started.',
 	),
 	imageClose: message(
 		'agentConversation.image.close',

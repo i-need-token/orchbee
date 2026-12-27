@@ -1,17 +1,18 @@
-/* A full-width line in the label face, as the dock's other lines, its hover in the hovered fill. */
+/* A row at the box's top, its icon and its words where a card's sign and title are. */
 .line {
 	display: flex;
 	align-items: center;
-	gap: var(--ob-ref-space-1-5);
+	gap: var(--ob-ref-space-2);
 	box-sizing: border-box;
-	inline-size: 100%;
+	min-inline-size: 0;
 	min-block-size: var(--ob-ref-size-control-md);
+	margin: var(--ob-ref-space-1-5) var(--ob-ref-space-1-5) 0;
 	padding-inline: var(--ob-ref-space-2);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-md);
-	background: var(--ob-sys-color-surface-raised);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-body-sm);
 	text-align: start;
 }
 

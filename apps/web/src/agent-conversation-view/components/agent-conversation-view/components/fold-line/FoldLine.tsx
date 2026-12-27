@@ -8,7 +8,6 @@ import { formatDuration } from '../../utils/conversation-format';
 import { ProcessLine } from '../process-line/ProcessLine';
 import { ResumeButton } from '../resume-button/ResumeButton';
 import { StepSummary } from '../step-summary/StepSummary';
-import { WorkingLine } from '../working-line/WorkingLine';
 import styles from './FoldLine.module.css';
 
 interface FoldLineProps {
@@ -31,11 +30,7 @@ const ENDINGS = {
 function foldWords(intl: IntlShape, { summary }: FoldRow): ReactNode {
 	if (summary.durationMs !== null) {
 		return intl.formatMessage(agentConversationMessages.foldWorked, {
-			duration: (
-				<span key='duration' className={styles['detail']}>
-					{formatDuration(intl, summary.durationMs)}
-				</span>
-			),
+			duration: formatDuration(intl, summary.durationMs),
 		});
 	}
 	if (!summary.expandable && summary.ending !== null) return null;
@@ -44,9 +39,8 @@ function foldWords(intl: IntlShape, { summary }: FoldRow): ReactNode {
 }
 
 /**
- * The line a part of a turn's process folds into: on the turn's first, how long it worked, which the
- * line that counted the time while the turn went on becomes in its place; on the others, what the
- * steps did. The turn's last says how it ended where that was out of the ordinary, and offers to have
+ * The line a part of a turn's process folds into: on the turn's first, how long it worked; on the
+ * others, what the steps did. The turn's last says how it ended where that was out of the ordinary, and offers to have
  * the Agent go on where the conversation breaks off there. It opens the process in place, and links to
  * a text in it far longer than the answer.
  */
@@ -54,11 +48,10 @@ export function FoldLine({ row, sticky }: FoldLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { actions, foldFromTop, reveal, toggle } = useConversationView();
 	const { summary } = row;
-	if (summary.working !== null) return <WorkingLine since={summary.working.since} />;
 	const notes: ReactNode[] = [];
 	if (summary.ending !== null) {
 		notes.push(
-			<span key='ending' className={styles['ending']} data-ending={summary.ending}>
+			<span key='ending' className={styles['ending']}>
 				{intl.formatMessage(ENDINGS[summary.ending])}
 			</span>,
 		);

@@ -1,6 +1,7 @@
 /* The parts of a page one under the other, each on the card's surface: rows without lines between
-   them, titles as small labels, text in paragraphs, links side by side, facts as names with their
-   values beside them, and output in monospace that scrolls sideways in a box of its own. */
+   them, which reach as far out as the card's buttons, titles as small labels close above their rows,
+   text in paragraphs, links side by side, facts as names with their values beside them, and output in
+   monospace that scrolls sideways in a well of its own. */
 .list {
 	display: flex;
 	flex-direction: column;
@@ -12,12 +13,16 @@
 
 .heading {
 	margin: var(--ob-ref-space-1) 0 0;
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
 
 .heading:first-child {
 	margin-block-start: 0;
+}
+
+.heading + .list {
+	margin-block-start: calc(var(--ob-ref-space-1) * -1);
 }
 
 .text {
@@ -77,9 +82,9 @@
 	box-sizing: border-box;
 	min-inline-size: 0;
 	margin: 0;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2-5);
 	overflow-x: auto;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-code-sm);

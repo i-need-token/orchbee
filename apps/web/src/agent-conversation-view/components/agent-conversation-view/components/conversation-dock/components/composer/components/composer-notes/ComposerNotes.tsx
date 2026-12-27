@@ -1,15 +1,11 @@
 import { agentConversationComposerMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import {
-	Button,
-	ProductIcon,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@orchbee/ui/components';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
 import { CONVERSATION_LIMITS } from '../../../../../../../../../agent-conversation-policy';
 import type { ConversationClock } from '../../../../../../../../ConversationClock';
+import { DockLine } from '../../../dock-line/DockLine';
+import { LineAction } from '../../../line-action/LineAction';
 import type { ComposerNote } from '../../types/composer-parts';
 import styles from './ComposerNotes.module.css';
 
@@ -47,16 +43,18 @@ function StopUnanswered({
 	const now = useSyncExternalStore(clock.subscribe, clock.time);
 	if (now - since < CONVERSATION_LIMITS.stopUnansweredMs) return null;
 	return (
-		<li className={styles['note']} data-tone='error' role='alert'>
-			<ProductIcon name='warning' />
-			<span className={styles['text']}>
+		<li role='alert'>
+			<DockLine
+				failed
+				actions={
+					<Button size='xs' variant='ghost' onClick={onStopAgain}>
+						{intl.formatMessage(messages.tryAgain)}
+					</Button>
+				}
+				icon={<ProductIcon name='warning' />}
+			>
 				{intl.formatMessage(messages.stopNoResponse, { agent })}
-			</span>
-			<span className={styles['actions']}>
-				<Button size='xs' variant='ghost' onClick={onStopAgain}>
-					{intl.formatMessage(messages.tryAgain)}
-				</Button>
-			</span>
+			</DockLine>
 		</li>
 	);
 }
@@ -92,50 +90,37 @@ export function ComposerNotes({
 				/>
 			)}
 			{stoppedQueue === 0 ? null : (
-				<li className={styles['note']} data-tone='info' role='status'>
-					<ProductIcon name='info' />
-					<span className={styles['text']}>
+				<li role='status'>
+					<DockLine icon={<ProductIcon name='info' />}>
 						{intl.formatMessage(messages.stoppedQueue, { count: stoppedQueue })}
-					</span>
+					</DockLine>
 				</li>
 			)}
 			{waitingFiles ? (
-				<li className={styles['note']} data-tone='info' role='status'>
-					<ProductIcon name='info' />
-					<span className={styles['text']}>{intl.formatMessage(messages.attachmentWaiting)}</span>
+				<li role='status'>
+					<DockLine icon={<ProductIcon name='info' />}>
+						{intl.formatMessage(messages.attachmentWaiting)}
+					</DockLine>
 				</li>
 			) : null}
 			{notes.map((note) => (
-				<li
-					key={note.id}
-					className={styles['note']}
-					data-tone={note.tone}
-					role={note.tone === 'error' ? 'alert' : 'status'}
-				>
-					<ProductIcon name={note.tone === 'error' ? 'warning' : 'info'} />
-					<span className={styles['text']}>{note.text}</span>
-					{note.action === null ? null : (
-						<span className={styles['actions']}>
-							<Button size='xs' variant='ghost' onClick={note.action.run}>
-								{note.action.label}
-							</Button>
-						</span>
-					)}
-					<Tooltip>
-						<TooltipTrigger
-							render={
-								<Button
-									aria-label={dismiss}
-									size='icon-xs'
-									variant='ghost'
-									onClick={() => onDismiss(note.id)}
-								/>
-							}
-						>
-							<ProductIcon name='close' />
-						</TooltipTrigger>
-						<TooltipContent>{dismiss}</TooltipContent>
-					</Tooltip>
+				<li key={note.id} role={note.tone === 'error' ? 'alert' : 'status'}>
+					<DockLine
+						actions={
+							<>
+								{note.action === null ? null : (
+									<Button size='xs' variant='ghost' onClick={note.action.run}>
+										{note.action.label}
+									</Button>
+								)}
+								<LineAction icon='close' label={dismiss} onClick={() => onDismiss(note.id)} />
+							</>
+						}
+						failed={note.tone === 'error'}
+						icon={<ProductIcon name={note.tone === 'error' ? 'warning' : 'info'} />}
+					>
+						{note.text}
+					</DockLine>
 				</li>
 			))}
 		</ul>

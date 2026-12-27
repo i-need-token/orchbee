@@ -9,8 +9,8 @@ function sameSet(one: ReadonlySet<string>, other: ReadonlySet<string>): boolean 
 /**
  * The controls of the bar that go into its "More" menu so that the rest fit on one line: the first in
  * `collapse` first, as many as the bar's width asks. A hidden copy of the bar's buttons gives each
- * control's width, with `data-control` naming the control and `data-more` the "More" button; the
- * bar's own children marked `data-fixed`, which never go into the menu, take their room first.
+ * control's width, with `data-control` naming the control and `data-more` the "More" button; what is
+ * marked `data-fixed` in the bar, which never goes into the menu, takes its room first.
  * `layout` names what changes the buttons' widths, such as their labels.
  */
 export function useControlFit(
@@ -34,7 +34,7 @@ export function useControlFit(
 				widths.set(control.dataset['control'] ?? '', width);
 				used += width;
 			}
-			for (const fixed of element.querySelectorAll<HTMLElement>(':scope > [data-fixed]')) {
+			for (const fixed of element.querySelectorAll<HTMLElement>('[data-fixed]')) {
 				used += fixed.getBoundingClientRect().width + gap;
 			}
 			const more = (copy.querySelector('[data-more]')?.getBoundingClientRect().width ?? 0) + gap;

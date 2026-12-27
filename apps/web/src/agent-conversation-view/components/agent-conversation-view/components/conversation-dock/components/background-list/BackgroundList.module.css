@@ -1,83 +1,25 @@
-/* A quiet line above the input box that opens to the background tasks, one row each: the kind's icon
-   with the name cut to the row, the state in muted text, then the actions; the state and actions wrap
-   below the name on a narrow column. */
-.root {
-	display: flex;
-	flex-direction: column;
-	gap: var(--ob-ref-space-1);
-}
-
-.summary {
-	display: inline-flex;
-	align-items: center;
-	align-self: flex-start;
-	gap: var(--ob-ref-space-1);
-	min-block-size: var(--ob-ref-size-control-xs);
-	padding: 0 var(--ob-ref-space-1-5);
-	border: none;
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: none;
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-md);
-}
-
-.summary:hover {
-	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-text-primary);
-}
-
-.summary:focus-visible {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
-}
-
+/* The tasks under their line, a step in; a task's name is cut to its row, its state in muted text before
+   what can be done with it. */
 .list {
-	display: flex;
-	flex-direction: column;
 	margin: 0;
 	padding: 0;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-ui-md);
+	padding-inline-start: var(--ob-ref-space-6);
 	list-style: none;
-}
-
-.task {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	column-gap: var(--ob-ref-space-2);
-	min-block-size: var(--ob-ref-size-control-sm);
-	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1) var(--ob-ref-space-0-5)
-		var(--ob-ref-space-2-5);
-	font: var(--ob-sys-typography-body-sm);
-}
-
-.task + .task {
-	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-}
-
-.head {
-	display: flex;
-	flex: 1 1 var(--ob-ref-container-3xs);
-	align-items: center;
-	gap: var(--ob-ref-space-2);
-	min-inline-size: 0;
 }
 
 .kind {
 	display: inline-flex;
-	flex: none;
-	color: var(--ob-sys-color-icon-muted);
 }
 
 .title {
-	flex: 0 1 auto;
+	display: block;
+	max-inline-size: 100%;
 	min-inline-size: 0;
 	padding: 0;
 	overflow: hidden;
 	border: none;
 	background: none;
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 	text-align: start;
 	text-overflow: ellipsis;
@@ -85,25 +27,18 @@
 }
 
 button.title:hover {
+	color: var(--ob-sys-color-text-primary);
 	text-decoration: var(--ob-sys-text-decoration-link-hover);
 }
 
 button.title:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .state {
-	flex: none;
+	padding-inline-end: var(--ob-ref-space-1);
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
-}
-
-.actions {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	margin-inline-start: auto;
 }

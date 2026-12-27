@@ -19,11 +19,22 @@ const STATES: Readonly<Record<ConversationSubagentState, MessageDescriptor>> = {
 	waiting: agentConversationMessages.subagentWaiting,
 };
 
-/** How a subagent stands, in its color: waiting for the person yellow, failed red, the quiet ones gray. */
+/** The states whose hexagon, or what the line says beside it, tells them to anyone who sees it. */
+const PLAIN: ReadonlySet<ConversationSubagentState> = new Set([
+	'finished',
+	'running',
+	'starting',
+	'waiting',
+]);
+
+/**
+ * How a subagent stands, in words: shown where its hexagon alone would leave a question, and
+ * otherwise only read out.
+ */
 export function SubagentState({ state }: SubagentStateProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
-		<span className={styles['root']} data-state={state}>
+		<span className={styles['root']} data-plain={PLAIN.has(state) ? '' : undefined}>
 			{intl.formatMessage(STATES[state])}
 		</span>
 	);

@@ -15,9 +15,10 @@
 .input {
 	grid-area: 1 / 1;
 	box-sizing: border-box;
-	max-block-size: calc(10lh + 2 * var(--ob-ref-space-2));
+	max-block-size: calc(10lh + var(--ob-ref-space-3) + var(--ob-ref-space-1-5));
 	margin: 0;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-3) calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-2))
+		var(--ob-ref-space-1-5);
 	font: var(--ob-sys-typography-body-md);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -33,10 +34,10 @@
 
 .mention {
 	padding-block: var(--ob-ref-border-width-strong);
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background:
 		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
-		var(--ob-sys-color-surface-raised);
+		var(--ob-sys-color-surface-overlay);
 	color: var(--ob-sys-color-text-primary);
 	pointer-events: auto;
 }

@@ -16,6 +16,7 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.conversation.previousFailed':
 		'Couldn’t go back to the previous conversation',
 	'agentConversationNavigation.conversation.resumeFailed': 'That conversation didn’t open',
+	'agentConversationNavigation.earlier.all': 'Show all',
 	'agentConversationNavigation.earlier.close': 'Close',
 	'agentConversationNavigation.earlier.failed': 'Couldn’t list earlier conversations',
 	'agentConversationNavigation.earlier.label': 'Earlier conversations',
@@ -35,7 +36,6 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.elsewhere.show': 'Go to that tab',
 	'agentConversationNavigation.elsewhere.tab':
 		'This conversation is open in another tab too. {agent} there won’t know what you send here.',
-	'agentConversationNavigation.empty': 'Send it your first message',
 	'agentConversationNavigation.file.copyPath': 'Copy Path',
 	'agentConversationNavigation.file.open': 'Open',
 	'agentConversationNavigation.file.reveal': 'Reveal in File Bar',
@@ -53,6 +53,9 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.message.previous': 'Your previous message',
 	'agentConversationNavigation.pullRequest': 'PR #{number}',
 	'agentConversationNavigation.pullRequest.unnumbered': 'Pull request',
+	'agentConversationNavigation.start.title': 'What should {agent} do in {folder}?',
+	'agentConversationNavigation.start.titleNoFolder': 'What should {agent} do?',
+	'agentConversationNavigation.start.worktreeOf': 'a new Worktree of {folder}',
 	'agentConversationNavigation.step.running': 'Running',
 	'agentConversationNavigation.switch.afterCommand':
 		'Changing conversation has to wait until the running command ends',

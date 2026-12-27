@@ -1,38 +1,80 @@
-/* A line as the dock's others, in the column of the input box, with its buttons at the end, which go
-   below its words where both do not fit. */
-.column {
-	box-sizing: border-box;
-	inline-size: 100%;
-	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
-	margin-inline: auto;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
-}
-
+/* A line on the tray above the input box. Its icon stands in the column a card's sign has, so that all
+   the dock says starts at one edge; what to do about it stands at its end, and goes below its words
+   where both do not fit. */
 .line {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	column-gap: var(--ob-ref-space-2);
 	box-sizing: border-box;
-	min-block-size: var(--ob-ref-size-control-md);
-	padding-block: var(--ob-ref-space-1);
-	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-md);
-	background: var(--ob-sys-color-surface-raised);
+	min-inline-size: 0;
+	padding-inline: var(--ob-ref-space-1-5) var(--ob-ref-space-1);
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.said,
+.toggle {
+	display: flex;
+	flex: 1 1 var(--ob-ref-container-3xs);
+	align-items: flex-start;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+}
+
+.toggle {
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+.toggle:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.toggle:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--ob-ref-size-icon-md);
+	block-size: 1lh;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.icon[data-failed] {
+	color: var(--ob-sys-color-status-danger-text);
 }
 
 .text {
-	flex: 1 1 var(--ob-ref-container-3xs);
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
 }
 
-.actions {
-	display: flex;
+.chevron {
+	display: inline-flex;
 	flex: none;
-	gap: var(--ob-ref-space-1);
+	align-items: center;
+	block-size: 1lh;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.actions {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	min-block-size: var(--ob-ref-size-control-sm);
 	margin-inline-start: auto;
 }

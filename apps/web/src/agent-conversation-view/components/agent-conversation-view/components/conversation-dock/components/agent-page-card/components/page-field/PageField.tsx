@@ -1,5 +1,5 @@
 import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Input } from '@orchbee/ui/components';
+import { InputGroup, InputGroupAddon, InputGroupInput, ProductIcon } from '@orchbee/ui/components';
 import { useId, type KeyboardEvent, type ReactNode } from 'react';
 
 import { plainText } from '../../../../../../utils/plainText';
@@ -47,6 +47,7 @@ export function PageField({
 		event.preventDefault();
 		onEnter();
 	};
+	const search = label === null;
 	return (
 		<div className={styles['root']}>
 			{label === null ? null : (
@@ -60,26 +61,35 @@ export function PageField({
 				</p>
 			)}
 			<div className={styles['line']}>
-				<Input
-					aria-describedby={described.length === 0 ? undefined : described.join(' ')}
-					aria-invalid={note?.failed === true ? true : undefined}
-					aria-label={
-						label === null
-							? (placeholder ?? intl.formatMessage(agentConversationPageMessages.field))
-							: undefined
-					}
-					aria-required={required ? true : undefined}
-					autoComplete='off'
-					className={styles['input']}
-					data-page-field=''
-					disabled={onChange === null}
-					id={id}
-					placeholder={placeholder ?? undefined}
-					spellCheck={false}
-					value={text}
-					onChange={(event) => onChange?.(plainText(event.target.value).replaceAll('\t', ' '))}
-					onKeyDown={enter}
-				/>
+				<InputGroup className={styles['field']}>
+					{search ? (
+						<InputGroupAddon className={styles['icon']}>
+							<ProductIcon name='search' />
+						</InputGroupAddon>
+					) : null}
+					<InputGroupInput
+						aria-describedby={described.length === 0 ? undefined : described.join(' ')}
+						aria-invalid={note?.failed === true ? true : undefined}
+						aria-label={
+							search
+								? (placeholder ?? intl.formatMessage(agentConversationPageMessages.field))
+								: undefined
+						}
+						aria-required={required ? true : undefined}
+						autoComplete='off'
+						className={styles['input']}
+						data-page-field=''
+						disabled={onChange === null}
+						id={id}
+						placeholder={placeholder ?? undefined}
+						spellCheck={false}
+						value={text}
+						onChange={(event) =>
+							onChange?.(plainText(event.currentTarget.value).replaceAll('\t', ' '))
+						}
+						onKeyDown={enter}
+					/>
+				</InputGroup>
 				{children}
 			</div>
 			{note === null ? null : (

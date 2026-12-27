@@ -8,11 +8,12 @@
 }
 
 .line {
+	position: relative;
 	display: flex;
 	align-items: center;
 	gap: var(--ob-ref-space-2);
 	min-inline-size: 0;
-	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-0-5);
 	border-radius: var(--ob-ref-radius-ui-md);
 }
 
@@ -45,9 +46,9 @@
 	gap: var(--ob-ref-space-2);
 	min-block-size: var(--ob-ref-size-control-sm);
 	min-inline-size: 0;
-	margin-inline: calc(var(--ob-ref-space-2) * -1) calc(var(--ob-ref-space-1) * -1);
-	padding: var(--ob-ref-space-1);
-	padding-inline-start: var(--ob-ref-space-2);
+	margin-inline: calc(var(--ob-ref-space-2) * -1) calc(var(--ob-ref-space-0-5) * -1);
+	padding-block: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-2);
 	border: none;
 	background: none;
 	color: var(--ob-sys-color-text-primary);
@@ -109,6 +110,13 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
+/* In the column of the actions other rows have at their end. */
+.icon[data-ending] {
+	justify-content: center;
+	inline-size: var(--ob-ref-size-control-xs);
+	margin-inline-end: calc(var(--ob-ref-space-1-5) * -1);
+}
+
 .icon[data-good='true'] {
 	color: var(--ob-sys-color-status-success);
 }
@@ -117,12 +125,45 @@
 	color: var(--ob-sys-color-status-danger);
 }
 
+/* That a row opens shows under the pointer and the keys where there is a pointer; the row keeps its
+   room for it, so nothing moves as it comes. */
+@media (hover: hover) {
+	.line:not(:hover, :has(:focus-visible), [data-touch] *) .disclosure:not([data-open]) {
+		visibility: hidden;
+	}
+}
+
 .actions {
 	display: inline-flex;
 	flex: none;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: flex-end;
+	gap: var(--ob-ref-space-0-5);
+}
+
+/* What only takes a choice away shows under the pointer and the keys alone, in the place of what the
+   row says at its end, as a row of the Sidebar has it. */
+@media (hover: hover) {
+	.line:not(:hover, :has(:focus-visible), [data-touch] *) > .actions[data-quiet] {
+		visibility: hidden;
+	}
+
+	.line[data-ends]:not([data-touch] *) > .actions[data-quiet] {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: var(--ob-ref-space-0-5);
+	}
+
+	.line[data-ends]:not([data-touch] *):is(:hover, :has(:focus-visible)):has(> .actions[data-quiet])
+		[data-ending] {
+		visibility: hidden;
+	}
+}
+
+/* A decision to make on the row, in words as light as the row's own. */
+.actions .decision {
+	font: var(--ob-sys-typography-body-sm);
 }
 
 .opened {

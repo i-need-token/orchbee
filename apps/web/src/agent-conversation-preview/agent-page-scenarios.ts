@@ -239,7 +239,7 @@ const CONVERSATIONS = agentPage('Conversations', {
 	rows: [
 		choice('Round the cart total after tax', '12 steps · 5m ago'),
 		choice('Explain the coupon rules', '4 steps · 2h ago'),
-		choice('Plan the checkout tests', '31 steps · yesterday'),
+		choice('Plan the checkout tests', '31 steps · 1d ago'),
 	],
 	tabs: [
 		{ current: true, label: 'CLI' },

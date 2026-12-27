@@ -255,57 +255,64 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	else if (row.midTurn) label = intl.formatMessage(agentConversationMessages.midTurn);
 	return (
 		<div className={styles['root']}>
-			{label === null ? null : <span className={styles['label']}>{label}</span>}
-			{images.length > 0 ? (
-				<div className={styles['images']}>
-					<ImageThumbnails images={images} names={words.names} namedBy='person' />
-				</div>
-			) : null}
-			{shownFiles.length > 0 ? (
-				<div className={styles['files']}>
-					{shownFiles.map((path) => (
-						<FileChip key={path} inline={false} name={words.names.get(path) ?? path} path={path} />
-					))}
-				</div>
-			) : null}
-			{shown === null ? null : (
-				<div className={styles['bubble']} dir='auto'>
-					{shown}
-					{message.via === 'shell' ? <CommandOutput row={row} /> : null}
-					{foldable ? (
-						<button
-							className={styles['toggle']}
-							type='button'
-							onClick={() => togglePart(row, 'all', folded)}
-						>
-							{intl.formatMessage(
-								folded ? agentConversationMessages.showAll : agentConversationMessages.showLess,
-								{ count: lines },
-							)}
-						</button>
-					) : null}
-				</div>
-			)}
-			{sending === null ? (
-				<div className={styles['actions']}>
-					{message.time === null ? null : (
-						<span className={styles['time']}>{messageTime(intl, message.time, today)}</span>
-					)}
-					<CopyButton
-						label={intl.formatMessage(agentConversationMessages.copyMessage)}
-						text={() => text}
+			<div className={styles['said']}>
+				{label === null ? null : <span className={styles['label']}>{label}</span>}
+				{images.length > 0 ? (
+					<div className={styles['images']}>
+						<ImageThumbnails images={images} names={words.names} namedBy='person' />
+					</div>
+				) : null}
+				{shownFiles.length > 0 ? (
+					<div className={styles['files']}>
+						{shownFiles.map((path) => (
+							<FileChip
+								key={path}
+								inline={false}
+								name={words.names.get(path) ?? path}
+								path={path}
+							/>
+						))}
+					</div>
+				) : null}
+				{shown === null ? null : (
+					<div className={styles['bubble']} dir='auto'>
+						{shown}
+						{message.via === 'shell' ? <CommandOutput row={row} /> : null}
+						{foldable ? (
+							<button
+								className={styles['toggle']}
+								type='button'
+								onClick={() => togglePart(row, 'all', folded)}
+							>
+								{intl.formatMessage(
+									folded ? agentConversationMessages.showAll : agentConversationMessages.showLess,
+									{ count: lines },
+								)}
+							</button>
+						) : null}
+					</div>
+				)}
+				{sending === null ? (
+					<div className={styles['actions']}>
+						{message.time === null ? null : (
+							<span className={styles['time']}>{messageTime(intl, message.time, today)}</span>
+						)}
+						<CopyButton
+							label={intl.formatMessage(agentConversationMessages.copyMessage)}
+							text={() => text}
+						/>
+						{actions.goBackTo === undefined || row.aside || !kept(message) ? null : (
+							<GoBackButton goBackTo={actions.goBackTo} messageId={message.id} />
+						)}
+					</div>
+				) : (
+					<SendingNote
+						clock={clock}
+						putBack={() => outbox.putBack(sending.localId, asTyped(text, message.via))}
+						sentAt={sending.sentAt}
 					/>
-					{actions.goBackTo === undefined || row.aside || !kept(message) ? null : (
-						<GoBackButton goBackTo={actions.goBackTo} messageId={message.id} />
-					)}
-				</div>
-			) : (
-				<SendingNote
-					clock={clock}
-					putBack={() => outbox.putBack(sending.localId, asTyped(text, message.via))}
-					sentAt={sending.sentAt}
-				/>
-			)}
+				)}
+			</div>
 			{message.via === 'command' && message.output !== null ? (
 				<div
 					className={styles['answer']}

@@ -1,6 +1,6 @@
-/* A line of a turn's process: small text in the secondary color, one size below the answer, as wide
-   as its words up to the column's width. A line that opens takes the hover fill under the pointer,
-   reaching a little past its text on either side; its chevron is as quiet as its facts. */
+/* A line of a turn's process: small quiet text, one size below the answer, as wide as its words up to
+   the column's width. A line that opens takes the hover fill under the pointer, reaching a little
+   past its text on either side. */
 .root {
 	display: flex;
 	align-items: center;
@@ -11,22 +11,27 @@
 	min-block-size: var(--ob-ref-size-control-xs);
 	margin-inline: calc(var(--ob-ref-space-1-5) * -1);
 	padding-inline: var(--ob-ref-space-1-5);
-	border-radius: var(--ob-ref-radius-sm);
-	color: var(--ob-sys-color-text-secondary);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 }
 
-.root[role='button']:hover {
+.root:is([role='button'], [aria-haspopup]):hover {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
-.root[role='button']:focus-visible {
+.root:is([role='button'], [aria-haspopup]):focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
-/* A line that waits for the person is in the yellow of what waits for them. */
-.root[data-awaiting] {
-	color: var(--ob-sys-color-status-warning-text);
+/* The column of signs, as wide on every line, so that the words of the lines start together. */
+.icon {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--ob-ref-size-icon-md);
+	margin-inline-end: var(--ob-ref-space-0-5);
 }
 
 .words {
@@ -39,5 +44,13 @@
 .chevron {
 	display: flex;
 	flex: none;
-	color: var(--ob-sys-color-text-muted);
+}
+
+/* Which way a line opens shows under the pointer and the keys where there is a pointer; the line
+   keeps its room for it, so nothing moves as it comes. */
+@media (hover: hover) {
+	.root[data-signed]:not([aria-expanded='true'], :hover, :focus-visible, [data-touch] *)
+		> .chevron {
+		visibility: hidden;
+	}
 }

@@ -1,12 +1,16 @@
 /* The person's message: a bubble on the right, at most most of the column wide, with its text as
-   written; its time and copy button wait under it, in room kept for them, until the pointer comes,
-   and stay on a screen with no pointer to come. */
+   written; its time and copy button come under it with the pointer, over the room before what
+   follows, and stay in a row of their own on a screen with no pointer to come. */
 .root {
+	container-type: inline-size;
+}
+
+.said {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
 	gap: var(--ob-ref-space-1);
-	container-type: inline-size;
 }
 
 .label {
@@ -27,7 +31,7 @@
 	box-sizing: border-box;
 	max-inline-size: 80%;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
-	border-radius: var(--ob-ref-radius-lg);
+	border-radius: var(--ob-ref-radius-ui-xl);
 	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-md);
@@ -44,7 +48,7 @@
 /* What a command the person ran printed, under it in the bubble. */
 .output {
 	margin-block-start: var(--ob-ref-space-2);
-	border-radius: var(--ob-ref-radius-md);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-canvas);
 }
 
@@ -65,12 +69,11 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* What the Agent answered a command of its own with, which is no answer of the model's. The room
-   under it is what a message and an answer keep for their time and copy button. */
+/* What the Agent answered a command of its own with, which is no answer of the model's, as far under
+   the message as an answer is. */
 .answer {
-	align-self: stretch;
 	min-inline-size: 0;
-	padding-block-end: calc(var(--ob-ref-space-1) + var(--ob-ref-size-control-xs));
+	padding-block-start: var(--ob-ref-space-5);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-md);
 }
@@ -95,7 +98,7 @@
 	gap: var(--ob-ref-space-1);
 	padding: 0;
 	border: none;
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
@@ -132,7 +135,7 @@
 }
 
 .toggle:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
@@ -142,7 +145,7 @@
 
 .tag {
 	padding-inline: var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: var(--ob-sys-color-surface-hovered);
 	font: var(--ob-sys-typography-code-md);
 }
@@ -153,12 +156,12 @@
 	padding: 0;
 	border: none;
 	background: none;
-	color: var(--ob-sys-color-text-link);
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
 
 .toggle:hover {
-	color: var(--ob-sys-color-text-link-hover);
+	color: var(--ob-sys-color-text-primary);
 }
 
 .actions {
@@ -172,10 +175,17 @@
 	font: var(--ob-sys-typography-label-sm);
 }
 
-/* Shown only under the pointer where there is one, and while one of them is asking something; on a
-   screen without hover, always shown. */
+/* Where there is a pointer they show only under it, and while one of them is asking something, and
+   take no room of their own. */
 @media (hover: hover) {
-	.root:not(:hover, [data-touch] *) > .actions:not(:focus-within, :has([data-popup-open])) {
+	.actions:not([data-touch] *) {
+		position: absolute;
+		z-index: var(--ob-ref-layer-raised);
+		inset-block-start: 100%;
+		inset-inline-end: 0;
+	}
+
+	.root:not(:hover, [data-touch] *) .actions:not(:focus-within, :has([data-popup-open])) {
 		opacity: 0;
 	}
 }

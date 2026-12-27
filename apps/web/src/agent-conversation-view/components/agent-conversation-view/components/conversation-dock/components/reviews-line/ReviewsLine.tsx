@@ -1,5 +1,5 @@
 import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Button } from '@orchbee/ui/components';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import { DockLine } from '../dock-line/DockLine';
@@ -20,6 +20,7 @@ export function ReviewsLine({ count, onOpen }: ReviewsLineProps): ReactNode {
 					{intl.formatMessage(agentConversationPageMessages.reviewsOpen)}
 				</Button>
 			}
+			icon={<ProductIcon name='eye' />}
 		>
 			{intl.formatMessage(agentConversationPageMessages.reviews, { count })}
 		</DockLine>

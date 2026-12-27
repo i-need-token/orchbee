@@ -9,11 +9,11 @@
 
 .command {
 	margin: 0;
-	padding: var(--ob-ref-space-2);
-	border-radius: var(--ob-ref-radius-sm);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-code-md);
+	font: var(--ob-sys-typography-code-sm);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
@@ -22,7 +22,7 @@
 	margin-inline: var(--ob-ref-space-0-5);
 	padding-inline: var(--ob-ref-space-0-5);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-warning-border);
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: var(--ob-sys-color-status-warning-surface);
 	color: var(--ob-sys-color-status-warning-text);
 	font: var(--ob-sys-typography-code-sm);

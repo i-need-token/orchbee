@@ -1,12 +1,13 @@
-/* A one-line box the card's width, in the body face, with the focus color on its border. */
+/* The text starts where the input box's does. */
 .input {
+	flex: 1;
 	box-sizing: border-box;
-	inline-size: 100%;
-	min-block-size: var(--ob-ref-size-control-md);
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-canvas);
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	outline: none;
+	background: none;
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-md);
 }
@@ -15,7 +16,6 @@
 	color: var(--ob-sys-color-text-placeholder);
 }
 
-.input:focus-visible {
-	border-color: var(--ob-sys-color-border-focus);
-	outline: none;
+.input:disabled {
+	color: var(--ob-sys-color-text-disabled);
 }

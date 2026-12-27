@@ -15,7 +15,7 @@ interface RequestSubjectProps {
 	readonly subject: ConversationApprovalSubject;
 	/** The words the subject stands in, as its `subject` value. */
 	readonly frame: MessageDescriptor;
-	/** Whether what it names stands out in the primary color, as in a gray line. */
+	/** Whether what it names stands a step stronger than its frame, as in a quiet line. */
 	readonly emphasis: boolean;
 	/** The frame's other values, such as the option a person chose. */
 	readonly values?: Readonly<Record<string, string>>;

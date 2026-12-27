@@ -1,0 +1,60 @@
+/* A name in the sentence, a step stronger than the words around it. One that opens a menu has a chevron
+   and takes the pointer's color a little past its letters, so that they stay in line with the rest. */
+.name {
+	color: var(--ob-sys-color-text-primary);
+	overflow-wrap: anywhere;
+	pointer-events: auto;
+}
+
+.mark {
+	display: inline-flex;
+	margin-inline: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
+	font: var(--ob-sys-typography-heading-sm);
+}
+
+.button {
+	margin-inline: calc(var(--ob-ref-space-1) * -1);
+	padding: 0 var(--ob-ref-space-1);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-xl);
+	text-align: start;
+	overflow-wrap: anywhere;
+	pointer-events: auto;
+}
+
+.button:hover,
+.button[data-popup-open] {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.button:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.chevron {
+	display: inline-flex;
+	margin-inline-start: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.optionMark {
+	display: inline-flex;
+	flex: none;
+	inline-size: var(--ob-ref-size-icon-md);
+	block-size: var(--ob-ref-size-icon-md);
+}
+
+.option {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.detail {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}

@@ -1,31 +1,24 @@
-/* In the middle of the list's room: the Agent's mark above one muted line, and the way back under
-   it. Only that way takes the pointer, so the list under the rest scrolls and takes clicks as it
-   would without it. */
+/* Just above the input box, in line with the words in it: one sentence that asks what to do, in light
+   words, with the Agent and the folder in it standing out. Only what can be pressed in it takes the
+   pointer, so the list under the rest scrolls and takes clicks as it would without it. */
 .root {
 	position: absolute;
 	inset: 0;
 	display: flex;
 	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: var(--ob-ref-space-2);
-	padding: var(--ob-ref-space-4);
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-body-md);
-	text-align: center;
+	justify-content: flex-end;
+	box-sizing: border-box;
+	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
+	margin-inline: auto;
+	padding-block: var(--ob-ref-space-4) var(--ob-ref-space-2);
+	padding-inline: calc(var(--ob-ref-space-4) + var(--ob-ref-space-1-5) + var(--ob-ref-space-2));
+	overflow: hidden;
 	pointer-events: none;
 }
 
-.mark {
-	display: inline-flex;
-	inline-size: var(--ob-ref-size-icon-lg);
-	block-size: var(--ob-ref-size-icon-lg);
-}
-
-.words {
+.title {
 	margin: 0;
-}
-
-.back {
-	pointer-events: auto;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-xl);
+	overflow-wrap: anywhere;
 }

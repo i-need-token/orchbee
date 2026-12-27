@@ -1,11 +1,10 @@
-/* The options in a column, each a full-width button with its number in the gutter: its words in the
-   primary color, the Agent's own words and what choosing it writes in small muted text below, and a
-   danger mark in red. While the answer is on its way, the chosen option keeps the selected fill and
-   the others turn the disabled color. */
+/* The options as the rows of a menu, their words under the title's: the Agent's own words and what
+   choosing one writes in smaller muted text below, a danger mark in red, and the number of the key at
+   the end. While the answer is on its way, the chosen option keeps the selected fill and the others
+   turn the disabled color. */
 .options {
 	display: flex;
 	flex-direction: column;
-	gap: var(--ob-ref-space-1);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -14,16 +13,17 @@
 .option {
 	display: flex;
 	align-items: baseline;
-	gap: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-3);
 	box-sizing: border-box;
 	inline-size: 100%;
 	min-block-size: var(--ob-ref-size-control-md);
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-canvas);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-1-5)
+		var(--ob-ref-space-8);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
 	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-body-md);
 	text-align: start;
 }
 
@@ -36,12 +36,7 @@
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
-.option[data-danger] {
-	border-color: var(--ob-sys-color-status-danger-border);
-}
-
 .option[data-chosen] {
-	border-color: var(--ob-sys-color-border-selected);
 	background: var(--ob-sys-color-surface-selected);
 }
 
@@ -49,19 +44,18 @@
 	color: var(--ob-sys-color-text-disabled);
 }
 
+.words {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
 .number {
 	flex: none;
-	min-inline-size: var(--ob-ref-space-3);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
-}
-
-.words {
-	display: flex;
-	flex-direction: column;
-	gap: var(--ob-ref-space-0-5);
-	min-inline-size: 0;
 }
 
 .label,

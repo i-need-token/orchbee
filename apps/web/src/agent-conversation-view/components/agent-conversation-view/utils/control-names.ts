@@ -15,8 +15,6 @@ import { agentName } from './agentName';
 export interface ControlValueName {
 	/** Orchbee's name where it knows the value, the Agent's otherwise. */
 	readonly name: string;
-	/** The Agent's own name beside Orchbee's, where the two differ; null otherwise. */
-	readonly original: string | null;
 	/** Orchbee's plain words for what the value does; null where Orchbee does not know the value. */
 	readonly description: string | null;
 }
@@ -56,7 +54,7 @@ const EFFORTS: Readonly<Record<string, KnownValue>> = {
 
 const ASKS_FIRST: KnownValue = {
 	description: messages.modeDefaultDescription,
-	name: messages.modeDefault,
+	name: messages.modeAsksFirst,
 };
 const ACCEPT_EDITS: KnownValue = {
 	description: messages.modeAcceptEditsDescription,
@@ -80,7 +78,10 @@ const MODES: Readonly<
 				name: messages.modeAcceptEdits,
 			},
 			auto: { description: messages.modeSandboxAutoDescription, name: messages.modeAuto },
-			default: { description: messages.modeDefaultOwnDescription, name: messages.modeDefault },
+			default: {
+				description: messages.modeDefaultOwnDescription,
+				name: messages.controlAgentDefaultModeName,
+			},
 			plan: PLAN,
 		},
 	},
@@ -150,6 +151,9 @@ function knownValue(
 	}
 }
 
+/** A model's name with the effort it thinks with after it, as Antigravity CLI's screen names the two. */
+const WITH_EFFORT = /^(.+) · ([a-z]+)$/u;
+
 /** How the view writes `original`, one of the values of the Agent's control. */
 export function controlValueName(
 	intl: IntlShape,
@@ -162,16 +166,24 @@ export function controlValueName(
 			? modeGroup(control.groupLabel)
 			: null;
 	const known = knownValue(source, control.category, group, original);
-	if (known === null) return { description: null, name: original, original: null };
-	const name = intl.formatMessage(known.name);
+	if (known === null) {
+		const [, model, level] = (control.category === 'model' && WITH_EFFORT.exec(original)) || [];
+		const effort = level === undefined ? undefined : EFFORTS[level];
+		if (model === undefined || effort === undefined) {
+			return { description: null, name: original };
+		}
+		const name = intl.formatMessage(messages.controlModelEffort, {
+			effort: intl.formatMessage(effort.name),
+			model,
+		});
+		return { description: null, name };
+	}
 	return {
 		description:
 			known.description === null
 				? null
 				: intl.formatMessage(known.description, { agent: agentName(intl, source) }),
-		name,
-		original:
-			original === AGENT_OWN_SETTING || nameKey(name) === nameKey(original) ? null : original,
+		name: intl.formatMessage(known.name),
 	};
 }
 

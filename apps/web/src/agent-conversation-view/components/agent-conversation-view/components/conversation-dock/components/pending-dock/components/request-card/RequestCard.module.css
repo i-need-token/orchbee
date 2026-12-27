@@ -1,6 +1,7 @@
-/* A request in a raised box with the yellow bar of what waits for the person, three fifths of the
-   view's height at most: the head and the foot keep their room, and the content between them
-   scrolls. */
+/* A request in the dock's box, three fifths of the view's height at most: the head and the foot keep
+   their room, and the content between them scrolls. What stands at the box's edge, as an option's fill
+   or a button, keeps the same distance from it on every side; words start at one edge, a sign's column
+   in from there. */
 .card {
 	display: flex;
 	flex-direction: column;
@@ -8,54 +9,48 @@
 	max-block-size: 60cqb;
 	min-inline-size: 0;
 	margin: 0;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-status-warning);
-	border-radius: var(--ob-ref-radius-md);
-	background: var(--ob-sys-color-surface-raised);
+	padding: var(--ob-ref-space-1-5);
+	outline: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
 }
 
 .head {
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	align-items: stretch;
 	gap: var(--ob-ref-space-1);
 	min-inline-size: 0;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
 }
 
 .title {
 	margin: 0;
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-heading-sm);
+	font: var(--ob-sys-typography-label-lg);
 	overflow-wrap: anywhere;
 }
 
 .origin,
 .source {
-	align-self: flex-start;
-	font: var(--ob-sys-typography-label-sm);
-}
-
-.origin {
+	display: block;
 	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
 }
 
 .source {
 	padding: 0;
 	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
-	color: var(--ob-sys-color-text-link);
 	text-align: start;
 }
 
 .source:hover {
-	color: var(--ob-sys-color-text-link-hover);
+	color: var(--ob-sys-color-text-primary);
 	text-decoration: var(--ob-sys-text-decoration-link-hover);
 }
 
 .source:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
@@ -63,12 +58,9 @@
 	display: flex;
 	flex: 0 1 auto;
 	flex-direction: column;
-	gap: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-1-5);
 	min-block-size: 0;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	overflow-y: auto;
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-body-md);
 }
 
 /* The body scrolls as a whole: a part that scrolls on its own, such as a command box, keeps its height. */
@@ -80,7 +72,7 @@
 .end {
 	flex: none;
 	block-size: var(--ob-ref-border-width-default);
-	margin-block-start: calc(var(--ob-ref-space-2) * -1);
+	margin-block-start: calc(var(--ob-ref-space-1-5) * -1);
 }
 
 .foot {
@@ -88,20 +80,53 @@
 	flex: none;
 	flex-wrap: wrap;
 	align-items: center;
-	justify-content: flex-end;
-	gap: var(--ob-ref-space-2);
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	gap: var(--ob-ref-space-1-5);
+	padding-block-start: var(--ob-ref-space-1-5);
+}
+
+/* Where words of one's own go in, the foot is parted from what is above it as the input box's text
+   is, across the whole box. */
+.foot:has(input) {
+	margin-block-start: var(--ob-ref-space-1-5);
+	margin-inline: calc(var(--ob-ref-space-1-5) * -1);
+	padding-inline: var(--ob-ref-space-1-5);
 	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
 .status {
-	flex: 1 1 auto;
+	flex: 1 0 100%;
 	min-inline-size: 0;
+	padding-inline: var(--ob-ref-space-8) var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
+	font: var(--ob-sys-typography-body-sm);
 	overflow-wrap: anywhere;
 }
 
 .status:empty {
 	display: none;
+}
+
+.status[data-heard] {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+.lead {
+	display: flex;
+	flex: 1 1 0;
+	min-inline-size: 0;
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-1-5);
+	max-inline-size: 100%;
+	margin-inline-start: auto;
 }

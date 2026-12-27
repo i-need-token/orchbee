@@ -1,5 +1,0 @@
-/* The time is quieter than the words before it, and keeps its width as it counts. */
-.duration {
-	color: var(--ob-sys-color-text-muted);
-	font-variant-numeric: tabular-nums;
-}

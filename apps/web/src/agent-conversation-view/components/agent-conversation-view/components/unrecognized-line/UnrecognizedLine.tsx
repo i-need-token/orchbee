@@ -8,6 +8,7 @@ import {
 } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { OutputLines } from '../output-lines/OutputLines';
+import { ProcessLine } from '../process-line/ProcessLine';
 import styles from './UnrecognizedLine.module.css';
 
 interface UnrecognizedLineProps {
@@ -21,20 +22,14 @@ export function UnrecognizedLine({ row }: UnrecognizedLineProps): ReactNode {
 	const reference = row.record.record;
 	return (
 		<div className={styles['root']}>
-			<button
-				aria-expanded={row.open}
-				className={styles['line']}
-				type='button'
-				onClick={() => toggle(row, !row.open)}
-			>
-				<ProductIcon name='question' size='menu-leading' />
-				<span className={styles['text']}>
-					{intl.formatMessage(agentConversationMessages.unrecognized, {
-						type: withoutDirectionControls(row.record.typeName),
-					})}
-				</span>
-				<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
-			</button>
+			<ProcessLine
+				icon={<ProductIcon name='question' />}
+				open={row.open}
+				words={intl.formatMessage(agentConversationMessages.unrecognized, {
+					type: withoutDirectionControls(row.record.typeName),
+				})}
+				onOpenChange={(open) => toggle(row, open)}
+			/>
 			{row.open ? (
 				<div className={styles['details']}>
 					<div className={styles['box']}>

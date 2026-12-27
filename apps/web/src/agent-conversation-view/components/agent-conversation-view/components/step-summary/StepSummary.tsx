@@ -2,7 +2,6 @@ import { agentConversationMessages, useOrchbeeIntl, type MessageDescriptor } fro
 import { Fragment, type ReactNode } from 'react';
 
 import type { FoldCategory, StepCounts } from '../../../../../agent-conversation-policy';
-import styles from './StepSummary.module.css';
 
 interface StepSummaryProps {
 	readonly counts: StepCounts;
@@ -20,18 +19,15 @@ const PHRASES: Readonly<Record<FoldCategory, MessageDescriptor>> = {
 	web: agentConversationMessages.summaryWeb,
 };
 
+/** The verb that starts the line, which reads as the rest of it does. */
 function verb(chunks: ReactNode[]): ReactNode {
-	return (
-		<span key='verb' className={styles['verb']}>
-			{chunks}
-		</span>
-	);
+	return <Fragment key='verb'>{chunks}</Fragment>;
 }
 
 /**
- * What steps that came one after another did, counted by kind in the order the kinds came, as Cursor
- * sums them up: "Explored 2 files, ran 1 command, 1 failed". The first verb is in the line's color;
- * the rest says what it counts, more quietly.
+ * What steps that came one after another did, counted by kind in the order the kinds came: "Explored
+ * 2 files, ran 1 command, 1 failed". It names nothing they acted on, so all of it is as quiet as a
+ * step's verb.
  */
 export function StepSummary({ counts }: StepSummaryProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -55,15 +51,11 @@ export function StepSummary({ counts }: StepSummaryProps): ReactNode {
 		);
 	}
 	const separator = intl.formatMessage(agentConversationMessages.listSeparator);
-	return (
-		<span className={styles['root']}>
-			{phrases.map((phrase, index) => (
-				// The phrases keep their order, one for each kind the steps came in.
-				<Fragment key={index}>
-					{index === 0 ? null : separator}
-					{phrase}
-				</Fragment>
-			))}
-		</span>
-	);
+	return phrases.map((phrase, index) => (
+		// The phrases keep their order, one for each kind the steps came in.
+		<Fragment key={index}>
+			{index === 0 ? null : separator}
+			{phrase}
+		</Fragment>
+	));
 }

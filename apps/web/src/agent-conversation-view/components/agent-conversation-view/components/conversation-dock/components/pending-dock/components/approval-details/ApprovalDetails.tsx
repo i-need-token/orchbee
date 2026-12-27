@@ -85,7 +85,7 @@ export function ApprovalDetails({ approval, editing, onEdit }: ApprovalDetailsPr
 		approval.workingDirectory !== null &&
 		(workspace === null || !sameFolder(workspace, approval.workingDirectory));
 	return (
-		<>
+		<div className={styles['root']}>
 			{question === null ? null : <p className={styles['words']}>{question}</p>}
 			{approval.explanation === null ? null : (
 				<p className={styles['words']}>{approval.explanation}</p>
@@ -123,6 +123,6 @@ export function ApprovalDetails({ approval, editing, onEdit }: ApprovalDetailsPr
 				</Fragment>
 			))}
 			{input?.kind === 'read' ? <ToolArguments input={input.text} /> : null}
-		</>
+		</div>
 	);
 }

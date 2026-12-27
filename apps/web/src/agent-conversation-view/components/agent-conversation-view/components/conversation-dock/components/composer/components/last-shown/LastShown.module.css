@@ -1,0 +1,20 @@
+/* On the tray over the input box: a line that says what the words are, and the words under it, in line
+   with its own, which scroll where they are many. */
+.words {
+	box-sizing: border-box;
+	max-block-size: min(16lh, 30cqb);
+	margin: 0;
+	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-2)
+		calc(var(--ob-ref-space-1-5) + 2 * var(--ob-ref-space-2) + var(--ob-ref-size-icon-md));
+	overflow: auto;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-code-sm);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.words:focus-visible {
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}

@@ -24,7 +24,7 @@
 	padding: 0;
 	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-md);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 }
 
@@ -55,7 +55,7 @@
 	min-inline-size: 0;
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 	overflow-wrap: anywhere;

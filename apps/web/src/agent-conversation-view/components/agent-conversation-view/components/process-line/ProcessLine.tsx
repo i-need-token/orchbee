@@ -12,17 +12,20 @@ interface ProcessLinePopup {
 }
 
 interface ProcessLineProps {
-	/** What the line says: its verb in the line's color, and what it acted on more quietly. */
+	/**
+	 * What the line's column of signs shows before its words: the kind of a step, or the state of what
+	 * is under way. A line that stands for a whole process has none, and starts where the answer does.
+	 */
+	readonly icon?: ReactNode;
+	/** What the line says: its verb in the line's color, and what it acted on a step stronger. */
 	readonly words: ReactNode;
 	/** Facts after the words, quieter still: the lines a change made, how it ended, how long it took. */
 	readonly facts?: ReactNode;
 	/** Whether what the line opens to shows under it; null for a line that opens nothing in place. */
 	readonly open: boolean | null;
 	readonly onOpenChange?: (open: boolean) => void;
-	/** What a click on the line shows in a popup instead, toward which the line then points. */
+	/** What a click on the line shows in a popup instead. */
 	readonly popup?: ProcessLinePopup | undefined;
-	/** Whether what the line says waits for the person, which it says in their color. */
-	readonly awaiting?: boolean;
 }
 
 /** Whether the person selected text in an element, as a drag over it does, rather than clicked it. */
@@ -31,25 +34,18 @@ function selectedIn(element: Element): boolean {
 	return selection !== null && !selection.isCollapsed && selection.containsNode(element, true);
 }
 
-function chevron(open: boolean | null, popup: boolean): ReactNode {
-	if (open === null && !popup) return null;
-	return (
-		<span className={styles['chevron']}>
-			<ProductIcon name={open === true ? 'chevron-down' : 'chevron-right'} size='disclosure' />
-		</span>
-	);
-}
-
 /**
- * One line of a turn's process, as every line of it looks: small text that stands at the column's
- * start, its verb a step stronger than what it acted on and its facts quietest, on a line no taller
- * than a compact control, so that the lines sit close. A line that opens takes the hover fill under
- * the pointer and points the way it opens; it opens on a click, while a drag over it selects its text
- * as in any line. The list's tooltip names the words whole while the line cuts them short.
+ * One line of a turn's process, as every line of it looks: small text on a line no taller than a
+ * compact control, so that the lines sit close, with a sign of what the line is in a column of its
+ * own, its verb quiet and what it acted on a step stronger, since that is what tells one line from
+ * the next. A line that opens takes the hover fill under the pointer and then points the way it
+ * opens, so that a column of lines is not a column of arrows; an open one, and one without a sign,
+ * always does. It opens on a click, while a drag over it selects its text as in any line. The list's
+ * tooltip names the words whole while the line cuts them short.
  */
 export function ProcessLine({
-	awaiting = false,
 	facts = null,
+	icon,
 	onOpenChange,
 	open,
 	popup,
@@ -57,17 +53,23 @@ export function ProcessLine({
 }: ProcessLineProps): ReactNode {
 	const content = (
 		<>
+			{icon === undefined ? null : <span className={styles['icon']}>{icon}</span>}
 			<span className={styles['words']} data-line-title=''>
 				{words}
 			</span>
 			{facts}
-			{chevron(open, popup !== undefined)}
+			{open === null && popup === undefined ? null : (
+				<span className={styles['chevron']}>
+					<ProductIcon name={open === true ? 'chevron-down' : 'chevron-right'} size='disclosure' />
+				</span>
+			)}
 		</>
 	);
+	const signed = icon === undefined ? undefined : '';
 	if (popup !== undefined) {
 		return (
 			<ChangePopover
-				line={<div className={styles['root']} data-awaiting={awaiting ? '' : undefined} />}
+				line={<div className={styles['root']} data-signed={signed} />}
 				lineContent={content}
 				nativeButton={false}
 				title={popup.title}
@@ -78,7 +80,7 @@ export function ProcessLine({
 	}
 	if (open === null || onOpenChange === undefined) {
 		return (
-			<div className={styles['root']} data-awaiting={awaiting ? '' : undefined}>
+			<div className={styles['root']} data-signed={signed}>
 				{content}
 			</div>
 		);
@@ -97,7 +99,7 @@ export function ProcessLine({
 		<div
 			aria-expanded={open}
 			className={styles['root']}
-			data-awaiting={awaiting ? '' : undefined}
+			data-signed={signed}
 			role='button'
 			tabIndex={0}
 			onClick={click}

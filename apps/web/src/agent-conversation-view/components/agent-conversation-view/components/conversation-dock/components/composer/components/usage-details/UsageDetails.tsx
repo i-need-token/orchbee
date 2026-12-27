@@ -15,7 +15,6 @@ import styles from './UsageDetails.module.css';
 interface UsageDetailsProps {
 	/** The Agent's name, as the line of a context nearly full names it. */
 	readonly agent: string;
-	readonly id: string;
 	readonly usage: ConversationUsage;
 	/** The time now, against which a reset that is not today names its day. */
 	readonly now: () => number;
@@ -28,15 +27,13 @@ interface UsageDetailsProps {
 const messages = agentConversationComposerMessages;
 
 /**
- * What the Agent reports of its context and the person's quota, below the input box once a usage
- * button opens it: how much context is used, what happens when it fills and the way to make room in
- * it, the quota and when it resets, and how long the conversation ran and what it cost, where the
- * Agent reports them.
+ * What the Agent reports of its context and the person's quota, once the usage button opens it: how
+ * much context is used, what happens when it fills and the way to make room in it, the quota and when
+ * it resets, and how long the conversation ran and what it cost, where the Agent reports them.
  */
 export function UsageDetails({
 	agent,
 	canCompact,
-	id,
 	now,
 	onCompact,
 	usage,
@@ -44,11 +41,7 @@ export function UsageDetails({
 	const intl = useOrchbeeIntl();
 	const { context, cost, durationMs, quota } = usage;
 	return (
-		<section
-			aria-label={intl.formatMessage(messages.usageLabel)}
-			className={styles['root']}
-			id={id}
-		>
+		<section aria-label={intl.formatMessage(messages.usageLabel)} className={styles['root']}>
 			{context === null ? null : (
 				<p className={styles['line']}>
 					{intl.formatMessage(messages.usageContext, { share: context })}
@@ -63,7 +56,7 @@ export function UsageDetails({
 				<Button
 					className={styles['compact']}
 					disabled={!canCompact}
-					size='xs'
+					size='sm'
 					type='button'
 					variant='secondary'
 					onClick={onCompact}

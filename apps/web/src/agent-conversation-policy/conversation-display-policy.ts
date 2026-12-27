@@ -1281,7 +1281,6 @@ class TurnRowWriter {
 		this.rows.push({
 			...this.base(`a:${step.id}`, fold, depth),
 			kind: 'subagent',
-			member: siblings.length > 0 && depth === 2,
 			presentation: subagentPresentation(step, subagent, siblings),
 			step,
 			subagent,
@@ -1395,13 +1394,15 @@ class TurnRowWriter {
 	}
 
 	/**
-	 * The process of a turn under way, open as it happens under the line that counts how long the turn
-	 * has worked, then the line that says what the Agent is doing now. The person's words, the notes
-	 * and what the Agent asks stay outside it, as they do once it folds, and cut it into parts, each in
-	 * the place of the fold line that folds it once the turn ends; the first part's fold line is the
-	 * line at the top, which counts the time and becomes that fold line in its place. An error it ends
-	 * with is one the Agent tries again after, as the last line says, unless nothing tells that it goes
-	 * on.
+	 * The process of a turn under way, open as it happens, then the line that says what the Agent is
+	 * doing now and for how long the turn has gone on. The person's words, the notes and what the Agent
+	 * asks stay outside it, as they do once it folds, and cut it into parts, each under the key of the
+	 * fold line that folds it once the turn ends. An error it ends with is one the Agent tries again
+	 * after, as the last line says, unless nothing tells that it goes on.
+	 *
+	 * While the Agent waits for the person, what it waits for shows by the input box, where they answer
+	 * it, so the turn ends with what was done before: neither the step that waits nor a line that says
+	 * so repeats it.
 	 */
 	liveProcess(
 		items: readonly ConversationItem[],
@@ -1411,6 +1412,7 @@ class TurnRowWriter {
 		const errors = lastErrors(items);
 		const process =
 			errors.length === 0 ? items : items.filter((item) => !errors.some((error) => error === item));
+		const waits = turnState(activity)?.kind === 'waiting';
 		const last = process.at(-1);
 		// The step under way stands in the last line, in place of a line of its own above it.
 		const current =
@@ -1421,29 +1423,15 @@ class TurnRowWriter {
 			stepKind(last) !== 'subagent'
 				? last
 				: undefined;
-		const shown = current === undefined ? process : process.slice(0, -1);
+		let shown = current === undefined ? process : process.slice(0, -1);
+		if (waits) {
+			shown = shown.filter((item) => item.kind !== 'tool' || item.status !== 'awaiting-approval');
+		}
 		// What the Agent writes after its last step reads as its answer while it writes it, so that the
 		// answer keeps its place and its face once the turn ends.
 		const answers = answerMessages(shown);
 		const outside = (item: ConversationItem): boolean =>
 			outsideLiveProcess(item) || answers.has(item.id);
-		const firstPart = shown.find((item) => !outside(item));
-		this.rows.push({
-			...this.base(`f:${firstPart?.id ?? this.#turn}`, null, 0),
-			kind: 'fold',
-			open: false,
-			resume: null,
-			summary: {
-				counts: [],
-				durationMs: null,
-				ending: null,
-				expandable: false,
-				longerExplanation: null,
-				noAnswer: false,
-				otherSteps: 0,
-				working: { since: activity?.turnStartedAt ?? startedAt },
-			},
-		});
 		let part: ConversationItem[] = [];
 		const writePart = (): void => {
 			const [first] = part;
@@ -1467,13 +1455,16 @@ class TurnRowWriter {
 		writePart();
 		const stoppedOn = this.#live ? undefined : errors.at(-1);
 		if (stoppedOn !== undefined) this.error(stoppedOn, null, 0, errors.length);
+		const doing = activityPresentation(process, activity, errors.at(-1));
+		if (doing === null) return;
 		const key = `act:${this.#turn}`;
 		this.rows.push({
 			...this.base(key, null, 0),
-			activity: activityPresentation(process, activity, errors.at(-1)),
+			activity: doing,
 			// A command under way opens on the person's click to its latest lines as they come.
 			current: current === undefined ? null : this.#stepRow(current, key, null, 0, true, false),
 			kind: 'activity',
+			since: activity?.turnStartedAt ?? startedAt,
 		});
 	}
 }
@@ -1506,7 +1497,7 @@ function outOfTouch(activity: ConversationActivity | null): boolean {
 function turnState(
 	activity: ConversationActivity | null,
 	lastError?: ConversationError,
-): ActivityPresentation | null {
+): ActivityPresentation | { readonly kind: 'waiting' } | null {
 	if (activity === null) return null;
 	if (activity.stopping) return { kind: 'stopping' };
 	if (outOfTouch(activity)) return { kind: 'unknown' };
@@ -1523,16 +1514,17 @@ function turnState(
 /**
  * What the Agent of a turn under way is doing, where no step under way says it: where it stands as a
  * whole, what it says it is doing, text being written, the subagents it waits for, or thinking, under
- * the heading it gave its thinking where it gave one.
+ * the heading it gave its thinking where it gave one; null while it waits for the person.
  */
 function activityPresentation(
 	process: readonly ConversationItem[],
 	activity: ConversationActivity | null,
 	lastError: ConversationError | undefined,
-): ActivityPresentation {
+): ActivityPresentation | null {
 	const last = process.at(-1);
 	const writing = last?.kind === 'assistant-message' && last.writing;
 	const state = turnState(activity, lastError);
+	if (state?.kind === 'waiting') return null;
 	// Once it writes, a try got through, which its screen may show a moment later.
 	if (state !== null && !(writing && state.kind === 'retrying')) return state;
 	const label = activity?.label?.trim() ?? '';
@@ -1690,9 +1682,8 @@ export function turnRows({
 		part.items.some((item) => item.kind === 'tool' || item.kind === 'assistant-message');
 	const firstFoldable = parts.find(foldable);
 	const lastFoldable = parts.filter(foldable).at(-1);
-	// The turn's duration goes on its first fold, in the place of the line that counted it while the
-	// turn went on, and its ending on its last; a turn without a process still gets one where its
-	// ending needs saying.
+	// The turn's duration goes on its first fold, and its ending on its last; a turn without a process
+	// still gets one where its ending needs saying.
 	const needsEndingLine = abnormal || noAnswer;
 
 	// A turn that only thought shows its thinking in a line above its answer.
@@ -1749,7 +1740,6 @@ export function turnRows({
 			longerExplanation,
 			noAnswer: last && noAnswer,
 			otherSteps,
-			working: null,
 		};
 		const base = writer.base(foldKey, null, 0);
 		const open = summary.expandable && base.open;

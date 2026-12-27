@@ -1,50 +1,53 @@
-/* The options in a column, each a full-width row with its control, its number and its words, the
-   chosen one in the selected fill; descriptions in the small muted face, the recommendation as a
-   small chip after the label. The preview takes the code face on the subtle surface, and the boxes
-   for words take the card's width. */
-.root {
-	display: flex;
-	flex-direction: column;
-	gap: var(--ob-ref-space-2);
-	min-inline-size: 0;
-}
-
+/* The options as the rows of a menu, their words under the question's; where several may be chosen,
+   each has its check in the sign's column. What an option means is in smaller muted text below it, the
+   Agent's recommendation in the same beside it. The preview takes the code face on a quiet surface. */
 .options {
 	display: flex;
 	flex-direction: column;
-	gap: var(--ob-ref-space-1);
 }
 
 .option {
+	position: relative;
 	display: flex;
 	align-items: baseline;
-	gap: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-3);
 	box-sizing: border-box;
+	inline-size: 100%;
 	min-block-size: var(--ob-ref-size-control-md);
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-canvas);
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-1-5)
+		var(--ob-ref-space-8);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
 	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-body-md);
+	text-align: start;
 }
 
-label.option:hover {
+.option:hover:not(:disabled, :has(:disabled)) {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
-.option[data-checked] {
-	border-color: var(--ob-sys-color-border-selected);
+.option[aria-pressed='true'] {
 	background: var(--ob-sys-color-surface-selected);
 }
 
-.option:has(:focus-visible) {
+.option:disabled:not([aria-pressed='true']),
+.option:has(:disabled) {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.option:is(:focus-visible, :has(:focus-visible)) {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .control {
-	flex: none;
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-2);
+	inset-inline-start: var(--ob-ref-space-2);
+	inline-size: var(--ob-ref-size-icon-md);
+	block-size: var(--ob-ref-size-icon-md);
 	margin: 0;
 	accent-color: var(--ob-sys-color-action-primary);
 }
@@ -53,18 +56,10 @@ label.option:hover {
 	outline: none;
 }
 
-.number {
-	flex: none;
-	min-inline-size: var(--ob-ref-space-3);
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
-	font-variant-numeric: tabular-nums;
-}
-
 .words {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
-	gap: var(--ob-ref-space-0-5);
 	min-inline-size: 0;
 }
 
@@ -73,54 +68,25 @@ label.option:hover {
 	overflow-wrap: anywhere;
 }
 
-.description {
+.description,
+.recommended {
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 }
 
 .recommended {
-	margin-inline-start: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-xs);
-	background: var(--ob-sys-color-surface-subtle);
-	color: var(--ob-sys-color-text-secondary);
+	margin-inline-start: var(--ob-ref-space-2);
+}
+
+.number {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
 }
 
-.own {
-	flex: 1;
-	min-inline-size: 0;
-	padding: 0;
-	border: none;
-	background: none;
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-body-md);
-}
-
-.own::placeholder,
-.text::placeholder {
-	color: var(--ob-sys-color-text-placeholder);
-}
-
-.own:focus-visible {
-	outline: none;
-}
-
-.text {
-	box-sizing: border-box;
-	inline-size: 100%;
-	min-block-size: var(--ob-ref-size-control-md);
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-canvas);
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-body-md);
-}
-
-.text:focus-visible {
-	border-color: var(--ob-sys-color-border-focus);
-	outline: none;
+.option:disabled:not([aria-pressed='true']) :is(.description, .recommended, .number) {
+	color: var(--ob-sys-color-text-disabled);
 }
 
 .preview {
@@ -128,6 +94,7 @@ label.option:hover {
 	flex-direction: column;
 	gap: var(--ob-ref-space-1);
 	margin: 0;
+	padding-inline: var(--ob-ref-space-8) var(--ob-ref-space-2);
 }
 
 .caption {
@@ -137,29 +104,10 @@ label.option:hover {
 
 .code {
 	margin: 0;
-	padding: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2-5);
 	overflow-x: auto;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-code-sm);
-}
-
-.addNote {
-	align-self: flex-start;
-	padding: 0;
-	border: none;
-	background: none;
-	color: var(--ob-sys-color-text-link);
-	font: var(--ob-sys-typography-label-sm);
-}
-
-.addNote:hover {
-	color: var(--ob-sys-color-text-link-hover);
-	text-decoration: var(--ob-sys-text-decoration-link-hover);
-}
-
-.addNote:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }

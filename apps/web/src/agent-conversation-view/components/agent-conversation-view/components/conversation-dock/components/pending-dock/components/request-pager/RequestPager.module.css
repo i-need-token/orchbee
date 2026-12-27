@@ -1,15 +1,11 @@
-/* How many wait, in the muted label face, and the buttons to page through them at the line's end. */
+/* Which of how many, between the ways to the one before and the one after. */
 .pager {
 	display: flex;
 	align-items: center;
-	gap: var(--ob-ref-space-1);
-	min-inline-size: 0;
-	color: var(--ob-sys-color-status-warning-text);
-	font: var(--ob-sys-typography-label-sm);
+	gap: var(--ob-ref-space-0-5);
 }
 
 .count {
-	flex: 1;
-	min-inline-size: 0;
-	overflow-wrap: anywhere;
+	min-inline-size: var(--ob-ref-space-6);
+	text-align: center;
 }

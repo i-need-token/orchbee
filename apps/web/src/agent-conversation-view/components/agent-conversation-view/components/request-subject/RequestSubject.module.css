@@ -1,9 +1,9 @@
-/* What a request names keeps the line's color, or stands out in the primary color within a gray
-   line; a command is in the code face. */
+/* What a request names keeps the line's color, or stands a step stronger within a quiet line, as what
+   a step acted on does; a command is in the code face. */
 .code {
 	font: var(--ob-sys-typography-code-sm);
 }
 
 .root[data-emphasis] :is(.code, .name) {
-	color: var(--ob-sys-color-text-primary);
+	color: var(--ob-sys-color-text-secondary);
 }

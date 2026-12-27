@@ -27,7 +27,6 @@ import type { DockCardHandle } from '../../types/dock-parts';
 import { OpenPage } from './components/open-page/OpenPage';
 import { UnreadPage } from './components/unread-page/UnreadPage';
 import type { RewindLossOf } from './hooks/usePageRewind';
-import styles from './AgentPageCard.module.css';
 
 interface AgentPageCardProps {
 	readonly ref?: Ref<DockCardHandle> | undefined;
@@ -72,8 +71,8 @@ const LANDINGS = [
 ];
 
 /**
- * What the Agent shows in its input box's place, above the conversation's own: a page of its own to
- * work in, or that something stands there which cannot show. Focus moves into a page that opens from
+ * What the Agent shows in its input box's place, in the conversation's own: a page of its own to work
+ * in, or that something stands there which cannot show. Focus moves into a page that opens from
  * an empty input box, stays in the card while it shows, and then goes back to the box.
  */
 export const AgentPageCard = memo(function AgentPageCard({
@@ -127,9 +126,5 @@ export const AgentPageCard = memo(function AgentPageCard({
 	} else if (capabilities !== null && unread !== null) {
 		card = <UnreadPage act={act} agent={agent} shown={unread} stop={stop} />;
 	}
-	return (
-		<div ref={root} className={styles['root']} data-shows={shows ? '' : undefined}>
-			{card}
-		</div>
-	);
+	return <div ref={root}>{card}</div>;
 });

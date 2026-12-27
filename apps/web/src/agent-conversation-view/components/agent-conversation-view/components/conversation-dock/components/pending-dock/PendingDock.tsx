@@ -14,7 +14,6 @@ import {
 import type {
 	AgentConversationSource,
 	PendingRequest,
-	PlanProgress,
 } from '../../../../../../../agent-conversation-model';
 import type {
 	ConversationActions,
@@ -22,10 +21,9 @@ import type {
 } from '../../../../../../agent-conversation-view-ports';
 import { ConversationViewContext } from '../../../../contexts/conversation-view-context';
 import { useFocusKept } from '../../hooks/useFocusKept';
-import type { ConversationDockLinks, DockCardHandle } from '../../types/dock-parts';
+import type { ConversationDockLinks, DockRequestsHandle } from '../../types/dock-parts';
 import { ApprovalCard } from './components/approval-card/ApprovalCard';
 import { AskedLine } from './components/asked-line/AskedLine';
-import { PlanProgressLine } from './components/plan-progress-line/PlanProgressLine';
 import { PlanReviewCard } from './components/plan-review-card/PlanReviewCard';
 import { QuestionCard } from './components/question-card/QuestionCard';
 import { RequestPager } from './components/request-pager/RequestPager';
@@ -37,9 +35,8 @@ import { draftOf, typedText } from './utils/request-drafts';
 import styles from './PendingDock.module.css';
 
 interface PendingDockProps {
-	readonly ref?: Ref<DockCardHandle> | undefined;
+	readonly ref?: Ref<DockRequestsHandle> | undefined;
 	readonly pending: readonly PendingRequest[];
-	readonly plan: PlanProgress | null;
 	/** The Agent, whose words for its options and settings the cards use. */
 	readonly source: AgentConversationSource;
 	readonly actions: Partial<ConversationActions>;
@@ -47,6 +44,8 @@ interface PendingDockProps {
 	readonly links: ConversationDockLinks;
 	/** Brings an item of the conversation into sight, as the plan a review is about. */
 	readonly revealItem: (itemId: string) => void;
+	/** Stops the Agent's turn, which a question takes the button of; null where nothing here can. */
+	readonly stop: (() => void) | null;
 }
 
 type Answer = ConversationActions['answer'];
@@ -100,19 +99,18 @@ function shownOf(
 }
 
 /**
- * What the Agent asks of the person, at the top of the dock: what it stopped for, one request at a
- * time with the way to the others; the questions it asked without stopping, in a line that opens to
- * answer them; and the plan it keeps, in a line that opens to its steps. A screen reader hears each
- * request as it arrives.
+ * What the Agent asks of the person, in the dock's box: what it stopped for, one request at a time
+ * with the way to the others, and the questions it asked without stopping, in a line that opens to
+ * answer them. A screen reader hears each request as it arrives.
  */
 export const PendingDock = memo(function PendingDock({
 	actions,
 	links,
 	pending,
-	plan,
 	ref,
 	revealItem,
 	source,
+	stop,
 }: PendingDockProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const capabilities = useContext(ConversationViewContext);
@@ -168,7 +166,12 @@ export const PendingDock = memo(function PendingDock({
 		[answer, change, dismiss],
 	);
 	const focus = useMemoizedFn(() => focusIn(root.current));
-	useImperativeHandle(ref, () => ({ focus }), [focus]);
+	const rest = useMemoizedFn((): boolean => {
+		const shownCard = root.current?.querySelector<HTMLElement>('[data-card]') ?? null;
+		shownCard?.focus({ preventScroll: true });
+		return shownCard !== null;
+	});
+	useImperativeHandle(ref, () => ({ focus, rest }), [focus, rest]);
 	const turned = useRef<PagerTurn | null>(null);
 	const focusKept = useMemoizedFn((): boolean => {
 		const turn = turned.current;
@@ -224,12 +227,12 @@ export const PendingDock = memo(function PendingDock({
 				request={request}
 				revealItem={revealItem}
 				source={source}
+				stop={stop}
 				onLeave={links.focusComposer}
 			/>
 		);
 	};
-	const showsPlan = plan !== null && plan.items.length > 0;
-	const shows = waiting.length > 0 || questions.length > 0 || showsPlan;
+	const shows = waiting.length > 0 || questions.length > 0;
 	return (
 		<div
 			ref={root}
@@ -293,7 +296,6 @@ export const PendingDock = memo(function PendingDock({
 								) : null,
 							)
 						: null}
-					{showsPlan ? <PlanProgressLine plan={plan} /> : null}
 				</div>
 			)}
 		</div>

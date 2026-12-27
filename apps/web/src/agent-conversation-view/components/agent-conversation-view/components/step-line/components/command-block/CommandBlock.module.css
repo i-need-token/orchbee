@@ -1,13 +1,11 @@
-/* A command and its output in one framed box on the canvas, at the size of the process it belongs
-   to: the folder line and the command at the top, then the muted output, and how it ended quietest
-   at the bottom. */
+/* A command and its output on one quiet surface, at the size of the process it belongs to: the folder
+   line and the command at the top, then the muted output, and how it ended quietest at the bottom. */
 .root {
 	display: flex;
 	flex-direction: column;
 	min-inline-size: 0;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-md);
-	background: var(--ob-sys-color-surface-canvas);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-subtle);
 }
 
 .folder {

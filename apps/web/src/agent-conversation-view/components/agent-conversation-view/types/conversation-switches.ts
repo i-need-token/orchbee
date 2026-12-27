@@ -3,17 +3,23 @@ import type {
 	ConversationWay,
 } from '../../../agent-conversation-view-ports';
 
-/** The view's own list of the Agent's earlier conversations, while it is open. */
-export interface ConversationEarlierPicker {
+/** The Agent's earlier conversations in its folder, for the person to go to one. */
+export interface ConversationEarlierListing {
 	/** Lists them, the newest first; null where they could not be listed. */
 	readonly load: () => Promise<ConversationEarlierList | null>;
-	/** Goes to the one picked, which closes the list. */
+	/** As they were last listed here, to show until they are listed again; null where they were not. */
+	readonly last: () => ConversationEarlierList | null;
+	/** Goes to the one picked, which closes the view's own list of them. */
 	readonly pick: (conversationId: string) => void;
-	readonly close: () => void;
 	/** Why the person cannot go to another now, in words for them; null where they can. */
 	readonly held: string | null;
 	/** The ID of the conversation that shows, which the list leaves out. */
 	readonly current: string;
+}
+
+/** The view's own list of the Agent's earlier conversations, while it is open. */
+export interface ConversationEarlierPicker extends ConversationEarlierListing {
+	readonly close: () => void;
 }
 
 /** The ways to another conversation, each null where the conversation cannot take it for the Agent. */
@@ -25,6 +31,8 @@ export interface ConversationSwitches {
 	 * conversations can be listed, and from the Agent's own list otherwise.
 	 */
 	readonly earlier: ConversationWay | null;
+	/** The earlier conversations; null where they cannot be listed. */
+	readonly listing: ConversationEarlierListing | null;
 	/** The view's own list of earlier conversations while it is open; null while it is not. */
 	readonly picker: ConversationEarlierPicker | null;
 	/** Back to the one before this one, which has nothing in it yet. */

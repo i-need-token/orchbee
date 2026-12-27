@@ -1,0 +1,9 @@
+/* Under the input box of a new conversation, its words in line with those in the box. */
+.root {
+	flex: none;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) var(--ob-ref-space-3);
+}
+
+.button {
+	margin-inline-start: var(--ob-ref-space-1-5);
+}

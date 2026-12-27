@@ -1,0 +1,37 @@
+/* The sign in a column of its own, which the options below keep free, so that all a card says starts at
+   one edge. */
+.root {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-lg);
+}
+
+.sign {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--ob-ref-size-icon-md);
+	block-size: 1lh;
+}
+
+.words {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Its buttons are a little taller than the line, which keeps its height with them. */
+.end {
+	display: flex;
+	flex: none;
+	align-items: center;
+	block-size: var(--ob-ref-space-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}

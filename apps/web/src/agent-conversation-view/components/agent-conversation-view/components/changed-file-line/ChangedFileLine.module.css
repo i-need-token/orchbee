@@ -1,17 +1,15 @@
-/* A changed file in one line, which never wraps: the folders give way first, then the name, and the
-   counts keep to the end. A line that opens reaches a little past its text on either side, where its
-   hover fill shows. */
+/* A changed file in one line, which never wraps: the folder gives way first, then the name, and the
+   counts keep to the end. */
 .root {
 	display: flex;
 	align-items: center;
-	gap: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-1-5);
 	box-sizing: border-box;
-	inline-size: calc(100% + var(--ob-ref-space-2) * 2);
+	inline-size: 100%;
 	min-block-size: var(--ob-ref-size-control-sm);
-	margin-inline: calc(var(--ob-ref-space-2) * -1);
 	padding: 0 var(--ob-ref-space-2);
 	border: none;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
@@ -24,13 +22,15 @@ button.root:hover {
 
 button.root:focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .path {
 	display: flex;
 	flex: 0 100 auto;
+	align-items: baseline;
+	gap: var(--ob-ref-space-1-5);
 	min-inline-size: 0;
-	font: var(--ob-sys-typography-code-md);
 	white-space: nowrap;
 }
 
@@ -45,11 +45,16 @@ button.root:focus-visible {
 
 .directory {
 	flex: 0 1000 auto;
+	font: var(--ob-sys-typography-label-sm);
 }
 
 .name {
 	flex: 0 1 auto;
 	color: var(--ob-sys-color-text-primary);
+}
+
+.name[data-struck-through] {
+	text-decoration: var(--ob-sys-text-decoration-deleted);
 }
 
 .tag {
@@ -60,15 +65,5 @@ button.root:focus-visible {
 .counts {
 	display: flex;
 	flex: none;
-	gap: var(--ob-ref-space-2);
 	margin-inline-start: auto;
-	font: var(--ob-sys-typography-label-sm);
-}
-
-.added {
-	color: var(--ob-sys-color-status-success-text);
-}
-
-.removed {
-	color: var(--ob-sys-color-text-muted);
 }

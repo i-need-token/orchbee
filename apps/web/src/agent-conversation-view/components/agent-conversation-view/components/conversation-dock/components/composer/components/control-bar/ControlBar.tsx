@@ -16,6 +16,9 @@ import {
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
+	Popover,
+	PopoverContent,
+	PopoverTrigger,
 	ProductIcon,
 	type ProductIconName,
 } from '@orchbee/ui/components';
@@ -54,6 +57,8 @@ import type { ControlListActions, ShownControl } from './types/shown-control';
 export interface ControlBarHandle {
 	/** Opens the model's menu, or the "More" menu that holds it; false where there is no model to choose. */
 	readonly openModel: () => boolean;
+	/** Opens what the Agent used, for a command typed in the box, which gets the keys back after it. */
+	readonly openUsage: () => void;
 }
 
 interface ControlBarProps {
@@ -66,8 +71,8 @@ interface ControlBarProps {
 	/** The auto-allow choice the person made that has not been applied; null for none. */
 	readonly autoAllowPending: ConversationAutoAllow | null;
 	readonly usage: ConversationUsage | null;
-	/** The element the usage buttons open. */
-	readonly usageId: string;
+	/** What the usage button opens. */
+	readonly usageDetails: ReactNode;
 	readonly usageOpen: boolean;
 	/** The time now, against which a quota's reset names its day. */
 	readonly now: () => number;
@@ -76,7 +81,7 @@ interface ControlBarProps {
 	/** Chooses a value; null where the Agent takes no choice from here. */
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
 	readonly onChooseAutoAllow: ((choice: ConversationAutoAllow) => void) | null;
-	readonly onToggleUsage: () => void;
+	readonly onUsageOpen: (open: boolean) => void;
 	/** Where the keys go once a value is chosen, as the person goes on writing the message. */
 	readonly focusAfter: RefObject<HTMLElement | null>;
 }
@@ -135,12 +140,32 @@ function TriggerFace({
 		<>
 			{icon === null ? null : <ProductIcon name={icon} />}
 			<span className={styles['label']}>{label}</span>
-			<ProductIcon name='chevron-down' size='disclosure' />
+			<span className={styles['chevron']}>
+				<ProductIcon name='chevron-down' size='disclosure' />
+			</span>
 		</>
 	);
 }
 
-/** Orchbee's own choice of answering the Agent's routine confirmations, in the product's words. */
+/** What Orchbee's own answering of the Agent's routine confirmations is set to, in the product's words. */
+function autoAllowName(
+	intl: IntlShape,
+	source: AgentConversationSource,
+	choice: ConversationAutoAllow,
+): string {
+	switch (choice) {
+		case 'agent-type':
+			return intl.formatMessage(workbenchMessages.agentConfirmationAgentType, {
+				agent: agentName(intl, source),
+			});
+		case 'off':
+			return intl.formatMessage(workbenchMessages.agentConfirmationOff);
+		case 'run':
+			return intl.formatMessage(workbenchMessages.agentConfirmationRun);
+	}
+}
+
+/** Orchbee's own choice of answering the Agent's routine confirmations. */
 function AutoAllowChoices({
 	onChoose,
 	source,
@@ -151,13 +176,6 @@ function AutoAllowChoices({
 	readonly value: ConversationAutoAllow;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
-	const names: Readonly<Record<ConversationAutoAllow, string>> = {
-		'agent-type': intl.formatMessage(workbenchMessages.agentConfirmationAgentType, {
-			agent: agentName(intl, source),
-		}),
-		off: intl.formatMessage(workbenchMessages.agentConfirmationOff),
-		run: intl.formatMessage(workbenchMessages.agentConfirmationRun),
-	};
 	return (
 		<DropdownMenuRadioGroup
 			value={value}
@@ -173,14 +191,14 @@ function AutoAllowChoices({
 					disabled={onChoose === null}
 					value={choice}
 				>
-					{names[choice]}
+					{autoAllowName(intl, source, choice)}
 				</DropdownMenuRadioItem>
 			))}
 		</DropdownMenuRadioGroup>
 	);
 }
 
-/** The group below the Agent's modes for Orchbee's own setting, apart from them. */
+/** The row below the Agent's modes for Orchbee's own setting, with what it is set to at its end. */
 function AutoAllowGroup({
 	onChoose,
 	source,
@@ -194,28 +212,28 @@ function AutoAllowGroup({
 	return (
 		<>
 			<DropdownMenuSeparator />
-			<DropdownMenuGroup>
-				<DropdownMenuLabel>{intl.formatMessage(messages.autoAllowGroup)}</DropdownMenuLabel>
-				<DropdownMenuSub>
-					<DropdownMenuSubTrigger>
-						<ProductIcon name='keyboard' size='menu-leading' />
+			<DropdownMenuSub>
+				<DropdownMenuSubTrigger>
+					<ProductIcon name='keyboard' size='menu-leading' />
+					<span className={styles['rowName']}>
 						{intl.formatMessage(workbenchMessages.agentConfirmationMenu)}
-					</DropdownMenuSubTrigger>
-					<DropdownMenuSubContent>
-						<AutoAllowChoices source={source} value={value} onChoose={onChoose} />
-					</DropdownMenuSubContent>
-				</DropdownMenuSub>
-			</DropdownMenuGroup>
+					</span>
+					<span className={styles['rowValue']}>{autoAllowName(intl, source, value)}</span>
+				</DropdownMenuSubTrigger>
+				<DropdownMenuSubContent>
+					<AutoAllowChoices source={source} value={value} onChoose={onChoose} />
+				</DropdownMenuSubContent>
+			</DropdownMenuSub>
 		</>
 	);
 }
 
 /**
  * The controls along the bottom of the input box: from its start, a button for each of the Agent's
- * modes and for its model, with the effort the model thinks with after the model's name, each opening
- * its values, and the effort's below the model's; a value that lets the Agent act without asking in
- * the danger color with its own icon, and the plan mode with its icon. At the bar's end, while they
- * apply, how much context and quota the Agent used. Where the bar is too narrow, the model's button
+ * modes; at its end, next to sending, how much context and quota the Agent used, while that matters,
+ * and its model, with the effort the model thinks with after its name. Each opens its values, the
+ * effort's below the model's; a value that lets the Agent act without asking is in the danger color
+ * with its own icon, and the plan mode has its icon. Where the bar is too narrow, the model's button
  * drops the effort first, then the modes go into a "More" menu, the model last; a danger value never
  * does. A value the Agent has not told leaves its button at the setting's name. Orchbee's auto-allow,
  * while it is on, sits after the modes.
@@ -229,12 +247,12 @@ export const ControlBar = memo(function ControlBar({
 	now,
 	onChoose,
 	onChooseAutoAllow,
-	onToggleUsage,
+	onUsageOpen,
 	ref,
 	source,
 	switching,
 	usage,
-	usageId,
+	usageDetails,
 	usageOpen,
 }: ControlBarProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -287,8 +305,9 @@ export const ControlBar = memo(function ControlBar({
 		autoAllowValue === null || id !== host ? null : (
 			<AutoAllowGroup source={source} value={autoAllowValue} onChoose={onChooseAutoAllow} />
 		);
+	// Where the Agent's own list opens with the menu, that tells the efforts.
 	const effortGroup = (id: string): ReactNode =>
-		effort === undefined || id !== model?.control.id ? null : (
+		effort === undefined || id !== model?.control.id || effort.control.options === null ? null : (
 			<>
 				<DropdownMenuSeparator />
 				<ControlOptions
@@ -332,13 +351,18 @@ export const ControlBar = memo(function ControlBar({
 				}
 				return true;
 			},
+			openUsage: () => {
+				focus.openedFromBox();
+				onUsageOpen(true);
+			},
 		}),
-		[focus, hidden, model],
+		[focus, hidden, model, onUsageOpen],
 	);
 	const menuOf = (one: ShownControl, trigger: ReactNode, nested: boolean): ReactNode => (
 		<ControlMenu
 			key={one.control.id}
 			ref={nested ? undefined : register(one.control.id)}
+			align={one.control.category === 'mode' ? 'start' : 'end'}
 			focus={focus}
 			list={list}
 			nested={nested}
@@ -369,7 +393,9 @@ export const ControlBar = memo(function ControlBar({
 				side='top'
 			>
 				<DropdownMenuGroup>
-					<DropdownMenuLabel>{intl.formatMessage(messages.autoAllowGroup)}</DropdownMenuLabel>
+					<DropdownMenuLabel>
+						{intl.formatMessage(workbenchMessages.agentConfirmationMenu)}
+					</DropdownMenuLabel>
 					<AutoAllowChoices source={source} value={autoAllowValue} onChoose={onChooseAutoAllow} />
 				</DropdownMenuGroup>
 			</DropdownMenuContent>
@@ -415,7 +441,6 @@ export const ControlBar = memo(function ControlBar({
 			</div>
 			{modes.map(button)}
 			{autoAllowChip}
-			{rest.map(button)}
 			{folded.length === 0 ? null : (
 				<DropdownMenu
 					open={moreOpen}
@@ -447,33 +472,37 @@ export const ControlBar = memo(function ControlBar({
 					</DropdownMenuContent>
 				</DropdownMenu>
 			)}
-			{showsContext || showsQuota ? (
-				<div className={styles['end']} data-fixed=''>
-					{showsContext ? (
-						<button
-							aria-controls={usageOpen ? usageId : undefined}
-							aria-expanded={usageOpen}
-							className={styles['chip']}
-							data-warning={context >= CONVERSATION_LIMITS.contextWarning ? '' : undefined}
-							type='button'
-							onClick={onToggleUsage}
+			<div className={styles['end']}>
+				<Popover
+					open={usageOpen}
+					onOpenChange={(open, details) => {
+						focus.onOpenChange(open, details);
+						onUsageOpen(open);
+					}}
+				>
+					{showsContext || showsQuota ? (
+						<PopoverTrigger
+							render={<button className={styles['trigger']} data-fixed='' type='button' />}
 						>
-							{contextLabel(intl, context)}
-						</button>
+							{showsContext ? (
+								<span
+									className={styles['usage']}
+									data-warning={context >= CONVERSATION_LIMITS.contextWarning ? '' : undefined}
+								>
+									{contextLabel(intl, context)}
+								</span>
+							) : null}
+							{showsQuota ? (
+								<span className={styles['usage']}>{quotaLabel(intl, quota, now())}</span>
+							) : null}
+						</PopoverTrigger>
 					) : null}
-					{showsQuota ? (
-						<button
-							aria-controls={usageOpen ? usageId : undefined}
-							aria-expanded={usageOpen}
-							className={styles['chip']}
-							type='button'
-							onClick={onToggleUsage}
-						>
-							{quotaLabel(intl, quota, now())}
-						</button>
-					) : null}
-				</div>
-			) : null}
+					<PopoverContent align='end' anchor={bar} finalFocus={focus.finalFocus} side='top'>
+						{usageDetails}
+					</PopoverContent>
+				</Popover>
+				{rest.map(button)}
+			</div>
 		</div>
 	);
 });

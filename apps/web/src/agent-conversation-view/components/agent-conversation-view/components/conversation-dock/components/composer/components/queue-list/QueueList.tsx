@@ -1,5 +1,5 @@
 import { agentConversationComposerMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Button, ProductIcon } from '@orchbee/ui/components';
+import { ProductIcon } from '@orchbee/ui/components';
 import { memo, useId, type ReactNode } from 'react';
 
 import {
@@ -9,6 +9,8 @@ import {
 import type { ConversationClock } from '../../../../../../../../ConversationClock';
 import { SendingNote } from '../../../../../sending-note/SendingNote';
 import { firstLine } from '../../../../../../utils/conversation-format';
+import { DockLine } from '../../../dock-line/DockLine';
+import { LineAction } from '../../../line-action/LineAction';
 import styles from './QueueList.module.css';
 
 /** What a queued message waits on after the person acted on it. */
@@ -46,9 +48,9 @@ const WORK = {
 } as const;
 
 /**
- * The messages that wait for the Agent, as a line that opens to them: each message's start, how it
- * reaches the Agent, and what the Agent lets the person do with it. A message just sent says so until
- * the Agent confirms it.
+ * The messages that wait for the Agent: one in a line, several in one that opens to them. Each has its
+ * start, how it reaches the Agent, and what the Agent lets the person do with it. A message just sent
+ * says so until the Agent confirms it.
  */
 export const QueueList = memo(function QueueList({
 	actions,
@@ -63,94 +65,86 @@ export const QueueList = memo(function QueueList({
 }: QueueListProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const listId = useId();
-	const edits = actions.edit !== null && messages.some(({ canEdit }) => canEdit);
 	const last = afterCommand ? copy.deliveryAfterCommand : copy.deliveryAfterTurn;
-	return (
-		<section className={styles['root']}>
-			<button
-				aria-controls={open ? listId : undefined}
-				aria-expanded={open}
-				className={styles['summary']}
-				type='button'
-				onClick={onToggle}
-			>
-				{intl.formatMessage(copy.queueSummary, { count: messages.length })}
-				<ProductIcon name={open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
-			</button>
-			{open ? (
+	const line = (message: QueuedMessage): ReactNode => {
+		const doing = work.get(message.id);
+		const { edit, remove, sendNow } = actions;
+		let end: ReactNode = null;
+		if (message.sending !== null) {
+			end = (
+				<SendingNote
+					clock={clock}
+					putBack={() => actions.putBack(message)}
+					sentAt={message.sending.sentAt}
+				/>
+			);
+		} else if (doing !== undefined) {
+			end = (
+				<span className={styles['state']} role='status'>
+					{intl.formatMessage(WORK[doing])}
+				</span>
+			);
+		} else {
+			end = (
 				<>
-					<ul
-						aria-label={intl.formatMessage(copy.queueLabel)}
-						className={styles['list']}
-						id={listId}
-					>
-						{messages.map((message) => {
-							const doing = work.get(message.id);
-							let end: ReactNode = null;
-							if (message.sending !== null) {
-								end = (
-									<SendingNote
-										clock={clock}
-										putBack={() => actions.putBack(message)}
-										sentAt={message.sending.sentAt}
-									/>
-								);
-							} else if (doing !== undefined) {
-								end = (
-									<span className={styles['work']} role='status'>
-										{intl.formatMessage(WORK[doing])}
-									</span>
-								);
-							} else {
-								const { edit, remove, sendNow } = actions;
-								end = (
-									<span className={styles['actions']}>
-										{edit !== null && message.canEdit ? (
-											<Button
-												disabled={editBlocked}
-												size='xs'
-												variant='ghost'
-												onClick={() => edit(message)}
-											>
-												{intl.formatMessage(copy.queueEdit)}
-											</Button>
-										) : null}
-										{remove !== null && message.canRemove ? (
-											<Button size='xs' variant='ghost' onClick={() => remove(message)}>
-												{intl.formatMessage(copy.queueRemove)}
-											</Button>
-										) : null}
-										{sendNow !== null && message.canSendNow ? (
-											<Button size='xs' variant='ghost' onClick={() => sendNow(message)}>
-												{intl.formatMessage(copy.queueSendNow)}
-											</Button>
-										) : null}
-									</span>
-								);
-							}
-							return (
-								<li key={message.id} className={styles['message']}>
-									<span
-										className={styles['text']}
-										data-code={shellCommands && takesShellCommand(message.text) ? '' : undefined}
-										dir='auto'
-									>
-										{firstLine(message.text)}
-									</span>
-									<span className={styles['delivery']}>
-										{intl.formatMessage(
-											message.delivery === 'after-turn' ? last : copy.deliveryIntoTurn,
-										)}
-									</span>
-									{end}
-								</li>
-							);
-						})}
-					</ul>
-					{edits && editBlocked ? (
-						<p className={styles['note']}>{intl.formatMessage(copy.queueEditBlocked)}</p>
+					<span className={styles['state']}>
+						{intl.formatMessage(message.delivery === 'after-turn' ? last : copy.deliveryIntoTurn)}
+					</span>
+					{edit !== null && message.canEdit ? (
+						<LineAction
+							held={editBlocked ? intl.formatMessage(copy.queueEditBlocked) : null}
+							icon='edit'
+							label={intl.formatMessage(copy.queueEdit)}
+							onClick={() => edit(message)}
+						/>
+					) : null}
+					{sendNow !== null && message.canSendNow ? (
+						<LineAction
+							icon='arrow-up'
+							label={intl.formatMessage(copy.queueSendNow)}
+							onClick={() => sendNow(message)}
+						/>
+					) : null}
+					{remove !== null && message.canRemove ? (
+						<LineAction
+							icon='trash'
+							label={intl.formatMessage(copy.queueRemove)}
+							onClick={() => remove(message)}
+						/>
 					) : null}
 				</>
+			);
+		}
+		return (
+			<DockLine
+				actions={end}
+				icon={<ProductIcon name={message.delivery === 'after-turn' ? 'history' : 'arrow-up'} />}
+			>
+				<span
+					className={styles['text']}
+					data-code={shellCommands && takesShellCommand(message.text) ? '' : undefined}
+					dir='auto'
+				>
+					{firstLine(message.text)}
+				</span>
+			</DockLine>
+		);
+	};
+	const [only] = messages;
+	if (messages.length === 1 && only !== undefined) {
+		return <section aria-label={intl.formatMessage(copy.queueLabel)}>{line(only)}</section>;
+	}
+	return (
+		<section>
+			<DockLine icon={<ProductIcon name='history' />} toggle={{ controls: listId, onToggle, open }}>
+				{intl.formatMessage(copy.queueSummary, { count: messages.length })}
+			</DockLine>
+			{open ? (
+				<ul aria-label={intl.formatMessage(copy.queueLabel)} className={styles['list']} id={listId}>
+					{messages.map((message) => (
+						<li key={message.id}>{line(message)}</li>
+					))}
+				</ul>
 			) : null}
 		</section>
 	);

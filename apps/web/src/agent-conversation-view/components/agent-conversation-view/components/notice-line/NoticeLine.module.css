@@ -1,61 +1,26 @@
 .root {
 	min-inline-size: 0;
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-body-sm);
-}
-
-/* A line that opens takes the hover fill under the pointer, reaching a little past its text on
-   either side, as a step's row does. */
-.line {
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-space-2);
-	box-sizing: border-box;
-	inline-size: calc(100% + var(--ob-ref-space-2) * 2);
-	min-block-size: var(--ob-ref-size-control-sm);
-	margin-inline: calc(var(--ob-ref-space-2) * -1);
-	padding: 0 var(--ob-ref-space-2);
-	border: none;
-	border-radius: var(--ob-ref-radius-sm);
-	background: none;
-	color: inherit;
-	font: var(--ob-sys-typography-body-sm);
-	text-align: start;
-}
-
-button.line:hover {
-	background: var(--ob-sys-color-surface-hovered);
-	color: var(--ob-sys-color-text-primary);
-}
-
-button.line:focus-visible {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-}
-
-.text {
-	min-inline-size: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .code {
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-code-sm);
 }
 
-/* What opening shows: a background task's command in a framed box on the canvas, as a step's
-   command shows, then what the notice said. */
+/* What opening shows, under the line's words: a background task's command on a quiet surface, as a
+   step's command shows, then what the notice said. */
 .details {
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-2);
 	padding-block: var(--ob-ref-space-1) var(--ob-ref-space-2);
 	padding-inline-start: var(--ob-ref-space-6);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
 }
 
 .command {
 	min-inline-size: 0;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-md);
-	background: var(--ob-sys-color-surface-canvas);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-subtle);
 }

@@ -34,9 +34,12 @@ import type { ConversationSwitches } from '../../types/conversation-switches';
 import { AgentPageCard } from './components/agent-page-card/AgentPageCard';
 import { BackgroundList } from './components/background-list/BackgroundList';
 import { Composer } from './components/composer/Composer';
+import { DockBox } from './components/dock-box/DockBox';
 import { ElsewhereLine } from './components/elsewhere-line/ElsewhereLine';
-import { LastShown } from './components/last-shown/LastShown';
 import { PendingDock } from './components/pending-dock/PendingDock';
+import { PlanProgressLine } from './components/plan-progress-line/PlanProgressLine';
+import { PreviousConversation } from './components/previous-conversation/PreviousConversation';
+import { RecentConversations } from './components/recent-conversations/RecentConversations';
 import { ReviewsLine } from './components/reviews-line/ReviewsLine';
 import type {
 	ComposerHandle,
@@ -45,6 +48,7 @@ import type {
 	ConversationDockHandle,
 	ConversationDockLinks,
 	DockCardHandle,
+	DockRequestsHandle,
 	DockShortcutAction,
 } from './types/dock-parts';
 import { agentName } from '../../utils/agentName';
@@ -102,6 +106,8 @@ interface ConversationDockProps {
 	/** Where another run of the Agent has the conversation open too; null for none. */
 	readonly elsewhere: ConversationElsewhere | null;
 	readonly switches: ConversationSwitches;
+	/** Whether nothing is in the conversation yet, whose input box stands in the middle of the view. */
+	readonly blank: boolean;
 	/** Whether the person works with a finger, whose tap alone puts the keys in a text field. */
 	readonly touch: boolean;
 	/** Takes the input box's place, as where the conversation is only read. */
@@ -109,13 +115,16 @@ interface ConversationDockProps {
 }
 
 /**
- * What stays below a conversation: what the Agent asks of the person on top, the plan it keeps, then
- * a page of the Agent's the person works in, the files to review, that the conversation is open in
- * another place too, its background tasks and queued messages, and the input box with the Agent's
- * settings.
+ * What stays below a conversation: one box, which holds the input with the Agent's settings, and in
+ * it what the Agent asks of the person or a page of the Agent's the person works in. While nothing can
+ * be sent before those are dealt with, they stand in the text's place. Above the box, in lines, are the
+ * plan the Agent keeps, the files to review, that the conversation is open in another place too, and
+ * its background tasks and queued messages. Under the box of a new conversation are the last ones
+ * before it.
  */
 export const ConversationDock = memo(function ConversationDock({
 	actions,
+	blank,
 	elsewhere,
 	focusList,
 	host,
@@ -131,7 +140,7 @@ export const ConversationDock = memo(function ConversationDock({
 	const intl = useOrchbeeIntl();
 	const root = useRef<HTMLDivElement>(null);
 	const composer = useRef<ComposerHandle>(null);
-	const pending = useRef<DockCardHandle>(null);
+	const pending = useRef<DockRequestsHandle>(null);
 	const page = useRef<DockCardHandle>(null);
 	const focusInput = useMemoizedFn((): boolean => composer.current?.focus() ?? false);
 	/** What the person pressed for a page of the Agent's that has yet to open; null for nothing. */
@@ -155,6 +164,13 @@ export const ConversationDock = memo(function ConversationDock({
 			composer.current?.noteFailure(said, reason, cause),
 	);
 	const focusPending = useMemoizedFn(() => pending.current?.focus() ?? false);
+	/** Gives the keys the box's text had to what took its place, where no key answers it yet. */
+	const rest = useMemoizedFn(() => {
+		if (pending.current?.rest() !== true) page.current?.focus();
+	});
+	const stopTurn = useMemoizedFn(() => {
+		composer.current?.stop();
+	});
 	const appendToDraft = useMemoizedFn((text: string) => composer.current?.appendToDraft(text));
 	const links = useMemo(
 		(): ConversationDockLinks => ({ appendToDraft, focusComposer, focusPending }),
@@ -272,69 +288,106 @@ export const ConversationDock = memo(function ConversationDock({
 					},
 		[showBackground],
 	);
-	// A conversation whose Agent has not started has its input box in the middle of the view.
-	const draft = start?.progress === null && snapshot.conversation.entries.length === 0;
+	const waitsOn = composerWait(snapshot);
+	// Nothing goes to the Agent before these are dealt with, and what is sent from a page of its own
+	// closes that first, so they stand in the text's place.
+	const held =
+		agentPage !== null ||
+		agentScreenUnread !== null ||
+		waitsOn === 'question' ||
+		waitsOn === 'step-above';
+	const { source } = conversation;
+	const { pending: requests, plan } = snapshot;
+	const stopsAsked = stopsTurn && stop !== null;
+	// Kept as they are while what they show is, so that the input box draws only for its own changes.
+	const cards = useMemo(
+		() => (
+			<>
+				<PendingDock
+					ref={pending}
+					actions={actions}
+					links={links}
+					pending={requests}
+					revealItem={revealAsked}
+					source={source}
+					stop={stopsAsked ? stopTurn : null}
+				/>
+				{actOnPage === undefined ? null : (
+					<AgentPageCard
+						ref={page}
+						act={actOnShown}
+						page={agentPage}
+						platform={host.ports.shortcutPlatform}
+						points={points}
+						rewindLoss={lossAt}
+						source={source}
+						stop={stopsAsked ? stop : null}
+						takesFocus={pageTakesFocus}
+						touch={touch}
+						unread={agentScreenUnread}
+						onLeave={focusComposer}
+					/>
+				)}
+			</>
+		),
+		[
+			actOnPage,
+			actOnShown,
+			actions,
+			agentPage,
+			agentScreenUnread,
+			focusComposer,
+			host.ports.shortcutPlatform,
+			links,
+			lossAt,
+			pageTakesFocus,
+			points,
+			requests,
+			revealAsked,
+			source,
+			stop,
+			stopTurn,
+			stopsAsked,
+			touch,
+		],
+	);
+	const showsReviews =
+		reviews > 0 && send !== undefined && agentPage === null && agentScreenUnread === null;
+	const lines = useMemo(
+		() => (
+			<>
+				{plan === null || plan.items.length === 0 ? null : <PlanProgressLine plan={plan} />}
+				{showsReviews ? <ReviewsLine count={reviews} onOpen={openReviews} /> : null}
+				{elsewhere === null || send === undefined ? null : (
+					<ElsewhereLine
+						agent={agentName(intl, source)}
+						copy={switches.copy}
+						elsewhere={elsewhere}
+					/>
+				)}
+			</>
+		),
+		[elsewhere, intl, openReviews, plan, reviews, send, showsReviews, source, switches.copy],
+	);
 	useLayoutEffect(
 		() => (root.current === null ? undefined : keepClear?.(root.current)),
 		[keepClear],
 	);
-	return (
-		<div ref={root} className={styles['root']} data-draft={draft ? '' : undefined}>
-			<PendingDock
-				ref={pending}
-				actions={actions}
-				links={links}
-				pending={snapshot.pending}
-				plan={snapshot.plan}
-				revealItem={revealAsked}
-				source={snapshot.conversation.source}
+	const { listing, previous } = switches;
+	let before: ReactNode = null;
+	if (listing !== null) {
+		before = (
+			<RecentConversations
+				key={`${source}\n${conversation.workspace ?? ''}`}
+				list={listing}
+				now={host.now}
+				onShowAll={() => switches.earlier?.take()}
 			/>
-			{actOnPage === undefined ? null : (
-				<AgentPageCard
-					ref={page}
-					act={actOnShown}
-					page={agentPage}
-					platform={host.ports.shortcutPlatform}
-					points={points}
-					rewindLoss={lossAt}
-					source={snapshot.conversation.source}
-					stop={stopsTurn ? stop : null}
-					takesFocus={pageTakesFocus}
-					touch={touch}
-					unread={agentScreenUnread}
-					onLeave={focusComposer}
-				/>
-			)}
-			{reviews === 0 || send === undefined || agentPage !== null || agentScreenUnread ? null : (
-				<ReviewsLine count={reviews} onOpen={openReviews} />
-			)}
-			{elsewhere === null || send === undefined ? null : (
-				<ElsewhereLine
-					agent={agentName(intl, snapshot.conversation.source)}
-					copy={switches.copy}
-					elsewhere={elsewhere}
-				/>
-			)}
-			{start?.lastShown ? (
-				<LastShown
-					agent={agentName(intl, start.agent)}
-					shown={start.lastShown}
-					showTerminal={host.ports.showTerminal}
-					starting={start.progress !== null}
-				/>
-			) : null}
-			{input === undefined || snapshot.background.length === 0 ? null : (
-				<div className={styles['background']}>
-					<BackgroundList
-						host={host}
-						revealItem={revealItem}
-						showOutput={null}
-						stopTask={null}
-						tasks={snapshot.background}
-					/>
-				</div>
-			)}
-			{input ?? (
+		);
+	} else if (previous !== null) before = <PreviousConversation way={previous} />;
+	return (
+		<div ref={root} className={styles['root']} data-blank={blank ? '' : undefined}>
+			{input === undefined ? (
 				<Composer
 					ref={composer}
 					actions={actions}
@@ -342,25 +395,52 @@ export const ConversationDock = memo(function ConversationDock({
 					agentState={agentState}
 					autoAllow={snapshot.autoAllow}
 					background={snapshot.background}
+					below={blank}
 					capabilities={capabilities}
+					cards={cards}
 					controls={snapshot.controls}
 					handedBack={snapshot.handedBack ?? NOTHING_BACK}
+					held={held}
 					hindrances={hindrances}
 					host={host}
+					lines={lines}
 					manageEarlier={manageEarlier}
 					queue={snapshot.queue}
 					revealItem={revealItem}
 					showOutput={showOutput}
-					source={snapshot.conversation.source}
+					source={source}
 					start={snapshot.start ?? null}
 					stopping={activity?.stopping ?? false}
 					subagent={snapshot.conversation.parent !== null}
 					switches={switches}
 					touch={touch}
 					usage={snapshot.usage}
-					waitsOn={composerWait(snapshot)}
+					waitsOn={waitsOn}
+					onHeld={rest}
 				/>
+			) : (
+				<>
+					<DockBox
+						answersOnly
+						lines={
+							<>
+								{lines}
+								<BackgroundList
+									host={host}
+									revealItem={revealItem}
+									showOutput={null}
+									stopTask={null}
+									tasks={snapshot.background}
+								/>
+							</>
+						}
+					>
+						{cards}
+					</DockBox>
+					{input}
+				</>
 			)}
+			{!blank || held || switches.picker !== null ? null : before}
 		</div>
 	);
 });

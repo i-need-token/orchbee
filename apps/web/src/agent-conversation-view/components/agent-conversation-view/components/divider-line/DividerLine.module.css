@@ -39,7 +39,7 @@
 	min-block-size: var(--ob-ref-size-control-xs);
 	margin-inline: calc(var(--ob-ref-space-2) * -1);
 	padding-inline: var(--ob-ref-space-2);
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 }
 
 .label > .toggle:hover {
@@ -63,13 +63,13 @@
 }
 
 .toggle:focus-visible {
-	border-radius: var(--ob-ref-radius-xs);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
 .summary {
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
-	border-radius: var(--ob-ref-radius-md);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);

@@ -24,7 +24,7 @@
 	min-inline-size: 0;
 	padding: 0;
 	border: none;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
 	color: inherit;
 	font: var(--ob-sys-typography-label-sm);
@@ -82,7 +82,7 @@
 	flex: none;
 	inline-size: var(--ob-ref-size-control-md);
 	block-size: var(--ob-ref-size-control-md);
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	object-fit: cover;
 }
 

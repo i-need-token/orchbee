@@ -5,7 +5,6 @@ import {
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 import {
-	Button,
 	ProductIcon,
 	Tooltip,
 	TooltipContent,
@@ -21,8 +20,10 @@ import type {
 } from '../../../../../../agent-conversation-view-ports';
 import type { ConversationClock } from '../../../../../../ConversationClock';
 import { backgroundName } from '../../../../utils/backgroundName';
-import { formatDuration } from '../../../../utils/conversation-format';
+import { formatElapsed } from '../../../../utils/conversation-format';
 import type { ComposerHost } from '../../types/dock-parts';
+import { DockLine } from '../dock-line/DockLine';
+import { LineAction } from '../line-action/LineAction';
 import styles from './BackgroundList.module.css';
 
 interface BackgroundListProps {
@@ -67,9 +68,8 @@ function RunTime({
 	readonly clock: ConversationClock;
 	readonly since: number;
 }): ReactNode {
-	const intl = useOrchbeeIntl();
 	const now = useSyncExternalStore(clock.subscribe, clock.time);
-	return formatDuration(intl, Math.max(0, now - since));
+	return formatElapsed(Math.max(0, now - since));
 }
 
 /** What the Agent last reported of a task: how long it has run, when it fires next, or that it waits. */
@@ -123,10 +123,10 @@ function TaskTitle({
 }
 
 /**
- * What the Agent started and went on without waiting for, as a line that opens to the tasks: each
- * task's kind, name and state as the Agent last reported it, the name leading to the step that
- * started it, with what a command printed, a subagent's own conversation, and stopping it where the
- * Agent allows. Nothing for no task.
+ * What the Agent started and went on without waiting for: one task in a line, several in one that
+ * opens to them. Each has its kind, name and state as the Agent last reported it, the name leading to
+ * the step that started it, with what a command printed, a subagent's own conversation, and stopping
+ * it where the Agent allows. Nothing for no task.
  */
 export const BackgroundList = memo(function BackgroundList({
 	host: { clock, ports },
@@ -163,78 +163,84 @@ export const BackgroundList = memo(function BackgroundList({
 			.catch(() => onShowFailed?.(task, null));
 	});
 	if (tasks.length === 0) return null;
+	const line = (task: BackgroundTask): ReactNode => {
+		const kind = KINDS[task.kind];
+		const { conversation: link, stepId } = task;
+		const stoppable = stopTask !== null && task.canStop;
+		const ends = stopping.has(task.id);
+		return (
+			<DockLine
+				actions={
+					<>
+						<span className={styles['state']} role={ends ? 'status' : undefined}>
+							{ends ? (
+								intl.formatMessage(messages.stopping)
+							) : (
+								<TaskState clock={clock} task={task} />
+							)}
+						</span>
+						{showOutput === null || task.kind !== 'command' ? null : (
+							<LineAction
+								icon='output'
+								label={intl.formatMessage(messages.backgroundOutput)}
+								onClick={() => show(task)}
+							/>
+						)}
+						{link === null || stepId === null || !ports.canOpenConversation(link) ? null : (
+							<LineAction
+								icon='go-to-file'
+								label={intl.formatMessage(messages.backgroundOpen)}
+								onClick={() =>
+									ports.openConversation(link, {
+										itemId: stepId,
+										name: backgroundName(task),
+										siblings: [],
+									})
+								}
+							/>
+						)}
+						{stoppable && !ends ? (
+							<LineAction
+								icon='stop'
+								label={intl.formatMessage(messages.stop)}
+								onClick={() => stop(task)}
+							/>
+						) : null}
+					</>
+				}
+				icon={
+					<span aria-label={intl.formatMessage(kind.name)} className={styles['kind']} role='img'>
+						<ProductIcon name={kind.icon} />
+					</span>
+				}
+			>
+				<TaskTitle revealItem={revealItem} task={task} />
+			</DockLine>
+		);
+	};
+	const [only] = tasks;
+	if (tasks.length === 1 && only !== undefined) {
+		return (
+			<section aria-label={intl.formatMessage(messages.backgroundLabel)}>{line(only)}</section>
+		);
+	}
 	return (
-		<section className={styles['root']}>
-			<button
-				aria-controls={open ? listId : undefined}
-				aria-expanded={open}
-				className={styles['summary']}
-				type='button'
-				onClick={() => setOpen(!open)}
+		<section>
+			<DockLine
+				icon={<ProductIcon name='terminal' />}
+				toggle={{ controls: listId, onToggle: () => setOpen(!open), open }}
 			>
 				{intl.formatMessage(messages.backgroundSummary, { count: tasks.length })}
-				<ProductIcon name={open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
-			</button>
+			</DockLine>
 			{open ? (
 				<ul
 					aria-label={intl.formatMessage(messages.backgroundLabel)}
 					className={styles['list']}
 					id={listId}
 				>
-					{tasks.map((task) => {
-						const kind = KINDS[task.kind];
-						const { conversation: link, stepId } = task;
-						const stoppable = stopTask !== null && task.canStop;
-						return (
-							<li key={task.id} className={styles['task']}>
-								<span className={styles['head']}>
-									<span
-										aria-label={intl.formatMessage(kind.name)}
-										className={styles['kind']}
-										role='img'
-									>
-										<ProductIcon name={kind.icon} />
-									</span>
-									<TaskTitle revealItem={revealItem} task={task} />
-								</span>
-								<span className={styles['state']}>
-									<TaskState clock={clock} task={task} />
-								</span>
-								<span className={styles['actions']}>
-									{showOutput === null || task.kind !== 'command' ? null : (
-										<Button size='xs' variant='ghost' onClick={() => show(task)}>
-											{intl.formatMessage(messages.backgroundOutput)}
-										</Button>
-									)}
-									{link === null || stepId === null || !ports.canOpenConversation(link) ? null : (
-										<Button
-											size='xs'
-											variant='ghost'
-											onClick={() =>
-												ports.openConversation(link, {
-													itemId: stepId,
-													name: backgroundName(task),
-													siblings: [],
-												})
-											}
-										>
-											{intl.formatMessage(messages.backgroundOpen)}
-										</Button>
-									)}
-									{stoppable && stopping.has(task.id) ? (
-										<span className={styles['state']} role='status'>
-											{intl.formatMessage(messages.stopping)}
-										</span>
-									) : null}
-									{stoppable && !stopping.has(task.id) ? (
-										<Button size='xs' variant='ghost' onClick={() => stop(task)}>
-											{intl.formatMessage(messages.stop)}
-										</Button>
-									) : null}
-								</span>
-							</li>
-						);
-					})}
+					{tasks.map((task) => (
+						<li key={task.id}>{line(task)}</li>
+					))}
 				</ul>
 			) : null}
 		</section>

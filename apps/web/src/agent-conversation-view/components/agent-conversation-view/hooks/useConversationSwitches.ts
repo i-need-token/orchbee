@@ -5,17 +5,21 @@ import {
 	useOrchbeeIntl,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { agentAway } from '../../../../agent-conversation-policy';
 import type {
 	ConversationActionResult,
 	ConversationActions,
+	ConversationEarlierList,
 	ConversationHindrance,
 	ConversationSnapshot,
 	ConversationWay,
 } from '../../../agent-conversation-view-ports';
-import type { ConversationSwitches } from '../types/conversation-switches';
+import type {
+	ConversationEarlierListing,
+	ConversationSwitches,
+} from '../types/conversation-switches';
 import { agentName } from '../utils/agentName';
 
 type Way = 'copy' | 'fresh' | 'previous' | 'reopen' | 'resume';
@@ -123,6 +127,19 @@ export function useConversationSwitches(
 	const held = holding === null ? null : intl.formatMessage(holding.said, { agent });
 	const cause = holding?.cause;
 	const current = conversation.id;
+	const { earlierConversations } = actions;
+	// The Agent and folder whose conversations they are, which a new conversation can change.
+	const whose = `${conversation.source}\n${conversation.workspace ?? ''}`;
+	const lastListed = useRef<{ list: ConversationEarlierList; whose: string } | null>(null);
+	const last = useMemoizedFn(() =>
+		lastListed.current?.whose === whose ? lastListed.current.list : null,
+	);
+	const load = useMemoizedFn(async () => {
+		const list = (await earlierConversations?.()) ?? null;
+		if (list !== null) lastListed.current = { list, whose };
+		return list;
+	});
+	const lists = earlierConversations !== undefined;
 	return useMemo(() => {
 		const underWay =
 			going === null
@@ -132,8 +149,20 @@ export function useConversationSwitches(
 						{ agent },
 					);
 		const switching = opens ? null : underWay;
-		const { earlierConversations, reopen, resumeConversation, showConversation } = actions;
-		const lists = earlierConversations !== undefined && resumeConversation !== undefined;
+		const { reopen, resumeConversation, showConversation } = actions;
+		const listed: ConversationEarlierListing | null =
+			lists && resumeConversation !== undefined
+				? {
+						current,
+						held: switching ?? held,
+						last,
+						load,
+						pick: (conversationId) => {
+							setListing(false);
+							take('resume', () => resumeConversation(conversationId));
+						},
+					}
+				: null;
 		const wayBy = (
 			way: Way,
 			act: (() => Promise<ConversationActionResult>) | undefined,
@@ -152,31 +181,21 @@ export function useConversationSwitches(
 		};
 		return {
 			copy: empty ? null : wayBy('copy', actions.copyConversation, null),
-			earlier: lists
-				? {
-						held: switching ?? held,
-						take: () => setListing(true),
-						underWay: going?.way === 'resume',
-					}
-				: null,
+			earlier:
+				listed === null
+					? null
+					: {
+							held: listed.held,
+							take: () => setListing(true),
+							underWay: going?.way === 'resume',
+						},
 			fresh: wayBy(
 				'fresh',
 				actions.newConversation,
 				empty ? intl.formatMessage(messages.switchAlreadyNew) : null,
 			),
-			picker:
-				lists && listing
-					? {
-							close: () => setListing(false),
-							current,
-							held: switching ?? held,
-							load: earlierConversations,
-							pick: (conversationId) => {
-								setListing(false);
-								take('resume', () => resumeConversation(conversationId));
-							},
-						}
-					: null,
+			listing: listed,
+			picker: listed !== null && listing ? { ...listed, close: () => setListing(false) } : null,
 			goTo: (conversationId) => {
 				if (resumeConversation === undefined) return;
 				if (going !== null) {
@@ -219,7 +238,10 @@ export function useConversationSwitches(
 		going,
 		held,
 		intl,
+		last,
 		listing,
+		lists,
+		load,
 		opens,
 		take,
 	]);

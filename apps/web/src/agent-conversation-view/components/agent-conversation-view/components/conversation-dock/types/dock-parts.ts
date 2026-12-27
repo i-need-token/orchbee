@@ -54,6 +54,15 @@ export interface DockCardHandle {
 	readonly focus: () => boolean;
 }
 
+/** What the Agent's requests let the rest of the dock do with them. */
+export interface DockRequestsHandle extends DockCardHandle {
+	/**
+	 * Gives the request that shows the keys as a whole, where none of its answers takes them; false
+	 * where none shows.
+	 */
+	readonly rest: () => boolean;
+}
+
 /** The view's shortcuts that act on the dock: the rest act on the conversation above it. */
 export type DockShortcutAction = Extract<
 	ConversationShortcutAction,

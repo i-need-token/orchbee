@@ -42,19 +42,20 @@
 	min-block-size: var(--ob-ref-size-control-xs);
 	padding: 0 var(--ob-ref-space-1);
 	border: none;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
 	color: inherit;
 	font: var(--ob-sys-typography-label-xs);
 }
 
-.back {
-	color: var(--ob-sys-color-text-link);
+.current {
+	color: var(--ob-sys-color-text-primary);
 }
 
 button.back:hover,
 button.current:hover {
 	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
 }
 
 .back:focus-visible,

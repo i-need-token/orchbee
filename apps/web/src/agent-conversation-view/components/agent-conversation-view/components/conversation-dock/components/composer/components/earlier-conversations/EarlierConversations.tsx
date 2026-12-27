@@ -3,11 +3,9 @@ import {
 	agentConversationComposerMessages,
 	agentConversationNavigationMessages,
 	useOrchbeeIntl,
-	type IntlShape,
 } from '@orchbee/i18n';
 import {
 	Button,
-	Input,
 	ProductIcon,
 	Tooltip,
 	TooltipContent,
@@ -17,10 +15,13 @@ import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from 're
 
 import type { ConversationEarlier } from '../../../../../../../../agent-conversation-view-ports';
 import type { ConversationEarlierPicker } from '../../../../../../types/conversation-switches';
-import { useEarlierConversations } from '../../hooks/useEarlierConversations';
+import { formatAge } from '../../../../../../utils/conversation-format';
+import { useEarlierConversations } from '../../../../hooks/useEarlierConversations';
 import styles from './EarlierConversations.module.css';
 
 interface EarlierConversationsProps {
+	/** Whether it stands under the input box, where the last few of them stood, not above it. */
+	readonly below: boolean;
 	/** Opens the Agent's page of all its conversations, where the person deletes them; null for none. */
 	readonly manage: (() => void) | null;
 	readonly picker: ConversationEarlierPicker;
@@ -32,26 +33,6 @@ interface EarlierConversationsProps {
 }
 
 const messages = agentConversationNavigationMessages;
-
-/** The units an age is told in, the longest first, with the seconds each holds. */
-const UNITS = [
-	['year', 365 * 86_400],
-	['month', 30 * 86_400],
-	['week', 7 * 86_400],
-	['day', 86_400],
-	['hour', 3600],
-	['minute', 60],
-] as const;
-
-/** How long ago a conversation was last active, in its longest whole unit: `3 days ago`. */
-function age(intl: IntlShape, time: number, now: number): string {
-	const seconds = Math.round((time - now) / 1000);
-	for (const [unit, length] of UNITS) {
-		const whole = Math.trunc(seconds / length);
-		if (whole !== 0) return intl.formatRelativeTime(whole, unit);
-	}
-	return intl.formatRelativeTime(0, 'second', { numeric: 'auto' });
-}
 
 /** The conversations whose titles hold what the person searched for, the newest first. */
 function matching(
@@ -67,7 +48,7 @@ function matching(
 }
 
 /**
- * The Agent's earlier conversations in its folder, above the input box, the newest first, each by its
+ * The Agent's earlier conversations in its folder, beside the input box, the newest first, each by its
  * title and how long ago it was active, to search by title and go to one. The search field takes the
  * keys: the arrow keys move the highlight, Enter goes to it, Escape closes the list. One that is open
  * already says so, and goes to where it shows. The last row leads to the Agent's own page of them,
@@ -75,6 +56,7 @@ function matching(
  * says so and goes only to those that show elsewhere.
  */
 export function EarlierConversations({
+	below,
 	manage,
 	now,
 	onClosed,
@@ -83,7 +65,7 @@ export function EarlierConversations({
 }: EarlierConversationsProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const listId = useId();
-	const { reading, retry } = useEarlierConversations(picker.load);
+	const { reading, retry } = useEarlierConversations(picker);
 	const [query, setQuery] = useState('');
 	const [chosen, setChosen] = useState<string | null>(null);
 	const listed = reading.kind === 'listed' ? reading.list : null;
@@ -151,12 +133,14 @@ export function EarlierConversations({
 		);
 	}
 	return (
-		<section aria-label={label} className={styles['root']} data-card=''>
+		<section
+			aria-label={label}
+			className={styles['root']}
+			data-below={below ? '' : undefined}
+			data-card=''
+		>
 			<div className={styles['search']}>
-				<span className={styles['icon']}>
-					<ProductIcon name='search' />
-				</span>
-				<Input
+				<input
 					aria-activedescendant={highlight === null ? undefined : optionId(highlight.id)}
 					aria-autocomplete='list'
 					aria-controls={listId}
@@ -210,7 +194,7 @@ export function EarlierConversations({
 									{intl.formatMessage(shows ? messages.earlierOpen : messages.earlierOpenOutside)}
 								</span>
 							)}
-							<span className={styles['time']}>{age(intl, lastActive, time)}</span>
+							<span className={styles['time']}>{formatAge(intl, lastActive, time)}</span>
 						</li>
 					);
 				})}

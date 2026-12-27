@@ -1,0 +1,97 @@
+/* Under the input box of a new conversation, in line with the words in it: the last few conversations of
+   the folder, quieter than the box, each a flat row with how long ago it was at its end. Where the view
+   is low only the newest show, and in the lowest none. */
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	box-sizing: border-box;
+	inline-size: 100%;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) var(--ob-ref-space-3);
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding-inline: calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-2)) var(--ob-ref-space-1-5);
+}
+
+.heading {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.head .all {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.head .all:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	box-sizing: border-box;
+	inline-size: 100%;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 calc(var(--ob-ref-space-1-5) + var(--ob-ref-space-2));
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+[data-touch] .row {
+	min-block-size: var(--ob-ref-size-control-md);
+}
+
+.row:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.row:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.title {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.fact {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+@container (block-size < 40rem) {
+	.list > :nth-child(n + 4) {
+		display: none;
+	}
+}
+
+@container (block-size < 24rem) {
+	.root {
+		display: none;
+	}
+}

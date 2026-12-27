@@ -339,10 +339,6 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.autoAllow.failed',
 		"Shown when Orchbee could not change whether it allows the Agent's routine confirmations.",
 	),
-	autoAllowGroup: message(
-		'agentConversationComposer.autoAllow.group',
-		"Heading in the mode menu over Orchbee's own setting, apart from the Agent's modes.",
-	),
 	autoAllowOn: message(
 		'agentConversationComposer.autoAllow.on',
 		"Button beside the mode that shows Orchbee allows the Agent's routine confirmations, and opens the choice.",
@@ -517,7 +513,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	controlAgentDefaultModeName: message(
 		'agentConversationComposer.control.agentDefaultModeName',
-		"The value of an Agent's mode before it starts, where the person chose none: the Agent starts in the mode it is set to itself.",
+		"The value of an Agent's mode before it starts, where the person chose none: the Agent starts in the mode it is set to itself. Also the name of Antigravity's own default mode while it runs.",
 	),
 	controlAgentDefaultModelName: message(
 		'agentConversationComposer.control.agentDefaultModelName',
@@ -558,10 +554,6 @@ export const agentConversationComposerMessages = defineMessages({
 	controlNoValues: message(
 		'agentConversationComposer.control.noValues',
 		"In a setting's menu where the Agent gives no values to choose from and its own list cannot show; agent is the Agent's name.",
-	),
-	controlOriginal: message(
-		'agentConversationComposer.control.original',
-		"After a value's translated name, the name the Agent gives it.",
 	),
 	controlStopped: message(
 		'agentConversationComposer.control.stopped',
@@ -622,6 +614,14 @@ export const agentConversationComposerMessages = defineMessages({
 	dividerModel: message(
 		'agentConversationComposer.divider.model',
 		"Line between turns where the Agent's model changed; value is the new model's name.",
+	),
+	draftKept: message(
+		'agentConversationComposer.draftKept',
+		'Above the input box while what the Agent asks stands in its place: that the message the person had begun is still there; text is its first line.',
+	),
+	draftKeptPieces: message(
+		'agentConversationComposer.draftKept.pieces',
+		'Above the input box while what the Agent asks stands in its place: that the files or pasted texts the person had added to a message without words are still there.',
 	),
 	effortHigh: message('agentConversationComposer.effort.high', 'Reasoning effort value high.'),
 	effortLow: message('agentConversationComposer.effort.low', 'Reasoning effort value low.'),
@@ -693,13 +693,17 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.mode.bypassPermissions',
 		"Claude Code's mode that asks nothing.",
 	),
+	modeAsksFirst: message(
+		'agentConversationComposer.mode.asksFirst',
+		'The permission mode in which the Agent asks before it changes files or runs commands.',
+	),
 	modeDefault: message(
 		'agentConversationComposer.mode.default',
-		"The Agent's default permission or collaboration mode.",
+		"Codex's default collaboration mode.",
 	),
 	modeDefaultDescription: message(
 		'agentConversationComposer.mode.defaultDescription',
-		'What the Agent does in its default permission mode.',
+		'What the Agent does in the mode in which it asks first.',
 	),
 	modeDefaultOwnDescription: message(
 		'agentConversationComposer.mode.defaultOwnDescription',

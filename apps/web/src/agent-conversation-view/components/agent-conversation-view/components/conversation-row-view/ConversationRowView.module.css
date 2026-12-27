@@ -1,9 +1,10 @@
 /* A row of the conversation. Rooms between rows are each row's own padding, so a row's measured
    height holds them, and they rank what the rows hold: a turn starts after the widest room, with the
-   person's message, which its process or answer follows closely, under the room the message keeps
-   for its time and copy button; the lines of a process sit close, whether it is opened under its
-   fold line or still under way at the turn's level; and the answer stands apart from the process
-   above it. Every room inside a turn is narrower than the one between turns. */
+   person's message, which its process or answer follows closely; the lines of a process sit close,
+   whether it is opened under its fold line or still under way at the turn's level; and the answer
+   stands apart from the process above it. Every room inside a turn is narrower than the one between
+   turns, and the tools of a message and of an answer come with the pointer over the room under them,
+   so that no row is kept empty for them. */
 .row {
 	padding-inline: var(--ob-ref-space-4);
 	/* A row someone just jumped to fades back from the selection fill as it leaves. */
@@ -17,19 +18,27 @@
 	margin-inline: auto;
 }
 
-/* A turn's start: the person's message, or what started the turn without them. */
-.row:is([data-kind='message'], [data-kind='trigger'])[data-depth='0']:not([data-process]) {
-	padding-block: var(--ob-ref-space-12) 0;
+/* The steps of an opened group stand under its words. */
+.row[data-depth='2'] > .column {
+	padding-inline-start: var(--ob-ref-space-6);
 }
 
-/* A question asked on the side stands nearer the turn it was asked in than the next turn does, and
-   its answer follows it under the room the question keeps for its time and copy button. */
+/* A turn's start: the person's message, or what started the turn without them. */
+.row[data-kind='message'][data-depth='0']:not([data-process]) {
+	padding-block: var(--ob-ref-space-10) var(--ob-ref-space-4);
+}
+
+.row[data-kind='trigger'][data-depth='0']:not([data-process]) {
+	padding-block: var(--ob-ref-space-8) 0;
+}
+
+/* A question asked on the side stands nearer the turn it was asked in than the next turn does. */
 .row[data-kind='message'][data-aside][data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-8);
 }
 
 .row[data-kind='divider'] {
-	padding-block: var(--ob-ref-space-4) 0;
+	padding-block: var(--ob-ref-space-6) 0;
 }
 
 /* The lines of a process, at any level. */
@@ -37,52 +46,44 @@
 	[data-kind='activity'],
 	[data-kind='fold'],
 	[data-kind='group'],
+	[data-kind='notice'],
+	[data-kind='request'],
 	[data-kind='retries'],
 	[data-kind='step'],
+	[data-kind='subagent'],
 	[data-kind='subagents'],
 	[data-kind='thinking'],
-	[data-kind='thought']
+	[data-kind='thought'],
+	[data-kind='unrecognized']
 ) {
 	padding-block-start: var(--ob-ref-space-0-5);
 }
 
 /* What stands among the lines of a process: what the Agent wrote between steps, the person's words in
-   a turn under way, and the cards a step holds, with a little room around each. */
+   a turn under way, and what an error or a plan says there, with a little room around each. */
 .row:is([data-depth='1'], [data-depth='2'], [data-process]):is(
 	[data-kind='asked'],
 	[data-kind='error'],
 	[data-kind='message'],
-	[data-kind='notice'],
 	[data-kind='plan'],
-	[data-kind='request'],
-	[data-kind='subagent'],
-	[data-kind='text'],
-	[data-kind='unrecognized']
+	[data-kind='text']
 ) {
-	padding-block: var(--ob-ref-space-1-5);
+	padding-block: var(--ob-ref-space-2);
 }
 
-/* What the turn shows outside its process: what waits for the person or reached the Agent, close
-   under the line above it, and the cards of the turn's result a little further. */
-.row:is(
-	[data-kind='asked'],
-	[data-kind='notice'],
-	[data-kind='request'],
-	[data-kind='unrecognized']
-)[data-depth='0']:not([data-process]) {
+/* What the turn shows outside its process: questions asked in passing, close under the line above
+   them, and what an error or a plan says a little further. */
+.row[data-kind='asked'][data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-2);
 }
 
-.row:is([data-kind='error'], [data-kind='plan'], [data-kind='subagent'])[data-depth='0']:not(
-	[data-process]
-) {
+.row:is([data-kind='error'], [data-kind='plan'])[data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-3);
 }
 
 /* The answer, and what the turn changed, stand apart from the process above them; a long answer's
    later parts follow its first as its paragraphs do. An answer right under the person's message
-   follows it as its process would, and the files the turn changed follow the answer under the room
-   it keeps for its copy button. */
+   follows it as its process would. The files the turn changed leave the answer room for its tools. */
 .row:is([data-kind='text'], [data-kind='changes'])[data-depth='0']:not([data-process]) {
 	padding-block-start: var(--ob-ref-space-4);
 }
@@ -92,18 +93,23 @@
 }
 
 .row[data-follows='answer'][data-depth='0']:not([data-process]) {
-	padding-block-start: var(--ob-ref-space-2);
+	padding-block-start: var(--ob-ref-space-6);
 }
 
-/* The line that says the answer is being written takes the room that the answer keeps for its copy
-   button and time once it is whole, so that nothing moves as it ends. */
+/* The line that says the answer is being written stands where the answer's tools do once it is whole,
+   so that nothing moves as it ends. */
 .row[data-kind='activity'][data-follows='writing'] {
 	padding-block-start: var(--ob-ref-space-1);
 }
 
-/* A subagent opened out of its group is a card among one-line rows, with room around it. */
-.row[data-kind='subagent'][data-depth='2'] {
-	padding-block: var(--ob-ref-space-0-5);
+/* On a touch screen the tools of a message and of an answer have a row of their own, which stands in
+   for part of the room under them. */
+[data-touch] .row[data-kind='message'][data-depth='0']:not([data-process]) {
+	padding-block-end: 0;
+}
+
+[data-touch] .row[data-follows='answer'][data-depth='0']:not([data-process]) {
+	padding-block-start: var(--ob-ref-space-1);
 }
 
 /* The fold line that stays above its opened process: one line of a set height. */

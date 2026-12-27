@@ -16,19 +16,18 @@ interface RequestPagerProps {
 	/** Which of the requests shows, from 0. */
 	readonly index: number;
 	readonly count: number;
-	/** Says how many there are, with which shows. */
+	/** Says which of how many shows, to a screen reader. */
 	readonly text: string;
 	readonly onPage: (index: number) => void;
 }
 
-/** How many requests wait and which shows, with icon buttons to the one before and after. */
+/** Which of several requests shows, with icon buttons to the one before and after. */
 export function RequestPager({ count, index, of, onPage, text }: RequestPagerProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const previous = intl.formatMessage(agentConversationRequestsMessages.previous);
 	const next = intl.formatMessage(agentConversationRequestsMessages.next);
 	return (
 		<div className={styles['pager']} data-pager-of={of}>
-			<span className={styles['count']}>{text}</span>
 			<Tooltip>
 				<TooltipTrigger
 					render={
@@ -41,12 +40,18 @@ export function RequestPager({ count, index, of, onPage, text }: RequestPagerPro
 							variant='ghost'
 							onClick={() => onPage(index - 1)}
 						>
-							<ProductIcon name='arrow-up' />
+							<ProductIcon name='arrow-left' />
 						</Button>
 					}
 				/>
 				<TooltipContent>{previous}</TooltipContent>
 			</Tooltip>
+			<span aria-label={text} className={styles['count']} role='img'>
+				{intl.formatMessage(agentConversationRequestsMessages.questionPosition, {
+					count,
+					index: index + 1,
+				})}
+			</span>
 			<Tooltip>
 				<TooltipTrigger
 					render={
@@ -59,7 +64,7 @@ export function RequestPager({ count, index, of, onPage, text }: RequestPagerPro
 							variant='ghost'
 							onClick={() => onPage(index + 1)}
 						>
-							<ProductIcon name='arrow-down' />
+							<ProductIcon name='arrow-right' />
 						</Button>
 					}
 				/>

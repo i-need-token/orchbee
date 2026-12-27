@@ -11,7 +11,7 @@
 	min-inline-size: 0;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
 	overflow-x: auto;
-	border-radius: var(--ob-ref-radius-md);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-code-sm);

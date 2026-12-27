@@ -1,20 +1,16 @@
-/* The requests stack above the input box in the column that the conversation's rows and the box use,
-   the card that waits first; what a screen reader announces takes no room. */
+/* What the Agent asks, one under another in the dock's box; what a screen reader announces takes no
+   room. */
 .root {
 	position: relative;
 	display: flex;
 	flex-direction: column;
+	min-inline-size: 0;
 }
 
 .stack {
 	display: flex;
 	flex-direction: column;
-	gap: var(--ob-ref-space-2);
-	box-sizing: border-box;
-	inline-size: 100%;
-	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
-	margin-inline: auto;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
+	min-inline-size: 0;
 }
 
 .announcer {

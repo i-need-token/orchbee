@@ -17,10 +17,12 @@ import {
 	type StepRow,
 } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
-import { formatDuration } from '../../utils/conversation-format';
+import { formatElapsed } from '../../utils/conversation-format';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
+import { LineCounts } from '../line-counts/LineCounts';
 import { ProcessLine } from '../process-line/ProcessLine';
+import { StepIcon } from '../step-icon/StepIcon';
 import { StepTitle } from '../step-title/StepTitle';
 import { ChangeBlock } from './components/change-block/ChangeBlock';
 import { CommandBlock } from './components/command-block/CommandBlock';
@@ -31,6 +33,8 @@ import styles from './StepLine.module.css';
 
 interface StepLineProps {
 	readonly row: StepRow;
+	/** What closes the line of the step the turn is on now, which is how long the turn has gone on. */
+	readonly elapsed?: ReactNode;
 }
 
 const REASONS: Readonly<Record<ConversationFailureReason, MessageDescriptor>> = {
@@ -43,7 +47,7 @@ const REASONS: Readonly<Record<ConversationFailureReason, MessageDescriptor>> = 
 	'text-not-found': agentConversationMessages.reasonTextNotFound,
 };
 
-/** A failure's words after its red dot: why it failed where the view knows, or that it did. */
+/** A failure's words: why it failed where the view knows, or that it did. */
 function failureText(
 	intl: IntlShape,
 	outcome: Extract<StepPresentation['outcome'], { kind: 'failed' }>,
@@ -61,7 +65,7 @@ function failureText(
 	return intl.formatMessage(agentConversationMessages.statusFailed);
 }
 
-/** How a step ended where that is out of the ordinary: a red dot for a failure, gray otherwise. */
+/** How a step ended where that is out of the ordinary, whose sign is red for a failure. */
 function stepStatus(intl: IntlShape, presentation: StepPresentation): ReactNode {
 	const { outcome } = presentation;
 	let failure: string | null = null;
@@ -111,7 +115,6 @@ function stepStatus(intl: IntlShape, presentation: StepPresentation): ReactNode 
 	if (failure !== null) {
 		return (
 			<span key='status' className={styles['status']} data-failure=''>
-				<span className={styles['dot']} />
 				<span className={styles['reason']}>{failure}</span>
 			</span>
 		);
@@ -128,29 +131,15 @@ function stepStatus(intl: IntlShape, presentation: StepPresentation): ReactNode 
  * the ordinary, and how long it took where that was long, which a command's box says instead.
  */
 function stepFacts(intl: IntlShape, presentation: StepPresentation): ReactNode[] {
-	const facts: ReactNode[] = [];
-	if (presentation.added !== null) {
-		facts.push(
-			<span key='added' className={styles['added']}>
-				{intl.formatMessage(agentConversationMessages.linesAdded, { count: presentation.added })}
-			</span>,
-		);
-	}
-	if (presentation.removed !== null) {
-		facts.push(
-			<span key='removed' className={styles['fact']}>
-				{intl.formatMessage(agentConversationMessages.linesRemoved, {
-					count: presentation.removed,
-				})}
-			</span>,
-		);
-	}
-	facts.push(stepStatus(intl, presentation));
+	const facts: ReactNode[] = [
+		<LineCounts key='lines' added={presentation.added} removed={presentation.removed} />,
+		stepStatus(intl, presentation),
+	];
 	const command = presentation.kind === 'run' || presentation.kind === 'background';
 	if (presentation.durationMs !== null && !command) {
 		facts.push(
 			<span key='duration' className={styles['fact']}>
-				{formatDuration(intl, presentation.durationMs)}
+				{formatElapsed(presentation.durationMs)}
 			</span>,
 		);
 	}
@@ -201,7 +190,7 @@ function hasDetails(step: ConversationToolStep, presentation: StepPresentation):
 	}
 }
 
-function StepDetails({ row }: StepLineProps): ReactNode {
+function StepDetails({ row }: Pick<StepLineProps, 'row'>): ReactNode {
 	const { presentation, step } = row;
 	switch (presentation.kind) {
 		case 'run':
@@ -262,25 +251,31 @@ function changeTitle(intl: IntlShape, presentation: StepPresentation): string {
 }
 
 /**
- * One step the Agent took, in a line of the process: what it did to what, the lines it changed, how
- * it ended where that was out of the ordinary, and how long it took where that was long. It opens in
- * place to the details its kind has: the command, the matches, the pages, the message it sent, or
- * what the tool was given and gave back; a change opens in a popup, so that a diff never moves the
- * conversation. A step under way says what it is doing now.
+ * One step the Agent took, in a line of the process: the icon of its kind, what it did to what, the
+ * lines it changed, how it ended where that was out of the ordinary, and how long it took where that
+ * was long. It opens in place to the details its kind has, under its words: the command, the matches,
+ * the pages, the message it sent, or what the tool was given and gave back; a change opens in a
+ * popup, so that a diff never moves the conversation. A step under way says what it is doing now,
+ * under the working hexagon.
  */
-export function StepLine({ row }: StepLineProps): ReactNode {
+export function StepLine({ elapsed = null, row }: StepLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { toggle } = useConversationView();
 	const { presentation, step } = row;
-	const awaiting = presentation.outcome.kind === 'awaiting';
+	const icon = <StepIcon presentation={presentation} />;
 	const words = <StepTitle presentation={presentation} />;
-	const facts = stepFacts(intl, presentation);
+	const facts = (
+		<>
+			{stepFacts(intl, presentation)}
+			{elapsed}
+		</>
+	);
 	if (presentation.kind === 'change' && step.changes.length > 0) {
 		return (
 			<div className={styles['root']}>
 				<ProcessLine
-					awaiting={awaiting}
 					facts={facts}
+					icon={icon}
 					open={null}
 					popup={{ content: <ChangeBlock row={row} />, title: changeTitle(intl, presentation) }}
 					words={words}
@@ -292,8 +287,8 @@ export function StepLine({ row }: StepLineProps): ReactNode {
 	return (
 		<div className={styles['root']}>
 			<ProcessLine
-				awaiting={awaiting}
 				facts={facts}
+				icon={icon}
 				open={expandable ? row.open : null}
 				words={words}
 				onOpenChange={(open) => toggle(row, open)}

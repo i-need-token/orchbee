@@ -1,0 +1,9 @@
+/* A step's icon is as quiet as its verb; one that failed is in the red of an Agent's error. */
+.root {
+	display: flex;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.root[data-failed] {
+	color: var(--ob-sys-color-status-agent-error);
+}

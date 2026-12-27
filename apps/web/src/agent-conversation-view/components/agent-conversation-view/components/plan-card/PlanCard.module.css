@@ -1,42 +1,59 @@
-/* A plan in a box: a line with its title, where the person stands on it, the button that opens its
-   file and the copy button, then the plan as an answer is laid out. A plan that waits for the
-   person has the yellow bar of what waits for them, and its state in yellow; a settled one's state
-   is gray. */
+/* A plan is a sheet of its own in the conversation: a line with its title, what came of it, the copy
+   button and the button that opens its file, then the plan as an answer is laid out. One that waits
+   for the person has the hexagon of what waits for them in place of its icon. */
 .card {
 	display: flex;
 	flex-direction: column;
 	min-inline-size: 0;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5) var(--ob-ref-space-3) var(--ob-ref-space-3);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-md);
-}
-
-.card[data-review='awaiting'] {
-	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-status-warning);
+	border-radius: var(--ob-ref-radius-ui-lg);
 }
 
 .header {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--ob-ref-space-2);
 	min-inline-size: 0;
 	min-block-size: var(--ob-ref-size-control-md);
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.sign {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--ob-ref-size-icon-md);
+	block-size: var(--ob-ref-size-control-md);
 }
 
 .title {
 	flex: 1;
 	min-inline-size: 0;
 	margin: 0;
+	padding-block: var(--ob-ref-space-1-5);
 	overflow-wrap: anywhere;
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-label-md);
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	block-size: var(--ob-ref-size-control-md);
 }
 
 .state {
 	flex: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+.state:last-child {
+	margin-inline-end: var(--ob-ref-space-1-5);
 }
 
 .failure {
@@ -56,12 +73,16 @@
 	white-space: nowrap;
 }
 
-.card[data-review='awaiting'] .state {
-	color: var(--ob-sys-color-status-warning-text);
+/* Shown only under the pointer where there is one; on a screen without hover, always shown. */
+@media (hover: hover) {
+	.card:not(:hover, [data-touch] *) .copy:not(:focus-within) {
+		opacity: 0;
+	}
 }
 
 .body {
 	min-inline-size: 0;
+	padding-inline-end: var(--ob-ref-space-1-5);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-md);
 }

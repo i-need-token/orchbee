@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { withoutDirectionControls, type AskedRow } from '../../../../../agent-conversation-policy';
 import { useAgentName } from '../../hooks/useAgentName';
 import { firstMarkdownLine } from '../../utils/conversation-format';
+import { ProcessLine } from '../process-line/ProcessLine';
 import styles from './AskedQuestionsLine.module.css';
 
 interface AskedQuestionsLineProps {
@@ -22,12 +23,11 @@ export function AskedQuestionsLine({ row }: AskedQuestionsLineProps): ReactNode 
 	const agent = useAgentName();
 	return (
 		<div className={styles['root']}>
-			<div className={styles['line']}>
-				<ProductIcon name='question' size='menu-leading' />
-				<span className={styles['title']}>
-					{intl.formatMessage(messages.askedTitle, { agent })}
-				</span>
-			</div>
+			<ProcessLine
+				icon={<ProductIcon name='question' />}
+				open={null}
+				words={intl.formatMessage(messages.askedTitle, { agent })}
+			/>
 			<ul className={styles['questions']}>
 				{row.asked.questions.map((question) => (
 					<li key={question.id} className={styles['question']}>

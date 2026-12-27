@@ -1,12 +1,6 @@
 import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import {
-	Button,
-	ProductIcon,
-	Tooltip,
-	TooltipContent,
-	TooltipTrigger,
-} from '@orchbee/ui/components';
+import { Button } from '@orchbee/ui/components';
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import type {
@@ -20,6 +14,7 @@ import type { ConversationActions } from '../../../../../../../../agent-conversa
 import { TEXT_FIELD } from '../../../../../../utils/text-field';
 import { typesText } from '../../../../../../utils/typesText';
 import { leavesCard } from '../../../../utils/card-keys';
+import { LineAction } from '../../../line-action/LineAction';
 import { useBoxFocus } from '../../hooks/useBoxFocus';
 import { usePageField } from '../../hooks/usePageField';
 import { usePageForm } from '../../hooks/usePageForm';
@@ -266,6 +261,13 @@ export function OpenPage({
 		);
 	}
 
+	const placed =
+		box === null ? null : (
+			<div className={styles['field']} data-form={field?.search === true ? undefined : ''}>
+				{box}
+			</div>
+		);
+
 	let content: ReactNode;
 	if (ask !== null) {
 		content = (
@@ -288,9 +290,9 @@ export function OpenPage({
 			/>
 		);
 	} else if (subagent) {
-		content = <p className={styles['said']}>{intl.formatMessage(messages.subagentBody)}</p>;
+		content = <p className={styles['empty']}>{intl.formatMessage(messages.subagentBody)}</p>;
 	} else if (narrows && narrowed !== '' && entries.length === 0) {
-		content = <p className={styles['said']}>{intl.formatMessage(messages.noMatch)}</p>;
+		content = <p className={styles['empty']}>{intl.formatMessage(messages.noMatch)}</p>;
 	} else {
 		const { main } = actions;
 		content = (
@@ -326,23 +328,19 @@ export function OpenPage({
 		page.rows.length === 0 ||
 		(shown.first <= 1 && shown.last >= shown.total) ? null : (
 			<span className={styles['pages']}>
-				<span className={styles['count']}>{intl.formatMessage(messages.rows, shown)}</span>
-				<Button
+				<LineAction
 					disabled={shown.first <= 1}
-					size='xs'
-					variant='ghost'
+					icon='arrow-left'
+					label={intl.formatMessage(messages.previousRows)}
 					onClick={() => turnTo('pgup')}
-				>
-					{intl.formatMessage(messages.previousRows)}
-				</Button>
-				<Button
+				/>
+				<span className={styles['count']}>{intl.formatMessage(messages.rows, shown)}</span>
+				<LineAction
 					disabled={shown.last >= shown.total}
-					size='xs'
-					variant='ghost'
+					icon='arrow-right'
+					label={intl.formatMessage(messages.nextRows)}
 					onClick={() => turnTo('pgdown')}
-				>
-					{intl.formatMessage(messages.nextRows)}
-				</Button>
+				/>
 			</span>
 		);
 	const status =
@@ -360,21 +358,11 @@ export function OpenPage({
 			<div className={styles['head']}>
 				<div className={styles['line']}>
 					{goesBack && !asks ? (
-						<Tooltip>
-							<TooltipTrigger
-								render={
-									<Button
-										aria-label={intl.formatMessage(messages.back)}
-										size='icon-xs'
-										variant='ghost'
-									/>
-								}
-								onClick={goBack}
-							>
-								<ProductIcon name='arrow-left' />
-							</TooltipTrigger>
-							<TooltipContent>{intl.formatMessage(messages.back)}</TooltipContent>
-						</Tooltip>
+						<LineAction
+							icon='arrow-left'
+							label={intl.formatMessage(messages.back)}
+							onClick={goBack}
+						/>
 					) : null}
 					<div className={styles['said']}>
 						<h3 className={styles['title']} dir='auto'>
@@ -391,21 +379,7 @@ export function OpenPage({
 						)}
 					</div>
 					{closable && !asks ? (
-						<Tooltip>
-							<TooltipTrigger
-								render={
-									<Button
-										aria-label={intl.formatMessage(messages.close)}
-										size='icon-xs'
-										variant='ghost'
-									/>
-								}
-								onClick={close}
-							>
-								<ProductIcon name='close' />
-							</TooltipTrigger>
-							<TooltipContent>{intl.formatMessage(messages.close)}</TooltipContent>
-						</Tooltip>
+						<LineAction icon='close' label={intl.formatMessage(messages.close)} onClick={close} />
 					) : null}
 				</div>
 				{tabs.length === 0 || asks ? null : (
@@ -430,7 +404,7 @@ export function OpenPage({
 						})}
 					</div>
 				)}
-				{gives ? null : box}
+				{gives ? null : placed}
 			</div>
 			<div
 				ref={body}
@@ -441,7 +415,7 @@ export function OpenPage({
 			>
 				{content}
 			</div>
-			{gives && box !== null ? <div className={styles['after']}>{box}</div> : null}
+			{gives ? placed : null}
 			{status === null &&
 			pages === null &&
 			actions.buttons.length === 0 &&

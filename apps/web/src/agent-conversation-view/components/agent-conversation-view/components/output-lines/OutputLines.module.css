@@ -59,7 +59,7 @@
 	min-block-size: var(--ob-ref-size-control-2xs);
 	padding: 0 var(--ob-ref-space-2);
 	border: none;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: none;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
@@ -103,7 +103,7 @@
 	position: absolute;
 	inset-block-start: var(--ob-ref-space-1);
 	inset-inline-end: var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	background: linear-gradient(
 			var(--ob-sys-color-surface-subtle),
 			var(--ob-sys-color-surface-subtle)

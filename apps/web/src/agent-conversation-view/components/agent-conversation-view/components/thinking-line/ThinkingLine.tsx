@@ -1,4 +1,5 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import {
@@ -31,15 +32,16 @@ export function ThinkingLine({ row }: ThinkingLineProps): ReactNode {
 		durationMs === null
 			? intl.formatMessage(agentConversationMessages.thoughtUntimed)
 			: intl.formatMessage(agentConversationMessages.thought, {
-					duration: (
-						<span key='duration' className={styles['detail']}>
-							{formatDuration(intl, durationMs)}
-						</span>
-					),
+					duration: formatDuration(intl, durationMs),
 				});
 	return (
 		<div className={styles['root']}>
-			<ProcessLine open={row.open} words={words} onOpenChange={(open) => toggle(row, open)} />
+			<ProcessLine
+				icon={<ProductIcon name='thinking' />}
+				open={row.open}
+				words={words}
+				onOpenChange={(open) => toggle(row, open)}
+			/>
 			{row.open ? (
 				<div className={styles['text']}>
 					{heading ? (

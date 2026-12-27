@@ -9,7 +9,15 @@ import type {
 	AgentPageStep,
 } from '../../../../../../../../../agent-conversation-model';
 import { BusyIcon } from '../../../../../busy-icon/BusyIcon';
-import { choiceActions, closesByBack, isAt, opensMore } from '../../utils/page-actions';
+import { LineAction } from '../../../line-action/LineAction';
+import {
+	actionIcon,
+	choiceActions,
+	closesByBack,
+	isAt,
+	opensMore,
+	takesAway,
+} from '../../utils/page-actions';
 import type { PageChoice, PageMessage } from '../../types/page-layout';
 import {
 	actionWords,
@@ -52,7 +60,14 @@ function messageWords(intl: IntlShape, { age, changed, kept }: PageMessage): str
 }
 
 /** What became of a file to review, how a server stands, or a plugin that is installed, as an icon. */
-function ChoiceState({ state }: { readonly state: NonNullable<PageChoice['state']> }): ReactNode {
+function ChoiceState({
+	ending,
+	state,
+}: {
+	/** Whether it stands at the row's end, in the column of the rows' actions. */
+	readonly ending: boolean;
+	readonly state: NonNullable<PageChoice['state']>;
+}): ReactNode {
 	const intl = useOrchbeeIntl();
 	// These two stand in words beside the name as well.
 	if (state === 'starting') return <BusyIcon />;
@@ -68,6 +83,7 @@ function ChoiceState({ state }: { readonly state: NonNullable<PageChoice['state'
 		<span
 			aria-label={intl.formatMessage(markWords(state))}
 			className={styles['icon']}
+			data-ending={ending ? '' : undefined}
 			data-good={good}
 			role='img'
 		>
@@ -77,9 +93,10 @@ function ChoiceState({ state }: { readonly state: NonNullable<PageChoice['state'
 }
 
 /**
- * A choice of one of the Agent's pages, as a row to press, with what else it takes on buttons at its
- * end, and below it, once open, what the Agent says of it and what it offers. One that is on or off
- * has a switch, or a box to tick where pressing the row does the same.
+ * A choice of one of the Agent's pages, as a row to press, with what else it takes at its end, as
+ * icons but for a decision, which stands there in words, and below it, once open, what the Agent says
+ * of it and what it offers. One that is on or off has a switch, or a box to tick where pressing the
+ * row does the same.
  */
 export function PageChoiceRow({
 	children,
@@ -92,7 +109,7 @@ export function PageChoiceRow({
 }: PageChoiceRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { beside, press, toggle } = choiceActions(page, choice);
-	const { at, checked, options, value } = choice;
+	const { at, checked, options, state, value } = choice;
 	const take = (action: AgentPageAction): void => {
 		run({ key: action.key, kind: 'press', page: page.title, row: at });
 	};
@@ -110,9 +127,15 @@ export function PageChoiceRow({
 	else if (text === '' && choice.current) text = intl.formatMessage(messages.current);
 	let shownValue = value === null ? null : (valueText(intl, value) ?? value);
 	if (choice.message !== null) shownValue = messageWords(intl, choice.message);
-	else if (choice.state === 'off' || choice.state === 'starting') {
-		shownValue = intl.formatMessage(markWords(choice.state));
+	else if (state === 'off' || state === 'starting') {
+		shownValue = intl.formatMessage(markWords(state));
 	}
+	// How a server stands comes before its name; what became of a choice, where more could be done.
+	const settled = state === 'approved' || state === 'installed' || state === 'rejected';
+	const trailing = !described && (shownValue !== null || choice.time !== null);
+	const ending = trailing ? '' : undefined;
+	const opens =
+		!trailing && !offered && !choice.adds && press !== null && opensMore(page, choice, press);
 	// What is on its way shows at once.
 	const toggling = stepped && running?.kind === 'press' && running.key === toggle?.key;
 	const on = toggling ? checked !== true : checked === true;
@@ -123,7 +146,7 @@ export function PageChoiceRow({
 					<ProductIcon name='add' />
 				</span>
 			) : null}
-			{choice.state === null ? null : <ChoiceState state={choice.state} />}
+			{state === null || settled ? null : <ChoiceState ending={false} state={state} />}
 			<span className={styles['words']} data-described={described ? '' : undefined}>
 				<span
 					className={styles['text']}
@@ -134,17 +157,22 @@ export function PageChoiceRow({
 					{text}
 				</span>
 				{shownValue === null ? null : (
-					<span className={styles['value']} dir='auto'>
+					<span className={styles['value']} data-ending={ending} dir='auto'>
 						{shownValue}
 					</span>
 				)}
-				{choice.time === null ? null : <span className={styles['value']}>{choice.time}</span>}
+				{choice.time === null ? null : (
+					<span className={styles['value']} data-ending={ending}>
+						{choice.time}
+					</span>
+				)}
 			</span>
 			{choice.current && choice.text !== '' ? (
 				<span className={styles['icon']}>
 					<ProductIcon name='check' />
 				</span>
 			) : null}
+			{settled ? <ChoiceState ending state={state} /> : null}
 		</>
 	);
 	// Where pressing the row ticks it, the row is the box to assistive technology, too.
@@ -163,7 +191,11 @@ export function PageChoiceRow({
 	}
 	return (
 		<li className={styles['row']} data-page-marked={choice.marked ? '' : undefined}>
-			<div className={styles['line']} data-stepped={stepped ? '' : undefined}>
+			<div
+				className={styles['line']}
+				data-ends={trailing || settled ? '' : undefined}
+				data-stepped={stepped ? '' : undefined}
+			>
 				{control}
 				{press === null ? (
 					<span className={styles['main']}>{words}</span>
@@ -182,27 +214,40 @@ export function PageChoiceRow({
 						}}
 					>
 						{words}
-						{open || (!offered && !choice.adds && !ticks && opensMore(page, choice, press)) ? (
-							<span className={styles['disclosure']}>
+						{open || (opens && !ticks) ? (
+							<span className={styles['disclosure']} data-open={open ? '' : undefined}>
 								<ProductIcon name={open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
 							</span>
 						) : null}
 					</button>
 				)}
 				{beside.length === 0 ? null : (
-					<span className={styles['actions']}>
-						{beside.map((action, index) => (
-							<Button
-								key={action.key}
-								// Without a press of its own the row is reached by its first button.
-								data-page-stop={press === null && index === 0 ? '' : undefined}
-								size='xs'
-								variant='ghost'
-								onClick={() => take(action)}
-							>
-								{word(action)}
-							</Button>
-						))}
+					<span className={styles['actions']} data-quiet={beside.every(takesAway) ? '' : undefined}>
+						{beside.map((action, index) => {
+							const icon = actionIcon(action);
+							// Without a press of its own the row is reached by its first button.
+							const stop = press === null && index === 0;
+							return icon === null ? (
+								<Button
+									key={action.key}
+									className={styles['decision']}
+									data-page-stop={stop ? '' : undefined}
+									size='xs'
+									variant='ghost'
+									onClick={() => take(action)}
+								>
+									{word(action)}
+								</Button>
+							) : (
+								<LineAction
+									key={action.key}
+									icon={icon}
+									label={word(action)}
+									stop={stop}
+									onClick={() => take(action)}
+								/>
+							);
+						})}
 					</span>
 				)}
 			</div>

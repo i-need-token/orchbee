@@ -2,9 +2,10 @@
    apart from them by a rule at its start, in the primary color that keeps it easy to read. The line
    that says it is on its way is in the secondary color of a turn's activity line, with its cancel
    beside it; the one that says no answer shows is muted, and the line that says neither the
-   conversation nor the Agent keeps them is the quietest, with the copy button after it, which waits
-   until the pointer comes and stays on a screen with no pointer to come. */
+   conversation nor the Agent keeps them is the quietest. The copy button comes with the pointer: after
+   that line, or else over the room under the answer, and has a line of its own on a touch screen. */
 .root {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	gap: var(--ob-ref-space-1);
@@ -53,6 +54,12 @@
 
 /* Shown only under the pointer where there is one; on a screen without hover, always shown. */
 @media (hover: hover) {
+	.footer:not(:has(.note), [data-touch] *) {
+		position: absolute;
+		z-index: var(--ob-ref-layer-raised);
+		inset-block-start: 100%;
+	}
+
 	.root:not(:hover, [data-touch] *) .copy:not(:focus-within) {
 		opacity: 0;
 	}

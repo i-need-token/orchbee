@@ -1,44 +1,45 @@
-/* The steps in two columns, how each stands in the small label face as wide as the widest: done steps
-   in the success color, failed ones in the danger color, and skipped ones muted. */
+/* The steps one under another, each with its sign in a column of its own: what is done recedes, the one
+   under way stands out, and one that failed has its sign in the danger color. */
 .root {
-	display: grid;
-	grid-template-columns: max-content minmax(0, 1fr);
-	gap: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
 .item {
-	display: grid;
-	grid-column: 1 / -1;
-	grid-template-columns: subgrid;
-	align-items: baseline;
-	color: var(--ob-sys-color-text-primary);
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 }
 
 .status {
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	inline-size: var(--ob-ref-size-icon-md);
+	block-size: 1lh;
+	color: var(--ob-sys-color-icon-muted);
 }
 
 .text {
+	min-inline-size: 0;
 	overflow-wrap: anywhere;
 }
 
-.item[data-status='completed'] .status {
-	color: var(--ob-sys-color-status-success-text);
+.item:is([data-status='completed'], [data-status='skipped']) {
+	color: var(--ob-sys-color-text-muted);
 }
 
-.item[data-status='in-progress'] .status {
-	color: var(--ob-sys-color-text-link);
+.item[data-status='in-progress'] {
+	color: var(--ob-sys-color-text-primary);
 }
 
 .item[data-status='failed'] .status {
 	color: var(--ob-sys-color-status-danger-text);
-}
-
-.item[data-status='skipped'] .text {
-	color: var(--ob-sys-color-text-muted);
 }

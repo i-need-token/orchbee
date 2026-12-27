@@ -40,37 +40,49 @@ const FOLDER = '/home/dev/projects/cart-demo';
 /** How long each step of the made-up Agent's start takes. */
 const STEP_MS = 1_400;
 
-function option(id: string, original: string, danger = false): ConversationControlOption {
-	return { danger, description: null, fromNextMessage: false, id, original, unavailable: null };
+function option(id: string, original: string): ConversationControlOption {
+	return {
+		danger: false,
+		description: null,
+		fromNextMessage: false,
+		id,
+		original,
+		unavailable: null,
+	};
 }
 
-/** The made-up Antigravity CLI's modes and models before it starts, the Agent's own first. */
+/** The made-up Antigravity CLI's modes, models and efforts before it starts, as it is set to itself. */
 function startControls(): readonly ConversationControl[] {
-	const own = option(AGENT_OWN_SETTING, AGENT_OWN_SETTING);
 	const control = (
 		category: ConversationControl['category'],
+		current: string,
 		options: readonly ConversationControlOption[],
 	): ConversationControl => ({
 		category,
-		current: { kind: 'option', optionId: AGENT_OWN_SETTING },
+		current: { kind: 'option', optionId: current },
 		id: category,
 		groupLabel: null,
 		list: null,
 		lockedReason: null,
-		options: [own, ...options],
+		options,
 		state: 'ready',
 	});
 	return [
-		control('mode', [
+		control('mode', AGENT_OWN_SETTING, [
+			option(AGENT_OWN_SETTING, AGENT_OWN_SETTING),
 			option('accept-edits', 'accept-edits'),
-			option('auto', 'auto', true),
+			option('auto', 'auto'),
 			option('plan', 'plan'),
 		]),
-		control('model', [
-			option('gemini-3.5-pro-high', 'Gemini 3.5 Pro (high)'),
-			option('gemini-3.5-pro-low', 'Gemini 3.5 Pro (low)'),
+		control('model', 'gemini-3.5-pro', [
+			option('gemini-3.5-pro', 'Gemini 3.5 Pro'),
 			option('gemini-3.5-flash', 'Gemini 3.5 Flash'),
 			option('claude-opus-5.5', 'Claude Opus 5.5'),
+		]),
+		control('effort', 'high', [
+			option('low', 'low'),
+			option('medium', 'medium'),
+			option('high', 'high'),
 		]),
 	];
 }

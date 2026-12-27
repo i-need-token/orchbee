@@ -20,7 +20,7 @@
 
 .box {
 	min-inline-size: 0;
-	border-radius: var(--ob-ref-radius-md);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
 }
 

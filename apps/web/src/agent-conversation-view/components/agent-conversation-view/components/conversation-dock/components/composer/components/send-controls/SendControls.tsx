@@ -69,11 +69,11 @@ function IconAction({
 	variant,
 }: {
 	readonly disabled: boolean;
-	readonly icon: ProductIconName;
+	readonly icon: ReactNode;
 	readonly keys: string | null;
 	readonly label: string;
 	readonly onClick: () => void;
-	readonly variant: 'default' | 'outline';
+	readonly variant: 'default' | 'secondary';
 }): ReactNode {
 	return (
 		<Tooltip>
@@ -83,12 +83,13 @@ function IconAction({
 						aria-label={label}
 						disabled={disabled}
 						size='icon-sm'
+						type='button'
 						variant={variant}
 						onClick={onClick}
 					/>
 				}
 			>
-				<ProductIcon name={icon} />
+				{icon}
 			</TooltipTrigger>
 			<TooltipContent>
 				{label}
@@ -100,11 +101,11 @@ function IconAction({
 
 /**
  * Sending and stopping, at the input box's bottom end. An idle Agent's box sends; a busy Agent's
- * empty box stops it. A busy Agent's filled box sends its default way, which the button names, with
- * the other ways it takes a message beside it, the common one with the keys that send it, and stopping
- * shrinks to an icon. A stop the Agent has not answered says so in place of the stop button. One that
- * waits for the person's own command takes a message only after that, and leaving off to wait stops
- * nothing, so the button only takes no second click until the Agent has answered.
+ * empty box stops it. A busy Agent's filled box sends its default way, which the button's tooltip
+ * names, with a menu of every way it takes a message beside it and stopping after them. A stop the
+ * Agent has not answered turns in the stop button's place. One that waits for the person's own command
+ * takes a message only after that, and leaving off to wait stops nothing, so the button only takes no
+ * second click until the Agent has answered.
  */
 export function SendControls({
 	awaitsCommand,
@@ -120,54 +121,55 @@ export function SendControls({
 	stopping,
 }: SendControlsProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const stopLabel = intl.formatMessage(awaitsCommand ? messages.stopWaiting : messages.stop);
 	const otherWays = intl.formatMessage(messages.otherWays);
 	let stop: ReactNode = null;
 	if (busy && stopping && !awaitsCommand) {
 		stop = (
-			<span className={styles['stopping']} role='status'>
-				<BusyIcon />
-				{intl.formatMessage(messages.stopping)}
+			<span role='status'>
+				<Button
+					disabled
+					aria-label={intl.formatMessage(messages.stopping)}
+					size='icon-sm'
+					type='button'
+					variant='secondary'
+				>
+					<BusyIcon />
+				</Button>
 			</span>
 		);
 	} else if (busy && canStop) {
 		stop = (
 			<IconAction
 				disabled={stopping}
-				icon='stop'
+				icon={<ProductIcon name='stop' />}
 				keys={stopKeys}
-				label={stopLabel}
-				variant={filled ? 'outline' : 'default'}
+				label={intl.formatMessage(awaitsCommand ? messages.stopWaiting : messages.stop)}
+				variant='secondary'
 				onClick={onStop}
 			/>
 		);
 	}
-	const [main, ...others] = busy ? modes : [];
+	if (busy && !filled && stop !== null) return <div className={styles['root']}>{stop}</div>;
+	const ways = busy && filled ? modes : [];
+	const [main] = ways;
 	const other = otherSendWay(modes);
-	if (main === undefined || !filled) {
-		if (busy && !filled && stop !== null) return <div className={styles['root']}>{stop}</div>;
-		return (
-			<div className={styles['root']}>
-				<IconAction
-					disabled={!filled || !canSend}
-					icon='arrow-up'
-					keys={null}
-					label={intl.formatMessage(messages.send)}
-					variant='default'
-					onClick={() => onSend(null)}
-				/>
-				{stop}
-			</div>
+	const sends = filled && canSend;
+	const wayLabel = (mode: ConversationSendMode): string =>
+		intl.formatMessage(
+			awaitsCommand && mode === 'after-turn' ? messages.sendAfterCommand : MODES[mode].label,
 		);
-	}
 	return (
-		<div className={styles['root']} data-worded=''>
-			<div className={styles['split']}>
-				<Button disabled={!canSend} size='sm' variant='default' onClick={() => onSend(main)}>
-					<ProductIcon name={MODES[main].icon} />
-					{intl.formatMessage(awaitsCommand ? messages.sendAfterCommand : MODES[main].label)}
-				</Button>
-				{others.length === 0 ? null : (
+		<div className={styles['root']}>
+			<span className={styles['ways']}>
+				<IconAction
+					disabled={!sends}
+					icon={<ProductIcon name='arrow-up' />}
+					keys={null}
+					label={main === undefined ? intl.formatMessage(messages.send) : wayLabel(main)}
+					variant={sends ? 'default' : 'secondary'}
+					onClick={() => onSend(main ?? null)}
+				/>
+				{ways.length < 2 ? null : (
 					<DropdownMenu>
 						<Tooltip>
 							<TooltipTrigger
@@ -176,9 +178,10 @@ export function SendControls({
 										render={
 											<Button
 												aria-label={otherWays}
-												disabled={!canSend}
+												disabled={!sends}
 												size='icon-sm'
-												variant='default'
+												type='button'
+												variant={sends ? 'default' : 'secondary'}
 											/>
 										}
 									/>
@@ -189,19 +192,22 @@ export function SendControls({
 							<TooltipContent>{otherWays}</TooltipContent>
 						</Tooltip>
 						<DropdownMenuContent align='end' side='top'>
-							{others.map((mode) => (
-								<DropdownMenuItem key={mode} onClick={() => onSend(mode)}>
-									<ProductIcon name={MODES[mode].icon} size='menu-leading' />
-									{intl.formatMessage(MODES[mode].label)}
-									{mode === other && otherWayKeys !== null ? (
-										<DropdownMenuShortcut>{otherWayKeys}</DropdownMenuShortcut>
-									) : null}
-								</DropdownMenuItem>
-							))}
+							{ways.map((mode) => {
+								let keys: string | null = null;
+								if (mode === main) keys = 'Enter';
+								else if (mode === other) keys = otherWayKeys;
+								return (
+									<DropdownMenuItem key={mode} onClick={() => onSend(mode)}>
+										<ProductIcon name={MODES[mode].icon} size='menu-leading' />
+										{wayLabel(mode)}
+										{keys === null ? null : <DropdownMenuShortcut>{keys}</DropdownMenuShortcut>}
+									</DropdownMenuItem>
+								);
+							})}
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}
-			</div>
+			</span>
 			{stop}
 		</div>
 	);

@@ -1,5 +1,9 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	agentConversationComposerMessages,
+	agentConversationMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
 import {
 	useDeferredValue,
 	useEffect,
@@ -26,6 +30,7 @@ import type {
 	ConversationHindrance,
 	ConversationRecentCommands,
 	ConversationRevealRequest,
+	ConversationStartChoice,
 	ConversationTrail,
 } from '../../agent-conversation-view-ports';
 import { cachedFileProbe } from '../../cachedFileProbe';
@@ -286,6 +291,7 @@ export function AgentConversationView({
 	}, [focusList, revealRequest]);
 	useLayoutEffect(() => clock.show(onScreen), [clock, onScreen]);
 	const view = useConversationViewport(listReference, viewport, rows);
+	const lastKey = rows.at(-1)?.key;
 	useAutoOpenHolds(disclosure, viewport);
 	const [leftAt, setLeftAt] = useState<LeftAt | null>(null);
 	if (view.followsEnd && leftAt !== null) setLeftAt(null);
@@ -391,6 +397,27 @@ export function AgentConversationView({
 	);
 	const switches = useConversationSwitches(feed.actions, snapshot, noteFailure);
 	const goToConversation = useMemoizedFn((id: string) => switches.goTo(id));
+	const chooseStart = useMemoizedFn((choice: ConversationStartChoice) => {
+		void feed.actions.chooseStart?.(choice).then((result) => {
+			if (result.kind === 'done') return;
+			const said = intl.formatMessage(agentConversationComposerMessages.startNotChanged);
+			noteFailure(said, result.reason, result.cause);
+		});
+	});
+	// While nothing is in the conversation, the input box is what there is to see, with what it asks
+	// over it but while the Agent asks something itself or shows a page the person has to deal with.
+	const blank =
+		input === undefined &&
+		agentState !== 'ended' &&
+		conversation.entries.length === 0 &&
+		shown.placeholderHeight === null &&
+		sideQuestions.length === 0 &&
+		(start?.progress ?? null) === null;
+	const invites =
+		blank &&
+		agentPage?.closable !== false &&
+		(shown.agentScreenUnread ?? null) === null &&
+		shown.pending.length === 0;
 	// The rows leave out what only an Agent that runs does.
 	const rowActions = useMemo((): Partial<ConversationActions> => {
 		if (!away) return feed.actions;
@@ -534,7 +561,13 @@ export function AgentConversationView({
 					<ConversationWaitsContext value={waits}>
 						{view.sticky === null ? null : (
 							<div ref={stickyReference} className={styles['sticky']}>
-								<ConversationRowView flashed={false} row={view.sticky} rowRef={null} sticky />
+								<ConversationRowView
+									flashed={false}
+									last={false}
+									row={view.sticky}
+									rowRef={null}
+									sticky
+								/>
 							</div>
 						)}
 						<div className={styles['content']}>
@@ -556,6 +589,7 @@ export function AgentConversationView({
 									<ConversationRowView
 										key={row.key}
 										flashed={row.key === jumps.flashed}
+										last={row.key === lastKey}
 										row={row}
 										rowRef={viewport.rowRef}
 										sticky={false}
@@ -572,6 +606,7 @@ export function AgentConversationView({
 		<div
 			ref={frame}
 			className={styles['frame']}
+			data-blank={blank ? '' : undefined}
 			data-touch={touch ? '' : undefined}
 			// A press beside everything in the view keeps the keys in it.
 			tabIndex={-1}
@@ -582,19 +617,15 @@ export function AgentConversationView({
 		>
 			<div className={styles['body']}>
 				{list}
-				{conversation.entries.length === 0 &&
-				shown.placeholderHeight === null &&
-				sideQuestions.length === 0 ? (
+				{invites ? (
 					<EmptyConversation
-						previous={switches.previous}
+						folder={conversation.workspace}
 						source={conversation.source}
-						takesMessage={
-							input === undefined &&
-							agentState !== 'ended' &&
-							(snapshot.agentPage ?? null) === null &&
-							(snapshot.agentScreenUnread ?? null) === null &&
-							snapshot.pending.length === 0
-						}
+						start={start ?? null}
+						onChoose={feed.actions.chooseStart === undefined ? null : chooseStart}
+						onChosen={() => {
+							if (!touch) focusInput();
+						}}
 					/>
 				) : null}
 				{find.open ? <FindBar find={find} /> : null}
@@ -619,6 +650,7 @@ export function AgentConversationView({
 				<ConversationDock
 					ref={dock}
 					actions={feed.actions}
+					blank={blank}
 					elsewhere={elsewhere}
 					focusList={focusList}
 					host={host}

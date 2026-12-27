@@ -1,6 +1,24 @@
-/* The Agent's words in the body face, facts about where it runs muted, paths in the code face, and
-   what lies outside the folder or the sandbox in the warning text color. The command box being
-   edited takes the code face and the card's width. */
+/* What there is to decide on, under the title's words: the Agent's own words in the body face, facts
+   about where it runs muted, paths in the code face, and what lies outside the folder or the sandbox
+   in the warning text color. The command box being edited takes the code face and the whole width. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+	min-inline-size: 0;
+	padding-inline: var(--ob-ref-space-8) var(--ob-ref-space-2);
+}
+
+.root:empty {
+	display: none;
+}
+
+@container (max-inline-size: 24rem) {
+	.root {
+		padding-inline-start: var(--ob-ref-space-2);
+	}
+}
+
 .words,
 .fact,
 .path,
@@ -10,6 +28,7 @@
 }
 
 .words {
+	color: var(--ob-sys-color-text-secondary);
 	white-space: pre-wrap;
 }
 
@@ -33,8 +52,8 @@
 	inline-size: 100%;
 	padding: var(--ob-ref-space-2);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-canvas);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-subtle);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-code-md);
 	resize: vertical;

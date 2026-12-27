@@ -1,4 +1,5 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import type { ConversationError } from '../../../../../agent-conversation-model';
@@ -36,6 +37,7 @@ export function RetriesLine({ row }: RetriesLineProps): ReactNode {
 	return (
 		<div className={styles['root']}>
 			<ProcessLine
+				icon={<ProductIcon name='refresh' />}
 				open={row.open}
 				words={intl.formatMessage(agentConversationMessages.retriesRecovered, {
 					count: row.errors.length,

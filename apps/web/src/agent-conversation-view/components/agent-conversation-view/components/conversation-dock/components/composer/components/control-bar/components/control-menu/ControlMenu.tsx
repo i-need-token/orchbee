@@ -29,6 +29,8 @@ interface ControlMenuProps {
 	/** The button that opens the menu, or the row of the "More" menu that does where it is `nested`. */
 	readonly trigger: ReactNode;
 	readonly nested: boolean;
+	/** The end of the button the menu keeps to, which is the one nearer the box's edge. */
+	readonly align: 'end' | 'start';
 	/** Hands the keys on as the menu closes. */
 	readonly focus: MenuFocus;
 	/** Opens and closes the Agent's own list of values; null where nothing can. */
@@ -40,6 +42,7 @@ interface ControlMenuProps {
 
 /** One control's menu of values, opened by its button in the bar or from the bar's "More" menu. */
 export function ControlMenu({
+	align,
 	children,
 	focus,
 	list,
@@ -83,7 +86,12 @@ export function ControlMenu({
 			}}
 		>
 			{trigger}
-			<DropdownMenuContent aria-label={shown.group} finalFocus={focus.finalFocus} side='top'>
+			<DropdownMenuContent
+				align={align}
+				aria-label={shown.group}
+				finalFocus={focus.finalFocus}
+				side='top'
+			>
 				{values}
 			</DropdownMenuContent>
 		</DropdownMenu>

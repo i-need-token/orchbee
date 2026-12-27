@@ -26,6 +26,7 @@ import { useConversationView } from '../../contexts/conversation-view-context';
 import { useAgentName } from '../../hooks/useAgentName';
 import { firstMarkdownLine } from '../../utils/conversation-format';
 import { approvalOptionWording, declines } from '../../utils/option-wording';
+import { ProcessLine } from '../process-line/ProcessLine';
 import { RequestSubject } from '../request-subject/RequestSubject';
 import styles from './RequestRecordLine.module.css';
 
@@ -268,7 +269,7 @@ function recordIcon(record: ConversationRequestRecord): ProductIconName {
 }
 
 /**
- * What became of something the Agent asked of the person, in a line of gray small text: what was
+ * What became of something the Agent asked of the person, in a line of the process: what was
  * allowed or declined, a plan approved or not, or how many questions were asked, with how it ended
  * where the person did not settle it here, and the subagent it came from. Questions open to each
  * question and its answer, and a line with the person's own words opens to them.
@@ -289,17 +290,6 @@ export function RequestRecordLine({ row }: RequestRecordLineProps): ReactNode {
 		);
 	} else if (origin !== null) source = <span className={styles['origin']}>{origin}</span>;
 	const note = record.request.kind === 'questions' ? null : record.request.note;
-	const line = (
-		<>
-			<ProductIcon name={recordIcon(record)} size='menu-leading' />
-			<span className={styles['text']}>
-				<RecordText record={record} />
-			</span>
-			{expandable ? (
-				<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
-			) : null}
-		</>
-	);
 	let details: ReactNode = null;
 	if (expandable && row.open) {
 		details = (
@@ -321,18 +311,12 @@ export function RequestRecordLine({ row }: RequestRecordLineProps): ReactNode {
 	return (
 		<div className={styles['root']}>
 			<div className={styles['head']}>
-				{expandable ? (
-					<button
-						aria-expanded={row.open}
-						className={styles['line']}
-						type='button'
-						onClick={() => toggle(row, !row.open)}
-					>
-						{line}
-					</button>
-				) : (
-					<div className={styles['line']}>{line}</div>
-				)}
+				<ProcessLine
+					icon={<ProductIcon name={recordIcon(record)} />}
+					open={expandable ? row.open : null}
+					words={<RecordText record={record} />}
+					onOpenChange={(open) => toggle(row, open)}
+				/>
 				{source}
 			</div>
 			{details}

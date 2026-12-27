@@ -1,17 +1,14 @@
-/* A line of the process that opens to the thinking under it, quiet, at the same start as the line. */
+/* A line of the process that opens to the thinking, quiet, under its words. */
 .root {
 	display: flex;
 	flex-direction: column;
 	min-inline-size: 0;
 }
 
-.detail {
-	color: var(--ob-sys-color-text-muted);
-}
-
 .text {
 	min-inline-size: 0;
-	padding-block: var(--ob-ref-space-0-5) var(--ob-ref-space-1-5);
+	padding-block: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
+	padding-inline-start: var(--ob-ref-space-6);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-body-sm);
 }
