@@ -48,13 +48,11 @@ export const esESGitGraphMessages = {
 	'gitGraph.details.copyHash': 'Copiar hash de confirmación',
 	'gitGraph.details.copyPath': 'Copiar ruta de acceso',
 	'gitGraph.details.copyRelativePath': 'Copiar ruta de acceso relativa',
-	'gitGraph.details.fileHistory': 'Mostrar solo las confirmaciones de este archivo',
 	'gitGraph.details.files':
 		'{count, plural, =0 {Ningún archivo modificado} one {# archivo} other {# archivos}}',
 	'gitGraph.details.filesList': 'Mostrar como lista',
 	'gitGraph.details.filesTree': 'Mostrar como árbol',
 	'gitGraph.details.firstRelease': 'Incluida por primera vez en {tag}',
-	'gitGraph.details.folderHistory': 'Mostrar solo las confirmaciones de esta carpeta',
 	'gitGraph.details.from': 'Desde',
 	'gitGraph.details.linesChanged':
 		'{insertions, plural, one {# línea añadida} other {# líneas añadidas}}, {deletions, plural, one {# línea quitada} other {# líneas quitadas}}',
@@ -162,14 +160,11 @@ export const esESGitGraphMessages = {
 	'gitGraph.view.byBranch': 'Por rama',
 	'gitGraph.view.byDate': 'Por fecha',
 	'gitGraph.view.commits': 'Confirmaciones',
-	'gitGraph.view.fold': 'Ocultar lo que trajeron las combinaciones',
 	'gitGraph.view.menu': 'Opciones de vista',
 	'gitGraph.view.order': 'Ordenar confirmaciones',
-	'gitGraph.view.own': 'Ocultar lo que ya tiene {branch}',
 	'gitGraph.view.refresh': 'Actualizar',
 	'gitGraph.view.remotes': 'Ramas remotas',
 	'gitGraph.view.show': 'Mostrar',
 	'gitGraph.view.stashes': 'Cambios guardados provisionalmente',
 	'gitGraph.view.tags': 'Etiquetas',
-	'gitGraph.view.worktrees': 'Cambios en otros árboles de trabajo',
 } as const satisfies Readonly<Partial<Record<GitGraphMessageId, string>>>;

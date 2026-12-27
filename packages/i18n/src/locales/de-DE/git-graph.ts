@@ -44,13 +44,11 @@ export const deDEGitGraphMessages = {
 	'gitGraph.details.copyHash': 'Commithash kopieren',
 	'gitGraph.details.copyPath': 'Pfad kopieren',
 	'gitGraph.details.copyRelativePath': 'Relativen Pfad kopieren',
-	'gitGraph.details.fileHistory': 'Nur Commits dieser Datei anzeigen',
 	'gitGraph.details.files':
 		'{count, plural, =0 {Keine Dateien geändert} one {# Datei} other {# Dateien}}',
 	'gitGraph.details.filesList': 'Als Liste anzeigen',
 	'gitGraph.details.filesTree': 'Als Struktur anzeigen',
 	'gitGraph.details.firstRelease': 'Zuerst in {tag}',
-	'gitGraph.details.folderHistory': 'Nur Commits dieses Ordners anzeigen',
 	'gitGraph.details.from': 'Von',
 	'gitGraph.details.linesChanged':
 		'{insertions, plural, one {# Zeile hinzugefügt} other {# Zeilen hinzugefügt}}, {deletions, plural, one {# Zeile entfernt} other {# Zeilen entfernt}}',
@@ -158,14 +156,11 @@ export const deDEGitGraphMessages = {
 	'gitGraph.view.byBranch': 'Nach Branch',
 	'gitGraph.view.byDate': 'Nach Datum',
 	'gitGraph.view.commits': 'Commits',
-	'gitGraph.view.fold': 'Durch Merges eingebrachte Commits ausblenden',
 	'gitGraph.view.menu': 'Anzeigeoptionen',
 	'gitGraph.view.order': 'Commits sortieren',
-	'gitGraph.view.own': 'Commits ausblenden, die {branch} schon hat',
 	'gitGraph.view.refresh': 'Aktualisieren',
 	'gitGraph.view.remotes': 'Remotebranches',
 	'gitGraph.view.show': 'Anzeigen',
 	'gitGraph.view.stashes': 'Stashes',
 	'gitGraph.view.tags': 'Tags',
-	'gitGraph.view.worktrees': 'Änderungen in anderen Worktrees',
 } as const satisfies Readonly<Partial<Record<GitGraphMessageId, string>>>;

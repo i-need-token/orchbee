@@ -60,17 +60,17 @@ export const gitGraphMessages = defineMessages({
 		'gitGraph.branches.hide',
 		'Button on a branch or remote that leaves it out of the graph.',
 	),
+	branchMenuAll: message(
+		'gitGraph.branches.menuAll',
+		'Menu item of the one branch picked out to show alone: every branch shows again.',
+	),
 	branchMenuAlso: message(
 		'gitGraph.branches.menuAlso',
 		'Menu item of a branch, while only some show, that shows its history beside theirs.',
 	),
 	branchMenuHide: message(
 		'gitGraph.branches.menuHide',
-		'Menu item of a branch that leaves it out of the graph while every branch shows.',
-	),
-	branchMenuNotOnly: message(
-		'gitGraph.branches.menuNotOnly',
-		'Menu item of a branch picked out to show alone; after the last one every branch shows again.',
+		'Menu item of a branch that shows: it leaves the graph.',
 	),
 	branchMenuOnly: message(
 		'gitGraph.branches.menuOnly',
@@ -534,7 +534,7 @@ export const gitGraphMessages = defineMessages({
 	),
 	viewOwn: message(
 		'gitGraph.view.own',
-		'View menu: shows only commits that are not in the main branch, which the text names.',
+		'View menu: leaves out the commits that are in the main branch, which the text names.',
 	),
 	viewRemotes: message('gitGraph.view.remotes', 'View menu: whether the branches of remotes show.'),
 	viewShow: message(

@@ -23,14 +23,16 @@ export function branchViewRows(
 	const { hidden, remotes, scope } = options;
 	const { kind, name, remote } = reference;
 	if (kind === 'tag') return [];
-	const picked = scope.kind === 'refs' ? scope.refs : null;
-	const join = picked === null ? gitGraphMessages.branchMenuOnly : gitGraphMessages.branchMenuAlso;
+	const picked = scope.kind === 'refs' ? scope.refs : [];
+	const join =
+		picked.length === 0 ? gitGraphMessages.branchMenuOnly : gitGraphMessages.branchMenuAlso;
+	// Without the last one picked out, every branch shows again.
+	const leave =
+		picked.length === 1 ? gitGraphMessages.branchMenuAll : gitGraphMessages.branchMenuHide;
 	const pick: GraphMenuItem = {
 		icon: 'filter',
 		id: 'view-only',
-		label: intl.formatMessage(
-			picked?.includes(name) === true ? gitGraphMessages.branchMenuNotOnly : join,
-		),
+		label: intl.formatMessage(picked.includes(name) ? leave : join),
 		run: () => onOptions({ scope: scopeWith(scope, name) }),
 	};
 	// A branch is left out by its own name only while every branch shows, and not where its remote is

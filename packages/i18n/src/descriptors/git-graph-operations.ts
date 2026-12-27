@@ -510,8 +510,6 @@ export const gitGraphOperationsMessages = defineMessages({
 		'gitGraphOperations.look.title',
 		'Title of the dialog for a commit or tag. {name} brings the spaces it needs in Chinese.',
 	),
-	menuBranchFrom: message('gitGraphOperations.menu.branchFrom', 'Menu item of a branch or tag.'),
-	menuBranchHere: message('gitGraphOperations.menu.branchHere', 'Menu item of a commit.'),
 	menuChange: message(
 		'gitGraphOperations.menu.change',
 		'Menu item of a commit that opens a submenu: its message, combining, removing.',
@@ -526,7 +524,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	menuCombineMany: message(
 		'gitGraphOperations.menu.combineMany',
-		'Menu item of several selected commits.',
+		'Menu item of several selected commits: they become one.',
 	),
 	menuCommit: message(
 		'gitGraphOperations.menu.commit',
@@ -538,11 +536,11 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	menuCompareTwo: message(
 		'gitGraphOperations.menu.compareTwo',
-		'Menu item of two selected commits.',
+		'Menu item of two selected commits: what differs between them.',
 	),
 	menuCompareWith: message(
 		'gitGraphOperations.menu.compareWith',
-		'Menu item of a branch or tag: what differs from the current branch.',
+		'Menu item of a branch or tag: what differs from the branch checked out.',
 	),
 	menuCopyHash: message(
 		'gitGraphOperations.menu.copyHash',
@@ -564,6 +562,14 @@ export const gitGraphOperationsMessages = defineMessages({
 		'gitGraphOperations.menu.copyPath',
 		'Menu item that copies the folder of a worktree.',
 	),
+	menuCreateBranch: message(
+		'gitGraphOperations.menu.createBranch',
+		'Menu item of a commit, a branch, a tag or a stash: a branch that starts there.',
+	),
+	menuCreateTag: message(
+		'gitGraphOperations.menu.createTag',
+		'Menu item of a commit: a tag on it.',
+	),
 	menuDelete: message('gitGraphOperations.menu.delete', 'Menu item of a branch or tag.'),
 	menuDeleteRemote: message(
 		'gitGraphOperations.menu.deleteRemote',
@@ -576,7 +582,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuDiscard: message('gitGraphOperations.menu.discard', 'Menu item of the uncommitted changes.'),
 	menuEdit: message(
 		'gitGraphOperations.menu.edit',
-		'Menu item of a commit: opens the list of commits from the branch’s latest one down to it, to reorder, combine, reword and remove them.',
+		'Menu item of a commit: opens the list of commits from the branch’s latest one down to it, to reorder, combine, reword and remove them; Git’s interactive rebase.',
 	),
 	menuFetch: message(
 		'gitGraphOperations.menu.fetch',
@@ -584,15 +590,11 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	menuLook: message(
 		'gitGraphOperations.menu.look',
-		'Menu item of a commit; a dialog offers to look around or to start a branch.',
-	),
-	menuLookAt: message(
-		'gitGraphOperations.menu.lookAt',
-		'Menu item of a tag; a dialog offers to look around or to start a branch.',
+		'Menu item of a commit or a tag; a dialog offers to look around or to start a branch. Git’s checkout.',
 	),
 	menuMerge: message(
 		'gitGraphOperations.menu.merge',
-		'Menu item: brings what is right-clicked into the current branch.',
+		'Menu item: brings what is right-clicked into the branch checked out.',
 	),
 	menuMore: message(
 		'gitGraphOperations.menu.more',
@@ -604,23 +606,11 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	menuPick: message(
 		'gitGraphOperations.menu.pick',
-		'Menu item of a commit in another branch; Git’s cherry-pick.',
+		'Menu item of one or several commits in another branch, which the branch checked out gets a copy of; Git’s cherry-pick.',
 	),
 	menuPickCurrent: message(
 		'gitGraphOperations.menu.pickCurrent',
-		'The same menu item while no branch is checked out, so that it cannot run.',
-	),
-	menuPickMany: message(
-		'gitGraphOperations.menu.pickMany',
-		'Menu item of several selected commits; Git’s cherry-pick.',
-	),
-	menuPositions: message(
-		'gitGraphOperations.menu.positions',
-		'Menu item of a branch: opens the list of places it was at, to get back what a reset or a rebase took away.',
-	),
-	menuPrune: message(
-		'gitGraphOperations.menu.prune',
-		'Menu item for all branches (fetch --prune): gets what is new, and remote branches that no longer exist go from the list; local ones stay. It has room for about 30 letters.',
+		'Name of the act that copies commits onto the branch checked out; Git’s cherry-pick.',
 	),
 	menuPublish: message(
 		'gitGraphOperations.menu.publish',
@@ -629,10 +619,12 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuPull: message('gitGraphOperations.menu.pull', 'Menu item of the current branch.'),
 	menuPullInto: message(
 		'gitGraphOperations.menu.pullInto',
-		'Menu item of the remote branch that the current branch follows: pulls it into that branch, which {branch} names.',
+		'Menu item of the remote branch that the branch checked out follows: pulls it into that branch.',
 	),
-	menuPush: message('gitGraphOperations.menu.push', 'Menu item of a branch.'),
-	menuPushTag: message('gitGraphOperations.menu.pushTag', 'Menu item of a tag.'),
+	menuPush: message(
+		'gitGraphOperations.menu.push',
+		'Menu item of a branch, or of a tag in a repository with one remote.',
+	),
 	menuPushTagTo: message(
 		'gitGraphOperations.menu.pushTagTo',
 		'Menu item of a tag in a repository with several remotes; it opens one row for each remote, by its name.',
@@ -643,7 +635,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	menuRebase: message(
 		'gitGraphOperations.menu.rebase',
-		'Menu item of a branch or commit: the current branch’s own commits are made again after it; Git’s rebase.',
+		'Menu item of a branch or commit: the own commits of the branch checked out are made again after it; Git’s rebase.',
 	),
 	menuRemove: message(
 		'gitGraphOperations.menu.remove',
@@ -652,7 +644,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuRename: message('gitGraphOperations.menu.rename', 'Menu item of a branch.'),
 	menuReset: message(
 		'gitGraphOperations.menu.reset',
-		'Menu item of a commit the current branch is not at, or of a remote branch: the current branch moves there; Git’s reset.',
+		'Menu item of a commit the branch checked out is not at, or of a remote branch: that branch moves there; Git’s reset.',
 	),
 	menuRevert: message(
 		'gitGraphOperations.menu.revert',
@@ -661,27 +653,25 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuReword: message('gitGraphOperations.menu.reword', 'Menu item of a commit.'),
 	menuShowWorkspace: message(
 		'gitGraphOperations.menu.showWorkspace',
-		'Menu item of a branch or worktree that is open in another Workspace; it shows that Workspace.',
+		'Button of a notice about a branch that is open in another Workspace; it shows that Workspace.',
 	),
 	menuStash: message(
 		'gitGraphOperations.menu.stash',
 		'Menu item of the uncommitted changes, and button where they are in the way of something.',
 	),
 	menuStashApply: message('gitGraphOperations.menu.stashApply', 'Menu item of a stash.'),
-	menuStashBranch: message('gitGraphOperations.menu.stashBranch', 'Menu item of a stash.'),
 	menuStashPop: message(
 		'gitGraphOperations.menu.stashPop',
 		'Menu item of a stash; Git’s stash pop.',
 	),
 	menuSwitch: message(
 		'gitGraphOperations.menu.switch',
-		'Menu item of a branch, and button that switches to an existing branch; it is checked out.',
+		'Menu item of a branch, which is checked out at once; Git’s checkout.',
 	),
 	menuTagDetails: message(
 		'gitGraphOperations.menu.tagDetails',
 		'Menu item of a tag with a message: goes to its commit, where the details show what the tag says and who made it.',
 	),
-	menuTagHere: message('gitGraphOperations.menu.tagHere', 'Menu item of a commit.'),
 	menuTakeBack: message(
 		'gitGraphOperations.menu.takeBack',
 		'Menu item of the current branch’s latest commit: it goes while its changes stay in the files; the name Source Control has for it.',
@@ -692,7 +682,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	menuUpdateLocal: message(
 		'gitGraphOperations.menu.updateLocal',
-		'Menu item of a remote branch that a local branch follows which is not checked out: brings the local branch {local} up to it without switching.',
+		'Menu item of a remote branch that a local branch follows which is not checked out: brings the local branch up to it without checking it out.',
 	),
 	menuUpstream: message(
 		'gitGraphOperations.menu.upstream',
@@ -701,6 +691,14 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuWeb: message(
 		'gitGraphOperations.menu.web',
 		'Menu item that opens the page of a commit, branch or tag; {site} is GitHub, GitLab or a similar site.',
+	),
+	menuWorkspace: message(
+		'gitGraphOperations.menu.workspace',
+		'Menu item of a branch or worktree that is open in another Workspace; it shows that Workspace.',
+	),
+	menuWorktree: message(
+		'gitGraphOperations.menu.worktree',
+		'Menu item of a branch or worktree that no Workspace has open yet; it opens in one of its own.',
 	),
 	mergeAlways: message(
 		'gitGraphOperations.merge.always',
@@ -988,10 +986,6 @@ export const gitGraphOperationsMessages = defineMessages({
 	pushSummary: message(
 		'gitGraphOperations.push.summary',
 		'What to do about commits of others on the remote branch.',
-	),
-	pushSwitchFirst: message(
-		'gitGraphOperations.push.switchFirst',
-		'Button when a branch that is not checked out needs a pull first.',
 	),
 	pushSwitchSummary: message(
 		'gitGraphOperations.push.switchSummary',
@@ -1311,6 +1305,10 @@ export const gitGraphOperationsMessages = defineMessages({
 		'gitGraphOperations.switch.other',
 		'In the dialog for a remote branch whose name another local branch has.',
 	),
+	switchTo: message(
+		'gitGraphOperations.switch.to',
+		'Button of a notice or a dialog that checks out the branch it names.',
+	),
 	switchUpdate: message(
 		'gitGraphOperations.switch.update',
 		'Button that moves a branch forward to its remote one.',
@@ -1379,59 +1377,17 @@ export const gitGraphOperationsMessages = defineMessages({
 		'gitGraphOperations.web.title',
 		'Name of the action that opens the page of a commit, branch or tag on GitHub, GitLab or a similar site.',
 	),
-	wordCheckout: message(
-		'gitGraphOperations.word.checkout',
-		'Git’s own word, shown muted at the end of a menu item for people who meet it elsewhere; in other languages the usual translation stands before it.',
-	),
 	wordDetached: message(
 		'gitGraphOperations.word.detached',
 		'Git’s own word beside “Just look around”.',
 	),
-	wordDrop: message('gitGraphOperations.word.drop', 'Git’s own word for removing a commit.'),
-	wordForward: message(
-		'gitGraphOperations.word.forward',
-		'Git’s own word for moving a branch to a commit that has all of its own already; in other languages the usual translation stands before it.',
-	),
-	wordInteractive: message(
-		'gitGraphOperations.word.interactive',
-		'Git’s own word for editing several commits.',
-	),
-	wordMerge: message('gitGraphOperations.word.merge', 'Git’s own word for merging.'),
-	wordPick: message(
-		'gitGraphOperations.word.pick',
-		'Git’s own word for copying a commit; in other languages the usual translation stands before it.',
-	),
-	wordPop: message(
-		'gitGraphOperations.word.pop',
-		'Git’s own word for applying and deleting a stash.',
-	),
-	wordPrune: message(
-		'gitGraphOperations.word.prune',
-		'Git’s own word for forgetting the branches a remote no longer has.',
-	),
 	wordRebase: message(
 		'gitGraphOperations.word.rebase',
 		'Git’s own word for putting a branch on top of another; in other languages the usual translation stands before it.',
-	),
-	wordReflog: message(
-		'gitGraphOperations.word.reflog',
-		'Git’s own word for the record of a branch’s earlier positions.',
-	),
-	wordReset: message(
-		'gitGraphOperations.word.reset',
-		'Git’s own word for moving a branch; in other languages the usual translation stands before it.',
-	),
-	wordRevert: message(
-		'gitGraphOperations.word.revert',
-		'Git’s own word for undoing a commit’s changes with a new one; in other languages the usual translation stands before it.',
 	),
 	wordSquash: message(
 		'gitGraphOperations.word.squash',
 		'Git’s own word for making one commit of several; in other languages the usual translation stands before it.',
 	),
 	wordStash: message('gitGraphOperations.word.stash', 'Git’s own word for putting changes aside.'),
-	wordUpstream: message(
-		'gitGraphOperations.word.upstream',
-		'Git’s own word for the remote branch a branch follows; in other languages the usual translation stands before it.',
-	),
 });

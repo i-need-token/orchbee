@@ -50,18 +50,15 @@ interface GitGraphMenuGroupsProps {
 	readonly menu: keyof typeof PARTS;
 }
 
-/**
- * The rows of a menu of the graph. At a row's end stands why it cannot run now, or else its keys, or
- * else Git's own word for it.
- */
+/** The rows of a menu of the graph. At a row's end stands why it cannot run now, or else its keys. */
 export function GitGraphMenuGroups({ choose, groups, menu }: GitGraphMenuGroupsProps): ReactNode {
 	const { Group, Item, Separator, Shortcut, Sub, SubContent, SubTrigger } = PARTS[menu];
 	return groups.map((group, index) => (
 		<Fragment key={group[0]?.id ?? index}>
 			{index > 0 ? <Separator /> : null}
 			<Group>
-				{group.map(({ destructive, disabled, hint, icon, id, items, label, run, shortcut }) => {
-					const trailing = disabled ?? shortcut ?? hint;
+				{group.map(({ destructive, disabled, icon, id, items, label, run, shortcut }) => {
+					const trailing = disabled ?? shortcut;
 					const content = (
 						<>
 							<ProductIcon name={icon} size='menu-leading' />

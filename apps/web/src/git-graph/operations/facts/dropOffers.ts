@@ -126,7 +126,7 @@ function joining(
 	const target = placeOf(from);
 	const able: GraphActAvailability =
 		ahead === 0
-			? { kind: 'disabled', reason: messages.refusedHas, values: { branch: branch.short } }
+			? { kind: 'disabled', reason: messages.refusedHas }
 			: ableOn(ground, branch, 'merge', target);
 	return [
 		{ ...pair, able, act: 'merge', asks: true, deed: 'merge', target },

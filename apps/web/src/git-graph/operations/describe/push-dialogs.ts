@@ -119,7 +119,7 @@ export function describeApart(
 		others: [force],
 		primary: here
 			? { id: 'pull', label: words.say(messages.pushPullFirst) }
-			: { id: 'switch', label: words.say(messages.pushSwitchFirst, names) },
+			: { id: 'switch', label: words.say(messages.switchTo, { name: branch.short }) },
 		summary: words.say(here ? messages.pushSummary : messages.pushSwitchSummary, {
 			...names,
 			count,

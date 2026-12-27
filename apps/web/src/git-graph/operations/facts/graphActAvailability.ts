@@ -78,9 +78,7 @@ function joining(
 	if (head === null) return refused(messages.refusedDetached);
 	if (point.reference?.name === head.reference.name) return HIDDEN;
 	if (ground.history.distances.between(point.commit, head.commit)?.ahead === 0) {
-		return point.reference === null
-			? HIDDEN
-			: refused(messages.refusedHas, { branch: head.reference.short });
+		return point.reference === null ? HIDDEN : refused(messages.refusedHas);
 	}
 	return unlessBusy(ground.summary);
 }
@@ -101,7 +99,7 @@ function applying(
 	if (kind === 'pick' && had.length === rows.length) return HIDDEN;
 	if (kind === 'revert' && had.length === 0) return HIDDEN;
 	if (kind === 'revert' && had.length < rows.length) {
-		return refused(messages.refusedElsewhere, { branch: head.reference.short });
+		return refused(messages.refusedElsewhere);
 	}
 	if (rows.length > MAXIMUM_APPLIED) return refused(messages.refusedLong);
 	// Which side of a merge counts can be asked for one of them only.

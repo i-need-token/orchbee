@@ -343,7 +343,7 @@ export function remoteActs(
 						{ branch: reference.short, upstream: upstream.short },
 						{
 							act: 'switch',
-							label: messages.menuSwitch,
+							label: messages.switchTo,
 							target: { kind: 'reference', name: reference.name },
 							values: { name: reference.short },
 						},

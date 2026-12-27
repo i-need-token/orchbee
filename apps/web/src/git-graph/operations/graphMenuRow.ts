@@ -20,12 +20,9 @@ export function graphMenuRow(
 ): GraphMenuItem | null {
 	if (able.kind === 'hidden') return null;
 	const look = GRAPH_ACT_LOOKS[like];
-	const hint = look.word === undefined ? '' : say(look.word);
 	return {
 		destructive: look.destructive,
 		disabled: able.kind === 'disabled' ? say(able.reason, able.values) : undefined,
-		// A label that has Git's word already need not say it twice.
-		hint: hint === '' || label.toLowerCase().includes(hint.toLowerCase()) ? undefined : hint,
 		icon: icon ?? look.icon,
 		id: act,
 		label,

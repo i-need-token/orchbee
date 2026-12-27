@@ -146,7 +146,7 @@ export function describeNewBranch(
 		others:
 			open === null
 				? []
-				: [{ id: 'open', label: words.say(messages.menuSwitch, { name: open.short }) }],
+				: [{ id: 'open', label: words.say(messages.switchTo, { name: open.short }) }],
 		primary: { label: words.say(messages.branchSubmit) },
 		summary,
 		title: words.say(messages.branchTitle, { name: words.point(from) }),

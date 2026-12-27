@@ -6,11 +6,10 @@ import type { GraphWords } from './describe/graphWords';
 import type { GraphActGround } from './facts/graphActAvailability';
 import { headPoint, upstreamOf, usualRemote } from './facts/graph-points';
 import { localTwin } from './facts/localTwin';
-import { pushedUpTo, pushState } from './facts/push-state';
 import { webPage } from './facts/webPage';
 import { graphMenuRow } from './graphMenuRow';
 import type { GraphActKind, GraphActTarget } from './types/graph-act';
-import type { GraphActAvailability } from './types/graph-act-availability';
+import type { GraphActAvailability, GraphMessage } from './types/graph-act-availability';
 import { targetCommits, targetPoint } from './utils/graph-act-targets';
 
 const messages = gitGraphOperationsMessages;
@@ -52,7 +51,11 @@ function together(...groups: readonly GraphMenuGroup[]): readonly GraphMenuGroup
 	return joined;
 }
 
-/** What can be done to a part of the graph: every act that makes sense there, with why one cannot run. */
+/**
+ * What can be done to a part of the graph: every act that makes sense there, with why one cannot run.
+ * A row says what it does and no more: the menu stands on what it is done to, and the dialog of an act
+ * that asks names both sides.
+ */
 export function graphMenu(
 	{ availability, ground, run, view, words: { say } }: GraphMenuOptions,
 	target: GraphMenuPlace,
@@ -72,9 +75,9 @@ export function graphMenu(
 	const rowOn = (act: GraphActKind, on: GraphActTarget, label: string): Row =>
 		graphMenuRow({ able: availability(act, on), act, label, run: () => run(act, on) }, say);
 
-	/** A row that names the branch checked out, or just the act while none is. */
-	const onBranch = (act: GraphActKind, label: (name: string) => string): Row =>
-		row(act, branch === null ? say(GRAPH_ACT_LOOKS[act].title) : label(branch));
+	/** A row that says how the branch checked out takes part, or just the act while none is. */
+	const onBranch = (act: GraphActKind, label: GraphMessage): Row =>
+		row(act, say(branch === null ? GRAPH_ACT_LOOKS[act].title : label));
 
 	const submenu = (
 		id: string,
@@ -91,49 +94,33 @@ export function graphMenu(
 
 	const site = point === null ? '' : (webPage(history, point)?.site ?? '');
 	const web = (): Row => row('open-web', say(messages.menuWeb, { site }));
-	const showPlace = (path: string | null): Row => {
-		const place = path === null ? undefined : ground.places.get(path);
-		return place === undefined
-			? row('show-place', say(sourceControlMessages.openWorktree))
-			: row(
-					'show-place',
-					say(messages.menuShowWorkspace, { workspace: place.name }),
-					'arrow-right',
-				);
-	};
-	const merge = (): Row => onBranch('merge', (name) => say(messages.menuMerge, { branch: name }));
-	const rebase = (): Row =>
-		onBranch('rebase', (name) => say(messages.menuRebase, { branch: name }));
-	const compareBranch = (): Row =>
-		row('compare-branch', say(messages.menuCompareWith, { branch: branch ?? '' }));
+	const showPlace = (path: string | null): Row =>
+		path === null || !ground.places.has(path)
+			? row('show-place', say(messages.menuWorktree))
+			: row('show-place', say(messages.menuWorkspace), 'arrow-right');
+	const createBranch = (): Row => row('create-branch', say(messages.menuCreateBranch));
+	const merge = (): Row => onBranch('merge', messages.menuMerge);
+	const rebase = (): Row => onBranch('rebase', messages.menuRebase);
+	const reset = (): Row => onBranch('reset', messages.menuReset);
+	const compareBranch = (): Row => row('compare-branch', say(messages.menuCompareWith));
 
-	const onCommit = (): readonly GraphMenuGroup[] => {
-		const pushed =
-			head === null || point === null ? null : pushedUpTo(history, pushState(history, head), point);
-		return together(
-			group(
-				row('create-branch', say(messages.menuBranchHere)),
-				row('create-tag', say(messages.menuTagHere)),
-			),
+	const onCommit = (): readonly GraphMenuGroup[] =>
+		together(
+			group(createBranch(), row('create-tag', say(messages.menuCreateTag))),
 			group(
 				row('switch', say(messages.menuLook), 'eye'),
-				onBranch('pick', (name) => say(messages.menuPick, { branch: name })),
+				row('pick', say(messages.menuPick, { count: 1 })),
 				row('revert', say(messages.menuRevert, { count: 1 })),
 				submenu('change', 'edit', say(messages.menuChange), [
 					group(
 						row('reword', say(messages.menuReword)),
 						row('combine', say(messages.menuCombine)),
-						row('remove', say(messages.menuRemove, { branch: branch ?? '', count: 1 })),
+						row('remove', say(messages.menuRemove, { count: 1 })),
 					),
 					group(row('edit', say(messages.menuEdit))),
 				]),
 			),
-			group(
-				merge(),
-				rebase(),
-				onBranch('reset', (name) => say(messages.menuReset, { branch: name })),
-				row('take-back', say(messages.menuTakeBack)),
-			),
+			group(merge(), rebase(), reset(), row('take-back', say(messages.menuTakeBack))),
 			group(
 				row('compare', say(messages.menuCompareFiles)),
 				web(),
@@ -141,36 +128,29 @@ export function graphMenu(
 				row('copy-message', say(messages.menuCopyMessage)),
 				more(
 					group(
-						row('push-up-to', say(messages.menuPushUpTo, { count: pushed ?? 0 })),
+						row('push-up-to', say(messages.menuPushUpTo)),
 						row('move-branch', say(messages.menuMoveOther)),
 						row('copy-link', say(messages.menuCopyLink)),
 					),
 				),
 			),
 		);
-	};
 
 	const onReference = (): readonly GraphMenuGroup[] => {
 		if (reference === null) return [];
-		const { kind, short, worktree } = reference;
+		const { kind, worktree } = reference;
 		const upstream = upstreamOf(history, reference);
 		const remote = reference.remote ?? usualRemote(history) ?? '';
-		const branchFrom = row('create-branch', say(messages.menuBranchFrom, { name: short }));
 		const copyName = row('copy-name', say(messages.menuCopyName));
 		switch (kind) {
 			case 'branch':
 				return [
 					...together(
-						group(
-							row('switch', say(messages.menuSwitch, { name: short })),
-							showPlace(worktree),
-							merge(),
-							rebase(),
-						),
+						group(row('switch', say(messages.menuSwitch)), showPlace(worktree), merge(), rebase()),
 						group(
 							row('push', say(upstream === null ? messages.menuPublish : messages.menuPush)),
 							row('pull', say(messages.menuPull)),
-							row('update', say(messages.menuUpdate, { upstream: upstream?.short ?? '' })),
+							row('update', say(messages.menuUpdate)),
 						),
 						view,
 					),
@@ -179,10 +159,10 @@ export function graphMenu(
 						web(),
 						copyName,
 						more(
-							group(branchFrom, compareBranch()),
+							group(createBranch(), compareBranch()),
 							group(
 								row('upstream', say(messages.menuUpstream)),
-								row('positions', say(messages.menuPositions, { branch: short })),
+								row('positions', say(messages.undoPositions)),
 							),
 						),
 					),
@@ -197,28 +177,22 @@ export function graphMenu(
 				return [
 					...together(
 						group(
-							row('switch', say(messages.menuSwitch, { name: short })),
+							row('switch', say(messages.menuSwitch)),
 							follower === null
 								? null
 								: rowOn(
 										'update',
 										{ kind: 'reference', name: follower.name },
-										say(messages.menuUpdateLocal, { local: follower.short, name: short }),
+										say(messages.menuUpdateLocal),
 									),
 							// What the branch checked out follows is pulled, which fetches before it merges.
-							pulled
-								? rowOn(
-										'pull',
-										{ kind: 'repository' },
-										say(messages.menuPullInto, { branch: branch ?? '' }),
-									)
-								: merge(),
+							pulled ? rowOn('pull', { kind: 'repository' }, say(messages.menuPullInto)) : merge(),
 							rebase(),
-							onBranch('reset', (name) => say(messages.menuReset, { branch: name })),
+							reset(),
 						),
 						view,
 					),
-					group(web(), copyName, more(group(branchFrom, compareBranch()))),
+					group(web(), copyName, more(group(createBranch(), compareBranch()))),
 					group(row('delete-remote-branch', say(messages.menuDeleteRemote, { remote }))),
 				];
 			}
@@ -230,23 +204,19 @@ export function graphMenu(
 					return item === null ? null : { ...item, id: `push-tag:${to}` };
 				};
 				const pushIcon = GRAPH_ACT_LOOKS['push-tag'].icon;
-				const pushHere =
-					remotes.length === 0
-						? row('push-tag', say(messages.menuPush))
-						: row('push-tag', say(messages.menuPushTag, { remote }));
 				return [
 					...together(
 						group(
 							row('show-tag', say(messages.menuTagDetails)),
-							row('switch', say(messages.menuLookAt, { name: short }), 'eye'),
+							row('switch', say(messages.menuLook), 'eye'),
 							remotes.length < 2
-								? pushHere
+								? row('push-tag', say(messages.menuPush))
 								: submenu('push-tag-to', pushIcon, say(messages.menuPushTagTo), [
 										// The usual one first, as the row of a single remote names it.
 										group(pushTo(remote), ...remotes.filter((to) => to !== remote).map(pushTo)),
 									]),
 						),
-						group(web(), copyName, more(group(branchFrom, merge(), compareBranch()))),
+						group(web(), copyName, more(group(createBranch(), merge(), compareBranch()))),
 					),
 					group(row('delete-tag', say(messages.menuDelete))),
 				];
@@ -256,12 +226,12 @@ export function graphMenu(
 
 	const onCommits = (count: number): readonly GraphMenuGroup[] => [
 		group(
-			onBranch('pick', (name) => say(messages.menuPickMany, { branch: name, count })),
+			row('pick', say(messages.menuPick, { count })),
 			row('revert', say(messages.menuRevert, { count })),
 		),
 		group(
 			row('combine', say(messages.menuCombineMany, { count })),
-			row('remove', say(messages.menuRemove, { branch: branch ?? '', count })),
+			row('remove', say(messages.menuRemove, { count })),
 			row('edit', say(messages.menuEdit)),
 		),
 		group(
@@ -276,7 +246,7 @@ export function graphMenu(
 				return [
 					group(
 						row('clean-up', say(messages.menuClean)),
-						row('fetch-prune', say(messages.menuPrune)),
+						row('fetch-prune', say(sourceControlMessages.fetchPrune)),
 					),
 				];
 			case 'commit':
@@ -290,7 +260,7 @@ export function graphMenu(
 					group(
 						row('apply-stash', say(messages.menuStashApply)),
 						row('pop-stash', say(messages.menuStashPop)),
-						row('create-branch', say(messages.menuStashBranch)),
+						createBranch(),
 					),
 					group(row('copy-name', say(messages.menuCopyHash, { count: 1 }))),
 					group(row('drop-stash', say(messages.menuDeleteStash))),

@@ -46,13 +46,11 @@ export const frFRGitGraphMessages = {
 	'gitGraph.details.copyHash': 'Copier le hachage du commit',
 	'gitGraph.details.copyPath': 'Copier le chemin',
 	'gitGraph.details.copyRelativePath': 'Copier le chemin relatif',
-	'gitGraph.details.fileHistory': 'Afficher uniquement les commits de ce fichier',
 	'gitGraph.details.files':
 		'{count, plural, =0 {Aucun fichier modifié} one {# fichier} other {# fichiers}}',
 	'gitGraph.details.filesList': 'Afficher sous forme de liste',
 	'gitGraph.details.filesTree': 'Afficher sous forme d’arborescence',
 	'gitGraph.details.firstRelease': 'Présent depuis {tag}',
-	'gitGraph.details.folderHistory': 'Afficher uniquement les commits de ce dossier',
 	'gitGraph.details.from': 'De',
 	'gitGraph.details.linesChanged':
 		'{insertions, plural, one {# ligne ajoutée} other {# lignes ajoutées}}, {deletions, plural, one {# ligne supprimée} other {# lignes supprimées}}',
@@ -160,14 +158,11 @@ export const frFRGitGraphMessages = {
 	'gitGraph.view.byBranch': 'Par branche',
 	'gitGraph.view.byDate': 'Par date',
 	'gitGraph.view.commits': 'Commits',
-	'gitGraph.view.fold': 'Masquer les apports des fusions',
 	'gitGraph.view.menu': 'Options d’affichage',
 	'gitGraph.view.order': 'Trier les commits',
-	'gitGraph.view.own': 'Masquer le contenu de {branch}',
 	'gitGraph.view.refresh': 'Actualiser',
 	'gitGraph.view.remotes': 'Branches distantes',
 	'gitGraph.view.show': 'Afficher',
 	'gitGraph.view.stashes': 'Remises',
 	'gitGraph.view.tags': 'Étiquettes',
-	'gitGraph.view.worktrees': 'Modifications des autres arbres de travail',
 } as const satisfies Readonly<Partial<Record<GitGraphMessageId, string>>>;

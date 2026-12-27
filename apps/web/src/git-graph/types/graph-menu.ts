@@ -32,8 +32,6 @@ export interface GraphMenuItem {
 	readonly destructive?: boolean | undefined;
 	/** Why it cannot run now, in a few plain words; undefined while it can. */
 	readonly disabled?: string | undefined;
-	/** Git's own word for it, which shows where others say why they cannot run. */
-	readonly hint?: string | undefined;
 	readonly icon: ProductIconName;
 	readonly id: string;
 	/** The rows of the menu it opens, instead of running anything. */

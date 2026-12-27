@@ -7,6 +7,8 @@
 	flex-direction: column;
 }
 
+/* As wide as its rows need, which may end in why they cannot run. */
 .menu {
-	width: var(--ob-ref-size-menu-wide);
+	width: max-content;
+	min-width: var(--ob-ref-size-menu);
 }

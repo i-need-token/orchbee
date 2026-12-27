@@ -1,11 +1,14 @@
+/* As wide as its rows need, which may end in why they cannot run. */
 .menu {
-	width: var(--ob-ref-size-menu-wide);
+	width: max-content;
+	min-width: var(--ob-ref-size-menu);
 }
 
 /* A row stays on one line: its label gives way first, down to two fifths, then what follows it. */
 .label {
 	overflow: hidden;
 	min-width: 0;
+	max-width: var(--ob-ref-container-sm);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

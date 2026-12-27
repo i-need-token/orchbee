@@ -44,13 +44,11 @@ export const ptPTGitGraphMessages = {
 	'gitGraph.details.copyHash': 'Copiar o hash do commit',
 	'gitGraph.details.copyPath': 'Copiar caminho',
 	'gitGraph.details.copyRelativePath': 'Copiar caminho relativo',
-	'gitGraph.details.fileHistory': 'Mostrar só os commits deste ficheiro',
 	'gitGraph.details.files':
 		'{count, plural, =0 {Nenhum ficheiro alterado} one {# ficheiro} other {# ficheiros}}',
 	'gitGraph.details.filesList': 'Mostrar como lista',
 	'gitGraph.details.filesTree': 'Mostrar como árvore',
 	'gitGraph.details.firstRelease': 'Incluído primeiro em {tag}',
-	'gitGraph.details.folderHistory': 'Mostrar só os commits desta pasta',
 	'gitGraph.details.from': 'De',
 	'gitGraph.details.linesChanged':
 		'{insertions, plural, one {# linha adicionada} other {# linhas adicionadas}}, {deletions, plural, one {# linha removida} other {# linhas removidas}}',
@@ -158,14 +156,11 @@ export const ptPTGitGraphMessages = {
 	'gitGraph.view.byBranch': 'Por ramo',
 	'gitGraph.view.byDate': 'Por data',
 	'gitGraph.view.commits': 'Commits',
-	'gitGraph.view.fold': 'Ocultar o que as integrações trouxeram',
 	'gitGraph.view.menu': 'Opções de visualização',
 	'gitGraph.view.order': 'Ordenar commits',
-	'gitGraph.view.own': 'Ocultar o que {branch} já tem',
 	'gitGraph.view.refresh': 'Atualizar',
 	'gitGraph.view.remotes': 'Ramos remotos',
 	'gitGraph.view.show': 'Mostrar',
 	'gitGraph.view.stashes': 'Stashes',
 	'gitGraph.view.tags': 'Etiquetas',
-	'gitGraph.view.worktrees': 'Alterações noutras árvores de trabalho',
 } as const satisfies Readonly<Partial<Record<GitGraphMessageId, string>>>;

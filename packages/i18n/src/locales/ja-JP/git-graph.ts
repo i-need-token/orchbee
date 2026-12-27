@@ -44,13 +44,11 @@ export const jaJPGitGraphMessages = {
 	'gitGraph.details.copyHash': 'コミット ハッシュのコピー',
 	'gitGraph.details.copyPath': 'パスのコピー',
 	'gitGraph.details.copyRelativePath': '相対パスをコピー',
-	'gitGraph.details.fileHistory': 'このファイルのコミットのみ表示',
 	'gitGraph.details.files':
 		'{count, plural, =0 {変更されたファイルはありません} other {#個のファイル}}',
 	'gitGraph.details.filesList': 'リストとして表示',
 	'gitGraph.details.filesTree': 'ツリーとして表示',
 	'gitGraph.details.firstRelease': '初出: {tag}',
-	'gitGraph.details.folderHistory': 'このフォルダーのコミットのみ表示',
 	'gitGraph.details.from': '比較元',
 	'gitGraph.details.linesChanged':
 		'{insertions, plural, other {#行追加}}、{deletions, plural, other {#行削除}}',
@@ -154,14 +152,11 @@ export const jaJPGitGraphMessages = {
 	'gitGraph.view.byBranch': 'ブランチ順',
 	'gitGraph.view.byDate': '日付順',
 	'gitGraph.view.commits': 'コミット',
-	'gitGraph.view.fold': 'マージで取り込まれたコミットを非表示',
 	'gitGraph.view.menu': '表示オプション',
 	'gitGraph.view.order': 'コミットの並べ替え',
-	'gitGraph.view.own': '{branch}にあるコミットを非表示',
 	'gitGraph.view.refresh': '最新の情報に更新',
 	'gitGraph.view.remotes': 'リモート ブランチ',
 	'gitGraph.view.show': '表示',
 	'gitGraph.view.stashes': 'スタッシュ',
 	'gitGraph.view.tags': 'タグ',
-	'gitGraph.view.worktrees': '他のワークツリーの変更',
 } as const satisfies Readonly<Partial<Record<GitGraphMessageId, string>>>;
