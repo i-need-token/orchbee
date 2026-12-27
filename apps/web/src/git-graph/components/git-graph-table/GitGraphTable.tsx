@@ -156,10 +156,13 @@ export function GitGraphTable({
 	const { layout, rows } = history;
 	const { count } = rows;
 	const header = useRef<HTMLDivElement>(null);
-	const width = useMeasuredWidth(scroller);
+	// The list gives way to a notice while there is no row to show, and is another element once it is
+	// back, whose width and font are then read anew.
+	const listed = count > 0;
+	const width = useMeasuredWidth(scroller, listed);
 	const { columns, lanes, message } = graphRoom(width, state.columns);
 	// The header's words are set in the font the labels have.
-	const textWidth = useTextWidth(header);
+	const textWidth = useTextWidth(header, listed);
 	/** The commits that show all their labels because someone asked, though they take many lines. */
 	const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
 	const less = intl.formatMessage(gitGraphMessages.fewerLabels);
@@ -173,7 +176,7 @@ export function GitGraphTable({
 	}, [lanes, model]);
 	// The view's menu says which of the columns left on have no room, which only a list that is drawn
 	// and knows its width can tell.
-	const listShows = count > 0 && width > 0;
+	const listShows = listed && width > 0;
 	const { author: authorShown, commit: commitShown, date: dateShown } = columns;
 	useLayoutEffect(() => {
 		model.setColumnsShown(
@@ -280,7 +283,7 @@ export function GitGraphTable({
 		commitsWith,
 		drops,
 		history,
-		listed: count > 0,
+		listed,
 		model,
 		scroller,
 	});

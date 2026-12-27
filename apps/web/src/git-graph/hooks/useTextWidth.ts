@@ -17,16 +17,20 @@ function widthsIn(font: string): (text: string) => number {
 	};
 }
 
-/** How wide a text is in the font an element has, in pixels; null before the element is there. */
+/**
+ * How wide a text is in the font an element has, in pixels; null before the element is there. An
+ * element that comes and goes while its owner stays is asked each time it comes, which `drawn` tells.
+ */
 export function useTextWidth(
 	reference: RefObject<HTMLElement | null>,
+	drawn = true,
 ): ((text: string) => number) | null {
 	const [measure, setMeasure] = useState<((text: string) => number) | null>(null);
 	useLayoutEffect(() => {
 		const element = reference.current;
-		if (element === null) return;
+		if (!drawn || element === null) return;
 		const widths = widthsIn(getComputedStyle(element).font);
 		setMeasure(() => widths);
-	}, [reference]);
+	}, [drawn, reference]);
 	return measure;
 }
