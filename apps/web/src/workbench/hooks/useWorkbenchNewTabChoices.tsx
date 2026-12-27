@@ -1,5 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, webPageMessages, workbenchTabMessages } from '@orchbee/i18n';
+import {
+	gitGraphMessages,
+	useOrchbeeIntl,
+	webPageMessages,
+	workbenchTabMessages,
+} from '@orchbee/i18n';
 import type { TabStripNewTabChoice, TabStripNewTabSection } from '@orchbee/tab-strip';
 import type {
 	UserLaunchProfile,
@@ -40,15 +45,22 @@ interface WorkbenchNewTabChoices {
 		panelId: string,
 		presentationId: string,
 	) => WorkbenchActionMenuCatalog | undefined;
-	/** The New Tab menu of an Area of Tabs, whose choices start their Tab there. */
+	/**
+	 * The New Tab menu of an Area of Tabs, whose choices start their Tab there. It ends with New File
+	 * and Git Graph where the row can hold them.
+	 */
 	readonly newTabSections: (
 		terminalContextId: string,
-		newFile: WorkbenchNewFileChoice | undefined,
+		newFile: WorkbenchRowViewChoice | undefined,
+		gitGraph: WorkbenchRowViewChoice | undefined,
 	) => readonly TabStripNewTabSection[] | undefined;
 }
 
-/** New File in a New Tab menu: starts a new file in the row of the Area the menu stands in. */
-type WorkbenchNewFileChoice = (terminalContextId: string) => void;
+/**
+ * A view a New Tab menu starts in the row of the Area it stands in: New File's file without a name,
+ * and Git Graph's graph of the repository whose files the File Bar shows.
+ */
+type WorkbenchRowViewChoice = (terminalContextId: string) => void;
 
 /**
  * Where a new terminal runs on another machine than this computer, which starts only that machine's
@@ -103,10 +115,11 @@ interface UseWorkbenchNewTabChoicesOptions {
  * first and marked Default, then, while the Session can start an Agent, an Agents row whose submenu
  * searches every installed Agent by product name, the Recent then Installed rows of Start Agent. A
  * profile starts one Tab with it and never changes the default; an Agent starts in a new Tab without
- * a question. Where this window opens pages, New Web Page follows in a section of its own, which ends
- * with New File where the window has file views. Without a Workspace there is nowhere to put that Tab,
- * so the button offers no menu. Where the new terminal runs on another machine than this computer, the
- * list holds only that machine's System shell.
+ * a question. Where this window opens pages, New Web Page follows in a section of its own, which goes
+ * on with New File where the window has file views and ends with Git Graph where the Session draws
+ * graphs. Without a Workspace there is nowhere to put that Tab, so the button offers no menu. Where the
+ * new terminal runs on another machine than this computer, the list holds only that machine's System
+ * shell.
  */
 export function useWorkbenchNewTabChoices({
 	agentCatalog,
@@ -145,13 +158,20 @@ export function useWorkbenchNewTabChoices({
 		const known = new Map<
 			string,
 			{
-				readonly newFile: WorkbenchNewFileChoice | undefined;
+				readonly gitGraph: WorkbenchRowViewChoice | undefined;
+				readonly newFile: WorkbenchRowViewChoice | undefined;
 				readonly sections: readonly TabStripNewTabSection[] | undefined;
 			}
 		>();
-		return (terminalContextId: string, newFile: WorkbenchNewFileChoice | undefined) => {
+		return (
+			terminalContextId: string,
+			newFile: WorkbenchRowViewChoice | undefined,
+			gitGraph: WorkbenchRowViewChoice | undefined,
+		) => {
 			const kept = known.get(terminalContextId);
-			if (kept !== undefined && kept.newFile === newFile) return kept.sections;
+			if (kept !== undefined && kept.newFile === newFile && kept.gitGraph === gitGraph) {
+				return kept.sections;
+			}
 			const sections = buildNewTabSections(
 				{ agents, elsewhere: elsewhere.tab, inWorkspace, intl, markPrefix, profileCatalog },
 				{
@@ -163,8 +183,11 @@ export function useWorkbenchNewTabChoices({
 			const all = withOtherChoices(sections, [
 				...(pagesOpen ? [webPageChoice(intl, () => openPageIn(terminalContextId))] : []),
 				...(newFile === undefined ? [] : [newFileChoice(intl, () => newFile(terminalContextId))]),
+				...(gitGraph === undefined
+					? []
+					: [gitGraphChoice(intl, () => gitGraph(terminalContextId))]),
 			]);
-			known.set(terminalContextId, { newFile, sections: all });
+			known.set(terminalContextId, { gitGraph, newFile, sections: all });
 			return all;
 		};
 	}, [
@@ -268,6 +291,19 @@ function newFileChoice(
 		icon: 'new-file',
 		id: 'new-file',
 		label: intl.formatMessage(workbenchTabMessages.newTabFile),
+		select,
+	};
+}
+
+/** Git Graph, which stands in the row its menu is in, as New File does, and so names no place. */
+function gitGraphChoice(
+	intl: ReturnType<typeof useOrchbeeIntl>,
+	select: () => void,
+): TabStripNewTabChoice {
+	return {
+		icon: 'git-graph',
+		id: 'git-graph',
+		label: intl.formatMessage(gitGraphMessages.title),
 		select,
 	};
 }

@@ -176,7 +176,11 @@ export type FileTabsEvent =
 	 * drop on the row puts its tab before the tab with the id `before`, or last for null.
 	 */
 	| {
-			/** The Area whose docked row holds a new tab; absent for the overlay's own row. */
+			/**
+			 * The Area whose row holds a new tab: its docked row, for a view of this window's own, and
+			 * for a view that opens as a Panel's content the row at whose end its Tab stands. Absent
+			 * for the overlay's own row, and for a content that opens where files open.
+			 */
 			readonly area?: string | undefined;
 			readonly before?: string | null | undefined;
 			/** The editor a new tab shows its file in; absent for the one the file's name opens in. */

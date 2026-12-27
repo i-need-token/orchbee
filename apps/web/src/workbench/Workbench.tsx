@@ -594,6 +594,12 @@ export function Workbench({
 	const newFileInRow = useMemoizedFn((terminalContextId: string) => {
 		view.afterMenu(() => fileOverlay?.newUntitledFileIn(terminalContextId, 'pointer'));
 	});
+	// Git Graph opens in the row whose menu asks for it too, the floating window's among them.
+	const openGitGraphIn = fileBarView?.openGitGraphIn;
+	const gitGraphInRow = useMemoizedFn((terminalContextId: string) => {
+		view.afterMenu(() => openGitGraphIn?.(terminalContextId));
+	});
+	const newGitGraph = openGitGraphIn === undefined ? undefined : gitGraphInRow;
 	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them,
 	// and hands a Tab dragged out of it to the window, which carries it to the other Areas.
 	const movesContents = view.authority.changeAreas !== undefined;
@@ -1504,6 +1510,7 @@ export function Workbench({
 				newTabSections={view.newTabSections(
 					terminalContextId,
 					filesOpen ? newFileInRow : undefined,
+					newGitGraph,
 				)}
 				onNewTerminal={(request) => view.newTab(terminalContextId, request)}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
@@ -1631,7 +1638,7 @@ export function Workbench({
 				newTabSections={
 					areaId === undefined
 						? undefined
-						: view.newTabSections(areaId, filesOpen ? newFileInWindow : undefined)
+						: view.newTabSections(areaId, filesOpen ? newFileInWindow : undefined, newGitGraph)
 				}
 				// The row is the window's title bar, so a double click on its blank space is the window's.
 				onBlankDoubleClick={onBlankDoubleClick}
@@ -2223,7 +2230,11 @@ export function Workbench({
 					}
 					identityIcons={agentPresentation.tabIdentityIcons}
 					panelWorkspaceStore={mobileContext.panelWorkspaceStore}
-					newTabSections={view.newTabSections(mobileContext.terminalContextId, undefined)}
+					newTabSections={view.newTabSections(
+						mobileContext.terminalContextId,
+						undefined,
+						undefined,
+					)}
 					newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
 					onClose={view.dismissTabList}
 					onCloseTabs={mobileTabCallbacks.onCloseTabs}

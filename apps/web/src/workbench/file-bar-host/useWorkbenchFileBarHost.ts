@@ -737,13 +737,14 @@ export function useWorkbenchFileBarHost({
 		workspaceId,
 		worktrees,
 	});
-	useWorkbenchOpenGitGraph({
+	const openGitGraphIn = useWorkbenchOpenGitGraph({
 		actionScope: view.actionScope,
 		fileOverlay,
 		goTo: goToInGitGraph,
 		machineOf,
 		notifications,
 		quickInput,
+		reportActionOutcome: view.reportActionOutcome,
 		sessions,
 		showSourceControl,
 		storage: recordStorage,
@@ -773,6 +774,7 @@ export function useWorkbenchFileBarHost({
 		NotificationCards: WorkbenchNotificationCards,
 		notifications,
 		openEditors,
+		openGitGraphIn,
 		ownViewTabs,
 		terminalFileLinks,
 		QuestionDialog: WorkbenchQuestionDialog,

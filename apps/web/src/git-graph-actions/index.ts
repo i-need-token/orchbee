@@ -3,5 +3,6 @@ export type {
 	GitGraphActionCatalog,
 	GitGraphAim,
 	GitGraphFiles,
+	GitGraphRow,
 	OpenGitGraphInput,
 } from './git-graph-action-ids';

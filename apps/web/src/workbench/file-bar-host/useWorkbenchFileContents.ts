@@ -1106,9 +1106,15 @@ export function useWorkbenchFileContents({
 		}
 		const machine = event.machine ?? workspaceMachine;
 		const ownView = ownViewPlace(id, fileTab);
+		// A row whose menu asked holds the view as a new Tab at its end, while its Area is there.
+		const row: FileOpenDestination | null =
+			event.area !== undefined && workspaceHoldsArea(workspace, event.area)
+				? { kind: 'new-tab', terminalContextId: event.area }
+				: null;
 		const destination =
 			ownView?.destination ??
 			(reopened === true ? reopenPlace(workspace, fileTab) : null) ??
+			row ??
 			fileOpenPlace(workspace, panels);
 		const inPreview = event.preview && registry.previewsEnabled();
 		const replaced = inPreview ? previewIn(id, panels, workspaceMachine) : null;

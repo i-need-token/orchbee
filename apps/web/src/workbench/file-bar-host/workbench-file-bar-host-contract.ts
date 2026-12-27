@@ -170,6 +170,12 @@ export interface WorkbenchFileBarHostView {
 	readonly notifications: WorkbenchNotificationQueue;
 	/** The shown Workspace's file tabs, which the Explorer's Open Editors lists; null outside one. */
 	readonly openEditors: OpenEditorsHost | null;
+	/**
+	 * Opens the graph of the repository whose files the File Bar shows as a new Tab at the end of an
+	 * Area's row, as that row's New Tab menu asks; absent outside a Workspace and where the Session's
+	 * Server draws no graphs.
+	 */
+	readonly openGitGraphIn: ((area: string) => void) | undefined;
 	/** The Tabs of the views this window alone holds in the shown Workspace; null outside one. */
 	readonly ownViewTabs: WorkbenchOwnViewTabs | null;
 	/** Terminal file links, which open in the overlay; absent without file sessions. */

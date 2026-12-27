@@ -634,9 +634,9 @@ Beyond those:
 - A repository's whole history opens as a [graph](git-graph.md) in a tab of its own. Its button is on
   the repository's row in Source Control, after Refresh, where the Git Graph extension puts its own in
   VS Code; Action search, the title of Source Control's graph, the menus of a repository, a commit, a
-  file and a folder, and the Workspace's menu open it too. The New Tab menus leave it out: it is not
-  opened often enough for a row there. Source Control's own graph keeps what VS Code's shows and how
-  it lays it out, because it shows one branch beside the changes and fits a narrow column.
+  file and a folder, and the Workspace's menu open it too, and so does the New Tab menu of a row of
+  Tabs, at whose end the graph then stands. Source Control's own graph keeps what VS Code's shows and
+  how it lays it out, because it shows one branch beside the changes and fits a narrow column.
 - Reveal in the file manager shows only for files on this computer, Download only for files on another.
 - Worktree commands run Orchbee's worktree flows, and a worktree opens in a new Workspace where VS Code
   opens a window.

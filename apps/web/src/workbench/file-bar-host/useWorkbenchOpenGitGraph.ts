@@ -28,6 +28,7 @@ import {
 import { scmActionInput } from '../../source-control';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
+import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { readOpenedRepository, writeOpenedRepository } from './git-graph-opened-storage';
 import { gitGraphTabInput } from './gitGraphTabInput';
 import { looseRulesOf } from './looseRulesOf';
@@ -47,6 +48,7 @@ interface UseWorkbenchOpenGitGraphOptions {
 	readonly machineOf: (workspaceId: string) => string;
 	readonly notifications: WorkbenchNotificationQueue;
 	readonly quickInput: WorkbenchQuickInputSessions;
+	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Client's file sessions; without them no graph opens. */
 	readonly sessions: FileSessionRegistry | null;
 	readonly showSourceControl: () => void;
@@ -87,6 +89,7 @@ const openGitGraphInput = scmActionInput<OpenGitGraphInput>(
 			}),
 			z.strictObject({ ...FILES, path: z.string().min(1) }),
 			z.strictObject(FILES),
+			z.strictObject({ area: z.string().min(1) }),
 		])
 		.optional(),
 );
@@ -160,7 +163,10 @@ function historyOf(path: string, repository: string): GitGraphAim | null {
  * it is the one around the file open in front, where the door stands for the shown files alone; else
  * the one that holds the folder the files start at, whatever lies below it; else the one their
  * Workspace showed last; and only then the person picks, as VS Code's Git commands ask. With none a
- * card leads to Source Control, which says why and what to do.
+ * card leads to Source Control, which says why and what to do. A row of Tabs whose New Tab menu
+ * asks stands for the shown files too and holds the graph as a new Tab at its end, which the
+ * returned call asks for; it is absent outside a Workspace and where the Session's Server draws no
+ * graphs.
  */
 export function useWorkbenchOpenGitGraph({
 	actionScope,
@@ -169,13 +175,14 @@ export function useWorkbenchOpenGitGraph({
 	machineOf,
 	notifications,
 	quickInput,
+	reportActionOutcome,
 	sessions,
 	showSourceControl,
 	storage,
 	tabMachine,
 	terminal,
 	workspaceId,
-}: UseWorkbenchOpenGitGraphOptions): void {
+}: UseWorkbenchOpenGitGraphOptions): ((area: string) => void) | undefined {
 	const intl = useOrchbeeIntl();
 	/** The machine that has the files, as the Server names it. */
 	const machineOfFiles = useMemoizedFn(
@@ -189,6 +196,8 @@ export function useWorkbenchOpenGitGraph({
 			aim: GitGraphAim | null,
 			/** Whether the files show other repositories too, so that the tab's name says which this is. */
 			several: boolean,
+			/** The Area of Tabs whose row asked, at whose end the graph then stands. */
+			area: string | undefined,
 		) => {
 			const { terminal: shownBy, workspaceId: id } = files;
 			const machine = tabMachine(id, shownBy);
@@ -198,6 +207,7 @@ export function useWorkbenchOpenGitGraph({
 				repository,
 			);
 			openEditor(id, gitGraphTabInput(intl, repository, several), false, {
+				area,
 				machine,
 				terminal: shownBy ?? undefined,
 			});
@@ -269,7 +279,11 @@ export function useWorkbenchOpenGitGraph({
 			if (sessions === null || workspaceId === null) return SCOPE_CHANGED;
 			const given = input !== undefined && 'repository' in input ? input : null;
 			const around = input !== undefined && 'path' in input ? input.path : null;
-			const files: GitGraphFiles = input ?? { terminal, workspaceId };
+			const area = input !== undefined && 'area' in input ? input.area : undefined;
+			// A row's menu stands for the files the File Bar shows, as a door that names nothing does.
+			const stood: GitGraphFiles | null =
+				input !== undefined && 'workspaceId' in input ? input : null;
+			const files = stood ?? { terminal, workspaceId };
 			const hold = sessions.hold(files.workspaceId, files.terminal);
 			try {
 				const found = await repositoriesOf(
@@ -287,12 +301,13 @@ export function useWorkbenchOpenGitGraph({
 						files,
 						commit === undefined ? null : { commit, kind: 'commit' },
 						several,
+						area,
 					);
 					return COMPLETED;
 				}
 				const repository =
 					around === null
-						? await choose(found, files, input === undefined, context.signal)
+						? await choose(found, files, stood === null, context.signal)
 						: repositoryAround(
 								found.map((each) => each.repository),
 								around,
@@ -300,8 +315,10 @@ export function useWorkbenchOpenGitGraph({
 				if (repository === undefined) return CANCELLED;
 				context.markCommitted();
 				if (repository === null) void tellNone(around);
-				else
-					show(repository, files, around === null ? null : historyOf(around, repository), several);
+				else {
+					const aim = around === null ? null : historyOf(around, repository);
+					show(repository, files, aim, several, area);
+				}
 				return COMPLETED;
 			} finally {
 				hold.release();
@@ -330,4 +347,14 @@ export function useWorkbenchOpenGitGraph({
 		);
 		return () => registration.dispose();
 	}, [actionScope, offered, run, typedRuntime]);
+	const openIn = useMemoizedFn((area: string) => {
+		reportActionOutcome('menu', () =>
+			typedRuntime.execute(
+				GIT_GRAPH_ACTION_IDS.open,
+				{ area },
+				{ scope: actionScope, source: 'menu' },
+			),
+		);
+	});
+	return offered ? openIn : undefined;
 }

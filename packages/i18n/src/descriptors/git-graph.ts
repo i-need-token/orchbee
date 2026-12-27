@@ -472,7 +472,7 @@ export const gitGraphMessages = defineMessages({
 	stashed: message('gitGraph.details.stashed', 'When a stash was made.'),
 	title: message(
 		'gitGraph.title',
-		'Name of the view that draws a repository’s history as a graph, on its tab and its commands.',
+		'Name of the view that draws a repository’s history as a graph, on its tab, its commands and its row in the New Tab menu.',
 	),
 	titleOf: message(
 		'gitGraph.titleOf',

@@ -22,11 +22,18 @@ export interface GitGraphFiles {
 	readonly workspaceId: string;
 }
 
+/** A row of Tabs whose menu asks for the graph of the files the File Bar shows. */
+export interface GitGraphRow {
+	/** The Area of Tabs the row is of, as the Workbench names it. */
+	readonly area: string;
+}
+
 /**
  * The repository whose graph opens, by its top folder, with the commit to go to in it; a file or
  * folder by its full path, whose repository's graph shows its history alone; the files alone, as a
  * door that stands for a Workspace names them, whose repository is the one that holds the folder
- * they start at; or undefined for the files the File Bar shows. Where the files alone do not tell
+ * they start at; a row of Tabs, for the files the File Bar shows, at whose end the graph then stands
+ * as a new Tab; or undefined for the files the File Bar shows. Where the files alone do not tell
  * which repository is meant, it is the one their Workspace showed last, and the person is asked only
  * without one.
  */
@@ -34,6 +41,7 @@ export type OpenGitGraphInput =
 	| (GitGraphFiles & { readonly commit?: string | undefined; readonly repository: string })
 	| (GitGraphFiles & { readonly path: string })
 	| GitGraphFiles
+	| GitGraphRow
 	| undefined;
 
 export interface GitGraphActionCatalog {

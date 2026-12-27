@@ -255,6 +255,12 @@ export interface WorkbenchWorkspaceTabs {
 	readonly store: FileOverlayStore;
 }
 
+/** Where an editor opens: whose files it reads, and the row of Tabs whose menu asked for it. */
+interface WorkbenchEditorPlace extends Pick<FileTab, 'machine' | 'terminal'> {
+	/** The Area of Tabs the asking row is of, as the Workbench names it; absent for any other ask. */
+	readonly area?: string | undefined;
+}
+
 export interface WorkbenchFileOverlayView {
 	/** The file the shown overlay's active tab shows, as VS Code's active editor; null without tabs. */
 	readonly activeFile: FileResource | null;
@@ -311,7 +317,8 @@ export interface WorkbenchFileOverlayView {
 	 * Opens a commit's message, a repository's graph, what Git ran and wrote, or a search editor in a
 	 * Workspace's overlay, pinned unless a preview is asked for, which leaves an open tab as it is, and
 	 * with the keys in the shown one, as VS Code shows the message Git asks for. A file or a graph opens
-	 * where `place` names, on the Workspace's machine and through its own files without one.
+	 * where `place` names, on the Workspace's machine and through its own files without one. Where files
+	 * show in Panels, one that a row's menu asked for stands as a new Tab at the end of that row.
 	 */
 	readonly openEditor: (
 		workspaceId: string,
@@ -322,7 +329,7 @@ export interface WorkbenchFileOverlayView {
 			| FileTabSearchEditorInput
 			| FileTabSearchFileInput,
 		preview?: boolean,
-		place?: Pick<FileTab, 'machine' | 'terminal'>,
+		place?: WorkbenchEditorPlace,
 	) => void;
 	/** Starts a new file in the shown Workspace's floating window. */
 	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
@@ -994,13 +1001,18 @@ export function useWorkbenchFileOverlay({
 	});
 	const openEditor = useMemoizedFn(
 		(...[id, input, preview, place]: Parameters<WorkbenchFileOverlayView['openEditor']>) => {
-			workspaceTabs(id).dispatch({
+			const opened: Extract<FileOverlayEvent, { readonly type: 'file-opened' }> = {
 				input,
 				machine: place?.machine,
 				preview: preview === true,
 				terminal: place?.terminal,
 				type: 'file-opened',
-			});
+			};
+			// Only what opens as a Panel's content stands in the row that asked for it: anything else
+			// would dock there as a view of this window's own, which no row may be drawn for.
+			const row = place?.area;
+			const inRow = row !== undefined && areas && opensInPanel(opened);
+			workspaceTabs(id).dispatch(inRow ? { ...opened, area: row } : opened);
 			if (id !== workspaceId) return;
 			fileOpened();
 			focusOverlay(true);
