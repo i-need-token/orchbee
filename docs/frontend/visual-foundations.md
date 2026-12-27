@@ -311,14 +311,20 @@ layout space for an outer indicator.
 
 The selected surface sits one step above hover, and its hover one step above that, in both themes,
 so a current row under the pointer still reads as current. On the window's ground, what is current
-is raised instead: a Sidebar row, a row's active Tab, and the File Bar's view take
-`--ob-sys-color-surface-overlay` with `--ob-sys-shadow-current`, one raised place in each list or
-row, and the pointer changes nothing on it.
+is raised instead: a Sidebar row, a row's active Tab, and the toggle of the File Bar's current view
+take `--ob-sys-color-surface-overlay` with `--ob-sys-shadow-current`, one raised place in each list
+or row, and the pointer changes nothing on it.
 
-The window is one ground, `--ob-sys-color-surface-subtle`, which the Sidebar, the File Bar, and
-every Tab row lie on, and what an Area shows stands on a sheet set into it. Regions on the ground
-have no line between them, and the pointer's shape alone marks a resize edge under the pointer and
-during a drag: its line shows only with keyboard focus. Each shadow has one use: `--ob-sys-shadow-sheet` lifts a sheet off the ground,
+The window is one ground, `--ob-sys-color-surface-subtle`, which the Sidebar, every Tab row, and
+the File Bar's row of view toggles lie on, and what an Area shows stands on a sheet set into it:
+what its active Tab shows, and the docked File Bar's active view alike, wherever the layout puts
+the File Bar. Every sheet is the same sheet: `--ob-comp-workbench-sheet-inset` from its Area's
+sides and foot, under the row, with the same corners and shadow, so two sheets stand the same
+distance apart whatever they show. Where the File Bar opens over the layout or fills the window,
+the raised surface it brings holds its row and its view, with no sheet inside it. Regions on the
+ground have no line between them, and the pointer's shape alone marks a resize edge under the
+pointer and during a drag: its line shows only with keyboard focus. Each shadow has one use:
+`--ob-sys-shadow-sheet` lifts a sheet off the ground,
 `--ob-sys-shadow-current` what is current on the ground, with `--ob-sys-shadow-current-inset` where
 a list's rows touch and the hairline must lie inside the row, over the ground's color so that it is
 the same line on every side, `--ob-sys-shadow-raised` other
@@ -347,20 +353,20 @@ shared form and footer owner instead of repeating cancellation, validation, or s
 
 ## List rows, section headings, and labels
 
-The lists of a column on the window's ground share one row, one heading and one family of marks:
-the File Bar's views, and every list that follows them, such as Git Graph's and Ports & Processes'.
+The lists of the File Bar's views share one row, one heading and one family of marks, and every
+list that follows them does too, such as Git Graph's and Ports & Processes'.
 `apps/web/src/virtual-tree` draws the row and `apps/web/src/view-section` the heading, so a list
 built on them takes the numbers below from them and restates none.
 
 | Part                 | Baseline                                                                                             |
 | -------------------- | ---------------------------------------------------------------------------------------------------- |
 | Row                  | `24px` high (`VIRTUAL_TREE_ROW_HEIGHT`), `body-sm`, primary text                                     |
-| Row tile             | `space-2` in from the column's edges, `1px` short of the rows above and below, `radius-ui-sm`        |
+| Row tile             | `space-2` in from the list's edges, `1px` short of the rows above and below, `radius-ui-sm`          |
 | Level                | `space-2` a level; the first level starts at the tile's start                                        |
-| Fold chevron         | `icon-xs` in the middle of a `22px` column, so a first-level name starts `30px` from the column edge |
+| Fold chevron         | `icon-xs` in the middle of a `22px` column, so a first-level name starts `30px` from the list's edge |
 | Leading icon         | A row that cannot fold starts with its icon in the chevron's column: `16px`, `space-1-5` to the name |
 | Secondary text       | `label-sm`, muted text, `space-1-5` after the name                                                   |
-| Row end              | Tools, letters, counts and labels end `space-3` from the column's edge                               |
+| Row end              | Tools, letters, counts and labels end `space-3` from the list's edge                                 |
 | Row tool             | `control-2xs` tile, `space-0-5` apart, shown while the row is hovered or focused                     |
 | Section heading      | `24px` high, `label-sm`, `--ob-sys-color-text-label`, no capitals; tools as `control-2xs` tiles      |
 | Status letter        | `label-sm` in its state's color, in the middle of the last `18px` of the row                         |
@@ -369,16 +375,16 @@ built on them takes the numbers below from them and restates none.
 | Field, action button | As wide as the tiles, `control-sm` high, `label-md`, with the radius its UI component owns           |
 | Toggle in a field    | `control-xs` tile, `space-0-5` from the field's end and apart, selected surface while it is on       |
 
-- **A row is a tile, never a band.** The pointer and the keys reach a row across the whole column,
+- **A row is a tile, never a band.** The pointer and the keys reach a row across the whole list,
   and what it shows of them stands on its tile: `--ob-sys-color-surface-hovered` under the pointer
   and as a drop target, `--ob-sys-color-surface-selected` when selected, its hover step when both,
-  and the focus line inside the tile. Rows selected together read as a stack of tiles. The raised
-  surface stays the column's one current place, its view in the top row: a selection in a list is
-  never raised.
+  and the focus line inside the tile. Rows selected together read as a stack of tiles. What is
+  raised stays in the File Bar's row of toggles, where it marks the current view: a selection in a
+  list is never raised.
 - **One axis at the row's end.** The heading's last tool, a group's count and the rows' letters
-  stand in the middle of the same `18px`, which end `space-3` from the column's edge, beneath the
-  top row's last button. A row's tools never move its letter: they stand before it, or in the
-  place of the count that follows it, which then shows again when they go.
+  stand in the middle of the same `18px`, which end `space-3` from the list's edge. A row's tools
+  never move its letter: they stand before it, or in the place of the count that follows it, which
+  then shows again when they go.
 - **A heading reads as a label.** Its chevron stands in the rows' chevron column and its title where
   first-level names start, so heading and rows share their left edges. A description after the
   title takes the muted text role. Its tools show while the pointer or focus is in the section.
@@ -401,8 +407,11 @@ built on them takes the numbers below from them and restates none.
   turns something on keeps its picture and its name, and stands on the selected surface while it
   is on.
 
-A list on a sheet or in a popup keeps the same row, tile and marks, with its own distance from the
-edges of that surface.
+A list keeps the same row, tile and marks on every surface, with its own distance from the edges
+of that surface: on a sheet, as the docked File Bar's and a Panel's, on the surface the File Bar
+brings where it opens over the layout or fills the window, which has the ground's tint, and in a
+popup. What a list draws over its own rows, its sticky rows and a row held by a drag, paints the
+color of the surface the list stands on, so no row shows through it.
 
 ## Actions and status
 

@@ -86,8 +86,8 @@ export function useWorkbenchFileBarMoveDrag({
 		const root = rootReference.current;
 		if (area === null || element === null || root === null) return null;
 		const areaBox = area.getBoundingClientRect();
-		// The File Bar's place is as wide as the File Bar on the terminal area's side, and wider by what
-		// it keeps from the window's side.
+		// What moves is the File Bar's place in the layout, wider than the File Bar by what it keeps
+		// from the window's side; toward the terminal area the two share their edge.
 		const barBox = (element.closest(FILE_BAR_PLACE) ?? element).getBoundingClientRect();
 		const rootBox = root.getBoundingClientRect();
 		// The terminal area runs between the File Bar and the far end of the group they share.

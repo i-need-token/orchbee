@@ -315,14 +315,25 @@ is 4 ms.
   render, so the File Bar never shows in and out, and the terminal area keeps its size where the two
   agree.
 - Docked, the File Bar is an Area of the Workspace's layout beside its Areas of Tabs, each of which
-  has a Tab row of its own over only that Area. At the window's top, docked or filling the window,
-  the column keeps a top row of its own, its part of the title bar, which holds only the places of
-  the buttons floating over it: the Sidebar button's at the window's start and the File Bar button's
-  and the window controls' at its end. Opened over the terminal area the File Bar starts below the
-  Tab row. The Sidebar keeps its own top row and resize edge from the window's top to its bottom,
-  and both lie on the window's ground.
-- The view toggles sit at the column's top as tabs, in the toggles row, as tall as a Panel's title row
-  and level with it, so none reads as a second File Bar button.
+  has a Tab row of its own over only that Area, and it is drawn as one of them wherever the layout
+  puts it, at either end of the window, between Areas, or above or below one: its toggles row lies
+  on the window's ground, as tall as a Tab row and level with the Tab rows beside it, with its
+  first toggle where the sheet starts, and what the active view shows stands on a sheet below the
+  row, an Area's sheet in its inset, corners and shadow. Its sheet keeps from a neighboring Area's
+  sheet, and from the window's sides and foot, what an Area's sheet keeps, and its divider is the
+  one between two Areas. What stands in the views' place, while they load, cannot load, or the
+  Workspace's machine was deleted, stands on the same sheet. Opened over the terminal area the File
+  Bar starts below the Tab row, and there and filling the window its row and its view lie on the
+  one raised surface it brings, in the ground's tint, with no sheet inside it. The Sidebar keeps
+  its own top row and resize edge from the window's top to its bottom, and lies on the window's
+  ground.
+- The view toggles sit in the toggles row as tabs, the current view's raised as an Area's active
+  Tab is, so none reads as a second File Bar button. At the window's top, docked or filling the
+  window, the row is the column's part of the title bar and keeps the places of the buttons
+  floating over it: the Sidebar button's at the window's start and the File Bar button's at its
+  end. Only where a desktop window's caption buttons stand at that end does the column keep a band
+  above the row for the File Bar button's and the caption buttons' places, and the row below it is
+  as tall as a Panel's title row and level with the title rows beside it.
 - The File Bar button is one element in every state rather than one per row, so it keeps focus as it
   toggles. It stays at the window's top end, before the caption buttons, and follows the layout and
   the File Bar over it in the document because Electron folds app regions in document order and its

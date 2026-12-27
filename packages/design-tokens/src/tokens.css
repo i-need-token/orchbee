@@ -1048,11 +1048,12 @@
 	/* A Tab of an ordinary width, as the row of the Area a release would make shows it. */
 	--ob-comp-workbench-drop-tab-inline-size: 11.5rem;
 
-	/* The shell. The window is one ground, which the Sidebar, the File Bar and every Tab row lie on,
-	   and what an Area shows stands on a sheet set into it: how far a sheet keeps from its Area's
-	   sides and foot, how far the docked Areas keep from the window's, and how round a sheet's
-	   corners are. Two sheets stand twice the first inset and their divider apart, which the second
-	   inset makes the distance to the window's edge and to the File Bar too. */
+	/* The shell. The window is one ground, which the Sidebar, every Tab row and the File Bar's row
+	   of view toggles lie on, and what an Area shows stands on a sheet set into it, the docked File
+	   Bar's view as an Area of Tabs': how far a sheet keeps from its Area's sides and foot, how far
+	   the docked Areas keep from the window's, and how round a sheet's corners are. Two sheets stand
+	   twice the first inset and their divider apart, the File Bar's among them, which the second
+	   inset makes the distance to the window's edge too. */
 	--ob-comp-workbench-sheet-inset: 2px;
 	--ob-comp-workbench-region-inset: 3px;
 	--ob-comp-workbench-sheet-radius: var(--ob-ref-radius-ui-lg);
@@ -1105,8 +1106,8 @@
 	--ob-comp-workbench-file-bar-overlay-inline-end: 0px;
 	--ob-comp-workbench-file-bar-overlay-inline-size: 18.75rem;
 	--ob-comp-workbench-file-bar-overlay-inline-start: 0px;
-	/* Where a drag of the File Bar's toggles row would move it: its width, and where that place
-	   starts in the Workbench, against the terminal area's far edge. */
+	/* Where a drag of the File Bar's toggles row would move it: the width of its place in the
+	   layout, and where that place starts in the Workbench, against the terminal area's far edge. */
 	--ob-comp-workbench-file-bar-move-zone-inline-size: 18.75rem;
 	--ob-comp-workbench-file-bar-move-zone-inline-start: 0px;
 	/* The Explorer's sections: the heights between which the open editors' list stays and what it was
