@@ -219,13 +219,21 @@ describe('lint-doc contract', () => {
 		expect(missingWorkspaceReferences).toEqual([]);
 	});
 
-	it('admits Chinese Markdown only for the root README and the embedded Agent guide', () => {
-		const chineseMarkdown = repositoryMarkdownPaths().filter((path) =>
-			/(?:^|\/)zh-CN\/|\.zh-CN\.md$/u.test(path),
+	it('admits translated Markdown only for the root README and the embedded Agent guide', () => {
+		const translatedMarkdown = repositoryMarkdownPaths().filter((path) =>
+			/(?:^|\/)[a-z]{2}-[A-Z]{2}\/|\.[a-z]{2}-[A-Z]{2}\.md$/u.test(path),
 		);
 
-		expect(chineseMarkdown).toEqual([
+		expect(translatedMarkdown).toEqual([
+			'README.de-DE.md',
+			'README.es-ES.md',
+			'README.fr-FR.md',
+			'README.ja-JP.md',
+			'README.ko-KR.md',
+			'README.pt-BR.md',
+			'README.pt-PT.md',
 			'README.zh-CN.md',
+			'README.zh-TW.md',
 			'apps/orchbee/docs/cli-agent-skill.zh-CN.md',
 		]);
 	});
