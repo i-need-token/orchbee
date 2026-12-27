@@ -58,3 +58,19 @@ export function projectIconView(
 				name: project.name,
 			});
 }
+
+/**
+ * A Project's icon where it stands for the Project by itself, without its name: what the person
+ * chose, else the letters of its name in a color of its own, as a Workspace in a Project has.
+ */
+export function projectTileIconView(
+	choices: WorkbenchNavigationIconChoices | null,
+	project: Pick<WorkbenchProject, 'id' | 'name'>,
+): NavigationIconView {
+	return resolveNavigationIcon({
+		automaticColor: automaticNavigationIconColor(project.id),
+		choice: choices?.projects[project.id],
+		fallback: 'letters',
+		name: project.name,
+	});
+}

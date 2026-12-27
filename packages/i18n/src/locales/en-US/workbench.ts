@@ -201,6 +201,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.projects.actions.remove': 'Ungroup',
 	'workbench.projects.actions.reorder': 'Reorder Project',
 	'workbench.projects.actions.selectFolder': 'Select Folder…',
+	'workbench.sidebar.actions.chooseScope': 'Choose the Project the sidebar lists',
 	'workbench.projects.actions.toggleExpansion': 'Toggle Project expansion',
 	'workbench.projects.create.description':
 		'This folder becomes the starting location for the Project and its Primary Workspace.',

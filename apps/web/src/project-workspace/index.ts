@@ -4,6 +4,7 @@ export {
 	listDockedAreaContexts,
 	listWorkspaceAreaContexts,
 	listWorkspaceDockedContexts,
+	scopeHoldingActiveWorkspace,
 	transitionProjectWorkspace,
 	workspaceHoldsArea,
 } from './project-workspace-state';

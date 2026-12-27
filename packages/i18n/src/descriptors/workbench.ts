@@ -834,6 +834,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.actions.selectFolder'],
 		description: 'Action that selects one Folder for a new Project.',
 	},
+	sidebarChooseScope: {
+		id: 'workbench.sidebar.actions.chooseScope',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.actions.chooseScope'],
+		description:
+			'Action that has the sidebar list the Workspaces of one Project, or every Workspace.',
+	},
 	projectToggleExpansion: {
 		id: 'workbench.projects.actions.toggleExpansion',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.actions.toggleExpansion'],

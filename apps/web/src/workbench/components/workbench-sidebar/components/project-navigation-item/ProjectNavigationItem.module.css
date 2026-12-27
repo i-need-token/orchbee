@@ -85,6 +85,8 @@
 	visibility: hidden;
 }
 
+/* The heading of the one Project listed shows them always, as it has no chevron to reach them from. */
+.heading[data-alone] .tools,
 .heading:hover .tools,
 .heading[data-popup-open] .tools,
 .heading:has(:focus-visible) .tools,

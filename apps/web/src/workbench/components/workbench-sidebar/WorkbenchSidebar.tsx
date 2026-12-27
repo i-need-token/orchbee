@@ -203,6 +203,22 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		activateWorkspace: (workspaceId) => activateWorkspace(workspaceId, 'other'),
 		projectWorkspaceState,
 	});
+	// Where the rail has the list show one Project, only that Project and its Workspaces are listed and
+	// take part in a drag; menus and dialogs still reach every Project.
+	const { scopedProjectId } = projectWorkspaceState;
+	const listedState = React.useMemo(
+		() =>
+			scopedProjectId === null
+				? projectWorkspaceState
+				: {
+						...projectWorkspaceState,
+						projects: projectWorkspaceState.projects.filter(({ id }) => id === scopedProjectId),
+						workspaces: projectWorkspaceState.workspaces.filter(
+							({ projectId }) => projectId === scopedProjectId,
+						),
+					},
+		[projectWorkspaceState, scopedProjectId],
+	);
 	const drag = useSidebarDrag({
 		holdWorkspace: (workspaceId) => {
 			const { activeLocation } = projectWorkspaceState;
@@ -212,21 +228,19 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 		},
 		moveWorkspace,
 		reorderProject,
-		state: projectWorkspaceState,
+		state: listedState,
 	});
 	// While a drag shows a move, the list shows its order; everything else stays canonical.
 	const shownState = React.useMemo(
-		() =>
-			drag.order === projectWorkspaceState
-				? projectWorkspaceState
-				: { ...projectWorkspaceState, ...drag.order },
-		[drag.order, projectWorkspaceState],
+		() => (drag.order === listedState ? listedState : { ...listedState, ...drag.order }),
+		[drag.order, listedState],
 	);
 	const heldWorkspaceId = drag.held?.kind === 'workspace' ? drag.held.id : null;
-	const navigationGroups = React.useMemo(
-		() => sidebarNavigationGroups(shownState, progress),
-		[shownState, progress],
-	);
+	const navigationGroups = React.useMemo(() => {
+		const groups = sidebarNavigationGroups(shownState, progress);
+		// A Project that is closing keeps its place among all of them, and none in another's list.
+		return scopedProjectId === null ? groups : groups.filter(({ key }) => key === scopedProjectId);
+	}, [progress, scopedProjectId, shownState]);
 	// Where remote nodes run, a Workspace changes the machine it runs on as every level does; its list
 	// says itself when it opens.
 	const workspaceMachineMenu = React.useMemo<WorkspaceMachineMenu | undefined>(
@@ -332,6 +346,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 							{navigationGroups.map((group) => (
 								<ProjectNavigationItem
 									key={group.key}
+									alone={scopedProjectId !== null}
 									machineMarks={machineMarks}
 									activateWorkspace={(workspaceId, origin) => {
 										workspaceActivation.cancel();
@@ -341,9 +356,10 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									createWorkspace={createWorkspace}
 									deleteWorkspace={deleteWorkspace}
 									expanded={
-										group.project === null
+										scopedProjectId !== null ||
+										(group.project === null
 											? group.pendingTitle !== null || projectWorkspaceState.recentsExpanded
-											: projectWorkspaceState.expandedProjectIds.includes(group.project.id)
+											: projectWorkspaceState.expandedProjectIds.includes(group.project.id))
 									}
 									dragging={
 										group.project !== null &&
@@ -377,7 +393,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 									fileBarMenu={fileBarMenu}
 									workspaceLocations={workspaceLocations}
 									worktreeMenu={workspaceWorktrees.menu}
-									state={shownState}
+									state={scopedProjectId === null ? shownState : projectWorkspaceState}
 									setWorkspaceProject={setWorkspaceProject}
 									showWorkspaceProjectCreation={view.showWorkspaceProjectCreation}
 								/>

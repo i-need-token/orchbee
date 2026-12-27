@@ -1296,21 +1296,23 @@ export function Workbench({
 	const windowStartPlace = (
 		<span className={styles['windowStartPlace']} data-window-start-place='' />
 	);
+	// Every place that names a Workspace or a Project shows the icon chosen for it.
+	const navigationIconChoices = useWorkbenchNavigationIconChoices(view.authority.navigationIcons);
 	const { openShown: openShownProcessesPage } = processesPages;
 	const openProcessesPageFromRail = useMemoizedFn((source: 'button' | 'keyboard') => {
 		view.closeSurfacesOverContent();
 		openShownProcessesPage?.(source);
 	});
-	const showAllWorkspaces = useMemoizedFn(() => {
-		if (!view.isSidebarVisible) view.toggleSidebar();
-	});
 	const rail = (
 		<WorkbenchRail
-			onAllWorkspaces={showAllWorkspaces}
+			iconChoices={navigationIconChoices}
 			onProcessesPage={openShownProcessesPage === undefined ? undefined : openProcessesPageFromRail}
+			onScope={view.showSidebarScope}
 			onSettings={view.settings}
 			processesPageAvailable={activeLocation.kind === 'workspace'}
 			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}
+			projects={view.projectWorkspaceState.projects}
+			scopedProjectId={view.projectWorkspaceState.scopedProjectId}
 			settingsLabel={view.settingsLabel}
 			settingsShortcutId={view.settingsShortcutId}
 			settingsShortcutLabel={view.settingsShortcutLabel}
@@ -2162,8 +2164,6 @@ export function Workbench({
 				workspaceId={shownWorkspace.id}
 			/>
 		);
-	// Every place that names a Workspace shows the icon the Sidebar shows for it.
-	const navigationIconChoices = useWorkbenchNavigationIconChoices(view.authority.navigationIcons);
 	const listedWorkspaces = view.projectWorkspaceState.workspaces;
 	const readWorkspaceIcon = React.useMemo(
 		() => workspaceIconReader(navigationIconChoices, listedWorkspaces),

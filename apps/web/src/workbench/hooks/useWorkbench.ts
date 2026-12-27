@@ -618,6 +618,8 @@ export interface WorkbenchView {
 	readonly tabStripFocusArea: string | null;
 	readonly toggleSidebar: () => void;
 	readonly toggleProjectExpansion: (projectId: string) => void;
+	/** Has the Sidebar list one Project, or every Workspace for null, and shows it where it hides. */
+	readonly showSidebarScope: (projectId: string | null) => void;
 	readonly toggleRecentsExpansion: () => void;
 	readonly activateWorkspace: (
 		workspaceId: string,
@@ -2084,6 +2086,12 @@ export function useWorkbench({
 		actions.invoke(WORKBENCH_ACTION_IDS.toggleSidebar, undefined, 'button');
 		if (takesKeysAway) focusRouting.returnKeyboard();
 	});
+	const showSidebarScope = useMemoizedFn((projectId: string | null) => {
+		if (projectWorkspaceState.scopedProjectId !== projectId) {
+			actions.invoke(WORKBENCH_ACTION_IDS.chooseSidebarScope, { projectId }, 'button');
+		}
+		if (!isSidebarVisible) invokeToggleSidebar();
+	});
 	const toggleProjectExpansion = useMemoizedFn((projectId: string) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.toggleProjectExpansion, { projectId }, 'button');
 	});
@@ -2431,6 +2439,7 @@ export function useWorkbench({
 		tabStripFocusArea: focusRouting.tabStripFocusArea,
 		toggleSidebar: invokeToggleSidebar,
 		toggleProjectExpansion,
+		showSidebarScope,
 		toggleRecentsExpansion,
 		updateWorkspace,
 		updateSearch,

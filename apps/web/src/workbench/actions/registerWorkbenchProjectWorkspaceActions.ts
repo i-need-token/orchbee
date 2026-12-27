@@ -31,6 +31,7 @@ import {
 	workbenchProjectCreateInput,
 	type WorkbenchProjectInput,
 	workbenchProjectInput,
+	workbenchSidebarScopeInput,
 	workbenchProjectRenameInput,
 	workbenchProjectReorderInput,
 	type WorkbenchWorkspaceInput,
@@ -323,6 +324,36 @@ export function registerWorkbenchProjectWorkspaceActions({
 				id: WORKBENCH_ACTION_IDS.toggleRecentsExpansion,
 				input: noActionInput,
 				title: workbenchMessages.recentsToggleExpansion,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: categoryProjects,
+				execution: {
+					concurrency: 'serialize',
+					concurrencyKey: () => 'sidebar-scope',
+					mode: 'foreground',
+				},
+				getAvailability: (_context, input) =>
+					input.projectId !== null && projectFor(input.projectId) === undefined
+						? PROJECT_MISSING
+						: {
+								checked: projectWorkspaceRuntime.getSnapshot().scopedProjectId === input.projectId,
+								kind: 'enabled',
+							},
+				handler: {
+					execute: (context, input) =>
+						resultFor(
+							transitionWithCommit(context, projectWorkspaceRuntime, {
+								projectId: input.projectId,
+								type: 'scope-chosen',
+							}),
+						),
+				},
+				id: WORKBENCH_ACTION_IDS.chooseSidebarScope,
+				input: workbenchSidebarScopeInput,
+				title: workbenchMessages.sidebarChooseScope,
 			}),
 		),
 		typedRuntime.register(

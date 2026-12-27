@@ -59,6 +59,11 @@ interface ProjectNavigationItemProps {
 		origin: WorkbenchTerminalLocationActivationOrigin,
 	) => void;
 	readonly activeLocation: ProjectWorkspaceState['activeLocation'];
+	/**
+	 * The one Project the list shows: it stays unfolded and is not dragged, and its heading, which no
+	 * arrow key reaches without the chevron, shows its controls and has them in the Tab order.
+	 */
+	readonly alone: boolean;
 	readonly createWorkspace: (input: WorkbenchSidebarWorkspaceCreation) => void;
 	readonly state: ProjectWorkspaceState;
 	readonly setWorkspaceProject: (workspaceId: string, projectId: string | null) => void;
@@ -128,6 +133,7 @@ function projectAddMenu(
 export function ProjectNavigationItem({
 	activateWorkspace,
 	activeLocation,
+	alone,
 	createWorkspace,
 	state,
 	setWorkspaceProject,
@@ -273,7 +279,7 @@ export function ProjectNavigationItem({
 			<SidebarTruncationTooltip content={name} render={<span className={styles['headingName']} />}>
 				{name}
 			</SidebarTruncationTooltip>
-			{pendingTitle === null && (
+			{pendingTitle === null && !alone && (
 				<button
 					aria-expanded={expanded}
 					aria-keyshortcuts={project === null ? undefined : navigationRowAriaKeyShortcuts}
@@ -321,6 +327,7 @@ export function ProjectNavigationItem({
 						render={
 							<div
 								className={styles['heading']}
+								data-alone={alone || undefined}
 								data-choosing-icon={choosingIcon || undefined}
 								data-drag-entry='project'
 								data-drag-id={project.id}
@@ -331,8 +338,10 @@ export function ProjectNavigationItem({
 								onKeyDown={(event) =>
 									handleNavigationRowKeyDown(event, () => showProjectRename(project.id))
 								}
-								onPointerDown={(event) =>
-									onEntryPointerDown({ id: project.id, kind: 'project' }, event)
+								onPointerDown={
+									alone
+										? undefined
+										: (event) => onEntryPointerDown({ id: project.id, kind: 'project' }, event)
 								}
 							/>
 						}
@@ -350,7 +359,7 @@ export function ProjectNavigationItem({
 													aria-label={`${messages.createWorkspace}: ${project.name}`}
 													className={styles['tool']}
 													data-navigation-reorder-excluded='true'
-													tabIndex={-1}
+													tabIndex={alone ? 0 : -1}
 													type='button'
 												/>
 											}
@@ -373,7 +382,7 @@ export function ProjectNavigationItem({
 													className={styles['tool']}
 													data-navigation-menu-trigger='true'
 													data-navigation-reorder-excluded='true'
-													tabIndex={-1}
+													tabIndex={alone ? 0 : -1}
 													type='button'
 												/>
 											}

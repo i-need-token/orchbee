@@ -323,6 +323,9 @@ describe('useWorkbenchActions', () => {
 							[WORKBENCH_ACTION_IDS.selectTabByPosition]: {
 								position: 1,
 							},
+							[WORKBENCH_ACTION_IDS.chooseSidebarScope]: {
+								projectId: 'missing-project',
+							},
 							[WORKBENCH_ACTION_IDS.toggleProjectExpansion]: {
 								projectId: 'missing-project',
 							},

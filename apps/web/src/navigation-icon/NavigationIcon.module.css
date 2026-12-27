@@ -51,6 +51,21 @@
 	height: var(--ob-ref-space-16);
 }
 
+/* Standing for a Project by itself, the letters' tile and a person's own picture are 28 px with a
+   control's corner; a symbol, a shape and an emoji, which have nothing behind them, are drawn at
+   20 px in its middle. */
+.root[data-size='tile'] {
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.root[data-size='tile']:not([data-kind='letters']) > .picture,
+.root[data-size='tile'] > .symbol {
+	width: var(--ob-ref-size-icon-lg);
+	height: var(--ob-ref-size-icon-lg);
+}
+
 /* An emoji may reach a little past the icon's box. */
 .picture {
 	display: block;
@@ -72,6 +87,10 @@
 
 .root[data-kind='letters'][data-size='preview'] > .picture {
 	border-radius: var(--ob-ref-radius-ui-xl);
+}
+
+.root[data-kind='letters'][data-size='tile'] > .picture {
+	border-radius: var(--ob-ref-radius-ui-md);
 }
 
 .letters,
@@ -97,4 +116,8 @@
 
 .root[data-size='preview'] .image {
 	border-radius: var(--ob-ref-radius-ui-xl);
+}
+
+.root[data-size='tile'] .image {
+	border-radius: var(--ob-ref-radius-ui-md);
 }

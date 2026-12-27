@@ -2,21 +2,30 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { processesPageMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
+import { NavigationIcon } from '../../../navigation-icon';
+import type { WorkbenchProject } from '../../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
+import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
+import type { WorkbenchNavigationIconChoices } from '../../types/workbench-navigation-icons';
 import { RailDoor } from './components/rail-door/RailDoor';
 import { RailMark } from './components/rail-mark/RailMark';
 import { RailScopeButton } from './components/rail-scope-button/RailScopeButton';
 import styles from './WorkbenchRail.module.css';
 
 interface WorkbenchRailProps {
-	/** Has the Sidebar list every Workspace, and shows it where it hides. */
-	readonly onAllWorkspaces: () => void;
+	readonly iconChoices: WorkbenchNavigationIconChoices | null;
 	/** Opens Ports & Processes; absent where the Session lists none. */
 	readonly onProcessesPage: ((source: 'button' | 'keyboard') => void) | undefined;
+	/** Has the Sidebar list one Project, or every Workspace for null, and shows it where it hides. */
+	readonly onScope: (projectId: string | null) => void;
 	readonly onSettings: (() => void) | undefined;
 	/** False while the window shows no Workspace to open the page in. */
 	readonly processesPageAvailable: boolean;
 	readonly processesPageShortcutLabel: string | undefined;
+	/** In the Server's order. */
+	readonly projects: readonly WorkbenchProject[];
+	/** The Project the Sidebar lists; null while it lists every Workspace. */
+	readonly scopedProjectId: string | null;
 	readonly settingsLabel: string;
 	readonly settingsShortcutId: string;
 	readonly settingsShortcutLabel: string | undefined;
@@ -24,21 +33,32 @@ interface WorkbenchRailProps {
 
 /**
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
- * product's mark, which has the list show every Workspace, and at the foot what belongs to no
- * Workspace. It switches what the list shows, never what the window does.
+ * product's mark, which has the list show every Workspace, a tile for each Project, which has it show
+ * that one, and at the foot what belongs to no Workspace. It switches what the list shows, never what the window does.
  */
 export const WorkbenchRail = React.memo(function WorkbenchRail({
-	onAllWorkspaces,
+	iconChoices,
 	onProcessesPage,
+	onScope,
 	onSettings,
 	processesPageAvailable,
 	processesPageShortcutLabel,
+	projects,
+	scopedProjectId,
 	settingsLabel,
 	settingsShortcutId,
 	settingsShortcutLabel,
 }: WorkbenchRailProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const allWorkspaces = intl.formatMessage(workbenchMessages.railAllWorkspaces);
+	const projectsReference = React.useRef<HTMLDivElement>(null);
+	// The scope also follows the window, so its tile comes into view where the Projects scroll.
+	React.useEffect(() => {
+		if (scopedProjectId === null) return;
+		projectsReference.current
+			?.querySelector('[aria-pressed="true"]')
+			?.scrollIntoView({ block: 'nearest' });
+	}, [scopedProjectId]);
 	const pressProcessesPage = useMemoizedFn((event: React.MouseEvent) =>
 		onProcessesPage?.(event.detail === 0 ? 'keyboard' : 'button'),
 	);
@@ -57,13 +77,31 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 			<div className={styles['head']} data-slot='workbench-rail-head'>
 				<RailScopeButton
 					label={allWorkspaces}
-					pressed
+					pressed={scopedProjectId === null}
 					slot='workbench-rail-all'
 					tooltip={allWorkspaces}
-					onPress={onAllWorkspaces}
+					onPress={() => onScope(null)}
 				>
 					<RailMark />
 				</RailScopeButton>
+			</div>
+			<div
+				className={styles['projects']}
+				data-slot='workbench-rail-projects'
+				ref={projectsReference}
+			>
+				{projects.map((project) => (
+					<RailScopeButton
+						key={project.id}
+						label={project.name}
+						pressed={scopedProjectId === project.id}
+						slot='workbench-rail-project'
+						tooltip={project.name}
+						onPress={() => onScope(project.id)}
+					>
+						<NavigationIcon size='tile' view={projectTileIconView(iconChoices, project)} />
+					</RailScopeButton>
+				))}
 			</div>
 			<div className={styles['foot']}>
 				{onProcessesPage === undefined ? null : (

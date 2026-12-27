@@ -7,11 +7,19 @@ import { navigationIconLetterSetting } from './navigation-icon-letters';
 import { navigationIconShapePaths } from './navigation-icon-shape';
 import styles from './NavigationIcon.module.css';
 
+/**
+ * The units a tile's letters are drawn in: with this much room around the icon's sixteen, two letters
+ * stand on the 28 px tile at the small label size.
+ */
+const TILE_VIEW_BOX = '-1.6 -1.6 19.2 19.2';
+
 function NavigationIconPicture({
 	short,
+	tile,
 	view,
 }: {
 	readonly short: boolean;
+	readonly tile: boolean;
 	readonly view: NavigationIconView;
 }): ReactNode {
 	switch (view.kind) {
@@ -30,7 +38,7 @@ function NavigationIconPicture({
 			const text = short ? ([...view.text][0] ?? view.text) : view.text;
 			const { baseline, size } = navigationIconLetterSetting(text);
 			return (
-				<svg className={styles['picture']} viewBox='0 0 16 16'>
+				<svg className={styles['picture']} viewBox={tile ? TILE_VIEW_BOX : '0 0 16 16'}>
 					<text
 						className={styles['letters']}
 						fontSize={size}
@@ -71,9 +79,9 @@ interface NavigationIconProps {
 	/**
 	 * `row` beside a Workspace's name and `heading` beside a Project's, where letters keep only their
 	 * first; `inline` among other icons, as in a menu or a list of results; `option` and `preview`
-	 * where a person chooses.
+	 * where a person chooses; `tile` where it stands for a Project without its name.
 	 */
-	readonly size?: 'heading' | 'inline' | 'option' | 'preview' | 'row';
+	readonly size?: 'heading' | 'inline' | 'option' | 'preview' | 'row' | 'tile';
 	readonly view: NavigationIconView;
 }
 
@@ -82,7 +90,8 @@ interface NavigationIconProps {
  * color, which sets them apart from the name beside them; a symbol or a drawn shape in that color
  * with nothing behind it; an emoji in its colors; or a person's own picture. A theme shows the color
  * as chosen where that reads there, and the nearest color that reads where it would not. The icon
- * stands beside the name it belongs to, so assistive technology passes it over.
+ * stands beside the name it belongs to, or in a control that says it, so assistive technology passes
+ * it over.
  */
 export function NavigationIcon({
 	plain = false,
@@ -109,7 +118,7 @@ export function NavigationIcon({
 				'--ob-comp-navigation-icon-tile-on-light': colors?.tileOnLight,
 			}}
 		>
-			<NavigationIconPicture short={size === 'heading'} view={view} />
+			<NavigationIconPicture short={size === 'heading'} tile={size === 'tile'} view={view} />
 		</span>
 	);
 }

@@ -16,6 +16,7 @@ import {
 	type ProjectWorkspaceTransition,
 	findWorkbenchWorkspace,
 	listWorkspaceDockedContexts,
+	scopeHoldingActiveWorkspace,
 	workspaceHoldsArea,
 	type WorkbenchWorkspace,
 } from '../../project-workspace';
@@ -966,8 +967,13 @@ function publishedProjectWorkspaceState(
 ): ProjectWorkspaceState {
 	const knownProjectIds = new Set(previous.projects.map((project) => project.id));
 	const viewExpandedProjectIds = new Set(view.expandedProjectIds);
+	const activeLocation = retainActiveLocation(previous.activeLocation, view.activeLocation);
+	const scopedProjectId = scopeHoldingActiveWorkspace(previous, {
+		activeLocation,
+		workspaces: publication.workspaces,
+	});
 	return {
-		activeLocation: retainActiveLocation(previous.activeLocation, view.activeLocation),
+		activeLocation,
 		expandedProjectIds: publication.projects
 			.map((project) => project.id)
 			.filter(
@@ -975,6 +981,10 @@ function publishedProjectWorkspaceState(
 			),
 		projects: publication.projects,
 		recentsExpanded: view.recentsExpanded,
+		// A Project that went away gives the list back to every Workspace.
+		scopedProjectId: publication.projects.some(({ id }) => id === scopedProjectId)
+			? scopedProjectId
+			: null,
 		workspaces: publication.workspaces,
 	};
 }

@@ -84,6 +84,7 @@ describe('workbench action contracts', () => {
 			splitActivePanelRight: 'workbench.panel.active.split-right',
 			swapActivePanelVisible: 'workbench.panel.active.swap-visible',
 			toggleActivePanelMaximization: 'workbench.panel.active.maximization.toggle',
+			chooseSidebarScope: 'workbench.sidebar.scope.choose',
 			toggleProjectExpansion: 'workbench.project.expansion.toggle',
 			toggleRecentsExpansion: 'workbench.recents.expansion.toggle',
 			toggleSidebar: 'workbench.sidebar.toggle',

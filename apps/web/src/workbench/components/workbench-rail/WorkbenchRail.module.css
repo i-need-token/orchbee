@@ -23,6 +23,24 @@
 	flex: none;
 }
 
+/* The Projects between the mark and the doors, which scroll by themselves without a scrollbar. The
+   2 px around them keep a raised tile's edge whole where they are cut. */
+.projects {
+	position: relative;
+	display: flex;
+	box-sizing: border-box;
+	flex: 0 1 auto;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	width: 100%;
+	min-height: 0;
+	margin-block: var(--ob-ref-space-0-5);
+	padding-block: var(--ob-ref-space-0-5);
+	overflow-y: auto;
+	scrollbar-width: none;
+}
+
 /* The doors at the rail's foot, one slot each. */
 .foot {
 	position: relative;

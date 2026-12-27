@@ -111,13 +111,19 @@ export interface ProjectWorkspaceState {
 	 * opens when one of its Workspaces is activated or created here.
 	 */
 	readonly recentsExpanded: boolean;
+	/**
+	 * The one Project the Sidebar lists; null while it lists every Workspace. It follows this Client to
+	 * a Workspace it does not hold.
+	 */
+	readonly scopedProjectId: string | null;
 	readonly workspaces: readonly WorkbenchWorkspace[];
 }
 
-/** What this Client changes on its own: which location it shows and which groups it expands. */
+/** What this Client changes on its own: which location it shows, and which groups it lists and expands. */
 export type ProjectWorkspaceEvent =
 	| { readonly type: 'project-expansion-toggled'; readonly projectId: string }
 	| { readonly type: 'recents-expansion-toggled' }
+	| { readonly type: 'scope-chosen'; readonly projectId: string | null }
 	| { readonly type: 'workspace-activated'; readonly workspaceId: string };
 
 type ProjectWorkspaceRejection = 'project-not-found' | 'workspace-not-found';
@@ -134,6 +140,7 @@ export function createProjectWorkspaceState(): ProjectWorkspaceState {
 		expandedProjectIds: [],
 		projects: [],
 		recentsExpanded: true,
+		scopedProjectId: null,
 		workspaces: [],
 	};
 }
@@ -169,6 +176,11 @@ function transition(
 			});
 		case 'recents-expansion-toggled':
 			return applied({ ...state, recentsExpanded: !state.recentsExpanded });
+		case 'scope-chosen':
+			if (!hasProject(state, event.projectId)) return rejected(state, 'project-not-found');
+			return event.projectId === state.scopedProjectId
+				? unchanged(state)
+				: applied({ ...state, scopedProjectId: event.projectId });
 		case 'workspace-activated':
 			return activateWorkspace(state, event.workspaceId);
 	}
@@ -201,7 +213,33 @@ function activateWorkspace(
 		activeLocation: { kind: 'workspace', workspaceId },
 		expandedProjectIds,
 		recentsExpanded,
+		scopedProjectId: scopeHoldingActiveWorkspace(state, {
+			activeLocation: { kind: 'workspace', workspaceId },
+			workspaces: state.workspaces,
+		}),
 	});
+}
+
+/**
+ * The scope once this Client stands at `next`. Where it comes to another Workspace, or its Workspace
+ * to another Project, a scope that does not hold that Workspace becomes its Project, or every
+ * Workspace for one in none. A scope chosen away from where this Client stands stays until then.
+ */
+export function scopeHoldingActiveWorkspace(
+	previous: ProjectWorkspaceState,
+	next: Pick<ProjectWorkspaceState, 'activeLocation' | 'workspaces'>,
+): string | null {
+	const { scopedProjectId } = previous;
+	const { activeLocation } = next;
+	if (scopedProjectId === null || activeLocation.kind === 'no-workspace') return scopedProjectId;
+	const { workspaceId } = activeLocation;
+	const projectId = next.workspaces.find(({ id }) => id === workspaceId)?.projectId ?? null;
+	const before =
+		previous.activeLocation.kind === 'workspace' &&
+		previous.activeLocation.workspaceId === workspaceId
+			? findWorkbenchWorkspace(previous, workspaceId)
+			: undefined;
+	return before?.projectId === projectId ? scopedProjectId : projectId;
 }
 
 function includeExpandedProject(
@@ -231,6 +269,8 @@ function rejected(
 function assertProjectWorkspaceInvariants(state: ProjectWorkspaceState): void {
 	const projectIds = new Set(state.projects.map((project) => project.id));
 	const workspaceIds = new Set(state.workspaces.map((workspace) => workspace.id));
+	if (state.scopedProjectId !== null && !projectIds.has(state.scopedProjectId))
+		throw new Error('The Project the Sidebar lists does not exist.');
 	const expanded = new Set<string>();
 	for (const id of state.expandedProjectIds) {
 		if (!projectIds.has(id) || expanded.has(id))

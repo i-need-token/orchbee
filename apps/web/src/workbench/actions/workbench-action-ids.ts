@@ -236,6 +236,7 @@ export const WORKBENCH_ACTION_IDS = {
 	goToFile: 'file-search.quick-open.show',
 	navigateNextInQuickOpen: 'file-search.quick-open.navigate-next',
 	navigatePreviousInQuickOpen: 'file-search.quick-open.navigate-previous',
+	chooseSidebarScope: 'workbench.sidebar.scope.choose',
 	toggleProjectExpansion: 'workbench.project.expansion.toggle',
 	toggleRecentsExpansion: 'workbench.recents.expansion.toggle',
 	toggleSidebar: 'workbench.sidebar.toggle',
@@ -274,6 +275,11 @@ export interface WorkbenchSettingOpenInput {
 
 export interface WorkbenchProjectInput {
 	readonly projectId: string;
+}
+
+/** What the Sidebar lists: one Project, or every Workspace for null. */
+interface WorkbenchSidebarScopeInput {
+	readonly projectId: string | null;
 }
 
 interface WorkbenchProjectCreateInput {
@@ -967,6 +973,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.showAllFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.unpinFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
+	readonly [WORKBENCH_ACTION_IDS.chooseSidebarScope]: ActionSignature<WorkbenchSidebarScopeInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleProjectExpansion]: ActionSignature<WorkbenchProjectInput>;
 	readonly [WORKBENCH_ACTION_IDS.toggleRecentsExpansion]: ActionSignature<void>;
 	readonly [WORKBENCH_ACTION_IDS.toggleSidebar]: ActionSignature<void>;
@@ -1997,6 +2004,18 @@ export const workbenchProjectInput: ActionInputValidation<WorkbenchProjectInput>
 		isRecord(input) && typeof input['projectId'] === 'string'
 			? { success: true, data: { projectId: input['projectId'] } }
 			: { success: false, code: 'expected-workbench-project-input' },
+};
+
+const sidebarScopeSchema = z.strictObject({ projectId: z.string().nullable() });
+
+export const workbenchSidebarScopeInput: ActionInputValidation<WorkbenchSidebarScopeInput> = {
+	name: 'WorkbenchSidebarScopeInput',
+	parse: (input) => {
+		const parsed = sidebarScopeSchema.safeParse(input);
+		return parsed.success
+			? { success: true, data: parsed.data }
+			: { success: false, code: 'expected-workbench-sidebar-scope-input' };
+	},
 };
 
 const workspaceActivationSchema = z
