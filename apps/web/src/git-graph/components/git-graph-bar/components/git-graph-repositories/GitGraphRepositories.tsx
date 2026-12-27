@@ -52,8 +52,8 @@ function isCutShort(element: HTMLElement | null): boolean {
 
 /**
  * Which repository the graph shows, and the way to another one that the same files show. Its menu
- * lists them as Source Control does, each under the one it belongs to, with where it lies at the
- * row's end and a check on the one shown. Choosing one has this tab show it.
+ * lists them as Source Control does, each under the one it belongs to, with the folder it lies in at
+ * the row's end and a check on the one shown. Choosing one has this tab show it.
  */
 export function GitGraphRepositories({
 	named,
@@ -93,7 +93,11 @@ export function GitGraphRepositories({
 				<ProductIcon name={ICONS[kind]} size='menu-leading' />
 				<span className={styles['label']}>{folder}</span>
 				{where === null ? null : (
-					<DropdownMenuShortcut className={styles['where']}>{where}</DropdownMenuShortcut>
+					<DropdownMenuShortcut className={styles['where']}>
+						<span className={styles['folder']}>
+							<bdi dir='ltr'>{where}</bdi>
+						</span>
+					</DropdownMenuShortcut>
 				)}
 				<span className={styles['mark']}>
 					{current ? <ProductIcon name='check' size='menu-leading' /> : null}

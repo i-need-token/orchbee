@@ -1,4 +1,4 @@
-import { relativeFilePath, type FilePathRules } from '../../file-session';
+import { filePathParent, relativeFilePath, type FilePathRules } from '../../file-session';
 import {
 	scmRepositoryKind,
 	scmRepositoryParents,
@@ -14,24 +14,31 @@ export interface GraphRepositoryRow {
 	readonly kind: ScmRepositoryKind;
 	/** Its folder's name. */
 	readonly name: string;
+	/**
+	 * Where it lies, as a search reads it: its path below the folder the files start at, or its whole
+	 * path outside that folder, and nothing for that folder itself. Null until the machine has said
+	 * how it spells paths.
+	 */
+	readonly place: string | null;
 	/** Its top folder, which names it to Git. */
 	readonly repository: string;
 	/**
-	 * Where it lies: its path below the folder the files start at, or its whole path outside that
-	 * folder. Null where its name says as much, and until the machine has said how it spells paths.
+	 * The folder it lies in, as its row shows it: `place` without its last folder, which the name
+	 * beside it says already. Null where that leaves nothing, as for one that lies directly in the
+	 * files' folder, and while `place` is.
 	 */
 	readonly where: string | null;
 }
 
-function whereOf(
+/** Where a repository lies, whole for a search and without its own folder for its row. */
+function placeOf(
 	repository: string,
-	name: string,
 	rules: FilePathRules | null,
 	root: string | null,
-): string | null {
-	if (rules === null) return null;
-	const below = root === null ? repository : relativeFilePath(repository, root, rules);
-	return below === '' || below === name ? null : below;
+): Pick<GraphRepositoryRow, 'place' | 'where'> {
+	if (rules === null) return { place: null, where: null };
+	const place = root === null ? repository : relativeFilePath(repository, root, rules);
+	return { place, where: filePathParent(place, rules) };
 }
 
 /**
@@ -51,13 +58,12 @@ export function repositoryRows(
 		for (const each of repositories) {
 			const { repository } = each;
 			if ((parents.get(repository) ?? null) !== parent) continue;
-			const name = folderName(repository);
 			rows.push({
 				depth,
 				kind: rules === null ? 'repository' : scmRepositoryKind(each, repositories, rules),
-				name,
+				name: folderName(repository),
 				repository,
-				where: whereOf(repository, name, rules, root),
+				...placeOf(repository, rules, root),
 			});
 			listUnder(repository, depth + 1);
 		}
@@ -78,9 +84,9 @@ export function matchingRepositoryRows(
 	if (wanted === '') return rows;
 	return rows
 		.filter(
-			({ name, where }) =>
+			({ name, place }) =>
 				name.toLocaleLowerCase().includes(wanted) ||
-				where?.toLocaleLowerCase().includes(wanted) === true,
+				place?.toLocaleLowerCase().includes(wanted) === true,
 		)
 		.map((row) => (row.depth === 0 ? row : { ...row, depth: 0 }));
 }

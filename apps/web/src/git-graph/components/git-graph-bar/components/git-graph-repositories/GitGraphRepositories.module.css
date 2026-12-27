@@ -33,13 +33,42 @@
 	flex: none;
 }
 
+/* The name is what a person chooses by: it keeps its whole room, and is cut only in a row too
+   narrow for the name alone. */
 .label {
-	composes: label from '../../../git-graph-menu/components/git-graph-menu-groups/GitGraphMenuGroups.module.css';
+	overflow: hidden;
+	min-width: 0;
+	flex: 0 1 auto;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-/* Where the repository lies: words, which give way after its name. */
+/* The folder a repository lies in only tells two of one name apart: it takes the room the name
+   leaves, down to none, in words that a shortcut's wide spacing would pull apart. */
 .where {
-	composes: words from '../../../git-graph-menu/components/git-graph-menu-groups/GitGraphMenuGroups.module.css';
+	display: flex;
+	min-width: 0;
+	flex: 1 1 0;
+	justify-content: flex-end;
+	letter-spacing: normal;
+}
+
+/* It gives way from its start, as a folder does in a search's rows, so the folders nearest the
+   repository stay, and it leaves a little of its room free, so that its cut start does not read as
+   the end of the name before it. Room for a letter or two tells nothing, so the folder has a width
+   only from 3rem of room on: below that the middle value is negative, and above it far more than
+   the room, which the last value then bounds. */
+.folder {
+	overflow: hidden;
+	min-width: 0;
+	max-width: clamp(
+		0%,
+		calc((100% - var(--ob-ref-space-12)) * 999),
+		calc(100% - var(--ob-ref-space-2))
+	);
+	direction: rtl;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 /* The check of the one shown, in a place every row keeps, so that what stands before it ends in one
