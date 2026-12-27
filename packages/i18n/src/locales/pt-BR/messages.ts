@@ -2,6 +2,12 @@ import { ptBRWebsiteShellMessages } from './website-shell';
 import { ptBRWebsiteHomeMessages } from './website-home';
 import { ptBRWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
+import { ptBRAgentConversationMessages } from './agent-conversation';
+import { ptBRAgentConversationComposerMessages } from './agent-conversation-composer';
+import { ptBRAgentConversationNavigationMessages } from './agent-conversation-navigation';
+import { ptBRAgentConversationPageMessages } from './agent-conversation-page';
+import { ptBRAgentConversationRequestsMessages } from './agent-conversation-requests';
+import { ptBRNavigationIconMessages } from './navigation-icon';
 import { ptBRAgentObservationMessages } from './agent-observation';
 import { ptBRAgentStartMessages } from './agent-start';
 import { ptBRApplicationRoutingMessages } from './application-routing';
@@ -33,6 +39,12 @@ import { ptBRWebPagesMessages } from './web-pages';
 import { ptBRWorkbenchMessages } from './workbench';
 
 export const ptBRMessages = {
+	...ptBRNavigationIconMessages,
+	...ptBRAgentConversationRequestsMessages,
+	...ptBRAgentConversationPageMessages,
+	...ptBRAgentConversationNavigationMessages,
+	...ptBRAgentConversationComposerMessages,
+	...ptBRAgentConversationMessages,
 	...ptBRWebsiteShellMessages,
 	...ptBRWebsiteHomeMessages,
 	...ptBRWebsiteDemoMessages,

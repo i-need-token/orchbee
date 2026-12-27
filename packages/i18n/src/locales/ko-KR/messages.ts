@@ -2,6 +2,12 @@ import { koKRWebsiteShellMessages } from './website-shell';
 import { koKRWebsiteHomeMessages } from './website-home';
 import { koKRWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
+import { koKRAgentConversationMessages } from './agent-conversation';
+import { koKRAgentConversationComposerMessages } from './agent-conversation-composer';
+import { koKRAgentConversationNavigationMessages } from './agent-conversation-navigation';
+import { koKRAgentConversationPageMessages } from './agent-conversation-page';
+import { koKRAgentConversationRequestsMessages } from './agent-conversation-requests';
+import { koKRNavigationIconMessages } from './navigation-icon';
 import { koKRAgentObservationMessages } from './agent-observation';
 import { koKRAgentStartMessages } from './agent-start';
 import { koKRApplicationRoutingMessages } from './application-routing';
@@ -33,6 +39,12 @@ import { koKRWebPagesMessages } from './web-pages';
 import { koKRWorkbenchMessages } from './workbench';
 
 export const koKRMessages = {
+	...koKRNavigationIconMessages,
+	...koKRAgentConversationRequestsMessages,
+	...koKRAgentConversationPageMessages,
+	...koKRAgentConversationNavigationMessages,
+	...koKRAgentConversationComposerMessages,
+	...koKRAgentConversationMessages,
 	...koKRWebsiteShellMessages,
 	...koKRWebsiteHomeMessages,
 	...koKRWebsiteDemoMessages,

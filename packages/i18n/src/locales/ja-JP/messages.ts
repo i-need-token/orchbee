@@ -2,6 +2,12 @@ import { jaJPWebsiteShellMessages } from './website-shell';
 import { jaJPWebsiteHomeMessages } from './website-home';
 import { jaJPWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
+import { jaJPAgentConversationMessages } from './agent-conversation';
+import { jaJPAgentConversationComposerMessages } from './agent-conversation-composer';
+import { jaJPAgentConversationNavigationMessages } from './agent-conversation-navigation';
+import { jaJPAgentConversationPageMessages } from './agent-conversation-page';
+import { jaJPAgentConversationRequestsMessages } from './agent-conversation-requests';
+import { jaJPNavigationIconMessages } from './navigation-icon';
 import { jaJPAgentObservationMessages } from './agent-observation';
 import { jaJPAgentStartMessages } from './agent-start';
 import { jaJPApplicationRoutingMessages } from './application-routing';
@@ -33,6 +39,12 @@ import { jaJPWebPagesMessages } from './web-pages';
 import { jaJPWorkbenchMessages } from './workbench';
 
 export const jaJPMessages = {
+	...jaJPNavigationIconMessages,
+	...jaJPAgentConversationRequestsMessages,
+	...jaJPAgentConversationPageMessages,
+	...jaJPAgentConversationNavigationMessages,
+	...jaJPAgentConversationComposerMessages,
+	...jaJPAgentConversationMessages,
 	...jaJPWebsiteShellMessages,
 	...jaJPWebsiteHomeMessages,
 	...jaJPWebsiteDemoMessages,

@@ -2,6 +2,12 @@ import { esESWebsiteShellMessages } from './website-shell';
 import { esESWebsiteHomeMessages } from './website-home';
 import { esESWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
+import { esESAgentConversationMessages } from './agent-conversation';
+import { esESAgentConversationComposerMessages } from './agent-conversation-composer';
+import { esESAgentConversationNavigationMessages } from './agent-conversation-navigation';
+import { esESAgentConversationPageMessages } from './agent-conversation-page';
+import { esESAgentConversationRequestsMessages } from './agent-conversation-requests';
+import { esESNavigationIconMessages } from './navigation-icon';
 import { esESAgentObservationMessages } from './agent-observation';
 import { esESAgentStartMessages } from './agent-start';
 import { esESApplicationRoutingMessages } from './application-routing';
@@ -33,6 +39,12 @@ import { esESWebPagesMessages } from './web-pages';
 import { esESWorkbenchMessages } from './workbench';
 
 export const esESMessages = {
+	...esESNavigationIconMessages,
+	...esESAgentConversationRequestsMessages,
+	...esESAgentConversationPageMessages,
+	...esESAgentConversationNavigationMessages,
+	...esESAgentConversationComposerMessages,
+	...esESAgentConversationMessages,
 	...esESWebsiteShellMessages,
 	...esESWebsiteHomeMessages,
 	...esESWebsiteDemoMessages,

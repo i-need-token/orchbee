@@ -1,0 +1,100 @@
+import type { AgentConversationNavigationMessageId } from '../en-US';
+
+export const koKRAgentConversationNavigationMessages = {
+	'agentConversationNavigation.action.held': '{action}({reason})',
+	'agentConversationNavigation.announce.error': '오류: {text}',
+	'agentConversationNavigation.announce.turnEnded': '턴이 끝남',
+	'agentConversationNavigation.backToPlace': '보던 위치로 돌아가기',
+	'agentConversationNavigation.conversation.continue': '이 대화 계속하기',
+	'agentConversationNavigation.conversation.continueFailed': '이 대화를 계속할 수 없음',
+	'agentConversationNavigation.conversation.copyFailed': '이 대화를 복사할 수 없음',
+	'agentConversationNavigation.conversation.earlier': '이전 대화 열기',
+	'agentConversationNavigation.conversation.gone': '삭제되었을 수 있음',
+	'agentConversationNavigation.conversation.new': '새 대화',
+	'agentConversationNavigation.conversation.newFailed': '새 대화가 시작되지 않음',
+	'agentConversationNavigation.conversation.openAgain': '{agent} 다시 열기',
+	'agentConversationNavigation.conversation.openAgainFailed': '{agent}이(가) 열리지 않음',
+	'agentConversationNavigation.conversation.previous': '직전 대화로 돌아가기',
+	'agentConversationNavigation.conversation.previousFailed': '직전 대화로 돌아갈 수 없음',
+	'agentConversationNavigation.conversation.resumeFailed': '그 대화가 열리지 않음',
+	'agentConversationNavigation.earlier.all': '모두 보기',
+	'agentConversationNavigation.earlier.current': '현재',
+	'agentConversationNavigation.earlier.failed': '이전 대화 목록을 불러올 수 없음',
+	'agentConversationNavigation.earlier.group.month': '지난 30일',
+	'agentConversationNavigation.earlier.group.older': '그 이전',
+	'agentConversationNavigation.earlier.group.today': '오늘',
+	'agentConversationNavigation.earlier.group.week': '지난 7일',
+	'agentConversationNavigation.earlier.group.yesterday': '어제',
+	'agentConversationNavigation.earlier.inTab': '새 탭에서 열기',
+	'agentConversationNavigation.earlier.inTab.command': '명령이 아직 실행 중이어서 새 탭에서 열림',
+	'agentConversationNavigation.earlier.inTab.queue': '대기 중인 메시지가 있어 새 탭에서 열림',
+	'agentConversationNavigation.earlier.inTab.starting':
+		'{agent}이(가) 아직 시작 중이어서 새 탭에서 열림',
+	'agentConversationNavigation.earlier.inTab.subagents':
+		'하위 에이전트가 아직 작업 중이어서 새 탭에서 열림',
+	'agentConversationNavigation.earlier.inTab.turn': '이번 턴이 아직 진행 중이어서 새 탭에서 열림',
+	'agentConversationNavigation.earlier.label': '이전 대화',
+	'agentConversationNavigation.earlier.lastActive': '마지막 활동: {ago}({time})',
+	'agentConversationNavigation.earlier.loading': '이전 대화 목록을 불러오는 중…',
+	'agentConversationNavigation.earlier.manage': '대화 관리…',
+	'agentConversationNavigation.earlier.manageFailed': '대화 목록을 열 수 없음',
+	'agentConversationNavigation.earlier.menu': '이전 대화 열기…',
+	'agentConversationNavigation.earlier.noMatch': '일치하는 대화 없음',
+	'agentConversationNavigation.earlier.none': '이 폴더에 이전 대화 없음',
+	'agentConversationNavigation.earlier.older': '더 오래된 대화는 표시되지 않음',
+	'agentConversationNavigation.earlier.open': '열림',
+	'agentConversationNavigation.earlier.openOutside': 'Orchbee 밖에서 열림',
+	'agentConversationNavigation.earlier.search': '대화 검색',
+	'agentConversationNavigation.earlier.untitled': '제목 없는 대화',
+	'agentConversationNavigation.earlier.you': '나: {text}',
+	'agentConversationNavigation.elsewhere.copy': '사본에서 계속',
+	'agentConversationNavigation.elsewhere.outside':
+		'이 대화는 Orchbee 밖에서도 열려 있습니다. 그쪽의 {agent}은(는) 여기서 보낸 내용을 알 수 없습니다.',
+	'agentConversationNavigation.elsewhere.show': '해당 탭으로 이동',
+	'agentConversationNavigation.elsewhere.tab':
+		'이 대화는 다른 탭에서도 열려 있습니다. 그쪽의 {agent}은(는) 여기서 보낸 내용을 알 수 없습니다.',
+	'agentConversationNavigation.file.copyPath': '경로 복사',
+	'agentConversationNavigation.file.open': '열기',
+	'agentConversationNavigation.file.reveal': '파일 표시줄에 표시',
+	'agentConversationNavigation.find': '찾기',
+	'agentConversationNavigation.find.close': '닫기',
+	'agentConversationNavigation.find.label': '대화에서 찾기',
+	'agentConversationNavigation.find.next': '다음 일치 항목',
+	'agentConversationNavigation.find.none': '결과 없음',
+	'agentConversationNavigation.find.outputs': '출력과 생각 과정도 검색',
+	'agentConversationNavigation.find.position': '{index}/{total}',
+	'agentConversationNavigation.find.previous': '이전 일치 항목',
+	'agentConversationNavigation.find.searching':
+		'{total, plural, =0 {검색 중…} other {지금까지 #개…}}',
+	'agentConversationNavigation.message.next': '다음 내 메시지',
+	'agentConversationNavigation.message.previous': '이전 내 메시지',
+	'agentConversationNavigation.pullRequest': 'PR #{number}',
+	'agentConversationNavigation.pullRequest.unnumbered': '풀 리퀘스트',
+	'agentConversationNavigation.start.title': '{folder}에서 {agent}에게 무엇을 맡길까요?',
+	'agentConversationNavigation.start.titleNoFolder': '{agent}에게 무엇을 맡길까요?',
+	'agentConversationNavigation.start.worktreeOf': '{folder}의 새 작업 트리',
+	'agentConversationNavigation.step.running': '진행 중',
+	'agentConversationNavigation.switch.afterCommand':
+		'실행 중인 명령이 끝나야 대화를 바꿀 수 있습니다',
+	'agentConversationNavigation.switch.afterQueue':
+		'대기 중인 메시지가 모두 전송되어야 대화를 바꿀 수 있습니다',
+	'agentConversationNavigation.switch.afterSubagents':
+		'하위 에이전트가 끝나야 대화를 바꿀 수 있습니다',
+	'agentConversationNavigation.switch.afterTurn': '이번 턴이 끝나야 대화를 바꿀 수 있습니다',
+	'agentConversationNavigation.switch.alreadyNew': '이미 새 대화입니다',
+	'agentConversationNavigation.switch.underWay': '대화를 바꾸는 중…',
+	'agentConversationNavigation.unopened.busy':
+		'Orchbee가 다른 작업을 처리 중입니다. 잠시 후 다시 여세요',
+	'agentConversationNavigation.unopened.failed':
+		'Orchbee가 이 폴더에서 {agent}을(를) 시작할 수 없었습니다. 폴더가 아직 있는지 확인한 후 대화를 다시 여세요',
+	'agentConversationNavigation.unopened.notSent':
+		'Orchbee의 연결이 끊겼습니다. 다시 연결되면 대화를 다시 여세요',
+	'agentConversationNavigation.unopened.terminalTooOld':
+		'이전 버전의 Orchbee가 아직 백그라운드에서 실행 중이어서 {agent}을(를) 시작할 수 없었습니다. Orchbee를 다시 시작한 후 대화를 다시 여세요',
+	'agentConversationNavigation.unopened.unavailable':
+		'지금은 Orchbee에서 {agent}을(를) 시작할 수 없습니다. 잠시 후 대화를 다시 여세요',
+	'agentConversationNavigation.unopened.unknown':
+		'{agent}을(를) 시작하는 중에 Orchbee의 연결이 끊겼습니다. {agent}이(가) 시작되지 않으면 대화를 다시 여세요',
+	'agentConversationNavigation.unopened.unsupportedShell':
+		'기본 시작 프로필에서는 {agent}을(를) 시작할 수 없습니다. {place}에서 PowerShell, zsh, bash 또는 fish 3.1+ 프로필의 “{button}” 버튼을 선택한 후 대화를 다시 여세요',
+} as const satisfies Readonly<Partial<Record<AgentConversationNavigationMessageId, string>>>;
