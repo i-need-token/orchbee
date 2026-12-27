@@ -123,8 +123,11 @@ export class GitGraphCommands {
 		});
 	}
 
-	/** The menu of a part of the graph; empty where nothing can be done to it. */
-	public menu(target: GraphMenuTarget): readonly GraphMenuGroup[] {
+	/**
+	 * The menu of a part of the graph; empty where nothing can be done to it. `view` are the rows of a
+	 * branch's menu about how the graph shows it, which stand after its acts.
+	 */
+	public menu(target: GraphMenuTarget, view: GraphMenuGroup = []): readonly GraphMenuGroup[] {
 		const ground = this.#ground();
 		if (ground === null) return [];
 		const options = {
@@ -132,6 +135,7 @@ export class GitGraphCommands {
 				graphActAvailability(ground, act, on),
 			ground,
 			run: (act: GraphActKind, on: GraphActTarget) => this.#perform(act, on, 'context-menu'),
+			view,
 			words: this.#git.words,
 		};
 		if (target.kind === 'drop') return dropMenu(options, target);

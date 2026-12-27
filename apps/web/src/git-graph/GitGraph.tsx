@@ -39,6 +39,7 @@ import {
 import { graphSubject } from './model/graphSubject';
 import type { OpenGitGraph } from './OpenGitGraph';
 import type { GraphMenuGroup, GraphMenuTarget } from './types/graph-menu';
+import { branchViewRows } from './utils/branchViewRows';
 import { GRAPH_KEY_CHORDS } from './utils/graph-key-chords';
 import { folderName } from './utils/worktree-text';
 
@@ -76,9 +77,20 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 		() => (history === null ? null : graphSubject(history, selection, compared)),
 		[compared, history, selection],
 	);
-	const menuOf = useMemoizedFn((target: GraphMenuTarget): readonly GraphMenuGroup[] =>
-		commands.menu(target),
-	);
+	const menuOf = useMemoizedFn((target: GraphMenuTarget): readonly GraphMenuGroup[] => {
+		const reference =
+			target.kind === 'reference' ? history?.references.byName.get(target.name) : undefined;
+		// A branch's menu also holds what the graph shows of it, which is the view's to change.
+		const view =
+			reference === undefined
+				? []
+				: branchViewRows(intl, {
+						onOptions: (change) => model.setOptions(change),
+						options,
+						reference,
+					});
+		return commands.menu(target, view);
+	});
 	const onSwitch = useMemoizedFn((reference: string) => commands.switchTo(reference));
 
 	const toList = useMemoizedFn(() =>

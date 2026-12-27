@@ -21,6 +21,11 @@ interface GraphMenuOptions {
 	readonly availability: (act: GraphActKind, target: GraphActTarget) => GraphActAvailability;
 	readonly ground: GraphActGround;
 	readonly run: (act: GraphActKind, target: GraphActTarget) => void;
+	/**
+	 * The rows of a branch's menu that are about how the graph shows it, which whoever shows the graph
+	 * gives: they change nothing in the repository, and stand after the acts that do.
+	 */
+	readonly view: GraphMenuGroup;
 	readonly words: Pick<GraphWords, 'say'>;
 }
 
@@ -48,7 +53,7 @@ function together(...groups: readonly GraphMenuGroup[]): readonly GraphMenuGroup
 
 /** What can be done to a part of the graph: every act that makes sense there, with why one cannot run. */
 export function graphMenu(
-	{ availability, ground, run, words: { say } }: GraphMenuOptions,
+	{ availability, ground, run, view, words: { say } }: GraphMenuOptions,
 	target: GraphMenuPlace,
 ): readonly GraphMenuGroup[] {
 	const { history } = ground;
@@ -163,6 +168,7 @@ export function graphMenu(
 							row('pull', say(messages.menuPull)),
 							row('update', say(messages.menuUpdate, { upstream: upstream?.short ?? '' })),
 						),
+						view,
 					),
 					group(
 						row('rename', say(messages.menuRename)),
@@ -180,11 +186,14 @@ export function graphMenu(
 				];
 			case 'remote-branch':
 				return [
-					group(
-						row('switch', say(messages.menuSwitch, { name: short })),
-						merge(),
-						rebase(),
-						onBranch('reset', (name) => say(messages.menuReset, { branch: name })),
+					...together(
+						group(
+							row('switch', say(messages.menuSwitch, { name: short })),
+							merge(),
+							rebase(),
+							onBranch('reset', (name) => say(messages.menuReset, { branch: name })),
+						),
+						view,
 					),
 					group(web(), copyName, more(group(branchFrom, compareBranch()))),
 					group(row('delete-remote-branch', say(messages.menuDeleteRemote, { remote }))),
