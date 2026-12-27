@@ -8,6 +8,7 @@ import { frFRAgentConversationNavigationMessages } from './agent-conversation-na
 import { frFRAgentConversationPageMessages } from './agent-conversation-page';
 import { frFRAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { frFRNavigationIconMessages } from './navigation-icon';
+import { frFRReleaseNotesMessages } from './release-notes';
 import { frFRAgentObservationMessages } from './agent-observation';
 import { frFRAgentStartMessages } from './agent-start';
 import { frFRApplicationRoutingMessages } from './application-routing';
@@ -39,6 +40,7 @@ import { frFRWebPagesMessages } from './web-pages';
 import { frFRWorkbenchMessages } from './workbench';
 
 export const frFRMessages = {
+	...frFRReleaseNotesMessages,
 	...frFRNavigationIconMessages,
 	...frFRAgentConversationRequestsMessages,
 	...frFRAgentConversationPageMessages,

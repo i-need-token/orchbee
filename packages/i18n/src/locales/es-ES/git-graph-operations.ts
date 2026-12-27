@@ -7,6 +7,8 @@ export const esESGitGraphOperationsMessages = {
 		'Todo vuelve a como estaba antes de empezar. Se pierden los conflictos que ya habías resuelto.',
 	'gitGraphOperations.abort.title':
 		'{operation, select, merge {Anular la combinación} rebase {Anular la fusión mediante cambio de base} pick {Anular la selección exclusiva} other {Anular la reversión}}',
+	'gitGraphOperations.activity':
+		'{act, select, delete {Eliminando ramas…} fetch {Capturando…} merge {Combinando…} pick {Aplicando selección exclusiva…} pull {Incorporando cambios…} push {Insertando…} rebase {Fusionando mediante cambio de base…} revert {Revirtiendo…} rewrite {Reescribiendo confirmaciones…} stash {Guardando provisionalmente…} switch {Cambiando…} other {Trabajando…}}',
 	'gitGraphOperations.aside.conflicts':
 		'{done, select, none {} other {{done} }}Al restaurar tus cambios sin confirmar ha habido conflictos. Decide qué se queda; también están guardados provisionalmente, así que no se pierde nada.',
 	'gitGraphOperations.autostash.hint': 'Se restauran justo después.',
@@ -25,6 +27,8 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.banner.ready': 'No queda nada por decidir. Continúa para terminar.',
 	'gitGraphOperations.banner.rewriting': 'Reescribiendo confirmaciones de {branch}',
 	'gitGraphOperations.banner.skip': 'Omitir esta confirmación',
+	'gitGraphOperations.banner.title':
+		'{operation, select, merge {Combinando {name} en {branch}} rebase {Fusionando {branch} sobre {name} mediante cambio de base} pick {Aplicando la selección exclusiva de {name} en {branch}} other {Revirtiendo {name}}}',
 	'gitGraphOperations.blocked.along': 'Llevármelos',
 	'gitGraphOperations.blocked.alongDetail':
 		'Se apartan y se restauran después del cambio. Si los dos lados difieren, puede que tengas que decidir.',
@@ -119,9 +123,12 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.drop.forward': 'Avanzar {name} hasta {onto}',
 	'gitGraphOperations.drop.merge': 'Combinar {name} en {onto}…',
 	'gitGraphOperations.drop.move': 'Mover {name} a {onto}…',
+	'gitGraphOperations.drop.pick':
+		'{count, plural, one {Selección exclusiva de {name} en {onto}…} other {Selección exclusiva de # confirmaciones en {onto}…}}',
 	'gitGraphOperations.drop.pull':
 		'Incorporar cambios de {name} en {onto}{asks, select, true {…} other {}}',
 	'gitGraphOperations.drop.push': 'Insertar {name} en {onto}{asks, select, true {…} other {}}',
+	'gitGraphOperations.drop.rebase': 'Cambio de base de {name} sobre {onto}…',
 	'gitGraphOperations.drop.update': 'Actualizar {onto} desde {name}',
 	'gitGraphOperations.edit.action': 'Qué hacer con {name}',
 	'gitGraphOperations.edit.done':
@@ -147,6 +154,8 @@ export const esESGitGraphOperationsMessages = {
 		'Es demasiado para una sola vez. Acorta el texto o elige menos confirmaciones y vuelve a intentarlo.',
 	'gitGraphOperations.failure.nothingToCopy':
 		'{branch} ya tiene estos cambios, así que no se ha añadido nada.',
+	'gitGraphOperations.failure.nothingToUndo':
+		'{branch} ya no tiene estos cambios, así que no había nada que revertir.',
 	'gitGraphOperations.failure.noUpstream':
 		'{gone, select, true {La rama remota que seguía {branch} ya no existe.} other {{branch} todavía no sigue ninguna rama remota.}}',
 	'gitGraphOperations.failure.operation':
@@ -167,23 +176,67 @@ export const esESGitGraphOperationsMessages = {
 		'{lost, plural, one {{name} no está en ninguna otra rama. Puedes recuperarla con Deshacer y, más adelante, desde «Posiciones anteriores de {branch}».} other {# de ellas no están en ninguna otra rama. Puedes recuperarlas con Deshacer y, más adelante, desde «Posiciones anteriores de {branch}».}}',
 	'gitGraphOperations.look.branch': 'Seguir trabajando desde aquí',
 	'gitGraphOperations.look.branchDetail': 'Crea una rama en esta confirmación y cambia a ella.',
+	'gitGraphOperations.look.branchSubmit': 'Crear y desproteger',
 	'gitGraphOperations.look.only': 'Solo echar un vistazo',
 	'gitGraphOperations.look.onlyDetail':
 		'Tus archivos quedan como estaban en esta confirmación. Las confirmaciones que hagas aquí no pertenecen a ninguna rama y es fácil perderlas.',
+	'gitGraphOperations.look.submit': 'Desproteger',
+	'gitGraphOperations.look.title': 'Desproteger {name}',
+	'gitGraphOperations.menu.change': 'Editar',
 	'gitGraphOperations.menu.clean': 'Limpiar ramas…',
+	'gitGraphOperations.menu.combine': 'Unir con la anterior…',
+	'gitGraphOperations.menu.combineMany': 'Unir {count} confirmaciones…',
+	'gitGraphOperations.menu.commit': 'Confirmar…',
+	'gitGraphOperations.menu.compareFiles': 'Comparar con los archivos',
+	'gitGraphOperations.menu.compareTwo': 'Comparar',
+	'gitGraphOperations.menu.compareWith': 'Comparar con la actual',
 	'gitGraphOperations.menu.copyHash': '{count, plural, one {Copiar hash} other {Copiar # hashes}}',
 	'gitGraphOperations.menu.copyLink': 'Copiar vínculo',
+	'gitGraphOperations.menu.copyMessage': 'Copiar mensaje',
 	'gitGraphOperations.menu.copyName': 'Copiar nombre',
 	'gitGraphOperations.menu.copyPath': 'Copiar ruta de acceso',
+	'gitGraphOperations.menu.createBranch': 'Crear rama…',
+	'gitGraphOperations.menu.createTag': 'Crear etiqueta…',
 	'gitGraphOperations.menu.delete': 'Eliminar…',
+	'gitGraphOperations.menu.deleteRemote': 'Eliminar en {remote}…',
+	'gitGraphOperations.menu.deleteStash': 'Eliminar',
 	'gitGraphOperations.menu.discard': 'Descartar todos los cambios…',
+	'gitGraphOperations.menu.edit': 'Cambio de base interactivo…',
 	'gitGraphOperations.menu.fetch': 'Capturar',
+	'gitGraphOperations.menu.look': 'Desproteger…',
+	'gitGraphOperations.menu.merge': 'Combinar en la actual…',
+	'gitGraphOperations.menu.more': 'Más',
+	'gitGraphOperations.menu.moveOther': 'Mover rama aquí…',
+	'gitGraphOperations.menu.pick':
+		'{count, plural, one {Selección exclusiva…} other {Selección exclusiva de # confirmaciones…}}',
+	'gitGraphOperations.menu.pickCurrent': 'Selección exclusiva en la rama actual',
 	'gitGraphOperations.menu.publish': 'Publicar…',
 	'gitGraphOperations.menu.pull': 'Incorporar cambios',
+	'gitGraphOperations.menu.pullInto': 'Incorporar en la actual',
 	'gitGraphOperations.menu.push': 'Insertar',
+	'gitGraphOperations.menu.pushTagTo': 'Insertar en',
+	'gitGraphOperations.menu.pushUpTo': 'Insertar hasta aquí',
+	'gitGraphOperations.menu.rebase': 'Cambio de base sobre esta…',
+	'gitGraphOperations.menu.remove':
+		'{count, plural, one {Quitar…} other {Quitar # confirmaciones…}}',
 	'gitGraphOperations.menu.rename': 'Cambiar nombre…',
+	'gitGraphOperations.menu.reset': 'Restablecer hasta aquí…',
+	'gitGraphOperations.menu.revert':
+		'{count, plural, one {Revertir…} other {Revertir # confirmaciones…}}',
+	'gitGraphOperations.menu.reword': 'Cambiar mensaje…',
 	'gitGraphOperations.menu.showWorkspace': 'Ir a {workspace}',
+	'gitGraphOperations.menu.stash': 'Guardar provisionalmente…',
+	'gitGraphOperations.menu.stashApply': 'Aplicar',
+	'gitGraphOperations.menu.stashPop': 'Aplicar y eliminar',
+	'gitGraphOperations.menu.switch': 'Desproteger',
+	'gitGraphOperations.menu.tagDetails': 'Ver detalles',
+	'gitGraphOperations.menu.takeBack': 'Deshacer última confirmación…',
+	'gitGraphOperations.menu.update': 'Actualizar desde la rama ascendente',
+	'gitGraphOperations.menu.updateLocal': 'Actualizar rama local',
+	'gitGraphOperations.menu.upstream': 'Establecer rama ascendente…',
 	'gitGraphOperations.menu.web': 'Abrir en {site}',
+	'gitGraphOperations.menu.workspace': 'Ir al espacio de trabajo',
+	'gitGraphOperations.menu.worktree': 'Abrir árbol de trabajo',
 	'gitGraphOperations.merge.always': 'Crear siempre una confirmación de combinación',
 	'gitGraphOperations.merge.alwaysHint':
 		'Así el historial muestra que estas confirmaciones venían de una rama propia.',
@@ -215,22 +268,31 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.name.beside': '{other} ya existe y Git no puede conservar los dos nombres.',
 	'gitGraphOperations.name.empty': 'Escribe un nombre.',
 	'gitGraphOperations.name.exists': '{name} ya existe.',
+	'gitGraphOperations.pick.done':
+		'{count, plural, one {Se ha aplicado la selección exclusiva de {name} en {branch}.} other {Se ha aplicado la selección exclusiva de # confirmaciones en {branch}.}}',
 	'gitGraphOperations.pick.origin': 'Anotar la confirmación original en el mensaje',
 	'gitGraphOperations.pick.pause':
 		'Si alguna tiene conflictos, la copia se detiene ahí y espera a que decidas.',
 	'gitGraphOperations.pick.side':
 		'Esta confirmación es una combinación. ¿Qué cambios hay que copiar?',
+	'gitGraphOperations.pick.submit':
+		'{count, plural, one {Selección exclusiva} other {Selección exclusiva de # confirmaciones}}',
 	'gitGraphOperations.pick.summary':
 		'{count, plural, one {{branch} recibe una confirmación nueva con los mismos cambios. La original se queda donde está.} other {{branch} recibe # confirmaciones nuevas con los mismos cambios, de la más antigua a la más reciente. Las originales se quedan donde están.}}',
+	'gitGraphOperations.pick.title':
+		'{count, plural, one {Selección exclusiva de {name} en {branch}} other {Selección exclusiva de # confirmaciones en {branch}}}',
 	'gitGraphOperations.position.amend': 'Última confirmación modificada',
 	'gitGraphOperations.position.commit': 'Confirmación nueva',
 	'gitGraphOperations.position.create': 'Rama creada',
 	'gitGraphOperations.position.fetch': 'Actualizada desde la rama remota',
 	'gitGraphOperations.position.merge': 'Combinación de {name}',
 	'gitGraphOperations.position.now': 'Ahora',
+	'gitGraphOperations.position.pick': 'Selección exclusiva de una confirmación',
 	'gitGraphOperations.position.pull': 'Cambios incorporados',
 	'gitGraphOperations.position.rebase': 'Cambio de base',
 	'gitGraphOperations.position.rename': 'Nombre de la rama cambiado',
+	'gitGraphOperations.position.reset': 'Rama restablecida',
+	'gitGraphOperations.position.revert': 'Confirmación revertida',
 	'gitGraphOperations.positions.back': 'Mover {branch} de vuelta',
 	'gitGraphOperations.positions.branchName': 'Nombre de la nueva rama',
 	'gitGraphOperations.positions.empty': 'Git no guardó ningún registro de dónde estaba {branch}.',
@@ -285,6 +347,8 @@ export const esESGitGraphOperationsMessages = {
 		'{count, plural, one {Cambia a {branch} e incorpora los cambios para conservarla. Al forzar la inserción, se descarta para todos los que usan {upstream}.} other {Cambia a {branch} e incorpora los cambios para conservarlas. Al forzar la inserción, se descartan para todos los que usan {upstream}.}}',
 	'gitGraphOperations.push.title':
 		'{count, plural, one {{upstream} tiene una confirmación que {branch} no tiene} other {{upstream} tiene # confirmaciones que {branch} no tiene}}',
+	'gitGraphOperations.rebase.done':
+		'Se ha fusionado {branch} sobre {name} mediante cambio de base.',
 	'gitGraphOperations.rebase.forward':
 		'{branch} no tiene confirmaciones propias, así que solo avanza hasta {name}.',
 	'gitGraphOperations.rebase.merges':
@@ -292,6 +356,7 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.rebase.submit': 'Fusionar mediante cambio de base',
 	'gitGraphOperations.rebase.summary':
 		'{count, plural, one {La confirmación que solo tiene {branch} se vuelve a crear después de {name}, así que el historial queda en una sola línea.} other {Las # confirmaciones que solo tiene {branch} se vuelven a crear después de {name}, así que el historial queda en una sola línea.}}',
+	'gitGraphOperations.rebase.title': 'Fusionar {branch} sobre {name} mediante cambio de base',
 	'gitGraphOperations.reference.name': '{name}',
 	'gitGraphOperations.refused.apart': 'No son contiguas',
 	'gitGraphOperations.refused.away': 'Sin conexión',
@@ -300,7 +365,9 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.refused.closed': 'Repositorio no abierto',
 	'gitGraphOperations.refused.current': 'Cambia antes a otra rama',
 	'gitGraphOperations.refused.detached': 'No estás en una rama',
+	'gitGraphOperations.refused.elsewhere': 'No está en la rama actual',
 	'gitGraphOperations.refused.first': 'Es la primera confirmación',
+	'gitGraphOperations.refused.has': 'Ya incluida',
 	'gitGraphOperations.refused.long': 'Demasiadas confirmaciones',
 	'gitGraphOperations.refused.main': 'Es la rama principal',
 	'gitGraphOperations.refused.merge': 'Hay una combinación en medio',
@@ -332,6 +399,7 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.back': 'Mover {branch} de vuelta a {name}',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, one {{branch} recibe # confirmación que no tenía.} other {{branch} recibe # confirmaciones que no tenía.}}',
+	'gitGraphOperations.reset.done': 'Se ha restablecido {branch} a {name}.',
 	'gitGraphOperations.reset.files': 'Qué pasa con tus archivos',
 	'gitGraphOperations.reset.hard': 'Descartar todos los cambios',
 	'gitGraphOperations.reset.hardDetail':
@@ -350,13 +418,25 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Conservar todos los cambios, listos para confirmar',
 	'gitGraphOperations.reset.softDetail':
 		'Lo mismo, pero ya almacenados provisionalmente, para que puedas volver a confirmarlos enseguida.',
+	'gitGraphOperations.reset.submit': 'Restablecer',
+	'gitGraphOperations.reset.submitHard': 'Restablecer y descartar',
+	'gitGraphOperations.reset.takeBack': 'Deshacer la última confirmación, {name}',
+	'gitGraphOperations.reset.takeBackDone': 'Se ha deshecho la última confirmación, {name}.',
+	'gitGraphOperations.reset.takeBackSubmit': 'Deshacer última confirmación',
+	'gitGraphOperations.reset.takeBackSubmitHard': 'Deshacer y descartar',
+	'gitGraphOperations.reset.title': 'Restablecer {branch} a {name}',
 	'gitGraphOperations.reset.to': 'Mover {branch} a {name}',
+	'gitGraphOperations.revert.done':
+		'{count, plural, one {Se ha revertido {name}.} other {Se han revertido # confirmaciones.}}',
 	'gitGraphOperations.revert.pause':
 		'Si alguna tiene conflictos, se detiene ahí y espera a que decidas.',
 	'gitGraphOperations.revert.side':
 		'Esta confirmación es una combinación. ¿Qué cambios hay que deshacer?',
+	'gitGraphOperations.revert.submit': 'Revertir',
 	'gitGraphOperations.revert.summary':
 		'{count, plural, one {Añade una confirmación que los revierte. La confirmación original permanece en el historial, así que es seguro incluso si otros ya la tienen.} other {Añade # confirmaciones que los revierten, de la más reciente a la más antigua. Las originales permanecen en el historial, así que es seguro incluso si otros ya las tienen.}}',
+	'gitGraphOperations.revert.title':
+		'{count, plural, one {Revertir {name}} other {Revertir # confirmaciones}}',
 	'gitGraphOperations.reword.done': 'Se ha cambiado el mensaje.',
 	'gitGraphOperations.reword.submit': 'Cambiar mensaje',
 	'gitGraphOperations.reword.title': 'Cambiar el mensaje de {name}',
@@ -387,6 +467,7 @@ export const esESGitGraphOperationsMessages = {
 		'{count, plural, one {{branch} está # confirmación por detrás de {upstream}.} other {{branch} está # confirmaciones por detrás de {upstream}.}}',
 	'gitGraphOperations.switch.other':
 		'Ya tienes otra rama {name}, así que esta necesita un nombre distinto.',
+	'gitGraphOperations.switch.to': 'Desproteger {name}',
 	'gitGraphOperations.switch.update': 'Actualizar',
 	'gitGraphOperations.tag.messageHint':
 		'Con un mensaje, la etiqueta también indica quién la creó y cuándo.',
@@ -410,7 +491,9 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.undo.submit': 'Deshacer',
 	'gitGraphOperations.upstream.field': 'Rama remota',
 	'gitGraphOperations.upstream.none': 'Ninguna',
+	'gitGraphOperations.upstream.submit': 'Establecer rama ascendente',
 	'gitGraphOperations.upstream.summary': 'Incorporar cambios e insertar usan esta rama.',
+	'gitGraphOperations.upstream.title': 'Establecer la rama ascendente de {branch}',
 	'gitGraphOperations.web.title': 'Abrir en la web',
 	'gitGraphOperations.word.detached': 'HEAD desasociado',
 	'gitGraphOperations.word.rebase': 'cambio de base rebase',

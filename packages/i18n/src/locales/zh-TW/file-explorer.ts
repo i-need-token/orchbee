@@ -1,6 +1,7 @@
 import type { FileExplorerMessageId } from '../en-US';
 
 export const zhTWFileExplorerMessages = {
+	'fileExplorer.actions.addToConversation': '加入對話',
 	'fileExplorer.actions.collapse': '摺疊檔案總管中的資料夾',
 	'fileExplorer.actions.compareSelected': '比較選取項目',
 	'fileExplorer.actions.compareWithSelected': '與選取的項目比較',

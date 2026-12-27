@@ -32,6 +32,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': '이름 바꾸기',
 	'workbench.workspaces.rename.title': '작업 영역 이름 바꾸기',
 	'workbench.projects.menu.dissolve': '그룹 해제',
+	'workbench.projects.menu.new': '새 프로젝트',
 	'workbench.projects.menu.rename': '이름 바꾸기',
 	'workbench.projects.rename.title': '프로젝트 이름 바꾸기',
 	'workbench.names.required': '이름을 입력하세요.',
@@ -81,6 +82,10 @@ export const koKRWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.decrease': '터미널 글꼴 크기 줄이기',
 	'workbench.terminal.actions.fontSize.increase': '터미널 글꼴 크기 늘리기',
 	'workbench.terminal.actions.fontSize.reset': '터미널 글꼴 크기 다시 설정',
+	'workbench.rail.label': '프로젝트',
+	'workbench.rail.allWorkspaces': '모든 작업 영역',
+	'workbench.rail.scopeState': '{scope}, {state}',
+	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'Workbench 탐색',
 	'workbench.sidebar.actions.hide': '사이드바 숨기기',
 	'workbench.sidebar.actions.show': '사이드바 표시',
@@ -97,6 +102,23 @@ export const koKRWorkbenchMessages = {
 	'workbench.repository.starButton': 'Star 누르기',
 	'workbench.repository.starHint':
 		'Orchbee가 마음에 드시나요? GitHub Star는 다른 사람들이 Orchbee를 찾는 데 도움이 됩니다.',
+	'workbench.update.downloading': 'Orchbee {version} 다운로드 중…',
+	'workbench.update.downloadingProgress':
+		'Orchbee {version} 다운로드 중… {progress, number, percent}',
+	'workbench.update.name': 'Orchbee {version}(으)로 업데이트',
+	'workbench.update.newVersionAt': '{place}, 새 버전 있음',
+	'workbench.update.stopped.backgroundPrograms':
+		'구성된 명령 또는 플러그인 작업이 끝나기를 기다리는 중입니다.',
+	'workbench.update.stopped.busy': '세션의 다른 업데이트가 끝나기를 기다리는 중입니다.',
+	'workbench.update.stopped.checkFailed': '업데이트를 확인할 수 없습니다.',
+	'workbench.update.stopped.clients': '이전 Orchbee가 종료되기를 기다리는 중입니다.',
+	'workbench.update.stopped.downloadFailed': '다운로드하지 못했습니다.',
+	'workbench.update.stopped.hostRequired':
+		'확인 대기 중: 이 업데이트는 모든 터미널을 다시 시작합니다.',
+	'workbench.update.stopped.installFailed': '업데이트를 설치할 수 없습니다.',
+	'workbench.update.stopped.launchFailed': '새 버전을 열 수 없습니다.',
+	'workbench.update.stopped.other': '세션 업데이트가 완료되지 않았습니다.',
+	'workbench.update.switching': 'Orchbee {version}(으)로 전환하는 중…',
 	'workbench.update.unavailable': '지금은 업데이트할 항목이 없습니다.',
 	'workbench.update.installing': '업데이트를 설치하는 중…',
 	'workbench.update.installFailed':
@@ -196,6 +218,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.projects.actions.remove': '그룹 해제',
 	'workbench.projects.actions.reorder': '프로젝트 순서 변경',
 	'workbench.projects.actions.selectFolder': '폴더 선택…',
+	'workbench.sidebar.actions.chooseScope': '사이드바에 표시할 프로젝트 선택',
 	'workbench.projects.actions.toggleExpansion': '프로젝트 확장/축소 전환',
 	'workbench.projects.create.description':
 		'이 폴더가 프로젝트와 기본 작업 영역의 시작 위치가 됩니다.',
@@ -663,6 +686,7 @@ export const koKRWorkbenchMessages = {
 		'아무것도 입력하지 않았습니다. 셸이 빈 프롬프트 상태가 아닙니다. 실행 중인 명령을 완료하거나 줄을 지우고 Enter 키를 눌러 새 프롬프트를 연 후 다시 시도하세요.',
 	'workbench.agentStart.terminalTooOld':
 		'아무것도 입력하지 않았습니다. 이 터미널은 이전 Orchbee에서 시작되었습니다. 새 터미널을 여세요.',
+	'workbench.agentStart.notTaken': '에이전트를 시작할 수 없습니다. 해당 패널을 확인하세요.',
 	'workbench.agentConfirmation.offer': 'Orchbee가 일상적인 {agent} 확인을 허용하도록 할까요?',
 	'workbench.agentConfirmation.run': '이 에이전트만',
 	'workbench.agentConfirmation.agentType': '{agent}에 대해 항상',
@@ -676,6 +700,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': '변경 내용을 적용할 수 없습니다.',
 	'workbench.panels.actions.newChildTerminal': '새 하위 터미널',
 	'workbench.panels.actions.newChildTerminalMenu': '새 하위 터미널 메뉴',
+	'workbench.panels.actions.startAgentInTerminal': '이 터미널에서 에이전트 시작',
 	'workbench.panels.childTerminals.close': '{name} 닫기',
 	'workbench.panels.childTerminals.collapse': '축소',
 	'workbench.panels.childTerminals.closeTitle': '하위 터미널 {name}을(를) 닫을까요?',
@@ -688,6 +713,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.floating.label': '플로팅 창',
 	'workbench.floating.expand': '확장',
 	'workbench.floating.restore': '복원',
+	'workbench.floating.pictureInPicture': 'PIP 모드',
 	'workbench.floating.close': '플로팅 창 닫기',
 	'workbench.floating.close.title': '플로팅 창을 닫을까요?',
 	'workbench.floating.closeCount': '플로팅 창 닫기(탭 {count}개)',
@@ -742,6 +768,24 @@ export const koKRWorkbenchMessages = {
 	'workbench.workspaces.agents.subAgentSummary':
 		'하위 에이전트 {count, plural, other {#개}}: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
+	'workbench.sidebar.card.agent': '에이전트',
+	'workbench.sidebar.card.agents': '에이전트',
+	'workbench.sidebar.card.autoAllow': '자동 허용',
+	'workbench.sidebar.card.branch': '분기',
+	'workbench.sidebar.card.folder': '폴더',
+	'workbench.sidebar.card.machine': '머신',
+	'workbench.sidebar.card.subAgents': '하위 에이전트',
+	'workbench.sidebar.card.workspaces': '작업 영역',
+	'workbench.sidebar.rowEnd.agent': '에이전트 유형',
+	'workbench.sidebar.rowEnd.hideAgent': '목록에서 에이전트 유형 숨기기',
+	'workbench.sidebar.rowEnd.hideMachine': '목록에서 머신 숨기기',
+	'workbench.sidebar.rowEnd.hideTime': '목록에서 시간 숨기기',
+	'workbench.sidebar.rowEnd.label': '행 끝에 표시',
+	'workbench.sidebar.rowEnd.machine': '머신',
+	'workbench.sidebar.rowEnd.showAgent': '목록에 에이전트 유형 표시',
+	'workbench.sidebar.rowEnd.showMachine': '목록에 머신 표시',
+	'workbench.sidebar.rowEnd.showTime': '목록에 시간 표시',
+	'workbench.sidebar.rowEnd.time': '시간',
 	'workbench.panels.agentView.label': '대화 또는 터미널 표시',
 	'workbench.panels.agentView.conversation': '대화',
 	'workbench.panels.agentView.terminal': '터미널',
@@ -763,6 +807,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.conversation.loadFailed': '대화 보기를 로드할 수 없습니다.',
 	'workbench.panels.conversation.retry': '다시 시도',
 	'workbench.panels.conversation.notSendable': '아직 여기서는 {agent}에 메시지를 보낼 수 없습니다',
+	'workbench.panels.conversation.waiting': '{agent}이(가) 응답을 기다리는 중',
 	'workbench.panels.conversation.start.busy':
 		'Orchbee가 다른 작업을 처리 중입니다. 잠시 후 다시 보내세요',
 	'workbench.panels.conversation.start.exited':
@@ -774,6 +819,10 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.conversation.start.gone': '이 대화는 다른 곳에서 시작되었거나 닫혔습니다',
 	'workbench.panels.conversation.start.late':
 		'{agent}에 메시지가 전달되었지만 Orchbee가 아직 이 대화의 기록을 찾지 못했습니다',
+	'workbench.panels.conversation.start.neverRan':
+		'{agent}이(가) 시작되지 않았습니다. 터미널에 표시된 내용을 확인하세요. 아직 설치되지 않았다면 설치한 후 다시 보내거나 다른 에이전트를 선택하세요',
+	'workbench.panels.conversation.start.neverRanBlank':
+		'{agent}이(가) 시작되지 않았습니다. 아직 설치되지 않았다면 설치한 후 다시 보내거나 다른 에이전트를 선택하세요',
 	'workbench.panels.conversation.start.notSent':
 		'Orchbee의 연결이 끊겼습니다. 다시 연결되면 보내세요',
 	'workbench.panels.conversation.start.promptUnconfirmed':
@@ -786,4 +835,5 @@ export const koKRWorkbenchMessages = {
 		'{agent}을(를) 시작하는 중에 Orchbee의 연결이 끊겼습니다. {agent}이(가) 시작되지 않으면 다시 보내세요',
 	'workbench.panels.conversation.start.unsupportedShell':
 		'기본 시작 프로필에서는 {agent}을(를) 시작할 수 없습니다. {place}에서 PowerShell, zsh, bash 또는 fish 3.1+ 프로필의 “{button}” 버튼을 선택한 후 다시 보내세요',
+	'workbench.panels.conversation.toTerminal': '터미널로 전환',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

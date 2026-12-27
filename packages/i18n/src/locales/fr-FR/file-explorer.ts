@@ -1,6 +1,7 @@
 import type { FileExplorerMessageId } from '../en-US';
 
 export const frFRFileExplorerMessages = {
+	'fileExplorer.actions.addToConversation': 'Ajouter à la conversation',
 	'fileExplorer.actions.collapse': 'Réduire les dossiers dans l’Explorateur',
 	'fileExplorer.actions.compareSelected': 'Comparer la sélection',
 	'fileExplorer.actions.compareWithSelected': 'Comparer avec l’élément sélectionné',

@@ -8,6 +8,7 @@ import { deDEAgentConversationNavigationMessages } from './agent-conversation-na
 import { deDEAgentConversationPageMessages } from './agent-conversation-page';
 import { deDEAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { deDENavigationIconMessages } from './navigation-icon';
+import { deDEReleaseNotesMessages } from './release-notes';
 import { deDEAgentObservationMessages } from './agent-observation';
 import { deDEAgentStartMessages } from './agent-start';
 import { deDEApplicationRoutingMessages } from './application-routing';
@@ -39,6 +40,7 @@ import { deDEWebPagesMessages } from './web-pages';
 import { deDEWorkbenchMessages } from './workbench';
 
 export const deDEMessages = {
+	...deDEReleaseNotesMessages,
 	...deDENavigationIconMessages,
 	...deDEAgentConversationRequestsMessages,
 	...deDEAgentConversationPageMessages,

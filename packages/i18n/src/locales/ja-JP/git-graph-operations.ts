@@ -7,6 +7,8 @@ export const jaJPGitGraphOperationsMessages = {
 		'すべて開始前の状態に戻ります。解決済みの競合の内容は失われます。',
 	'gitGraphOperations.abort.title':
 		'{operation, select, merge {マージの中止} rebase {リベースの中止} pick {チェリーピックの中止} other {リバートの中止}}',
+	'gitGraphOperations.activity':
+		'{act, select, delete {ブランチを削除しています…} fetch {フェッチしています…} merge {マージしています…} pick {チェリーピックしています…} pull {プルしています…} push {プッシュしています…} rebase {リベースしています…} revert {リバートしています…} rewrite {コミットを書き換えています…} stash {スタッシュしています…} switch {切り替えています…} other {処理しています…}}',
 	'gitGraphOperations.aside.conflicts':
 		'{done, select, none {} other {{done}}}コミットされていない変更を戻すときに競合が発生しました。どれを残すか決めてください。変更はスタッシュにも残っているので、何も失われません。',
 	'gitGraphOperations.autostash.hint': '完了後すぐに元に戻します。',
@@ -25,6 +27,8 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.banner.ready': '決める必要があるものはもうありません。続行すると完了します。',
 	'gitGraphOperations.banner.rewriting': '{branch}のコミットを書き換えています',
 	'gitGraphOperations.banner.skip': 'このコミットをスキップ',
+	'gitGraphOperations.banner.title':
+		'{operation, select, merge {{name}を{branch}にマージ中} rebase {{branch}を{name}にリベース中} pick {{name}を{branch}にチェリーピック中} other {{name}をリバート中}}',
 	'gitGraphOperations.blocked.along': '変更を持ち越す',
 	'gitGraphOperations.blocked.alongDetail':
 		'いったん退避して、切り替え後に戻します。両者で内容が異なる箇所は、どちらを残すか決める必要がある場合があります。',
@@ -115,8 +119,11 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.drop.forward': '{name}を{onto}まで進める',
 	'gitGraphOperations.drop.merge': '{name}を{onto}にマージ…',
 	'gitGraphOperations.drop.move': '{name}を{onto}に移動…',
+	'gitGraphOperations.drop.pick':
+		'{count, plural, =1 {{name}を{onto}にチェリーピック…} other {#個のコミットを{onto}にチェリーピック…}}',
 	'gitGraphOperations.drop.pull': '{name}を{onto}にプル{asks, select, true {…} other {}}',
 	'gitGraphOperations.drop.push': '{name}を{onto}にプッシュ{asks, select, true {…} other {}}',
+	'gitGraphOperations.drop.rebase': '{name}を{onto}にリベース…',
 	'gitGraphOperations.drop.update': '{name}から{onto}を更新',
 	'gitGraphOperations.edit.action': '{name}の扱い',
 	'gitGraphOperations.edit.done':
@@ -142,6 +149,8 @@ export const jaJPGitGraphOperationsMessages = {
 		'一度に処理するには多すぎます。テキストを短くするか、コミットの数を減らして、もう一度お試しください。',
 	'gitGraphOperations.failure.nothingToCopy':
 		'{branch}にはこれらの変更がすでにあるため、何も追加されませんでした。',
+	'gitGraphOperations.failure.nothingToUndo':
+		'{branch}にはこれらの変更がもうないため、リバートするものはありませんでした。',
 	'gitGraphOperations.failure.noUpstream':
 		'{gone, select, true {{branch}が追跡していたリモート ブランチはなくなりました。} other {{branch}はまだリモート ブランチを追跡していません。}}',
 	'gitGraphOperations.failure.operation':
@@ -160,24 +169,67 @@ export const jaJPGitGraphOperationsMessages = {
 		'{lost, plural, =1 {{name}は他のどのブランチにもありません。「元に戻す」で取り戻せます。後からでも「{branch}の以前の位置」から取り戻せます。} other {そのうち#個は他のどのブランチにもありません。「元に戻す」で取り戻せます。後からでも「{branch}の以前の位置」から取り戻せます。}}',
 	'gitGraphOperations.look.branch': 'ここから作業を続ける',
 	'gitGraphOperations.look.branchDetail': 'このコミットにブランチを作成して切り替えます。',
+	'gitGraphOperations.look.branchSubmit': '作成してチェックアウト',
 	'gitGraphOperations.look.only': '中身を見るだけ',
 	'gitGraphOperations.look.onlyDetail':
 		'ファイルはこのコミット時点の内容になります。ここで作成したコミットはどのブランチにも属さないため、失われやすくなります。',
+	'gitGraphOperations.look.submit': 'チェックアウト',
+	'gitGraphOperations.look.title': '{name}をチェックアウト',
+	'gitGraphOperations.menu.change': '編集',
 	'gitGraphOperations.menu.clean': 'ブランチの整理…',
+	'gitGraphOperations.menu.combine': '親とまとめる…',
+	'gitGraphOperations.menu.combineMany': '{count}個のコミットをまとめる…',
+	'gitGraphOperations.menu.commit': 'コミット…',
+	'gitGraphOperations.menu.compareFiles': 'ファイルと比較',
+	'gitGraphOperations.menu.compareTwo': '比較',
+	'gitGraphOperations.menu.compareWith': '現在と比較',
 	'gitGraphOperations.menu.copyHash':
 		'{count, plural, =1 {ハッシュのコピー} other {#個のハッシュのコピー}}',
 	'gitGraphOperations.menu.copyLink': 'リンクのコピー',
+	'gitGraphOperations.menu.copyMessage': 'メッセージのコピー',
 	'gitGraphOperations.menu.copyName': '名前のコピー',
 	'gitGraphOperations.menu.copyPath': 'パスのコピー',
+	'gitGraphOperations.menu.createBranch': 'ブランチの作成…',
+	'gitGraphOperations.menu.createTag': 'タグの作成…',
 	'gitGraphOperations.menu.delete': '削除…',
+	'gitGraphOperations.menu.deleteRemote': '{remote}で削除…',
+	'gitGraphOperations.menu.deleteStash': '削除',
 	'gitGraphOperations.menu.discard': 'すべての変更を破棄…',
+	'gitGraphOperations.menu.edit': '対話型リベース…',
 	'gitGraphOperations.menu.fetch': 'フェッチ',
+	'gitGraphOperations.menu.look': 'チェックアウト…',
+	'gitGraphOperations.menu.merge': '現在のブランチにマージ…',
+	'gitGraphOperations.menu.more': 'その他',
+	'gitGraphOperations.menu.moveOther': 'ブランチをここに移動…',
+	'gitGraphOperations.menu.pick':
+		'{count, plural, =1 {チェリーピック…} other {#個のコミットをチェリーピック…}}',
+	'gitGraphOperations.menu.pickCurrent': '現在のブランチにチェリーピック',
 	'gitGraphOperations.menu.publish': '発行…',
 	'gitGraphOperations.menu.pull': 'プル',
+	'gitGraphOperations.menu.pullInto': '現在のブランチにプル',
 	'gitGraphOperations.menu.push': 'プッシュ',
+	'gitGraphOperations.menu.pushTagTo': 'プッシュ先',
+	'gitGraphOperations.menu.pushUpTo': 'ここまでプッシュ',
+	'gitGraphOperations.menu.rebase': 'これにリベース…',
+	'gitGraphOperations.menu.remove': '{count, plural, =1 {除外…} other {#個のコミットを除外…}}',
 	'gitGraphOperations.menu.rename': '名前の変更…',
+	'gitGraphOperations.menu.reset': 'ここにリセット…',
+	'gitGraphOperations.menu.revert':
+		'{count, plural, =1 {リバート…} other {#個のコミットをリバート…}}',
+	'gitGraphOperations.menu.reword': 'メッセージを変更…',
 	'gitGraphOperations.menu.showWorkspace': '{workspace}に移動',
+	'gitGraphOperations.menu.stash': 'スタッシュ…',
+	'gitGraphOperations.menu.stashApply': '適用',
+	'gitGraphOperations.menu.stashPop': '適用して削除',
+	'gitGraphOperations.menu.switch': 'チェックアウト',
+	'gitGraphOperations.menu.tagDetails': '詳細を表示',
+	'gitGraphOperations.menu.takeBack': '前回のコミットを元に戻す…',
+	'gitGraphOperations.menu.update': 'アップストリームから更新',
+	'gitGraphOperations.menu.updateLocal': 'ローカル ブランチを更新',
+	'gitGraphOperations.menu.upstream': 'アップストリームの設定…',
 	'gitGraphOperations.menu.web': '{site}で開く',
+	'gitGraphOperations.menu.workspace': 'ワークスペースに移動',
+	'gitGraphOperations.menu.worktree': 'ワークツリーを開く',
 	'gitGraphOperations.merge.always': '常にマージ コミットを作成する',
 	'gitGraphOperations.merge.alwaysHint':
 		'これらのコミットが別のブランチから来たことが、履歴に残ります。',
@@ -209,20 +261,29 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.name.beside': '{other}があるため、Gitは両方の名前を保持できません。',
 	'gitGraphOperations.name.empty': '名前を入力してください。',
 	'gitGraphOperations.name.exists': '{name}はすでに存在します。',
+	'gitGraphOperations.pick.done':
+		'{count, plural, =1 {{name}を{branch}にチェリーピックしました。} other {#個のコミットを{branch}にチェリーピックしました。}}',
 	'gitGraphOperations.pick.origin': '元のコミットをメッセージに記録する',
 	'gitGraphOperations.pick.pause': 'いずれかで競合が起きると、そこで停止して判断を待ちます。',
 	'gitGraphOperations.pick.side': 'これはマージ コミットです。どちら側の変更をコピーしますか?',
+	'gitGraphOperations.pick.submit':
+		'{count, plural, =1 {チェリーピック} other {#個のコミットをチェリーピック}}',
 	'gitGraphOperations.pick.summary':
 		'{count, plural, =1 {同じ変更を含む新しいコミットが{branch}に作られます。元のコミットはそのまま残ります。} other {{branch}に、同じ変更を含む新しいコミットが古い順に#個作られます。元のコミットはそのまま残ります。}}',
+	'gitGraphOperations.pick.title':
+		'{count, plural, =1 {{name}を{branch}にチェリーピック} other {#個のコミットを{branch}にチェリーピック}}',
 	'gitGraphOperations.position.amend': '前回のコミットの修正',
 	'gitGraphOperations.position.commit': 'コミット',
 	'gitGraphOperations.position.create': 'ブランチの作成',
 	'gitGraphOperations.position.fetch': 'リモート ブランチから更新',
 	'gitGraphOperations.position.merge': '{name}をマージ',
 	'gitGraphOperations.position.now': '現在',
+	'gitGraphOperations.position.pick': 'コミットをチェリーピック',
 	'gitGraphOperations.position.pull': 'プル',
 	'gitGraphOperations.position.rebase': 'リベース',
 	'gitGraphOperations.position.rename': 'ブランチ名の変更',
+	'gitGraphOperations.position.reset': 'ブランチをリセット',
+	'gitGraphOperations.position.revert': 'コミットをリバート',
 	'gitGraphOperations.positions.back': '{branch}をその位置に戻す',
 	'gitGraphOperations.positions.branchName': '新しいブランチ名',
 	'gitGraphOperations.positions.empty': '{branch}の以前の位置の記録は、Gitに残っていません。',
@@ -276,6 +337,7 @@ export const jaJPGitGraphOperationsMessages = {
 		'{count, plural, other {残すには、{branch}に切り替えてプルしてください。強制プッシュすると、{upstream}を使うすべての人から失われます。}}',
 	'gitGraphOperations.push.title':
 		'{count, plural, =1 {{upstream}には、{branch}にないコミットがあります} other {{upstream}には、{branch}にないコミットが#個あります}}',
+	'gitGraphOperations.rebase.done': '{branch}を{name}にリベースしました。',
 	'gitGraphOperations.rebase.forward':
 		'{branch}には独自のコミットがないため、そのまま{name}まで進みます。',
 	'gitGraphOperations.rebase.merges':
@@ -283,6 +345,7 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.rebase.submit': 'リベース',
 	'gitGraphOperations.rebase.summary':
 		'{count, plural, =1 {{branch}にしかないコミットが{name}の後に作り直されるため、履歴は1本のままになります。} other {{branch}にしかない#個のコミットが{name}の後に作り直されるため、履歴は1本のままになります。}}',
+	'gitGraphOperations.rebase.title': '{branch}を{name}にリベース',
 	'gitGraphOperations.reference.name': '{name}',
 	'gitGraphOperations.refused.apart': '連続していません',
 	'gitGraphOperations.refused.away': '接続されていません',
@@ -291,7 +354,9 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.refused.closed': 'リポジトリが開かれていません',
 	'gitGraphOperations.refused.current': '先に切り替えてください',
 	'gitGraphOperations.refused.detached': 'ブランチ上にいません',
+	'gitGraphOperations.refused.elsewhere': '現在のブランチにありません',
 	'gitGraphOperations.refused.first': '最初のコミットです',
+	'gitGraphOperations.refused.has': '取り込み済み',
 	'gitGraphOperations.refused.long': 'コミットが多すぎます',
 	'gitGraphOperations.refused.main': 'メイン ブランチです',
 	'gitGraphOperations.refused.merge': '間にマージがあります',
@@ -323,6 +388,7 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.back': '{branch}を{name}に戻す',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, other {{branch}に、これまでなかったコミットが#個加わります。}}',
+	'gitGraphOperations.reset.done': '{branch}を{name}にリセットしました。',
 	'gitGraphOperations.reset.files': 'ファイルの扱い',
 	'gitGraphOperations.reset.hard': 'すべての変更を破棄',
 	'gitGraphOperations.reset.hardDetail':
@@ -341,11 +407,23 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'すべての変更をステージ済みで保持',
 	'gitGraphOperations.reset.softDetail':
 		'上と同じですが、ステージ済みになるため、すぐにコミットし直せます。',
+	'gitGraphOperations.reset.submit': 'リセット',
+	'gitGraphOperations.reset.submitHard': 'リセットして破棄',
+	'gitGraphOperations.reset.takeBack': '前回のコミット{name}を元に戻す',
+	'gitGraphOperations.reset.takeBackDone': '前回のコミット{name}を元に戻しました。',
+	'gitGraphOperations.reset.takeBackSubmit': '前回のコミットを元に戻す',
+	'gitGraphOperations.reset.takeBackSubmitHard': '元に戻して破棄',
+	'gitGraphOperations.reset.title': '{branch}を{name}にリセット',
 	'gitGraphOperations.reset.to': '{branch}を{name}に移動',
+	'gitGraphOperations.revert.done':
+		'{count, plural, =1 {{name}をリバートしました。} other {#個のコミットをリバートしました。}}',
 	'gitGraphOperations.revert.pause': 'いずれかで競合が起きると、そこで停止して判断を待ちます。',
 	'gitGraphOperations.revert.side': 'これはマージ コミットです。どちら側の変更を打ち消しますか?',
+	'gitGraphOperations.revert.submit': 'リバート',
 	'gitGraphOperations.revert.summary':
 		'{count, plural, =1 {変更を打ち消すコミットを追加します。元のコミットは履歴に残るため、他の人が取得した後でも安全です。} other {変更を打ち消すコミットを、新しい順に#個追加します。元のコミットは履歴に残るため、他の人が取得した後でも安全です。}}',
+	'gitGraphOperations.revert.title':
+		'{count, plural, =1 {{name}をリバート} other {#個のコミットをリバート}}',
 	'gitGraphOperations.reword.done': 'メッセージを変更しました。',
 	'gitGraphOperations.reword.submit': 'メッセージを変更',
 	'gitGraphOperations.reword.title': '{name}のメッセージを変更',
@@ -373,6 +451,7 @@ export const jaJPGitGraphOperationsMessages = {
 		'{count, plural, other {{branch}は{upstream}より#コミット遅れています。}}',
 	'gitGraphOperations.switch.other':
 		'別のブランチ{name}がすでにあるため、こちらには違う名前が必要です。',
+	'gitGraphOperations.switch.to': '{name}をチェックアウト',
 	'gitGraphOperations.switch.update': '更新',
 	'gitGraphOperations.tag.messageHint':
 		'メッセージを付けると、作成者と作成日時もタグに記録されます。',
@@ -396,7 +475,9 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.undo.submit': '元に戻す',
 	'gitGraphOperations.upstream.field': 'リモート ブランチ',
 	'gitGraphOperations.upstream.none': 'なし',
+	'gitGraphOperations.upstream.submit': 'アップストリームの設定',
 	'gitGraphOperations.upstream.summary': 'プルとプッシュでは、このブランチを使います。',
+	'gitGraphOperations.upstream.title': '{branch}のアップストリームを設定',
 	'gitGraphOperations.web.title': 'Webで開く',
 	'gitGraphOperations.word.detached': 'デタッチHEAD',
 	'gitGraphOperations.word.rebase': 'リベース rebase',

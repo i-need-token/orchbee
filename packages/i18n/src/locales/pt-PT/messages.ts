@@ -8,6 +8,7 @@ import { ptPTAgentConversationNavigationMessages } from './agent-conversation-na
 import { ptPTAgentConversationPageMessages } from './agent-conversation-page';
 import { ptPTAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { ptPTNavigationIconMessages } from './navigation-icon';
+import { ptPTReleaseNotesMessages } from './release-notes';
 import { ptPTAgentObservationMessages } from './agent-observation';
 import { ptPTAgentStartMessages } from './agent-start';
 import { ptPTApplicationRoutingMessages } from './application-routing';
@@ -39,6 +40,7 @@ import { ptPTWebPagesMessages } from './web-pages';
 import { ptPTWorkbenchMessages } from './workbench';
 
 export const ptPTMessages = {
+	...ptPTReleaseNotesMessages,
 	...ptPTNavigationIconMessages,
 	...ptPTAgentConversationRequestsMessages,
 	...ptPTAgentConversationPageMessages,

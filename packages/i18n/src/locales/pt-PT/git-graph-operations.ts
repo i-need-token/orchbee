@@ -7,6 +7,8 @@ export const ptPTGitGraphOperationsMessages = {
 		'Tudo volta ao estado anterior ao início. Os conflitos já resolvidos perdem-se.',
 	'gitGraphOperations.abort.title':
 		'{operation, select, merge {Abortar a integração} rebase {Abortar o rebase} pick {Abortar o cherry-pick} other {Abortar a reversão}}',
+	'gitGraphOperations.activity':
+		'{act, select, delete {A eliminar ramos…} fetch {A fazer fetch…} merge {A integrar…} pick {A fazer cherry-pick…} pull {A fazer pull…} push {A fazer push…} rebase {A fazer rebase…} revert {A reverter…} rewrite {A reescrever commits…} stash {A fazer stash…} switch {A mudar…} other {A trabalhar…}}',
 	'gitGraphOperations.aside.conflicts':
 		'{done, select, none {} other {{done} }}Surgiram conflitos ao voltar a aplicar as alterações sem commit. Decida o que fica; também estão num stash, pelo que nada se perde.',
 	'gitGraphOperations.autostash.hint': 'São repostas logo a seguir.',
@@ -25,6 +27,8 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.banner.ready': 'Não falta decidir nada. Continue para concluir.',
 	'gitGraphOperations.banner.rewriting': 'A reescrever commits de {branch}',
 	'gitGraphOperations.banner.skip': 'Saltar este commit',
+	'gitGraphOperations.banner.title':
+		'{operation, select, merge {A integrar {name} em {branch}} rebase {A fazer rebase de {branch} sobre {name}} pick {A fazer cherry-pick de {name} para {branch}} other {A reverter {name}}}',
 	'gitGraphOperations.blocked.along': 'Levar as alterações',
 	'gitGraphOperations.blocked.alongDetail':
 		'São postas de lado e repostas depois da mudança. Onde os dois lados divergirem, poderá ter de decidir.',
@@ -118,10 +122,13 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.drop.forward': 'Avançar {name} até {onto}',
 	'gitGraphOperations.drop.merge': 'Integrar {name} em {onto}…',
 	'gitGraphOperations.drop.move': 'Mover {name} para {onto}…',
+	'gitGraphOperations.drop.pick':
+		'{count, plural, one {Fazer cherry-pick de {name} para {onto}…} other {Fazer cherry-pick de # commits para {onto}…}}',
 	'gitGraphOperations.drop.pull':
 		'Fazer pull de {name} para {onto}{asks, select, true {…} other {}}',
 	'gitGraphOperations.drop.push':
 		'Fazer push de {name} para {onto}{asks, select, true {…} other {}}',
+	'gitGraphOperations.drop.rebase': 'Fazer rebase de {name} sobre {onto}…',
 	'gitGraphOperations.drop.update': 'Atualizar {onto} a partir de {name}',
 	'gitGraphOperations.edit.action': 'O que acontece a {name}',
 	'gitGraphOperations.edit.done':
@@ -147,6 +154,8 @@ export const ptPTGitGraphOperationsMessages = {
 		'É demasiado para uma só vez. Encurte o texto ou escolha menos commits e tente novamente.',
 	'gitGraphOperations.failure.nothingToCopy':
 		'{branch} já tem estas alterações, por isso nada foi adicionado.',
+	'gitGraphOperations.failure.nothingToUndo':
+		'{branch} já não tem estas alterações, por isso não havia nada a reverter.',
 	'gitGraphOperations.failure.noUpstream':
 		'{gone, select, true {O ramo remoto que {branch} seguia já não existe.} other {{branch} ainda não segue nenhum ramo remoto.}}',
 	'gitGraphOperations.failure.operation':
@@ -167,23 +176,65 @@ export const ptPTGitGraphOperationsMessages = {
 		'{lost, plural, one {{name} não está em nenhum outro ramo. Pode recuperá-lo com «Desfazer» e, mais tarde, em «Posições anteriores de {branch}».} other {# deles não estão em nenhum outro ramo. Pode recuperá-los com «Desfazer» e, mais tarde, em «Posições anteriores de {branch}».}}',
 	'gitGraphOperations.look.branch': 'Continuar a trabalhar a partir daqui',
 	'gitGraphOperations.look.branchDetail': 'Cria um ramo neste commit e muda para ele.',
+	'gitGraphOperations.look.branchSubmit': 'Criar e fazer checkout',
 	'gitGraphOperations.look.only': 'Apenas explorar',
 	'gitGraphOperations.look.onlyDetail':
 		'Os ficheiros ficam como estavam neste commit. Os commits feitos aqui não pertencem a nenhum ramo e perdem-se facilmente.',
+	'gitGraphOperations.look.submit': 'Fazer checkout',
+	'gitGraphOperations.look.title': 'Fazer checkout de {name}',
+	'gitGraphOperations.menu.change': 'Editar',
 	'gitGraphOperations.menu.clean': 'Limpar ramos…',
+	'gitGraphOperations.menu.combine': 'Combinar com o pai…',
+	'gitGraphOperations.menu.combineMany': 'Combinar {count} commits…',
+	'gitGraphOperations.menu.commit': 'Fazer commit…',
+	'gitGraphOperations.menu.compareFiles': 'Comparar com os ficheiros',
+	'gitGraphOperations.menu.compareTwo': 'Comparar',
+	'gitGraphOperations.menu.compareWith': 'Comparar com o atual',
 	'gitGraphOperations.menu.copyHash': '{count, plural, one {Copiar hash} other {Copiar # hashes}}',
 	'gitGraphOperations.menu.copyLink': 'Copiar ligação',
+	'gitGraphOperations.menu.copyMessage': 'Copiar mensagem',
 	'gitGraphOperations.menu.copyName': 'Copiar nome',
 	'gitGraphOperations.menu.copyPath': 'Copiar caminho',
+	'gitGraphOperations.menu.createBranch': 'Criar ramo…',
+	'gitGraphOperations.menu.createTag': 'Criar etiqueta…',
 	'gitGraphOperations.menu.delete': 'Eliminar…',
+	'gitGraphOperations.menu.deleteRemote': 'Eliminar em {remote}…',
+	'gitGraphOperations.menu.deleteStash': 'Eliminar',
 	'gitGraphOperations.menu.discard': 'Descartar todas as alterações…',
+	'gitGraphOperations.menu.edit': 'Rebase interativo…',
 	'gitGraphOperations.menu.fetch': 'Fazer fetch',
+	'gitGraphOperations.menu.look': 'Fazer checkout…',
+	'gitGraphOperations.menu.merge': 'Integrar no atual…',
+	'gitGraphOperations.menu.more': 'Mais',
+	'gitGraphOperations.menu.moveOther': 'Mover ramo para aqui…',
+	'gitGraphOperations.menu.pick':
+		'{count, plural, one {Fazer cherry-pick…} other {Fazer cherry-pick de # commits…}}',
+	'gitGraphOperations.menu.pickCurrent': 'Fazer cherry-pick para o ramo atual',
 	'gitGraphOperations.menu.publish': 'Publicar…',
 	'gitGraphOperations.menu.pull': 'Fazer pull',
+	'gitGraphOperations.menu.pullInto': 'Fazer pull para o atual',
 	'gitGraphOperations.menu.push': 'Fazer push',
+	'gitGraphOperations.menu.pushTagTo': 'Fazer push para',
+	'gitGraphOperations.menu.pushUpTo': 'Fazer push até aqui',
+	'gitGraphOperations.menu.rebase': 'Fazer rebase sobre este…',
+	'gitGraphOperations.menu.remove': '{count, plural, one {Remover…} other {Remover # commits…}}',
 	'gitGraphOperations.menu.rename': 'Mudar o nome…',
+	'gitGraphOperations.menu.reset': 'Fazer reset até aqui…',
+	'gitGraphOperations.menu.revert': '{count, plural, one {Reverter…} other {Reverter # commits…}}',
+	'gitGraphOperations.menu.reword': 'Alterar mensagem…',
 	'gitGraphOperations.menu.showWorkspace': 'Ir para {workspace}',
+	'gitGraphOperations.menu.stash': 'Fazer stash…',
+	'gitGraphOperations.menu.stashApply': 'Aplicar',
+	'gitGraphOperations.menu.stashPop': 'Aplicar e eliminar',
+	'gitGraphOperations.menu.switch': 'Fazer checkout',
+	'gitGraphOperations.menu.tagDetails': 'Ver detalhes',
+	'gitGraphOperations.menu.takeBack': 'Anular o último commit…',
+	'gitGraphOperations.menu.update': 'Atualizar a partir do upstream',
+	'gitGraphOperations.menu.updateLocal': 'Atualizar ramo local',
+	'gitGraphOperations.menu.upstream': 'Definir upstream…',
 	'gitGraphOperations.menu.web': 'Abrir no {site}',
+	'gitGraphOperations.menu.workspace': 'Ir para o espaço de trabalho',
+	'gitGraphOperations.menu.worktree': 'Abrir árvore de trabalho',
 	'gitGraphOperations.merge.always': 'Criar sempre um commit de integração',
 	'gitGraphOperations.merge.alwaysHint':
 		'O histórico mostra assim que estes commits vieram de um ramo próprio.',
@@ -215,21 +266,30 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.name.beside': '{other} já existe e o Git não pode manter os dois nomes.',
 	'gitGraphOperations.name.empty': 'Introduzir um nome.',
 	'gitGraphOperations.name.exists': '{name} já existe.',
+	'gitGraphOperations.pick.done':
+		'{count, plural, one {Cherry-pick de {name} para {branch} concluído.} other {Cherry-pick de # commits para {branch} concluído.}}',
 	'gitGraphOperations.pick.origin': 'Indicar o commit original na mensagem',
 	'gitGraphOperations.pick.pause':
 		'Se algum deles tiver conflitos, a cópia é interrompida aí e aguarda a sua decisão.',
 	'gitGraphOperations.pick.side': 'Este é um commit de integração. Que alterações copiar?',
+	'gitGraphOperations.pick.submit':
+		'{count, plural, one {Fazer cherry-pick} other {Fazer cherry-pick de # commits}}',
 	'gitGraphOperations.pick.summary':
 		'{count, plural, one {{branch} recebe um novo commit com as mesmas alterações. O original fica onde está.} other {{branch} recebe # novos commits com as mesmas alterações, começando pelo mais antigo. Os originais ficam onde estão.}}',
+	'gitGraphOperations.pick.title':
+		'{count, plural, one {Fazer cherry-pick de {name} para {branch}} other {Fazer cherry-pick de # commits para {branch}}}',
 	'gitGraphOperations.position.amend': 'Último commit alterado',
 	'gitGraphOperations.position.commit': 'Commit feito',
 	'gitGraphOperations.position.create': 'Ramo criado',
 	'gitGraphOperations.position.fetch': 'Atualizado a partir do ramo remoto',
 	'gitGraphOperations.position.merge': 'Integração de {name}',
 	'gitGraphOperations.position.now': 'Agora',
+	'gitGraphOperations.position.pick': 'Cherry-pick de um commit',
 	'gitGraphOperations.position.pull': 'Pull feito',
 	'gitGraphOperations.position.rebase': 'Rebase feito',
 	'gitGraphOperations.position.rename': 'Nome do ramo alterado',
+	'gitGraphOperations.position.reset': 'Reset do ramo',
+	'gitGraphOperations.position.revert': 'Commit revertido',
 	'gitGraphOperations.positions.back': 'Mover {branch} de volta',
 	'gitGraphOperations.positions.branchName': 'Nome do novo ramo',
 	'gitGraphOperations.positions.empty': 'O Git não guardou registo das posições de {branch}.',
@@ -284,6 +344,7 @@ export const ptPTGitGraphOperationsMessages = {
 		'{count, plural, one {Mude para {branch} e faça pull para o manter. Um push forçado elimina-o para todos os que usam {upstream}.} other {Mude para {branch} e faça pull para os manter. Um push forçado elimina-os para todos os que usam {upstream}.}}',
 	'gitGraphOperations.push.title':
 		'{count, plural, one {{upstream} tem um commit que {branch} não tem} other {{upstream} tem # commits que {branch} não tem}}',
+	'gitGraphOperations.rebase.done': 'Rebase de {branch} sobre {name} concluído.',
 	'gitGraphOperations.rebase.forward':
 		'{branch} não tem commits próprios, por isso limita-se a avançar até {name}.',
 	'gitGraphOperations.rebase.merges':
@@ -291,6 +352,7 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.rebase.submit': 'Fazer rebase',
 	'gitGraphOperations.rebase.summary':
 		'{count, plural, one {O commit que só {branch} tem é refeito depois de {name}, pelo que o histórico continua numa só linha.} other {Os # commits que só {branch} tem são refeitos depois de {name}, pelo que o histórico continua numa só linha.}}',
+	'gitGraphOperations.rebase.title': 'Fazer rebase de {branch} sobre {name}',
 	'gitGraphOperations.reference.name': '{name}',
 	'gitGraphOperations.refused.apart': 'Não são consecutivos',
 	'gitGraphOperations.refused.away': 'Sem ligação',
@@ -299,7 +361,9 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.refused.closed': 'Repositório não aberto',
 	'gitGraphOperations.refused.current': 'Mudar de ramo primeiro',
 	'gitGraphOperations.refused.detached': 'Não está num ramo',
+	'gitGraphOperations.refused.elsewhere': 'Fora do ramo atual',
 	'gitGraphOperations.refused.first': 'É o primeiro commit',
+	'gitGraphOperations.refused.has': 'Já está incluído',
 	'gitGraphOperations.refused.long': 'Demasiados commits',
 	'gitGraphOperations.refused.main': 'É o ramo principal',
 	'gitGraphOperations.refused.merge': 'Há uma integração pelo meio',
@@ -331,6 +395,7 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.back': 'Mover {branch} de volta para {name}',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, one {{branch} recebe # commit que não tinha.} other {{branch} recebe # commits que não tinha.}}',
+	'gitGraphOperations.reset.done': 'Reset de {branch} para {name} concluído.',
 	'gitGraphOperations.reset.files': 'O que acontece aos ficheiros',
 	'gitGraphOperations.reset.hard': 'Descartar todas as alterações',
 	'gitGraphOperations.reset.hardDetail':
@@ -349,12 +414,24 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Manter todas as alterações, prontas para commit',
 	'gitGraphOperations.reset.softDetail':
 		'O mesmo, mas com as alterações já preparadas, para poder fazer logo um novo commit.',
+	'gitGraphOperations.reset.submit': 'Fazer reset',
+	'gitGraphOperations.reset.submitHard': 'Fazer reset e descartar',
+	'gitGraphOperations.reset.takeBack': 'Anular o último commit, {name}',
+	'gitGraphOperations.reset.takeBackDone': 'Último commit, {name}, anulado.',
+	'gitGraphOperations.reset.takeBackSubmit': 'Anular o último commit',
+	'gitGraphOperations.reset.takeBackSubmitHard': 'Anular e descartar',
+	'gitGraphOperations.reset.title': 'Fazer reset de {branch} para {name}',
 	'gitGraphOperations.reset.to': 'Mover {branch} para {name}',
+	'gitGraphOperations.revert.done':
+		'{count, plural, one {{name} revertido.} other {# commits revertidos.}}',
 	'gitGraphOperations.revert.pause':
 		'Se algum deles tiver conflitos, a operação é interrompida aí e aguarda a sua decisão.',
 	'gitGraphOperations.revert.side': 'Este é um commit de integração. Que alterações reverter?',
+	'gitGraphOperations.revert.submit': 'Reverter',
 	'gitGraphOperations.revert.summary':
 		'{count, plural, one {Adiciona um commit que as reverte. O commit original permanece no histórico, por isso é seguro mesmo que outros já o tenham recebido.} other {Adiciona # commits que as revertem, começando pelo mais recente. Os commits originais permanecem no histórico, por isso é seguro mesmo que outros já os tenham recebido.}}',
+	'gitGraphOperations.revert.title':
+		'{count, plural, one {Reverter {name}} other {Reverter # commits}}',
 	'gitGraphOperations.reword.done': 'Mensagem alterada.',
 	'gitGraphOperations.reword.submit': 'Alterar mensagem',
 	'gitGraphOperations.reword.title': 'Alterar a mensagem de {name}',
@@ -383,6 +460,7 @@ export const ptPTGitGraphOperationsMessages = {
 		'{count, plural, one {{branch} está # commit atrás de {upstream}.} other {{branch} está # commits atrás de {upstream}.}}',
 	'gitGraphOperations.switch.other':
 		'Já existe outro ramo {name}, por isso este precisa de um nome diferente.',
+	'gitGraphOperations.switch.to': 'Fazer checkout de {name}',
 	'gitGraphOperations.switch.update': 'Atualizar',
 	'gitGraphOperations.tag.messageHint':
 		'Com uma mensagem, a etiqueta também regista quem a criou e quando.',
@@ -406,7 +484,9 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.undo.submit': 'Desfazer',
 	'gitGraphOperations.upstream.field': 'Ramo remoto',
 	'gitGraphOperations.upstream.none': 'Nenhum',
+	'gitGraphOperations.upstream.submit': 'Definir upstream',
 	'gitGraphOperations.upstream.summary': 'O pull e o push usam este ramo.',
+	'gitGraphOperations.upstream.title': 'Definir o upstream de {branch}',
 	'gitGraphOperations.web.title': 'Abrir na Web',
 	'gitGraphOperations.word.detached': 'HEAD desanexado',
 	'gitGraphOperations.word.rebase': 'rebase',

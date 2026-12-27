@@ -32,6 +32,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': 'Renomear',
 	'workbench.workspaces.rename.title': 'Renomear espaço de trabalho',
 	'workbench.projects.menu.dissolve': 'Desagrupar',
+	'workbench.projects.menu.new': 'Novo projeto',
 	'workbench.projects.menu.rename': 'Renomear',
 	'workbench.projects.rename.title': 'Renomear projeto',
 	'workbench.names.required': 'Digite um nome.',
@@ -82,6 +83,10 @@ export const ptBRWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.decrease': 'Diminuir tamanho da fonte do terminal',
 	'workbench.terminal.actions.fontSize.increase': 'Aumentar tamanho da fonte do terminal',
 	'workbench.terminal.actions.fontSize.reset': 'Redefinir tamanho da fonte do terminal',
+	'workbench.rail.label': 'Projetos',
+	'workbench.rail.allWorkspaces': 'Todos os espaços de trabalho',
+	'workbench.rail.scopeState': '{scope}, {state}',
+	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'Navegação do Workbench',
 	'workbench.sidebar.actions.hide': 'Ocultar barra lateral',
 	'workbench.sidebar.actions.show': 'Mostrar barra lateral',
@@ -98,6 +103,23 @@ export const ptBRWorkbenchMessages = {
 	'workbench.repository.starButton': 'Dar uma estrela',
 	'workbench.repository.starHint':
 		'Está gostando do Orchbee? Uma estrela no GitHub ajuda outras pessoas a encontrá-lo.',
+	'workbench.update.downloading': 'Baixando o Orchbee {version}…',
+	'workbench.update.downloadingProgress':
+		'Baixando o Orchbee {version}… {progress, number, percent}',
+	'workbench.update.name': 'Atualizar para o Orchbee {version}',
+	'workbench.update.newVersionAt': '{place}, nova versão disponível',
+	'workbench.update.stopped.backgroundPrograms':
+		'Aguardando o fim de um comando configurado ou de uma tarefa de plug-in.',
+	'workbench.update.stopped.busy': 'Aguardando o fim de outra atualização da sessão.',
+	'workbench.update.stopped.checkFailed': 'Não foi possível verificar se há atualizações.',
+	'workbench.update.stopped.clients': 'Aguardando um Orchbee mais antigo ser encerrado.',
+	'workbench.update.stopped.downloadFailed': 'Falha no download.',
+	'workbench.update.stopped.hostRequired':
+		'Aguardando você: esta atualização reinicia todos os terminais.',
+	'workbench.update.stopped.installFailed': 'Não foi possível instalar a atualização.',
+	'workbench.update.stopped.launchFailed': 'Não foi possível abrir a nova versão.',
+	'workbench.update.stopped.other': 'A atualização da sessão não terminou.',
+	'workbench.update.switching': 'Mudando para o Orchbee {version}…',
 	'workbench.update.unavailable': 'Não há nada para atualizar no momento.',
 	'workbench.update.installing': 'Instalando a atualização…',
 	'workbench.update.installFailed':
@@ -202,6 +224,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.projects.actions.remove': 'Desagrupar',
 	'workbench.projects.actions.reorder': 'Reordenar projeto',
 	'workbench.projects.actions.selectFolder': 'Selecionar pasta…',
+	'workbench.sidebar.actions.chooseScope': 'Escolher o projeto listado na barra lateral',
 	'workbench.projects.actions.toggleExpansion': 'Alternar expansão do projeto',
 	'workbench.projects.create.description':
 		'Esta pasta passa a ser o local inicial do projeto e do espaço de trabalho principal dele.',
@@ -684,6 +707,7 @@ export const ptBRWorkbenchMessages = {
 		'Nada foi digitado: o shell não está em um prompt vazio. Termine o comando em execução ou limpe a linha e pressione Enter para obter um novo prompt; depois, tente novamente.',
 	'workbench.agentStart.terminalTooOld':
 		'Nada foi digitado: este terminal foi iniciado por um Orchbee mais antigo. Abra um novo terminal.',
+	'workbench.agentStart.notTaken': 'Não foi possível iniciar o agente. Confira o painel dele.',
 	'workbench.agentConfirmation.offer':
 		'Permitir que o Orchbee aprove as confirmações rotineiras do {agent}?',
 	'workbench.agentConfirmation.run': 'Somente este agente',
@@ -699,6 +723,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': 'Não foi possível aplicar a alteração.',
 	'workbench.panels.actions.newChildTerminal': 'Novo terminal filho',
 	'workbench.panels.actions.newChildTerminalMenu': 'Menu Novo terminal filho',
+	'workbench.panels.actions.startAgentInTerminal': 'Iniciar agente neste terminal',
 	'workbench.panels.childTerminals.close': 'Fechar {name}',
 	'workbench.panels.childTerminals.collapse': 'Recolher',
 	'workbench.panels.childTerminals.closeTitle': 'Fechar o terminal filho {name}?',
@@ -712,6 +737,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.floating.label': 'Janela flutuante',
 	'workbench.floating.expand': 'Expandir',
 	'workbench.floating.restore': 'Restaurar',
+	'workbench.floating.pictureInPicture': 'Picture-in-picture',
 	'workbench.floating.close': 'Fechar janela flutuante',
 	'workbench.floating.close.title': 'Fechar janela flutuante?',
 	'workbench.floating.closeCount': 'Fechar janela flutuante ({count} abas)',
@@ -766,6 +792,24 @@ export const ptBRWorkbenchMessages = {
 	'workbench.workspaces.agents.subAgentSummary':
 		'{count, plural, one {# subagente} other {# subagentes}}: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
+	'workbench.sidebar.card.agent': 'Agente',
+	'workbench.sidebar.card.agents': 'Agentes',
+	'workbench.sidebar.card.autoAllow': 'Autoaprovação',
+	'workbench.sidebar.card.branch': 'Branch',
+	'workbench.sidebar.card.folder': 'Pasta',
+	'workbench.sidebar.card.machine': 'Máquina',
+	'workbench.sidebar.card.subAgents': 'Subagentes',
+	'workbench.sidebar.card.workspaces': 'Espaços de trabalho',
+	'workbench.sidebar.rowEnd.agent': 'Tipo de agente',
+	'workbench.sidebar.rowEnd.hideAgent': 'Ocultar o tipo de agente na lista',
+	'workbench.sidebar.rowEnd.hideMachine': 'Ocultar a máquina na lista',
+	'workbench.sidebar.rowEnd.hideTime': 'Ocultar a duração na lista',
+	'workbench.sidebar.rowEnd.label': 'Mostrar no fim da linha',
+	'workbench.sidebar.rowEnd.machine': 'Máquina',
+	'workbench.sidebar.rowEnd.showAgent': 'Mostrar o tipo de agente na lista',
+	'workbench.sidebar.rowEnd.showMachine': 'Mostrar a máquina na lista',
+	'workbench.sidebar.rowEnd.showTime': 'Mostrar a duração na lista',
+	'workbench.sidebar.rowEnd.time': 'Duração',
 	'workbench.panels.agentView.label': 'Mostrar conversa ou terminal',
 	'workbench.panels.agentView.conversation': 'Conversa',
 	'workbench.panels.agentView.terminal': 'Terminal',
@@ -791,6 +835,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.panels.conversation.retry': 'Tentar novamente',
 	'workbench.panels.conversation.notSendable':
 		'Ainda não é possível enviar mensagens ao {agent} por aqui',
+	'workbench.panels.conversation.waiting': 'O {agent} está aguardando você',
 	'workbench.panels.conversation.start.busy': 'O Orchbee está ocupado. Envie de novo daqui a pouco',
 	'workbench.panels.conversation.start.exited':
 		'O {agent} parou antes de receber sua mensagem. Veja o que ele mostrou e envie de novo',
@@ -802,6 +847,10 @@ export const ptBRWorkbenchMessages = {
 		'Esta conversa foi iniciada ou fechada em outro lugar',
 	'workbench.panels.conversation.start.late':
 		'O {agent} recebeu sua mensagem, mas o Orchbee ainda não encontrou o registro desta conversa',
+	'workbench.panels.conversation.start.neverRan':
+		'O {agent} não iniciou. Veja o que o terminal mostrou. Se ele ainda não estiver instalado, instale-o e envie de novo, ou escolha outro agente',
+	'workbench.panels.conversation.start.neverRanBlank':
+		'O {agent} não iniciou. Se ele ainda não estiver instalado, instale-o e envie de novo, ou escolha outro agente',
 	'workbench.panels.conversation.start.notSent':
 		'O Orchbee perdeu a conexão. Envie de novo quando ela voltar',
 	'workbench.panels.conversation.start.promptUnconfirmed':
@@ -814,4 +863,5 @@ export const ptBRWorkbenchMessages = {
 		'O Orchbee perdeu a conexão enquanto iniciava o {agent}. Se o {agent} não iniciar, envie de novo',
 	'workbench.panels.conversation.start.unsupportedShell':
 		'O {agent} não pode ser iniciado a partir do seu perfil de inicialização padrão. Em {place}, escolha “{button}” em um perfil de PowerShell, zsh, bash ou fish 3.1+ e envie de novo',
+	'workbench.panels.conversation.toTerminal': 'Mudar para o Terminal',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

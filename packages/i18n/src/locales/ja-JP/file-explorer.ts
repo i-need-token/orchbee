@@ -1,6 +1,7 @@
 import type { FileExplorerMessageId } from '../en-US';
 
 export const jaJPFileExplorerMessages = {
+	'fileExplorer.actions.addToConversation': '会話に追加',
 	'fileExplorer.actions.collapse': 'エクスプローラーのフォルダーを折りたたむ',
 	'fileExplorer.actions.compareSelected': '選択項目の比較',
 	'fileExplorer.actions.compareWithSelected': '選択項目と比較',

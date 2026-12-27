@@ -1,6 +1,7 @@
 import type { FileExplorerMessageId } from '../en-US';
 
 export const koKRFileExplorerMessages = {
+	'fileExplorer.actions.addToConversation': '대화에 추가',
 	'fileExplorer.actions.collapse': '탐색기에서 폴더 축소',
 	'fileExplorer.actions.compareSelected': '선택 항목 비교',
 	'fileExplorer.actions.compareWithSelected': '선택한 항목과 비교',

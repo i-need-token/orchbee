@@ -1,6 +1,7 @@
 import type { FileExplorerMessageId } from '../en-US';
 
 export const deDEFileExplorerMessages = {
+	'fileExplorer.actions.addToConversation': 'Zur Unterhaltung hinzufügen',
 	'fileExplorer.actions.collapse': 'Ordner im Explorer reduzieren',
 	'fileExplorer.actions.compareSelected': 'Auswahl vergleichen',
 	'fileExplorer.actions.compareWithSelected': 'Mit Auswahl vergleichen',

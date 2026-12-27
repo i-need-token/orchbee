@@ -32,6 +32,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': '名前の変更',
 	'workbench.workspaces.rename.title': 'ワークスペース名の変更',
 	'workbench.projects.menu.dissolve': 'グループ解除',
+	'workbench.projects.menu.new': '新しいプロジェクト',
 	'workbench.projects.menu.rename': '名前の変更',
 	'workbench.projects.rename.title': 'プロジェクト名の変更',
 	'workbench.names.required': '名前を入力してください。',
@@ -82,6 +83,10 @@ export const jaJPWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.decrease': 'ターミナルのフォント サイズを小さくする',
 	'workbench.terminal.actions.fontSize.increase': 'ターミナルのフォント サイズを大きくする',
 	'workbench.terminal.actions.fontSize.reset': 'ターミナルのフォント サイズをリセット',
+	'workbench.rail.label': 'プロジェクト',
+	'workbench.rail.allWorkspaces': 'すべてのワークスペース',
+	'workbench.rail.scopeState': '{scope}、{state}',
+	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': 'ワークベンチのナビゲーション',
 	'workbench.sidebar.actions.hide': 'サイドバーを非表示',
 	'workbench.sidebar.actions.show': 'サイドバーを表示',
@@ -98,6 +103,23 @@ export const jaJPWorkbenchMessages = {
 	'workbench.repository.starButton': 'Starする',
 	'workbench.repository.starHint':
 		'Orchbeeを気に入っていただけましたか？GitHubのStarは、ほかの人がOrchbeeを見つける助けになります。',
+	'workbench.update.downloading': 'Orchbee {version}をダウンロードしています…',
+	'workbench.update.downloadingProgress':
+		'Orchbee {version}をダウンロードしています… {progress, number, percent}',
+	'workbench.update.name': 'Orchbee {version}に更新',
+	'workbench.update.newVersionAt': '{place}、新しいバージョンがあります',
+	'workbench.update.stopped.backgroundPrograms':
+		'構成済みのコマンドまたはプラグイン ジョブの終了を待っています。',
+	'workbench.update.stopped.busy': 'セッションの別の更新が終わるのを待っています。',
+	'workbench.update.stopped.checkFailed': '更新を確認できませんでした。',
+	'workbench.update.stopped.clients': '古いOrchbeeが終了するのを待っています。',
+	'workbench.update.stopped.downloadFailed': 'ダウンロードに失敗しました。',
+	'workbench.update.stopped.hostRequired':
+		'対応待ち: この更新ではすべてのターミナルが再起動されます。',
+	'workbench.update.stopped.installFailed': '更新をインストールできませんでした。',
+	'workbench.update.stopped.launchFailed': '新しいバージョンを開けませんでした。',
+	'workbench.update.stopped.other': 'セッションの更新が完了しませんでした。',
+	'workbench.update.switching': 'Orchbee {version}に切り替えています…',
 	'workbench.update.unavailable': '現在、更新するものはありません。',
 	'workbench.update.installing': '更新をインストールしています…',
 	'workbench.update.installFailed':
@@ -200,6 +222,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.projects.actions.remove': 'グループ解除',
 	'workbench.projects.actions.reorder': 'プロジェクトの並べ替え',
 	'workbench.projects.actions.selectFolder': 'フォルダーの選択…',
+	'workbench.sidebar.actions.chooseScope': 'サイドバーに一覧表示するプロジェクトを選択',
 	'workbench.projects.actions.toggleExpansion': 'プロジェクトの展開の切り替え',
 	'workbench.projects.create.description':
 		'このフォルダーが、プロジェクトとそのプライマリ ワークスペースの開始位置になります。',
@@ -676,6 +699,8 @@ export const jaJPWorkbenchMessages = {
 		'何も入力されていません: シェルが空のプロンプトの状態ではありません。実行中のコマンドを終了するか、行をクリアしてEnterキーを押し、新しいプロンプトを表示してから、もう一度お試しください。',
 	'workbench.agentStart.terminalTooOld':
 		'何も入力されていません: このターミナルは古いOrchbeeで起動されました。新しいターミナルを開いてください。',
+	'workbench.agentStart.notTaken':
+		'エージェントを開始できませんでした。そのパネルを確認してください。',
 	'workbench.agentConfirmation.offer': '{agent}の定型的な確認をOrchbeeが自動で許可しますか?',
 	'workbench.agentConfirmation.run': 'このエージェントのみ',
 	'workbench.agentConfirmation.agentType': '{agent}では常に許可',
@@ -689,6 +714,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.agentConfirmation.notChanged': '変更を適用できませんでした。',
 	'workbench.panels.actions.newChildTerminal': '新しい子ターミナル',
 	'workbench.panels.actions.newChildTerminalMenu': '新しい子ターミナル メニュー',
+	'workbench.panels.actions.startAgentInTerminal': 'このターミナルでエージェントを開始',
 	'workbench.panels.childTerminals.close': '{name}を閉じる',
 	'workbench.panels.childTerminals.collapse': '折りたたむ',
 	'workbench.panels.childTerminals.closeTitle': '子ターミナル{name}を閉じますか?',
@@ -701,6 +727,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.floating.label': 'フローティング ウィンドウ',
 	'workbench.floating.expand': '展開',
 	'workbench.floating.restore': '元に戻す',
+	'workbench.floating.pictureInPicture': 'ピクチャ イン ピクチャ',
 	'workbench.floating.close': 'フローティング ウィンドウを閉じる',
 	'workbench.floating.close.title': 'フローティング ウィンドウを閉じますか?',
 	'workbench.floating.closeCount': 'フローティング ウィンドウを閉じる（{count}個のタブ）',
@@ -753,6 +780,24 @@ export const jaJPWorkbenchMessages = {
 		'「{agent}」の{count}個のサブエージェントを表示',
 	'workbench.workspaces.agents.subAgentSummary': '{count}個のサブエージェント: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}、{location}',
+	'workbench.sidebar.card.agent': 'エージェント',
+	'workbench.sidebar.card.agents': 'エージェント',
+	'workbench.sidebar.card.autoAllow': '自動許可',
+	'workbench.sidebar.card.branch': 'ブランチ',
+	'workbench.sidebar.card.folder': 'フォルダー',
+	'workbench.sidebar.card.machine': 'マシン',
+	'workbench.sidebar.card.subAgents': 'サブエージェント',
+	'workbench.sidebar.card.workspaces': 'ワークスペース',
+	'workbench.sidebar.rowEnd.agent': 'エージェントの種類',
+	'workbench.sidebar.rowEnd.hideAgent': '一覧でエージェントの種類を非表示',
+	'workbench.sidebar.rowEnd.hideMachine': '一覧でマシンを非表示',
+	'workbench.sidebar.rowEnd.hideTime': '一覧で経過時間を非表示',
+	'workbench.sidebar.rowEnd.label': '行末に表示',
+	'workbench.sidebar.rowEnd.machine': 'マシン',
+	'workbench.sidebar.rowEnd.showAgent': '一覧にエージェントの種類を表示',
+	'workbench.sidebar.rowEnd.showMachine': '一覧にマシンを表示',
+	'workbench.sidebar.rowEnd.showTime': '一覧に経過時間を表示',
+	'workbench.sidebar.rowEnd.time': '経過時間',
 	'workbench.panels.agentView.label': '会話またはターミナルを表示',
 	'workbench.panels.agentView.conversation': '会話',
 	'workbench.panels.agentView.terminal': 'ターミナル',
@@ -774,6 +819,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.panels.conversation.loadFailed': '会話ビューを読み込めませんでした。',
 	'workbench.panels.conversation.retry': '再試行',
 	'workbench.panels.conversation.notSendable': 'ここからは、まだ{agent}にメッセージを送れません',
+	'workbench.panels.conversation.waiting': '{agent}が対応を待っています',
 	'workbench.panels.conversation.start.busy':
 		'Orchbeeがビジー状態です。少し待ってから、もう一度送信してください',
 	'workbench.panels.conversation.start.exited':
@@ -785,6 +831,10 @@ export const jaJPWorkbenchMessages = {
 	'workbench.panels.conversation.start.gone': 'この会話は、別の場所で開始されたか閉じられました',
 	'workbench.panels.conversation.start.late':
 		'{agent}はメッセージを受け取りましたが、Orchbeeはこの会話の記録をまだ見つけられていません',
+	'workbench.panels.conversation.start.neverRan':
+		'{agent}は起動しませんでした。ターミナルに表示された内容を確認してください。まだインストールしていない場合は、インストールしてからもう一度送信するか、別のエージェントを選んでください',
+	'workbench.panels.conversation.start.neverRanBlank':
+		'{agent}は起動しませんでした。まだインストールしていない場合は、インストールしてからもう一度送信するか、別のエージェントを選んでください',
 	'workbench.panels.conversation.start.notSent':
 		'Orchbeeの接続が切れました。接続が回復してから、もう一度送信してください',
 	'workbench.panels.conversation.start.promptUnconfirmed':
@@ -797,4 +847,5 @@ export const jaJPWorkbenchMessages = {
 		'{agent}の起動中にOrchbeeの接続が切れました。{agent}が起動しない場合は、もう一度送信してください',
 	'workbench.panels.conversation.start.unsupportedShell':
 		'既定の起動プロファイルからは{agent}を起動できません。{place}で、PowerShell、zsh、bash、fish 3.1+のいずれかのプロファイルの「{button}」を選んでから、もう一度送信してください',
+	'workbench.panels.conversation.toTerminal': 'ターミナルに切り替え',
 } as const satisfies Readonly<Partial<Record<WorkbenchMessageId, string>>>;

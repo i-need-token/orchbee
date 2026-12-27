@@ -1,6 +1,7 @@
 import type { FileExplorerMessageId } from '../en-US';
 
 export const ptPTFileExplorerMessages = {
+	'fileExplorer.actions.addToConversation': 'Adicionar à conversa',
 	'fileExplorer.actions.collapse': 'Fechar pastas no Explorador',
 	'fileExplorer.actions.compareSelected': 'Comparar selecionados',
 	'fileExplorer.actions.compareWithSelected': 'Comparar com o selecionado',
