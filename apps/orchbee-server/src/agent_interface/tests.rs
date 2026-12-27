@@ -18,6 +18,7 @@
 //! `vim-` recordings show agy 1.6.2 with its Vim editing and its usage indicators on, and the
 //! `view` ones its Agent View. The `-outside` and `-reason` ones show how agy 1.6.3 says why it asks:
 //! for a file outside the workspace, and what a hook of the person's says, in one line or in several.
+//! `several-review` shows the key agy 1.6.4 names below a question while a file waits for a review.
 mod agent_view;
 mod back;
 mod prompt;
@@ -230,6 +231,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "rewind-armed-80-normal",
     "several-110-full",
     "several-marked-110-full",
+    "several-review-160-full",
     "several-write-in-110-full",
     "shell-bare-120-full",
     "shell-draft-48-normal",

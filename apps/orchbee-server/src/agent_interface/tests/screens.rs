@@ -1116,12 +1116,12 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             );
         }
         // Several options may be chosen, which boxes show with the answer's field open too.
-        "several" | "several-marked" | "several-write-in" => {
+        "several" | "several-marked" | "several-review" | "several-write-in" => {
             let Surface::Question(asked) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
             assert_eq!(asked.text, "Which fruits do you like?", "{name}");
-            let apple = surface != "several";
+            let apple = matches!(surface, "several-marked" | "several-write-in");
             let boxes: Vec<_> = (asked.options.iter())
                 .map(|option| (option.label.as_str(), option.checked))
                 .collect();

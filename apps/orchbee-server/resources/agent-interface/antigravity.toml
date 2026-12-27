@@ -108,6 +108,8 @@ dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # reason is off the upper edge of a low window.
 command_head = '(?:(?:Command\n)?{rule}\n)?\n(?P<reason>Reason: [^\n]*\n(?:[^\n]*\n)*?)?Requesting permission for:\n'
 command_hints = '(?:{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}|{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command · ctrl+r Review})\n'
+# The same key as the last hint below other options, whole or cut at the screen's right edge.
+review = '(?: ·(?: \S+(?: R[a-z]*)?)?)?'
 # Between two key hints: a hint that does not fit starts the next row.
 then = '(?: · |\n  )'
 # The same in a list of agy's own, which sets its hints two spaces apart.
@@ -268,7 +270,7 @@ rows = [
 	'(?P<options>[> ] 1\. Yes, allow creation\n',
 	'(?:[> ] 2\. {wrap:Yes, and always allow non-workspace access}\n)?',
 	'[> ] [23]\. No, deny creation\n)',
-	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff(?: · ctrl\+r Review)?\n(?:{badge}{dialog_footer})?)?)?',
+	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff{review}\n(?:{badge}{dialog_footer})?)?)?',
 ]
 worded = [
 	{ label = 'Yes, allow creation', meaning = "allow" },
@@ -336,7 +338,7 @@ volatile = ["side"]
 rows = [
 	'{side}',
 	'{question}',
-	'  ↑/↓ Navigate · (?:← Back · )?(?:→ Next · )?(?:(?P<toggles>space Toggle) · )?enter (?:Select|Write-in|Next|Submit|Submit All) · (?P<skip_key>\S+) Skip\n',
+	'  ↑/↓ Navigate · (?:← Back · )?(?:→ Next · )?(?:(?P<toggles>space Toggle) · )?enter (?:Select|Write-in|Next|Submit|Submit All) · (?P<skip_key>\S+) Skip{review}\n',
 	'(?:{badge}{dialog_footer})?',
 ]
 last_option = { meaning = "write-in" }
