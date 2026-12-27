@@ -21,6 +21,7 @@ import {
 	type VirtualTreeOpenEvent,
 	type VirtualTreeRowLead,
 	type VirtualTreeRowState,
+	type VirtualTreeSurface,
 } from '../virtual-tree';
 import { OpenEditorRow as OpenEditorRowView } from './components/open-editor-row/OpenEditorRow';
 import { OpenEditorsTools } from './components/open-editors-tools/OpenEditorsTools';
@@ -60,6 +61,8 @@ interface OpenEditorsProps {
 	readonly returnToTerminal: () => void;
 	/** Whether the view around the section shows. */
 	readonly shown: boolean;
+	/** The surface the list stands on, which a row held by a reordering drag paints. */
+	readonly surface: VirtualTreeSurface;
 	/** The views that the header's menu shows and hides. */
 	readonly views: ViewSectionViews;
 }
@@ -91,6 +94,7 @@ export function OpenEditors({
 	request,
 	returnToTerminal,
 	shown,
+	surface,
 	views,
 }: OpenEditorsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -261,6 +265,7 @@ export function OpenEditors({
 							renderLead={renderLead}
 							renderRow={renderRow}
 							rowHeight={OPEN_EDITOR_ROW_HEIGHT}
+							surface={surface}
 							treeReference={treeReference}
 							onContextMenu={menu.onTreeContextMenu}
 							onOpen={open}

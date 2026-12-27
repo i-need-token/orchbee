@@ -11,6 +11,7 @@ import {
 	type VirtualTreeRow,
 	type VirtualTreeRowLabel,
 	type VirtualTreeRowLead,
+	type VirtualTreeSurface,
 } from '../../../../../virtual-tree';
 import type { ScmOpenTabInput } from '../../../../actions/openScmTab';
 import { SCM_ROW_HEIGHT } from '../../../../constants/scm-rows';
@@ -47,6 +48,8 @@ interface ScmGraphTreeProps {
 	readonly opensPages: boolean;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly rules: FilePathRules;
+	/** The surface the list stands on, which its sticky rows paint. */
+	readonly surface: VirtualTreeSurface;
 	readonly treeReference: React.RefObject<HTMLDivElement | null>;
 	readonly workspaceId: string;
 }
@@ -116,6 +119,7 @@ export function ScmGraphTree({
 	opensPages,
 	platform,
 	rules,
+	surface,
 	treeReference,
 	workspaceId,
 }: ScmGraphTreeProps): React.ReactNode {
@@ -197,6 +201,7 @@ export function ScmGraphTree({
 			renderLead={renderLead}
 			renderRow={renderRow}
 			rowHeight={SCM_ROW_HEIGHT}
+			surface={surface}
 			treeReference={treeReference}
 			onContextMenu={({ row }) => menu.show(menuOf(row))}
 			onOpen={open}

@@ -65,7 +65,10 @@ export interface VirtualTreeProps<K, T> {
 	 * VS Code's 7 by default; 0 turns sticky scroll off. They never cover more than 40% of the tree.
 	 */
 	readonly maxStickyRows?: number;
-	/** The surface the tree stands on, which its sticky rows paint; the window's ground by default. */
+	/**
+	 * The surface the tree stands on, which its sticky rows and a row held by a reordering drag paint;
+	 * the window's ground by default.
+	 */
 	readonly surface?: VirtualTreeSurface;
 	/**
 	 * Whether several rows may be selected at once, as in VS Code's trees by default; its source
@@ -340,6 +343,7 @@ export function VirtualTree<K, T>({
 				multipleSelection={multipleSelection}
 				ref={frameReference}
 				scrollbarReference={scrollbarReference}
+				surface={surface}
 				treeId={treeId}
 				viewport={viewport}
 			>
@@ -361,12 +365,7 @@ export function VirtualTree<K, T>({
 						viewport={viewport}
 					/>
 				</VirtualTreeContent>
-				<VirtualTreeStickyRows
-					renderLead={renderLead}
-					renderRow={renderRow}
-					surface={surface}
-					viewport={viewport}
-				/>
+				<VirtualTreeStickyRows renderLead={renderLead} renderRow={renderRow} viewport={viewport} />
 			</VirtualTreeFrame>
 			<VirtualTreeHover hover={hover} />
 		</div>

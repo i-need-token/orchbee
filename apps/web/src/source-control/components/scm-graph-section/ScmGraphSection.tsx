@@ -8,6 +8,7 @@ import * as React from 'react';
 import { FILE_OVERLAY_ACTION_IDS } from '../../../file-overlay';
 import type { FileRecordStorage } from '../../../file-session';
 import type { ViewSectionViews } from '../../../view-section';
+import type { VirtualTreeSurface } from '../../../virtual-tree';
 import type { ScmOpenTabInput } from '../../actions/openScmTab';
 import type { ScmGitCommands } from '../../actions/scmGitActions';
 import { useScmPathDecorations } from '../../hooks/useScmPathDecorations';
@@ -46,6 +47,8 @@ interface ScmGraphSectionProps {
 	readonly shown: boolean;
 	readonly state: SourceControlState;
 	readonly storage: FileRecordStorage | undefined;
+	/** The surface the list stands on, which its sticky rows paint. */
+	readonly surface: VirtualTreeSurface;
 	readonly treeReference: React.RefObject<HTMLDivElement | null>;
 	/** Source Control's sections, which the header's menu shows and hides. */
 	readonly views: ViewSectionViews;
@@ -72,6 +75,7 @@ export function ScmGraphSection({
 	shown,
 	state: sourceControlState,
 	storage,
+	surface,
 	treeReference,
 	views,
 }: ScmGraphSectionProps): React.ReactNode {
@@ -153,6 +157,7 @@ export function ScmGraphSection({
 					opensPages={opensPages}
 					platform={platform}
 					rules={rules}
+					surface={surface}
 					treeReference={treeReference}
 					workspaceId={sourceControl.session.workspaceId}
 				/>

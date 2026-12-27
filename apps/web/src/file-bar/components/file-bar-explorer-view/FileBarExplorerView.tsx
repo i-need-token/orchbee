@@ -57,6 +57,7 @@ interface FileBarExplorerViewProps extends Pick<
 	| 'settings'
 	| 'shortcutLabelForAction'
 	| 'storage'
+	| 'surface'
 	| 'terminals'
 	| 'timelineFollowing'
 > {
@@ -107,6 +108,7 @@ export function FileBarExplorerView({
 	shortcutLabelForAction,
 	shown,
 	storage,
+	surface,
 	terminals,
 	timelineFollowing,
 }: FileBarExplorerViewProps): React.ReactNode {
@@ -276,6 +278,7 @@ export function FileBarExplorerView({
 						request={openEditorsRequest}
 						returnToTerminal={returnToTerminal}
 						shown={shown}
+						surface={surface}
 						views={viewsOf('open-editors')}
 					/>
 				</div>
@@ -326,6 +329,7 @@ export function FileBarExplorerView({
 					settings={settings}
 					shortcutLabelForAction={shortcutLabelForAction}
 					storage={storage}
+					surface={surface}
 					terminals={terminals}
 					views={viewsOf('folders')}
 				/>
@@ -368,6 +372,7 @@ export function FileBarExplorerView({
 						shown={shown}
 						sources={git.sources}
 						storage={storage}
+						surface={surface}
 						views={viewsOf('timeline')}
 					/>
 				</div>

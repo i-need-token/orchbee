@@ -219,6 +219,7 @@ export function FileBarColumn({
 							shortcutLabelForAction={shortcutLabelForAction}
 							shown={activeView === 'explorer'}
 							storage={storage}
+							surface={surface}
 							terminals={terminals}
 							timelineFollowing={timelineFollowing}
 						/>
@@ -245,6 +246,7 @@ export function FileBarColumn({
 							session={session}
 							shortcutLabelForAction={shortcutLabelForAction}
 							shown={activeView === 'search'}
+							surface={surface}
 							terminals={terminals}
 							views={searchViews}
 						/>
@@ -270,6 +272,7 @@ export function FileBarColumn({
 							settings={settings}
 							shown={activeView === 'source-control'}
 							storage={storage}
+							surface={surface}
 							terminals={terminals}
 							textFiles={textFiles}
 							unsavedFiles={unsavedFiles}

@@ -29,6 +29,7 @@ import {
 	VirtualTreeMenu,
 	type VirtualTreeRow,
 	type VirtualTreeRowState,
+	type VirtualTreeSurface,
 } from '../virtual-tree';
 import { ExplorerHeader } from './components/explorer-header/ExplorerHeader';
 import { ExplorerQuestionDialog } from './components/explorer-question-dialog/ExplorerQuestionDialog';
@@ -136,6 +137,8 @@ export interface FileExplorerProps {
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** Where each Workspace's expanded folders are saved between runs; without it they are not. */
 	readonly storage?: FileRecordStorage | undefined;
+	/** The surface the tree stands on, which its sticky rows paint. */
+	readonly surface: VirtualTreeSurface;
 	/** Where the context menu's terminal commands open Tabs and type paths. */
 	readonly terminals: ExplorerTerminals;
 	/** The container's views, which the header's menus show and hide. */
@@ -203,6 +206,7 @@ export function FileExplorer({
 	settings,
 	shortcutLabelForAction,
 	storage,
+	surface,
 	terminals,
 	views,
 }: FileExplorerProps): ReactNode {
@@ -436,6 +440,7 @@ export function FileExplorer({
 							platform={platform}
 							renderRow={renderRow}
 							rowHeight={EXPLORER_ROW_HEIGHT}
+							surface={surface}
 							treeReference={treeReference}
 						/>
 					</VirtualTreeMenu>

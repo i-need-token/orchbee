@@ -1,8 +1,8 @@
 /* A row sits at its own offset in its layer: in the content, which moves as the tree scrolls, so a
    scroll leaves the row where it is, or among the sticky rows. The pointer and the keys reach a row
-   across the whole column; what it shows of them stands on its tile, 8 px in from the column's
-   edges, as the Sidebar's rows and the File Bar's top row are, and a hairline short of the rows
-   above and below, so that rows selected together read as a stack of tiles and never as a band.
+   across the whole list; what it shows of them stands on its tile, 8 px in from the list's edges,
+   as the Sidebar's rows are from the Sidebar's, and a hairline short of the rows above and below,
+   so that rows selected together read as a stack of tiles and never as a band.
    Each level indents by 8 px, so the first level starts at the tile's start; the twistie column is
    there for every row unless an icon takes its place, so labels at one level line up whether or not
    their rows expand. */
@@ -90,8 +90,9 @@
 	transition: transform var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
 }
 
-/* A held row passes above the others, and its tile paints its selection over the File Bar's surface,
-   which the sticky rows paint, so that no row it passes shows through. */
+/* A held row passes above the others, and its tile paints its selection over the color of the
+   surface the tree stands on, which the sticky rows paint too, so that no row it passes shows
+   through: the window's ground unless the tree's frame names a sheet or a popup. */
 .row[data-reorder]:not([data-reorder='shifted']) {
 	z-index: var(--ob-ref-layer-raised);
 }
@@ -101,6 +102,18 @@
 		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
 		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
 		var(--ob-sys-color-surface-raised);
+}
+
+[role='tree'][data-surface='sheet'] .row[data-reorder]:not([data-reorder='shifted'])::before {
+	background:
+		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
+		var(--ob-sys-color-surface-canvas);
+}
+
+[role='tree'][data-surface='popup'] .row[data-reorder]:not([data-reorder='shifted'])::before {
+	background:
+		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
+		var(--ob-sys-color-surface-overlay);
 }
 
 .row[data-reorder='held'] {

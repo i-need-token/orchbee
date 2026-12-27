@@ -14,6 +14,7 @@ import {
 	VirtualTreeMenu,
 	type VirtualTreeRow,
 	type VirtualTreeRowState,
+	type VirtualTreeSurface,
 } from '../../virtual-tree';
 import { useWorkbenchKeyboardScope } from '../../workbench-keyboard-scopes';
 import type { TextSearchInput } from '../model';
@@ -92,6 +93,8 @@ export interface SearchViewProps {
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** Whether the File Bar shows the view, which a search that follows the root waits for. */
 	readonly shown: boolean;
+	/** The surface the results stand on, which their sticky rows paint. */
+	readonly surface: VirtualTreeSurface;
 	/** The current terminal, which takes the paths of found files. */
 	readonly terminals: SearchViewTerminals;
 	/** The window's Search view, which keeps what it shows while the File Bar hides it. */
@@ -137,6 +140,7 @@ export function SearchView({
 	session,
 	shortcutLabelForAction,
 	shown,
+	surface,
 	terminals,
 	views,
 }: SearchViewProps): ReactNode {
@@ -477,6 +481,7 @@ export function SearchView({
 								renderRow={renderRow}
 								rowHeight={ROW_HEIGHT}
 								selectionNavigation
+								surface={surface}
 								treeReference={treeReference}
 							/>
 						</VirtualTreeMenu>

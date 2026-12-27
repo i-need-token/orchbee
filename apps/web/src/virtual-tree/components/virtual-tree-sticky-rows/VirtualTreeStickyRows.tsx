@@ -5,7 +5,6 @@ import type {
 	VirtualTreeRowLeadRenderer,
 	VirtualTreeRowRenderer,
 } from '../../types/virtual-tree-row-renderer';
-import type { VirtualTreeSurface } from '../../types/virtual-tree-surface';
 import { VirtualTreeRowView } from '../virtual-tree-row-view/VirtualTreeRowView';
 import styles from './VirtualTreeStickyRows.module.css';
 
@@ -13,20 +12,17 @@ interface VirtualTreeStickyRowsProps<K, T> {
 	readonly viewport: TreeViewport<K, T>;
 	readonly renderLead: VirtualTreeRowLeadRenderer<K, T> | undefined;
 	readonly renderRow: VirtualTreeRowRenderer<K, T>;
-	/** The surface the tree stands on, whose color the sticky rows paint. */
-	readonly surface: VirtualTreeSurface;
 }
 
 /**
  * The rows that stick at the top of the tree while their descendants scroll beneath them, drawn over
- * the rows. They repeat rows the tree already names, so assistive tools skip them, and they show
- * neither focus nor selection, as in VS Code. Each depth keeps its element, so a scroll redraws only
- * the sticky rows that changed.
+ * the rows in the color of the surface the tree's frame names. They repeat rows the tree already
+ * names, so assistive tools skip them, and they show neither focus nor selection, as in VS Code. Each
+ * depth keeps its element, so a scroll redraws only the sticky rows that changed.
  */
 export function VirtualTreeStickyRows<K, T>({
 	renderLead,
 	renderRow,
-	surface,
 	viewport,
 }: VirtualTreeStickyRowsProps<K, T>): React.ReactNode {
 	const count = React.useSyncExternalStore(viewport.subscribe, () => viewport.stickyCount);
@@ -49,7 +45,6 @@ export function VirtualTreeStickyRows<K, T>({
 		<div
 			aria-hidden='true'
 			className={styles['sticky']}
-			data-surface={surface}
 			style={{ '--ob-comp-virtual-tree-sticky-height': `${height}px` }}
 		>
 			{rows}

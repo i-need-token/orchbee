@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import type { TreeViewport } from '../../layout/TreeViewport';
+import type { VirtualTreeSurface } from '../../types/virtual-tree-surface';
 import { rowElementId, segmentElementId } from '../../utils/tree-element-ids';
 import styles from './VirtualTreeFrame.module.css';
 
@@ -14,6 +15,8 @@ interface VirtualTreeFrameProps<K, T> {
 	readonly dimmed: boolean;
 	/** Whether several rows may be selected at once. */
 	readonly multipleSelection: boolean;
+	/** The surface the tree stands on, which the rows drawn over other rows read from the frame. */
+	readonly surface: VirtualTreeSurface;
 	/** The content and sticky layers; they draw themselves, so a new active row redraws this alone. */
 	readonly children: React.ReactNode;
 }
@@ -21,7 +24,8 @@ interface VirtualTreeFrameProps<K, T> {
 /**
  * The tree's focusable element. It names the focused row through `aria-activedescendant`, or the
  * focused item of a compact row, as VS Code's Explorer names a compact folder's, so focus stays here
- * while the row elements are reused, and it holds the scrollbar over the rows.
+ * while the row elements are reused, and it holds the scrollbar over the rows. It names the surface
+ * the tree stands on, whose color the sticky rows and a row held by a reordering drag paint.
  */
 export function VirtualTreeFrame<K, T>({
 	children,
@@ -30,6 +34,7 @@ export function VirtualTreeFrame<K, T>({
 	multipleSelection,
 	ref,
 	scrollbarReference,
+	surface,
 	treeId,
 	viewport,
 }: VirtualTreeFrameProps<K, T>): React.ReactNode {
@@ -52,6 +57,7 @@ export function VirtualTreeFrame<K, T>({
 			className={styles['frame']}
 			data-dimmed={dimmed ? '' : undefined}
 			data-drop-target={dropOnTree ? '' : undefined}
+			data-surface={surface}
 			ref={ref}
 			role='tree'
 			tabIndex={0}

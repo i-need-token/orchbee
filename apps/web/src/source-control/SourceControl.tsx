@@ -26,7 +26,12 @@ import {
 	type ViewSectionToggle,
 	type ViewSectionViews,
 } from '../view-section';
-import { VirtualTree, type VirtualTreeOpenEvent, type VirtualTreeRow } from '../virtual-tree';
+import {
+	VirtualTree,
+	type VirtualTreeOpenEvent,
+	type VirtualTreeRow,
+	type VirtualTreeSurface,
+} from '../virtual-tree';
 import type { ScmGitCommands } from './actions/scmGitActions';
 import { ScmChangesMenu } from './components/scm-changes-menu/ScmChangesMenu';
 import { ScmGraphSection } from './components/scm-graph-section/ScmGraphSection';
@@ -126,6 +131,8 @@ interface SourceControlProps {
 	readonly shown: boolean;
 	/** Where the view mode, sort and sections are saved between runs; without it they are not. */
 	readonly storage?: FileRecordStorage | undefined;
+	/** The surface the lists stand on, which their sticky rows paint. */
+	readonly surface: VirtualTreeSurface;
 	/** Where a repository's Open in Integrated Terminal opens a Tab, and a file's row types its path. */
 	readonly terminals: SourceControlTerminals;
 	/** Where Add to .gitignore writes. */
@@ -244,6 +251,7 @@ export function SourceControl({
 	settings,
 	shown,
 	storage,
+	surface,
 	terminals,
 	textFiles,
 	unsavedFiles,
@@ -571,6 +579,7 @@ export function SourceControl({
 							platform={platform}
 							renderRow={renderRepositoryRow}
 							rowHeight={SCM_ROW_HEIGHT}
+							surface={surface}
 							treeReference={repositoriesTree}
 							onContextMenu={({ row }) => repositoriesMenu.show(menus.repositories(row))}
 						/>
@@ -628,6 +637,7 @@ export function SourceControl({
 					platform={platform}
 					renderRow={renderChangeRow}
 					rowHeight={changeRowHeight}
+					surface={surface}
 					treeReference={changesTree}
 					onContextMenu={({ row }) => changesMenu.show(menus.changes(row))}
 					onOpen={openChange}
@@ -656,6 +666,7 @@ export function SourceControl({
 					shown={shown}
 					state={state}
 					storage={storage}
+					surface={surface}
 					treeReference={graphTree}
 					views={viewsOf('graph')}
 					onFocus={focusTracking.onGraphFocus}

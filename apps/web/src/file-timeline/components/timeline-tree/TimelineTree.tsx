@@ -11,6 +11,7 @@ import {
 	type VirtualTreeOpenEvent,
 	type VirtualTreeRow,
 	type VirtualTreeRowState,
+	type VirtualTreeSurface,
 } from '../../../virtual-tree';
 import { TIMELINE_ROW_HEIGHT } from '../../constants/timeline-rows';
 import type { TimelineCommands } from '../../hooks/useTimelineCommands';
@@ -27,6 +28,8 @@ interface TimelineTreeProps {
 	readonly openFile: (input: Parameters<FileOverlayOpenFile>[0]) => void;
 	readonly platform: KeyboardShortcutPlatform;
 	readonly state: TimelineState;
+	/** The surface the list stands on. */
+	readonly surface: VirtualTreeSurface;
 	readonly treeReference: React.RefObject<HTMLDivElement | null>;
 	readonly workspaceId: string;
 }
@@ -46,6 +49,7 @@ export function TimelineTree({
 	openFile,
 	platform,
 	state,
+	surface,
 	treeReference,
 	workspaceId,
 }: TimelineTreeProps): React.ReactNode {
@@ -145,6 +149,7 @@ export function TimelineTree({
 				platform={platform}
 				renderRow={renderRow}
 				rowHeight={TIMELINE_ROW_HEIGHT}
+				surface={surface}
 				treeReference={treeReference}
 				onContextMenu={menu.onTreeContextMenu}
 				onOpen={open}

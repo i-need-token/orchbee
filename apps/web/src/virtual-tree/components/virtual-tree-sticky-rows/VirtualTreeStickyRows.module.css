@@ -1,7 +1,8 @@
 /* Over the rows and under the scrollbar, in the color of the surface the tree stands on, so the rows
-   scrolling beneath stay out of sight: the window's ground, which the File Bar shares with the
-   Sidebar, unless the tree says it stands on a Panel's sheet or in a popup. A hairline as wide as
-   the rows' tiles marks its lower edge, where the list goes on beneath it. */
+   scrolling beneath stay out of sight: the window's ground, whose tint the File Bar brings with it
+   where it opens over the layout, unless the tree's frame says it stands on a sheet, as in a Panel
+   and in the docked File Bar, or in a popup. A hairline as wide as the rows' tiles marks its lower
+   edge, where the list goes on beneath it. */
 .sticky {
 	position: absolute;
 	inset-block-start: 0;
@@ -16,12 +17,12 @@
 	);
 }
 
-.sticky[data-surface='sheet'] {
+[role='tree'][data-surface='sheet'] .sticky {
 	background-color: var(--ob-sys-color-surface-canvas);
 	background-image: none;
 }
 
-.sticky[data-surface='popup'] {
+[role='tree'][data-surface='popup'] .sticky {
 	background-color: var(--ob-sys-color-surface-overlay);
 	background-image: none;
 }

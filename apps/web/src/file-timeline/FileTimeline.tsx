@@ -12,6 +12,7 @@ import {
 	type ViewSectionDisclosure,
 	type ViewSectionViews,
 } from '../view-section';
+import type { VirtualTreeSurface } from '../virtual-tree';
 import { TimelineTools } from './components/timeline-tools/TimelineTools';
 import { TimelineTree } from './components/timeline-tree/TimelineTree';
 import { useTimelineCommands, type TimelineReportActionOutcome } from './hooks/useTimelineCommands';
@@ -59,6 +60,8 @@ interface FileTimelineProps {
 	readonly sources: readonly TimelineSource[];
 	/** Where the filter is saved between runs; without it it is not. */
 	readonly storage?: TimelineFilterStorage | undefined;
+	/** The surface the list stands on. */
+	readonly surface: VirtualTreeSurface;
 	/** The views that the header's menu shows and hides. */
 	readonly views: ViewSectionViews;
 }
@@ -84,6 +87,7 @@ export function FileTimeline({
 	shown,
 	sources: others,
 	storage,
+	surface,
 	views,
 }: FileTimelineProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -176,6 +180,7 @@ export function FileTimeline({
 						openFile={open}
 						platform={platform}
 						state={state}
+						surface={surface}
 						treeReference={treeReference}
 						workspaceId={session.workspaceId}
 					/>

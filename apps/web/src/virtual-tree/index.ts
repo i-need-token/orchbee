@@ -23,6 +23,7 @@ export type {
 } from './types/virtual-tree-find';
 export type { VirtualTreeMenuGroup, VirtualTreeMenuItem } from './types/virtual-tree-menu';
 export type { VirtualTreeRowLead, VirtualTreeRowState } from './types/virtual-tree-row-renderer';
+export type { VirtualTreeSurface } from './types/virtual-tree-surface';
 export type {
 	VirtualTreeContextMenuEvent,
 	VirtualTreeOpenEvent,
