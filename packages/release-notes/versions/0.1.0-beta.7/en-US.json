@@ -1,0 +1,6 @@
+{
+	"clearing-resetting-busy-terminal-closes": {
+		"title": "Clearing or resetting a busy terminal no longer closes every terminal",
+		"text": "When Clear terminal or Reset terminal ran while the terminal was printing, the process that runs terminals could stop, and every terminal it ran closed with it. It now keeps the newer output and keeps running."
+	}
+}

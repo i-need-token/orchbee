@@ -1,0 +1,16 @@
+{
+	"version": "0.1.0-beta.26",
+	"date": "2026-11-27",
+	"entries": [
+		{ "id": "update-progress", "kind": "new" },
+		{ "id": "agent-folded-workspace", "kind": "new" },
+		{ "id": "older-versions-update", "kind": "fixed" },
+		{ "id": "update-terminal-long-history-fail", "kind": "fixed" },
+		{ "id": "stopping-session-fails-terminal-runs", "kind": "fixed" },
+		{ "id": "apple-silicon-command-starts-about", "kind": "fixed" },
+		{ "id": "agent-wait-keeps-waiting-tab", "kind": "fixed" },
+		{ "id": "antigravity-cli-reads-working-step", "kind": "fixed" },
+		{ "id": "oh-my-pi-started-options", "kind": "fixed" },
+		{ "id": "terminal-send-stdin-accepts-input", "kind": "fixed" }
+	]
+}

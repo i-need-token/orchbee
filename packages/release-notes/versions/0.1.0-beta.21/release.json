@@ -1,0 +1,16 @@
+{
+	"version": "0.1.0-beta.21",
+	"date": "2026-11-20",
+	"entries": [
+		{ "id": "works-ssh-administrator-account", "kind": "fixed" },
+		{ "id": "cursor-starts-command", "kind": "fixed" },
+		{ "id": "kilo-command-code-show-state", "kind": "fixed" },
+		{ "id": "gui-says-why-action-nothing", "kind": "fixed" },
+		{ "id": "settings-says-agent-conversations-resume", "kind": "fixed" },
+		{ "id": "update-refuses-downloading-finish", "kind": "fixed" },
+		{ "id": "installs-made-through-npm-stay", "kind": "fixed" },
+		{ "id": "update-stopped-last-step-says", "kind": "fixed" },
+		{ "id": "crashed-worker-goes-unnoticed", "kind": "fixed" },
+		{ "id": "session-list-fails-session-deleted", "kind": "fixed" }
+	]
+}

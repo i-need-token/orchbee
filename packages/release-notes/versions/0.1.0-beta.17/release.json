@@ -1,0 +1,14 @@
+{
+	"version": "0.1.0-beta.17",
+	"date": "2026-11-17",
+	"entries": [
+		{ "id": "update-stands", "kind": "improved" },
+		{ "id": "new-tab-opens-working", "kind": "improved" },
+		{ "id": "project-lists-folders", "kind": "improved" },
+		{ "id": "cut-off-tab-titles-show", "kind": "improved" },
+		{ "id": "new-terminals-find-command", "kind": "improved" },
+		{ "id": "clicking-update-switches-new-version", "kind": "fixed" },
+		{ "id": "copy-installed-disk-image-updates", "kind": "fixed" },
+		{ "id": "settings-agents-finds-agents-opened", "kind": "fixed" }
+	]
+}

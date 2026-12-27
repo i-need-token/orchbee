@@ -1,0 +1,27 @@
+{
+	"version": "0.1.0-beta.31",
+	"date": "2026-12-11",
+	"entries": [
+		{ "id": "remote-terminal-speed", "kind": "new" },
+		{ "id": "install-on-press", "kind": "new" },
+		{ "id": "machines-follow-version", "kind": "new" },
+		{ "id": "file-bar-follows-terminal", "kind": "new" },
+		{ "id": "doubao-cli", "kind": "new" },
+		{ "id": "background-process-ends", "kind": "improved" },
+		{ "id": "uncommitted-lines-only", "kind": "improved" },
+		{ "id": "restart-left-terminals", "kind": "improved" },
+		{ "id": "restart-old-session", "kind": "improved" },
+		{ "id": "input-method-window", "kind": "fixed" },
+		{ "id": "hidden-cursor", "kind": "fixed" },
+		{ "id": "auto-allow-description", "kind": "fixed" },
+		{ "id": "replaced-agent-programs", "kind": "fixed" },
+		{ "id": "remote-file-tabs", "kind": "fixed" },
+		{ "id": "tabs-of-closed-terminals", "kind": "fixed" },
+		{ "id": "agent-list-handles", "kind": "fixed" },
+		{ "id": "automatic-machine-version", "kind": "fixed" },
+		{ "id": "language-after-update", "kind": "fixed" },
+		{ "id": "old-versions-removed", "kind": "fixed" },
+		{ "id": "debian-menu-entry", "kind": "fixed" },
+		{ "id": "installer-waits", "kind": "fixed" }
+	]
+}

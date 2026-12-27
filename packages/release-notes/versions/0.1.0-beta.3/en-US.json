@@ -1,0 +1,15 @@
+{
+	"npm-install-g-installs-newest": {
+		"text": "`npm install -g orchbee` installs the newest test version; `@next` is no longer needed."
+	},
+	"terminals-lose-connection": {
+		"title": "Terminals no longer all lose their connection",
+		"text": "This happened when the process that runs them answered slowly, for example while several builds ran. Now a slow answer fails only the one action that waited for it, and the Session and every other terminal keep working."
+	},
+	"two-terminal-interfaces-open-different": {
+		"text": "With two terminal interfaces open in windows of different sizes, the one you focus, click or type in now sets the terminal size."
+	},
+	"administrator-account-session-remote-connection": {
+		"text": "On an administrator account, the Session a remote connection starts now runs with exactly the rights of a standard user."
+	}
+}

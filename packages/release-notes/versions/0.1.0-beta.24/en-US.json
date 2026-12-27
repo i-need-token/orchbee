@@ -1,0 +1,32 @@
+{
+	"updates-take-older-session-themselves": {
+		"title": "Updates take over an older Session by themselves",
+		"text": "When a newer window or terminal interface joins a Session that still runs an older version, it restarts that Session onto the new version without asking, and every terminal keeps running. Orchbee asks only when it has to replace a Host with terminals it cannot move."
+	},
+	"machine-colors": {
+		"title": "Machine colors",
+		"text": "Add Machine asks only for a color and the address. Choose one of twelve preset colors or your own; Rename changes the name afterwards."
+	},
+	"clearer-sidebar": {
+		"title": "A clearer sidebar",
+		"text": "Each Workspace leads with its fold control, the current Agent is marked by a solid glyph and an accent stretch of the guide, and Update is a compact button beside Settings."
+	},
+	"unread-dot-appears-agent-hands": {
+		"text": "The unread dot appears only when an Agent hands you something: a finished turn, a request or a failure. An Agent that goes back to work clears it."
+	},
+	"claude-code-turn-leaves-background": {
+		"text": "A Claude Code turn that leaves background work running shows as done, and a terminal keeps its Agent when an Agent starts in another console."
+	},
+	"stop-session-full-restart-agents": {
+		"text": "After Stop Session or a full restart, more Agents resume their conversations with the options they started with, and a restored terminal keeps its earlier output on screen."
+	},
+	"update-terminals-move-new-version": {
+		"text": "After an update on Windows, terminals move to the new version's Host about 30 seconds sooner."
+	},
+	"tray-menu-names-actions-stop": {
+		"text": "The tray menu names its actions Stop Session and Quit Orchbee, and its status line counts Agents."
+	},
+	"faster-tab-switching-lower-memory": {
+		"text": "Faster Tab switching, and lower memory use for the Terminal Host on Windows."
+	}
+}

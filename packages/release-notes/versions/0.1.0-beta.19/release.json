@@ -1,0 +1,18 @@
+{
+	"version": "0.1.0-beta.19",
+	"date": "2026-11-18",
+	"entries": [
+		{ "id": "font-field-takes-list", "kind": "improved" },
+		{ "id": "installing-open-keeps-window-running", "kind": "fixed" },
+		{ "id": "update-never-fails-silently", "kind": "fixed" },
+		{ "id": "failed-update-check-says", "kind": "fixed" },
+		{ "id": "about-offers-way-session-cannot", "kind": "fixed" },
+		{ "id": "install-sh-checks-update-feed", "kind": "fixed" },
+		{ "id": "closing-several-tabs-once-works", "kind": "fixed" },
+		{ "id": "easier-dragging-splits-sidebar", "kind": "fixed" },
+		{ "id": "theme-colors-stay-readable", "kind": "fixed" },
+		{ "id": "tooltips-look-everywhere", "kind": "fixed" },
+		{ "id": "rows-stay-aligned-around-tricky", "kind": "fixed" },
+		{ "id": "remote-machines-reconnect-bad-message", "kind": "fixed" }
+	]
+}

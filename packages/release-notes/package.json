@@ -1,0 +1,104 @@
+{
+	"name": "@orchbee/release-notes",
+	"version": "0.1.0",
+	"private": true,
+	"description": "What each Orchbee version added, improved and fixed, in the window's languages",
+	"files": [
+		"dist",
+		"README.md"
+	],
+	"type": "module",
+	"sideEffects": false,
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"exports": {
+		".": {
+			"@orchbee/source": "./src/index.ts",
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"require": "./dist/index.cjs"
+		},
+		"./versions": {
+			"@orchbee/source": "./src/versions.ts",
+			"types": "./dist/versions.d.ts",
+			"import": "./dist/versions.js",
+			"require": "./dist/versions.cjs"
+		},
+		"./locales/en-US": {
+			"@orchbee/source": "./src/words-en-us.ts",
+			"types": "./dist/words-en-us.d.ts",
+			"import": "./dist/words-en-us.js",
+			"require": "./dist/words-en-us.cjs"
+		},
+		"./locales/zh-CN": {
+			"@orchbee/source": "./src/words-zh-cn.ts",
+			"types": "./dist/words-zh-cn.d.ts",
+			"import": "./dist/words-zh-cn.js",
+			"require": "./dist/words-zh-cn.cjs"
+		},
+		"./locales/zh-TW": {
+			"@orchbee/source": "./src/words-zh-tw.ts",
+			"types": "./dist/words-zh-tw.d.ts",
+			"import": "./dist/words-zh-tw.js",
+			"require": "./dist/words-zh-tw.cjs"
+		},
+		"./locales/ja-JP": {
+			"@orchbee/source": "./src/words-ja-jp.ts",
+			"types": "./dist/words-ja-jp.d.ts",
+			"import": "./dist/words-ja-jp.js",
+			"require": "./dist/words-ja-jp.cjs"
+		},
+		"./locales/ko-KR": {
+			"@orchbee/source": "./src/words-ko-kr.ts",
+			"types": "./dist/words-ko-kr.d.ts",
+			"import": "./dist/words-ko-kr.js",
+			"require": "./dist/words-ko-kr.cjs"
+		},
+		"./locales/de-DE": {
+			"@orchbee/source": "./src/words-de-de.ts",
+			"types": "./dist/words-de-de.d.ts",
+			"import": "./dist/words-de-de.js",
+			"require": "./dist/words-de-de.cjs"
+		},
+		"./locales/es-ES": {
+			"@orchbee/source": "./src/words-es-es.ts",
+			"types": "./dist/words-es-es.d.ts",
+			"import": "./dist/words-es-es.js",
+			"require": "./dist/words-es-es.cjs"
+		},
+		"./locales/fr-FR": {
+			"@orchbee/source": "./src/words-fr-fr.ts",
+			"types": "./dist/words-fr-fr.d.ts",
+			"import": "./dist/words-fr-fr.js",
+			"require": "./dist/words-fr-fr.cjs"
+		},
+		"./locales/pt-BR": {
+			"@orchbee/source": "./src/words-pt-br.ts",
+			"types": "./dist/words-pt-br.d.ts",
+			"import": "./dist/words-pt-br.js",
+			"require": "./dist/words-pt-br.cjs"
+		},
+		"./locales/pt-PT": {
+			"@orchbee/source": "./src/words-pt-pt.ts",
+			"types": "./dist/words-pt-pt.d.ts",
+			"import": "./dist/words-pt-pt.js",
+			"require": "./dist/words-pt-pt.cjs"
+		}
+	},
+	"scripts": {
+		"build": "rslib build --log-level error",
+		"dev": "rslib build --watch",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:exports": "node ../../scripts/check-package-exports.mjs ."
+	},
+	"dependencies": {
+		"zod": "catalog:"
+	},
+	"devDependencies": {
+		"@rslib/core": "catalog:",
+		"vitest": "catalog:"
+	}
+}

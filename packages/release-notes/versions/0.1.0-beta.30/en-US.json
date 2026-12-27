@@ -1,0 +1,47 @@
+{
+	"workspace-rows": {
+		"title": "Workspaces in three lines",
+		"text": "In the Sidebar a Workspace shows its name on the first line, with the machine's name at the end when the Workspace runs on another machine. The second line shows its branch, or its folder outside Git, and ends with the lines its uncommitted changes add and remove, such as `+48 −12`, and the commits to push and pull. While a Workspace is folded, a third line shows its Agents. In the window and in the terminal interface."
+	},
+	"uncommitted-lines": {
+		"title": "Uncommitted lines, counted where the Workspace runs",
+		"text": "The counts include new files Git does not ignore yet, and are counted on the Workspace's own machine. A Workspace on another machine shows them once that machine runs this version; until a count is known, the line shows none."
+	},
+	"remote-workspaces": {
+		"title": "Remote and disconnected Workspaces stand out",
+		"text": "A Workspace on another machine leads with a globe instead of a folder. While the machine is disconnected, a disconnect sign takes the globe's place, the second line says Disconnected, and the row dims."
+	},
+	"file-bar-change-count": {
+		"text": "The File Bar's Git view shows how many files changed on its toggle, in a quiet color."
+	},
+	"file-bar-remembered": {
+		"title": "The File Bar remembers whether it is open in each Workspace",
+		"text": "A Workspace you have not opened it in starts the way you last left it."
+	},
+	"workspace-agents": {
+		"title": "A Workspace's Agents show from its first Agent on",
+		"text": "Folding them stays your choice. A folded Workspace with one Agent no longer stands for that Agent: a press on it selects the Workspace."
+	},
+	"workspace-press": {
+		"title": "A press anywhere on a Workspace selects it, and a right-click anywhere opens its menu",
+		"text": "Before, a right-click on a folded Workspace's Agent line opened that Agent's menu, and a press on a status glyph opened the Agent."
+	},
+	"machine-names": {
+		"title": "Machine names are plain text",
+		"text": "On Workspace rows, Agent rows, Tabs and Panel titles, a machine's name no longer opens the machine list; Change machine stays in their menus. Workspaces on this computer no longer show `@local`."
+	},
+	"tooltips": {
+		"title": "Fewer and calmer tooltips",
+		"text": "A tooltip appears only on a control that shows just an icon, or on a name that is cut short, and only after the pointer rests on it for 0.7 seconds, each time."
+	},
+	"no-unread-dots": {
+		"title": "No unread dots",
+		"text": "Each Agent's state says what it needs; the dot beside it is gone from the Sidebar, Tabs, the Session switcher and the terminal interface."
+	},
+	"branch-shown": {
+		"text": "The branch always shows, also when it repeats the Workspace's name, and Search sits closer to the first project in the Sidebar."
+	},
+	"confirmation-reason": {
+		"text": "Why Orchbee left an Agent's confirmation for you to answer is no longer shown."
+	}
+}

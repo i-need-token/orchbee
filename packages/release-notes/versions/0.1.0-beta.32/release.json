@@ -1,0 +1,22 @@
+{
+	"version": "0.1.0-beta.32",
+	"date": "2026-12-13",
+	"entries": [
+		{ "id": "terminal-links", "kind": "new" },
+		{ "id": "worktree-location", "kind": "new" },
+		{ "id": "worktree-repository-defaults", "kind": "new" },
+		{ "id": "worktrees-menu", "kind": "new" },
+		{ "id": "paste-files-images", "kind": "new" },
+		{ "id": "clipboard-over-ssh", "kind": "new" },
+		{ "id": "search-file-path", "kind": "new" },
+		{ "id": "stop-all-sessions", "kind": "improved" },
+		{ "id": "codex-usage-limit", "kind": "fixed" },
+		{ "id": "link-while-printing", "kind": "fixed" },
+		{ "id": "long-line-hover", "kind": "fixed" },
+		{ "id": "file-path-ends", "kind": "fixed" },
+		{ "id": "leading-dot", "kind": "fixed" },
+		{ "id": "long-branch-names", "kind": "fixed" },
+		{ "id": "notification-row", "kind": "fixed" },
+		{ "id": "half-emoji", "kind": "fixed" }
+	]
+}

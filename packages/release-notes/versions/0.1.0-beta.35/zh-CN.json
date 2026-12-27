@@ -1,0 +1,100 @@
+{
+	"git-graph": {
+		"title": "Git 图",
+		"text": "用一张图查看仓库的全部历史，并直接在上面操作：切换、合并、变基、挑拣、还原、合成一个提交、贮藏、移动分支、抓取、拉取和推送。可能丢失工作的操作之前，对话框会用一句话写明你的分支会怎样；大多数更改都能在随后的通知里撤销。在搜索中选“打开 Git 图”，或从工作区、文件、文件夹的菜单打开。在窗口中可用。"
+	},
+	"ports-processes": {
+		"title": "端口与进程",
+		"text": "列出你的终端运行的每个服务和它的端口，以及每个进程，包括本机和已连接的机器。可以在浏览器中打开服务、停止它、前往它的终端，或查出谁占用了某个端口。在搜索中选“打开端口与进程”，窗口和终端界面都有；命令行用 `orchbee port list` 和 `orchbee process list`。"
+	},
+	"side-by-side": {
+		"title": "并排工作",
+		"text": "一个工作区现在可以并排放几排标签页：把标签页拖到布局边缘，它就自成一排；正在用的那排可以最大化。标签页也能放进布局上方的浮窗，你回到后面工作时，它会缩成一个小画面。文件以标签页打开，就在终端旁边。窗口和终端界面都有。"
+	},
+	"agents-together": {
+		"title": "Agent 之间可以协作",
+		"text": "一个 Agent 可以按名字启动其他 Agent，给它们交代任务、发消息，并拿到每个 Agent 的回答，在你的其他机器上也可以：`orchbee agent start claude --name ada --task \"…\"`、`orchbee agent send` 和 `orchbee agent wait`。让你的 Agent 读一下 `orchbee --skill`，其余的它自己会找到。"
+	},
+	"more-languages": {
+		"title": "新增八种语言",
+		"text": "窗口现在还支持 Deutsch、Español、Français、日本語、한국어、Português (Brasil)、Português (Portugal) 和繁體中文。在 设置 › 通用 › 语言 中选择。"
+	},
+	"no-terminal-left-behind": {
+		"text": "更新不再把终端留在旧版本上。程序无论正在做什么，都会迁到新版本；Orchbee 的某个部分在途中卡住或出错时会被替换，你的程序继续运行。"
+	},
+	"terminal-screen-copy": {
+		"text": "Orchbee 现在会在内存里为每个终端的画面和历史保留一份副本，与程序分开。负责绘制终端的部分如果停止，终端会在几秒内恢复，原来显示的内容也在。"
+	},
+	"interrupted-session-starts": {
+		"text": "被更新中断的会话会自己重新启动。关于终端仍在旧版本上的通知会写明是哪些，它们迁移后通知就消失。"
+	},
+	"ctrl-symbol-keys": {
+		"text": "`Ctrl` 加符号键（例如 `Ctrl+;`）不再在 shell 里输入多余的字符；需要这些按键的程序仍能收到。"
+	},
+	"powershell-agent-wrappers": {
+		"text": "在 Windows 上，Agent 会通过你自己的同名 PowerShell 函数或别名启动，和其他 shell 一样，因此你为 `claude` 或 `codex` 写的包装会生效。"
+	},
+	"text-field-menu": {
+		"text": "在文本框里点右键会打开“剪切”“复制”“粘贴”菜单。"
+	},
+	"window-reopens": {
+		"text": "窗口重新打开时，会回到你离开时的工作区、标签页和面板。"
+	},
+	"desktop-app-and-star": {
+		"text": "终端界面会提示一次有桌面应用，Orchbee 也会请你在 GitHub 上点一次 Star。两者关闭后都不再出现，需要时可以在 设置 › 关于 中找到。何时提示只在你的电脑上计算，从不发送。"
+	},
+	"machine-list-anywhere": {
+		"text": "在其他机器的终端里，`orchbee machine list` 会列出你的所有机器，`--machine` 也能指定其中任何一台。"
+	},
+	"windows-prompt-line": {
+		"text": "在 Windows 上，终端重启或改变大小后，你输入的内容仍留在提示符处；调整大小后，Git Bash 也不再吞掉第一个按键。"
+	},
+	"file-link-lines": {
+		"text": "Claude Code 写出的文件链接会在对应的行打开，写成 `file.ts(12,5)` 或 `file.ts#L10` 的位置也一样。"
+	},
+	"web-address-in-brackets": {
+		"text": "括号里的网址，或域名使用其他文字的网址，会完整打开。"
+	},
+	"ctrl-plus-zoom": {
+		"text": "在 Windows 和 Linux 上，焦点在终端中时，`Ctrl` 加加号，或加数字键盘上的减号、零，也能缩放窗口。"
+	},
+	"markdown-preview-images": {
+		"text": "工作区之外的 Markdown 文件，预览里也会显示图片。"
+	},
+	"repository-buttons": {
+		"text": "文件栏较窄时，源代码管理中仓库的按钮不再互相遮挡。"
+	},
+	"slow-disk-worktrees": {
+		"text": "磁盘很慢时，工作树也能完整地创建和移除，并显示进度，不管需要多久。中途被打断的可以继续完成；有程序占用文件时，提示会写明是哪个程序、哪个文件。"
+	},
+	"branch-loss-warning": {
+		"text": "移除工作树的对话框重新写明删除分支会丢失什么。"
+	},
+	"terminal-closed-while-away": {
+		"text": "机器断开时关闭那里的终端，等机器重新连上后，其中的程序就会结束。"
+	},
+	"many-splits": {
+		"text": "多次拆分标签页不再使会话出错。"
+	},
+	"stopped-session-stays": {
+		"text": "你停止的会话，在窗口仍打开时也会保持停止。"
+	},
+	"idle-processor": {
+		"text": "窗口在最大化的面板旁隐藏着终端，或显示某些宽度的文件对比时，不再一直占用处理器。"
+	},
+	"many-scripts-agent": {
+		"text": "在 Windows 上，同时运行很多脚本的 Agent 不再从 Agent 列表中消失。"
+	},
+	"cmd-q-full-screen": {
+		"text": "在 macOS 上，全屏时按 `Cmd+Q` 会退出 Orchbee。之前，窗口关闭后 Orchbee 仍在运行，或窗口又重新出现。"
+	},
+	"esc-closes-settings": {
+		"text": "点过设置里的空白处后，按 `Esc` 也能关闭设置。"
+	},
+	"capture-end-marker": {
+		"text": "`orchbee terminal run --capture` 不再把结束标记留在 cmd 终端的标题里。"
+	},
+	"busy-status-check": {
+		"text": "电脑很忙时，耗时过长的状态检查不再让终端短暂中断。"
+	}
+}

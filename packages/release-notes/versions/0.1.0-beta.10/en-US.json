@@ -1,0 +1,6 @@
+{
+	"resizing-busy-terminal-risks-freezing": {
+		"title": "Resizing a busy terminal no longer risks freezing every terminal",
+		"text": "On Windows, resizing a terminal many times in a row while its program printed a lot of output could stop the process that runs terminals from responding, and every terminal froze with it. Resizes now reach the console in the background, so no other terminal waits for them."
+	}
+}

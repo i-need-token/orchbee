@@ -1,0 +1,71 @@
+{
+	"file-bar": {
+		"title": "File Bar",
+		"text": "The desktop application can show the files of the Workspace's folder beside the terminals: Explorer, Search and Source Control, as in VS Code. Files open over the terminals in a row of tabs, where you edit and save them, compare changes, preview Markdown and images, and find files with Quick Open; VS Code's keys work inside the File Bar. It reads the files of the machine the Workspace runs on, another computer included. It starts hidden: show it with the button at the top right of the window, or `Ctrl+Alt+B` (`⌥⌘B` on a Mac). The terminal interface does not have it yet."
+	},
+	"child-terminals": {
+		"title": "Child terminals",
+		"text": "A Panel can hold up to 16 child terminals beside its main terminal, for side work such as a dev server or a second Agent. New child terminal is in the terminal's and the Panel's menus, and a bar at the Panel's bottom lists the ones it has. Choosing one brings it up over the main terminal, which keeps its size; collapsing it returns to the main terminal while the child keeps running. `orchbee panel create-terminal --child` opens one from the command line."
+	},
+	"remote-machines": {
+		"title": "Remote machines",
+		"text": "Add a computer you reach over SSH in Settings › Machines, or with `orchbee machine add <ssh-target>`, then choose the machine of a Workspace, a Tab, a Panel or a single terminal with Change machine in their menus. The Session stays on this computer; the machine runs only its terminals. When the connection drops, the terminals keep running on the machine and the link reconnects by itself."
+	},
+	"lent-terminals": {
+		"title": "Lent terminals",
+		"text": "A machine's own Settings › Machines lists, under Lent, the terminals other computers run on it and what they use, with Reclaim to end them. `orchbee lent list` and `orchbee lent close` do the same from the command line."
+	},
+	"sessions": {
+		"title": "Sessions",
+		"text": "One computer can keep several Sessions, each with its own Workspaces, settings and saved machines. Switch with the switcher at the top of the window's sidebar or `Ctrl+b s` in the terminal interface; the Session you leave keeps running. New Session… starts from the defaults or copies another Session's settings and saved machines. From the command line, `orchbee session create` makes one and `--session <name>` picks the Session a command acts on."
+	},
+	"workspaces-opened-another-computer-update": {
+		"text": "Workspaces opened on another computer before this update no longer appear in the sidebar; they keep running in that computer's own Orchbee."
+	},
+	"mac-search-everything-moved-k": {
+		"title": "On a Mac, Search everything moved to `⇧⌘K`",
+		"text": "`⇧⌘F` is now Find in Files, as in VS Code."
+	},
+	"agent-finishes-asks-input-raises": {
+		"text": "An Agent that finishes or asks for input raises one notification, however many windows and terminal interfaces are open."
+	},
+	"switching-tabs-window-resizes-terminal": {
+		"text": "Switching Tabs in the window no longer resizes a terminal that a terminal interface elsewhere also shows, so its picture no longer reflows and flashes."
+	},
+	"tray-menu-bar-count-agents": {
+		"text": "The tray and the menu bar count only the Agents that need attention, list them by name, and open each one directly, also on another machine."
+	},
+	"allow-confirmations-answers-claude-code": {
+		"text": "Allow confirmations also answers Claude Code's Bash confirmations that are taller than the screen; they always waited for you."
+	},
+	"session-stop-fails-leaves-session": {
+		"text": "On macOS and Linux, a Session stop that fails no longer leaves the Session stuck refusing every request."
+	},
+	"programs-started-tab-create-exec": {
+		"text": "On macOS, programs started with `tab create --exec` in a Session the window started find the folders your login shell adds to `PATH`."
+	},
+	"antigravity-cli-reads-idle-prompt": {
+		"text": "Antigravity CLI reads as idle at its prompt while only its background work runs."
+	},
+	"closing-tabs-another-tab-strip": {
+		"text": "Closing Tabs one after another from the Tab strip keeps the next Close button under the pointer."
+	},
+	"workspace-close-right-tab-close": {
+		"text": "`orchbee workspace close` right after `orchbee tab close --detach` no longer fails because the Tab is still closing."
+	},
+	"tall-menus-cover-window-minimize": {
+		"text": "Tall menus no longer cover the window's Minimize, Maximize and Close buttons."
+	},
+	"narrow-window-closing-sidebar-pressing": {
+		"text": "In a narrow window, closing the sidebar by pressing beside it leaves the keys with the terminal."
+	},
+	"panel-create-terminal-profile-matches": {
+		"text": "`orchbee panel create-terminal` with a `--profile` that matches no launch profile says `No launch profile matches \"<name>\"`, as `tab create` does, instead of `No project matches \"\"`."
+	},
+	"stopping-program-started-fails-job": {
+		"text": "On Windows, stopping a program Orchbee started no longer fails now and then with “the job's members kept changing while they were listed”."
+	},
+	"directory-line-tab-create-other": {
+		"text": "On Windows, the Directory line that `orchbee tab create` and the other creation commands print shows the folder as you can copy it, without doubled backslashes."
+	}
+}

@@ -1,0 +1,27 @@
+{
+	"version": "0.1.0-beta.27",
+	"date": "2026-12-03",
+	"entries": [
+		{ "id": "file-bar", "kind": "new" },
+		{ "id": "child-terminals", "kind": "new" },
+		{ "id": "remote-machines", "kind": "new" },
+		{ "id": "lent-terminals", "kind": "new" },
+		{ "id": "sessions", "kind": "new" },
+		{ "id": "workspaces-opened-another-computer-update", "kind": "new" },
+		{ "id": "mac-search-everything-moved-k", "kind": "new" },
+		{ "id": "agent-finishes-asks-input-raises", "kind": "fixed" },
+		{ "id": "switching-tabs-window-resizes-terminal", "kind": "fixed" },
+		{ "id": "tray-menu-bar-count-agents", "kind": "fixed" },
+		{ "id": "allow-confirmations-answers-claude-code", "kind": "fixed" },
+		{ "id": "session-stop-fails-leaves-session", "kind": "fixed" },
+		{ "id": "programs-started-tab-create-exec", "kind": "fixed" },
+		{ "id": "antigravity-cli-reads-idle-prompt", "kind": "fixed" },
+		{ "id": "closing-tabs-another-tab-strip", "kind": "fixed" },
+		{ "id": "workspace-close-right-tab-close", "kind": "fixed" },
+		{ "id": "tall-menus-cover-window-minimize", "kind": "fixed" },
+		{ "id": "narrow-window-closing-sidebar-pressing", "kind": "fixed" },
+		{ "id": "panel-create-terminal-profile-matches", "kind": "fixed" },
+		{ "id": "stopping-program-started-fails-job", "kind": "fixed" },
+		{ "id": "directory-line-tab-create-other", "kind": "fixed" }
+	]
+}

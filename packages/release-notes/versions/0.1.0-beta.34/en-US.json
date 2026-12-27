@@ -1,0 +1,33 @@
+{
+	"file-preview": {
+		"title": "Files open in a preview",
+		"text": "A Markdown or HTML file now opens as it looks rather than as text. Preview | Code in its title switches between the two, as Ctrl+Shift+V does (⇧⌘V on a Mac), and Orchbee remembers the one you chose for the next file of that kind. An HTML file shows as a web page, with its scripts and the files beside it. MP4, M4V, MOV, MKV and WebM videos and PDF files show too. In the window."
+	},
+	"folder-images": {
+		"title": "Step through a folder's images",
+		"text": "The arrow keys and the buttons over an image go to the previous and the next image in its folder. Buttons and the wheel zoom in and out, a double-click switches between the actual size and the whole image, and a drag moves it. In the window."
+	},
+	"format-json": {
+		"title": "Format JSON",
+		"text": "Format Document tidies a JSON file, from the button in its title, the right-click menu or Shift+Alt+F (⇧⌥F on a Mac). Comments stay. In the window."
+	},
+	"worktree-default-base": {
+		"title": "A default base for new worktrees",
+		"text": "Settings › Worktrees › Default base, such as `main` or `origin/main`, says where a new worktree's branch starts when you leave Base blank, in every repository. A repository's own base in the settings file still comes first, and a repository without the default starts at `HEAD`, as before. In the window, in the terminal interface and for `orchbee worktree create`."
+	},
+	"fold-arrows": {
+		"text": "The arrows that fold code always show beside the line numbers, not only under the pointer."
+	},
+	"new-worktree-summary": {
+		"text": "The New Worktree form shows where a new worktree starts and goes in one line under Base and location, with one link to their defaults."
+	},
+	"image-zoom": {
+		"text": "An image grows past the width of its view when you zoom in."
+	},
+	"find-box-buttons": {
+		"text": "The buttons of the editor's find box line up, and a closed find box leaves no shadow behind."
+	},
+	"escape-to-new-worktree": {
+		"text": "Escape in Settings, opened from the New Worktree form, goes back to the form and keeps what you typed."
+	}
+}

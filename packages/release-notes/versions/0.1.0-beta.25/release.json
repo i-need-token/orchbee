@@ -1,0 +1,15 @@
+{
+	"version": "0.1.0-beta.25",
+	"date": "2026-11-26",
+	"entries": [
+		{ "id": "orchbee-on-linux", "kind": "new" },
+		{ "id": "remote-machines-platform", "kind": "new" },
+		{ "id": "agent-rows-sidebar", "kind": "new" },
+		{ "id": "tidier-terminal-interface-sidebar", "kind": "new" },
+		{ "id": "adding-machine-mac-says-why", "kind": "fixed" },
+		{ "id": "reduced-motion-turned-system-working", "kind": "fixed" },
+		{ "id": "antigravity-cli-shows-mark-sidebar", "kind": "fixed" },
+		{ "id": "tab-unread-dot-matches-sidebar", "kind": "fixed" },
+		{ "id": "config-reload-right-saving-settings", "kind": "fixed" }
+	]
+}

@@ -1,0 +1,115 @@
+{
+	"any-number-child-terminals": {
+		"title": "Any number of child terminals",
+		"text": "A Panel holds as many child terminals as you open; the limit of 16 is gone."
+	},
+	"resizing-child-terminal-drawer": {
+		"title": "Resizing the child terminal drawer",
+		"text": "Drag the drawer's top edge, or press `Alt+Shift+↑` and `Alt+Shift+↓` (`⌃⌘↑` and `⌃⌘↓` on a Mac) while it shows a child terminal; the window remembers the height. In the terminal interface, `Ctrl+b Alt+↑` and `Ctrl+b Alt+↓` move it, and so does a drag on its top edge."
+	},
+	"child-terminals-command-line": {
+		"title": "Child terminals from the command line",
+		"text": "`orchbee agent start <provider> --child` starts an Agent in a new child terminal, `orchbee panel create-terminal --child --label <name>` names the new one, `orchbee terminal focus <terminal>` shows one exact terminal in a window or terminal interface, and `orchbee terminal close <terminal> --confirm` closes one child terminal alone."
+	},
+	"workspace-agent-folds-like-others": {
+		"title": "A Workspace with one Agent folds like the others",
+		"text": "Folded, its row stands for the main terminal; unfolded, it shows its location and the main row beneath it. A folded Workspace whose Agents have no sub-Agents lists them on one line."
+	},
+	"folders-another-machine": {
+		"title": "Folders on another machine",
+		"text": "Beside a Workspace on another machine, Choose directory for new Workspace… asks for a folder on that machine, and a leading `~` stands for its home. A Project's New Workspace menu lists each of its folders once on every machine its Workspaces use, such as `web` and `web @server`."
+	},
+	"change-machine-columns": {
+		"title": "Change machine in columns",
+		"text": "The list shows each machine's free CPU, memory and disk and its terminal count under named columns; a narrow window shows the names alone."
+	},
+	"faster-remote-terminals": {
+		"title": "Faster terminals on other machines",
+		"text": "Keys typed in a terminal on another machine echo in about half the time, about 50 ms instead of 100 ms on a local network, and output arrives sooner."
+	},
+	"picture-in-picture-resizes": {
+		"title": "Picture-in-picture resizes",
+		"text": "The File Overlay's picture-in-picture view takes a drag on any side or corner and keeps its size."
+	},
+	"window-terminal-interface-check-terminal": {
+		"text": "The window and the terminal interface no longer check every terminal every few milliseconds while idle, which kept part of a CPU core busy on a Mac and slowed terminals on other machines."
+	},
+	"terminals-window-terminal-interface-shows": {
+		"text": "Terminals that no window or terminal interface shows are checked about once a second, so an idle Session uses less CPU; their Agents' status and folders can show up to two seconds late."
+	},
+	"terminals-another-machine-keep-programs": {
+		"text": "Terminals on another machine keep their programs when the program that serves them there ends unexpectedly, and across a reconnect to a Mac or Linux machine; before, they could start afresh."
+	},
+	"new-workspace-beside-workspace-another": {
+		"text": "New Workspace beside a Workspace on another machine opens on that machine; before, nothing happened, or it opened on this computer."
+	},
+	"workspace-moves-another-machine-back": {
+		"text": "A Workspace that moves to another machine and back returns to the folder it last used there; the first time on a machine, it opens that machine's home."
+	},
+	"press-machine-list-machine-mark": {
+		"text": "A press on a machine in the list that a machine mark opens chooses it; before, only the keyboard did. In the terminal interface, a press held while the list updates its figures still chooses the row."
+	},
+	"task-refused-because-machine-disconnected": {
+		"text": "A task refused because its machine is disconnected says which machine and how to connect it."
+	},
+	"terminal-cannot-start-because-folder": {
+		"text": "A terminal that cannot start because its folder is missing, is not a folder or cannot be opened names that folder and its machine, instead of pointing at the launch profile."
+	},
+	"terminal-machine-stopped-closes-without": {
+		"text": "A terminal that its machine stopped closes without asking to end it, and its last picture no longer shows around the notice."
+	},
+	"file-bar-workspace-whose-machine": {
+		"text": "The File Bar of a Workspace whose machine was deleted says so and offers Move to another machine…."
+	},
+	"terminal-interface-change-machine-stays": {
+		"text": "In the terminal interface, Change machine stays available while something still runs on a machine you removed."
+	},
+	"agent-list-workspace-get-agent": {
+		"text": "`orchbee agent list`, `orchbee workspace get` and the Agent lists keep working while a terminal remains on a removed or disconnected machine."
+	},
+	"terminal-moved-another-machine-elsewhere": {
+		"text": "A terminal moved to another machine from elsewhere, such as with `orchbee terminal set-machine`, shows up by itself in a terminal interface that displays it; before, the interface disconnected or showed \"terminal unavailable\"."
+	},
+	"update-background-program-connects-remote": {
+		"text": "After an update, the background program that connects remote machines is replaced by the new version's; before, the old one kept running, and adding a Mac from another Mac failed."
+	},
+	"terminal-ended-stays-ended-session": {
+		"text": "A terminal that had ended stays ended when its Session restarts, instead of a fresh shell taking its place. Reopen starts a new shell in its folder, Start in home folder does when that folder is gone, and `orchbee panel get` says how it ended."
+	},
+	"antigravity-cli-updated-itself-running": {
+		"text": "An Antigravity CLI that updated itself while running keeps its status instead of reading unknown until it restarts."
+	},
+	"workspace-tab-panel-queries-report": {
+		"text": "`orchbee workspace`, `tab` and `panel` queries report the Agent status the window shows; a Tab whose Agent waited on a permission prompt read unknown."
+	},
+	"panel-split-ratio-layout-set": {
+		"text": "`orchbee panel split --ratio` and `orchbee layout set-split-ratio` also work with a desktop window."
+	},
+	"desktop-window-terminal-interface-both": {
+		"text": "With a desktop window and a terminal interface both open, commands that pick one, such as `orchbee terminal focus`, tell them apart instead of saying \"More than one current TUI Client\"."
+	},
+	"settings-second-click-double-click": {
+		"text": "In Settings, the second click of the double click that asked no longer answers a confirmation, so it cannot delete a profile, remove a machine or reclaim terminals by accident. In the terminal interface, a click on the confirmation answers it."
+	},
+	"lent-row-reclaim-confirmation-shows": {
+		"text": "A Lent row's Reclaim confirmation shows whole, in the window and in the terminal interface."
+	},
+	"child-terminal-exits-starts-flashes": {
+		"text": "A child terminal that exits as it starts no longer flashes \"Couldn't resize the terminal.\""
+	},
+	"opening-new-child-terminal-menu": {
+		"text": "Opening the New child terminal menu from `⌄` no longer shifts `+` and `⌄`, which closed the menu when the press ended near the edge of `⌄`."
+	},
+	"terminal-interface-menu-wide-shows": {
+		"text": "In the terminal interface, a menu is only as wide as what it shows, and below 60 columns a right-click on the Tab bar opens the current Tab's menu."
+	},
+	"file-bar-questions-sync-publishing": {
+		"text": "In the File Bar, the questions before Sync and before publishing a branch open as a dialog instead of filling the search box at the top of the window. The File Bar no longer asks whether to fetch periodically; turn on Autofetch in Settings › File Bar for that."
+	},
+	"desktop-window-whose-start-fails": {
+		"text": "A desktop window whose start fails after it is ready says \"Orchbee couldn't start\" instead of quitting silently."
+	},
+	"home-home-folder-variable-cannot": {
+		"text": "An `ORCHBEE_HOME` or home folder variable that Orchbee cannot use is named, with the kind of path it takes, by the window and by every command, instead of a generic error; a desktop window started with another home opens its terminals there."
+	}
+}

@@ -1,0 +1,18 @@
+{
+	"program-ends-middle-screen-update": {
+		"title": "A program that ends in the middle of a screen update no longer closes every terminal",
+		"text": "If a program exited while it was drawing (inside a synchronized update), or left an image animation running, the process that runs terminals could stop moments later, and every terminal it ran closed with it. Now only that terminal settles, and the others keep running."
+	},
+	"narrowing-window-long-list-links": {
+		"title": "Narrowing the window after a long list of links no longer closes every terminal",
+		"text": "After a program printed many links, such as about a thousand linked file names, making the window narrower could stop the process that runs terminals. The oldest lines now lose their links, their text stays, and every terminal keeps running."
+	},
+	"wide-character-cut-screen-edge": {
+		"title": "A wide character cut at the screen's edge no longer blanks a terminal",
+		"text": "When a full-screen program narrowed its screen through a wide character, such as a Chinese character or an emoji, every window refused that terminal's screen and showed nothing. The cut character now shows as a narrow one."
+	},
+	"window-minimize-maximize-close-buttons": {
+		"title": "The window's minimize, maximize and close buttons match the other icons in the top bar",
+		"text": "Their symbols were drawn in the strongest text color, so they stood out next to the New Tab button. They now take the top bar's own icon color in every theme, named color themes included."
+	}
+}

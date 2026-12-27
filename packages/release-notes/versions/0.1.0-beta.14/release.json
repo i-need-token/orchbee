@@ -1,0 +1,19 @@
+{
+	"version": "0.1.0-beta.14",
+	"date": "2026-11-16",
+	"entries": [
+		{ "id": "macos", "kind": "new" },
+		{ "id": "updates-itself", "kind": "new" },
+		{ "id": "settings-large-dialog-workspace", "kind": "new" },
+		{ "id": "pick-terminal-font-fonts-installed", "kind": "new" },
+		{ "id": "bad-message-contained", "kind": "fixed" },
+		{ "id": "fault-takes-down-window-terminal", "kind": "fixed" },
+		{ "id": "action-whose-outcome-unknown-drops", "kind": "fixed" },
+		{ "id": "custom-command-panel-titled-program", "kind": "fixed" },
+		{ "id": "session-whose-terminal-process-lost", "kind": "fixed" },
+		{ "id": "stuck-network-drive-holds-terminals", "kind": "fixed" },
+		{ "id": "agents-started-through-version-manager", "kind": "fixed" },
+		{ "id": "gemini-cli-shows-gemini-cli", "kind": "fixed" },
+		{ "id": "worktree-whose-branch-folder-name", "kind": "fixed" }
+	]
+}

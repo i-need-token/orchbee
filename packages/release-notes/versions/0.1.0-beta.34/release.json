@@ -1,0 +1,15 @@
+{
+	"version": "0.1.0-beta.34",
+	"date": "2026-12-17",
+	"entries": [
+		{ "id": "file-preview", "kind": "new" },
+		{ "id": "folder-images", "kind": "new" },
+		{ "id": "format-json", "kind": "new" },
+		{ "id": "worktree-default-base", "kind": "new" },
+		{ "id": "fold-arrows", "kind": "improved" },
+		{ "id": "new-worktree-summary", "kind": "improved" },
+		{ "id": "image-zoom", "kind": "fixed" },
+		{ "id": "find-box-buttons", "kind": "fixed" },
+		{ "id": "escape-to-new-worktree", "kind": "fixed" }
+	]
+}

@@ -1,0 +1,8 @@
+{
+	"version": "0.1.0-beta.11",
+	"date": "2026-11-15",
+	"entries": [
+		{ "id": "clearing-screen-close-terminal", "kind": "fixed" },
+		{ "id": "agent-looking-resumes-restart-too", "kind": "fixed" }
+	]
+}

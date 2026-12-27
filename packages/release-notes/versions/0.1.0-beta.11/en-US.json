@@ -1,0 +1,10 @@
+{
+	"clearing-screen-close-terminal": {
+		"title": "Clearing the screen can no longer close every terminal",
+		"text": "In rare cases, a program that cleared the screen while the scrollback history was full could stop the process that runs terminals, and every terminal closed with it. Ghostty's fix for this lands in a later version; until then Orchbee avoids the faulty path itself."
+	},
+	"agent-looking-resumes-restart-too": {
+		"title": "The Agent you are looking at now resumes after a restart too",
+		"text": "After Orchbee restarted, the Agent in the Panel on screen could stay at an empty prompt instead of resuming its conversation, while the others resumed. It now resumes like the rest."
+	}
+}

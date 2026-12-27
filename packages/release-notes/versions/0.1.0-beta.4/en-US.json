@@ -1,0 +1,23 @@
+{
+	"terminal-right-click-menu-window": {
+		"text": "The terminal's right-click menu in the Orchbee window is shorter: it offers Copy, and Rename moves to the Panel header's menu. The Rename Panel dialog keeps the keyboard in its name field."
+	},
+	"terminal-interface-panel-menu-copy": {
+		"text": "In the terminal interface, the Panel menu's copy item reads Copy."
+	},
+	"ctrl-c-copies-selected-text": {
+		"title": "On Windows, Ctrl+C copies the selected text",
+		"text": "As in Windows Terminal, Ctrl+C copies a selection and clears it; without a selection, it still interrupts the program. This works in the Orchbee window and in the terminal interface."
+	},
+	"switching-back-tab-lets-type": {
+		"title": "Switching back to a Tab lets you type right away",
+		"text": "The keyboard goes to the Panel you last used in that Tab, without another click. If that Panel was closed, the Panel that took its place gets the keyboard."
+	},
+	"bad-answer-disturbs-other-terminals": {
+		"title": "One bad answer no longer disturbs other terminals",
+		"text": "When the process that runs terminals sends a late, invalid or mismatched answer, or one window's connection breaks, only the action that waited for it fails. Every other terminal and window keeps working."
+	},
+	"worktree-lists-load-sooner-short": {
+		"text": "Worktree lists load sooner on Windows, and short background jobs report back sooner."
+	}
+}

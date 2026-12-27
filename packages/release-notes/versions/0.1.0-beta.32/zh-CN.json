@@ -1,0 +1,58 @@
+{
+	"terminal-links": {
+		"title": "点一下终端里的链接就能打开",
+		"text": "在窗口中，点终端里的网址、邮箱地址或文件路径，旁边会出现“打开链接”“写邮件”或“打开文件”按钮；按住 Control（macOS 上是 Command）点击则直接打开。文件在 Orchbee 的查看器中打开，图片在预览中打开；从链接上开始拖动仍是选择文本。指向文件夹的路径会提示只能预览文件。"
+	},
+	"worktree-location": {
+		"title": "工作树放在你想放的地方",
+		"text": "设置中新增“工作树”分类，窗口和终端界面都有，用来规定新工作树建在哪里。规则可以使用 `{repo}` 和 `{branch}`，初始值是 `../{repo}-worktrees/{branch}`，输入时会显示示例。“新建工作树”表单也会显示它将放在哪里。"
+	},
+	"worktree-repository-defaults": {
+		"title": "为每个仓库设定新工作树的默认值",
+		"text": "在 `config.toml` 的 `[[worktrees.repositories]]` 中，可以指定这个仓库的新工作树从哪个分支开始（`base`），以及用哪些命令完成初始化（`after_create`）。命令在新工作区打开后，在单独的“工作树初始化”标签页中运行，因此即使失败，工作树也会保留。"
+	},
+	"worktrees-menu": {
+		"title": "统一的工作树菜单",
+		"text": "工作区菜单和项目菜单里都有一个可搜索的“工作树”子菜单，包含“新建工作树…”和还没有打开工作区的检出；“关闭”里有“关闭并移除工作树…”。菜单会立即显示各行。正在创建的工作树或工作区，以及正在创建、重命名、停止或删除的会话，会在原处显示，直到完成。"
+	},
+	"paste-files-images": {
+		"title": "把文件和图片粘贴到终端",
+		"text": "在窗口中，粘贴从文件管理器复制的文件会输入它们的路径，和拖进来一样；粘贴图片时，会用那个 Agent 粘贴图片的按键交给它，例如 Windows 上 Claude Code 的 Alt+V。粘贴或拖到其他机器的终端里的文件和图片会先复制到那台机器，每次最多 64 MiB，再输入那里的路径。"
+	},
+	"clipboard-over-ssh": {
+		"title": "通过 SSH 使用的终端界面能拿到你的剪贴板",
+		"text": "外层终端支持 kitty 剪贴板协议时（Orchbee 的窗口现在支持），通过 SSH 打开的终端界面能收到你在自己电脑上粘贴的文本和截图。多行文本会作为一次粘贴送到 shell 或 Agent，SSH 到 Windows 时也一样。"
+	},
+	"search-file-path": {
+		"title": "输入路径就能打开文件，和 VS Code 的“转到文件”一样",
+		"text": "在搜索的“文件”中输入已有文件的完整路径，例如 `C:\\work\\app\\main.ts`、`/home/me/notes.md` 或 `~/notes.md`，就只列出这个文件，按 Enter 打开，不在工作区文件夹里也可以。相对于工作区文件夹的路径排在最前。加上 `:12`、`:12:3` 或 `#12` 可以跳到那一行。在窗口中可用。"
+	},
+	"stop-all-sessions": {
+		"title": "停止所有会话并退出",
+		"text": "Orchbee 图标的菜单和 macOS 的应用菜单新增“停止所有会话并退出…”，确认一次就会停止所有正在运行的会话并退出；之前的“停止会话…”只停止窗口所在的会话，Orchbee 仍在运行。如果有会话没能停止，Orchbee 会保持打开，并列出是哪些、为什么。"
+	},
+	"codex-usage-limit": {
+		"text": "因用量上限而暂停的 Codex 会话，即使你在最后一轮中输入了后续内容，或 Codex 在提示下方输出了“Generated image”这类内容，也会在额度恢复时继续。"
+	},
+	"link-while-printing": {
+		"text": "在窗口中，终端正在输出时（例如 Agent 工作期间），按住 Control（macOS 上是 Command）点击也能打开链接。"
+	},
+	"long-line-hover": {
+		"text": "在窗口中，指针移到终端里很长的一行上（例如 base64 字符串）不再让窗口卡住。"
+	},
+	"file-path-ends": {
+		"text": "终端里的文件路径不再把后面的词也算进去：在 `Compiled src/main.ts in 1.2s` 中，链接是 `src/main.ts`。以 `~/` 开头的路径会在终端所在机器的主文件夹中打开。"
+	},
+	"leading-dot": {
+		"text": "从目录列表中打开文件时，文件名开头的点会保留。"
+	},
+	"long-branch-names": {
+		"text": "很长的分支名不再超出边栏。"
+	},
+	"notification-row": {
+		"text": "通知的图标、文字和关闭按钮对齐在同一行。"
+	},
+	"half-emoji": {
+		"text": "在 Windows 上，控制台只送来半个表情符号时，终端界面不再退出，只跳过这一个字符。"
+	}
+}

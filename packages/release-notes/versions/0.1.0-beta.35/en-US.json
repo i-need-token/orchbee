@@ -1,0 +1,100 @@
+{
+	"git-graph": {
+		"title": "Git Graph",
+		"text": "The whole history of a repository as a graph, and everything you do to it: switch, merge, rebase, cherry-pick, revert, squash, stash, move branches, fetch, pull and push. Before anything that can lose work, a dialog says in one sentence what will happen to your branch, and most changes can be undone from the notice that follows. Choose Open Git Graph in Search, or from the menu of a Workspace, a file or a folder. In the window."
+	},
+	"ports-processes": {
+		"title": "Ports & Processes",
+		"text": "Every server your terminals run, with its port, and every process, on this computer and on your connected machines. Open a server in the browser, stop it, go to its terminal, or find out who holds a port. Choose Open Ports & Processes in Search. In the window and in the terminal interface; on the command line, `orchbee port list` and `orchbee process list`."
+	},
+	"side-by-side": {
+		"title": "Work side by side",
+		"text": "A Workspace can now hold several rows of Tabs next to each other: drag a Tab to an edge of the layout to give it a row of its own, and maximize the one you work in. Tabs can also float in a window over the layout, which shrinks to a small picture when you go on working behind it. Files open as Tabs beside your terminals. In the window and in the terminal interface."
+	},
+	"agents-together": {
+		"title": "Agents that work together",
+		"text": "An Agent can start others by name, give each its task, write to them and get back what each one answered, also on your other machines: `orchbee agent start claude --name ada --task \"…\"`, `orchbee agent send` and `orchbee agent wait`. Tell your Agent to read `orchbee --skill`; the rest it finds there."
+	},
+	"more-languages": {
+		"title": "Eight more languages",
+		"text": "The window now also speaks Deutsch, Español, Français, 日本語, 한국어, Português (Brasil), Português (Portugal) and 繁體中文. Choose yours in Settings › General › Language."
+	},
+	"no-terminal-left-behind": {
+		"text": "An update no longer leaves a terminal behind on the old version. A program moves to the new one whatever it was in the middle of, and a part of Orchbee that hangs or fails on the way is replaced while your programs keep running."
+	},
+	"terminal-screen-copy": {
+		"text": "Orchbee now keeps a copy of each terminal's screen and history in memory beside the program. If the part that draws your terminals stops, they come back within seconds, with what they showed."
+	},
+	"interrupted-session-starts": {
+		"text": "A Session that an update interrupted starts again by itself. The notice about terminals still on the old version names them and goes once they have moved."
+	},
+	"ctrl-symbol-keys": {
+		"text": "`Ctrl` with a symbol key, such as `Ctrl+;`, no longer types stray characters into a shell. Programs that ask for such keys still get them."
+	},
+	"powershell-agent-wrappers": {
+		"text": "On Windows, an Agent starts through your own PowerShell function or alias of its name, as in the other shells, so a wrapper you made for `claude` or `codex` applies."
+	},
+	"text-field-menu": {
+		"text": "A right-click in a text field opens a menu with Cut, Copy and Paste."
+	},
+	"window-reopens": {
+		"text": "The window reopens on the Workspace, Tab and Panel you left."
+	},
+	"desktop-app-and-star": {
+		"text": "The terminal interface says once that there is a desktop app, and Orchbee asks once for a star on GitHub. Each can be closed and does not come back; both stay in Settings › About. What decides when is counted on your computer only and never sent."
+	},
+	"machine-list-anywhere": {
+		"text": "In a terminal on another machine, `orchbee machine list` names all your machines, and `--machine` takes each of them."
+	},
+	"windows-prompt-line": {
+		"text": "On Windows, a line you type stays at its prompt after a terminal is restarted or changes its size, and Git Bash no longer swallows the first key after a resize."
+	},
+	"file-link-lines": {
+		"text": "Links that Claude Code writes to files open at their line, and so do places written as `file.ts(12,5)` or `file.ts#L10`."
+	},
+	"web-address-in-brackets": {
+		"text": "A web address in brackets or with a host in another script opens as a whole."
+	},
+	"ctrl-plus-zoom": {
+		"text": "`Ctrl` with plus, or with minus or zero on the number pad, zooms the window from a terminal on Windows and Linux."
+	},
+	"markdown-preview-images": {
+		"text": "The preview of a Markdown file outside the Workspace shows its images."
+	},
+	"repository-buttons": {
+		"text": "In a narrow File Bar, a repository's buttons in Source Control no longer cover each other."
+	},
+	"slow-disk-worktrees": {
+		"text": "A worktree is created and removed completely on a slow disk too, however long it takes, and shows how far it is. One that was cut off halfway can be finished, and when a program keeps a file in use, the message names both."
+	},
+	"branch-loss-warning": {
+		"text": "The dialog that removes a worktree says again what deleting its branch would lose."
+	},
+	"terminal-closed-while-away": {
+		"text": "Closing a terminal while its machine is away ends its program once the machine is back."
+	},
+	"many-splits": {
+		"text": "Splitting a Tab many times no longer breaks the Session."
+	},
+	"stopped-session-stays": {
+		"text": "A Session you stopped stays stopped while its window is still open."
+	},
+	"idle-processor": {
+		"text": "The window no longer keeps the processor busy while it hides a terminal beside a maximized Panel, or shows a file comparison of a certain width."
+	},
+	"many-scripts-agent": {
+		"text": "On Windows, an Agent that runs many scripts at once no longer goes missing from the Agent list."
+	},
+	"cmd-q-full-screen": {
+		"text": "On macOS, `Cmd+Q` in full screen quits Orchbee. Before, the window closed and Orchbee went on running, or the window came back."
+	},
+	"esc-closes-settings": {
+		"text": "`Esc` closes Settings also after a click on an empty part of it."
+	},
+	"capture-end-marker": {
+		"text": "`orchbee terminal run --capture` no longer leaves its end marker in the title of a cmd terminal."
+	},
+	"busy-status-check": {
+		"text": "On a busy computer, a status check that takes too long no longer interrupts your terminals for a moment."
+	}
+}

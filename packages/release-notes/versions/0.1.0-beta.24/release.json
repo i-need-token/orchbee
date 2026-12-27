@@ -1,0 +1,15 @@
+{
+	"version": "0.1.0-beta.24",
+	"date": "2026-11-25",
+	"entries": [
+		{ "id": "updates-take-older-session-themselves", "kind": "new" },
+		{ "id": "machine-colors", "kind": "new" },
+		{ "id": "clearer-sidebar", "kind": "new" },
+		{ "id": "unread-dot-appears-agent-hands", "kind": "fixed" },
+		{ "id": "claude-code-turn-leaves-background", "kind": "fixed" },
+		{ "id": "stop-session-full-restart-agents", "kind": "fixed" },
+		{ "id": "update-terminals-move-new-version", "kind": "fixed" },
+		{ "id": "tray-menu-names-actions-stop", "kind": "fixed" },
+		{ "id": "faster-tab-switching-lower-memory", "kind": "fixed" }
+	]
+}

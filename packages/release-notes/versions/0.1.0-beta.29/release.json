@@ -1,0 +1,23 @@
+{
+	"version": "0.1.0-beta.29",
+	"date": "2026-12-07",
+	"entries": [
+		{ "id": "search", "kind": "new" },
+		{ "id": "search-filters", "kind": "new" },
+		{ "id": "search-agents-workspaces", "kind": "new" },
+		{ "id": "search-settings", "kind": "new" },
+		{ "id": "search-files", "kind": "new" },
+		{ "id": "pick-boxes", "kind": "new" },
+		{ "id": "terminal-interface-global-menu", "kind": "new" },
+		{ "id": "agent-order", "kind": "new" },
+		{ "id": "product-marks", "kind": "new" },
+		{ "id": "antigravity-background-tasks", "kind": "fixed" },
+		{ "id": "workspace-name-width", "kind": "fixed" },
+		{ "id": "terminal-interface-page-down", "kind": "fixed" },
+		{ "id": "browse-machines", "kind": "fixed" },
+		{ "id": "machine-list-stays", "kind": "fixed" },
+		{ "id": "empty-pick-box", "kind": "fixed" },
+		{ "id": "settings-search-gap", "kind": "fixed" },
+		{ "id": "panels-drawn-once", "kind": "fixed" }
+	]
+}

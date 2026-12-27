@@ -1,0 +1,6 @@
+{
+	"installing-stops-setting-command-some": {
+		"title": "Installing no longer stops at \"Setting up the orchbee command\" on some computers",
+		"text": "When Windows let another account into your user folders, the installer refused to set up the `orchbee` command. Orchbee now makes its own folders private to you, SYSTEM and Administrators, and leaves your user folders unchanged. If the installer stopped there before, run this installer again; there is no need to uninstall first."
+	}
+}

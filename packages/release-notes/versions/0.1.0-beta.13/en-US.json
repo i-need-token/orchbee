@@ -1,0 +1,18 @@
+{
+	"opening-terminal-stalls-others": {
+		"title": "Opening a terminal no longer stalls the others",
+		"text": "The process that runs terminals started each new terminal's program on the same thread that serves every terminal, so a program that was slow to start held up typing, output and resizing everywhere. New terminals now start on a thread of their own."
+	},
+	"picture-shown-terminal-freeze": {
+		"title": "A picture shown in the terminal can no longer freeze it",
+		"text": "When a program shows a picture from a file (the Kitty graphics protocol), Orchbee now reads the file in the background and drops the picture if the file takes longer than 2 seconds or is larger than 32 MiB. Temporary picture files the program hands over are removed even when the picture is dropped."
+	},
+	"security-picture-files-opened-local": {
+		"title": "Security: picture files are opened only from local drives",
+		"text": "A program in the terminal could name a network share or a device as its picture file, and opening a network path on Windows can hand that computer a hash of your Windows sign-in (NTLM). Orchbee now refuses every path that is not on a local drive."
+	},
+	"stopping-hangs-terminal-starting": {
+		"title": "Stopping no longer hangs while a terminal is starting",
+		"text": "The process that runs terminals waits up to 5 seconds for a terminal still being created, then exits."
+	}
+}

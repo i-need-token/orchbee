@@ -1,0 +1,8 @@
+{
+	"version": "0.1.0-beta.16",
+	"date": "2026-11-17",
+	"entries": [
+		{ "id": "opening-session-starting-terminals-deleting", "kind": "fixed" },
+		{ "id": "terminal-font-isnt-installed-falls", "kind": "fixed" }
+	]
+}

@@ -1,0 +1,13 @@
+{
+	"version": "0.1.0-beta.18",
+	"date": "2026-11-17",
+	"entries": [
+		{ "id": "explaining-agent-integration-starts-session", "kind": "improved" },
+		{ "id": "window-title-names-tab", "kind": "fixed" },
+		{ "id": "escape-returns-sidebar-row", "kind": "fixed" },
+		{ "id": "short-path-opens-workspace", "kind": "fixed" },
+		{ "id": "ctrl-shift-letter-types-escape", "kind": "fixed" },
+		{ "id": "turning-agent-integration-off-times", "kind": "fixed" },
+		{ "id": "another-build-integration-blocks-yours", "kind": "fixed" }
+	]
+}

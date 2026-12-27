@@ -1,0 +1,62 @@
+{
+	"search": {
+		"title": "搜索",
+		"text": "一个框就能找到 Agent、工作区、操作和设置，窗口和终端界面都有；在窗口里还能找当前工作区的文件。窗口中按 `Ctrl+Shift+K`（Mac 上是 `⇧⌘K`）、点边栏顶部的“搜索”，或在边栏里按 `/`；`Ctrl+Shift+P`（`⇧⌘P`）直接打开“操作”。终端界面中按 `Ctrl+b /`，或在边栏里选“搜索”、按 `/`。"
+	},
+	"search-filters": {
+		"title": "筛选和最佳匹配",
+		"text": "搜索打开时显示“全部”，旁边是 Agent、工作区、操作和设置，窗口里还有文件。`Tab` 和 `Shift+Tab` 切换筛选，已输入的内容保留；开头输入 `>` 只看操作。“全部”先列最佳匹配，再列每类最多四项；还没输入时，先列等你处理的 Agent，再列最近选过的。"
+	},
+	"search-agents-workspaces": {
+		"title": "搜索 Agent 和工作区",
+		"text": "Agent 的行显示状态、标题、程序和所在工作区，选中它就打开它的终端。未连接的机器上的内容显示为灰色，并注明未连接。"
+	},
+	"search-settings": {
+		"title": "搜索设置",
+		"text": "每项设置都能用中文名、英文名或别名找到，旁边显示当前的值，选中后打开设置并定位到那一行。终端界面的设置窗口自己的搜索也这样匹配；窗口中设置的“快捷键”页可以用中文或英文名查找操作。"
+	},
+	"search-files": {
+		"title": "搜索文件和文本",
+		"text": "在窗口中，搜索能找到当前工作区的文件，“转到文件”也在这里打开。没有匹配时，可以改为在当前终端或工作区的文件里查找这段文本。"
+	},
+	"pick-boxes": {
+		"title": "选择框和搜索一个样",
+		"text": "窗口中的选择框宽 720 px，每项一行，打开时后面的窗口变暗，底部写明可用的按键。"
+	},
+	"terminal-interface-global-menu": {
+		"title": "终端界面的全局菜单就是搜索框",
+		"text": "`Ctrl+b Space` 打开它并列出操作：先是最近选过的，再按类别列出全部；输入时，查询框的位置不动。"
+	},
+	"agent-order": {
+		"title": "常用的 Agent 排在前面",
+		"text": "在“启动 Agent”列表和 Agent 设置中，Claude Code、Codex、Antigravity CLI、Grok、OMP、Pi 和 OpenCode 排在最前，窗口和终端界面都是这样。"
+	},
+	"product-marks": {
+		"title": "边栏里的产品标志",
+		"text": "工作区折叠时，第二行末尾显示主要 Agent 的产品标志，不再写产品名；没有自己标题的 Agent 也显示产品标志。指针停在标志上可以看到产品名。"
+	},
+	"antigravity-background-tasks": {
+		"text": "Antigravity CLI 的底部还在统计后台任务时，重新显示为运行中；从 0.1.0-beta.27 起，只剩后台任务时它会显示为就绪。"
+	},
+	"workspace-name-width": {
+		"text": "边栏里的工作区名称会用满这一行空出的宽度，第二行占满整行；之前，名称总在固定的宽度处被截断。"
+	},
+	"terminal-interface-page-down": {
+		"text": "在终端界面中，`Page Down` 配合 `Shift`、`Alt` 或 `Ctrl` 时会触发快捷键，或传给面板中的程序；之前，这些按键会丢失。"
+	},
+	"browse-machines": {
+		"text": "在终端界面中，全局菜单里的“浏览机器”又能打开机器列表了；从 0.1.0-beta.23 起，它一直打不开。"
+	},
+	"machine-list-stays": {
+		"text": "在终端界面中，打开某台机器的菜单或重命名框时，机器列表不再变成空白。"
+	},
+	"empty-pick-box": {
+		"text": "没有内容可列的选择框只显示输入框；之前，下面会多出一块空白。"
+	},
+	"settings-search-gap": {
+		"text": "在设置中搜索时，被隐藏的分组不再在后一组上方留下空隙。"
+	},
+	"panels-drawn-once": {
+		"text": "终端标题或 Agent 状态变化时，窗口只绘制一次标签页的面板，不再绘制两次。"
+	}
+}

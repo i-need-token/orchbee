@@ -1,0 +1,8 @@
+{
+	"version": "0.1.0-beta.6",
+	"date": "2026-11-15",
+	"entries": [
+		{ "id": "update-downloads-through-manual-proxy", "kind": "improved" },
+		{ "id": "contradictory-answer-closes-terminal", "kind": "fixed" }
+	]
+}

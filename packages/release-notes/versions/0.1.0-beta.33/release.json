@@ -1,0 +1,17 @@
+{
+	"version": "0.1.0-beta.33",
+	"date": "2026-12-14",
+	"entries": [
+		{ "id": "remove-worktree", "kind": "new" },
+		{ "id": "full-screen-agent-links", "kind": "new" },
+		{ "id": "window-reopens", "kind": "improved" },
+		{ "id": "terminals-left", "kind": "improved" },
+		{ "id": "machine-marks", "kind": "improved" },
+		{ "id": "codex-usage-limit-draft", "kind": "fixed" },
+		{ "id": "search-file-stays-open", "kind": "fixed" },
+		{ "id": "screen-styles-update", "kind": "fixed" },
+		{ "id": "machines-reconnecting", "kind": "fixed" },
+		{ "id": "agent-updater", "kind": "fixed" },
+		{ "id": "older-window-size", "kind": "fixed" }
+	]
+}

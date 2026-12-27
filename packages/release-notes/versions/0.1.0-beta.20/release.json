@@ -1,0 +1,29 @@
+{
+	"version": "0.1.0-beta.20",
+	"date": "2026-11-19",
+	"entries": [
+		{ "id": "agent-status-comes-screen", "kind": "improved" },
+		{ "id": "themes-chosen-quick-pick", "kind": "improved" },
+		{ "id": "agent-start-opens-want-bring", "kind": "improved" },
+		{ "id": "cli-guide-starts-recipes", "kind": "improved" },
+		{ "id": "starting-brings-open-window-forward", "kind": "improved" },
+		{ "id": "agents-show-state", "kind": "fixed" },
+		{ "id": "agent-read-source-recent-reads", "kind": "fixed" },
+		{ "id": "closed-agent-leaves-agent-list", "kind": "fixed" },
+		{ "id": "claude-code-stays-recognized-updates", "kind": "fixed" },
+		{ "id": "inconsistent-internal-message-takes-down", "kind": "fixed" },
+		{ "id": "faster-terminal-output", "kind": "fixed" },
+		{ "id": "emoji-other-multi-code-point", "kind": "fixed" },
+		{ "id": "agent-terminals-jump-row-agent", "kind": "fixed" },
+		{ "id": "closed-terminals-free-place", "kind": "fixed" },
+		{ "id": "burst-requests-ends-whole-session", "kind": "fixed" },
+		{ "id": "terminal-interface-stays-connected-reply", "kind": "fixed" },
+		{ "id": "terminal-connection-break-connection-session", "kind": "fixed" },
+		{ "id": "administrator-regular-share-machine-connections", "kind": "fixed" },
+		{ "id": "older-window-tidies-away-newer", "kind": "fixed" },
+		{ "id": "antigravity-agy-sessions-recognized-ordinary", "kind": "fixed" },
+		{ "id": "sidebar-agent-icons-match-tab", "kind": "fixed" },
+		{ "id": "branch-row-repeats-workspace-name", "kind": "fixed" },
+		{ "id": "install-sh-desktop-hangs-window", "kind": "fixed" }
+	]
+}

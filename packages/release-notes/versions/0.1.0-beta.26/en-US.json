@@ -1,0 +1,34 @@
+{
+	"update-progress": {
+		"title": "Update progress",
+		"text": "Checking for updates in Settings › About, in the window and in the terminal interface, now shows each stage: checking, downloading with a percentage, and installing. When an update fails, the message says whether checking, downloading or installing failed."
+	},
+	"agent-folded-workspace": {
+		"title": "Every Agent of a folded Workspace",
+		"text": "A folded Workspace in the sidebar shows a mark for every Agent instead of counting the rest as +N. Click a mark to open that Agent's terminal, or hover over it to see which Agent it is."
+	},
+	"older-versions-update": {
+		"text": "Orchbee 0.1.0-beta.24 and earlier can update to this version; their update to 0.1.0-beta.25 failed. Remote machines also connect again between those versions and later ones."
+	},
+	"update-terminal-long-history-fail": {
+		"text": "After an update, a terminal with a long history could fail to move to the new version's Host, which stopped every other terminal from moving too. If an earlier update left your terminals on the old version, this update moves them."
+	},
+	"stopping-session-fails-terminal-runs": {
+		"text": "On macOS, stopping a Session no longer fails while a terminal runs `top`, `ps` or another set-user-ID program. The failed stop left the Session refusing every request."
+	},
+	"apple-silicon-command-starts-about": {
+		"text": "On Apple silicon, every `orchbee` command starts about 0.2 seconds sooner."
+	},
+	"agent-wait-keeps-waiting-tab": {
+		"text": "`orchbee agent wait` keeps waiting when a Tab opens or something else changes in another Workspace, instead of ending with exit code 3."
+	},
+	"antigravity-cli-reads-working-step": {
+		"text": "Antigravity CLI reads as working while a step list or task panel is shown, and as waiting for you while it asks for permission or asks a question."
+	},
+	"oh-my-pi-started-options": {
+		"text": "Oh My Pi started with its own options, such as `omp --auto-approve --model <model>`, is recognized, so `orchbee agent prompt` works with it."
+	},
+	"terminal-send-stdin-accepts-input": {
+		"text": "On macOS and Linux, `orchbee terminal send --stdin` accepts input piped from Node.js, which passes standard input as a socket."
+	}
+}

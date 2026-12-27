@@ -1,0 +1,6 @@
+{
+	"program-prints-very-large-number": {
+		"title": "A program that prints a very large number of links no longer risks closing every terminal",
+		"text": "After a program printed tens of thousands of linked characters, such as a long listing of linked file names, scrolling part of its screen could stop the process that runs terminals, and every terminal closed with it. The oldest links on the screen now drop out instead: their text stays, and every terminal keeps running. Links come back for text that scrolls past that point."
+	}
+}

@@ -1,0 +1,51 @@
+{
+	"macos": {
+		"title": "Orchbee runs on macOS",
+		"text": "This is the first release for macOS 13 or later, on Apple silicon and Intel, with the command line and the desktop app."
+	},
+	"updates-itself": {
+		"title": "Orchbee updates itself",
+		"text": "A minute after it starts, and then every hour, it looks for a new version and installs it in the background. When it is ready, **Update** appears to the right of Settings: one click moves the window and the terminal interface to the new version while your terminals and Agents keep running. If a new version fails to start, Orchbee goes back to the one before. Turn it off with **Automatic updates** in Settings."
+	},
+	"settings-large-dialog-workspace": {
+		"title": "Settings is a large dialog over your workspace",
+		"text": "This holds in the window and in the terminal interface alike. Its gear sits at the sidebar's bottom-left, and changed settings are marked after their titles. The question-mark Shortcuts button is gone: its key, Search and **Settings › Keyboard** still open the list of shortcuts."
+	},
+	"pick-terminal-font-fonts-installed": {
+		"title": "Pick the terminal font from the fonts installed on your computer",
+		"text": "Its size steps up and down, and the terminal text and the terminal theme preview as you change them."
+	},
+	"bad-message-contained": {
+		"title": "A bad message is contained",
+		"text": "On a single message it could not use, the process that serves your terminals could stop and take every terminal with it. It now refuses only that message, request or terminal, and keeps serving the rest."
+	},
+	"fault-takes-down-window-terminal": {
+		"title": "One fault no longer takes down the window or the terminal interface",
+		"text": "An error in one message, request or view now stays with its own terminal or view, and the window's main process keeps running. When the terminal process refuses one input or resize, the window and the terminal interface keep control of the terminal and tell you."
+	},
+	"action-whose-outcome-unknown-drops": {
+		"title": "An action whose outcome is unknown no longer drops the connection",
+		"text": "When Orchbee could not confirm whether one action ran, the window ended its whole connection. Now that one action is reported as unknown, and everything else carries on."
+	},
+	"custom-command-panel-titled-program": {
+		"text": "On Windows, a custom command's Panel is titled with its program, as on macOS, instead of \"Windows PowerShell\"."
+	},
+	"session-whose-terminal-process-lost": {
+		"title": "A Session whose terminal process was lost can be stopped on Windows",
+		"text": "When the process that serves your terminals had exited, the Session could not be stopped. `orchbee server stop` now stops it, as on macOS."
+	},
+	"stuck-network-drive-holds-terminals": {
+		"title": "A stuck network drive no longer holds up your terminals",
+		"text": "Checking a folder on an unresponsive drive could stall the process that serves your terminals. It now gives up after 2 seconds."
+	},
+	"agents-started-through-version-manager": {
+		"title": "Agents started through a version manager are recognized",
+		"text": "An Agent launched through a shim, such as mise's, now shows in the sidebar as that Agent."
+	},
+	"gemini-cli-shows-gemini-cli": {
+		"text": "Gemini CLI shows as Gemini CLI in the sidebar, instead of its status title."
+	},
+	"worktree-whose-branch-folder-name": {
+		"text": "A worktree whose branch has its folder's name shows the folder in its location line, instead of the name twice."
+	}
+}

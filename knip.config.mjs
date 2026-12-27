@@ -140,6 +140,11 @@ export default function createKnipConfiguration({ production, strict }) {
 				entry: ['src/**/*.unit.test.{ts,tsx}'],
 				project: ['src/**/*.{ts,tsx}!', '*.ts'],
 			},
+			'packages/release-notes': {
+				includeEntryExports: true,
+				entry: ['src/**/*.unit.test.{ts,tsx}'],
+				project: ['src/**/*.{ts,tsx}!', '*.ts'],
+			},
 		},
 	};
 }

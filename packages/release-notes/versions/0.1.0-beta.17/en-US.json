@@ -1,0 +1,34 @@
+{
+	"update-stands": {
+		"title": "Update stands out",
+		"text": "When a newer version is ready, Update now sits at the right end of the sidebar's bottom row in the primary button style, in the window and in the terminal interface."
+	},
+	"new-tab-opens-working": {
+		"title": "A new Tab opens where you are working",
+		"text": "A new Tab or split without a chosen folder now starts in the Workspace's current directory, where its first terminal is after a `cd`, instead of the folder the Workspace was created in."
+	},
+	"project-lists-folders": {
+		"title": "A Project lists its folders",
+		"text": "A Project's New Workspace menu now lists the folders its Workspaces are in, in the window and in the terminal interface. Choose one to create a Workspace there. The item that asks for a folder now reads \"Choose directory for new Workspace…\"."
+	},
+	"cut-off-tab-titles-show": {
+		"title": "Cut-off Tab titles show in a tooltip",
+		"text": "In the window, hovering a Tab whose title is cut off shows the full title after a short delay, in Orchbee's own tooltip instead of a large hover card."
+	},
+	"new-terminals-find-command": {
+		"title": "On macOS, new terminals find the `orchbee` command",
+		"text": "When `~/.local/bin` is not on your `PATH`, installing now adds two marked lines that put it there to your shell's startup file, `~/.zshenv` for zsh or bash's login file, and `orchbee uninstall` removes them. A copy dragged from the disk image does this at its first start."
+	},
+	"clicking-update-switches-new-version": {
+		"title": "Clicking Update switches to the new version again",
+		"text": "Since 0.1.0-beta.15, clicking Update in the sidebar or in About did nothing, on Windows and macOS, though the new version was installed in the background. On 0.1.0-beta.15 and 0.1.0-beta.16 the click still does nothing: quit Orchbee and open it again to use this version."
+	},
+	"copy-installed-disk-image-updates": {
+		"title": "On macOS, a copy installed from the disk image updates itself",
+		"text": "At its first start, a copy dragged from the disk image now sets itself up for automatic updates, as a copy installed with the terminal command does. A disk-image copy of 0.1.0-beta.14 to 0.1.0-beta.16 does not update itself, so install this version once by hand: drag Orchbee from the new disk image to Applications, or run `curl -fsSL https://orchbee.com/install.sh | sh -s -- --desktop`."
+	},
+	"settings-agents-finds-agents-opened": {
+		"title": "On macOS, Settings › Agents finds Agents when Orchbee is opened from Finder or the Dock",
+		"text": "Agents installed where a shell profile adds to `PATH`, such as `~/.local/bin`, Homebrew or npm, showed as not found, and turning on their integration was refused. Orchbee now also looks where a new terminal's login shell looks. Windows was not affected."
+	}
+}

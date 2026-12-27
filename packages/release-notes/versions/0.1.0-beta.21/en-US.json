@@ -1,0 +1,41 @@
+{
+	"works-ssh-administrator-account": {
+		"title": "Windows: Orchbee works over SSH with an administrator account",
+		"text": "Win32-OpenSSH gives an administrator account an elevated shell, and a Session started from the desktop refused it: `orchbee tui` said \"The local session could not admit this window\" and every command failed. A Session started normally now admits your own administrator windows and commands. Another user is still refused, and a Session started as administrator still refuses regular windows with its own message."
+	},
+	"cursor-starts-command": {
+		"title": "Cursor starts with its own command",
+		"text": "Start Agent launches Cursor as `cursor-agent` instead of the generic `agent`, and now shows whether it is installed."
+	},
+	"kilo-command-code-show-state": {
+		"title": "Kilo and Command Code show their state more accurately",
+		"text": "A Kilo retry notice under its input box counts as working, and Command Code's folder-trust question shows as waiting for you."
+	},
+	"gui-says-why-action-nothing": {
+		"title": "The GUI says why an action did nothing",
+		"text": "A button, menu item, shortcut or Search action that is not available right now shows \"This isn't available right now.\" instead of doing nothing silently."
+	},
+	"settings-says-agent-conversations-resume": {
+		"title": "Settings says which Agent conversations resume",
+		"text": "The resume setting and the website now say that Claude Code conversations reopen after a restart on Windows, and other Agents resume when they were started with a conversation ID."
+	},
+	"update-refuses-downloading-finish": {
+		"title": "Windows: `orchbee update` refuses before downloading when it could not finish",
+		"text": "When the system `tar` is missing, or the install folder's path is too long for Windows to start Orchbee's programs, the update stops before the download and changes nothing."
+	},
+	"installs-made-through-npm-stay": {
+		"title": "Installs made through npm stay off your PATH",
+		"text": "After an install with `--no-path`, as npm makes it, `orchbee update` no longer adds Orchbee to your PATH."
+	},
+	"update-stopped-last-step-says": {
+		"title": "An update stopped at the last step says when it cannot tell what happened",
+		"text": "When Ctrl+C or the time limit stops an install or update after the new version became active, it answers that the outcome is unknown instead of saying nothing changed."
+	},
+	"crashed-worker-goes-unnoticed": {
+		"title": "macOS: a crashed Worker no longer goes unnoticed",
+		"text": "A remote-machine connection or a custom command started at the wrong moment could keep one of the Session's internal connections open, so the Session did not see that its Worker had ended. They now start with only their own input and output."
+	},
+	"session-list-fails-session-deleted": {
+		"text": "`orchbee session list` no longer fails when a Session is deleted while it lists, and a start right after another one no longer misreads a version record that is still being written."
+	}
+}

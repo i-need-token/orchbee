@@ -1,0 +1,14 @@
+{
+	"version": "0.1.0-beta.15",
+	"date": "2026-11-16",
+	"entries": [
+		{ "id": "terminals-keep-running-process-serves", "kind": "new" },
+		{ "id": "settings-about-page", "kind": "new" },
+		{ "id": "status-says-whether-terminals-ready", "kind": "new" },
+		{ "id": "terminal-interface-keeps-connection-through", "kind": "fixed" },
+		{ "id": "terminal-cannot-use-updates-stops", "kind": "fixed" },
+		{ "id": "window-keeps-crashing-reloads-loop", "kind": "fixed" },
+		{ "id": "process-serves-terminals-stops-request", "kind": "fixed" },
+		{ "id": "custom-command-run-panel-whose", "kind": "fixed" }
+	]
+}

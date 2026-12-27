@@ -1,0 +1,33 @@
+{
+	"orchbee-on-linux": {
+		"title": "Orchbee on Linux",
+		"text": "The desktop app, the terminal interface and the CLI run on Linux x86_64 and ARM64, with the same features as on Windows and macOS: Sessions keep running after the window closes, terminals and Agents come back after a restart, and Orchbee updates itself. Install with `install.sh`, or download the AppImage or the Debian package."
+	},
+	"remote-machines-platform": {
+		"title": "Remote machines on every platform",
+		"text": "Windows, macOS and Linux can each add and use any of the three as a remote machine. The remote machine needs Orchbee installed and an SSH login, whatever its shell."
+	},
+	"agent-rows-sidebar": {
+		"title": "Agent rows in the sidebar",
+		"text": "The current Agent is highlighted, and an Agent's mark shows its state: hollow when idle, filled while it works, waits or is done. Double-click a done Agent to mark its finished turn as seen."
+	},
+	"tidier-terminal-interface-sidebar": {
+		"title": "A tidier terminal interface sidebar",
+		"text": "Workspaces without Agents are marked, Agent lists are separated from the next Workspace, and a Workspace stays pinned above its scrolled Agent list. Colors default to full color, lowered only for terminals known to show fewer."
+	},
+	"adding-machine-mac-says-why": {
+		"text": "Adding a machine from a Mac now says why it failed, such as Orchbee not being installed on the remote machine, instead of always reporting the remote Session check."
+	},
+	"reduced-motion-turned-system-working": {
+		"text": "With reduced motion turned on in the system, a working or waiting Agent keeps its motion, so its state still reads at a glance."
+	},
+	"antigravity-cli-shows-mark-sidebar": {
+		"text": "Antigravity CLI shows its own mark in the sidebar and in Tabs."
+	},
+	"tab-unread-dot-matches-sidebar": {
+		"text": "The Tab unread dot matches the sidebar's, and Tabs are more compact."
+	},
+	"config-reload-right-saving-settings": {
+		"text": "`orchbee config reload` right after saving the settings file no longer fails as busy."
+	}
+}

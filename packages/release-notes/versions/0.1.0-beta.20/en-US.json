@@ -1,0 +1,91 @@
+{
+	"agent-status-comes-screen": {
+		"title": "Agent status comes only from the screen",
+		"text": "Orchbee no longer offers to write hooks or plugins into your Agents' own configuration: the Agent integrations settings, `orchbee agent integration`, `agent resolve`, `agent rename`, `agent start --name` and the `--name` selectors are gone. Address an Agent by the `@panel:` handle `agent start` prints, or by its position. Integrations you enabled in an earlier version stay in place, and `orchbee uninstall` still removes them. `orchbee doctor` runs five checks."
+	},
+	"themes-chosen-quick-pick": {
+		"title": "Themes are chosen from a quick pick",
+		"text": "Settings › Themes shows each Light and Dark slot with a Choose theme button. It opens a list at the top of the window that previews the highlighted theme on the whole window. Enter stores it, and Escape or a press outside takes the preview back. Choosing a theme stores it in its slot and no longer switches Appearance, in the window and in the terminal interface."
+	},
+	"agent-start-opens-want-bring": {
+		"title": "`orchbee agent start` opens where you want and can bring the Agent forward",
+		"text": "`--cwd` sets the new Tab's or split's starting directory, `--focus` switches a ready terminal interface to the new Panel (`--client` picks which one), and a focus that does not switch no longer fails the start. `--here` waits briefly for a shell prompt that is still settling instead of refusing at once."
+	},
+	"cli-guide-starts-recipes": {
+		"title": "The CLI guide starts with recipes",
+		"text": "`orchbee --skill` now opens with short start, prompt and wait recipes for driving Agents from another Agent."
+	},
+	"starting-brings-open-window-forward": {
+		"title": "Windows: starting Orchbee again only brings the open window forward",
+		"text": "It no longer closes the window and reopens a newer installed version on its own, which could take up to 25 seconds and land on a different terminal; click Update when you are ready. The launch Setup makes when it finishes still switches the open window to the version it installed, now on the same terminal."
+	},
+	"agents-show-state": {
+		"title": "More Agents show their state",
+		"text": "Qoder, Droid, CodeBuddy, DevEco, Mastracode, Kimi, Copilot CLI and Antigravity now show when they are working and when they are idle, and a folder-trust question shows as waiting for you where the Agent asks one. Qoder is recognized when it runs as its versioned program, such as `qodercli-1.1.93.exe`."
+	},
+	"agent-read-source-recent-reads": {
+		"text": "`orchbee agent read --source recent` reads the answer, not the input box, for those eight full-screen Agents."
+	},
+	"closed-agent-leaves-agent-list": {
+		"title": "A closed Agent leaves `orchbee agent list` at once",
+		"text": "On Windows it used to stay listed for about 5 seconds, with no working directory, while its program exited."
+	},
+	"claude-code-stays-recognized-updates": {
+		"text": "Claude Code stays recognized after it updates itself while running, and when it is started with `--effort`."
+	},
+	"inconsistent-internal-message-takes-down": {
+		"title": "One inconsistent internal message no longer takes down the other terminals",
+		"text": "When the terminal host finds its own record of a terminal contradicting the terminal, or the Worker builds a reply or a terminal request that fails its own checks, only that terminal, that request or that terminal view fails; every other terminal keeps running."
+	},
+	"faster-terminal-output": {
+		"title": "Faster terminal output",
+		"text": "Large output, such as `cat` of a big file, reaches the screen sooner: the terminal host scans and wakes less per batch, the window's client creates fewer pipes, and the terminal interface draws plain text in runs."
+	},
+	"emoji-other-multi-code-point": {
+		"title": "Emoji and other multi-code-point characters line up",
+		"text": "👩‍💻, 👍🏽 and flags take their real width in every terminal, and the terminal interface keeps the rest of the row aligned even in a terminal that does not cluster them."
+	},
+	"agent-terminals-jump-row-agent": {
+		"title": "Agent terminals no longer jump by a row while the Agent redraws",
+		"text": "With an Agent such as Antigravity CLI that leaves blank rows under its input box, the whole screen could flicker up and down a row on every spinner tick, locally and more over a remote connection. The window and the terminal interface now keep the Agent's input box in place between redraws."
+	},
+	"closed-terminals-free-place": {
+		"title": "Closed terminals free their place",
+		"text": "A Session that had ever created 1,024 terminals refused every new one, even with all of them closed; closing a terminal now frees its place. When 1,024 terminals are open at once, the window, the terminal interface and the CLI now say the terminal limit is reached and to close some terminals; older clients still say the server is busy."
+	},
+	"burst-requests-ends-whole-session": {
+		"title": "A burst of requests no longer ends the whole Session connection",
+		"text": "When a client's input queue is full, only the new request is refused and retried; a busy Worker no longer drops a viewer, and both the window and the terminal interface retry. A takeover by the viewer that already controls a terminal is confirmed with the Worker."
+	},
+	"terminal-interface-stays-connected-reply": {
+		"title": "The terminal interface stays connected when a reply is lost",
+		"text": "When the Worker is replaced mid-command, a lost reply no longer drops the whole Session connection: the command's notice stays until the next key, and the Tab stays usable."
+	},
+	"terminal-connection-break-connection-session": {
+		"title": "Windows: a terminal connection can no longer break the connection the Session just admitted",
+		"text": "Local pipe clients open once at identification level instead of reopening the pipe, which under load could hand the admitted connection to a second client."
+	},
+	"administrator-regular-share-machine-connections": {
+		"title": "Windows: an administrator Orchbee and a regular one can share machine connections",
+		"text": "A regular Orchbee's machine hub now accepts the same user's administrator windows and commands. A hub started as administrator still refuses regular ones, and the terminal interface and `orchbee machine` now say why and what to do."
+	},
+	"older-window-tidies-away-newer": {
+		"title": "An older Orchbee window no longer tidies away a newer version's files",
+		"text": "When a newer window version was already active, an older window's store upkeep could remove files only the newer version knows; it now only removes unused versions."
+	},
+	"antigravity-agy-sessions-recognized-ordinary": {
+		"text": "Antigravity (`agy`) sessions are recognized with their ordinary options, and `agy -c`/`--continue` counts as a resume."
+	},
+	"sidebar-agent-icons-match-tab": {
+		"title": "Sidebar Agent icons match the Tab's size",
+		"text": "The state hexagon in a sidebar Agent row was drawn larger than the same icon on the Tab."
+	},
+	"branch-row-repeats-workspace-name": {
+		"title": "A branch row no longer repeats the Workspace name",
+		"text": "In the terminal interface's sidebar, a configured branch row leaves out a branch that equals the Workspace's name, as a Worktree named after its branch has."
+	},
+	"install-sh-desktop-hangs-window": {
+		"title": "macOS `install.sh --desktop` no longer hangs on a window that does not quit",
+		"text": "It gives up after 10 seconds. When the window is closed but a Session still runs from the old app, the app is left in place and the script says to open Orchbee and click Update."
+	}
+}

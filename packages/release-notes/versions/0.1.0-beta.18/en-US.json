@@ -1,0 +1,30 @@
+{
+	"explaining-agent-integration-starts-session": {
+		"title": "Explaining an Agent integration no longer starts a Session",
+		"text": "`orchbee agent integration explain` now runs in the command's own process, as `orchbee agent integration list` already did, and no longer starts or contacts a local Session."
+	},
+	"window-title-names-tab": {
+		"title": "The window title names the Tab",
+		"text": "A window title that uses `{tab}` now shows the Tab's name as the Tab strip shows it, instead of its number, in the window and in the terminal interface."
+	},
+	"escape-returns-sidebar-row": {
+		"title": "Escape returns to the sidebar row",
+		"text": "In the window, closing a sidebar row's menu with Escape now returns focus to that row, so the arrow keys keep moving through the sidebar."
+	},
+	"short-path-opens-workspace": {
+		"title": "A short Windows path opens the same Workspace",
+		"text": "A Workspace opened through a short 8.3 path, such as `C:\\PROGRA~1\\…`, is now recognized as the same folder as its long path."
+	},
+	"ctrl-shift-letter-types-escape": {
+		"title": "Ctrl+Shift+letter no longer types escape codes",
+		"text": "An unbound Ctrl+Shift+letter no longer types text such as `^[[107;6u` at a cmd or PowerShell prompt. When the program has not enabled a keyboard protocol, Ctrl+letter sends its control character, so Ctrl+I sends Tab and Ctrl+M sends Enter, as in other terminals."
+	},
+	"turning-agent-integration-off-times": {
+		"title": "Turning an Agent integration on or off no longer times out on a slow Agent",
+		"text": "Enabling or disabling an integration no longer fails when the Agent takes a few seconds to answer, such as Hermes listing its plugins."
+	},
+	"another-build-integration-blocks-yours": {
+		"title": "Another Orchbee build's integration no longer blocks yours",
+		"text": "Turning off or uninstalling an Agent integration no longer refuses because another Orchbee build on the same computer, such as a development build, registered its own integration with that Agent. It is left in place for that build."
+	}
+}

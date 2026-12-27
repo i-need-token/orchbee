@@ -1,0 +1,22 @@
+{
+	"version": "0.1.0-beta.36",
+	"date": "2026-12-25",
+	"entries": [
+		{ "id": "browser", "kind": "new" },
+		{ "id": "agents-in-fish", "kind": "new" },
+		{ "id": "git-news", "kind": "improved" },
+		{ "id": "graph-names-in-full", "kind": "improved" },
+		{ "id": "floating-window-empty-file", "kind": "improved" },
+		{ "id": "window-follows-updates", "kind": "fixed" },
+		{ "id": "input-method-space", "kind": "fixed" },
+		{ "id": "agent-text-jumps", "kind": "fixed" },
+		{ "id": "command-w-r", "kind": "fixed" },
+		{ "id": "terminal-failed", "kind": "fixed" },
+		{ "id": "busy-computer-recovery", "kind": "fixed" },
+		{ "id": "rapid-changes", "kind": "fixed" },
+		{ "id": "source-control-graph-speed", "kind": "fixed" },
+		{ "id": "qoder-china", "kind": "fixed" },
+		{ "id": "macos-linux-agents", "kind": "fixed" },
+		{ "id": "camera-microphone", "kind": "fixed" }
+	]
+}

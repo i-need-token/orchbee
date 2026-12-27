@@ -1,0 +1,50 @@
+{
+	"font-field-takes-list": {
+		"title": "The font field takes a list",
+		"text": "Settings › Appearance › Font now takes several font families separated by commas, as VS Code does, so a later family can supply characters an earlier one lacks. Browse fonts moves the family you pick to the front. Enter or leaving the field saves, Escape takes back an edit you have not saved, and a blank field restores the default."
+	},
+	"installing-open-keeps-window-running": {
+		"title": "Installing while Orchbee is open keeps the window running",
+		"text": "On Windows, running a newer Setup while a window is open readies the new version beside the running one. The window moves to it when Setup opens Orchbee, or when you click Update, and terminals and Agents keep running. Window versions that nothing uses any more are removed from disk. A window installed by 0.1.0-beta.13 or earlier still has to be closed first, and Setup asks for that."
+	},
+	"update-never-fails-silently": {
+		"title": "Update never fails silently",
+		"text": "When Update in the sidebar footer, Settings › About or the terminal interface's Settings cannot move the window to the new version, Orchbee now says so and suggests quitting and reopening it, or running `orchbee update`."
+	},
+	"failed-update-check-says": {
+		"title": "A failed update check says what to do",
+		"text": "When Settings › About cannot check for updates, it explains how to install the newest version from orchbee.com without interrupting running terminals or Agents, with a download link in the window."
+	},
+	"about-offers-way-session-cannot": {
+		"title": "About offers a way when the Session cannot update yet",
+		"text": "Settings › About offers the orchbee.com installer, and the terminal interface points to `orchbee update`. Running terminals are not interrupted."
+	},
+	"install-sh-checks-update-feed": {
+		"title": "`install.sh` checks the update feed's signature",
+		"text": "The install script now checks the signature of the update feed before it trusts it. On a Mac that has neither OpenSSL 3 nor Node 18 or later to check it with, the script installs over HTTPS and says so; a signature check that runs and fails still stops it."
+	},
+	"closing-several-tabs-once-works": {
+		"title": "Closing several Tabs at once works in the terminal interface",
+		"text": "Clicking `[x]` on several Tabs quickly, or on a Tab that is already closing, now closes each in turn instead of dropping clicks or waiting behind a dialog."
+	},
+	"easier-dragging-splits-sidebar": {
+		"title": "Easier dragging of splits and the sidebar",
+		"text": "The sidebar edge and Panel split handles have a wider grab area, centered on the line, and the active Tab stands out more clearly in light, dark and named themes."
+	},
+	"theme-colors-stay-readable": {
+		"title": "Theme colors stay readable",
+		"text": "Text, links, status colors, and hover and pressed states keep their contrast on every surface a theme colors, and named themes keep selections in the terminal interface legible."
+	},
+	"tooltips-look-everywhere": {
+		"title": "Tooltips look the same everywhere",
+		"text": "Group headings, unread and alert indicators on Tabs, and Settings banners and buttons now show Orchbee tooltips instead of the browser's own."
+	},
+	"rows-stay-aligned-around-tricky": {
+		"title": "Rows stay aligned around tricky characters",
+		"text": "The terminal interface keeps rows aligned around characters terminals disagree on, such as some Khmer, Hangul filler and halfwidth Katakana marks, and centers notices, titles and tooltips by the terminal's own cell widths, so Arabic ligatures and similar text no longer shift a row."
+	},
+	"remote-machines-reconnect-bad-message": {
+		"title": "Remote machines reconnect after a bad message",
+		"text": "A link to a remote machine now recovers from a malformed message, up to five times a minute, instead of staying failed after the first one."
+	}
+}

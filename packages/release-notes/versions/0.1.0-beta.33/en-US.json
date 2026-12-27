@@ -1,0 +1,40 @@
+{
+	"remove-worktree": {
+		"title": "Remove a worktree with changes, and its branch with it",
+		"text": "Before Remove Worktree… asks, it shows what removing would lose: the checkout's changed and untracked files, and its branch, whether that branch is merged, and how many commits only it holds. An Also delete branch box, ticked at first only for a merged branch, deletes the local branch with the checkout; a branch another checkout uses, or one Git will not delete, stays and is named. In the window, in the terminal interface, and as `orchbee worktree remove --delete-branch`."
+	},
+	"full-screen-agent-links": {
+		"title": "Links in full-screen Agents",
+		"text": "In a terminal whose program tracks the mouse, such as a full-screen Agent, a link now underlines under the pointer and a click offers to open it, as in any other terminal. The program still gets every other press, and a drag that starts on a link. A file path becomes a link only once Orchbee knows it is a file, so a folder or a missing path stays plain text. In the window."
+	},
+	"window-reopens": {
+		"title": "The window reopens where you left off",
+		"text": "After a quit, a restart or an update, the window opens the Session it last showed, at the terminal you last used there, instead of the default Session. If that Session was deleted, the default one opens."
+	},
+	"terminals-left": {
+		"title": "Terminals an update could not move",
+		"text": "After an update, the notice names the terminals that stayed on the old version, as their sidebar rows name them, and Show terminals lists them with Go to and Restart for each. With Restore terminals after restart on, Restart brings back the terminal's earlier output, or continues a supported Agent's conversation, in a new terminal on the new version. In the window and in the terminal interface; before, the notice named no terminal and its Restart terminals… could do nothing."
+	},
+	"machine-marks": {
+		"title": "Machine marks line up",
+		"text": "An Agent running on another machine shows the machine's mark at the end of its sidebar row, beside the Agent's mark."
+	},
+	"codex-usage-limit-draft": {
+		"text": "A Codex session paused by its usage limit resumes at the reset also when you left an unsent draft in it: the draft is sent as it stands."
+	},
+	"search-file-stays-open": {
+		"text": "A file opened from Search stays open instead of shrinking to picture-in-picture."
+	},
+	"screen-styles-update": {
+		"text": "An update no longer leaves a terminal on the old version because its screen held styles or links copied between rows."
+	},
+	"machines-reconnecting": {
+		"text": "On Windows, remote machines no longer stay at Reconnecting after a terminal interface opened over SSH as administrator started Orchbee's machine connections. When an Orchbee running as administrator holds them, terminals say Blocked by admin Orchbee and that closing it reconnects them."
+	},
+	"agent-updater": {
+		"text": "On macOS, an Agent whose updater replaced its own program stays in the sidebar."
+	},
+	"older-window-size": {
+		"text": "Opening an older Orchbee after a newer one no longer overwrites the window size and place the newer one saved."
+	}
+}

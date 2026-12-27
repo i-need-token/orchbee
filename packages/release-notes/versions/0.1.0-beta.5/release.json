@@ -1,0 +1,9 @@
+{
+	"version": "0.1.0-beta.5",
+	"date": "2026-11-15",
+	"entries": [
+		{ "id": "terminal-interface-running-session-too", "kind": "improved" },
+		{ "id": "releases-carry-window-archive-desktop", "kind": "improved" },
+		{ "id": "window-minimize-maximize-close-buttons", "kind": "fixed" }
+	]
+}

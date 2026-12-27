@@ -1,0 +1,12 @@
+{
+	"terminal-interface-running-session-too": {
+		"text": "In the terminal interface, when the running Session is too old to start an Agent in the current Panel, the start picker keeps that choice listed but unavailable and says why; starting in a new Tab still works. The choice returns once the Session restarts on this version."
+	},
+	"releases-carry-window-archive-desktop": {
+		"text": "Releases also carry the window's archive, `orchbee-desktop-<version>-windows-x86_64.zip`, for the automatic updates that come next. Install with the installer or npm as before."
+	},
+	"window-minimize-maximize-close-buttons": {
+		"title": "On Windows, the window's minimize, maximize and close buttons match Orchbee's theme",
+		"text": "They used to follow the Windows light or dark setting, so a dark Orchbee theme on light Windows, or the reverse, drew them in the wrong colors on a mismatched background. They now take the theme's icon color, show the top bar behind them, and change with the theme at once."
+	}
+}

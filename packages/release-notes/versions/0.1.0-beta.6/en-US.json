@@ -1,0 +1,9 @@
+{
+	"update-downloads-through-manual-proxy": {
+		"text": "`orchbee update` downloads through the manual proxy set in Windows Settings (Network & internet › Proxy) when no proxy environment variable is set, as browsers do. `HTTPS_PROXY` or `ALL_PROXY`, when set, still decide."
+	},
+	"contradictory-answer-closes-terminal": {
+		"title": "One contradictory answer no longer closes every terminal",
+		"text": "When a terminal answered typed input with a reply that contradicted itself, the process that runs terminals stopped, and every terminal it ran closed with it. It now treats that input's effect as unknown, never sends it again, and keeps running."
+	}
+}

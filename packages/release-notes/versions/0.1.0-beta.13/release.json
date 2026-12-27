@@ -1,0 +1,10 @@
+{
+	"version": "0.1.0-beta.13",
+	"date": "2026-11-16",
+	"entries": [
+		{ "id": "opening-terminal-stalls-others", "kind": "fixed" },
+		{ "id": "picture-shown-terminal-freeze", "kind": "fixed" },
+		{ "id": "security-picture-files-opened-local", "kind": "fixed" },
+		{ "id": "stopping-hangs-terminal-starting", "kind": "fixed" }
+	]
+}

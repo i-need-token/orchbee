@@ -1,0 +1,18 @@
+{
+	"version": "0.1.0-beta.30",
+	"date": "2026-12-09",
+	"entries": [
+		{ "id": "workspace-rows", "kind": "new" },
+		{ "id": "uncommitted-lines", "kind": "new" },
+		{ "id": "remote-workspaces", "kind": "new" },
+		{ "id": "file-bar-change-count", "kind": "new" },
+		{ "id": "file-bar-remembered", "kind": "new" },
+		{ "id": "workspace-agents", "kind": "improved" },
+		{ "id": "workspace-press", "kind": "improved" },
+		{ "id": "machine-names", "kind": "improved" },
+		{ "id": "tooltips", "kind": "improved" },
+		{ "id": "no-unread-dots", "kind": "improved" },
+		{ "id": "branch-shown", "kind": "improved" },
+		{ "id": "confirmation-reason", "kind": "improved" }
+	]
+}

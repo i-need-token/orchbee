@@ -1,0 +1,74 @@
+{
+	"remote-terminal-speed": {
+		"title": "其他机器上的终端和 ssh 一样快",
+		"text": "在其他机器的终端里输入，字符显示出来所需的时间与同一网络上直接用 ssh 差不多，那里的其他终端大量输出时也一样；之前可能慢到五倍。输出到得更早，没有新内容的终端也不再占用连接。"
+	},
+	"install-on-press": {
+		"title": "点“更新”才安装更新",
+		"text": "Orchbee 仍会自动下载新版本，但从此版本起，只有你点“更新”才安装。之后每个窗口、终端界面和会话都会自己切换到新版本，终端和 Agent 继续运行。有未保存编辑的窗口会等到全部处理完再切换。"
+	},
+	"machines-follow-version": {
+		"title": "你的机器跟随本机的版本",
+		"text": "本机切换到新版本之前，Orchbee 会先在你的其他机器上装好这个版本，让那里的终端随会话一起迁移，窗口和终端界面会显示正在更新几台。设置 › 机器 中，每台机器都有“更新”一行：默认是“自动”；选“手动”时，Orchbee 在那里安装前会先询问。命令行用 `orchbee machine set-updates <machine> --to managed` 或 `--to manual`。"
+	},
+	"file-bar-follows-terminal": {
+		"title": "文件栏跟随你所在的终端",
+		"text": "它显示当前终端的文件：在运行它的机器上，从它所在的文件夹开始，每个工作区各记各的。切回最近四个终端之一时，文件立即出现；在那里打开的文件也保存回那个终端的机器。在窗口中可用。"
+	},
+	"doubao-cli": {
+		"title": "Doubao CLI",
+		"text": "它已加入内置 Agent：在 Agent 选择框里用 `doubao` 启动，运行它的终端和其他 Agent 一样显示状态。"
+	},
+	"background-process-ends": {
+		"title": "全部关闭后，Orchbee 很快完全退出",
+		"text": "所有窗口和会话都关闭后，保持机器连接的后台进程约十秒后结束，之前要十分钟。"
+	},
+	"uncommitted-lines-only": {
+		"title": "工作区行只显示未提交的行数",
+		"text": "边栏不再显示待推送和待拉取的提交数。"
+	},
+	"restart-left-terminals": {
+		"title": "没能迁到新版本的终端可以重启",
+		"text": "更新后如果有终端留在旧版本上，其余的仍会迁移；状态行和“关于”会写明留下的是哪些，并提供“重启终端…”，列出它们，确认后在各自的文件夹中重启。窗口和终端界面都有。"
+	},
+	"restart-old-session": {
+		"title": "太旧而无法更新的会话可以重启终端",
+		"text": "不重启终端就无法更新的会话，现在会提供“重启终端…”：在打开的控制台窗口中输入会话名后，会话停止并重新启动，每个终端都回到自己的文件夹。之前需要你自己停止它。"
+	},
+	"input-method-window": {
+		"text": "使用输入法时，即使程序自己绘制光标（例如 Orchbee 的终端界面），候选窗口也会出现在程序的输入位置，而不是终端的其他地方。窗口和终端界面都是这样。"
+	},
+	"hidden-cursor": {
+		"text": "程序意外结束时（例如 ssh 断开）留下的隐藏光标，会在 shell 的提示符处重新显示。"
+	},
+	"auto-allow-description": {
+		"text": "Claude Code 的 Bash 确认说明是中文、日文或韩文时，“自动允许”也能回答。"
+	},
+	"replaced-agent-programs": {
+		"text": "Antigravity CLI 等更新时会替换自身程序的 Agent 仍能被识别，会话重启或更新后也一样。"
+	},
+	"remote-file-tabs": {
+		"text": "通过其他机器上的终端打开的文件，即使本机同一路径也有文件，也会在自己的标签页中打开；其中的链接、预览和路径导航都指向那台机器。"
+	},
+	"tabs-of-closed-terminals": {
+		"text": "从已关闭的终端打开的标签页，在重新加载或更新后又能显示文件了。"
+	},
+	"agent-list-handles": {
+		"text": "`orchbee agent list` 用能选中它的标识列出每个子 Agent。"
+	},
+	"automatic-machine-version": {
+		"text": "设为“自动”的机器如果已被另一台电脑更新到更新的版本，现在会同时装上本机的版本，让会话在那里的终端一起迁移。磁盘已满的机器会写明原因。"
+	},
+	"language-after-update": {
+		"text": "在 macOS 上，更新后窗口保持你选的语言；之前会变成英文。"
+	},
+	"old-versions-removed": {
+		"text": "在 macOS 和 Linux 上，不再使用的旧版本会像在 Windows 上一样被清除；之前会越积越多。"
+	},
+	"debian-menu-entry": {
+		"text": "在 Linux 上，升级 Debian 包后，应用菜单会启动新版本。"
+	},
+	"installer-waits": {
+		"text": "Windows 安装程序遇到正在进行的安装时会等待，不再失败。"
+	}
+}

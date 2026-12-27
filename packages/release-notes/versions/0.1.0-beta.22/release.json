@@ -1,0 +1,23 @@
+{
+	"version": "0.1.0-beta.22",
+	"date": "2026-11-21",
+	"entries": [
+		{ "id": "icon-stays-notification-area-menu", "kind": "new" },
+		{ "id": "tui-buttons-filled-blocks", "kind": "new" },
+		{ "id": "uninstalling-asks-about-data", "kind": "new" },
+		{ "id": "stops-receiving-reports-agent-integrations", "kind": "fixed" },
+		{ "id": "terminals-come-back-server-process", "kind": "fixed" },
+		{ "id": "agent-integrations-turned", "kind": "fixed" },
+		{ "id": "refused-start-says-way", "kind": "fixed" },
+		{ "id": "session-failed-start-once-refuses", "kind": "fixed" },
+		{ "id": "agent-status-recovers-internal-error", "kind": "fixed" },
+		{ "id": "refused-failed-actions-named", "kind": "fixed" },
+		{ "id": "whole-menu-bar-follows-system", "kind": "fixed" },
+		{ "id": "terminal-app-tui-starts-clean", "kind": "fixed" },
+		{ "id": "grok-build-installed-install-script", "kind": "fixed" },
+		{ "id": "ghostty-window-title-returns-ghostty", "kind": "fixed" },
+		{ "id": "confirmation-interrupted-ctrl-c-prints", "kind": "fixed" },
+		{ "id": "remote-machines-command-machine-cannot", "kind": "fixed" },
+		{ "id": "commands-time-powershell-starts-slowly", "kind": "fixed" }
+	]
+}

@@ -1,0 +1,66 @@
+{
+	"icon-stays-notification-area-menu": {
+		"title": "The Orchbee icon stays in the Windows notification area and the macOS menu bar",
+		"text": "It is there from start until quit, whether the window is open or not. On macOS the Dock menu no longer repeats it."
+	},
+	"tui-buttons-filled-blocks": {
+		"title": "TUI buttons are filled blocks",
+		"text": "In a terminal with color, a button is a filled block instead of `[ Label ]`. The action a dialog confirms takes the accent fill, and the focused button is bold and underlined. 16-color terminals show a reversed band; monochrome terminals and `NO_COLOR` keep the brackets."
+	},
+	"uninstalling-asks-about-data": {
+		"title": "Windows: uninstalling asks about your data",
+		"text": "Once Orchbee is installed with this version's installer, removing it from Settings › Apps asks whether to also delete your settings, Sessions and saved passwords. No, the default, keeps them. An installation that only updated in place keeps its earlier uninstaller, which keeps them."
+	},
+	"stops-receiving-reports-agent-integrations": {
+		"title": "Windows: Orchbee stops receiving reports from Agent integrations enabled in an earlier version",
+		"text": "Their connection to Orchbee was not safe from other programs on the computer. Agent status now comes from what the terminal shows, and after a restart only Claude Code and Agents started with a conversation ID reopen their conversation. Terminals that were open before the update keep the old connection address until they are closed; close and reopen them to complete the change."
+	},
+	"terminals-come-back-server-process": {
+		"title": "Windows: terminals come back after Orchbee's Server process ends unexpectedly",
+		"text": "The next start brings back the terminals that kept running, with their output, instead of refusing to start until the Terminal Host is ended."
+	},
+	"agent-integrations-turned": {
+		"title": "Agent integrations can no longer be turned on",
+		"text": "Orchbee no longer accepts a request to turn one on. Turning one off and uninstall cleanup still work."
+	},
+	"refused-start-says-way": {
+		"title": "A refused start says what is in the way",
+		"text": "A start refused because a process from an earlier start is still running now names that process and how to clear it, and a Session whose Server the system would not start says what the system refused."
+	},
+	"session-failed-start-once-refuses": {
+		"text": "A Session that failed to start once no longer refuses every later start."
+	},
+	"agent-status-recovers-internal-error": {
+		"title": "Agent status recovers from an internal error by itself",
+		"text": "It no longer stays unavailable until a restart. Agents reappear at their next observation, and Agent names set before the error must be set again."
+	},
+	"refused-failed-actions-named": {
+		"title": "Refused and failed actions are named",
+		"text": "Buttons, menus, shortcuts and Search now name the action that was refused or failed, and unavailable actions use the same wording in the window and the TUI."
+	},
+	"whole-menu-bar-follows-system": {
+		"title": "macOS: the whole menu bar follows the system language",
+		"text": "In Chinese, File, Edit, View and Window and their items no longer appear in English, and View no longer lists Force Reload twice."
+	},
+	"terminal-app-tui-starts-clean": {
+		"title": "macOS Terminal.app: the TUI starts clean",
+		"text": "It no longer starts with stray characters on screen, and panel images show the right colors in 256-color terminals."
+	},
+	"grok-build-installed-install-script": {
+		"text": "Grok Build installed by its install script appears in the sidebar and follows its state."
+	},
+	"ghostty-window-title-returns-ghostty": {
+		"text": "Ghostty: the window title returns to Ghostty's own after quitting or detaching."
+	},
+	"confirmation-interrupted-ctrl-c-prints": {
+		"text": "A confirmation interrupted with Ctrl+C prints its message on a new line."
+	},
+	"remote-machines-command-machine-cannot": {
+		"title": "Remote machines: a command that `--machine` cannot carry says so",
+		"text": "Before, it called `--machine` an invalid option. Editing the machine catalog or running `orchbee machine disconnect` right after machine connections stopped no longer starts them again."
+	},
+	"commands-time-powershell-starts-slowly": {
+		"title": "Windows: commands no longer time out when PowerShell starts slowly",
+		"text": "`terminal send --stdin`, `terminal session observe/control`, `events`, `panel graphics` and `layout apply --stdin` waited too briefly on a busy machine. Commands Orchbee runs in a Job, such as Git reads, also start about 40 ms faster."
+	}
+}

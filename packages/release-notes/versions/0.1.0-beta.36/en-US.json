@@ -1,0 +1,52 @@
+{
+	"browser": {
+		"title": "A browser inside Orchbee",
+		"text": "Open a web page as a Tab beside your terminals: what your Agent is building, its documentation, or a page served on a connected machine, which opens through that machine. A link you open from a terminal shows in a preview over your work; keep it as a Tab or in the floating window, or close it with a click elsewhere. Sign-ins stay in profiles you name. An Agent can open pages, read them and work in them: `orchbee browser`. If you want terminal links in your system's browser as before, choose it in Settings › Terminal › Open terminal links."
+	},
+	"agents-in-fish": {
+		"title": "Agents in fish",
+		"text": "Agents start and resume in fish, from version 3.1 on."
+	},
+	"git-news": {
+		"text": "With nobody at it, Orchbee no longer asks Git for news several times a second. It looks when a folder changes, and the Sidebar follows within about three seconds."
+	},
+	"graph-names-in-full": {
+		"text": "The Git Graph shows every branch and tag of a commit in full. Names that do not fit beside the message take more lines."
+	},
+	"floating-window-empty-file": {
+		"text": "In the floating window, a double click on the empty part of the Tab row makes an empty file, and its Tab is like any other."
+	},
+	"window-follows-updates": {
+		"text": "A desktop window no longer stays behind when another computer that connects to this one updates Orchbee here, or when the install script or npm does. It kept its old version, sometimes for several releases, and never offered an update; now it follows by itself."
+	},
+	"input-method-space": {
+		"text": "On Linux, the character an input method commits with Space reaches the terminal, also where it shows no letters while you type, as Sogou does."
+	},
+	"agent-text-jumps": {
+		"text": "The text of an Agent that redraws the area around its input no longer jumps up and down while it works."
+	},
+	"command-w-r": {
+		"text": "On macOS, Command+W and Command+R no longer close or reload the whole window where nothing in it uses the key."
+	},
+	"terminal-failed": {
+		"text": "A terminal whose program ended normally no longer says \"Terminal failed\" because Orchbee was just answering that program."
+	},
+	"busy-computer-recovery": {
+		"text": "After a moment in which the computer was very busy, `orchbee` commands could no longer find the open window, and the terminal interface no longer resized splits, until you opened them again. Both now recover by themselves."
+	},
+	"rapid-changes": {
+		"text": "With very many Workspaces and Tabs, a stretch of rapid changes could leave the window seconds behind, or make it load again by itself and lose your last click. It now goes straight to the newest state."
+	},
+	"source-control-graph-speed": {
+		"text": "Source Control's graph opens in about a second in a very large repository. In a clone of the Linux kernel every page took more than ten."
+	},
+	"qoder-china": {
+		"text": "Qoder's edition for China is recognized as an Agent, starts wherever you start an Agent, and its conversations are resumed after a restart. When Qoder speaks Chinese, Orchbee now sees that it waits for your answer."
+	},
+	"macos-linux-agents": {
+		"text": "On macOS and Linux, MiniMax Code, Kimi Code and Pi are recognized as Agents."
+	},
+	"camera-microphone": {
+		"text": "On macOS, a program in a terminal can use the camera and the microphone and control other apps once you allow it. Before, macOS refused without asking."
+	}
+}

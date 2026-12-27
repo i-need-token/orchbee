@@ -1,0 +1,33 @@
+{
+	"terminals-keep-running-process-serves": {
+		"title": "Terminals keep running when the process that serves them crashes",
+		"text": "Orchbee starts a new one that takes over your running terminals and Agents, usually within a second or two. Meanwhile each terminal shows Reconnecting and ignores typing, then carries on where it was. Orchbee tries this at most three times in ten minutes; after that, terminals show Can't reconnect, and the window offers Quit All."
+	},
+	"settings-about-page": {
+		"title": "Settings has an About page",
+		"text": "It shows the version and **Check for updates**, in the window and in the terminal interface."
+	},
+	"status-says-whether-terminals-ready": {
+		"title": "`orchbee status` says whether your terminals are Ready, Reconnecting or Can't reconnect",
+		"text": "`orchbee server stop` and `orchbee session stop` say how many terminals they will end before they ask you to confirm."
+	},
+	"terminal-interface-keeps-connection-through": {
+		"title": "The terminal interface keeps its connection through more faults",
+		"text": "When it could not confirm whether a layout change ran, or briefly lost its view of the focused terminal, it ended its whole connection. Now it settles that one change or terminal and carries on."
+	},
+	"terminal-cannot-use-updates-stops": {
+		"title": "A terminal that cannot use its updates stops alone",
+		"text": "In the window and the terminal interface, it is redrawn from a fresh copy; after three failures in a row only that terminal stops, and it reads Disconnected. Before, the window reopened it without end and the terminal interface dropped its connection."
+	},
+	"window-keeps-crashing-reloads-loop": {
+		"title": "A window that keeps crashing no longer reloads in a loop",
+		"text": "It reloads once; after a second crash within a minute, Orchbee asks whether to reopen or close it."
+	},
+	"process-serves-terminals-stops-request": {
+		"title": "The process that serves your terminals no longer stops on a request it cannot read",
+		"text": "It refuses such a request, for example one from a newer version, and carries on."
+	},
+	"custom-command-run-panel-whose": {
+		"text": "A custom command run from a Panel whose program has exited now says so, instead of \"Command was refused or failed.\""
+	}
+}

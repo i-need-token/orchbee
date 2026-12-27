@@ -1,0 +1,58 @@
+{
+	"terminal-links": {
+		"title": "A click on a link in a terminal offers to open it",
+		"text": "In the window, a plain click on a web address, an email address or a file path in a terminal shows a small Open link, Compose email or Open file button beside it; Control-click, or Command-click on macOS, opens it at once. A file opens in the workbench's viewer, images in the preview, and a drag that starts on a link still selects text. A path to a folder says that only files can be previewed."
+	},
+	"worktree-location": {
+		"title": "Worktrees go where you want them",
+		"text": "The new Worktrees category in Settings, in the window and in the terminal interface, sets where new worktrees are created, as a rule with `{repo}` and `{branch}` that starts at `../{repo}-worktrees/{branch}`, and shows an example as you type. The New Worktree form shows where the worktree will go."
+	},
+	"worktree-repository-defaults": {
+		"title": "Repository defaults for new worktrees",
+		"text": "In `config.toml`, a `[[worktrees.repositories]]` entry can name the branch new worktrees of that repository start from (`base`) and commands that set each one up (`after_create`), which run in a separate Worktree setup tab once the new Workspace is open, so a failed command never takes the worktree back."
+	},
+	"worktrees-menu": {
+		"title": "One Worktrees menu",
+		"text": "The Workspace menu and a Project's menu hold one searchable Worktrees submenu with New Worktree… and the checkouts no Workspace is open in, and Close has Close and Remove Worktree…. The menu shows its rows at once. A worktree or Workspace being created, and a Session being created, renamed, stopped or deleted, shows that in place until it is done."
+	},
+	"paste-files-images": {
+		"title": "Paste files and images into terminals",
+		"text": "In the window, pasting files copied in a file manager types their paths, as dropping them does, and pasting an image hands it to the Agent with the key that Agent pastes images on, Alt+V for Claude Code on Windows. Files and images pasted or dropped into a terminal on another machine are copied to that machine first, up to 64 MiB at a time, and their paths typed there."
+	},
+	"clipboard-over-ssh": {
+		"title": "The terminal interface over SSH gets your clipboard",
+		"text": "A terminal interface reached over SSH receives text and screenshots pasted on your own computer when the outer terminal supports the kitty clipboard protocol, as Orchbee's window now does. A multi-line paste reaches the pane's shell or Agent as one paste, also over SSH to Windows."
+	},
+	"search-file-path": {
+		"title": "Search opens a file by its path, as VS Code's Go to File does",
+		"text": "In Search's Files, typing the full path of an existing file, such as `C:\\work\\app\\main.ts`, `/home/me/notes.md` or `~/notes.md`, lists just that file, and Enter opens it, also when it lies outside the Workspace's folder. A path relative to the Workspace's folder is listed first. Add `:12`, `:12:3` or `#12` to open the file at that line. In the window."
+	},
+	"stop-all-sessions": {
+		"title": "Stop All Sessions and Quit",
+		"text": "The Orchbee icon's menu and the macOS application menu offer Stop All Sessions and Quit…, which stops every running Session and quits after one confirmation; before, Stop Session… stopped only the window's Session and Orchbee stayed. If a Session does not stop, Orchbee stays open and lists which Sessions did not stop and why."
+	},
+	"codex-usage-limit": {
+		"text": "A Codex session paused by its usage limit resumes at the reset also when you typed a follow-up during its last turn, or when Codex printed a cell such as Generated image below the notice."
+	},
+	"link-while-printing": {
+		"text": "In the window, Control-click, or Command-click on macOS, opens a link in a terminal also while the terminal keeps printing, such as during an Agent's turn."
+	},
+	"long-line-hover": {
+		"text": "In the window, hovering a very long line in a terminal, such as a base64 string, no longer freezes the window."
+	},
+	"file-path-ends": {
+		"text": "A file path in a terminal no longer takes in the words after it: in `Compiled src/main.ts in 1.2s`, the link is `src/main.ts`. A path that starts with `~/` opens in the home folder of the terminal's machine."
+	},
+	"leading-dot": {
+		"text": "Opening a file from a directory listing keeps a leading dot in its name."
+	},
+	"long-branch-names": {
+		"text": "Long branch names stay inside the Sidebar."
+	},
+	"notification-row": {
+		"text": "Notification icons, text and close buttons line up in one row."
+	},
+	"half-emoji": {
+		"text": "On Windows, the terminal interface no longer quits when the console delivers half of an emoji; that one character is skipped."
+	}
+}

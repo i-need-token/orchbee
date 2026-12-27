@@ -1,0 +1,62 @@
+{
+	"search": {
+		"title": "Search",
+		"text": "One box finds your Agents, Workspaces, actions and settings, in the window and in the terminal interface; the window also finds the shown Workspace's files. In the window, press `Ctrl+Shift+K` (`⇧⌘K` on a Mac), choose Search at the top of the Sidebar, or press `/` there; `Ctrl+Shift+P` (`⇧⌘P`) opens it on Actions. In the terminal interface, press `Ctrl+b /`, or choose Search or press `/` in the sidebar."
+	},
+	"search-filters": {
+		"title": "Filters and a top hit",
+		"text": "Search opens on All, with Agents, Workspaces, Actions, Settings and, in the window, Files beside it. `Tab` and `Shift+Tab` change the filter and keep what you typed, and a leading `>` shows Actions. All puts the best match first, then up to four of each kind. Before you type, it lists the Agents that wait for you first, then what you chose recently."
+	},
+	"search-agents-workspaces": {
+		"title": "Agents and Workspaces in Search",
+		"text": "An Agent's row shows its state, title, program and Workspace, and choosing it shows its terminal. Anything on a machine that is not connected is listed grey and says so."
+	},
+	"search-settings": {
+		"title": "Settings in Search",
+		"text": "Each setting is found by its name in English or Chinese or by an alias, shows its current value, and opens Settings at its row. In the terminal interface, the Settings window's own search now matches the same way; in the window, the Keyboard page of Settings finds an action by its name in either language."
+	},
+	"search-files": {
+		"title": "Files and text in Search",
+		"text": "In the window, Search finds the shown Workspace's files, and Go to File opens it there. When nothing matches, it offers to find the text in the terminal in focus or in the Workspace's files."
+	},
+	"pick-boxes": {
+		"title": "Pick boxes look like Search",
+		"text": "The window's pick boxes are 720 px wide, list one line per item, dim the window behind them and name their keys at the bottom."
+	},
+	"terminal-interface-global-menu": {
+		"title": "The terminal interface's global menu is Search's box",
+		"text": "`Ctrl+b Space` opens it on Actions: those you chose recently first, then every action by category, with the query kept in its place while you type."
+	},
+	"agent-order": {
+		"title": "The Agents most people use come first",
+		"text": "Claude Code, Codex, Antigravity CLI, Grok, OMP, Pi and OpenCode lead the Start Agent list and the Agent settings, in the window and in the terminal interface."
+	},
+	"product-marks": {
+		"title": "Product marks in the Sidebar",
+		"text": "A folded Workspace's second line ends with its main Agent's product mark instead of the product's name, and an Agent without a title of its own shows its product's mark too. Hover a mark to see the product's name."
+	},
+	"antigravity-background-tasks": {
+		"text": "Antigravity CLI reads as working again while its footer counts background tasks, as it did before 0.1.0-beta.27; since then it read idle once only background work remained."
+	},
+	"workspace-name-width": {
+		"text": "A Workspace's name in the Sidebar uses the width its row leaves free, and its second line runs the full width; before, names were cut at one fixed width."
+	},
+	"terminal-interface-page-down": {
+		"text": "In the terminal interface, `Page Down` with `Shift`, `Alt` or `Ctrl` reaches its shortcut or the program in the Panel; before, these keys were dropped."
+	},
+	"browse-machines": {
+		"text": "In the terminal interface, Browse machines in the global menu opens the list of machines again; since 0.1.0-beta.23, nothing opened it."
+	},
+	"machine-list-stays": {
+		"text": "In the terminal interface, the list of machines stays in view while a machine's menu or rename field is open; before, it went blank."
+	},
+	"empty-pick-box": {
+		"text": "A pick box with nothing to list shows its field alone; before, an empty block stood under it."
+	},
+	"settings-search-gap": {
+		"text": "In Settings, a search no longer leaves a gap above a group that follows one it hides."
+	},
+	"panels-drawn-once": {
+		"text": "The window draws a Tab's Panels once, not twice, when a terminal's title or an Agent's state changes."
+	}
+}

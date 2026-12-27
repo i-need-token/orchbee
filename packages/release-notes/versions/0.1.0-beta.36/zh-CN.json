@@ -1,0 +1,52 @@
+{
+	"browser": {
+		"title": "Orchbee 里的浏览器",
+		"text": "在终端旁边以标签页打开网页：你的 Agent 正在做的页面、它的文档，或已连接的机器上的页面，后者通过那台机器打开。从终端打开的链接先以预览显示在工作上方，可以留作标签页或放进浮窗，点别处就关闭。登录状态保存在你命名的身份里。Agent 可以用 `orchbee browser` 打开、阅读和操作网页。想照旧用系统浏览器打开终端里的链接，在 设置 › 终端 › 终端链接打开方式 中选择。"
+	},
+	"agents-in-fish": {
+		"title": "在 fish 中使用 Agent",
+		"text": "Agent 可以在 fish 3.1 及更高版本中启动和恢复。"
+	},
+	"git-news": {
+		"text": "没人操作时，Orchbee 不再每秒多次向 Git 询问变化。文件夹有变化时它才查看，边栏在约三秒内跟上。"
+	},
+	"graph-names-in-full": {
+		"text": "Git 图会完整显示提交的所有分支和标签，消息旁边放不下的名称会换行显示。"
+	},
+	"floating-window-empty-file": {
+		"text": "在浮窗中，双击标签栏的空白处会新建一个空文件，它的标签页和其他标签页一样。"
+	},
+	"window-follows-updates": {
+		"text": "连接到本机的另一台电脑更新了这里的 Orchbee，或者用安装脚本或 npm 更新后，桌面窗口不再停在旧版本。之前它有时连续几个版本都不变，也不提示更新；现在它会自己跟上。"
+	},
+	"input-method-space": {
+		"text": "在 Linux 上，用空格确认的输入法文字能送到终端，输入时不显示字母的输入法（例如搜狗）也一样。"
+	},
+	"agent-text-jumps": {
+		"text": "有些 Agent 会重绘输入框周围的区域，它们工作时，文字不再上下跳动。"
+	},
+	"command-w-r": {
+		"text": "在 macOS 上，窗口里没有内容使用 Command+W 或 Command+R 时，它们不再关闭或重新加载整个窗口。"
+	},
+	"terminal-failed": {
+		"text": "程序正常结束的终端，不再因为 Orchbee 当时正在回应它而显示“终端运行故障”。"
+	},
+	"busy-computer-recovery": {
+		"text": "电脑一度非常繁忙之后，`orchbee` 命令会找不到已打开的窗口，终端界面也无法再调整拆分的大小，直到你重新打开它们。现在两者都会自己恢复。"
+	},
+	"rapid-changes": {
+		"text": "工作区和标签页非常多时，一连串快速变化可能让窗口落后几秒，或自己重新加载并丢掉你最后一次点击。现在它会直接显示最新状态。"
+	},
+	"source-control-graph-speed": {
+		"text": "在非常大的仓库里，源代码管理的图形约一秒就能打开。之前在 Linux 内核的克隆里，每一页都要十秒以上。"
+	},
+	"qoder-china": {
+		"text": "Qoder 中国版现在会被识别为 Agent，在能启动 Agent 的地方都能启动它，重启后也会恢复它的对话。Qoder 使用中文时，Orchbee 现在能看出它在等你回答。"
+	},
+	"macos-linux-agents": {
+		"text": "在 macOS 和 Linux 上，MiniMax Code、Kimi Code 和 Pi 会被识别为 Agent。"
+	},
+	"camera-microphone": {
+		"text": "在 macOS 上，经你允许后，终端里的程序可以使用摄像头和麦克风，并控制其他应用。之前，macOS 不询问就直接拒绝。"
+	}
+}

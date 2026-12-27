@@ -1,0 +1,22 @@
+{
+	"remote-machines-desktop-window": {
+		"title": "Remote machines in the desktop window",
+		"text": "Add saved SSH machines and sign in from Settings › Machines. The sidebar groups Projects across machines, shows a Workspace's machine in its saved color, and keeps Workspaces visible when their machine disconnects. A Workspace's Change machine menu lets you choose where it runs."
+	},
+	"session-restarts-terminal-recovery": {
+		"title": "Session restarts and terminal recovery on Windows and macOS",
+		"text": "Orchbee can restart a Session while eligible terminals keep running, recover terminals after a Terminal Host failure, and move eligible terminals to a new Host during an update. Orchbee asks before replacing a Host with terminals it cannot move."
+	},
+	"start-agents-workspace": {
+		"title": "Start Agents from a Workspace",
+		"text": "The Workspace and New Tab menus list installed Agents and let you search for the one you want."
+	},
+	"new-agent-settings": {
+		"title": "New Agent settings",
+		"text": "You can opt in to automatic replies to supported Claude Code, Codex, Gemini CLI and OpenCode confirmation prompts. The switch applies to recognized prompts without evaluating the command. You can also have Orchbee send a configurable prompt to a live Codex session at its reported retry time."
+	},
+	"settings-terminal-improvements": {
+		"title": "Settings and terminal improvements",
+		"text": "About shows update status and the Update action. Terminal settings list installed shells for launch profiles and offer one restore switch for supported Agents and retained output. Dropping a file on a desktop terminal inserts its path."
+	}
+}

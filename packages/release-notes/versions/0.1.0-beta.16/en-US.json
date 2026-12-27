@@ -1,0 +1,10 @@
+{
+	"opening-session-starting-terminals-deleting": {
+		"title": "On macOS, opening a Session, starting its terminals, and deleting or renaming a Session no longer fail now and then",
+		"text": "When Orchbee let go of a file lock just as it started another program, the next step could find the lock still taken: a Session was reported as in use, its terminals did not start, or a delete or rename was refused, though nothing else was using it. Orchbee now releases every lock before it closes the file. Windows was not affected."
+	},
+	"terminal-font-isnt-installed-falls": {
+		"title": "A terminal font that isn't installed falls back to a monospace font",
+		"text": "In the window, when the font typed in Settings is missing, terminals and the preview use a monospace font instead of the system's default text font."
+	}
+}

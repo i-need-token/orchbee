@@ -1,0 +1,74 @@
+{
+	"remote-terminal-speed": {
+		"title": "Terminals on other machines respond as fast as ssh",
+		"text": "A key you type in a terminal on another machine now shows in about the time plain ssh takes on the same network, also while other terminals there print a lot; before, that could take five times as long. Output reaches you sooner, and a terminal with nothing new to show no longer keeps the connection busy."
+	},
+	"install-on-press": {
+		"title": "Updates install when you press Update",
+		"text": "Orchbee still downloads a new version by itself, but from this version on it installs it only when you press Update. Every window, terminal interface and Session then moves to the new version by itself, with terminals and Agents still running. A window with unsaved edits waits until none are left."
+	},
+	"machines-follow-version": {
+		"title": "Your machines follow this computer's version",
+		"text": "Before this computer moves to a new version, Orchbee installs that version on your other machines, so their terminals move with the Session. Settings › Machines has an Updates row for each machine: Automatic, the default for every machine, or Manual, where Orchbee asks before it installs anything there. On the command line: `orchbee machine set-updates <machine> --to managed` or `--to manual`. While an update waits for your machines, the window and the terminal interface say how many machines it is updating."
+	},
+	"file-bar-follows-terminal": {
+		"title": "The File Bar follows the terminal you are in",
+		"text": "It shows the files of the focused terminal, on the machine that runs it and from the folder it stands in, and remembers that for each Workspace. Switching back to one of the last four terminals shows its files at once, and a file opened there saves to that terminal's machine. In the window."
+	},
+	"doubao-cli": {
+		"title": "Doubao CLI",
+		"text": "It joins the built-in Agents: the Agent picker starts it with `doubao`, and a terminal that runs it shows its state like any other Agent's."
+	},
+	"background-process-ends": {
+		"title": "Orchbee quits fully soon after you close everything",
+		"text": "Once every window and Session has closed, the background Orchbee process that keeps your machines connected ends after about ten seconds instead of ten minutes."
+	},
+	"uncommitted-lines-only": {
+		"title": "Workspace rows count only uncommitted lines",
+		"text": "The Sidebar no longer shows the commits to push and pull."
+	},
+	"restart-left-terminals": {
+		"title": "Terminals an update could not move can be restarted",
+		"text": "When an update leaves some terminals on the older version, the others still move, and the status line and About name the ones left and offer Restart terminals…, which lists them and asks before it restarts each in its folder. In the window and in the terminal interface."
+	},
+	"restart-old-session": {
+		"title": "Restart Terminals… for a Session too old to update",
+		"text": "A Session that cannot update without restarting its terminals now offers Restart Terminals…: once you type the Session's name in the console window it opens, the Session stops and starts again, each terminal in its folder. Before, you had to stop it yourself."
+	},
+	"input-method-window": {
+		"text": "With an input method, the candidate window opens at the program's input also when the program draws its own cursor, as Orchbee's terminal interface does, instead of somewhere else in the terminal. In the window and in the terminal interface."
+	},
+	"hidden-cursor": {
+		"text": "A cursor that a program left hidden when it ended unexpectedly, as when an ssh connection drops, shows again at the shell's prompt."
+	},
+	"auto-allow-description": {
+		"text": "Auto-allow answers Claude Code's Bash confirmation also when its description is in Chinese, Japanese or Korean."
+	},
+	"replaced-agent-programs": {
+		"text": "Antigravity CLI and other Agents that replace their own program while they update stay recognized, also across a Session restart or update."
+	},
+	"remote-file-tabs": {
+		"text": "A file opened through a terminal on another machine opens in its own tab, even when this computer has a file at the same path, and links, previews and breadcrumbs in that tab open on that machine."
+	},
+	"tabs-of-closed-terminals": {
+		"text": "Tabs opened from a terminal that has since closed show their files again after a reload or an update."
+	},
+	"agent-list-handles": {
+		"text": "`orchbee agent list` shows each sub-Agent under the handle that selects it."
+	},
+	"automatic-machine-version": {
+		"text": "A machine set to Automatic that another computer had already moved to a newer version now gets this computer's version beside it, so the Session's terminals there can move with it. A machine whose disk is full says so."
+	},
+	"language-after-update": {
+		"text": "On macOS, the window keeps your language after an update; before, it opened in English."
+	},
+	"old-versions-removed": {
+		"text": "On macOS and Linux, versions Orchbee no longer runs are removed, as on Windows; before, they piled up."
+	},
+	"debian-menu-entry": {
+		"text": "On Linux, after you upgrade the Debian package, the menu entry starts the new version."
+	},
+	"installer-waits": {
+		"text": "The Windows installer waits for an install already under way instead of failing."
+	}
+}
