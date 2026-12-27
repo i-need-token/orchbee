@@ -16,12 +16,14 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 /*
  * Orchbee adaptation: the popover stands on a menu's surface and layer, opens in the container
  * `PopupContainerProvider` names and keeps a window's top inset free, as a menu does. `anchor` places
- * one that has no trigger of its own, as one a menu's row opens beside the thing it changes.
+ * one that has no trigger of its own, as one a menu's row opens beside the thing it changes, and
+ * `collisionAvoidance` keeps one on its side whose height changes while it is open.
  */
 function PopoverContent({
 	align = 'start',
 	alignOffset = 0,
 	anchor,
+	collisionAvoidance,
 	side = 'bottom',
 	sideOffset = 4,
 	className,
@@ -29,7 +31,7 @@ function PopoverContent({
 }: PopoverPrimitive.Popup.Props &
 	Pick<
 		PopoverPrimitive.Positioner.Props,
-		'align' | 'alignOffset' | 'anchor' | 'side' | 'sideOffset'
+		'align' | 'alignOffset' | 'anchor' | 'collisionAvoidance' | 'side' | 'sideOffset'
 	>) {
 	const collisionPadding = usePopupCollisionPadding();
 	const container = usePopupContainer();
@@ -40,6 +42,7 @@ function PopoverContent({
 				align={align}
 				alignOffset={alignOffset}
 				anchor={anchor}
+				collisionAvoidance={collisionAvoidance}
 				collisionPadding={collisionPadding}
 				side={side}
 				sideOffset={sideOffset}
