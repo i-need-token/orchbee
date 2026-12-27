@@ -29,14 +29,14 @@ interface StripAction {
 
 /**
  * Where a Panel's header would name the conversation, what the view tells it: a subagent's way back
- * or the conversation's title, then the ways to another conversation, to the person's messages and
- * to find, and the pull request the Agent opened.
+ * or the conversation's title, then the ways to another conversation and to find, and the pull request
+ * the Agent opened.
  */
 export function HeadingStrip({ heading }: HeadingStripProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	if (heading === null) return null;
 	const messages = agentConversationNavigationMessages;
-	const { earlier, find, fresh, nextMessage, previousMessage, pullRequest } = heading;
+	const { earlier, find, fresh, pullRequest } = heading;
 	const withKeys = (name: string, keys: string | null): string =>
 		keys === null ? name : `${name} (${keys})`;
 	const actions: StripAction[] = [];
@@ -60,32 +60,14 @@ export function HeadingStrip({ heading }: HeadingStripProps): ReactNode {
 			run: () => earlier.take(),
 		});
 	}
-	actions.push(
-		{
-			busy: false,
-			held: null,
-			icon: 'arrow-up',
-			id: 'previous',
-			name: withKeys(intl.formatMessage(messages.previousMessage), previousMessage.keys),
-			run: previousMessage.run,
-		},
-		{
-			busy: false,
-			held: null,
-			icon: 'arrow-down',
-			id: 'next',
-			name: withKeys(intl.formatMessage(messages.nextMessage), nextMessage.keys),
-			run: nextMessage.run,
-		},
-		{
-			busy: false,
-			held: null,
-			icon: 'search',
-			id: 'find',
-			name: withKeys(intl.formatMessage(messages.find), find.keys),
-			run: find.run,
-		},
-	);
+	actions.push({
+		busy: false,
+		held: null,
+		icon: 'search',
+		id: 'find',
+		name: withKeys(intl.formatMessage(messages.find), find.keys),
+		run: find.run,
+	});
 	if (pullRequest !== null) {
 		actions.push({
 			busy: false,

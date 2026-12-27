@@ -11,7 +11,6 @@ export type {
 	ConversationHandedBack,
 	ConversationHeading,
 	ConversationHindrance,
-	ConversationMove,
 	ConversationOrigin,
 	ConversationInputBox,
 	ConversationOutgoingMessage,

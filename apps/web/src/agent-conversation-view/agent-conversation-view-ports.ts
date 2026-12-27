@@ -569,8 +569,6 @@ export interface ConversationHeading {
 	readonly fresh: ConversationWay | null;
 	/** To an earlier one, likewise. */
 	readonly earlier: ConversationWay | null;
-	readonly previousMessage: ConversationMove;
-	readonly nextMessage: ConversationMove;
 	readonly find: ConversationMove;
 	/** The pull request the Agent opened, with what opens it; null for none. */
 	readonly pullRequest: {

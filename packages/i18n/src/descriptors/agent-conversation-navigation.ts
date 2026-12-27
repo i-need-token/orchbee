@@ -169,7 +169,7 @@ export const agentConversationNavigationMessages = defineMessages({
 	),
 	nextMessage: message(
 		'agentConversationNavigation.message.next',
-		'Item in a Panel’s menu and shortcut name: scrolls to the person’s next message in the conversation.',
+		'Shortcut name: scrolls to the person’s next message in the conversation.',
 	),
 	openAgentAgain: message(
 		'agentConversationNavigation.conversation.openAgain',
@@ -181,7 +181,7 @@ export const agentConversationNavigationMessages = defineMessages({
 	),
 	previousMessage: message(
 		'agentConversationNavigation.message.previous',
-		'Item in a Panel’s menu and shortcut name: scrolls to the person’s message before the one at the top.',
+		'Shortcut name: scrolls to the person’s message before the one at the top.',
 	),
 	newConversation: message(
 		'agentConversationNavigation.conversation.new',

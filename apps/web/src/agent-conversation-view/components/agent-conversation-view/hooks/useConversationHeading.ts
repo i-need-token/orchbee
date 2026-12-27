@@ -19,7 +19,6 @@ interface ConversationHeadingOptions {
 	readonly list: RefObject<HTMLElement | null>;
 	readonly ports: Pick<AgentConversationViewPorts, 'openLink' | 'shortcutPlatform' | 'showHeading'>;
 	readonly switches: ConversationSwitches;
-	readonly toMessage: (direction: 'next' | 'previous') => void;
 	readonly touch: boolean;
 	/** For a subagent's conversation, the way back as the view draws it; null for the main one. */
 	readonly trail: ReactElement | null;
@@ -35,7 +34,6 @@ export function useConversationHeading({
 	list,
 	ports: { openLink, shortcutPlatform, showHeading },
 	switches: { earlier, fresh },
-	toMessage,
 	touch,
 	trail,
 }: ConversationHeadingOptions): void {
@@ -54,23 +52,11 @@ export function useConversationHeading({
 							way.take(refused);
 						},
 					};
-		const jump = (direction: 'next' | 'previous') => () => {
-			giveKeys();
-			toMessage(direction);
-		};
 		return {
 			earlier: keyed(earlier),
 			find: { keys: conversationShortcutKeys('find', shortcutPlatform), run: find },
 			fresh: keyed(fresh),
 			keysHolder: () => list.current,
-			nextMessage: {
-				keys: conversationShortcutKeys('next-message', shortcutPlatform),
-				run: jump('next'),
-			},
-			previousMessage: {
-				keys: conversationShortcutKeys('previous-message', shortcutPlatform),
-				run: jump('previous'),
-			},
 			pullRequest:
 				pullRequestUrl === null
 					? null
@@ -89,7 +75,6 @@ export function useConversationHeading({
 		pullRequestUrl,
 		shortcutPlatform,
 		title,
-		toMessage,
 		touch,
 		trail,
 	]);

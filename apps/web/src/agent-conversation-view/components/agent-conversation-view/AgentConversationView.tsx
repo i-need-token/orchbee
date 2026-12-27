@@ -534,7 +534,6 @@ export function AgentConversationView({
 		list: listReference,
 		ports,
 		switches,
-		toMessage: jumps.toMessage,
 		touch,
 		trail: trailBar,
 	});

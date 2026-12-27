@@ -4,7 +4,6 @@ import type * as React from 'react';
 
 import type {
 	ConversationHeading,
-	ConversationMove,
 	ConversationWay,
 } from '../../../../../../../../../../agent-conversation-view';
 import type {
@@ -38,8 +37,8 @@ function group(
 
 /**
  * The rows the conversation that shows puts first in its Panel's menu: the ways to another
- * conversation where the header folds them, each greyed with why where it cannot be taken now; the
- * person's messages before and after and find, with their keys; and the pull request the Agent opened.
+ * conversation where the header folds them, each greyed with why where it cannot be taken now; find,
+ * with its keys; and the pull request the Agent opened.
  * Each group ends in a separator before the Panel's own rows. A row that leads into the conversation
  * leaves it the keys, and find leaves them in its box.
  */
@@ -76,20 +75,6 @@ export function conversationMenuEntries({
 						onSelect: intoConversation(() => taken.take()),
 					},
 				];
-	const move = (
-		id: string,
-		icon: ProductIconName,
-		label: string,
-		{ keys, run }: ConversationMove,
-		where: 'conversation' | 'kept' = 'conversation',
-	): WorkbenchActionMenuCommand => ({
-		icon,
-		id,
-		kind: 'command',
-		label,
-		onSelect: intoConversation(run, where),
-		shortcut: keys ?? undefined,
-	});
 	const ways = foldsWays
 		? [
 				...way(
@@ -106,23 +91,18 @@ export function conversationMenuEntries({
 				),
 			]
 		: [];
-	const { pullRequest } = heading;
+	const { find, pullRequest } = heading;
 	return [
 		...group('conversation-ways-end', ways),
-		...group('conversation-moves-end', [
-			move(
-				'conversation-previous-message',
-				'arrow-up',
-				intl.formatMessage(messages.previousMessage),
-				heading.previousMessage,
-			),
-			move(
-				'conversation-next-message',
-				'arrow-down',
-				intl.formatMessage(messages.nextMessage),
-				heading.nextMessage,
-			),
-			move('conversation-find', 'search', intl.formatMessage(messages.find), heading.find, 'kept'),
+		...group('conversation-find-end', [
+			{
+				icon: 'search',
+				id: 'conversation-find',
+				kind: 'command',
+				label: intl.formatMessage(messages.find),
+				onSelect: intoConversation(find.run, 'kept'),
+				shortcut: find.keys ?? undefined,
+			},
 		]),
 		...group(
 			'conversation-pull-request-end',
