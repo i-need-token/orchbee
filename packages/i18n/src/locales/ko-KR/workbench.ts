@@ -733,9 +733,9 @@ export const koKRWorkbenchMessages = {
 	'workbench.panels.actions.moveToTab': '패널을 탭으로 이동',
 	'workbench.floating.moveInto': '플로팅 창으로 이동',
 	'workbench.floating.moveOut': '플로팅 창에서 꺼내기',
-	'workbench.floating.dock.back': '원래 위치로 이동',
-	'workbench.floating.dock.right': '오른쪽으로 이동',
-	'workbench.floating.dock.layout': '레이아웃으로 이동',
+	'workbench.floating.dock.back': '원래 위치에 도킹',
+	'workbench.floating.dock.right': '오른쪽에 도킹',
+	'workbench.floating.dock.layout': '플로팅 창 도킹',
 	'workbench.floating.newTerminal': '플로팅 창에 새 터미널',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'{agent}의 하위 에이전트 {count, plural, other {#개}} 숨기기',

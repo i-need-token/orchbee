@@ -745,9 +745,9 @@ export const jaJPWorkbenchMessages = {
 	'workbench.panels.actions.moveToTab': 'パネルをタブに移動',
 	'workbench.floating.moveInto': 'フローティング ウィンドウに移動',
 	'workbench.floating.moveOut': 'フローティング ウィンドウから出す',
-	'workbench.floating.dock.back': '元の場所に戻す',
-	'workbench.floating.dock.right': '右側に移動',
-	'workbench.floating.dock.layout': 'レイアウトに移動',
+	'workbench.floating.dock.back': '元の場所にドッキング',
+	'workbench.floating.dock.right': '右側にドッキング',
+	'workbench.floating.dock.layout': 'フローティング ウィンドウをドッキング',
 	'workbench.floating.newTerminal': 'フローティング ウィンドウに新しいターミナル',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'「{agent}」の{count}個のサブエージェントを非表示',

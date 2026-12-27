@@ -764,9 +764,9 @@ export const ptPTWorkbenchMessages = {
 	'workbench.panels.actions.moveToTab': 'Mover painel para um separador',
 	'workbench.floating.moveInto': 'Mover para a janela flutuante',
 	'workbench.floating.moveOut': 'Tirar da janela flutuante',
-	'workbench.floating.dock.back': 'Mover de volta',
-	'workbench.floating.dock.right': 'Mover para a direita',
-	'workbench.floating.dock.layout': 'Mover para o esquema',
+	'workbench.floating.dock.back': 'Ancorar de volta no lugar',
+	'workbench.floating.dock.right': 'Ancorar à direita',
+	'workbench.floating.dock.layout': 'Ancorar janela flutuante',
 	'workbench.floating.newTerminal': 'Novo terminal na janela flutuante',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'Ocultar {count, plural, one {# subagente} other {# subagentes}} de {agent}',

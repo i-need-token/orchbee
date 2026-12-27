@@ -2858,19 +2858,19 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.floating.dock.back',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.back'],
 		description:
-			'Button of the floating window and row of its menu that move all its Tabs back to the place in the layout where the Area they make up stood before it was moved to the window.',
+			'Button of the floating window and row of its menu that dock all its Tabs back at the place in the layout where the Area they make up stood before it was moved to the window.',
 	},
 	floatingWindowDockRight: {
 		id: 'workbench.floating.dock.right',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.right'],
 		description:
-			"The same button and row for a window whose Tabs have no such place: they become an Area of their own on the layout's right, beside what the person works in.",
+			"The same button and row for a window whose Tabs have no such place: they are docked as an Area of their own on the layout's right, beside what the person works in.",
 	},
 	floatingWindowDockLayout: {
 		id: 'workbench.floating.dock.layout',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.layout'],
 		description:
-			"The same button and row for a layout that holds no Tab, or shows a single Area as on a phone: all the window's Tabs move into it as it is.",
+			"The same button and row for a layout that holds no Tab, or shows a single Area as on a phone: all the window's Tabs are docked into it as it is. Also the title Search shows for the Action, so it names the window.",
 	},
 	floatingWindowNewTerminal: {
 		id: 'workbench.floating.newTerminal',

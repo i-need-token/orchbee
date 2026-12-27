@@ -767,9 +767,9 @@ export const deDEWorkbenchMessages = {
 	'workbench.panels.actions.moveToTab': 'Panel in Tab verschieben',
 	'workbench.floating.moveInto': 'In schwebendes Fenster verschieben',
 	'workbench.floating.moveOut': 'Aus schwebendem Fenster herausnehmen',
-	'workbench.floating.dock.back': 'Zurückverschieben',
-	'workbench.floating.dock.right': 'Nach rechts verschieben',
-	'workbench.floating.dock.layout': 'Ins Layout verschieben',
+	'workbench.floating.dock.back': 'Wieder an alter Stelle andocken',
+	'workbench.floating.dock.right': 'Rechts andocken',
+	'workbench.floating.dock.layout': 'Schwebendes Fenster andocken',
 	'workbench.floating.newTerminal': 'Neues Terminal im schwebenden Fenster',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'{count, plural, one {# Subagent} other {# Subagenten}} von {agent} ausblenden',

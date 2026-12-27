@@ -683,9 +683,9 @@ export const zhTWWorkbenchMessages = {
 	'workbench.panels.actions.moveToTab': '將面板移至分頁',
 	'workbench.floating.moveInto': '移至浮動視窗',
 	'workbench.floating.moveOut': '移出浮動視窗',
-	'workbench.floating.dock.back': '移回原處',
-	'workbench.floating.dock.right': '移至右側',
-	'workbench.floating.dock.layout': '移至版面配置',
+	'workbench.floating.dock.back': '停駐回原處',
+	'workbench.floating.dock.right': '停駐到右側',
+	'workbench.floating.dock.layout': '停駐浮動視窗',
 	'workbench.floating.newTerminal': '在浮動視窗中新增終端機',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'隱藏 {agent} 的 {count, plural, other {# 個子代理程式}}',

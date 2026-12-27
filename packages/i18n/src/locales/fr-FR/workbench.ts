@@ -763,9 +763,9 @@ export const frFRWorkbenchMessages = {
 	'workbench.panels.actions.moveToTab': 'Déplacer le panneau vers un onglet',
 	'workbench.floating.moveInto': 'Déplacer vers la fenêtre flottante',
 	'workbench.floating.moveOut': 'Sortir de la fenêtre flottante',
-	'workbench.floating.dock.back': 'Remettre en place',
-	'workbench.floating.dock.right': 'Déplacer à droite',
-	'workbench.floating.dock.layout': 'Déplacer dans la disposition',
+	'workbench.floating.dock.back': 'Ancrer à nouveau à sa place',
+	'workbench.floating.dock.right': 'Ancrer à droite',
+	'workbench.floating.dock.layout': 'Ancrer la fenêtre flottante',
 	'workbench.floating.newTerminal': 'Nouveau terminal dans la fenêtre flottante',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'Masquer {count, plural, one {# sous-agent} other {# sous-agents}} de {agent}',

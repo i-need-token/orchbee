@@ -759,9 +759,9 @@ export const esESWorkbenchMessages = {
 	'workbench.panels.actions.moveToTab': 'Mover panel a una pestaña',
 	'workbench.floating.moveInto': 'Mover a ventana flotante',
 	'workbench.floating.moveOut': 'Sacar de la ventana flotante',
-	'workbench.floating.dock.back': 'Mover de vuelta',
-	'workbench.floating.dock.right': 'Mover a la derecha',
-	'workbench.floating.dock.layout': 'Mover al diseño',
+	'workbench.floating.dock.back': 'Acoplar de nuevo en su sitio',
+	'workbench.floating.dock.right': 'Acoplar a la derecha',
+	'workbench.floating.dock.layout': 'Acoplar ventana flotante',
 	'workbench.floating.newTerminal': 'Nuevo terminal en ventana flotante',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'Ocultar {count, plural, one {# subagente} other {# subagentes}} de {agent}',
