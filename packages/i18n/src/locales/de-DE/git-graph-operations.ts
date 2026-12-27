@@ -193,7 +193,6 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.compareFiles': 'Mit Ihren Dateien vergleichen',
 	'gitGraphOperations.menu.compareTwo': 'Diese beiden vergleichen',
 	'gitGraphOperations.menu.compareWith': 'Mit {branch} vergleichen',
-	'gitGraphOperations.menu.copy': 'Kopieren',
 	'gitGraphOperations.menu.copyHash':
 		'{count, plural, one {Hash kopieren} other {# Hashes kopieren}}',
 	'gitGraphOperations.menu.copyLink': 'Link kopieren',

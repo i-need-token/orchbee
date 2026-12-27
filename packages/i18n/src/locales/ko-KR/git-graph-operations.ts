@@ -179,7 +179,6 @@ export const koKRGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.compareFiles': '현재 파일과 비교',
 	'gitGraphOperations.menu.compareTwo': '두 커밋 비교',
 	'gitGraphOperations.menu.compareWith': '{branch} 분기와 비교',
-	'gitGraphOperations.menu.copy': '복사',
 	'gitGraphOperations.menu.copyHash': '{count, plural, =1 {해시 복사} other {해시 #개 복사}}',
 	'gitGraphOperations.menu.copyLink': '링크 복사',
 	'gitGraphOperations.menu.copyMessage': '커밋 메시지 복사',

@@ -544,10 +544,6 @@ export const gitGraphOperationsMessages = defineMessages({
 		'gitGraphOperations.menu.compareWith',
 		'Menu item of a branch or tag: what differs from the current branch.',
 	),
-	menuCopy: message(
-		'gitGraphOperations.menu.copy',
-		'Menu item of a commit that opens a submenu with what can be copied to the clipboard.',
-	),
 	menuCopyHash: message(
 		'gitGraphOperations.menu.copyHash',
 		'Menu item that copies the full hash of one or several commits.',
@@ -597,6 +593,10 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuMerge: message(
 		'gitGraphOperations.menu.merge',
 		'Menu item: brings what is right-clicked into the current branch.',
+	),
+	menuMore: message(
+		'gitGraphOperations.menu.more',
+		'Menu item of a commit, a branch or a tag that opens a submenu with what few people use; the last row before Delete.',
 	),
 	menuMoveBack: message(
 		'gitGraphOperations.menu.moveBack',

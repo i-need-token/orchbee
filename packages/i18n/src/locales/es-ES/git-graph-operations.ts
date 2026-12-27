@@ -192,7 +192,6 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.compareFiles': 'Comparar con tus archivos',
 	'gitGraphOperations.menu.compareTwo': 'Comparar estas dos',
 	'gitGraphOperations.menu.compareWith': 'Comparar con {branch}',
-	'gitGraphOperations.menu.copy': 'Copiar',
 	'gitGraphOperations.menu.copyHash': '{count, plural, one {Copiar hash} other {Copiar # hashes}}',
 	'gitGraphOperations.menu.copyLink': 'Copiar vínculo',
 	'gitGraphOperations.menu.copyMessage': 'Copiar mensaje',

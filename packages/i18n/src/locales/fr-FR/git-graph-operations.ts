@@ -193,7 +193,6 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.compareFiles': 'Comparer avec vos fichiers',
 	'gitGraphOperations.menu.compareTwo': 'Comparer ces deux commits',
 	'gitGraphOperations.menu.compareWith': 'Comparer avec {branch}',
-	'gitGraphOperations.menu.copy': 'Copier',
 	'gitGraphOperations.menu.copyHash':
 		'{count, plural, one {Copier le hachage} other {Copier # hachages}}',
 	'gitGraphOperations.menu.copyLink': 'Copier le lien',

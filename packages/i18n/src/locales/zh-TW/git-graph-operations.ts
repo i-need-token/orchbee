@@ -171,7 +171,6 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.compareFiles': '與目前的檔案比較',
 	'gitGraphOperations.menu.compareTwo': '比較這兩個提交',
 	'gitGraphOperations.menu.compareWith': '與 {branch} 比較',
-	'gitGraphOperations.menu.copy': '複製',
 	'gitGraphOperations.menu.copyHash': '{count, plural, =1 {複製雜湊} other {複製 # 個雜湊}}',
 	'gitGraphOperations.menu.copyLink': '複製連結',
 	'gitGraphOperations.menu.copyMessage': '複製提交訊息',

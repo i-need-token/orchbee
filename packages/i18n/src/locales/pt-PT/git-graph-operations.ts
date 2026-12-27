@@ -192,7 +192,6 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.compareFiles': 'Comparar com os ficheiros atuais',
 	'gitGraphOperations.menu.compareTwo': 'Comparar estes dois',
 	'gitGraphOperations.menu.compareWith': 'Comparar com {branch}',
-	'gitGraphOperations.menu.copy': 'Copiar',
 	'gitGraphOperations.menu.copyHash': '{count, plural, one {Copiar hash} other {Copiar # hashes}}',
 	'gitGraphOperations.menu.copyLink': 'Copiar ligação',
 	'gitGraphOperations.menu.copyMessage': 'Copiar mensagem',

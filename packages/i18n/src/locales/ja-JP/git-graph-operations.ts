@@ -185,7 +185,6 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.compareFiles': '現在のファイルと比較',
 	'gitGraphOperations.menu.compareTwo': 'この2つを比較',
 	'gitGraphOperations.menu.compareWith': '{branch}と比較',
-	'gitGraphOperations.menu.copy': 'コピー',
 	'gitGraphOperations.menu.copyHash':
 		'{count, plural, =1 {ハッシュのコピー} other {#個のハッシュのコピー}}',
 	'gitGraphOperations.menu.copyLink': 'リンクのコピー',
