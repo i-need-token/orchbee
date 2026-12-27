@@ -19,7 +19,10 @@ interface GitGraphHoldersProps {
 const FEW = 3;
 const MOST = 100;
 
-/** Which branches have a commit and since which release, each leading to its own row. */
+/**
+ * Which branches have a commit and since which release, each leading to its own row and named as its
+ * label in the graph is, for the menu that label has.
+ */
 export function GitGraphHolders({ commit, history, model }: GitGraphHoldersProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { branches, firstTag, missingIn } = useMemo(
@@ -33,6 +36,7 @@ export function GitGraphHolders({ commit, history, model }: GitGraphHoldersProps
 	const holder = ({ kind, name, short }: GraphReference): ReactNode => (
 		<button
 			className={styles['holder']}
+			data-reference={name}
 			key={name}
 			type='button'
 			onClick={() => model.goToReference(name)}

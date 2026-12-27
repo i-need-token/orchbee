@@ -11,8 +11,8 @@ interface GitGraphLabelProps {
 	readonly color: GraphColor;
 	/** Whether its whole name is longer than the row has room for, which a tooltip then shows. */
 	readonly cut: boolean;
-	/** Whether what is dragged now would be dropped on it. */
-	readonly dropTarget: boolean;
+	/** What on its row takes the drag above it, as the row names it; null while nothing does. */
+	readonly drop: string | null;
 	readonly label: GraphLabel;
 }
 
@@ -30,8 +30,12 @@ function LabelIcon({
 	return <ProductIcon name={current ? 'target' : REFERENCE_ICONS[kind]} size='disclosure' />;
 }
 
-/** A branch or tag as its commit's row shows it, with the remotes that have the branch there too. */
-export function GitGraphLabel({ color, cut, dropTarget, label }: GitGraphLabelProps): ReactNode {
+/**
+ * A branch or tag as its commit's row shows it, with the remotes that have the branch there too. A
+ * remote's name stands for its own remote branch: a menu, a double click, a drag and a drop there are
+ * that branch's, as they are the label's own everywhere else on it.
+ */
+export function GitGraphLabel({ color, cut, drop, label }: GitGraphLabelProps): ReactNode {
 	const { current, reference, remotes } = label;
 	const { kind, name, short } = reference;
 	const shown = (
@@ -39,7 +43,7 @@ export function GitGraphLabel({ color, cut, dropTarget, label }: GitGraphLabelPr
 			className={styles['root']}
 			data-color={color}
 			data-current={current ? '' : undefined}
-			data-drop-target={dropTarget ? '' : undefined}
+			data-drop-target={drop === name ? '' : undefined}
 			data-reference={name}
 		>
 			<span className={styles['icon']}>
@@ -49,7 +53,12 @@ export function GitGraphLabel({ color, cut, dropTarget, label }: GitGraphLabelPr
 				<GitGraphName name={short} short={cut} />
 			</span>
 			{remotes.map(({ name: remoteName, remote }) => (
-				<span className={styles['remote']} key={remoteName}>
+				<span
+					className={styles['remote']}
+					data-drop-target={drop === remoteName ? '' : undefined}
+					data-reference={remoteName}
+					key={remoteName}
+				>
 					{remote}
 				</span>
 			))}

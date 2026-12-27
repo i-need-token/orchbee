@@ -205,6 +205,7 @@ export function GitGraphDetails({
 						commit={subject.commit}
 						details={details}
 						history={history}
+						menuOf={menuOf}
 						model={model}
 						parents={parents}
 						summary={summaryOf(subject.commit)}

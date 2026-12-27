@@ -7,7 +7,10 @@ export function hitRow(history: ShownHistory, target: EventTarget | null): strin
 	return row === null ? null : rowKeyAt(history, Number(row.getAttribute('data-row')));
 }
 
-/** The branch or tag whose label a part of the list is in, by its full name. */
+/**
+ * The branch or tag a part of the list names, by its full name: the one whose label it is in, or the
+ * remote branch whose remote it is within a label.
+ */
 export function hitLabel(target: EventTarget | null): string | null {
 	const label = target instanceof Element ? target.closest('[data-reference]') : null;
 	return label?.getAttribute('data-reference') ?? null;

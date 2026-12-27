@@ -58,7 +58,8 @@ function dropPlace({ key, label }: GraphRowPlace): GraphDropPlace {
 
 /**
  * Drags branches and tags by their labels and commits by their rows, and takes drags of the graph on
- * them. A commit with one label takes a drop for its branch, wherever on the row it lands.
+ * them. A commit with one label takes a drop for its branch, wherever on the row it lands but on a
+ * remote's name in that label, which takes it for the remote branch.
  */
 export function useGraphRowDrag({
 	commitsWith,

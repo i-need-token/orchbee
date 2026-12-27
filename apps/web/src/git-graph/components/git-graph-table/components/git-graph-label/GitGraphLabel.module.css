@@ -65,13 +65,18 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
-/* The remotes that have the branch at the same commit follow its name as a row's second text does. */
+/* The remotes that have the branch at the same commit follow its name as a row's second text does.
+   Each stands for its own remote branch, so it has a box of its own for the ring of a drop on it;
+   the box takes no room that the name before it and the pill's end did not have. */
 .remote {
 	flex: none;
+	border-radius: var(--ob-ref-radius-xs);
 	color: var(--ob-sys-color-text-secondary);
-	padding-inline-start: var(--ob-ref-space-1-5);
+	margin-inline: var(--ob-ref-space-1) calc(-1 * var(--ob-ref-space-0-5));
+	padding-inline: var(--ob-ref-space-0-5);
 }
 
-.root[data-drop-target] {
+.root[data-drop-target],
+.remote[data-drop-target] {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }

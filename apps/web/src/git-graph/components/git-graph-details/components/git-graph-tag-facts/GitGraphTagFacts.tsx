@@ -34,8 +34,10 @@ export function GitGraphTagFacts({
 	return (
 		<section className={styles['root']}>
 			<h3 className={styles['tag']}>
-				<ProductIcon name='tag' />
-				<span className={styles['name']}>{short}</span>
+				<span className={styles['label']} data-reference={name}>
+					<ProductIcon name='tag' />
+					<span className={styles['name']}>{short}</span>
+				</span>
 				<span className={styles['made']}>{made.join(' · ')}</span>
 			</h3>
 			<GitGraphMessage history={history} model={model} text={text} onOpenLink={onOpenLink} />

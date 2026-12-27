@@ -14,6 +14,14 @@
 	gap: var(--ob-ref-space-1);
 }
 
+/* The tag by its mark and name, which answer for it as its label in the graph does. */
+.label {
+	display: inline-flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}
+
 .name {
 	overflow: hidden;
 	min-width: 0;

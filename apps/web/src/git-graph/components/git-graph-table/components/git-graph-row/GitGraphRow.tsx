@@ -41,7 +41,10 @@ interface GitGraphRowProps {
 	readonly color: GraphColor;
 	readonly columns: GraphColumnsShown;
 	readonly content: GraphRowContent;
-	/** What on it takes the drag above it: `commit`, or a label by the full name of its branch or tag. */
+	/**
+	 * What on it takes the drag above it: `commit`, or a label or a remote's name in one, by the full
+	 * name of its branch or tag.
+	 */
 	readonly drop: string | null;
 	/** Whether it is the commit checked out. */
 	readonly head: boolean;
@@ -131,7 +134,7 @@ export const GitGraphRow = memo(function GitGraphRow({
 							<GitGraphLabel
 								color={color}
 								cut={cut}
-								dropTarget={drop === label.reference.name}
+								drop={drop}
 								key={label.reference.name}
 								label={label}
 							/>
