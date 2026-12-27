@@ -11,4 +11,5 @@ export const jaJPReleaseNotesMessages = {
 	'releaseNotes.updated': '{version}に更新しました',
 	'releaseNotes.version.running': '現在のバージョン',
 	'releaseNotes.version.waiting': '新しいバージョン',
+	'releaseNotes.viewAll': 'すべて表示',
 } as const satisfies Readonly<Partial<Record<ReleaseNotesMessageId, string>>>;

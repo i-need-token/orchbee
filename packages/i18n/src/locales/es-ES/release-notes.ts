@@ -11,4 +11,5 @@ export const esESReleaseNotesMessages = {
 	'releaseNotes.updated': 'Actualizado a {version}',
 	'releaseNotes.version.running': 'Versión actual',
 	'releaseNotes.version.waiting': 'Nueva versión',
+	'releaseNotes.viewAll': 'Ver todo',
 } as const satisfies Readonly<Partial<Record<ReleaseNotesMessageId, string>>>;

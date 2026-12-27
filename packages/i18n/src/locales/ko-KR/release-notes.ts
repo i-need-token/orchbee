@@ -11,4 +11,5 @@ export const koKRReleaseNotesMessages = {
 	'releaseNotes.updated': '{version}(으)로 업데이트됨',
 	'releaseNotes.version.running': '현재 버전',
 	'releaseNotes.version.waiting': '새 버전',
+	'releaseNotes.viewAll': '모두 보기',
 } as const satisfies Readonly<Partial<Record<ReleaseNotesMessageId, string>>>;

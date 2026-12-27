@@ -11,4 +11,5 @@ export const deDEReleaseNotesMessages = {
 	'releaseNotes.updated': 'Auf {version} aktualisiert',
 	'releaseNotes.version.running': 'Aktuelle Version',
 	'releaseNotes.version.waiting': 'Neue Version',
+	'releaseNotes.viewAll': 'Alle ansehen',
 } as const satisfies Readonly<Partial<Record<ReleaseNotesMessageId, string>>>;
