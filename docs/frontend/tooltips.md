@@ -17,6 +17,8 @@ A tooltip is admitted in exactly two cases:
 
 Everything else stays without one: a tooltip that repeats visible text; one that adds secondary detail, such as a directory, branch, machine, count, or a state word beside text that already shows; and one on a row, a line, or another container rather than on a control. Information a row or chrome needs is shown in it or reached through its menu, never left to hover.
 
+A list may instead show one hover card for all its rows, as the [sidebar](../../apps/web/docs/project-workspace.md#row-cards) and the [virtual tree](../../apps/web/docs/virtual-tree.md#row-hovers) do. A card holds secondary detail, which the row leaves out so that the list stays easy to scan; what a person must see to act stays on the row. A row with a card has no tooltip.
+
 ## Content contract
 
 - Required instructions, state, validation, or error recovery remain visible without hover.

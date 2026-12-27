@@ -142,11 +142,13 @@ focus.
 A Project or Recents heading shows its fold control while folded, and while open only under the
 pointer or focus.
 
-Both Clients give a Workspace row the same lines. The first holds its name and, at its end, only for
-another machine than this computer, that machine's mark, which gives way before the name. The second
-shows the branch or the folder's own name and ends with the nonzero counts of lines added and
-removed by uncommitted changes. While that machine is disconnected, a word in the warning color
-takes the place of the counts and the rest of the row dims.
+Both Clients give a Workspace row the same lines. The first holds its name; the second shows the
+branch or the folder's own name. While the machine it runs on is disconnected, a word in the warning
+color ends the second line and the rest of the row dims. The TUI also ends the first line with the
+machine's mark, only for another machine than this computer, which gives way before the name, and the
+second with the nonzero counts of lines added and removed by uncommitted changes, whose place that word
+takes. The GUI says both in a card beside the row that the pointer rests on, as it does for an Agent
+row's machine, time and product.
 While its Agents are folded, a third line shows them. A Workspace shows its Agent rows from its
 first Agent on until the person folds them. A primary press anywhere on the row selects the
 Workspace, and only its fold control and tools act on their own; a secondary press anywhere on it
