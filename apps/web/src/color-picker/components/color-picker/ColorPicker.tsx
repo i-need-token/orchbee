@@ -1,11 +1,11 @@
 import { Button } from '@orchbee/ui/components';
 import type { PointerEvent, ReactNode } from 'react';
 
-import { randomColor } from '../color';
-import type { ColorPickerMessages } from './color-picker-messages';
-import { ColorPickerFields } from './components/color-picker-fields/ColorPickerFields';
-import { useColorHsv } from './hooks/useColorHsv';
-import { useSettledColor } from './hooks/useSettledColor';
+import { randomColor } from '../../../color';
+import type { ColorPickerMessages } from '../../color-picker-messages';
+import { ColorPickerFields } from '../color-picker-fields/ColorPickerFields';
+import { useColorHsv } from '../../useColorHsv';
+import { useSettledColor } from '../../useSettledColor';
 import styles from './ColorPicker.module.css';
 
 interface ColorPickerProps {

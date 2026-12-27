@@ -2,6 +2,8 @@ import { terminalSettingsMessages as messages, useOrchbeeIntl } from '@orchbee/i
 import { Button, Input } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { ColorPickerButton, useColorPickerMessages } from '../../../../../color-picker';
+import { machineSwatchColor, parseMachineCustomColor } from '../../../../../machine-color';
 import type {
 	TerminalSettingsMachine,
 	TerminalSettingsMachineUpdates,
@@ -11,7 +13,6 @@ import { answersConfirmation } from '../../../../utils/answersConfirmation';
 import { SettingsGroup } from '../../../settings-group/SettingsGroup';
 import { SettingsRow } from '../../../settings-row/SettingsRow';
 import { SettingsSelect } from '../../../settings-select/SettingsSelect';
-import { MachineColorSelect } from '../machine-color-select/MachineColorSelect';
 import { MachineStateWord } from '../machine-state-word/MachineStateWord';
 import styles from './MachinePage.module.css';
 
@@ -38,6 +39,7 @@ export function MachinePage({
 	passwords,
 }: MachinePageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
+	const colorMessages = useColorPickerMessages();
 	const idle = machine.removing !== true;
 	const id = machine.machine;
 	const action =
@@ -53,11 +55,15 @@ export function MachinePage({
 					label={intl.formatMessage(messages.pageMachinesColorLabel)}
 					query=''
 				>
-					<MachineColorSelect
-						named
-						color={machine.color}
+					<ColorPickerButton
+						color={machineSwatchColor(machine.color)}
 						disabled={!idle}
-						onChoose={(color) => machines.request({ act: 'set-color', color, machine: id })}
+						messages={colorMessages}
+						onSettledColor={(picked) => {
+							const color = parseMachineCustomColor(picked);
+							if (color === null || color === machine.color) return;
+							machines.request({ act: 'set-color', color, machine: id });
+						}}
 					/>
 				</SettingsRow>
 				<UpdatesRow disabled={!idle} machine={machine} machines={machines} />

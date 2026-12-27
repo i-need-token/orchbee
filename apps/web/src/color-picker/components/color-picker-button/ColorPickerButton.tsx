@@ -11,14 +11,16 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { parseColor } from '../../../color';
 import type { ColorPickerMessages } from '../../color-picker-messages';
-import { ColorPicker } from '../../ColorPicker';
-import { shownColor } from '../../utils/shownColor';
+import { ColorPicker } from '../color-picker/ColorPicker';
+import { shownColor } from '../../shown-color';
 import styles from './ColorPickerButton.module.css';
 
 /** What the picker opens on where the screen cannot say which color a token shows. */
 const UNREAD_COLOR = '#808080';
 
 interface ColorPickerButtonProps {
+	/** The edge of the swatch the picker lines up with: its own end where it stands at a row's end. */
+	readonly align?: 'end' | 'start' | undefined;
 	/** `#rrggbb`, or any other CSS color, which the picker reads as the screen shows it. */
 	readonly color: string;
 	readonly disabled?: boolean | undefined;
@@ -34,6 +36,7 @@ interface ColorPickerButtonProps {
  * swatch and the picker follow a change at once, before the caller has given it back.
  */
 export function ColorPickerButton({
+	align = 'end',
 	color,
 	disabled = false,
 	messages,
@@ -87,7 +90,7 @@ export function ColorPickerButton({
 				<TooltipContent side='top'>{hex}</TooltipContent>
 			</Tooltip>
 			<PopoverContent
-				align='end'
+				align={align}
 				aria-label={messages.color}
 				className={styles['popup']}
 				data-slot='color-picker'

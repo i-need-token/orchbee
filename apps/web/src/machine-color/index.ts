@@ -1,7 +1,8 @@
 export {
-	MACHINE_COLOR_PRESETS,
 	MachineColorSchema,
 	machineColorValue,
+	machineSwatchColor,
+	newMachineColor,
 	parseMachineCustomColor,
 } from './machine-color';
-export type { MachineColor, MachineColorPreset } from './machine-color';
+export type { MachineColor } from './machine-color';

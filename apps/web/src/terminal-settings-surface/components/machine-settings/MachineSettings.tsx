@@ -127,7 +127,14 @@ export function MachineSettings({
 					/>
 				</SettingsChildPage>
 			)}
-			{adding ? <MachineAddDialog add={view.add} machines={machines} onClose={closeAdd} /> : null}
+			{adding ? (
+				<MachineAddDialog
+					add={view.add}
+					machines={machines}
+					taken={view.machines.map((entry) => entry.color)}
+					onClose={closeAdd}
+				/>
+			) : null}
 		</>
 	);
 }

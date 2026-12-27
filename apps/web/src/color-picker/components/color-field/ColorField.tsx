@@ -3,7 +3,7 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { parseColor, type Hsv } from '../../../color';
 import type { ColorPickerMessages } from '../../color-picker-messages';
-import { useDragShares } from '../../hooks/useDragShares';
+import { useDragShares } from '../../useDragShares';
 import styles from './ColorField.module.css';
 
 /** Every hue from red around to red, as the strip shows them. */

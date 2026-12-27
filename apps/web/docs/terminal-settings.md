@@ -410,6 +410,10 @@ any run there, Remove first says how many stop, and whether they keep running on
 machine, in the warning tone, with Not now and Remove. The removal then waits, the row saying
 Removing…, until the Session released the machine, and carries how that ended to the machines
 process.
+A machine's color, on its page and in that Dialog, is a swatch that opens the color picker of the
+icon chooser, with no list of presets: a preset's name a machine has stays until the person picks,
+and a pick is kept as `#rrggbb`. A new machine starts on a random color apart from the others. Names,
+the `@` and dots use the nearest color of its hue that reads where the chosen one would not.
 Add machine…, the card's last line, opens a Dialog with the TUI's Add
 Machine form: the color before the address, the SSH config hosts below it, which Down and Up
 highlight and Enter or a click takes into the address, and the checks named as they run;

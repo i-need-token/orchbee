@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 
 import type { Hsv } from '../../../color';
-import { useDragShares } from '../../hooks/useDragShares';
+import { useDragShares } from '../../useDragShares';
 import styles from './ColorArea.module.css';
 
 /** Half the thumb's 12 px, which it keeps clear at each edge of the area. */

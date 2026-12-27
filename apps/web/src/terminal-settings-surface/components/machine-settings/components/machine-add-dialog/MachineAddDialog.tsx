@@ -10,12 +10,21 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import {
+	ColorPickerButton,
+	shownCssColor,
+	useColorPickerMessages,
+} from '../../../../../color-picker';
+import {
+	machineSwatchColor,
+	newMachineColor,
+	parseMachineCustomColor,
+} from '../../../../../machine-color';
 import type {
 	TerminalSettingsMachineColor,
 	TerminalSettingsMachines,
 	TerminalSettingsMachinesView,
 } from '../../../../types/terminal-settings-surface';
-import { MachineColorSelect } from '../machine-color-select/MachineColorSelect';
 import styles from './MachineAddDialog.module.css';
 
 interface MachineAddDialogProps {
@@ -23,6 +32,8 @@ interface MachineAddDialogProps {
 	readonly machines: TerminalSettingsMachines;
 	/** The form closed: given up, or its machine saved. */
 	readonly onClose: () => void;
+	/** The colors of the machines there already are, which a new one's stands apart from. */
+	readonly taken: readonly TerminalSettingsMachineColor[];
 }
 
 /** Scrolls the highlighted host into the list's view. */
@@ -31,7 +42,8 @@ function reveal(element: HTMLDivElement | null): void {
 }
 
 /**
- * Add Machine, as the TUI's form adds: the color before the address on one line, then the SSH
+ * Add Machine, as the TUI's form adds: the color before the address on one line, a random one until
+ * the person picks another, then the SSH
  * config hosts, one a line in a list that scrolls, any of which the address takes, and the line
  * that says the machine is kept on this computer's version. No name is asked: the machine takes
  * its host's, and its page renames it. Add runs the eight checks and names the one running; a login
@@ -42,7 +54,9 @@ export function MachineAddDialog({
 	add,
 	machines,
 	onClose,
+	taken,
 }: MachineAddDialogProps): React.ReactNode {
+	const colorMessages = useColorPickerMessages();
 	const formId = React.useId();
 	const addressId = React.useId();
 	const addressNoteId = React.useId();
@@ -52,7 +66,13 @@ export function MachineAddDialog({
 	const addressField = React.useRef<HTMLInputElement>(null);
 	const { form, labels } = add;
 	const [address, setAddress] = React.useState('');
-	const [color, setColor] = React.useState<TerminalSettingsMachineColor | null>(null);
+	const [color, setColor] = React.useState<TerminalSettingsMachineColor>(() =>
+		newMachineColor(
+			taken
+				.map((other) => parseMachineCustomColor(other) ?? shownCssColor(machineSwatchColor(other)))
+				.filter((other) => other !== null),
+		),
+	);
 	// The host Down and Up move to while the address keeps the keyboard, as the TUI's form does.
 	const [highlight, setHighlight] = React.useState<number | null>(null);
 	const [submitted, setSubmitted] = React.useState<string | null>(null);
@@ -82,7 +102,6 @@ export function MachineAddDialog({
 	const lines = current ? form.lines : [];
 	const problem = current ? form.problem : null;
 	const blocked = current && form.blocked;
-	const chosen = color ?? form?.color ?? 'cyan';
 	const highlighted = highlight === null ? undefined : hosts[highlight];
 	const optionId = (index: number): string => `${hostsId}-${index}`;
 	const take = (host: string): void => {
@@ -93,7 +112,7 @@ export function MachineAddDialog({
 	const submit = (): void => {
 		if (running || blocked) return;
 		setSubmitted(address);
-		machines.request({ act: 'add', address, color: chosen });
+		machines.request({ act: 'add', address, color });
 	};
 	const addressProblem = problem?.field === 'address' ? problem.text : null;
 	const formProblem = problem !== null && problem.field === null ? problem.text : null;
@@ -125,7 +144,13 @@ export function MachineAddDialog({
 							{labels.address}
 						</label>
 						<div className={styles['target']}>
-							<MachineColorSelect color={chosen} disabled={running} onChoose={setColor} />
+							<ColorPickerButton
+								align='start'
+								color={machineSwatchColor(color)}
+								disabled={running}
+								messages={colorMessages}
+								onColor={(picked) => setColor(parseMachineCustomColor(picked) ?? color)}
+							/>
 							<Input
 								ref={addressField}
 								aria-activedescendant={highlight === null ? undefined : optionId(highlight)}

@@ -8,7 +8,7 @@ export const LIGHT_SURFACE: Triple = channels('#eaeaea');
 export const DARK_SURFACE: Triple = channels('#262626');
 
 /** The contrast a drawing needs against the surface behind it to be made out. */
-export const LEAST_DRAWING_CONTRAST = 3;
+const LEAST_DRAWING_CONTRAST = 3;
 
 /**
  * The color as chosen where it is made out on that surface, and otherwise the nearest color of its

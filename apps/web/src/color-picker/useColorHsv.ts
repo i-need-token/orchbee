@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useState } from 'react';
 
-import { colorHsv, hsvColor, type Hsv } from '../../color';
+import { colorHsv, hsvColor, type Hsv } from '../color';
 
 /**
  * A color as a color area shows it, and the way to change it there. A grey has no hue and black
