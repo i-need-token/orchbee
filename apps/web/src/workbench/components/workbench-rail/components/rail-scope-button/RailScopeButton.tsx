@@ -12,6 +12,8 @@ interface RailScopeButtonProps {
 	readonly onPress: () => void;
 	/** What the Sidebar lists is this one's: the rail's one raised place. */
 	readonly pressed: boolean;
+	/** The Project it stands for, by which its card finds it; absent on the mark. */
+	readonly projectId?: string | undefined;
 	readonly slot: string;
 	/** The state its Agents ask for the person with; null while none does. */
 	readonly state: AgentStateLook | null;
@@ -25,6 +27,7 @@ export function RailScopeButton({
 	label,
 	onPress,
 	pressed,
+	projectId,
 	slot,
 	state,
 	tooltip,
@@ -34,6 +37,7 @@ export function RailScopeButton({
 			aria-label={label}
 			aria-pressed={pressed}
 			className={styles['root']}
+			data-rail-project={projectId}
 			data-slot={slot}
 			type='button'
 			onClick={onPress}

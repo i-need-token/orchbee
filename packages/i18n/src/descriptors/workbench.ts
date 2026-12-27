@@ -2939,7 +2939,13 @@ export const workbenchMessages = defineMessages({
 	sidebarCardAgents: {
 		id: 'workbench.sidebar.card.agents',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.agents'],
-		description: "Label in the card beside a Workspace row, before its Agents' states in words.",
+		description:
+			"Label in the card beside a Workspace row or a Project's tile, before its Agents' states in words.",
+	},
+	sidebarCardWorkspaces: {
+		id: 'workbench.sidebar.card.workspaces',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.workspaces'],
+		description: "Label in the card beside a Project's tile, before how many Workspaces it has.",
 	},
 	sidebarCardAutoAllow: {
 		id: 'workbench.sidebar.card.autoAllow',

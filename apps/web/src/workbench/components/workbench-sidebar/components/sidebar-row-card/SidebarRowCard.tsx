@@ -1,15 +1,22 @@
-import { AnchoredHoverCard, type HoverCardAnchor } from '@orchbee/ui/components';
-import * as React from 'react';
+import type * as React from 'react';
 
+import type { ListHoverTarget } from '../../../../../list-hover';
 import type { ProjectWorkspaceState } from '../../../../../project-workspace';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../types/workbench-agent-overview';
 import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkbenchProjectNavigationMessages } from '../../types/workbench-sidebar-types';
+import { SidebarHoverCard } from '../../../sidebar-hover-card/SidebarHoverCard';
 import { AgentCard } from './components/agent-card/AgentCard';
 import { WorkspaceCard } from './components/workspace-card/WorkspaceCard';
-import { useSidebarRowHover, type SidebarRowTarget } from './hooks/useSidebarRowHover';
 import { sidebarRowMachine } from './utils/sidebarRowMachine';
+
+/** A row the Sidebar shows a card beside. */
+interface SidebarRowTarget extends ListHoverTarget {
+	/** The Workspace's ID, or the terminal Presentation of an Agent's row. */
+	readonly key: string;
+	readonly level: 'agent' | 'workspace';
+}
 
 interface SidebarRowCardProps {
 	readonly agentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
@@ -22,26 +29,17 @@ interface SidebarRowCardProps {
 	readonly state: ProjectWorkspaceState;
 }
 
-/** How far below its anchor's top the shared card starts, in pixels, which the anchor takes back. */
-const CARD_DROP = 4;
+/** The controls in a row, which say what they do themselves; a row's own control covers the row. */
+const ROW_CONTROLS = 'button:not([data-sidebar-nav])';
 
-/** A card is beside the Sidebar, its top level with the row's. */
-function anchorOf(row: Element): HoverCardAnchor {
-	return {
-		contextElement: row,
-		getBoundingClientRect: () => {
-			const { height, top } = row.getBoundingClientRect();
-			const sidebar = row.closest('[data-slot="workbench-sidebar"]') ?? row;
-			const { left, right, width } = sidebar.getBoundingClientRect();
-			const y = top - CARD_DROP;
-			return { bottom: y + height, height, left, right, top: y, width, x: left, y };
-		},
-	};
-}
-
-function readSide(row: Element): 'left' | 'right' {
-	const direction = row.ownerDocument.defaultView?.getComputedStyle(row).direction;
-	return direction === 'rtl' ? 'left' : 'right';
+function rowTargetAt(list: HTMLElement, node: EventTarget | null): SidebarRowTarget | null {
+	if (!(node instanceof Element) || node.closest(ROW_CONTROLS) !== null) return null;
+	const element = node.closest('[data-agent-row], [data-workspace-row]');
+	if (element === null || !list.contains(element)) return null;
+	const workspaceId = element.getAttribute('data-workspace-row');
+	const key = workspaceId ?? element.getAttribute('data-presentation-id');
+	if (key === null) return null;
+	return { element, key, kind: 'card', level: workspaceId === null ? 'agent' : 'workspace' };
 }
 
 /**
@@ -99,25 +97,12 @@ export function SidebarRowCard({
 	};
 	const cardOf = ({ key, level }: SidebarRowTarget): React.ReactNode =>
 		level === 'workspace' ? workspaceCard(key) : agentCard(key);
-	const hover = useSidebarRowHover(listReference, cardOf);
-	const view = React.useSyncExternalStore(hover.subscribe, hover.getSnapshot);
-	const row = view?.target.element;
-	const place = React.useMemo(
-		() => (row === undefined ? null : { anchor: anchorOf(row), side: readSide(row) }),
-		[row],
-	);
-	if (view === null || place === null) return null;
 	return (
-		<AnchoredHoverCard
-			anchor={place.anchor}
-			focused={false}
-			kind='card'
-			open={view.open}
-			side={place.side}
-			onClose={hover.dismiss}
-			onPointerInside={hover.pointerInside}
-		>
-			{cardOf(view.target) ?? view.content}
-		</AnchoredHoverCard>
+		<SidebarHoverCard
+			cardOf={cardOf}
+			column='[data-slot="workbench-sidebar"]'
+			listReference={listReference}
+			targetAt={rowTargetAt}
+		/>
 	);
 }

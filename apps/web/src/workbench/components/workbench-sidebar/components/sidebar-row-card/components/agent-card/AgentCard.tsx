@@ -9,8 +9,8 @@ import type {
 } from '../../../../../../types/workbench-agent-overview';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import type { WorkbenchProjectNavigationMessages } from '../../../../types/workbench-sidebar-types';
-import { CardFrame } from '../card-frame/CardFrame';
-import { CardLine } from '../card-line/CardLine';
+import { SidebarCardFrame } from '../../../../../sidebar-card-frame/SidebarCardFrame';
+import { SidebarCardLine } from '../../../../../sidebar-card-line/SidebarCardLine';
 import { CardMachine } from '../card-machine/CardMachine';
 import { CardPath } from '../card-path/CardPath';
 import { AgentCardTime } from './components/agent-card-time/AgentCardTime';
@@ -50,12 +50,12 @@ export function AgentCard({
 	const agent = row.kind === 'agent' ? row : null;
 	const confirmation = agent?.confirmation;
 	return (
-		<CardFrame
+		<SidebarCardFrame
 			title={rowTitle(row)}
 			lines={
 				<>
 					{agent === null ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardAgent)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardAgent)}>
 							<span className={styles['agent']}>
 								{hasAgentProductMark(agent.providerId) ? (
 									<span className={styles['mark']}>
@@ -67,29 +67,29 @@ export function AgentCard({
 								) : null}
 								<span className={styles['product']}>{agent.agentLabel}</span>
 							</span>
-						</CardLine>
+						</SidebarCardLine>
 					)}
 					{folder === null ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardFolder)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardFolder)}>
 							<CardPath path={folder} />
-						</CardLine>
+						</SidebarCardLine>
 					)}
 					{machine === null ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardMachine)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardMachine)}>
 							<CardMachine mark={machine} />
-						</CardLine>
+						</SidebarCardLine>
 					)}
 					{confirmation === undefined || confirmation.choice === 'off' ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardAutoAllow)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardAutoAllow)}>
 							{confirmation.choice === 'run'
 								? messages.agentMenuConfirmationsRun
 								: confirmation.agentTypeLabel}
-						</CardLine>
+						</SidebarCardLine>
 					)}
 					{subStatusLabel === null ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardSubAgents)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardSubAgents)}>
 							{subStatusLabel}
-						</CardLine>
+						</SidebarCardLine>
 					)}
 				</>
 			}
@@ -103,6 +103,6 @@ export function AgentCard({
 					</span>
 				</span>
 			)}
-		</CardFrame>
+		</SidebarCardFrame>
 	);
 }

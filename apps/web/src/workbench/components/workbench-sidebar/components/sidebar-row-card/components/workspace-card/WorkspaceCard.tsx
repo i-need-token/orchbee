@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 
 import type { WorkbenchWorkspaceMachineMark } from '../../../../../../types/workbench-other-machines';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
-import { CardFrame } from '../card-frame/CardFrame';
-import { CardLine } from '../card-line/CardLine';
+import { SidebarCardFrame } from '../../../../../sidebar-card-frame/SidebarCardFrame';
+import { SidebarCardLine } from '../../../../../sidebar-card-line/SidebarCardLine';
 import { CardMachine } from '../card-machine/CardMachine';
 import { CardPath } from '../card-path/CardPath';
 import styles from './WorkspaceCard.module.css';
@@ -33,47 +33,47 @@ export function WorkspaceCard({
 	// Counts read before the machine disconnected may be out of date, so the card shows none.
 	const changed = (added > 0 || removed > 0) && machine?.disconnected !== true;
 	return (
-		<CardFrame
+		<SidebarCardFrame
 			title={location?.heldName ?? workspaceName}
 			lines={
 				<>
 					{folder === null ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardFolder)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardFolder)}>
 							<CardPath path={folder} />
-						</CardLine>
+						</SidebarCardLine>
 					)}
 					{machine === null ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardMachine)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardMachine)}>
 							<CardMachine mark={machine} />
-						</CardLine>
+						</SidebarCardLine>
 					)}
 					{branch === null ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardBranch)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardBranch)}>
 							<span className={styles['branch']}>
 								<bdi>{branch}</bdi>
 								{location?.divergenceLabel ? (
 									<span className={styles['divergence']}>{location.divergenceLabel}</span>
 								) : null}
 							</span>
-						</CardLine>
+						</SidebarCardLine>
 					)}
 					{changed ? (
-						<CardLine label={intl.formatMessage(sourceControlMessages.changes)}>
+						<SidebarCardLine label={intl.formatMessage(sourceControlMessages.changes)}>
 							<span className={styles['changes']}>
 								{added > 0 ? <span className={styles['added']}>+{added}</span> : null}
 								{removed > 0 ? <span className={styles['removed']}>−{removed}</span> : null}
 							</span>
-						</CardLine>
+						</SidebarCardLine>
 					) : null}
 					{agentStatusLabel === null ? null : (
-						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardAgents)}>
+						<SidebarCardLine label={intl.formatMessage(workbenchMessages.sidebarCardAgents)}>
 							{agentStatusLabel}
-						</CardLine>
+						</SidebarCardLine>
 					)}
 				</>
 			}
 		>
 			{projectName === null ? null : <span className={styles['project']}>{projectName}</span>}
-		</CardFrame>
+		</SidebarCardFrame>
 	);
 }

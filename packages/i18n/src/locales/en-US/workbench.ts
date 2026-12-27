@@ -756,6 +756,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.sidebar.card.folder': 'Folder',
 	'workbench.sidebar.card.machine': 'Machine',
 	'workbench.sidebar.card.subAgents': 'Sub-Agents',
+	'workbench.sidebar.card.workspaces': 'Workspaces',
 	'workbench.panels.agentView.label': 'Show conversation or terminal',
 	'workbench.panels.agentView.conversation': 'Conversation',
 	'workbench.panels.agentView.terminal': 'Terminal',

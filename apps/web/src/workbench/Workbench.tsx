@@ -1317,6 +1317,7 @@ export function Workbench({
 			settingsLabel={view.settingsLabel}
 			settingsShortcutId={view.settingsShortcutId}
 			settingsShortcutLabel={view.settingsShortcutLabel}
+			workspaces={view.projectWorkspaceState.workspaces}
 		/>
 	);
 	// One sidebar, docked in its resizable panel, opened over the content in a narrow window, or

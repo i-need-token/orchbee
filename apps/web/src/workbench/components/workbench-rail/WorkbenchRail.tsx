@@ -3,13 +3,14 @@ import { processesPageMessages, useOrchbeeIntl, workbenchMessages } from '@orchb
 import * as React from 'react';
 
 import { NavigationIcon } from '../../../navigation-icon';
-import type { WorkbenchProject } from '../../../project-workspace';
+import type { WorkbenchProject, WorkbenchWorkspace } from '../../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
 import type { WorkbenchProjectAgentsView } from '../../types/workbench-agent-overview';
 import type { WorkbenchNavigationIconChoices } from '../../types/workbench-navigation-icons';
 import { RailDoor } from './components/rail-door/RailDoor';
 import { RailMark } from './components/rail-mark/RailMark';
+import { RailProjectCard } from './components/rail-project-card/RailProjectCard';
 import { RailScopeButton } from './components/rail-scope-button/RailScopeButton';
 import styles from './WorkbenchRail.module.css';
 
@@ -32,6 +33,7 @@ interface WorkbenchRailProps {
 	readonly settingsLabel: string;
 	readonly settingsShortcutId: string;
 	readonly settingsShortcutLabel: string | undefined;
+	readonly workspaces: readonly WorkbenchWorkspace[];
 }
 
 /**
@@ -52,6 +54,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	settingsLabel,
 	settingsShortcutId,
 	settingsShortcutLabel,
+	workspaces,
 }: WorkbenchRailProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const allWorkspaces = intl.formatMessage(workbenchMessages.railAllWorkspaces);
@@ -107,13 +110,19 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 						pressed={scopedProjectId === project.id}
 						slot='workbench-rail-project'
 						state={askingOf(project.id)}
-						tooltip={project.name}
+						projectId={project.id}
 						onPress={() => onScope(project.id)}
 					>
 						<NavigationIcon size='tile' view={projectTileIconView(iconChoices, project)} />
 					</RailScopeButton>
 				))}
 			</div>
+			<RailProjectCard
+				listReference={projectsReference}
+				projectAgents={projectAgents}
+				projects={projects}
+				workspaces={workspaces}
+			/>
 			<div className={styles['foot']}>
 				{onProcessesPage === undefined ? null : (
 					<RailDoor

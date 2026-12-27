@@ -705,6 +705,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.sidebar.card.folder': '文件夹',
 	'workbench.sidebar.card.machine': '机器',
 	'workbench.sidebar.card.subAgents': '子 Agent',
+	'workbench.sidebar.card.workspaces': '工作区',
 	'workbench.panels.agentView.label': '显示对话或终端',
 	'workbench.panels.agentView.conversation': '对话',
 	'workbench.panels.agentView.terminal': '终端',

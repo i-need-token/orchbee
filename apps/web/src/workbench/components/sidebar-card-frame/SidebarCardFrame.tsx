@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-import styles from './CardFrame.module.css';
+import styles from './SidebarCardFrame.module.css';
 
-interface CardFrameProps {
+interface SidebarCardFrameProps {
 	/** What stands under the title, in the head. */
 	readonly children?: ReactNode;
 	/** The card's lines, each a label with its value; none leaves the head alone. */
@@ -10,8 +10,8 @@ interface CardFrameProps {
 	readonly title: string;
 }
 
-/** A row's card: its whole title over what else there is to know, each fact on a line of its own. */
-export function CardFrame({ children, lines, title }: CardFrameProps): ReactNode {
+/** The card of a row or a tile: its whole title over what else there is to know, each fact on a line of its own. */
+export function SidebarCardFrame({ children, lines, title }: SidebarCardFrameProps): ReactNode {
 	return (
 		<div className={styles['card']} data-slot='workbench-sidebar-row-card'>
 			<div className={styles['head']}>
