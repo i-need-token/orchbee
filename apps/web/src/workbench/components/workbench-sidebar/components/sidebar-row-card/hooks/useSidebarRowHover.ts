@@ -16,6 +16,9 @@ const SHOW_DELAY = 500;
 /** The controls in a row, which say what they do themselves; a row's own control covers the row. */
 const ROW_CONTROLS = 'button:not([data-sidebar-nav])';
 
+/** How far the pointer goes before it has moved, in pixels; less is one place told twice. */
+const MOVED = 0.5;
+
 /** The width a card and the gap before it take beside the Sidebar, in pixels. */
 const CARD_ROOM = 324;
 
@@ -49,7 +52,8 @@ function hasRoomBeside(row: Element): boolean {
 /**
  * Decides when the Sidebar shows a card beside a row: once the pointer has rested on it, and then at
  * once for each next row. One set of listeners and one hover serve the whole list. A press, a drag, a
- * menu and a scroll hide the card, and so does a change that takes its row from the list.
+ * menu and a scroll hide the card, and so does a change that takes its row from the list. A row that
+ * comes under a pointer at rest shows nothing until the pointer moves.
  */
 export function useSidebarRowHover(
 	listReference: React.RefObject<HTMLElement | null>,
@@ -66,13 +70,29 @@ export function useSidebarRowHover(
 	React.useEffect(() => {
 		const list = listReference.current;
 		if (list === null) return undefined;
+		// Where the pointer last moved to, and the row it was on there.
+		let place: { readonly x: number; readonly y: number } | null = null;
+		let row: Element | null = null;
+		const pointerAt = (event: PointerEvent, target: SidebarRowTarget | null): void => {
+			const { clientX: x, clientY: y } = event;
+			const moved = place === null || Math.hypot(x - place.x, y - place.y) >= MOVED;
+			const previous = row;
+			row = target?.element ?? null;
+			if (moved) {
+				place = { x, y };
+				hover.pointerOn(target, x);
+			} else if (row !== previous) {
+				// The list moved under a pointer at rest, which may be told before the scroll is.
+				hover.forget();
+			}
+		};
 		const onPointer = (event: PointerEvent) => {
 			// A held button drags, or is about to.
 			if (event.pointerType === 'touch' || event.buttons !== 0) return;
-			hover.pointerOn(rowTargetAt(list, event.target), event.clientX);
+			pointerAt(event, rowTargetAt(list, event.target));
 		};
 		const onPointerLeave = (event: PointerEvent) => {
-			hover.pointerOn(null, event.clientX);
+			pointerAt(event, null);
 		};
 		const onScroll = () => {
 			hover.forget();
