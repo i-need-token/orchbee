@@ -19,14 +19,14 @@
 		"agentDone": { "rgb": "#28c840" },
 		"agentError": { "rgb": "#ff5f57" },
 		"action": { "rgb": "#f5f5f5" },
-		"hover": { "rgb": "#262626" },
+		"hover": { "rgb": "#fafafa", "opacity": 6 },
 		"press": { "rgb": "#404040" },
 		"agentIdle": { "rgb": "#585858" },
 		"agentWorking": { "rgb": "#e5e5e5" },
 		"actionPrimary": { "rgb": "#f5f5f5" },
 		"actionPrimaryHover": { "rgb": "#fafafa" },
 		"actionPrimaryPress": { "rgb": "#e5e5e5" },
-		"actionSecondary": { "rgb": "#262626" },
+		"actionSecondary": { "rgb": "#fafafa", "opacity": 6 },
 		"actionSecondaryHover": { "rgb": "#404040" },
 		"actionSecondaryPress": { "rgb": "#4b4b4b" }
 	}

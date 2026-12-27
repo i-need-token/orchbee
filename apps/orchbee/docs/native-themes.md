@@ -114,8 +114,8 @@ The theme contract also provides `accent-action`, `surface-hover` and `surface-p
 Orchbee Light and Orchbee Dark these roles carry the
 [shared theme colors](../../../schemas/workbench/README.md#cross-client-parity-sources), which the
 GUI's CSS registry also resolves to: primary and ordinary action fills, each with hover and press, beside the Agent
-state colors. The Light cell-grid adapter makes the translucent hover and press colors opaque over
-its chrome surface. A conformance test reads that file, as the CSS registry's test does, and
+state colors. The cell grid has no translucency, so a translucent one, as hover is in both themes, is
+carried opaque, composited over the chrome surface. A conformance test reads that file, as the CSS registry's test does, and
 neither reads the other's source. Every other shipped theme keeps the catalog resolver's roles.
 These roles are available to renderers, but each surface still requires consumer render evidence
 before it can claim adoption.

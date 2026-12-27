@@ -1450,14 +1450,22 @@
 	--ob-sys-color-surface-raised: var(--ob-ref-color-orchbee-dark-surface);
 	--ob-sys-color-surface-overlay: var(--ob-ref-color-neutral-800);
 	--ob-sys-color-surface-inverse: var(--ob-ref-color-neutral-50);
-	--ob-sys-color-surface-hovered: var(--ob-ref-color-neutral-800);
+	--ob-sys-color-surface-hovered: color-mix(
+		in srgb,
+		var(--ob-ref-color-neutral-50) 6%,
+		transparent
+	);
 	--ob-sys-color-surface-pressed: var(--ob-ref-color-neutral-700);
 	--ob-sys-color-surface-selected: color-mix(
-		in oklch,
-		var(--ob-ref-color-neutral-800),
-		var(--ob-ref-color-neutral-700)
+		in srgb,
+		var(--ob-ref-color-neutral-50) 10%,
+		transparent
 	);
-	--ob-sys-color-surface-selected-hover: var(--ob-ref-color-neutral-700);
+	--ob-sys-color-surface-selected-hover: color-mix(
+		in srgb,
+		var(--ob-ref-color-neutral-50) 15%,
+		transparent
+	);
 	--ob-sys-color-surface-disabled: var(--ob-ref-color-neutral-800);
 	--ob-sys-color-surface-scrim: color-mix(
 		in oklch,
@@ -1514,7 +1522,11 @@
 	--ob-sys-color-action-primary-hover: var(--ob-ref-color-neutral-50);
 	--ob-sys-color-action-primary-pressed: var(--ob-ref-color-neutral-200);
 	--ob-sys-color-action-primary-text: var(--ob-ref-color-neutral-900);
-	--ob-sys-color-action-secondary: var(--ob-ref-color-neutral-800);
+	--ob-sys-color-action-secondary: color-mix(
+		in srgb,
+		var(--ob-ref-color-neutral-50) 6%,
+		transparent
+	);
 	--ob-sys-color-action-secondary-hover: var(--ob-ref-color-neutral-700);
 	--ob-sys-color-action-secondary-pressed: color-mix(
 		in oklab,

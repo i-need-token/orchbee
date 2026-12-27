@@ -327,6 +327,42 @@ describe('design tokens', () => {
 		}
 	});
 
+	it('shows hover, selection and a menu’s highlighted row on every surface they lie on', async () => {
+		const registry = await readFile(new URL('../tokens.css', import.meta.url), 'utf8');
+		const named = await readFile(new URL('../color-themes.generated.css', import.meta.url), 'utf8');
+		const references = [...declaredValues(registry)].filter(([name]) =>
+			name.startsWith('--ob-ref-'),
+		);
+		const themes = [
+			['light', ruleBody(registry, "[data-theme='light']")],
+			['dark', ruleBody(registry, "[data-theme='dark']")],
+			...Array.from(
+				named.matchAll(
+					/^\[data-theme='(?:light|dark)'\]\[data-color-theme='(?<id>[^']+)'\] \{(?<body>[\s\S]*?)\n\}/gmu,
+				),
+				(block) => [String(block.groups?.['id']), String(block.groups?.['body'])],
+			),
+		] as const;
+		expect(themes.length).toBeGreaterThan(2);
+		for (const [theme, body] of themes) {
+			const colors = new Map([...references, ...declaredValues(String(body))]);
+			const system = (name: string) => parseCssColor(`var(--ob-sys-color-${name})`, colors);
+			const color = (name: string) => system(`surface-${name}`);
+			const canvas = color('canvas').rgb;
+			for (const surface of ['canvas', 'subtle', 'raised', 'overlay']) {
+				const beneath = paintOver(color(surface), canvas);
+				const step = (name: string) => contrastRatio(paintOver(color(name), beneath), beneath);
+				const place = `${theme} ${surface}`;
+				expect(step('hovered'), `${place} hovered`).toBeGreaterThan(1.08);
+				expect(step('selected'), `${place} selected`).toBeGreaterThan(step('hovered'));
+				expect(step('selected-hover'), `${place} selected-hover`).toBeGreaterThan(step('selected'));
+			}
+			const menu = paintOver(color('overlay'), canvas);
+			const row = paintOver(system('action-secondary-hover'), menu);
+			expect(contrastRatio(row, menu), `${theme} menu row`).toBeGreaterThan(1.08);
+		}
+	});
+
 	it('collapses semantic motion durations for reduced-motion preferences', async () => {
 		const css = await readFile(new URL('../tokens.css', import.meta.url), 'utf8');
 		const reducedMotion = /@media \(prefers-reduced-motion: reduce\) \{(?<body>[\s\S]*?)\n\}/u.exec(
