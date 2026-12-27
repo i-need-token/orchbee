@@ -152,7 +152,7 @@
 	white-space: nowrap;
 }
 
-/* Line 2 ends 12 px from the row's end, as the Agent rows' ends do. */
+/* Line 2 ends 12 px from the row's end, as the Agent rows' titles do. */
 .line2 {
 	padding-inline-end: var(--ob-ref-space-2);
 }

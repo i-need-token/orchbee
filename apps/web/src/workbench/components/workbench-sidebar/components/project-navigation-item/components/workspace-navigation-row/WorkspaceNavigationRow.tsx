@@ -116,7 +116,7 @@ interface WorkspaceNavigationRowProps {
 	) => void;
 	readonly agentOverview: WorkbenchWorkspaceAgentOverviewView | undefined;
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
-	/** The machine each Agent row names after its title, by Presentation ID, where one does. */
+	/** The machine a folded main Agent's line names, by Presentation ID, where one does. */
 	readonly agentMarks: Readonly<Record<string, WorkbenchMachineMark>> | undefined;
 	/** Change machine, where the window holds other machines' Sessions. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
@@ -579,7 +579,6 @@ export function WorkspaceNavigationRow(
 			{agentsShown && (
 				<WorkspaceAgentList
 					acknowledgeAgentCompletion={acknowledgeAgentCompletion}
-					marks={agentMarks}
 					menuHandlers={menuHandlers}
 					messages={messages}
 					navigate={navigateTerminal}

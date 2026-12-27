@@ -22,7 +22,7 @@ interface WorkbenchMachineMarkTextProps {
 	 */
 	readonly folds?: boolean | undefined;
 	/**
-	 * At the end of its line, apart from the title, as a Workspace row's or an Agent row's: the mark
+	 * At the end of its line, apart from the title, as a folded Workspace's: the mark
 	 * has no cap, a name of up to eight characters stays whole, and a longer one keeps more of its
 	 * start.
 	 */

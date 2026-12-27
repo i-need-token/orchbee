@@ -1,5 +1,5 @@
 /* The glyph and name lead the folded Workspace's 12 px third line, which the line fills, and the
-   machine mark and product mark end it, as on an Agent row: the machine mark gives way before the
+   machine mark and product mark end it: the machine mark gives way before the
    name, and the name truncates before the product mark. */
 .line {
 	display: flex;
@@ -65,7 +65,7 @@
 
 /* The machine's mark stands at the line's end just before the product mark, which then gives up its
    own push to the end; a line without a product mark keeps its room, so the machine marks line up
-   down the Sidebar, as on Agent rows. A plain machine mark takes the name's color. */
+   down the Sidebar. A plain machine mark takes the name's color. */
 .line > [data-slot='workbench-machine-mark'] {
 	margin-inline-start: auto;
 }

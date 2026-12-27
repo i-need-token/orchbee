@@ -5,8 +5,6 @@ import { useId, type MouseEvent, type ReactNode } from 'react';
 import { AgentProviderIcon, hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
 import type { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
-import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
-import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import type {
 	WorkbenchMainAgentRowView,
 	WorkbenchWorkspaceAgentOverviewView,
@@ -33,8 +31,6 @@ interface WorkspaceAgentListProps {
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
-	/** The machine each row names at its end, by Presentation ID, where one does. */
-	readonly marks: Readonly<Record<string, WorkbenchMachineMark>> | undefined;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	readonly navigate: WorkspaceAgentNavigate;
@@ -56,7 +52,6 @@ type ListEntry =
  */
 export function WorkspaceAgentList({
 	acknowledgeAgentCompletion,
-	marks,
 	menuHandlers,
 	messages,
 	navigate,
@@ -89,7 +84,6 @@ export function WorkspaceAgentList({
 							accessibleLabel={row.accessibleLabel}
 							current={row.current}
 							level={entry.kind}
-							machine={marks?.[row.presentationId]}
 							menuEntries={buildWorkbenchAgentRowMenu(
 								workbenchAgentRowMenuSubject(row),
 								messages,
@@ -122,7 +116,6 @@ export function WorkspaceAgentList({
 									}
 						}
 						level='agent'
-						machine={marks?.[row.main.presentationId]}
 						menuEntries={buildWorkbenchAgentRowMenu(
 							workbenchAgentRowMenuSubject(row.main),
 							messages,
@@ -152,8 +145,6 @@ interface WorkspaceAgentRowProps {
 		| undefined;
 	/** A main Agent row sits one level in; a sub-Agent row two. */
 	readonly level: 'agent' | 'sub-agent';
-	/** The machine its terminal runs on, where that differs from the level above it. */
-	readonly machine: WorkbenchMachineMark | undefined;
 	/** Whether a main Agent row follows below, so the Workspace's line runs on past this row. */
 	readonly mainRowFollows: boolean;
 	readonly markPrefix: string;
@@ -166,12 +157,10 @@ interface WorkspaceAgentRowProps {
 
 /**
  * One row: its sign, the state's hexagon with the provider's product mark at its lower end corner,
- * or the terminal icon, then the title, and at the row's end the machine it runs on where that
- * differs from the level above it, as `@` alone until the row is current, under the pointer or
- * focused, so the title keeps the row's width. The product mark shows whether its Agent sets a title
- * or not, in the primary text color on every row, and the hexagon keeps its state's color whatever
- * the row's state; a row without a product mark keeps the sign's room, so the titles line up down
- * the Sidebar. A product without a mark is named after the title,
+ * or the terminal icon, then the title, which has the rest of the row's width. The product mark
+ * shows whether its Agent sets a title or not, in the primary text color on every row, and the
+ * hexagon keeps its state's color whatever the row's state; a row without a product mark keeps the
+ * sign's room, so the titles line up down the Sidebar. A product without a mark is named after the title,
  * unless the title is that name already. How long the row's state has lasted, in its largest whole
  * unit and only from the first minute on, describes the row's control in words; the Sidebar's card
  * beside the row shows it, with the whole title and more of the Agent. A press anywhere on the row
@@ -187,7 +176,6 @@ function WorkspaceAgentRow({
 	first,
 	fold,
 	level,
-	machine,
 	mainRowFollows,
 	markPrefix,
 	menuEntries,
@@ -284,11 +272,6 @@ function WorkspaceAgentRow({
 					<span className={styles['provider']}>{provider}</span>
 				)}
 			</span>
-			<span className={styles['end']}>
-				{machine === undefined ? null : (
-					<WorkbenchMachineMarkText besideGlyph folds lineEnd mark={machine} />
-				)}
-			</span>
 			{since === null ? null : (
 				<WorkspaceAgentTime clock={clock} descriptionId={timeId} since={since} />
 			)}
@@ -303,7 +286,6 @@ function WorkspaceAgentRow({
 			data-first={first || undefined}
 			data-foldable={fold === undefined ? undefined : ''}
 			data-level={level}
-			data-machine-mark-host=''
 			data-main-follows={mainRowFollows || undefined}
 			data-navigation-reorder-excluded='true'
 			data-presentation-id={row.presentationId}

@@ -15,14 +15,12 @@
    the row's height, so its tooltip opens 4 px below the row. The row's fills span the Workspace
    row's full width: the current Agent is raised, which its Workspace then leaves to it, with a
    heavier title, and the pointer takes the hover fill and raises the title. A title is the size of
-   a Workspace's name and the second ink, so the two read alike. The title keeps its whole width
-   while the end gives way, down to the least the end keeps, and only then shortens: the end's
-   column takes what the title leaves. The row's end stands 12 px in, where the Workspace row's
-   second line ends. */
+   a Workspace's name and the second ink, so the two read alike, and it ends 12 px in, where the
+   Workspace row's second line does. */
 .row {
 	position: relative;
 	display: grid;
-	grid-template-columns: var(--ob-ref-size-control-2xs) minmax(0, max-content) 1fr;
+	grid-template-columns: var(--ob-ref-size-control-2xs) minmax(0, 1fr);
 	grid-template-rows: var(--ob-ref-size-control-sm);
 	column-gap: var(--ob-ref-space-1-5);
 	padding: 0 var(--ob-ref-space-3) 0
@@ -371,20 +369,6 @@
 .provider::before {
 	padding-inline: var(--ob-ref-space-1);
 	content: '·';
-}
-
-/* The row's end: the machine's mark, where the row names one. */
-.end {
-	display: flex;
-	grid-column: 3;
-	grid-row: 1;
-	align-items: stretch;
-	justify-content: flex-end;
-}
-
-.end > [data-slot='workbench-machine-mark'] {
-	align-self: center;
-	font: var(--ob-sys-typography-label-sm);
 }
 
 /* Touch sizes (D18): an Agent row is a 44 px row. */
