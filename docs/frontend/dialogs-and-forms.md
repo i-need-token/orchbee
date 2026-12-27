@@ -137,9 +137,9 @@ to its least destructive action when accidental confirmation would be costly.
 
 ## Compact Desktop Dialog shell
 
-A compact Desktop Dialog does not inherit the larger generic primitive typography as its product
-hierarchy. Use this shell composition consistently across every state, whether the task body is a
-form, picker, list, prompt, progress view, or recoverable failure:
+Use this shell composition consistently across every state of a compact Desktop Dialog, whether the
+task body is a form, picker, list, prompt, progress view, or recoverable failure. The primitives of
+`@orchbee/ui` are set in these roles, so a Dialog built from them names a role only for its own text:
 
 | Shell part                                    | Typography role                  | Presentation rule                                                             |
 | --------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------- |

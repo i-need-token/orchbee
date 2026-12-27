@@ -56,11 +56,11 @@ in the table below have none.
 | `--ob-sys-typography-display-sm`      | `600 48px/54px`   | Product-introduction section headings and narrow hero headings                     | Persistent application chrome                             |
 | `--ob-sys-typography-display-md`      | `600 60px/67.5px` | Product-introduction hero headings at intermediate widths                          | Ordinary application screens                              |
 | `--ob-sys-typography-display-lg`      | `600 72px/81px`   | Wide product-introduction hero headings                                            | Ordinary application screens                              |
-| `--ob-sys-typography-control-sm`      | `400 13px/18px`   | Compact Desktop field labels, buttons, and other terse control text                | Body copy, page navigation, or a control needing emphasis |
+| `--ob-sys-typography-control-sm`      | `400 13px/18px`   | Buttons, fields, selects, field labels, and other terse control text               | Body copy or page navigation                              |
 | `--ob-sys-typography-label-xs`        | `400 11px/16px`   | Low-priority metadata in persistent panel chrome                                   | Controls, section labels, or truncation workarounds       |
 | `--ob-sys-typography-label-sm`        | `400 12px/16px`   | Section labels and quiet category headings                                         | Body descriptions or clickable control labels             |
 | `--ob-sys-typography-label-sm-strong` | `600 12px/16px`   | An emphasized label among others set in `label-sm`, such as a list's group heading | General emphasis or a heading                             |
-| `--ob-sys-typography-label-md`        | `500 13px/18px`   | Buttons, tabs, inputs, and compact controls needing explicit emphasis              | Page titles or explanatory paragraphs                     |
+| `--ob-sys-typography-label-md`        | `500 13px/18px`   | A name, a value, or a compact label needing explicit emphasis                      | Buttons, fields, page titles, or explanatory paragraphs   |
 | `--ob-sys-typography-label-lg`        | `500 14px/20px`   | Prominent control labels and a primary panel toolbar                               | A substitute for a heading                                |
 | `--ob-sys-typography-heading-xs`      | `400 14px/20px`   | Compact one-task Dialog or card title with established spatial hierarchy           | Page, settings, or primary panel title                    |
 | `--ob-sys-typography-heading-sm`      | `500 16px/20px`   | Page title, settings title, or primary panel title                                 | Every card or row title                                   |
@@ -109,7 +109,7 @@ In the expressions below, `color @ N%` means
 | Secondary     | `--ob-sys-color-text-secondary`   | `#141414 @ 76%` | Descriptions and supporting copy directly attached to primary content     |
 | Section label | `--ob-sys-color-text-label`       | `#141414 @ 76%` | Category and section labels                                               |
 | Tertiary      | `--ob-sys-color-text-muted`       | `#141414 @ 62%` | Timestamps, low-priority metadata, hints, and de-emphasized context       |
-| Placeholder   | `--ob-sys-color-text-placeholder` | `#141414 @ 32%` | Empty editable-control hints only                                         |
+| Placeholder   | `--ob-sys-color-text-placeholder` | `#141414 @ 32%` | Hint in an empty editor, a composer, or a surface's own search            |
 | Disabled      | `--ob-sys-color-text-disabled`    | Theme-mapped    | Unavailable content or controls                                           |
 | Inverse       | `--ob-sys-color-text-inverse`     | Theme-mapped    | Text on an inverse semantic surface                                       |
 
@@ -278,14 +278,24 @@ not inherit this native-scrollbar geometry.
 ## Borders and surfaces
 
 Use `--ob-ref-border-width-default` (`1px`) for dividers and ordinary outlines. Use
-`--ob-ref-border-width-strong` (`2px`) for focus geometry or a deliberately emphasized boundary.
-Do not use a thicker product border without a component-specific requirement.
+`--ob-ref-border-width-strong` (`2px`) for a deliberately emphasized boundary. Do not use a thicker
+product border without a component-specific requirement.
 
-Keyboard focus has one form: a solid `--ob-ref-border-width-strong` line in
-`--ob-sys-color-border-focus`, with no glow or ring around it. A control whose surface is the one
-around it draws the line inside its own edge; a control filled with a color of its own, where an
-inner line would not read, draws it `2px` outside. A text field shows focus by its border alone,
-which takes the focus color, and an invalid field by the danger border.
+**A place to type in** is one hairline on whatever it stands on, and only the line's color answers:
+`--ob-sys-color-border-default` at rest, `--ob-sys-color-border-strong` under the pointer,
+`--ob-sys-color-border-focus` while it has the keys, and `--ob-sys-color-status-danger` while what
+it holds is not valid, the keys there or not. It gets no second line, no glow, no fill, and no other
+size, and one that cannot be used fades as a whole. Its placeholder takes the muted text role,
+because it is often the only name in sight. What opens a list of choices, a select or a combobox,
+rests as a field and stands raised, on the overlay surface, while its list is open. The search that
+heads a menu or a surface of its own has no line at all.
+
+**Keyboard focus on what is pressed** is one solid line, `--ob-sys-focus-ring-width` wide in
+`--ob-sys-color-border-focus`, inside the control's own edge, for the keys alone and never as a
+translucent halo. Where a line inside cannot be told from the control, on a button filled with the
+action color, a checkbox, or a switch, it stands `2px` outside, and it stands around text that is
+a link. The base layer of `@orchbee/ui` draws it for every element, so a component writes no more
+than another offset.
 
 A keyboard-focus indicator remains complete and unobscured in every layout state, including after
 a menu or Dialog restores focus to its trigger. Dense controls and controls placed against a
@@ -298,8 +308,8 @@ layout space for an outer indicator.
 | --------------------------------------- | --------------- | ----------------------------------------------------- |
 | `--ob-sys-color-border-subtle`          | `#141414 @ 7%`  | Divider inside one grouped object                     |
 | `--ob-sys-color-border-default`         | `#141414 @ 10%` | Standard control outline or panel boundary            |
-| `--ob-sys-color-border-strong`          | `#141414 @ 18%` | Boundary requiring more separation than default       |
-| `--ob-sys-color-border-focus`           | `#2778c1`       | Keyboard-focus outline only                           |
+| `--ob-sys-color-border-strong`          | `#141414 @ 18%` | Field under the pointer, or a stronger boundary       |
+| `--ob-sys-color-border-focus`           | `#2778c1`       | Keyboard focus, and a field that has the keys         |
 | `--ob-sys-color-surface-canvas`         | `#fcfcfc`       | Page and content background, and the shell's sheets   |
 | `--ob-sys-color-surface-inactive`       | `#141414 @ 6%`  | Mask over the panes that a visual selection offers    |
 | `--ob-sys-color-surface-raised`         | `#fcfcfc`       | Persistent panel above the canvas                     |
@@ -379,7 +389,7 @@ built on them takes the numbers below from them and restates none.
 | Status letter        | `label-sm` in its state's color, in the middle of the last `18px` of the row                         |
 | Count                | Pill at least `18px` wide, `radius-full`, selected surface, secondary text, `label-sm`               |
 | Label                | Pill `18px` high, `radius-full`, a sixth of its color as the fill, primary text, `label-sm`          |
-| Field, action button | As wide as the tiles, `control-sm` high, `label-md`, with the radius its UI component owns           |
+| Field, action button | As wide as the tiles, `control-sm` in height and type, with the radius its UI component owns         |
 | Toggle in a field    | `control-xs` tile, `space-0-5` from the field's end and apart, selected surface while it is on       |
 
 - **A row is a tile, never a band.** The pointer and the keys reach a row across the whole list,
