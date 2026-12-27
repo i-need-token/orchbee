@@ -32,6 +32,7 @@ function conversationWith(
 ): AgentConversation {
 	return {
 		background,
+		context: null,
 		entries: [],
 		id: 'conversation',
 		lastStep: null,

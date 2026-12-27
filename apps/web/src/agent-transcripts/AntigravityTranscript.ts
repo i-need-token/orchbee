@@ -4,6 +4,7 @@ import { RecordCensus, type CensusEntry, type RecordLanding } from '../agent-con
 import {
 	endsAtRefusal,
 	type AgentConversation,
+	type ConversationContextSize,
 	type ConversationImage,
 	type ConversationItem,
 	type ConversationLink,
@@ -153,14 +154,22 @@ const SUBAGENT_STATES: ReadonlyMap<string, ConversationSubagentState> = new Map(
 
 const optionalString = z.string().optional().catch(undefined);
 
+const optionalTokens = z.number().nonnegative().optional().catch(undefined);
+
 const antigravityRecord = z.object({
+	/** With the two after it, what the model counted for an answer: the prompt's part it still had... */
+	cache_read_tokens: optionalTokens,
 	content: optionalString,
 	created_at: optionalString,
 	error: optionalString,
+	/** ...the rest of the prompt... */
+	input_tokens: optionalTokens,
 	media: z
 		.array(z.object({ mime_type: optionalString, uri: optionalString }))
 		.optional()
 		.catch(undefined),
+	/** ...and the answer itself. */
+	output_tokens: optionalTokens,
 	status: optionalString,
 	step_index: z.number(),
 	thinking: optionalString,
@@ -514,8 +523,14 @@ export class AntigravityTranscript implements TranscriptReader {
 	 * the turn is over, or the subagent has sent a message, which may be its answer, it no longer does.
 	 */
 	readonly #setToWork = new Map<string, DraftTurn>();
+	/** How much of its model's context the conversation takes; null until an answer tells. */
+	#contextSize: ConversationContextSize | null = null;
 	/** Each step read, in order, with where reading stood before it, for a rewind back to it. */
-	readonly #steps: { readonly mark: AssemblerMark; readonly step: number }[] = [];
+	readonly #steps: {
+		readonly contextSize: ConversationContextSize | null;
+		readonly mark: AssemblerMark;
+		readonly step: number;
+	}[] = [];
 	/** The error of the last try at a request that Antigravity goes on to make again; null for none. */
 	#tried: ConversationItem | null = null;
 	/** What a try at a request had written when it broke off, until another try has written something. */
@@ -608,6 +623,8 @@ export class AntigravityTranscript implements TranscriptReader {
 			}
 			case 'CHECKPOINT': {
 				this.#census.count(record.type, 'divider');
+				// Its own counts are of what the summary took, not of what the conversation takes now.
+				this.#contextSize = { kind: 'compacted' };
 				const content = record.content ?? '';
 				const turn = this.#assembler.turn;
 				if (turn?.prompt?.via === 'command') this.#answered.add(turn);
@@ -659,6 +676,7 @@ export class AntigravityTranscript implements TranscriptReader {
 						? { ...task, state: 'unknown' }
 						: task,
 				),
+			context: this.#contextSize,
 			entries: this.#plans.placed(entries),
 			id: this.#context.id ?? 'antigravity',
 			lastStep: this.#steps.at(-1)?.step ?? null,
@@ -758,7 +776,7 @@ export class AntigravityTranscript implements TranscriptReader {
 	 */
 	#startStep(step: number, line: JsonlLine, time: number | null): void {
 		this.#takeBack(step, line.start, time);
-		this.#steps.push({ mark: this.#assembler.mark(), step });
+		this.#steps.push({ contextSize: this.#contextSize, mark: this.#assembler.mark(), step });
 	}
 
 	/**
@@ -771,6 +789,7 @@ export class AntigravityTranscript implements TranscriptReader {
 		const rewound = this.#steps[kept];
 		if (rewound === undefined) return;
 		this.#steps.length = kept;
+		this.#contextSize = rewound.contextSize;
 		// A map lets the entry it is at go while it iterates.
 		for (const pending of this.#pending.keys()) {
 			if (pending >= step) this.#pending.delete(pending);
@@ -1035,6 +1054,14 @@ export class AntigravityTranscript implements TranscriptReader {
 	#response(record: AntigravityRecord, line: JsonlLine, id: string, time: number | null): void {
 		const assembler = this.#assembler;
 		this.#calledUntil = null;
+		const {
+			cache_read_tokens: kept = 0,
+			input_tokens: read = 0,
+			output_tokens: written = 0,
+		} = record;
+		// One that broke off counts nothing, and leaves what the answer before it took.
+		const tokens = kept + read + written;
+		if (tokens > 0) this.#contextSize = { kind: 'counted', tokens };
 		const thinking = record.thinking ?? '';
 		if (thinking.trim() !== '') {
 			this.#census.count(`${record.type}/thinking`, 'thinking');

@@ -220,7 +220,7 @@ export class LiveControls {
 				list,
 				lockedReason: null,
 				options: null,
-				state: list === 'closed' ? state : 'ready',
+				state: list !== 'closed' && list.open ? 'ready' : state,
 			},
 			{
 				category: 'mode',

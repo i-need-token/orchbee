@@ -37,12 +37,25 @@ export interface AgentConversation {
 	/** The pull request the Agent opened, the last where it opened several; null for none. */
 	readonly pullRequest: ConversationPullRequest | null;
 	/**
+	 * How much of its model's context the conversation takes; null where the record does not tell, as
+	 * before the first answer.
+	 */
+	readonly context: ConversationContextSize | null;
+	/**
 	 * What the Agent started and went on without waiting for, and has not reported ended, in the order
 	 * it started. A subagent whose state is `unknown` here may have ended without the conversation
 	 * being told, which its own conversation knows.
 	 */
 	readonly background: readonly BackgroundTask[];
 }
+
+/**
+ * How much of its model's context a conversation takes: as the model counted it for its last answer,
+ * that answer included, or nothing told since the Agent compacted it.
+ */
+export type ConversationContextSize =
+	| { readonly kind: 'compacted' }
+	| { readonly kind: 'counted'; readonly tokens: number };
 
 /** A pull request an Agent opened, as it recorded it. */
 export interface ConversationPullRequest {

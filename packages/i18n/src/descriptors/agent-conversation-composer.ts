@@ -515,14 +515,6 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.compact.nothing',
 		'Why the Agent did not compact, as the reason after a colon: it took the command and did nothing, as it does when there is little to compact.',
 	),
-	contextChip: message(
-		'agentConversationComposer.usage.contextChip',
-		"Button shown once the Agent's context is 70% full; share is how full.",
-	),
-	contextNearlyFull: message(
-		'agentConversationComposer.usage.nearlyFull',
-		"In the usage details once the context is 90% full; agent is the Agent's name.",
-	),
 	controlAgentDefaultModeName: message(
 		'agentConversationComposer.control.agentDefaultModeName',
 		"The value of an Agent's mode before it starts, where the person chose none: the Agent starts in the mode it is set to itself. Also the name of Antigravity's own default mode while it runs.",
@@ -639,19 +631,59 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.effort.default',
 		'Reasoning effort value of a model listed without one, beside the same model at low, medium or high: the effort the model has by itself.',
 	),
+	effortDefaultDescription: message(
+		'agentConversationComposer.effort.defaultDescription',
+		'Under the scale of reasoning efforts: what the effort a model has by itself means.',
+	),
 	effortHigh: message('agentConversationComposer.effort.high', 'Reasoning effort value high.'),
+	effortHighDescription: message(
+		'agentConversationComposer.effort.highDescription',
+		'Under the scale of reasoning efforts: what high is good for.',
+	),
 	effortLow: message('agentConversationComposer.effort.low', 'Reasoning effort value low.'),
+	effortLowDescription: message(
+		'agentConversationComposer.effort.lowDescription',
+		'Under the scale of reasoning efforts: what low is good for.',
+	),
 	effortMax: message(
 		'agentConversationComposer.effort.max',
 		'Reasoning effort value max, the highest.',
+	),
+	effortMaxDescription: message(
+		'agentConversationComposer.effort.maxDescription',
+		'Under the scale of reasoning efforts: what max means.',
 	),
 	effortMedium: message(
 		'agentConversationComposer.effort.medium',
 		'Reasoning effort value medium.',
 	),
+	effortMediumDescription: message(
+		'agentConversationComposer.effort.mediumDescription',
+		'Under the scale of reasoning efforts: what medium is good for.',
+	),
+	effortMinimal: message(
+		'agentConversationComposer.effort.minimal',
+		'Reasoning effort value minimal, below low.',
+	),
+	effortMinimalDescription: message(
+		'agentConversationComposer.effort.minimalDescription',
+		'Under the scale of reasoning efforts: what minimal means.',
+	),
+	effortNone: message(
+		'agentConversationComposer.effort.none',
+		'Reasoning effort value none: the model answers without thinking first.',
+	),
+	effortNoneDescription: message(
+		'agentConversationComposer.effort.noneDescription',
+		'Under the scale of reasoning efforts: what none means.',
+	),
 	effortXhigh: message(
 		'agentConversationComposer.effort.xhigh',
 		'Reasoning effort value xhigh, above high.',
+	),
+	effortXhighDescription: message(
+		'agentConversationComposer.effort.xhighDescription',
+		'Under the scale of reasoning efforts: what xhigh is good for.',
 	),
 	groupCollaboration: message(
 		'agentConversationComposer.control.collaboration',
@@ -1050,9 +1082,49 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.unsure',
 		'Under a message the person sent when the Agent has not confirmed taking it within 10 seconds, so it may or may not have arrived.',
 	),
+	usageCompactNow: message(
+		'agentConversationComposer.usage.compactNow',
+		"Button in the details of the Agent's context: has the Agent compact the earlier messages now rather than once the context fills up.",
+	),
+	usageCompacted: message(
+		'agentConversationComposer.usage.compacted',
+		"In the details of the Agent's context right after it was compacted: how much is used is not known until the Agent answers again.",
+	),
+	usageCompactsAt: message(
+		'agentConversationComposer.usage.compactsAt',
+		"In the details of the Agent's context: when the Agent compacts the earlier messages by itself; at is a number of tokens as '190K', agent the Agent's name.",
+	),
+	usageCompactsNext: message(
+		'agentConversationComposer.usage.compactsNext',
+		"In the details of the Agent's context once it is full: the Agent compacts the earlier messages before it asks its model again; agent is the Agent's name.",
+	),
+	usageCompactsWhenFull: message(
+		'agentConversationComposer.usage.compactsWhenFull',
+		"In the details of the Agent's context where the Agent does not say at how many tokens it compacts the earlier messages by itself; agent is the Agent's name.",
+	),
 	usageContext: message(
 		'agentConversationComposer.usage.context',
-		"In the usage details: how much of the Agent's context is in use.",
+		"Heading of the details of the Agent's context: how much of it is used, how much is left, and when the Agent compacts it.",
+	),
+	usageContextChip: message(
+		'agentConversationComposer.usage.contextChip',
+		"Button under the input box where the Agent does not say how much context it has: how much is used, as '104K' tokens.",
+	),
+	usageContextCompacted: message(
+		'agentConversationComposer.usage.contextCompacted',
+		'Accessible name of the context button right after the Agent compacted the conversation.',
+	),
+	usageContextDetails: message(
+		'agentConversationComposer.usage.contextDetails',
+		"Button in the details of the Agent's context: has the Agent show what fills it, part by part.",
+	),
+	usageContextFill: message(
+		'agentConversationComposer.usage.contextFill',
+		"Accessible name of the context button, which draws the share as a ring; left is how much is left until the Agent compacts, as '86K' tokens.",
+	),
+	usageContextTaken: message(
+		'agentConversationComposer.usage.contextTaken',
+		"Accessible name of the context button where the Agent does not say how much context it has; used is a number of tokens as '104K'.",
 	),
 	usageCost: message(
 		'agentConversationComposer.usage.cost',
@@ -1065,6 +1137,14 @@ export const agentConversationComposerMessages = defineMessages({
 	usageLabel: message(
 		'agentConversationComposer.usage.label',
 		"Accessible name of the details of the Agent's context and usage.",
+	),
+	usageLeft: message(
+		'agentConversationComposer.usage.left',
+		"In the details of the Agent's context, at the end of the bar: how much is left until the Agent compacts the earlier messages, as '86K' tokens.",
+	),
+	usageUsed: message(
+		'agentConversationComposer.usage.used',
+		"In the details of the Agent's context, at the start of the bar: how much is used, as '104K' tokens.",
 	),
 	waitForTurn: message(
 		'agentConversationComposer.waitForTurn',

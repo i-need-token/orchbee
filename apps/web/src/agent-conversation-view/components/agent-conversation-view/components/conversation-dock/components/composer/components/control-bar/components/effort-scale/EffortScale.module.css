@@ -1,0 +1,134 @@
+/* A model's efforts as a scale: a line through as many steps as there are, each as wide as the others,
+   filled up to the step that is set, where the knob stands raised on it as the current thing of the
+   shell does. A step takes a press on its part of the line and on its name. The line under them says
+   what the step is good for, and keeps its height as that changes. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	padding-block-end: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-1-5);
+}
+
+.root .name {
+	padding-inline: 0;
+}
+
+.scale {
+	position: relative;
+	isolation: isolate;
+	display: flex;
+}
+
+/* Both reach half their height past the middle of the steps they end at, whose marks lie in them. */
+.line,
+.filled {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-3);
+	inset-inline-start: calc(
+		var(--ob-comp-agent-conversation-effort-step) / 2 - var(--ob-ref-space-1-5) / 2
+	);
+	block-size: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	transform: translateY(-50%);
+	pointer-events: none;
+}
+
+.line {
+	inline-size: calc(100% - var(--ob-comp-agent-conversation-effort-step) + var(--ob-ref-space-1-5));
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.filled {
+	inline-size: calc(
+		var(--ob-comp-agent-conversation-effort-step) * var(--ob-comp-agent-conversation-effort-at) +
+			var(--ob-ref-space-1-5)
+	);
+	background: var(--ob-sys-color-text-secondary);
+	transition: inline-size var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
+}
+
+.knob {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-3);
+	inset-inline-start: calc(
+		var(--ob-comp-agent-conversation-effort-step) *
+			(var(--ob-comp-agent-conversation-effort-at) + 0.5)
+	);
+	z-index: var(--ob-ref-layer-raised);
+	display: grid;
+	place-items: center;
+	block-size: var(--ob-ref-size-icon-lg);
+	inline-size: var(--ob-ref-size-icon-lg);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
+	transform: translate(-50%, -50%);
+	transition: inset-inline-start var(--ob-sys-motion-duration-normal)
+		var(--ob-sys-motion-easing-standard);
+	pointer-events: none;
+}
+
+.knob::after {
+	block-size: var(--ob-ref-space-1-5);
+	inline-size: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-text-secondary);
+	content: '';
+}
+
+.scale .step {
+	position: relative;
+	flex: 1 1 0;
+	flex-direction: column;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-space-12);
+	padding: 0;
+	padding-block-end: var(--ob-ref-space-0-5);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+/* Which step is set shows by the knob, so the menu's check for it does not. */
+.scale .step > span:first-child {
+	display: none;
+}
+
+.mark {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-3);
+	inset-inline-start: 50%;
+	block-size: var(--ob-ref-space-1);
+	inline-size: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-icon-muted);
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+
+/* Only the steps ahead are marked: the line covers those behind the knob, and the knob its own. */
+.step[data-passed] .mark {
+	display: none;
+}
+
+.scale .step[data-checked],
+.scale .step:focus {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.scale .step:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.says {
+	margin: 0;
+	min-block-size: 1lh;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-wrap: pretty;
+}

@@ -7,6 +7,7 @@ import {
 	type LiveActResult,
 	type LiveFirstCommand,
 	type LiveKeptCommand,
+	type LiveKnownModels,
 	type LiveConversation,
 	type LiveConversationActivity,
 	type LiveConversationDraft,
@@ -187,6 +188,8 @@ interface ConversationMemory extends WorkbenchConversationDraftMemory {
 	readonly firstCommands: Map<TerminalPresentationId, LiveFirstCommand>;
 	/** The last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<string, WorkbenchConversationName>;
+	/** Each Agent's list of its models as the window last read it, which any of its conversations shows. */
+	readonly models: Map<WorkbenchConversationProvider, LiveKnownModels>;
 	/** How turns of each conversation ended that its record does not say, by `conversationKey`. */
 	readonly endings: Map<string, readonly ConversationEnding[]>;
 	/** Where the person went back to in each conversation, by `conversationKey`, the last one last. */
@@ -711,7 +714,8 @@ class WorkbenchConversationSession {
 					conversationKey(this.#presentationId, id),
 				);
 			}
-			const { commands, endings, rewinds, turnEnds } = this.#memory;
+			const { commands, endings, models, rewinds, turnEnds } = this.#memory;
+			const source = followed.kind === 'located' ? followed.provider : 'antigravity';
 			const kept = commands.get(conversationKey(this.#presentationId, id)) ?? [];
 			// What ran before a first message is this conversation's, or none's that shows again.
 			commands.delete(conversationKey(this.#presentationId, null));
@@ -723,6 +727,7 @@ class WorkbenchConversationSession {
 				endings: endings.get(conversationKey(this.#presentationId, id)) ?? [],
 				handBack: (text) => draft.putBefore(text),
 				inAgentBox: this.#memory.inAgentBox.get(this.#presentationId) ?? null,
+				models: models.get(source) ?? null,
 				noteCommands: (run) => {
 					commands.set(conversationKey(this.#presentationId, conversation?.id ?? id), run);
 				},
@@ -730,6 +735,9 @@ class WorkbenchConversationSession {
 					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
 					const others = (endings.get(key) ?? []).filter(({ turn }) => turn !== ending.turn);
 					endings.set(key, [...others, ending]);
+				},
+				noteModels: (known) => {
+					models.set(source, known);
 				},
 				noteRewind: (rewind) => {
 					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
@@ -740,7 +748,7 @@ class WorkbenchConversationSession {
 					turnEnds.set(key, new Map([...(turnEnds.get(key) ?? []), [turn, at]]));
 				},
 				rewinds: rewinds.get(conversationKey(this.#presentationId, id)) ?? [],
-				source: followed.kind === 'located' ? followed.provider : 'antigravity',
+				source,
 				subagents: this.#subagents,
 				takes: this.#takes,
 				turnEnds: turnEnds.get(conversationKey(this.#presentationId, id)) ?? new Map(),
@@ -930,6 +938,7 @@ export class WorkbenchConversationSessions {
 		inAgentBox: new Map(),
 		last: new Map(),
 		leaving: new Map(),
+		models: new Map(),
 		returned: new Map(),
 		rewinds: new Map(),
 		turnEnds: new Map(),

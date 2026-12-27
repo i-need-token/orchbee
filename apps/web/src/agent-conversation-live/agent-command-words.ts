@@ -48,8 +48,9 @@ const QUESTION: Argument = { needed: false, words: messages.agentCommandArgument
 /**
  * Antigravity CLI's own commands, as the release Orchbee follows lists them, but for those the
  * conversation always does itself; one it lists that is not here keeps its name alone, among its others.
- * What follows each is as its own usage says, since its list names none. `context` and `usage` go to
- * the Agent only until it told the conversation of its usage.
+ * What follows each is as its own usage says, since its list names none. `context` goes to the Agent
+ * only until it told the conversation how much it uses, and `usage`, its page of quotas, until it told
+ * of one.
  */
 const ANTIGRAVITY = new Map<string, BuiltIn>([
 	[

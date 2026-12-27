@@ -10,6 +10,7 @@ import { NOTHING_REMEMBERED } from '../nothing-remembered';
 function conversationWith(ending: ConversationTurn['ending']): AgentConversation {
 	return {
 		background: [],
+		context: null,
 		entries: [
 			{
 				continued: false,

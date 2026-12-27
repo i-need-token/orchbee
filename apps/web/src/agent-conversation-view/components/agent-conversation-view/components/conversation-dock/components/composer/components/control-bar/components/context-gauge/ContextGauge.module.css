@@ -1,0 +1,20 @@
+/* A ring in the color of the text beside it, on a track that shows all of the room. */
+.root {
+	flex: none;
+	block-size: var(--ob-ref-size-icon-md);
+	inline-size: var(--ob-ref-size-icon-md);
+	fill: none;
+}
+
+.room {
+	stroke: var(--ob-sys-color-border-strong);
+	stroke-width: 2;
+}
+
+.taken {
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-width: 2;
+	transition: stroke-dasharray var(--ob-sys-motion-duration-slow)
+		var(--ob-sys-motion-easing-standard);
+}

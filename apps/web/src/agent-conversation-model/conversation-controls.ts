@@ -1,4 +1,4 @@
-import type { ConversationSending } from './agent-conversation';
+import type { ConversationContextSize, ConversationSending } from './agent-conversation';
 
 /**
  * How a message reaches an Agent that is busy: after the turn under way, into it now, or by stopping
@@ -45,6 +45,7 @@ export interface ConversationControl {
 	/**
 	 * The Agent's own list of the values, for a control whose options only that list tells, which
 	 * opens for the person to choose and takes the Agent's keys until it closes; null for any other.
+	 * While it is closed it is as the Agent last showed it, or `closed` where it never did.
 	 */
 	readonly list: ConversationControlList | 'closed' | null;
 	/** Waiting for the person to deal with what the Agent asks first, locked or switching, or ready. */
@@ -60,16 +61,24 @@ type ConversationControlValue =
 	/** The Agent has not told it, as where it no longer shows and the person may have changed it since. */
 	| { readonly kind: 'untold' };
 
-/** The Agent's own list of a control's values while it is open. */
+/** The Agent's own list of a control's values, open or as it last was. */
 export interface ConversationControlList {
+	/** Whether the Agent shows it now. */
+	readonly open: boolean;
 	readonly options: readonly ConversationControlOption[];
 	/** The option the Agent is set to; null where the list shows none that is. */
 	readonly current: string | null;
-	/** The efforts the current model can think with, and the one it is at; null where the list tells none. */
-	readonly efforts: {
-		readonly options: readonly ConversationControlOption[];
-		readonly current: string;
-	} | null;
+	/**
+	 * The efforts the current model can think with, and the one it is at; null where it has none, and
+	 * `unread` where it has some that a closed list has not told yet.
+	 */
+	readonly efforts:
+		| {
+				readonly options: readonly ConversationControlOption[];
+				readonly current: string;
+		  }
+		| 'unread'
+		| null;
 	/** Whether the Agent has more values than the list shows. */
 	readonly more: boolean;
 	/** Whether a choice is also saved to the Agent's own settings. */
@@ -93,10 +102,20 @@ export interface ConversationControlOption {
 /** Why an option cannot be chosen: only once the turn under way ends, or not at all where the Agent runs. */
 export type ConversationOptionUnavailable = 'after-turn' | 'not-offered';
 
+/** How much of its model's context a conversation takes, and when the Agent makes room in it. */
+export interface ConversationContextUse {
+	readonly size: ConversationContextSize;
+	/**
+	 * At how many tokens the Agent compacts the conversation by itself, which is all the room it has
+	 * until then; null where nothing tells.
+	 */
+	readonly compactsAt: number | null;
+}
+
 /** How much of its context and of the person's quota the Agent has used, as it reports. */
 export interface ConversationUsage {
-	/** The share of the context in use, from 0 to 1; null where the Agent does not report it. */
-	readonly context: number | null;
+	/** Null where the Agent does not report it, as before its first answer. */
+	readonly context: ConversationContextUse | null;
 	readonly quota: ConversationQuota | null;
 	/** How long the conversation has run, where the Agent reports it. */
 	readonly durationMs: number | null;

@@ -2,7 +2,7 @@ import type {
 	ConversationControlList,
 	ConversationControlOption,
 } from '../agent-conversation-model';
-import type { LiveActResult } from './agent-conversation-live-contract';
+import type { LiveActResult, LiveKnownModels } from './agent-conversation-live-contract';
 import type {
 	LiveInterfaceModels,
 	LiveInterfaceReading,
@@ -20,6 +20,9 @@ const SETTLES_MS = 1_000;
 const LATE_MS = 15_000;
 
 const DONE: LiveActResult = { kind: 'done' };
+
+/** A model's efforts with the one it is at; null where it has none to choose from. */
+type ModelEfforts = Exclude<ConversationControlList['efforts'], 'unread'>;
 
 /**
  * What an option of the list is: a model, or an effort of the model the Agent answers with. An effort
@@ -68,7 +71,7 @@ function familyOption({ models, name }: ModelFamily): ConversationControlOption 
 }
 
 /** The efforts of a family the Agent lists as a model each; null where there is no choice of them. */
-function familyEfforts({ models }: ModelFamily): ConversationControlList['efforts'] {
+function familyEfforts({ models }: ModelFamily): ModelEfforts {
 	const current = models.find(({ model }) => model.current);
 	return current === undefined || models.length < 2
 		? null
@@ -78,10 +81,16 @@ function familyEfforts({ models }: ModelFamily): ConversationControlList['effort
 			};
 }
 
+/** Whether `model`, as the Agent's screen names it, is `label`, with an effort after it or without. */
+function names(model: string, label: string): boolean {
+	return model === label || model.startsWith(named(label, ''));
+}
+
 /**
  * Antigravity CLI's own list of its models, which the person chooses from in the conversation's menu:
  * the list opens on the Agent's screen with the menu and closes with it, or with whatever else the
- * person has Orchbee do there.
+ * person has Orchbee do there. The menu shows the list as the window last read it from the start, and
+ * what is chosen there before the Agent's own is open waits for that.
  */
 export class LiveModelList {
 	readonly #changed: () => void;
@@ -89,6 +98,8 @@ export class LiveModelList {
 	#closing = 0;
 	#disposed = false;
 	readonly #driver: LiveDriver;
+	/** The list as the window last read it, here or in another conversation; null for never. */
+	#known: LiveKnownModels | null;
 	/** Until when a list that opens is one whose menu has gone; null while none is awaited so. */
 	#lateUntil: number | null = null;
 	/** What the list's next keys wait for: its own before them. */
@@ -97,15 +108,29 @@ export class LiveModelList {
 	#model: string | null = null;
 	/** The list as last read; null while it is closed. */
 	#models: LiveInterfaceModels | null = null;
+	/** Keeps the list as read last for every conversation of the window. */
+	readonly #note: (known: LiveKnownModels) => void;
 	/** Whether the list is open, or about to be, for this conversation's menu. */
 	#ours = false;
 	readonly #waits = new LiveWaits();
 	/** How many of the list's own intents are under way or wait. */
 	#working = 0;
 
-	constructor(driver: LiveDriver, changed: () => void) {
+	constructor(
+		driver: LiveDriver,
+		changed: () => void,
+		{
+			known,
+			note,
+		}: {
+			readonly known: LiveKnownModels | null;
+			readonly note: (known: LiveKnownModels) => void;
+		},
+	) {
 		this.#changed = changed;
 		this.#driver = driver;
+		this.#known = known;
+		this.#note = note;
 	}
 
 	/** Takes what the Session reads of the Agent's screen now. */
@@ -118,6 +143,7 @@ export class LiveModelList {
 		const before = this.#models;
 		this.#models = models;
 		if (main !== null) this.#model = main.model;
+		if (models !== null) this.#keep(models);
 		if (before !== null && models === null) this.#ours = false;
 		this.#waits.look();
 		if (models === null || this.#lateUntil === null) return;
@@ -126,19 +152,26 @@ export class LiveModelList {
 	}
 
 	/**
-	 * The list as the model's menu shows it: closed from the moment the person asked for that, so that a
-	 * menu opened again meanwhile waits for a list of its own.
+	 * The list as the model's menu shows it: the Agent's own while it is open, and as the window last
+	 * read it while it is not, which it counts as from the moment the person asked for that, so that a
+	 * menu opened again meanwhile waits for a list of its own. `closed` where no list was ever read.
 	 */
 	shown(): ConversationControlList | 'closed' {
-		const models = this.#models;
-		if (models === null || this.#closing > 0) return 'closed';
+		const open = this.#models !== null && this.#closing === 0;
+		const models = this.#listing();
+		if (models === null) return 'closed';
 		const current = models.choices.find((choice) => choice.current);
 		const families = modelFamilies(models.choices);
 		const family = families.find((one) => one.models.some(({ model }) => model.current));
+		const efforts = this.#efforts(models) ?? (family === undefined ? null : familyEfforts(family));
+		// Beside a model's name the Agent's screen shows only an effort, which the list told none of.
+		const unread =
+			!open && efforts === null && current !== undefined && current.label !== this.#model;
 		return {
 			current: current === undefined ? null : MODEL + current.label,
-			efforts: this.#efforts(models) ?? (family === undefined ? null : familyEfforts(family)),
+			efforts: unread ? 'unread' : efforts,
 			more: models.more,
+			open,
 			options: families.map(familyOption).filter((one) => one !== null),
 			writesAgentConfig: models.writesSettings,
 		};
@@ -170,11 +203,16 @@ export class LiveModelList {
 		return this.#ending(() => this.#close());
 	}
 
-	/** Chooses an option of the list the person sees, done once the Agent's screen names it. */
+	/**
+	 * Chooses an option of the list the person sees, done once the Agent's screen names it. Where the
+	 * Agent's own list is not open yet it opens first.
+	 */
 	choose(optionId: string): Promise<LiveActResult> {
 		const wanted = this.#wanted(optionId);
 		if (wanted === null) return Promise.resolve(refused('state-changed'));
 		return this.#ending(async () => {
+			const refusal = await this.#reach(wanted);
+			if (refusal !== null) return refusal;
 			const outcome = await this.#driver.act({ kind: 'choose-model', ...wanted });
 			if (outcome.kind !== 'refused') {
 				const shows = await this.#waits.until(() => this.#answersWith(wanted), SETTLES_MS);
@@ -214,6 +252,27 @@ export class LiveModelList {
 		});
 	}
 
+	/** Has the Agent's own list open with `wanted` in it; null once it is, else why it cannot be. */
+	async #reach({ label }: Choice): Promise<LiveActResult | null> {
+		if (this.#models === null) {
+			this.#lateUntil = null;
+			this.#ours = true;
+			const outcome = await this.#driver.act({ kind: 'open-models' });
+			if (outcome.kind === 'refused' && this.#models === null) {
+				this.#ours = false;
+				return outcome;
+			}
+			const shows = await this.#waits.until(() => this.#models !== null, OPENS_MS);
+			if (!shows) {
+				await this.#close();
+				return refused('unknown-screen');
+			}
+		}
+		if (this.#models?.choices.some((choice) => choice.label === label) === true) return null;
+		await this.#close();
+		return refused('state-changed');
+	}
+
 	async #close(): Promise<LiveActResult> {
 		if (this.#models === null && !this.#ours) return DONE;
 		const awaited = this.#models === null;
@@ -232,8 +291,48 @@ export class LiveModelList {
 		return outcome.kind === 'refused' ? outcome : refused('no-effect');
 	}
 
+	/** Keeps `models` for the next menu, with the efforts of the model the list marks. */
+	#keep(models: LiveInterfaceModels): void {
+		const { choices, efforts, more, writesSettings } = models;
+		const marked = choices.find((choice) => choice.marked)?.label;
+		const known = new Map(this.#known?.efforts);
+		if (marked !== undefined) known.set(marked, efforts);
+		this.#known = { choices, efforts: known, more, writesSettings };
+		this.#note(this.#known);
+	}
+
+	/**
+	 * The Agent's own list while it is open and stays so, and otherwise as the window last read it,
+	 * with the model the Agent answers with now as its current one; null where it never read one.
+	 */
+	#listing(): LiveInterfaceModels | null {
+		if (this.#models !== null && this.#closing === 0) return this.#models;
+		const known = this.#known;
+		if (known === null) return null;
+		const model = this.#model;
+		// Of several the name fits, the longest is the whole of a name.
+		const current =
+			model === null
+				? undefined
+				: known.choices
+						.filter(({ label }) => names(model, label))
+						.sort((one, other) => other.label.length - one.label.length)[0]?.label;
+		const efforts = (current === undefined ? undefined : known.efforts.get(current)) ?? [];
+		return {
+			choices: known.choices.map((choice) => ({
+				...choice,
+				current: choice.label === current,
+				marked: choice.label === current,
+			})),
+			effort: efforts.find((one) => current !== undefined && named(current, one) === model) ?? null,
+			efforts,
+			more: known.more,
+			writesSettings: known.writesSettings,
+		};
+	}
+
 	/** The efforts of the model the Agent answers with, which the list tells only while it is marked. */
-	#efforts({ choices, effort, efforts }: LiveInterfaceModels): ConversationControlList['efforts'] {
+	#efforts({ choices, effort, efforts }: LiveInterfaceModels): ModelEfforts {
 		const label = choices.find((choice) => choice.current && choice.marked)?.label;
 		if (label === undefined || effort === null) return null;
 		const at = efforts.find((one) => named(label, one) === this.#model) ?? effort;
@@ -245,7 +344,7 @@ export class LiveModelList {
 
 	/** What the list the person sees calls the option; null where it no longer shows it. */
 	#wanted(optionId: string): Choice | null {
-		const models = this.#models;
+		const models = this.#listing();
 		if (models === null) return null;
 		const label = models.choices.find((choice) => MODEL + choice.label === optionId)?.label;
 		if (label !== undefined) return { effort: null, label };
@@ -258,7 +357,6 @@ export class LiveModelList {
 	#answersWith({ effort, label }: Choice): boolean {
 		const model = this.#model;
 		if (this.#models !== null || model === null) return false;
-		if (effort !== null) return model === named(label, effort);
-		return model === label || model.startsWith(named(label, ''));
+		return effort === null ? names(model, label) : model === named(label, effort);
 	}
 }

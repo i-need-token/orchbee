@@ -1,0 +1,69 @@
+/* A conversation's context: its share as the one strong word, a bar of the room it has, what is used and
+   left at the bar's ends, and in muted text what the Agent does once it is full. Nearly full, the share
+   and the bar take the warning color. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2-5);
+	padding: var(--ob-ref-space-3);
+}
+
+.head,
+.ends {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--ob-ref-space-3);
+}
+
+.title {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.share {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.bar {
+	overflow: hidden;
+	block-size: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.taken {
+	display: block;
+	block-size: 100%;
+	inline-size: var(--ob-comp-agent-conversation-context-share);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-text-secondary);
+}
+
+.ends {
+	margin-block-start: var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.then {
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	text-wrap: pretty;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-1);
+}
+
+.root[data-warning] .share {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.root[data-warning] .taken {
+	background: var(--ob-sys-color-status-warning);
+}

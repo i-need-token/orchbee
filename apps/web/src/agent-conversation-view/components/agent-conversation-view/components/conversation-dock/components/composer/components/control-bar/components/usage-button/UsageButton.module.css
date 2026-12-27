@@ -1,0 +1,21 @@
+/* A quiet button beside the model's, as those of the bar are. */
+.root {
+	display: inline-flex;
+	flex: none;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.root:hover,
+.root[data-popup-open] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}

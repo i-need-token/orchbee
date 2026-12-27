@@ -3,11 +3,13 @@ import {
 	type AgentConversation,
 	type BackgroundTask,
 	type ConversationActivity,
+	type ConversationContextSize,
 	type ConversationItem,
 	type ConversationRequestRecord,
 	type ConversationRetry,
 	type ConversationSubagentState,
 	type ConversationTurn,
+	type ConversationUsage,
 } from '../agent-conversation-model';
 import {
 	agentAway,
@@ -311,6 +313,11 @@ function shownConversation(
 	};
 }
 
+function sameSize(one: ConversationContextSize, other: ConversationContextSize): boolean {
+	if (one.kind === 'compacted' || other.kind === 'compacted') return one.kind === other.kind;
+	return one.tokens === other.tokens;
+}
+
 /**
  * A conversation read from its Agent's record as the record grows, with what the Agent does now. The
  * record takes nothing from the person, so the feed's actions are none; where Orchbee can act on the
@@ -331,6 +338,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 */
 	#agentDraft: LiveInterfaceMain['draft'] | undefined;
 	readonly #background: LiveBackground | null;
+	/** At how many tokens the Agent compacts the conversation, as told last; null where nothing tells. */
+	#compactsAt: number | null = null;
 	readonly #controls: LiveControls | null;
 	/** The conversation its record holds, without what the person went back past. */
 	#conversation: AgentConversation;
@@ -385,6 +394,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #terminal: LiveTerminal | null;
 	readonly #turnEnds: LiveTurnEnds;
 	#unread: number;
+	/** How much of its context the conversation takes, the same object until that changes. */
+	#usage: ConversationUsage | null = null;
 
 	constructor(
 		recorded: AgentConversation,
@@ -396,8 +407,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			endings,
 			handBack,
 			inAgentBox,
+			models: knownModels,
 			noteCommands,
 			noteEnding,
+			noteModels,
 			noteRewind,
 			noteTurnEnd,
 			rewinds: known,
@@ -410,8 +423,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			| 'endings'
 			| 'handBack'
 			| 'inAgentBox'
+			| 'models'
 			| 'noteCommands'
 			| 'noteEnding'
+			| 'noteModels'
 			| 'noteRewind'
 			| 'noteTurnEnd'
 			| 'rewinds'
@@ -447,7 +462,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		} else {
 			const driver = new LiveDriver(act, { changed, handBack, settled: () => this.#settle() });
 			driver.knows(() => (this.#inAgentBox === null ? [] : [this.#inAgentBox]));
-			const models = new LiveModelList(driver, changed);
+			const models = new LiveModelList(driver, changed, { known: knownModels, note: noteModels });
 			const controls = new LiveControls(driver, models, changed, (setting, before, value) => {
 				this.#settingsLines.changed(this.#conversation, setting, before, value);
 			});
@@ -677,7 +692,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		} else if (said !== null) this.#screenActivity = said;
 		// The Agent's list of its models takes the place of its input box.
 		if (reading.kind === 'read' && reading.surface.kind === 'main') {
-			const { busy, ended, models, reply, retry } = reading.surface;
+			const { busy, compactsAt, ended, models, reply, retry } = reading.surface;
+			this.#compactsAt = compactsAt;
 			if (models === null) this.#main = reading.surface;
 			this.#retry = nextTry(this.#retry, retry, this.now());
 			this.#endings.read(ended, busy);
@@ -1050,7 +1066,25 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			queue: [...terminal.queued(), ...(this.#held?.queued() ?? [])],
 			reviews: runs ? (this.#plans?.untold() ?? 0) : 0,
 			sideQuestions: this.#sides?.asked(),
+			usage: this.#usageNow(),
 		};
+	}
+
+	/** How much of its model's context the conversation takes; null until its record tells. */
+	#usageNow(): ConversationUsage | null {
+		const size = this.#conversation.context;
+		const compactsAt = this.#compactsAt;
+		const last = this.#usage?.context ?? null;
+		if (size === null) this.#usage = null;
+		else if (last === null || last.compactsAt !== compactsAt || !sameSize(last.size, size)) {
+			this.#usage = {
+				context: { compactsAt, size },
+				cost: null,
+				durationMs: null,
+				quota: null,
+			};
+		}
+		return this.#usage;
 	}
 
 	#changed(): void {

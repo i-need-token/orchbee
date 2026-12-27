@@ -26,6 +26,7 @@ export function scenarioConversation(
 ): AgentConversation {
 	return {
 		background: [],
+		context: null,
 		entries,
 		id,
 		lastStep: null,

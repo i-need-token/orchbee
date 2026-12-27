@@ -1,0 +1,4 @@
+/* The model's menu has room for the names of models, and for a scale of efforts under them. */
+.model {
+	width: var(--ob-ref-size-menu-wide);
+}

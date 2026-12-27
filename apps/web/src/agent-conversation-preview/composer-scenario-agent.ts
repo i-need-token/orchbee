@@ -538,7 +538,7 @@ function changeControl(
 
 /**
  * Opens and closes the Agent's own `list` of its models, and takes a model or an effort from it, each
- * once a moment has passed, as Antigravity CLI does.
+ * once a moment has passed, as Antigravity CLI does. Once it was open the list stays known.
  */
 export function scenarioModelList(
 	stage: ScenarioStage,
@@ -546,7 +546,7 @@ export function scenarioModelList(
 ): Pick<ConversationActions, 'closeControl' | 'openControl' | 'setControl'> {
 	const others = scenarioSetControl(stage, null);
 	let shown = list;
-	const show = (now: ConversationControl['list'], name: string | null): void =>
+	const show = (open: boolean, name: string | null): void =>
 		stage.update((snapshot) => ({
 			...snapshot,
 			controls: snapshot.controls.map((control) =>
@@ -555,32 +555,31 @@ export function scenarioModelList(
 					: {
 							...control,
 							current: name === null ? control.current : { kind: 'other', name },
-							list: now,
+							list: { ...shown, open },
 						},
 			),
 		}));
 	return {
 		closeControl: () =>
 			stage.reply(CONFIRM_MS, DONE).then((result) => {
-				show('closed', null);
+				show(false, null);
 				return result;
 			}),
 		openControl: () =>
 			stage.reply(CONFIRM_MS, DONE).then((result) => {
-				show(shown, null);
+				show(true, null);
 				return result;
 			}),
 		setControl: (controlId, optionId) => {
 			if (controlId !== 'model') return others(controlId, optionId);
 			return stage.reply(SWITCH_MS, DONE).then((result) => {
-				const effort = shown.efforts?.options.some(({ id }) => id === optionId) ?? false;
+				const { efforts } = shown;
+				if (efforts === null || efforts === 'unread') return result;
+				const effort = efforts.options.some(({ id }) => id === optionId);
 				const current = effort ? shown.current : optionId;
-				const efforts =
-					shown.efforts === null || !effort
-						? shown.efforts
-						: { ...shown.efforts, current: optionId };
-				shown = { ...shown, current, efforts };
-				show('closed', [current, efforts?.current].filter(Boolean).join(' · '));
+				const at = effort ? optionId : efforts.current;
+				shown = { ...shown, current, efforts: { ...efforts, current: at } };
+				show(false, [current, at].filter(Boolean).join(' · '));
 				return result;
 			});
 		},

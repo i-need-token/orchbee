@@ -247,6 +247,11 @@ export interface LiveInterfaceMain {
 	/** The Agent's list of its models while it is open; null while it is not. */
 	readonly models: LiveInterfaceModels | null;
 	/**
+	 * At how many tokens of its model's context the Agent compacts the conversation by itself; null
+	 * where nothing tells.
+	 */
+	readonly compactsAt: number | null;
+	/**
 	 * The question asked on the side that the Agent shows above its input box; null while it shows
 	 * none, and while its list of models hides it.
 	 */

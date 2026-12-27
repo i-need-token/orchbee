@@ -48,6 +48,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 			return {
 				atWork: surface.atWork ?? null,
 				busy: surface.busy,
+				compactsAt: null,
 				draft: surface.draft,
 				ended: surface.ended ?? null,
 				kind: 'main',

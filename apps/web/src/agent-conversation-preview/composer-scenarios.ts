@@ -33,6 +33,7 @@ import {
 	cartConversation,
 	claudeControls,
 	codexControls,
+	contextUsage,
 	queuedMessage,
 } from './composer-scenario-data';
 import type { PreviewScenario, PreviewScenarioArea, ScenarioStage } from './preview-scenario';
@@ -240,6 +241,7 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		snapshot: {
 			agentDraft: { text: 'Also rename `sumLines` to `lineTotal`.' },
 			controls: antigravityControls('default', {}),
+			usage: contextUsage(0.55),
 		},
 	})),
 	scenario(
@@ -256,7 +258,11 @@ export const composerScenarios: readonly PreviewScenario[] = [
 				source: 'antigravity',
 			}),
 			draft: 'Check the coupon path too.',
-			snapshot: { agentDraft: { text: null }, controls: antigravityControls('default', {}) },
+			snapshot: {
+				agentDraft: { text: null },
+				controls: antigravityControls('default', {}),
+				usage: contextUsage(0.55, null),
+			},
 		}),
 	),
 	scenario('composer', 'composer-model-changed', messages.scenarioComposerModelChanged, (stage) =>
@@ -424,10 +430,9 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		...idleAgent('composer-context-high', stage),
 		snapshot: {
 			usage: {
-				context: 0.82,
+				...contextUsage(0.82),
 				cost: { amount: 3.12, currency: 'USD' },
 				durationMs: 47 * MINUTE,
-				quota: null,
 			},
 		},
 	})),
@@ -436,10 +441,9 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		conversation: tooLongConversation('composer-context-full', stage),
 		snapshot: {
 			usage: {
-				context: 0.93,
+				...contextUsage(0.93),
 				cost: { amount: 4.57, currency: 'USD' },
 				durationMs: 72 * MINUTE,
-				quota: null,
 			},
 		},
 	})),
@@ -447,8 +451,7 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		...idleAgent('composer-quota', stage),
 		snapshot: {
 			usage: {
-				context: 0.41,
-				cost: null,
+				...contextUsage(0.41),
 				durationMs: 26 * MINUTE,
 				quota: { resetsAt: stage.now() + 135 * MINUTE, used: 0.91 },
 			},

@@ -1,24 +1,23 @@
-/* A few lines on a popup of their own; what happens as the context fills takes the warning color. */
+/* What the Agent used, on a popup of its own: its context, and under a line the rest, each on a line. */
 .root {
-	display: flex;
-	flex-direction: column;
-	gap: var(--ob-ref-space-1);
-	max-inline-size: var(--ob-ref-container-3xs);
-	padding: var(--ob-ref-space-3);
+	inline-size: var(--ob-ref-container-3xs);
+	max-inline-size: 100%;
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 	font-variant-numeric: tabular-nums;
 }
 
+.lines {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-3);
+}
+
+* + .lines {
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
 .line {
 	margin: 0;
-}
-
-.compact {
-	align-self: flex-start;
-	margin-block: var(--ob-ref-space-1);
-}
-
-.line[data-warning] {
-	color: var(--ob-sys-color-status-warning-text);
 }

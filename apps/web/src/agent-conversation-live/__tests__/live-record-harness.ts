@@ -40,6 +40,7 @@ export function turn(id: string, text: string): ConversationTurn {
 export function record(texts: readonly string[], truncatedStart = false): AgentConversation {
 	return {
 		background: [],
+		context: null,
 		entries: texts.map((text, index) => turn(String(index), text)),
 		id: 'conversation',
 		lastStep: null,

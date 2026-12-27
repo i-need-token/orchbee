@@ -21,16 +21,17 @@ interface ControlMenu {
 }
 
 /**
- * A control's menu. Where the Agent lists the values itself, that list opens with the menu and closes
- * with it, however the menu goes: dismissed, gone with the view, or closed by the Agent, whose list
- * the person may close where the Agent draws it too. A press on one of the menu's items does not
- * close the list, since what it does with it is the item's own.
+ * A control's menu. Where the Agent lists the values itself, that list opens with the menu, which
+ * shows the values as the list last was until then, and closes with it, however the menu goes:
+ * dismissed, gone with the view, or closed by the Agent, whose list the person may close where the
+ * Agent draws it too. A press on one of the menu's items does not close the list, since what it does
+ * with it is the item's own.
  */
 export function useControlMenu(shown: ShownControl, list: ControlListActions | null): ControlMenu {
 	const { control } = shown;
 	const [opened, setOpen] = useState(false);
 	const [refusal, setRefusal] = useState<ControlMenuContent['refusal']>(null);
-	const listed = control.list !== null && control.list !== 'closed';
+	const listed = control.list !== null && control.list !== 'closed' && control.list.open;
 	const [wasListed, setWasListed] = useState(listed);
 	const open = opened && (listed || !wasListed);
 	if (wasListed !== listed) {

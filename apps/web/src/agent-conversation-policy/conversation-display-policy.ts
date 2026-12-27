@@ -109,9 +109,7 @@ export const CONVERSATION_LIMITS = {
 	unconfirmedMs: 10_000,
 	/** A stop the Agent has not confirmed in this long is one it does not answer. */
 	stopUnansweredMs: 10_000,
-	/** The input box names how much of its context the Agent uses past this share... */
-	contextShown: 0.7,
-	/** ...and warns past this one. */
+	/** The input box warns once the Agent uses this share of the context it has before it compacts. */
 	contextWarning: 0.9,
 	/** The input box names how much of the person's quota is used past this share. */
 	quotaShown: 0.8,

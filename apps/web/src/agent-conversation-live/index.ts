@@ -14,6 +14,7 @@ export type {
 	LiveFileFinder,
 	LiveInputSources,
 	LiveKeptCommand,
+	LiveKnownModels,
 	LiveRecentCommands,
 	LiveRecordFollow,
 	LiveRecordState,

@@ -9,6 +9,7 @@ import type {
 	ConversationItem,
 	ConversationToolStep,
 	ConversationTurn,
+	ConversationUsage,
 	QueuedMessage,
 } from '../agent-conversation-model';
 import type { ScenarioStage } from './preview-scenario';
@@ -151,8 +152,12 @@ const UNTOLD: ConversationControl['current'] = { kind: 'untold' };
 /** Antigravity CLI's own list of its models, open at the one it answers with. */
 export const ANTIGRAVITY_MODELS: ConversationControlList = {
 	current: 'Gemini 3.5 Pro',
-	efforts: { current: 'high', options: [option('low', 'low'), option('high', 'high')] },
+	efforts: {
+		current: 'high',
+		options: ['low', 'medium', 'high', 'xhigh', 'max'].map((effort) => option(effort, effort)),
+	},
 	more: false,
+	open: true,
 	options: [
 		option('Gemini 3.5 Pro', 'Gemini 3.5 Pro'),
 		option('Gemini 3.5 Flash', 'Gemini 3.5 Flash'),
@@ -190,6 +195,18 @@ export function antigravityControls(
 			modes.map((mode) => option(mode, mode, held[mode])),
 		),
 	];
+}
+
+/** The tokens Antigravity CLI's own models can take before it compacts a conversation. */
+const COMPACTS_AT = 190_464;
+
+/** What the Agent used where it tells only how much of its context a conversation takes. */
+export function contextUsage(
+	share: number,
+	compactsAt: number | null = COMPACTS_AT,
+): ConversationUsage {
+	const size = { kind: 'counted', tokens: Math.round(share * COMPACTS_AT) } as const;
+	return { context: { compactsAt, size }, cost: null, durationMs: null, quota: null };
 }
 
 /** A queued message, which the Agent lets the person edit, remove or send now. */

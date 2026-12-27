@@ -1,0 +1,26 @@
+/* The face of the usage button, which a hidden copy of the bar's buttons measures too. A context nearly
+   full takes the warning color. */
+.root {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	box-sizing: border-box;
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 var(--ob-ref-space-1-5);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.root[data-warning] {
+	color: var(--ob-sys-color-status-warning-text);
+}
+
+.quota {
+	color: var(--ob-sys-color-text-muted);
+}
+
+* + .quota {
+	margin-inline-start: var(--ob-ref-space-1-5);
+}

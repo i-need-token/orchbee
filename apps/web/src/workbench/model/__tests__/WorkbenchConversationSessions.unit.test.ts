@@ -83,6 +83,7 @@ const INPUT_BOX: LiveInterfaceReading = {
 	surface: {
 		atWork: null,
 		busy: false,
+		compactsAt: null,
 		draft: null,
 		ended: null,
 		kind: 'main',

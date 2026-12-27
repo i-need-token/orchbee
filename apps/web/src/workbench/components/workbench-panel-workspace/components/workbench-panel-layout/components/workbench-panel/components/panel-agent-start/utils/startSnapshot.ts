@@ -106,6 +106,7 @@ export function startSnapshot({
 		controls,
 		conversation: {
 			background: NONE,
+			context: null,
 			entries,
 			id,
 			lastStep: null,

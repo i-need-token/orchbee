@@ -10,6 +10,8 @@ export interface ShownControl {
 	readonly group: string;
 	/** Its value, the group where the Agent has not told one, or that it is switching. */
 	readonly label: string;
+	/** The label where the bar is narrow: a model's without the effort that its name ends with. */
+	readonly brief: string;
 	/** Whether the value lets the Agent act without asking. */
 	readonly danger: boolean;
 	/** Whether the value goes without saying on the button, as the effort a model has by itself. */

@@ -2,8 +2,8 @@
    gone into "More": the modes from the start, and at the end, next to the send button, how much
    context and quota is used and the model. The line never gets narrower than its widest button, which
    what stands beside it gives way to. A hidden copy of the buttons, taking no room, gives their
-   widths. A value that lets the Agent act without asking takes the danger color; a context nearly
-   full, the warning color. */
+   widths. A value that lets the Agent act without asking takes the danger color, and one the Agent
+   has yet to take is muted. */
 .root {
 	position: relative;
 	display: flex;
@@ -51,6 +51,10 @@
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
+.trigger[data-choosing] {
+	color: var(--ob-sys-color-text-muted);
+}
+
 .trigger[data-danger] {
 	color: var(--ob-sys-color-status-danger-text);
 }
@@ -73,17 +77,11 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
-.usage {
-	color: var(--ob-sys-color-text-muted);
+.figure {
+	padding-inline-start: var(--ob-ref-space-1-5);
+	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
-}
-
-.usage + .usage {
-	margin-inline-start: var(--ob-ref-space-1);
-}
-
-.usage[data-warning] {
-	color: var(--ob-sys-color-status-warning-text);
+	white-space: nowrap;
 }
 
 /* A row of the menu whose value stands at its end, before the arrow, and gives way first. */

@@ -848,6 +848,7 @@ export class CodexTranscript implements TranscriptReader {
 		this.#finishedCensus = census.entries();
 		return {
 			background: this.#background(),
+			context: null,
 			entries,
 			id: this.#id ?? this.#context.id ?? 'codex',
 			lastStep: null,

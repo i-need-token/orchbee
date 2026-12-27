@@ -30,6 +30,7 @@ import type {
 import type { LiveRecordFile, TranscriptEnd } from '../agent-transcripts';
 import type {
 	LiveInterfaceAct,
+	LiveInterfaceModels,
 	LiveInterfaceReading,
 	LiveInterfaceRefusal,
 	LiveIntentsTaken,
@@ -157,6 +158,21 @@ export interface LiveConversationOptions {
 	 */
 	readonly commands: readonly LiveKeptCommand[];
 	readonly noteCommands: (commands: readonly LiveKeptCommand[]) => void;
+	/**
+	 * The Agent's list of its models as the window last read it in any conversation, which the menu of
+	 * models shows at once; null for never. `noteModels` takes the list each time it is read.
+	 */
+	readonly models: LiveKnownModels | null;
+	readonly noteModels: (models: LiveKnownModels) => void;
+}
+
+/** An Agent's own list of its models as the window last read it. */
+export interface LiveKnownModels extends Pick<
+	LiveInterfaceModels,
+	'choices' | 'more' | 'writesSettings'
+> {
+	/** The efforts of each model that the list ever stood on, which tells them for no other. */
+	readonly efforts: ReadonlyMap<string, readonly string[]>;
 }
 
 /** A command run in a conversation, as the window keeps it while the conversation is closed. */

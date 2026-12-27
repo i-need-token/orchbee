@@ -25,7 +25,7 @@ import type {
 import { agentName } from '../../../../../../../../utils/agentName';
 import { controlValueName } from '../../../../../../../../utils/control-names';
 import type { ControlListActions, ShownControl } from '../../types/shown-control';
-import { EffortChoices } from '../effort-choices/EffortChoices';
+import { EffortScale } from '../effort-scale/EffortScale';
 import styles from './ControlOptions.module.css';
 
 interface ControlOptionsProps {
@@ -182,16 +182,19 @@ function FoundModels({
 }
 
 /**
- * The Agent's own list while it is open: its models, the efforts the current one can think with, and
- * below them that a choice is saved in the Agent's settings and that it has more models, where so.
+ * The Agent's own list, open or as it last was: its models, the efforts the current one can think
+ * with, and below them that a choice is saved in the Agent's settings and that it has more models,
+ * where so. `held` says why none can be chosen now; null where they can.
  */
 function ListedValues({
+	held,
 	list,
 	onChoose,
 	onKeep,
 	shown,
 	source,
 }: {
+	readonly held: string | null;
 	readonly list: ConversationControlList;
 	readonly onChoose: ((optionId: string) => void) | null;
 	readonly onKeep: () => void;
@@ -210,9 +213,10 @@ function ListedValues({
 	const models = (found: readonly ConversationControlOption[]): ReactNode => (
 		<DropdownMenuGroup>
 			<DropdownMenuLabel>{group}</DropdownMenuLabel>
+			{held === null ? null : <p className={styles['line']}>{held}</p>}
 			<OptionRows
 				control={control}
-				held={false}
+				held={held !== null}
 				options={found}
 				source={source}
 				value={choosing ?? current ?? ''}
@@ -226,11 +230,11 @@ function ListedValues({
 			<FoundModels options={options}>{models}</FoundModels>
 			{efforts === null && notes.length === 0 ? null : <DropdownMenuSeparator />}
 			{efforts === null ? null : (
-				<EffortChoices
-					held={false}
-					options={efforts.options}
+				<EffortScale
+					held={held !== null}
+					options={efforts === 'unread' ? null : efforts.options}
 					source={source}
-					value={choosing ?? efforts.current}
+					value={choosing ?? (efforts === 'unread' ? '' : efforts.current)}
 					onChoose={onChoose}
 					onKeep={onKeep}
 				/>
@@ -246,8 +250,8 @@ function ListedValues({
 
 /**
  * What a control's menu lists: the values the Agent offers; or the Agent's own list of them, which
- * opens with the menu, says it is being read until it shows, and where it did not open says why, with
- * the way to ask again.
+ * opens with the menu, shows as it last was until then, or where it never did says it is being read,
+ * and where it did not open says why, with the way to ask again.
  */
 export function ControlOptions({
 	list,
@@ -261,9 +265,15 @@ export function ControlOptions({
 	const { choosing, control, group } = shown;
 	const { current, options } = control;
 	const choose = onChoose === null ? null : (optionId: string) => onChoose(control, optionId);
+	let held: string | null = null;
+	if (control.state === 'waiting') held = intl.formatMessage(messages.dealWithAbove);
+	else if (control.state === 'locked') {
+		held = control.lockedReason ?? intl.formatMessage(messages.controlLocked);
+	}
 	if (control.list !== null && control.list !== 'closed') {
 		return (
 			<ListedValues
+				held={held}
 				list={control.list}
 				shown={shown}
 				source={source}
@@ -272,16 +282,11 @@ export function ControlOptions({
 			/>
 		);
 	}
-	let held: string | null = null;
-	if (control.state === 'waiting') held = intl.formatMessage(messages.dealWithAbove);
-	else if (control.state === 'locked') {
-		held = control.lockedReason ?? intl.formatMessage(messages.controlLocked);
-	}
 	if (options !== null) {
 		const value = choosing ?? (current.kind === 'option' ? current.optionId : '');
 		if (control.category === 'effort') {
 			return (
-				<EffortChoices
+				<EffortScale
 					held={held !== null}
 					options={options}
 					source={source}

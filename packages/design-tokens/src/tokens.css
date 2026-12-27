@@ -1176,6 +1176,11 @@
 	   its lines are. */
 	--ob-comp-agent-conversation-change-height: 0px;
 	--ob-comp-agent-conversation-change-number-width: 0px;
+	/* How much of the room a conversation has in its model's context is taken, on the bar that shows it. */
+	--ob-comp-agent-conversation-context-share: 0%;
+	/* A model's reasoning effort on its scale: which step it stands on, and how wide a step is. */
+	--ob-comp-agent-conversation-effort-at: 0;
+	--ob-comp-agent-conversation-effort-step: 0%;
 	/* The box every thumbnail of an image in an Agent conversation keeps, which the image fits inside
 	   in its own proportions. */
 	--ob-comp-agent-conversation-thumbnail-height: 10rem;

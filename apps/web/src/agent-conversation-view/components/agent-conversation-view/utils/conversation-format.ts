@@ -128,3 +128,15 @@ export function firstMarkdownLine(text: string): string {
 		.replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/gu, '$2')
 		.replace(/(`+)(.+?)\1/gu, '$2');
 }
+
+const TOKENS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0, notation: 'compact' });
+const TOKENS_CLOSELY = new Intl.NumberFormat('en-US', {
+	maximumFractionDigits: 1,
+	notation: 'compact',
+});
+
+/** A number of tokens in the short form that makers of models give it in every language: `8.4K`, `104K`, `1.2M`. */
+export function tokenCount(tokens: number): string {
+	const closely = tokens < 10_000 || tokens >= 1_000_000;
+	return (closely ? TOKENS_CLOSELY : TOKENS).format(tokens);
+}

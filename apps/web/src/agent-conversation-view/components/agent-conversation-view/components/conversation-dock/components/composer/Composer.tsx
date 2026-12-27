@@ -102,10 +102,12 @@ import {
 	type ComposerMention,
 	type SuggestionTrigger,
 } from './utils/composer-text';
+import { listedEffort } from './utils/listedEffort';
 import { notesStillTrue } from './utils/notesStillTrue';
 import { otherSendWay } from './utils/otherSendWay';
 import { sentHistory } from './utils/sentHistory';
 import {
+	contextPageCommand,
 	leaving,
 	typedCommand,
 	viewCommandOf,
@@ -409,8 +411,10 @@ export const Composer = memo(function Composer({
 						return blank || switches.fresh !== null;
 					case 'model':
 						return hasModel || opens;
+					case 'context':
+						return usage !== null && usage.context !== null;
 					case 'usage':
-						return usage !== null;
+						return usage !== null && usage.quota !== null;
 					case 'copy':
 					case 'help':
 					case 'open':
@@ -660,6 +664,19 @@ export const Composer = memo(function Composer({
 			})
 			.catch(() => failed(UNANSWERED));
 	});
+	const contextPage = contextPageCommand(source);
+	const showsContextPage = contextPage !== null && capabilities.sendsCommands && sendable;
+	/** Has the Agent show what fills its context, on a page of its own. */
+	const showContextPage = useMemoizedFn(() => {
+		if (contextPage === null) return;
+		setUsageOpen(false);
+		hand({
+			attachments: [],
+			localId: globalThis.crypto.randomUUID(),
+			mode: null,
+			text: contextPage,
+		});
+	});
 	const copyAnswer = useCopyAnswer(host);
 	/** Says for a moment what became of a command that is done. */
 	const tell = useMemoizedFn((said: MessageDescriptor) => {
@@ -727,6 +744,7 @@ export const Composer = memo(function Composer({
 				takeCommand(back);
 				controlBar.current?.openModel();
 				return;
+			case 'context':
 			case 'usage':
 				takeCommand(back);
 				controlBar.current?.openUsage();
@@ -1172,7 +1190,7 @@ export const Composer = memo(function Composer({
 			if (value !== undefined) {
 				return controlValueName(intl, source, control, value.original).name;
 			}
-			const effort = list?.efforts?.options.find(({ id }) => id === chosen);
+			const effort = list === null ? undefined : listedEffort(list, chosen);
 			return effort === undefined
 				? chosen
 				: controlValueName(intl, source, efforts, effort.original).name;
@@ -1600,15 +1618,16 @@ export const Composer = memo(function Composer({
 								switching={switching}
 								usage={usage}
 								usageDetails={
-									usageOpen && usage !== null ? (
+									usage === null ? null : (
 										<UsageDetails
 											agent={agent}
 											canCompact={canCompact}
 											now={host.now}
 											usage={usage}
 											onCompact={actions.compact === undefined ? null : () => compact(null)}
+											onDetails={showsContextPage ? showContextPage : null}
 										/>
-									) : null
+									)
 								}
 								usageOpen={usageOpen && usage !== null}
 								onChoose={actions.setControl === undefined ? null : choose}

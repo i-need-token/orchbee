@@ -62,6 +62,7 @@ export function ownRecord(
 ): AgentConversation {
 	return {
 		background: [],
+		context: null,
 		entries: [
 			{
 				continued: false,

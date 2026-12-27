@@ -13,6 +13,7 @@ import { NOTHING_REMEMBERED } from '../nothing-remembered';
 
 const CONVERSATION: AgentConversation = {
 	background: [],
+	context: null,
 	entries: [],
 	id: 'conversation',
 	lastStep: null,
@@ -76,7 +77,7 @@ function opened(refused: LiveInterfaceIntent['kind'] | null = null, late: number
 		/** Where the model's menu stands: its list closed, or open with the menu. */
 		list: () => {
 			const list = feed.current().controls.find(({ id }) => id === 'model')?.list;
-			return list === 'closed' || list === null || list === undefined ? list : 'open';
+			return typeof list === 'object' && list?.open === true ? 'open' : 'closed';
 		},
 		/** What the person does, all that it sets off over. */
 		once: async <Result>(
@@ -148,6 +149,16 @@ describe('the Agent’s list of models in its conversation', () => {
 		expect(asked).toEqual(['open-models', 'close-models', 'open-models']);
 		expect([...new Set(seen)]).toEqual(['closed', 'open']);
 		expect(seen).toHaveLength(2);
+	});
+
+	it('takes a choice made while it is closed to the Agent’s own, once that is open', async () => {
+		const { asked, once } = opened();
+		await once((actions) => actions.openControl('model'));
+		await once((actions) => actions.closeControl('model'));
+
+		await once((actions) => actions.setControl('model', 'effort:high'));
+
+		expect(asked.slice(2)).toEqual(['open-models', 'choose-model']);
 	});
 
 	it('closes after a choice that did not come about, as its menu has gone', async () => {

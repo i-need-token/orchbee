@@ -990,6 +990,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		const entries = main.finish(settle);
 		return {
 			background: this.#background.list(),
+			context: null,
 			entries,
 			id: this.#id ?? this.#context.id ?? 'claude-code',
 			lastStep: null,

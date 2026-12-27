@@ -16,9 +16,6 @@ import {
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
 	ProductIcon,
 	type ProductIconName,
 } from '@orchbee/ui/components';
@@ -44,15 +41,20 @@ import {
 	controlValueName,
 	isOwnEffort,
 	isPlanMode,
+	modelAlone,
 } from '../../../../../../utils/control-names';
 import { agentName } from '../../../../../../utils/agentName';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
-import { contextLabel, quotaLabel } from '../../utils/usage-labels';
+import { contextFace, quotaLabel } from '../../utils/usage-labels';
 import { ControlMenu, type ControlMenuHandle } from './components/control-menu/ControlMenu';
 import { ControlOptions } from './components/control-options/ControlOptions';
+import { UsageButton } from './components/usage-button/UsageButton';
+import { UsageFace } from './components/usage-face/UsageFace';
 import styles from './ControlBar.module.css';
 import { useControlFit } from './hooks/useControlFit';
 import type { ControlListActions, ShownControl } from './types/shown-control';
+import type { UsageShown } from './types/usage-shown';
+import { choosingValue } from './utils/choosingValue';
 
 /** What the bar lets the input box do with it. */
 export interface ControlBarHandle {
@@ -97,6 +99,10 @@ const CATEGORY_ICONS: Readonly<Record<ConversationControl['category'], ProductIc
 	model: 'agent',
 };
 
+/** What the parts of a button that go before the button does are known by, where the bar measures. */
+const FIGURE = 'orchbee/context-share';
+const SUFFIX = 'orchbee/model-effort';
+
 /** The order the bar shows the controls in, from its start: the modes, then the model. */
 const BAR_ORDER: readonly ConversationControl['category'][] = ['mode', 'effort', 'model'];
 
@@ -117,17 +123,21 @@ function shownControl(
 	else if (current.kind === 'other') original = current.name;
 	else if (current.kind === 'option') original = current.optionId;
 	const danger = option?.danger ?? false;
+	const coming = choosing === null ? null : choosingValue(control, choosing);
+	const switches = coming === null && (choosing !== null || control.state === 'switching');
+	const value = coming ?? original;
 	let label: string;
-	if (choosing !== null || control.state === 'switching') {
-		label = intl.formatMessage(messages.controlSwitching);
-	} else if (current.kind === 'untold') label = group;
-	else if (original === null) label = intl.formatMessage(messages.controlCustom);
-	else label = controlValueName(intl, source, control, original).name;
+	if (switches) label = intl.formatMessage(messages.controlSwitching);
+	else if (coming === null && current.kind === 'untold') label = group;
+	else if (value === null) label = intl.formatMessage(messages.controlCustom);
+	else label = controlValueName(intl, source, control, value).name;
+	const alone = control.category === 'model' && value !== null ? modelAlone(value) : label;
+	const brief = label.startsWith(alone) ? alone : label;
 	let icon: ProductIconName | null = null;
 	if (danger) icon = 'warning';
 	else if (original !== null && isPlanMode(control.category, original)) icon = 'checklist';
 	const plain = original !== null && isOwnEffort(control.category, original);
-	return { choosing, control, danger, group, icon, label, plain };
+	return { brief, choosing, control, danger, group, icon, label, plain };
 }
 
 /** What a control's button shows: an icon where its value is a danger or plans, the value, and a chevron. */
@@ -232,13 +242,14 @@ function AutoAllowGroup({
 
 /**
  * The controls along the bottom of the input box: from its start, a button for each of the Agent's
- * modes; at its end, next to sending, how much context and quota the Agent used, while that matters,
- * and its model, with the effort the model thinks with after its name. Each opens its values, the
- * effort's below the model's; a value that lets the Agent act without asking is in the danger color
- * with its own icon, and the plan mode has its icon. Where the bar is too narrow, the model's button
- * drops the effort first, then the modes go into a "More" menu, the model last; a danger value never
- * does. A value the Agent has not told leaves its button at the setting's name. Orchbee's auto-allow,
- * while it is on, sits after the modes.
+ * modes; at its end, next to sending, how much of its context the conversation takes, with the
+ * person's quota once that runs low, and the Agent's model, with the effort the model thinks with
+ * after its name. Each opens its values, the effort's below the model's; a value that lets the Agent
+ * act without asking is in the danger color with its own icon, and the plan mode has its icon. Where
+ * the bar is too narrow, the share beside the context's ring goes first and the model's button drops
+ * the effort next, then the modes go into a "More" menu, the model last; a danger value never does. A
+ * value the Agent has not told leaves its button at the setting's name, and a model just chosen shows
+ * at once, muted until the Agent has it. Orchbee's auto-allow, while it is on, sits after the modes.
  */
 export const ControlBar = memo(function ControlBar({
 	autoAllow,
@@ -273,8 +284,14 @@ export const ControlBar = memo(function ControlBar({
 	const effort =
 		model === undefined ? undefined : shown.find(({ control }) => control.category === 'effort');
 	const bars = shown.filter((one) => one !== effort);
+	const whole = (one: ShownControl): string =>
+		one !== model || effort === undefined || effort.plain
+			? one.label
+			: intl.formatMessage(messages.controlModelEffort, { effort: effort.label, model: one.label });
+	const suffix = model === undefined ? '' : whole(model).slice(model.brief.length);
 	const collapse = [
-		...(effort === undefined || effort.danger ? [] : [effort.control.id]),
+		FIGURE,
+		SUFFIX,
 		...bars
 			.filter((one) => one.control.category === 'mode' && !one.danger)
 			.map((one) => one.control.id),
@@ -286,18 +303,25 @@ export const ControlBar = memo(function ControlBar({
 	const autoAllowOn = autoAllowValue !== null && autoAllowValue !== 'off';
 	const context = usage?.context ?? null;
 	const quota = usage?.quota ?? null;
-	const showsContext = context !== null && context >= CONVERSATION_LIMITS.contextShown;
-	const showsQuota = quota !== null && quota.used >= CONVERSATION_LIMITS.quotaShown;
+	const face = context === null ? null : contextFace(intl, context);
+	const lowQuota =
+		quota !== null && quota.used >= CONVERSATION_LIMITS.quotaShown
+			? quotaLabel(intl, quota, now())
+			: null;
+	const used: UsageShown | null =
+		face === null && lowQuota === null
+			? null
+			: {
+					context: face,
+					quota: lowQuota,
+					warning: face !== null && (face.share ?? 0) >= CONVERSATION_LIMITS.contextWarning,
+				};
 	const more = intl.formatMessage(messages.controlMore);
-	const effortSuffix =
-		effort === undefined || effort.plain
-			? ''
-			: intl.formatMessage(messages.controlModelEffort, { effort: effort.label, model: '' });
 	const layout = [
 		...shown.map(({ label }) => label),
 		autoAllowOn ? String(autoAllowPending) : '',
-		showsContext ? contextLabel(intl, context) : '',
-		showsQuota ? quotaLabel(intl, quota, now()) : '',
+		face?.figure ?? '',
+		lowQuota ?? '',
 		more,
 	].join('\n');
 	const hidden = useControlFit(bar, measure, collapse, layout);
@@ -326,11 +350,6 @@ export const ControlBar = memo(function ControlBar({
 		one.label === one.group
 			? one.group
 			: intl.formatMessage(messages.controlLabel, { group: one.group, value: one.label });
-	const withEffort = effort !== undefined && !effort.plain && !hidden.has(effort.control.id);
-	const faceLabel = (one: ShownControl): string =>
-		one === model && withEffort
-			? intl.formatMessage(messages.controlModelEffort, { effort: effort.label, model: one.label })
-			: one.label;
 	const triggerLabel = (one: ShownControl): string =>
 		one === model && effort !== undefined
 			? intl.formatList([label(one), label(effort)], { type: 'unit' })
@@ -413,14 +432,16 @@ export const ControlBar = memo(function ControlBar({
 					<DropdownMenuTrigger
 						render={
 							<button
+								aria-busy={one.choosing === null ? undefined : true}
 								aria-label={triggerLabel(one)}
 								className={styles['trigger']}
+								data-choosing={one.choosing === null ? undefined : ''}
 								data-danger={one.danger ? '' : undefined}
 								type='button'
 							/>
 						}
 					>
-						<TriggerFace icon={one.icon} label={faceLabel(one)} />
+						<TriggerFace icon={one.icon} label={hidden.has(SUFFIX) ? one.brief : whole(one)} />
 					</DropdownMenuTrigger>,
 					false,
 				);
@@ -429,12 +450,20 @@ export const ControlBar = memo(function ControlBar({
 			<div ref={measure} aria-hidden className={styles['measure']} inert>
 				{bars.map((one) => (
 					<span key={one.control.id} className={styles['trigger']} data-control={one.control.id}>
-						<TriggerFace icon={one.icon} label={one.label} />
+						<TriggerFace icon={one.icon} label={one.brief} />
 					</span>
 				))}
-				{effort === undefined ? null : (
-					<span className={styles['label']} data-control={effort.control.id}>
-						{effortSuffix}
+				<span className={styles['label']} data-control={SUFFIX}>
+					{suffix}
+				</span>
+				{used === null ? null : (
+					<span data-fixed=''>
+						<UsageFace roomy={false} shown={used} />
+					</span>
+				)}
+				{face === null || face.share === null ? null : (
+					<span className={styles['figure']} data-control={FIGURE}>
+						{face.figure}
 					</span>
 				)}
 				<span className={styles['trigger']} data-more=''>
@@ -475,34 +504,16 @@ export const ControlBar = memo(function ControlBar({
 				</DropdownMenu>
 			)}
 			<div className={styles['end']}>
-				<Popover
+				<UsageButton
+					bar={bar}
+					focus={focus}
 					open={usageOpen}
-					onOpenChange={(open, details) => {
-						focus.onOpenChange(open, details);
-						onUsageOpen(open);
-					}}
+					roomy={!hidden.has(FIGURE)}
+					shown={used}
+					onOpenChange={onUsageOpen}
 				>
-					{showsContext || showsQuota ? (
-						<PopoverTrigger
-							render={<button className={styles['trigger']} data-fixed='' type='button' />}
-						>
-							{showsContext ? (
-								<span
-									className={styles['usage']}
-									data-warning={context >= CONVERSATION_LIMITS.contextWarning ? '' : undefined}
-								>
-									{contextLabel(intl, context)}
-								</span>
-							) : null}
-							{showsQuota ? (
-								<span className={styles['usage']}>{quotaLabel(intl, quota, now())}</span>
-							) : null}
-						</PopoverTrigger>
-					) : null}
-					<PopoverContent align='end' anchor={bar} finalFocus={focus.finalFocus} side='top'>
-						{usageDetails}
-					</PopoverContent>
-				</Popover>
+					{usageDetails}
+				</UsageButton>
 				{rest.map(button)}
 			</div>
 		</div>

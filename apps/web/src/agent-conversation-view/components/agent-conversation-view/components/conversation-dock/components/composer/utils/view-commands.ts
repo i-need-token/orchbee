@@ -10,6 +10,7 @@ import type { ComposerNoteCause } from '../types/composer-parts';
 /** What one of the Agent's commands does that the conversation does itself, with its own parts. */
 export type ViewCommandWork =
 	| 'compact'
+	| 'context'
 	| 'copy'
 	| 'earlier'
 	| 'fork'
@@ -49,7 +50,7 @@ function listed(
 }
 
 const COMPACT = listed('compact', 'compact', 'conversation', messages.commandCompact);
-const CONTEXT = listed('context', 'usage', 'view', messages.commandContext);
+const CONTEXT = listed('context', 'context', 'view', messages.commandContext);
 const EARLIER = listed('resume', 'earlier', 'conversation', messages.commandEarlier);
 const FORK = listed('fork', 'fork', 'conversation', messages.commandFork);
 const FRESH = listed('clear', 'fresh', 'conversation', messages.commandFresh);
@@ -59,8 +60,8 @@ const USAGE = listed('usage', 'usage', 'view', messages.commandUsage);
 /**
  * The commands of each Agent, as the version of it Orchbee follows names them, that the conversation
  * has parts of its own for: starting a new conversation, opening an earlier one, going on in a copy of
- * this one, compacting, the model menu, the usage details, the last answer to copy, opening a file,
- * and the menu of commands itself. Choosing one does it here, and nothing the person typed goes to
+ * this one, compacting, the model menu, the details of its context and of the person's quota, the
+ * last answer to copy, opening a file, and the menu of commands itself. Choosing one does it here, and nothing the person typed goes to
  * the Agent.
  */
 const VIEW_COMMANDS: Readonly<Record<AgentConversationSource, readonly ViewCommand[]>> = {
@@ -82,6 +83,16 @@ const VIEW_COMMANDS: Readonly<Record<AgentConversationSource, readonly ViewComma
 	'claude-code': [FRESH, EARLIER, COMPACT, MODEL, USAGE, CONTEXT],
 	codex: [{ ...FRESH, name: 'new' }, EARLIER, COMPACT, MODEL, { ...USAGE, name: 'status' }],
 };
+
+/** The command that has an Agent show what fills its context, part by part, on a page of its own. */
+const CONTEXT_PAGES: Readonly<Partial<Record<AgentConversationSource, string>>> = {
+	antigravity: '/context',
+};
+
+/** What to send the Agent for that page; null for an Agent without one. */
+export function contextPageCommand(source: AgentConversationSource): string | null {
+	return CONTEXT_PAGES[source] ?? null;
+}
 
 /** The Agent's commands that the conversation does itself, of those `can` says it can do now. */
 export function viewCommands(

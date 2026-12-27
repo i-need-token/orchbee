@@ -18,6 +18,7 @@ function inputBox(subagent: { call: string; name: string; tool: string } | null)
 			surface: {
 				atWork: null,
 				busy: false,
+				compactsAt: null,
 				draft: null,
 				ended: null,
 				kind: 'main',
