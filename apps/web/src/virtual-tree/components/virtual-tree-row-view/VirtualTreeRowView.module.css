@@ -179,6 +179,11 @@
 	overflow: hidden;
 }
 
+/* A control's focus line may stand outside its edge; the row's own box is what cuts there. */
+.row[data-control] > .content {
+	overflow: visible;
+}
+
 /* While a row holds an input, VS Code fades every twistie and the content of every other row. */
 [data-dimmed] .twistie,
 [data-dimmed] .content:not(:has(input)) {
