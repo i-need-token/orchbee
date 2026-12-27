@@ -152,7 +152,7 @@
 	white-space: nowrap;
 }
 
-/* Line 2 ends where the machine mark above it does. */
+/* Line 2 ends 12 px from the row's end, as the Agent rows' ends do. */
 .line2 {
 	padding-inline-end: var(--ob-ref-space-2);
 }
@@ -278,25 +278,15 @@
 	white-space: nowrap;
 }
 
-/* Line 1's end: the machine mark at rest and the row tools under the pointer or focus, stacked in
-   one cell as wide as the wider of the two, so the name keeps its width when the tools appear. The
-   mark's text ends where line 2's does, and the tools 4 px from the row's end (G21). */
+/* Line 1's end: the row tools, which show under the pointer or focus and keep their room at rest, so
+   the name keeps its width when they appear, 4 px from the row's end (G21). */
 .end {
-	display: grid;
+	display: flex;
 	min-width: 0;
 	height: 100%;
 	align-items: center;
-	justify-items: end;
+	justify-content: flex-end;
 	padding-inline-start: var(--ob-ref-space-2);
-}
-
-.end > * {
-	grid-area: 1 / 1;
-}
-
-.end > [data-slot='workbench-machine-mark'] {
-	margin-inline-end: var(--ob-ref-space-2);
-	font: var(--ob-sys-typography-label-sm);
 }
 
 .tools {
@@ -316,17 +306,6 @@
 	visibility: visible;
 }
 
-.row:not([data-drag-ghost]):is(
-		:hover,
-		[data-popup-open],
-		:has(:focus-visible),
-		:has(.tool[aria-expanded='true'])
-	)
-	.end
-	> [data-slot='workbench-machine-mark'] {
-	visibility: hidden;
-}
-
 /* Line 2's end: the word that says the machine is disconnected. */
 .disconnected {
 	flex: none;
@@ -335,8 +314,7 @@
 	color: var(--ob-sys-color-status-warning-text);
 }
 
-/* While its machine is disconnected the row dims, all but its lead icon, its machine and the word
-   that says so. */
+/* While its machine is disconnected the row dims, all but its lead icon and the word that says so. */
 .row[data-disconnected] :is(.name, .lineText, .line3) {
 	opacity: var(--ob-sys-opacity-disabled);
 }
@@ -416,25 +394,15 @@
 	visibility: hidden;
 }
 
-/* Touch has no pointer presence, so + always shows: after the mark at rest, and after the other
-   tools, which take the mark's place, under focus or an open menu. */
-:global([data-workbench-touch]) .end {
-	display: flex;
-	gap: var(--ob-ref-space-0-5);
-	justify-content: flex-end;
-}
-
+/* Touch has no pointer presence, so + always shows, after the other tools under focus or an open
+   menu. */
 :global([data-workbench-touch]) .tools {
 	visibility: visible;
 }
 
 :global([data-workbench-touch])
 	.row:not(:hover, [data-popup-open], :has(:focus-visible), :has(.tool[aria-expanded='true']))
-	.tool:not([data-workspace-agent-launch]),
-:global([data-workbench-touch])
-	.row:is(:hover, [data-popup-open], :has(:focus-visible), :has(.tool[aria-expanded='true']))
-	.end
-	> [data-slot='workbench-machine-mark'] {
+	.tool:not([data-workspace-agent-launch]) {
 	display: none;
 }
 

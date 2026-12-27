@@ -17,8 +17,8 @@
    heavier title, and the pointer takes the hover fill and raises the title. A title is the size of
    a Workspace's name and the second ink, so the two read alike. The title keeps its whole width
    while the end gives way, down to the least the end keeps, and only then shortens: the end's
-   column takes what the title leaves. The row's end stands 12 px in, where the Workspace row's own
-   machine name and counts end, so every figure and name down the Sidebar's end shares one edge. */
+   column takes what the title leaves. The row's end stands 12 px in, where the Workspace row's
+   second line ends. */
 .row {
 	position: relative;
 	display: grid;

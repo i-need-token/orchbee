@@ -15,7 +15,6 @@ import type {
 	ProjectWorkspaceState,
 	WorkbenchWorkspace,
 } from '../../../../../../../project-workspace';
-import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchAgentNavigationInput } from '../../../../../../model/project-workbench-agent-overview';
 import { workspaceIconView } from '../../../../../../model/workbench-navigation-icon-views';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../../../model/workbench-terminal-location-activation';
@@ -128,7 +127,7 @@ interface WorkspaceNavigationRowProps {
 	readonly dragging: boolean;
 	/** The icons of Projects and Workspaces, where the Session keeps what people choose for them. */
 	readonly icons: SidebarNavigationIcons | undefined;
-	/** The machine the Workspace runs on where it is another than this computer; line 1 ends with it. */
+	/** The machine the Workspace runs on where it is another than this computer. */
 	readonly machineMark: WorkbenchWorkspaceMachineMark | null;
 	readonly location: WorkbenchSidebarWorkspaceLocation | undefined;
 	readonly menuFocus: ProjectNavigationMenuFocus;
@@ -157,15 +156,15 @@ interface WorkspaceNavigationRowProps {
  * open while the Agent rows show, or on another machine than this computer with a server in that
  * machine's color, which a disconnect sign in the warning color replaces while the machine is
  * disconnected; under the pointer or focus a Workspace with Agents shows its fold chevron there.
- * A Workspace's own icon leads in place of the folder and of the other machine's sign, which the
- * end of the line names anyway: the letters of its name in a color of its own while it is in a
- * Project, and whatever a person chose for it anywhere.
- * The name follows, and another machine's name ends the line; under the pointer or focus the row
- * tools take its place, in room kept for the wider of the two, so the name keeps its width. Line 2
- * names the branch, else the folder. On a disconnected machine it ends with a warning, Blocked while
- * an Orchbee running as administrator keeps the machine connections, and the row dims. For folded Agents, line 3 shows the main Agent's glyph
- * and title or the main Agents' status lines. The fold chevron and tools act on their own. A press
- * elsewhere selects the Workspace, and a right-click anywhere opens its menu.
+ * A Workspace's own icon leads in place of the folder and of the other machine's sign: the letters of
+ * its name in a color of its own while it is in a Project, and whatever a person chose for it
+ * anywhere. The name follows; under the pointer or focus the row tools end the line, in room kept for
+ * them, so the name keeps its width. Line 2 names the branch, else the folder. On a disconnected
+ * machine it ends with a warning, Blocked while an Orchbee running as administrator keeps the machine
+ * connections, and the row dims. For folded Agents, line 3 shows the main Agent's glyph and title or
+ * the main Agents' status lines. The Sidebar's card beside the row says the rest: the whole folder,
+ * the machine, the changes and the Agents' states in words. The fold chevron and tools act on their
+ * own. A press elsewhere selects the Workspace, and a right-click anywhere opens its menu.
  */
 export function WorkspaceNavigationRow(
 	props:
@@ -257,8 +256,8 @@ export function WorkspaceNavigationRow(
 			: messages.workspaceMachineDisconnected;
 	let lead: WorkspaceLead = 'folder';
 	if (machineMark !== null) lead = disconnected ? 'disconnected' : 'machine';
-	// A Workspace's own icon leads its name; the line's end already names another machine, and only
-	// its disconnect sign still takes the icon's place.
+	// A Workspace's own icon leads its name, on another machine too, whose name the row's card says;
+	// only the disconnect sign still takes the icon's place.
 	const icon = lead === 'disconnected' ? null : workspaceIconView(icons?.choices, workspace, name);
 	const iconChanged = icons?.choices.workspaces[workspace.id] !== undefined;
 	const choosingIcon =
@@ -426,9 +425,6 @@ export function WorkspaceNavigationRow(
 							</span>
 							<span className={styles['name']}>{name}</span>
 							<span className={styles['end']}>
-								{machineMark === null ? null : (
-									<WorkbenchMachineMarkText besideGlyph lineEnd mark={machineMark} />
-								)}
 								<span className={styles['tools']}>
 									{agentMenu !== undefined && agentsUnavailable !== undefined ? (
 										// Dimmed, it says why no Agent starts here and opens nothing.
