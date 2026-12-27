@@ -1,4 +1,4 @@
-use super::{Decision, Outcome, Pace, Phase, Unscheduled, Wake, rule, serve};
+use super::{Decision, Outcome, Pace, Phase, Reach, Request, Unscheduled, Wake, rule, serve};
 use orchbee_local_runtime::{
     CommandFailure, CommandOutput, EnvironmentKind, LogField, LogLevel, LogValue,
 };
@@ -9,12 +9,12 @@ use std::{
 };
 
 /// A clock that jumps to each moment the schedule waits for, or to an earlier minute a Client asks
-/// for a run in, and reports the stop once the schedule waits past `end`.
+/// for an install in, and reports the stop once the schedule waits past `end`.
 struct Clock {
     origin: Instant,
     now: Cell<Instant>,
     end: Instant,
-    /// The minutes, in order, at which a Client asks for a run.
+    /// The minutes, in order, at which a Client asks for an install.
     requests: RefCell<Vec<u64>>,
 }
 
@@ -56,7 +56,7 @@ impl Pace for Clock {
             if asked < due {
                 requests.remove(0);
                 self.now.set(self.now.get().max(asked));
-                return Some(Wake::Requested);
+                return Some(Wake::Requested(Request::Install));
             }
         }
         if due > self.end {
@@ -111,45 +111,45 @@ fn the_first_run_comes_one_minute_after_ready_and_then_every_hour() {
     serve(
         &clock,
         || true,
-        || {
-            starts.borrow_mut().push(clock.minute());
+        |reach| {
+            starts.borrow_mut().push((clock.minute(), reach));
             installed()
         },
-        |outcome| records.borrow_mut().push(*outcome),
+        |outcome| records.borrow_mut().push(outcome.clone()),
     );
-    assert_eq!(starts.into_inner(), [1, 61, 121, 181]);
-    assert_eq!(records.into_inner(), [installed(); 4]);
+    let install = Reach::Install;
+    assert_eq!(
+        starts.into_inner(),
+        [(1, install), (61, install), (121, install), (181, install)]
+    );
+    assert_eq!(records.into_inner(), vec![installed(); 4]);
 }
 
+/// The person who turned automatic downloads off is still told of a newer version, and nothing is
+/// ever downloaded for them: the schedule keeps its moments, and each run it makes only checks.
 #[test]
-fn a_moment_with_automatic_updates_off_runs_nothing_and_records_nothing() {
+fn off_checks_at_the_same_moments_and_never_downloads() {
+    // The setting is read at each moment, so it covers exactly the moments it is off at.
     let clock = Clock::until(minutes(3 * 60 + 30));
-    let mut starts = vec![];
-    let mut records = 0;
-    serve(
-        &clock,
-        || false,
-        || {
-            starts.push(clock.minute());
-            installed()
-        },
-        |_| records += 1,
-    );
-    assert_eq!((starts, records), (vec![], 0));
-
-    // The setting is read at each moment, so turning it off skips exactly the moments it covers.
-    let clock = Clock::until(minutes(3 * 60 + 30));
-    let mut starts = vec![];
+    let mut runs = vec![];
     serve(
         &clock,
         || !(60..180).contains(&clock.minute()),
-        || {
-            starts.push(clock.minute());
+        |reach| {
+            runs.push((clock.minute(), reach));
             installed()
         },
         |_| {},
     );
-    assert_eq!(starts, [1, 181]);
+    assert_eq!(
+        runs,
+        [
+            (1, Reach::Install),
+            (61, Reach::Check),
+            (121, Reach::Check),
+            (181, Reach::Install)
+        ]
+    );
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn a_run_that_outlasts_the_hour_never_overlaps_the_next_and_is_not_caught_up() {
     serve(
         &clock,
         || true,
-        || {
+        |_| {
             let start = clock.minute();
             // The second run takes two and a half hours, as a slow archive transfer may.
             clock.pass(minutes(if start == 61 { 150 } else { 2 }));
@@ -179,24 +179,34 @@ fn a_run_that_outlasts_the_hour_never_overlaps_the_next_and_is_not_caught_up() {
 }
 
 #[test]
-fn a_request_runs_at_once_whatever_the_setting_and_keeps_the_hourly_grid() {
-    let clock = Clock::until(minutes(2 * 60 + 30)).requesting(&[20, 61, 62]);
+fn a_requested_install_runs_at_once_whatever_the_setting_and_keeps_the_hourly_grid() {
+    let clock = Clock::until(minutes(2 * 60 + 30)).requesting(&[20, 62, 63]);
     let runs = RefCell::new(vec![]);
     serve(
         &clock,
         || false,
-        || {
+        |reach| {
             let start = clock.minute();
-            // The run asked for at minute 61 outlasts the request made at minute 62.
-            clock.pass(minutes(if start == 61 { 3 } else { 1 }));
-            runs.borrow_mut().push((start, clock.minute()));
+            // The run asked for at minute 62 outlasts the request made at minute 63.
+            clock.pass(minutes(if start == 62 { 3 } else { 1 }));
+            runs.borrow_mut().push((start, clock.minute(), reach));
             installed()
         },
         |_| {},
     );
-    // Automatic updates are off, so only requests run, each at once or right after the run
-    // before it; the scheduled moments at 61 and 121 stay where they were and run nothing.
-    assert_eq!(runs.into_inner(), [(20, 21), (61, 64), (64, 65)]);
+    // The setting is off, so only requests install, each at once or right after the run before
+    // it; the scheduled moments at 1, 61 and 121 stay where they were and only check.
+    assert_eq!(
+        runs.into_inner(),
+        [
+            (1, 2, Reach::Check),
+            (20, 21, Reach::Install),
+            (61, 62, Reach::Check),
+            (62, 65, Reach::Install),
+            (65, 66, Reach::Install),
+            (121, 122, Reach::Check),
+        ]
+    );
 }
 
 fn record(outcome: Outcome) -> (LogLevel, Vec<LogField>) {
@@ -391,6 +401,27 @@ fn a_failed_run_is_named_by_the_phase_it_stopped_in() {
         staged(serde_json::Value::Null),
         UpdateCheckFinish::InstallFailed
     );
+}
+
+/// A run that only checked ends with the version it left on the feed, also where the runtime is
+/// current and only its window is older; a Client never reads a name outside the protocol's.
+#[test]
+fn a_run_that_only_checked_names_the_version_it_left() {
+    let checked = |up_to_date: bool, available: &str| {
+        let mut document: serde_json::Value =
+            serde_json::from_str(&update_document("complete", Some("0.1.0-beta.38"), None))
+                .unwrap();
+        document["result"]["activated"] = false.into();
+        document["result"]["upToDate"] = up_to_date.into();
+        document["result"]["available"] = available.into();
+        Outcome::from_output(&exited(0, &document.to_string()))
+    };
+    for up_to_date in [false, true] {
+        let found = checked(up_to_date, "0.1.0-beta.38");
+        assert_eq!(found.finish(Phase::Check), UpdateCheckFinish::Available);
+        assert_eq!(found.available().as_deref(), Some("0.1.0-beta.38"));
+    }
+    assert_eq!(checked(true, "0.1.0 beta").available(), None);
 }
 
 /// The runtime was current and its window was not: a run that brought the window along is no "up to

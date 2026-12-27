@@ -80,8 +80,8 @@ impl Locale {
             | UpdateCheck::Checking
             | UpdateCheck::Downloading { .. }
             | UpdateCheck::Installing => (
-                "Orchbee also checks every hour while automatic updates are on.",
-                "自动更新开启时，Orchbee 也会每小时检查一次。",
+                "Orchbee also checks every hour.",
+                "Orchbee 也会每小时检查一次。",
             ),
             UpdateCheck::UpToDate => ("Orchbee is up to date.", "Orchbee 已是最新版本。"),
             UpdateCheck::Failed(UpdatePhase::Check) => (

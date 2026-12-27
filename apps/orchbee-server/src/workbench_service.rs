@@ -1273,6 +1273,7 @@ pub(crate) fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> 
                 } else {
                     orchbee_workbench_protocol::UpdateCheckOutcome::Unavailable {}
                 },
+                available: None,
             })
         }
         WorkbenchRequest::MachineRelease(request) => WorkbenchResponse::MachineRelease(

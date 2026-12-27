@@ -5,9 +5,12 @@
 //! writing the user `Path` and the launcher, so only a person's `install <version>` makes the
 //! version active; it writes only its progress records on standard error ([`super::progress`]);
 //! and it prints only the `orchbee.update` document, whose `ready` names the staged version. Where
-//! the offered version is active already and only its window is older, the window follows it. A
-//! build that does not run automatic updates does not know the helper. Its grammar never changes;
-//! help, completion and the Agent guide leave it out.
+//! the offered version is active already and only its window is older, the window follows it. While
+//! `update.automatic` is off the Server runs `--automatic-update-check` instead, which reads and
+//! verifies the same feed, decides from it and the store as the update would, and ends there: it
+//! takes no lock, downloads and writes nothing, and its document's `available` names the newer
+//! version. A build that does not run automatic updates does not know either helper. Their grammar
+//! never changes; help, completion and the Agent guide leave them out.
 use super::{
     Output, Report, Settled, answer, document, engine, output, settle, start, update_release,
 };
@@ -15,6 +18,16 @@ use crate::{invocation::OutputFormat, localization::Locale};
 
 /// Runs one automatic update. Platform admission ran before dispatch.
 pub(crate) fn run(locale: Locale) -> Output {
+    helper(engine::RunMode::Stage, locale)
+}
+
+/// Reads the feed for a newer version and downloads nothing. Platform admission ran before
+/// dispatch.
+pub(crate) fn check(locale: Locale) -> Output {
+    helper(engine::RunMode::Check, locale)
+}
+
+fn helper(mode: engine::RunMode, locale: Locale) -> Output {
     let mut context = match start(
         super::super::execution::Capability::ReleaseUpdate,
         OutputFormat::Json,
@@ -25,13 +38,7 @@ pub(crate) fn run(locale: Locale) -> Output {
     };
     context.progress.report_to(Box::new(std::io::stderr()));
     let mut report = Report::new();
-    let result = update_release(
-        None,
-        engine::RunMode::Stage,
-        &|_, _, _| {},
-        &mut context,
-        &mut report,
-    );
+    let result = update_release(None, mode, &|_, _, _| {}, &mut context, &mut report);
     let settled = settle(context, &report, result);
     answer_document(&report, settled, locale)
 }

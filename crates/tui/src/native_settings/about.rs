@@ -1,6 +1,6 @@
 //! The About category's version, update control and pages, which hold no setting and never reach the
-//! Server's settings; Automatic updates beside them is an ordinary setting row. What the Updates row
-//! shows mirrors the release update state the host's TUI owns, and a press only records what it
+//! Server's settings; the download switch beside them is an ordinary setting row. What the Updates
+//! row shows mirrors the release update state the host's TUI owns, and a press only records what it
 //! asks for, which that TUI takes, or the UI where it asks for a page.
 use crate::environment_marker::MarkedEnvironment;
 use crate::one_time_hint::OneTimeHint;

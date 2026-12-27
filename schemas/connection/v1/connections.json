@@ -55,6 +55,7 @@
 				{ "name": "terminal-runtime-machines", "addedIn": "0.1.0-beta.27" },
 				{ "name": "terminal-runtime-stops", "addedIn": "0.1.0-beta.27" },
 				{ "name": "unbounded-child-terminals", "addedIn": "0.1.0-beta.28" },
+				{ "name": "update-available", "addedIn": "0.1.0-beta.37" },
 				{ "name": "update-check", "addedIn": "0.1.0-beta.15" },
 				{ "name": "update-phases", "addedIn": "0.1.0-beta.26" },
 				{ "name": "workbench-areas", "addedIn": "0.1.0-beta.34" },
@@ -730,6 +731,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-terminal-runtime-machine-updates-conformance-v1.json",
 			"sha256": "028a845b591166aef4b391ae1bda7e678d32634eb436bfad8111ac023ff35eca"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-update-available-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-update-check-conformance-v1.json",

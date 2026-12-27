@@ -22,7 +22,7 @@ pub enum Category {
     Agents,
     /// The computers that run Workspaces: this one and the saved machines; it holds no setting.
     Machines,
-    /// This Client's version, the update control, Automatic updates, and Orchbee's own web pages.
+    /// This Client's version, the update control, the download switch, and Orchbee's own web pages.
     About,
 }
 
@@ -144,7 +144,7 @@ pub enum Group {
     QuotaResume,
     /// Whether programs that use the Session, such as Agents, may use web pages.
     WebPages,
-    /// About's version, update and Automatic updates rows; unnamed, since the category names it.
+    /// About's version, update and download-switch rows; unnamed, since the category names it.
     About,
     /// Settings › Machines: this computer and one row per saved machine; unnamed, since the
     /// category names it.

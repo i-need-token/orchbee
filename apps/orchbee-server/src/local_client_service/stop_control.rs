@@ -176,27 +176,27 @@ impl<'a> StopControl<'a> {
     }
 
     /// Answers an admitted Client's check for updates for the Session this Server holds. The job
-    /// answers at once under its own lock, with the phases of a run only when the request asks
-    /// for them; a Server without one answers `unavailable`.
+    /// answers at once under its own lock, with the phases of a run, or a version not downloaded,
+    /// only when the request asks for them; a Server without one answers `unavailable`.
     pub(super) fn update_check(
         &self,
         request: &WorkbenchUpdateCheckRequest,
         session_matches: Option<bool>,
     ) -> WorkbenchUpdateCheckResult {
-        let outcome = if session_matches == Some(true) {
+        let (outcome, available) = if session_matches == Some(true) {
             self.updates
-                .map_or(UpdateCheckOutcome::Unavailable {}, |job| {
-                    job.answer(request.action, request.phases)
+                .map_or((UpdateCheckOutcome::Unavailable {}, None), |job| {
+                    job.answer(request.action, request.phases, request.available)
                 })
         } else {
-            UpdateCheckOutcome::Rejected {
-                reason: UpdateCheckRejection::SessionMismatch,
-            }
+            let reason = UpdateCheckRejection::SessionMismatch;
+            (UpdateCheckOutcome::Rejected { reason }, None)
         };
         WorkbenchUpdateCheckResult {
             protocol_version: ProtocolVersion,
             request_id: request.request_id.clone(),
             outcome,
+            available,
         }
     }
 

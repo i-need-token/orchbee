@@ -5,7 +5,9 @@
 //! waits. Clients that see a Session without the `update-check` capability never send it. A Client
 //! that also sees `update-phases` asks with `phases` and reads the running run's download and
 //! install, and which phase a failed run ended in; without it every answer keeps the outcomes of
-//! `update-check` alone.
+//! `update-check` alone. A Client that also sees `update-available` asks with `available` which
+//! newer version the feed names that this computer has not downloaded, as a run that only checked
+//! learns it, and may ask with `check` for the run the schedule itself would make now.
 use crate::{ContractError, ProtocolVersion, SessionId, WorkbenchRequestId};
 use serde::{Deserialize, Serialize};
 
@@ -17,15 +19,20 @@ const MAXIMUM_VERSION_BYTES: usize = 64;
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum UpdateCheckAction {
-    /// Queues a run of the update job unless one is queued or running, and joins that one.
+    /// Queues a run of the update job that checks, downloads and installs, whatever
+    /// `update.automatic` says, unless such a run is queued or running, and joins that one.
     Start,
     /// Reads where the update job stands.
     Read,
+    /// Queues the run the schedule would make now unless one is queued or running: the whole job
+    /// while `update.automatic` is on, and its check alone while it is off. Sent only to a Server
+    /// whose handshake answer lists `update-available`.
+    Check,
 }
 
 impl UpdateCheckAction {
     pub const fn mutating(self) -> bool {
-        matches!(self, Self::Start)
+        matches!(self, Self::Start | Self::Check)
     }
 }
 
@@ -42,6 +49,11 @@ pub struct WorkbenchUpdateCheckRequest {
     /// false, so earlier bytes are unchanged.
     #[serde(default, skip_serializing_if = "crate::model::is_false")]
     pub phases: bool,
+    /// Asks for the newer version this computer has not downloaded and for the `available` result;
+    /// sent only to a Server whose handshake answer lists `update-available`. Omitted when false,
+    /// so earlier bytes are unchanged.
+    #[serde(default, skip_serializing_if = "crate::model::is_false")]
+    pub available: bool,
 }
 
 /// How the last finished run of the update job ended.
@@ -53,6 +65,9 @@ pub enum UpdateCheckFinish {
     /// A newer version was installed: staged and ready for a person to install, or made the
     /// store's active one by a helper that predates staging. A Client reads the store for which.
     Installed,
+    /// The run only checked: the feed names a newer version, and nothing was downloaded. Only an
+    /// answer to a request with `available` names it; another one reads of no such run.
+    Available,
     /// The run did not complete: no helper started, it failed, or it never answered. Only an
     /// answer to a request without `phases` names it; one with `phases` names the phase instead.
     Failed,
@@ -127,6 +142,15 @@ pub struct WorkbenchUpdateCheckResult {
     pub protocol_version: ProtocolVersion,
     pub request_id: WorkbenchRequestId,
     pub outcome: UpdateCheckOutcome,
+    /// The newer version the last check found the feed to name while this computer holds no
+    /// download of it, whatever the outcome says of a run after that check. Absent when there is
+    /// none, and in every answer to a request without `available`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::model::present"
+    )]
+    pub available: Option<String>,
 }
 
 impl WorkbenchUpdateCheckResult {
@@ -136,7 +160,7 @@ impl WorkbenchUpdateCheckResult {
     /// # Errors
     /// Returns [`ContractError::InvalidDocument`] for an outcome outside those bounds.
     pub fn validate(&self) -> Result<(), ContractError> {
-        let valid = match &self.outcome {
+        let outcome = match &self.outcome {
             UpdateCheckOutcome::Downloading {
                 version,
                 received_bytes,
@@ -149,7 +173,7 @@ impl WorkbenchUpdateCheckResult {
             UpdateCheckOutcome::Installing { version } => valid_version(version),
             _ => true,
         };
-        if valid {
+        if outcome && self.available.as_deref().is_none_or(valid_version) {
             Ok(())
         } else {
             Err(ContractError::InvalidDocument)

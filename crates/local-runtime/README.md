@@ -1773,7 +1773,9 @@ every key's purpose, allowed values and default.
 
 `update.automatic` appears on the settings page and in the reference from
 [automatic updates](../../proposals/platform/automatic-updates.md#phases) slice 1, the release
-whose builds run automatic updates.
+whose builds run automatic updates. While the key is off, the
+[Server's schedule](../../apps/orchbee-server/README.md#automatic-update-schedule) only checks for a
+newer version and downloads none.
 
 A row marked (web pages) shows only where the Session serves `workbench-web-pages`; elsewhere links
 open as they did and no request uses web pages, so neither key has a row.
@@ -2143,6 +2145,11 @@ is a [`CrossBuildName`](../release-records/README.md#contract): a Client accepts
 spelling and its earlier one, with a `-v1` suffix (`_V1` for the variable), the only one releases
 up to 0.1.0-beta.24 know, and whatever hands one to another release's program spells it as that
 release reads it.
+
+`AUTOMATIC_CHECK_HELPER` is `--automatic-update-check`, the one argument with which a Session Server
+runs the same Client for a run that only checks the feed. It has one spelling, which never changes,
+and the same switch gates it; a Client before 0.1.0-beta.37 does not know it and answers it as a
+usage failure.
 
 `RESTART_SESSION_HELPER` is `--restart-session`, followed by the Session's name as its runtime
 folder spells it and, for the Server's own move after an activation, `RESTART_SESSION_AUTOMATIC`,

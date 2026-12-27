@@ -79,6 +79,10 @@
 					"description": "The version an automatic run downloaded and staged without activating, which the ready record names; null when it staged nothing. install <version> activates it.",
 					"type": ["string", "null"]
 				},
+				"available": {
+					"description": "The newer version a run that only checks found on the feed and did not download; null for every other run, and when there is none.",
+					"type": ["string", "null"]
+				},
 				"releaseVersion": {
 					"type": ["string", "null"]
 				},

@@ -32,9 +32,9 @@ impl LocalTerminalService {
             .unwrap_or(false)
     }
 
-    /// Whether this Session runs automatic updates (`update.automatic`), read before each scheduled
-    /// run so a change applies to the next one. Before startup installs configuration it reads as
-    /// off.
+    /// Whether this Session downloads updates by itself (`update.automatic`), read before each
+    /// scheduled run, which only checks while it is off, so a change applies to the next one. Before
+    /// startup installs configuration it reads as off.
     pub(crate) fn automatic_updates_enabled(&self) -> bool {
         self.configuration
             .with_preferences(|values| values.automatic_updates)

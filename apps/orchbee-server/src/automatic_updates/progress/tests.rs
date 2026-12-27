@@ -1,5 +1,5 @@
 use super::ProgressLines;
-use crate::update_job::{Stage, UpdateJob};
+use crate::update_job::{Reach, Stage, UpdateJob};
 
 fn download(received: u64, total: u64) -> String {
     format!(
@@ -12,7 +12,7 @@ fn download(received: u64, total: u64) -> String {
 #[test]
 fn only_whole_records_within_bounds_move_the_stage() {
     let job = UpdateJob::default();
-    job.begin();
+    job.begin(Reach::Install);
     let mut lines = ProgressLines::new(&job);
     let record = download(5, 10) + "\n";
     let (first, second) = record.split_at(40);

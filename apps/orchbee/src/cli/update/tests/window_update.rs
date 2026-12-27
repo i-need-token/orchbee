@@ -277,6 +277,13 @@ fn an_automatic_run_brings_along_a_window_that_stayed_behind_its_runtime() {
 
         install(&fixture, &newer, false);
         offer_both(&fixture, "0.2.0", &newer_manifest, &newer_list);
+        // With automatic downloads off, the person hears of the window instead.
+        let checked = run(&fixture, engine::RunMode::Check, None, &never_unpack);
+        assert_eq!(
+            checked.rendered["result"]["available"], "0.2.0",
+            "{}",
+            checked.rendered
+        );
         let followed = automatic(&fixture, &newer, &newer_window);
         assert_eq!(
             followed.announced,
@@ -290,6 +297,8 @@ fn an_automatic_run_brings_along_a_window_that_stayed_behind_its_runtime() {
         );
         assert_eq!(followed.rendered["result"]["ready"], Value::Null);
         assert_eq!(followed.rendered["result"]["desktop"]["upToDate"], false);
+        let checked = run(&fixture, engine::RunMode::Check, None, &never_unpack);
+        assert_eq!(checked.rendered["result"]["available"], Value::Null);
         assert!(
             automatic(&fixture, &newer, &newer_window)
                 .announced

@@ -278,6 +278,56 @@ fn update_decides_from_the_signed_feed_before_any_archive_request() {
     assert!(!root.join(archive::FOLDER).exists());
 }
 
+/// The Server's run while automatic downloads are off names the newer version, and requests, locks
+/// and writes nothing for it. A version an earlier run staged needs no download any more.
+#[test]
+fn a_run_that_only_checks_names_the_newer_version_and_fetches_nothing() {
+    let fixture = Fixture::new();
+    let root = fixture.0.join("install");
+    let (older, older_manifest) = release(&fixture, "older", "0.1.0", "test");
+    let (newer, newer_manifest) = release(&fixture, "newer", "0.2.0", "test");
+    install(&fixture, &older, false);
+    let check = || {
+        let before = names(&root);
+        let checked = run(&fixture, engine::RunMode::Check, None, &never_unpack);
+        assert_eq!(checked.code(), "complete", "{}", checked.rendered);
+        assert!(checked.announced.is_empty());
+        assert_eq!(names(&root), before);
+        checked.rendered["result"].clone()
+    };
+
+    let archive = b"the archive bytes the feed signs";
+    offer(&fixture, "0.1.0", &older_manifest, archive, |_| {});
+    let current = check();
+    assert_eq!(
+        (&current["available"], &current["upToDate"]),
+        (&Value::Null, &json!(true))
+    );
+
+    offer(&fixture, "0.2.0", &newer_manifest, archive, |_| {});
+    let found = check();
+    assert_eq!(
+        (&found["available"], &found["upToDate"], &found["ready"]),
+        (&json!("0.2.0"), &json!(false), &Value::Null)
+    );
+    assert_eq!(names(&root.join("versions")), ["0.1.0"]);
+
+    serve(&fixture, archive);
+    let calls = Cell::new(0);
+    let staged = run(
+        &fixture,
+        engine::RunMode::Stage,
+        None,
+        &copying(&newer, &calls),
+    );
+    assert_eq!(staged.rendered["result"]["ready"], "0.2.0");
+    let ready = check();
+    assert_eq!(
+        (&ready["available"], &ready["ready"]),
+        (&Value::Null, &json!("0.2.0"))
+    );
+}
+
 #[test]
 fn update_installs_one_verified_archive_and_leaves_only_the_lock() {
     let fixture = Fixture::new();

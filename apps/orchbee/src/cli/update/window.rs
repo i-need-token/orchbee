@@ -189,6 +189,19 @@ fn left_behind(root: &Path, runtime: &Pointer, version: &str) -> bool {
     })
 }
 
+/// The offered window version that [`Step::Follow`] would install now: the active runtime has
+/// reached it and the window may have stayed behind. It reads the two pointers and changes nothing.
+pub(super) fn left_behind_offer(root: &Path, offer: &WindowOffer) -> Option<String> {
+    let WindowOffer::Offered(window) = offer else {
+        return None;
+    };
+    let runtime = current_pointer(root)?;
+    let follows = expects_part(root, offer, &window.version)
+        && compare_product_versions(&runtime.active.product, &window.version) != Ordering::Less
+        && left_behind(root, &runtime, &window.version);
+    follows.then(|| window.version.clone())
+}
+
 /// Whether a run that staged the runtime version `version` also stages its window part: the
 /// store has a window store and the feed offers a window of that same version.
 pub(super) fn expects_part(root: &Path, offer: &WindowOffer, version: &str) -> bool {

@@ -224,7 +224,10 @@ impl Check {
                     self.installed = Some(now + STORE_WAIT);
                     return true;
                 }
-                UpdateCheckFinish::Installed => self.shown = UpdateCheck::Idle,
+                // This TUI asks for no version that is not downloaded, so none is named to it.
+                UpdateCheckFinish::Installed | UpdateCheckFinish::Available => {
+                    self.shown = UpdateCheck::Idle;
+                }
             },
             Answer::Outcome(UpdateCheckOutcome::Unavailable {}) => {
                 self.refused = true;
@@ -267,6 +270,7 @@ impl Check {
             session_id: session,
             action,
             phases,
+            available: false,
         };
         let Ok(pending) = origin.request(
             &WorkbenchRequest::UpdateCheck(request.clone()),

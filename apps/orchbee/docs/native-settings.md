@@ -22,7 +22,7 @@ list; the list the current appearance paints is tagged in use, and System follow
 that only applies in some state, such as custom colors outside Custom or the reminder threshold while
 reminders are off, is hidden until it applies. Terminal's After a restart group holds one switch,
 `terminal.restore_after_restart`, which resumes supported Agents and replays every other terminal's
-kept output. About's unnamed group holds Automatic updates (`update.automatic`) under the
+kept output. About's unnamed group holds Download updates automatically (`update.automatic`) under the
 Updates row; it shows only while the settings registry marks that key for the page, which the
 [automatic updates proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with
 its slice 1 switch, and a search lists it alone. Agents holds the Allow routine confirmations group: a
@@ -153,7 +153,7 @@ the row reads Reclaiming… and Enter does nothing on it.
 
 About closes the category list and shows no settings-file line. Its unnamed group holds Version,
 which names this Client's version and its build kind (release, test or development), Updates, the
-Automatic updates switch, Desktop app, while this computer could run the desktop app and has none,
+Download updates automatically switch, Desktop app, while this computer could run the desktop app and has none,
 and GitHub; search lists only that switch, and the other rows never reach the Server's settings.
 Version has nothing to activate, so the status line names no primary key on it, nor on Updates while
 a run is under way or none can.
@@ -167,7 +167,9 @@ surface. A row too narrow for the whole button beside two cells of its name show
 text instead, as other rows show a value. A press on Check for updates
 sends `workbench.update-check` `start` to the Session's Server, which runs its scheduled
 automatic-update job now through the same helper and state ([automatic updates
-proposal](../../../proposals/platform/automatic-updates.md#manual-check)). The row then shows the
+proposal](../../../proposals/platform/automatic-updates.md#manual-check)), and downloads what it
+finds with Download updates automatically off too: this Client neither asks for nor shows a version
+the Server only knows. The row then shows the
 `status-pending` bullet with the run's stage in place of the button, Checking…, Downloading
 0.1.0-beta.26… 42%, or Installing…, where a row too narrow for the download's whole text drops the
 version and then the verb rather than cut the percentage, and reads the run with `read` about once a
@@ -283,7 +285,7 @@ name:
 | `completionReminderMinimumSeconds` | No preview                                                                    | Later completion evaluation at the new duration threshold                                                                             |
 | `soundEnabled`                     | No preview                                                                    | Eligible later reminders; host sound capability and per-Agent mute still apply                                                        |
 | `scrollbackBytes`                  | No preview                                                                    | Newly created terminals capture the limit; existing/restored terminals keep theirs                                                    |
-| `automaticUpdates`                 | No preview                                                                    | The Server's next background update check; Off stops the schedule and its downloads                                                   |
+| `automaticUpdates`                 | No preview                                                                    | The Server's next background update check; Off keeps its checks and stops its downloads                                               |
 | `autoAllowClaude`                  | No preview                                                                    | Confirmations Claude Code shows from now on; Off also stops an answer already decided                                                 |
 | `autoAllowCodex`                   | No preview                                                                    | Confirmations Codex shows from now on; Off also stops an answer already decided                                                       |
 | `autoAllowGemini`                  | No preview                                                                    | Confirmations Gemini CLI shows from now on; Off also stops an answer already decided                                                  |

@@ -33,11 +33,15 @@
 					"$ref": "#/$defs/sessionId"
 				},
 				"action": {
-					"description": "`start` queues a run of the update job unless one is queued or running; `read` reads where the job stands.",
-					"enum": ["start", "read"]
+					"description": "`start` queues a run that checks, downloads and installs, unless one is queued or running; `read` reads where the job stands; `check` queues the run the schedule would make now, which only checks while `update.automatic` is off. `check` is sent only to a Server whose handshake answer lists `update-available`.",
+					"enum": ["start", "read", "check"]
 				},
 				"phases": {
 					"description": "Asks for `downloading`, `installing` and the phase of a failed run; sent only to a Server whose handshake answer lists `update-phases`, and omitted when false.",
+					"type": "boolean"
+				},
+				"available": {
+					"description": "Asks for the newer version this computer has not downloaded and for the `available` result; sent only to a Server whose handshake answer lists `update-available`, and omitted when false.",
 					"type": "boolean"
 				}
 			},
@@ -107,10 +111,11 @@
 							"const": "finished"
 						},
 						"result": {
-							"description": "How the last finished run, requested or scheduled, ended. An answer to a request with `phases` names the phase a failure ended in instead of `failed`.",
+							"description": "How the last finished run, requested or scheduled, ended. An answer to a request with `phases` names the phase a failure ended in instead of `failed`. `available` ends a run that only checked and found a newer version; only an answer to a request with `available` names it.",
 							"enum": [
 								"up-to-date",
 								"installed",
+								"available",
 								"failed",
 								"check-failed",
 								"download-failed",
@@ -150,6 +155,10 @@
 				},
 				"outcome": {
 					"$ref": "#/$defs/outcome"
+				},
+				"available": {
+					"description": "The newer version the last check found the feed to name while this computer holds no download of it. Only an answer to a request with `available`, and absent when there is none.",
+					"$ref": "#/$defs/version"
 				}
 			},
 			"required": ["kind", "protocolVersion", "requestId", "outcome"],

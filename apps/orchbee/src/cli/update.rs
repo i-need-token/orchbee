@@ -47,7 +47,7 @@ use super::{
     failure_output, output,
 };
 use crate::{invocation::OutputFormat, localization::Locale};
-pub(crate) use automatic::run as automatic_update;
+pub(crate) use automatic::{check as automatic_check, run as automatic_update};
 pub(crate) use client_failure::run as record_client_failure;
 pub(crate) use complete::run as complete_install;
 pub(in crate::cli) use installed::{VerifiedRelease, observe as observe_installation};
@@ -359,6 +359,8 @@ struct Report {
     up_to_date: bool,
     /// The version an automatic run left named in the ready record, staged and not active.
     ready: Option<String>,
+    /// The newer version a run that only checks found on the feed and left there.
+    available: Option<String>,
     /// Why the settings file could not be saved or read, once that stopped the run.
     configuration_failure: Option<super::configuration::Error>,
     /// The window part, when the run had one.
@@ -382,6 +384,7 @@ impl Report {
             active_before: None,
             up_to_date: false,
             ready: None,
+            available: None,
             configuration_failure: None,
             desktop: None,
             sessions: Vec::new(),
@@ -408,7 +411,7 @@ fn document(
             "channel":report.channel.or(channel).map(UpdateChannel::as_str),
             "phase":report.phase, "channelSaved":report.channel_saved, "configPath":report.config_path,
             "releasePath":report.published, "reused":report.reused, "activated":report.activated,
-            "upToDate":report.up_to_date, "ready":report.ready,
+            "upToDate":report.up_to_date, "ready":report.ready, "available":report.available,
             "releaseVersion":report.version, "buildId":report.build_id, "cleanupPending":report.cleanup_pending,
             "error":error.map(Error::code), "interrupted":interrupted,
             "configurationFailure":report.configuration_failure.as_ref()
@@ -753,8 +756,8 @@ fn window_line(window: &window::WindowReport, text: CliText) -> String {
 }
 
 /// One update of the selected channel, after saving `channel` when given, through the feed, keys,
-/// store root and commands of this build's release environment; `mode` says whether it activates
-/// what it installs, and `announce` hears each part's download line.
+/// store root and commands of this build's release environment; `mode` says how far it goes and
+/// whether it activates what it installs, and `announce` hears each part's download line.
 fn update_release(
     channel: Option<UpdateChannel>,
     mode: engine::RunMode,
@@ -785,12 +788,12 @@ fn update_release(
     engine::run(&inputs, context, report)
 }
 
-/// The store a run updates: for the automatic helper, the store whose version folder it runs from,
+/// The store a run updates: for the automatic helpers, the store whose version folder it runs from,
 /// as the Session Server that starts it and the fallback recorder find it, so a Session started from
 /// a shell that names another `ORCHBEE_INSTALL_DIR` still stages into its own store; otherwise, and
 /// for a helper outside every store, the store the environment names.
 fn run_root(mode: engine::RunMode) -> io::Result<PathBuf> {
-    let own = (mode == engine::RunMode::Stage)
+    let own = (mode != engine::RunMode::Update)
         .then(|| orchbee_local_runtime::current_executable().ok())
         .flatten()
         .and_then(|executable| orchbee_local_runtime::release_store_of(&executable));

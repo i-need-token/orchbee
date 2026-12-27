@@ -6,11 +6,15 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::Value;
 
-/// The released corpus of `update-check`, and the corpus of the outcomes `update-phases` adds.
-fn corpora() -> [Value; 2] {
+/// The released corpus of `update-check`, and the corpora of what `update-phases` and
+/// `update-available` add.
+fn corpora() -> [Value; 3] {
     [
         include_str!("../../../schemas/workbench/v1/workbench-update-check-conformance-v1.json"),
         include_str!("../../../schemas/workbench/v1/workbench-update-phases-conformance-v1.json"),
+        include_str!(
+            "../../../schemas/workbench/v1/workbench-update-available-conformance-v1.json"
+        ),
     ]
     .map(|text| serde_json::from_str(text).unwrap())
 }

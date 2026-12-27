@@ -14,6 +14,12 @@ pub const AUTOMATIC_UPDATE_HELPER: CrossBuildName = CrossBuildName {
     earlier: "--automatic-update-v1",
 };
 
+/// The one argument with which a Session Server runs the store's active Client to read the feed as
+/// [`AUTOMATIC_UPDATE_HELPER`] does and stop there: it says which newer version the feed names and
+/// downloads and writes nothing. The spelling never changes; a changed helper takes a new name. A
+/// Client before 0.1.0-beta.37 does not know it and refuses it, which downloads nothing either.
+pub const AUTOMATIC_CHECK_HELPER: &str = "--automatic-update-check";
+
 /// The argument with which a launcher, after a Client of the moved version failed, runs the
 /// previous version's Client to record that failure, in the previous version's spelling and
 /// followed by the failed version. Neither spelling ever changes; a changed helper takes a new

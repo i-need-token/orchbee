@@ -392,4 +392,12 @@ fn cross_build_helper_flags_keep_their_frozen_spelling() {
             );
         }
     }
+    // A helper that came after those releases has one spelling.
+    let selected = parse_selected_request(["--automatic-update-check".into()].into_iter())
+        .unwrap_or_else(|_| panic!("{FROZEN_MESSAGE}: --automatic-update-check"));
+    assert_eq!(
+        (selected.request, selected.format),
+        (Request::AutomaticCheck, Some(OutputFormat::Json)),
+        "{FROZEN_MESSAGE}"
+    );
 }

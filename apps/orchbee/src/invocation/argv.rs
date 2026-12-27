@@ -7,8 +7,8 @@ use super::{
     UsageReason, machine_routing, usage_with,
 };
 use orchbee_local_runtime::{
-    AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER, RESTART_SESSION_AUTOMATIC,
-    RESTART_SESSION_HELPER, SessionName, WINDOW_INSTALLER_HELPER,
+    AUTOMATIC_CHECK_HELPER, AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER,
+    RESTART_SESSION_AUTOMATIC, RESTART_SESSION_HELPER, SessionName, WINDOW_INSTALLER_HELPER,
 };
 use orchbee_release_records::CrossBuildName;
 use std::ffi::OsString;
@@ -170,13 +170,21 @@ fn tend_window_store(tokens: &[String]) -> Option<super::Request> {
     .then_some(super::Request::TendWindowStore)
 }
 
-/// The automatic helper `--automatic-update`, alone. A build that does not run automatic
-/// updates does not know it, so there it reaches the grammar as an unknown option. This helper
-/// grammar is permanent; a change adds a new helper name.
+/// The automatic helper `--automatic-update`, or `--automatic-update-check`, which stops after the
+/// check, each alone. A build that does not run automatic updates does not know them, so there they
+/// reach the grammar as unknown options. This helper grammar is permanent; a change adds a new
+/// helper name.
 fn automatic_update(tokens: &[String]) -> Option<super::Request> {
-    (orchbee_local_runtime::automatic_updates_live()
-        && matches!(tokens, [only] if AUTOMATIC_UPDATE_HELPER.is(only.as_str())))
-    .then_some(super::Request::AutomaticUpdate)
+    let [only] = tokens else {
+        return None;
+    };
+    if !orchbee_local_runtime::automatic_updates_live() {
+        None
+    } else if AUTOMATIC_UPDATE_HELPER.is(only.as_str()) {
+        Some(super::Request::AutomaticUpdate)
+    } else {
+        (only == AUTOMATIC_CHECK_HELPER).then_some(super::Request::AutomaticCheck)
+    }
 }
 
 /// The restart helper `--restart-session <session> [--automatic]`, which a Session's Server runs

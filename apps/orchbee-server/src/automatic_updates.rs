@@ -1,21 +1,23 @@
 //! The Session Server's automatic-update schedule: a Server that belongs to a store, the one whose
 //! version folder it runs from or, outside every store, as a window's bundled programs may run, the
 //! one the environment names, runs that store's active `orchbee --automatic-update` one minute after
-//! the Session is ready and
-//! then every hour, reading `update.automatic` before each run. The helper runs at low priority, in
-//! a Job this process holds on Windows and in a process group of its own on macOS, with bounded
-//! output, on the schedule's own thread; no Session work waits on it, its failure only writes the
-//! outcome record, and it ends with the Server. Installing, verifying and cleaning up stay with the
-//! helper; this owner never touches the store. An admitted Client's `workbench.update-check` asks
-//! for a run now through the shared [`UpdateJob`]: this thread runs it as it runs a scheduled one,
-//! whatever `update.automatic` says, and the hourly grid stays. A run that leaves a newer active
+//! the Session is ready and then every hour, reading `update.automatic` before each run. While it
+//! is off the run is `orchbee --automatic-update-check`, which reads the feed at the same moments
+//! and downloads nothing; the [`UpdateJob`] keeps the newer version it names for the Clients. The
+//! helper runs at low priority, in a Job this process holds on Windows and in a process group of
+//! its own on macOS, with bounded output, on the schedule's own thread; no Session work waits on
+//! it, its failure only writes the outcome record, and it ends with the Server. Installing,
+//! verifying and cleaning up stay with the helper; this owner never touches the store. An admitted
+//! Client's `workbench.update-check` asks for a run now through the shared [`UpdateJob`]: this
+//! thread runs it as it runs a scheduled one, one that asks for the install whatever
+//! `update.automatic` says, and the hourly grid stays. A run that leaves a newer active
 //! version has the Session's managed machines follow it before the run is reported finished, so a
 //! Client that restarts the Session once it finishes finds them installing. It also answers the
 //! [idle move](crate::idle_move) whether the helper runs and whether the store's active version has
 //! passed this Server.
 use crate::{
     local_terminal_service::LocalTerminalService,
-    update_job::{UpdateJob, Wake},
+    update_job::{Reach, Request, UpdateJob, Wake},
 };
 use orchbee_local_runtime::{EnvironmentKind, LogLevel, LogValue, log_event};
 use std::{
@@ -123,16 +125,19 @@ impl AutomaticUpdates {
                 serve(
                     &Schedule(&owner),
                     || terminals.automatic_updates_enabled(),
-                    || {
+                    |reach| {
                         // A helper that panics leaves the flag set, so the Session never moves
                         // under a helper whose end nothing observed.
                         running.store(true, Ordering::Release);
-                        owner.begin();
-                        let outcome = helper::run(&owner, &root);
+                        owner.begin(reach);
+                        let outcome = helper::run(&owner, &root, reach);
                         if let Some(version) = superseding(&root, &followed) {
                             terminals.follow_version(&version, Instant::now() + FOLLOW_ANSWER);
                         }
-                        owner.finish(outcome.finish(Phase::reached(owner.stage().as_ref())));
+                        owner.finish(
+                            outcome.finish(Phase::reached(owner.stage().as_ref())),
+                            outcome.available(),
+                        );
                         running.store(false, Ordering::Release);
                         outcome
                     },
@@ -286,21 +291,25 @@ trait Pace {
 }
 
 /// Runs the schedule until `pace` reports the stop: the first moment [`FIRST_RUN`] after it starts,
-/// then one every [`PERIOD`] on the same grid. Each moment reads `enabled` and runs nothing while it
-/// is off; a Client's request runs at once whatever `enabled` says and leaves the grid as it was. A
-/// run happens on this thread and returns before the next wait, so runs never overlap, and a moment
-/// that passes during a run is skipped rather than caught up.
+/// then one every [`PERIOD`] on the same grid. Each moment reads `enabled`, and its run only checks
+/// while that is off; a Client's request runs at once and leaves the grid as it was, and one for an
+/// install installs whatever `enabled` says. A run happens on this thread and returns before the
+/// next wait, so runs never overlap, and a moment that passes during a run is skipped rather than
+/// caught up.
 fn serve(
     pace: &impl Pace,
     enabled: impl Fn() -> bool,
-    mut run: impl FnMut() -> Outcome,
+    mut run: impl FnMut(Reach) -> Outcome,
     mut record: impl FnMut(&Outcome),
 ) {
     let mut due = pace.now() + FIRST_RUN;
     while let Some(wake) = pace.wait_until(due) {
-        if wake == Wake::Requested || enabled() {
-            record(&run());
-        }
+        let reach = if wake == Wake::Requested(Request::Install) || enabled() {
+            Reach::Install
+        } else {
+            Reach::Check
+        };
+        record(&run(reach));
         let now = pace.now();
         if now >= due {
             due = next_moment(due, now);

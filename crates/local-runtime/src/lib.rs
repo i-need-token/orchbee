@@ -79,8 +79,9 @@ mod loopback_peer;
 pub use loopback_peer::{LoopbackPeer, loopback_peer};
 mod automatic_updates;
 pub use automatic_updates::{
-    AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER, RELAUNCH_PROTOCOL_VARIABLE,
-    WINDOW_INSTALLER_HELPER, automatic_updates_live, window_updates_live,
+    AUTOMATIC_CHECK_HELPER, AUTOMATIC_UPDATE_HELPER, CLIENT_FAILURE_HELPER,
+    RELAUNCH_PROTOCOL_VARIABLE, WINDOW_INSTALLER_HELPER, automatic_updates_live,
+    window_updates_live,
 };
 use orchbee_user_settings::{session_name, user_path};
 pub use user_path::{

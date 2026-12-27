@@ -1051,6 +1051,9 @@ pub(crate) enum Request {
     /// The automatic helper the Session Server runs on its schedule: `update` without the PATH
     /// step, printing only its JSON document; hidden from help, completion and the Agent guide.
     AutomaticUpdate,
+    /// The automatic helper while `update.automatic` is off: reads the feed as `AutomaticUpdate`
+    /// does, downloads and writes nothing, and prints the newer version in the same document.
+    AutomaticCheck,
     /// The restart helper a Session's Server runs to restart that Session, which the selected
     /// Session names: `server restart` from the Server's place, without its relay, printing only
     /// its JSON document. `automatic` marks the Server's own move after an activation, which

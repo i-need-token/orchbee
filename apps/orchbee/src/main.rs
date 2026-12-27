@@ -105,7 +105,7 @@ fn opens_data_root(request: &invocation::Request) -> bool {
 
 /// Whether a request is a helper another program starts and reads, which keeps its own answer when
 /// the environment names no data root: the machine hub and its remote link, Desktop Main's helpers,
-/// the Server's automatic update, and the uninstall a platform uninstaller runs.
+/// the Server's automatic update and check, and the uninstall a platform uninstaller runs.
 fn answers_another_program(request: &invocation::Request) -> bool {
     matches!(
         request,
@@ -119,6 +119,7 @@ fn answers_another_program(request: &invocation::Request) -> bool {
             | invocation::Request::CreateWindowFolder
             | invocation::Request::StarHint { .. }
             | invocation::Request::AutomaticUpdate
+            | invocation::Request::AutomaticCheck
             | invocation::Request::InstallerUninstall { .. }
     )
 }
@@ -329,6 +330,7 @@ fn main() -> ExitCode {
                 allow_downgrade,
             }) => cli::update::complete_install(no_path, allow_downgrade, locale),
             Ok(invocation::Request::AutomaticUpdate) => cli::update::automatic_update(locale),
+            Ok(invocation::Request::AutomaticCheck) => cli::update::automatic_check(locale),
             Ok(invocation::Request::InstallerWindow) => cli::update::installer_window(locale),
             Ok(invocation::Request::TendWindowStore) => cli::update::tend_window_store(),
             Ok(invocation::Request::CreateWindowFolder) => cli::window_folder::create(locale),

@@ -178,6 +178,11 @@ pub const TERMINAL_RUNTIME_MACHINE_UPDATES: &str = "terminal-runtime-machine-upd
 /// machine hub, which refuses the Server's standard process. A Client with
 /// [`TERMINAL_RUNTIME_MACHINE_UPDATES`] but without it reads `reconnecting` for that machine.
 pub const TERMINAL_RUNTIME_HUB_ELEVATED: &str = "terminal-runtime-hub-elevated";
+/// The `client-server` capability before a Client may ask `workbench.update-check` with
+/// `available` for the newer version a run that only checked found, and with `check` for the run
+/// the schedule itself would make now. A Client whose Server lacks it learns of a newer version
+/// only once it is downloaded.
+pub const UPDATE_AVAILABLE: &str = "update-available";
 /// The `client-server` capability before a Client may send `workbench.update-check`, which asks the
 /// Session Server to run its automatic-update job now. A Client shows Check for updates as
 /// unavailable on a Session without it.
@@ -594,6 +599,7 @@ impl ConnectionKind {
                 TERMINAL_RUNTIME_MACHINES,
                 TERMINAL_RUNTIME_STOPS,
                 UNBOUNDED_CHILD_TERMINALS,
+                UPDATE_AVAILABLE,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,
@@ -685,6 +691,7 @@ impl ConnectionKind {
                 TERMINAL_RUNTIME_MACHINES,
                 TERMINAL_RUNTIME_STOPS,
                 UNBOUNDED_CHILD_TERMINALS,
+                UPDATE_AVAILABLE,
                 UPDATE_CHECK,
                 UPDATE_PHASES,
                 WORKBENCH_AREAS,

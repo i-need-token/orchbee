@@ -1,8 +1,10 @@
 //! The outcome record of one helper run: how the run ended and, from the helper's `orchbee.update`
 //! document, the version, phase and error code and whether it left a version ready to install or
-//! brought a window along, written to the diagnostic log as static tokens, counts and flags, and
-//! the phase a Client names when the run failed. The document is the helper's untrusted output:
-//! only its closed members are read, and a value outside the log's token grammar is never written.
+//! brought a window along, written to the diagnostic log as static tokens, counts and flags; the
+//! phase a Client names when the run failed; and the newer version a run that only checked found,
+//! which a Client shows. The document is the helper's untrusted output: only its closed members are
+//! read, a value outside the log's token grammar is never written, and a version outside the
+//! protocol's is no version.
 use crate::update_job::Stage;
 use orchbee_local_runtime::{CommandFailure, CommandOutput, LogField, LogLevel, LogValue};
 use orchbee_workbench_protocol::UpdateCheckFinish;
@@ -15,7 +17,7 @@ const MAXIMUM_TOKENS: usize = 32;
 const MAXIMUM_TOKEN_BYTES: usize = 64;
 
 /// How one scheduled run ended.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum Outcome {
     /// No helper started; the token names why.
     NotStarted(&'static str),
@@ -31,6 +33,8 @@ pub(super) enum Outcome {
         up_to_date: bool,
         /// The document names the version the run staged and recorded as ready to install.
         ready: bool,
+        /// The newer version the document of a run that only checked names.
+        available: Option<String>,
         /// The document says the run made a newer version active, as a helper that predates
         /// staging does.
         activated: bool,
@@ -96,6 +100,13 @@ impl Outcome {
             error,
             up_to_date: says(result, "upToDate") && !window_activated,
             ready: result["ready"].is_string(),
+            available: result["available"]
+                .as_str()
+                .filter(|version| {
+                    (1..=MAXIMUM_TOKEN_BYTES).contains(&version.len())
+                        && version.bytes().all(|byte| byte.is_ascii_graphic())
+                })
+                .map(str::to_owned),
             activated: says(result, "activated"),
             window_activated,
             stopped_in: Phase::of(phase),
@@ -103,12 +114,19 @@ impl Outcome {
     }
 
     /// How a Client reads this run's end: only a helper that exited cleanly and answered no error
-    /// completed it, as up to date, or as `installed` once it left a newer version ready to
-    /// install or made one active, the window's or, predating staging, the runtime's; a Client
-    /// then reads the store. Any other end failed in the phase the document names, or else in the
-    /// one the run's progress last `reached`.
+    /// completed it, as `available` once it only checked and names a newer version, as up to date,
+    /// or as `installed` once it left a newer version ready to install or made one active, the
+    /// window's or, predating staging, the runtime's; a Client then reads the store. Any other end
+    /// failed in the phase the document names, or else in the one the run's progress last
+    /// `reached`.
     pub(super) fn finish(&self, reached: Phase) -> UpdateCheckFinish {
         match *self {
+            Self::Answered {
+                status: Some(0),
+                error: "none",
+                available: Some(_),
+                ..
+            } => UpdateCheckFinish::Available,
             Self::Answered {
                 status: Some(0),
                 error: "none",
@@ -125,6 +143,14 @@ impl Outcome {
             } if ready || activated || window_activated => UpdateCheckFinish::Installed,
             Self::Answered { stopped_in, .. } => stopped_in.unwrap_or(reached).failed(),
             Self::NotStarted(_) | Self::Unanswered { .. } | Self::Ended(_) => reached.failed(),
+        }
+    }
+
+    /// The newer version this run found and did not download.
+    pub(super) fn available(&self) -> Option<String> {
+        match self {
+            Self::Answered { available, .. } => available.clone(),
+            _ => None,
         }
     }
 
@@ -146,6 +172,7 @@ impl Outcome {
                 error,
                 up_to_date,
                 ready,
+                ref available,
                 activated: _,
                 window_activated,
                 stopped_in: _,
@@ -159,6 +186,9 @@ impl Outcome {
                     ("upToDate", LogValue::Flag(up_to_date)),
                     ("ready", LogValue::Flag(ready)),
                 ]);
+                if available.is_some() {
+                    fields.push(("available", LogValue::Flag(true)));
+                }
                 if window_activated {
                     fields.push(("windowActivated", LogValue::Flag(true)));
                 }

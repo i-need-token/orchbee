@@ -36,7 +36,8 @@ pub enum Row {
     CompletionThreshold,
     Sound,
     Scrollback,
-    /// Whether the Server downloads new versions in the background (`update.automatic`).
+    /// Whether the Server downloads new versions in the background, or only checks for them
+    /// (`update.automatic`).
     AutomaticUpdates,
     /// Whether the Server answers Claude Code's routine confirmations
     /// (`agents.auto_allow.claude`).
@@ -370,10 +371,10 @@ impl Row {
                     E::NewTerminal,
                 )
                 .applies(NEW_TERMINALS),
-            Self::AutomaticUpdates => row("Automatic updates", "自动更新")
+            Self::AutomaticUpdates => row("Download updates automatically", "自动下载更新")
                 .described(
-                    "For every Session; nothing restarts until you choose Update.",
-                    "对所有会话生效；点击“更新”前不会重启任何内容。",
+                    "When off, Orchbee only checks; Check for updates downloads.",
+                    "关闭后只检查新版本，点击“检查更新”才会下载。",
                 )
                 .flag(
                     F::AutomaticUpdates,
@@ -487,8 +488,8 @@ impl Row {
             Self::Back => row("Back", "返回"),
             Self::Version => row("Version", "版本"),
             Self::Updates => row("Updates", "更新").described(
-                "Orchbee also checks every hour while automatic updates are on.",
-                "自动更新开启时，Orchbee 也会每小时检查一次。",
+                "Orchbee also checks every hour.",
+                "Orchbee 也会每小时检查一次。",
             ),
             Self::HintPage(OneTimeHint::DesktopApp) => row("Desktop app", "桌面端").described(
                 "The same terminals, with files and Git.",

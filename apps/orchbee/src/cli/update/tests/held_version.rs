@@ -138,8 +138,8 @@ fn offer(fixture: &Fixture, source: &Path) {
     fs::write(folder.join("feed.json.sig"), sign_feed(&feed)).unwrap();
 }
 
-/// One update from the fixture's feed that must end before any archive request.
-fn update(fixture: &Fixture, channel: Option<UpdateChannel>) -> Report {
+/// One run from the fixture's feed that must end before any archive request.
+fn update(fixture: &Fixture, mode: engine::RunMode, channel: Option<UpdateChannel>) -> Report {
     let data = fixture.0.join("data");
     let state = move |name: &str| (name == "ORCHBEE_HOME").then(|| data.clone().into_os_string());
     let announce = |_: engine::Part, _: &str, _: u64| panic!("a held version is never downloaded");
@@ -156,7 +156,7 @@ fn update(fixture: &Fixture, channel: Option<UpdateChannel>) -> Report {
         keys: TEST_TABLE,
         install_root: Ok(fixture.0.join("install")),
         loopback: false,
-        mode: engine::RunMode::Update,
+        mode,
         probe: print_probe,
         activation: in_process_completion,
         unpack: &never_unpack,
@@ -210,11 +210,16 @@ fn a_held_version_is_neither_installed_nor_offered_until_a_higher_one_is_active(
             .map(Error::code),
         Some("version-held")
     );
-    // An update reads it as up to date, even on a channel switch, and downloads nothing.
+    // An update reads it as up to date, even on a channel switch, and downloads nothing; a run
+    // that only checks names no newer version.
     offer(&fixture, &second);
-    for channel in [None, Some(UpdateChannel::Stable)] {
-        let report = update(&fixture, channel);
-        assert!(report.up_to_date && !report.activated);
+    for (mode, channel) in [
+        (engine::RunMode::Update, None),
+        (engine::RunMode::Update, Some(UpdateChannel::Stable)),
+        (engine::RunMode::Check, None),
+    ] {
+        let report = update(&fixture, mode, channel);
+        assert!(report.up_to_date && !report.activated && report.available.is_none());
     }
     assert_eq!(pointer(&root).unwrap(), restored);
 

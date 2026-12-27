@@ -15,8 +15,8 @@ use orchbee_connection_handshake::{
     MANAGED_FISH, NAVIGATION_ICONS, PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT,
     STREAM_OUTCOME_UNKNOWN, TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
     TERMINAL_RUNTIME, TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES,
-    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK,
-    UPDATE_PHASES, WORKBENCH_AREAS, WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES,
+    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_AVAILABLE,
+    UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS, WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES,
     WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS,
     WORKTREES_PATH,
 };
@@ -168,6 +168,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Server reads it itself: without it, each Panel shows only its first 16 child terminals.
     // A Session without it holds no more, refusing a child terminal past them as not applied.
     (UNBOUNDED_CHILD_TERMINALS, &[]),
+    // About's check asks for no version that is not downloaded: its press runs the whole job, as
+    // it does without this capability.
+    (UPDATE_AVAILABLE, &[]),
     (UPDATE_CHECK, &[SessionAction::CheckForUpdates]),
     // About's check reads it itself: without it, a run shows Checking until it ends and a failure
     // names no phase.

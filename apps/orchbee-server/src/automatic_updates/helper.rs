@@ -1,12 +1,15 @@
-//! One helper run: the store's active Client with `--automatic-update`, named by `active.json` and
-//! spelled as that version reads it, at low priority, its standard output bounded and its end
-//! bounded by the run limit and the schedule's stop, its progress records on standard error
-//! followed as they arrive. On Windows it runs in a below-normal Job that ends with this process;
-//! on macOS and Linux in a process group of its own under `nice`, with an empty signal mask. It
-//! reads the store only to find that Client and its version.
+//! One helper run: the store's active Client, named by `active.json`, with `--automatic-update`
+//! spelled as that version reads it, or with `--automatic-update-check` for a run that only checks,
+//! which a version before 0.1.0-beta.37 refuses. It runs at low priority, its standard output
+//! bounded and its end bounded by the run limit and the schedule's stop, its progress records on
+//! standard error followed as they arrive. On Windows it runs in a below-normal Job that ends with
+//! this process; on macOS and Linux in a process group of its own under `nice`, with an empty
+//! signal mask. It reads the store only to find that Client and its version.
 use super::{UpdateJob, outcome::Outcome, progress::ProgressLines};
+use crate::update_job::Reach;
 use orchbee_local_runtime::{
-    AUTOMATIC_UPDATE_HELPER, CohortArtifact, CommandOutput, active_release, private_filesystem,
+    AUTOMATIC_CHECK_HELPER, AUTOMATIC_UPDATE_HELPER, CohortArtifact, CommandOutput, active_release,
+    private_filesystem,
 };
 use std::{
     fs::File,
@@ -23,10 +26,10 @@ const OUTPUT_LIMIT: usize = 64 * 1024;
 /// archive transfer beside its 600-second command deadline, with room to spare.
 const RUN_LIMIT: Duration = Duration::from_secs(7 * 60 * 60);
 
-/// Runs the active Client of the store at `root`, the one this Server belongs to, once and answers
-/// how the run ended. The helper inherits this process's environment, so the feed and proxy
-/// variables reach it unchanged.
-pub(super) fn run(job: &UpdateJob, root: &Path) -> Outcome {
+/// Runs the active Client of the store at `root`, the one this Server belongs to, once, as far as
+/// `reach` goes, and answers how the run ended. The helper inherits this process's environment, so
+/// the feed and proxy variables reach it unchanged.
+pub(super) fn run(job: &UpdateJob, root: &Path, reach: Reach) -> Outcome {
     let release = match active_release(root) {
         Ok(Some(release)) => release,
         Ok(None) => return Outcome::NotStarted("no-pointer"),
@@ -36,7 +39,10 @@ pub(super) fn run(job: &UpdateJob, root: &Path) -> Outcome {
     let Ok(pins) = admit(&client) else {
         return Outcome::NotStarted("client-missing");
     };
-    let helper = AUTOMATIC_UPDATE_HELPER.for_release(&release.version);
+    let helper = match reach {
+        Reach::Check => AUTOMATIC_CHECK_HELPER,
+        Reach::Install => AUTOMATIC_UPDATE_HELPER.for_release(&release.version),
+    };
     let Some(output) = exchange(&client, helper, job) else {
         return Outcome::NotStarted("spawn-failed");
     };

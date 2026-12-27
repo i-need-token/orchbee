@@ -1,0 +1,201 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "check-with-available",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.update-check",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": "check",
+				"phases": true,
+				"available": true
+			}
+		},
+		{
+			"name": "read-with-available",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.update-check",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": "read",
+				"available": true
+			}
+		},
+		{
+			"name": "start-with-available",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.update-check",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": "start",
+				"available": true
+			}
+		},
+		{
+			"name": "found-by-a-check",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "finished",
+					"result": "available"
+				},
+				"available": "0.1.0-beta.38"
+			}
+		},
+		{
+			"name": "available-while-downloading",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "downloading",
+					"version": "0.1.0-beta.38",
+					"receivedBytes": 44040192,
+					"totalBytes": 104857600
+				},
+				"available": "0.1.0-beta.38"
+			}
+		},
+		{
+			"name": "available-after-a-failed-download",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "finished",
+					"result": "download-failed"
+				},
+				"available": "0.1.0-beta.38"
+			}
+		},
+		{
+			"name": "available-longest",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "checking"
+				},
+				"available": "1111111111111111111111111111111111111111111111111111111111111111"
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "available-not-boolean",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.update-check",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": "check",
+				"available": "0.1.0-beta.38"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "available-null",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "idle"
+				},
+				"available": null
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "available-empty",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "idle"
+				},
+				"available": ""
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "available-too-long",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "idle"
+				},
+				"available": "11111111111111111111111111111111111111111111111111111111111111111"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "available-with-a-space",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "idle"
+				},
+				"available": "0.1.0 beta"
+			},
+			"boundary": "schema"
+		},
+		{
+			"name": "available-inside-the-outcome",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.update-check.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"outcome": {
+					"kind": "finished",
+					"result": "available",
+					"available": "0.1.0-beta.38"
+				}
+			},
+			"boundary": "schema"
+		}
+	],
+	"validJson": [
+		{
+			"name": "available-field-order",
+			"direction": "request",
+			"json": "{\"available\":true,\"phases\":true,\"action\":\"check\",\"sessionId\":\"00000000000000000000000000000002\",\"requestId\":\"00000000000000000000000000000001\",\"protocolVersion\":1,\"kind\":\"workbench.update-check\"}",
+			"canonical": {
+				"kind": "workbench.update-check",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": "check",
+				"phases": true,
+				"available": true
+			}
+		}
+	]
+}

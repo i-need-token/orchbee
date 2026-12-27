@@ -35,7 +35,7 @@ pub(super) struct Inputs<'a> {
     pub(super) install_root: Result<PathBuf, Error>,
     /// Whether a loopback feed address is admitted. Only a test build passes true.
     pub(super) loopback: bool,
-    /// Whether the run activates what it installs or only stages it.
+    /// Whether the run activates what it installs, only stages it, or only looks for it.
     pub(super) mode: RunMode,
     pub(super) probe: Probe,
     pub(super) activation: Activation,
@@ -71,7 +71,7 @@ pub(super) struct InstallInputs<'a> {
     pub(super) completion: Completion,
 }
 
-/// Whether a run activates the offered version or only stages it.
+/// Whether a run activates the offered version, only stages it, or only says that there is one.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum RunMode {
     /// `update`: the offered version becomes active, runtime and window part, and the completion's
@@ -83,6 +83,11 @@ pub(super) enum RunMode {
     /// it. With nothing to stage, a window older than the active runtime follows that runtime
     /// ([`window::Step::Follow`]).
     Stage,
+    /// The automatic helper while `update.automatic` is off: the feed is read and verified and the
+    /// store decides, held versions included, as for the other modes, and `available` names what a
+    /// run that downloads would bring. No lock is taken, and nothing is requested past the feed
+    /// or written.
+    Check,
 }
 
 /// Everything one `install <version>` reads: a version an automatic run staged in the store.
@@ -119,7 +124,8 @@ enum Next {
 /// its size and SHA-256, unpacks it and installs the unpacked release directory exactly as
 /// `install` does, which verifies the release's own signature and every file again. Under
 /// [`RunMode::Stage`] it publishes the version and its window part without activating either and
-/// then names them in the ready record. Each reached phase is recorded in `report`.
+/// then names them in the ready record; under [`RunMode::Check`] it ends once it has decided. Each
+/// reached phase is recorded in `report`.
 /// A settings file that cannot be saved or read stops the run with its typed reason in `report`. A
 /// channel switch is the person's choice, so it may move to a lower version. Once that runtime
 /// part succeeded, the window part runs and records itself in `report.desktop`; its failure is
@@ -174,6 +180,17 @@ pub(super) fn run(
         (RunMode::Update, _) => window::Step::Activate,
         (RunMode::Stage, Some(entry)) => window::Step::Stage(&entry.product),
         (RunMode::Stage, None) => window::Step::Follow,
+        // An earlier run staged the offered version, so it needs no download any more.
+        (RunMode::Check, Some(entry)) => {
+            report.ready = Some(entry.product.clone());
+            return Ok(());
+        }
+        (RunMode::Check, None) => {
+            if report.available.is_none() {
+                report.available = window::left_behind_offer(&root, &feed.window);
+            }
+            return Ok(());
+        }
     };
     report.desktop = window::update(
         &root,
@@ -197,8 +214,8 @@ pub(super) fn run(
 }
 
 /// The runtime part of [`run`] once the feed is admitted. Under [`RunMode::Stage`] it answers the
-/// version it staged, or the one the ready record already names with the offered manifest; nothing
-/// otherwise.
+/// version it staged, or the one the ready record already names with the offered manifest, which
+/// alone [`RunMode::Check`] answers; nothing otherwise.
 fn runtime(
     inputs: &Inputs<'_>,
     source: &Source,
@@ -216,7 +233,7 @@ fn runtime(
         Next::Done => return Ok(None),
         // An automatic run that staged this very version earlier verifies nothing again.
         Next::Stored { .. }
-            if inputs.mode == RunMode::Stage && install::ready_names(root, &offered) =>
+            if inputs.mode != RunMode::Update && install::ready_names(root, &offered) =>
         {
             report.published = Some(root.join("versions").join(&feed.version));
             report.reused = true;
@@ -224,6 +241,12 @@ fn runtime(
             return Ok(Some(offered));
         }
         Next::Stored { .. } | Next::Download => {}
+    }
+    // The one moment a run knows of a newer version and has fetched nothing of it yet.
+    if inputs.mode == RunMode::Check {
+        report.available = Some(offered.product);
+        report.phase = "complete";
+        return Ok(None);
     }
     // A program too long to start would activate and then fail, so the refusal comes before the
     // download folder is taken and before anything is published.

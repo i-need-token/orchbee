@@ -251,6 +251,14 @@ can take minutes, so a Client reads again rather than waiting on one request. Bo
 16 KiB intent cap. A Server lists the `update-check` capability in its `client-server` handshake
 answer, and a Client sends neither action to one that does not.
 
+`start` runs the whole job whatever `update.automatic` says. A third action, `check`, queues the
+run the schedule would make now: the whole job while that setting is on, and only its check while
+it is off. A request may add `available: true`; its answer carries `available`, the newer version
+the last check found the feed to name while this computer holds no download of it, beside whatever
+the outcome is, and names a run that only checked and found one `available` instead of leaving it
+out. A Client sends both only to a Server that lists `update-available`; a request without the
+member never hears of such a version or run.
+
 A request may add `phases: true`, which a Client sends only to a Server that lists
 `update-phases`, and leaves out otherwise, since an older Server refuses a member it does not
 know. Such a request is also answered `downloading` (the release `version`, `receivedBytes`, and
@@ -261,8 +269,9 @@ request without it with none of these, so an older Client reads what it read bef
 to 64 printable ASCII characters, and a total of 1 to 2^53−1 bytes that the received bytes never
 pass. The
 [schema](../../schemas/workbench/v1/workbench-update-check.schema.json) and the shared corpora,
-[update check](../../schemas/workbench/v1/workbench-update-check-conformance-v1.json) and
-[phases](../../schemas/workbench/v1/workbench-update-phases-conformance-v1.json), drive this
+[update check](../../schemas/workbench/v1/workbench-update-check-conformance-v1.json),
+[phases](../../schemas/workbench/v1/workbench-update-phases-conformance-v1.json) and
+[available](../../schemas/workbench/v1/workbench-update-available-conformance-v1.json), drive this
 binding and TypeScript; the [Server](../../apps/orchbee-server/README.md#automatic-update-schedule)
 owns the job.
 
