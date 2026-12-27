@@ -97,8 +97,12 @@
 		'Noto Sans', Arial, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif,
 		'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 	--ob-ref-font-family-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
+	/* The monospaced fonts Linux systems bring precede the CJK families, which would otherwise set Latin
+	   code in letters of uneven width there. monospace itself stays last: a Chinese Windows would take
+	   its Chinese characters from an old bitmap font. */
 	--ob-ref-font-family-mono:
 		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New',
+		'DejaVu Sans Mono', 'Noto Sans Mono', 'Adwaita Mono', 'Ubuntu Sans Mono', 'Ubuntu Mono',
 		'Microsoft YaHei', 'Noto Sans CJK SC', monospace;
 	/* The product's stacks as a Mac sets them, for a visitor on any system: a Mac's own fonts, and
 	   right after them the free lookalikes the website serves where those are missing, for Latin
