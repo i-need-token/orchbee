@@ -5,7 +5,10 @@ import { createMessageDescriptorFactory } from './createMessageDescriptorFactory
 
 const message = createMessageDescriptorFactory(enUSReleaseNotesMessages);
 
-/** What each version changed: its page in About and the line that says an update is done. */
+/**
+ * What each version changed: its page in About, the line that says an update is done, and the card
+ * of a version that waits.
+ */
 export const releaseNotesMessages = defineMessages({
 	aboutDescription: message(
 		'releaseNotes.about.description',
@@ -46,5 +49,9 @@ export const releaseNotesMessages = defineMessages({
 	versionWaiting: message(
 		'releaseNotes.version.waiting',
 		'Quiet mark after the number of a newer version that waits to be taken, in the list of versions; an Update button ends its line.',
+	),
+	viewAll: message(
+		'releaseNotes.viewAll',
+		'Button beside Update on the card of a newer version that waits, which names up to eight of its changes; it opens the page of everything each version changed.',
 	),
 });

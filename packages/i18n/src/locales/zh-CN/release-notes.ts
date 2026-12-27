@@ -11,4 +11,5 @@ export const zhCNReleaseNotesMessages = {
 	'releaseNotes.updated': '已更新到 {version}',
 	'releaseNotes.version.running': '当前版本',
 	'releaseNotes.version.waiting': '新版本',
+	'releaseNotes.viewAll': '查看全部',
 } as const satisfies Readonly<Record<ReleaseNotesMessageId, string>>;

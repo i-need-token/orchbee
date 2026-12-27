@@ -1425,6 +1425,7 @@ export function Workbench({
 			listOpen={railShown ? view.isSidebarVisible : undefined}
 			onScope={view.pressSidebarScope}
 			onSettings={view.settings}
+			onShowReleaseNotes={onShowReleaseNotes}
 			processesPageAvailable={activeLocation.kind === 'workspace'}
 			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}
 			projectAgents={agentPresentation.projectAgents}

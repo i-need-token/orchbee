@@ -9,6 +9,7 @@ import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import {
+	ClientUpdateButton,
 	clientUpdateWaitMessage,
 	describeClientUpdateStep,
 	type ClientUpdateProgress,
@@ -149,17 +150,7 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 			updateOffer.kind === 'session' && updateOffer.state === 'updating' && !updating ? null : (
 				<div className={styles['actions']}>
 					{words.installerOffered === true ? installer : null}
-					<Button
-						className={styles['update']}
-						data-about-update
-						disabled={updating}
-						focusableWhenDisabled
-						size='sm'
-						type='button'
-						onClick={about.update}
-					>
-						{intl.formatMessage(workbenchMessages.update)}
-					</Button>
+					<ClientUpdateButton updating={updating} onUpdate={about.update} />
 				</div>
 			);
 	} else {

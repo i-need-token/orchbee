@@ -1,13 +1,10 @@
-import { releaseNotesMessages, useOrchbeeIntl, type MessageDescriptor } from '@orchbee/i18n';
-import {
-	RELEASE_NOTE_KINDS,
-	type ReleaseNoteKind,
-	type ReleaseNotesVersion,
-} from '@orchbee/release-notes';
+import { useOrchbeeIntl } from '@orchbee/i18n';
+import { RELEASE_NOTE_KINDS, type ReleaseNotesVersion } from '@orchbee/release-notes';
 import { ProductIcon } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import { ReleaseNoteText } from '../release-note-text/ReleaseNoteText';
+import { RELEASE_NOTE_KIND_LABELS } from '../../../../release-note-kind-labels';
+import { ReleaseNoteText } from '../../../release-note-text/ReleaseNoteText';
 import styles from './ReleaseVersion.module.css';
 
 interface ReleaseVersionProps {
@@ -20,12 +17,6 @@ interface ReleaseVersionProps {
 	readonly notes: ReleaseNotesVersion | undefined;
 	readonly version: string;
 }
-
-const KIND_LABELS = {
-	fixed: releaseNotesMessages.kindFixed,
-	improved: releaseNotesMessages.kindImproved,
-	new: releaseNotesMessages.kindNew,
-} as const satisfies Readonly<Record<ReleaseNoteKind, MessageDescriptor>>;
 
 /**
  * One version: a line with its number, its first title and its day, which a press opens into what
@@ -91,7 +82,9 @@ export function ReleaseVersion({
 						if (entries.length === 0) return null;
 						return (
 							<section key={kind} className={styles['kind']}>
-								<h3 className={styles['kindLabel']}>{intl.formatMessage(KIND_LABELS[kind])}</h3>
+								<h3 className={styles['kindLabel']}>
+									{intl.formatMessage(RELEASE_NOTE_KIND_LABELS[kind])}
+								</h3>
 								<ul className={styles['entries']}>
 									{entries.map(({ id, language, text, title }) => (
 										<li key={id} lang={language}>

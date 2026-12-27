@@ -1,0 +1,5 @@
+/* One that keeps the focus is not `:disabled`, which the shared look follows. */
+.root[data-disabled] {
+	opacity: var(--ob-sys-opacity-disabled);
+	pointer-events: none;
+}

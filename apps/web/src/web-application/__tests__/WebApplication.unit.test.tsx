@@ -325,7 +325,7 @@ it.each(['en-US', 'zh-CN'] as const)(
 		await React.act(async () => setOffer('0.1.0-beta.17'));
 		expect(container.querySelector('[data-about-check]')).toBeNull();
 		expect(container.querySelector('[data-about-download]')).toBeNull();
-		const aboutUpdateButton = container.querySelector<HTMLButtonElement>('[data-about-update]');
+		const aboutUpdateButton = container.querySelector<HTMLButtonElement>('[data-client-update]');
 		expect(aboutUpdateButton).not.toBeNull();
 		await React.act(async () => {
 			aboutUpdateButton?.click();
@@ -498,7 +498,7 @@ describe('WebApplication update wiring and refusals', () => {
 				container.querySelector<HTMLButtonElement>('[data-settings-category="about"]')?.click(),
 			);
 
-			const aboutUpdate = container.querySelector<HTMLButtonElement>('[data-about-update]');
+			const aboutUpdate = container.querySelector<HTMLButtonElement>('[data-client-update]');
 			expect(aboutUpdate).not.toBeNull();
 			await React.act(async () => aboutUpdate?.click());
 			expect(updatePort.request).toHaveBeenNthCalledWith(2, '0.3.0');
@@ -552,7 +552,7 @@ describe('WebApplication update wiring and refusals', () => {
 				container.querySelector<HTMLButtonElement>('[data-settings-category="about"]')?.click(),
 			);
 
-			const aboutUpdate = container.querySelector<HTMLButtonElement>('[data-about-update]');
+			const aboutUpdate = container.querySelector<HTMLButtonElement>('[data-client-update]');
 			expect(aboutUpdate).not.toBeNull();
 			updatePort.setOfferSilently(null);
 			await React.act(async () => aboutUpdate?.click());
@@ -573,7 +573,7 @@ describe('WebApplication update wiring and refusals', () => {
 		const sign = (): HTMLButtonElement | null =>
 			container.querySelector('[data-slot="workbench-rail-update"]');
 		const aboutUpdate = (): HTMLButtonElement | null =>
-			container.querySelector('[data-about-update]');
+			container.querySelector('[data-client-update]');
 		const offer: WorkbenchUpdateOffer = { kind: 'client', version: '0.3.0' };
 		await React.act(async () => updatePort.show(offer, null));
 		await React.act(async () =>
@@ -623,7 +623,7 @@ describe('WebApplication update wiring and refusals', () => {
 		expect(about?.getAttribute('aria-label')).not.toBeNull();
 		await React.act(async () => about?.click());
 		await React.act(async () =>
-			container.querySelector<HTMLButtonElement>('[data-about-update]')?.click(),
+			container.querySelector<HTMLButtonElement>('[data-client-update]')?.click(),
 		);
 		expect(updatePort.request.mock.calls).toEqual([['0.3.0']]);
 	});

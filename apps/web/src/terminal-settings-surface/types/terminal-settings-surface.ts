@@ -94,6 +94,11 @@ export interface TerminalSettingsAbout {
 	 */
 	readonly offer:
 		| {
+				/**
+				 * What the newest version the host knows and those before it changed, as its release
+				 * published it; null while the host has none, absent where it never has.
+				 */
+				readonly getNotes?: (() => string | null) | undefined;
 				/** Where that update stands once a person asked for it; absent where the host never says. */
 				readonly getProgress?: (() => ClientUpdateProgress | null) | undefined;
 				readonly getSnapshot: () => TerminalSettingsUpdateOffer | null;

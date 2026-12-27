@@ -1,34 +1,24 @@
-import { useOrchbeeIntl, workbenchMessages, type MessageDescriptor } from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import {
 	describeClientUpdateStep,
+	describeClientUpdateStop,
 	type ClientUpdateProgress,
 	type ClientUpdateStopReason,
 } from '../../../../../client-update-progress';
+import { chooseReleaseHighlights, useUpdateNotes } from '../../../../../release-notes';
 import type { WorkbenchClientUpdateView } from '../../../../hooks/useWorkbenchClientUpdate';
 import type { WorkbenchUpdateOffer } from '../../../../types/workbench-client-update';
+import { RailUpdateCard } from '../rail-update-card/RailUpdateCard';
 import styles from './RailUpdateSign.module.css';
 
 interface RailUpdateSignProps {
+	readonly onShowReleaseNotes: (() => void) | undefined;
 	readonly onUpdate: () => void;
 	readonly source: WorkbenchClientUpdateView['source'];
 }
-
-/** Why the last try stopped, in a few words: the notice said it whole, and About still does. */
-const STOPPED: Readonly<Record<ClientUpdateStopReason, MessageDescriptor>> = {
-	'background-programs': workbenchMessages.updateStoppedBackgroundPrograms,
-	busy: workbenchMessages.updateStoppedBusy,
-	'check-failed': workbenchMessages.updateStoppedCheckFailed,
-	clients: workbenchMessages.updateStoppedClients,
-	'download-failed': workbenchMessages.updateStoppedDownloadFailed,
-	'host-required': workbenchMessages.updateStoppedHostRequired,
-	'install-failed': workbenchMessages.updateStoppedInstallFailed,
-	'launch-failed': workbenchMessages.updateStoppedLaunchFailed,
-	other: workbenchMessages.updateStoppedOther,
-	'session-stopped': workbenchMessages.updateStoppedLaunchFailed,
-};
 
 const NO_PROGRESS = (): null => null;
 
@@ -36,10 +26,16 @@ const NO_PROGRESS = (): null => null;
  * The sign that an update is ready: the rail's one colored thing, a tile whose press updates at once.
  * From the press until the window switched it keeps its place, shows that the update goes on, with a
  * ring that fills where the arrived part of a download is known, and names the step; one that waits
- * or failed can be pressed again and says why.
+ * or failed can be pressed again and says why. Where the host has notes of what the update brings,
+ * the pointer shows them in a card in the tooltip's place.
  */
-export function RailUpdateSign({ onUpdate, source }: RailUpdateSignProps): React.ReactNode {
+export function RailUpdateSign({
+	onShowReleaseNotes,
+	onUpdate,
+	source,
+}: RailUpdateSignProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
+	const signReference = React.useRef<HTMLButtonElement>(null);
 	const offer = React.useSyncExternalStore(
 		source.subscribe,
 		source.getSnapshot,
@@ -47,6 +43,8 @@ export function RailUpdateSign({ onUpdate, source }: RailUpdateSignProps): React
 	);
 	const readProgress = source.getProgress ?? NO_PROGRESS;
 	const progress = React.useSyncExternalStore(source.subscribe, readProgress, readProgress);
+	const notes = useUpdateNotes(source, source.ownVersion, offer?.version);
+	const highlights = React.useMemo(() => chooseReleaseHighlights(notes), [notes]);
 	if (offer === null || offer.kind === 'terminals-left') return null;
 	const { version } = offer;
 	const running = progress?.kind === 'running' ? progress : null;
@@ -55,7 +53,11 @@ export function RailUpdateSign({ onUpdate, source }: RailUpdateSignProps): React
 			? intl.formatMessage(workbenchMessages.updateName, { version })
 			: describeClientUpdateStep(intl, running, offer);
 	const stopped = stopReason(offer, progress);
-	const reason = stopped === null ? null : intl.formatMessage(STOPPED[stopped]);
+	const reason = stopped === null ? null : describeClientUpdateStop(intl, stopped);
+	const title =
+		running !== null || reason !== null
+			? name
+			: intl.formatMessage(workbenchMessages.updateTooltip, { version });
 	let picture = <ProductIcon name='arrow-up' />;
 	if (running !== null) {
 		picture =
@@ -79,35 +81,52 @@ export function RailUpdateSign({ onUpdate, source }: RailUpdateSignProps): React
 			);
 	}
 	return (
-		<Tooltip>
-			<TooltipTrigger
-				render={
-					<button
-						aria-description={reason ?? undefined}
-						aria-disabled={running !== null}
-						aria-label={name}
-						className={styles['root']}
-						data-running={running === null ? undefined : ''}
-						data-slot='workbench-rail-update'
-						type='button'
-						onClick={running === null ? onUpdate : undefined}
-					/>
-				}
+		<>
+			<Tooltip
+				onOpenChange={(open, details) => {
+					// The card says the same under the pointer; the keys, which it does not take, have the tooltip.
+					if (open && highlights.length > 0 && details.reason === 'trigger-hover') details.cancel();
+				}}
 			>
-				<span className={styles['tile']}>{picture}</span>
-			</TooltipTrigger>
-			<TooltipContent side='right'>
-				{running !== null || reason !== null
-					? name
-					: intl.formatMessage(workbenchMessages.updateTooltip, { version })}
-				{reason === null ? null : (
-					<>
-						<br />
-						{reason}
-					</>
-				)}
-			</TooltipContent>
-		</Tooltip>
+				<TooltipTrigger
+					render={
+						<button
+							ref={signReference}
+							aria-description={reason ?? undefined}
+							aria-disabled={running !== null}
+							aria-label={name}
+							className={styles['root']}
+							data-running={running === null ? undefined : ''}
+							data-slot='workbench-rail-update'
+							type='button'
+							onClick={running === null ? onUpdate : undefined}
+						/>
+					}
+				>
+					<span className={styles['tile']}>{picture}</span>
+				</TooltipTrigger>
+				<TooltipContent side='right'>
+					{title}
+					{reason === null ? null : (
+						<>
+							<br />
+							{reason}
+						</>
+					)}
+				</TooltipContent>
+			</Tooltip>
+			{highlights.length === 0 ? null : (
+				<RailUpdateCard
+					highlights={highlights}
+					reason={reason}
+					signReference={signReference}
+					title={title}
+					updating={running !== null}
+					onShowReleaseNotes={onShowReleaseNotes}
+					onUpdate={onUpdate}
+				/>
+			)}
+		</>
 	);
 }
 

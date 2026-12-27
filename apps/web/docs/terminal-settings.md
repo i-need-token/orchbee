@@ -548,11 +548,14 @@ so a background run shows nothing but its offer.
 
 The page lists the versions of [`@orchbee/release-notes`](../../../packages/release-notes/README.md),
 newest first, each on one line with its number, the title of its first entry and its day. A press on
-a line opens what the version added, improved and fixed, and the version that runs is open. While Main
-offers a newer version, that one stands above the others with About's Update.
+a line opens what the version added, improved and fixed, and the version that runs is open. While a
+newer version waits, downloaded or not, it stands above the others, open, with About's Update, and
+its line says where that stands from the press on. The versions skipped on the way to it follow,
+folded.
 
 The notes of the version that runs and of those before it are part of the renderer, so the page needs
-no connection. Each language is a chunk that loads when the page opens, beside the English one, which
+no connection. Those of newer versions are the document that the store's updater keeps and Main hands
+on with the offer; without it the waiting version is its line alone. Each language is a chunk that loads when the page opens, beside the English one, which
 an entry without words in the window's language shows.
 
 ## Settings discovery and navigation model

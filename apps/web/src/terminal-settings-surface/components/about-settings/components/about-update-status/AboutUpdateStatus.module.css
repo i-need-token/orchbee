@@ -21,12 +21,6 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* Update keeps its place and the focus while the update runs; the shared look follows `:disabled`. */
-.update[data-disabled] {
-	opacity: var(--ob-sys-opacity-disabled);
-	pointer-events: none;
-}
-
 /* Spoken result of a check, which the description already shows. */
 .announcement {
 	position: absolute;

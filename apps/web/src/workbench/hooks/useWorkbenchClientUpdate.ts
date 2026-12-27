@@ -26,7 +26,10 @@ export type WorkbenchSessionUpdateOffer = Extract<WorkbenchUpdateOffer, { kind: 
 export interface WorkbenchClientUpdateView {
 	readonly onUpdate: () => void;
 	readonly shows: 'mark' | 'sign';
-	readonly source: Pick<WorkbenchClientUpdate, 'getProgress' | 'getSnapshot' | 'subscribe'>;
+	readonly source: Pick<
+		WorkbenchClientUpdate,
+		'getNotes' | 'getProgress' | 'getSnapshot' | 'ownVersion' | 'subscribe'
+	>;
 }
 
 interface UseWorkbenchClientUpdateOptions {

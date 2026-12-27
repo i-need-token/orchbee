@@ -58,7 +58,8 @@ before `fixed`:
 ```
 
 - An entry is what a person notices, in one to three sentences. Its title takes no final period; a
-  small fix needs none, in any language.
+  small fix needs none, in any language. The card beside Update has room for a few entries and names
+  those with a title first.
 - Texts may carry `` `code` ``, `**emphasis**` and `[links](https://…)`, titles only code. There is
   no other markup.
 - `en-US.json` and `zh-CN.json` are written with the entry, each in its own language rather than word

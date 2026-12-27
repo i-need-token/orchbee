@@ -32,6 +32,8 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	 */
 	readonly onScope: (projectId: string | null) => void;
 	readonly onSettings: (() => void) | undefined;
+	/** Opens the page of what each version changed; absent where the host has none. */
+	readonly onShowReleaseNotes: (() => void) | undefined;
 	/** False while the window shows no Workspace to open the page in. */
 	readonly processesPageAvailable: boolean;
 	readonly processesPageShortcutLabel: string | undefined;
@@ -96,6 +98,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	onProcessesPage,
 	onScope,
 	onSettings,
+	onShowReleaseNotes,
 	processesPageAvailable,
 	processesPageShortcutLabel,
 	projectAgents,
@@ -207,7 +210,11 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 					</div>
 					<div className={styles['foot']}>
 						{update?.shows === 'sign' ? (
-							<RailUpdateSign source={update.source} onUpdate={update.onUpdate} />
+							<RailUpdateSign
+								source={update.source}
+								onShowReleaseNotes={onShowReleaseNotes}
+								onUpdate={update.onUpdate}
+							/>
 						) : null}
 						{onProcessesPage === undefined ? null : (
 							<RailDoor

@@ -10,6 +10,7 @@ export const enUSReleaseNotesMessages = {
 	'releaseNotes.updated': 'Updated to {version}',
 	'releaseNotes.version.running': 'Current version',
 	'releaseNotes.version.waiting': 'New version',
+	'releaseNotes.viewAll': 'View all',
 } as const;
 
 export type ReleaseNotesMessageId = keyof typeof enUSReleaseNotesMessages;
