@@ -1,11 +1,11 @@
-# Drawn for Orchbee. White panels on a gray that is barely one, with a black accent.
+# Drawn for Orchbee. White panels on a cool gray that is barely one, with a black accent.
 id = "snow"
 name = "Snow"
 family = "snow"
 polarity = "light"
 
 [shell]
-ground = "#f7f8f9"
+ground = "#f4f6fa"
 raised = "#ffffff"
 accent = "#27292b"
 

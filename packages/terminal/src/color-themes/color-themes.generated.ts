@@ -91,7 +91,7 @@ export const namedTerminalColorThemes: readonly TerminalColorTheme[] = [
 		selectionBackground: 0xd9_de_e6,
 		selectionForeground: 0x1e_1f_21,
 		window: {
-			ground: 0xf7_f8_f9,
+			ground: 0xf4_f6_fa,
 			panel: 0xff_ff_ff,
 			raised: 0xff_ff_ff,
 			ink: 0x1e_1f_21,
