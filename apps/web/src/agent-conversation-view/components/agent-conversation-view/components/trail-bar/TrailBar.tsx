@@ -11,6 +11,8 @@ import type { ReactNode } from 'react';
 
 import type { ConversationTrail } from '../../../../agent-conversation-view-ports';
 import { withoutDirectionControls } from '../../../../../agent-conversation-policy';
+import { AgentStateGlyph } from '../../../../../agent-state-glyph';
+import { SUBAGENT_LOOKS } from '../../utils/subagent-look';
 import { SubagentState } from '../subagent-state/SubagentState';
 import styles from './TrailBar.module.css';
 
@@ -74,6 +76,7 @@ export function TrailBar({ trail }: TrailBarProps): ReactNode {
 											disabled={sibling.link === null}
 											value={sibling.stepId}
 										>
+											<AgentStateGlyph status={SUBAGENT_LOOKS[sibling.state]} />
 											<span className={styles['sibling']}>{nameOf(sibling.name)}</span>
 											<SubagentState state={sibling.state} />
 										</DropdownMenuRadioItem>

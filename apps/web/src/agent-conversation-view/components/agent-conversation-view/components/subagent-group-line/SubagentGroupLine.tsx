@@ -7,6 +7,8 @@ import { AgentStateGlyph } from '../../../../../agent-state-glyph';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { loudestLook } from '../../utils/subagent-look';
 import { ProcessLine } from '../process-line/ProcessLine';
+import { SubagentState } from '../subagent-state/SubagentState';
+import styles from './SubagentGroupLine.module.css';
 
 interface SubagentGroupLineProps {
 	readonly row: SubagentGroupRow;
@@ -15,7 +17,7 @@ interface SubagentGroupLineProps {
 const COUNTS: Readonly<Record<ConversationSubagentState, MessageDescriptor>> = {
 	failed: agentConversationMessages.subagentCountFailed,
 	finished: agentConversationMessages.subagentCountFinished,
-	idle: agentConversationMessages.subagentCountIdle,
+	idle: agentConversationMessages.subagentCountFinished,
 	running: agentConversationMessages.subagentCountRunning,
 	starting: agentConversationMessages.subagentCountStarting,
 	stopped: agentConversationMessages.subagentCountStopped,
@@ -24,23 +26,29 @@ const COUNTS: Readonly<Record<ConversationSubagentState, MessageDescriptor>> = {
 };
 
 /**
- * Subagents started together, in one line that counts them by how they stand, under the hexagon of
- * the one that asks most of the person, and opens to each.
+ * Subagents started together, in one line under the hexagon of the one that asks most of the person,
+ * which counts them by how they stand where they do not all stand alike, and opens to each.
  */
 export function SubagentGroupLine({ row }: SubagentGroupLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { toggle } = useConversationView();
-	const states = row.states
-		.map(({ count, state }) => intl.formatMessage(COUNTS[state], { count }))
-		.join(intl.formatMessage(agentConversationMessages.listSeparator));
+	const [first] = row.states;
 	return (
 		<ProcessLine
+			facts={
+				row.states.length === 1 && first !== undefined ? (
+					<SubagentState state={first.state} />
+				) : (
+					<span className={styles['states']}>
+						{row.states
+							.map(({ count, state }) => intl.formatMessage(COUNTS[state], { count }))
+							.join(intl.formatMessage(agentConversationMessages.listSeparator))}
+					</span>
+				)
+			}
 			icon={<AgentStateGlyph status={loudestLook(row.states.map(({ state }) => state))} />}
 			open={row.open}
-			words={intl.formatMessage(agentConversationMessages.subagentGroup, {
-				count: row.count,
-				states,
-			})}
+			words={intl.formatMessage(agentConversationMessages.subagentGroup, { count: row.count })}
 			onOpenChange={(open) => toggle(row, open)}
 		/>
 	);

@@ -5,7 +5,8 @@ import type { AgentStateLook } from '../../../../agent-state-glyph';
 export const SUBAGENT_LOOKS: Readonly<Record<ConversationSubagentState, AgentStateLook>> = {
 	failed: { shape: 'hex', tone: 'danger' },
 	finished: { shape: 'hex', tone: 'success' },
-	idle: { shape: 'ring', tone: 'idle' },
+	// It reported what it was started for.
+	idle: { shape: 'hex', tone: 'success' },
 	running: { shape: 'hex', tone: 'working' },
 	starting: { shape: 'hex', tone: 'working' },
 	stopped: { shape: 'ring', tone: 'idle' },

@@ -11,7 +11,7 @@ interface SubagentStateProps {
 const STATES: Readonly<Record<ConversationSubagentState, MessageDescriptor>> = {
 	failed: agentConversationMessages.subagentFailedState,
 	finished: agentConversationMessages.subagentDone,
-	idle: agentConversationMessages.subagentIdle,
+	idle: agentConversationMessages.subagentDone,
 	running: agentConversationMessages.subagentRunning,
 	starting: agentConversationMessages.subagentStarting,
 	stopped: agentConversationMessages.subagentStoppedState,
@@ -22,6 +22,7 @@ const STATES: Readonly<Record<ConversationSubagentState, MessageDescriptor>> = {
 /** The states whose hexagon, or what the line says beside it, tells them to anyone who sees it. */
 const PLAIN: ReadonlySet<ConversationSubagentState> = new Set([
 	'finished',
+	'idle',
 	'running',
 	'starting',
 	'waiting',
@@ -29,7 +30,7 @@ const PLAIN: ReadonlySet<ConversationSubagentState> = new Set([
 
 /**
  * How a subagent stands, in words: shown where its hexagon alone would leave a question, and
- * otherwise only read out.
+ * otherwise only read out. One that reported has finished, though the Agent could give it more work.
  */
 export function SubagentState({ state }: SubagentStateProps): ReactNode {
 	const intl = useOrchbeeIntl();

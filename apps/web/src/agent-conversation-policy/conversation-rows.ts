@@ -138,6 +138,11 @@ export interface StepPresentation {
 	readonly schedule: ConversationSchedule | null;
 	/** How long a wait lasted, which its title says. */
 	readonly waitedMs: number | null;
+	/**
+	 * Whether it was to read, list or change files and did not, which its title then says in place of
+	 * what such a step did.
+	 */
+	readonly undone: boolean;
 }
 
 /** How many steps of a kind a line counts: files for changes and reads, steps for the rest. */
@@ -500,6 +505,8 @@ export interface ActivityRow extends RowBase {
 /** What became of something the Agent asked of the person, in a line that opens to the answers. */
 export interface RequestRow extends RowBase {
 	readonly kind: 'request';
+	/** Whether the turn starts with it, as with the person's decision on a plan. */
+	readonly leads: boolean;
 	readonly record: ConversationRequestRecord;
 }
 

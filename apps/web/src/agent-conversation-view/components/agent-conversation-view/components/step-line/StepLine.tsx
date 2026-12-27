@@ -47,22 +47,27 @@ const REASONS: Readonly<Record<ConversationFailureReason, MessageDescriptor>> = 
 	'text-not-found': agentConversationMessages.reasonTextNotFound,
 };
 
-/** A failure's words: why it failed where the view knows, or that it did. */
+/**
+ * A failure's words: why it failed where the view knows, or that it did, which `told` says the title
+ * does already; null for nothing more to say.
+ */
 function failureText(
 	intl: IntlShape,
 	outcome: Extract<StepPresentation['outcome'], { kind: 'failed' }>,
-): string {
+	told: boolean,
+): string | null {
 	if (outcome.httpStatus !== null) {
 		return intl.formatMessage(agentConversationMessages.statusPageFailed, {
 			status: outcome.httpStatus,
 		});
 	}
 	if (outcome.reason !== null) {
-		return intl.formatMessage(agentConversationMessages.statusFailedReason, {
-			reason: intl.formatMessage(REASONS[outcome.reason]),
-		});
+		const reason = intl.formatMessage(REASONS[outcome.reason]);
+		return told
+			? reason
+			: intl.formatMessage(agentConversationMessages.statusFailedReason, { reason });
 	}
-	return intl.formatMessage(agentConversationMessages.statusFailed);
+	return told ? null : intl.formatMessage(agentConversationMessages.statusFailed);
 }
 
 /** How a step ended where that is out of the ordinary, whose sign is red for a failure. */
@@ -76,7 +81,7 @@ function stepStatus(intl: IntlShape, presentation: StepPresentation): ReactNode 
 			failure = intl.formatMessage(agentConversationMessages.statusFailed);
 			break;
 		case 'failed':
-			failure = failureText(intl, outcome);
+			failure = failureText(intl, outcome, presentation.undone);
 			break;
 		case 'timed-out':
 			failure = intl.formatMessage(agentConversationMessages.statusTimedOut);

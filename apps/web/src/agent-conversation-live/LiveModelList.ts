@@ -10,6 +10,7 @@ import type {
 } from './live-interface-contract';
 import type { LiveDriver } from './LiveDriver';
 import { LiveWaits } from './LiveWaits';
+import { modelFamilies, type ModelFamily } from './modelFamilies';
 
 /** How long the Session's reading may lag behind a list that opened. */
 const OPENS_MS = 3_000;
@@ -20,7 +21,10 @@ const LATE_MS = 15_000;
 
 const DONE: LiveActResult = { kind: 'done' };
 
-/** What an option of the list is: a model, or an effort of the model the Agent answers with. */
+/**
+ * What an option of the list is: a model, or an effort of the model the Agent answers with. An effort
+ * that is a model of its own in the Agent's list goes by that.
+ */
 const MODEL = 'model:';
 const EFFORT = 'effort:';
 
@@ -48,6 +52,30 @@ function option(
 	description: string | null,
 ): ConversationControlOption {
 	return { danger: false, description, fromNextMessage: false, id, original, unavailable: null };
+}
+
+/**
+ * The option that stands for a family of models: the one the Agent answers with, or the one the
+ * person gets by its name alone.
+ */
+function familyOption({ models, name }: ModelFamily): ConversationControlOption | null {
+	const own =
+		models.find(({ model }) => model.current) ??
+		models.find(({ effort }) => effort === 'default') ??
+		models.find(({ effort }) => effort === 'medium') ??
+		models[0];
+	return own === undefined ? null : option(MODEL + own.model.label, name, own.model.description);
+}
+
+/** The efforts of a family the Agent lists as a model each; null where there is no choice of them. */
+function familyEfforts({ models }: ModelFamily): ConversationControlList['efforts'] {
+	const current = models.find(({ model }) => model.current);
+	return current === undefined || models.length < 2
+		? null
+		: {
+				current: MODEL + current.model.label,
+				options: models.map(({ effort, model }) => option(MODEL + model.label, effort, null)),
+			};
 }
 
 /**
@@ -105,13 +133,13 @@ export class LiveModelList {
 		const models = this.#models;
 		if (models === null || this.#closing > 0) return 'closed';
 		const current = models.choices.find((choice) => choice.current);
+		const families = modelFamilies(models.choices);
+		const family = families.find((one) => one.models.some(({ model }) => model.current));
 		return {
 			current: current === undefined ? null : MODEL + current.label,
-			efforts: this.#efforts(models),
+			efforts: this.#efforts(models) ?? (family === undefined ? null : familyEfforts(family)),
 			more: models.more,
-			options: models.choices.map(({ description, label }) =>
-				option(MODEL + label, label, description),
-			),
+			options: families.map(familyOption).filter((one) => one !== null),
 			writesAgentConfig: models.writesSettings,
 		};
 	}

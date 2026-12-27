@@ -343,6 +343,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.autoAllow.on',
 		"Button beside the mode that shows Orchbee allows the Agent's routine confirmations, and opens the choice.",
 	),
+	backToMain: message(
+		'agentConversationComposer.backToMain',
+		"Button in the input box's place under a subagent's conversation, beside why nothing can be sent there: goes back to the main conversation.",
+	),
 	backgroundCommand: message(
 		'agentConversationComposer.background.command',
 		'Accessible name of the icon of a background task that is a command.',
@@ -630,6 +634,10 @@ export const agentConversationComposerMessages = defineMessages({
 	draftKeptPieces: message(
 		'agentConversationComposer.draftKept.pieces',
 		'Above the input box while what the Agent asks stands in its place: that the files or pasted texts the person had added to a message without words are still there.',
+	),
+	effortDefault: message(
+		'agentConversationComposer.effort.default',
+		'Reasoning effort value of a model listed without one, beside the same model at low, medium or high: the effort the model has by itself.',
 	),
 	effortHigh: message('agentConversationComposer.effort.high', 'Reasoning effort value high.'),
 	effortLow: message('agentConversationComposer.effort.low', 'Reasoning effort value low.'),

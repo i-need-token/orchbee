@@ -321,9 +321,12 @@ export function AgentConversationView({
 		viewport.reveal(key);
 	});
 	const jumps = useConversationJumps(viewport, rows);
-	// A jump to a place opens what holds it, and the place stands out a moment once there.
+	// A jump to a place opens what holds it, and the place stands out a moment once there. One in
+	// sight already stands out where it is, as the subagent whose conversation the person comes back
+	// from, since what they read there has not moved.
 	const revealPlace = useMemoizedFn((place: ConversationPlace) => {
-		jumps.jump(place.key, () => reveal(place.scope, place.opens, place.key));
+		if (viewport.shows(place.key)) jumps.mark(place.key);
+		else jumps.jump(place.key, () => reveal(place.scope, place.opens, place.key));
 	});
 	const placeOfItem = useMemoizedFn((itemId: string, offset: number | null = null) =>
 		timeline.placeOfItem(
@@ -651,6 +654,7 @@ export function AgentConversationView({
 				<ConversationDock
 					ref={dock}
 					actions={feed.actions}
+					backToMain={trail?.ancestors[0]?.back ?? null}
 					blank={blank}
 					elsewhere={elsewhere}
 					focusList={focusList}

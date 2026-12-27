@@ -100,6 +100,8 @@ interface ConversationDockProps {
 	readonly revealAsked: (itemId: string) => void;
 	/** Brings an item of the conversation into sight. */
 	readonly revealItem: (itemId: string) => void;
+	/** Goes back from a subagent's conversation to the main one; null for any other. */
+	readonly backToMain: (() => void) | null;
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
 	readonly keepClear: AgentConversationViewPorts['keepClear'];
@@ -124,6 +126,7 @@ interface ConversationDockProps {
  */
 export const ConversationDock = memo(function ConversationDock({
 	actions,
+	backToMain,
 	blank,
 	elsewhere,
 	focusList,
@@ -394,6 +397,7 @@ export const ConversationDock = memo(function ConversationDock({
 					agentDraft={snapshot.agentDraft}
 					agentState={agentState}
 					autoAllow={snapshot.autoAllow}
+					backToMain={backToMain}
 					background={snapshot.background}
 					below={blank}
 					capabilities={capabilities}

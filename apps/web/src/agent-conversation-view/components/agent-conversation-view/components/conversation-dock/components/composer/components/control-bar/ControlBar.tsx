@@ -42,6 +42,7 @@ import { CONVERSATION_LIMITS } from '../../../../../../../../../agent-conversati
 import {
 	controlGroupName,
 	controlValueName,
+	isOwnEffort,
 	isPlanMode,
 } from '../../../../../../utils/control-names';
 import { agentName } from '../../../../../../utils/agentName';
@@ -125,7 +126,8 @@ function shownControl(
 	let icon: ProductIconName | null = null;
 	if (danger) icon = 'warning';
 	else if (original !== null && isPlanMode(control.category, original)) icon = 'checklist';
-	return { choosing, control, danger, group, icon, label };
+	const plain = original !== null && isOwnEffort(control.category, original);
+	return { choosing, control, danger, group, icon, label, plain };
 }
 
 /** What a control's button shows: an icon where its value is a danger or plans, the value, and a chevron. */
@@ -288,7 +290,7 @@ export const ControlBar = memo(function ControlBar({
 	const showsQuota = quota !== null && quota.used >= CONVERSATION_LIMITS.quotaShown;
 	const more = intl.formatMessage(messages.controlMore);
 	const effortSuffix =
-		effort === undefined
+		effort === undefined || effort.plain
 			? ''
 			: intl.formatMessage(messages.controlModelEffort, { effort: effort.label, model: '' });
 	const layout = [
@@ -324,7 +326,7 @@ export const ControlBar = memo(function ControlBar({
 		one.label === one.group
 			? one.group
 			: intl.formatMessage(messages.controlLabel, { group: one.group, value: one.label });
-	const withEffort = effort !== undefined && !hidden.has(effort.control.id);
+	const withEffort = effort !== undefined && !effort.plain && !hidden.has(effort.control.id);
 	const faceLabel = (one: ShownControl): string =>
 		one === model && withEffort
 			? intl.formatMessage(messages.controlModelEffort, { effort: effort.label, model: one.label })

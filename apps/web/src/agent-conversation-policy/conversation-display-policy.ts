@@ -657,6 +657,10 @@ function stepPresentation(
 		fullSubject = step.subject;
 		subjectPath = wholePathParts(subject);
 	}
+	const undone =
+		(kind === 'change' || kind === 'image' || kind === 'list' || kind === 'read') &&
+		((subject !== null && subject !== '') || step.changes.length > 1) &&
+		(failed(outcome) || outcome.kind === 'interrupted');
 	const plan =
 		step.plan === null
 			? null
@@ -672,7 +676,7 @@ function stepPresentation(
 					name: step.target.name === null ? null : withoutDirectionControls(step.target.name),
 				};
 	return {
-		added: declined ? null : added,
+		added: declined || undone ? null : added,
 		change:
 			kind === 'change' && step.changes.length === 1 ? (step.changes[0]?.change ?? null) : null,
 		commandLines,
@@ -688,7 +692,7 @@ function stepPresentation(
 		outcome,
 		plan,
 		readRange: kind === 'read' ? step.readRange : null,
-		removed: declined ? null : removed,
+		removed: declined || undone ? null : removed,
 		schedule: step.schedule,
 		scope:
 			(kind === 'search' || kind === 'find') && step.scope !== null
@@ -699,6 +703,7 @@ function stepPresentation(
 		subjectPath,
 		target,
 		tool: withoutDirectionControls(step.toolName),
+		undone,
 		waitedMs: kind === 'wait' ? step.durationMs : null,
 	};
 }
@@ -767,7 +772,9 @@ function stateCounts(
 ): { readonly state: ConversationSubagentState; readonly count: number }[] {
 	const counts = new Map<ConversationSubagentState, number>();
 	for (const step of steps) {
-		const state = step.subagent?.state ?? 'unknown';
+		const told = step.subagent?.state ?? 'unknown';
+		// One that reported has finished, though the Agent could give it more work.
+		const state = told === 'idle' ? 'finished' : told;
 		counts.set(state, (counts.get(state) ?? 0) + 1);
 	}
 	return [...counts]
@@ -1302,6 +1309,7 @@ class TurnRowWriter {
 				this.rows.push({
 					...this.base(`r:${item.id}`, fold, depth),
 					kind: 'request',
+					leads: this.rows.length === 0,
 					record: item,
 				});
 				break;

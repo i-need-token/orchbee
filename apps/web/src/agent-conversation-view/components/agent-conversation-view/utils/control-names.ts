@@ -45,6 +45,7 @@ const AGENT_OWN_MODE: KnownValue = {
 const messages = agentConversationComposerMessages;
 
 const EFFORTS: Readonly<Record<string, KnownValue>> = {
+	default: { description: null, name: messages.effortDefault },
 	high: { description: null, name: messages.effortHigh },
 	low: { description: null, name: messages.effortLow },
 	max: { description: null, name: messages.effortMax },
@@ -151,8 +152,11 @@ function knownValue(
 	}
 }
 
-/** A model's name with the effort it thinks with after it, as Antigravity CLI's screen names the two. */
-const WITH_EFFORT = /^(.+) · ([a-z]+)$/u;
+/**
+ * A model's name with the effort it thinks with after it, as Antigravity CLI's screen names the two, or
+ * as a custom model names its own, `grok-4.5:high`.
+ */
+const WITH_EFFORT = /^(.+?)(?: · |:)([a-z]+)$/u;
 
 /** How the view writes `original`, one of the values of the Agent's control. */
 export function controlValueName(
@@ -203,6 +207,11 @@ export function controlGroupName(
 				? intl.formatMessage(messages.groupCollaboration)
 				: intl.formatMessage(messages.groupPermissions);
 	}
+}
+
+/** Whether `original` is the effort a model has by itself, where nobody chose one. */
+export function isOwnEffort(category: ConversationControl['category'], original: string): boolean {
+	return category === 'effort' && nameKey(original) === 'default';
 }
 
 /** Whether `original` is the mode in which the Agent only plans. */

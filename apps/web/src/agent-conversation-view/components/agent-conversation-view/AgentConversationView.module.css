@@ -35,6 +35,9 @@
 	block-size: 100%;
 	padding-block: 0 var(--ob-ref-space-8);
 	overflow: hidden auto;
+	/* As much room on either side, whether the rows need a scrollbar or not, so that the column keeps
+	   its place. */
+	scrollbar-gutter: stable both-edges;
 	contain: size layout;
 	overflow-anchor: none;
 	background: var(--ob-sys-color-surface-canvas);

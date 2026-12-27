@@ -6,7 +6,9 @@
    turns, and the tools of a message and of an answer come with the pointer over the room under them,
    so that no row is kept empty for them. */
 .row {
-	padding-inline: var(--ob-ref-space-4);
+	/* The column stands where the input box does, in the middle of the view, whatever room the list
+	   leaves its scrollbar beside the rows. */
+	padding-inline: calc((100% - 100cqi) / 2 + var(--ob-ref-space-4));
 	/* A row someone just jumped to fades back from the selection fill as it leaves. */
 	transition: background-color var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-exit);
 }
@@ -57,6 +59,11 @@
 	[data-kind='unrecognized']
 ) {
 	padding-block-start: var(--ob-ref-space-0-5);
+}
+
+/* What the person decided starts a turn as what started it without their words does. */
+.row[data-leads] {
+	padding-block-start: var(--ob-ref-space-8);
 }
 
 /* What stands among the lines of a process: what the Agent wrote between steps, the person's words in

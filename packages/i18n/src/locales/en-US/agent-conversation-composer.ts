@@ -100,6 +100,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.attachment.waiting': 'Sends once the files are added',
 	'agentConversationComposer.autoAllow.failed': 'Couldn’t change Allow confirmations',
 	'agentConversationComposer.autoAllow.on': 'Auto-allow',
+	'agentConversationComposer.backToMain': 'Back to main conversation',
 	'agentConversationComposer.background.command': 'Command',
 	'agentConversationComposer.background.commands':
 		'{count, plural, one {# command running} other {# commands running}}',
@@ -180,6 +181,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.divider.model': 'Model changed to {value}',
 	'agentConversationComposer.draftKept': 'Your message is kept: “{text}”',
 	'agentConversationComposer.draftKept.pieces': 'What you added to your message is kept',
+	'agentConversationComposer.effort.default': 'Default',
 	'agentConversationComposer.effort.high': 'High',
 	'agentConversationComposer.effort.low': 'Low',
 	'agentConversationComposer.effort.max': 'Max',

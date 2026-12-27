@@ -27,6 +27,8 @@ interface ConversationJumps {
 	readonly flashed: string | null;
 	/** Jumps to the row `key` through `go`, which brings it into sight, and marks it. */
 	readonly jump: (key: string, go: () => void) => void;
+	/** Marks the row `key` where it stands, in sight already. */
+	readonly mark: (key: string) => void;
 	/** Keeps the way back to where the list shows, before a jump that marks its own target. */
 	readonly keepBack: () => void;
 	/** Goes back to where the list showed before the jumps. */
@@ -61,10 +63,11 @@ export function useConversationJumps(
 	const keepBack = useMemoizedFn(() => {
 		if (back === null) setBack({ place: viewport.place(), travelled: viewport.travelled });
 	});
+	const mark = useMemoizedFn((key: string) => setFlash({ key, serial: (flash?.serial ?? 0) + 1 }));
 	const jump = useMemoizedFn((key: string, go: () => void) => {
 		keepBack();
 		go();
-		setFlash({ key, serial: (flash?.serial ?? 0) + 1 });
+		mark(key);
 	});
 	const goBack = useMemoizedFn(() => {
 		if (back === null) return;
@@ -90,6 +93,7 @@ export function useConversationJumps(
 		goBack,
 		jump,
 		keepBack,
+		mark,
 		toMessage,
 	};
 }

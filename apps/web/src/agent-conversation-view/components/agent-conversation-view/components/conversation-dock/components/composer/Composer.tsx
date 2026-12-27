@@ -126,6 +126,8 @@ interface ComposerProps {
 	readonly source: AgentConversationSource;
 	/** Whether the conversation is a subagent's, which takes its messages from the main Agent. */
 	readonly subagent: boolean;
+	/** Goes back from a subagent's conversation to the main one; null for any other. */
+	readonly backToMain: (() => void) | null;
 	/** What the Agent is doing now; null for a conversation read from a record. */
 	readonly agentState: ConversationActivity['state'] | null;
 	/** Whether the Agent says it is stopping. */
@@ -310,6 +312,7 @@ export const Composer = memo(function Composer({
 	agentState,
 	autoAllow,
 	background,
+	backToMain,
 	below,
 	capabilities,
 	cards,
@@ -1358,6 +1361,8 @@ export const Composer = memo(function Composer({
 		setNotes([]);
 		reopen?.take();
 	});
+	// No text ever goes in here, so what the box is for otherwise is left out.
+	const onlyRead = subagent && actions.send === undefined;
 	let reason: string | null = null;
 	// What stands in the way that the reason says, which a note that says the same leaves to it.
 	let says: ComposerNoteCause | null = null;
@@ -1365,7 +1370,7 @@ export const Composer = memo(function Composer({
 		reason = intl.formatMessage(messages.disabledEnded, { agent });
 		says = 'agent-gone';
 	} else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected, { agent });
-	else if (actions.send === undefined && subagent) {
+	else if (onlyRead) {
 		reason = intl.formatMessage(messages.disabledSubagent);
 	} else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
 	else if (waitsOn === 'question') reason = intl.formatMessage(messages.answerFirst);
@@ -1511,6 +1516,11 @@ export const Composer = memo(function Composer({
 				{reason === null ? null : (
 					<p className={styles['reason']}>
 						<span id={reasonId}>{reason}</span>
+						{backToMain === null || !onlyRead ? null : (
+							<Button size='sm' type='button' variant='secondary' onClick={backToMain}>
+								{intl.formatMessage(messages.backToMain)}
+							</Button>
+						)}
 						{reopen === null ? null : (
 							// It goes as the Agent starts, and the input box takes the keys over from it.
 							<Button
@@ -1539,84 +1549,91 @@ export const Composer = memo(function Composer({
 						onTogglePasted={togglePasted}
 					/>
 				) : null}
-				<ComposerInput
-					code={shell}
-					describedBy={reason === null ? undefined : reasonId}
-					hint={hint}
-					inputRef={input}
-					label={intl.formatMessage(messages.inputLabel, { agent })}
-					mentions={marks}
-					menu={
-						suggestions.trigger === null
-							? null
-							: { active: highlight === null ? null : elementId(highlight.id), id: menuId }
-					}
-					placeholder={placeholder}
-					readOnly={!canType}
-					value={text}
-					onCaret={setCaret}
-					onChange={enterText}
-					onKeyDown={keyDown}
-					onPaste={paste}
-				/>
-				<div className={styles['foot']}>
-					<AddMenu
-						disabled={!canType}
-						files={
-							pickFiles !== undefined || actions.attach === undefined
-								? null
-								: attachable(capabilities)
-						}
-						focusAfter={input}
-						onFiles={attachments.add}
-						onMention={
-							pickFiles === undefined && capabilities.mentions && actions.suggest !== undefined
-								? startMention
-								: null
-						}
-						onPick={pickFiles === undefined ? null : pick}
-					/>
-					<ControlBar
-						ref={controlBar}
-						autoAllow={autoAllow}
-						autoAllowPending={autoAllowPending}
-						controls={controls}
-						focusAfter={input}
-						list={controlList}
-						now={host.now}
-						source={source}
-						switching={switching}
-						usage={usage}
-						usageDetails={
-							usageOpen && usage !== null ? (
-								<UsageDetails
-									agent={agent}
-									canCompact={canCompact}
-									now={host.now}
-									usage={usage}
-									onCompact={actions.compact === undefined ? null : () => compact(null)}
-								/>
-							) : null
-						}
-						usageOpen={usageOpen && usage !== null}
-						onChoose={actions.setControl === undefined ? null : choose}
-						onChooseAutoAllow={actions.setAutoAllow === undefined ? null : chooseAutoAllow}
-						onUsageOpen={setUsageOpen}
-					/>
-					<SendControls
-						awaitsCommand={awaitsCommand}
-						busy={busy}
-						canSend={canSend}
-						canStop={canStop}
-						filled={filled}
-						modes={typed === null ? modes : []}
-						otherWayKeys={conversationShortcutKeys('send-other-way', host.ports.shortcutPlatform)}
-						stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
-						stopping={stopping || stopRequest.since !== null}
-						onSend={sendFromBox}
-						onStop={stopFromBox}
-					/>
-				</div>
+				{onlyRead ? null : (
+					<>
+						<ComposerInput
+							code={shell}
+							describedBy={reason === null ? undefined : reasonId}
+							hint={hint}
+							inputRef={input}
+							label={intl.formatMessage(messages.inputLabel, { agent })}
+							mentions={marks}
+							menu={
+								suggestions.trigger === null
+									? null
+									: { active: highlight === null ? null : elementId(highlight.id), id: menuId }
+							}
+							placeholder={placeholder}
+							readOnly={!canType}
+							value={text}
+							onCaret={setCaret}
+							onChange={enterText}
+							onKeyDown={keyDown}
+							onPaste={paste}
+						/>
+						<div className={styles['foot']}>
+							<AddMenu
+								disabled={!canType}
+								files={
+									pickFiles !== undefined || actions.attach === undefined
+										? null
+										: attachable(capabilities)
+								}
+								focusAfter={input}
+								onFiles={attachments.add}
+								onMention={
+									pickFiles === undefined && capabilities.mentions && actions.suggest !== undefined
+										? startMention
+										: null
+								}
+								onPick={pickFiles === undefined ? null : pick}
+							/>
+							<ControlBar
+								ref={controlBar}
+								autoAllow={autoAllow}
+								autoAllowPending={autoAllowPending}
+								controls={controls}
+								focusAfter={input}
+								list={controlList}
+								now={host.now}
+								source={source}
+								switching={switching}
+								usage={usage}
+								usageDetails={
+									usageOpen && usage !== null ? (
+										<UsageDetails
+											agent={agent}
+											canCompact={canCompact}
+											now={host.now}
+											usage={usage}
+											onCompact={actions.compact === undefined ? null : () => compact(null)}
+										/>
+									) : null
+								}
+								usageOpen={usageOpen && usage !== null}
+								onChoose={actions.setControl === undefined ? null : choose}
+								onChooseAutoAllow={actions.setAutoAllow === undefined ? null : chooseAutoAllow}
+								onUsageOpen={setUsageOpen}
+							/>
+							<SendControls
+								awaitsCommand={awaitsCommand}
+								busy={busy}
+								canSend={canSend}
+								canStop={canStop}
+								filled={filled}
+								modes={typed === null ? modes : []}
+								otherWayKeys={conversationShortcutKeys(
+									'send-other-way',
+									host.ports.shortcutPlatform,
+								)}
+								stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
+								stopping={stopping || stopRequest.since !== null}
+								onSend={sendFromBox}
+								onStop={stopFromBox}
+							/>
+						</div>
+					</>
+				)}
 			</div>
 		</DockBox>
 	);

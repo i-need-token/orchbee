@@ -226,6 +226,14 @@ export class ConversationViewport {
 		return Math.min(this.#heights.indexAt(line), this.#rows.length - 1);
 	}
 
+	/** Whether a row shows from its first line to its last, so that a jump to it has nowhere to go. */
+	shows(key: string): boolean {
+		const index = this.#indexes.get(key);
+		if (index === undefined) return false;
+		const top = this.#padding + this.#heights.positionOf(index) - this.#top;
+		return top >= -LEEWAY && top + this.#heights.heightOf(index) <= this.#height + LEEWAY;
+	}
+
 	/** The rows in sight, not those drawn beside them. */
 	inSight(): readonly ConversationRow[] {
 		const heights = this.#heights;

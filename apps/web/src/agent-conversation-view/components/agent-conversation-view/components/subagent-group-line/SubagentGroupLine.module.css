@@ -1,0 +1,7 @@
+.states {
+	min-inline-size: 0;
+	overflow: hidden;
+	font: var(--ob-sys-typography-label-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

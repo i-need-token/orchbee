@@ -51,7 +51,7 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 		case 'fold':
 			return ROW_LINE;
 		case 'request':
-			return row.open ? ROW_LINE + BODY_LINE * 3 : ROW_LINE;
+			return (row.open ? ROW_LINE + BODY_LINE * 3 : ROW_LINE) + (row.leads ? 30 : 0);
 		case 'asked': {
 			let lines = 0;
 			for (const question of row.asked.questions) lines += question.options.length > 0 ? 2 : 1;

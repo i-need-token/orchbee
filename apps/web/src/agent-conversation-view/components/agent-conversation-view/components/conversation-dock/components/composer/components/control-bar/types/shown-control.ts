@@ -12,6 +12,8 @@ export interface ShownControl {
 	readonly label: string;
 	/** Whether the value lets the Agent act without asking. */
 	readonly danger: boolean;
+	/** Whether the value goes without saying on the button, as the effort a model has by itself. */
+	readonly plain: boolean;
 	readonly icon: ProductIconName | null;
 	/** The value the person chose that the Agent has not answered for. */
 	readonly choosing: string | null;

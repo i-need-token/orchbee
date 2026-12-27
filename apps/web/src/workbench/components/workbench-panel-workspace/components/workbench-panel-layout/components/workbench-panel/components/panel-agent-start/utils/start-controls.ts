@@ -10,7 +10,13 @@ import type {
 	ConversationControlOption,
 } from '../../../../../../../../../../agent-conversation-model';
 import type { StartOptionsRead } from '../hooks/useStartOptions';
-import { familyEfforts, familyModel, startModelFamilies, type StartModel } from './start-models';
+import {
+	familyEfforts,
+	familyModel,
+	startEffort,
+	startModelFamilies,
+	type StartModel,
+} from './start-models';
 
 type StartCategory = 'mode' | 'model';
 
@@ -83,7 +89,7 @@ function modelControls(
 	const efforts = family === undefined ? [] : familyEfforts(family);
 	if (efforts.length > 0) {
 		const levels = efforts.map((effort) => option(effort, effort));
-		controls.push(control('effort', now?.effort ?? '', levels, locked));
+		controls.push(control('effort', now === undefined ? '' : startEffort(now), levels, locked));
 	}
 	return controls;
 }
@@ -126,7 +132,8 @@ function chosenModel(
 		'family' in choice ? one.id === choice.family : now !== undefined && one.models.includes(now),
 	);
 	if (family === undefined) return undefined;
-	const effort = 'effort' in choice ? choice.effort : (now?.effort ?? null);
+	const kept = now === undefined ? null : startEffort(now);
+	const effort = 'effort' in choice ? choice.effort : kept;
 	const model = familyModel(family, effort);
 	return model.default ? null : model.id;
 }

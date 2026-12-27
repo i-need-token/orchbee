@@ -615,9 +615,25 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.step.changeFiles',
 		'Step row: one step of the Agent changed several files.',
 	),
+	stepChangeFilesFailed: message(
+		'agentConversation.step.changeFilesFailed',
+		'Step row: one step of the Agent was to change several files and did not, and why may follow.',
+	),
 	stepCreate: message('agentConversation.step.create', 'Step row: the Agent created a file.'),
+	stepCreateFailed: message(
+		'agentConversation.step.createFailed',
+		'Step row: the Agent was to create a file and did not; {name} is the file, and why may follow.',
+	),
 	stepDelete: message('agentConversation.step.delete', 'Step row: the Agent deleted a file.'),
+	stepDeleteFailed: message(
+		'agentConversation.step.deleteFailed',
+		'Step row: the Agent was to delete a file and did not; {name} is the file, and why may follow.',
+	),
 	stepEdit: message('agentConversation.step.edit', 'Step row: the Agent edited a file.'),
+	stepEditFailed: message(
+		'agentConversation.step.editFailed',
+		'Step row: the Agent was to change a file and did not; {name} is the file, and why may follow.',
+	),
 	stepEditing: message(
 		'agentConversation.step.editing',
 		'Step row under way: the Agent is changing a file; {name} is the file.',
@@ -671,6 +687,10 @@ export const agentConversationMessages = defineMessages({
 		'Step row: the Agent looked at an image file.',
 	),
 	stepList: message('agentConversation.step.list', 'Step row: the Agent listed a folder.'),
+	stepListFailed: message(
+		'agentConversation.step.listFailed',
+		'Step row: the Agent was to list a folder and did not; {name} is the folder, and why may follow.',
+	),
 	stepListing: message(
 		'agentConversation.step.listing',
 		'Step row under way: the Agent is listing a folder; {name} is the folder.',
@@ -700,6 +720,10 @@ export const agentConversationMessages = defineMessages({
 		'Step row: the Agent started watching something the record does not name.',
 	),
 	stepMove: message('agentConversation.step.move', 'Step row: the Agent renamed or moved a file.'),
+	stepMoveFailed: message(
+		'agentConversation.step.moveFailed',
+		'Step row: the Agent was to rename or move a file and did not; {name} is the file and {target} its new name, and why may follow.',
+	),
 	stepOpening: message(
 		'agentConversation.step.opening',
 		'Step row under way: the Agent is opening a web page; {url} is the page.',
@@ -715,6 +739,10 @@ export const agentConversationMessages = defineMessages({
 	stepReadCut: message(
 		'agentConversation.step.readCut',
 		'Step row: the Agent read only part of a file, as the file was too long; {name} is the file.',
+	),
+	stepReadFailed: message(
+		'agentConversation.step.readFailed',
+		'Step row: the Agent was to read a file or look at an image and did not; {name} is the file, and why may follow.',
 	),
 	stepReadRange: message(
 		'agentConversation.step.readRange',
@@ -847,10 +875,6 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.subagent.countFinished',
 		'In the title of subagents started together: how many finished.',
 	),
-	subagentCountIdle: message(
-		'agentConversation.subagent.countIdle',
-		'In the title of subagents started together: how many are idle and can take more work.',
-	),
 	subagentCountRunning: message(
 		'agentConversation.subagent.countRunning',
 		'In the title of subagents started together: how many are working.',
@@ -901,11 +925,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	subagentGroup: message(
 		'agentConversation.subagent.group',
-		'Title of subagents started together; {states} lists how many are in each state, as "2 running, 1 finished".',
-	),
-	subagentIdle: message(
-		'agentConversation.subagent.idle',
-		"A subagent's state: it finished and can be given more work.",
+		'Title of subagents started together, before how many are in each state where they are in more than one, as "2 running, 1 finished".',
 	),
 	subagentLatest: message(
 		'agentConversation.subagent.latest',

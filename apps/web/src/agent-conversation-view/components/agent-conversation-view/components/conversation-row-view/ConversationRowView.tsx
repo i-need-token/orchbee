@@ -118,6 +118,7 @@ export const ConversationRowView = memo(function ConversationRowView({
 			data-follows={followed(row)}
 			data-kind={row.kind}
 			data-last={last ? '' : undefined}
+			data-leads={row.kind === 'request' && row.leads ? '' : undefined}
 			data-process={row.depth === 0 && row.fold !== null ? '' : undefined}
 			data-row-key={sticky ? undefined : row.key}
 			data-sticky={sticky ? '' : undefined}

@@ -172,9 +172,9 @@ export function PageChoiceRow({
 					<ProductIcon name='check' />
 				</span>
 			) : null}
-			{settled ? <ChoiceState ending state={state} /> : null}
 		</>
 	);
+	const became = settled ? <ChoiceState ending state={state} /> : null;
 	// Where pressing the row ticks it, the row is the box to assistive technology, too.
 	const ticks = checked !== null && toggle !== null && toggle === press;
 	let control: ReactNode = null;
@@ -198,7 +198,10 @@ export function PageChoiceRow({
 			>
 				{control}
 				{press === null ? (
-					<span className={styles['main']}>{words}</span>
+					<span className={styles['main']}>
+						{words}
+						{became}
+					</span>
 				) : (
 					<button
 						aria-checked={ticks ? on : undefined}
@@ -219,6 +222,7 @@ export function PageChoiceRow({
 								<ProductIcon name={open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
 							</span>
 						) : null}
+						{became}
 					</button>
 				)}
 				{beside.length === 0 ? null : (

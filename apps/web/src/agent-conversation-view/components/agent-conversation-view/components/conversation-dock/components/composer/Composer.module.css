@@ -32,6 +32,12 @@
 	min-inline-size: 0;
 }
 
+/* Where no text ever goes in, the line is all the box holds. */
+.reason:last-child {
+	padding-block: var(--ob-ref-space-2);
+	padding-inline-end: var(--ob-ref-space-2);
+}
+
 .foot {
 	display: flex;
 	align-items: flex-end;

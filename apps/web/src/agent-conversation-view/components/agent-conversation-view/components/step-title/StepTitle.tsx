@@ -398,9 +398,37 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 	}
 }
 
+/** The title of a step that was to read, list or change files and did not. */
+function undoneTitle(intl: IntlShape, presentation: StepPresentation): ReactNode {
+	const { files, fullSubject, kind, subject } = presentation;
+	if (files > 1 || subject === null) {
+		return intl.formatMessage(messages.stepChangeFilesFailed, { count: files });
+	}
+	if (kind === 'list') {
+		const name = fileNamed(presentation, subject, null);
+		return intl.formatMessage(messages.stepListFailed, { name });
+	}
+	const name = fileNamed(presentation, subject, fullSubject);
+	if (kind !== 'change') return intl.formatMessage(messages.stepReadFailed, { name });
+	if (presentation.movedTo !== null) {
+		return intl.formatMessage(messages.stepMoveFailed, {
+			name,
+			target: file(presentation.movedTo, null, 'target'),
+		});
+	}
+	if (presentation.change === 'created') {
+		return intl.formatMessage(messages.stepCreateFailed, { name });
+	}
+	if (presentation.change === 'deleted') {
+		return intl.formatMessage(messages.stepDeleteFailed, { name });
+	}
+	return intl.formatMessage(messages.stepEditFailed, { name });
+}
+
 /** What a step did, or is doing, to what it acted on, in the words of its kind. */
 function stepWords(intl: IntlShape, presentation: StepPresentation): ReactNode {
 	const { subject } = presentation;
+	if (presentation.undone) return undoneTitle(intl, presentation);
 	const running = presentation.outcome.kind === 'running' ? runningTitle(intl, presentation) : null;
 	if (running !== null) return running;
 	const titled =

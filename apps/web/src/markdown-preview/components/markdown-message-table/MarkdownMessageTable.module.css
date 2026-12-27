@@ -11,7 +11,7 @@
 	border-radius: var(--ob-ref-radius-md);
 }
 
-.scroller > table {
+.root > .scroller > table {
 	inline-size: 100%;
 	margin-block-end: 0;
 }
@@ -24,6 +24,7 @@
 
 .scroller > table > thead > tr > th {
 	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	font: var(--ob-sys-typography-label-lg);
 }
 
 .scroller > table > tbody > tr + tr > :is(th, td) {
