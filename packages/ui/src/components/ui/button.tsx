@@ -3,8 +3,19 @@ import { cva, type VariantProps } from 'class-variance-authority';
 
 import { cn } from '#lib';
 
+/** What the pointer, a press and an open menu show on a button without a fill of its own. */
+const WASH =
+	'hover:bg-(--ob-sys-color-surface-hovered) active:bg-(--ob-sys-color-surface-pressed) aria-expanded:bg-(--ob-sys-color-surface-hovered)';
+
+const HAIRLINE = `border-border text-foreground ${WASH}`;
+
+/*
+ * Orchbee adaptation: a button is set in the product's compact type at regular weight, with one
+ * corner and one height for each size, and a press darkens it instead of moving it a pixel. Keyboard
+ * focus is the line the base layer of `styles.css` draws inside every control's edge.
+ */
 const buttonVariants = cva(
-	"group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+	"group/button inline-flex shrink-0 items-center justify-center rounded-md border border-transparent [font:var(--ob-sys-typography-control-sm)] whitespace-nowrap transition-[color,background-color,border-color] duration-(--ob-sys-motion-duration-fast) ease-(--ob-sys-motion-easing-standard) select-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
 	{
 		variants: {
 			variant: {
@@ -12,21 +23,24 @@ const buttonVariants = cva(
 				 * Orchbee adaptation: primary buttons use the contrast-gated primary action hover and
 				 * pressed shifts (`--ob-sys-color-action-primary-{hover,pressed}`) rather than flat
 				 * `bg-primary/80` so direction matches `text-inverse` on light and dark primary fills.
+				 * The focus line can't be seen on the fill, so it stands outside.
 				 */
 				default:
-					'bg-primary text-primary-foreground hover:bg-[var(--ob-sys-color-action-primary-hover)] focus-visible:outline-offset-2 active:bg-[var(--ob-sys-color-action-primary-pressed)]',
-				outline:
-					'border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
-				secondary:
-					'bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground',
+					'bg-primary text-primary-foreground hover:bg-(--ob-sys-color-action-primary-hover) focus-visible:outline-offset-2 active:bg-(--ob-sys-color-action-primary-pressed)',
+				/*
+				 * Orchbee adaptation: the choice beside a primary action is a hairline on whatever it
+				 * stands on, under both of upstream's names for it, and lights with the ghost button's
+				 * wash. Upstream fills one with the page's color and the other with a gray.
+				 */
+				outline: HAIRLINE,
+				secondary: HAIRLINE,
 				/*
 				 * Orchbee adaptation: a ghost button lights with the neutral hover surface
 				 * (`--ob-sys-color-surface-hovered`), a wash of the ink that shows on the window's
 				 * ground and on a sheet alike in both themes, where upstream's `bg-muted` is the
 				 * ground's own color and cannot be seen on it.
 				 */
-				ghost:
-					'hover:bg-[var(--ob-sys-color-surface-hovered)] hover:text-foreground aria-expanded:bg-[var(--ob-sys-color-surface-hovered)] aria-expanded:text-foreground',
+				ghost: `${WASH} hover:text-foreground focus-visible:text-foreground aria-expanded:text-foreground`,
 				/*
 				 * Orchbee adaptation: destructive tint fills match the resolved status-tint steps
 				 * (`10%/15%` light, `15%/20%` dark) through the `--destructive` alias instead of
@@ -37,16 +51,13 @@ const buttonVariants = cva(
 				link: 'text-primary underline-offset-4 hover:underline',
 			},
 			size: {
-				default:
-					'h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
-				xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-				lg: 'h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
+				default: 'h-8 gap-1.5 px-2.5',
+				xs: 'h-6 gap-1 rounded-sm px-2',
+				sm: 'h-7 gap-1 px-2.5',
+				lg: 'h-9 gap-1.5 px-2.5',
 				icon: 'size-8',
-				'icon-xs':
-					"size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-				'icon-sm':
-					'size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg',
+				'icon-xs': 'size-6 rounded-sm',
+				'icon-sm': 'size-7',
 				'icon-lg': 'size-9',
 			},
 		},

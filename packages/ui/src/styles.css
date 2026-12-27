@@ -613,7 +613,26 @@
 	}
 
 	* {
-		@apply border-border outline-ring/50;
+		@apply border-border;
+	}
+
+	/* The keyboard's focus on whatever is pressed: one solid line inside the control's own edge, with
+	   no halo. A control filled with a color of its own, on which the line can't be seen, sets it
+	   outside; a text field takes the line away and shows the focus by its border. */
+	:focus-visible {
+		outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+		outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+	}
+
+	/* The words of a link have no edge, so the line stands around them; a button that opens a page
+	   keeps its own. */
+	a:not([data-slot='button']):focus-visible {
+		outline-offset: 0;
+	}
+
+	/* A page and a frame show where the focus is inside them. */
+	:is(html, body, embed, iframe, object):focus-visible {
+		outline: none;
 	}
 
 	/* Text that names no type role of its own, as the generated primitives' does, is set in the

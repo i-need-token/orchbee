@@ -51,7 +51,8 @@ function TooltipTrigger({ delay, ...props }: TooltipPrimitive.Trigger.Props) {
 /*
  * Orchbee adaptation: the tooltip sits on the modal layer, because a control in a dialog explains
  * itself above the dialog, and opens in the container `PopupContainerProvider` names. `anchor`
- * places a tooltip that opens without a trigger.
+ * places a tooltip that opens without a trigger. Its surface is the inverse one, which nothing shows
+ * through, and a key at its end stands as far from the end as from the edges above and below it.
  */
 function TooltipContent({
 	className,
@@ -81,7 +82,7 @@ function TooltipContent({
 				<TooltipPrimitive.Popup
 					data-slot='tooltip-content'
 					className={cn(
-						'z-50 inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+						'z-50 inline-flex min-h-7 w-fit max-w-xs origin-(--transform-origin) items-center gap-1.5 rounded-md bg-(--ob-sys-color-surface-inverse) px-2.5 py-1 [font:var(--ob-sys-typography-label-sm)] text-(--ob-sys-color-text-inverse) has-data-[slot=kbd]:pr-1 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
 						className,
 					)}
 					{...props}

@@ -90,6 +90,8 @@ export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 
 export { Switch } from './switch';
 
+export { Textarea } from './textarea';
+
 export { Toggle } from './toggle';
 export {
 	Tooltip,

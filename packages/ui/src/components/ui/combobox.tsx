@@ -1,16 +1,17 @@
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 
 import { cn } from '#lib';
-import { ChevronDownIcon, CheckIcon } from 'lucide-react';
 
 import { usePopupContainer } from '../../popup-container-provider';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
+import { ProductIcon } from '../../product-icon';
+import { choiceTriggerVariants } from './choice-trigger';
 
 const Combobox = ComboboxPrimitive.Root;
 
 /*
  * Orchbee adaptation: a trigger that stands alone, with the search field inside the list, wears the
- * select trigger's filled neutral control so a searchable choice reads like any other choice.
+ * select trigger's look, so a searchable choice reads like any other choice.
  */
 function ComboboxTrigger({
 	className,
@@ -24,14 +25,13 @@ function ComboboxTrigger({
 		<ComboboxPrimitive.Trigger
 			data-slot='combobox-trigger'
 			data-size={size}
-			className={cn(
-				"flex w-fit items-center justify-between gap-1.5 rounded-lg border border-border bg-secondary py-1 pr-2 pl-2.5 text-sm whitespace-nowrap text-secondary-foreground transition-colors outline-none select-none hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-popup-open:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_8%)] data-[size=default]:h-8 data-[size=sm]:h-7 data-[size=sm]:rounded-[min(var(--radius-md),10px)] *:data-[slot=combobox-value]:line-clamp-1 dark:aria-invalid:border-destructive/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-				className,
-			)}
+			className={cn(choiceTriggerVariants({ size }), className)}
 			{...props}
 		>
 			{children}
-			<ChevronDownIcon className='pointer-events-none size-3.5 text-muted-foreground' />
+			<span className='text-muted-foreground'>
+				<ProductIcon name='chevron-down' />
+			</span>
 		</ComboboxPrimitive.Trigger>
 	);
 }
@@ -54,7 +54,7 @@ function ComboboxSearch({ className, ...props }: ComboboxPrimitive.Input.Props) 
 		<ComboboxPrimitive.Input
 			data-slot='combobox-search'
 			className={cn(
-				'h-9 w-full min-w-0 border-b border-border bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground',
+				'h-9 w-full min-w-0 border-b border-border bg-transparent px-2.5 [font:var(--ob-sys-typography-control-sm)] outline-none placeholder:text-muted-foreground pointer-coarse:[font:var(--ob-sys-typography-body-lg)]',
 				className,
 			)}
 			{...props}
@@ -95,7 +95,7 @@ function ComboboxContent({
 				<ComboboxPrimitive.Popup
 					data-slot='combobox-content'
 					className={cn(
-						'group/combobox-content relative max-h-(--available-height) w-max max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-(--ob-sys-shadow-overlay) ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+						'group/combobox-content relative max-h-(--available-height) w-max max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-(--ob-sys-shadow-overlay) ring-1 ring-border duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
 						className,
 					)}
 					{...props}
@@ -123,7 +123,7 @@ function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.
 		<ComboboxPrimitive.Item
 			data-slot='combobox-item'
 			className={cn(
-				"relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+				"relative flex min-h-7 w-full cursor-default items-center gap-2 rounded-sm py-1 pr-8 pl-1.5 [font:var(--ob-sys-typography-control-sm)] outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
 				className,
 			)}
 			{...props}
@@ -134,7 +134,7 @@ function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.
 					<span className='pointer-events-none absolute right-2 flex size-4 items-center justify-center' />
 				}
 			>
-				<CheckIcon className='pointer-events-none' />
+				<ProductIcon name='check' />
 			</ComboboxPrimitive.ItemIndicator>
 		</ComboboxPrimitive.Item>
 	);
@@ -151,7 +151,10 @@ function ComboboxLabel({ className, ...props }: ComboboxPrimitive.GroupLabel.Pro
 	return (
 		<ComboboxPrimitive.GroupLabel
 			data-slot='combobox-label'
-			className={cn('px-1.5 py-1.5 text-xs text-muted-foreground', className)}
+			className={cn(
+				'px-1.5 py-1.5 [font:var(--ob-sys-typography-label-sm)] text-muted-foreground',
+				className,
+			)}
 			{...props}
 		/>
 	);

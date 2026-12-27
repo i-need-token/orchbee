@@ -3,9 +3,9 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 
 import { cn } from '#lib';
 import { Button } from '#components/ui/button';
-import { XIcon } from 'lucide-react';
 
 import { usePopupContainer } from '../../popup-container-provider';
+import { ProductIcon } from '../../product-icon';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
 	return <DialogPrimitive.Root data-slot='dialog' {...props} />;
@@ -22,7 +22,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
 		<DialogPrimitive.Backdrop
 			data-slot='dialog-overlay'
 			className={cn(
-				'fixed inset-0 isolate z-(--ob-ref-layer-modal) bg-black/15 duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+				'fixed inset-0 isolate z-(--ob-ref-layer-modal) bg-(--ob-sys-color-surface-scrim-subtle) duration-100 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
 				className,
 			)}
 			{...props}
@@ -46,7 +46,7 @@ function DialogContent({
 			<DialogPrimitive.Popup
 				data-slot='dialog-content'
 				className={cn(
-					'fixed top-1/2 left-1/2 z-(--ob-ref-layer-modal) grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground shadow-(--ob-sys-shadow-dialog) duration-100 outline-none sm:max-w-(--ob-ref-size-dialog) data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+					'fixed top-1/2 left-1/2 z-(--ob-ref-layer-modal) grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 [font:var(--ob-sys-typography-body-sm)] text-popover-foreground shadow-(--ob-sys-shadow-dialog) duration-100 outline-none sm:max-w-(--ob-ref-size-dialog) data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
 					className,
 				)}
 				{...props}
@@ -57,7 +57,7 @@ function DialogContent({
 						data-slot='dialog-close'
 						render={<Button variant='ghost' className='absolute top-2 right-2' size='icon-sm' />}
 					>
-						<XIcon />
+						<ProductIcon name='close' />
 						<span className='sr-only'>{closeLabel}</span>
 					</DialogPrimitive.Close>
 				)}
@@ -98,7 +98,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
 	return (
 		<DialogPrimitive.Title
 			data-slot='dialog-title'
-			className={cn('text-base leading-none font-medium', className)}
+			className={cn('[font:var(--ob-sys-typography-heading-xs)]', className)}
 			{...props}
 		/>
 	);
@@ -109,7 +109,7 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
 		<DialogPrimitive.Description
 			data-slot='dialog-description'
 			className={cn(
-				'text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground',
+				'[font:var(--ob-sys-typography-body-sm)] text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground',
 				className,
 			)}
 			{...props}

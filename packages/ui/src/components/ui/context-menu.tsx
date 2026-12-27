@@ -4,11 +4,11 @@ import * as React from 'react';
 import { ContextMenu as ContextMenuPrimitive } from '@base-ui/react/context-menu';
 
 import { cn } from '#lib';
-import { ChevronRightIcon, CheckIcon } from 'lucide-react';
 
 import { MenuCloseContext } from '../../menu-close';
 import { usePopupContainer } from '../../popup-container-provider';
 import { usePopupCollisionPadding } from '../../popup-top-inset-provider';
+import { ProductIcon } from '../../product-icon';
 
 function ContextMenu({ actionsRef, ...props }: ContextMenuPrimitive.Root.Props) {
 	// Orchbee adaptation: a row inside reaches `close` through `useMenuClose`.
@@ -59,7 +59,7 @@ function ContextMenuContent({
 				<ContextMenuPrimitive.Popup
 					data-slot='context-menu-content'
 					className={cn(
-						'z-50 max-h-(--available-height) w-(--ob-ref-size-menu) max-w-(--available-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-(--ob-sys-shadow-overlay) ring-1 ring-foreground/10 duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+						'z-50 max-h-(--available-height) w-(--ob-ref-size-menu) max-w-(--available-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-(--ob-sys-shadow-overlay) ring-1 ring-border duration-100 outline-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
 						className,
 					)}
 					{...props}
@@ -85,7 +85,7 @@ function ContextMenuLabel({
 			data-slot='context-menu-label'
 			data-inset={inset}
 			className={cn(
-				'px-1.5 py-1 text-xs font-medium text-muted-foreground data-inset:pl-7',
+				'px-1.5 py-1 [font:var(--ob-sys-typography-label-sm)] text-muted-foreground data-inset:pl-7',
 				className,
 			)}
 			{...props}
@@ -113,7 +113,7 @@ function ContextMenuItem({
 			 * so both label and icon meet 4.5:1.
 			 */
 			className={cn(
-				"group/context-menu-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/15 data-disabled:pointer-events-none data-disabled:opacity-50 [&_[data-icon]]:text-muted-foreground focus:[&_[data-icon]]:text-accent-foreground data-[variant=destructive]:[&_[data-icon]]:text-destructive data-[variant=destructive]:focus:[&_[data-icon]]:text-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 focus:*:[svg]:text-accent-foreground data-[variant=destructive]:*:[svg]:text-destructive",
+				"group/context-menu-item relative flex min-h-7 cursor-default items-center gap-1.5 rounded-sm px-1.5 py-1 [font:var(--ob-sys-typography-control-sm)] outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/15 data-disabled:pointer-events-none data-disabled:opacity-50 [&_[data-icon]]:text-muted-foreground focus:[&_[data-icon]]:text-accent-foreground data-[variant=destructive]:[&_[data-icon]]:text-destructive data-[variant=destructive]:focus:[&_[data-icon]]:text-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 focus:*:[svg]:text-accent-foreground data-[variant=destructive]:*:[svg]:text-destructive",
 				className,
 			)}
 			{...props}
@@ -144,13 +144,17 @@ function ContextMenuSubTrigger({
 			data-slot='context-menu-sub-trigger'
 			data-inset={inset}
 			className={cn(
-				"flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground [&_[data-icon]]:text-muted-foreground focus:[&_[data-icon]]:text-accent-foreground data-popup-open:[&_[data-icon]]:text-accent-foreground data-open:[&_[data-icon]]:text-accent-foreground [&>svg]:text-muted-foreground focus:[&>svg]:text-accent-foreground data-popup-open:[&>svg]:text-accent-foreground data-open:[&>svg]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+				"flex min-h-7 cursor-default items-center gap-1.5 rounded-sm px-1.5 py-1 [font:var(--ob-sys-typography-control-sm)] outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground [&_[data-icon]]:text-muted-foreground focus:[&_[data-icon]]:text-accent-foreground data-popup-open:[&_[data-icon]]:text-accent-foreground data-open:[&_[data-icon]]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
 				className,
 			)}
 			{...props}
 		>
 			{children}
-			{disclosure ? <ChevronRightIcon className='ml-auto' /> : null}
+			{disclosure ? (
+				<span className='ml-auto'>
+					<ProductIcon name='chevron-right' />
+				</span>
+			) : null}
 		</ContextMenuPrimitive.SubmenuTrigger>
 	);
 }
@@ -183,15 +187,15 @@ function ContextMenuCheckboxItem({
 			data-slot='context-menu-checkbox-item'
 			data-inset={inset}
 			className={cn(
-				"relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_[data-icon]]:text-muted-foreground focus:[&_[data-icon]]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+				"relative flex min-h-7 cursor-default items-center gap-1.5 rounded-sm py-1 pr-8 pl-1.5 [font:var(--ob-sys-typography-control-sm)] outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_[data-icon]]:text-muted-foreground focus:[&_[data-icon]]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
 				className,
 			)}
 			checked={checked}
 			{...props}
 		>
-			<span className='pointer-events-none absolute right-2'>
+			<span className='pointer-events-none absolute right-2 flex [&_[data-icon]]:text-foreground!'>
 				<ContextMenuPrimitive.CheckboxItemIndicator>
-					<CheckIcon />
+					<ProductIcon name='check' />
 				</ContextMenuPrimitive.CheckboxItemIndicator>
 			</span>
 			{children}
@@ -216,14 +220,14 @@ function ContextMenuRadioItem({
 			data-slot='context-menu-radio-item'
 			data-inset={inset}
 			className={cn(
-				"relative flex cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_[data-icon]]:text-muted-foreground focus:[&_[data-icon]]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+				"relative flex min-h-7 cursor-default items-center gap-1.5 rounded-sm py-1 pr-8 pl-1.5 [font:var(--ob-sys-typography-control-sm)] outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_[data-icon]]:text-muted-foreground focus:[&_[data-icon]]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
 				className,
 			)}
 			{...props}
 		>
-			<span className='pointer-events-none absolute right-2'>
+			<span className='pointer-events-none absolute right-2 flex [&_[data-icon]]:text-foreground!'>
 				<ContextMenuPrimitive.RadioItemIndicator>
-					<CheckIcon />
+					<ProductIcon name='check' />
 				</ContextMenuPrimitive.RadioItemIndicator>
 			</span>
 			{children}
@@ -246,7 +250,7 @@ function ContextMenuShortcut({ className, ...props }: React.ComponentProps<'span
 		<span
 			data-slot='context-menu-shortcut'
 			className={cn(
-				'ml-auto shrink-9999 text-end text-xs tracking-widest text-muted-foreground group-focus/context-menu-item:text-accent-foreground',
+				'ml-auto shrink-9999 text-end [font:var(--ob-sys-typography-label-sm)] text-muted-foreground group-focus/context-menu-item:text-accent-foreground',
 				className,
 			)}
 			{...props}

@@ -90,6 +90,7 @@ export {
 	SelectTrigger,
 	SelectValue,
 	Switch,
+	Textarea,
 	Toggle,
 	Tooltip,
 	TooltipContent,
