@@ -110,6 +110,7 @@ export {
 } from './desktop-window-resize-loop-contract';
 
 export {
+	DESKTOP_RELEASE_NOTES_MAXIMUM_BYTES,
 	DesktopRelaunchPlaceSchema,
 	DesktopWindowUpdateMainMessageSchema,
 	DesktopWindowUpdateRendererMessageSchema,

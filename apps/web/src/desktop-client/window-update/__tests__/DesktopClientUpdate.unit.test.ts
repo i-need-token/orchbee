@@ -53,6 +53,13 @@ function harness(answers: readonly WorkbenchUpdateCheckAnswer[]) {
 	return {
 		asked,
 		installs,
+		mainHasNotes: (document: string) =>
+			port2.postMessage(
+				DesktopWindowUpdateMainMessageSchema.parse({
+					document,
+					type: 'desktop-window-update-notes',
+				}),
+			),
 		mainOffers: (offer: DesktopWindowUpdateOffer) =>
 			port2.postMessage(
 				DesktopWindowUpdateMainMessageSchema.parse({
@@ -127,6 +134,16 @@ describe('DesktopClientUpdate', () => {
 		});
 		await soon(() => expect(update.getSnapshot()).toEqual({ kind: 'client', version: '1.3.0' }));
 		expect(update.getProgress()).toMatchObject({ kind: 'running', step: 'switching' });
+	});
+
+	it('hands on the notes of a version only the Server knows, which come after its offer', async () => {
+		const { mainHasNotes, update } = harness([{ available: '1.3.0', kind: 'up-to-date' }]);
+		await soon(() => expect(update.getSnapshot()).toEqual({ kind: 'available', version: '1.3.0' }));
+		const heard = vi.fn<() => void>();
+		update.subscribe(heard);
+		mainHasNotes('{"schemaVersion":1}');
+		await soon(() => expect(heard).toHaveBeenCalled());
+		expect(update.getNotes()).toBe('{"schemaVersion":1}');
 	});
 
 	it('goes on with the download Main says runs when the window loads in the middle of it, and says that it failed', async () => {

@@ -18,14 +18,14 @@ import type {
 /**
  * This document's window-update port: what Main offers, the newer window version it switches to,
  * the ready version a click installs, a version the person had downloaded, or a move of an older
- * Session onto this window's version, or nothing, and where its update stands; the request to carry
- * it out with the place the window shows; the word that a version nothing has downloaded is asked
- * for, and how the Server's run that downloads it ended; how a clicked install runs; Main's answer
- * when it has to wait, and how many managed machines it first waits for; the Host replacement
- * question and its withdrawal; the place it answers when Main asks for one; the reload Main asks for
- * once a confirmed Host replacement, or the Orchbee that started a Session too old to join, stopped
- * the Session; and where the restart of that Session's terminals stands, with the request that opens
- * the window where it stops.
+ * Session onto this window's version, or nothing, and where its update stands; the release notes the
+ * store holds; the request to carry the update out with the place the window shows; the word that a
+ * version nothing has downloaded is asked for, and how the Server's run that downloads it ended; how
+ * a clicked install runs; Main's answer when it has to wait, and how many managed machines it first
+ * waits for; the Host replacement question and its withdrawal; the place it answers when Main asks
+ * for one; the reload Main asks for once a confirmed Host replacement, or the Orchbee that started a
+ * Session too old to join, stopped the Session; and where the restart of that Session's terminals
+ * stands, with the request that opens the window where it stops.
  */
 export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	#disposed = false;
@@ -36,6 +36,7 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 	readonly #installListeners = new Set<(state: WorkbenchUpdateInstallState) => void>();
 	readonly #listeners = new Set<() => void>();
 	readonly #machinesListeners = new Set<(pending: number) => void>();
+	#notes: string | null = null;
 	#olderSessionStop: DesktopOlderSessionStop | null = null;
 	readonly #olderSessionStopListeners = new Set<() => void>();
 	readonly #port: MessagePort;
@@ -57,6 +58,8 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		port.addEventListener('message', ({ data }) => this.#receive(data));
 		port.start();
 	}
+
+	readonly getNotes = (): string | null => this.#notes;
 
 	readonly getProgress = (): WorkbenchUpdateProgress | null => this.#progress;
 
@@ -238,6 +241,11 @@ export class DesktopWindowUpdateClient implements WorkbenchClientUpdate {
 		if (message.data.type === 'desktop-window-update-older-session') {
 			this.#olderSessionStop = message.data.stop;
 			for (const listener of this.#olderSessionStopListeners) listener();
+			return;
+		}
+		if (message.data.type === 'desktop-window-update-notes') {
+			this.#notes = message.data.document;
+			for (const listener of this.#listeners) listener();
 			return;
 		}
 		// Main sends an offer only once it, or where its update stands, changed.

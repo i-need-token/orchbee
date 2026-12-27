@@ -153,9 +153,15 @@ const DesktopOlderSessionStopSchema = z.discriminatedUnion('state', [
 	}),
 ]);
 
+/** The most bytes the store's document of release notes may hold, the bound its writer keeps to. */
+export const DESKTOP_RELEASE_NOTES_MAXIMUM_BYTES = 512 * 1024;
+
 /**
  * What Main sends the page over the window-update port: what Update offers, or null while it offers
- * nothing, whenever that changes and once when the port opens; while a clicked install runs, that
+ * nothing, whenever that changes and once when the port opens; the text of the store's document of
+ * release notes, which says what the newest version the store or the Server knows and those before
+ * it changed, or null while the store holds none, whenever that changes and when the port opens over
+ * a store that holds one: Main reads nothing in it; while a clicked install runs, that
  * it runs, then that it ended (`installed`) or failed; after a switch or move it could not carry
  * out, the `reason` it waits and whether the Session's Server moves the Session by itself once that
  * reason ends (`movesItself`); once launching the newer window failed, that it did, and whether a
@@ -173,6 +179,10 @@ export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type',
 	z.strictObject({
 		offer: DesktopWindowUpdateOfferSchema.nullable(),
 		type: z.literal('desktop-window-update-offered'),
+	}),
+	z.strictObject({
+		document: z.string().max(DESKTOP_RELEASE_NOTES_MAXIMUM_BYTES).nullable(),
+		type: z.literal('desktop-window-update-notes'),
 	}),
 	z.strictObject({
 		state: z.enum(['failed', 'installed', 'installing']),

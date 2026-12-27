@@ -137,6 +137,7 @@ function storeOf(overrides: Partial<WindowStoreReading> = {}): WindowStoreReadin
 		activeWindow: '0.2.0',
 		held: [],
 		holdsOwn: true,
+		notes: null,
 		ready: null,
 		...overrides,
 	};
@@ -796,6 +797,26 @@ describe('DesktopWindowUpdate', () => {
 			offer: { kind: 'install', version: '0.3.0' },
 			type: 'desktop-window-update-offered',
 		});
+	});
+
+	it("hands every document the store's release notes, also those that come after the offer or for a version it does not offer", async () => {
+		const { setStore, update } = create({ store: { ready: '0.3.0' } });
+		await settle();
+		const first = fakePort();
+		update.serve(first.port, first.focus);
+		const notesOf = (document: ReturnType<typeof fakePort>) =>
+			document.sent.flatMap((message) =>
+				message.type === 'desktop-window-update-notes' ? [message.document] : [],
+			);
+		expect(notesOf(first)).toEqual([]);
+		setStore({ notes: '{"for":"0.3.0"}', ready: '0.3.0' });
+		await settle();
+		setStore({ notes: '{"for":"0.3.0"}' });
+		await settle();
+		expect(notesOf(first)).toEqual(['{"for":"0.3.0"}']);
+		const second = fakePort();
+		update.serve(second.port, second.focus);
+		expect(notesOf(second)).toEqual(['{"for":"0.3.0"}']);
 	});
 
 	it('switches on switchIfOffered after refreshing from disk, and stays when not joinable or not offered', async () => {

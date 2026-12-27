@@ -50,15 +50,22 @@ export interface WorkbenchClientUpdate {
 	 */
 	readonly check?: WorkbenchUpdateCheck | undefined;
 	/**
+	 * What the newest version the host knows and those before it changed, as its release published it:
+	 * the document `release-notes` reads. Null while the host has none, absent where it never has.
+	 */
+	readonly getNotes?: (() => string | null) | undefined;
+	/**
 	 * Where the update onto what is offered stands, or null while it is only offered; the offer stays
 	 * as long as this says something. Absent where the host never says.
 	 */
 	readonly getProgress?: (() => WorkbenchUpdateProgress | null) | undefined;
 	/** What is offered now, or null while nothing is; the same object until that changes. */
 	readonly getSnapshot: () => WorkbenchUpdateOffer | null;
+	/** The version this Client runs; null or absent where the host does not say. */
+	readonly ownVersion?: string | null | undefined;
 	/** Asks the host to carry out the offer whose `version` this names. */
 	readonly request: (version: string) => void;
-	/** Calls back whenever the offer changes or its update comes to another point. */
+	/** Calls back whenever the offer or its notes change, or its update comes to another point. */
 	readonly subscribe: (listener: () => void) => () => void;
 	/**
 	 * Calls back each time a switch fails to launch the newer window, saying whether a confirmed

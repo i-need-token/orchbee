@@ -101,14 +101,15 @@ const ReadyRecordSchema = z.strictObject({
 /**
  * What the window reads of its release store: the active window version, the active runtime
  * version a click's install runs, the versions a fallback holds back, whether the window store
- * holds this window's own version, and the ready version whose window part is staged; each null,
- * empty or false where the store names none.
+ * holds this window's own version, the text of the release notes it keeps, and the ready version
+ * whose window part is staged; each null, empty or false where the store names none.
  */
 export interface WindowStoreReading {
 	readonly activeRuntime: string | null;
 	readonly activeWindow: string | null;
 	readonly held: readonly string[];
 	readonly holdsOwn: boolean;
+	readonly notes: string | null;
 	readonly ready: string | null;
 }
 

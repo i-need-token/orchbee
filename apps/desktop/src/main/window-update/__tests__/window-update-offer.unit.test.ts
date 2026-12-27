@@ -214,6 +214,7 @@ function storeOf(overrides: Partial<WindowStoreReading> = {}): WindowStoreReadin
 		activeWindow: '0.2.0',
 		held: [],
 		holdsOwn: true,
+		notes: null,
 		ready: null,
 		...overrides,
 	};

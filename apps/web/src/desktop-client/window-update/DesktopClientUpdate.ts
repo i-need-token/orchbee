@@ -36,6 +36,7 @@ interface DesktopClientUpdateOptions {
 export class DesktopClientUpdate implements WorkbenchClientUpdate {
 	readonly answerHostReplacement: DesktopWindowUpdateClient['answerHostReplacement'];
 	readonly check: WorkbenchUpdateCheckModel;
+	readonly ownVersion: string | null;
 	readonly refresh: DesktopWindowUpdateClient['refresh'];
 	readonly subscribeFailed: DesktopWindowUpdateClient['subscribeFailed'];
 	readonly subscribeHostReplacement: DesktopWindowUpdateClient['subscribeHostReplacement'];
@@ -49,8 +50,8 @@ export class DesktopClientUpdate implements WorkbenchClientUpdate {
 	#download: 'followed' | 'installed' | null = null;
 	readonly #installListeners = new Set<(state: WorkbenchUpdateInstallState) => void>();
 	readonly #listeners = new Set<() => void>();
+	#notes: string | null = null;
 	#offer: WorkbenchUpdateOffer | null = null;
-	readonly #ownVersion: string | null;
 	#progress: WorkbenchUpdateProgress | null = null;
 	readonly #stops: readonly (() => void)[];
 	readonly #windowUpdate: DesktopWindowUpdateClient;
@@ -69,7 +70,7 @@ export class DesktopClientUpdate implements WorkbenchClientUpdate {
 		this.subscribeHostReplacementWithdrawn = windowUpdate.subscribeHostReplacementWithdrawn;
 		this.subscribeMachines = windowUpdate.subscribeMachines;
 		this.subscribeWaiting = windowUpdate.subscribeWaiting;
-		this.#ownVersion = ownVersion;
+		this.ownVersion = ownVersion;
 		this.#windowUpdate = windowUpdate;
 		this.check = new WorkbenchUpdateCheckModel({
 			ask,
@@ -94,6 +95,8 @@ export class DesktopClientUpdate implements WorkbenchClientUpdate {
 		];
 		this.#follow();
 	}
+
+	readonly getNotes = (): string | null => this.#notes;
 
 	readonly getProgress = (): WorkbenchUpdateProgress | null => this.#progress;
 
@@ -145,7 +148,9 @@ export class DesktopClientUpdate implements WorkbenchClientUpdate {
 			this.#windowUpdate.getProgress(),
 			this.#download === 'installed' ? { kind: 'installing' } : this.check.getSnapshot(),
 		);
-		if (offer === this.#offer && progress === this.#progress) return;
+		const notes = this.#windowUpdate.getNotes();
+		if (offer === this.#offer && progress === this.#progress && notes === this.#notes) return;
+		this.#notes = notes;
 		this.#offer = offer;
 		this.#progress = progress;
 		for (const listener of this.#listeners) listener();
@@ -155,7 +160,7 @@ export class DesktopClientUpdate implements WorkbenchClientUpdate {
 		const offered = this.#windowUpdate.getSnapshot();
 		const version = this.check.getAvailable();
 		if ((offered !== null && offered.kind !== 'terminals-left') || version === null) return offered;
-		if (version === this.#ownVersion) return offered;
+		if (version === this.ownVersion) return offered;
 		return this.#offer?.kind === 'available' && this.#offer.version === version
 			? this.#offer
 			: { kind: 'available', version };

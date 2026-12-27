@@ -86,6 +86,7 @@ const EMPTY_STORE: WindowStoreReading = {
 	activeWindow: null,
 	held: [],
 	holdsOwn: false,
+	notes: null,
 	ready: null,
 };
 
@@ -527,11 +528,11 @@ export class DesktopWindowUpdate {
 	}
 
 	/**
-	 * Serves one document's port: the current offer at once and every change, its requests, and its
-	 * replies to place requests. `focus` tells whether the document's window has focus, which is where
-	 * a place is asked of. A document is served once a Session start has answered, and on macOS the
-	 * first start of a window with no store makes the window store then, so a store not yet followed
-	 * is tried again at once.
+	 * Serves one document's port: the current offer at once and every change, the store's release notes
+	 * the same way, its requests, and its replies to place requests. `focus` tells whether the
+	 * document's window has focus, which is where a place is asked of. A document is served once a
+	 * Session start has answered, and on macOS the first start of a window with no store makes the
+	 * window store then, so a store not yet followed is tried again at once.
 	 */
 	serve(port: DesktopWindowUpdatePort, focus: DesktopWindowUpdateFocus): { close(): void } {
 		const served: ServedPort = {
@@ -577,6 +578,8 @@ export class DesktopWindowUpdate {
 		});
 		port.start();
 		port.postMessage({ offer: this.#published, type: 'desktop-window-update-offered' });
+		const { notes } = this.#store;
+		if (notes !== null) port.postMessage({ document: notes, type: 'desktop-window-update-notes' });
 		this.#follow(true);
 		return {
 			close: () => {
@@ -960,6 +963,9 @@ export class DesktopWindowUpdate {
 		const install = resolveWindowInstallOffer({ ownVersion, store });
 		if (target !== this.#target) this.#tried = null;
 		if (target !== this.#target || install !== this.#install) this.#stop = null;
+		if (store.notes !== this.#store.notes) {
+			this.#tellAll({ document: store.notes, type: 'desktop-window-update-notes' });
+		}
 		this.#store = store;
 		this.#target = target;
 		this.#install = install;

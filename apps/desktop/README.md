@@ -197,8 +197,9 @@ to the version a `--fallback-from=<version>` start came back from. A development
 layout, and a build's output folder never switch. `src/main/window-update/` watches `desktop\` and
 the store root above it, because each record there is replaced by a rename, and watches again after
 an error, two seconds later at first and at most a minute later. It reads at most 16 KiB of
-`desktop\active.json` and of the root's `active.json` and `ready.json`, and re-reads them directly
-from disk when an update check settles or a second launch starts. A switch nobody pressed waits
+`desktop\active.json` and of the root's `active.json` and `ready.json`, and at most 512 KiB of the
+release notes `notes.json` there, and re-reads them directly from disk when an update check settles or
+a second launch starts. A switch nobody pressed waits
 while the page holds unsaved edits or a web page asks before it is left
 ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)) and tries again every fifteen seconds.
 It runs the new version's bundled Client with this window's Session arguments,
@@ -225,6 +226,9 @@ active Client, `install <version> --format json`, which activates the staged ver
 download while the page says it installs; the window then switches as above, asking about unsaved
 edits first and showing the progress of any Session restart. An install that fails says so, and
 Update offers the version again.
+
+The release notes go to every document as text, when its port opens and at each change, also while
+Main offers nothing: the page reads them and knows of a version that only the Session's Server does.
 
 A press on a version nothing has downloaded, which only the Session's Server knows while automatic
 download is off, reaches Main as well, which offers it as downloading. The page then has the Server
