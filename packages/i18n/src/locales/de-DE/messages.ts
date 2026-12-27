@@ -2,6 +2,12 @@ import { deDEWebsiteShellMessages } from './website-shell';
 import { deDEWebsiteHomeMessages } from './website-home';
 import { deDEWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
+import { deDEAgentConversationMessages } from './agent-conversation';
+import { deDEAgentConversationComposerMessages } from './agent-conversation-composer';
+import { deDEAgentConversationNavigationMessages } from './agent-conversation-navigation';
+import { deDEAgentConversationPageMessages } from './agent-conversation-page';
+import { deDEAgentConversationRequestsMessages } from './agent-conversation-requests';
+import { deDENavigationIconMessages } from './navigation-icon';
 import { deDEAgentObservationMessages } from './agent-observation';
 import { deDEAgentStartMessages } from './agent-start';
 import { deDEApplicationRoutingMessages } from './application-routing';
@@ -33,6 +39,12 @@ import { deDEWebPagesMessages } from './web-pages';
 import { deDEWorkbenchMessages } from './workbench';
 
 export const deDEMessages = {
+	...deDENavigationIconMessages,
+	...deDEAgentConversationRequestsMessages,
+	...deDEAgentConversationPageMessages,
+	...deDEAgentConversationNavigationMessages,
+	...deDEAgentConversationComposerMessages,
+	...deDEAgentConversationMessages,
 	...deDEWebsiteShellMessages,
 	...deDEWebsiteHomeMessages,
 	...deDEWebsiteDemoMessages,

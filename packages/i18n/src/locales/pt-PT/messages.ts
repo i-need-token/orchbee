@@ -2,6 +2,12 @@ import { ptPTWebsiteShellMessages } from './website-shell';
 import { ptPTWebsiteHomeMessages } from './website-home';
 import { ptPTWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
+import { ptPTAgentConversationMessages } from './agent-conversation';
+import { ptPTAgentConversationComposerMessages } from './agent-conversation-composer';
+import { ptPTAgentConversationNavigationMessages } from './agent-conversation-navigation';
+import { ptPTAgentConversationPageMessages } from './agent-conversation-page';
+import { ptPTAgentConversationRequestsMessages } from './agent-conversation-requests';
+import { ptPTNavigationIconMessages } from './navigation-icon';
 import { ptPTAgentObservationMessages } from './agent-observation';
 import { ptPTAgentStartMessages } from './agent-start';
 import { ptPTApplicationRoutingMessages } from './application-routing';
@@ -33,6 +39,12 @@ import { ptPTWebPagesMessages } from './web-pages';
 import { ptPTWorkbenchMessages } from './workbench';
 
 export const ptPTMessages = {
+	...ptPTNavigationIconMessages,
+	...ptPTAgentConversationRequestsMessages,
+	...ptPTAgentConversationPageMessages,
+	...ptPTAgentConversationNavigationMessages,
+	...ptPTAgentConversationComposerMessages,
+	...ptPTAgentConversationMessages,
 	...ptPTWebsiteShellMessages,
 	...ptPTWebsiteHomeMessages,
 	...ptPTWebsiteDemoMessages,

@@ -2,6 +2,12 @@ import { frFRWebsiteShellMessages } from './website-shell';
 import { frFRWebsiteHomeMessages } from './website-home';
 import { frFRWebsiteDemoMessages } from './website-demo';
 import type { OrchbeeMessageId } from '../en-US';
+import { frFRAgentConversationMessages } from './agent-conversation';
+import { frFRAgentConversationComposerMessages } from './agent-conversation-composer';
+import { frFRAgentConversationNavigationMessages } from './agent-conversation-navigation';
+import { frFRAgentConversationPageMessages } from './agent-conversation-page';
+import { frFRAgentConversationRequestsMessages } from './agent-conversation-requests';
+import { frFRNavigationIconMessages } from './navigation-icon';
 import { frFRAgentObservationMessages } from './agent-observation';
 import { frFRAgentStartMessages } from './agent-start';
 import { frFRApplicationRoutingMessages } from './application-routing';
@@ -33,6 +39,12 @@ import { frFRWebPagesMessages } from './web-pages';
 import { frFRWorkbenchMessages } from './workbench';
 
 export const frFRMessages = {
+	...frFRNavigationIconMessages,
+	...frFRAgentConversationRequestsMessages,
+	...frFRAgentConversationPageMessages,
+	...frFRAgentConversationNavigationMessages,
+	...frFRAgentConversationComposerMessages,
+	...frFRAgentConversationMessages,
 	...frFRWebsiteShellMessages,
 	...frFRWebsiteHomeMessages,
 	...frFRWebsiteDemoMessages,
