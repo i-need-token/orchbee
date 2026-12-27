@@ -46,6 +46,7 @@ import { LastingElementsRest } from '../lasting-elements';
 import { WorkbenchKeyboardScopeContext } from '../workbench-keyboard-scopes';
 import { WorkbenchAgentConfirmationOffer } from './components/workbench-agent-confirmation-offer/WorkbenchAgentConfirmationOffer';
 import { WorkbenchStatusOffer } from './components/workbench-status-offer/WorkbenchStatusOffer';
+import { WorkbenchUpdatedNotice } from './components/workbench-updated-notice/WorkbenchUpdatedNotice';
 import { WorkbenchNoticePlace } from './model/WorkbenchNoticePlace';
 import type { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftChannel';
 import { workspaceIconReader } from './model/workbench-navigation-icon-views';
@@ -140,6 +141,7 @@ import type {
 	WorkbenchAgentSource,
 } from './types/workbench-agent-observation';
 import type { WorkbenchTerminalLastLines } from './types/workbench-terminal-last-lines';
+import type { WorkbenchUpdatedVersion } from './types/workbench-updated-version';
 import type { WorkbenchWorkspaceLocationSource } from './types/workbench-workspace-location';
 import type { WorkbenchWebContentProfileChoice } from './types/workbench-web-contents';
 import type { WorkbenchWebPageProfiles, WorkbenchWebPages } from './types/workbench-web-pages';
@@ -308,6 +310,10 @@ interface WorkbenchProps {
 	readonly otherMachines?: WorkbenchOtherMachines | undefined;
 	/** Change machine's Manage machines…: Settings on Machines. */
 	readonly onManageMachines?: (() => void) | undefined;
+	/** Settings on what each version changed. */
+	readonly onShowReleaseNotes?: (() => void) | undefined;
+	/** The version this device was just updated to, which the window says once. */
+	readonly updatedVersion?: WorkbenchUpdatedVersion | undefined;
 }
 
 export function Workbench({
@@ -352,6 +358,8 @@ export function Workbench({
 	workspaceLocationSource,
 	otherMachines,
 	onManageMachines,
+	onShowReleaseNotes,
+	updatedVersion,
 }: WorkbenchProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const tabStripMessages = useWorkbenchTabStripMessages();
@@ -1334,6 +1342,8 @@ export function Workbench({
 		!preferencesUnreadable && sequenceNotice === null && view.authorityNotice === null;
 	const terminalsLeftNotice = terminalsLeft.notice;
 	const referenceOffer = webPageReferences.offer;
+	const [versionTold, setVersionTold] = React.useState(false);
+	const untoldVersion = versionTold ? undefined : updatedVersion;
 	const starHintShown = useWorkbenchStarHint({
 		agentOverviews: agentPresentation.workspaceAgentOverviews,
 		cards: fileBarView?.notifications,
@@ -1344,7 +1354,8 @@ export function Workbench({
 			statusLineFree &&
 			referenceOffer === null &&
 			confirmationOffer === null &&
-			terminalsLeftNotice === null,
+			terminalsLeftNotice === null &&
+			untoldVersion === undefined,
 		rootReference: view.shortcutScopeReference,
 		sessions,
 	});
@@ -2068,8 +2079,23 @@ export function Workbench({
 					}
 				/>
 			)}
-			{/* An Agent's question is answered first; the terminals left wait for no one. */}
+			{/* An Agent's question is answered first; an update leaves by itself, before what stays. */}
+			{untoldVersion === undefined ||
+			confirmationOffer !== null ||
+			referenceOffer !== null ||
+			!statusLineFree ? null : (
+				<WorkbenchUpdatedNotice
+					onEnd={() => {
+						untoldVersion.told();
+						setVersionTold(true);
+					}}
+					onShowReleaseNotes={onShowReleaseNotes}
+					version={untoldVersion.version}
+				/>
+			)}
+			{/* The terminals left wait for no one. */}
 			{terminalsLeftNotice === null ||
+			untoldVersion !== undefined ||
 			confirmationOffer !== null ||
 			referenceOffer !== null ||
 			!statusLineFree ? null : (

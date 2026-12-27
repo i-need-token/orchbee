@@ -26,6 +26,7 @@ export {
 	enUSNavigationIconMessages,
 	enUSProcessesPageMessages,
 	enUSProjectedTerminalMessages,
+	enUSReleaseNotesMessages,
 	enUSMessages,
 	enUSSessionConnectionMessages,
 	enUSSessionSwitcherMessages,

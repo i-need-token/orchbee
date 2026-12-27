@@ -89,6 +89,15 @@ function readEntries(
 	}
 }
 
+/** Whether a window of this device focused a terminal before, as one since v0.1.0-beta.33 records. */
+export function hasWorkbenchFocusRecovery(storage: WorkbenchFocusRecoveryStorage): boolean {
+	try {
+		return storage.getItem(WORKBENCH_FOCUS_RECOVERY_STORAGE_KEY) !== null;
+	} catch {
+		return false;
+	}
+}
+
 /** The terminal the window last had its keys in in `session`; null while a file or a page had them. */
 export function readWorkbenchFocusRecovery(
 	storage: WorkbenchFocusRecoveryStorage,

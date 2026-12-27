@@ -42,6 +42,7 @@ import {
 	loadKeyboardShortcutScopedRules,
 } from '../../keyboard-shortcuts';
 import { MacosTerminalInputSettingsController } from '../../macos-terminal-input-settings';
+import { readUpdatedVersion } from '../../release-notes';
 import { runApplicationCleanup } from '../../runApplicationCleanup';
 import {
 	createBrowserTerminalNotificationCapability,
@@ -55,6 +56,7 @@ import {
 	countServerMachineTerminals,
 	createServerTerminalColorsSource,
 	createServerWorkbenchRuntime,
+	hasWorkbenchFocusRecovery,
 	loadServerAgentRecords,
 	loadServerFileSessions,
 	ProjectedTerminalSurface,
@@ -420,6 +422,16 @@ async function run(
 	// A window whose Session connection ended says so, and asks for nothing beside it.
 	const starHint = new WorkbenchStarHintModel(starHintRecord);
 	session.onEnded(() => starHint.dispose());
+	// Read before the Workbench keeps its place, which tells a device that ran Orchbee from a new one.
+	// A development build changes its version with its checkout, not by an update.
+	const updatedVersion =
+		bootstrap.distribution === 'development' || bootstrap.applicationVersion === null
+			? undefined
+			: readUpdatedVersion(
+					storage.preferences,
+					bootstrap.applicationVersion,
+					hasWorkbenchFocusRecovery(storage.preferences),
+				);
 
 	// The File Bar's code loads before anything that lists its shortcuts, opens its sessions or shows
 	// it, so nothing ever shows part of it.
@@ -715,6 +727,7 @@ async function run(
 		terminalLaunchProfileClient,
 		terminalSettingsController,
 		terminalSurface: ProjectedTerminalSurface,
+		updatedVersion,
 	};
 	const localRuntime = runtime;
 	// Whether the window's own Session connection has ended, with the identity every render keeps.

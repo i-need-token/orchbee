@@ -350,7 +350,8 @@ below the `36px` top chrome where a Desktop window's own controls sit, and grows
 consuming Settings input. On first open, the application captures a still-connected active element
 and focuses Settings search, or, for an opening that names a setting, as Search's does, shows that
 setting's category and focuses its row, or the heading of a list that is one setting, never its
-control. Repeated open does not replace that return target.
+control. The line after an update opens it on [What's new](#whats-new), whose title takes the focus.
+Repeated open does not replace that return target.
 
 The navigation column holds search and the categories; the close button sits in the dialog's
 top-end corner. The close button, a press on the scrim, and Escape when no control consumes it return
@@ -394,7 +395,7 @@ The categories keep a stable product-outcome order instead of exposing implement
 | Keyboard      | Window and panel shortcuts                                                             |
 | Agents        | Allow routine confirmations: one switch per Agent type; Web pages: the Agents' switch  |
 | Machines      | This computer and the saved machines (unnamed card); Lent; a machine's page            |
-| About         | Version; Updates; Automatic updates; GitHub (unnamed card)                             |
+| About         | Version; Updates; Automatic updates; What's new; GitHub (unnamed card)                 |
 
 Machines appears only where the host reports saved machines, which today is the desktop window
 once its machines process sends a first view; its rows and every sentence about a machine are the
@@ -435,9 +436,9 @@ controller, File Bar needs a window that offers the File Bar, and the Agents' We
 Selection and keys' Open terminal links need a Session whose handshake lists `workbench-web-pages`. Roadmap-only controls remain
 absent: a File Bar row shows only once the settings registry marks its key for the page, which the
 key's feature does when it ships.
-About holds the version, the update control and the way to Orchbee's repository, which set nothing,
-and the Automatic updates setting, so it has no settings-file row and search lists only Automatic
-updates from it. Every
+About holds the version, the update control and the ways to what each version changed and to
+Orchbee's repository, which set nothing, and the Automatic updates setting, so it has no
+settings-file row and search lists only Automatic updates from it. Every
 composition that hands the page its build shows the version and Updates rows; a served Web Client shows
 its Updates row unavailable for this installation and leaves Version out, because it knows neither.
 
@@ -448,8 +449,8 @@ Settings and `config.toml` edit them.
 
 ## About and Check for updates
 
-About is the last category, as Warp places it. One unnamed card holds four rows, in the TUI's
-words:
+About is the last category, as Warp places it. One unnamed card holds five rows, all but What's new
+in the TUI's words:
 
 - **Version** shows the version the window runs, which Main states in the document's bootstrap, and
   the build (Release build, Test build, Development build) as its description.
@@ -477,6 +478,7 @@ words:
   running.” in a neutral tone, with the same Get installer.
 - **Automatic updates** is the `update.automatic` switch of the
   [Automatic updates preference](#automatic-updates-preference).
+- **What's new** opens the page of [what each version changed](#whats-new).
 - **GitHub** asks for a star and runs `workbench.repository.star`, which Search lists too. Only a
   composition that supplies `openExternal` shows either.
 
@@ -506,6 +508,17 @@ window pointer as it changes, and a check that sees no offer within 15 seconds g
 rather than claim Up to date. Showing About again clears a finished result, then sends one `read`:
 a run under way shows its stage, and a finished result shows only for a check this window started,
 so a background run shows nothing but its offer.
+
+### What's new
+
+The page lists the versions of [`@orchbee/release-notes`](../../../packages/release-notes/README.md),
+newest first, each on one line with its number, the title of its first entry and its day. A press on
+a line opens what the version added, improved and fixed, and the version that runs is open. While Main
+offers a newer version, that one stands above the others with About's Update.
+
+The notes of the version that runs and of those before it are part of the renderer, so the page needs
+no connection. Each language is a chunk that loads when the page opens, beside the English one, which
+an entry without words in the window's language shows.
 
 ## Settings discovery and navigation model
 

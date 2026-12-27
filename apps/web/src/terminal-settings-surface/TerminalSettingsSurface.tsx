@@ -40,6 +40,7 @@ import { SettingsSurfaceSlotsContext } from './contexts/settings-surface-slots';
 import { useUserSettings } from './hooks/useUserSettings';
 import { useTerminalSettingsSurface } from './hooks/useTerminalSettingsSurface';
 import type {
+	SettingsReleaseNotesPage,
 	TerminalSettingsCategory,
 	TerminalSettingsSurfaceProps,
 } from './types/terminal-settings-surface';
@@ -206,6 +207,7 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 												category={definition.id}
 												props={props}
 												query={page.query}
+												releaseNotes={page.releaseNotes}
 												onUpdateThisComputer={updateThisComputer}
 											/>
 										</section>
@@ -223,6 +225,7 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 										category={page.category}
 										props={props}
 										query=''
+										releaseNotes={page.releaseNotes}
 										onUpdateThisComputer={updateThisComputer}
 									/>
 									{currentCategory?.configFile === true ? (
@@ -264,6 +267,7 @@ interface CategoryContentProps {
 	readonly onUpdateThisComputer: (() => void) | undefined;
 	readonly props: TerminalSettingsSurfaceProps;
 	readonly query: string;
+	readonly releaseNotes: SettingsReleaseNotesPage;
 }
 
 function CategoryContent({
@@ -271,11 +275,19 @@ function CategoryContent({
 	onUpdateThisComputer,
 	props,
 	query,
+	releaseNotes,
 }: CategoryContentProps): React.ReactNode {
 	const userSettings = props.controller.userSettings;
 	switch (category) {
 		case 'about':
-			return <AboutSettings about={props.about} query={query} userSettings={userSettings} />;
+			return (
+				<AboutSettings
+					about={props.about}
+					query={query}
+					releaseNotes={releaseNotes}
+					userSettings={userSettings}
+				/>
+			);
 		case 'general':
 			return (
 				<GeneralSettings

@@ -246,6 +246,9 @@ importers:
       '@orchbee/keyboard-shortcuts':
         specifier: workspace:^
         version: link:../../packages/keyboard-shortcuts
+      '@orchbee/release-notes':
+        specifier: workspace:^
+        version: link:../../packages/release-notes
       '@orchbee/tab-strip':
         specifier: workspace:^
         version: link:../../packages/tab-strip

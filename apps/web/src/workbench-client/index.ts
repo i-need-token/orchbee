@@ -1,4 +1,4 @@
-export { createServerWorkbenchRuntime } from './composition';
+export { createServerWorkbenchRuntime, hasWorkbenchFocusRecovery } from './composition';
 export { ContainedClientFault } from './contained-client-fault';
 export {
 	createDemoWorkbenchRuntime,

@@ -24,6 +24,7 @@ import {
 	type WorkbenchTerminalActionShortcutLabels,
 	type WorkbenchTerminalSurface,
 	type WorkbenchTerminalLastLines,
+	type WorkbenchUpdatedVersion,
 	type WorkbenchWebPages,
 	type WorkbenchWorkspaceLocationSource,
 	useWorkbenchConfiguredCommandKeys,
@@ -131,6 +132,8 @@ export interface WebApplicationProps {
 	readonly terminalDefaultSettingsControl?: TerminalDefaultSettingsControl | undefined;
 	readonly terminalLastLines?: WorkbenchTerminalLastLines | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
+	/** The version this device was just updated to, which the window says once. */
+	readonly updatedVersion?: WorkbenchUpdatedVersion | undefined;
 	/** Desktop's web pages, which show in their Panels; without them a page shows as its card. */
 	readonly webPages?: WorkbenchWebPages | undefined;
 	readonly workspaceLocationSource?: WorkbenchWorkspaceLocationSource | undefined;
@@ -176,6 +179,7 @@ export const WebApplication = React.memo(function WebApplication({
 	terminalDefaultSettingsControl,
 	terminalLastLines,
 	terminalSurface,
+	updatedVersion,
 	webPages,
 	workspaceLocationSource,
 }: WebApplicationProps): React.ReactNode {
@@ -338,6 +342,8 @@ export const WebApplication = React.memo(function WebApplication({
 					workspaceLocationSource={workspaceLocationSource}
 					otherMachines={otherMachines}
 					onManageMachines={machines === undefined ? undefined : view.openMachineSettings}
+					onShowReleaseNotes={view.openReleaseNotes}
+					updatedVersion={updatedVersion}
 				/>
 			</div>
 			<TerminalSettingsSurface

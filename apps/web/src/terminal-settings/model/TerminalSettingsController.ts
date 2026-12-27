@@ -37,11 +37,13 @@ import { windowTerminalColors } from './windowTerminalColors';
 /**
  * A Settings section that an opening asks to show first; a theme landing returns to that theme's
  * control, and a setting landing goes to that setting's row, as Search's does. `update-this-computer`
- * opens About and checks for this computer's update, as a machine's Update this computer does.
+ * opens About and checks for this computer's update, as a machine's Update this computer does, and
+ * `release-notes` About's page of what each version changed.
  */
 export type TerminalSettingsLanding =
 	| 'keyboard-shortcuts'
 	| 'machines'
+	| 'release-notes'
 	| 'update-this-computer'
 	| { readonly colorTheme: TerminalColorTheme['polarity'] }
 	| { readonly setting: string };

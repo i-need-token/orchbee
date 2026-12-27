@@ -27,6 +27,7 @@ export { markdownPreviewMessages } from './markdown-preview';
 export { navigationIconMessages, navigationIconSymbolMessages } from './navigation-icon';
 export { processesPageMessages } from './processes-page';
 export { projectedTerminalMessages } from './projected-terminal';
+export { releaseNotesMessages } from './release-notes';
 export { sessionConnectionMessages, sessionPathRefusalMessages } from './session-connection';
 export { sessionSwitcherMessages } from './session-switcher';
 export { sourceControlMessages } from './source-control';

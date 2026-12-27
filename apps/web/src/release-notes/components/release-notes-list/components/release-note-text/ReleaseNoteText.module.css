@@ -1,0 +1,24 @@
+.code {
+	font: var(--ob-sys-typography-code-sm);
+}
+
+/* Emphasis is the primary ink, in the weight of the words around it. */
+.emphasis {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.link {
+	color: var(--ob-sys-color-text-link);
+	cursor: pointer;
+}
+
+.link:hover {
+	color: var(--ob-sys-color-text-link-hover);
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+.link:focus-visible {
+	border-radius: var(--ob-ref-radius-ui-sm);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

@@ -31,6 +31,7 @@ import { markdownPreviewMessages } from '../markdown-preview';
 import { navigationIconMessages, navigationIconSymbolMessages } from '../navigation-icon';
 import { processesPageMessages } from '../processes-page';
 import { projectedTerminalMessages } from '../projected-terminal';
+import { releaseNotesMessages } from '../release-notes';
 import { sessionConnectionMessages, sessionPathRefusalMessages } from '../session-connection';
 import { sessionSwitcherMessages } from '../session-switcher';
 import { sourceControlMessages } from '../source-control';
@@ -77,6 +78,7 @@ const descriptorCollections: readonly (readonly [
 	['navigation icon symbols', navigationIconSymbolMessages],
 	['ports and processes', processesPageMessages],
 	['projected terminal', projectedTerminalMessages],
+	['release notes', releaseNotesMessages],
 	['Session connection', sessionConnectionMessages],
 	['Session path refusal', sessionPathRefusalMessages],
 	['Session switcher', sessionSwitcherMessages],

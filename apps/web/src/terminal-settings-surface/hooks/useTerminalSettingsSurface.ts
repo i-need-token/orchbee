@@ -10,6 +10,7 @@ import type {
 	SettingsSurfaceSlots,
 } from '../contexts/settings-surface-slots';
 import type {
+	SettingsReleaseNotesPage,
 	TerminalSettingsCategory,
 	TerminalSettingsSurfaceProps,
 } from '../types/terminal-settings-surface';
@@ -30,6 +31,7 @@ interface TerminalSettingsSurfaceState {
 	readonly onSurfaceKeyDown: React.KeyboardEventHandler<HTMLDivElement>;
 	readonly open: boolean;
 	readonly query: string;
+	readonly releaseNotes: SettingsReleaseNotesPage;
 	readonly searchReference: React.RefObject<HTMLInputElement | null>;
 	readonly searching: boolean;
 	readonly slots: SettingsSurfaceSlots;
@@ -43,6 +45,7 @@ const SETTING_CATEGORIES: ReadonlyMap<string, TerminalSettingsCategory> = new Ma
 /** An open child page, and where leaving it returns: the scroll offset and the control it came from. */
 interface OpenChildPage {
 	readonly entry: SettingsChildPageEntry;
+	/** Null where Settings opened on the page itself. */
 	readonly opener: Element | null;
 	readonly scrollTop: number;
 }
@@ -79,12 +82,26 @@ export function useTerminalSettingsSurface({
 	const returning = React.useRef<OpenChildPage | null>(null);
 	// The row the latest landing named, a new value each time, which takes focus once it shows.
 	const [landingRow, setLandingRow] = React.useState<{ readonly id: string } | null>(null);
+	const [releaseNotesShown, setReleaseNotesShown] = React.useState(false);
+
+	// Settings opens on this page or without it; one left open when it closed does not come back.
+	const [wasOpen, setWasOpen] = React.useState(false);
+	if (wasOpen !== snapshot.open) {
+		setWasOpen(snapshot.open);
+		const landed = snapshot.open && snapshot.landing === 'release-notes';
+		setReleaseNotesShown(landed);
+		if (landed) {
+			setCategory('about');
+			setQuery('');
+		}
+	}
 
 	const enterChildPage = useMemoizedFn((entry: SettingsChildPageEntry): (() => void) => {
 		const content = contentReference.current;
+		const focused = content?.ownerDocument.activeElement ?? null;
 		const opened: OpenChildPage = {
 			entry,
-			opener: content?.ownerDocument.activeElement ?? null,
+			opener: content?.contains(focused) === true ? focused : null,
 			scrollTop: content?.scrollTop ?? 0,
 		};
 		setChildPage(opened);
@@ -100,6 +117,7 @@ export function useTerminalSettingsSurface({
 
 	// A child page opens at its top; going back puts back the list's scroll offset and focus. A page
 	// left by switching category or searching has no opener on screen and keeps the new view's top.
+	// Going back from a page Settings opened on leaves the focus in search, as any opening does.
 	React.useLayoutEffect(() => {
 		const content = contentReference.current;
 		if (childPage !== null) {
@@ -108,6 +126,10 @@ export function useTerminalSettingsSurface({
 		}
 		const left = returning.current;
 		returning.current = null;
+		if (left?.opener === null && content?.ownerDocument.activeElement === document.body) {
+			content.scrollTop = 0;
+			searchReference.current?.focus();
+		}
 		if (left === null || !(left.opener instanceof HTMLElement) || !left.opener.isConnected) return;
 		if (content !== null) content.scrollTop = left.scrollTop;
 		left.opener.focus({ preventScroll: true });
@@ -147,6 +169,8 @@ export function useTerminalSettingsSurface({
 			}
 		}
 		setQuery('');
+		// The page's title takes the focus as it opens.
+		if (landing === 'release-notes') return;
 		if (landing !== null && typeof landing === 'object' && 'setting' in landing) {
 			const settingCategory = SETTING_CATEGORIES.get(landing.setting);
 			if (settingCategory !== undefined) {
@@ -179,6 +203,7 @@ export function useTerminalSettingsSurface({
 	const onCategorySelect = (nextCategory: TerminalSettingsCategory): void => {
 		setCategory(nextCategory);
 		setQuery('');
+		setReleaseNotesShown(false);
 		if (contentReference.current !== null) contentReference.current.scrollTop = 0;
 	};
 
@@ -192,7 +217,10 @@ export function useTerminalSettingsSurface({
 		isBannerDismissed: (id) => dismissed.has(id),
 		noticeReference: setNoticeHost,
 		onCategorySelect,
-		onQueryChange: setQuery,
+		onQueryChange: (next) => {
+			setQuery(next);
+			setReleaseNotesShown(false);
+		},
 		onSurfaceKeyDown: (event) => {
 			if (event.key !== 'Escape' || event.defaultPrevented) return;
 			event.preventDefault();
@@ -209,6 +237,11 @@ export function useTerminalSettingsSurface({
 		},
 		open: snapshot.open,
 		query,
+		releaseNotes: {
+			leave: () => setReleaseNotesShown(false),
+			open: () => setReleaseNotesShown(true),
+			shown: releaseNotesShown,
+		},
 		searchReference,
 		searching: query.trim().length > 0,
 		slots,

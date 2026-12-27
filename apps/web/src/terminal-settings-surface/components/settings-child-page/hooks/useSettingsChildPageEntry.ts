@@ -16,10 +16,9 @@ export function useSettingsChildPageEntry(
 	const slots = React.useContext(SettingsSurfaceSlotsContext);
 	const back = useMemoizedFn(onBack);
 	const enter = slots?.enterChildPage;
-	React.useLayoutEffect(() => {
-		const leave = enter?.({ back });
-		title.current?.focus({ preventScroll: true });
-		return leave;
-	}, [back, enter, title]);
-	return slots?.childPageHost ?? null;
+	const host = slots?.childPageHost ?? null;
+	React.useLayoutEffect(() => enter?.({ back }), [back, enter]);
+	// A page that Settings opens on is there before the dialog's slot, and is drawn anew in it.
+	React.useLayoutEffect(() => title.current?.focus({ preventScroll: true }), [host, title]);
+	return host;
 }

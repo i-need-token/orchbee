@@ -30,6 +30,7 @@ import { enUSMarkdownPreviewMessages } from './markdown-preview';
 import { enUSNavigationIconMessages } from './navigation-icon';
 import { enUSProcessesPageMessages } from './processes-page';
 import { enUSProjectedTerminalMessages } from './projected-terminal';
+import { enUSReleaseNotesMessages } from './release-notes';
 import { enUSSessionConnectionMessages } from './session-connection';
 import { enUSSessionSwitcherMessages } from './session-switcher';
 import { enUSSourceControlMessages } from './source-control';
@@ -71,6 +72,7 @@ export const enUSMessages = {
 	...enUSNavigationIconMessages,
 	...enUSProcessesPageMessages,
 	...enUSProjectedTerminalMessages,
+	...enUSReleaseNotesMessages,
 	...enUSSessionConnectionMessages,
 	...enUSSessionSwitcherMessages,
 	...enUSSourceControlMessages,

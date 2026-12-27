@@ -1,0 +1,13 @@
+/* One grid for every version: the numbers, what they brought and the dates stand in columns, and an
+   open version's words start where the folded ones say what they brought. */
+.root {
+	display: grid;
+	grid-template-columns: auto auto minmax(var(--ob-ref-space-0), 1fr) auto;
+	margin: var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-0);
+	overflow: clip;
+	border-radius: var(--ob-ref-radius-xl);
+	background: var(--ob-sys-color-surface-subtle);
+	column-gap: var(--ob-ref-space-3);
+	list-style: none;
+}

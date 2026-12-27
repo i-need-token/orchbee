@@ -28,6 +28,7 @@ interface WebApplicationView {
 	readonly onShortcuts: WorkbenchHostActionCallback;
 	readonly onTerminalFontSizeChange: WorkbenchTerminalFontSizeChangeCallback;
 	readonly openMachineSettings: () => void;
+	readonly openReleaseNotes: () => void;
 	readonly settingsOpen: boolean;
 	readonly workbenchReference: RefObject<HTMLDivElement | null>;
 }
@@ -119,6 +120,10 @@ export function useWebApplication({
 	const openMachineSettings = useMemoizedFn((): void => {
 		if (settingsOpenable()) showSettings('machines');
 	});
+	// The line after an update leads to what the version changed, a page of About.
+	const openReleaseNotes = useMemoizedFn((): void => {
+		if (settingsOpenable()) showSettings('release-notes');
+	});
 	const onSettings: WorkbenchHostActionCallback = useMemoizedFn((context) =>
 		openSettings(context, null),
 	);
@@ -160,6 +165,7 @@ export function useWebApplication({
 		onShortcuts,
 		onTerminalFontSizeChange,
 		openMachineSettings,
+		openReleaseNotes,
 		settingsOpen: settings.open,
 		workbenchReference,
 	};

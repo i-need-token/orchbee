@@ -29,6 +29,7 @@ export {
 	navigationIconSymbolMessages,
 	processesPageMessages,
 	projectedTerminalMessages,
+	releaseNotesMessages,
 	sessionConnectionMessages,
 	sessionSwitcherMessages,
 	sourceControlMessages,

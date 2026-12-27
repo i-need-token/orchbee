@@ -22,6 +22,7 @@
 		"@orchbee/foundation": "workspace:^",
 		"@orchbee/i18n": "workspace:^",
 		"@orchbee/keyboard-shortcuts": "workspace:^",
+		"@orchbee/release-notes": "workspace:^",
 		"@orchbee/tab-strip": "workspace:^",
 		"@orchbee/terminal": "workspace:^",
 		"@orchbee/terminal-protocol": "workspace:^",

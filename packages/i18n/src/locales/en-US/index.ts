@@ -58,6 +58,8 @@ export type { ProjectedTerminalMessageId } from './projected-terminal';
 export { enUSMessages } from './messages';
 export type { OrchbeeMessageId } from './messages';
 export type { MonacoMessageIndex } from './monaco-editor';
+export { enUSReleaseNotesMessages } from './release-notes';
+export type { ReleaseNotesMessageId } from './release-notes';
 export { enUSSessionConnectionMessages } from './session-connection';
 export type { SessionConnectionMessageId } from './session-connection';
 export { enUSSessionSwitcherMessages } from './session-switcher';

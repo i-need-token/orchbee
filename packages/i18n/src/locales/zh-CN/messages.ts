@@ -31,6 +31,7 @@ import { zhCNMarkdownPreviewMessages } from './markdown-preview';
 import { zhCNNavigationIconMessages } from './navigation-icon';
 import { zhCNProcessesPageMessages } from './processes-page';
 import { zhCNProjectedTerminalMessages } from './projected-terminal';
+import { zhCNReleaseNotesMessages } from './release-notes';
 import { zhCNSessionConnectionMessages } from './session-connection';
 import { zhCNSessionSwitcherMessages } from './session-switcher';
 import { zhCNSourceControlMessages } from './source-control';
@@ -72,6 +73,7 @@ export const zhCNMessages = {
 	...zhCNNavigationIconMessages,
 	...zhCNProcessesPageMessages,
 	...zhCNProjectedTerminalMessages,
+	...zhCNReleaseNotesMessages,
 	...zhCNSessionConnectionMessages,
 	...zhCNSessionSwitcherMessages,
 	...zhCNSourceControlMessages,

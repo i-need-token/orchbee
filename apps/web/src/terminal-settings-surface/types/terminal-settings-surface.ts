@@ -129,6 +129,13 @@ export interface TerminalSettingsAbout {
 	readonly version: string | null;
 }
 
+/** About's page of what each version changed, which a landing opens as well as its row. */
+export interface SettingsReleaseNotesPage {
+	readonly leave: () => void;
+	readonly open: () => void;
+	readonly shown: boolean;
+}
+
 /** What a machine has free: the short form, its three facts, each `—` until it is read, and the sentence. */
 interface TerminalSettingsMachineCapacity {
 	readonly long: string;
