@@ -17,7 +17,6 @@ export const jaJPWebsiteHomeMessages = {
 	'website.home.demo.label': 'Orchbeeのデモ',
 	'website.home.demo.lead': 'エージェントが仲間に仕事を振る',
 	'website.home.demo.needsYou': 'どれが返事待ちか、ひと目でわかる',
-	'website.home.demo.point': 'サイトのどこでも、クリックして直せる',
 	'website.home.demo.leadPicture':
 		'Orchbeeアプリの画面。Claude CodeがAntigravity CLIとCodexを起動し、それぞれが隣のターミナルで作業している',
 	'website.home.demo.needsYouPicture':

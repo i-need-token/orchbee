@@ -16,7 +16,6 @@ export const zhTWWebsiteHomeMessages = {
 	'website.home.demo.label': 'Orchbee 示範',
 	'website.home.demo.lead': '一個代理程式派工給其他代理程式',
 	'website.home.demo.needsYou': '誰在等你回答，一眼就看到',
-	'website.home.demo.point': '網頁想改哪裡，點那裡就好',
 	'website.home.demo.leadPicture':
 		'Orchbee 應用程式：Claude Code 啟動 Antigravity CLI 和 Codex，兩者各自在旁邊的終端機中工作',
 	'website.home.demo.needsYouPicture':

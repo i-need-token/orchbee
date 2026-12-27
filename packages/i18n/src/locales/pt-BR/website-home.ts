@@ -17,7 +17,6 @@ export const ptBRWebsiteHomeMessages = {
 	'website.home.demo.label': 'Demonstração do Orchbee',
 	'website.home.demo.lead': 'Um agente põe os outros para trabalhar',
 	'website.home.demo.needsYou': 'Você sabe qual deles precisa de você',
-	'website.home.demo.point': 'Clique na parte do site que quer mudar',
 	'website.home.demo.leadPicture':
 		'O app Orchbee: o Claude Code inicia o Antigravity CLI e o Codex, e cada um trabalha em um terminal ao lado',
 	'website.home.demo.needsYouPicture':

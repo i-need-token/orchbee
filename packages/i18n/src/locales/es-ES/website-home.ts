@@ -16,7 +16,6 @@ export const esESWebsiteHomeMessages = {
 	'website.home.demo.label': 'Demostración de Orchbee',
 	'website.home.demo.lead': 'Un agente pone a trabajar a los demás',
 	'website.home.demo.needsYou': 'Ves de un vistazo cuál te necesita',
-	'website.home.demo.point': 'Señala en tu web lo que quieras cambiar',
 	'website.home.demo.leadPicture':
 		'La aplicación Orchbee: Claude Code inicia Antigravity CLI y Codex, y cada uno trabaja en un terminal junto al suyo',
 	'website.home.demo.needsYouPicture':
