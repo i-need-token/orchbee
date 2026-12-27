@@ -112,6 +112,7 @@ import {
 	type WorkbenchAgentConfirmationChooseInput,
 	type WorkbenchAgentCloseInput,
 	type WorkbenchPanelTargetInput,
+	type WorkbenchProjectNewInput,
 	type WorkbenchTerminalCreateInput,
 } from '../actions/workbench-action-ids';
 import type { WorkbenchTabTitleEditorRequest } from '../actions/registerWorkbenchTabTitleAction';
@@ -519,6 +520,10 @@ export interface WorkbenchView {
 	readonly newWorkspaceShortcutId: string;
 	readonly newWorkspaceShortcutLabel: string | undefined;
 	readonly projectNavigationMessages: WorkbenchProjectNavigationMessages;
+	/** Whether a Project can start in a folder made for it. */
+	readonly newFolderAvailable: boolean;
+	/** Starts a Project from a folder a person selects, or makes for it. */
+	readonly newProject: (folder: WorkbenchProjectNewInput['folder']) => void;
 	readonly projectCreation: WorkbenchProjectCreationView;
 	readonly projectCreationMessages: WorkbenchProjectCreationMessages;
 	/** The question an Action asks before it acts, while one is open. */
@@ -2032,6 +2037,10 @@ export function useWorkbench({
 				});
 		} else actions.invoke(WORKBENCH_ACTION_IDS.createWorkspace, input, 'menu');
 	});
+	const newProject = useMemoizedFn((folder: WorkbenchProjectNewInput['folder']) => {
+		closeSidebarOverlay();
+		actions.invoke(WORKBENCH_ACTION_IDS.newProject, { folder }, 'menu');
+	});
 	const deleteWorkspace = useMemoizedFn((workspaceId: string) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.deleteWorkspace, { workspaceId }, 'menu');
 	});
@@ -2299,6 +2308,8 @@ export function useWorkbench({
 			formatWorkbenchShortcut('newWorkspace', shortcutPlatform, shortcutBindings),
 		),
 		projectNavigationMessages,
+		newFolderAvailable,
+		newProject,
 		projectCreationMessages: {
 			cancel: intl.formatMessage(workbenchMessages.resourceCancel),
 			close: intl.formatMessage(workbenchMessages.resourceClose),

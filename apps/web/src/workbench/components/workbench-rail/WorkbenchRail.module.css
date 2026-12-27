@@ -1,4 +1,4 @@
-/* On the window's ground, the surface of the list beside it, with nothing drawn between them. */
+/* On the window's ground, the surface of the list beside it. */
 .root {
 	position: relative;
 	display: flex;
@@ -12,9 +12,29 @@
 	user-select: none;
 }
 
+/* The line between the rail and the list beside it, as long as the sheets are high: the mark and the
+   product's name stay one row above it. It is no handle, and it goes with the list. */
+.root[data-list-beside]::after {
+	position: absolute;
+	inset-block: var(--ob-comp-workbench-horizontal-chrome-height)
+		calc(var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset));
+	inset-inline-end: 0;
+	width: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-subtle);
+	content: '';
+	pointer-events: none;
+}
+
+:global([data-workbench-touch]) .root[data-list-beside]::after {
+	inset-block-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+}
+
+/* The part of the window's title bar over the rail. */
 .dragRegion {
 	position: absolute;
-	inset: 0;
+	inset-block-start: 0;
+	inset-inline: 0;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
 }
 
 /* The mark in the shell's top band, level with the rows beside it. */

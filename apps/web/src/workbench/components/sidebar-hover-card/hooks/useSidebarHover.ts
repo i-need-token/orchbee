@@ -28,7 +28,7 @@ const CARD_ROOM = 324;
 /** Whether a menu of the row or the chooser of its icon is open, which the card would lie beside. */
 function isRowBusy(row: Element): boolean {
 	return (
-		row.matches('[data-popup-open], [data-choosing-icon]') ||
+		row.matches('[data-popup-open], [data-menu-open], [data-choosing-icon]') ||
 		row.querySelector('[aria-expanded="true"]:not([data-sidebar-fold])') !== null
 	);
 }

@@ -133,6 +133,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.projects.menu.dissolve',
 		defaultMessage: enUSWorkbenchMessages['workbench.projects.menu.dissolve'],
 	},
+	projectMenuNew: {
+		description:
+			"Submenu of the Sidebar's own menu that creates a Project from a folder: Select Folder… or New Folder….",
+		id: 'workbench.projects.menu.new',
+		defaultMessage: enUSWorkbenchMessages['workbench.projects.menu.new'],
+	},
 	projectMenuRename: {
 		description: 'Project menu row that renames that Project; the menu title names it.',
 		id: 'workbench.projects.menu.rename',

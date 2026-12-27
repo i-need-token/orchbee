@@ -23,7 +23,8 @@
 	margin: var(--ob-ref-space-0-5);
 }
 
-.root:hover {
+/* What it opened keeps it filled while the pointer is there. */
+.root:is(:hover, [data-choosing-icon], [data-menu-open]) {
 	background: var(--ob-sys-color-surface-hovered);
 }
 

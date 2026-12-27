@@ -1,15 +1,11 @@
 import { ContextMenuContent } from '@orchbee/ui/components';
 import type * as React from 'react';
 
-import type {
-	WorkbenchActionMenuChoice,
-	WorkbenchActionMenuEntry,
-} from '../../types/workbench-action-menu';
+import type { WorkbenchActionContextMenuEntry } from '../../types/workbench-action-menu';
 import { WorkbenchActionContextMenuItems } from '../workbench-action-context-menu-items/WorkbenchActionContextMenuItems';
 
 interface WorkbenchActionContextMenuContentProps {
-	/** A choice shows only here: no ellipsis menu holds one. */
-	readonly entries: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[];
+	readonly entries: readonly WorkbenchActionContextMenuEntry[];
 	readonly finalFocus?: React.ComponentProps<typeof ContextMenuContent>['finalFocus'];
 }
 
@@ -18,7 +14,13 @@ export function WorkbenchActionContextMenuContent({
 	finalFocus,
 }: WorkbenchActionContextMenuContentProps): React.ReactNode {
 	return (
-		<ContextMenuContent finalFocus={finalFocus}>
+		<ContextMenuContent
+			finalFocus={finalFocus}
+			// The Menu key opens the menu on its press, and asks for the browser's own over it on release.
+			onContextMenu={(event) => {
+				if (event.button === -1) event.preventDefault();
+			}}
+		>
 			<WorkbenchActionContextMenuItems entries={entries} />
 		</ContextMenuContent>
 	);

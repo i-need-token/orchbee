@@ -6,15 +6,15 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { createElement, type MouseEvent, type ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
-import type { WorkbenchWorktreeRemovalInput } from '../../../../actions/workbench-action-ids';
+import type { WorkbenchWorktreeRemovalInput } from '../../actions/workbench-action-ids';
+import type { WorkbenchSidebarWorkspaceLocation } from '../../components/workbench-sidebar/hooks/useWorkbenchSidebarWorkspaceLocations';
+import type { WorkbenchWorktreeCommands } from '../../components/workbench-sidebar/types/workbench-sidebar-types';
+import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import type {
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
-} from '../../../../types/workbench-worktrees';
-import type { WorkbenchWorktreeCommands } from '../../types/workbench-sidebar-types';
+} from '../../types/workbench-worktrees';
 import { useWorkspaceWorktrees } from '../useWorkspaceWorktrees';
-import type { WorkbenchSidebarWorkspaceLocation } from '../useWorkbenchSidebarWorkspaceLocations';
 
 const WORKSPACE = 'workspace-1';
 

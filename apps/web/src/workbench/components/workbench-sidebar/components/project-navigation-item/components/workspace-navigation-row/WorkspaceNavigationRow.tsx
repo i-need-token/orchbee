@@ -32,7 +32,7 @@ import type { WorkbenchAgentRowMenuHandlers } from '../../../../../../utils/work
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../../../hooks/useWorkspaceAgentMenu';
-import type { WorkspaceWorktreeMenu } from '../../../../hooks/useWorkspaceWorktrees';
+import type { WorkspaceWorktreeMenu } from '../../../../../../hooks/useWorkspaceWorktrees';
 import type {
 	SidebarNavigationIcons,
 	WorkbenchProjectNavigationMessages,
@@ -45,7 +45,7 @@ import type { ProjectNavigationMenuFocus } from '../../hooks/useProjectNavigatio
 import {
 	navigationMenuAriaKeyShortcuts,
 	navigationRowAriaKeyShortcuts,
-} from '../../utils/navigation-menu-shortcuts';
+} from '../../../../../../utils/navigation-menu-shortcuts';
 import {
 	handleNavigationRowKeyDown,
 	suppressDuplicateNavigationContextMenu,

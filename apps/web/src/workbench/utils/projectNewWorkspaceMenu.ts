@@ -1,13 +1,13 @@
-import type { WorkbenchProject } from '../../../../../../project-workspace';
-import type {
-	WorkbenchActionMenuCommand,
-	WorkbenchActionMenuEntry,
-} from '../../../../../types/workbench-action-menu';
-import type { WorkbenchMachineMarks } from '../../../../../types/workbench-other-machines';
+import type { WorkbenchProject } from '../../project-workspace';
 import type {
 	WorkbenchProjectNavigationMessages,
 	WorkbenchSidebarWorkspaceCreation,
-} from '../../../types/workbench-sidebar-types';
+} from '../components/workbench-sidebar/types/workbench-sidebar-types';
+import type {
+	WorkbenchActionMenuCommand,
+	WorkbenchActionMenuEntry,
+} from '../types/workbench-action-menu';
+import type { WorkbenchMachineMarks } from '../types/workbench-other-machines';
 
 interface ProjectNewWorkspaceMenuOptions {
 	readonly createWorkspace: (input: WorkbenchSidebarWorkspaceCreation) => void;

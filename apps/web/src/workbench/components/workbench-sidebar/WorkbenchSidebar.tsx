@@ -1,5 +1,7 @@
 import {
 	Button,
+	ContextMenu,
+	ContextMenuTrigger,
 	Kbd,
 	ProductIcon,
 	Tooltip,
@@ -16,8 +18,12 @@ import type { WorkbenchAgentNavigationInput } from '../../model/project-workbenc
 import type { WorkbenchAgentRowMenuHandlers } from '../../utils/workbench-agent-row-menu';
 
 import { useWorkspaceCreationActivation } from '../../hooks/useWorkspaceCreationActivation';
+import { useWorkspaceWorktrees } from '../../hooks/useWorkspaceWorktrees';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../model/workbench-terminal-location-activation';
+import { ignorePortaledMenuRequest } from '../../utils/ignorePortaledMenuRequest';
 import { NameDialog } from '../name-dialog/NameDialog';
+import { ProjectRenameDialog } from '../project-rename-dialog/ProjectRenameDialog';
+import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { SidebarNavigationIconChooser } from './components/sidebar-navigation-icon-chooser/SidebarNavigationIconChooser';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
 import { SidebarRowCard } from './components/sidebar-row-card/SidebarRowCard';
@@ -32,7 +38,6 @@ import { useWorkbenchSidebarFocusRequest } from './hooks/useWorkbenchSidebarFocu
 import { useWorkbenchSidebarKeyboard } from './hooks/useWorkbenchSidebarKeyboard';
 import { useWorkbenchSidebarWorkspaceLocations } from './hooks/useWorkbenchSidebarWorkspaceLocations';
 import { useWorkspaceAgentMenu } from './hooks/useWorkspaceAgentMenu';
-import { useWorkspaceWorktrees } from './hooks/useWorkspaceWorktrees';
 import type {
 	WorkbenchProjectNavigationMessages,
 	WorkbenchSidebarWorkspaceCreation,
@@ -40,6 +45,7 @@ import type {
 	WorkspaceFileBarMenu,
 	WorkspaceMachineMenu,
 } from './types/workbench-sidebar-types';
+import type { WorkbenchActionContextMenuEntry } from '../../types/workbench-action-menu';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../types/workbench-agent-overview';
 import type { WorkbenchAgentRowEndChoice } from '../../types/workbench-agent-row-end';
 import type { WorkbenchWorkspaceAgentLaunch } from '../../types/workbench-agent-start';
@@ -51,7 +57,7 @@ import styles from './WorkbenchSidebar.module.css';
 
 interface WorkbenchSidebarProps {
 	readonly progress: readonly WorkbenchProgress[];
-	/** What every Agent row shows at its end, which its card chooses. */
+	/** What every Agent row shows at its end, which its card and the list's menu choose. */
 	readonly agentRowEnd: WorkbenchAgentRowEndChoice;
 	/** Shows a Workspace a dragged content or Panel rests over; absent where contents do not move. */
 	readonly contentDragHover?: WorkbenchDragHover | undefined;
@@ -115,6 +121,8 @@ interface WorkbenchSidebarProps {
 	readonly searchLabel: string;
 	readonly searchShortcutId: string;
 	readonly searchShortcutLabel: string | undefined;
+	/** The menu of the list as a whole, which every part of it without a menu of its own opens. */
+	readonly sidebarMenu: readonly WorkbenchActionContextMenuEntry[];
 	/** The one-time hint that asks for a star, above the footer, present only while it shows. */
 	readonly starHint?: { readonly onClose: () => void; readonly onStar: () => void } | undefined;
 	readonly toggleProjectExpansion: (projectId: string) => void;
@@ -175,6 +183,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	searchLabel,
 	searchShortcutId,
 	searchShortcutLabel,
+	sidebarMenu,
 	starHint,
 	toggleProjectExpansion,
 	toggleRecentsExpansion,
@@ -333,88 +342,98 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 					</li>
 				</ul>
 				<div ref={scrollbar.sectionReference} className={styles['projectSection']}>
-					<div
-						ref={keyboard.listReference}
-						className={styles['projectRegion']}
-						data-navigation-reorder-scroll='true'
-						onBlur={keyboard.onBlur}
-						onFocus={keyboard.onFocus}
-						onKeyDown={keyboard.onKeyDown}
-					>
-						{/* Project and Recents headings name the groups; the list shows no heading of its own. */}
-						<ul
-							aria-label={projectLabel}
-							className={styles['projectList']}
-							data-sidebar-dragging={drag.held === null ? undefined : drag.held.kind}
-						>
-							{navigationGroups.map((group) => (
-								<ProjectNavigationItem
-									key={group.key}
-									alone={scopedProjectId !== null}
-									machineMarks={machineMarks}
-									activateWorkspace={(workspaceId, origin) => {
-										workspaceActivation.cancel();
-										activateWorkspace(workspaceId, origin);
-									}}
-									activeLocation={projectWorkspaceState.activeLocation}
-									createWorkspace={createWorkspace}
-									deleteWorkspace={deleteWorkspace}
-									expanded={
-										scopedProjectId !== null ||
-										(group.project === null
-											? group.pendingTitle !== null || projectWorkspaceState.recentsExpanded
-											: projectWorkspaceState.expandedProjectIds.includes(group.project.id))
-									}
-									dragging={
-										group.project !== null &&
-										drag.held?.kind === 'project' &&
-										drag.held.id === group.project.id
-									}
-									heldWorkspaceId={heldWorkspaceId}
-									icons={icons}
-									messages={projectNavigationMessages}
-									navigateAgent={(input) => {
-										workspaceActivation.cancel();
-										navigateAgent(input);
-									}}
-									acknowledgeAgentCompletion={acknowledgeAgentCompletion}
-									menuHandlers={menuHandlers}
-									group={group}
-									projectWorktrees={workspaceWorktrees.projectEntry}
-									prefetchWorktrees={workspaceWorktrees.prefetch}
-									refreshWorktrees={workspaceWorktrees.refresh}
-									onEntryPointerDown={drag.onEntryPointerDown}
-									removeProject={removeProject}
-									showProjectRename={view.showProjectRename}
-									showWorkspaceRename={view.showWorkspaceRename}
-									toggleProjectExpansion={toggleProjectExpansion}
-									toggleRecentsExpansion={toggleRecentsExpansion}
-									toggleMainAgentRow={toggleMainAgentRow}
-									toggleWorkspaceAgents={toggleWorkspaceAgents}
-									workspaceAgentOverviews={workspaceAgentOverviews}
-									agentMenu={agentMenu}
-									agentRowEnd={agentRowEnd.shown}
-									machineMenu={workspaceMachineMenu}
-									fileBarMenu={fileBarMenu}
-									workspaceLocations={workspaceLocations}
-									worktreeMenu={workspaceWorktrees.menu}
-									state={scopedProjectId === null ? shownState : projectWorkspaceState}
-									setWorkspaceProject={setWorkspaceProject}
-									showWorkspaceProjectCreation={view.showWorkspaceProjectCreation}
+					<ContextMenu>
+						<ContextMenuTrigger
+							render={
+								<div
+									ref={keyboard.listReference}
+									className={styles['projectRegion']}
+									data-navigation-reorder-scroll='true'
+									data-slot='workbench-sidebar-list'
+									onBlur={keyboard.onBlur}
+									onFocus={keyboard.onFocus}
+									onKeyDown={keyboard.onKeyDown}
 								/>
-							))}
-						</ul>
-						{/* The drop area exists only while a Project is dragged, after the last one. */}
-						{drag.dropArea === null ? null : (
-							<div
-								className={styles['dropArea']}
-								data-hovered={drag.dropAreaHovered || undefined}
-								data-sidebar-drop-area={drag.dropArea}
+							}
+							onContextMenu={ignorePortaledMenuRequest}
+							onTouchStart={ignorePortaledMenuRequest}
+						>
+							{/* Project and Recents headings name the groups; the list shows no heading of its own. */}
+							<ul
+								aria-label={projectLabel}
+								className={styles['projectList']}
+								data-sidebar-dragging={drag.held === null ? undefined : drag.held.kind}
 							>
-								{projectNavigationMessages.dropEndOfProjects}
-							</div>
-						)}
-					</div>
+								{navigationGroups.map((group) => (
+									<ProjectNavigationItem
+										key={group.key}
+										alone={scopedProjectId !== null}
+										machineMarks={machineMarks}
+										activateWorkspace={(workspaceId, origin) => {
+											workspaceActivation.cancel();
+											activateWorkspace(workspaceId, origin);
+										}}
+										activeLocation={projectWorkspaceState.activeLocation}
+										createWorkspace={createWorkspace}
+										deleteWorkspace={deleteWorkspace}
+										expanded={
+											scopedProjectId !== null ||
+											(group.project === null
+												? group.pendingTitle !== null || projectWorkspaceState.recentsExpanded
+												: projectWorkspaceState.expandedProjectIds.includes(group.project.id))
+										}
+										dragging={
+											group.project !== null &&
+											drag.held?.kind === 'project' &&
+											drag.held.id === group.project.id
+										}
+										heldWorkspaceId={heldWorkspaceId}
+										icons={icons}
+										messages={projectNavigationMessages}
+										navigateAgent={(input) => {
+											workspaceActivation.cancel();
+											navigateAgent(input);
+										}}
+										acknowledgeAgentCompletion={acknowledgeAgentCompletion}
+										menuHandlers={menuHandlers}
+										group={group}
+										projectWorktrees={workspaceWorktrees.projectEntry}
+										prefetchWorktrees={workspaceWorktrees.prefetch}
+										refreshWorktrees={workspaceWorktrees.refresh}
+										onEntryPointerDown={drag.onEntryPointerDown}
+										removeProject={removeProject}
+										showProjectRename={view.showProjectRename}
+										showWorkspaceRename={view.showWorkspaceRename}
+										toggleProjectExpansion={toggleProjectExpansion}
+										toggleRecentsExpansion={toggleRecentsExpansion}
+										toggleMainAgentRow={toggleMainAgentRow}
+										toggleWorkspaceAgents={toggleWorkspaceAgents}
+										workspaceAgentOverviews={workspaceAgentOverviews}
+										agentMenu={agentMenu}
+										agentRowEnd={agentRowEnd.shown}
+										machineMenu={workspaceMachineMenu}
+										fileBarMenu={fileBarMenu}
+										workspaceLocations={workspaceLocations}
+										worktreeMenu={workspaceWorktrees.menu}
+										state={scopedProjectId === null ? shownState : projectWorkspaceState}
+										setWorkspaceProject={setWorkspaceProject}
+										showWorkspaceProjectCreation={view.showWorkspaceProjectCreation}
+									/>
+								))}
+							</ul>
+							{/* The drop area exists only while a Project is dragged, after the last one. */}
+							{drag.dropArea === null ? null : (
+								<div
+									className={styles['dropArea']}
+									data-hovered={drag.dropAreaHovered || undefined}
+									data-sidebar-drop-area={drag.dropArea}
+								>
+									{projectNavigationMessages.dropEndOfProjects}
+								</div>
+							)}
+						</ContextMenuTrigger>
+						<WorkbenchActionContextMenuContent entries={sidebarMenu} />
+					</ContextMenu>
 					<span aria-hidden='true' className={styles['scrollEdge']} data-edge='start' />
 					<span aria-hidden='true' className={styles['scrollEdge']} data-edge='end' />
 					<div
@@ -531,18 +550,11 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 				/>
 			)}
 			{projectRename === null ? null : (
-				<NameDialog
-					blank={locationNameBlank}
-					messages={locationNameMessages}
-					name={projectRename.name}
+				<ProjectRenameDialog
+					messages={projectNavigationMessages}
 					onClose={projectRename.close}
-					onNameChange={projectRename.setName}
-					onSubmit={(name) => {
-						renameProject(projectRename.project.id, name);
-						projectRename.close();
-					}}
-					submitLabel={projectNavigationMessages.renameSubmit}
-					title={projectNavigationMessages.projectRenameTitle}
+					onRename={renameProject}
+					project={projectRename.project}
 				/>
 			)}
 			{workspaceProjectCreation === null ? null : (

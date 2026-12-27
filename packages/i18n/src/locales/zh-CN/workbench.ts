@@ -30,6 +30,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': '重命名',
 	'workbench.workspaces.rename.title': '重命名工作区',
 	'workbench.projects.menu.dissolve': '取消分组',
+	'workbench.projects.menu.new': '新建项目',
 	'workbench.projects.menu.rename': '重命名',
 	'workbench.projects.rename.title': '重命名项目',
 	'workbench.names.required': '请输入名称。',

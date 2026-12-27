@@ -9,9 +9,7 @@ import type {
 
 interface ProjectRenameView {
 	readonly close: () => void;
-	readonly name: string;
 	readonly project: WorkbenchProject;
-	readonly setName: (name: string) => void;
 }
 
 interface WorkspaceRenameView {
@@ -37,17 +35,11 @@ interface WorkbenchSidebarView {
 
 export function useWorkbenchSidebar(state: ProjectWorkspaceState): WorkbenchSidebarView {
 	const [renamedProjectId, setRenamedProjectId] = React.useState<string | null>(null);
-	const [projectName, setProjectName] = React.useState('');
 	const [groupingWorkspaceId, setGroupingWorkspaceId] = React.useState<string | null>(null);
 	const [groupName, setGroupName] = React.useState('');
 	const [renamedWorkspaceId, setRenamedWorkspaceId] = React.useState<string | null>(null);
 	const [workspaceName, setWorkspaceName] = React.useState('');
-	const showProjectRename = useMemoizedFn((projectId: string) => {
-		const project = state.projects.find((candidate) => candidate.id === projectId);
-		if (project === undefined) return;
-		setProjectName(project.name);
-		setRenamedProjectId(projectId);
-	});
+	const showProjectRename = useMemoizedFn((projectId: string) => setRenamedProjectId(projectId));
 	const showWorkspaceRename = useMemoizedFn((workspaceId: string) => {
 		const workspace = state.workspaces.find((candidate) => candidate.id === workspaceId);
 		if (workspace === undefined) return;
@@ -79,14 +71,7 @@ export function useWorkbenchSidebar(state: ProjectWorkspaceState): WorkbenchSide
 			setGroupingWorkspaceId(workspaceId);
 		},
 		projectRename:
-			renamedProject === null
-				? null
-				: {
-						close: closeProjectRename,
-						name: projectName,
-						project: renamedProject,
-						setName: setProjectName,
-					},
+			renamedProject === null ? null : { close: closeProjectRename, project: renamedProject },
 		showProjectRename,
 		showWorkspaceRename,
 		workspaceRename:

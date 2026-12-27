@@ -86,7 +86,7 @@ Close Workspace is a destructive Action with the shared confirmation dialog. Ung
 
 ## Project Folder acquisition
 
-The sidebar's New Workspace control is immediate, and creates in [the listed Project](#the-listed-project) where the list shows one. The sidebar has no New Project row: New Project… (`workbench.project.new`) in Search offers Select Folder and New Folder, the latter only where the host supplies the creation capability, and the workflow belongs to the window, so it runs while the sidebar is hidden. As in the TUI, New Project… also sits in a Workspace's Move to Project submenu. Native Desktop selection picks one folder without changing disk state, and the Server decides whether it can hold a Workspace; a composition without that capability asks for one path instead and does not validate it. Folder-derived group names use the final path segment, falling back to the trimmed path for a root.
+The sidebar's New Workspace control is immediate, and creates in [the listed Project](#the-listed-project) where the list shows one. The sidebar has no New Project row: New Project (`workbench.project.new`) in Search and in [the list's own menu](#project-navigation-action-menus) offers Select Folder and New Folder, the latter only where the host supplies the creation capability, and the workflow belongs to the window, so it runs while the sidebar is hidden. As in the TUI, New Project… also sits in a Workspace's Move to Project submenu. Native Desktop selection picks one folder without changing disk state, and the Server decides whether it can hold a Workspace; a composition without that capability asks for one path instead and does not validate it. Folder-derived group names use the final path segment, falling back to the trimmed path for a root.
 
 Rename asks for a Project's or Workspace's name in one field that the Dialog's title labels, prefilled with the current name. The name is kept exactly as typed, as the protocol and the TUI keep it: a name that is blank by Unicode White_Space or longer than 512 characters is refused on submit or blur with a localized reason. Renaming a Workspace keeps the directory it records. New Project… in a Workspace's Move to Project submenu asks the same way for the new Project's name, prefilled with the Workspace's, and commits the Project and that Workspace's membership together. A Dialog whose Project or Workspace leaves closes with it. A Project gains a folder only through a Workspace that records it.
 
@@ -198,7 +198,8 @@ start and its last folder both show. The machine is named in its color.
 Rows leave these facts out until the person wants them there. In an Agent's card the time, the product
 and the machine each end with an eye, open while the rows show that fact at their end and closed while
 they do not; all three start closed. A press on one changes every Agent row at once and leaves the card
-open. The choice is one for the whole list and the device.
+open. The choice is one for the whole list and the device, and touch and the keyboard, which have no
+card, make it under Show at Row End in [the list's own menu](#project-navigation-action-menus).
 
 A Project's tile on the [rail](workbench.md#rail) shows the same card with the same timing: the
 Project's name, how many Workspaces it has, and its Agents' states in words, most urgent first.
@@ -277,12 +278,20 @@ Each Project row and Workspace row owns one ordered action-menu model. The row's
 opens that model as an anchored Dropdown Menu; right-click or long press on the row opens the same
 model as a pointer-positioned Context Menu. Both projections preserve item order, grouping, icons,
 labels, destructive presentation, disabled state, and callbacks. They are render adapters, not
-independent action definitions.
+independent action definitions. A Project's tile on the [rail](workbench.md#rail) opens its Project's
+model too, whatever the list shows or hides; the icon chooser then stands beside the tile.
+
+The rest of the list, below its rows and between them, and the rail outside its Projects' tiles open
+one menu, the list's own: New Workspace; New Project ▸ with Select Folder… and New Folder…, or New
+Project… alone where the host cannot create a folder; Show at Row End ▸ with a check item for the
+time, the Agent type and, once the Session has another machine, the machine, which leave the menu
+open; and Hide Sidebar or Show Sidebar. The list's empty part takes no focus, so the keyboard opens
+this menu from the rail's mark.
 
 Opening either menu does not activate a Workspace, toggle Project disclosure, or otherwise mutate
 Project and Workspace state. Dismissal invokes no action. The product suppresses the native browser
-context menu only inside a row that owns this product Context Menu. Selecting an entry through
-either projection invokes the same callback exactly once.
+context menu only where it opens its own: on a row, in the rest of the list and on the rail. Selecting
+an entry through either projection invokes the same callback exactly once.
 
 Row tools are hidden at rest. Hover, focus within the owning row, and an open menu reveal them
 immediately; hidden controls receive no pointer input. They are never tab stops: the list is one tab

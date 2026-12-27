@@ -20,7 +20,7 @@ import { useWorkbenchSidebar } from '../useWorkbenchSidebar';
 afterEach(cleanup);
 
 describe('useWorkbenchSidebar', () => {
-	it('prepares and clears Project and Workspace rename drafts', () => {
+	it('opens and closes the rename of a Project and of a Workspace', () => {
 		const state = projectState();
 		const rendered = renderHook(
 			({ snapshot }: { readonly snapshot: ProjectWorkspaceState }) => useWorkbenchSidebar(snapshot),
@@ -29,11 +29,8 @@ describe('useWorkbenchSidebar', () => {
 
 		act(() => rendered.result.current.showProjectRename(fixtureProjectId(1)));
 		expect(rendered.result.current.projectRename).toMatchObject({
-			name: 'orchbee',
-			project: { id: fixtureProjectId(1) },
+			project: { id: fixtureProjectId(1), name: 'orchbee' },
 		});
-		act(() => rendered.result.current.projectRename?.setName('Orchbee'));
-		expect(rendered.result.current.projectRename?.name).toBe('Orchbee');
 		act(() => rendered.result.current.projectRename?.close());
 		expect(rendered.result.current.projectRename).toBeNull();
 

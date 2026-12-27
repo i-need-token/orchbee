@@ -30,6 +30,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.workspaces.menu.rename': 'Rename',
 	'workbench.workspaces.rename.title': 'Rename Workspace',
 	'workbench.projects.menu.dissolve': 'Ungroup',
+	'workbench.projects.menu.new': 'New Project',
 	'workbench.projects.menu.rename': 'Rename',
 	'workbench.projects.rename.title': 'Rename Project',
 	'workbench.names.required': 'Enter a name.',

@@ -1,4 +1,5 @@
 import {
+	ContextMenuCheckboxItem,
 	ContextMenuGroup,
 	ContextMenuItem,
 	ContextMenuLabel,
@@ -14,9 +15,8 @@ import {
 import * as React from 'react';
 
 import type {
-	WorkbenchActionMenuChoice,
+	WorkbenchActionContextMenuEntry,
 	WorkbenchActionMenuCommand,
-	WorkbenchActionMenuEntry,
 	WorkbenchActionMenuGroup,
 } from '../../types/workbench-action-menu';
 import { WorkbenchActionMenuColumnsGroup } from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup';
@@ -25,8 +25,7 @@ import { WorkbenchActionMenuSearchSubmenu } from '../workbench-action-menu-searc
 import styles from './WorkbenchActionContextMenuItems.module.css';
 
 interface WorkbenchActionContextMenuItemsProps {
-	/** A choice shows only in a context menu: no ellipsis menu holds one. */
-	readonly entries: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[];
+	readonly entries: readonly WorkbenchActionContextMenuEntry[];
 }
 
 /**
@@ -111,6 +110,26 @@ export function WorkbenchActionContextMenuItems({
 											</ContextMenuRadioItem>
 										))}
 									</ContextMenuRadioGroup>
+								</ContextMenuSubContent>
+							</ContextMenuSub>
+						);
+					case 'checks':
+						return (
+							<ContextMenuSub key={entry.id}>
+								<ContextMenuSubTrigger>
+									<ProductIcon name={entry.icon} size='menu-leading' />
+									<span className={styles['label']}>{entry.label}</span>
+								</ContextMenuSubTrigger>
+								<ContextMenuSubContent aria-label={entry.label}>
+									{entry.checks.map((check) => (
+										<ContextMenuCheckboxItem
+											key={check.id}
+											checked={check.checked}
+											onCheckedChange={check.onToggle}
+										>
+											{check.label}
+										</ContextMenuCheckboxItem>
+									))}
 								</ContextMenuSubContent>
 							</ContextMenuSub>
 						);

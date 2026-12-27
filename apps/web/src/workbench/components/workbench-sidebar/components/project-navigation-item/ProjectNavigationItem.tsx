@@ -18,6 +18,12 @@ import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-ma
 import type { WorkbenchProgress } from '../../../../hooks/useWorkbenchProgress';
 import type { WorkbenchAgentNavigationInput } from '../../../../model/project-workbench-agent-overview';
 import { projectIconView } from '../../../../model/workbench-navigation-icon-views';
+import {
+	navigationMenuAriaKeyShortcuts,
+	navigationRowAriaKeyShortcuts,
+} from '../../../../utils/navigation-menu-shortcuts';
+import { projectNavigationMenu } from '../../../../utils/projectNavigationMenu';
+import { projectNewWorkspaceMenu } from '../../../../utils/projectNewWorkspaceMenu';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../utils/workbench-agent-row-menu';
 
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../model/workbench-terminal-location-activation';
@@ -28,7 +34,7 @@ import type { SidebarDragItem } from '../../model/sidebar-drag-destination';
 import type { SidebarNavigationGroup } from '../../model/sidebarNavigationGroups';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkspaceAgentMenu } from '../../hooks/useWorkspaceAgentMenu';
-import type { WorkspaceWorktreeMenu } from '../../hooks/useWorkspaceWorktrees';
+import type { WorkspaceWorktreeMenu } from '../../../../hooks/useWorkspaceWorktrees';
 import type {
 	SidebarNavigationIcons,
 	WorkbenchProjectNavigationMessages,
@@ -44,14 +50,9 @@ import {
 } from './components/workspace-navigation-row/WorkspaceNavigationRow';
 import { useProjectNavigationMenuFocus } from './hooks/useProjectNavigationMenuFocus';
 import {
-	navigationMenuAriaKeyShortcuts,
-	navigationRowAriaKeyShortcuts,
-} from './utils/navigation-menu-shortcuts';
-import {
 	handleNavigationRowKeyDown,
 	suppressDuplicateNavigationContextMenu,
 } from './utils/navigation-row-menu';
-import { projectNewWorkspaceMenu } from './utils/projectNewWorkspaceMenu';
 import styles from './ProjectNavigationItem.module.css';
 
 interface ProjectNavigationItemProps {
@@ -215,49 +216,21 @@ export function ProjectNavigationItem({
 	const projectMenuEntries: readonly WorkbenchActionMenuEntry[] =
 		project === null || newWorkspaceMenu === null
 			? []
-			: [
-					newWorkspaceMenu,
-					...(worktreesEntry === null ? [] : [worktreesEntry]),
-					{
-						icon: 'edit',
-						id: 'rename-project',
-						kind: 'command',
-						label: messages.projectMenuRename,
-						onSelect: () => showProjectRename(project.id),
-					},
-					...(icons === undefined
-						? []
-						: [
-								{
-									icon: 'icon-tile' as const,
-									id: 'project-icon',
-									kind: 'command' as const,
-									label: messages.iconMenu,
-									onSelect: () => icons.showChooser({ kind: 'project', projectId: project.id }),
+			: projectNavigationMenu({
+					dissolve: () => removeProject(project.id),
+					icon:
+						icons === undefined
+							? undefined
+							: {
+									chosen: icons.choices.projects[project.id] !== undefined,
+									reset: () => icons.reset({ kind: 'project', projectId: project.id }),
+									showChooser: () => icons.showChooser({ kind: 'project', projectId: project.id }),
 								},
-								// A Project that has an icon can go without one again.
-								...(icons.choices.projects[project.id] === undefined
-									? []
-									: [
-											{
-												icon: 'discard' as const,
-												id: 'project-icon-reset',
-												kind: 'command' as const,
-												label: messages.iconMenuReset,
-												onSelect: () => icons.reset({ kind: 'project', projectId: project.id }),
-											},
-										]),
-							]),
-					{ id: 'dissolve-project-separator', kind: 'separator' },
-					// Dissolving keeps every Workspace, so it is not destructive.
-					{
-						icon: 'ungroup',
-						id: 'dissolve-project',
-						kind: 'command',
-						label: messages.projectMenuDissolve,
-						onSelect: () => removeProject(project.id),
-					},
-				];
+					messages,
+					newWorkspace: newWorkspaceMenu,
+					showRename: () => showProjectRename(project.id),
+					worktrees: worktreesEntry,
+				});
 	const name = project?.name ?? pendingTitle ?? messages.recents;
 	// A Project shows an icon before its name once a person chose one.
 	const icon = project === null ? null : projectIconView(icons?.choices, project);

@@ -3,7 +3,7 @@ import type { KeyboardEvent, MouseEvent } from 'react';
 import {
 	matchesNavigationMenuShortcut,
 	matchesNavigationRenameShortcut,
-} from './navigation-menu-shortcuts';
+} from '../../../../../utils/navigation-menu-shortcuts';
 
 /** Marks a menu trigger that a row shortcut is opening, so the menu opens beside that row. */
 const KEYBOARD_ORIGIN = 'data-navigation-menu-keyboard-origin';

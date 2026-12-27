@@ -1,21 +1,25 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { processesPageMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { ContextMenu, ContextMenuTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { NavigationIcon } from '../../../navigation-icon';
-import type { WorkbenchProject, WorkbenchWorkspace } from '../../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
 import type { WorkbenchProjectAgentsView } from '../../types/workbench-agent-overview';
-import type { WorkbenchNavigationIconChoices } from '../../types/workbench-navigation-icons';
+import { ignorePortaledMenuRequest } from '../../utils/ignorePortaledMenuRequest';
+import { matchesNavigationMenuShortcut } from '../../utils/navigation-menu-shortcuts';
+import { ProjectRenameDialog } from '../project-rename-dialog/ProjectRenameDialog';
+import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { RailDoor } from './components/rail-door/RailDoor';
 import { RailMark } from './components/rail-mark/RailMark';
 import { RailProjectCard } from './components/rail-project-card/RailProjectCard';
+import { RailProjectIconChooser } from './components/rail-project-icon-chooser/RailProjectIconChooser';
 import { RailScopeButton } from './components/rail-scope-button/RailScopeButton';
+import { useRailMenu, type RailMenuOptions } from './hooks/useRailMenu';
 import styles from './WorkbenchRail.module.css';
 
-interface WorkbenchRailProps {
-	readonly iconChoices: WorkbenchNavigationIconChoices | null;
+interface WorkbenchRailProps extends RailMenuOptions {
 	/** Whether the Sidebar's list shows; absent where it fills the window and no tile hides it. */
 	readonly listOpen: boolean | undefined;
 	/** Opens Ports & Processes; absent where the Session lists none. */
@@ -31,39 +35,92 @@ interface WorkbenchRailProps {
 	readonly processesPageShortcutLabel: string | undefined;
 	/** The Agents of each Project, and under null of the Workspaces in none. */
 	readonly projectAgents: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
-	/** In the Server's order. */
-	readonly projects: readonly WorkbenchProject[];
-	/** The Project the Sidebar lists; null while it lists every Workspace. */
-	readonly scopedProjectId: string | null;
+	readonly renameProject: (projectId: string, name: string) => void;
 	readonly settingsLabel: string;
 	readonly settingsShortcutId: string;
 	readonly settingsShortcutLabel: string | undefined;
-	readonly workspaces: readonly WorkbenchWorkspace[];
+}
+
+/** A right click asks for a menu alone, so the keys stay with what has them and return there. */
+function keepKeys(event: React.MouseEvent): void {
+	if (event.button !== 0 || event.ctrlKey) event.preventDefault();
+}
+
+/** A held finger opens the menu before it lifts, which is then no press of what it rested on. */
+function takeNoPress(event: React.MouseEvent): void {
+	event.stopPropagation();
+}
+
+/** The keys that open a row's menu ask here for the one a right click on the focused control opens. */
+function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
+	const { currentTarget, target } = event;
+	if (
+		!(target instanceof Element) ||
+		!currentTarget.contains(target) ||
+		!matchesNavigationMenuShortcut(event.nativeEvent)
+	) {
+		return;
+	}
+	event.preventDefault();
+	const { right, top } = target.getBoundingClientRect();
+	target.dispatchEvent(
+		new MouseEvent('contextmenu', {
+			bubbles: true,
+			cancelable: true,
+			clientX: right,
+			clientY: top,
+		}),
+	);
 }
 
 /**
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
  * product's mark, which has the list show every Workspace, a tile for each Project, which has it show
  * that one, and at the foot what belongs to no Workspace. The raised tile, whose list shows, hides it,
- * so each tile is its own way back. It switches what the list shows, never what the window does.
+ * so each tile is its own way back. It switches what the list shows, never what the window does. A
+ * tile has the menu of its Project's heading in the list, and everything else the list's own.
  */
 export const WorkbenchRail = React.memo(function WorkbenchRail({
+	activateWorkspace,
+	createWorkspace,
 	iconChoices,
 	listOpen,
+	machineMarks,
+	messages,
+	navigationIcons,
 	onProcessesPage,
 	onScope,
 	onSettings,
 	processesPageAvailable,
 	processesPageShortcutLabel,
 	projectAgents,
-	projects,
-	scopedProjectId,
+	projectWorkspaceState,
+	removeProject,
+	renameProject,
 	settingsLabel,
 	settingsShortcutId,
 	settingsShortcutLabel,
-	workspaces,
+	sidebarMenu,
+	subscribeNavigation,
+	workspaceLocationSource,
+	worktreeCommands,
 }: WorkbenchRailProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
+	const { projects, scopedProjectId, workspaces } = projectWorkspaceState;
+	const menu = useRailMenu({
+		activateWorkspace,
+		createWorkspace,
+		iconChoices,
+		machineMarks,
+		messages,
+		navigationIcons,
+		projectWorkspaceState,
+		removeProject,
+		sidebarMenu,
+		subscribeNavigation,
+		workspaceLocationSource,
+		worktreeCommands,
+	});
 	const allWorkspaces = intl.formatMessage(workbenchMessages.railAllWorkspaces);
 	const askingOf = (projectId: string | null) => projectAgents.get(projectId)?.asking ?? null;
 	const labelOf = (scope: string, asking: WorkbenchProjectAgentsView['asking']) =>
@@ -82,76 +139,117 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 		onProcessesPage?.(event.detail === 0 ? 'keyboard' : 'button'),
 	);
 	return (
-		<nav
-			aria-label={intl.formatMessage(workbenchMessages.railLabel)}
-			className={styles['root']}
-			data-slot='workbench-rail'
-		>
-			{/* Before every control over it, so each takes itself out of the region. */}
-			<div
-				aria-hidden='true'
-				className={styles['dragRegion']}
-				data-slot='workbench-window-drag-region'
-			/>
-			<div className={styles['head']} data-slot='workbench-rail-head'>
-				<RailScopeButton
-					expanded={scopedProjectId === null ? listOpen : undefined}
-					label={labelOf(allWorkspaces, askingOf(null))}
-					pressed={scopedProjectId === null}
-					slot='workbench-rail-all'
-					state={askingOf(null)}
-					tooltip={allWorkspaces}
-					onPress={() => onScope(null)}
+		<>
+			<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
+				<ContextMenuTrigger
+					render={
+						<nav
+							aria-label={intl.formatMessage(workbenchMessages.railLabel)}
+							className={styles['root']}
+							data-list-beside={listOpen !== false || undefined}
+							data-slot='workbench-rail'
+						/>
+					}
+					onClickCapture={menu.open ? takeNoPress : undefined}
+					onContextMenu={ignorePortaledMenuRequest}
+					onKeyDown={askForMenu}
+					onMouseDown={keepKeys}
+					onTouchStart={ignorePortaledMenuRequest}
 				>
-					<RailMark />
-				</RailScopeButton>
-			</div>
-			<div
-				className={styles['projects']}
-				data-slot='workbench-rail-projects'
-				ref={projectsReference}
-			>
-				{projects.map((project) => (
-					<RailScopeButton
-						key={project.id}
-						expanded={scopedProjectId === project.id ? listOpen : undefined}
-						label={labelOf(project.name, askingOf(project.id))}
-						pressed={scopedProjectId === project.id}
-						slot='workbench-rail-project'
-						state={askingOf(project.id)}
-						projectId={project.id}
-						onPress={() => onScope(project.id)}
+					{/* Before every control over it, so each takes itself out of the region. */}
+					<div
+						aria-hidden='true'
+						className={styles['dragRegion']}
+						data-slot='workbench-window-drag-region'
+					/>
+					<div className={styles['head']} data-slot='workbench-rail-head'>
+						<RailScopeButton
+							expanded={scopedProjectId === null ? listOpen : undefined}
+							label={labelOf(allWorkspaces, askingOf(null))}
+							menuOpen={menu.openOf(null)}
+							pressed={scopedProjectId === null}
+							slot='workbench-rail-all'
+							state={askingOf(null)}
+							tooltip={allWorkspaces}
+							onPress={() => onScope(null)}
+						>
+							<RailMark />
+						</RailScopeButton>
+					</div>
+					<div
+						className={styles['projects']}
+						data-slot='workbench-rail-projects'
+						ref={projectsReference}
 					>
-						<NavigationIcon size='tile' view={projectTileIconView(iconChoices, project)} />
-					</RailScopeButton>
-				))}
-			</div>
+						{projects.map((project) => (
+							<RailScopeButton
+								key={project.id}
+								choosingIcon={menu.choosingIcon?.id === project.id}
+								expanded={scopedProjectId === project.id ? listOpen : undefined}
+								label={labelOf(project.name, askingOf(project.id))}
+								menuOpen={menu.openOf(project.id)}
+								pressed={scopedProjectId === project.id}
+								slot='workbench-rail-project'
+								state={askingOf(project.id)}
+								projectId={project.id}
+								onPress={() => onScope(project.id)}
+								onReach={() => menu.prefetch(project.id)}
+							>
+								<NavigationIcon size='tile' view={projectTileIconView(iconChoices, project)} />
+							</RailScopeButton>
+						))}
+					</div>
+					<div className={styles['foot']}>
+						{onProcessesPage === undefined ? null : (
+							<RailDoor
+								icon='plug'
+								label={intl.formatMessage(processesPageMessages.openPage)}
+								onPress={processesPageAvailable ? pressProcessesPage : undefined}
+								shortcutId={WORKBENCH_ACTION_IDS.openProcessesPage}
+								shortcutLabel={processesPageShortcutLabel}
+								slot='workbench-rail-processes'
+							/>
+						)}
+						<RailDoor
+							icon='settings'
+							label={settingsLabel}
+							onPress={onSettings}
+							shortcutId={settingsShortcutId}
+							shortcutLabel={settingsShortcutLabel}
+							slot='workbench-rail-settings'
+						/>
+					</div>
+				</ContextMenuTrigger>
+				<WorkbenchActionContextMenuContent entries={menu.entries} />
+			</ContextMenu>
 			<RailProjectCard
 				listReference={projectsReference}
 				projectAgents={projectAgents}
 				projects={projects}
 				workspaces={workspaces}
 			/>
-			<div className={styles['foot']}>
-				{onProcessesPage === undefined ? null : (
-					<RailDoor
-						icon='plug'
-						label={intl.formatMessage(processesPageMessages.openPage)}
-						onPress={processesPageAvailable ? pressProcessesPage : undefined}
-						shortcutId={WORKBENCH_ACTION_IDS.openProcessesPage}
-						shortcutLabel={processesPageShortcutLabel}
-						slot='workbench-rail-processes'
-					/>
-				)}
-				<RailDoor
-					icon='settings'
-					label={settingsLabel}
-					onPress={onSettings}
-					shortcutId={settingsShortcutId}
-					shortcutLabel={settingsShortcutLabel}
-					slot='workbench-rail-settings'
+			{menu.choosingIcon === null ||
+			navigationIcons === undefined ||
+			iconChoices === null ? null : (
+				<RailProjectIconChooser
+					// Each Project opens the chooser anew, on the page of its own picture.
+					key={menu.choosingIcon.id}
+					choices={iconChoices}
+					choose={navigationIcons.choose}
+					listReference={projectsReference}
+					messages={messages.iconPicker}
+					project={menu.choosingIcon}
+					onClose={menu.closeIconChooser}
 				/>
-			</div>
-		</nav>
+			)}
+			{menu.renaming === null ? null : (
+				<ProjectRenameDialog
+					messages={messages}
+					onClose={menu.closeRename}
+					onRename={renameProject}
+					project={menu.renaming}
+				/>
+			)}
+		</>
 	);
 });

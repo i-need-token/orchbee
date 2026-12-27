@@ -116,6 +116,7 @@ import { useWorkbenchRepositoryStar } from './hooks/useWorkbenchRepositoryStar';
 import { useWorkbenchStarHint } from './hooks/useWorkbenchStarHint';
 import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
+import { useWorkbenchSidebarMenu } from './hooks/useWorkbenchSidebarMenu';
 import type {
 	WorkbenchFileBarHost,
 	WorkbenchFileBarHostOptions,
@@ -1400,9 +1401,26 @@ export function Workbench({
 		view.closeSurfacesOverContent();
 		openShownProcessesPage?.(source);
 	});
+	const sidebarMenu = useWorkbenchSidebarMenu({
+		afterMenu: view.afterMenu,
+		createWorkspace: view.createWorkspace,
+		machinesSaved: machineMarks !== null,
+		newFolderAvailable: view.newFolderAvailable,
+		newProject: view.newProject,
+		newWorkspaceShortcutLabel: view.newWorkspaceShortcutLabel,
+		rowEnd: agentRowEnd,
+		sidebarShortcutLabel: view.sidebarShortcutLabel,
+		sidebarToggleLabel: view.sidebarToggleLabel,
+		toggleSidebar: view.toggleSidebar,
+	});
 	const rail = (
 		<WorkbenchRail
+			activateWorkspace={view.activateWorkspace}
+			createWorkspace={view.createWorkspace}
 			iconChoices={navigationIconChoices}
+			machineMarks={machineMarks}
+			messages={view.projectNavigationMessages}
+			navigationIcons={view.authority.navigationIcons}
 			onProcessesPage={openShownProcessesPage === undefined ? undefined : openProcessesPageFromRail}
 			listOpen={railShown ? view.isSidebarVisible : undefined}
 			onScope={view.pressSidebarScope}
@@ -1410,12 +1428,16 @@ export function Workbench({
 			processesPageAvailable={activeLocation.kind === 'workspace'}
 			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}
 			projectAgents={agentPresentation.projectAgents}
-			projects={view.projectWorkspaceState.projects}
-			scopedProjectId={view.projectWorkspaceState.scopedProjectId}
+			projectWorkspaceState={view.projectWorkspaceState}
+			removeProject={view.removeProject}
+			renameProject={view.renameProject}
 			settingsLabel={view.settingsLabel}
 			settingsShortcutId={view.settingsShortcutId}
 			settingsShortcutLabel={view.settingsShortcutLabel}
-			workspaces={view.projectWorkspaceState.workspaces}
+			sidebarMenu={sidebarMenu}
+			subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
+			workspaceLocationSource={workspaceLocationSource}
+			worktreeCommands={view.worktreeCommands}
 		/>
 	);
 	// One sidebar, docked in its resizable panel, opened over the content in a narrow window, or
@@ -1490,6 +1512,7 @@ export function Workbench({
 					searchShortcutId={view.searchShortcutId}
 					searchShortcutLabel={view.searchShortcutLabel}
 					focusRequest={view.sidebarFocusRequest}
+					sidebarMenu={sidebarMenu}
 					starHint={starHintShown ? starHintCard : undefined}
 					toggleProjectExpansion={view.toggleProjectExpansion}
 					toggleRecentsExpansion={view.toggleRecentsExpansion}

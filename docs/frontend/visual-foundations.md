@@ -339,8 +339,9 @@ the File Bar. Every sheet is the same sheet: `--ob-comp-workbench-sheet-inset` f
 sides and foot, under the row, with the same corners and shadow, so two sheets stand the same
 distance apart whatever they show. Where the File Bar opens over the layout or fills the window,
 the raised surface it brings holds its row and its view, with no sheet inside it. Regions on the
-ground have no line between them, and the pointer's shape alone marks a resize edge under the
-pointer and during a drag: its line shows only with keyboard focus. Each shadow has one use:
+ground have no line between them but one, the hairline that parts the rail from the list it switches
+while that list shows. The pointer's shape alone marks a resize edge under the pointer and during a
+drag: its line shows only with keyboard focus. Each shadow has one use:
 `--ob-sys-shadow-sheet` lifts a sheet off the ground,
 `--ob-sys-shadow-current` what is current on the ground, with `--ob-sys-shadow-current-inset` where
 a list's rows touch and the hairline must lie inside the row, over the ground's color so that it is

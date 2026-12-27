@@ -27,8 +27,9 @@
    covered layout, which follows the surfaces over it, claims no region. A region is an element's
    whole box, which nothing that scrolls or clips it cuts, so in a Tab row too full to show every Tab
    the clip that shows them is no-drag, never the Tabs, which would reach past it over the rest of the
-   title bar. The rail is one region from the window's top to its foot, so what lies over the layout
-   and may reach over it, the floating window and the dialogs, takes its own box out. */
+   title bar. A region gives its right clicks to the window's system menu, so the rail's is its top
+   band alone and the rest opens the rail's own menu. What lies over the layout and may reach over a
+   region, the floating window and the dialogs, takes its own box out. */
 .root
 	:global(
 		:is(

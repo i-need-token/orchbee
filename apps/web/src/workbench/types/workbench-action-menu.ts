@@ -119,6 +119,20 @@ export interface WorkbenchActionMenuChoice {
 	readonly value: string;
 }
 
+/** A few things, each switched on and off by itself: a submenu of checks, which a press leaves open. */
+interface WorkbenchActionMenuChecks {
+	readonly checks: readonly {
+		readonly checked: boolean;
+		readonly id: string;
+		readonly label: string;
+		readonly onToggle: () => void;
+	}[];
+	readonly icon: ProductIconName;
+	readonly id: string;
+	readonly kind: 'checks';
+	readonly label: string;
+}
+
 export type WorkbenchActionMenuEntry =
 	| WorkbenchActionMenuCatalogContent
 	| WorkbenchActionMenuCommand
@@ -127,3 +141,9 @@ export type WorkbenchActionMenuEntry =
 	| WorkbenchActionMenuSearchSubmenu
 	| WorkbenchActionMenuSeparator
 	| WorkbenchActionMenuSubmenu;
+
+/** What a context menu shows: a choice and checks show only there, as no ellipsis menu holds one. */
+export type WorkbenchActionContextMenuEntry =
+	| WorkbenchActionMenuChecks
+	| WorkbenchActionMenuChoice
+	| WorkbenchActionMenuEntry;

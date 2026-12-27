@@ -65,8 +65,8 @@ const TIMED_STATES: ReadonlySet<WorkbenchAgentState> = new Set([
 	'working',
 ]);
 
-/** The states that ask for the person; an Agent at work or at rest asks for nothing. */
-const ASKING_STATES: ReadonlySet<WorkbenchAgentState> = new Set(['blocked', 'done', 'error']);
+/** The states the person is needed in; an Agent that works, rests or has finished needs nothing. */
+const ASKING_STATES: ReadonlySet<WorkbenchAgentState> = new Set(['blocked', 'error']);
 
 export const NO_WORKBENCH_AGENT_ROW_FOLDS: WorkbenchAgentRowFolds = {
 	foldedWorkspaceIds: new Set(),

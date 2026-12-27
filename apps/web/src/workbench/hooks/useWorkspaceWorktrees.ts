@@ -3,24 +3,23 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { type MessageDescriptor, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { WorkbenchWorktreeOpening } from '../../../actions/workbench-action-ids';
+import type { WorkbenchWorktreeOpening } from '../actions/workbench-action-ids';
+import type { WorkbenchWorktreeCommands } from '../components/workbench-sidebar/types/workbench-sidebar-types';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
 	WorkbenchActionMenuGroup,
-} from '../../../types/workbench-action-menu';
+} from '../types/workbench-action-menu';
 import type {
 	WorkbenchWorktreeDiscovery,
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
-} from '../../../types/workbench-worktrees';
-import type { WorkbenchWorktreeCommands } from '../types/workbench-sidebar-types';
+} from '../types/workbench-worktrees';
 import {
 	sameWorktreeRowLine,
 	worktreeRowsShown,
 	type WorktreeRowsEvidence,
 } from '../utils/worktree-rows-evidence';
-import type { WorkbenchSidebarWorkspaceLocation } from './useWorkbenchSidebarWorkspaceLocations';
 
 type WorkspaceDiscovery = { readonly kind: 'reading' } | WorkbenchWorktreeDiscoveryResult;
 
@@ -67,8 +66,12 @@ export interface WorkspaceWorktreesView {
 interface UseWorkspaceWorktreesOptions {
 	readonly beginWorkspaceActivation: () => (workspaceId: string) => void;
 	readonly commands: WorkbenchWorktreeCommands | undefined;
-	/** What each Workspace row shows of where it stands, including the branch Git reported there. */
-	readonly locations: ReadonlyMap<string, WorkbenchSidebarWorkspaceLocation>;
+	/** What each Workspace's row shows of where it stands, including the branch Git reported there. */
+	readonly locations: {
+		readonly get: (
+			workspaceId: string,
+		) => { readonly line: WorktreeRowsEvidence['line'] } | undefined;
+	};
 }
 
 const NO_MENU: WorkspaceWorktreeMenu = { entry: null, linked: false, removal: null };
