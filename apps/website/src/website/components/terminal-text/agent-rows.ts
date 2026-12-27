@@ -21,8 +21,8 @@ export function claudeBanner(folder: string): TerminalRow[] {
 	const beside = ' '.repeat(11);
 	return [
 		BLANK,
-		{ ...row`${beside}${bold('Claude Code')}${dim(' v2.1.337')}`, art: 'claude' },
-		row`${beside}${dim('Opus 5.5 · Claude Max')}`,
+		{ ...row`${beside}${bold('Claude Code')}${dim(' v2.1.358')}`, art: 'claude' },
+		row`${beside}${dim('Opus 5.6 · Claude Max')}`,
 		{ ...row`${beside}${dim(folder)}`, cut: true },
 		BLANK,
 	];
@@ -47,7 +47,7 @@ export const CLAUDE_WORKING: TerminalRow = textRow(dim('  ⏸ manual mode on · 
 export function codexBanner(folder: string): TerminalRow[] {
 	return [
 		BLANK,
-		row`  >_ ${bold('OpenAI Codex')}${dim(' (v0.174.0)')}`,
+		row`  >_ ${bold('OpenAI Codex')}${dim(' (v0.180.0)')}`,
 		{ ...textRow(dim(`     ${folder}`)), cut: true },
 		BLANK,
 	];
@@ -84,7 +84,7 @@ export function agyBanner(folder: string): TerminalRow[] {
 	const beside = ' '.repeat(18);
 	return [
 		BLANK,
-		{ ...row`${beside}${toned('agy', 'Antigravity CLI 1.5.25')}`, art: 'agy' },
+		{ ...row`${beside}${toned('agy', 'Antigravity CLI 1.6.4')}`, art: 'agy' },
 		row`${beside}${toned('agy-subtle', 'Gemini 4 Carbon (High)')}`,
 		{ ...row`${beside}${toned('agy-subtle', folder)}`, cut: true },
 		BLANK,
