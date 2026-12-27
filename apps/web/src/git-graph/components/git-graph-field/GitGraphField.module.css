@@ -1,8 +1,9 @@
-/* A field of the view, as high as the buttons it stands among. */
+/* A field of the view, as the address field of a web page's Panel: as high as the buttons it
+   stands among, with that field's corner. */
 .root {
 	min-width: 0;
 	height: var(--ob-ref-size-control-xs);
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 }
 
 .lead {
@@ -16,19 +17,26 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
+/* What follows the text ends 2px inside the field's outline. The group pulls an addon that holds a
+   button toward the edge, which would carry a button of this size over the outline, so the pull is
+   undone here. */
 .trail {
-	gap: var(--ob-ref-space-1);
+	gap: var(--ob-ref-space-0-5);
+	margin-inline-end: 0;
 	padding-block: 0;
-	padding-inline-end: var(--ob-ref-space-0-5);
+	padding-inline-end: var(--ob-ref-border-width-default);
 }
 
-/* Its corners follow the field's, 2px inside it. */
+/* A button at the field's end stands 2px inside the outline above, below and at the end, and its
+   corners follow the field's. */
+.trail button {
+	width: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
+	height: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
+	border-radius: var(--ob-ref-radius-ui-sm);
+}
+
 .clear {
-	width: var(--ob-ref-size-control-2xs);
-	height: var(--ob-ref-size-control-2xs);
-	border-radius: var(--ob-ref-radius-sm);
 	color: var(--ob-sys-color-icon-muted);
-	margin-inline-end: 0;
 }
 
 .clear:hover,

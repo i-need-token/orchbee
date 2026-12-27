@@ -57,8 +57,17 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
-.root[data-title-bar] .end :global([data-slot='input-group-button']) {
+/* What stands at the field's end stays 2px inside its outline above, below and at the end, with
+   corners that follow the field's. The group pulls an addon that holds a button toward the edge,
+   which is undone here so that the room at the end is the same as above and below. */
+.root[data-title-bar] .end {
+	margin-inline-end: 0;
+	padding-inline-end: var(--ob-ref-border-width-default);
+}
+
+.root[data-title-bar] .end button {
 	height: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
+	border-radius: var(--ob-ref-radius-ui-sm);
 }
 
 .address {

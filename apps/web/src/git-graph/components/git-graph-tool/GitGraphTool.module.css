@@ -32,7 +32,8 @@
 	color: var(--ob-sys-color-icon-secondary);
 }
 
-/* In a field it is as small, and its corners follow the field's. */
+/* Beside text it is as small, with a corner to match; a field gives the ones at its end its own
+   size and corner. */
 .inField {
 	composes: tool;
 	width: var(--ob-ref-size-control-2xs);

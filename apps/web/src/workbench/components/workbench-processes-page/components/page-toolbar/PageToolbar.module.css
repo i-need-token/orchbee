@@ -47,11 +47,13 @@
 	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
 }
 
+/* The filter, as the address field of a web page's Panel: as high as the bar's buttons, with that
+   field's corner. */
 .field {
 	height: var(--ob-ref-size-control-xs);
 	min-width: 0;
 	flex: 0 1 calc(11 * var(--ob-ref-size-control-xs));
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 }
 
 .lead {
@@ -65,18 +67,23 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
+/* What follows the text ends 2px inside the field's outline. The group pulls an addon that holds a
+   button toward the edge, which would carry the button over the outline, so the pull is undone
+   here. */
 .trail {
+	margin-inline-end: 0;
 	padding-block: 0;
-	padding-inline-end: var(--ob-ref-space-0-5);
+	padding-inline-end: var(--ob-ref-border-width-default);
 }
 
-/* A row's tool inside the field, whose corners follow the field's, 2px inside it. Quiet at rest, it
-   takes the hover ink under the pointer and at the keys, as every icon button of the window does. */
+/* The button that empties the field stands 2px inside the outline above, below and at the end, and
+   its corners follow the field's. Quiet at rest, it takes the hover ink under the pointer and at the
+   keys, as every icon button of the window does. */
 .clear {
-	width: var(--ob-ref-size-control-2xs);
-	height: var(--ob-ref-size-control-2xs);
+	width: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
+	height: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
 	margin-inline-end: 0;
-	border-radius: var(--ob-ref-radius-sm);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	color: var(--ob-sys-color-icon-muted);
 }
 
