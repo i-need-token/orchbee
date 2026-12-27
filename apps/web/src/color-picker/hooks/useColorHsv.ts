@@ -1,11 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useState } from 'react';
 
-import {
-	navigationIconColorHsv,
-	navigationIconHsvColor,
-	type NavigationIconHsv,
-} from '../../navigation-icon';
+import { colorHsv, hsvColor, type Hsv } from '../../color';
 
 /**
  * A color as a color area shows it, and the way to change it there. A grey has no hue and black
@@ -15,13 +11,12 @@ import {
 export function useColorHsv(
 	color: string,
 	onColor: (color: string) => void,
-): readonly [NavigationIconHsv, (next: NavigationIconHsv) => void] {
-	const [kept, setKept] = useState<NavigationIconHsv | null>(null);
-	const hsv =
-		kept !== null && navigationIconHsvColor(kept) === color ? kept : navigationIconColorHsv(color);
-	const change = useMemoizedFn((next: NavigationIconHsv) => {
+): readonly [Hsv, (next: Hsv) => void] {
+	const [kept, setKept] = useState<Hsv | null>(null);
+	const hsv = kept !== null && hsvColor(kept) === color ? kept : colorHsv(color);
+	const change = useMemoizedFn((next: Hsv) => {
 		setKept(next);
-		onColor(navigationIconHsvColor(next));
+		onColor(hsvColor(next));
 	});
 	return [hsv, change];
 }

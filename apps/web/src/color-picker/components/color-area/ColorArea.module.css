@@ -4,7 +4,7 @@
 	height: calc(var(--ob-ref-space-20) + var(--ob-ref-space-1));
 	border-radius: var(--ob-ref-radius-md);
 	outline: none;
-	background: var(--ob-comp-navigation-icon-picker-area);
+	background: var(--ob-comp-color-picker-area);
 	cursor: crosshair;
 	touch-action: none;
 }
@@ -19,17 +19,17 @@
 	position: absolute;
 	bottom: calc(
 		var(--ob-ref-size-icon-xs) / 2 + (100% - var(--ob-ref-size-icon-xs)) *
-			var(--ob-comp-navigation-icon-picker-value)
+			var(--ob-comp-color-picker-value)
 	);
 	left: calc(
 		var(--ob-ref-size-icon-xs) / 2 + (100% - var(--ob-ref-size-icon-xs)) *
-			var(--ob-comp-navigation-icon-picker-saturation)
+			var(--ob-comp-color-picker-saturation)
 	);
 	width: var(--ob-ref-size-icon-xs);
 	height: var(--ob-ref-size-icon-xs);
 	border: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-surface-overlay);
 	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-comp-navigation-icon-picker-color);
+	background: var(--ob-comp-color-picker-color);
 	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-strong);
 	translate: -50% 50%;
 }

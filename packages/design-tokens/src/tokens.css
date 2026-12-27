@@ -1136,12 +1136,12 @@
 	/* The chooser of that color, set on the control that shows them: the color itself, the area of
 	   its hue from white to the full color and down to black, the strip of every hue, and where the
 	   color stands on the strip and in the area, each as a share from 0 to 1. */
-	--ob-comp-navigation-icon-picker-area: none;
-	--ob-comp-navigation-icon-picker-color: currentcolor;
-	--ob-comp-navigation-icon-picker-hue: 0;
-	--ob-comp-navigation-icon-picker-hues: none;
-	--ob-comp-navigation-icon-picker-saturation: 0;
-	--ob-comp-navigation-icon-picker-value: 0;
+	--ob-comp-color-picker-area: none;
+	--ob-comp-color-picker-color: currentcolor;
+	--ob-comp-color-picker-hue: 0;
+	--ob-comp-color-picker-hues: none;
+	--ob-comp-color-picker-saturation: 0;
+	--ob-comp-color-picker-value: 0;
 	/* A machine's `@name` mark keeps twelve characters before it shortens, as the TUI's does, and
 	   shortened keeps `@`, an ellipsis and its last three characters. At a line's end, apart from the
 	   title, as on a Workspace row, it keeps about 4em of its start. */

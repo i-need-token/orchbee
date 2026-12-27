@@ -1,0 +1,24 @@
+import { channels, contrast, luminance, nearest, type Triple } from './color-math';
+
+/**
+ * The surface under the pointer in a light and in a dark theme, the hardest to read on of those a
+ * list puts behind a color.
+ */
+export const LIGHT_SURFACE: Triple = channels('#eaeaea');
+export const DARK_SURFACE: Triple = channels('#262626');
+
+/** The contrast a drawing needs against the surface behind it to be made out. */
+export const LEAST_DRAWING_CONTRAST = 3;
+
+/**
+ * The color as chosen where it is made out on that surface, and otherwise the nearest color of its
+ * hue that is: darker on a light surface, lighter on a dark one.
+ */
+export function readableColor(color: string, surface: Triple, darker: boolean): string {
+	const behind = luminance(surface);
+	return nearest(
+		color,
+		darker,
+		(candidate) => contrast(luminance(candidate), behind) >= LEAST_DRAWING_CONTRAST,
+	);
+}

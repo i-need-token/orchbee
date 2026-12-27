@@ -1,9 +1,10 @@
 import { Input, ProductIcon } from '@orchbee/ui/components';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { parseNavigationIconColor, type NavigationIconHsv } from '../../../navigation-icon';
+import { parseColor, type Hsv } from '../../../color';
+import type { ColorPickerMessages } from '../../color-picker-messages';
 import { useDragShares } from '../../hooks/useDragShares';
-import styles from './NavigationIconColorField.module.css';
+import styles from './ColorField.module.css';
 
 /** Every hue from red around to red, as the strip shows them. */
 const HUES = `linear-gradient(to right, ${[0, 60, 120, 180, 240, 300, 360]
@@ -13,41 +14,38 @@ const HUES = `linear-gradient(to right, ${[0, 60, 120, 180, 240, 300, 360]
 /** Half the hue thumb's 14 px, which it keeps clear at each end of the strip. */
 const THUMB_INSET = 7;
 
-interface NavigationIconColorFieldProps {
+interface ColorFieldProps {
 	/** Whether the area that picks saturation and brightness shows below. */
 	readonly areaOpen: boolean;
 	readonly color: string;
-	readonly hsv: NavigationIconHsv;
-	readonly labels: {
-		readonly color: string;
-		readonly hex: string;
-		readonly hue: string;
-	};
-	readonly onAreaOpenChange: (open: boolean) => void;
+	readonly hsv: Hsv;
+	readonly messages: ColorPickerMessages;
+	/** Without it the row has no sample that opens the area. */
+	readonly onAreaOpenChange?: ((open: boolean) => void) | undefined;
 	/** Takes a color a person typed. */
 	readonly onColor: (color: string) => void;
 	/** Takes the color as the strip changed it. */
-	readonly onHsv: (hsv: NavigationIconHsv) => void;
+	readonly onHsv: (hsv: Hsv) => void;
 }
 
 /**
- * The icon's color in one row: a sample that opens the area for saturation and brightness, the color
- * as hexadecimal digits, which a person may type or paste, and a strip of every hue. Each change
- * shows at once.
+ * A color in one row: a sample that opens the area for saturation and brightness, the color as
+ * hexadecimal digits, which a person may type or paste, and a strip of every hue. Each change shows
+ * at once.
  */
-export function NavigationIconColorField({
+export function ColorField({
 	areaOpen,
 	color,
 	hsv,
-	labels,
+	messages,
 	onAreaOpenChange,
 	onColor,
 	onHsv,
-}: NavigationIconColorFieldProps): ReactNode {
+}: ColorFieldProps): ReactNode {
 	// While a person types, the field holds their text; otherwise it shows the color.
 	const [typed, setTyped] = useState<string | null>(null);
 	const settle = (): void => {
-		const parsed = typed === null ? null : parseNavigationIconColor(typed);
+		const parsed = typed === null ? null : parseColor(typed);
 		if (parsed !== null) onColor(parsed);
 		setTyped(null);
 	};
@@ -79,19 +77,21 @@ export function NavigationIconColorField({
 	};
 	return (
 		<div className={styles['root']}>
-			<button
-				aria-expanded={areaOpen}
-				aria-label={labels.color}
-				className={styles['sample']}
-				style={{ '--ob-comp-navigation-icon-picker-color': color }}
-				type='button'
-				onClick={() => onAreaOpenChange(!areaOpen)}
-			>
-				<span className={styles['dot']} />
-				<ProductIcon name='chevron-down' />
-			</button>
+			{onAreaOpenChange === undefined ? null : (
+				<button
+					aria-expanded={areaOpen}
+					aria-label={messages.color}
+					className={styles['sample']}
+					style={{ '--ob-comp-color-picker-color': color }}
+					type='button'
+					onClick={() => onAreaOpenChange(!areaOpen)}
+				>
+					<span className={styles['dot']} />
+					<ProductIcon name='chevron-down' />
+				</button>
+			)}
 			<Input
-				aria-label={labels.hex}
+				aria-label={messages.hex}
 				autoCapitalize='off'
 				autoComplete='off'
 				className={styles['hex']}
@@ -102,7 +102,7 @@ export function NavigationIconColorField({
 					const text = event.currentTarget.value;
 					setTyped(text);
 					// Six digits are a whole color; three may be the first half of six.
-					const parsed = parseNavigationIconColor(text);
+					const parsed = parseColor(text);
 					if (parsed !== null && text.trim().replace('#', '').length === 6) onColor(parsed);
 				}}
 				onFocus={(event) => event.currentTarget.select()}
@@ -111,16 +111,16 @@ export function NavigationIconColorField({
 				}}
 			/>
 			<div
-				aria-label={labels.hue}
+				aria-label={messages.hue}
 				aria-valuemax={360}
 				aria-valuemin={0}
 				aria-valuenow={Math.round(hsv.hue)}
 				className={styles['hues']}
 				role='slider'
 				style={{
-					'--ob-comp-navigation-icon-picker-color': `hsl(${hsv.hue} 100% 50%)`,
-					'--ob-comp-navigation-icon-picker-hue': String(hsv.hue / 360),
-					'--ob-comp-navigation-icon-picker-hues': HUES,
+					'--ob-comp-color-picker-color': `hsl(${hsv.hue} 100% 50%)`,
+					'--ob-comp-color-picker-hue': String(hsv.hue / 360),
+					'--ob-comp-color-picker-hues': HUES,
 				}}
 				tabIndex={0}
 				onKeyDown={onHueKeyDown}

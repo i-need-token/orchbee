@@ -6,11 +6,8 @@ import {
 	type WorkbenchResponse,
 } from '@orchbee/workbench-client-protocol';
 
-import {
-	navigationIconSymbolId,
-	parseNavigationIconColor,
-	type NavigationIconChoice,
-} from '../../navigation-icon';
+import { parseColor } from '../../color';
+import { navigationIconSymbolId, type NavigationIconChoice } from '../../navigation-icon';
 import type {
 	WorkbenchNavigationIconChoices,
 	WorkbenchNavigationIconRefusal,
@@ -162,9 +159,7 @@ function withPending(
 /** A choice as a request carries it: the color as `#rrggbb`, which the Session checks itself. */
 function requestedChoice(choice: NavigationIconChoice): Record<string, unknown> {
 	return {
-		...(choice.color === undefined
-			? {}
-			: { color: parseNavigationIconColor(choice.color) ?? choice.color }),
+		...(choice.color === undefined ? {} : { color: parseColor(choice.color) ?? choice.color }),
 		...(choice.picture === undefined ? {} : { picture: choice.picture }),
 	};
 }

@@ -1,0 +1,11 @@
+.root {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-space-3);
+}
+
+/* Random stands at the end, where a hand leaves the colors. */
+.actions {
+	display: flex;
+	justify-content: flex-end;
+}

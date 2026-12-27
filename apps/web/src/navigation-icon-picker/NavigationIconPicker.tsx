@@ -1,21 +1,19 @@
 import { Button, Popover, PopoverContent } from '@orchbee/ui/components';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { randomColor } from '../color';
+import { ColorPickerFields, useColorHsv } from '../color-picker';
 import {
 	NAVIGATION_ICON_SHAPES,
 	NAVIGATION_ICON_SYMBOL_IDS,
-	randomNavigationIconColor,
 	resolveNavigationIcon,
 	type NavigationIconChoice,
 	type NavigationIconPicture,
 } from '../navigation-icon';
-import { NavigationIconColorArea } from './components/navigation-icon-color-area/NavigationIconColorArea';
-import { NavigationIconColorField } from './components/navigation-icon-color-field/NavigationIconColorField';
 import { NavigationIconImage } from './components/navigation-icon-image/NavigationIconImage';
 import { NavigationIconLetters } from './components/navigation-icon-letters/NavigationIconLetters';
 import { NavigationIconOptions } from './components/navigation-icon-options/NavigationIconOptions';
 import { NavigationIconSymbols } from './components/navigation-icon-symbols/NavigationIconSymbols';
-import { useColorHsv } from './hooks/useColorHsv';
 import type { NavigationIconPickerMessages } from './navigation-icon-picker-messages';
 import styles from './NavigationIconPicker.module.css';
 
@@ -135,7 +133,7 @@ export function NavigationIconPicker({
 			if (shape !== undefined) next = { kind: 'shape', shape };
 		}
 		setRandoms((count) => count + 1);
-		onChoose({ color: randomNavigationIconColor(color), picture: next });
+		onChoose({ color: randomColor(color), picture: next });
 	};
 	const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
 		if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -271,22 +269,20 @@ export function NavigationIconPicker({
 					))}
 				</div>
 				{colored ? (
-					<NavigationIconColorField
+					<ColorPickerFields
 						areaOpen={areaOpen}
 						color={color}
 						hsv={hsv}
-						labels={{ color: messages.color, hex: messages.colorHex, hue: messages.colorHue }}
+						messages={{
+							area: messages.colorArea,
+							areaValue: messages.colorAreaValue,
+							color: messages.color,
+							hex: messages.colorHex,
+							hue: messages.colorHue,
+							random: messages.random,
+						}}
 						onAreaOpenChange={setAreaOpen}
 						onColor={chooseColor}
-						onHsv={chooseHsv}
-					/>
-				) : null}
-				{colored && areaOpen ? (
-					<NavigationIconColorArea
-						color={color}
-						hsv={hsv}
-						label={messages.colorArea}
-						valueText={messages.colorAreaValue(hsv.saturation, hsv.value)}
 						onHsv={chooseHsv}
 					/>
 				) : null}

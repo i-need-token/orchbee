@@ -1,8 +1,8 @@
 import type { KeyboardEvent, ReactNode } from 'react';
 
-import type { NavigationIconHsv } from '../../../navigation-icon';
+import type { Hsv } from '../../../color';
 import { useDragShares } from '../../hooks/useDragShares';
-import styles from './NavigationIconColorArea.module.css';
+import styles from './ColorArea.module.css';
 
 /** Half the thumb's 12 px, which it keeps clear at each edge of the area. */
 const THUMB_INSET = 6;
@@ -11,27 +11,21 @@ function within(share: number): number {
 	return Math.min(1, Math.max(0, share));
 }
 
-interface NavigationIconColorAreaProps {
+interface ColorAreaProps {
 	readonly color: string;
-	readonly hsv: NavigationIconHsv;
+	readonly hsv: Hsv;
 	readonly label: string;
 	/** Where the color stands, for assistive technology. */
 	readonly valueText: string;
-	readonly onHsv: (hsv: NavigationIconHsv) => void;
+	readonly onHsv: (hsv: Hsv) => void;
 }
 
 /**
  * The area of one hue: from white on the left to the full color on the right, and down to black. A
- * press or a drag picks how saturated and how bright the icon's color is, and the arrow keys move it
+ * press or a drag picks how saturated and how bright the color is, and the arrow keys move it
  * by small steps, larger ones with Shift.
  */
-export function NavigationIconColorArea({
-	color,
-	hsv,
-	label,
-	valueText,
-	onHsv,
-}: NavigationIconColorAreaProps): ReactNode {
+export function ColorArea({ color, hsv, label, valueText, onHsv }: ColorAreaProps): ReactNode {
 	const drag = useDragShares(
 		(across, down) => onHsv({ ...hsv, saturation: across, value: 1 - down }),
 		THUMB_INSET,
@@ -67,12 +61,13 @@ export function NavigationIconColorArea({
 			aria-valuenow={Math.round(hsv.saturation * 100)}
 			aria-valuetext={valueText}
 			className={styles['root']}
+			data-color-area
 			role='slider'
 			style={{
-				'--ob-comp-navigation-icon-picker-area': `linear-gradient(to top, #000, rgb(0 0 0 / 0)), linear-gradient(to right, #fff, hsl(${hsv.hue} 100% 50%))`,
-				'--ob-comp-navigation-icon-picker-color': color,
-				'--ob-comp-navigation-icon-picker-saturation': String(hsv.saturation),
-				'--ob-comp-navigation-icon-picker-value': String(hsv.value),
+				'--ob-comp-color-picker-area': `linear-gradient(to top, #000, rgb(0 0 0 / 0)), linear-gradient(to right, #fff, hsl(${hsv.hue} 100% 50%))`,
+				'--ob-comp-color-picker-color': color,
+				'--ob-comp-color-picker-saturation': String(hsv.saturation),
+				'--ob-comp-color-picker-value': String(hsv.value),
 			}}
 			tabIndex={0}
 			onKeyDown={onKeyDown}

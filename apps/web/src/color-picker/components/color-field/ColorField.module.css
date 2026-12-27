@@ -38,7 +38,7 @@
 	width: var(--ob-ref-size-icon-sm);
 	height: var(--ob-ref-size-icon-sm);
 	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-comp-navigation-icon-picker-color);
+	background: var(--ob-comp-color-picker-color);
 	box-shadow: inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
 }
 
@@ -59,7 +59,7 @@
 	flex: 1;
 	border-radius: var(--ob-ref-radius-full);
 	outline: none;
-	background: var(--ob-comp-navigation-icon-picker-hues);
+	background: var(--ob-comp-color-picker-hues);
 	cursor: pointer;
 	touch-action: none;
 }
@@ -69,13 +69,13 @@
 	top: 50%;
 	left: calc(
 		var(--ob-ref-size-icon-sm) / 2 + (100% - var(--ob-ref-size-icon-sm)) *
-			var(--ob-comp-navigation-icon-picker-hue)
+			var(--ob-comp-color-picker-hue)
 	);
 	width: var(--ob-ref-size-icon-sm);
 	height: var(--ob-ref-size-icon-sm);
 	border: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-surface-overlay);
 	border-radius: var(--ob-ref-radius-full);
-	background: var(--ob-comp-navigation-icon-picker-color);
+	background: var(--ob-comp-color-picker-color);
 	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-strong);
 	translate: -50% -50%;
 }
