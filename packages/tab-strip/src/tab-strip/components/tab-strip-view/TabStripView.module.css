@@ -1269,15 +1269,16 @@
 	.ct-tab__hover-layer {
 	opacity: var(--ob-comp-tab-strip-opacity-visible);
 }
-.ct-tab[data-orientation='vertical'][data-selected] .ct-tab__background,
-.ct-tab[data-orientation='vertical'][data-active] .ct-tab__background {
+.ct-tab[data-orientation='vertical'][data-selected] .ct-tab__background {
 	background: var(--ob-sys-color-surface-selected);
 }
+/* The active Tab is the one raised surface of the list, as it is of a row. */
 .ct-tab[data-orientation='vertical'][data-active] .ct-tab__background {
-	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current-inset);
 }
 .ct-tab-strip:not([data-dragging])
-	.ct-tab[data-orientation='vertical']:is([data-selected], [data-active]):hover
+	.ct-tab[data-orientation='vertical'][data-selected]:not([data-active]):hover
 	.ct-tab__background {
 	background: var(--ob-sys-color-surface-selected-hover);
 }

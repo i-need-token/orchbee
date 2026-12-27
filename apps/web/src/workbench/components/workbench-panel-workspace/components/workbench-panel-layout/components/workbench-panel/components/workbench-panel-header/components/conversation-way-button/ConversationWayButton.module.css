@@ -14,3 +14,11 @@
 	background: none;
 	color: var(--ob-sys-color-icon-disabled);
 }
+
+/* A finger gets a button as large as the header is high, as the header's others are. */
+@media (pointer: coarse) {
+	.root {
+		width: var(--ob-comp-workbench-panel-header-height);
+		height: var(--ob-comp-workbench-panel-header-height);
+	}
+}

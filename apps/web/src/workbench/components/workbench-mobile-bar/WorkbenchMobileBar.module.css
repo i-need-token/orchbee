@@ -1,7 +1,7 @@
 /* The current Tab stays centered on the whole bar while it fits and then keeps 16 px from each
    button, its name ending in … (D20) or, too narrow for a whole character and ellipsis, dropped.
    The bar's own click opens the Tab list, so a tap anywhere between the buttons does. It paints the
-   Tab strip's track, which the current Tab joins to the content below. */
+   Tab strip's track, on which the current Tab stands raised. */
 .root {
 	display: flex;
 	box-sizing: border-box;
@@ -105,7 +105,8 @@
 
 /* The current Tab's place: its 96 px strut keeps it that wide while the bar has the room, so the
    sides around it stay alike, and in Desktop it is the window's drag surface beside the Tab. It is
-   as high as the bar, whatever lines the Tab wraps its label to. */
+   as high as the bar, whatever lines the Tab wraps its label to, and what it clips starts 4 px past
+   the Tab's sides, so that the raised Tab keeps its edge and shadow there. */
 .middle {
 	display: grid;
 	flex: 1 10000 auto;
@@ -113,6 +114,8 @@
 	grid-template-rows: minmax(var(--ob-ref-space-0), 1fr);
 	min-width: var(--ob-ref-space-0);
 	align-self: stretch;
+	margin-inline: calc(-1 * var(--ob-ref-space-1));
+	padding-inline: var(--ob-ref-space-1);
 	overflow: hidden;
 }
 
@@ -133,7 +136,7 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-content: flex-start;
-	align-items: flex-end;
+	align-items: center;
 	justify-content: center;
 	min-width: var(--ob-ref-space-0);
 }
@@ -144,34 +147,38 @@
 	content: '';
 }
 
-/* The current Tab as the strip draws it: the content's surface, 4 px below the bar's top and joined
-   to the content below. Its content keeps the buttons' center line, 4 px above the bar's bottom.
-   Like the place around it, it keeps its label on the first line while the label's minimum width
-   fits, and a narrower Tab wraps the label to a second line, which starts past the bottom padding
-   and which the Tab clips without becoming scrollable, so the icon stands alone at its center. */
+/* The current Tab as the strip draws it: the one raised surface of its row, 4 px inside the bar and
+   level with the buttons beside it. Like the place around it, it keeps its label on the first line
+   while the label's minimum width fits, and a narrower Tab wraps the label to a second line, which
+   starts below the Tab and which it clips without becoming scrollable, so the icon stands alone at
+   its center. */
 .tab {
 	display: flex;
 	box-sizing: border-box;
 	flex: 0 1 auto;
 	flex-wrap: wrap;
 	align-content: flex-start;
-	height: calc(100% - var(--ob-ref-space-1));
+	height: calc(100% - 2 * var(--ob-ref-space-1));
 	min-width: calc(var(--ob-ref-size-icon-md) + 2 * var(--ob-ref-space-2));
 	max-width: 100%;
 	align-items: center;
 	justify-content: center;
 	row-gap: var(--ob-ref-space-2);
 	margin: var(--ob-ref-space-0);
-	padding: var(--ob-ref-space-0) var(--ob-ref-space-2) var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-0) var(--ob-ref-space-2);
 	overflow: clip;
 	border: none;
-	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) var(--ob-ref-radius-none)
-		var(--ob-ref-radius-none);
-	background: var(--ob-sys-color-surface-raised);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-label-md);
 	white-space: nowrap;
 	cursor: default;
+}
+
+.root[data-touch] .tab {
+	border-radius: var(--ob-ref-radius-ui-lg);
 }
 
 .tab::before {
