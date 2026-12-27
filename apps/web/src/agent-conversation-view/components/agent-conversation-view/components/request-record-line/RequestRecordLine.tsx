@@ -114,17 +114,18 @@ function planText(
 }
 
 /**
- * What became of questions, after the line, where the person did not answer them here, naming the
- * Agent `agent` where it decided.
+ * What became of questions, after the line, where the person did not answer them here or `passed`
+ * over them all, naming the Agent `agent` where it decided.
  */
 function questionsOutcome(
 	intl: IntlShape,
 	record: ConversationRequestRecord,
+	passed: boolean,
 	agent: string,
 ): string | null {
 	switch (record.outcome) {
 		case 'answered':
-			return null;
+			return passed ? intl.formatMessage(messages.outcomeUnanswered) : null;
 		case 'dismissed':
 			return intl.formatMessage(
 				record.blocking ? messages.outcomeReplied : messages.outcomeUnanswered,
@@ -263,7 +264,8 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 					});
 				}
 			}
-			const outcome = questionsOutcome(intl, record, agent);
+			const passed = request.answers.length === 0 && request.note === null;
+			const outcome = questionsOutcome(intl, record, passed, agent);
 			return (
 				<>
 					{intl.formatMessage(messages.recordQuestions, { count: request.questions.length })}

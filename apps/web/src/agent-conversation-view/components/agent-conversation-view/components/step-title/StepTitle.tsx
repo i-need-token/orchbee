@@ -398,9 +398,10 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 	}
 }
 
-/** The title of a step that was to read, list or change files and did not. */
+/** The title of a step that was to read, list or change files, or to ask the person, and did not. */
 function undoneTitle(intl: IntlShape, presentation: StepPresentation): ReactNode {
 	const { files, fullSubject, kind, subject } = presentation;
+	if (kind === 'ask') return intl.formatMessage(messages.stepAskFailed);
 	if (files > 1 || subject === null) {
 		return intl.formatMessage(messages.stepChangeFilesFailed, { count: files });
 	}

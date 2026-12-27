@@ -591,6 +591,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.status.unknown',
 		'After a step whose record ends before its result.',
 	),
+	stepAskFailed: message(
+		'agentConversation.step.askFailed',
+		'Step row: the Agent was to put questions to the person, and its call failed.',
+	),
 	stepAsking: message(
 		'agentConversation.step.asking',
 		'Step row under way: the Agent put questions to the person and waits for the answers, which a card below the conversation takes.',

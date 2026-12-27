@@ -658,9 +658,10 @@ function stepPresentation(
 		subjectPath = wholePathParts(subject);
 	}
 	const undone =
-		(kind === 'change' || kind === 'image' || kind === 'list' || kind === 'read') &&
-		((subject !== null && subject !== '') || step.changes.length > 1) &&
-		(failed(outcome) || outcome.kind === 'interrupted');
+		(kind === 'ask' && failed(outcome)) ||
+		((kind === 'change' || kind === 'image' || kind === 'list' || kind === 'read') &&
+			((subject !== null && subject !== '') || step.changes.length > 1) &&
+			(failed(outcome) || outcome.kind === 'interrupted'));
 	const plan =
 		step.plan === null
 			? null

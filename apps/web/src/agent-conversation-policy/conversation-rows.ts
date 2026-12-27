@@ -139,8 +139,8 @@ export interface StepPresentation {
 	/** How long a wait lasted, which its title says. */
 	readonly waitedMs: number | null;
 	/**
-	 * Whether it was to read, list or change files and did not, which its title then says in place of
-	 * what such a step did.
+	 * Whether it was to read, list or change files, or to ask the person, and did not, which its title
+	 * then says in place of what such a step did.
 	 */
 	readonly undone: boolean;
 }
