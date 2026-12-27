@@ -23,7 +23,7 @@ export interface GitGraphFiles {
 }
 
 /** A row of Tabs whose menu asks for the graph of the files the File Bar shows. */
-export interface GitGraphRow {
+interface GitGraphRow {
 	/** The Area of Tabs the row is of, as the Workbench names it. */
 	readonly area: string;
 }
