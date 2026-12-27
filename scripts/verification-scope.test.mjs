@@ -358,6 +358,11 @@ test('a tooling suite runs with the repository files it reads, and none runs for
 	for (const [changed, suite, owner] of [
 		['apps/website/src/website/release.ts', 'test:release-feed', '@orchbee/website'],
 		['apps/orchbee/src/cli/update/signature.rs', 'test:release-feed', 'orchbee'],
+		[
+			'packages/release-notes/src/parseReleaseNoteText.ts',
+			'test:release-feed',
+			'@orchbee/release-notes',
+		],
 		['packages/design-tokens/src/tokens.css', 'test:style-contract', '@orchbee/design-tokens'],
 		[
 			'crates/agent-integration-writer/agent-observation-adapters/capsule.json',

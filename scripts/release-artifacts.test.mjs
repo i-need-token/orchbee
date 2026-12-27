@@ -18,6 +18,7 @@ import { crc32 } from 'node:zlib';
 import { desktopFilesDocument, readDesktopFiles } from './desktop-files.mjs';
 import { checkArtifacts, joinArtifacts } from './release-artifacts.mjs';
 import { feedDocument, gateFeed, sha256 } from './release-feed.mjs';
+import { notesName } from './release-notes.mjs';
 import { FEED_DOMAIN, loadKey, signatureDocument } from './sign-release-manifest.mjs';
 import { readTarGzip, tarGzip } from './tar-gzip.mjs';
 
@@ -118,12 +119,31 @@ function windowEntries(root, manifest) {
 	];
 }
 
+/** The release notes `of` a version, as the smallest document that holds them. */
+function releaseNotes(of) {
+	const entries = [{ id: 'first', kind: 'new' }];
+	return Buffer.from(
+		JSON.stringify({
+			schemaVersion: 1,
+			versions: [{ version: of, date: '2026-10-01', entries }],
+			words: { 'en-US': { [of]: { first: { text: 'The first entry.' } } } },
+		}),
+	);
+}
+
+/** Writes the release notes `bytes` of `name` into `directory` and gives the feed's member for them. */
+function placeNotes(directory, name, bytes, url = name) {
+	writeFileSync(path.join(directory, name), bytes);
+	return { url, size: bytes.length, sha256: sha256(bytes) };
+}
+
 /** A small test-stem artifacts directory as `collect --profile test` leaves it. */
 function artifacts(
 	t,
 	{
 		archive = { size: undefined, sha256: undefined },
 		key = testKey,
+		notes = undefined,
 		window = undefined,
 		windowList = undefined,
 	} = {},
@@ -176,6 +196,7 @@ function artifacts(
 			sha256: archive.sha256 ?? sha256(runtime),
 		},
 		desktop,
+		notes: notes && placeNotes(root, notesName(stem, version), notes),
 	});
 	writeFileSync(path.join(root, feedFile), document);
 	writeFileSync(
@@ -198,14 +219,30 @@ test('check refuses a feed whose archive size or digest differs from the zip', (
 });
 
 test('check admits a window archive whose list names exactly its files, and its gate copy', (t) => {
-	const root = artifacts(t, { window: (entries) => entries });
+	const root = artifacts(t, { window: (entries) => entries, notes: releaseNotes(version) });
 	assert.deepEqual(checkArtifacts(root), []);
-	// The gate copy names both archives by their bare names; the feed job signs it.
+	// The gate copy names every file by its bare name; the feed job signs it.
 	const gate = path.join(root, `${base}.gate.feed.json`);
 	const copy = gateFeed(readFileSync(path.join(root, feedFile)));
 	writeFileSync(gate, copy);
 	writeFileSync(`${gate}.sig`, signatureDocument(copy, [testKey], FEED_DOMAIN));
 	assert.deepEqual(checkArtifacts(root), []);
+});
+
+test('check refuses release notes that are missing, changed or of another version', (t) => {
+	const name = notesName(stem, version);
+	assert.deepEqual(checkArtifacts(artifacts(t, { notes: releaseNotes('0.1.0-beta.1') })), [
+		`${feedFile}: ${name} begins with 0.1.0-beta.1, not ${version}`,
+	]);
+	const root = artifacts(t, { notes: releaseNotes(version) });
+	writeFileSync(path.join(root, name), releaseNotes(version).toString().replace('first', 'other'));
+	writeSums(root);
+	assert.deepEqual(checkArtifacts(root), [
+		`${feedFile}: extensions.notes.sha256 does not match ${name}`,
+	]);
+	rmSync(path.join(root, name));
+	writeSums(root);
+	assert.deepEqual(checkArtifacts(root), [`${feedFile}: names ${name}, which is missing`]);
 });
 
 test('check refuses a window archive that its list or the feed does not describe', (t) => {
@@ -290,7 +327,7 @@ test('a macOS window list admits links that stay in the bundle and refuses any o
  * A small test-stem macOS artifacts directory, its tar.gz written with `workerMode` for the worker
  * program; the Mac that builds real ones is not at hand where these tests run.
  */
-function macosArtifacts(t, workerMode) {
+function macosArtifacts(t, workerMode, notes) {
 	const root = scratch(t);
 	const macosBase = `${stem}-${version}-macos-aarch64`;
 	const programs = ['', '-server', '-worker', '-terminal-host'].map((suffix) => [
@@ -341,6 +378,7 @@ function macosArtifacts(t, workerMode) {
 		buildId: 'test.1',
 		manifestSha256: sha256(manifest),
 		archive: { url: `${macosBase}.tar.gz`, size: archive.length, sha256: sha256(archive) },
+		notes: notes && placeNotes(root, notesName(stem, version), notes),
 	});
 	writeFileSync(path.join(root, `${macosBase}.feed.json`), document);
 	writeFileSync(
@@ -419,10 +457,10 @@ function filesBelow(root) {
 		.toSorted();
 }
 
-test('join copies one row unchanged and gives several rows one main package and SHA256SUMS', (t) => {
-	const windows = artifacts(t);
+test('join copies one row unchanged and gives several rows one main package, notes and SHA256SUMS', (t) => {
+	const windows = artifacts(t, { notes: releaseNotes(version) });
 	mainPackage(windows, `@${stem}/cli-win32-x64`);
-	const { root: macos, archiveName } = macosArtifacts(t, 0o755);
+	const { root: macos, archiveName } = macosArtifacts(t, 0o755, releaseNotes(version));
 	mainPackage(macos, `@${stem}/cli-darwin-arm64`);
 	const output = scratch(t);
 	const single = path.join(output, 'single');
@@ -435,7 +473,12 @@ test('join copies one row unchanged and gives several rows one main package and 
 	joinArtifacts({ output: joined, rows: [windows, macos] });
 	assert.deepEqual(checkArtifacts(joined), []);
 	const sums = readFileSync(path.join(joined, 'SHA256SUMS'), 'utf8');
-	for (const name of [`${base}.zip`, archiveName, `${stem}-${version}.tgz`])
+	for (const name of [
+		`${base}.zip`,
+		archiveName,
+		`${stem}-${version}.tgz`,
+		notesName(stem, version),
+	])
 		assert.ok(sums.includes(`  ${name}\n`), name);
 	const entries = readTarGzip(readFileSync(path.join(joined, `${stem}-${version}.tgz`)));
 	const manifest = JSON.parse(entries.find((entry) => entry.path === 'package/package.json').bytes);
@@ -449,6 +492,16 @@ test('join copies one row unchanged and gives several rows one main package and 
 	assert.throws(
 		() => joinArtifacts({ output: path.join(output, 'twice'), rows: [macos, macos] }),
 		/Two rows hold macos-aarch64/u,
+	);
+	const { root: other } = macosArtifacts(
+		t,
+		0o755,
+		Buffer.concat([releaseNotes(version), Buffer.from('\n')]),
+	);
+	mainPackage(other, `@${stem}/cli-darwin-arm64`);
+	assert.throws(
+		() => joinArtifacts({ output: path.join(output, 'notes'), rows: [windows, other] }),
+		/hold different .+\.notes\.json/u,
 	);
 	mainPackage(macos, `@${stem}/cli-darwin-arm64`, 'Another');
 	assert.throws(

@@ -234,7 +234,7 @@ test('the notes are the tag message without its signature, and a tag without not
 	for (const gh of refusals)
 		assert.throws(
 			() => tagNotes('v0.1.0', 'owner/orchbee', gh),
-			/git tag -a v0\.1\.0 --cleanup=verbatim -F <notes file>/u,
+			/release-notes\.mjs message 0\.1\.0 \| git tag -a v0\.1\.0 --cleanup=verbatim -F -/u,
 		);
 });
 

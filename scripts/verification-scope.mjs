@@ -86,6 +86,8 @@ const toolingSuites = [
 			'apps/orchbee/src/cli/update/signature.rs',
 			'apps/orchbee/src/cli/update/tests/fixtures/',
 			'apps/website/src/website/release.ts',
+			'packages/i18n/src/locale/locale.ts',
+			'packages/release-notes/src/',
 			// Packaging reads every distributed component's license text from it.
 			'THIRD_PARTY_NOTICES.md',
 		],

@@ -66,17 +66,22 @@ repository>`. Print each public half with the command in
 
 ## Each release
 
-1. Translate what the other locales lack, on `dev` before `main` takes it:
-   `node scripts/check-locale-catalogs.mjs --since <last release tag> --list` names every missing
-   message and every one whose English changed under an unchanged translation. The release workflow
-   runs the same check without `--since` and stops while a message is missing. Bring the
+1. Write the version's release notes and translate what the other locales lack, on `dev` before
+   `main` takes it. The notes go into `packages/release-notes/versions/0.1.0-beta.1/`, as the
+   [package's README](../packages/release-notes/README.md#writing-a-versions-notes) says. The window
+   is built with them, so they belong to the commit a release is made from.
+   `node scripts/release-notes.mjs check --release 0.1.0-beta.1` names what they lack in any
+   language, and `node scripts/check-locale-catalogs.mjs --since <last release tag> --list` every
+   missing message and every one whose English changed under an unchanged translation. The release
+   workflow runs both, the second without `--since`, and stops while something is missing. Bring the
    `README.<locale>.md` files up to `README.md` too: `git diff <last release tag> -- README.md` shows
    what changed.
 2. On `main`, set the version and commit it: `node scripts/release-version.mjs set 0.1.0-beta.1`,
    then `node scripts/release-version.mjs check v0.1.0-beta.1`. Tags ascend in SemVer order and a
    pre-release is `<version>-beta.<n>`.
 3. Wait for the release candidate. Once Verify passed for the newest commit on `main`, the Release
-   workflow starts a run named "Release candidate" for that commit by itself. It builds, signs and
+   workflow starts a run named "Release candidate" for that commit by itself, unless the version the
+   commit records is released or has no release notes yet. It builds, signs and
    smoke-tests the release identity of the version the commit records on every row with `build`
    set, runs the release gate's paths a
    tag run would select, joins the rows the way a tag run would, and publishes nothing; a newer
@@ -93,21 +98,19 @@ repository>`. Print each public half with the command in
    this account at once, and a rehearsal started beside Verify waited 17 minutes for its macOS
    builds (2026-11-25). A candidate starts when Verify finishes, so it shares them only with the
    Verify run of a later push.
-4. Write the release notes in Markdown in a file outside the repository, with their own headings;
-   they follow the generated Install section verbatim. Tag the commit with them and push the tag:
-   `git tag -a v0.1.0-beta.1 --cleanup=verbatim -F <notes file>`, then
-   `git push origin v0.1.0-beta.1`. `--cleanup=verbatim` keeps lines that start with `#`, which
-   git's default cleanup deletes. A lightweight tag or an empty message fails the run's first job,
-   before any build: delete the tag and tag again. The notes end with how to update:
+4. Tag the commit with the release notes as its message, and push the tag:
 
-   > Update with `orchbee update`. Running terminals and Agents keep running; open Orchbee again to
-   > use the new one.
+   ```sh
+   node scripts/release-notes.mjs message 0.1.0-beta.1 | git tag -a v0.1.0-beta.1 --cleanup=verbatim -F -
+   git push origin v0.1.0-beta.1
+   ```
 
-   Until 0.1.0, they add:
-
-   > 0.1.0-beta.1 has no update command. Coming from it, install this version once by hand: run the
-   > installer again, or `npm install -g orchbee`. Close the terminals you opened from the Orchbee
-   > window before you run the installer.
+   The message is the version's English notes under New, Changes and Fixes, then what every version
+   says about the platforms and about updating, which `scripts/release-notes.mjs` holds; change it
+   there when it is no longer true. On the release's page it follows the generated Install section
+   verbatim. `--cleanup=verbatim` keeps lines that start with `#`, which git's default cleanup
+   deletes. A lightweight tag, an empty message or missing release notes stop the run in its first
+   jobs, before any build: delete the tag, commit the missing notes, and tag again.
 
 5. The run then needs no human step. To stop a release, cancel the run (Cancel workflow on the run
    page) before its job "Publish v0.1.0-beta.1" starts; until then nothing is public. Publication
@@ -131,7 +134,8 @@ repository>`. Print each public half with the command in
    a draft release `v0.1.0-beta.1` holding the setup file, the `.zip`, the
    window archive `orchbee-desktop-0.1.0-beta.1-windows-x86_64.zip`, the feed
    document `orchbee-0.1.0-beta.1-windows-x86_64.feed.json` and its `.sig`, for each macOS row
-   the disk image, the `.tar.gz`, the window archive, the feed document and its `.sig`, the npm
+   the disk image, the `.tar.gz`, the window archive, the feed document and its `.sig`, the release
+   notes `orchbee-0.1.0-beta.1.notes.json`, which installations of older versions read, the npm
    tarballs and `SHA256SUMS`, then publishes the platform packages (`@orchbee/cli-win32-x64`,
    `@orchbee/cli-darwin-arm64` and `@orchbee/cli-darwin-x64`) and `orchbee` under the dist-tag
    `next` and moves their `latest` to this version while `latest` is still an older beta, and then
@@ -170,7 +174,7 @@ repository>`. Print each public half with the command in
 - Before publication nothing is public. Fix the cause on `main`; for a tag run, delete the tag
   (`git push origin :refs/tags/v0.1.0-beta.1` and `git tag -d v0.1.0-beta.1`) and tag the fixed
   commit. A failed precondition names the missing secret, key or table entry; a lightweight tag or
-  an empty tag message gives the tag command.
+  an empty tag message gives the tag command, and missing release notes name the files to write.
 - If "Apple notarize desktop <platform>" times out, use "Re-run failed jobs" while the run's
   artifacts are available. The job continues waiting for the same Apple submission and staples
   the signed package it already submitted.

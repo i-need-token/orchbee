@@ -24,8 +24,11 @@
 //                                  signed bundle, links and modes kept; on Linux a `.tar.gz` whose
 //                                  files record 0755 where the list marks them executable and 0644
 //                                  otherwise
+//   <stem>-<version>.notes.json    the release notes of the version and those before it, the same on
+//                                  every platform (scripts/release-notes.mjs); a version without
+//                                  any stops the release profile, and the test profile writes none
 //   <stem>-<version>-<platform>.feed.json  the update feed document naming the runtime archive and,
-//                                  in `extensions.desktop`, the window archive
+//                                  in `extensions`, the window archive and the release notes
 //                                  (scripts/release-feed.mjs)
 //   <stem>-<version>-<platform>.feed.json.sig  test profile only: its signature with the test key;
 //                                  the release path's feed job signs with the release key
@@ -35,9 +38,9 @@
 //   SHA256SUMS                     `<64 hex>  <name>` and LF for every other top-level file except the
 //                                  feed signature, in name order
 //
-// The release profile's feed names its archive by the GitHub release asset address of the run's
+// The release profile's feed names its files by the GitHub release asset address of the run's
 // repository (GITHUB_SERVER_URL and GITHUB_REPOSITORY) or of `--repository-url`; the test profile's
-// by the bare archive name, resolved beside the feed. In a GitHub Actions run the npm packages name
+// by the bare name, resolved beside the feed. In a GitHub Actions run the npm packages name
 // the run's repository, which npm provenance requires.
 //
 // `check` confirms SHA256SUMS names exactly the other top-level files and that each matches, that
@@ -46,22 +49,24 @@
 // must name the window archive of the feed's version beside it, by the same kind of address as the
 // runtime archive, and that archive must hold one top-level folder whose list matches the entry's
 // digest and names exactly the folder's other files (on Linux also their execute bits, on macOS
-// also its links and execute bits), the bundled `release.json` being the feed's own. A feed signature, which SHA256SUMS
-// does not list, must verify with a key of the build's table: RELEASE_KEYS for the release stem,
-// TEST_KEYS otherwise. The release gate's copy of the feed, `<...>.gate.feed.json` with its `.sig`,
-// placed beside the archive after the feed job, is not listed either: it must carry its signature
-// and name the archive by its bare name, and is checked like the feed otherwise. A `.tar.gz`
-// release archive must hold one top-level folder named like it with exactly the signed release
-// directory beside it, each file matching release.json and each program executable; a macOS or
-// Linux npm platform package must hold its release the same way under `package/release/`. The
-// release directory's own modes are not checked: a moved copy has lost them. Nothing is published
-// or sent anywhere.
+// also its links and execute bits), the bundled `release.json` being the feed's own. A feed's
+// `extensions.notes` must name the release notes of its version beside it, by the same kind of
+// address. A feed signature, which SHA256SUMS does not list, must verify with a key of the build's
+// table: RELEASE_KEYS for the release stem, TEST_KEYS otherwise. The release gate's copy of the
+// feed, `<...>.gate.feed.json` with its `.sig`, placed beside the archive after the feed job, is not
+// listed either: it must carry its signature and name its files by their bare names, and is checked
+// like the feed otherwise. A `.tar.gz` release archive must hold one top-level folder named like it
+// with exactly the signed release directory beside it, each file matching release.json and each
+// program executable; a macOS or Linux npm platform package must hold its release the same way under
+// `package/release/`. The release directory's own modes are not checked: a moved copy has lost them.
+// Nothing is published or sent anywhere.
 //
 // `join` gathers the checked directories of a release run's platform rows, each with its feed
 // signature beside the feed, into the one set the run publishes. One row is copied unchanged.
-// Several must carry one stem and version and distinct names, apart from SHA256SUMS and the main npm
-// package `<stem>-<version>.tgz`: the main package's files must be the same in every row but for
-// the optional dependencies its package.json lists, and the joined set holds it once, listing every
+// Several must carry one stem and version and distinct names, apart from SHA256SUMS, the release
+// notes, which must be the same in every row, and the main npm package `<stem>-<version>.tgz`: the
+// main package's files must be the same in every row but for the optional dependencies its
+// package.json lists. The joined set holds the notes once and the main package once, listing every
 // row's platform package, with SHA256SUMS written again by the rule above. The result must pass
 // `check`.
 //
@@ -99,10 +104,12 @@ import {
 	desktopProblems,
 	feedDocument,
 	feedName,
+	notesProblems,
 	readFeed,
 	sha256,
 	writtenForm,
 } from './release-feed.mjs';
+import { documentProblems, hasReleaseNotes, notesDocument, notesName } from './release-notes.mjs';
 import {
 	FEED_DOMAIN,
 	keyTable,
@@ -349,9 +356,9 @@ function buildTable(stem) {
 
 /**
  * The problems of the feed document `name` in `directory`: the reader's rules and written form, and
- * its members against the archive, the window archive and the signed release directory beside it.
- * The release stem names its archives by the GitHub release address, a test stem and every gate
- * copy by the bare archive name; a gate copy must also carry its signature.
+ * its members against the archive, the window archive, the release notes and the signed release
+ * directory beside it. The release stem names its files by the GitHub release address, a test stem
+ * and every gate copy by the bare name; a gate copy must also carry its signature.
  */
 function checkFeed(directory, name) {
 	const bytes = readFileSync(path.join(directory, name));
@@ -365,13 +372,15 @@ function checkFeed(directory, name) {
 	const stem = base.endsWith(suffix) ? base.slice(0, -suffix.length) : '';
 	if (stem !== releaseStem && !testStem.test(stem))
 		own.push(`does not name its stem, version ${feed.version} and platform ${feed.platform}`);
-	// The release feed names its archives by GitHub release address, every other by bare name.
+	// The release feed names its files by GitHub release address, every other by bare name.
 	const releaseTag = stem === releaseStem && !gate ? `v${feed.version}` : undefined;
 	// readFeed admits only a platform with an archive format, which is also its extension.
 	const archiveName = `${base}.${archiveFormat(feed.platform)}`;
 	own.push(...checkArchive(directory, feed.archive, archiveName, 'archive', releaseTag).problems);
 	if (feed.extensions?.desktop !== undefined)
 		own.push(...checkWindow(directory, feed, stem, releaseTag));
+	if (feed.extensions?.notes !== undefined)
+		own.push(...checkNotes(directory, feed, stem, releaseTag));
 	const manifestPath = path.join(directory, base, 'release.json');
 	if (!existsSync(manifestPath)) {
 		own.push(`has no release directory ${base}`);
@@ -408,7 +417,7 @@ function escapeRegExp(text) {
 }
 
 /**
- * The problems of the archive `archiveName` in `directory` against the feed's member `member`,
+ * The problems of the file `archiveName` in `directory` against the feed's member `member`,
  * named `label`, and its bytes when present. With `releaseTag` the member names it by the GitHub
  * release address of that tag, otherwise by its bare name.
  */
@@ -482,6 +491,21 @@ function checkWindow(directory, feed, stem, releaseTag) {
 	const bundled = window.list.files.find((file) => bundledPath.test(file.path));
 	if (bundled?.sha256 !== feed.manifest.sha256)
 		problems.push(`${archiveName} does not bundle the feed's release.json`);
+	return problems;
+}
+
+/**
+ * The problems of the feed's `extensions.notes` against the release notes beside it: the entry's
+ * rules, the address, size and digest, and that they are those of the feed's version.
+ */
+function checkNotes(directory, feed, stem, releaseTag) {
+	const { notes } = feed.extensions;
+	const entryProblems = notesProblems(notes);
+	if (entryProblems.length > 0) return entryProblems;
+	const name = notesName(stem, feed.version);
+	const { bytes, problems } = checkArchive(directory, notes, name, 'extensions.notes', releaseTag);
+	if (bytes !== undefined)
+		problems.push(...documentProblems(bytes, feed.version).map((problem) => `${name} ${problem}`));
 	return problems;
 }
 
@@ -640,8 +664,8 @@ function checkReleaseDirectory(directory) {
 }
 
 /**
- * The address a feed names its archive by: the GitHub release asset for the release profile, the
- * bare archive name for the test profile, so a test feed works from a folder.
+ * The address a feed names a file by: the GitHub release asset for the release profile, the bare
+ * name for the test profile, so a test feed works from a folder.
  */
 function archiveAddress({ profile, repositoryUrl, version, archiveName }) {
 	if (profile === 'test') return archiveName;
@@ -654,9 +678,10 @@ function archiveAddress({ profile, repositoryUrl, version, archiveName }) {
 
 /**
  * Writes the feed document beside `archive`, the archive of `releaseDirectory`, naming the window
- * archive `desktop.archive` with the window list `desktop.list`, and signs it for a test build.
+ * archive `desktop.archive` with the window list `desktop.list` and, when given, the release notes
+ * `notes`, and signs it for a test build.
  */
-function writeFeed({ profile, archive, archiveUrl, release, releaseDirectory, desktop }) {
+function writeFeed({ profile, archive, archiveUrl, release, releaseDirectory, desktop, notes }) {
 	const archiveBytes = readFileSync(archive);
 	const desktopBytes = readFileSync(desktop.archive);
 	const { manifest } = release;
@@ -676,6 +701,10 @@ function writeFeed({ profile, archive, archiveUrl, release, releaseDirectory, de
 			manifestSha256: sha256(desktop.list),
 			archive: { url: desktop.url, size: desktopBytes.length, sha256: sha256(desktopBytes) },
 		},
+		notes:
+			notes === undefined
+				? undefined
+				: { url: notes.url, size: notes.bytes.length, sha256: sha256(notes.bytes) },
 	});
 	const feed = path.join(
 		path.dirname(releaseDirectory),
@@ -746,8 +775,8 @@ function collect({ profile, output, repositoryUrl = runRepository() }) {
 	const releaseName = `${release.stem}-${version}-${platform}`;
 	const desktopName = desktopReleaseName(release.stem, version, platform);
 	const archiveName = `${releaseName}.${archiveFormat(platform)}`;
-	// Settled before anything is written, so a missing repository or window list leaves no partial
-	// output.
+	// Settled before anything is written, so a missing repository, window list or release notes
+	// leaves no partial output.
 	const archiveUrl = archiveAddress({ profile, repositoryUrl, version, archiveName });
 	const desktopUrl = archiveAddress({
 		profile,
@@ -756,6 +785,14 @@ function collect({ profile, output, repositoryUrl = runRepository() }) {
 		archiveName: `${desktopName}.${desktopArchiveFormat(platform)}`,
 	});
 	const desktopList = readWindowList(application, version, rules);
+	const notesFile = notesName(release.stem, version);
+	const notes =
+		profile === 'release' || hasReleaseNotes(version)
+			? {
+					bytes: notesDocument(version),
+					url: archiveAddress({ profile, repositoryUrl, version, archiveName: notesFile }),
+				}
+			: undefined;
 	mkdirSync(output, { recursive: true });
 	const releaseDirectory = path.join(output, releaseName);
 	// The copy restores the programs' executable bit off Windows.
@@ -776,7 +813,8 @@ function collect({ profile, output, repositoryUrl = runRepository() }) {
 		url: desktopUrl,
 		list: desktopList,
 	};
-	writeFeed({ profile, archive, archiveUrl, release, releaseDirectory, desktop });
+	if (notes !== undefined) writeFileSync(path.join(output, notesFile), notes.bytes, { flag: 'wx' });
+	writeFeed({ profile, archive, archiveUrl, release, releaseDirectory, desktop, notes });
 	for (const installer of installers)
 		copyFileSync(installer, path.join(output, path.basename(installer)));
 	return finishCollection(output, version, releaseDirectory);
@@ -870,10 +908,10 @@ function joinedMainPackage(tarballs) {
 /**
  * Joins the artifacts directories `rows` of one run, each holding its feed signature, into
  * `output`, a new directory, and returns its names. One row is copied unchanged. Several must carry
- * one stem and version, each its own platform, and distinct names apart from SHA256SUMS and the
- * main npm package; the joined set holds that package once, listing every row's platform package
- * (`joinedMainPackage`), and SHA256SUMS over its files by the collect rule. The result must pass
- * `check`.
+ * one stem and version, each its own platform, and distinct names apart from SHA256SUMS, the
+ * release notes, the same in every row, and the main npm package; the joined set holds that package
+ * once, listing every row's platform package (`joinedMainPackage`), and SHA256SUMS over its files by
+ * the collect rule. The result must pass `check`.
  */
 export function joinArtifacts({ output, rows }) {
 	if (!path.isAbsolute(output)) throw new UsageError('The output directory must be absolute');
@@ -902,14 +940,17 @@ export function joinArtifacts({ output, rows }) {
 	}
 	const copy = { recursive: true, errorOnExist: true, force: false, verbatimSymlinks: true };
 	const mainName = `${first.stem}-${first.version}.tgz`;
+	const notesFile = notesName(first.stem, first.version);
 	const sources = new Map();
 	if (rows.length > 1) {
 		for (const { directory } of described) {
 			for (const name of readdirSync(directory)) {
 				if (name === checksumsName || name === mainName) continue;
-				if (sources.has(name))
-					problems.push(`${sources.get(name)} and ${directory} both hold ${name}`);
-				else sources.set(name, directory);
+				const other = sources.get(name);
+				if (other === undefined) sources.set(name, directory);
+				else if (name !== notesFile) problems.push(`${other} and ${directory} both hold ${name}`);
+				else if (fileDigest(path.join(other, name)) !== fileDigest(path.join(directory, name)))
+					problems.push(`${other} and ${directory} hold different ${name}`);
 			}
 		}
 	}

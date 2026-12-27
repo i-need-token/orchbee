@@ -260,8 +260,9 @@ jobs:
   # Whether the release path runs: a tag and a rehearsal always go on, and the dry run never does. A
   # candidate goes on only for the commit a passed Verify of a push checked, and only while no tag
   # has released the version that commit records: the commits between a release and the version
-  # change after it would only rebuild a published version. It runs for every event, because a
-  # skipped job skips every job after it.
+  # change after it would only rebuild a published version. It also waits for that version's release
+  # notes, which the window is built with. It runs for every event, because a skipped job skips every
+  # job after it.
   release-start:
     name: Release start
     runs-on: ubuntu-latest
@@ -273,7 +274,7 @@ jobs:
     outputs:
       start: >-
         ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' && inputs.version != '' ||
-        steps.candidate.outputs.unreleased == 'true' }}
+        steps.candidate.outputs.ready == 'true' }}
     steps:
       - name: Check out repository
         if: env.CANDIDATE == 'true'
@@ -287,7 +288,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check that no tag released the recorded version
+      - name: Check that the recorded version is unreleased and has release notes
         id: candidate
         if: env.CANDIDATE == 'true'
         env:
@@ -358,6 +359,13 @@ jobs:
       # Between releases the locales beyond en-US and zh-CN may lack messages; a release may not.
       - name: Check that every locale is translated
         run: node scripts/check-locale-catalogs.mjs
+
+      # The release notes are part of the window and a file of the release, so a version that lacks
+      # them in any language stops here, before anything is built.
+      - name: Check the version's release notes in every language
+        env:
+          RELEASE_VERSION: ${{ steps.plan.outputs.version }}
+        run: node scripts/release-notes.mjs check --release "$RELEASE_VERSION"
 
       # Reads the published releases; a rehearsal selects the same paths as a tag would.
       - name: Select the release gate's paths

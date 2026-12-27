@@ -69,6 +69,7 @@ version; the [feed](#release-feed) names the archive by its address.
 | `orchbee-<version>-<platform>.tar.gz`         | `macos-*`, `linux-*`              | The same, with executable modes kept                                                                                        | Chosen                                                                                          |
 | `orchbee-<version>-<platform>.feed.json`      | `windows-*`, `macos-*`, `linux-*` | The [feed document](#feed-document-version-1) naming that `.zip` or `.tar.gz`                                               | Chosen                                                                                          |
 | `orchbee-<version>-<platform>.feed.json.sig`  | `windows-*`, `macos-*`, `linux-*` | Its signature document, the one file `SHA256SUMS` does not list                                                             | Chosen                                                                                          |
+| `orchbee-<version>.notes.json`                | One per version                   | The release notes of the version and the ones before it, for installations that do not have it yet                          | Chosen; built, not yet read                                                                     |
 | `SHA256SUMS`                                  | One per version                   | One `sha256sum` line, `<64 hex>`, two spaces, file name, LF, for every other file of the version, in name order             | Chosen                                                                                          |
 
 - An archive holds one top-level directory named like the archive without its extension.
@@ -317,6 +318,11 @@ document is never reformatted.
   The release tooling writes it into every Windows feed; version 1 readers ignore `extensions`, no
   reader acts on it before the window self-update release, and its members freeze with the first
   version that reads them.
+- Chosen: `extensions.notes` names the [release notes](../../packages/release-notes/README.md) of the
+  same version, `orchbee-<version>.notes.json`, one file for all platforms: a closed object of `url`
+  and `sha256` under the `archive` member rules, `size` from 1 to 512 KiB, and an optional
+  `extensions`. An update neither waits for the notes nor fails because of them, and the document's
+  form only grows, so a client reads the notes of every later release.
 - A replayed older feed keeps a client on its version, reported as up to date; there is no expiry
   field, because it would make the owner re-sign on a schedule. A signed feed of another channel or
   platform is refused by its members.
@@ -348,6 +354,10 @@ document is never reformatted.
   top-level folder, that its list matches the entry's digest and names exactly the folder's other
   files by size and SHA-256, and that the bundled `release.json` is the feed's own. The gate copy
   names both archives by their file names.
+- `collect` writes the release notes with `scripts/release-notes.mjs` and names them in the feed's
+  `extensions.notes` by the same kind of address. A release needs them, so the workflow's first jobs
+  stop a version that lacks them in any language, and no release candidate starts without them. They
+  are the same bytes in every row, and `join` keeps them once.
 - The release workflow's `release-feed` job, after `release-package` and before the
   [release gate](automatic-updates.md#the-release-gate), signs the feed with
   `ORCHBEE_RELEASE_SIGNING_KEY` in one step, which alone receives the key, and in the same step a

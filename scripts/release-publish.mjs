@@ -54,8 +54,8 @@
 //   candidate's rows that a tag does not publish stay out of the tag's join.
 // - verified: waits until a Verify run for <commit> passed (verifyState). A failed Verify, or none
 //   within ten minutes, fails with the commands that fix it.
-// - candidate: writes `unreleased`, true while no tag v<version> exists for the version the
-//   checkout records.
+// - candidate: writes `ready`, true while no tag v<version> exists for the version the checkout
+//   records and that version has release notes, which a release is built with.
 //
 // notes, gate-paths, github, publish, reuse, verified and candidate run `gh` with the token in GH_TOKEN.
 // <artifacts> is a directory `node scripts/release-artifacts.mjs collect --profile release` wrote.
@@ -68,6 +68,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 
 import { feedName } from './release-feed.mjs';
+import { hasReleaseNotes, missingNotes } from './release-notes.mjs';
 import { compareVersions, SEMVER, workspaceVersion } from './release-version.mjs';
 import { FEED_DOMAIN, keyTable, verifySignature } from './sign-release-manifest.mjs';
 
@@ -737,7 +738,7 @@ async function waitForVerify({ commit, tag, repositoryName }, gh = (argv) => run
 
 /** The one sentence a run without usable release notes stops with. */
 function untaggedNotes(tag, why) {
-	return `${tag} ${why}: delete the tag, then tag again with \`git tag -a ${tag} --cleanup=verbatim -F <notes file>\`, whose message becomes the release notes.`;
+	return `${tag} ${why}: delete the tag, then tag again with \`node scripts/release-notes.mjs message ${tag.slice(1)} | git tag -a ${tag} --cleanup=verbatim -F -\`, whose message becomes the release notes.`;
 }
 
 // git ends a signed tag's message with the signature block, starting at the last line that opens one.
@@ -806,7 +807,7 @@ function releaseNotes({ version, tag, repositoryName, names, changes }) {
 		`- Command line only: ${archives.length === 0 ? npm : `${archives.join(', ')}, or ${npm}`}`,
 		'- Already installed: `orchbee update`',
 		'',
-		'The `.feed.json`, `.sig`, `orchbee-desktop-*.zip` and `.tgz` files serve updates and npm; `SHA256SUMS` holds the checksums.',
+		'The `.feed.json`, `.sig`, `.notes.json`, `orchbee-desktop-*.zip` and `.tgz` files serve updates and npm; `SHA256SUMS` holds the checksums.',
 		'',
 		changes,
 	].join('\n');
@@ -1170,12 +1171,12 @@ async function main(argv) {
 			`repos/${options.repository}/git/matching-refs/tags/v${version}`,
 			'.[] | {ref}',
 		).some((entry) => entry.ref === `refs/tags/v${version}`);
-		log(
-			released
-				? `v${version} is already tagged; main has no candidate until its version changes.`
-				: `A candidate of ${version}.`,
-		);
-		writeOutputs({ unreleased: String(!released) });
+		const ready = !released && hasReleaseNotes(version);
+		if (ready) log(`A candidate of ${version}.`);
+		else if (released)
+			log(`v${version} is already tagged; main has no candidate until its version changes.`);
+		else log(`${missingNotes(version)} Main has no candidate until it holds them.`);
+		writeOutputs({ ready: String(ready) });
 		return;
 	}
 	throw new UsageError(usage);

@@ -18,9 +18,13 @@
 // proposals/platform/automatic-updates.md#window-archive-and-file-list. Only a reader of the window
 // self-update release acts on it, and only for a store that already holds `desktop\`.
 //
+// `extensions.notes`, which they skip too, names the document of release notes the version publishes
+// for every platform (scripts/release-notes.mjs): a closed object of `url`, `size`, `sha256` and an
+// optional `extensions`, bounded as an archive's are but for the size. No update depends on it.
+//
 // The release gate installs from a gate copy, `<stem>-<version>-<platform>.gate.feed.json`: the
-// same document naming each archive by its bare file name, so a folder holding the archives and
-// the signed copy is a local feed. The feed job writes it before signing both:
+// same document naming each file by its bare name, so a folder holding the files and the signed
+// copy is a local feed. The feed job writes it before signing both:
 //
 //   node scripts/release-feed.mjs gate <absolute <stem>-<version>-<platform>.feed.json>
 import { createHash } from 'node:crypto';
@@ -31,6 +35,7 @@ import { fileURLToPath } from 'node:url';
 // A reader's bounds; they never shrink.
 export const FEED_LIMIT = 64 * 1024;
 export const ARCHIVE_LIMIT = 1024 * 1024 * 1024;
+export const NOTES_LIMIT = 512 * 1024;
 
 const members = [
 	'schemaVersion',
@@ -89,7 +94,7 @@ function isObject(value) {
 }
 
 /** True when `value` has exactly the `required` members plus any of the `optional` ones. */
-function closed(value, required, optional = []) {
+export function closed(value, required, optional = []) {
 	if (!isObject(value)) return false;
 	const names = Object.keys(value);
 	return (
@@ -150,6 +155,19 @@ function validReleasePath(value) {
 	);
 }
 
+/** Every rule the address, size and digest of `file`, named `name` in the problems, break. */
+function fileProblems(file, name, limit, limitName) {
+	const problems = [];
+	if (!validHttps(file.url) && !validReleasePath(file.url))
+		problems.push(
+			`${name}.url is neither an HTTPS address without a query nor a relative release path`,
+		);
+	if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > limit)
+		problems.push(`${name}.size is not an integer from 1 to ${limitName}`);
+	if (!sha256Hex.test(file.sha256)) problems.push(`${name}.sha256 is not lowercase SHA-256`);
+	return problems;
+}
+
 /**
  * Every rule the archive member `archive`, named `name` in the problems, breaks; `format` is the
  * one format it may name.
@@ -161,13 +179,7 @@ function archiveProblems(archive, name, format) {
 	if (format === undefined)
 		problems.push(`${name}.format cannot be right: the platform has no archive format`);
 	else if (archive.format !== format) problems.push(`${name}.format is not ${format}`);
-	if (!validHttps(archive.url) && !validReleasePath(archive.url))
-		problems.push(
-			`${name}.url is neither an HTTPS address without a query nor a relative release path`,
-		);
-	if (!Number.isSafeInteger(archive.size) || archive.size < 1 || archive.size > ARCHIVE_LIMIT)
-		problems.push(`${name}.size is not an integer from 1 to 1 GiB`);
-	if (!sha256Hex.test(archive.sha256)) problems.push(`${name}.sha256 is not lowercase SHA-256`);
+	problems.push(...fileProblems(archive, name, ARCHIVE_LIMIT, '1 GiB'));
 	return problems;
 }
 
@@ -190,6 +202,17 @@ export function desktopProblems(desktop, platform) {
 	problems.push(
 		...archiveProblems(desktop.archive, `${name}.archive`, desktopArchiveFormat(platform)),
 	);
+	return problems;
+}
+
+/** Every rule the feed's `extensions.notes` member `notes` breaks, applied as `desktopProblems` is. */
+export function notesProblems(notes) {
+	const name = 'extensions.notes';
+	if (!closed(notes, ['url', 'size', 'sha256'], ['extensions']))
+		return [`${name} must have exactly the members url, size, sha256`];
+	const problems = fileProblems(notes, name, NOTES_LIMIT, '512 KiB');
+	if (notes.extensions !== undefined && !isObject(notes.extensions))
+		problems.push(`${name}.extensions is not an object`);
 	return problems;
 }
 
@@ -242,8 +265,8 @@ function archiveMember(format, { url, size, sha256: digest }) {
 
 /**
  * The exact bytes of a feed document; `desktop`, when given, names the window archive in
- * `extensions.desktop`. Throws when the values break a reader rule, so the release tooling never
- * writes a document `orchbee update` refuses.
+ * `extensions.desktop`, and `notes` the release notes in `extensions.notes`. Throws when the values
+ * break a reader rule, so the release tooling never writes a document `orchbee update` refuses.
  */
 export function feedDocument({
 	channel,
@@ -253,7 +276,22 @@ export function feedDocument({
 	manifestSha256,
 	archive,
 	desktop,
+	notes,
 }) {
+	const extensions = {
+		...(desktop === undefined
+			? {}
+			: {
+					desktop: {
+						version: desktop.version,
+						manifest: { sha256: desktop.manifestSha256 },
+						archive: archiveMember(desktopArchiveFormat(platform), desktop.archive),
+					},
+				}),
+		...(notes === undefined
+			? {}
+			: { notes: { url: notes.url, size: notes.size, sha256: notes.sha256 } }),
+	};
 	const bytes = Buffer.from(
 		JSON.stringify({
 			schemaVersion: 1,
@@ -264,31 +302,24 @@ export function feedDocument({
 			buildId,
 			manifest: { sha256: manifestSha256 },
 			archive: archiveMember(archiveFormat(platform), archive),
-			...(desktop === undefined
-				? {}
-				: {
-						extensions: {
-							desktop: {
-								version: desktop.version,
-								manifest: { sha256: desktop.manifestSha256 },
-								archive: archiveMember(desktopArchiveFormat(platform), desktop.archive),
-							},
-						},
-					}),
+			...(Object.keys(extensions).length === 0 ? {} : { extensions }),
 		}) + '\n',
 		'utf8',
 	);
 	const { feed, problems } = readFeed(bytes);
 	if (desktop !== undefined && problems.length === 0)
 		problems.push(...desktopProblems(feed.extensions.desktop, feed.platform));
+	if (notes !== undefined && problems.length === 0)
+		problems.push(...notesProblems(feed.extensions.notes));
 	if (problems.length > 0) throw new Error(problems.join('\n'));
 	return bytes;
 }
 
-/** The values `feedDocument` writes `feed` from, each archive named by `address(url)`. */
+/** The values `feedDocument` writes `feed` from, each file named by `address(url)`. */
 function feedValues(feed, address) {
 	const { archive } = feed;
 	const desktop = feed.extensions?.desktop;
+	const notes = feed.extensions?.notes;
 	return {
 		channel: feed.channel,
 		platform: feed.platform,
@@ -309,6 +340,11 @@ function feedValues(feed, address) {
 						},
 					},
 				}),
+		...(notes === undefined
+			? {}
+			: {
+					notes: { url: address(notes?.url ?? ''), size: notes?.size, sha256: notes?.sha256 },
+				}),
 	};
 }
 
@@ -318,8 +354,8 @@ export function writtenForm(bytes, feed) {
 }
 
 /**
- * The gate copy of the feed document `bytes`: every member the same, the runtime and window
- * archives each named by the last segment of its address. Throws for a document the updater
+ * The gate copy of the feed document `bytes`: every member the same, the archives and the notes
+ * each named by the last segment of its address. Throws for a document the updater
  * refuses, one not in its written form, or one holding members the release tooling does not write.
  */
 export function gateFeed(bytes) {

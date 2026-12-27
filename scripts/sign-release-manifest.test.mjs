@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { feedDocument, readFeed, sha256 } from './release-feed.mjs';
+import { feedDocument, gateFeed, readFeed, sha256 } from './release-feed.mjs';
 import {
 	FEED_DOMAIN,
 	keyTable,
@@ -179,6 +179,7 @@ test('no feed the updater would refuse is written or signed', (t) => {
 		buildId: 'fixture.1',
 		manifestSha256: '1'.repeat(64),
 		archive: { url: 'orchbee-0.1.0-windows-x86_64.zip', size: 1, sha256: '2'.repeat(64) },
+		notes: { url: 'orchbee-0.1.0.notes.json', size: 512 * 1024, sha256: '3'.repeat(64) },
 	};
 	assert.ok(feedDocument(values).length > 0);
 	for (const change of [
@@ -190,6 +191,9 @@ test('no feed the updater would refuse is written or signed', (t) => {
 		{ archive: { ...values.archive, url: '../a.zip' } },
 		{ archive: { ...values.archive, size: 0 } },
 		{ archive: { ...values.archive, size: 1024 * 1024 * 1024 + 1 } },
+		{ notes: { ...values.notes, url: 'http://example.test/notes.json' } },
+		{ notes: { ...values.notes, size: 512 * 1024 + 1 } },
+		{ notes: { ...values.notes, sha256: undefined } },
 	])
 		assert.throws(() => feedDocument({ ...values, ...change }), JSON.stringify(change));
 	const root = scratch(t);
@@ -197,6 +201,34 @@ test('no feed the updater would refuse is written or signed', (t) => {
 	writeFileSync(feed, '{"schemaVersion":1,"product":"orchbee"}\n');
 	assert.throws(() => signFeed(feed, [loadKey(testKeyPem)]), /exactly the members/u);
 	assert.equal(existsSync(feed + '.sig'), false);
+});
+
+test('the gate copy of a release feed names every file by its bare name and changes nothing else', () => {
+	const address = 'https://github.com/i-need-token/orchbee/releases/download/v0.1.0';
+	const member = (url, digit) => ({ url, size: 1, sha256: digit.repeat(64) });
+	const values = {
+		channel: 'stable',
+		platform: 'windows-x86_64',
+		version: '0.1.0',
+		buildId: 'fixture.1',
+		manifestSha256: '1'.repeat(64),
+	};
+	const files = (prefix) => ({
+		archive: member(`${prefix}orchbee-0.1.0-windows-x86_64.zip`, '2'),
+		desktop: {
+			version: '0.1.0',
+			manifestSha256: '3'.repeat(64),
+			archive: member(`${prefix}orchbee-desktop-0.1.0-windows-x86_64.zip`, '4'),
+		},
+		notes: member(`${prefix}orchbee-0.1.0.notes.json`, '5'),
+	});
+	assert.deepEqual(
+		gateFeed(feedDocument({ ...values, ...files(`${address}/`) })),
+		feedDocument({ ...values, ...files('') }),
+	);
+	const later = JSON.parse(feedDocument({ ...values, ...files('') }));
+	later.extensions.other = {};
+	assert.throws(() => gateFeed(Buffer.from(`${JSON.stringify(later)}\n`)), /does not write/u);
 });
 
 test('keys come only from absolute files or named environment variables', (t) => {
