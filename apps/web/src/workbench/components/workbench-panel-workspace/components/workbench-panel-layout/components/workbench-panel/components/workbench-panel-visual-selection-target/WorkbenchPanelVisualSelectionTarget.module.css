@@ -16,9 +16,9 @@
 	justify-content: center;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-4);
 	border-radius: var(--ob-ref-radius-ui-md);
-	background: var(--ob-sys-color-border-focus);
+	background: var(--ob-sys-color-action-primary);
 	box-shadow: var(--ob-sys-shadow-overlay);
-	color: var(--ob-sys-color-text-inverse);
+	color: var(--ob-sys-color-action-primary-text);
 	font: var(--ob-sys-typography-label-lg);
 }
 

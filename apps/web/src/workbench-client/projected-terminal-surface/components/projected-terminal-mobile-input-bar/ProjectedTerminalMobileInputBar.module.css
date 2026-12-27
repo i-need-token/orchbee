@@ -34,9 +34,9 @@
 }
 
 .key[aria-pressed='true'] {
-	border-color: var(--ob-sys-color-status-info-border);
-	background: var(--ob-sys-color-status-info-surface);
-	color: var(--ob-sys-color-status-info-text);
+	border-color: var(--ob-sys-color-border-selected);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
 }
 
 .keyboardGlyph {

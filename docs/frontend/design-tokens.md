@@ -178,3 +178,25 @@ Theme provenance, resolver rules and gates belong to
 [`crates/color-themes`](../../crates/color-themes/README.md). After changing that authority run
 `pnpm generate:color-themes`; generated CSS and terminal palettes form one update. Never edit
 generated blocks or introduce another polarity for a named theme.
+
+## Theme color
+
+One color stands for what acts or is chosen: the primary action with its hover, press and label, the
+focus and selected borders, the unread mark, and links in every state. Those eleven tokens are the
+whole list. Each theme brings its own; the Orchbee pair's is one value for each polarity,
+`--ob-ref-color-orchbee-light-accent` and `--ob-ref-color-orchbee-dark-accent`, from which the
+eleven derive.
+
+A person can choose another color for all themes. The application then sets the eleven tokens inline
+on the element that carries `data-theme`, and names the color in `data-accent-color` for a reader of
+computed colors, such as the code editor, to observe. Removing both restores the theme's own.
+[`accentColorTokens`](../../apps/web/src/accent-color/accent-color-tokens.ts) is the one function
+that turns a color into the tokens. It keeps the color as chosen wherever a line or a fill holds 3:1
+and words hold 4.5:1 against the ground, the panels and the raised place, and otherwise moves its
+lightness only.
+
+A component takes the theme color through those tokens when a control acts, is on or is chosen, and
+for progress and the place a drag would drop into. A state, a Git change, a machine, a type of file
+and the terminal's own output never take it, and neither does `status-info`, which marks information.
+A theme boundary inside the window, such as the picture of another theme, declares the tokens anew
+and so shows that theme's own color.

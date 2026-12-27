@@ -113,14 +113,16 @@ ordinary role resolver and interaction fallbacks.
 The theme contract also provides `accent-action`, `surface-hover` and `surface-pressed`. In
 Orchbee Light and Orchbee Dark these roles carry the
 [shared theme colors](../../../schemas/workbench/README.md#cross-client-parity-sources), which the
-GUI's CSS registry also resolves to: primary and ordinary action fills, each with hover and press, beside the Agent
-state colors. The cell grid has no translucency, so a translucent one, as hover is in both themes, is
-carried opaque, composited over the chrome surface. A conformance test reads that file, as the CSS registry's test does, and
-neither reads the other's source. Every other shipped theme keeps the catalog resolver's roles.
+GUI's CSS registry also resolves to: the ordinary action's fill with hover and press, beside the
+Agent state colors. The primary action's fills are the native Client's own, because the GUI's follow
+the theme color a person chooses there, which the TUI does not read. The cell grid has no
+translucency, so a translucent one, as hover is in both themes, is carried opaque, composited over
+the chrome surface. A conformance test reads that file, as the CSS registry's test does, and neither
+reads the other's source. Every other shipped theme keeps the catalog resolver's roles.
 These roles are available to renderers, but each surface still requires consumer render evidence
 before it can claim adoption.
 
-**Vetoable decision: keep `shared-theme-colors-v1.json` scoped to Orchbee primary and ordinary action fills with hover and press, dark Agent idle/working, and traffic lights.** The shared contract does not unify TUI and GUI destructive, link, status, or Chrome's GUI Tab-group colors: Chrome's un-adapted solid-pill Tab-group colors (`#f9ab00` at 1.68:1, `#fa7b17` at 2.31:1, and dark grey `#5f6368` at 2.44:1 on Chrome surfaces) fall below TUI 4.5:1 text contrast, and GUI status tokens use Tailwind blue/orange rather than the ANSI cyan/yellow families shared by all 16 TUI themes. Both Orchbee TUI themes resolve those remaining roles directly from `crates/color-themes`, with `roles.selection.accent_action` recomputed after overriding `accent_action`.
+**Vetoable decision: keep `shared-theme-colors-v1.json` scoped to the Orchbee ordinary action's fills with hover and press, dark Agent idle/working, and traffic lights.** The shared contract does not unify TUI and GUI destructive, link, status, or Chrome's GUI Tab-group colors: Chrome's un-adapted solid-pill Tab-group colors (`#f9ab00` at 1.68:1, `#fa7b17` at 2.31:1, and dark grey `#5f6368` at 2.44:1 on Chrome surfaces) fall below TUI 4.5:1 text contrast, and GUI status tokens use Tailwind blue/orange rather than the ANSI cyan/yellow families shared by every TUI theme. Both Orchbee TUI themes resolve those remaining roles directly from `crates/color-themes`, with `roles.selection.accent_action` recomputed after overriding `accent_action`.
 
 The sidebar's explicit red Delete intent uses independent `accent-destructive` metadata and palette
 ownership, never `status-error`. Named themes take the catalog's destructive accent, and

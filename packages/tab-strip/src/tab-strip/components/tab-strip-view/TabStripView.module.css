@@ -1043,8 +1043,8 @@
 	place-items: center;
 	border: var(--ob-comp-tab-strip-length-1) solid var(--ob-sys-color-text-inverse);
 	border-radius: var(--ob-comp-tab-strip-length-999);
-	color: var(--ob-sys-color-text-inverse);
-	background: var(--ob-sys-color-border-focus);
+	color: var(--ob-sys-color-action-primary-text);
+	background: var(--ob-sys-color-action-primary);
 	font: var(--ob-sys-typography-label-sm);
 }
 .ct-tab-strip[data-orientation='vertical'] {

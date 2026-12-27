@@ -27,11 +27,12 @@ fn composite(color: Rgb, surface: Rgb, opacity: u16) -> Rgb {
     )
 }
 
-/// The GUI keeps a reviewed hand-authored mapping for the Orchbee pair, and the
+/// The Orchbee pair's reviewed colors. The
 /// [shared theme colors](../../../../../../schemas/workbench/v1/shared-theme-colors-v1.json) are
-/// the colors both Clients must agree on there: the primary action, hover and press, and the dark
-/// Agent idle and working glyphs. Every other Orchbee role, and every role of the other themes,
-/// is the crate resolver's.
+/// those both Clients must agree on: the ordinary action, hover and press, and the dark Agent idle
+/// and working glyphs. The primary action is the native Client's own, since the GUI's follows the
+/// theme color a person chooses. Every other Orchbee role, and every role of the other themes, is
+/// the crate resolver's.
 fn shared_orchbee_colors(polarity: orchbee_color_themes::Polarity, roles: &mut Roles) {
     match polarity {
         orchbee_color_themes::Polarity::Light => {

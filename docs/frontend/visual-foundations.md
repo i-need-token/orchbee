@@ -309,7 +309,7 @@ layout space for an outer indicator.
 | `--ob-sys-color-border-subtle`          | `#141414 @ 7%`  | Divider inside one grouped object                     |
 | `--ob-sys-color-border-default`         | `#141414 @ 10%` | Standard control outline or panel boundary            |
 | `--ob-sys-color-border-strong`          | `#141414 @ 18%` | Field under the pointer, or a stronger boundary       |
-| `--ob-sys-color-border-focus`           | `#2778c1`       | Keyboard focus, and a field that has the keys         |
+| `--ob-sys-color-border-focus`           | `#0d6a7d`       | Keyboard focus, and a field that has the keys         |
 | `--ob-sys-color-surface-canvas`         | `#fcfcfc`       | Page and content background, and the shell's sheets   |
 | `--ob-sys-color-surface-inactive`       | `#141414 @ 6%`  | Mask over the panes that a visual selection offers    |
 | `--ob-sys-color-surface-raised`         | `#fcfcfc`       | Persistent panel above the canvas                     |
@@ -433,16 +433,17 @@ color of the surface the list stands on, so no row shows through it.
 
 ## Actions and status
 
-The light baseline uses `#2778c1` for primary action and focus, and `#007041` mixed 90% with 10%
-black in OKLab for success text and solid fills.
+The light baseline uses `#0d6a7d` for primary action and focus, and `#007041` mixed 90% with 10%
+black in OKLab for success text and solid fills. The first is the default
+[theme color](design-tokens.md#theme-color), which every theme and every person can replace.
 Primary action, selected navigation, and success are different meanings even when a reference
 interface makes them visually similar.
 
 | Variable                                | Light baseline                           | Use when                                                      |
 | --------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- |
-| `--ob-sys-color-action-primary`         | `#2778c1`                                | One primary action in the current context                     |
-| `--ob-sys-color-action-primary-hover`   | `color-mix(in oklab, #2778c1 90%, #000)` | Primary action hover state                                    |
-| `--ob-sys-color-action-primary-pressed` | `color-mix(in oklab, #2778c1 80%, #000)` | Primary action pressed state                                  |
+| `--ob-sys-color-action-primary`         | `#0d6a7d`                                | One primary action in the current context                     |
+| `--ob-sys-color-action-primary-hover`   | `color-mix(in oklab, #0d6a7d 91%, #000)` | Primary action hover state                                    |
+| `--ob-sys-color-action-primary-pressed` | `color-mix(in oklab, #0d6a7d 82%, #000)` | Primary action pressed state                                  |
 | `--ob-sys-color-action-primary-text`    | `#fcfcfc`                                | Text and icon on the primary-action surface                   |
 | `--ob-sys-color-status-success`         | `color-mix(in oklab, #007041 90%, #000)` | Successful result or a state whose meaning is explicitly good |
 

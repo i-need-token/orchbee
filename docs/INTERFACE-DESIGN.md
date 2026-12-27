@@ -175,6 +175,8 @@ maintained, unchecked copies of color values are not a common theme. Equivalent 
 their recognizable color family and contrast hierarchy. Transparency, compositing, color-space
 conversion, and terminal quantization are adapter decisions with render evidence, not reasons to
 choose unrelated palettes. Verify correspondence explicitly rather than inferring it from names.
+The [theme color](frontend/design-tokens.md#theme-color) is the exception: a person chooses it for
+the GUI alone, so the TUI keeps an accent of its own for the action, focus and link roles.
 
 The CSS registry remains a GUI implementation authority under
 [`frontend/design-tokens.md`](frontend/design-tokens.md). The native theme boundary remains the

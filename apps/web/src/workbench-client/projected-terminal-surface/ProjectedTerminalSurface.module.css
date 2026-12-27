@@ -73,7 +73,7 @@
 	inset-inline: 0;
 	block-size: var(--ob-ref-space-1);
 	overflow: hidden;
-	background: var(--ob-sys-color-status-info-surface);
+	background: var(--ob-sys-color-surface-selected);
 	pointer-events: none;
 }
 
@@ -81,7 +81,7 @@
 	display: block;
 	block-size: 100%;
 	inline-size: var(--ob-comp-projected-terminal-progress-value);
-	background: var(--ob-sys-color-status-info);
+	background: var(--ob-sys-color-action-primary);
 	transition: inline-size var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-exit);
 }
 

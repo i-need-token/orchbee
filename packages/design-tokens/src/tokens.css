@@ -548,7 +548,11 @@
 	/* The dark theme's sheet, the color of its terminal. */
 	--ob-ref-color-orchbee-dark-surface: #1e1e1e;
 	--ob-ref-color-orchbee-light-text: #141414;
-	--ob-ref-color-orchbee-accent: #2778c1;
+	/* The theme color of the Orchbee pair: a petrol that reads as ink on the paper ground, and a deep
+	   one that still carries a white label in the dark. Every token that follows it derives below, so
+	   another color is one value for each theme. */
+	--ob-ref-color-orchbee-light-accent: #0d6a7d;
+	--ob-ref-color-orchbee-dark-accent: #218092;
 	--ob-ref-color-orchbee-success: #007041;
 	--ob-ref-font-size-ui-base: 0.8125rem;
 	--ob-ref-font-size-ui-base-line-height: 1.125rem;
@@ -714,10 +718,22 @@
 	);
 	--ob-sys-color-text-disabled: var(--ob-ref-color-neutral-400);
 	--ob-sys-color-text-inverse: var(--ob-ref-color-neutral-0);
-	--ob-sys-color-text-link: var(--ob-ref-color-blue-700);
-	--ob-sys-color-text-link-hover: var(--ob-ref-color-blue-800);
-	--ob-sys-color-text-link-focus: var(--ob-ref-color-blue-800);
-	--ob-sys-color-text-link-pressed: var(--ob-ref-color-blue-900);
+	--ob-sys-color-text-link: color-mix(
+		in oklab,
+		var(--ob-ref-color-orchbee-light-accent) 91%,
+		var(--ob-ref-color-neutral-1000)
+	);
+	--ob-sys-color-text-link-hover: color-mix(
+		in oklab,
+		var(--ob-sys-color-text-link) 85%,
+		var(--ob-ref-color-neutral-1000)
+	);
+	--ob-sys-color-text-link-focus: var(--ob-sys-color-text-link-hover);
+	--ob-sys-color-text-link-pressed: color-mix(
+		in oklab,
+		var(--ob-sys-color-text-link) 72%,
+		var(--ob-ref-color-neutral-1000)
+	);
 	--ob-sys-color-icon-primary: var(--ob-sys-color-text-primary);
 	--ob-sys-color-icon-secondary: var(--ob-sys-color-text-secondary);
 	--ob-sys-color-icon-muted: var(--ob-sys-color-text-muted);
@@ -739,8 +755,8 @@
 		var(--ob-ref-color-orchbee-light-text) 18%,
 		transparent
 	);
-	--ob-sys-color-border-focus: var(--ob-ref-color-orchbee-accent);
-	--ob-sys-color-border-selected: var(--ob-ref-color-orchbee-accent);
+	--ob-sys-color-border-focus: var(--ob-ref-color-orchbee-light-accent);
+	--ob-sys-color-border-selected: var(--ob-ref-color-orchbee-light-accent);
 	--ob-sys-color-border-disabled: var(--ob-ref-color-neutral-100);
 	--ob-sys-color-scrollbar-track: transparent;
 	--ob-sys-color-scrollbar-thumb: color-mix(
@@ -759,15 +775,15 @@
 		transparent
 	);
 	--ob-sys-color-scrollbar-overlay-thumb: var(--ob-ref-color-overlay-scrollbar-gray);
-	--ob-sys-color-action-primary: var(--ob-ref-color-orchbee-accent);
+	--ob-sys-color-action-primary: var(--ob-ref-color-orchbee-light-accent);
 	--ob-sys-color-action-primary-hover: color-mix(
 		in oklab,
-		var(--ob-ref-color-orchbee-accent) 90%,
+		var(--ob-ref-color-orchbee-light-accent) 91%,
 		var(--ob-ref-color-neutral-1000)
 	);
 	--ob-sys-color-action-primary-pressed: color-mix(
 		in oklab,
-		var(--ob-ref-color-orchbee-accent) 80%,
+		var(--ob-ref-color-orchbee-light-accent) 82%,
 		var(--ob-ref-color-neutral-1000)
 	);
 	--ob-sys-color-action-primary-text: var(--ob-ref-color-orchbee-light-surface);
@@ -783,7 +799,7 @@
 	--ob-sys-color-status-agent-idle: var(--ob-ref-color-gray-500);
 	--ob-sys-color-status-agent-done: var(--ob-ref-color-agent-done-light);
 	--ob-sys-color-status-agent-error: var(--ob-ref-color-agent-error-light);
-	--ob-sys-color-status-unread: var(--ob-ref-color-blue-700);
+	--ob-sys-color-status-unread: var(--ob-ref-color-orchbee-light-accent);
 	--ob-sys-color-status-info: var(--ob-ref-color-blue-700);
 	--ob-sys-color-status-info-hover: var(--ob-ref-color-blue-800);
 	--ob-sys-color-status-info-pressed: var(--ob-ref-color-blue-900);
@@ -1275,7 +1291,11 @@
 	--ob-comp-code-editor-peek-inline-size: 0px;
 	--ob-comp-code-editor-peek-inline-start: 0px;
 	--ob-comp-code-editor-peek-title-size: 0px;
-	--ob-comp-settings-color-theme-swatch-inline-size: 3.5rem;
+	/* The Theme page: the least width of a theme's picture; the color a swatch or a picture's dot
+	   shows, set on it; and the round of hues that stands for any other color. */
+	--ob-comp-settings-accent-color: currentcolor;
+	--ob-comp-settings-accent-color-wheel: none;
+	--ob-comp-settings-color-theme-card-inline-size: 7rem;
 	/* The folder that a breadcrumb opens below it: where it shows in the window, its width, the height of
 	   its rows and the most they may take, and how far along its top edge the arrow at the breadcrumb
 	   starts. */
@@ -1499,10 +1519,19 @@
 	--ob-sys-color-text-placeholder: var(--ob-ref-color-neutral-500);
 	--ob-sys-color-text-disabled: var(--ob-ref-color-neutral-600);
 	--ob-sys-color-text-inverse: var(--ob-ref-color-neutral-900);
-	--ob-sys-color-text-link: var(--ob-ref-color-blue-300);
-	--ob-sys-color-text-link-hover: var(--ob-ref-color-blue-200);
-	--ob-sys-color-text-link-focus: var(--ob-ref-color-blue-200);
-	--ob-sys-color-text-link-pressed: var(--ob-ref-color-blue-100);
+	/* The accent's lighter tones at its own chroma; a mix with white would gray a link out. */
+	--ob-sys-color-text-link: oklch(from var(--ob-ref-color-orchbee-dark-accent) 0.785 c h);
+	--ob-sys-color-text-link-hover: color-mix(
+		in oklab,
+		var(--ob-sys-color-text-link) 85%,
+		var(--ob-ref-color-neutral-0)
+	);
+	--ob-sys-color-text-link-focus: var(--ob-sys-color-text-link-hover);
+	--ob-sys-color-text-link-pressed: color-mix(
+		in oklab,
+		var(--ob-sys-color-text-link) 70%,
+		var(--ob-ref-color-neutral-0)
+	);
 	--ob-sys-color-icon-primary: var(--ob-ref-color-neutral-50);
 	--ob-sys-color-icon-secondary: var(--ob-ref-color-neutral-300);
 	--ob-sys-color-icon-muted: var(--ob-ref-color-neutral-400);
@@ -1512,8 +1541,8 @@
 	--ob-sys-color-border-subtle: var(--ob-ref-color-neutral-0-alpha-10);
 	--ob-sys-color-border-default: var(--ob-ref-color-neutral-0-alpha-15);
 	--ob-sys-color-border-strong: var(--ob-ref-color-neutral-0-alpha-20);
-	--ob-sys-color-border-focus: var(--ob-ref-color-blue-400);
-	--ob-sys-color-border-selected: var(--ob-ref-color-blue-400);
+	--ob-sys-color-border-focus: oklch(from var(--ob-ref-color-orchbee-dark-accent) 0.68 c h);
+	--ob-sys-color-border-selected: var(--ob-sys-color-border-focus);
 	--ob-sys-color-border-disabled: var(--ob-ref-color-neutral-800);
 	--ob-sys-color-scrollbar-track: transparent;
 	--ob-sys-color-scrollbar-thumb: color-mix(
@@ -1532,10 +1561,18 @@
 		transparent
 	);
 	--ob-sys-color-scrollbar-overlay-thumb: var(--ob-ref-color-overlay-scrollbar-gray);
-	--ob-sys-color-action-primary: var(--ob-ref-color-neutral-100);
-	--ob-sys-color-action-primary-hover: var(--ob-ref-color-neutral-50);
-	--ob-sys-color-action-primary-pressed: var(--ob-ref-color-neutral-200);
-	--ob-sys-color-action-primary-text: var(--ob-ref-color-neutral-900);
+	--ob-sys-color-action-primary: var(--ob-ref-color-orchbee-dark-accent);
+	--ob-sys-color-action-primary-hover: color-mix(
+		in oklab,
+		var(--ob-ref-color-orchbee-dark-accent) 91%,
+		var(--ob-ref-color-neutral-1000)
+	);
+	--ob-sys-color-action-primary-pressed: color-mix(
+		in oklab,
+		var(--ob-ref-color-orchbee-dark-accent) 82%,
+		var(--ob-ref-color-neutral-1000)
+	);
+	--ob-sys-color-action-primary-text: var(--ob-ref-color-neutral-0);
 	--ob-sys-color-action-secondary: color-mix(
 		in srgb,
 		var(--ob-ref-color-neutral-50) 6%,
@@ -1556,7 +1593,7 @@
 	--ob-sys-color-status-agent-idle: var(--ob-ref-color-groknight-gray);
 	--ob-sys-color-status-agent-done: var(--ob-ref-color-traffic-light-green);
 	--ob-sys-color-status-agent-error: var(--ob-ref-color-traffic-light-red);
-	--ob-sys-color-status-unread: var(--ob-ref-color-blue-400);
+	--ob-sys-color-status-unread: var(--ob-sys-color-border-focus);
 	--ob-sys-color-status-info: var(--ob-ref-color-blue-300);
 	--ob-sys-color-status-info-hover: var(--ob-ref-color-blue-200);
 	--ob-sys-color-status-info-pressed: var(--ob-ref-color-blue-100);

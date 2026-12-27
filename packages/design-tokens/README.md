@@ -53,7 +53,7 @@ System colors enumerate surface, content, border, action, status, and interactio
 
 A tracked role registers `--ob-sys-typography-<role>-tracking` beside its composite token, in `em`; a component sets it on `letter-spacing` next to the role's `font` shorthand. The interface roles have no tracking.
 
-The colors the native terminal themes share, the Light and Dark primary action, hover, press and Agent state colors, follow the language-neutral [shared theme colors](../../schemas/workbench/README.md#cross-client-parity-sources). A package test resolves the matching system colors and checks them against that file, so changing one of them updates the file and the native theme in the same change.
+The colors the native terminal themes share, the Light and Dark ordinary action, hover, press and Agent state colors, follow the language-neutral [shared theme colors](../../schemas/workbench/README.md#cross-client-parity-sources). A package test resolves the matching system colors and checks them against that file, so changing one of them updates the file and the native theme in the same change.
 
 The sans and code stacks include explicit Chinese system-font fallbacks, avoiding serif browser defaults for Chinese glyphs. Display roles use semibold type with a compact 1.125 line-height at 48, 60 and 72 CSS pixels; application heading roles retain their existing scale.
 
@@ -76,7 +76,7 @@ pnpm generate:design-token-inventory
 pnpm generate:tailwind-token-compat
 ```
 
-Agent attention, working, idle, completed, failed and unread are separate roles. Attention and working use `--ob-sys-color-status-attention` and `--ob-sys-color-status-working`; idle, completed and failed use `--ob-sys-color-status-agent-idle`, `--ob-sys-color-status-agent-done` and `--ob-sys-color-status-agent-error`. Unread keeps `--ob-sys-color-status-unread` blue independently of status. Unknown retains the secondary icon color. Consumers preserve these foregrounds on selected surfaces.
+Agent attention, working, idle, completed, failed and unread are separate roles. Attention and working use `--ob-sys-color-status-attention` and `--ob-sys-color-status-working`; idle, completed and failed use `--ob-sys-color-status-agent-idle`, `--ob-sys-color-status-agent-done` and `--ob-sys-color-status-agent-error`. Unread takes the [theme color](../../docs/frontend/design-tokens.md#theme-color) as `--ob-sys-color-status-unread`, independently of status. Unknown retains the secondary icon color. Consumers preserve these foregrounds on selected surfaces.
 
 A saved machine's name is written in `--ob-comp-machine-color`, which the element sets inline to its machine's color: a preset's `--ob-sys-color-machine-<name>`, one of `cyan`, `teal`, `sky`, `blue`, `indigo`, `violet`, `purple`, `magenta`, `pink`, `brown`, `slate` and `grey`, or a custom `#rrggbb` as chosen. A named theme takes each preset from the theme crate's machine colors, as the TUI does; the Orchbee pair maps them to the reference scales at text contrast on chrome.
 

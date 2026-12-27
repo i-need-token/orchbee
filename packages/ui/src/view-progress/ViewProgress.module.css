@@ -13,7 +13,7 @@
 	display: block;
 	block-size: 100%;
 	inline-size: 2%;
-	background: var(--ob-sys-color-status-info);
+	background: var(--ob-sys-color-action-primary);
 	animation: view-progress calc(var(--ob-sys-motion-duration-spin) * 3)
 		var(--ob-sys-motion-easing-linear) infinite;
 }
