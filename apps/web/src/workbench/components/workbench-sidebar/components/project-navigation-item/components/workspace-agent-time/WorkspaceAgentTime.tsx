@@ -2,11 +2,7 @@ import { useOrchbeeIntl } from '@orchbee/i18n';
 import { useSyncExternalStore, type ReactNode } from 'react';
 
 import type { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
-import {
-	formatAgentStateTimeShort,
-	formatAgentStateTimeWords,
-} from '../../../../utils/agent-state-time';
-import styles from './WorkspaceAgentTime.module.css';
+import { formatAgentStateTimeWords } from '../../../../utils/agent-state-time';
 
 interface WorkspaceAgentTimeProps {
 	readonly clock: WorkbenchRunningClock;
@@ -17,8 +13,8 @@ interface WorkspaceAgentTimeProps {
 }
 
 /**
- * How long an Agent row's state has lasted, at the row's very end, so the rows' times read as one
- * column down the list. It draws again only once its text changes.
+ * How long an Agent row's state has lasted, in words that only describe the row's control: the
+ * Sidebar's card shows the time. It draws again only once its text changes.
  */
 export function WorkspaceAgentTime({
 	clock,
@@ -26,17 +22,12 @@ export function WorkspaceAgentTime({
 	since,
 }: WorkspaceAgentTimeProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const read = (): string => formatAgentStateTimeShort(clock.time() - since);
+	const read = (): string => formatAgentStateTimeWords(intl, clock.time() - since);
 	const text = useSyncExternalStore(clock.subscribe, read, read);
 	if (text === '') return null;
 	return (
-		<>
-			<span aria-hidden='true' className={styles['time']} data-slot='workbench-sidebar-agent-time'>
-				{text}
-			</span>
-			<span hidden id={descriptionId}>
-				{formatAgentStateTimeWords(intl, clock.time() - since)}
-			</span>
-		</>
+		<span hidden id={descriptionId}>
+			{text}
+		</span>
 	);
 }

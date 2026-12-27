@@ -52,7 +52,7 @@ type ListEntry =
  * name where it runs no Agent. A row with sub-Agents starts folded: its glyph turns into a disclosure
  * arrow under the pointer or focus, and folded, a status line under it lists its sub-Agents' states.
  * Unfolded, its sub-Agent rows follow one level deeper. The rows' times count to one clock, which
- * runs only while a row shows a time.
+ * runs only while a row says a time.
  */
 export function WorkspaceAgentList({
 	acknowledgeAgentCompletion,
@@ -168,19 +168,16 @@ interface WorkspaceAgentRowProps {
  * One row: its sign, the state's hexagon with the provider's product mark at its lower end corner,
  * or the terminal icon, then the title, and at the row's end the machine it runs on where that
  * differs from the level above it, as `@` alone until the row is current, under the pointer or
- * focused, so the title keeps the row's width. Last of all stands how long the row's state has
- * lasted, in its largest whole unit and only from the first minute on: how long the Agent has
- * worked or waited for the person, or how long ago it finished or failed; an Agent at rest has
- * none. The rows' times end at one edge, so they read as a column, and the row's control is
- * described by the time in words. The product mark shows whether its Agent sets a
- * title or not, in the primary text color on every row, and the hexagon keeps its state's color
- * whatever the row's state; a row without a product mark keeps the sign's room, so the titles line
- * up down the Sidebar. A product without a mark is named after the title instead, unless the title
- * is that name already. A press anywhere on the row but its fold opens its terminal. The current
- * row takes the current fill across its whole width, as the Workspace above it does. The
- * Sidebar's card beside the row says the title whole and more of the Agent. A double-click on a
- * finished Agent marks its turn as seen, as typing into it does, where the Server takes that. A
- * right-click opens the row's menu, where it has one.
+ * focused, so the title keeps the row's width. The product mark shows whether its Agent sets a title
+ * or not, in the primary text color on every row, and the hexagon keeps its state's color whatever
+ * the row's state; a row without a product mark keeps the sign's room, so the titles line up down
+ * the Sidebar. A product without a mark is named after the title,
+ * unless the title is that name already. How long the row's state has lasted, in its largest whole
+ * unit and only from the first minute on, describes the row's control in words; the Sidebar's card
+ * beside the row shows it, with the whole title and more of the Agent. A press anywhere on the row
+ * but its fold opens its terminal. The current row takes the current fill across its whole width, as
+ * the Workspace above it does. A double-click on a finished Agent marks its turn as seen, as typing
+ * into it does, where the Server takes that. A right-click opens the row's menu, where it has one.
  */
 function WorkspaceAgentRow({
 	accessibleLabel,
@@ -291,10 +288,10 @@ function WorkspaceAgentRow({
 				{machine === undefined ? null : (
 					<WorkbenchMachineMarkText besideGlyph folds lineEnd mark={machine} />
 				)}
-				{since === null ? null : (
-					<WorkspaceAgentTime clock={clock} descriptionId={timeId} since={since} />
-				)}
 			</span>
+			{since === null ? null : (
+				<WorkspaceAgentTime clock={clock} descriptionId={timeId} since={since} />
+			)}
 			{statusLine === undefined ? null : <span className={styles['statusLine']}>{statusLine}</span>}
 		</>
 	);

@@ -373,15 +373,13 @@
 	content: '·';
 }
 
-/* The row's end: the machine's mark, where the row names one, then how long the row's state has
-   lasted, which stands last so that the rows' times end at one edge. */
+/* The row's end: the machine's mark, where the row names one. */
 .end {
 	display: flex;
 	grid-column: 3;
 	grid-row: 1;
 	align-items: stretch;
 	justify-content: flex-end;
-	gap: var(--ob-ref-space-1-5);
 }
 
 .end > [data-slot='workbench-machine-mark'] {
