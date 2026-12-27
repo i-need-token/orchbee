@@ -999,6 +999,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.summary.change',
 		'Part of a line that sums up steps the Agent took one after another: how many files the Agent changed. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
 	),
+	summaryChangeFailed: message(
+		'agentConversation.summary.changeFailed',
+		'Part of a line that sums up steps the Agent took one after another: how many files it was to change and did not, where none of its changes went through. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it.',
+	),
 	summaryMessage: message(
 		'agentConversation.summary.message',
 		'Part of a line that sums up steps the Agent took one after another: how many messages it sent to other Agents. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
@@ -1010,6 +1014,10 @@ export const agentConversationMessages = defineMessages({
 	summaryRead: message(
 		'agentConversation.summary.read',
 		'Part of a line that sums up steps the Agent took one after another: how many files the Agent read or looked through. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it, as in "Explored 2 files, ran 1 command".',
+	),
+	summaryReadFailed: message(
+		'agentConversation.summary.readFailed',
+		'Part of a line that sums up steps the Agent took one after another: how many files it was to read and did not, where it read none. {first} is "yes" for the first part of the line, whose verb is capitalized and stands out in the <verb> tag, and "no" for the parts that follow it.',
 	),
 	summaryRun: message(
 		'agentConversation.summary.run',

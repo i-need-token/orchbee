@@ -787,12 +787,24 @@ function hasWords({ text }: ConversationThinking): boolean {
 	return text !== null && (text.kind === 'deferred' || text.text.trim() !== '');
 }
 
+/** The steps of a kind as a line sums them up. */
+interface StepTally {
+	failed: number;
+	/** The files that steps read or changed, and those that steps were to and did not. */
+	readonly files: Set<string>;
+	readonly missed: Set<string>;
+	steps: number;
+	/** How many steps did what they were to do, as far as anyone knows. */
+	went: number;
+}
+
 /**
  * How a line sums steps up: by kind, in the order the kinds first came, each with how many of its
- * steps failed; past a few kinds, the rest only as a number of steps.
+ * steps failed; past a few kinds, the rest only as a number of steps. A file counts as read or
+ * changed only where a step did.
  */
 function stepCounts(steps: readonly ConversationToolStep[]): StepCounts {
-	const tallies = new Map<FoldCategory, { files: Set<string>; steps: number; failed: number }>();
+	const tallies = new Map<FoldCategory, StepTally>();
 	let otherSteps = 0;
 	for (const step of steps) {
 		const category = foldCategory(stepKind(step));
@@ -802,23 +814,29 @@ function stepCounts(steps: readonly ConversationToolStep[]): StepCounts {
 		}
 		let tally = tallies.get(category);
 		if (tally === undefined) {
-			tally = { failed: 0, files: new Set(), steps: 0 };
+			tally = { failed: 0, files: new Set(), missed: new Set(), steps: 0, went: 0 };
 			tallies.set(category, tally);
 		}
+		const outcome = stepOutcome(step);
+		const missed = failed(outcome) || outcome.kind === 'declined' || outcome.kind === 'interrupted';
 		tally.steps += 1;
-		if (failed(stepOutcome(step))) tally.failed += 1;
+		if (failed(outcome)) tally.failed += 1;
+		if (!missed) tally.went += 1;
+		const files = missed ? tally.missed : tally.files;
 		if (category === 'change') {
-			for (const change of step.changes) tally.files.add(normalizedPath(change.path));
+			for (const change of step.changes) files.add(normalizedPath(change.path));
 		} else if (category === 'read') {
-			tally.files.add(normalizedPath(step.subject ?? step.id));
+			files.add(normalizedPath(step.subject ?? step.id));
 		}
 	}
 	const counts: FoldCount[] = [];
 	for (const [category, tally] of tallies) {
-		const count =
-			category === 'change' || category === 'read' ? Math.max(tally.files.size, 1) : tally.steps;
+		const ofFiles = category === 'change' || category === 'read';
+		const undone = ofFiles && tally.went === 0;
+		const files = undone ? tally.missed : tally.files;
+		const count = ofFiles ? Math.max(files.size, 1) : tally.steps;
 		if (counts.length < CONVERSATION_LIMITS.foldCounts) {
-			counts.push({ category, count, failed: tally.failed });
+			counts.push({ category, count, failed: undone ? 0 : tally.failed, undone });
 		} else {
 			otherSteps += tally.steps;
 		}

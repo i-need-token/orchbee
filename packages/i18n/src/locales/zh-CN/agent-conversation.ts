@@ -257,12 +257,16 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.subagent.waiting': '等你处理',
 	'agentConversation.summary.change':
 		'{first, select, yes {<verb>修改了</verb>} other {修改了}} {count} 个文件',
+	'agentConversation.summary.changeFailed':
+		'{first, select, yes {<verb>没能修改</verb>} other {没能修改}} {count} 个文件',
 	'agentConversation.summary.message':
 		'{first, select, yes {<verb>发送了</verb>} other {发送了}} {count} 条消息',
 	'agentConversation.summary.other':
 		'{first, select, yes {<verb>进行了</verb> {count} 步} other {另有 {count} 步}}',
 	'agentConversation.summary.read':
 		'{first, select, yes {<verb>查看了</verb>} other {查看了}} {count} 个文件',
+	'agentConversation.summary.readFailed':
+		'{first, select, yes {<verb>没能查看</verb>} other {没能查看}} {count} 个文件',
 	'agentConversation.summary.run':
 		'{first, select, yes {<verb>运行了</verb>} other {运行了}} {count} 条命令',
 	'agentConversation.summary.search':

@@ -275,12 +275,16 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.subagent.waiting': 'Waiting for you',
 	'agentConversation.summary.change':
 		'{first, select, yes {<verb>Edited</verb>} other {edited}} {count, plural, one {# file} other {# files}}',
+	'agentConversation.summary.changeFailed':
+		'{first, select, yes {<verb>Couldn’t edit</verb>} other {couldn’t edit}} {count, plural, one {# file} other {# files}}',
 	'agentConversation.summary.message':
 		'{first, select, yes {<verb>Sent</verb>} other {sent}} {count, plural, one {# message} other {# messages}}',
 	'agentConversation.summary.other':
 		'{first, select, yes {<verb>Took</verb> {count, plural, one {# step} other {# steps}}} other {{count, plural, one {# more step} other {# more steps}}}}',
 	'agentConversation.summary.read':
 		'{first, select, yes {<verb>Explored</verb>} other {explored}} {count, plural, one {# file} other {# files}}',
+	'agentConversation.summary.readFailed':
+		'{first, select, yes {<verb>Couldn’t read</verb>} other {couldn’t read}} {count, plural, one {# file} other {# files}}',
 	'agentConversation.summary.run':
 		'{first, select, yes {<verb>Ran</verb>} other {ran}} {count, plural, one {# command} other {# commands}}',
 	'agentConversation.summary.search':

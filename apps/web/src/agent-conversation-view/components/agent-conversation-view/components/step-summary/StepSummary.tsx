@@ -19,6 +19,12 @@ const PHRASES: Readonly<Record<FoldCategory, MessageDescriptor>> = {
 	web: agentConversationMessages.summaryWeb,
 };
 
+/** What the line says of files that none of the steps read or changed as it was to. */
+const UNDONE: Readonly<Partial<Record<FoldCategory, MessageDescriptor>>> = {
+	change: agentConversationMessages.summaryChangeFailed,
+	read: agentConversationMessages.summaryReadFailed,
+};
+
 /** The verb that starts the line, which reads as the rest of it does. */
 function verb(chunks: ReactNode[]): ReactNode {
 	return <Fragment key='verb'>{chunks}</Fragment>;
@@ -31,8 +37,8 @@ function verb(chunks: ReactNode[]): ReactNode {
  */
 export function StepSummary({ counts }: StepSummaryProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const phrases: ReactNode[] = counts.counts.map(({ category, count, failed }, index) => {
-		const phrase = intl.formatMessage(PHRASES[category], {
+	const phrases: ReactNode[] = counts.counts.map(({ category, count, failed, undone }, index) => {
+		const phrase = intl.formatMessage((undone ? UNDONE[category] : null) ?? PHRASES[category], {
 			count,
 			first: index === 0 ? 'yes' : 'no',
 			verb,

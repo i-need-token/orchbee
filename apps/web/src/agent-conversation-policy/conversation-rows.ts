@@ -149,7 +149,10 @@ export interface StepPresentation {
 export interface FoldCount {
 	readonly category: FoldCategory;
 	readonly count: number;
+	/** How many of them failed, where others did what they were to do. */
 	readonly failed: number;
+	/** Whether none of them read or changed the files it was to, which the line says in its place. */
+	readonly undone: boolean;
 }
 
 /** What a line says of the steps it sums up: counts by kind, in the order the kinds came. */
