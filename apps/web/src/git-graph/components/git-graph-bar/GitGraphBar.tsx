@@ -23,11 +23,15 @@ interface GitGraphBarProps {
 	readonly width: number;
 }
 
-/** The widths from which the buttons have their names, and from which the search has a place of its own. */
+/**
+ * The widths from which the buttons have their names, from which Refresh stands on the bar, and
+ * from which the search has a place of its own. A narrower bar gives them up in that order.
+ */
 const NAMES_FROM = 860;
+const REFRESH_FROM = 640;
 const SEARCH_FROM = 560;
 
-/** What shows, the search through it, and the way to and from the remote. */
+/** What shows, the search through it, the way to and from the remote, and reading it all again. */
 export function GitGraphBar({
 	branchesShown,
 	model,
@@ -37,7 +41,7 @@ export function GitGraphBar({
 	onPush,
 	onToggleBranches,
 	searchField,
-	state: { find, history, live, options, summary },
+	state: { find, history, live, options, reading, summary },
 	width,
 }: GitGraphBarProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -46,6 +50,9 @@ export function GitGraphBar({
 	const narrow = width < SEARCH_FROM;
 	const searching = !narrow || opened || find !== null;
 	const { main = [] } = history?.references ?? {};
+	const refresh = (): void => model.refresh();
+	/** Refresh is in one place at a time: on the bar, or in the view's menu on a bar short of room. */
+	const refreshOnBar = width >= REFRESH_FROM;
 	const search = searching ? (
 		<GitGraphSearch
 			field={searchField}
@@ -95,17 +102,26 @@ export function GitGraphBar({
 					)}
 					<GitGraphSync
 						live={live}
+						remotes={history?.graph.remotes.length ?? 0}
 						summary={summary}
 						wide={width >= NAMES_FROM}
 						onFetch={onFetch}
 						onPull={onPull}
 						onPush={onPush}
 					/>
+					{refreshOnBar ? (
+						<GitGraphTool
+							icon='refresh'
+							label={intl.formatMessage(gitGraphMessages.refresh)}
+							turning={reading}
+							onClick={refresh}
+						/>
+					) : null}
 					<GitGraphViewMenu
 						main={main[0]?.local ?? null}
 						options={options}
 						onChange={(change) => model.setOptions(change)}
-						onRefresh={() => model.refresh()}
+						onRefresh={refreshOnBar ? null : refresh}
 					/>
 				</>
 			)}

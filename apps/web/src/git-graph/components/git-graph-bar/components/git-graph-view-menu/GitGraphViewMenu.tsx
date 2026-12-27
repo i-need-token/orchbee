@@ -21,7 +21,8 @@ interface GitGraphViewMenuProps {
 	/** What the repository's main branch is called; null where none can be told. */
 	readonly main: string | null;
 	readonly onChange: (change: Partial<GraphViewOptions>) => void;
-	readonly onRefresh: () => void;
+	/** Reads the history again; null where the bar has a button for it. */
+	readonly onRefresh: (() => void) | null;
 	readonly options: GraphViewOptions;
 }
 
@@ -110,11 +111,15 @@ export function GitGraphViewMenu({
 						))}
 					</DropdownMenuRadioGroup>
 				</DropdownMenuGroup>
-				<DropdownMenuSeparator />
-				<DropdownMenuItem onClick={onRefresh}>
-					<ProductIcon name='refresh' size='menu-leading' />
-					{intl.formatMessage(gitGraphMessages.refresh)}
-				</DropdownMenuItem>
+				{onRefresh === null ? null : (
+					<>
+						<DropdownMenuSeparator />
+						<DropdownMenuItem onClick={onRefresh}>
+							<ProductIcon name='refresh' size='menu-leading' />
+							{intl.formatMessage(gitGraphMessages.refresh)}
+						</DropdownMenuItem>
+					</>
+				)}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

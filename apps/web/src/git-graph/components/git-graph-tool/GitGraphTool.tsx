@@ -26,6 +26,8 @@ interface GitGraphToolProps {
 	readonly pressed?: boolean | undefined;
 	/** Whether it is a tool of a row or of a list's heading, which is a smaller tile. */
 	readonly row?: boolean | undefined;
+	/** For one whose icon turns while what it asked for is under way: whether it is. */
+	readonly turning?: boolean | undefined;
 }
 
 /** A button of the graph that is an icon alone, whose tooltip names it. */
@@ -39,8 +41,10 @@ export function GitGraphTool({
 	opensMenu = false,
 	pressed,
 	row = false,
+	turning,
 }: GitGraphToolProps): ReactNode {
 	const small = inField ? styles['inField'] : styles['row'];
+	const glyph = <ProductIcon name={icon} />;
 	const button = (
 		<Button
 			aria-label={label}
@@ -56,7 +60,13 @@ export function GitGraphTool({
 	return (
 		<Tooltip>
 			<TooltipTrigger render={opensMenu ? <DropdownMenuTrigger render={button} /> : button}>
-				<ProductIcon name={icon} />
+				{turning === undefined ? (
+					glyph
+				) : (
+					<span className={styles['glyph']} data-turning={turning ? '' : undefined}>
+						{glyph}
+					</span>
+				)}
 			</TooltipTrigger>
 			<TooltipContent>{label}</TooltipContent>
 		</Tooltip>

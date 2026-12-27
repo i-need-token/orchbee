@@ -41,3 +41,25 @@
 	border-radius: var(--ob-ref-radius-sm);
 	margin-inline-end: 0;
 }
+
+/* An icon turns while what its button asked for is under way, at the pace of every turning icon. */
+.glyph {
+	display: inline-flex;
+	flex: none;
+}
+
+.glyph[data-turning] {
+	animation: turn var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin) infinite;
+}
+
+@keyframes turn {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.glyph[data-turning] {
+		animation: none;
+	}
+}

@@ -377,7 +377,10 @@ export const gitGraphMessages = defineMessages({
 		'gitGraph.bar.pushCount',
 		'Accessible name of the push button while the current branch has commits its remote lacks.',
 	),
-	refresh: message('gitGraph.view.refresh', 'View menu: reads the history again.'),
+	refresh: message(
+		'gitGraph.view.refresh',
+		'Button on the bar that reads the history again; a row of the view menu where the bar is too narrow for the button.',
+	),
 	retry: message('gitGraph.list.retry', 'Button that reads the history once more after it failed.'),
 	rowMenu: message(
 		'gitGraph.list.menu',

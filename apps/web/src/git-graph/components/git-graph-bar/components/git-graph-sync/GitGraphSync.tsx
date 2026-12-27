@@ -1,4 +1,4 @@
-import { gitGraphMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { gitGraphMessages, sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	Button,
 	ProductIcon,
@@ -18,6 +18,8 @@ interface GitGraphSyncProps {
 	readonly onFetch: () => void;
 	readonly onPull: () => void;
 	readonly onPush: () => void;
+	/** How many remotes the repository has; Fetch gets what is new from every one of them. */
+	readonly remotes: number;
 	readonly summary: GitRepositorySummary | null;
 	/** Whether the buttons have room for their names. */
 	readonly wide: boolean;
@@ -34,6 +36,8 @@ interface SyncButton {
 	readonly label: string;
 	readonly name: string;
 	readonly run: () => void;
+	/** Whether its tooltip tells what its name leaves out, and so shows beside the name too. */
+	readonly tells?: boolean;
 }
 
 /** Fetch, pull and push of the branch checked out, with how many commits wait either way. */
@@ -42,6 +46,7 @@ export function GitGraphSync({
 	onFetch,
 	onPull,
 	onPush,
+	remotes,
 	summary,
 	wide,
 }: GitGraphSyncProps): ReactNode {
@@ -52,6 +57,7 @@ export function GitGraphSync({
 	const name = (message: typeof gitGraphMessages.fetch): string => intl.formatMessage(message);
 	const publish = onBranch && upstream === null;
 	const waits = !live || busy !== null;
+	const fromAll = remotes > 1;
 	const buttons: readonly SyncButton[] = [
 		{
 			busy: busy === 'fetch',
@@ -59,9 +65,12 @@ export function GitGraphSync({
 			disabled: summary === null || waits,
 			icon: 'git-fetch',
 			id: 'fetch',
-			label: name(gitGraphMessages.fetch),
+			label: fromAll
+				? intl.formatMessage(sourceControlMessages.fetchAll)
+				: name(gitGraphMessages.fetch),
 			name: name(gitGraphMessages.fetch),
 			run: onFetch,
+			tells: fromAll,
 		},
 		{
 			busy: busy === 'pull' || busy === 'sync',
@@ -92,8 +101,8 @@ export function GitGraphSync({
 	];
 	return (
 		<div className={styles['root']}>
-			{buttons.map(({ busy: runs, count, disabled, icon, id, label, name: text, run }) => (
-				<Tooltip disabled={wide} key={id}>
+			{buttons.map(({ busy: runs, count, disabled, icon, id, label, name: text, run, tells }) => (
+				<Tooltip disabled={wide && tells !== true} key={id}>
 					<TooltipTrigger
 						render={
 							<Button
