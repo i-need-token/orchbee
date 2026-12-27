@@ -1,26 +1,10 @@
-/* The preview sits in a card and keeps a named group's distance from the groups below it. */
+/* As quiet as the heading it stands beside: the pictures below are the way most people choose. */
 .preview {
-	margin-block-end: var(--ob-ref-space-8);
-	padding: var(--ob-ref-space-3);
-	border-radius: var(--ob-ref-radius-xl);
-	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-secondary);
 }
 
-/* The theme a group's slot holds, beside the button that opens the group's list. */
-.chooser {
-	display: flex;
-	min-height: calc(var(--ob-ref-space-10) + var(--ob-ref-space-1));
-	align-items: center;
-	gap: var(--ob-ref-space-3);
-	padding: var(--ob-ref-space-0) var(--ob-ref-space-3);
-}
-
-.name {
-	min-width: var(--ob-ref-space-0);
-	flex: 1;
-	overflow: hidden;
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-body-sm);
-	text-overflow: ellipsis;
-	white-space: nowrap;
+@media (hover: none) and (pointer: coarse) {
+	.preview {
+		height: var(--ob-ref-size-control-md);
+	}
 }

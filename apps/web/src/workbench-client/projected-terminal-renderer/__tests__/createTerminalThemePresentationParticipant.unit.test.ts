@@ -250,6 +250,7 @@ function transportFixture(
 }
 
 const appearancePreferences: TerminalAppearancePreferences = {
+	accentColor: 'auto',
 	applicationTheme: 'system',
 	backgroundOpacityPercent: 100,
 	customBackground: '#fcfcfc',

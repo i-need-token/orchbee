@@ -21,6 +21,12 @@ export interface TerminalSettingEntry extends TerminalSettingName {
  * of the person's own, such as a launch profile or a saved machine, is named where it is listed.
  */
 export const TERMINAL_SETTING_ENTRIES = {
+	accentColor: {
+		aliases: messages.pageAccentColorAliases,
+		category: 'themes',
+		id: 'themes.accent-color',
+		label: messages.pageAccentColorLabel,
+	},
 	agentNotifications: {
 		aliases: messages.pageAgentNotificationsAliases,
 		category: 'notifications',

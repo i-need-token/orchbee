@@ -1,4 +1,5 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+import type { TerminalColorTheme } from '@orchbee/terminal';
 
 import type { ApplicationLocaleController } from '../../application-locale';
 import type { ClientUpdateProgress } from '../../client-update-progress';
@@ -467,6 +468,7 @@ export interface TerminalSettingsSurfaceProps {
 export interface TerminalColorThemeOptionView {
 	readonly id: string;
 	readonly name: string;
+	readonly theme: TerminalColorTheme;
 }
 
 export interface TerminalColorThemeListView {
@@ -477,6 +479,8 @@ export interface TerminalColorThemeListView {
 	readonly note: string | null;
 	readonly options: readonly TerminalColorThemeOptionView[];
 	readonly polarity: 'dark' | 'light';
+	/** The theme the slot shows: its own, or the default one for an id this build does not ship. */
+	readonly selected: TerminalColorThemeOptionView;
 	readonly selectedId: string;
 	readonly settingId: string;
 }

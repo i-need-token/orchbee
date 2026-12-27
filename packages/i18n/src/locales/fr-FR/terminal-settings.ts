@@ -24,8 +24,6 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.colorTheme.names.gruvboxLight': 'Gruvbox Light',
 	'terminal.settings.colorTheme.names.kanagawaWave': 'Kanagawa Wave',
 	'terminal.settings.colorTheme.names.nightfox': 'Nightfox',
-	'terminal.settings.colorTheme.names.orchbeeDark': 'Orchbee Sombre',
-	'terminal.settings.colorTheme.names.orchbeeLight': 'Orchbee Clair',
 	'terminal.settings.colorTheme.names.rosePine': 'Rosé Pine',
 	'terminal.settings.colorTheme.names.rosePineDawn': 'Rosé Pine Dawn',
 	'terminal.settings.colorTheme.names.tangoLight': 'Tango Light',
@@ -241,7 +239,6 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.filter.lightThemes': 'Filtrer les thèmes clairs',
 	'terminal.settings.page.filter.darkThemes': 'Filtrer les thèmes sombres',
 	'terminal.settings.page.themes.inUse': 'Utilisé actuellement',
-	'terminal.settings.page.themes.choose': 'Choisir un thème',
 	'terminal.settings.page.themes.chooseDark': 'Choisir un thème sombre',
 	'terminal.settings.page.themes.chooseLight': 'Choisir un thème clair',
 	'terminal.settings.page.themes.appliesDark':

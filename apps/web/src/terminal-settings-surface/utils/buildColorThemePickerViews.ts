@@ -51,6 +51,7 @@ export function buildColorThemePickerViews({
 	return (['light', 'dark'] as const).map((polarity) => {
 		const messages = LIST_MESSAGES[polarity];
 		const slot = polarity === 'dark' ? preferences.darkTheme : preferences.lightTheme;
+		const selected = resolveTerminalColorTheme(polarity, slot, colorThemes);
 		return {
 			inUse: polarity === activePolarity,
 			label: formatMessage(messages.label),
@@ -62,7 +63,8 @@ export function buildColorThemePickerViews({
 				.filter((theme) => theme.polarity === polarity)
 				.map((theme) => colorThemeOption(theme, formatMessage)),
 			polarity,
-			selectedId: resolveTerminalColorTheme(polarity, slot, colorThemes).id,
+			selected: colorThemeOption(selected, formatMessage),
+			selectedId: selected.id,
 			settingId:
 				polarity === 'dark'
 					? TERMINAL_SETTING_ENTRIES.darkTheme.id
@@ -76,5 +78,5 @@ function colorThemeOption(
 	formatMessage: (descriptor: MessageDescriptor) => string,
 ): TerminalColorThemeOptionView {
 	const name = COLOR_THEME_NAME_MESSAGES.get(theme.id);
-	return { id: theme.id, name: name === undefined ? theme.id : formatMessage(name) };
+	return { id: theme.id, name: name === undefined ? theme.id : formatMessage(name), theme };
 }

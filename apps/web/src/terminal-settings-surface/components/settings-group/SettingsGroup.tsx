@@ -19,6 +19,8 @@ interface SettingsGroupProps {
 	/** A closing line under the card. */
 	readonly note?: React.ReactNode;
 	readonly onRestore?: (() => void) | undefined;
+	/** The entries are pictures with grounds of their own, so no card lies behind them. */
+	readonly pictures?: boolean | undefined;
 	/** A list that is one setting: that setting's id, whose landing focuses the heading. */
 	readonly settingId?: string | undefined;
 	readonly tag?: string | null | undefined;
@@ -38,6 +40,7 @@ export function SettingsGroup({
 	modified = false,
 	note,
 	onRestore,
+	pictures = false,
 	settingId,
 	tag,
 }: SettingsGroupProps): React.ReactNode {
@@ -97,7 +100,7 @@ export function SettingsGroup({
 			{description === null || description === undefined ? null : (
 				<p className={styles['description']}>{description}</p>
 			)}
-			<div className={styles['card']}>{children}</div>
+			<div className={pictures ? undefined : styles['card']}>{children}</div>
 			{note === undefined || note === null ? null : <p className={styles['note']}>{note}</p>}
 		</section>
 	);

@@ -20,6 +20,8 @@ type TerminalFontWeight = (typeof TERMINAL_FONT_WEIGHT_OPTIONS)[number];
 export type TerminalFontSizeChange = 'decrease' | 'increase' | 'reset';
 
 export interface TerminalAppearancePreferences {
+	/** The color of what acts or is chosen; `auto` leaves it to the color theme on show. */
+	readonly accentColor: 'auto' | TerminalHexColor;
 	readonly applicationTheme: ApplicationTheme;
 	readonly backgroundOpacityPercent: number;
 	readonly customBackground: TerminalHexColor;
@@ -50,6 +52,7 @@ const productPresentation = DEFAULT_TERMINAL_PRESENTATION_CONFIGURATION_SOURCE.c
 
 export const DEFAULT_TERMINAL_APPEARANCE_PREFERENCES: TerminalAppearancePreferences = Object.freeze(
 	{
+		accentColor: 'auto',
 		applicationTheme: 'system',
 		backgroundOpacityPercent: 100,
 		customBackground: '#fcfcfc',
@@ -80,6 +83,7 @@ const terminalFontWeightSchema = z.union(
 	TERMINAL_FONT_WEIGHT_OPTIONS.map((weight) => z.literal(weight)),
 );
 const terminalAppearancePreferencesSchema = z.strictObject({
+	accentColor: z.union([z.literal('auto'), hexColorSchema]),
 	applicationTheme: z.enum(['light', 'dark', 'system']),
 	backgroundOpacityPercent: z.number().int().min(10).max(100),
 	customBackground: hexColorSchema,
@@ -157,6 +161,7 @@ export function terminalAppearancePreferencesEqual(
 	right: TerminalAppearancePreferences,
 ): boolean {
 	return (
+		left.accentColor === right.accentColor &&
 		left.applicationTheme === right.applicationTheme &&
 		left.backgroundOpacityPercent === right.backgroundOpacityPercent &&
 		left.customBackground === right.customBackground &&

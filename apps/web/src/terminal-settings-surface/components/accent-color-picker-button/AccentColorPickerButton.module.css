@@ -1,0 +1,61 @@
+.trigger {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-md);
+	height: var(--ob-ref-size-control-md);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	padding: var(--ob-ref-space-0);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: none;
+	background: none;
+	cursor: pointer;
+}
+
+.trigger:disabled {
+	cursor: default;
+	opacity: var(--ob-sys-opacity-disabled);
+}
+
+.trigger:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.wheel {
+	position: relative;
+	width: var(--ob-ref-size-icon-lg);
+	height: var(--ob-ref-size-icon-lg);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-comp-settings-accent-color-wheel);
+	outline: var(--ob-ref-border-width-strong) solid transparent;
+	outline-offset: var(--ob-ref-border-width-strong);
+	transition: outline-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+/* The person's own color fills the wheel but for its rim, which says that any color is here. */
+.trigger[data-custom] .wheel::after {
+	position: absolute;
+	inset: var(--ob-ref-space-0-5);
+	border-radius: inherit;
+	background: var(--ob-comp-settings-accent-color);
+	content: '';
+}
+
+.trigger:hover:enabled .wheel,
+.trigger[aria-expanded='true'] .wheel {
+	outline-color: var(--ob-sys-color-border-default);
+}
+
+.trigger[data-custom] .wheel,
+.trigger[data-custom]:hover:enabled .wheel {
+	outline-color: var(--ob-sys-color-border-selected);
+}
+
+/* As wide as the picker of a machine's color. */
+.popup {
+	box-sizing: border-box;
+	width: calc(var(--ob-ref-size-control-md) * 8 + var(--ob-ref-space-3) * 2);
+	padding: var(--ob-ref-space-3);
+	font: var(--ob-sys-typography-label-sm);
+}

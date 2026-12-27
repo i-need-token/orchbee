@@ -3,18 +3,14 @@ import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { matchSearchItem, searchNames, searchTerms } from '../../../search-match';
-import {
-	useTerminalSettings,
-	windowTerminalColors,
-	type TerminalSettingsController,
-} from '../../../terminal-settings';
+import { useTerminalSettings, type TerminalSettingsController } from '../../../terminal-settings';
 import { TERMINAL_SETTING_ENTRIES } from '../../constants/terminal-setting-entries';
 import { useSetting } from '../../hooks/useSetting';
 import { useSystemPrefersDark } from '../../hooks/useSystemPrefersDark';
-import type { TerminalColorThemeListView } from '../../types/terminal-settings-surface';
 import { buildColorThemePickerViews } from '../../utils/buildColorThemePickerViews';
+import { AccentColorSettings } from '../accent-color-settings/AccentColorSettings';
+import { ColorThemeGrid } from '../color-theme-grid/ColorThemeGrid';
 import { SettingsGroup } from '../settings-group/SettingsGroup';
-import { TerminalPreview } from '../terminal-preview/TerminalPreview';
 import styles from './ThemeSettings.module.css';
 
 interface ThemeSettingsProps {
@@ -23,24 +19,27 @@ interface ThemeSettingsProps {
 }
 
 /**
- * A terminal preview of the theme shown now, then one group per polarity. Each group names the
- * theme its slot holds and opens that polarity's list as a quick pick over the window; the group
- * the app appearance shows now is tagged in use.
+ * The theme color, then one group per polarity with a picture of each theme, of which a press puts
+ * one into the polarity's slot. The group the app appearance shows now is tagged in use. Each also
+ * opens its list over the window, which Settings covers, to try the themes on it.
  */
 export function ThemeSettings({ controller, query }: ThemeSettingsProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
-	const snapshot = useTerminalSettings(controller);
+	const { presented } = useTerminalSettings(controller);
 	const systemDark = useSystemPrefersDark();
 	const light = useSetting(controller.userSettings, 'appearance.light_theme');
 	const dark = useSetting(controller.userSettings, 'appearance.dark_theme');
-	const readOnly = light.readOnly;
-	const lists = buildColorThemePickerViews({
-		colorThemes: controller.colorThemes,
-		formatMessage: (descriptor) => intl.formatMessage(descriptor),
-		preferences: snapshot.preferences,
-		systemDark,
-	});
-	const { presented } = snapshot;
+	const { applicationTheme, darkTheme, lightTheme } = presented;
+	const lists = React.useMemo(
+		() =>
+			buildColorThemePickerViews({
+				colorThemes: controller.colorThemes,
+				formatMessage: (descriptor) => intl.formatMessage(descriptor),
+				preferences: { applicationTheme, darkTheme, lightTheme },
+				systemDark,
+			}),
+		[applicationTheme, controller.colorThemes, darkTheme, intl, lightTheme, systemDark],
+	);
 	const groups = lists.flatMap((list) => {
 		const entry =
 			list.polarity === 'dark'
@@ -59,67 +58,41 @@ export function ThemeSettings({ controller, query }: ThemeSettingsProps): React.
 		const slot = list.polarity === 'dark' ? dark : light;
 		return [
 			<SettingsGroup
+				action={
+					<Button
+						aria-haspopup='dialog'
+						className={styles['preview']}
+						data-color-theme-trigger={list.polarity}
+						disabled={slot.readOnly}
+						size='xs'
+						variant='ghost'
+						onClick={() => controller.openColorThemePicker(list.polarity)}
+					>
+						{intl.formatMessage(terminalSettingsMessages.pageThemesPreview)}
+					</Button>
+				}
 				description={slot.failureMessage ?? list.note}
 				key={list.settingId}
 				label={list.label}
 				modified={slot.modified}
+				pictures
 				settingId={list.settingId}
 				tag={list.inUse ? intl.formatMessage(terminalSettingsMessages.pageThemesInUse) : null}
-				onRestore={readOnly ? undefined : slot.restore}
+				onRestore={slot.readOnly ? undefined : slot.restore}
 			>
-				<ColorThemeChooser
-					disabled={readOnly}
+				<ColorThemeGrid
+					accentColor={presented.accentColor}
+					disabled={slot.readOnly}
 					list={list}
-					onOpen={() => controller.openColorThemePicker(list.polarity)}
+					onChoose={(themeId) => controller.selectColorTheme(list.polarity, themeId)}
 				/>
 			</SettingsGroup>,
 		];
 	});
 	return (
 		<>
-			{query.trim() === '' ? (
-				<div className={styles['preview']}>
-					<TerminalPreview
-						colors={windowTerminalColors(presented, systemDark, controller.colorThemes)}
-						fontFamily={presented.fontFamily}
-						fontSize={presented.fontSize}
-						fontWeight={presented.fontWeight}
-						label={intl.formatMessage(terminalSettingsMessages.pagePreviewLabel)}
-					/>
-				</div>
-			) : null}
+			<AccentColorSettings controller={controller} lists={lists} query={query} />
 			{groups}
 		</>
-	);
-}
-
-interface ColorThemeChooserProps {
-	readonly disabled: boolean;
-	readonly list: TerminalColorThemeListView;
-	readonly onOpen: () => void;
-}
-
-/** The theme a group's slot holds, beside the button that opens the group's list. */
-function ColorThemeChooser({ disabled, list, onOpen }: ColorThemeChooserProps): React.ReactNode {
-	const intl = useOrchbeeIntl();
-	const nameId = React.useId();
-	const selected = list.options.find((option) => option.id === list.selectedId);
-	return (
-		<div className={styles['chooser']} data-settings-row>
-			<span className={styles['name']} id={nameId}>
-				{selected?.name ?? list.selectedId}
-			</span>
-			<Button
-				aria-describedby={nameId}
-				aria-haspopup='dialog'
-				data-color-theme-trigger={list.polarity}
-				disabled={disabled}
-				size='sm'
-				variant='outline'
-				onClick={onOpen}
-			>
-				{intl.formatMessage(terminalSettingsMessages.pageThemeChoose)}
-			</Button>
-		</div>
 	);
 }

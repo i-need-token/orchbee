@@ -1,0 +1,19 @@
+.row {
+	display: flex;
+	min-height: calc(var(--ob-ref-space-10) + var(--ob-ref-space-2));
+	flex-wrap: wrap;
+	align-items: center;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+}
+
+/* The ready colors and the picker after them break into lines as one run. */
+.swatches {
+	display: contents;
+}
+
+.name {
+	margin-inline-start: auto;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}

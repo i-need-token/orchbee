@@ -11,6 +11,7 @@ import type {
 	SettingsSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
+import { ACCENT_COLOR_TOKENS, accentColorTokens } from '../../accent-color';
 import { readSetting, settingChange, type UserSettingsControl } from '../../user-settings';
 
 import {
@@ -57,8 +58,8 @@ export interface TerminalSettingsSnapshot {
 	/** The committed preferences, as the settings file holds them. */
 	readonly preferences: TerminalAppearancePreferences;
 	/**
-	 * What the window shows now: the committed preferences with any previewed theme in its slot, so
-	 * a preview recolors terminals and the Settings preview without saving anything.
+	 * What the window shows now: the committed preferences with any previewed theme in its slot and
+	 * any previewed theme color, so a preview recolors the window without saving anything.
 	 */
 	readonly presented: TerminalAppearancePreferences;
 }
@@ -81,14 +82,23 @@ interface ActiveColorThemePreview extends TerminalColorThemePreview {
 	readonly committing: boolean;
 }
 
+/** A theme color shown in place of the committed one, kept like a theme's preview. */
+interface ActiveAccentColorPreview {
+	readonly color: TerminalAppearancePreferences['accentColor'];
+	readonly committing: boolean;
+}
+
 export type TerminalSettingsVisibilityResult =
 	| { readonly kind: 'changed' }
 	| { readonly kind: 'disposed' }
 	| { readonly kind: 'unchanged' };
 
-/** The element whose attributes select the window's theme and whose style has the terminals' color. */
+/**
+ * The element whose attributes select the window's theme and whose style has the terminals' color and
+ * a chosen theme color.
+ */
 type ThemeTarget = Pick<HTMLElement, 'dataset'> & {
-	readonly style: Pick<CSSStyleDeclaration, 'setProperty'>;
+	readonly style: Pick<CSSStyleDeclaration, 'removeProperty' | 'setProperty'>;
 };
 
 export interface TerminalSettingsControllerOptions {
@@ -107,6 +117,7 @@ type PresentationListener = (configuration: TerminalPresentationConfiguration) =
 
 /** The settings key behind each appearance field. */
 const APPEARANCE_KEYS = {
+	accentColor: 'appearance.accent_color',
 	applicationTheme: 'appearance.mode',
 	backgroundOpacityPercent: 'terminal.background_opacity',
 	customBackground: 'appearance.custom_background',
@@ -149,12 +160,15 @@ export class TerminalSettingsController
 	readonly #systemTheme: TerminalSettingsControllerOptions['systemTheme'];
 	readonly #themeTarget: ThemeTarget;
 	readonly #themeParticipants = new Set<TerminalThemePresentationParticipant>();
+	#accentColorPreview: ActiveAccentColorPreview | null = null;
 	#disposed = false;
 	#pendingPresentations: TerminalPresentationConfiguration[] = [];
 	#presentationConfiguration: TerminalPresentationConfiguration;
 	#publishingPresentation = false;
 	/** The size the last font-size step asked for, until the file answers, so steps accumulate. */
 	#requestedFontSize: number | null = null;
+	/** The theme the window wears, which changes only once every terminal can wear it too. */
+	#shownColorTheme: TerminalColorTheme;
 	#snapshot: TerminalSettingsSnapshot;
 	#themePresentationEpoch = 0;
 	#themePreview: ActiveColorThemePreview | null = null;
@@ -172,6 +186,7 @@ export class TerminalSettingsController
 		const preferences = appearanceFromSettings(userSettings.getSnapshot().snapshot);
 		this.#presentationConfiguration = terminalPresentationConfigurationFromPreferences(preferences);
 		this.#snapshot = snapshot(false, null, null, preferences, preferences);
+		this.#shownColorTheme = this.#colorTheme(preferences);
 		this.#applyTheme(preferences);
 		this.#removeUserSettings = userSettings.subscribe(() => this.#syncUserSettings());
 		systemTheme?.addEventListener('change', this.#handleSystemTheme);
@@ -217,6 +232,7 @@ export class TerminalSettingsController
 		if (this.#disposed) return { kind: 'disposed' };
 		if (!this.#snapshot.open) return { kind: 'unchanged' };
 		if (this.#themePreview?.committing === false) this.previewColorTheme(null);
+		if (this.#accentColorPreview?.committing === false) this.#setAccentColorPreview(null);
 		this.#snapshot = Object.freeze({ ...this.#snapshot, landing: null, open: false });
 		this.#emitSnapshot();
 		return { kind: 'changed' };
@@ -309,6 +325,32 @@ export class TerminalSettingsController
 		void this.userSettings.edit(changes).then(settle, settle);
 	}
 
+	/** Shows a color as the theme color of the whole window without saving it. */
+	previewAccentColor(color: string): void {
+		const accentColor = normalizeTerminalHexColor(color);
+		if (this.#disposed || accentColor === null) return;
+		// A color shown already may be one being written, whose preview ends with the write.
+		if (accentColor === this.#snapshot.presented.accentColor) return;
+		this.#setAccentColorPreview({ color: accentColor, committing: false });
+	}
+
+	/** Shows a theme color and stores it; `auto` gives it back to the color theme. */
+	selectAccentColor(color: string): void {
+		const accentColor = color === 'auto' ? color : normalizeTerminalHexColor(color);
+		if (this.#disposed || accentColor === null) return;
+		const preview: ActiveAccentColorPreview = { color: accentColor, committing: true };
+		this.#setAccentColorPreview(preview);
+		const settle = (): void => {
+			if (this.#disposed || this.#accentColorPreview !== preview) return;
+			this.#setAccentColorPreview(null);
+		};
+		const change: SettingChange =
+			accentColor === 'auto'
+				? { key: APPEARANCE_KEYS.accentColor, restore: true }
+				: { key: APPEARANCE_KEYS.accentColor, value: accentColor };
+		void this.userSettings.edit([change]).then(settle, settle);
+	}
+
 	/** Gives the terminal's font, padding and opacity back to their defaults in one edit. */
 	resetTerminalAppearance(): TerminalSettingsUpdateResult {
 		if (this.#disposed) return { kind: 'disposed' };
@@ -364,15 +406,22 @@ export class TerminalSettingsController
 	}
 
 	/**
-	 * The preferences presented now: the committed ones with any previewed theme in its slot. A
-	 * highlight also takes its polarity, so a theme of the other polarity repaints the window; a pick
-	 * being written only fills its slot, so the window keeps the polarity the app appearance selects.
+	 * The preferences presented now: the committed ones with any previewed theme in its slot and any
+	 * previewed theme color. A highlight also takes its polarity, so a theme of the other polarity
+	 * repaints the window; a pick being written only fills its slot, so the window keeps the polarity
+	 * the app appearance selects.
 	 */
 	#presented(preferences: TerminalAppearancePreferences): TerminalAppearancePreferences {
 		const preview = this.#themePreview;
-		if (preview === null) return preferences;
+		const accentColor = this.#accentColorPreview?.color ?? preferences.accentColor;
+		if (preview === null) {
+			return accentColor === preferences.accentColor
+				? preferences
+				: { ...preferences, accentColor };
+		}
 		return {
 			...preferences,
+			accentColor,
 			...(preview.committing ? {} : { applicationTheme: preview.polarity }),
 			[preview.polarity === 'dark' ? 'darkTheme' : 'lightTheme']: preview.themeId,
 		};
@@ -383,6 +432,12 @@ export class TerminalSettingsController
 		const before = this.#presented(this.#snapshot.preferences);
 		this.#themePreview = next;
 		this.#presentIfChanged(before);
+		this.#refreshPresented();
+	}
+
+	#setAccentColorPreview(next: ActiveAccentColorPreview | null): void {
+		this.#accentColorPreview = next;
+		this.#showAccentColor();
 		this.#refreshPresented();
 	}
 
@@ -416,7 +471,29 @@ export class TerminalSettingsController
 		dataset['theme'] = polarity;
 		if (theme.id === orchbeeTerminalColorTheme(polarity).id) delete dataset['colorTheme'];
 		else dataset['colorTheme'] = theme.id;
+		this.#shownColorTheme = theme;
+		this.#showAccentColor();
 		this.#showTerminalSurface(preferences);
+	}
+
+	/**
+	 * Lays a chosen theme color over the tokens of the theme on show; on automatic the theme's own
+	 * stand. What reads the tokens once, such as the editors, reads them again when
+	 * `data-accent-color` changes, which waits for the color a drag stops at.
+	 */
+	#showAccentColor(): void {
+		const { dataset, style } = this.#themeTarget;
+		const { preferences } = this.#snapshot;
+		const { accentColor } = this.#presented(preferences);
+		if (accentColor === 'auto') {
+			for (const token of ACCENT_COLOR_TOKENS) style.removeProperty(token);
+		} else {
+			const tokens = accentColorTokens(accentColor, this.#shownColorTheme);
+			for (const token of ACCENT_COLOR_TOKENS) style.setProperty(token, tokens[token]);
+		}
+		if (this.#accentColorPreview?.committing === false) return;
+		if (accentColor === 'auto') delete dataset['accentColor'];
+		else dataset['accentColor'] = accentColor;
 	}
 
 	/**
@@ -451,6 +528,7 @@ export class TerminalSettingsController
 			preferences,
 			this.#presented(preferences),
 		);
+		if (current.accentColor !== preferences.accentColor) this.#showAccentColor();
 		if (!terminalThemePreferencesEqual(current, preferences)) {
 			this.#startThemePresentation(preferences);
 		} else if (terminalChanged) {
@@ -573,6 +651,8 @@ function appearanceFromSettings(settings: SettingsSnapshot | null): TerminalAppe
 	const defaults = DEFAULT_TERMINAL_APPEARANCE_PREFERENCES;
 	const read = <Key extends SettingKey>(key: Key) => readSetting(settings, key);
 	return Object.freeze({
+		accentColor:
+			normalizeTerminalHexColor(read(APPEARANCE_KEYS.accentColor)) ?? defaults.accentColor,
 		applicationTheme: read(APPEARANCE_KEYS.applicationTheme),
 		backgroundOpacityPercent: read(APPEARANCE_KEYS.backgroundOpacityPercent),
 		customBackground:

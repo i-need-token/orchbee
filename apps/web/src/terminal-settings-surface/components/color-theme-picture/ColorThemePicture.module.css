@@ -1,0 +1,96 @@
+/* Every color comes from the theme's own semantic colors: the shadows and component values of the
+   window are worked out once, on its root, in the theme the window wears. */
+.root {
+	position: relative;
+	display: grid;
+	width: 100%;
+	overflow: hidden;
+	aspect-ratio: 8 / 5;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: linear-gradient(
+			var(--ob-sys-color-surface-subtle),
+			var(--ob-sys-color-surface-subtle)
+		)
+		var(--ob-sys-color-surface-canvas);
+	grid-template-columns: 38% minmax(0, 1fr);
+}
+
+.rows,
+.sheet {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2);
+}
+
+.line {
+	height: var(--ob-ref-space-0-5);
+	flex: none;
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-text-muted);
+}
+
+.line[data-ink='primary'] {
+	background: var(--ob-sys-color-text-primary);
+}
+
+.line[data-ink='secondary'] {
+	background: var(--ob-sys-color-text-secondary);
+}
+
+.line[data-length='short'] {
+	width: 28%;
+}
+
+.line[data-length='middle'] {
+	width: 44%;
+}
+
+.line[data-length='long'] {
+	width: 62%;
+}
+
+.line[data-length='full'] {
+	width: 84%;
+}
+
+/* The raised row reaches as far around its line as the rows' ground lets it. */
+.current {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	margin: calc(var(--ob-ref-space-0-5) * -1) calc(var(--ob-ref-space-1) * -1);
+	padding: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle);
+}
+
+.dot {
+	width: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-action-primary);
+}
+
+.dot[data-chosen] {
+	background: var(--ob-comp-settings-accent-color);
+}
+
+.sheet {
+	margin-block: var(--ob-ref-space-1);
+	margin-inline-end: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle);
+}
+
+/* The edge lies over the picture's own colors, so it is as clear on a dark picture as on a light. */
+.root::after {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	box-shadow: inset 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
+	content: '';
+}

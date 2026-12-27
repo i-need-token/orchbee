@@ -2,8 +2,8 @@ import type { CodeEditorTokenization } from './code-editor-tokenization';
 import { codeEditorThemeData, type CodeEditorThemeColors } from './codeEditorThemeData';
 import type { editor } from './monaco-entry';
 
-/** The attributes that select the document's theme: its polarity and its named color theme. */
-const THEME_ATTRIBUTES = ['data-theme', 'data-color-theme'];
+/** The attributes that select the document's theme: its polarity, its named color theme and its color. */
+const THEME_ATTRIBUTES = ['data-theme', 'data-color-theme', 'data-accent-color'];
 /** Monaco's theme service is page-wide, so one theme name serves every editor. */
 const THEME_NAME = 'orchbee';
 /** The surface the editor paints, under every color it reads as opaque. */

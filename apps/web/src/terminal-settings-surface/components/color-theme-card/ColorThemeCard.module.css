@@ -1,0 +1,68 @@
+.root {
+	display: flex;
+	min-width: var(--ob-ref-space-0);
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+	padding: var(--ob-ref-space-0);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: none;
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	cursor: pointer;
+	font: var(--ob-sys-typography-label-sm);
+	text-align: start;
+}
+
+.root:disabled {
+	cursor: default;
+	opacity: var(--ob-sys-opacity-disabled);
+}
+
+.root:hover:enabled,
+.root[aria-checked='true'] {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* The taken theme's edge stands off the picture, so it covers none of the picture's colors. */
+.picture {
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: var(--ob-ref-border-width-strong) solid transparent;
+	outline-offset: var(--ob-ref-border-width-strong);
+	transition: outline-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.root:hover:enabled .picture {
+	outline-color: var(--ob-sys-color-border-default);
+}
+
+.root[aria-checked='true'] .picture,
+.root[aria-checked='true']:hover:enabled .picture {
+	outline-color: var(--ob-sys-color-border-selected);
+}
+
+/* The focus goes around the whole card, picture and name, so it is not the taken theme's edge. */
+.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-ref-space-1-5);
+}
+
+.caption {
+	display: flex;
+	min-height: var(--ob-ref-size-icon-md);
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline: var(--ob-ref-space-0-5);
+}
+
+.check {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-border-selected);
+}
+
+.name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

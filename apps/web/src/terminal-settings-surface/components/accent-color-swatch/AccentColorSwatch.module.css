@@ -1,0 +1,55 @@
+.root {
+	display: inline-flex;
+	width: var(--ob-ref-size-control-md);
+	height: var(--ob-ref-size-control-md);
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	padding: var(--ob-ref-space-0);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: none;
+	background: none;
+	cursor: pointer;
+}
+
+.root:disabled {
+	cursor: default;
+	opacity: var(--ob-sys-opacity-disabled);
+}
+
+.disc {
+	display: flex;
+	width: var(--ob-ref-size-icon-lg);
+	height: var(--ob-ref-size-icon-lg);
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-comp-settings-accent-color);
+	outline: var(--ob-ref-border-width-strong) solid transparent;
+	outline-offset: var(--ob-ref-border-width-strong);
+	transition: outline-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.disc[data-halves] {
+	background: none;
+	rotate: 45deg;
+}
+
+.half {
+	flex: 1;
+	background: var(--ob-sys-color-action-primary);
+}
+
+.root:hover:enabled .disc {
+	outline-color: var(--ob-sys-color-border-default);
+}
+
+.root[aria-checked='true'] .disc,
+.root[aria-checked='true']:hover:enabled .disc {
+	outline-color: var(--ob-sys-color-border-selected);
+}
+
+/* The taken color's edge is round and the focus's is not, so the two are never taken for each other. */
+.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}

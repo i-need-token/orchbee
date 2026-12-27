@@ -1,0 +1,21 @@
+.root {
+	display: flex;
+	flex-direction: column;
+}
+
+/* Five to a row at the dialog's usual width, fewer where it is narrower. */
+.grid {
+	display: grid;
+	gap: var(--ob-ref-space-4) var(--ob-ref-space-3);
+	grid-template-columns: repeat(
+		auto-fill,
+		minmax(var(--ob-comp-settings-color-theme-card-inline-size), 1fr)
+	);
+}
+
+.heading {
+	margin: var(--ob-ref-space-5) var(--ob-ref-space-0) var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

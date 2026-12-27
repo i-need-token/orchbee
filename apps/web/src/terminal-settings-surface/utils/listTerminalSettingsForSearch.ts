@@ -7,7 +7,9 @@ import {
 	type SettingValues,
 } from '@orchbee/workbench-client-protocol';
 
+import { ACCENT_COLORS } from '../../accent-color';
 import { readSetting, readWorktreePath } from '../../user-settings';
+import { ACCENT_COLOR_NAME_MESSAGES } from '../constants/accent-color-names';
 import { COLOR_THEME_NAME_MESSAGES } from '../constants/color-theme-names';
 import {
 	FILE_BAR_EXPLORER_SWITCHES,
@@ -98,6 +100,14 @@ export function listTerminalSettingsForSearch({
 		const name = COLOR_THEME_NAME_MESSAGES.get(id);
 		return name === undefined ? { text: id } : { message: name };
 	};
+	const accentColor = (): TerminalSettingSearchValue => {
+		const chosen = read('appearance.accent_color');
+		if (chosen === 'auto') return { message: messages.pageAccentColorTheme };
+		const ready = ACCENT_COLORS.find(({ color }) => color === chosen);
+		return ready === undefined
+			? { text: chosen }
+			: { message: ACCENT_COLOR_NAME_MESSAGES[ready.id] };
+	};
 	const onPage = (key: SettingKey, row: SearchRow): readonly SearchRow[] =>
 		isSettingOnPage(key) ? [row] : [];
 	// A page setting shows only where the Session serves pages and publishes its key.
@@ -131,6 +141,9 @@ export function listTerminalSettingsForSearch({
 				? { message: messages.pageFontBuiltIn }
 				: { text: fontFamily },
 		],
+		...(settings === null || !Object.hasOwn(settings.values, 'appearance.accent_color')
+			? []
+			: [[entries.accentColor, accentColor()] as const]),
 		[entries.lightTheme, theme('light')],
 		[entries.darkTheme, theme('dark')],
 		...(availability.terminalInteractionSettingsController === undefined

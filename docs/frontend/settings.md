@@ -144,8 +144,8 @@ implemented with Orchbee's semantic tokens and shared primitives.
 - A value people judge by eye, such as the terminal's font, size and colors, shows a preview of the
   candidate: the highlighted entry of an open picker, a valid typed draft, or a previewed theme,
   else the committed value. The preview spans the row under the name and control of the last setting
-  it shows whose change alters its height, so it grows below every control it follows; a page whose
-  list previews a value holds it above that list. A preview is local and reversible, as in the
+  it shows whose change alters its height, so it grows below every control it follows. Choices drawn
+  as pictures of themselves, as the themes are, need none. A preview is local and reversible, as in the
   terminal interface's [commit and preview](../tui/settings.md#commit-and-preview) rule, and never
   sends a request. The terminal interface previews by repainting its whole frame, workspace
   included; the window shows the candidate over its whole area in a theme quick pick instead, and

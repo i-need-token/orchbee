@@ -69,8 +69,7 @@ font list, a valid typed font list, a valid typed size, and the colors the windo
 otherwise the committed values. A growing preview therefore never moves the stepper. The colors
 follow `windowTerminalColors`, the same resolution the Desktop window paints with: the active
 slot's theme, with the custom pair as default text and background under Custom, and the theme's
-canvas under Host because a window has no outer terminal. The Themes page starts with the same
-preview, which follows a highlighted theme as the lists preview it. Search hides both previews.
+canvas under Host because a window has no outer terminal. Search hides the preview.
 
 Copy on select is the `terminal.copy_on_select` key. Its controller keeps its own subscription
 and publishes interaction configuration when a snapshot changes the value.
@@ -147,7 +146,9 @@ modifying the stored custom pair:
 Changing between Theme and Host retains the Custom values. The text and background color rows
 appear only while Custom is selected. Application theme, terminal display theme, complete fixed overlay
 colors, and the Host-assigned theme revision form one publication transaction. A successful barrier
-commits every mounted terminal before updating `data-theme` in the same JavaScript task.
+commits every mounted terminal before updating `data-theme` in the same JavaScript task. The
+[theme color](../../../docs/frontend/design-tokens.md#theme-color) changes with `data-theme`, and at
+once when only it changes, because no terminal color follows it.
 
 ## macOS Option-as-Alt preference
 
@@ -298,12 +299,26 @@ other polarity. The controller sets `data-theme` to the polarity and `data-color
 theme's id on the theme target; the Orchbee pair sets no `data-color-theme`. Both attributes change
 with the terminal publication transaction above.
 
-The Themes category holds a Light theme group and a Dark theme group. Each group is one card that
-names the theme its slot holds beside a Choose theme button. The group whose slot is in use carries
-a muted In use now tag; when Appearance is fixed, the other group carries a one-line note saying
-when it would apply. Choose theme closes Settings and opens that polarity's list over the window: a
-search field, always shown, and the themes of the polarity by name, with a check on the slot's
-effective theme, so an unknown stored id shows the Orchbee theme it resolves to.
+The Themes category holds the theme color, a Light theme group and a Dark theme group.
+
+The theme color, `appearance.accent_color`, is one row of discs: Match theme, the ready colors, and
+the picker for any other color, with the name of the one in use at the row's end. Match theme leaves
+each theme its own color, and its two halves show those of the themes in the two slots. Every other
+disc shows its color as the theme on show wears it. A press applies and saves; a color that a drag
+through the picker rests on shows on the whole window, and the one it lets go of is saved. The row
+shows only while the Server publishes its key.
+
+Each group shows the themes of its polarity as pictures of a small window: the theme's ground, a
+sheet with lines of text, and a raised row with a dot in the theme color in effect. Orchbee's own
+come first and the ports follow under Classics. A press stores the theme in the group's slot. The row
+of discs and each group are one Tab stop: the arrow keys, Home and End move the focus through it, and
+Enter or Space chooses. The group whose slot is in use carries a muted In use now tag; when Appearance
+is fixed, the other group carries a one-line note saying when it would apply.
+
+Settings covers the window it changes, so each group's Preview on the window button closes Settings
+and opens that polarity's list over the window: a search field, always shown, and the themes of the
+polarity by name, in the pictures' order, with a check on the slot's effective theme, so an unknown
+stored id shows the Orchbee theme it resolves to.
 The list is a step inside the admitted Settings modal session, so it needs no admission of its own:
 it opens from Settings, always returns to Settings, and keeps the Workbench behind it inert, so
 a press over a Panel only closes the list.
@@ -312,7 +327,7 @@ a press over a Panel only closes the list.
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Arrow keys, Home, End, or hover    | Highlight a theme and preview it at its own polarity on the application and every mounted terminal; nothing is saved                                  |
 | Enter or a click                   | Store the theme in its polarity's slot and close the list; the app appearance is left alone, so the window shows the theme the app appearance selects |
-| Escape or a press outside the list | Restore the committed theme, close the list, and reopen Settings at its Choose theme button                                                           |
+| Escape or a press outside the list | Restore the committed theme, close the list, and reopen Settings at the button that opened it                                                         |
 | Focus leaves the list              | The same as a press outside                                                                                                                           |
 
 The controller's snapshot carries `presented`, the committed preferences with any previewed theme in
@@ -376,7 +391,7 @@ notice line, a dismissible line that floats at the content column's foot and sta
 page scrolls; it is the Desktop counterpart of the TUI's Settings status line. A launch profile's
 editor and an Agent's diagnosis open as a child page that replaces the category's content under a
 Back action; Escape goes back first, and going back restores the list's scroll offset and focus.
-Every finite choice is
+Every finite choice but the themes and the theme color, which are chosen by sight, is
 the shared Select from `@orchbee/ui`: a filled trigger whose list opens below it, end-aligned, with a
 check on the chosen entry. Every change applies at once; the
 page has no Save, Discard, or footer. Shell-profile edits save on the editor's Done, because the
@@ -390,7 +405,7 @@ The categories keep a stable product-outcome order instead of exposing implement
 | ------------- | -------------------------------------------------------------------------------------- |
 | General       | Language (unnamed card)                                                                |
 | Appearance    | App appearance; Terminal colors, with custom text and background colors; Terminal text |
-| Themes        | Light theme; Dark theme                                                                |
+| Themes        | Theme color; Light theme; Dark theme                                                   |
 | Terminal      | Selection and keys; Output: terminal history; After a restart; Launch profiles         |
 | File Bar      | Layout: position; Explorer: confirmations; Source Control: Git questions and warnings  |
 | Notifications | When to notify; Sound and delivery                                                     |
@@ -607,10 +622,10 @@ fully disconnected SSH delivery remains out of scope.
 
 Appearance selects System, Light or Dark; Light theme and Dark theme store separate catalog ids.
 System follows this GUI Client's OS appearance and switches slots without restart.
-Each theme list opens over the window from its Choose theme button and filters by polarity, showing
-localized names. The highlight previews locally, and Enter stores the theme in its polarity's slot
-without changing Appearance; under System, inactive-slot choices identify when they apply. Escape or
-a press outside restores the confirmed selection and reopens Settings. Each slot's Restore default
+Each theme list opens over the window from its Preview on the window button and filters by polarity,
+showing localized names. The highlight previews locally, and Enter stores the theme in its polarity's
+slot without changing Appearance; under System, inactive-slot choices identify when they apply. Escape
+or a press outside restores the confirmed selection and reopens Settings. Each slot's Restore default
 restores its Orchbee theme. Preview never publishes controlling query colors. Unknown/wrong-polarity
 ids resolve to that slot's Orchbee theme without rewriting the stored id. The [settings file
 owner](../../../crates/local-runtime/README.md#user-settings) owns syntax/persistence; the [theme
