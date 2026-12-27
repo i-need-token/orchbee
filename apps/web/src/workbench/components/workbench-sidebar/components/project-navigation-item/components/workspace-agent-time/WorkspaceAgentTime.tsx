@@ -14,7 +14,8 @@ interface WorkspaceAgentTimeProps {
 
 /**
  * How long an Agent row's state has lasted, in words that only describe the row's control: the
- * Sidebar's card shows the time. It draws again only once its text changes.
+ * Sidebar's card shows the time, and the row's end where the person has it there. It draws again
+ * only once its text changes.
  */
 export function WorkspaceAgentTime({
 	clock,

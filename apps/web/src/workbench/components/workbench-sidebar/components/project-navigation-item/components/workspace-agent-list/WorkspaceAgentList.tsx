@@ -3,6 +3,7 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 import { useId, type MouseEvent, type ReactNode } from 'react';
 
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
+import type { WorkbenchAgentRowEnd } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
 import type {
 	WorkbenchMainAgentRowView,
@@ -10,6 +11,10 @@ import type {
 	WorkbenchWorkspaceAgentRowView,
 	WorkbenchWorkspaceTerminalRowView,
 } from '../../../../../../types/workbench-agent-overview';
+import type {
+	WorkbenchMachineMark,
+	WorkbenchMachineMarks,
+} from '../../../../../../types/workbench-other-machines';
 import {
 	buildWorkbenchAgentRowMenu,
 	workbenchAgentRowMenuSubject,
@@ -19,6 +24,8 @@ import {
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { useAgentStateClock } from '../../../../hooks/useAgentStateClock';
 import type { WorkbenchProjectNavigationMessages } from '../../../../types/workbench-sidebar-types';
+import { sidebarRowMachine } from '../../../../utils/sidebarRowMachine';
+import { WorkspaceAgentEnd } from '../workspace-agent-end/WorkspaceAgentEnd';
 import { WorkspaceAgentStatusLine } from '../workspace-agent-status-line/WorkspaceAgentStatusLine';
 import { WorkspaceAgentTime } from '../workspace-agent-time/WorkspaceAgentTime';
 import styles from './WorkspaceAgentList.module.css';
@@ -30,16 +37,24 @@ interface WorkspaceAgentListProps {
 	readonly acknowledgeAgentCompletion?:
 		| ((presentationId: TerminalPresentationId) => void)
 		| undefined;
+	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly menuHandlers: WorkbenchAgentRowMenuHandlers;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	readonly navigate: WorkspaceAgentNavigate;
 	readonly overview: WorkbenchWorkspaceAgentOverviewView;
+	/** What the person has every row show at its end. */
+	readonly rowEnd: WorkbenchAgentRowEnd;
 	readonly toggleMainAgentRow: (panelId: string) => void;
 }
 
 type ListEntry =
 	| { readonly kind: 'main'; readonly row: WorkbenchMainAgentRowView }
-	| { readonly kind: 'sub-agent'; readonly row: WorkbenchWorkspaceAgentRowView };
+	| {
+			readonly kind: 'sub-agent';
+			/** The main terminal it is under, whose machine it is on unless it names its own. */
+			readonly main: TerminalPresentationId;
+			readonly row: WorkbenchWorkspaceAgentRowView;
+	  };
 
 /**
  * The rows beneath a Workspace. Each Panel that holds an Agent has a main Agent row, in canonical
@@ -51,16 +66,32 @@ type ListEntry =
  */
 export function WorkspaceAgentList({
 	acknowledgeAgentCompletion,
+	machineMarks,
 	menuHandlers,
 	messages,
 	navigate,
 	overview,
+	rowEnd,
 	toggleMainAgentRow,
 }: WorkspaceAgentListProps): ReactNode {
 	const clock = useAgentStateClock();
+	// The machine a row's card names, whichever level it was chosen at.
+	const machineOf = (levels: readonly TerminalPresentationId[]): WorkbenchMachineMark | null =>
+		sidebarRowMachine(machineMarks, [
+			...levels.map((presentationId) => machineMarks?.agents[presentationId]),
+			machineMarks?.workspaces[overview.workspaceId],
+		]);
 	const entries: readonly ListEntry[] = overview.mainRows.flatMap((row): ListEntry[] => [
 		{ kind: 'main', row },
-		...(row.expanded ? row.subRows.map((sub): ListEntry => ({ kind: 'sub-agent', row: sub })) : []),
+		...(row.expanded
+			? row.subRows.map(
+					(sub): ListEntry => ({
+						kind: 'sub-agent',
+						main: row.main.presentationId,
+						row: sub,
+					}),
+				)
+			: []),
 	]);
 	const lastMain = entries.map((entry) => entry.kind).lastIndexOf('main');
 	return (
@@ -81,12 +112,14 @@ export function WorkspaceAgentList({
 							accessibleLabel={row.accessibleLabel}
 							current={row.current}
 							level={entry.kind}
+							machine={machineOf([row.presentationId, entry.main])}
 							menuEntries={buildWorkbenchAgentRowMenu(
 								workbenchAgentRowMenuSubject(row),
 								messages,
 								menuHandlers,
 							)}
 							row={row}
+							rowEnd={rowEnd}
 						/>
 					);
 				}
@@ -112,12 +145,14 @@ export function WorkspaceAgentList({
 									}
 						}
 						level='agent'
+						machine={machineOf([row.main.presentationId])}
 						menuEntries={buildWorkbenchAgentRowMenu(
 							workbenchAgentRowMenuSubject(row.main),
 							messages,
 							menuHandlers,
 						)}
 						row={row.main}
+						rowEnd={rowEnd}
 						statusLine={folded ? <WorkspaceAgentStatusLine glyphs={row.subGlyphs} /> : undefined}
 					/>
 				);
@@ -141,25 +176,29 @@ interface WorkspaceAgentRowProps {
 		| undefined;
 	/** A main Agent row sits one level in; a sub-Agent row two. */
 	readonly level: 'agent' | 'sub-agent';
+	/** The machine its terminal runs on where that is not this computer. */
+	readonly machine: WorkbenchMachineMark | null;
 	/** Whether a main Agent row follows below, so the Workspace's line runs on past this row. */
 	readonly mainRowFollows: boolean;
 	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
 	readonly navigate: WorkspaceAgentNavigate;
 	readonly row: WorkbenchWorkspaceAgentRowView | WorkbenchWorkspaceTerminalRowView;
+	readonly rowEnd: WorkbenchAgentRowEnd;
 	/** A folded main Agent row's sub-Agents' states, beneath its line. */
 	readonly statusLine?: ReactNode;
 }
 
 /**
  * One row: its sign, the state's hexagon or the terminal icon, then the title, which has the rest of
- * the row's width. The hexagon keeps its state's color whatever the row's state. The title is the
- * product's name where nothing names the Agent. How long the row's state has lasted, in its largest
- * whole unit and only from the first minute on, describes the row's control in words; the Sidebar's
- * card beside the row shows it, with the whole title, the product and more of the Agent. A press
- * anywhere on the row but its fold opens its terminal. The current row takes the current fill across
- * its whole width, as the Workspace above it does. A double-click on a finished Agent marks its turn
- * as seen, as typing into it does, where the Server takes that. A right-click opens the row's menu,
- * where it has one.
+ * the row's width but for what the person has the rows show at their end, nothing at first. The
+ * hexagon keeps its state's color whatever the row's state. The title is the product's name where
+ * nothing names the Agent. How long the row's state has lasted, in its largest whole unit and only
+ * from the first minute on, describes the row's control in words, shown or not; the Sidebar's card
+ * beside the row shows it, with the whole title, the product and more of the Agent. A press anywhere
+ * on the row but its fold opens its terminal. The current row takes the current fill across its whole
+ * width, as the Workspace above it does. A double-click on a finished Agent marks its turn as seen,
+ * as typing into it does, where the Server takes that. A right-click opens the row's menu, where it
+ * has one.
  */
 function WorkspaceAgentRow({
 	accessibleLabel,
@@ -169,10 +208,12 @@ function WorkspaceAgentRow({
 	first,
 	fold,
 	level,
+	machine,
 	mainRowFollows,
 	menuEntries,
 	navigate,
 	row,
+	rowEnd,
 	statusLine,
 }: WorkspaceAgentRowProps): ReactNode {
 	const agent = row.kind === 'agent' ? row : null;
@@ -244,6 +285,7 @@ function WorkspaceAgentRow({
 			<span className={styles['text']}>
 				<span className={styles['title']}>{title}</span>
 			</span>
+			<WorkspaceAgentEnd clock={clock} machine={machine} row={row} shown={rowEnd} />
 			{since === null ? null : (
 				<WorkspaceAgentTime clock={clock} descriptionId={timeId} since={since} />
 			)}
@@ -258,6 +300,7 @@ function WorkspaceAgentRow({
 			data-first={first || undefined}
 			data-foldable={fold === undefined ? undefined : ''}
 			data-level={level}
+			data-machine-mark-host=''
 			data-main-follows={mainRowFollows || undefined}
 			data-navigation-reorder-excluded='true'
 			data-presentation-id={row.presentationId}

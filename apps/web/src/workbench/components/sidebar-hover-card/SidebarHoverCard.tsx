@@ -41,7 +41,8 @@ export function SidebarHoverCard<Target extends ListHoverTarget>({
 	listReference,
 	targetAt,
 }: SidebarHoverCardProps<Target>): React.ReactNode {
-	const hover = useSidebarHover({ column, listReference, targetAt }, cardOf);
+	const cardReference = React.useRef<HTMLDivElement>(null);
+	const hover = useSidebarHover({ column, listReference, targetAt }, cardOf, cardReference);
 	const view = React.useSyncExternalStore(hover.subscribe, hover.getSnapshot);
 	const row = view?.target.element;
 	const place = React.useMemo(
@@ -59,7 +60,7 @@ export function SidebarHoverCard<Target extends ListHoverTarget>({
 			onClose={hover.dismiss}
 			onPointerInside={hover.pointerInside}
 		>
-			{cardOf(view.target) ?? view.content}
+			<div ref={cardReference}>{cardOf(view.target) ?? view.content}</div>
 		</AnchoredHoverCard>
 	);
 }

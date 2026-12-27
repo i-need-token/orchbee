@@ -16,7 +16,8 @@
    row's full width: the current Agent is raised, which its Workspace then leaves to it, with a
    heavier title, and the pointer takes the hover fill and raises the title. A title is the size of
    a Workspace's name and the second ink, so the two read alike, and it ends 12 px in, where the
-   Workspace row's second line does. */
+   Workspace row's second line does, unless the person has the rows show something at their end:
+   that then stands there, whole, and the title gives way to it. */
 .row {
 	position: relative;
 	display: grid;
@@ -34,6 +35,15 @@
 	transition:
 		background-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
 		color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.row:has(> [data-slot='workbench-sidebar-agent-end']) {
+	grid-template-columns: var(--ob-ref-size-control-2xs) minmax(0, max-content) 1fr;
+}
+
+.row > [data-slot='workbench-sidebar-agent-end'] {
+	grid-column: 3;
+	grid-row: 1;
 }
 
 /* The turn into the row's glyph: down the line the row hangs from to the middle of its first line,

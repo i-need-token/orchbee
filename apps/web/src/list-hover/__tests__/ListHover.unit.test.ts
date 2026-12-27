@@ -86,6 +86,29 @@ describe('the hover of a list', () => {
 		expect(shown()).toBe('c');
 	});
 
+	it('leaves a card to the pointer on its way there, until it turns or rests', () => {
+		const { hover, shown } = createHover();
+		const [a, b, c] = [target('a', 'card'), target('b', 'card'), target('c', 'card')];
+		hover.pointerOn(a, 0);
+		vi.advanceTimersByTime(500);
+		for (const crossed of [b, null, c]) {
+			hover.pointerOn(crossed, 0, true);
+			vi.advanceTimersByTime(100);
+			expect(shown()).toBe('a');
+		}
+		hover.pointerOn(c, 0);
+		expect(shown()).toBe('c');
+		hover.pointerOn(b, 0, true);
+		vi.advanceTimersByTime(149);
+		expect(shown()).toBe('c');
+		vi.advanceTimersByTime(1);
+		expect(shown()).toBe('b');
+		hover.pointerOn(a, 0, true);
+		hover.pointerInside(true);
+		vi.advanceTimersByTime(1000);
+		expect(shown()).toBe('b');
+	});
+
 	it('stays away once dismissed until the pointer has been elsewhere', () => {
 		const { hover, shown } = createHover();
 		const a = target('a', 'text');

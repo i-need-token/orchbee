@@ -1,7 +1,7 @@
 import type {
 	WorkbenchMachineMark,
 	WorkbenchMachineMarks,
-} from '../../../../../types/workbench-other-machines';
+} from '../../../types/workbench-other-machines';
 
 /**
  * The machine a row's terminal or Workspace runs on where it is another than this computer, else null.

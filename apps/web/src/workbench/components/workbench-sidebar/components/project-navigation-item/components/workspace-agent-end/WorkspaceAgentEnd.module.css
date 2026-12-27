@@ -1,0 +1,56 @@
+/* Quieter than the title and at its smallest: the end is read when looked for. It keeps its width,
+   which the title gives way to. */
+.end {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-1-5);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* Figures of one width, against the end, so the times read as a column; on the icons' center line as
+   the title is (G19). */
+.time {
+	flex: none;
+	padding-block: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+	text-box: trim-both cap alphabetic;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+
+/* After a machine the time keeps the room of two figures, so the machines' signs stand in a column
+   whatever follows them. */
+.time[data-column] {
+	min-width: calc(var(--ob-ref-space-6) + var(--ob-ref-space-1));
+}
+
+/* A machine whose name is written out has left that column, so the room of a time the row has none of
+   goes to its title. */
+:global([data-machine-mark-host]):is(
+		:hover,
+		[data-popup-open],
+		:has(:focus-visible),
+		[data-current]
+	)
+	.time:empty {
+	display: none;
+}
+
+/* The product's mark in its own colors, in the primary text color where the product draws it in one
+   ink, and a little transparent, as in the row's card, so the state's color leads the row. */
+.product {
+	display: flex;
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+	flex: none;
+	color: var(--ob-sys-color-text-primary);
+	opacity: var(--ob-sys-opacity-muted);
+}
+
+.product > svg {
+	width: 100%;
+	height: 100%;
+}

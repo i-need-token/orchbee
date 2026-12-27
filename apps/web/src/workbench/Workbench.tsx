@@ -104,6 +104,7 @@ import { WorkspaceIconContext } from './contexts/workspace-icon-context';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchNavigationIconChoices } from './hooks/useWorkbenchNavigationIconChoices';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
+import { useWorkbenchAgentRowEnd } from './hooks/useWorkbenchAgentRowEnd';
 import { useWorkbenchConversationTitles } from './hooks/useWorkbenchConversationTitles';
 import { useWorkbenchFileBarKeys } from './hooks/useWorkbenchFileBarKeys';
 import { useWorkbenchFloatingFrame } from './hooks/useWorkbenchFloatingFrame';
@@ -852,6 +853,7 @@ export function Workbench({
 		[agentCatalog, agentStarts, openConversation, projectWorkspaceRuntime],
 	);
 	const [recentCommands] = React.useState(() => new WorkbenchRecentCommands(layoutStorage));
+	const agentRowEnd = useWorkbenchAgentRowEnd(layoutStorage);
 	const [noticePlace] = React.useState(() => new WorkbenchNoticePlace());
 	// Desktop tells where files of this computer are, which only an Agent that runs here can read.
 	const localFiles = desktopFileHost?.local;
@@ -1451,6 +1453,7 @@ export function Workbench({
 			<div className={styles['sidebarList']} data-workbench-focus-region='sidebar'>
 				<WorkbenchSidebar
 					progress={view.progress}
+					agentRowEnd={agentRowEnd}
 					contentDragHover={movesContents ? contentHover : undefined}
 					subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
 					activateWorkspace={view.activateWorkspace}

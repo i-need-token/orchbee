@@ -9,3 +9,16 @@
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 }
+
+/* A value of several lines keeps what ends it beside its first. */
+.ended {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-2);
+}
+
+.text {
+	min-width: 0;
+	flex: 1 1 auto;
+	overflow-wrap: anywhere;
+}

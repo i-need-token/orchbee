@@ -3,13 +3,14 @@ import type * as React from 'react';
 import type { ListHoverTarget } from '../../../../../list-hover';
 import type { ProjectWorkspaceState } from '../../../../../project-workspace';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../types/workbench-agent-overview';
+import type { WorkbenchAgentRowEndChoice } from '../../../../types/workbench-agent-row-end';
 import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkbenchProjectNavigationMessages } from '../../types/workbench-sidebar-types';
 import { SidebarHoverCard } from '../../../sidebar-hover-card/SidebarHoverCard';
+import { sidebarRowMachine } from '../../utils/sidebarRowMachine';
 import { AgentCard } from './components/agent-card/AgentCard';
 import { WorkspaceCard } from './components/workspace-card/WorkspaceCard';
-import { sidebarRowMachine } from './utils/sidebarRowMachine';
 
 /** A row the Sidebar shows a card beside. */
 interface SidebarRowTarget extends ListHoverTarget {
@@ -24,6 +25,7 @@ interface SidebarRowCardProps {
 	readonly locations: ReadonlyMap<string, WorkbenchSidebarWorkspaceLocation>;
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly messages: WorkbenchProjectNavigationMessages;
+	readonly rowEnd: WorkbenchAgentRowEndChoice;
 	/** Writes a folder with the home folder shortened, where the host knows it. */
 	readonly shortenFolder: ((folder: string) => string) | undefined;
 	readonly state: ProjectWorkspaceState;
@@ -52,6 +54,7 @@ export function SidebarRowCard({
 	locations,
 	machineMarks,
 	messages,
+	rowEnd,
 	shortenFolder,
 	state,
 }: SidebarRowCardProps): React.ReactNode {
@@ -73,6 +76,7 @@ export function SidebarRowCard({
 						])}
 						messages={messages}
 						row={row}
+						rowEnd={rowEnd}
 						subStatusLabel={isMain ? subStatusLabel : null}
 					/>
 				);

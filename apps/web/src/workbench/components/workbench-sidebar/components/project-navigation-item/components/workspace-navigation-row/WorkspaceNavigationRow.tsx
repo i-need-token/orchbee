@@ -15,6 +15,7 @@ import type {
 	ProjectWorkspaceState,
 	WorkbenchWorkspace,
 } from '../../../../../../../project-workspace';
+import type { WorkbenchAgentRowEnd } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchAgentNavigationInput } from '../../../../../../model/project-workbench-agent-overview';
 import { workspaceIconView } from '../../../../../../model/workbench-navigation-icon-views';
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../../../../../model/workbench-terminal-location-activation';
@@ -23,7 +24,10 @@ import type {
 	WorkbenchMainAgentRowView,
 	WorkbenchWorkspaceAgentOverviewView,
 } from '../../../../../../types/workbench-agent-overview';
-import type { WorkbenchWorkspaceMachineMark } from '../../../../../../types/workbench-other-machines';
+import type {
+	WorkbenchMachineMarks,
+	WorkbenchWorkspaceMachineMark,
+} from '../../../../../../types/workbench-other-machines';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../../../utils/workbench-agent-row-menu';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
@@ -35,6 +39,7 @@ import type {
 	WorkspaceFileBarMenu,
 	WorkspaceMachineMenu,
 } from '../../../../types/workbench-sidebar-types';
+import { sidebarRowMachine } from '../../../../utils/sidebarRowMachine';
 import { WorkbenchSidebarDropdownMenu } from '../../../workbench-sidebar-dropdown-menu/WorkbenchSidebarDropdownMenu';
 import type { ProjectNavigationMenuFocus } from '../../hooks/useProjectNavigationMenuFocus';
 import {
@@ -113,6 +118,8 @@ interface WorkspaceNavigationRowProps {
 	) => void;
 	readonly agentOverview: WorkbenchWorkspaceAgentOverviewView | undefined;
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
+	/** What the person has every Agent row show at its end. */
+	readonly agentRowEnd: WorkbenchAgentRowEnd;
 	/** Change machine, where the window holds other machines' Sessions. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
 	/** Reveal in File Bar and View Changes, where the window offers them. */
@@ -124,6 +131,8 @@ interface WorkspaceNavigationRowProps {
 	readonly icons: SidebarNavigationIcons | undefined;
 	/** The machine the Workspace runs on where it is another than this computer. */
 	readonly machineMark: WorkbenchWorkspaceMachineMark | null;
+	/** Each level's machine, which the rows of its Agents may name. */
+	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly location: WorkbenchSidebarWorkspaceLocation | undefined;
 	readonly menuFocus: ProjectNavigationMenuFocus;
 	readonly messages: WorkbenchProjectNavigationMessages;
@@ -156,10 +165,11 @@ interface WorkspaceNavigationRowProps {
  * anywhere. The name follows; under the pointer or focus the row tools end the line, in room kept for
  * them, so the name keeps its width. Line 2 names the branch, else the folder. On a disconnected
  * machine it ends with a warning, Blocked while an Orchbee running as administrator keeps the machine
- * connections, and the row dims. For folded Agents, line 3 shows the main Agent's glyph and title or
- * the main Agents' status lines. The Sidebar's card beside the row says the rest: the whole folder,
- * the machine, the changes and the Agents' states in words. The fold chevron and tools act on their
- * own. A press elsewhere selects the Workspace, and a right-click anywhere opens its menu.
+ * connections, and the row dims. For folded Agents, line 3 shows the main Agent's glyph and title,
+ * which end as its own row does, or the main Agents' status lines. The Sidebar's card beside the row
+ * says the rest: the whole folder, the machine, the changes and the Agents' states in words. The fold
+ * chevron and tools act on their own. A press elsewhere selects the Workspace, and a right-click
+ * anywhere opens its menu.
  */
 export function WorkspaceNavigationRow(
 	props:
@@ -193,6 +203,7 @@ export function WorkspaceNavigationRow(
 		activateWorkspace,
 		agentOverview,
 		agentMenu,
+		agentRowEnd,
 		machineMenu,
 		fileBarMenu,
 		deleteWorkspace,
@@ -216,6 +227,7 @@ export function WorkspaceNavigationRow(
 		workspace,
 		worktrees,
 		machineMark,
+		machineMarks,
 	} = props;
 	const expanded = agentOverview?.expanded ?? false;
 	// Every Workspace with Agent rows folds them.
@@ -350,6 +362,7 @@ export function WorkspaceNavigationRow(
 								data-current={(active && !currentAgentBelow) || undefined}
 								data-current-agent-below={currentAgentBelow || undefined}
 								data-disconnected={disconnected || undefined}
+								data-machine-mark-host=''
 								data-navigation-icon-row=''
 								data-navigation-reorder-row='true'
 								data-workspace-row={workspace.id}
@@ -537,7 +550,16 @@ export function WorkspaceNavigationRow(
 								className={styles['line3']}
 								data-agent-status={mainLineRow === undefined ? '' : undefined}
 							>
-								{mainLineRow === undefined ? null : <WorkspaceMainAgentLine row={mainLineRow} />}
+								{mainLineRow === undefined ? null : (
+									<WorkspaceMainAgentLine
+										machine={sidebarRowMachine(machineMarks, [
+											machineMarks?.agents[mainLineRow.main.presentationId],
+											machineMark ?? undefined,
+										])}
+										row={mainLineRow}
+										rowEnd={agentRowEnd}
+									/>
+								)}
 								{mainLineRow === undefined && singleStatusLine ? (
 									<WorkspaceAgentStatusLine
 										glyphs={agentOverview.mainRows.map((row) => row.mainGlyph)}
@@ -567,10 +589,12 @@ export function WorkspaceNavigationRow(
 			{agentsShown && (
 				<WorkspaceAgentList
 					acknowledgeAgentCompletion={acknowledgeAgentCompletion}
+					machineMarks={machineMarks}
 					menuHandlers={menuHandlers}
 					messages={messages}
 					navigate={navigateTerminal}
 					overview={agentOverview}
+					rowEnd={agentRowEnd}
 					toggleMainAgentRow={toggleMainAgentRow}
 				/>
 			)}

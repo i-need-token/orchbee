@@ -1,5 +1,5 @@
-/* The glyph and name of the folded Workspace's 12 px third line, which the line fills; a name it
-   cannot hold is truncated. */
+/* The glyph and name of the folded Workspace's 12 px third line, which the line fills, and its end;
+   a name it cannot hold is truncated. */
 .line {
 	display: flex;
 	min-width: 0;
@@ -28,4 +28,10 @@
 .name {
 	flex: 0 1 auto;
 	color: var(--ob-sys-color-text-secondary);
+}
+
+/* The end stands 12 px in, in one column with the Agent rows' of other Workspaces. */
+.line > [data-slot='workbench-sidebar-agent-end'] {
+	flex: 0 0 auto;
+	margin-inline: auto var(--ob-ref-space-1);
 }
