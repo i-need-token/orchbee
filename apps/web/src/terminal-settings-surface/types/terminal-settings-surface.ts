@@ -1,6 +1,7 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 
 import type { ApplicationLocaleController } from '../../application-locale';
+import type { ClientUpdateProgress } from '../../client-update-progress';
 import type { KeyboardShortcutSettingsController } from '../../keyboard-shortcuts';
 import type { MachineColor } from '../../machine-color';
 import type { MacosTerminalInputSettingsController } from '../../macos-terminal-input-settings';
@@ -49,15 +50,15 @@ interface TerminalSettingsUpdateCheck {
 
 /** The version, the build, and the update control About shows. */
 /**
- * What Update offers: a newer version of this window, or, while the Session runs the older
- * `sessionVersion`, a move of the Session onto this window's `version`, running now or waiting for
- * the reason `state` names, which the Session's Server makes by itself once that ends when
- * `movesItself`. With nothing to offer, the terminals left: the Session runs this
- * window's `version`, but the terminals `terminalIds` still run on Orchbee `hostVersion` until the
- * person restarts them.
+ * What Update offers: a newer version of this window, ready (`client`) or not downloaded yet
+ * (`available`), or, while the Session runs the older `sessionVersion`, a move of the Session onto
+ * this window's `version`, running now or waiting for the reason `state` names, which the Session's
+ * Server makes by itself once that ends when `movesItself`. With nothing to offer, the terminals
+ * left: the Session runs this window's `version`, but the terminals `terminalIds` still run on
+ * Orchbee `hostVersion` until the person restarts them.
  */
 export type TerminalSettingsUpdateOffer =
-	| { readonly kind: 'client'; readonly version: string }
+	| { readonly kind: 'available' | 'client'; readonly version: string }
 	| {
 			readonly kind: 'session';
 			readonly movesItself: boolean;
@@ -86,12 +87,14 @@ export interface TerminalSettingsAbout {
 	/** Opens orchbee.com's install section in the browser when a check fails; absent where no external browser port is wired. */
 	readonly downloadInstaller?: (() => void) | undefined;
 	/**
-	 * The newer version the window can switch to now, or the move of an older Session onto this
+	 * The newer version the window can update to now, or the move of an older Session onto this
 	 * window's version, which puts Update in Check's place; terminals left on an older Host keep
 	 * Check, and {@link terminalsLeft} says them.
 	 */
 	readonly offer:
 		| {
+				/** Where that update stands once a person asked for it; absent where the host never says. */
+				readonly getProgress?: (() => ClientUpdateProgress | null) | undefined;
 				readonly getSnapshot: () => TerminalSettingsUpdateOffer | null;
 				readonly subscribe: (listener: () => void) => () => void;
 				/**
@@ -101,7 +104,7 @@ export interface TerminalSettingsAbout {
 				readonly subscribeFailed?:
 					| ((listener: (sessionStopped: boolean) => void) => () => void)
 					| undefined;
-				/** Calls back as a clicked install of the downloaded version runs and ends. */
+				/** Calls back as the install Update asked for runs and ends. */
 				readonly subscribeInstall?:
 					| ((listener: (state: 'failed' | 'installed' | 'installing') => void) => () => void)
 					| undefined;
@@ -121,7 +124,7 @@ export interface TerminalSettingsAbout {
 				readonly subscribe: (listener: () => void) => () => void;
 		  }
 		| undefined;
-	/** Runs Update, the same Action as the sidebar footer's control. */
+	/** Runs Update, the same Action as the rail's sign. */
 	readonly update: () => void;
 	/** Increments each time Update refuses synchronously or before launch; About re-shows its notice. */
 	readonly updateFailureCount?: number | undefined;

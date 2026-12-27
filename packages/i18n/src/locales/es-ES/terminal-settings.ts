@@ -179,8 +179,6 @@ export const esESTerminalSettingsMessages = {
 		'Descargando {version}… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': 'Instalando…',
 	'terminal.settings.page.about.updates.download': 'Obtener instalador',
-	'terminal.settings.page.about.updates.schedule':
-		'Orchbee también busca actualizaciones cada hora mientras las actualizaciones automáticas están activadas.',
 	'terminal.settings.page.about.updates.upToDate': 'Orchbee está actualizado.',
 	'terminal.settings.page.about.updates.failed':
 		'No se pudo buscar actualizaciones. Vuelve a intentarlo o instala desde orchbee.com; los terminales y los agentes siguen en ejecución.',
@@ -257,10 +255,6 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminales tras reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Reanuda las conversaciones de los agentes compatibles; los demás terminales vuelven a mostrar su salida reciente. Se guarda en este equipo y puede incluir secretos.',
-	'terminal.settings.page.automaticUpdates.label': 'Actualizaciones automáticas',
-	'terminal.settings.page.automaticUpdates.aliases': 'actualizar, actualización, upgrade',
-	'terminal.settings.page.automaticUpdates.description':
-		'Descarga versiones nuevas en segundo plano, para todas las sesiones de este equipo. No se reinicia nada hasta que hagas clic en Actualizar.',
 	'terminal.settings.page.applicationTheme.label': 'Tema de la aplicación',
 	'terminal.settings.page.applicationTheme.aliases':
 		'modo oscuro, modo claro, dark mode, light mode',

@@ -116,16 +116,18 @@ startup. The [checkpoint contract](../../orchbee-server/docs/workbench-checkpoin
 owns what is kept, deleted and replayed, and the
 [Agent resume contract](../../orchbee-server/docs/agent-session-resume.md) what is resumed.
 
-### Automatic updates preference
+### Automatic download preference
 
-About ends its card with “Automatic updates”, the `update.automatic` key, on by default, under the
-Updates row. A search lists it alone, without the version and Updates rows. The row edits the key through the settings control, applies at once and has no capability
-gate; the Server reads it before each background update check. It renders only while the settings
+About holds “Download updates automatically”, the `update.automatic` key, on by default, under the
+Updates row. A search lists it alone, without the version and Updates rows, and finds it by its
+former name too. The row edits the key through the settings control, applies at once and has no
+capability gate; the Server reads it before each background update check. Off, those checks go on
+and only the download stops: a newer version is then marked by a dot rather than by
+[Update's sign](workbench.md#updates-sign), which the description says, and Update in
+[About](#about-and-check-for-updates) downloads it. It renders only while the settings
 registry marks the key for the page, which the
 [automatic updates proposal](../../../proposals/platform/automatic-updates.md#phases) turns on with
-its slice 1 switch. The key belongs to the computer, so the description says it reaches every
-Session on this computer, and it ends with “Nothing restarts until you click Update.”, because a
-click on the window's Update control relaunches the window on the new version.
+its slice 1 switch. The key belongs to the computer, so it reaches every Session on it.
 
 Workbench exposes increase, decrease, and reset font-size Actions through the same controller.
 Increase and decrease apply a two-point step and clamp at `8` and `48`; reset restores only the
@@ -395,7 +397,7 @@ The categories keep a stable product-outcome order instead of exposing implement
 | Keyboard      | Window and panel shortcuts                                                             |
 | Agents        | Allow routine confirmations: one switch per Agent type; Web pages: the Agents' switch  |
 | Machines      | This computer and the saved machines (unnamed card); Lent; a machine's page            |
-| About         | Version; Updates; Automatic updates; What's new; GitHub (unnamed card)                 |
+| About         | Version; Updates; Download updates automatically; What's new; GitHub (unnamed card)    |
 
 Machines appears only where the host reports saved machines, which today is the desktop window
 once its machines process sends a first view; its rows and every sentence about a machine are the
@@ -437,8 +439,9 @@ Selection and keys' Open terminal links need a Session whose handshake lists `wo
 absent: a File Bar row shows only once the settings registry marks its key for the page, which the
 key's feature does when it ships.
 About holds the version, the update control and the ways to what each version changed and to
-Orchbee's repository, which set nothing, and the Automatic updates setting, so it has no
-settings-file row and search lists only Automatic updates from it. Every
+Orchbee's repository, which set nothing, and the Download updates automatically setting, so it has
+no settings-file row and search lists only that setting from it. Its entry in the list of pages
+carries the dot of a [newer version nothing has downloaded](workbench.md#updates-sign). Every
 composition that hands the page its build shows the version and Updates rows; a served Web Client shows
 its Updates row unavailable for this installation and leaves Version out, because it knows neither.
 
@@ -454,15 +457,19 @@ in the TUI's words:
 
 - **Version** shows the version the window runs, which Main states in the document's bootstrap, and
   the build (Release build, Test build, Development build) as its description.
-- **Updates** has one control, except on a failed check, or on a Session too old to check, where
-  Get installer sits beside Check for updates. While Main offers a newer window version it is the
-  sidebar footer's Update: the same `workbench.client.update` Action, registered in a
-  `WebApplication` scope above the Workbench's so both surfaces reach it, with the footer's tooltip
-  sentence as the description and the same waiting notice; when switching fails or is refused,
-  About shows the same failure notice on Settings' notice line, advising to quit and reopen Orchbee.
+- **Updates** has one control, except on a failed check, download or install, or on a Session too
+  old to check, where Get installer sits beside it. While Main offers a newer window version, or the
+  Session's Server knows one that nothing has downloaded, it is Update: the same
+  `workbench.client.update` Action as the [rail's sign](workbench.md#updates-sign), registered in a
+  `WebApplication` scope above the Workbench's so both surfaces reach it. Its description is the
+  sign's tooltip sentence, or names the version that is not downloaded yet, whose press downloads,
+  installs and switches in one go. From the press until the window has switched, Update keeps its
+  place, disabled, and the description says the step, a download's with its percentage; once the
+  update waits or fails, it says why, and Update tries again. A failure, and a press with nothing
+  left to carry out, also show on Settings' notice line.
   While Main offers the move of an older Session onto this window's version, it is the same Update,
-  described by why the move waits, and while that move runs it shows its notice's sentence with no
-  control, as [Desktop's Session update](../../desktop/README.md#session-update) describes. While
+  described by why the move waits, and while that move runs by itself it shows its notice's sentence
+  with no control, as [Desktop's Session update](../../desktop/README.md#session-update) describes. While
   terminals stay on an older Terminal Host after moves ended, Check for updates stays, and
   Show terminals sits beside it: it opens the Workbench's own list of them, and the description is
   the status line's notice until a check result replaces it.
@@ -476,32 +483,45 @@ in the TUI's words:
   person's browser. A Session too old to check reads
   “Available once the Session updates. Or install from orchbee.com—terminals and Agents keep
   running.” in a neutral tone, with the same Get installer.
-- **Automatic updates** is the `update.automatic` switch of the
-  [Automatic updates preference](#automatic-updates-preference).
+- **Download updates automatically** is the `update.automatic` switch of the
+  [Automatic download preference](#automatic-download-preference).
 - **What's new** opens the page of [what each version changed](#whats-new).
 - **GitHub** asks for a star and runs `workbench.repository.star`, which Search lists too. Only a
   composition that supplies `openExternal` shows either.
 
-Check for updates asks the Session Server to run its scheduled automatic-update job now, through the
-`workbench.update-check` request; the client never starts `orchbee update` itself.
-`WorkbenchUpdateCheckModel` holds the one status (Idle, Checking, Downloading with the version and
-whole percent, Installing, Up to date, Failed with its phase, or Unavailable with a reason), and the
-Desktop composition hands it to About and the footer as part of the window's one update state,
-`WorkbenchClientUpdate`, beside Main's offer. The reason is decided before any
+Check for updates asks the Session Server to run its scheduled automatic-update job now, as far as
+the schedule itself would go, through the `workbench.update-check` request; the client never starts
+`orchbee update` itself. `WorkbenchUpdateCheckModel` holds the one status (Idle, Checking,
+Downloading with the version and whole percent, Installing, Up to date, Failed with its phase, or
+Unavailable with a reason) and the newer version the Server knows. In Desktop, `DesktopClientUpdate`
+makes one update state, `WorkbenchClientUpdate`, of it and Main's offer, which the rail and About
+read: what Main offers, then the version the Server knows, then the terminals left. The reason is
+decided before any
 request, in this order: a development build; a window Main can offer no newer version, which the
 bootstrap's `windowUpdatesOffered` says, and also a Server that answers `unavailable`; and a
 Session whose negotiated capabilities, from the bootstrap's `negotiatedCapabilities`, lack
 `update-check`. The window's one table from capability to actions, `serverSessionServes.ts`, reads
 an unknown list as serving nothing, so a request a Session may not know is never sent. The same table
 sends `phases` only to a Session that lists `update-phases`; another one answers Checking until its
-run ends.
+run ends. It sends `check` and `available` only to one that lists `update-available`; toward another
+one Check sends `start`, which also downloads.
 
-Pressing Check sends `start` and shows Checking. While About is shown and a run is under way, the
+Where `available` is served, the window reads the job once it starts and every minute from then on,
+whether or not a surface shows it, only to learn the newer version the Server knows; a lost answer
+changes nothing about it, and the window's own version is no offer. A press on Update for it goes to
+Main, and once Main says that the download runs, the window sends `start`, reads the run about once
+a second though no surface shows it, and tells Main how it ended; fifteen seconds without an answer
+count as a failed download. A window loaded while the download runs hears the same from Main and
+does the same, which joins the run
+([Desktop's Window Update](../../desktop/README.md#window-update)).
+
+Pressing Check sends `check` and shows Checking. While About is shown and a run is under way, the
 window sends `read` about once a second, one exchange at a time, and shows the stage it answers:
 `downloading` as Downloading, whose percent is the whole share of the bytes received, and
-`installing` as Installing. `up-to-date` shows Up to date; `check-failed`, `download-failed`, and
+`installing` as Installing. `up-to-date` shows Up to date, and `available`, how a check ends that
+found a newer version while automatic download is off, shows Update; `check-failed`, `download-failed`, and
 `install-failed` fail the check in that phase, and `failed` from a Session without phases, `denied`,
-`rejected`, `idle` after a start, and an answer that is lost, late after ten seconds, of another
+`rejected`, `idle` after a press, and an answer that is lost, late after ten seconds, of another
 kind, or for another request fail it as the check; none is repeated. `installed` shows Installing
 until Main offers the installed version, then the Update control takes its place; Main follows the
 window pointer as it changes, and a check that sees no offer within 15 seconds goes back to Idle

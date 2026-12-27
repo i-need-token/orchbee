@@ -2,11 +2,17 @@ import {
 	terminalSettingsMessages,
 	useOrchbeeIntl,
 	workbenchMessages,
+	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 import { Button } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import {
+	clientUpdateWaitMessage,
+	describeClientUpdateStep,
+	type ClientUpdateProgress,
+} from '../../../../../client-update-progress';
 import type {
 	TerminalSettingsAbout,
 	TerminalSettingsUpdateCheckStatus,
@@ -44,40 +50,26 @@ const FAILED_DESCRIPTIONS = {
 	install: terminalSettingsMessages.pageAboutUpdatesInstallFailed,
 } as const satisfies Readonly<Record<string, MessageDescriptor>>;
 
-/** Why a Session move waits, as the window's notice words it. */
-const SESSION_WAITS = {
-	'background-programs': workbenchMessages.updateSessionBackgroundPrograms,
-	busy: workbenchMessages.updateSessionBusy,
-	clients: workbenchMessages.updateSessionClients,
-	'host-required': workbenchMessages.updateSessionHostRequired,
-	other: workbenchMessages.updateSessionOther,
-} as const satisfies Readonly<Record<string, MessageDescriptor>>;
-
-/** Why a Session move waits, as the window's notice words it while its Server moves it by itself. */
-const SESSION_WAITS_BY_ITSELF = {
-	...SESSION_WAITS,
-	'background-programs': workbenchMessages.updateSessionBackgroundProgramsByItself,
-	busy: workbenchMessages.updateSessionBusyByItself,
-	clients: workbenchMessages.updateSessionClientsByItself,
-} as const satisfies Readonly<Record<string, MessageDescriptor>>;
-
 const NO_INSTALLATION: TerminalSettingsUpdateCheckStatus = {
 	kind: 'unavailable',
 	reason: 'installation',
 };
 const readNoInstallation = (): TerminalSettingsUpdateCheckStatus => NO_INSTALLATION;
 const readNoOffer = (): null => null;
+const readNoProgress = (): null => null;
 const readNoTerminalsLeft = (): null => null;
 const subscribeToNothing = (): (() => void) => () => undefined;
 
 /**
  * The version this window runs and its build, and Updates, whose control is Check for updates until
  * a newer version or a move of an older Session is offered and Update after, except while that move
- * runs; while the install Update asked for runs, Update is disabled and says so. While a run is
- * under way, Check for updates is disabled and reads its stage: checking, the version and
- * percentage it downloads, or installing. Terminals left on an older Host keep Check for updates
- * and add Show terminals, which opens the Workbench's list of them, with the Workbench's notice as
- * the description while no check result shows. The card's remaining rows follow Updates.
+ * runs by itself. From a press on Update until the window switched, Update keeps its place and takes
+ * no press while the description says the step; an update that waits or failed says why there, and
+ * Update tries it again. While a check runs, Check for updates is disabled and reads its stage:
+ * checking, the version and percentage it downloads, or installing. Terminals left on an older Host
+ * keep Check for updates and add Show terminals, which opens the Workbench's list of them, with the
+ * Workbench's notice as the description while no check result shows. The card's remaining rows
+ * follow Updates.
  */
 export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -86,6 +78,11 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 		offerSource?.subscribe ?? subscribeToNothing,
 		offerSource?.getSnapshot ?? readNoOffer,
 		offerSource?.getSnapshot ?? readNoOffer,
+	);
+	const progress = React.useSyncExternalStore(
+		offerSource?.subscribe ?? subscribeToNothing,
+		offerSource?.getProgress ?? readNoProgress,
+		offerSource?.getProgress ?? readNoProgress,
 	);
 	const terminalsLeftNotice = React.useSyncExternalStore(
 		terminalsLeft?.subscribe ?? subscribeToNothing,
@@ -107,7 +104,6 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 			setOfferEvents((current) => ({
 				failure,
 				failures: current.failures + 1,
-				installing: false,
 				source: offerSource,
 			}));
 		const stopFailed = offerSource.subscribeFailed?.((sessionStopped) =>
@@ -119,7 +115,6 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 		);
 		const stopInstall = offerSource.subscribeInstall?.((state) => {
 			if (state === 'failed') fail(workbenchMessages.updateInstallFailed);
-			else setOfferEvents((current) => ({ ...current, installing: state === 'installing' }));
 		});
 		return () => {
 			stopFailed?.();
@@ -133,36 +128,44 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 
 	const updatesLabel = intl.formatMessage(terminalSettingsMessages.pageAboutUpdatesLabel);
 	const updateOffer = offer?.kind === 'terminals-left' ? null : offer;
-	let description: string;
-	let tone: 'danger' | 'positive' | undefined;
+	let words: UpdatesWords;
 	let control: React.ReactNode;
+	const installer =
+		about.downloadInstaller === undefined ? null : (
+			<Button
+				data-about-download
+				size='sm'
+				type='button'
+				variant='outline'
+				onClick={about.downloadInstaller}
+			>
+				{intl.formatMessage(terminalSettingsMessages.pageAboutUpdatesDownload)}
+			</Button>
+		);
 	if (updateOffer !== null) {
-		description = offerDescription(intl, updateOffer);
+		const updating = progress?.kind === 'running';
+		words = offerWords(intl, updateOffer, progress);
 		control =
-			updateOffer.kind === 'session' && updateOffer.state === 'updating' ? null : (
-				<Button
-					data-about-update
-					disabled={events.installing}
-					size='sm'
-					type='button'
-					onClick={about.update}
-				>
-					{intl.formatMessage(
-						events.installing
-							? terminalSettingsMessages.pageAboutUpdatesInstalling
-							: workbenchMessages.update,
-					)}
-				</Button>
+			updateOffer.kind === 'session' && updateOffer.state === 'updating' && !updating ? null : (
+				<div className={styles['actions']}>
+					{words.installerOffered === true ? installer : null}
+					<Button
+						className={styles['update']}
+						data-about-update
+						disabled={updating}
+						focusableWhenDisabled
+						size='sm'
+						type='button'
+						onClick={about.update}
+					>
+						{intl.formatMessage(workbenchMessages.update)}
+					</Button>
+				</div>
 			);
 	} else {
-		tone = statusTone(status);
-		description =
-			terminalsLeftNotice !== null && tone === undefined
-				? terminalsLeftNotice.message
-				: intl.formatMessage(updatesDescription(status));
+		words = checkWords(intl, status, terminalsLeftNotice?.message);
 		const running =
 			status.kind === 'checking' || status.kind === 'downloading' || status.kind === 'installing';
-		const installerOffered = status.kind === 'failed' || isSessionUnavailable(status);
 		control = (
 			<div className={styles['actions']}>
 				{terminalsLeftNotice === null || terminalsLeft === undefined ? null : (
@@ -172,17 +175,7 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 						})}
 					</Button>
 				)}
-				{installerOffered && about.downloadInstaller !== undefined ? (
-					<Button
-						data-about-download
-						size='sm'
-						type='button'
-						variant='outline'
-						onClick={about.downloadInstaller}
-					>
-						{intl.formatMessage(terminalSettingsMessages.pageAboutUpdatesDownload)}
-					</Button>
-				) : null}
+				{words.installerOffered === true ? installer : null}
 				<Button
 					className={styles['check']}
 					data-about-check
@@ -217,13 +210,13 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 					</SettingsRow>
 				)}
 				<SettingsRow
-					description={description}
-					descriptionTone={tone}
+					description={words.description}
+					descriptionTone={words.tone}
 					label={updatesLabel}
 					query=''
 					status={
 						<span aria-live='polite' className={styles['announcement']} role='status'>
-							{updateOffer === null && tone !== undefined ? description : ''}
+							{words.announcement}
 						</span>
 					}
 				>
@@ -236,18 +229,42 @@ export function AboutUpdateStatus({ about, children }: AboutUpdateStatusProps): 
 }
 
 /**
- * What the offer reported since `source` began serving About: how many of its updates failed, what
- * the latest failure says, and whether a clicked install runs.
+ * What the offer reported since `source` began serving About: how many of its updates failed, and
+ * what the latest failure says.
  */
 interface OfferEvents {
 	readonly failure: MessageDescriptor | null;
 	readonly failures: number;
-	readonly installing: boolean;
 	readonly source: TerminalSettingsAbout['offer'];
 }
 
 function noOfferEvents(source: TerminalSettingsAbout['offer']): OfferEvents {
-	return { failure: null, failures: 0, installing: false, source };
+	return { failure: null, failures: 0, source };
+}
+
+/** What the Updates row says, and what its live region says of that by itself, if anything. */
+interface UpdatesWords {
+	readonly announcement: string;
+	readonly description: string;
+	/** Installing from orchbee.com stays open, which the description says. */
+	readonly installerOffered?: boolean | undefined;
+	readonly tone?: 'danger' | 'positive' | undefined;
+}
+
+/** The words of Updates while nothing is offered: a check's, or the notice of terminals left. */
+function checkWords(
+	intl: IntlShape,
+	status: TerminalSettingsUpdateCheckStatus,
+	terminalsLeftMessage: string | undefined,
+): UpdatesWords {
+	const tone = statusTone(status);
+	const description = intl.formatMessage(updatesDescription(status));
+	return {
+		announcement: tone === undefined ? '' : description,
+		description: tone === undefined ? (terminalsLeftMessage ?? description) : description,
+		installerOffered: status.kind === 'failed' || isSessionUnavailable(status),
+		tone,
+	};
 }
 
 function updatesDescription(status: TerminalSettingsUpdateCheckStatus): MessageDescriptor {
@@ -256,7 +273,7 @@ function updatesDescription(status: TerminalSettingsUpdateCheckStatus): MessageD
 		case 'checking':
 		case 'downloading':
 		case 'installing':
-			return terminalSettingsMessages.pageAboutUpdatesSchedule;
+			return terminalSettingsMessages.pageAboutUpdatesHourly;
 		case 'up-to-date':
 			return terminalSettingsMessages.pageAboutUpdatesUpToDate;
 		case 'failed':
@@ -267,10 +284,7 @@ function updatesDescription(status: TerminalSettingsUpdateCheckStatus): MessageD
 }
 
 /** Check for updates' label: the stage of a run under way, else the action. */
-function checkLabel(
-	intl: ReturnType<typeof useOrchbeeIntl>,
-	status: TerminalSettingsUpdateCheckStatus,
-): string {
+function checkLabel(intl: IntlShape, status: TerminalSettingsUpdateCheckStatus): string {
 	if (status.kind === 'checking') {
 		return intl.formatMessage(terminalSettingsMessages.pageAboutUpdatesChecking);
 	}
@@ -297,21 +311,68 @@ function statusTone(status: TerminalSettingsUpdateCheckStatus): 'danger' | 'posi
 	return undefined;
 }
 
-/** What Updates says while Update is offered: the switch, or the Session move and why it waits. */
-function offerDescription(
-	intl: ReturnType<typeof useOrchbeeIntl>,
-	offer: Exclude<TerminalSettingsUpdateOffer, { readonly kind: 'terminals-left' }>,
-): string {
-	if (offer.kind === 'client') {
-		return intl.formatMessage(workbenchMessages.updateTooltip, { version: offer.version });
+type UpdateOffer = Exclude<TerminalSettingsUpdateOffer, { readonly kind: 'terminals-left' }>;
+
+/**
+ * The words of Updates while Update is offered: the step of an update under way, why one stopped,
+ * else what the press does.
+ */
+function offerWords(
+	intl: IntlShape,
+	offer: UpdateOffer,
+	progress: ClientUpdateProgress | null,
+): UpdatesWords {
+	if (progress === null) return { announcement: '', description: offerDescription(intl, offer) };
+	if (progress.kind === 'running') {
+		return {
+			// The percentage is seen; said, it would interrupt at every step of it.
+			announcement: describeClientUpdateStep(intl, { ...progress, percent: null }, offer),
+			description: describeClientUpdateStep(intl, progress, offer),
+		};
 	}
-	if (offer.state === 'updating') {
-		return intl.formatMessage(workbenchMessages.updateSessionUpdating, { version: offer.version });
+	const { movesItself, reason } = progress;
+	const failed = (failure: MessageDescriptor, installerOffered: boolean): UpdatesWords => {
+		const description = intl.formatMessage(failure);
+		return { announcement: description, description, installerOffered, tone: 'danger' };
+	};
+	switch (reason) {
+		case 'check-failed':
+			return failed(FAILED_DESCRIPTIONS.check, true);
+		case 'download-failed':
+			return failed(FAILED_DESCRIPTIONS.download, true);
+		case 'install-failed':
+			return failed(FAILED_DESCRIPTIONS.install, true);
+		case 'launch-failed':
+			return failed(workbenchMessages.updateFailed, false);
+		case 'session-stopped':
+			return failed(workbenchMessages.updateFailedSessionStopped, false);
+		case 'background-programs':
+		case 'busy':
+		case 'clients':
+		case 'host-required':
+		case 'other': {
+			const description = intl.formatMessage(
+				clientUpdateWaitMessage('window', reason, movesItself),
+			);
+			return { announcement: description, description };
+		}
 	}
-	return intl.formatMessage(
-		(offer.movesItself ? SESSION_WAITS_BY_ITSELF : SESSION_WAITS)[offer.state],
-		{
-			sessionVersion: offer.sessionVersion,
-		},
-	);
+}
+
+/** What a press on Update does, or the Session move and why it waits. */
+function offerDescription(intl: IntlShape, offer: UpdateOffer): string {
+	switch (offer.kind) {
+		case 'available':
+			return intl.formatMessage(terminalSettingsMessages.pageAboutUpdatesAvailable, {
+				version: offer.version,
+			});
+		case 'client':
+			return intl.formatMessage(workbenchMessages.updateTooltip, { version: offer.version });
+		case 'session':
+			return offer.state === 'updating'
+				? intl.formatMessage(workbenchMessages.updateSessionUpdating, { version: offer.version })
+				: intl.formatMessage(clientUpdateWaitMessage('session', offer.state, offer.movesItself), {
+						sessionVersion: offer.sessionVersion,
+					});
+	}
 }

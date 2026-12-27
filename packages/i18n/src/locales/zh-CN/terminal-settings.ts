@@ -167,7 +167,8 @@ export const zhCNTerminalSettingsMessages = {
 		'正在下载 {version}… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': '正在安装…',
 	'terminal.settings.page.about.updates.download': '下载安装包',
-	'terminal.settings.page.about.updates.schedule': '自动更新开启时，Orchbee 也会每小时检查一次。',
+	'terminal.settings.page.about.updates.hourly': 'Orchbee 也会每小时检查一次。',
+	'terminal.settings.page.about.updates.available': '有新版本 {version}，更新时终端继续运行。',
 	'terminal.settings.page.about.updates.upToDate': 'Orchbee 已是最新版本。',
 	'terminal.settings.page.about.updates.failed':
 		'无法检查更新。请重试，或从 orchbee.com 下载安装最新版本——运行中的终端和 Agent 不会中断。',
@@ -236,10 +237,10 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': '重启后恢复终端',
 	'terminal.settings.page.restoreTerminals.description':
 		'恢复支持的 Agent 会话，其他终端再次显示最近的输出。保存在本机，可能包含密钥等敏感信息。',
-	'terminal.settings.page.automaticUpdates.label': '自动更新',
-	'terminal.settings.page.automaticUpdates.aliases': '升级',
-	'terminal.settings.page.automaticUpdates.description':
-		'在后台下载新版本，对这台电脑上的所有会话生效。点击“更新”前不会重启任何内容。',
+	'terminal.settings.page.automaticDownload.label': '自动下载更新',
+	'terminal.settings.page.automaticDownload.aliases': '自动更新, 升级',
+	'terminal.settings.page.automaticDownload.description':
+		'关闭后仍会检查新版本，并在“设置”上显示小圆点。',
 	'terminal.settings.page.applicationTheme.label': '应用主题',
 	'terminal.settings.page.applicationTheme.aliases': '深色模式, 浅色模式',
 	'terminal.settings.page.applicationTheme.description':

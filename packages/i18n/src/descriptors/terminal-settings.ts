@@ -186,7 +186,11 @@ export const terminalSettingsMessages = defineMessages({
 	pageAboutUpdatesDownloading: message('terminal.settings.page.about.updates.downloading'),
 	pageAboutUpdatesInstalling: message('terminal.settings.page.about.updates.installing'),
 	pageAboutUpdatesDownload: message('terminal.settings.page.about.updates.download'),
-	pageAboutUpdatesSchedule: message('terminal.settings.page.about.updates.schedule'),
+	pageAboutUpdatesHourly: message('terminal.settings.page.about.updates.hourly'),
+	pageAboutUpdatesAvailable: message(
+		'terminal.settings.page.about.updates.available',
+		'What the Updates row says while a newer version is out that nothing has downloaded, beside the Update button that downloads it, installs it and switches the window to it.',
+	),
 	pageAboutUpdatesUpToDate: message('terminal.settings.page.about.updates.upToDate'),
 	pageAboutUpdatesFailed: message('terminal.settings.page.about.updates.failed'),
 	pageAboutUpdatesDownloadFailed: message('terminal.settings.page.about.updates.downloadFailed'),
@@ -255,12 +259,15 @@ export const terminalSettingsMessages = defineMessages({
 	pageLanguageDescription: message('terminal.settings.page.language.description'),
 	pageRestoreTerminalsLabel: message('terminal.settings.page.restoreTerminals.label'),
 	pageRestoreTerminalsDescription: message('terminal.settings.page.restoreTerminals.description'),
-	pageAutomaticUpdatesLabel: message('terminal.settings.page.automaticUpdates.label'),
-	pageAutomaticUpdatesAliases: message(
-		'terminal.settings.page.automaticUpdates.aliases',
-		'Comma-separated words that also find the Automatic updates setting in a search; never shown.',
+	pageAutomaticDownloadLabel: message(
+		'terminal.settings.page.automaticDownload.label',
+		'Setting that has new versions downloaded in the background, ready for a press on Update. Turned off, Orchbee still checks for them every hour and downloads none by itself.',
 	),
-	pageAutomaticUpdatesDescription: message('terminal.settings.page.automaticUpdates.description'),
+	pageAutomaticDownloadAliases: message(
+		'terminal.settings.page.automaticDownload.aliases',
+		'Comma-separated words that also find the Download updates automatically setting in a search, its former name Automatic updates among them; never shown.',
+	),
+	pageAutomaticDownloadDescription: message('terminal.settings.page.automaticDownload.description'),
 	pageApplicationThemeLabel: message('terminal.settings.page.applicationTheme.label'),
 	pageApplicationThemeAliases: message(
 		'terminal.settings.page.applicationTheme.aliases',

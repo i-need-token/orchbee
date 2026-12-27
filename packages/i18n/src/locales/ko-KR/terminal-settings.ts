@@ -174,8 +174,6 @@ export const koKRTerminalSettingsMessages = {
 		'{version} 다운로드 중… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': '설치하는 중…',
 	'terminal.settings.page.about.updates.download': '설치 관리자 받기',
-	'terminal.settings.page.about.updates.schedule':
-		'자동 업데이트가 켜져 있으면 Orchbee는 1시간마다 업데이트도 확인합니다.',
 	'terminal.settings.page.about.updates.upToDate': 'Orchbee가 최신 상태입니다.',
 	'terminal.settings.page.about.updates.failed':
 		'업데이트를 확인할 수 없습니다. 다시 시도하거나 orchbee.com에서 설치하세요. 터미널과 에이전트는 계속 실행됩니다.',
@@ -250,10 +248,6 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': '다시 시작 후 터미널 복원',
 	'terminal.settings.page.restoreTerminals.description':
 		'지원되는 에이전트 대화를 이어서 진행하고, 다른 터미널은 최근 출력을 다시 표시합니다. 이 컴퓨터에 보관되며 비밀 정보가 포함될 수 있습니다.',
-	'terminal.settings.page.automaticUpdates.label': '자동 업데이트',
-	'terminal.settings.page.automaticUpdates.aliases': 'upgrade, 업그레이드, 업데이트',
-	'terminal.settings.page.automaticUpdates.description':
-		'이 컴퓨터의 모든 세션에 대해 새 버전을 백그라운드에서 다운로드합니다. 업데이트를 클릭하기 전까지는 아무것도 다시 시작되지 않습니다.',
 	'terminal.settings.page.applicationTheme.label': '애플리케이션 테마',
 	'terminal.settings.page.applicationTheme.aliases':
 		'dark mode, light mode, 다크 모드, 라이트 모드, 어두운 모드, 밝은 모드',

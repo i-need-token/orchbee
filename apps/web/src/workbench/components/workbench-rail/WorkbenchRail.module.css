@@ -61,7 +61,7 @@
 	scrollbar-width: none;
 }
 
-/* The doors at the rail's foot, one slot each. */
+/* The update sign and the doors at the rail's foot, one slot each. */
 .foot {
 	position: relative;
 	display: flex;

@@ -13,6 +13,8 @@ import styles from './RailDoor.module.css';
 interface RailDoorProps {
 	readonly icon: ProductIconName;
 	readonly label: string;
+	/** A small dot at the icon's corner says that something new waits behind the door, as `label` does. */
+	readonly marked?: boolean | undefined;
 	/** Absent while the Action is unavailable, which the button then says. */
 	readonly onPress: ((event: React.MouseEvent) => void) | undefined;
 	readonly shortcutId: string;
@@ -24,6 +26,7 @@ interface RailDoorProps {
 export function RailDoor({
 	icon,
 	label,
+	marked = false,
 	onPress,
 	shortcutId,
 	shortcutLabel,
@@ -45,6 +48,7 @@ export function RailDoor({
 				}
 			>
 				<ProductIcon name={icon} />
+				{marked ? <span aria-hidden='true' className={styles['mark']} /> : null}
 			</TooltipTrigger>
 			<TooltipContent side='right'>
 				{label}

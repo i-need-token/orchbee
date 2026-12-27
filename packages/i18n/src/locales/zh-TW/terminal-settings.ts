@@ -167,7 +167,6 @@ export const zhTWTerminalSettingsMessages = {
 		'正在下載 {version}… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': '正在安裝…',
 	'terminal.settings.page.about.updates.download': '取得安裝程式',
-	'terminal.settings.page.about.updates.schedule': '自動更新開啟時，Orchbee 也會每小時檢查一次。',
 	'terminal.settings.page.about.updates.upToDate': 'Orchbee 已是最新版本。',
 	'terminal.settings.page.about.updates.failed':
 		'無法檢查更新。請再試一次，或從 orchbee.com 安裝；終端機和代理程式會繼續執行。',
@@ -236,10 +235,6 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': '重新啟動後還原終端機',
 	'terminal.settings.page.restoreTerminals.description':
 		'繼續支援的代理程式對話；其他終端機會再次顯示最近的輸出。資料保存在這台電腦上，可能包含機密資訊。',
-	'terminal.settings.page.automaticUpdates.label': '自動更新',
-	'terminal.settings.page.automaticUpdates.aliases': '升級, 更新, upgrade',
-	'terminal.settings.page.automaticUpdates.description':
-		'在背景下載新版本，套用至這台電腦上的所有工作階段。在你按一下「更新」之前，不會重新啟動任何項目。',
 	'terminal.settings.page.applicationTheme.label': '應用程式佈景主題',
 	'terminal.settings.page.applicationTheme.aliases':
 		'深色模式, 淺色模式, 暗色, dark mode, light mode',

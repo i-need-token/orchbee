@@ -9,7 +9,10 @@ import {
  * An admitted Client asks the Session Server to run its automatic-update job now (`start`), or
  * reads where that job stands (`read`). Both answer at once; a run's end is read, never awaited.
  * `phases`, sent only to a Session whose handshake lists `update-phases`, asks for the running
- * run's download and install and the phase a failed run ended in.
+ * run's download and install and the phase a failed run ended in. A Session that lists
+ * `update-available` also reads `check`, the run its schedule would make now, which only checks
+ * while `update.automatic` is off, and `available`, which asks for the newer version this computer
+ * has not downloaded.
  */
 export const WorkbenchUpdateCheckRequestSchema = z
 	.strictObject({
@@ -17,8 +20,9 @@ export const WorkbenchUpdateCheckRequestSchema = z
 		protocolVersion: z.literal(WORKBENCH_PROTOCOL_VERSION),
 		requestId: WorkbenchRequestIdSchema,
 		sessionId: SessionIdSchema,
-		action: z.enum(['start', 'read']),
+		action: z.enum(['start', 'read', 'check']),
 		phases: z.boolean().optional(),
+		available: z.boolean().optional(),
 	})
 	.readonly();
 
@@ -44,6 +48,7 @@ const UpdateCheckOutcomeSchema = z.discriminatedUnion('kind', [
 			result: z.enum([
 				'up-to-date',
 				'installed',
+				'available',
 				'failed',
 				'check-failed',
 				'download-failed',
@@ -59,5 +64,6 @@ export const WorkbenchUpdateCheckResultSchema = z
 		protocolVersion: z.literal(WORKBENCH_PROTOCOL_VERSION),
 		requestId: WorkbenchRequestIdSchema,
 		outcome: UpdateCheckOutcomeSchema,
+		available: releaseVersion.optional(),
 	})
 	.readonly();

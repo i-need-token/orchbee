@@ -567,7 +567,7 @@ export interface WorkbenchView {
 	readonly settingsLabel: string;
 	readonly settings: (() => void) | undefined;
 	readonly shortcuts: (() => void) | undefined;
-	/** The footer's Update control, present only while a newer version is offered. */
+	/** What the rail shows of Update, present only while a newer version is offered or on its way. */
 	readonly update: WorkbenchClientUpdateView | undefined;
 	/** The question an Update asks before a Terminal Host replacement restarts every terminal. */
 	readonly hostReplacement: WorkbenchHostReplacementView | null;
@@ -671,7 +671,7 @@ interface UseWorkbenchOptions {
 	readonly front?: WorkbenchFront | undefined;
 	/**
 	 * The host's scope: the Workbench's Actions resolve under it, and Update registers in it, so the
-	 * host's own surfaces run the footer's Action.
+	 * host's own surfaces run the rail's Action.
 	 */
 	readonly hostActionScope?: ActionScope | undefined;
 	readonly isShortcutScopeActive: boolean;

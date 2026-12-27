@@ -181,8 +181,6 @@ export const deDETerminalSettingsMessages = {
 		'{version} wird heruntergeladen… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': 'Wird installiert…',
 	'terminal.settings.page.about.updates.download': 'Installationsprogramm herunterladen',
-	'terminal.settings.page.about.updates.schedule':
-		'Solange automatische Updates aktiviert sind, sucht Orchbee außerdem stündlich nach Updates.',
 	'terminal.settings.page.about.updates.upToDate': 'Orchbee ist auf dem neuesten Stand.',
 	'terminal.settings.page.about.updates.failed':
 		'Es konnte nicht nach Updates gesucht werden. Versuchen Sie es erneut oder installieren Sie von orchbee.com – Terminals und Agenten laufen weiter.',
@@ -258,10 +256,6 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': 'Terminals nach Neustart wiederherstellen',
 	'terminal.settings.page.restoreTerminals.description':
 		'Setzt unterstützte Agent-Unterhaltungen fort; andere Terminals zeigen ihre letzte Ausgabe erneut an. Wird auf diesem Computer gespeichert und kann Geheimnisse enthalten.',
-	'terminal.settings.page.automaticUpdates.label': 'Automatische Updates',
-	'terminal.settings.page.automaticUpdates.aliases': 'Upgrade, upgrade, Aktualisierung',
-	'terminal.settings.page.automaticUpdates.description':
-		'Lädt neue Versionen im Hintergrund herunter, für jede Sitzung auf diesem Computer. Nichts wird neu gestartet, bis Sie auf „Aktualisieren“ klicken.',
 	'terminal.settings.page.applicationTheme.label': 'App-Design',
 	'terminal.settings.page.applicationTheme.aliases':
 		'Dunkelmodus, Hellmodus, dark mode, light mode',

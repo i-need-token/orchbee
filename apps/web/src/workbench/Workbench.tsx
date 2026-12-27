@@ -1354,7 +1354,7 @@ export function Workbench({
 		hint: starHint,
 		quiet:
 			view.isSidebarVisible &&
-			view.update === undefined &&
+			view.update?.shows !== 'sign' &&
 			statusLineFree &&
 			referenceOffer === null &&
 			confirmationOffer === null &&
@@ -1436,6 +1436,7 @@ export function Workbench({
 			settingsShortcutLabel={view.settingsShortcutLabel}
 			sidebarMenu={sidebarMenu}
 			subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
+			update={view.update}
 			workspaceLocationSource={workspaceLocationSource}
 			worktreeCommands={view.worktreeCommands}
 		/>
@@ -1518,7 +1519,6 @@ export function Workbench({
 					toggleRecentsExpansion={view.toggleRecentsExpansion}
 					toggleMainAgentRow={agentPresentation.toggleMainAgentRow}
 					toggleWorkspaceAgents={agentPresentation.toggleWorkspaceAgents}
-					update={view.update}
 					updateWorkspace={view.updateWorkspace}
 					workspaceLocationSource={workspaceLocationSource}
 					worktreeCommands={view.worktreeCommands}

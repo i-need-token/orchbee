@@ -1,7 +1,9 @@
 import {
 	DesktopRelaunchPlaceSchema,
 	type DesktopRelaunchPlace,
+	type DesktopUpdateDownloadResult,
 	type DesktopWindowUpdateMainMessage,
+	type DesktopWindowUpdateOffer,
 } from '@orchbee/desktop-client-protocol';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -57,14 +59,36 @@ function fakePort() {
 		},
 		answerHostReplacement: (confirmed: boolean) =>
 			receive?.({ data: { confirmed, type: 'desktop-window-update-host-replacement-answer' } }),
+		downloadEnded: (result: DesktopUpdateDownloadResult) =>
+			receive?.({ data: { result, type: 'desktop-window-update-download-ended' } }),
 		placeReply: (requestId: string, place: DesktopRelaunchPlace | null) =>
 			receive?.({ data: { place, requestId, type: 'desktop-window-update-place' } }),
 		port,
 		refresh: () => receive?.({ data: { type: 'desktop-window-update-refresh' } }),
 		request: (version: string, place: DesktopRelaunchPlace | null = null) =>
 			receive?.({ data: { place, type: 'desktop-window-update-requested', version } }),
+		requestDownload: (version: string) =>
+			receive?.({ data: { type: 'desktop-window-update-download-requested', version } }),
 		sent,
 	};
+}
+
+/** What Update offered a document, in order. */
+function offersOf(
+	sent: readonly DesktopWindowUpdateMainMessage[],
+): readonly (DesktopWindowUpdateOffer | null)[] {
+	return sent.flatMap((message) =>
+		message.type === 'desktop-window-update-offered' ? [message.offer] : [],
+	);
+}
+
+/** The offer of an update under way, at `step`. */
+function runningOffer(
+	kind: 'download' | 'install' | 'window',
+	step: 'downloading' | 'installing' | 'switching',
+	version = '0.3.0',
+) {
+	return { kind, progress: { machines: 0, state: 'running', step }, version };
 }
 
 /** The request id of the latest place request a document was sent. */
@@ -321,6 +345,146 @@ describe('DesktopWindowUpdate', () => {
 		// The switch the click asked for asks about unsaved edits first.
 		expect(askToLeave).toHaveBeenCalled();
 		expect(onJoinable).toHaveBeenCalledWith('0.3.0', PLACE);
+	});
+
+	it('keeps Update in sight from the press until the window left, for a document loaded meanwhile too', async () => {
+		let report: ((pending: number) => void) | undefined;
+		let restarted: (() => void) | undefined;
+		const harness = create({
+			installReady: () => {
+				harness.setStore({ activeRuntime: '0.3.0', activeWindow: '0.3.0' });
+				return Promise.resolve(true);
+			},
+			onJoinable: () => Promise.resolve(true),
+			restartForVersion: (_root, _version, _request, onMachines) =>
+				new Promise((resolve) => {
+					report = onMachines;
+					restarted = () => resolve('restarted');
+				}),
+			store: { ready: '0.3.0' },
+		});
+		const document = fakePort();
+		harness.update.serve(document.port, document.focus);
+		await settle();
+		document.request('0.3.0');
+		await settle();
+		report?.(2);
+		const loaded = fakePort();
+		harness.update.serve(loaded.port, loaded.focus);
+		expect(offersOf(loaded.sent)).toEqual([
+			{
+				...runningOffer('window', 'switching'),
+				progress: { machines: 2, state: 'running', step: 'switching' },
+			},
+		]);
+		report?.(0);
+		restarted?.();
+		await settle();
+		loaded.placeReply(requestIdOf(loaded.sent), null);
+		await settle();
+		expect(harness.onJoinable).toHaveBeenCalledOnce();
+		expect(offersOf(document.sent)).toEqual([
+			null,
+			{ kind: 'install', version: '0.3.0' },
+			runningOffer('install', 'installing'),
+			runningOffer('window', 'switching'),
+			{
+				...runningOffer('window', 'switching'),
+				progress: { machines: 2, state: 'running', step: 'switching' },
+			},
+			runningOffer('window', 'switching'),
+		]);
+	});
+
+	it('offers why a pressed update stopped, until a press tries it again', async () => {
+		const answers: UpdateRestart[] = [
+			{ kind: 'refused', reason: 'clients' },
+			{ kind: 'refused', reason: 'busy' },
+		];
+		const { update } = create({
+			restartForVersion: () => Promise.resolve(answers.shift() ?? 'restarted'),
+			startVersionClient: () => Promise.resolve(runs('0.1.0')),
+			store: { activeRuntime: '0.3.0', activeWindow: '0.3.0' },
+		});
+		const document = fakePort();
+		update.serve(document.port, document.focus);
+		await settle();
+		const stopped = (reason: string) => ({
+			kind: 'window',
+			progress: { movesItself: true, reason, state: 'stopped' },
+			version: '0.3.0',
+		});
+		// A switch the window made by itself shows once it has to wait.
+		expect(offersOf(document.sent)).toEqual([null, stopped('clients')]);
+		document.request('0.3.0');
+		await settle();
+		expect(offersOf(document.sent).slice(2)).toEqual([
+			runningOffer('window', 'switching'),
+			stopped('busy'),
+		]);
+	});
+
+	it('goes on with a version the person had downloaded once the store names it, and says why one was not', async () => {
+		const harness = create({
+			installReady: () => {
+				harness.setStore({ activeRuntime: '0.3.0', activeWindow: '0.3.0' });
+				return Promise.resolve(true);
+			},
+			onJoinable: () => Promise.resolve(true),
+			startVersionClient: () => Promise.resolve(started(['compatibility-window'])),
+		});
+		const document = fakePort();
+		harness.update.serve(document.port, document.focus);
+		await settle();
+		document.requestDownload('0.3.0');
+		await settle();
+		document.downloadEnded('download-failed');
+		await settle();
+		expect(offersOf(document.sent)).toEqual([
+			null,
+			runningOffer('download', 'downloading'),
+			{
+				kind: 'download',
+				progress: { movesItself: false, reason: 'download-failed', state: 'stopped' },
+				version: '0.3.0',
+			},
+		]);
+		document.requestDownload('0.3.0');
+		await settle();
+		// An older version that another run left ready is not what the person asked for.
+		harness.setStore({ ready: '0.2.5' });
+		await settle();
+		expect(harness.installReady).not.toHaveBeenCalled();
+		harness.setStore({ ready: '0.3.0' });
+		await settle();
+		document.placeReply(requestIdOf(document.sent), null);
+		document.downloadEnded('installed');
+		await settle();
+		expect(harness.installReady).toHaveBeenCalledWith('0.2.0', '0.3.0');
+		expect(harness.onJoinable).toHaveBeenCalledWith('0.3.0', null);
+		expect(offersOf(document.sent).at(-1)).toEqual(runningOffer('window', 'switching'));
+	});
+
+	it('goes on with a press made while the window moves the Session by itself', async () => {
+		let moved: ((restart: UpdateRestart) => void) | undefined;
+		const harness = create({
+			restartSession: () =>
+				new Promise((resolve) => {
+					moved = resolve;
+				}),
+			store: { ready: '0.3.0' },
+		});
+		const document = fakePort();
+		harness.update.serve(document.port, document.focus);
+		await settle();
+		void harness.update.moveSession(runs('0.1.0'));
+		await settle();
+		document.request('0.3.0');
+		expect(offersOf(document.sent).at(-1)).toEqual(runningOffer('install', 'installing'));
+		expect(harness.installReady).not.toHaveBeenCalled();
+		moved?.('restarted');
+		await settle();
+		expect(harness.installReady).toHaveBeenCalledWith('0.2.0', '0.3.0');
 	});
 
 	it('says a failed install and switches nowhere, and a cancelled switch starts nothing', async () => {
@@ -603,10 +767,15 @@ describe('DesktopWindowUpdate', () => {
 			document.placeReply(requestIdOf(document.sent), null);
 			await settle();
 			// Update offers the switch that failed, which a press tries again.
-			expect(document.sent.slice(-2)).toEqual([
-				{ sessionStopped: false, type: 'desktop-window-update-failed' },
-				{ offer: { kind: 'window', version: '0.3.0' }, type: 'desktop-window-update-offered' },
-			]);
+			expect(document.sent).toContainEqual({
+				sessionStopped: false,
+				type: 'desktop-window-update-failed',
+			});
+			expect(offersOf(document.sent).at(-1)).toEqual({
+				kind: 'window',
+				progress: { movesItself: false, reason: 'launch-failed', state: 'stopped' },
+				version: '0.3.0',
+			});
 		}
 	});
 

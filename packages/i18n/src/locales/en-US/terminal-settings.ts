@@ -173,8 +173,9 @@ export const enUSTerminalSettingsMessages = {
 		'Downloading {version}… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': 'Installing…',
 	'terminal.settings.page.about.updates.download': 'Get installer',
-	'terminal.settings.page.about.updates.schedule':
-		'Orchbee also checks every hour while automatic updates are on.',
+	'terminal.settings.page.about.updates.hourly': 'Orchbee also checks every hour.',
+	'terminal.settings.page.about.updates.available':
+		'Orchbee {version} is available. Terminals keep running while it updates.',
 	'terminal.settings.page.about.updates.upToDate': 'Orchbee is up to date.',
 	'terminal.settings.page.about.updates.failed':
 		"Couldn't check for updates. Try again, or install from orchbee.com—terminals and Agents keep running.",
@@ -246,10 +247,10 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': 'Restore terminals after restart',
 	'terminal.settings.page.restoreTerminals.description':
 		'Resumes supported Agent conversations; other terminals show their recent output again. Kept on this computer; may include secrets.',
-	'terminal.settings.page.automaticUpdates.label': 'Automatic updates',
-	'terminal.settings.page.automaticUpdates.aliases': 'upgrade',
-	'terminal.settings.page.automaticUpdates.description':
-		'Download new versions in the background, for every Session on this computer. Nothing restarts until you click Update.',
+	'terminal.settings.page.automaticDownload.label': 'Download updates automatically',
+	'terminal.settings.page.automaticDownload.aliases': 'automatic updates, upgrade',
+	'terminal.settings.page.automaticDownload.description':
+		'When off, Orchbee still checks for new versions and marks Settings with a dot.',
 	'terminal.settings.page.applicationTheme.label': 'Application theme',
 	'terminal.settings.page.applicationTheme.aliases': 'dark mode, light mode',
 	'terminal.settings.page.applicationTheme.description':

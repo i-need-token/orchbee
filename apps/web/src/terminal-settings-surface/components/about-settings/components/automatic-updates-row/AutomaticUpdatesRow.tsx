@@ -14,7 +14,7 @@ interface AutomaticUpdatesRowProps {
 	readonly userSettings: UserSettingsControl;
 }
 
-/** Automatic updates, once the settings registry marks that key for the page. */
+/** Download updates automatically, once the settings registry marks its key for the page. */
 export function AutomaticUpdatesRow({
 	query,
 	userSettings,
@@ -26,7 +26,7 @@ export function AutomaticUpdatesRow({
 	const label = intl.formatMessage(setting.label);
 	return (
 		<SettingsRow
-			description={intl.formatMessage(terminalSettingsMessages.pageAutomaticUpdatesDescription)}
+			description={intl.formatMessage(terminalSettingsMessages.pageAutomaticDownloadDescription)}
 			modified={automaticUpdates.modified}
 			query={query}
 			setting={setting}

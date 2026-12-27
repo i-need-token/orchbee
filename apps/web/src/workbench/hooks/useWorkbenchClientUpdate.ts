@@ -1,11 +1,12 @@
 import { createTypedActionRuntime, type ActionRuntime, type ActionScope } from '@orchbee/actions';
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
+import { marksNewVersion } from '../../client-update-progress';
 import { invokeWorkbenchClientUpdate } from '../actions/invokeWorkbenchClientUpdate';
 import { registerWorkbenchClientUpdateAction } from '../actions/registerWorkbenchClientUpdateAction';
 import type { WorkbenchActionCatalog } from '../actions/workbench-action-ids';
-import { isRequestableUpdateOffer } from '../model/isRequestableUpdateOffer';
+import { requestableUpdateOffer } from '../model/requestableUpdateOffer';
 import type {
 	WorkbenchClientUpdate,
 	WorkbenchUpdateInstallState,
@@ -16,18 +17,23 @@ import type {
 /** A move of the Session onto this window's version, as Update offers it. */
 export type WorkbenchSessionUpdateOffer = Extract<WorkbenchUpdateOffer, { kind: 'session' }>;
 
-/** The sidebar footer's Update control while a newer version or a Session move is offered. */
+/**
+ * What the rail shows of Update, with the same identity until that changes: its `sign`, while a
+ * press can carry the offer out and from then on until the window switched, which reads the version
+ * and where the update stands from `source` by itself; or only the `mark` on the way to About, while
+ * a newer version is out that nothing has downloaded.
+ */
 export interface WorkbenchClientUpdateView {
-	readonly label: string;
 	readonly onUpdate: () => void;
-	readonly tooltip: string;
+	readonly shows: 'mark' | 'sign';
+	readonly source: Pick<WorkbenchClientUpdate, 'getProgress' | 'getSnapshot' | 'subscribe'>;
 }
 
 interface UseWorkbenchClientUpdateOptions {
 	readonly clientUpdate: WorkbenchClientUpdate | undefined;
 	/**
 	 * Where Update is registered: the host's scope when the host's own surfaces, such as Settings'
-	 * About, run it too, else the Workbench's. The footer runs it from `scope`, at or below it.
+	 * About, run it too, else the Workbench's. The rail runs it from `scope`, at or below it.
 	 */
 	readonly registrationScope: ActionScope;
 	/**
@@ -65,12 +71,22 @@ interface UseWorkbenchClientUpdateOptions {
 const NO_OFFER = (): null => null;
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 
+/** What the rail shows of the update `clientUpdate` offers now, or null for nothing. */
+function shownUpdate(
+	clientUpdate: WorkbenchClientUpdate | undefined,
+): WorkbenchClientUpdateView['shows'] | null {
+	if (clientUpdate === undefined) return null;
+	if (marksNewVersion(clientUpdate)) return 'mark';
+	const progress = clientUpdate.getProgress?.() ?? null;
+	return progress === null && requestableUpdateOffer(clientUpdate) === null ? null : 'sign';
+}
+
 /**
  * Update, while the host offers a newer version or a move of an older Session onto this window's
- * version: its Action, registered again whenever the offer changes so every surface reads its
- * availability anew, the footer control that invokes it, and the notice the host's progress,
- * waiting or failure answer shows, whichever surface asked. A Session move says in the notice that
- * it runs, and why it waits once it could not happen.
+ * version: its Action, registered again whenever it becomes or stops being something a press can
+ * carry out, so every surface reads its availability anew, what the rail shows of it, and the notice
+ * the host's progress, waiting or failure answer shows, whichever surface asked. A Session move says
+ * in the notice that it runs, and why it waits once it could not happen.
  */
 export function useWorkbenchClientUpdate({
 	clientUpdate,
@@ -86,12 +102,14 @@ export function useWorkbenchClientUpdate({
 	scope,
 	suppressFailureNotice = false,
 }: UseWorkbenchClientUpdateOptions): WorkbenchClientUpdateView | undefined {
-	const intl = useOrchbeeIntl();
-	const offer = React.useSyncExternalStore(
-		clientUpdate?.subscribe ?? NO_SUBSCRIPTION,
-		clientUpdate?.getSnapshot ?? NO_OFFER,
-		clientUpdate?.getSnapshot ?? NO_OFFER,
-	);
+	const subscribe = clientUpdate?.subscribe ?? NO_SUBSCRIPTION;
+	const readOffer = clientUpdate?.getSnapshot ?? NO_OFFER;
+	const offer = React.useSyncExternalStore(subscribe, readOffer, readOffer);
+	const readRequestable = (): WorkbenchUpdateOffer | null =>
+		clientUpdate === undefined ? null : requestableUpdateOffer(clientUpdate);
+	const requestable = React.useSyncExternalStore(subscribe, readRequestable, readRequestable);
+	const readShown = (): WorkbenchClientUpdateView['shows'] | null => shownUpdate(clientUpdate);
+	const shows = React.useSyncExternalStore(subscribe, readShown, readShown);
 	const typedRuntime = React.useMemo(
 		() => createTypedActionRuntime<WorkbenchActionCatalog>(runtime),
 		[runtime],
@@ -104,7 +122,7 @@ export function useWorkbenchClientUpdate({
 			typedRuntime,
 		});
 		return () => registration.dispose();
-	}, [clientUpdate, offer, registrationScope, typedRuntime]);
+	}, [clientUpdate, registrationScope, requestable, typedRuntime]);
 	const sessionOffer = offer?.kind === 'session' ? offer : null;
 	React.useEffect(() => reportSessionUpdate(sessionOffer), [reportSessionUpdate, sessionOffer]);
 	React.useEffect(
@@ -140,16 +158,14 @@ export function useWorkbenchClientUpdate({
 		if (suppressFailureNotice) return undefined;
 		return clientUpdate?.subscribeFailed?.(reportFailed);
 	}, [clientUpdate, reportFailed, suppressFailureNotice]);
-	if (!isRequestableUpdateOffer(offer)) return undefined;
-	return {
-		label: intl.formatMessage(workbenchMessages.update),
-		onUpdate: () =>
-			invokeWorkbenchClientUpdate(runtime, scope, { onUnavailable: reportUnavailable }),
-		tooltip: intl.formatMessage(
-			offer.kind === 'session'
-				? workbenchMessages.updateSessionTooltip
-				: workbenchMessages.updateTooltip,
-			{ version: offer.version },
-		),
-	};
+	const onUpdate = useMemoizedFn((): void =>
+		invokeWorkbenchClientUpdate(runtime, scope, { onUnavailable: reportUnavailable }),
+	);
+	return React.useMemo(
+		() =>
+			clientUpdate === undefined || shows === null
+				? undefined
+				: { onUpdate, shows, source: clientUpdate },
+		[clientUpdate, onUpdate, shows],
+	);
 }

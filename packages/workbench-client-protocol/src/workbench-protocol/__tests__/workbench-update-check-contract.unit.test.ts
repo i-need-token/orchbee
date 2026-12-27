@@ -24,10 +24,11 @@ const corpusSchema = z.strictObject({
 	),
 });
 
-/** The released corpus of `update-check`, and the corpus of the outcomes `update-phases` adds. */
+/** The released corpus of `update-check`, and those of what `update-phases` and `update-available` add. */
 const CORPORA = [
 	'workbench-update-check-conformance-v1.json',
 	'workbench-update-phases-conformance-v1.json',
+	'workbench-update-available-conformance-v1.json',
 ] as const;
 
 describe('Update check', () => {

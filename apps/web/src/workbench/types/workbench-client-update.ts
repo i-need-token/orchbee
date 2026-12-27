@@ -1,14 +1,10 @@
-/**
- * Why an update waits on the Session: a configured command or plugin job runs in it, an older Client
- * that cannot reconnect by itself is connected, another update of it is still under way, every
- * terminal would restart, or another reason, such as an update that did not finish.
- */
-export type WorkbenchUpdateWait =
-	| 'background-programs'
-	| 'busy'
-	| 'clients'
-	| 'host-required'
-	| 'other';
+import type { ClientUpdateProgress, ClientUpdateWait } from '../../client-update-progress';
+
+/** Why an update waits on the Session. */
+export type WorkbenchUpdateWait = ClientUpdateWait;
+
+/** Where the update onto the offered version stands: under way, or stopped at its last try. */
+export type WorkbenchUpdateProgress = ClientUpdateProgress;
 
 /** Why the Session's move onto this Client's version waits, or `updating` while it runs. */
 type WorkbenchSessionUpdateState = WorkbenchUpdateWait | 'updating';
@@ -17,15 +13,16 @@ type WorkbenchSessionUpdateState = WorkbenchUpdateWait | 'updating';
 export type WorkbenchUpdateInstallState = 'failed' | 'installed' | 'installing';
 
 /**
- * What Update offers: a newer `version` of this Client, which the host installs or switches to, or,
- * while the Session's Server runs the older `sessionVersion`, a move of the Session onto this
- * Client's own `version`, which that Server makes by itself once what it waits for ends when
- * `movesItself`. With nothing for Update to offer, the host names the terminals left
- * instead: the Session runs `version`, but the product terminals `terminalIds` still run on
- * Terminal Hosts as old as `hostVersion`, which no Update moves and only restarting them does.
+ * What Update offers: a newer `version` of this Client, which the host installs or switches to
+ * (`client`), or, while nothing has downloaded it, downloads first (`available`); or, while the
+ * Session's Server runs the older `sessionVersion`, a move of the Session onto this Client's own
+ * `version`, which that Server makes by itself once what it waits for ends when `movesItself`. With
+ * nothing for Update to offer, the host names the terminals left instead: the Session runs
+ * `version`, but the product terminals `terminalIds` still run on Terminal Hosts as old as
+ * `hostVersion`, which no Update moves and only restarting them does.
  */
 export type WorkbenchUpdateOffer =
-	| { readonly kind: 'client'; readonly version: string }
+	| { readonly kind: 'available' | 'client'; readonly version: string }
 	| {
 			readonly kind: 'session';
 			readonly movesItself: boolean;
@@ -41,10 +38,10 @@ export type WorkbenchUpdateOffer =
 	  };
 
 /**
- * A newer version of this Client that its host installs or switches to while the Session's
- * terminals keep running, or a move of an older Session onto this Client's version that the host
- * could not make by itself, and the host's answer when either has to wait. A host without one
- * offers no Update.
+ * A newer version of this Client that its host downloads, installs and switches to while the
+ * Session's terminals keep running, or a move of an older Session onto this Client's version that
+ * the host could not make by itself, where either stands once asked for, and the host's answer when
+ * it has to wait. A host without one offers no Update.
  */
 export interface WorkbenchClientUpdate {
 	/**
@@ -52,10 +49,16 @@ export interface WorkbenchClientUpdate {
 	 * reaches this offer as any installed version does.
 	 */
 	readonly check?: WorkbenchUpdateCheck | undefined;
-	/** What is offered now, or null while nothing is. */
+	/**
+	 * Where the update onto what is offered stands, or null while it is only offered; the offer stays
+	 * as long as this says something. Absent where the host never says.
+	 */
+	readonly getProgress?: (() => WorkbenchUpdateProgress | null) | undefined;
+	/** What is offered now, or null while nothing is; the same object until that changes. */
 	readonly getSnapshot: () => WorkbenchUpdateOffer | null;
 	/** Asks the host to carry out the offer whose `version` this names. */
 	readonly request: (version: string) => void;
+	/** Calls back whenever the offer changes or its update comes to another point. */
 	readonly subscribe: (listener: () => void) => () => void;
 	/**
 	 * Calls back each time a switch fails to launch the newer window, saying whether a confirmed
@@ -120,14 +123,26 @@ export type WorkbenchUpdateCheckStatus =
 	| { readonly kind: 'unavailable'; readonly reason: WorkbenchUpdateCheckUnavailableReason };
 
 /**
+ * What one `workbench.update-check` exchange asks for: where the job stands (`read`); a run now that
+ * goes as far as an hourly one, which only checks while automatic download is off (`check`); or a
+ * run that also downloads and installs whatever that setting says (`start`).
+ */
+export type WorkbenchUpdateCheckAction = 'check' | 'read' | 'start';
+
+/**
  * What one `workbench.update-check` exchange came to: where the Session Server's job stands, how its
  * last run ended, or `not-answered` when the answer was refused, lost, late, or unreadable. Only a
  * Session that lists `update-phases` answers a download or an install, and names the phase of a
- * failure; another one's failure reads as the check's.
+ * failure; another one's failure reads as the check's. Only one that lists `update-available` ends a
+ * run that only checked as `available`, and names in every answer the newer version it knows and
+ * this computer has not downloaded.
  */
-export type WorkbenchUpdateCheckAnswer =
+export type WorkbenchUpdateCheckAnswer = {
+	readonly available?: string | undefined;
+} & (
 	| {
 			readonly kind:
+				| 'available'
 				| 'checking'
 				| 'idle'
 				| 'installed'
@@ -142,11 +157,19 @@ export type WorkbenchUpdateCheckAnswer =
 			readonly totalBytes: number;
 			readonly version: string;
 	  }
-	| { readonly kind: 'run-failed'; readonly phase: WorkbenchUpdatePhase };
+	| { readonly kind: 'run-failed'; readonly phase: WorkbenchUpdatePhase }
+);
+
+/** How the run that was to download the version Update asked for ended. */
+export type WorkbenchUpdateDownloadResult =
+	| 'installed'
+	| 'up-to-date'
+	| `${WorkbenchUpdatePhase}-failed`;
 
 /**
- * Check for updates: asks the Session Server to run its automatic-update job now. A status shows
- * only a check this window started; a background run shows nothing but its offer.
+ * Check for updates: asks the Session Server to run its automatic-update job now, as far as an
+ * hourly run goes. A status shows only a check this window started; a background run shows nothing
+ * but its offer.
  */
 export interface WorkbenchUpdateCheck {
 	readonly getSnapshot: () => WorkbenchUpdateCheckStatus;

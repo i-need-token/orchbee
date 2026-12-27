@@ -182,32 +182,10 @@
 	padding: var(--ob-ref-space-2);
 }
 
-/* Update ends the row while a newer version is offered: the shared primary button as a 24 px pill
-   with a semibold label, as Cursor's footer Update is, ending 4 px in from the row's end like the
-   rows' end tools above. */
-.update {
-	margin-inline: auto var(--ob-ref-space-1);
-	padding-inline: var(--ob-ref-space-3);
-	border: none;
-	border-radius: var(--ob-ref-radius-full);
-	font: var(--ob-sys-typography-label-sm-strong);
-}
-
-/* The environment marker before it takes the free space; Update keeps 8 px from its text. */
-.environment + .update {
-	margin-inline-start: var(--ob-ref-space-0-5);
-}
-
-/* The label sits on the row's center line, as the environment marker's text does (G19). */
-.updateText {
-	text-box: trim-both cap alphabetic;
-	translate: 0 var(--ob-ref-text-icon-center-shift);
-}
-
-/* A development or test build's marker at the footer's end, before Update while it shows: its
-   word, then the checkout name. It alone shrinks, and whatever no longer fits wraps onto a second
-   line it clips, so the name drops whole, then the word. It carries no fill, and is no target but
-   in a development server's build, where it links to the page for developers it serves. */
+/* A development or test build's marker at the footer's end: its word, then the checkout name.
+   Whatever no longer fits wraps onto a second line it clips, so the name drops whole, then the word.
+   It carries no fill, and is no target but in a development server's build, where it links to the
+   page for developers it serves. */
 .environment {
 	display: flex;
 	box-sizing: border-box;
@@ -302,8 +280,7 @@ a.environment:focus-visible {
 }
 
 /* Touch sizes (D18, D19), which the mobile layout takes from 408 px high: the band that holds the
-   product's name and every one-line row are 44 px, and Update is as tall. Fonts and icons keep their
-   sizes. */
+   product's name and every one-line row are 44 px. Fonts and icons keep their sizes. */
 :global([data-workbench-touch]) .root {
 	padding-block-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
@@ -313,9 +290,5 @@ a.environment:focus-visible {
 }
 
 :global([data-workbench-touch]) .environment {
-	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
-}
-
-:global([data-workbench-touch]) .update {
 	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }

@@ -19,6 +19,7 @@ type ServerSessionAction =
 	| 'place-worktrees-by-rule'
 	| 'follow-agent-confirmations'
 	| 'follow-agent-conversations'
+	| 'follow-available-updates'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
 	| 'hold-agent-drafts'
@@ -103,6 +104,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['terminal-file-transfer', ['transfer-terminal-files']],
 	// The terminal surface follows the Session's terminal-runtime read only where it is listed.
 	['terminal-runtime', ['follow-terminal-runtime']],
+	// The window learns of a newer version nothing has downloaded, and Check for updates only checks
+	// while automatic download is off, only where it is listed; elsewhere a check also downloads.
+	['update-available', ['follow-available-updates']],
 	['update-check', ['check-for-updates']],
 	// Check for updates follows a run's download and install, and names a failure's phase, only
 	// where it is listed; elsewhere a run shows Checking until it ends.

@@ -137,6 +137,16 @@
 	white-space: nowrap;
 }
 
+/* The dot that leads here from the rail's Settings door, at the row's end. */
+.mark {
+	flex: none;
+	inline-size: var(--ob-ref-space-1-5);
+	block-size: var(--ob-ref-space-1-5);
+	margin-inline-start: auto;
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-action-primary);
+}
+
 .search {
 	flex: none;
 	margin-block-end: var(--ob-ref-space-4);

@@ -72,9 +72,9 @@ interface WorkbenchSidebarProps {
 	/** Reveal in File Bar and View Changes in each Workspace's menu, where the window offers them. */
 	readonly fileBarMenu?: WorkspaceFileBarMenu | undefined;
 	/**
-	 * A development or test build's marker at the footer's end: its word, the checkout name when the
-	 * build came from one, and the tooltip that names both in full. A development server's marker
-	 * links to the page for developers it serves, which the tooltip names too.
+	 * A development or test build's marker, which the footer exists for: its word, the checkout name
+	 * when the build came from one, and the tooltip that names both in full. A development server's
+	 * marker links to the page for developers it serves, which the tooltip names too.
 	 */
 	readonly environmentMarker?:
 		| {
@@ -129,13 +129,6 @@ interface WorkbenchSidebarProps {
 	readonly toggleRecentsExpansion: () => void;
 	readonly toggleMainAgentRow: (panelId: string) => void;
 	readonly toggleWorkspaceAgents: (workspaceId: string) => void;
-	/**
-	 * The footer's Update control at the row's end, present only while a newer version is offered:
-	 * its label, the tooltip that names the version, and what a press invokes.
-	 */
-	readonly update?:
-		| { readonly label: string; readonly onUpdate: () => void; readonly tooltip: string }
-		| undefined;
 	readonly updateWorkspace: (workspaceId: string, name: string) => void;
 	readonly workspaceAgentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 	readonly workspaceAgentLaunch?: WorkbenchWorkspaceAgentLaunch | undefined;
@@ -189,7 +182,6 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	toggleRecentsExpansion,
 	toggleMainAgentRow,
 	toggleWorkspaceAgents,
-	update,
 	updateWorkspace,
 	workspaceAgentOverviews,
 	workspaceAgentLaunch,
@@ -454,72 +446,49 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 						returnFocus={returnToTerminal}
 					/>
 				)}
-				{environmentMarker === undefined && update === undefined ? null : (
+				{environmentMarker === undefined ? null : (
 					<div className={styles['footer']}>
-						{environmentMarker === undefined ? null : (
-							<Tooltip
-								disabled={environmentMarker.description === null && environmentMarker.page === null}
-							>
-								<TooltipTrigger
-									render={
-										environmentMarker.page === null ? (
-											<span
-												className={styles['environment']}
-												data-slot='workbench-sidebar-environment'
-											/>
-										) : (
-											<a
-												className={styles['environment']}
-												data-slot='workbench-sidebar-environment'
-												href={environmentMarker.page.href}
-											/>
-										)
-									}
-								>
-									{/* Anchors the first line, so even the word wraps out of sight when it cannot fit. */}
-									<span aria-hidden='true' className={styles['environmentAnchor']} />
-									<span className={styles['environmentPart']}>
-										<span className={styles['environmentText']}>{environmentMarker.label}</span>
-									</span>
-									{environmentMarker.checkout === null ? null : (
-										<span className={styles['environmentPart']} data-checkout=''>
-											<span aria-hidden='true' className={styles['environmentText']}>
-												·
-											</span>
-											<span className={styles['environmentText']}>
-												{environmentMarker.checkout}
-											</span>
-										</span>
-									)}
-								</TooltipTrigger>
-								<TooltipContent side='top'>
-									{environmentMarker.description}
-									{environmentMarker.description !== null && environmentMarker.page !== null ? (
-										<br />
-									) : null}
-									{environmentMarker.page?.label}
-								</TooltipContent>
-							</Tooltip>
-						)}
-						{/* Update: the primary button that ends the row while a newer version is offered. */}
-						{update === undefined ? null : (
-							<Tooltip>
-								<TooltipTrigger
-									render={
-										<Button
-											className={styles['update']}
-											data-slot='workbench-sidebar-update'
-											size='xs'
-											type='button'
-											onClick={update.onUpdate}
+						<Tooltip
+							disabled={environmentMarker.description === null && environmentMarker.page === null}
+						>
+							<TooltipTrigger
+								render={
+									environmentMarker.page === null ? (
+										<span
+											className={styles['environment']}
+											data-slot='workbench-sidebar-environment'
 										/>
-									}
-								>
-									<span className={styles['updateText']}>{update.label}</span>
-								</TooltipTrigger>
-								<TooltipContent side='top'>{update.tooltip}</TooltipContent>
-							</Tooltip>
-						)}
+									) : (
+										<a
+											className={styles['environment']}
+											data-slot='workbench-sidebar-environment'
+											href={environmentMarker.page.href}
+										/>
+									)
+								}
+							>
+								{/* Anchors the first line, so even the word wraps out of sight when it cannot fit. */}
+								<span aria-hidden='true' className={styles['environmentAnchor']} />
+								<span className={styles['environmentPart']}>
+									<span className={styles['environmentText']}>{environmentMarker.label}</span>
+								</span>
+								{environmentMarker.checkout === null ? null : (
+									<span className={styles['environmentPart']} data-checkout=''>
+										<span aria-hidden='true' className={styles['environmentText']}>
+											·
+										</span>
+										<span className={styles['environmentText']}>{environmentMarker.checkout}</span>
+									</span>
+								)}
+							</TooltipTrigger>
+							<TooltipContent side='top'>
+								{environmentMarker.description}
+								{environmentMarker.description !== null && environmentMarker.page !== null ? (
+									<br />
+								) : null}
+								{environmentMarker.page?.label}
+							</TooltipContent>
+						</Tooltip>
 					</div>
 				)}
 			</aside>

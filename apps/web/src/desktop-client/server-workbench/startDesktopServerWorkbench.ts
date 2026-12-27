@@ -26,8 +26,6 @@ import {
 	resolveActiveTerminalPresentationId,
 	WORKBENCH_SHORTCUTS,
 	WorkbenchStarHintModel,
-	WorkbenchUpdateCheckModel,
-	type WorkbenchClientUpdate,
 	type WorkbenchSessions,
 	type WorkbenchShortcutPlatform,
 	type WorkbenchUpdateCheckUnavailableReason,
@@ -80,7 +78,7 @@ import {
 	DesktopMachinesClient,
 	machinesReleasingSession,
 } from '../machines';
-import { DesktopWindowUpdateClient } from '../window-update';
+import { DesktopClientUpdate, DesktopWindowUpdateClient } from '../window-update';
 import { DesktopWorkbench } from '../desktop-workbench';
 import { receiveDesktopFileDrops } from '../file-drop';
 import { DesktopFileHostClient } from '../file-host';
@@ -387,37 +385,19 @@ async function run(
 	// cannot reach this computer's Sessions.
 	backgroundStatus.serveSessionStop((stopId) => stopServerSession(session, stopId));
 
-	// Check for updates asks this Session's Server to run its update job now, and follows the run's
-	// download where the Session lists it; the version it stages reaches the window as Main's offer
-	// to install it, refreshed directly from disk once the check settles so a coalesced filesystem
-	// watch event never delays it, and About and the footer read one state.
-	const updatePhases = serverSessionServes(
-		bootstrap.negotiatedCapabilities,
-		'follow-update-phases',
-	);
-	const updateCheck = new WorkbenchUpdateCheckModel({
-		ask: async (action) => {
-			const answer = await askServerUpdateCheck(session, action, updatePhases);
-			if (answer.kind === 'installed' || answer.kind === 'up-to-date') windowUpdate.refresh();
-			return answer;
-		},
-		offer: windowUpdate,
-		unavailable: updateCheckUnavailable(bootstrap),
-	});
-	const clientUpdate: WorkbenchClientUpdate = {
-		answerHostReplacement: windowUpdate.answerHostReplacement,
-		check: updateCheck,
-		getSnapshot: windowUpdate.getSnapshot,
-		refresh: windowUpdate.refresh,
-		request: windowUpdate.request,
-		subscribe: windowUpdate.subscribe,
-		subscribeFailed: windowUpdate.subscribeFailed,
-		subscribeHostReplacement: windowUpdate.subscribeHostReplacement,
-		subscribeHostReplacementWithdrawn: windowUpdate.subscribeHostReplacementWithdrawn,
-		subscribeInstall: windowUpdate.subscribeInstall,
-		subscribeMachines: windowUpdate.subscribeMachines,
-		subscribeWaiting: windowUpdate.subscribeWaiting,
+	// One state for the rail and About: Main reads the store, installs and switches, and this
+	// Session's Server checks the release feed and downloads, as far as the Session lists it.
+	const servedUpdateCheck = {
+		available: serverSessionServes(bootstrap.negotiatedCapabilities, 'follow-available-updates'),
+		phases: serverSessionServes(bootstrap.negotiatedCapabilities, 'follow-update-phases'),
 	};
+	const clientUpdate = new DesktopClientUpdate({
+		ask: (action) => askServerUpdateCheck(session, action, servedUpdateCheck),
+		followsAvailable: servedUpdateCheck.available,
+		ownVersion: bootstrap.applicationVersion,
+		unavailable: updateCheckUnavailable(bootstrap),
+		windowUpdate,
+	});
 
 	// A window whose Session connection ended says so, and asks for nothing beside it.
 	const starHint = new WorkbenchStarHintModel(starHintRecord);
@@ -544,7 +524,7 @@ async function run(
 					() => surfaces?.dispose(),
 					() => runtime?.dispose(),
 					() => projectFolderAcquisition.dispose(),
-					() => updateCheck.dispose(),
+					() => clientUpdate.dispose(),
 					() => starHint.dispose(),
 					() => keyboardShortcutSettingsController.dispose(),
 					() => terminalSettingsController.dispose(),

@@ -1554,19 +1554,94 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.sidebar.items.update',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.update'],
 		description:
-			'Sidebar footer button and Action, shown only while a newer Orchbee version is downloaded or installed, that installs it and reopens the window on that version.',
+			'Button in About and Action, shown only while a newer Orchbee version is offered, that downloads it if nothing has, installs it and reopens the window on that version.',
 	},
 	updateTooltip: {
 		id: 'workbench.sidebar.items.updateTooltip',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.updateTooltip'],
 		description:
-			'Tooltip of the Update button; version is the newer Orchbee version the window installs, if it is only downloaded, and switches to. Terminals keep running through the switch.',
+			"Tooltip of the update sign at the foot of the window's narrow bar, and what About says beside Update, while a downloaded version is ready; version is the newer Orchbee version the window installs and switches to. Terminals keep running through the switch.",
 	},
-	updateSessionTooltip: {
-		id: 'workbench.sidebar.items.updateSessionTooltip',
-		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.items.updateSessionTooltip'],
+	updateDownloading: {
+		id: 'workbench.update.downloading',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.downloading'],
 		description:
-			"Tooltip of the Update button while the Session still runs an older Orchbee than this window and could not move by itself; version is this window's version, which the Session moves to while terminals keep running.",
+			"What the update sign's tooltip and About say after Update while the version is downloaded and how much has arrived is not known yet.",
+	},
+	updateDownloadingProgress: {
+		id: 'workbench.update.downloadingProgress',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.downloadingProgress'],
+		description:
+			'The same once it is known; progress is the part of the download that has arrived, from 0 to 1.',
+	},
+	updateName: {
+		id: 'workbench.update.name',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.name'],
+		description:
+			"Accessible name of the update sign at the foot of the window's narrow bar, a tile with an up arrow, and the first line of its tooltip while the update waits or failed; version is the Orchbee version a press updates to.",
+	},
+	updateNewVersionAt: {
+		id: 'workbench.update.newVersionAt',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.newVersionAt'],
+		description:
+			'Name of a control that carries a small dot because a newer Orchbee version is out that nothing has downloaded: the Settings button of the narrow bar, and About in the list of Settings pages. place is the name that control has without the dot.',
+	},
+	updateStoppedBackgroundPrograms: {
+		id: 'workbench.update.stopped.backgroundPrograms',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.backgroundPrograms'],
+		description:
+			"Second line of the update sign's tooltip, short for the notice shown when the update stopped: it waits because a configured command or plugin job runs in the Session.",
+	},
+	updateStoppedBusy: {
+		id: 'workbench.update.stopped.busy',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.busy'],
+		description:
+			'The same line while the update waits because another update of the Session is still under way.',
+	},
+	updateStoppedCheckFailed: {
+		id: 'workbench.update.stopped.checkFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.checkFailed'],
+		description:
+			'The same line once reading the list of versions failed, before anything was downloaded.',
+	},
+	updateStoppedClients: {
+		id: 'workbench.update.stopped.clients',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.clients'],
+		description:
+			'The same line while the update waits because an older Orchbee window or terminal interface that cannot reconnect by itself is connected to the Session.',
+	},
+	updateStoppedDownloadFailed: {
+		id: 'workbench.update.stopped.downloadFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.downloadFailed'],
+		description: 'The same line once the download failed.',
+	},
+	updateStoppedHostRequired: {
+		id: 'workbench.update.stopped.hostRequired',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.hostRequired'],
+		description:
+			'The same line while the update waits for the person because it would restart every terminal; a press asks before it does.',
+	},
+	updateStoppedInstallFailed: {
+		id: 'workbench.update.stopped.installFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.installFailed'],
+		description: 'The same line once installing the downloaded version failed.',
+	},
+	updateStoppedLaunchFailed: {
+		id: 'workbench.update.stopped.launchFailed',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.launchFailed'],
+		description:
+			'The same line once the window could not open the newer Orchbee version it switches to.',
+	},
+	updateStoppedOther: {
+		id: 'workbench.update.stopped.other',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.stopped.other'],
+		description: 'The same line once the update of the Session failed.',
+	},
+	updateSwitching: {
+		id: 'workbench.update.switching',
+		defaultMessage: enUSWorkbenchMessages['workbench.update.switching'],
+		description:
+			"What the update sign's tooltip and About say after Update while the window prepares the switch to the installed version and makes it.",
 	},
 	starRepository: {
 		id: 'workbench.repository.star',
@@ -1860,7 +1935,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.update.machines',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.machines'],
 		description:
-			'Status notice after Update while the Session first waits, up to five minutes, for {count} of its remote machines to install the new Orchbee version; the update goes on once they are done.',
+			"Status notice after Update while the Session first waits, up to five minutes, for {count} of its remote machines to install the new Orchbee version; the update goes on once they are done. The update sign's tooltip and About say it too.",
 	},
 	updateHostReplacementTitle: {
 		id: 'workbench.update.hostReplacement.title',

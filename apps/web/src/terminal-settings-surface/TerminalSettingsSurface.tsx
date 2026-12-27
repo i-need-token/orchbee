@@ -2,6 +2,7 @@ import {
 	keyboardShortcutMessages,
 	terminalSettingsMessages,
 	useOrchbeeIntl,
+	workbenchMessages,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import { marksNewVersion } from '../client-update-progress';
 import {
 	type KeyboardShortcutSettingsController,
 	useKeyboardShortcutSettings,
@@ -50,6 +52,8 @@ import styles from './TerminalSettingsSurface.module.css';
 
 export type { TerminalSettingsSurfaceProps } from './types/terminal-settings-surface';
 
+const subscribeToNothing = (): (() => void) => () => undefined;
+
 /**
  * Settings as a large dialog over the workspace: a navigation column and the chosen category's
  * cards. The close button, Escape, and a press outside it return to where the user was, and every
@@ -61,6 +65,13 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 	const userSettings = props.controller.userSettings;
 	const { snapshot, pending } = useUserSettings(userSettings);
 	const filePath = snapshot?.filePath ?? null;
+	const updateOffer = props.about?.offer;
+	const readNewVersion = (): boolean => marksNewVersion(updateOffer);
+	const newVersionInAbout = React.useSyncExternalStore(
+		updateOffer?.subscribe ?? subscribeToNothing,
+		readNewVersion,
+		readNewVersion,
+	);
 	if (!page.open) return null;
 	const searchLabel = intl.formatMessage(terminalSettingsMessages.searchPlaceholder);
 	const currentCategory = TERMINAL_SETTINGS_CATEGORIES.find(
@@ -129,10 +140,19 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 						<ul className={styles['categories']}>
 							{page.categories.map((definition) => {
 								const selected = !page.searching && definition.id === page.category;
+								const label = intl.formatMessage(definition.label);
+								const marked = newVersionInAbout && definition.id === 'about';
 								return (
 									<li key={definition.id}>
 										<button
 											aria-current={selected ? 'page' : undefined}
+											aria-label={
+												marked
+													? intl.formatMessage(workbenchMessages.updateNewVersionAt, {
+															place: label,
+														})
+													: undefined
+											}
 											className={styles['category']}
 											data-selected={selected}
 											data-settings-category={definition.id}
@@ -140,9 +160,8 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 											onClick={() => page.onCategorySelect(definition.id)}
 										>
 											<ProductIcon name={definition.icon} />
-											<span className={styles['navLabel']}>
-												{intl.formatMessage(definition.label)}
-											</span>
+											<span className={styles['navLabel']}>{label}</span>
+											{marked ? <span aria-hidden='true' className={styles['mark']} /> : null}
 										</button>
 									</li>
 								);

@@ -179,8 +179,6 @@ export const jaJPTerminalSettingsMessages = {
 		'{version}をダウンロードしています… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': 'インストールしています…',
 	'terminal.settings.page.about.updates.download': 'インストーラーを入手',
-	'terminal.settings.page.about.updates.schedule':
-		'自動更新がオンの間、Orchbeeは1時間ごとにも確認します。',
 	'terminal.settings.page.about.updates.upToDate': 'Orchbeeは最新です。',
 	'terminal.settings.page.about.updates.failed':
 		'更新を確認できませんでした。もう一度お試しいただくか、orchbee.comからインストールしてください。ターミナルとエージェントは実行されたままです。',
@@ -254,11 +252,6 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': '再起動後にターミナルを復元',
 	'terminal.settings.page.restoreTerminals.description':
 		'サポートされているエージェントの会話を再開し、ほかのターミナルには最近の出力を再表示します。このコンピューターに保存され、シークレットが含まれる場合があります。',
-	'terminal.settings.page.automaticUpdates.label': '自動更新',
-	'terminal.settings.page.automaticUpdates.aliases':
-		'アップグレード, アップデート, upgrade, update',
-	'terminal.settings.page.automaticUpdates.description':
-		'新しいバージョンをバックグラウンドでダウンロードします。このコンピューター上のすべてのセッションに適用されます。「更新」をクリックするまで何も再起動されません。',
 	'terminal.settings.page.applicationTheme.label': 'アプリケーションのテーマ',
 	'terminal.settings.page.applicationTheme.aliases':
 		'ダーク モード, ライト モード, 配色, dark mode, light mode',

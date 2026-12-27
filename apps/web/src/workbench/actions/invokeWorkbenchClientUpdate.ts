@@ -12,7 +12,7 @@ function isUnavailableResult(result: ActionResult<unknown>): boolean {
 }
 
 /**
- * Runs Update from a button: the footer's control and About's run the same Action, from the scope
+ * Runs Update from a button: the rail's sign and About's button run the same Action, from the scope
  * it was registered in or one below it. It runs through the runtime itself, since a typed runtime
  * runs only the Actions it registered and Update's registration owns another.
  */

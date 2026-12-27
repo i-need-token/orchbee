@@ -43,22 +43,84 @@ const DesktopUpdateWaitSchema = z.enum([
 const DesktopSessionUpdateStateSchema = z.union([DesktopUpdateWaitSchema, z.literal('updating')]);
 
 /**
+ * An update under way: its step, and how many of the Session's managed machines (`machines`) that
+ * step still waits for, which install the version first.
+ */
+const DesktopUpdateRunningSchema = z.strictObject({
+	machines: z.number().int().nonnegative(),
+	state: z.literal('running'),
+	step: z.enum(['downloading', 'installing', 'switching']),
+});
+
+/**
+ * Where the update onto an offered version stands: under way, or stopped at its last try, which a
+ * press tries again. It stopped because it waits for the Session, whose Server moves it by itself
+ * once that ends when `movesItself`; because reading the release feed, the download or the install
+ * failed; or because the newer window did not open, which a confirmed Host replacement may have
+ * stopped the Session for (`session-stopped`).
+ */
+const DesktopUpdateProgressSchema = z.discriminatedUnion('state', [
+	DesktopUpdateRunningSchema,
+	z.strictObject({
+		movesItself: z.boolean(),
+		reason: z.union([
+			DesktopUpdateWaitSchema,
+			z.enum([
+				'check-failed',
+				'download-failed',
+				'install-failed',
+				'launch-failed',
+				'session-stopped',
+			]),
+		]),
+		state: z.literal('stopped'),
+	}),
+]);
+
+/** How the Session Server's run that was to download a version ended, in the Server's own words. */
+const DesktopUpdateDownloadResultSchema = z.enum([
+	'check-failed',
+	'download-failed',
+	'install-failed',
+	'installed',
+	'up-to-date',
+]);
+
+/**
  * What Update offers: the active window `version` this window switches to by itself, offered while
  * that switch waits, as for unsaved edits or the person's answer; else the ready `version`, staged
- * by an automatic run, that a click installs, after which the window switches by itself; else,
- * while the Session runs `sessionVersion`, older than this window, a move of the Session to this
- * window's own `version`, with where that move stands and whether, once what it waits for ends, the
- * Session's Server moves it there by itself (`movesItself`). With nothing for Update to offer, it names
- * the terminals left: the Session runs `version`, but its Worker's moves ended with the product
- * terminals `terminalIds` still on Terminal Hosts as old as `hostVersion`, where they keep running
- * until the person restarts them; no Update moves them.
+ * by an automatic run, that a click installs, after which the window switches by itself; else a
+ * `version` that the person asked for before anything downloaded it, until the store names it ready;
+ * else, while the Session runs `sessionVersion`, older than this window, a move of the Session to
+ * this window's own `version`, with where that move stands and whether, once what it waits for ends,
+ * the Session's Server moves it there by itself (`movesItself`). An offer the person has seen stays
+ * until the window switched, whether they pressed it or the window switches to its version by
+ * itself, and `progress` says where that update stands; a move of the Session has one only while it
+ * runs because the person asked for it. With nothing for Update to offer, it names the terminals
+ * left: the Session runs `version`, but its Worker's moves ended with the product terminals
+ * `terminalIds` still on Terminal Hosts as old as `hostVersion`, where they keep running until the
+ * person restarts them; no Update moves them.
  */
 const DesktopWindowUpdateOfferSchema = z.discriminatedUnion('kind', [
-	z.strictObject({ kind: z.literal('window'), version: DesktopWindowVersionSchema }),
-	z.strictObject({ kind: z.literal('install'), version: DesktopWindowVersionSchema }),
+	z.strictObject({
+		kind: z.literal('window'),
+		progress: DesktopUpdateProgressSchema.optional(),
+		version: DesktopWindowVersionSchema,
+	}),
+	z.strictObject({
+		kind: z.literal('install'),
+		progress: DesktopUpdateProgressSchema.optional(),
+		version: DesktopWindowVersionSchema,
+	}),
+	z.strictObject({
+		kind: z.literal('download'),
+		progress: DesktopUpdateProgressSchema,
+		version: DesktopWindowVersionSchema,
+	}),
 	z.strictObject({
 		kind: z.literal('session'),
 		movesItself: z.boolean(),
+		progress: DesktopUpdateRunningSchema.optional(),
 		state: DesktopSessionUpdateStateSchema,
 		sessionVersion: DesktopWindowVersionSchema,
 		version: DesktopWindowVersionSchema,
@@ -148,8 +210,11 @@ export const DesktopWindowUpdateMainMessageSchema = z.discriminatedUnion('type',
  * window shows, which a relaunched window opens at; a request to read the offer again, the release
  * store from disk once an update check settles and the terminals left once the page restarted them;
  * the person's answer to a Host replacement's question; the reply to a place request, with the
- * place the window shows (null for none), naming that request by `requestId`; or, for a Session too
- * old to join, the request to open the console that stops it, again after it opened.
+ * place the window shows (null for none), naming that request by `requestId`; for a Session too
+ * old to join, the request to open the console that stops it, again after it opened; or, since only
+ * the page can ask the Session's Server for a download, that the person asked for a `version`
+ * nothing has downloaded, which Main installs and switches to once the store names it ready, and
+ * how that run ended (`result`).
  */
 export const DesktopWindowUpdateRendererMessageSchema = z.discriminatedUnion('type', [
 	z.strictObject({
@@ -170,11 +235,21 @@ export const DesktopWindowUpdateRendererMessageSchema = z.discriminatedUnion('ty
 		type: z.literal('desktop-window-update-place'),
 	}),
 	z.strictObject({ type: z.literal('desktop-window-update-older-session-stop') }),
+	z.strictObject({
+		type: z.literal('desktop-window-update-download-requested'),
+		version: DesktopWindowVersionSchema,
+	}),
+	z.strictObject({
+		result: DesktopUpdateDownloadResultSchema,
+		type: z.literal('desktop-window-update-download-ended'),
+	}),
 ]);
 
 export type DesktopOlderSessionStop = z.infer<typeof DesktopOlderSessionStopSchema>;
 export type DesktopRelaunchPlace = z.infer<typeof DesktopRelaunchPlaceSchema>;
 export type DesktopSessionUpdateState = z.infer<typeof DesktopSessionUpdateStateSchema>;
+export type DesktopUpdateDownloadResult = z.infer<typeof DesktopUpdateDownloadResultSchema>;
+export type DesktopUpdateProgress = z.infer<typeof DesktopUpdateProgressSchema>;
 export type DesktopUpdateWait = z.infer<typeof DesktopUpdateWaitSchema>;
 export type DesktopWindowUpdateOffer = z.infer<typeof DesktopWindowUpdateOfferSchema>;
 export type DesktopWindowUpdateMainMessage = z.infer<typeof DesktopWindowUpdateMainMessageSchema>;

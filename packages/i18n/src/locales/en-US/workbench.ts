@@ -96,11 +96,25 @@ export const enUSWorkbenchMessages = {
 	'workbench.sidebar.items.shortcuts': 'Shortcuts',
 	'workbench.sidebar.items.update': 'Update',
 	'workbench.sidebar.items.updateTooltip': 'Switch to Orchbee {version}. Terminals keep running.',
-	'workbench.sidebar.items.updateSessionTooltip':
-		'Update the Session to Orchbee {version}. Terminals keep running.',
 	'workbench.repository.star': 'Star on GitHub',
 	'workbench.repository.starButton': 'Star on GitHub',
 	'workbench.repository.starHint': 'Enjoying Orchbee? A star on GitHub helps others find it.',
+	'workbench.update.downloading': 'Downloading Orchbee {version}…',
+	'workbench.update.downloadingProgress':
+		'Downloading Orchbee {version}… {progress, number, percent}',
+	'workbench.update.name': 'Update to Orchbee {version}',
+	'workbench.update.newVersionAt': '{place}, new version available',
+	'workbench.update.stopped.backgroundPrograms':
+		'Waiting for a configured command or plugin job to end.',
+	'workbench.update.stopped.busy': 'Waiting for another update of the Session to end.',
+	'workbench.update.stopped.checkFailed': "Couldn't check for updates.",
+	'workbench.update.stopped.clients': 'Waiting for an older Orchbee to quit.',
+	'workbench.update.stopped.downloadFailed': 'Download failed.',
+	'workbench.update.stopped.hostRequired': 'Waiting for you: this update restarts every terminal.',
+	'workbench.update.stopped.installFailed': "Couldn't install the update.",
+	'workbench.update.stopped.launchFailed': "Couldn't open the new version.",
+	'workbench.update.stopped.other': "The Session's update didn't finish.",
+	'workbench.update.switching': 'Switching to Orchbee {version}…',
 	'workbench.update.unavailable': "There's nothing to update right now.",
 	'workbench.update.installing': 'Installing the update…',
 	'workbench.update.installFailed':

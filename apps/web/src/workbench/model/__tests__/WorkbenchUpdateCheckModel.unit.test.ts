@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
+	WorkbenchUpdateCheckAction,
 	WorkbenchUpdateCheckAnswer,
+	WorkbenchUpdateDownloadResult,
 	WorkbenchUpdateOffer,
 } from '../../types/workbench-client-update';
 import { WorkbenchUpdateCheckModel } from '../WorkbenchUpdateCheckModel';
@@ -15,8 +17,10 @@ type AnswerKind = Exclude<WorkbenchUpdateCheckAnswer['kind'], 'downloading' | 'r
 function harness(
 	answers: readonly (AnswerKind | WorkbenchUpdateCheckAnswer)[],
 	unavailable: 'development' | 'installation' | 'session' | null = null,
+	followsAvailable = false,
 ) {
-	const asked: ('read' | 'start')[] = [];
+	const asked: WorkbenchUpdateCheckAction[] = [];
+	const downloads: WorkbenchUpdateDownloadResult[] = [];
 	const remaining = answers.map((answer) =>
 		typeof answer === 'string' ? { kind: answer } : answer,
 	);
@@ -27,6 +31,7 @@ function harness(
 			asked.push(action);
 			return Promise.resolve(remaining.shift() ?? { kind: 'not-answered' });
 		},
+		followsAvailable,
 		offer: {
 			getSnapshot: () => offer,
 			subscribe: (listener) => {
@@ -34,10 +39,12 @@ function harness(
 				return () => offerListeners.delete(listener);
 			},
 		},
+		onDownloadEnded: (result) => downloads.push(result),
 		unavailable,
 	});
 	return {
 		asked,
+		downloads,
 		model,
 		offer: (version: string) => {
 			offer = { kind: 'client', version };
@@ -72,7 +79,7 @@ describe('WorkbenchUpdateCheckModel', () => {
 		// A press while a run is under way joins it.
 		check.model.start();
 		await vi.advanceTimersByTimeAsync(2000);
-		expect(check.asked).toEqual(['read', 'start', 'read', 'read', 'read']);
+		expect(check.asked).toEqual(['read', 'check', 'read', 'read', 'read']);
 		expect(check.status()).toBe('up-to-date');
 	});
 
@@ -93,7 +100,7 @@ describe('WorkbenchUpdateCheckModel', () => {
 		await vi.advanceTimersByTimeAsync(2000);
 		expect(unoffered.status()).toBe('idle');
 		// The wait for the offer reads nothing more.
-		expect(unoffered.asked).toEqual(['read', 'start']);
+		expect(unoffered.asked).toEqual(['read', 'check']);
 	});
 
 	it('fails a started check in the phase its run ended in, or its check when it ran nothing or lost its answer, but shows nothing for a background run', async () => {
@@ -129,12 +136,81 @@ describe('WorkbenchUpdateCheckModel', () => {
 		expect(check.model.getSnapshot()).toEqual({ kind: 'unavailable', reason: 'installation' });
 	});
 
-	it('never asks when the check cannot run in this window', async () => {
-		const check = harness(['checking'], 'session');
+	it('never asks when the check cannot run in this window, and fails a download it is told to follow', async () => {
+		const check = harness(['checking'], 'session', true);
 		check.model.show();
 		check.model.start();
-		await vi.advanceTimersByTimeAsync(5000);
+		check.model.download();
+		await vi.advanceTimersByTimeAsync(120_000);
 		expect(check.asked).toEqual([]);
+		expect(check.downloads).toEqual(['download-failed']);
 		expect(check.model.getSnapshot()).toEqual({ kind: 'unavailable', reason: 'session' });
+	});
+
+	it('learns the version nothing has downloaded with no surface shown, and keeps it when an answer is lost', async () => {
+		const check = harness(
+			[
+				'idle',
+				{ available: '1.3.0', kind: 'idle' },
+				'not-answered',
+				{ available: '1.3.0', kind: 'checking' },
+				'up-to-date',
+			],
+			null,
+			true,
+		);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(check.model.getAvailable()).toBeNull();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(check.model.getAvailable()).toBe('1.3.0');
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(check.model.getAvailable()).toBe('1.3.0');
+		// The Session's own run shows nothing, and ends with nothing left to download.
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(check.status()).toBe('idle');
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(check.model.getAvailable()).toBeNull();
+	});
+
+	it('follows a download Update asked for to its end though no surface shows it, and tells the host how it ended instead of showing it', async () => {
+		for (const [last, result] of [
+			['installed', 'installed'],
+			['up-to-date', 'up-to-date'],
+			[{ kind: 'run-failed', phase: 'check' }, 'check-failed'],
+			[{ kind: 'run-failed', phase: 'install' }, 'install-failed'],
+			// The job knows of no such run, as once its Server started anew.
+			['idle', 'download-failed'],
+		] as const) {
+			const check = harness([
+				'checking',
+				{ kind: 'downloading', receivedBytes: 1, totalBytes: 4, version: '1.3.0' },
+				'installing',
+				last,
+			]);
+			check.model.download();
+			// A window that hears twice that the download runs follows it once.
+			check.model.download();
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(check.model.getSnapshot()).toMatchObject({ kind: 'downloading', percent: 25 });
+			expect(check.downloads).toEqual([]);
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(check.asked).toEqual(['start', 'read', 'read', 'read']);
+			expect(check.downloads).toEqual([result]);
+			expect(check.status()).toBe('idle');
+		}
+	});
+
+	it('goes on with a followed download through lost answers, and gives it up once they stay lost', async () => {
+		const recovered = harness(['checking', 'not-answered', 'not-answered', 'installed']);
+		recovered.model.download();
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(recovered.downloads).toEqual(['installed']);
+
+		const lost = harness(['checking']);
+		lost.model.download();
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(lost.downloads).toEqual([]);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(lost.downloads).toEqual(['download-failed']);
 	});
 });

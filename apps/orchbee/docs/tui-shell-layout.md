@@ -948,7 +948,7 @@ the sidebar surface; without one it offers none. The checkout name is compiled i
 build's stem carries the digest of the checkout that built it, so a staged cohort from another
 checkout never names this one. The marker hides with the sidebar, and the touch Settings row
 places it the same way, ending Settings' target, which otherwise reaches R-7, one cell before it. The GUI sidebar footer shows
-the same marker after Settings, before Update while it shows.
+the same marker.
 
 ## Session switcher control
 

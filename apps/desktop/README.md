@@ -206,10 +206,16 @@ It runs the new version's bundled Client with this window's Session arguments,
 `negotiatedCapabilities` include `compatibility-window`; otherwise that Client first restarts the
 Session onto its version, as [Session update](#session-update) describes for a move, and a
 Terminal Host that must be replaced asks the focused document first. A switch that cannot go ahead
-tells every document why it waits, which the diagnostic log records too, and Update in the sidebar
-footer and About offers it, showing nothing while the switch runs, until a press or the next
-connect tries again. A press, or Setup's launch below, first asks about unsaved edits, and
-cancelling that leaves the update offered.
+tells every document why it waits, which the diagnostic log records too, and Update in the rail
+and About offers it until a press or the next connect tries again. A press, or Setup's launch
+below, first asks about unsaved edits, and cancelling that leaves the update offered.
+
+Main's offer also says where its update stands. From a press, or from the next try of a switch
+already offered, until the window has left, it is running, at one of the steps downloading,
+installing and switching, with how many managed machines a Session restart still waits for. Once
+that try waits or fails, it names why, until another one begins or the store names something else.
+A document that loads meanwhile gets the same offer, so Update never hides under a press. A switch
+nobody pressed that was never offered shows nothing while it runs.
 
 Update also offers the store's ready version: the version an automatic update staged and named in
 `ready.json`, while its runtime and window parts are staged in `versions\<version>\` and
@@ -219,6 +225,13 @@ active Client, `install <version> --format json`, which activates the staged ver
 download while the page says it installs; the window then switches as above, asking about unsaved
 edits first and showing the progress of any Session restart. An install that fails says so, and
 Update offers the version again.
+
+A press on a version nothing has downloaded, which only the Session's Server knows while automatic
+download is off, reaches Main as well, which offers it as downloading. The page then has the Server
+run the download and tells Main how the run ended; Main reads the store again and, once it names
+that version or a newer one, installs and switches as for a press on a ready version, or names why
+the download failed. A document that loads while Main waits for that end asks the Server anew, which
+joins the run under way.
 
 A second launch only brings the
 open window forward, except Setup's own launch on Windows: Setup's `[Run]` entry first writes
@@ -319,7 +332,7 @@ open to quit, and not by copying from the `.dmg`, which needs the app to quit.
    window quits and opens again running it, with no press: About's version row shows it, and the
    terminal and its command still run.
 2. Change a file in the File Bar without saving it, then install the newest build. The window keeps
-   running, and its sidebar footer shows Update.
+   running, and its rail shows the update sign above the doors, with the sidebar hidden too.
 3. Refusal: move the newest version's bundled Client aside (`<stem>.exe` in its
    `resources\cohort\` folder; on macOS `<stem>` in `Contents/Resources/cohort/`). Press Update,
    leave the change unsaved at the save question, and check that the waiting notice appears, the
@@ -348,7 +361,8 @@ Session's restart tier says, because that tier reads the store's active version,
 application copied from the disk image may still be installing.
 The restart's new Server runs from the store's folder of this version once that version is active,
 and never from an AppImage's mount: there the restart fails and the Session keeps running.
-Meanwhile the page's notice says the Session is updating, and Update hides. The restart ends the
+Meanwhile the page's notice says the Session is updating, and Update hides, or shows that it runs
+where a press asked for the move. The restart ends the
 document's connection as any Server end does, and the window reloads once the new Server serves the
 Session, as [Server connection](#server-connection) describes.
 
@@ -363,7 +377,7 @@ Each restart first reads `status server` and restarts nothing once the Session r
 Client's version or a newer one. One refused as `busy`, because another restart, a stop or a Worker
 replacement is under way, reads and asks again every five seconds for as long as a restart may
 take. A restart the Session refuses, or one that fails, leaves it on the older version. The
-window-update port then offers the move, and the page shows Update in the sidebar footer and About
+window-update port then offers the move, and the page shows Update in the rail and About
 with a notice that names why it waits: a configured command or plugin job runs, an older Client
 that cannot reconnect by itself is connected, another update of the Session is still under way, a
 Terminal Host must be replaced, or another reason. A press tries again. For the first three, a

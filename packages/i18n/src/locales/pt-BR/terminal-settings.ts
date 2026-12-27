@@ -179,8 +179,6 @@ export const ptBRTerminalSettingsMessages = {
 		'Baixando {version}… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': 'Instalando…',
 	'terminal.settings.page.about.updates.download': 'Baixar instalador',
-	'terminal.settings.page.about.updates.schedule':
-		'O Orchbee também verifica a cada hora enquanto as atualizações automáticas estão ativadas.',
 	'terminal.settings.page.about.updates.upToDate': 'O Orchbee está atualizado.',
 	'terminal.settings.page.about.updates.failed':
 		'Não foi possível verificar se há atualizações. Tente novamente ou instale pelo orchbee.com; os terminais e os agentes continuam em execução.',
@@ -257,10 +255,6 @@ export const ptBRTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminais após reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Retoma as conversas dos agentes compatíveis; os outros terminais mostram novamente a saída recente. Fica guardado neste computador e pode incluir segredos.',
-	'terminal.settings.page.automaticUpdates.label': 'Atualizações automáticas',
-	'terminal.settings.page.automaticUpdates.aliases': 'atualizar, atualização, upgrade',
-	'terminal.settings.page.automaticUpdates.description':
-		'Baixa novas versões em segundo plano, para todas as sessões deste computador. Nada é reiniciado até você clicar em Atualizar.',
 	'terminal.settings.page.applicationTheme.label': 'Tema do aplicativo',
 	'terminal.settings.page.applicationTheme.aliases':
 		'modo escuro, modo claro, dark mode, light mode',

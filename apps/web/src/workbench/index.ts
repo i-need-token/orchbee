@@ -28,10 +28,13 @@ export type {
 export type {
 	WorkbenchClientUpdate,
 	WorkbenchUpdateOffer,
+	WorkbenchUpdateCheckAction,
 	WorkbenchUpdateCheckAnswer,
+	WorkbenchUpdateCheckStatus,
 	WorkbenchUpdateCheckUnavailableReason,
 	WorkbenchUpdateInstallState,
 	WorkbenchUpdatePhase,
+	WorkbenchUpdateProgress,
 	WorkbenchUpdateWait,
 } from './types/workbench-client-update';
 export { WorkbenchUpdateCheckModel } from './model/WorkbenchUpdateCheckModel';

@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 
 import {
 	DesktopWindowUpdateRendererMessageSchema,
 	type DesktopRelaunchPlace,
 	type DesktopSessionUpdateState,
+	type DesktopUpdateDownloadResult,
+	type DesktopUpdateProgress,
 	type DesktopUpdateWait,
 	type DesktopWindowUpdateMainMessage,
 	type DesktopWindowUpdateOffer,
@@ -217,6 +220,30 @@ interface TerminalsLeft {
 	readonly terminalIds: readonly string[];
 }
 
+/** The step of an update under way, as its offer names it. */
+type UpdateStep = Extract<DesktopUpdateProgress, { readonly state: 'running' }>['step'];
+
+/**
+ * An update under way that its offer shows: one of this window to `version`, whose last step is the
+ * switch, or the move of the Session onto this window's version that the person asked for.
+ */
+type UpdateRun =
+	| { readonly kind: 'session' }
+	| { readonly kind: 'window'; readonly step: UpdateStep; readonly version: string };
+
+/** Why the last try of this window's update to `version` stopped. */
+interface UpdateStop {
+	readonly progress: Extract<DesktopUpdateProgress, { readonly state: 'stopped' }>;
+	readonly version: string;
+}
+
+/** What the offer of a window update is at each step: the store names its version ready, then active. */
+const OFFERED_AT = {
+	downloading: 'download',
+	installing: 'install',
+	switching: 'window',
+} as const satisfies Readonly<Record<UpdateStep, DesktopWindowUpdateOffer['kind']>>;
+
 /** The Host replacement a document was asked about, until its answer or its withdrawal. */
 type HostReplacement =
 	| {
@@ -251,9 +278,14 @@ interface ServedPort {
  * fallback does, the window switches to it by itself, with no click: at once when that version
  * joins the Session as it runs, which the Session's own Server, or the new window, then moves;
  * otherwise, and always after this window's own click, once that version's Client decided on a
- * restart of the Session and ran it. A switch waits while the page holds unsaved edits or a web
- * page asks before it is left, which the person's own click asks about, and Update offers it while
- * it waits for them, for the person's answer, or for why the Session refused it. A restart refused
+ * restart of the Session and ran it. The person may also ask for a version that nothing downloaded,
+ * as while automatic download is off: the page has the Session's Server download it, and the window
+ * goes on as after a click on a ready one once the store names it. A switch waits while the page
+ * holds unsaved edits or a web page asks before it is left, which the person's own click asks about,
+ * and Update offers it while it waits for them, for the person's answer, or for why the Session
+ * refused it. An offer the person has seen stays while its update runs, says the step it is at,
+ * and, once the update stopped, why, so no press and no switch takes it out of sight; one that the
+ * window makes by itself and nobody saw offered shows nothing. A restart refused
  * because another one runs is decided again once that one ends; a Session that runs the version
  * already needs none. Terminals that no restart can keep restart only once the person confirms, and
  * that confirmation decides again, so a Session that moved meanwhile restarts nothing; an open
@@ -269,6 +301,11 @@ interface ServedPort {
  * trying them, and the person's restart of those terminals moves them at once.
  */
 export class DesktopWindowUpdate {
+	/**
+	 * The version a press waits to go on with: until the store names it, or a newer one, ready, and
+	 * what the window does by itself meanwhile has ended.
+	 */
+	#awaited: string | null = null;
 	#checking = false;
 	/** The version a click's install made active, whose switch the click drives. */
 	#clicked: string | null = null;
@@ -282,8 +319,12 @@ export class DesktopWindowUpdate {
 	#install: string | null = null;
 	/** The latest connect's Session answer, which decides again once a move that ran during it ends. */
 	#latest: ServerStartAnswer | null = null;
+	/** The newer window starts and this one ends, so what Update shows stays as it is. */
+	#leaving = false;
 	/** The terminals left on older Hosts, which Update's offers take precedence over. */
 	#left: TerminalsLeft | null = null;
+	/** How many managed machines the restart under way still waits for. */
+	#machines = 0;
 	/** The latest watch of the moves off older Hosts: an earlier one ends at its next step. */
 	#movesWatch = 0;
 	readonly #olderSessionStop: OlderSessionStop;
@@ -294,7 +335,11 @@ export class DesktopWindowUpdate {
 	#reading: Promise<void> | null = null;
 	#replacing: HostReplacement | undefined;
 	#rereadRequested = false;
+	/** The update under way that the offer shows. */
+	#run: UpdateRun | null = null;
 	#session: SessionMove | null = null;
+	/** Why the window's update last stopped, until its next try or a change of what the store names. */
+	#stop: UpdateStop | null = null;
 	#stopWatching: (() => void) | undefined;
 	#store: WindowStoreReading = EMPTY_STORE;
 	/** The switch the window began by itself while it runs, which answers whether the window left. */
@@ -464,6 +509,7 @@ export class DesktopWindowUpdate {
 		if (version === null || this.#disposed || this.#checking) return false;
 		this.#tried = version;
 		this.#checking = true;
+		if (this.#offersWindowUpdate()) this.#begin('switching', version);
 		let left = false;
 		try {
 			if (!(await this.#leaves(asks))) return false;
@@ -521,6 +567,12 @@ export class DesktopWindowUpdate {
 				case 'desktop-window-update-older-session-stop':
 					void this.#olderSessionStop.request();
 					return;
+				case 'desktop-window-update-download-requested':
+					this.#requestDownload(message.data.version);
+					return;
+				case 'desktop-window-update-download-ended':
+					void this.#endDownload(message.data.result);
+					return;
 			}
 		});
 		port.start();
@@ -560,9 +612,11 @@ export class DesktopWindowUpdate {
 
 	/**
 	 * Tells every open document how many managed machines a restart still waits for, 0 once none
-	 * does; each document shows it in its notice.
+	 * does; each document shows it in its notice, and beside the offer of the update it holds up.
 	 */
 	readonly #reportMachines = (pending: number): void => {
+		this.#machines = pending;
+		this.#publish();
 		this.#tellAll({ pending, type: 'desktop-window-update-machines' });
 	};
 
@@ -574,6 +628,67 @@ export class DesktopWindowUpdate {
 		}
 	}
 
+	/** Sends `message` to the document that asked, while it is open, or with none to every document. */
+	#tell(served: ServedPort | null, message: DesktopWindowUpdateMainMessage): void {
+		if (served === null) this.#tellAll(message);
+		else if (served.open) served.port.postMessage(message);
+	}
+
+	/** Whether the documents show an update of this window, which then stays in sight while it runs. */
+	#offersWindowUpdate(): boolean {
+		const kind = this.#published?.kind;
+		return kind === 'window' || kind === 'install' || kind === 'download';
+	}
+
+	/**
+	 * The update of this window to `version` is at `step`, which its offer says from now on; one that
+	 * `waits` goes on with {@link #switchByItself} once it can.
+	 */
+	#begin(step: UpdateStep, version: string, waits = false): void {
+		this.#awaited = waits ? version : null;
+		this.#machines = 0;
+		this.#run = { kind: 'window', step, version };
+		this.#stop = null;
+		this.#publish();
+	}
+
+	/** The update of this window to `version` stopped for `reason`, which its offer says until the next try. */
+	#stopRun(version: string, reason: UpdateStop['progress']['reason'], movesItself = false): void {
+		this.#awaited = null;
+		this.#run = null;
+		this.#stop = { progress: { movesItself, reason, state: 'stopped' }, version };
+		this.#publish();
+	}
+
+	/**
+	 * An update of this window that nothing carries on ended without a word, as one whose question
+	 * about unsaved edits the person cancelled: its offer is as it was. The Server's download goes on
+	 * whatever the window does meanwhile.
+	 */
+	#endRun(): void {
+		if (this.#checking || this.#leaving) return;
+		if (this.#run?.kind === 'window' && this.#run.step !== 'downloading') {
+			this.#awaited = null;
+			this.#run = null;
+		}
+		this.#publish();
+	}
+
+	/**
+	 * The switch to `version` waits for `reason`, for a Session whose Server runs `sessionVersion`:
+	 * its offer says so, and the document that asked, or with none every document.
+	 */
+	#switchWaits(
+		served: ServedPort | null,
+		reason: DesktopUpdateWait,
+		version: string,
+		sessionVersion?: string | null,
+	): void {
+		const waiting = this.#waiting(reason, version, sessionVersion);
+		this.#stopRun(version, reason, waiting.movesItself);
+		this.#tell(served, waiting);
+	}
+
 	/**
 	 * The message that an update onto `version` waits for `reason`, for a Session whose Server runs
 	 * `sessionVersion`, or as the window's latest connect found it.
@@ -582,7 +697,7 @@ export class DesktopWindowUpdate {
 		reason: DesktopUpdateWait,
 		version: string,
 		sessionVersion: string | null = this.#latest?.sessionVersion ?? null,
-	): DesktopWindowUpdateMainMessage {
+	): Extract<DesktopWindowUpdateMainMessage, { type: 'desktop-window-update-waiting' }> {
 		return {
 			movesItself: this.#movesItself(reason, sessionVersion, version),
 			reason,
@@ -691,6 +806,7 @@ export class DesktopWindowUpdate {
 
 	#setSession(session: SessionMove | null): void {
 		this.#session = session;
+		if (session?.state !== 'updating' && this.#run?.kind === 'session') this.#run = null;
 		this.#publish();
 	}
 
@@ -715,7 +831,10 @@ export class DesktopWindowUpdate {
 		const latest = this.#latest;
 		if (this.#connects !== connects && latest !== null && !this.#disposed) {
 			void this.moveSession(latest);
-		} else void this.#switchByItself();
+			return;
+		}
+		void this.#switchByItself();
+		this.#endRun();
 	}
 
 	/**
@@ -827,8 +946,9 @@ export class DesktopWindowUpdate {
 
 	/**
 	 * Takes in what the store names now: the version the window switches to, which it then tries,
-	 * and the ready version Update offers. A move of the Session that waits is no longer offered once
-	 * the window switches instead or the store holds this window's version back.
+	 * and the ready version Update offers; why an earlier update stopped goes with the version it was
+	 * about. A move of the Session that waits is no longer offered once the window switches instead or
+	 * the store holds this window's version back.
 	 */
 	#apply(store: WindowStoreReading): void {
 		const ownVersion = this.#options.ownVersion;
@@ -837,68 +957,106 @@ export class DesktopWindowUpdate {
 			ownVersion,
 			store,
 		});
+		const install = resolveWindowInstallOffer({ ownVersion, store });
 		if (target !== this.#target) this.#tried = null;
+		if (target !== this.#target || install !== this.#install) this.#stop = null;
 		this.#store = store;
 		this.#target = target;
-		this.#install = resolveWindowInstallOffer({ ownVersion, store });
+		this.#install = install;
 		if (this.#session?.state !== 'updating' && !this.#movesOntoOwnVersion()) this.#session = null;
 		void this.#switchByItself();
 		this.#publish();
 	}
 
-	/**
-	 * Sends every served document what Update offers when that changed: the version the window
-	 * switches to while that switch waits, and nothing while it runs by itself, before the ready
-	 * version a click installs, before a move of the Session onto this window's own version, and
-	 * with none of them, the terminals left on older Hosts.
-	 */
+	/** Sends every served document what Update offers when that, or where its update stands, changed. */
 	#publish(): void {
-		const session = this.#session;
-		const left = this.#left;
-		let offer: DesktopWindowUpdateOffer | null = null;
-		if (this.#target !== null) {
-			if (this.#switching === null) offer = { kind: 'window', version: this.#target };
-		} else if (this.#install !== null) offer = { kind: 'install', version: this.#install };
-		else if (session !== null) {
-			offer = {
-				kind: 'session',
-				movesItself:
-					session.state !== 'updating' &&
-					this.#movesItself(session.state, session.sessionVersion, this.#options.ownVersion),
-				sessionVersion: session.sessionVersion,
-				state: session.state,
-				version: this.#options.ownVersion,
-			};
-		} else if (left !== null) {
-			offer = {
-				hostVersion: left.hostVersion,
-				kind: 'terminals-left',
-				terminalIds: [...left.terminalIds],
-				version: left.sessionVersion,
-			};
-		}
-		if (sameOffer(offer, this.#published)) return;
+		const offer = this.#offer();
+		if (isDeepStrictEqual(offer, this.#published)) return;
 		this.#published = offer;
 		this.#tellAll({ offer, type: 'desktop-window-update-offered' });
 	}
 
 	/**
-	 * Switches to the version the store made active, with no click. A switch this window's click
-	 * installed asks about unsaved edits and decides on the Session restart first, showing its
-	 * progress. Any other one asks nothing: it waits while the page holds unsaved edits or a web page
-	 * asks before it is left, trying again every fifteen seconds, and switches at once when its
-	 * version joins the Session as it runs; otherwise that version's Client decides first. Each
-	 * version is tried once; one that could not switch is tried again after a reconnect, and Update offers it meanwhile. A Terminal Host that must be replaced
-	 * asks the document with focus, or the latest focused one.
+	 * What Update offers now: an update under way that the person asked for or saw offered, whatever
+	 * the store names meanwhile; else the version the window switches to while that switch waits, and
+	 * nothing while it runs by itself; else the ready version a click installs; else one whose
+	 * download stopped; else a move of the Session onto this window's own version; and with none of
+	 * them, the terminals left on older Hosts.
+	 */
+	#offer(): DesktopWindowUpdateOffer | null {
+		const run = this.#run;
+		const session = this.#session;
+		if (run?.kind === 'window') {
+			return {
+				kind: OFFERED_AT[run.step],
+				progress: { machines: this.#machines, state: 'running', step: run.step },
+				version: run.version,
+			};
+		}
+		if (run !== null && session !== null) return this.#sessionOffer(session, true);
+		const stop = this.#stop;
+		const stopped = stop === null ? {} : { progress: stop.progress };
+		if (this.#target !== null) {
+			if (this.#switching !== null && stop === null) return null;
+			return { kind: 'window', ...stopped, version: this.#target };
+		}
+		if (this.#install !== null) return { kind: 'install', ...stopped, version: this.#install };
+		if (stop !== null) return { kind: 'download', progress: stop.progress, version: stop.version };
+		if (session !== null) return this.#sessionOffer(session, false);
+		const left = this.#left;
+		if (left === null) return null;
+		return {
+			hostVersion: left.hostVersion,
+			kind: 'terminals-left',
+			terminalIds: [...left.terminalIds],
+			version: left.sessionVersion,
+		};
+	}
+
+	/** The offer of `session`, which runs because the person `asked` for it or stands as it is. */
+	#sessionOffer({ sessionVersion, state }: SessionMove, asked: boolean): DesktopWindowUpdateOffer {
+		const version = this.#options.ownVersion;
+		return {
+			kind: 'session',
+			movesItself: state !== 'updating' && this.#movesItself(state, sessionVersion, version),
+			...(asked
+				? { progress: { machines: this.#machines, state: 'running', step: 'switching' } }
+				: {}),
+			sessionVersion,
+			state,
+			version,
+		};
+	}
+
+	/** What the store names once a press can go on with it: the version it waits for, or a newer one. */
+	#reached(): string | null {
+		const named = this.#target ?? this.#install;
+		return this.#awaited === null || named === null || isNewerProductVersion(this.#awaited, named)
+			? null
+			: named;
+	}
+
+	/**
+	 * Switches to the version the store made active, with no click; before one is active, it installs
+	 * the ready version a press waits for. A switch this window's click installed or waits for asks
+	 * about unsaved edits and decides on the Session restart first, showing its progress. Any other
+	 * one asks nothing: it waits while the page holds unsaved edits or a web page asks before it is
+	 * left, trying again every fifteen seconds, and switches at once when its version joins the
+	 * Session as it runs; otherwise that version's Client decides first. Each version is tried once;
+	 * one that could not switch is tried again after a reconnect, and Update offers it meanwhile. A
+	 * Terminal Host that must be replaced asks the document with focus, or the latest focused one.
 	 */
 	#switchByItself(): Promise<boolean> {
 		const root = this.#options.desktopRoot;
+		if (root === null || this.#checking || this.#disposed) return Promise.resolve(false);
 		const version = this.#target;
-		if (root === null || version === null || this.#checking || this.#disposed) {
+		const reached = this.#reached();
+		if (version === null) {
+			if (reached !== null) void this.#installReady(null, reached);
 			return Promise.resolve(false);
 		}
-		if (this.#tried === version) return Promise.resolve(false);
-		const clicked = this.#clicked === version;
+		if (this.#tried === version && reached === null) return Promise.resolve(false);
+		const clicked = this.#clicked === version || reached !== null;
 		if (!clicked && (this.#heldRetry !== undefined || this.#options.holdsEdits())) {
 			this.#retryHeld();
 			return Promise.resolve(false);
@@ -906,11 +1064,9 @@ export class DesktopWindowUpdate {
 		this.#clicked = null;
 		this.#tried = version;
 		this.#checking = true;
-		const switching = this.#switchNow(root, version, clicked).finally(() => {
-			if (this.#switching === switching) this.#switching = null;
-			if (!this.#disposed) this.#publish();
-		});
+		const switching = this.#switchNow(root, version, clicked);
 		this.#switching = switching;
+		if (this.#offersWindowUpdate()) this.#begin('switching', version);
 		return switching;
 	}
 
@@ -938,7 +1094,7 @@ export class DesktopWindowUpdate {
 				this.#ask({ joins, kind: 'window', place: null, served: asked, version });
 				return false;
 			}
-			this.#tellAll(this.#waiting(prepared, version, answer?.sessionVersion ?? null));
+			this.#switchWaits(null, prepared, version, answer?.sessionVersion ?? null);
 			return false;
 		} finally {
 			this.#settleRequest(left);
@@ -990,20 +1146,27 @@ export class DesktopWindowUpdate {
 	}
 
 	/**
-	 * A request for anything but the current offer, or one made while a check runs, does nothing:
-	 * the offer the page shows follows Main's, and one check answers every click made during it. A
-	 * ready version installs; a switch that waited is decided on again. Changing this (the Update
-	 * action and its refusal and failure notices) needs a manual real-window self-test before
-	 * merging; its steps are in `apps/desktop/README.md`, Window Update, Manual self-test.
+	 * A request for anything but the current offer, or one made while its update runs, does nothing:
+	 * the offer the page shows follows Main's, and one run answers every click made during it. A
+	 * ready version installs; a switch that waited is decided on again; a click made while the window
+	 * moves the Session by itself goes on after that. The page asks for a download by itself
+	 * ({@link #requestDownload}). Changing this (the Update action and its refusal and
+	 * failure notices) needs a manual real-window self-test before merging; its steps are in
+	 * `apps/desktop/README.md`, Window Update, Manual self-test.
 	 */
 	async #request(
 		served: ServedPort,
 		{ place, version }: { readonly place: DesktopRelaunchPlace | null; readonly version: string },
 	): Promise<void> {
 		const offer = this.#published;
-		if (this.#checking || offer === null || version !== offer.version) return;
+		if (this.#run !== null || offer === null || version !== offer.version) return;
 		// Terminals left on older Hosts are the person's to restart; no Update moves them sooner.
-		if (offer.kind === 'terminals-left') return;
+		if (offer.kind === 'terminals-left' || offer.kind === 'download') return;
+		if (this.#checking) {
+			if (offer.kind === 'install') this.#begin('installing', version, true);
+			if (offer.kind === 'window') this.#begin('switching', version, true);
+			return;
+		}
 		if (offer.kind === 'session') {
 			await this.#requestSessionMove(served, offer.sessionVersion);
 			return;
@@ -1016,6 +1179,7 @@ export class DesktopWindowUpdate {
 		if (root === null) return;
 		this.#tried = version;
 		this.#checking = true;
+		this.#begin('switching', version);
 		let left = false;
 		try {
 			// Asked before anything is prepared: a cancelled update restarts nothing and starts nothing.
@@ -1032,53 +1196,81 @@ export class DesktopWindowUpdate {
 				this.#ask({ joins, kind: 'window', place, served, version });
 				return;
 			}
-			if (served.open) {
-				served.port.postMessage(this.#waiting(prepared, version, answer?.sessionVersion ?? null));
-			}
+			this.#switchWaits(served, prepared, version, answer?.sessionVersion ?? null);
 		} finally {
 			this.#settleRequest(left);
 		}
 	}
 
 	/**
-	 * A click on the ready version `version`: the store's active Client installs it, with no
-	 * download, while the asking document says so; the switch then follows by itself, driven by
-	 * this click, once the store names the version active.
+	 * The person asked for `version`, which nothing has downloaded: the page has the Session's Server
+	 * download it, and {@link #switchByItself} goes on once the store names it, which it may already.
 	 */
-	async #installReady(served: ServedPort, version: string): Promise<void> {
+	#requestDownload(version: string): void {
+		if (this.#options.desktopRoot === null || this.#run !== null) return;
+		this.#begin('downloading', version, true);
+		void this.refresh();
+	}
+
+	/**
+	 * The Server's run that was to download the version ended with `result`. Once the store names the
+	 * version, its install goes on by itself; otherwise the update stopped, or is over when the feed
+	 * offers nothing newer any more.
+	 */
+	async #endDownload(result: DesktopUpdateDownloadResult): Promise<void> {
+		await this.refresh();
+		const run = this.#run;
+		if (this.#disposed || run?.kind !== 'window' || run.step !== 'downloading') return;
+		if (this.#reached() !== null) return;
+		if (result === 'up-to-date') {
+			this.#awaited = null;
+			this.#run = null;
+			this.#publish();
+		} else this.#stopRun(run.version, result === 'installed' ? 'install-failed' : result);
+	}
+
+	/**
+	 * A click on the ready version `version`, made now or while it had to wait: the store's active
+	 * Client installs it, with no download, while the asking document, or with none every document,
+	 * says so; the switch then follows by itself, driven by this click, once the store names the
+	 * version active.
+	 */
+	async #installReady(served: ServedPort | null, version: string): Promise<void> {
 		const active = this.#store.activeRuntime;
-		if (active === null) return;
 		this.#checking = true;
 		let installed = false;
 		try {
-			if (served.open) {
-				served.port.postMessage({ state: 'installing', type: 'desktop-window-update-install' });
-			}
-			installed = await this.#options.installReady(active, version).catch(() => false);
+			this.#begin('installing', version);
+			this.#tell(served, { state: 'installing', type: 'desktop-window-update-install' });
+			installed =
+				active !== null && (await this.#options.installReady(active, version).catch(() => false));
 			if (this.#disposed) return;
 			this.#options.recordEvent(
 				'info',
 				installed ? 'window-update-installed' : 'window-update-install-failed',
 			);
 			if (installed) this.#clicked = version;
-			if (served.open) {
-				served.port.postMessage({
-					state: installed ? 'installed' : 'failed',
-					type: 'desktop-window-update-install',
-				});
-			}
+			else this.#stopRun(version, 'install-failed');
+			this.#tell(served, {
+				state: installed ? 'installed' : 'failed',
+				type: 'desktop-window-update-install',
+			});
 		} finally {
 			this.#checking = false;
 		}
-		if (installed) await this.refresh();
+		if (!installed) return;
+		await this.refresh();
+		this.#endRun();
 	}
 
 	/**
 	 * Asks the document `replacing.served` whether every terminal may restart, and while the
 	 * question stays open reads what the Session runs: once it runs the version the question is
-	 * about, or a newer one, the question is withdrawn and nothing restarts.
+	 * about, or a newer one, the question is withdrawn and nothing restarts. The offer of a switch
+	 * says meanwhile that it waits for the person.
 	 */
 	#ask(replacing: HostReplacement): void {
+		if (replacing.kind === 'window') this.#stopRun(replacing.version, 'host-required');
 		if (!replacing.served.open) return;
 		this.#replacing = replacing;
 		replacing.served.port.postMessage({ type: 'desktop-window-update-host-replacement' });
@@ -1116,8 +1308,10 @@ export class DesktopWindowUpdate {
 			this.#setSession(null);
 			return;
 		}
+		this.#stop = null;
 		this.#tried = null;
 		void this.#switchByItself();
+		this.#publish();
 	}
 
 	/**
@@ -1145,10 +1339,11 @@ export class DesktopWindowUpdate {
 		}
 		const root = this.#options.desktopRoot;
 		if (!confirmed || root === null) {
-			if (served.open) served.port.postMessage(this.#waiting('host-required', replacing.version));
+			this.#switchWaits(served, 'host-required', replacing.version);
 			return;
 		}
 		this.#checking = true;
+		this.#begin('switching', replacing.version);
 		let left = false;
 		try {
 			if (!(await this.#leaves())) return;
@@ -1160,14 +1355,14 @@ export class DesktopWindowUpdate {
 				return;
 			}
 			if (prepared !== 'host-required') {
-				if (served.open) served.port.postMessage(this.#waiting(prepared, replacing.version));
+				this.#switchWaits(served, prepared, replacing.version);
 				return;
 			}
 			const stopped = await this.#options.stopSession().catch(() => false);
 			if (this.#disposed) return;
 			if (!stopped) {
 				this.#options.recordEvent('info', 'window-update-waiting', { reason: 'stop-failed' });
-				if (served.open) served.port.postMessage(this.#waiting('other', replacing.version));
+				this.#switchWaits(served, 'other', replacing.version);
 				return;
 			}
 			this.#options.recordEvent('info', 'window-update-host-replaced');
@@ -1188,7 +1383,7 @@ export class DesktopWindowUpdate {
 		this.#checking = true;
 		const connects = this.#connects;
 		try {
-			this.#setSession({ sessionVersion, state: 'updating' });
+			this.#beginSessionMove(sessionVersion);
 			const restart = await this.#options
 				.restartSession({ joins: true, sessionOlder: true }, this.#reportMachines)
 				.catch((): UpdateRestart => 'failed');
@@ -1205,6 +1400,13 @@ export class DesktopWindowUpdate {
 		}
 	}
 
+	/** The move of the Session that the person asked for runs, which its offer says from now on. */
+	#beginSessionMove(sessionVersion: string): void {
+		this.#machines = 0;
+		this.#run = { kind: 'session' };
+		this.#setSession({ sessionVersion, state: 'updating' });
+	}
+
 	/**
 	 * The person confirmed that every terminal restarts for this window's version. The move decides
 	 * again first, since the Session may have moved since the question: a Session that runs this
@@ -1217,7 +1419,7 @@ export class DesktopWindowUpdate {
 		this.#checking = true;
 		try {
 			if (!(await this.#leaves())) return;
-			this.#setSession({ sessionVersion, state: 'updating' });
+			this.#beginSessionMove(sessionVersion);
 			const restart = await this.#options
 				.restartSession({ joins: true, sessionOlder: true }, this.#reportMachines)
 				.catch((): UpdateRestart => 'failed');
@@ -1276,7 +1478,7 @@ export class DesktopWindowUpdate {
 	/**
 	 * Switches for the document that asked, or with none for every document, which hears a launch
 	 * that failed, and whether a confirmed Host replacement had stopped the Session before it
-	 * (`sessionStopped`).
+	 * (`sessionStopped`); the offer then says so too.
 	 */
 	async #switchFor(
 		served: ServedPort | null,
@@ -1288,25 +1490,24 @@ export class DesktopWindowUpdate {
 		const outcome = await this.#switch(version, place, asks);
 		if (outcome === 'failed') {
 			this.#options.recordEvent('error', 'window-update-launch-failed', { sessionStopped });
-			const message: DesktopWindowUpdateMainMessage = {
-				sessionStopped,
-				type: 'desktop-window-update-failed',
-			};
-			if (served === null) this.#tellAll(message);
-			else if (served.open) served.port.postMessage(message);
+			this.#tell(served, { sessionStopped, type: 'desktop-window-update-failed' });
+			this.#stopRun(version, sessionStopped ? 'session-stopped' : 'launch-failed');
 		}
 		return outcome;
 	}
 
 	/**
-	 * Ends a request that asked to leave; one this window did not leave for asks again the next time,
-	 * and a switch the store asked for meanwhile goes ahead.
+	 * Ends a request that asked to leave, or a switch the window began by itself; one this window did
+	 * not leave for asks again the next time, and a switch the store asked for meanwhile goes ahead.
 	 */
 	#settleRequest(left: boolean): void {
 		this.#checking = false;
+		this.#leaving = left;
 		if (left) return;
+		this.#switching = null;
 		this.#options.stay();
 		void this.#switchByItself();
+		this.#endRun();
 	}
 }
 
@@ -1324,28 +1525,4 @@ function waitOf(restart: Exclude<UpdateRestart, 'not-needed' | 'restarted'>): De
 
 function delay(milliseconds: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-function sameOffer(
-	left: DesktopWindowUpdateOffer | null,
-	right: DesktopWindowUpdateOffer | null,
-): boolean {
-	if (left === null || right === null) return left === right;
-	if (left.kind !== right.kind || left.version !== right.version) return false;
-	if (left.kind === 'window' || right.kind === 'window') return true;
-	if (left.kind === 'install' || right.kind === 'install') return true;
-	if (left.kind === 'terminals-left' || right.kind === 'terminals-left') {
-		return (
-			left.kind === 'terminals-left' &&
-			right.kind === 'terminals-left' &&
-			left.hostVersion === right.hostVersion &&
-			left.terminalIds.length === right.terminalIds.length &&
-			left.terminalIds.every((terminalId, index) => right.terminalIds[index] === terminalId)
-		);
-	}
-	return (
-		left.sessionVersion === right.sessionVersion &&
-		left.state === right.state &&
-		left.movesItself === right.movesItself
-	);
 }

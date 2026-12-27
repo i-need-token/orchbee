@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { NavigationIcon } from '../../../navigation-icon';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
+import type { WorkbenchClientUpdateView } from '../../hooks/useWorkbenchClientUpdate';
 import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
 import type { WorkbenchProjectAgentsView } from '../../types/workbench-agent-overview';
 import { ignorePortaledMenuRequest } from '../../utils/ignorePortaledMenuRequest';
@@ -16,6 +17,7 @@ import { RailMark } from './components/rail-mark/RailMark';
 import { RailProjectCard } from './components/rail-project-card/RailProjectCard';
 import { RailProjectIconChooser } from './components/rail-project-icon-chooser/RailProjectIconChooser';
 import { RailScopeButton } from './components/rail-scope-button/RailScopeButton';
+import { RailUpdateSign } from './components/rail-update-sign/RailUpdateSign';
 import { useRailMenu, type RailMenuOptions } from './hooks/useRailMenu';
 import styles from './WorkbenchRail.module.css';
 
@@ -39,6 +41,8 @@ interface WorkbenchRailProps extends RailMenuOptions {
 	readonly settingsLabel: string;
 	readonly settingsShortcutId: string;
 	readonly settingsShortcutLabel: string | undefined;
+	/** Update's sign, or the mark on Settings that a newer version is out; absent while neither shows. */
+	readonly update: WorkbenchClientUpdateView | undefined;
 }
 
 /** A right click asks for a menu alone, so the keys stay with what has them and return there. */
@@ -76,9 +80,10 @@ function askForMenu(event: React.KeyboardEvent<HTMLElement>): void {
 /**
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
  * product's mark, which has the list show every Workspace, a tile for each Project, which has it show
- * that one, and at the foot what belongs to no Workspace. The raised tile, whose list shows, hides it,
- * so each tile is its own way back. It switches what the list shows, never what the window does. A
- * tile has the menu of its Project's heading in the list, and everything else the list's own.
+ * that one, and at the foot what belongs to no Workspace, Update's sign above the doors while a newer
+ * version waits for the person. The raised tile, whose list shows, hides it, so each tile is its own
+ * way back. It switches what the list shows, never what the window does. A tile has the menu of its
+ * Project's heading in the list, and everything else the list's own.
  */
 export const WorkbenchRail = React.memo(function WorkbenchRail({
 	activateWorkspace,
@@ -102,6 +107,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	settingsShortcutLabel,
 	sidebarMenu,
 	subscribeNavigation,
+	update,
 	workspaceLocationSource,
 	worktreeCommands,
 }: WorkbenchRailProps): React.ReactNode {
@@ -200,6 +206,9 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 						))}
 					</div>
 					<div className={styles['foot']}>
+						{update?.shows === 'sign' ? (
+							<RailUpdateSign source={update.source} onUpdate={update.onUpdate} />
+						) : null}
 						{onProcessesPage === undefined ? null : (
 							<RailDoor
 								icon='plug'
@@ -212,7 +221,14 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 						)}
 						<RailDoor
 							icon='settings'
-							label={settingsLabel}
+							label={
+								update?.shows === 'mark'
+									? intl.formatMessage(workbenchMessages.updateNewVersionAt, {
+											place: settingsLabel,
+										})
+									: settingsLabel
+							}
+							marked={update?.shows === 'mark'}
 							onPress={onSettings}
 							shortcutId={settingsShortcutId}
 							shortcutLabel={settingsShortcutLabel}

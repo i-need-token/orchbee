@@ -1,0 +1,97 @@
+/* A 28 px tile in the middle of a 36 px slot, as the doors below it have. */
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	margin: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-0);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
+}
+
+.tile {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-action-primary);
+	color: var(--ob-sys-color-action-primary-text);
+}
+
+.root:hover:not([data-running]) .tile {
+	background: var(--ob-sys-color-action-primary-hover);
+}
+
+.root:active:not([data-running]) .tile {
+	background: var(--ob-sys-color-action-primary-pressed);
+}
+
+/* The focus line stands off the tile, as a primary button's does. */
+.root:focus-visible {
+	outline: none;
+}
+
+.root:focus-visible .tile {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: var(--ob-ref-space-0-5);
+}
+
+/* The product's spinner, in the arrow's place: the tile a person pressed stays as it was. */
+.spinner {
+	display: inline-flex;
+	flex: none;
+	animation: rail-update-spin var(--ob-sys-motion-duration-spin) var(--ob-sys-motion-easing-spin)
+		infinite;
+}
+
+@keyframes rail-update-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+/* The loading sign's size and line. */
+.ring {
+	display: block;
+	flex: none;
+	width: var(--ob-ref-size-icon-md);
+	height: var(--ob-ref-size-icon-md);
+	fill: none;
+	stroke: currentcolor;
+	stroke-linecap: round;
+	stroke-width: 1.5;
+	transform: rotate(-90deg);
+}
+
+.ringTrack {
+	opacity: var(--ob-sys-opacity-disabled);
+}
+
+.ringArrived {
+	transition: stroke-dasharray var(--ob-sys-motion-duration-normal)
+		var(--ob-sys-motion-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.spinner {
+		animation: none;
+	}
+
+	.ringArrived {
+		transition: none;
+	}
+}
+
+/* Touch sizes: the slot is as tall as a row, and the tile in it keeps its size. */
+:global([data-workbench-touch]) .root {
+	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	margin: var(--ob-ref-space-0);
+}

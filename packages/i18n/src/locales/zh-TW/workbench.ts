@@ -87,8 +87,6 @@ export const zhTWWorkbenchMessages = {
 	'workbench.sidebar.items.shortcuts': '快速鍵',
 	'workbench.sidebar.items.update': '更新',
 	'workbench.sidebar.items.updateTooltip': '切換至 Orchbee {version}。終端機會繼續執行。',
-	'workbench.sidebar.items.updateSessionTooltip':
-		'將工作階段更新至 Orchbee {version}。終端機會繼續執行。',
 	'workbench.repository.star': '在 GitHub 上按 Star',
 	'workbench.repository.starButton': '按個 Star',
 	'workbench.repository.starHint': '用得還順手嗎？在 GitHub 上按個 Star，能讓更多人認識 Orchbee。',

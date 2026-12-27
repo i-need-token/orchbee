@@ -180,8 +180,6 @@ export const frFRTerminalSettingsMessages = {
 		'Téléchargement de {version}… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': 'Installation…',
 	'terminal.settings.page.about.updates.download': 'Obtenir le programme d’installation',
-	'terminal.settings.page.about.updates.schedule':
-		'Orchbee vérifie également toutes les heures tant que les mises à jour automatiques sont activées.',
 	'terminal.settings.page.about.updates.upToDate': 'Orchbee est à jour.',
 	'terminal.settings.page.about.updates.failed':
 		'Impossible de rechercher des mises à jour. Réessayez, ou installez depuis orchbee.com : les terminaux et les agents continuent de s’exécuter.',
@@ -258,10 +256,6 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': 'Restaurer les terminaux après un redémarrage',
 	'terminal.settings.page.restoreTerminals.description':
 		'Reprend les conversations des agents pris en charge ; les autres terminaux affichent de nouveau leur sortie récente. Conservé sur cet ordinateur ; peut contenir des secrets.',
-	'terminal.settings.page.automaticUpdates.label': 'Mises à jour automatiques',
-	'terminal.settings.page.automaticUpdates.aliases': 'mise à niveau, mise à jour, upgrade, update',
-	'terminal.settings.page.automaticUpdates.description':
-		'Télécharger les nouvelles versions en arrière-plan, pour toutes les sessions de cet ordinateur. Rien ne redémarre tant que vous n’avez pas cliqué sur Mettre à jour.',
 	'terminal.settings.page.applicationTheme.label': 'Thème de l’application',
 	'terminal.settings.page.applicationTheme.aliases':
 		'mode sombre, mode clair, dark mode, light mode',

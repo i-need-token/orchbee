@@ -94,8 +94,6 @@ export const frFRWorkbenchMessages = {
 	'workbench.sidebar.items.update': 'Mettre à jour',
 	'workbench.sidebar.items.updateTooltip':
 		'Passer à Orchbee {version}. Les terminaux continuent de s’exécuter.',
-	'workbench.sidebar.items.updateSessionTooltip':
-		'Mettre à jour la session vers Orchbee {version}. Les terminaux continuent de s’exécuter.',
 	'workbench.repository.star': 'Mettre une étoile sur GitHub',
 	'workbench.repository.starButton': 'Mettre une étoile',
 	'workbench.repository.starHint':

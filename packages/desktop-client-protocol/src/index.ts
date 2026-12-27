@@ -118,6 +118,8 @@ export type {
 	DesktopOlderSessionStop,
 	DesktopRelaunchPlace,
 	DesktopSessionUpdateState,
+	DesktopUpdateDownloadResult,
+	DesktopUpdateProgress,
 	DesktopUpdateWait,
 	DesktopWindowUpdateMainMessage,
 	DesktopWindowUpdateOffer,

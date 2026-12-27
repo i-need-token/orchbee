@@ -9,6 +9,10 @@ import {
 import * as React from 'react';
 
 import {
+	clientUpdateWaitMessage,
+	SESSION_UPDATE_WAIT_MESSAGES,
+} from '../../client-update-progress';
+import {
 	isWorkbenchDirectoryRefusalNotice,
 	readWorkbenchCloseSubject,
 	workbenchActionOutcomeNotice,
@@ -686,7 +690,7 @@ export function useWorkbenchAuthorityNotice(
 	});
 	const reportUpdateWaiting = useMemoizedFn((reason: WorkbenchUpdateWait, movesItself: boolean) => {
 		setNotice({
-			descriptor: (movesItself ? UPDATE_WAITS_BY_ITSELF : UPDATE_WAITS)[reason],
+			descriptor: clientUpdateWaitMessage('window', reason, movesItself),
 			lifetime: 'until-press',
 		});
 	});
@@ -740,9 +744,7 @@ export function useWorkbenchAuthorityNotice(
 						values: { version: offer.version },
 					}
 				: {
-						descriptor: (offer.movesItself ? SESSION_UPDATE_WAITS_BY_ITSELF : SESSION_UPDATE_WAITS)[
-							offer.state
-						],
+						descriptor: clientUpdateWaitMessage('session', offer.state, offer.movesItself),
 						lifetime: 'until-press',
 						values: { sessionVersion: offer.sessionVersion },
 					},
@@ -873,53 +875,9 @@ export function useWorkbenchAuthorityNotice(
 	};
 }
 
-/** Why a switch to a newer version waits, as its notice words it. */
-const UPDATE_WAITS = {
-	'background-programs': workbenchMessages.updateWaitingBackgroundPrograms,
-	busy: workbenchMessages.updateWaitingBusy,
-	clients: workbenchMessages.updateWaitingClients,
-	'host-required': workbenchMessages.updateWaitingHostRequired,
-	other: workbenchMessages.updateWaitingOther,
-} as const satisfies Record<WorkbenchUpdateWait, WorkbenchAuthorityNotice['descriptor']>;
-
-/**
- * Why a switch to a newer version waits, as its notice words it while the Session's Server moves
- * the Session by itself once that ends.
- */
-const UPDATE_WAITS_BY_ITSELF = {
-	...UPDATE_WAITS,
-	'background-programs': workbenchMessages.updateWaitingBackgroundProgramsByItself,
-	busy: workbenchMessages.updateWaitingBusyByItself,
-	clients: workbenchMessages.updateWaitingClientsByItself,
-} as const satisfies Record<WorkbenchUpdateWait, WorkbenchAuthorityNotice['descriptor']>;
-
-/** Why a Session move waits, as its notice words it. */
-const SESSION_UPDATE_WAITS = {
-	'background-programs': workbenchMessages.updateSessionBackgroundPrograms,
-	busy: workbenchMessages.updateSessionBusy,
-	clients: workbenchMessages.updateSessionClients,
-	'host-required': workbenchMessages.updateSessionHostRequired,
-	other: workbenchMessages.updateSessionOther,
-} as const satisfies Record<
-	Exclude<WorkbenchSessionUpdateOffer['state'], 'updating'>,
-	WorkbenchAuthorityNotice['descriptor']
->;
-
-/** Why a Session move waits, as its notice words it while the Session's Server moves it by itself. */
-const SESSION_UPDATE_WAITS_BY_ITSELF = {
-	...SESSION_UPDATE_WAITS,
-	'background-programs': workbenchMessages.updateSessionBackgroundProgramsByItself,
-	busy: workbenchMessages.updateSessionBusyByItself,
-	clients: workbenchMessages.updateSessionClientsByItself,
-} as const satisfies Record<
-	Exclude<WorkbenchSessionUpdateOffer['state'], 'updating'>,
-	WorkbenchAuthorityNotice['descriptor']
->;
-
 const SESSION_UPDATE_DESCRIPTORS: ReadonlySet<WorkbenchAuthorityNotice['descriptor']> = new Set([
 	workbenchMessages.updateSessionUpdating,
-	...Object.values(SESSION_UPDATE_WAITS),
-	...Object.values(SESSION_UPDATE_WAITS_BY_ITSELF),
+	...SESSION_UPDATE_WAIT_MESSAGES,
 ]);
 
 function isSessionUpdateNotice(notice: WorkbenchAuthorityNotice | null): boolean {

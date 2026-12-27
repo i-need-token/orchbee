@@ -39,10 +39,10 @@ export const TERMINAL_SETTING_ENTRIES = {
 		label: messages.pageApplicationThemeLabel,
 	},
 	automaticUpdates: {
-		aliases: messages.pageAutomaticUpdatesAliases,
+		aliases: messages.pageAutomaticDownloadAliases,
 		category: 'about',
 		id: 'about.automatic-updates',
-		label: messages.pageAutomaticUpdatesLabel,
+		label: messages.pageAutomaticDownloadLabel,
 	},
 	backgroundColor: {
 		category: 'appearance',

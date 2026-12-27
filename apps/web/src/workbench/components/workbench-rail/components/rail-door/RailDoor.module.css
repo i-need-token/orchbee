@@ -1,5 +1,6 @@
 /* A 28 px button in the middle of a 36 px slot. */
 .root {
+	position: relative;
 	display: flex;
 	flex: none;
 	align-items: center;
@@ -31,6 +32,17 @@
 
 .root[aria-disabled='true'] {
 	color: var(--ob-sys-color-icon-muted);
+}
+
+/* Over the icon's upper end corner, which the pictures leave free: 7 px from the button's middle. */
+.mark {
+	position: absolute;
+	inset-block-start: calc(50% - var(--ob-ref-space-2-5));
+	inset-inline-start: calc(50% + var(--ob-ref-space-1));
+	inline-size: var(--ob-ref-space-1-5);
+	block-size: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-action-primary);
 }
 
 /* Touch sizes: the button fills a slot as tall as a row. */

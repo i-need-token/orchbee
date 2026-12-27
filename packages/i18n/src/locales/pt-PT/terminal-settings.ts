@@ -179,8 +179,6 @@ export const ptPTTerminalSettingsMessages = {
 		'A transferir {version}… {progress, number, percent}',
 	'terminal.settings.page.about.updates.installing': 'A instalar…',
 	'terminal.settings.page.about.updates.download': 'Obter o instalador',
-	'terminal.settings.page.about.updates.schedule':
-		'O Orchbee também procura de hora a hora enquanto as atualizações automáticas estiverem ativadas.',
 	'terminal.settings.page.about.updates.upToDate': 'O Orchbee está atualizado.',
 	'terminal.settings.page.about.updates.failed':
 		'Não foi possível procurar atualizações. Tente novamente ou instale a partir de orchbee.com — os terminais e os agentes continuam em execução.',
@@ -255,10 +253,6 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.restoreTerminals.label': 'Restaurar terminais após reiniciar',
 	'terminal.settings.page.restoreTerminals.description':
 		'Retoma as conversas dos agentes suportados; os outros terminais voltam a mostrar a saída recente. Guardado neste computador; pode incluir segredos.',
-	'terminal.settings.page.automaticUpdates.label': 'Atualizações automáticas',
-	'terminal.settings.page.automaticUpdates.aliases': 'upgrade, atualizar, atualização',
-	'terminal.settings.page.automaticUpdates.description':
-		'Transferir novas versões em segundo plano, para todas as sessões deste computador. Nada é reiniciado até clicar em Atualizar.',
 	'terminal.settings.page.applicationTheme.label': 'Tema da aplicação',
 	'terminal.settings.page.applicationTheme.aliases':
 		'modo escuro, modo claro, dark mode, light mode',
