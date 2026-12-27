@@ -25,6 +25,7 @@ A person can create a Workspace immediately, then organize it later. A Project i
 ProjectWorkspaceState
 ├── activeLocation: no-workspace | workspace(WorkspaceId)
 ├── expandedProjectIds, recentsExpanded
+├── scopedProjectId: nullable (the Project the sidebar lists)
 ├── projects[]: { id, name } (ordered optional groups)
 └── workspaces[] (ordered)
     └── { id, name, projectId: nullable, directory: { id, path } | null, terminalContextId }
@@ -71,11 +72,12 @@ suppress title or CWD updates on that basis.
 
 ## Decisions and transitions
 
-| Event                       | Guard            | Result                                        |
-| --------------------------- | ---------------- | --------------------------------------------- |
-| `workspace-activated`       | Workspace exists | Select it and disclose its Project or Recents |
-| `project-expansion-toggled` | Project exists   | Fold or unfold that Project                   |
-| `recents-expansion-toggled` | None             | Fold or unfold Recents                        |
+| Event                       | Guard                            | Result                                        |
+| --------------------------- | -------------------------------- | --------------------------------------------- |
+| `workspace-activated`       | Workspace exists                 | Select it and disclose its Project or Recents |
+| `project-expansion-toggled` | Project exists                   | Fold or unfold that Project                   |
+| `recents-expansion-toggled` | None                             | Fold or unfold Recents                        |
+| `scope-chosen`              | Project exists, or none is named | List that Project alone, or every Workspace   |
 
 New Workspace, move, ungroup, new Project and move, dissolve, rename, reorder, close, and Worktree commands go to the authority in Workbench's own event vocabulary, as [Workbench](workbench.md#scope) describes, and settle once a publication carries them.
 
@@ -190,6 +192,24 @@ It never shows content of a conversation; its title is the only text of one.
 A folder is written with `~` for home and stays on one line; a long one is cut in its middle, so its
 start and its last folder both show. The machine is named in its color.
 
+A Project's tile on the [rail](workbench.md#rail) shows the same card with the same timing: the
+Project's name, how many Workspaces it has, and its Agents' states in words, most urgent first.
+
+## The listed Project
+
+The sidebar lists every Workspace, or one Project alone when the person chose its tile on the rail.
+The list then keeps everything else it has. Its one heading has no fold control, as folding the only
+Project would leave nothing: the Project shows unfolded whatever its fold state, is not dragged, and
+its heading shows `+` and `⋯` at all times, both Tab stops, since no arrow key reaches the heading.
+Menus still name every Project.
+
+The choice is this window's view, kept in `scopedProjectId` beside `expandedProjectIds` and lost with
+the window's page. The list always holds where the person is: when the window comes to another
+Workspace, or its Workspace to another Project, a list that does not hold that Workspace becomes its
+Project's, or every Workspace's for one in no Project. So New Workspace, which creates outside any
+Project, leads back to all of them. A Project that goes away does too. A person who lists another
+Project than the shown Workspace's keeps that list until the window goes somewhere else.
+
 ## Project and Workspace icons
 
 A Project or a Workspace can carry an icon of its own, so that what a person keeps for long is told
@@ -205,7 +225,8 @@ nothing behind them. An emoji is typed like any character and shows in its own c
 Without a choice, a Workspace in a Project shows the letters of its name in a color of its own, two
 letters or one wide character, since most Workspaces come and go and should not ask for an icon; a
 Workspace outside a Project keeps the folder, which a chosen color alone colors; a Project shows no
-icon. What a person chose always wins, and Reset Icon in the row's menu, there only once something
+icon beside its name, while its tile on the rail, which stands without the name, shows its letters by
+the Workspace's rule. What a person chose always wins, and Reset Icon in the row's menu, there only once something
 is chosen, returns to this.
 
 The icon leads the Workspace wherever it is the subject of a row or a heading: the sidebar, Search

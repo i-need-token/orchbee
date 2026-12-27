@@ -313,13 +313,14 @@ The selected surface sits one step above hover, and its hover one step above tha
 so a current row under the pointer still reads as current. On the window's ground, what is current
 is raised instead: a Sidebar row, a row's active Tab, and the toggle of the File Bar's current view
 take `--ob-sys-color-surface-overlay` with `--ob-sys-shadow-current`, and the pointer changes
-nothing on it. A list has one raised place. The rows of Tabs and the File Bar's row of toggles
+nothing on it. A list has one raised place, and so does the rail: the tile of what the Sidebar
+lists. The rows of Tabs and the File Bar's row of toggles
 share one, where the keys are: the active Tab of the row the keys act on, or the toggle of the
 current view while the keys are in the File Bar. What is current in each other row lies flat: no
 fill, an outline in `--ob-sys-color-border-default`, and the ink of what is not current beside it.
 
-The window is one ground, `--ob-sys-color-surface-subtle`, which the Sidebar, every Tab row, and
-the File Bar's row of view toggles lie on, and what an Area shows stands on a sheet set into it:
+The window is one ground, `--ob-sys-color-surface-subtle`, which the rail, the Sidebar, every Tab row,
+and the File Bar's row of view toggles lie on, and what an Area shows stands on a sheet set into it:
 what its active Tab shows, and the docked File Bar's active view alike, wherever the layout puts
 the File Bar. Every sheet is the same sheet: `--ob-comp-workbench-sheet-inset` from its Area's
 sides and foot, under the row, with the same corners and shadow, so two sheets stand the same
