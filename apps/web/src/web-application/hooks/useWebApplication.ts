@@ -73,7 +73,7 @@ export function useWebApplication({
 				return;
 			}
 			const settingsAction = application.querySelector<HTMLElement>(
-				"[data-slot='workbench-sidebar-settings']",
+				"[data-slot='workbench-rail-settings']",
 			);
 			if (settingsAction?.isConnected === true) {
 				settingsAction.focus();

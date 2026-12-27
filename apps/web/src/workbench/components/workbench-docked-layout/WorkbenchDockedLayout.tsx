@@ -66,8 +66,8 @@ const ignoreLayout: GroupLayoutChanged = () => undefined;
 const LAYOUT_END_KEY = 'layout-end';
 
 interface WorkbenchDockedLayoutProps {
-	/** Whether the docked Sidebar stands at the layout's start, where the window's side would be. */
-	readonly besideSidebar: boolean;
+	/** Whether the rail, or the docked Sidebar after it, stands at the layout's start, where the window's side would be. */
+	readonly besideRail: boolean;
 	/** Null where the window offers no File Bar. */
 	readonly fileBar: WorkbenchDockedFileBar | null;
 	/**
@@ -109,7 +109,7 @@ type ShowsNode = (node: WorkbenchDockedArea) => boolean;
  * Areas shows their shares. An Area stays mounted as the layout changes around it or moves it.
  */
 export function WorkbenchDockedLayout({
-	besideSidebar,
+	besideRail,
 	fileBar,
 	hiddenAreas,
 	keysElsewhere,
@@ -131,13 +131,13 @@ export function WorkbenchDockedLayout({
 	// among them or does not dock.
 	const fileBarEnd = fileBarShown ? fileBarEdge(layout) : null;
 	// The Areas start at the Sidebar's edge unless the docked File Bar stands between the two.
-	const areasBesideSidebar = besideSidebar && fileBarEnd !== 'left';
+	const areasBesideRail = besideRail && fileBarEnd !== 'left';
 	// The layer lies over the Areas beside a File Bar at the layout's end, else over the whole layout.
 	const wrapRegion = (content: React.ReactNode): React.ReactNode => (
 		<div
 			className={styles['region']}
 			data-beside-file-bar={fileBarEnd ?? undefined}
-			data-beside-sidebar={areasBesideSidebar || undefined}
+			data-beside-rail={areasBesideRail || undefined}
 			data-keys-elsewhere={keysElsewhere || undefined}
 			data-slot='workbench-docked-region'
 		>
@@ -161,7 +161,7 @@ export function WorkbenchDockedLayout({
 				return holdsFileBar(node) && node.orientation === 'horizontal' ? (
 					<FileBarSplit
 						beside={fileBarSplit?.split === node}
-						besideSidebar={besideSidebar}
+						besideRail={besideRail}
 						fileBar={fileBar}
 						key={node === layout ? LAYOUT_END_KEY : node.splitId}
 						renderNode={renderNode}
@@ -206,7 +206,7 @@ export function WorkbenchDockedLayout({
  */
 function FileBarSplit({
 	beside,
-	besideSidebar,
+	besideRail,
 	fileBar,
 	renderNode,
 	split,
@@ -214,8 +214,8 @@ function FileBarSplit({
 }: {
 	/** Whether the neighbor shows an Area; where a maximized one elsewhere covers it, it does not. */
 	readonly beside: boolean;
-	/** Whether the docked Sidebar stands at the layout's start. */
-	readonly besideSidebar: boolean;
+	/** Whether the rail, or the docked Sidebar after it, stands at the layout's start. */
+	readonly besideRail: boolean;
 	readonly fileBar: WorkbenchDockedFileBar | null;
 	readonly renderNode: RenderNode;
 	readonly split: WorkbenchDockedSplit;
@@ -250,7 +250,7 @@ function FileBarSplit({
 			>
 				<div
 					className={styles['fileBarColumn']}
-					data-beside-sidebar={(besideSidebar && layoutEnd === 'left') || undefined}
+					data-beside-rail={(besideRail && layoutEnd === 'left') || undefined}
 					data-layout-end={layoutEnd}
 					data-slot='workbench-docked-file-bar'
 				>

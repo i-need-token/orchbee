@@ -285,9 +285,7 @@ it.each(['en-US', 'zh-CN'] as const)(
 
 		// Open Settings -> About while no update is offered.
 		await React.act(async () =>
-			container
-				.querySelector<HTMLButtonElement>('[data-slot="workbench-sidebar-settings"]')
-				?.click(),
+			container.querySelector<HTMLButtonElement>('[data-slot="workbench-rail-settings"]')?.click(),
 		);
 		await React.act(async () =>
 			container.querySelector<HTMLButtonElement>("button[data-settings-category='about']")?.click(),
@@ -484,7 +482,7 @@ describe('WebApplication update wiring and refusals', () => {
 
 			await React.act(async () =>
 				container
-					.querySelector<HTMLButtonElement>('[data-slot="workbench-sidebar-settings"]')
+					.querySelector<HTMLButtonElement>('[data-slot="workbench-rail-settings"]')
 					?.click(),
 			);
 			await React.act(async () =>
@@ -540,7 +538,7 @@ describe('WebApplication update wiring and refusals', () => {
 			updatePort.setOfferSilently('0.3.0');
 			await React.act(async () =>
 				container
-					.querySelector<HTMLButtonElement>('[data-slot="workbench-sidebar-settings"]')
+					.querySelector<HTMLButtonElement>('[data-slot="workbench-rail-settings"]')
 					?.click(),
 			);
 			await React.act(async () =>

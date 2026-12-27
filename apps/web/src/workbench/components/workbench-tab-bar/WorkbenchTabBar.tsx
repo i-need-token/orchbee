@@ -43,7 +43,6 @@ import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
 import { TabRowAreaMenu } from './components/tab-row-area-menu/TabRowAreaMenu';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { useRowBelowPlaces } from './hooks/useRowBelowPlaces';
-import { useRowSparesSession } from './hooks/useRowSparesSession';
 import { tabTakesTitle } from '../../utils/tabTakesTitle';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import { useWorkbenchTabRowDrop, type WorkbenchTabRowDrops } from './hooks/useWorkbenchTabRowDrop';
@@ -137,14 +136,13 @@ interface WorkbenchTabBarProps {
 	readonly onSelectTab?: TabStripSelectCallback | undefined;
 	readonly onSetTabTitle?: ((tabId: string) => void) | undefined;
 	readonly onTabsChange: TabStripChangeCallback | undefined;
-	/**
-	 * Hears whether the row, which stands at the window's top start with the Sidebar hidden, is wide
-	 * enough for the Session switcher beside the sidebar button.
-	 */
-	readonly onSparesSession?: ((spares: boolean) => void) | undefined;
 	/** Keeps a place at the end for the File Bar button, which floats over it. */
 	readonly reserveFileBarToggleSpace?: boolean | undefined;
-	readonly reserveSidebarToggleSpace: boolean;
+	/**
+	 * Keeps a place at the start for a desktop window's own buttons, as far as they reach past the
+	 * rail; empty where none stand there.
+	 */
+	readonly reserveWindowStartSpace?: boolean | undefined;
 	/** Keeps a place at the end for a desktop window's own controls, which draw over it there. */
 	readonly reserveWindowControlsSpace?: boolean | undefined;
 	/** Whether the row stands at the window's top, where its free space is part of the title bar. */
@@ -199,13 +197,12 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	moveMenu,
 	onSelectTab,
 	onSetTabTitle,
-	onSparesSession,
 	onTabsChange,
 	ownViews,
 	parentActionScope,
 	reserveFileBarToggleSpace = false,
-	reserveSidebarToggleSpace,
 	reserveWindowControlsSpace = false,
+	reserveWindowStartSpace = false,
 	titleBar = false,
 	tabIdentityIcons,
 	panelWorkspaceStore,
@@ -264,30 +261,21 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	const [trailingPlaces, setTrailingPlaces] = useState<HTMLDivElement | null>(null);
 	const below = useRowBelowPlaces(docked ? root : null, [leadingPlace, trailingPlaces], tabCount);
 	const parts = [
-		reserveSidebarToggleSpace,
+		reserveWindowStartSpace,
 		reserveFileBarToggleSpace,
 		reserveWindowControlsSpace,
 		below,
 	].join();
 	const share = useTabRowShare(docked ? root : null, tabCount, parts);
-	useRowSparesSession(docked ? root : null, leadingPlace, tabCount, parts, below, onSparesSession);
 	const choices = (newTabSections ?? []).reduce((sum, section) => sum + section.choices.length, 0);
 	const newTabInMenu = docked && (!share.newTab || (!share.newTabMenu && choices > 1));
-	const leading = reserveSidebarToggleSpace ? (
-		<>
-			<div
-				className={styles['leadingActions']}
-				data-sidebar-toggle-place=''
-				data-slot='workbench-tab-bar-leading-actions'
-				data-tab-row-fixed='start'
-				ref={setLeadingPlace}
-			/>
-			<div
-				className={styles['sessionSwitcherPlace']}
-				data-slot='workbench-tab-bar-session-switcher-place'
-				data-tab-row-fixed='start'
-			/>
-		</>
+	const leading = reserveWindowStartSpace ? (
+		<div
+			className={styles['windowStartPlace']}
+			data-slot='workbench-tab-bar-window-start-place'
+			data-tab-row-fixed='start'
+			ref={setLeadingPlace}
+		/>
 	) : null;
 	// The File Bar button's place, then a desktop window's own controls at the top end, where they draw
 	// over the page.
@@ -325,7 +313,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 				data-workbench-focus-region={floating ? undefined : 'tab-strip'}
 				data-fill={fill || undefined}
 				data-orientation={orientation}
-				data-reserve-sidebar-toggle-space={reserveSidebarToggleSpace || undefined}
 				data-title-bar={(titleBar && !floating && !below) || undefined}
 				onPointerDown={(event) => {
 					if (!onBlankSpace(event)) return;

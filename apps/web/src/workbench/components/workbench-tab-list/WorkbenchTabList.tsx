@@ -261,7 +261,6 @@ export function WorkbenchTabList({
 					onSetTabTitle={onSetTabTitle}
 					onTabsChange={onTabsChange}
 					parentActionScope={parentActionScope}
-					reserveSidebarToggleSpace={false}
 					statusAdornments={statusAdornments}
 					panelWorkspaceStore={panelWorkspaceStore}
 					tabIdentityIcons={identityIcons}

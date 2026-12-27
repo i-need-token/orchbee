@@ -1,5 +1,5 @@
-/* Where the Desktop Workbench places the switcher, after the sidebar button's place, which keeps the
-   switcher still as the window changes pages. Over the page's drag strip, it keeps its clicks. */
+/* At the page's top start, a button's place in, as a page without a Sidebar has no row of its own for
+   the switcher. Over the page's drag strip, it keeps its clicks. */
 .position {
 	position: absolute;
 	inset-block-start: calc(
@@ -13,7 +13,7 @@
 	app-region: no-drag;
 }
 
-/* After the traffic lights, which start at x 12, and the sidebar button's place at x 76. */
+/* After the traffic lights, which start at x 12, and that place. */
 .position[data-window-controls='leading'] {
 	inset-inline-start: calc(
 		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +

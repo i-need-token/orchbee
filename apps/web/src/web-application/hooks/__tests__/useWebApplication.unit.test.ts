@@ -94,7 +94,7 @@ describe('useWebApplication', () => {
 		expect(terminalSettingsController.getSnapshot().preferences.fontSize).toBe(initialFontSize + 2);
 
 		const settingsAction = requiredElement<HTMLButtonElement>(
-			container.querySelector("[data-slot='workbench-sidebar-settings']"),
+			container.querySelector("[data-slot='workbench-rail-settings']"),
 		);
 		await act(async () => settingsAction.click());
 		const settingsInput = await vi.waitFor(() =>
@@ -174,7 +174,7 @@ describe('useWebApplication', () => {
 		});
 
 		const settingsAction = requiredElement<HTMLButtonElement>(
-			container.querySelector("[data-slot='workbench-sidebar-settings']"),
+			container.querySelector("[data-slot='workbench-rail-settings']"),
 		);
 		const terminalBefore = requiredElement<HTMLElement>(
 			container.querySelector("[data-test-terminal-surface='true']"),

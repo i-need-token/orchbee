@@ -10,18 +10,10 @@
 	flex: none;
 }
 
-.leadingActions {
+/* Empty unless a desktop window's own buttons reach past the rail at the top start. */
+.windowStartPlace {
 	box-sizing: border-box;
 	height: 100%;
-	width: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
-}
-
-/* What the Session switcher floating after the sidebar button takes, apart from the button's place:
-   the row decides by that place whether the switcher finds room, and one that changed as the switcher
-   goes would change the row's mind in every frame. */
-.sessionSwitcherPlace {
-	height: 100%;
-	width: var(--ob-comp-workbench-session-switcher-inline-size);
 }
 
 /* The ⋯ that opens the Area's menu, at the row's end before the File Bar button's place: 2 px inside

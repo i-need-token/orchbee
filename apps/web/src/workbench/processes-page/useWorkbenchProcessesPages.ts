@@ -79,6 +79,8 @@ interface WorkbenchProcessesPages {
 	readonly menuRow:
 		| ((workspaceId: string, source: ActionInvocationSource) => WorkbenchActionMenuCommand)
 		| undefined;
+	/** Opens the shown Workspace's page, or goes to it; absent where the Session has none. */
+	readonly openShown: ((source: ActionInvocationSource) => void) | undefined;
 }
 
 const COMPLETED: ActionResult<void> = { kind: 'completed' };
@@ -283,13 +285,14 @@ export function useWorkbenchProcessesPages({
 		};
 	}, [goToTerminal, reportActionOutcome, scope, showsPages, typedRuntime]);
 	const intl = useOrchbeeIntl();
-	const open = (workspaceId: string, source: ActionInvocationSource): void => {
+	/** Opens the page of the Workspace asked for, else the shown one's. */
+	const open = (workspaceId: string | null, source: ActionInvocationSource): void => {
 		reportActionOutcome(
 			source,
 			() =>
 				typedRuntime.execute(
 					WORKBENCH_ACTION_IDS.openProcessesPage,
-					{ workspaceId },
+					workspaceId === null ? undefined : { workspaceId },
 					{ scope, source },
 				),
 			processesPageMessages.openPageFailed,
@@ -304,6 +307,7 @@ export function useWorkbenchProcessesPages({
 			onSelect: () => open(workspaceId, source),
 		}),
 	);
+	const openShown = useMemoizedFn((source: ActionInvocationSource) => open(null, source));
 	const workspaceOf = useMemoizedFn(
 		(contentId: string): string | null =>
 			projectWorkspaceRuntime
@@ -343,5 +347,9 @@ export function useWorkbenchProcessesPages({
 			workspaceOf,
 		],
 	);
-	return { host, menuRow: processes === undefined ? undefined : menuRow };
+	return {
+		host,
+		menuRow: processes === undefined ? undefined : menuRow,
+		openShown: processes === undefined ? undefined : openShown,
+	};
 }

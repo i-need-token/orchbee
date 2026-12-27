@@ -1005,7 +1005,8 @@ export function useWorkbench({
 			searchReturnFocus.current?.isConnected === true
 				? searchReturnFocus.current
 				: (document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-search"]') ??
-					document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-toggle"]'));
+					document.querySelector<HTMLElement>('[data-slot="workbench-sidebar-toggle"]') ??
+					document.querySelector<HTMLElement>('[data-slot="workbench-rail-all"]'));
 		searchReturnFocus.current = null;
 		// What Search ran can take the keys in the same commit that closes it, as a file, a terminal's
 		// find or the Search view does, or open a dialog that takes them after. Only keys that went
@@ -2076,7 +2077,12 @@ export function useWorkbench({
 		);
 	});
 	const invokeToggleSidebar = useMemoizedFn(() => {
+		// The Sidebar leaves with its button and its list, and keys either of them held would be nowhere.
+		const takesKeysAway =
+			isSidebarVisible &&
+			(document.activeElement?.closest('[data-slot="workbench-left-panel"]') ?? null) !== null;
 		actions.invoke(WORKBENCH_ACTION_IDS.toggleSidebar, undefined, 'button');
+		if (takesKeysAway) focusRouting.returnKeyboard();
 	});
 	const toggleProjectExpansion = useMemoizedFn((projectId: string) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.toggleProjectExpansion, { projectId }, 'button');

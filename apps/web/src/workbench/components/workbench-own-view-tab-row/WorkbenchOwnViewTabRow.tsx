@@ -37,15 +37,14 @@ interface WorkbenchOwnViewTabRowProps extends Pick<
 	| 'onRestoreArea'
 	| 'onSelectTab'
 	| 'onSetTabTitle'
-	| 'onSparesSession'
 	| 'onTabDragDetach'
 	| 'onTabsChange'
 	| 'panelWorkspaceStore'
 	| 'parentActionScope'
 	| 'preview'
 	| 'reserveFileBarToggleSpace'
-	| 'reserveSidebarToggleSpace'
 	| 'reserveWindowControlsSpace'
+	| 'reserveWindowStartSpace'
 	| 'statusAdornments'
 	| 'tabIdentityIcons'
 	| 'tabMenuItems'
@@ -110,7 +109,6 @@ export function WorkbenchOwnViewTabRow({
 	onRestoreArea,
 	onSelectTab,
 	onSetTabTitle,
-	onSparesSession,
 	onTabDragDetach,
 	onTabsChange,
 	ownViewMaximizeRow,
@@ -119,8 +117,8 @@ export function WorkbenchOwnViewTabRow({
 	parentActionScope,
 	preview,
 	reserveFileBarToggleSpace,
-	reserveSidebarToggleSpace,
 	reserveWindowControlsSpace,
+	reserveWindowStartSpace,
 	runtime,
 	source,
 	statusAdornments,
@@ -210,7 +208,6 @@ export function WorkbenchOwnViewTabRow({
 			onRestoreArea={onRestoreArea}
 			onSelectTab={callbacks.onSelectTab}
 			onSetTabTitle={onSetTabTitle}
-			onSparesSession={onSparesSession}
 			onTabDragDetach={onTabDragDetach === undefined ? undefined : detachTabs}
 			onTabsChange={callbacks.onTabsChange}
 			ownViews={ownViews}
@@ -218,7 +215,7 @@ export function WorkbenchOwnViewTabRow({
 			parentActionScope={parentActionScope}
 			preview={previews}
 			reserveFileBarToggleSpace={reserveFileBarToggleSpace}
-			reserveSidebarToggleSpace={reserveSidebarToggleSpace}
+			reserveWindowStartSpace={reserveWindowStartSpace}
 			reserveWindowControlsSpace={reserveWindowControlsSpace}
 			statusAdornments={statusAdornments}
 			tabIdentityIcons={icons}

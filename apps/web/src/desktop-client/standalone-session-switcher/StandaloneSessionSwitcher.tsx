@@ -18,9 +18,8 @@ export interface StandaloneSessionSwitcherProps {
 }
 
 /**
- * The Session switcher of a window page that holds no Workbench, such as a stopped Session's: where
- * a Workbench shows it, so it stays put as the window changes pages, with its dialogs and a status
- * line at the bottom end that says a change that did not finish until the next key or press.
+ * The Session switcher of a window page that holds no Workbench, such as a stopped Session's: at the
+ * page's top start, with its dialogs and a status line at the bottom end that says a change that did not finish until the next key or press.
  */
 export function StandaloneSessionSwitcher({
 	sessions,

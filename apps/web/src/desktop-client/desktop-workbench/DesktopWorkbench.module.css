@@ -20,13 +20,16 @@
    does not. Electron folds the app regions in document
    order, each drag region adding its box and each no-drag region removing its own, so a drag region
    later in the document covers an earlier control. Each drag region therefore precedes every control
-   that sits over it: a control inside a drag region follows it, the sidebar and File Bar buttons'
-   places in the chrome beneath them are no-drag after that chrome's drag region, the File Bar button
+   that sits over it: a control inside a drag region follows it, the rail's and the Sidebar's top
+   row's controls follow the regions beneath them, the mobile layout's sidebar button's and the File
+   Bar button's places in the chrome beneath them are no-drag after that chrome's drag region, the
+   File Bar button
    follows the layout and the File Bar filling the window, whose top rows it covers, and a covered
    layout, which follows the surfaces over it, claims no region. A region is an element's whole box,
    which nothing that scrolls or clips it cuts, so in a Tab row too full to show every Tab the clip
    that shows them is no-drag, never the Tabs, which would reach past it over the rest of the title
-   bar. */
+   bar. The rail is one region from the window's top to its foot, so what lies over the layout and may
+   reach over it, the floating window and the dialogs, takes its own box out. */
 .root
 	:global(
 		:is(
@@ -56,8 +59,10 @@
 		:is(
 			[data-slot='workbench-sidebar-toggle-position'],
 			[data-sidebar-toggle-place],
-			[data-slot='workbench-tab-bar-session-switcher-place'],
+			[data-slot='workbench-rail'] button,
 			[data-slot='workbench-session-switcher'],
+			[data-slot='workbench-sidebar-toggle'],
+			[data-slot='floating-frame'],
 			[data-slot='workbench-file-bar-toggle-position'],
 			[data-file-bar-toggle-place],
 			[data-slot='workbench-sidebar-scrim'],
@@ -78,13 +83,15 @@
 	app-region: no-drag;
 }
 
-/* A portaled menu follows every drag region, so one that reaches the title bar keeps its clicks. */
+/* A portaled menu or dialog follows every drag region, so one that reaches the title bar or the rail
+   keeps its clicks. */
 :global(
 	:is(
 		[data-slot$='menu-content'],
 		[data-slot$='menu-sub-content'],
 		[data-slot='combobox-content'],
-		[data-slot='select-content']
+		[data-slot='select-content'],
+		:is([role='dialog'], [role='alertdialog'])[data-open]
 	)
 ) {
 	-webkit-app-region: no-drag;
@@ -98,19 +105,23 @@
 	inset-inline-start: calc(var(--ob-ref-space-16) + var(--ob-ref-space-3));
 }
 
-/* The Session switcher after it starts where its place ends. */
-.root[data-window-controls='leading'] :global([data-slot='workbench-session-switcher-position']) {
-	inset-inline-start: calc(
-		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +
-			var(--ob-ref-space-2)
+/* The traffic lights stand in the rail's top band and reach past it: the mark stands below the band,
+   and beside it the Sidebar's name, or with the Sidebar hidden the first docked row, starts where
+   they end. */
+.root[data-window-controls='leading'] :global([data-slot='workbench-rail-head']) {
+	padding-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
+}
+
+.root[data-window-controls='leading'] :global([data-slot='workbench-sidebar-top-row']) {
+	padding-inline-start: calc(
+		var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-comp-workbench-rail-inline-size)
 	);
 }
 
 .root[data-window-controls='leading']
-	:global([data-workbench-touch] [data-slot='workbench-session-switcher-position']) {
-	inset-inline-start: calc(
-		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-lg) +
-			var(--ob-ref-space-2)
+	:global(:is([data-window-start-place], [data-slot='workbench-tab-bar-window-start-place'])) {
+	width: calc(
+		var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-comp-workbench-rail-inline-size)
 	);
 }
 
@@ -121,14 +132,11 @@
 	) {
 	width: calc(
 		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +
-			var(--ob-ref-space-2) + var(--ob-comp-workbench-session-switcher-inline-size)
+			var(--ob-ref-space-2)
 	);
 }
 
-.root[data-window-controls='leading']
-	:global(
-		:is([data-slot='workbench-tab-bar-leading-actions'], [data-slot='workbench-mobile-bar-leading'])
-	) {
+.root[data-window-controls='leading'] :global([data-slot='workbench-mobile-bar-leading']) {
 	width: calc(
 		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) +
 			var(--ob-ref-space-2)
@@ -186,7 +194,7 @@
 	) {
 	width: calc(
 		var(--ob-ref-space-16) + var(--ob-ref-space-3) + var(--ob-ref-size-control-lg) +
-			var(--ob-ref-space-2) + var(--ob-comp-workbench-session-switcher-inline-size)
+			var(--ob-ref-space-2)
 	);
 }
 
@@ -218,20 +226,56 @@
 }
 
 /* A Linux desktop may draw caption buttons at the top start too, and the title-bar area then starts
-   after them: the sidebar button and the Session switcher, and their places, move past them. */
-.root[data-window-controls='trailing'] :global([data-slot='workbench-sidebar-toggle-position']),
-.root[data-window-controls='trailing'] :global([data-slot='workbench-session-switcher-position']) {
+   after them: the mobile layout's sidebar button and its places move past them. Elsewhere the mark
+   stands below them, and the Sidebar's name and the first docked row start after them as far as they
+   reach past the rail. */
+.root[data-window-controls='trailing'] :global([data-slot='workbench-sidebar-toggle-position']) {
 	margin-inline-start: env(titlebar-area-x);
 }
 
+.root[data-window-controls='trailing'] :global([data-slot='workbench-rail-head']) {
+	padding-block-start: min(
+		env(titlebar-area-x) * 100,
+		var(--ob-comp-workbench-horizontal-chrome-height)
+	);
+}
+
+.root[data-window-controls='trailing'] :global([data-slot='workbench-sidebar-top-row']) {
+	padding-inline-start: max(
+		var(--ob-ref-space-3),
+		env(titlebar-area-x) - var(--ob-comp-workbench-rail-inline-size)
+	);
+}
+
 .root[data-window-controls='trailing']
-	:global(
-		:is(
-			[data-slot='workbench-tab-bar-leading-actions'],
-			[data-slot='workbench-mobile-bar-leading'],
-			[data-sidebar-toggle-place]
-		)
-	) {
+	:global(:is([data-window-start-place], [data-slot='workbench-tab-bar-window-start-place'])) {
+	width: max(
+		var(--ob-ref-space-0),
+		env(titlebar-area-x) - var(--ob-comp-workbench-rail-inline-size)
+	);
+}
+
+/* The Sidebar's top row ends before the caption buttons where the Sidebar reaches under them: filling
+   the window, or open over the content of one little wider than itself. */
+.root[data-window-controls='trailing']
+	:global([data-slot='workbench-sidebar-fill'] [data-slot='workbench-sidebar-top-row']) {
+	margin-inline-end: calc(
+		var(--ob-comp-workbench-window-inline-size) - env(titlebar-area-x) - env(titlebar-area-width)
+	);
+}
+
+.root[data-window-controls='trailing']
+	:global([data-slot='workbench-sidebar-overlay'] [data-slot='workbench-sidebar-top-row']) {
+	margin-inline-end: max(
+		var(--ob-ref-space-0),
+		var(--ob-comp-workbench-rail-inline-size) +
+			var(--ob-comp-workbench-sidebar-overlay-inline-size) - env(titlebar-area-x) -
+			env(titlebar-area-width)
+	);
+}
+
+.root[data-window-controls='trailing']
+	:global(:is([data-slot='workbench-mobile-bar-leading'], [data-sidebar-toggle-place])) {
 	box-sizing: content-box;
 	padding-inline-start: env(titlebar-area-x);
 }

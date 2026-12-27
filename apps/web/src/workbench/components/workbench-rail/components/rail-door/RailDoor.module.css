@@ -1,0 +1,41 @@
+/* A 28 px button in the middle of a 36 px slot. */
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	margin: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-0);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.root:hover:not([aria-disabled='true']),
+.root:focus-visible:not([aria-disabled='true']) {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-icon-hover);
+}
+
+.root:active:not([aria-disabled='true']) {
+	background: var(--ob-sys-color-surface-pressed);
+}
+
+.root:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+.root[aria-disabled='true'] {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+/* Touch sizes: the button fills a slot as tall as a row. */
+:global([data-workbench-touch]) .root {
+	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	margin: var(--ob-ref-space-0);
+}

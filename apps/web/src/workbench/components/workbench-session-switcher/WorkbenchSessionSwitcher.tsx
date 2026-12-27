@@ -28,7 +28,7 @@ interface WorkbenchSessionSwitcherProps {
 }
 
 /**
- * The button naming the Session this window shows, after the sidebar button, and its menu: every
+ * The button naming the Session this window shows, in the Sidebar's top row, and its menu: every
  * Session of this computer under a search field, then New Session…. A row's press shows its Session
  * here; its ⋯, a right-click or → opens what can be done to it. A label the button cuts short shows
  * whole in its tooltip.

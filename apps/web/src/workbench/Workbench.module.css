@@ -56,6 +56,26 @@ button.statusNoticeText {
 	color: var(--ob-sys-color-status-danger-text);
 }
 
+/* The rail at the window's start, which the layout and what opens over the content start after. */
+.rail {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-start: 0;
+	z-index: var(--ob-ref-layer-raised);
+}
+
+/* Beside the Sidebar open over the content, it stands over that Sidebar's shadow on the same ground,
+   so the two read as one. */
+.rail[data-over-content] {
+	z-index: calc(var(--ob-ref-layer-raised) + 1);
+	background-color: var(--ob-sys-color-surface-raised);
+	background-image: linear-gradient(
+		var(--ob-sys-color-surface-subtle),
+		var(--ob-sys-color-surface-subtle)
+	);
+}
+
+/* The mobile layout's sidebar button, over the bar's top start. */
 .sidebarToggle {
 	position: absolute;
 	inset-block-start: calc(
@@ -92,20 +112,27 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-surface-subtle);
 }
 
+.root[data-rail] > .layout {
+	box-sizing: border-box;
+	padding-inline-start: var(--ob-comp-workbench-rail-inline-size);
+}
+
 /* A narrow window: the sidebar opens at full height over the content, which keeps its size, as the
    TUI's overlay does. Nothing dims; the transparent scrim only takes the click that closes it.
    The sidebar's light tint is translucent, so the overlay lays it on the surface the docked sidebar
-   sits on; without it, the Tab Strip and the terminal's text show through. */
+   sits on; without it, the Tab Strip and the terminal's text show through. Both start after the rail,
+   whose tiles stay in reach. */
 .sidebarScrim {
 	position: absolute;
-	inset: 0;
+	inset-block: 0;
+	inset-inline: var(--ob-comp-workbench-rail-inline-size) 0;
 	z-index: var(--ob-ref-layer-raised);
 }
 
 .sidebarOverlay {
 	position: absolute;
 	inset-block: 0;
-	inset-inline-start: 0;
+	inset-inline-start: var(--ob-comp-workbench-rail-inline-size);
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
 	width: var(--ob-comp-workbench-sidebar-overlay-inline-size);
@@ -114,12 +141,23 @@ button.statusNoticeText {
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
 
-/* Over the content the Sidebar brings the ground's tint with it. */
+/* Over the content the Sidebar brings the ground's tint with it; filling the window, the tint lies
+   under the rail beside it too. */
 .sidebarOverlay > .leftPanel,
 .sidebarFill > .leftPanel {
 	flex: 1;
 	min-width: var(--ob-ref-space-0);
+}
+
+.sidebarOverlay > .leftPanel {
 	background: var(--ob-sys-color-surface-subtle);
+}
+
+.sidebarFill {
+	background-image: linear-gradient(
+		var(--ob-sys-color-surface-subtle),
+		var(--ob-sys-color-surface-subtle)
+	);
 }
 
 /* Without room to dock, the File Bar opens over the terminal area at its own place in the layout, at
@@ -178,7 +216,7 @@ button.statusNoticeText {
 }
 
 /* The place the File Bar would take, which keeps from the window's side and foot what its place in
-   the docked layout keeps, and nothing from the docked Sidebar. */
+the docked layout keeps, and nothing from the rail or the docked Sidebar. */
 .fileBarMoveZone {
 	position: absolute;
 	inset-block-start: var(--ob-ref-space-0);
@@ -197,7 +235,7 @@ button.statusNoticeText {
 	padding-inline-end: var(--ob-comp-workbench-region-inset);
 }
 
-.fileBarMoveZone[data-beside-sidebar] {
+.fileBarMoveZone[data-beside-rail] {
 	padding-inline-start: var(--ob-ref-space-0);
 }
 
@@ -218,7 +256,7 @@ button.statusNoticeText {
 	inset: 0;
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
-	background: var(--ob-sys-color-surface-raised);
+	background-color: var(--ob-sys-color-surface-raised);
 }
 
 /* Touch sizes (D19): the sidebar button's 44 px target fills the row's corner, so its 36 px fill
@@ -233,45 +271,76 @@ button.statusNoticeText {
 	inset-inline-end: var(--ob-ref-space-0);
 }
 
-/* The sidebar button's place in the chrome beneath it: its fill and 8 px on each side, as the
-   horizontal Tab bar reserves it, and the Session switcher floating after it. */
+/* The sidebar button's place in the mobile layout's chrome beneath it: its fill and 8 px on each
+   side. */
 .sidebarTogglePlace {
 	display: block;
-	width: calc(
-		var(--ob-ref-size-control-sm) + var(--ob-ref-space-4) +
-			var(--ob-comp-workbench-session-switcher-inline-size)
-	);
+	width: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
 	height: 100%;
 }
 
 .root[data-workbench-touch] .sidebarTogglePlace {
-	width: calc(
-		var(--ob-ref-size-control-lg) + var(--ob-ref-space-2) +
-			var(--ob-comp-workbench-session-switcher-inline-size)
-	);
+	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 
-/* The Session switcher starts where the sidebar button's place ends, at the button's height, and
-   grows to its maximum. In the sidebar's top row it never passes the row's end; floating, the box is
-   as wide as the switcher, which the chrome beneath reserves. */
-.sessionSwitcher {
+/* Empty unless a desktop window's own buttons reach past the rail at the top start. */
+.windowStartPlace {
+	display: block;
+	height: 100%;
+}
+
+/* The Sidebar's top row over its drag region: the product's name right after the mark, on the rows'
+   text line, then at the end the Session switcher and the button that hides the list, 8 px in as the
+   rows below end. */
+.sidebarTopRow {
 	position: absolute;
-	inset-block-start: calc(
-		(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
-	);
-	inset-inline-start: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
+	inset-block-start: 0;
+	inset-inline: 0;
 	z-index: var(--ob-ref-layer-raised);
 	display: flex;
+	box-sizing: border-box;
+	align-items: center;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+}
+
+/* It never shortens: the Session's label gives way first. */
+.productName {
+	flex: none;
+	margin-inline-end: auto;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	white-space: nowrap;
+	user-select: none;
+}
+
+/* The Session switcher takes what the name and the button leave, up to its maximum. */
+.sessionSwitcher {
+	display: flex;
+	flex: 0 1 auto;
+	min-width: 0;
 	max-inline-size: var(--ob-comp-workbench-session-switcher-max-inline-size);
+	margin-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
 }
 
-.leftPanel > .sessionSwitcher {
-	inset-inline-end: var(--ob-ref-space-2);
+.root[data-workbench-touch] .sidebarTopRow {
+	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	padding-inline-end: var(--ob-ref-space-0);
 }
 
-.root[data-workbench-touch] .sessionSwitcher {
-	inset-block-start: var(--ob-ref-space-0);
-	inset-inline-start: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+/* Filling the window, the row ends before the File Bar button, which stays over its end. */
+.leftPanel[data-file-bar-toggle] > .sidebarTopRow {
+	padding-inline-end: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-3));
+}
+
+.root[data-workbench-touch] .leftPanel[data-file-bar-toggle] > .sidebarTopRow {
+	padding-inline-end: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+}
+
+/* The list below it, which holds the keys as the Sidebar. */
+.sidebarList {
+	height: 100%;
+	min-height: 0;
 }
 
 .root[data-workbench-touch] .noWorkspaceChrome,

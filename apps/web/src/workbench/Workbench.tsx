@@ -12,6 +12,7 @@ import {
 	terminalSettingsMessages,
 	useOrchbeeIntl,
 	webPageMessages,
+	workbenchMessages,
 } from '@orchbee/i18n';
 import type { ActionInvocationSource, ActionRuntime, ActionScope } from '@orchbee/actions';
 import type {
@@ -65,6 +66,7 @@ import { WorkbenchProjectCreation } from './components/workbench-project-creatio
 import { WorkbenchPanelWorkspace } from './components/workbench-panel-workspace/WorkbenchPanelWorkspace';
 import { WorkbenchSearchSurface } from './components/workbench-search-surface/WorkbenchSearchSurface';
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
+import { WorkbenchRail } from './components/workbench-rail/WorkbenchRail';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchAreaDrop } from './components/workbench-area-drop/WorkbenchAreaDrop';
 import { WorkbenchDropBox } from './components/workbench-drop-box/WorkbenchDropBox';
@@ -105,7 +107,6 @@ import { useWorkbenchRepositoryStar } from './hooks/useWorkbenchRepositoryStar';
 import { useWorkbenchStarHint } from './hooks/useWorkbenchStarHint';
 import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
-import { useWorkbenchSessionSwitcherPlace } from './hooks/useWorkbenchSessionSwitcherPlace';
 import type {
 	WorkbenchFileBarHost,
 	WorkbenchFileBarHostOptions,
@@ -429,26 +430,16 @@ export function Workbench({
 	});
 	const terminalContext = view.terminalContext;
 	const tabListShown = view.tabListOpen && terminalContext !== null;
-	// The Session switcher follows the sidebar button, from the end of the button's place: in the
-	// sidebar's top row while the sidebar shows, floating while it hides, and left out over a row too
-	// narrow for it and its Tabs, and of the mobile layout's bar and Tab list, which hold the button's
-	// row.
-	const [rowSparesSession, setRowSparesSession] = React.useState(true);
-	let sessionSwitcherPlace: 'floating' | 'none' | 'sidebar' = 'none';
-	if (view.sidebarPresentation !== 'hidden') sessionSwitcherPlace = 'sidebar';
-	else if (!view.mobileLayout && rowSparesSession) sessionSwitcherPlace = 'floating';
+	// The Session switcher stands in the Sidebar's top row. While the Sidebar hides, showing it is the
+	// first step of switching.
 	const sessionSwitcher = useWorkbenchSessionSwitcher({
 		actionRuntime,
 		actionScope: view.actionScope,
 		report: view.reportSessionSwitcherFailure,
 		reveal: view.toggleSidebar,
 		sessions,
-		shown: sessionSwitcherPlace !== 'none',
+		shown: view.isSidebarVisible,
 	});
-	const sessionSwitcherReference = useWorkbenchSessionSwitcherPlace(
-		view.shortcutScopeReference,
-		sessionSwitcher !== null && sessionSwitcherPlace === 'floating',
-	);
 	// Where remote nodes run, every level's menu changes the machine it runs on, and the File Bar
 	// offers the active Workspace's list while its machine was deleted.
 	const machineMenu = useWorkbenchMachineMenu({
@@ -1293,84 +1284,120 @@ export function Workbench({
 			touch={view.touchSizes}
 		/>
 	);
-	// The sidebar button floats over the top start of whichever chrome lies beneath it: the sidebar's
-	// top row, the horizontal Tab bar, the mobile bar, or the no-Workspace row. Each keeps its place.
+	// In the mobile layout the sidebar button floats over the top start of whichever chrome lies beneath
+	// it: the mobile bar, the no-Workspace row, or the File Bar's top row. Each keeps its place.
 	const sidebarTogglePlace = (
 		<span className={styles['sidebarTogglePlace']} data-sidebar-toggle-place='' />
+	);
+	// Everywhere else the rail stands at the window's start, and with the Sidebar hidden the row after
+	// it at the window's top keeps clear what a desktop window's own buttons reach past it.
+	const railShown = !view.mobileLayout;
+	const windowStartPlaceShown = railShown && view.sidebarPresentation !== 'docked';
+	const windowStartPlace = (
+		<span className={styles['windowStartPlace']} data-window-start-place='' />
+	);
+	const { openShown: openShownProcessesPage } = processesPages;
+	const openProcessesPageFromRail = useMemoizedFn((source: 'button' | 'keyboard') => {
+		view.closeSurfacesOverContent();
+		openShownProcessesPage?.(source);
+	});
+	const showAllWorkspaces = useMemoizedFn(() => {
+		if (!view.isSidebarVisible) view.toggleSidebar();
+	});
+	const rail = (
+		<WorkbenchRail
+			onAllWorkspaces={showAllWorkspaces}
+			onProcessesPage={openShownProcessesPage === undefined ? undefined : openProcessesPageFromRail}
+			onSettings={view.settings}
+			processesPageAvailable={activeLocation.kind === 'workspace'}
+			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}
+			settingsLabel={view.settingsLabel}
+			settingsShortcutId={view.settingsShortcutId}
+			settingsShortcutLabel={view.settingsShortcutLabel}
+		/>
 	);
 	// One sidebar, docked in its resizable panel, opened over the content in a narrow window, or
 	// filling the window in the mobile layout.
 	const sidebarPanel = (
 		<div
 			className={styles['leftPanel']}
+			data-file-bar-toggle={
+				(view.sidebarPresentation === 'fill' && fileBar !== undefined) || undefined
+			}
 			data-slot='workbench-left-panel'
-			data-workbench-focus-region='sidebar'
 		>
-			<WorkbenchSidebar
-				progress={view.progress}
-				contentDragHover={movesContents ? contentHover : undefined}
-				subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
-				activateWorkspace={view.activateWorkspace}
-				createWorkspace={view.createWorkspace}
-				setWorkspaceProject={view.setWorkspaceProject}
-				createWorkspaceProject={view.createWorkspaceProject}
-				deleteWorkspace={view.deleteWorkspace}
-				environmentMarker={environmentMarkerView}
-				fileBarMenu={workspaceViewsMenu}
-				navigateAgent={view.navigateAgent}
-				acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
-				menuHandlers={agentMenuHandlers}
-				label={view.sidebarLabel}
-				onSearch={view.search}
-				onSettings={view.settings}
-				onShortcuts={view.shortcuts}
-				machineMarks={machineMarks}
-				machineMenu={machineMenu}
-				navigationIcons={view.authority.navigationIcons}
-				reorderModifier={shortcutPlatform === 'apple' ? 'meta' : 'ctrl'}
-				returnToTerminal={view.returnToTerminal}
-				projectLabel={view.projectLabel}
-				newWorkspaceLabel={view.newWorkspaceLabel}
-				newWorkspaceShortcutId={view.newWorkspaceShortcutId}
-				newWorkspaceShortcutLabel={view.newWorkspaceShortcutLabel}
-				projectNavigationMessages={view.projectNavigationMessages}
-				projectWorkspaceState={view.projectWorkspaceState}
-				workspaceAgentOverviews={agentPresentation.workspaceAgentOverviews}
-				workspaceAgentLaunch={view.workspaceAgentLaunch}
-				removeProject={view.removeProject}
-				reorderProject={view.reorderProject}
-				moveWorkspace={view.moveWorkspace}
-				renameProject={view.renameProject}
-				searchLabel={view.searchLabel}
-				searchShortcutId={view.searchShortcutId}
-				searchShortcutLabel={view.searchShortcutLabel}
-				focusRequest={view.sidebarFocusRequest}
-				settingsLabel={view.settingsLabel}
-				settingsShortcutId={view.settingsShortcutId}
-				settingsShortcutLabel={view.settingsShortcutLabel}
-				starHint={starHintShown ? starHintCard : undefined}
-				toggleProjectExpansion={view.toggleProjectExpansion}
-				toggleRecentsExpansion={view.toggleRecentsExpansion}
-				toggleMainAgentRow={agentPresentation.toggleMainAgentRow}
-				toggleWorkspaceAgents={agentPresentation.toggleWorkspaceAgents}
-				update={view.update}
-				updateWorkspace={view.updateWorkspace}
-				workspaceLocationSource={workspaceLocationSource}
-				worktreeCommands={view.worktreeCommands}
-			/>
+			{/* Before the controls over it, so each takes itself out of the region. */}
 			<div
 				aria-hidden='true'
 				className={styles['windowDragRegion']}
 				data-slot='workbench-window-drag-region'
-			>
-				{sidebarTogglePlace}
+			/>
+			{/* The name stands right after the rail's mark. The controls are of no focus region, so a press
+			    on one leaves the keys where they were. */}
+			<div className={styles['sidebarTopRow']} data-slot='workbench-sidebar-top-row'>
+				<span className={styles['productName']}>
+					{intl.formatMessage(workbenchMessages.productName)}
+				</span>
+				{sessionSwitcher === null ? null : (
+					<div
+						className={styles['sessionSwitcher']}
+						data-slot='workbench-session-switcher-position'
+					>
+						<WorkbenchSessionSwitcher switcher={sessionSwitcher} touch={view.touchSizes} />
+					</div>
+				)}
+				{sidebarToggle}
 			</div>
-			{/* After the drag region, so its no-drag region takes the switcher out of it. */}
-			{sessionSwitcher === null || sessionSwitcherPlace !== 'sidebar' ? null : (
-				<div className={styles['sessionSwitcher']} data-slot='workbench-session-switcher-position'>
-					<WorkbenchSessionSwitcher switcher={sessionSwitcher} touch={view.touchSizes} />
-				</div>
-			)}
+			<div className={styles['sidebarList']} data-workbench-focus-region='sidebar'>
+				<WorkbenchSidebar
+					progress={view.progress}
+					contentDragHover={movesContents ? contentHover : undefined}
+					subscribeNavigation={projectWorkspaceRuntime.subscribeNavigation}
+					activateWorkspace={view.activateWorkspace}
+					createWorkspace={view.createWorkspace}
+					setWorkspaceProject={view.setWorkspaceProject}
+					createWorkspaceProject={view.createWorkspaceProject}
+					deleteWorkspace={view.deleteWorkspace}
+					environmentMarker={environmentMarkerView}
+					fileBarMenu={workspaceViewsMenu}
+					navigateAgent={view.navigateAgent}
+					acknowledgeAgentCompletion={view.authority.acknowledgeAgentCompletion}
+					menuHandlers={agentMenuHandlers}
+					label={view.sidebarLabel}
+					onSearch={view.search}
+					onShortcuts={view.shortcuts}
+					machineMarks={machineMarks}
+					machineMenu={machineMenu}
+					navigationIcons={view.authority.navigationIcons}
+					reorderModifier={shortcutPlatform === 'apple' ? 'meta' : 'ctrl'}
+					returnToTerminal={view.returnToTerminal}
+					projectLabel={view.projectLabel}
+					newWorkspaceLabel={view.newWorkspaceLabel}
+					newWorkspaceShortcutId={view.newWorkspaceShortcutId}
+					newWorkspaceShortcutLabel={view.newWorkspaceShortcutLabel}
+					projectNavigationMessages={view.projectNavigationMessages}
+					projectWorkspaceState={view.projectWorkspaceState}
+					workspaceAgentOverviews={agentPresentation.workspaceAgentOverviews}
+					workspaceAgentLaunch={view.workspaceAgentLaunch}
+					removeProject={view.removeProject}
+					reorderProject={view.reorderProject}
+					moveWorkspace={view.moveWorkspace}
+					renameProject={view.renameProject}
+					searchLabel={view.searchLabel}
+					searchShortcutId={view.searchShortcutId}
+					searchShortcutLabel={view.searchShortcutLabel}
+					focusRequest={view.sidebarFocusRequest}
+					starHint={starHintShown ? starHintCard : undefined}
+					toggleProjectExpansion={view.toggleProjectExpansion}
+					toggleRecentsExpansion={view.toggleRecentsExpansion}
+					toggleMainAgentRow={agentPresentation.toggleMainAgentRow}
+					toggleWorkspaceAgents={agentPresentation.toggleWorkspaceAgents}
+					update={view.update}
+					updateWorkspace={view.updateWorkspace}
+					workspaceLocationSource={workspaceLocationSource}
+					worktreeCommands={view.worktreeCommands}
+				/>
+			</div>
 		</div>
 	);
 	const projectWorkspaceConfirmationSurface =
@@ -1480,7 +1507,7 @@ export function Workbench({
 					className={styles['noWorkspaceChrome']}
 					data-slot='workbench-window-drag-region'
 				>
-					{view.sidebarPresentation === 'docked' ? null : sidebarTogglePlace}
+					{view.mobileLayout ? sidebarTogglePlace : null}
 				</div>
 			);
 		}
@@ -1529,14 +1556,11 @@ export function Workbench({
 				marked={markedArea === terminalContextId}
 				onSelectTab={tabCallbacks.onSelectTab}
 				onSetTabTitle={tabCallbacks.onSetTabTitle}
-				onSparesSession={setRowSparesSession}
 				onTabsChange={tabCallbacks.onTabsChange}
 				parentActionScope={view.actionScope}
 				reserveFileBarToggleSpace={fileBar !== undefined && place.top && place.end}
-				reserveSidebarToggleSpace={
-					place.top && place.start && view.sidebarPresentation !== 'docked'
-				}
 				reserveWindowControlsSpace={place.top && place.end}
+				reserveWindowStartSpace={place.top && place.start && windowStartPlaceShown}
 				ownViewMaximizeRow={(before) => view.areaLayout.maximizeRow(terminalContextId, before)}
 				ownViewTabs={fileBarView?.ownViewTabs ?? null}
 				panelWorkspaceStore={context.panelWorkspaceStore}
@@ -1651,7 +1675,6 @@ export function Workbench({
 				ownViewTabs={fileBarView?.ownViewTabs ?? null}
 				parentActionScope={view.actionScope}
 				panelWorkspaceStore={context?.panelWorkspaceStore}
-				reserveSidebarToggleSpace={false}
 				runtime={projectWorkspaceRuntime}
 				source={floatingWindows.rowOf(shownWorkspace.id)}
 				statusAdornments={agentPresentation.tabStatusAdornments}
@@ -1746,10 +1769,7 @@ export function Workbench({
 		fileBarTopRow = { leadingPlace: sidebarTogglePlace, trailingPlaces: true };
 	} else if (dockedFileBarPlace?.top === true) {
 		fileBarTopRow = {
-			leadingPlace:
-				dockedFileBarPlace.start && view.sidebarPresentation !== 'docked'
-					? sidebarTogglePlace
-					: null,
+			leadingPlace: dockedFileBarPlace.start && windowStartPlaceShown ? windowStartPlace : null,
 			trailingPlaces: dockedFileBarPlace.end,
 		};
 	}
@@ -2152,6 +2172,7 @@ export function Workbench({
 	const workbench = (
 		<div
 			className={styles['root']}
+			data-rail={railShown || undefined}
 			data-workbench-touch={view.touchSizes || undefined}
 			onBlurCapture={view.onRootBlurCapture}
 			onFocusCapture={view.onRootFocusCapture}
@@ -2170,6 +2191,18 @@ export function Workbench({
 					{statusNotice}
 				</div>
 			)}
+			{/* Before the Sidebar in the focus order, wherever the Sidebar opens. */}
+			{railShown ? (
+				<div
+					className={styles['rail']}
+					data-over-content={view.sidebarPresentation === 'overlay' || undefined}
+					onKeyDown={
+						view.sidebarPresentation === 'overlay' ? view.onSidebarOverlayKeyDown : undefined
+					}
+				>
+					{rail}
+				</div>
+			) : null}
 			{view.sidebarPresentation === 'overlay' ? (
 				<>
 					{/* Nothing dims: the scrim only takes the click that closes the overlay. */}
@@ -2199,24 +2232,15 @@ export function Workbench({
 					data-slot='workbench-sidebar-fill'
 					onKeyDown={view.onSidebarOverlayKeyDown}
 				>
+					{rail}
 					{sidebarPanel}
 				</div>
 			) : null}
 			{fileBarSurface}
-			{/* The Tab list covers the sidebar button, as it covers the bar. */}
-			{tabListShown ? null : (
+			{/* The mobile layout's, while the Sidebar hides; the Tab list covers it, as it covers the bar. */}
+			{!view.mobileLayout || view.isSidebarVisible || tabListShown ? null : (
 				<div className={styles['sidebarToggle']} data-slot='workbench-sidebar-toggle-position'>
 					{sidebarToggle}
-				</div>
-			)}
-			{/* The chrome beneath widens the sidebar button's place by the switcher floating after it. */}
-			{sessionSwitcher === null || sessionSwitcherPlace !== 'floating' ? null : (
-				<div
-					className={styles['sessionSwitcher']}
-					data-slot='workbench-session-switcher-position'
-					ref={sessionSwitcherReference}
-				>
-					<WorkbenchSessionSwitcher switcher={sessionSwitcher} />
 				</div>
 			)}
 			{/* The list's strip stays mounted through the mobile layout, hidden and inert while the list
@@ -2294,7 +2318,7 @@ export function Workbench({
 					<ResizablePanel id='workbench-main'>
 						<div className={styles['rightPanel']} data-slot='workbench-right-panel'>
 							<WorkbenchDockedLayout
-								besideSidebar={view.sidebarPresentation === 'docked'}
+								besideRail={railShown}
 								fileBar={dockedFileBar}
 								hiddenAreas={hiddenAreas}
 								keysElsewhere={keysInWindow || fileBarHoldsKeys}
@@ -2351,11 +2375,7 @@ export function Workbench({
 					{fileBarMoveCatcher.zone === null ? null : (
 						<div
 							className={styles['fileBarMoveZone']}
-							data-beside-sidebar={
-								(fileBarMoveCatcher.zone.side === 'left' &&
-									view.sidebarPresentation === 'docked') ||
-								undefined
-							}
+							data-beside-rail={(fileBarMoveCatcher.zone.side === 'left' && railShown) || undefined}
 							data-side={fileBarMoveCatcher.zone.side}
 							data-slot='workbench-file-bar-move-zone'
 							style={

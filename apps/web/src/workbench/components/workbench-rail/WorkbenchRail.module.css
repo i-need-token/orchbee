@@ -1,0 +1,35 @@
+/* On the window's ground, the surface of the list beside it, with nothing drawn between them. */
+.root {
+	position: relative;
+	display: flex;
+	box-sizing: border-box;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	width: var(--ob-comp-workbench-rail-inline-size);
+	height: 100%;
+	padding-block-end: var(--ob-ref-space-1);
+	user-select: none;
+}
+
+.dragRegion {
+	position: absolute;
+	inset: 0;
+}
+
+/* The mark in the shell's top band, level with the rows beside it. */
+.head {
+	position: relative;
+	flex: none;
+}
+
+/* The doors at the rail's foot, one slot each. */
+.foot {
+	position: relative;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	margin-block-start: auto;
+}

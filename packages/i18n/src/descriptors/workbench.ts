@@ -1916,6 +1916,23 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Accessible name of the current Tab centered on the mobile layout bar; choosing it shows the Tab list.',
 	},
+	railLabel: {
+		id: 'workbench.rail.label',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.label'],
+		description:
+			"Accessible label of the narrow bar at the window's start, whose tiles choose which Project the sidebar lists.",
+	},
+	railAllWorkspaces: {
+		id: 'workbench.rail.allWorkspaces',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.allWorkspaces'],
+		description:
+			'Name and tooltip of the tile with the Orchbee mark, which has the sidebar list every Workspace.',
+	},
+	productName: {
+		id: 'workbench.sidebar.productName',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.productName'],
+		description: "The product's name after its mark, at the sidebar's top. Never translated.",
+	},
 	sidebarLabel: {
 		id: 'workbench.sidebar.label',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.label'],

@@ -1,0 +1,10 @@
+/* The mark at 24 px. Its corners are 23 % of its size, which the edge around it follows; the edge
+   shows in the dark theme alone, where the dark tile would dissolve into the ground. */
+.root {
+	display: block;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	border-radius: 23%;
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default)
+		light-dark(transparent, var(--ob-sys-color-border-default));
+}

@@ -142,18 +142,16 @@ describe('Workbench', () => {
 		expect(markup).toContain('data-slot="workbench-right-panel"');
 		expect(markup).toContain('data-slot="workbench-window-drag-region"');
 		expect(markup).toContain('aria-label="Hide Sidebar"');
-		expect(markup).toContain('data-slot="workbench-sidebar-toggle-position"');
 		expect(markup).toContain('aria-label="Workbench navigation"');
 		expect(markup).toContain('data-slot="workbench-sidebar-new-workspace"');
 		expect(markup).toContain('New workspace');
 		expect(markup).toContain('data-slot="workbench-tab-bar"');
 		expect(markup).toContain('data-orientation="horizontal"');
-		expect(markup).not.toContain('data-slot="workbench-tab-bar-leading-actions"');
 		expect(markup).toContain('data-slot="workbench-sidebar-search"');
 		expect(markup).toContain('data-icon="search"');
 		expect(markup).toContain('Search');
 		expect(markup).toContain('data-shortcut-action="workbench.search.open"');
-		expect(markup).toContain('data-slot="workbench-sidebar-settings"');
+		expect(markup).toContain('data-slot="workbench-rail-settings"');
 		expect(markup).toContain('data-icon="settings"');
 		expect(markup).toContain('data-shortcut-action="workbench.settings.open"');
 		expect(markup).toContain('aria-label="Settings"');
@@ -222,7 +220,7 @@ describe('Workbench', () => {
 		expect(markup).toContain('aria-pressed="true"');
 	});
 
-	it('keeps the toggle available when stored layout state hides the sidebar', () => {
+	it('keeps the rail when stored layout state hides the sidebar', () => {
 		const markup = renderWorkbench((key) =>
 			key === 'orchbee:workbench:left-panel-visibility:v1' ? '{"visible":false}' : null,
 		);
@@ -230,13 +228,8 @@ describe('Workbench', () => {
 		expect(markup).not.toContain('data-slot="workbench-left-panel"');
 		expect(markup).not.toContain('data-slot="resizable-handle"');
 		expect(markup).toContain('data-slot="workbench-right-panel"');
-		expect(markup).toContain('aria-label="Show Sidebar"');
-		expect(markup).toContain('aria-pressed="false"');
-		expect(markup.match(/data-slot="workbench-sidebar-toggle"/gu)).toHaveLength(1);
-		expect(markup.match(/data-slot="workbench-sidebar-toggle-position"/gu)).toHaveLength(1);
-		expect(markup).toContain('data-slot="workbench-tab-bar-leading-actions"');
-		expect(markup.indexOf('role="tablist"')).toBeLessThan(
-			markup.indexOf('data-slot="workbench-tab-bar-leading-actions"'),
-		);
+		expect(markup).toContain('data-slot="workbench-rail-all"');
+		expect(markup).toContain('data-slot="workbench-rail-settings"');
+		expect(markup).not.toContain('data-slot="workbench-sidebar-toggle"');
 	});
 });

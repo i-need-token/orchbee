@@ -10,9 +10,9 @@
 		var(--ob-comp-workbench-region-inset);
 }
 
-/* Where the docked Sidebar stands at their start, its rows' end inset is the distance, so the Areas
-   add none: a sheet keeps its own inset from the Sidebar's edge. */
-.region[data-beside-sidebar] {
+/* Where the rail or the docked Sidebar stands at their start, the room its tiles or rows keep at the
+   end is the distance, so the Areas add none: a sheet keeps its own inset from that edge. */
+.region[data-beside-rail] {
 	padding-inline-start: var(--ob-ref-space-0);
 }
 
@@ -48,9 +48,9 @@
 	padding-inline-end: var(--ob-comp-workbench-region-inset);
 }
 
-/* Beside the docked Sidebar its sheet keeps its own inset from the Sidebar's edge, as an Area's
+/* Beside the rail or the docked Sidebar its sheet keeps its own inset from that edge, as an Area's
    does. */
-.fileBarColumn[data-beside-sidebar] {
+.fileBarColumn[data-beside-rail] {
 	padding-inline-start: var(--ob-ref-space-0);
 }
 

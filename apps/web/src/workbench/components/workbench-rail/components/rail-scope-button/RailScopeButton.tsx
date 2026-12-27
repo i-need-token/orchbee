@@ -1,0 +1,43 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
+import type * as React from 'react';
+
+import styles from './RailScopeButton.module.css';
+
+interface RailScopeButtonProps {
+	readonly children: React.ReactNode;
+	/** What it has the Sidebar list, with the state its mark shows. */
+	readonly label: string;
+	readonly onPress: () => void;
+	/** What the Sidebar lists is this one's: the rail's one raised place. */
+	readonly pressed: boolean;
+	readonly slot: string;
+	/** What names it under the pointer; absent where a card does. */
+	readonly tooltip?: string | undefined;
+}
+
+/** One choice of what the Sidebar lists: a slot of the rail around the mark or a Project's tile. */
+export function RailScopeButton({
+	children,
+	label,
+	onPress,
+	pressed,
+	slot,
+	tooltip,
+}: RailScopeButtonProps): React.ReactNode {
+	const button = (
+		<button
+			aria-label={label}
+			aria-pressed={pressed}
+			className={styles['root']}
+			data-slot={slot}
+			type='button'
+			onClick={onPress}
+		/>
+	);
+	return (
+		<Tooltip disabled={tooltip === undefined}>
+			<TooltipTrigger render={button}>{children}</TooltipTrigger>
+			<TooltipContent side='right'>{tooltip}</TooltipContent>
+		</Tooltip>
+	);
+}

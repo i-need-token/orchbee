@@ -58,7 +58,6 @@ function HarnessWorkbenchTabBar({
 			onSetTabTitle={() => undefined}
 			onTabsChange={undefined}
 			parentActionScope={parentActionScope}
-			reserveSidebarToggleSpace={false}
 			tabModel={tabModel}
 			tabStripMessages={messages}
 		/>
