@@ -45,8 +45,8 @@
 }
 
 /* The mark stands at the line's end, centered in a 16 px box, in its product's own colors, in the
-   primary text color where the product draws it in one ink. It is a little transparent, as at an
-   Agent row's sign, until the main Agent is current: the line's sign that the shown terminal is
+   primary text color where the product draws it in one ink. It is a little transparent
+   until the main Agent is current: the line's sign that the shown terminal is
    this Agent's. */
 .mark {
 	display: inline-flex;

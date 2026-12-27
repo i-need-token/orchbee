@@ -33,7 +33,7 @@ export function WorkspaceMainAgentLine({ mark, row }: WorkspaceMainAgentLineProp
 		name = main.title;
 	} else {
 		// An untitled Agent's name is its product's, so the line names the product once; the mark shows
-		// whether the Agent sets a title or not, as on an Agent row.
+		// whether the Agent sets a title or not.
 		name = main.titleLabel === '' ? main.agentLabel : main.titleLabel;
 		if (hasAgentProductMark(main.providerId)) {
 			product = (

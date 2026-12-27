@@ -2,7 +2,7 @@ import { ContextMenu, ContextMenuTrigger, ProductIcon } from '@orchbee/ui/compon
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import { useId, type MouseEvent, type ReactNode } from 'react';
 
-import { AgentProviderIcon, hasAgentProductMark } from '../../../../../../../agent-provider-icon';
+import { hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
 import type { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
 import type {
@@ -58,7 +58,6 @@ export function WorkspaceAgentList({
 	overview,
 	toggleMainAgentRow,
 }: WorkspaceAgentListProps): ReactNode {
-	const markPrefix = useId();
 	const clock = useAgentStateClock();
 	const entries: readonly ListEntry[] = overview.mainRows.flatMap((row): ListEntry[] => [
 		{ kind: 'main', row },
@@ -79,7 +78,6 @@ export function WorkspaceAgentList({
 							clock={clock}
 							first={first}
 							mainRowFollows={mainRowFollows}
-							markPrefix={markPrefix}
 							navigate={navigate}
 							accessibleLabel={row.accessibleLabel}
 							current={row.current}
@@ -102,7 +100,6 @@ export function WorkspaceAgentList({
 						clock={clock}
 						first={first}
 						mainRowFollows={mainRowFollows}
-						markPrefix={markPrefix}
 						navigate={navigate}
 						accessibleLabel={row.accessibleLabel}
 						current={row.current}
@@ -147,7 +144,6 @@ interface WorkspaceAgentRowProps {
 	readonly level: 'agent' | 'sub-agent';
 	/** Whether a main Agent row follows below, so the Workspace's line runs on past this row. */
 	readonly mainRowFollows: boolean;
-	readonly markPrefix: string;
 	readonly menuEntries: readonly WorkbenchAgentRowMenuEntry[];
 	readonly navigate: WorkspaceAgentNavigate;
 	readonly row: WorkbenchWorkspaceAgentRowView | WorkbenchWorkspaceTerminalRowView;
@@ -156,11 +152,8 @@ interface WorkspaceAgentRowProps {
 }
 
 /**
- * One row: its sign, the state's hexagon with the provider's product mark at its lower end corner,
- * or the terminal icon, then the title, which has the rest of the row's width. The product mark
- * shows whether its Agent sets a title or not, in the primary text color on every row, and the
- * hexagon keeps its state's color whatever the row's state; a row without a product mark keeps the
- * sign's room, so the titles line up down the Sidebar. A product without a mark is named after the title,
+ * One row: its sign, the state's hexagon or the terminal icon, then the title, which has the rest of
+ * the row's width. The hexagon keeps its state's color whatever the row's state. A product without a mark is named after the title,
  * unless the title is that name already. How long the row's state has lasted, in its largest whole
  * unit and only from the first minute on, describes the row's control in words; the Sidebar's card
  * beside the row shows it, with the whole title and more of the Agent. A press anywhere on the row
@@ -177,7 +170,6 @@ function WorkspaceAgentRow({
 	fold,
 	level,
 	mainRowFollows,
-	markPrefix,
 	menuEntries,
 	navigate,
 	row,
@@ -194,11 +186,9 @@ function WorkspaceAgentRow({
 		title = agent.agentLabel;
 	} else {
 		title = agent.titleLabel;
-		provider = agent.agentLabel;
+		// The card shows a product's mark; a product without one is named on the row too.
+		if (!hasAgentProductMark(agent.providerId)) provider = agent.agentLabel;
 	}
-	// A product with a mark shows it at the hexagon's corner whether its Agent sets a title or not; an
-	// untitled row's title is the product's name already, so the row names the product once.
-	const marked = agent !== null && hasAgentProductMark(agent.providerId);
 	// Portaled menus are not inside the row, so only a click within it opens the terminal.
 	const within = (event: MouseEvent<HTMLLIElement>) =>
 		event.target instanceof Node && event.currentTarget.contains(event.target);
@@ -213,19 +203,7 @@ function WorkspaceAgentRow({
 			{agent === null ? (
 				<ProductIcon name='terminal' />
 			) : (
-				<>
-					<span className={styles['state']} data-marked={marked || undefined}>
-						<AgentStateGlyph size='sign' status={agent.status} />
-					</span>
-					{marked ? (
-						<span className={styles['mark']}>
-							<AgentProviderIcon
-								agents={[agent.providerId]}
-								gradientPrefix={`${markPrefix}-${row.presentationId}`}
-							/>
-						</span>
-					) : null}
-				</>
+				<AgentStateGlyph size='sign' status={agent.status} />
 			)}
 		</span>
 	);
@@ -268,9 +246,7 @@ function WorkspaceAgentRow({
 			)}
 			<span className={styles['text']}>
 				<span className={styles['title']}>{title}</span>
-				{provider === null || marked ? null : (
-					<span className={styles['provider']}>{provider}</span>
-				)}
+				{provider === null ? null : <span className={styles['provider']}>{provider}</span>}
 			</span>
 			{since === null ? null : (
 				<WorkspaceAgentTime clock={clock} descriptionId={timeId} since={since} />
