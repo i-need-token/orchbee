@@ -10,8 +10,9 @@
 //! listed link, publishes the stage without replacing, and moves the window pointer. A stored
 //! version with the same list is verified and reused; one with another list is a conflict. The
 //! install touches no running window and no path outside `desktop/versions/` and
-//! `desktop/active.json`; after it, [`layout::tend`] places the window entry, moves a flat layout on
-//! and removes old window versions. Only where [`window_updates_live`] holds.
+//! `desktop/active.json`, but for a Linux store's first window entry, which has to be there once the
+//! pointer moves; after it, [`layout::tend`] places the window entry, moves a flat layout on and
+//! removes old window versions. Only where [`window_updates_live`] holds.
 pub(super) mod layout;
 
 use super::{
@@ -485,6 +486,8 @@ fn install(
         .as_ref()
         .is_none_or(|pointer| pointer.active != entry)
     {
+        #[cfg(target_os = "linux")]
+        layout::place_first_entry(&desktop, &list.version);
         store
             .replace_pointer(&Pointer::activate(current, entry).encode())
             .map_err(|error| context.storage(&desktop, &error))?;

@@ -97,6 +97,17 @@ pub(in crate::cli::update) fn tend(root: &Path) {
     retention::remove_unused_windows(&store, &pointer, ready_window(&root_store).as_deref());
 }
 
+/// Places the window entry from the published window version `version` when the store has none yet.
+/// The window of an AppImage that was never updated runs from no store, watches the window pointer
+/// and starts the entry as soon as that names a newer version, so the entry comes before the
+/// pointer. One that is there starts whichever version is active and waits for [`tend`].
+#[cfg(target_os = "linux")]
+pub(in crate::cli::update) fn place_first_entry(desktop: &Path, version: &str) {
+    if entry::may_arrange(version) {
+        linux::place_first_entry(desktop, version);
+    }
+}
+
 /// The window version the store root's ready record offers with its runtime version, which the
 /// window store keeps until it is installed or replaced.
 fn ready_window(root_store: &ReleaseStore) -> Option<String> {

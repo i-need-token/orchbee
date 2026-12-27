@@ -16,6 +16,14 @@ pub(super) fn arrange(root: &Path, desktop: &Path, active: &str) {
     }
 }
 
+/// Places the entry from the window version `version` unless something has its name already.
+pub(super) fn place_first_entry(desktop: &Path, version: &str) {
+    let stem = orchbee_local_runtime::environment_stem();
+    if fs::symlink_metadata(desktop.join(format!("{stem}-desktop"))).is_err() {
+        place_entry(desktop, &desktop.join("versions").join(version), stem);
+    }
+}
+
 /// Makes the entry `<stem>-desktop` a byte copy of the active window version's launcher and says
 /// whether it is one now. A different entry is replaced by renaming a flushed `.new-*` copy over
 /// it, which a running launcher never prevents here. A version without a launcher places nothing.
