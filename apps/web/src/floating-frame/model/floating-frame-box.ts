@@ -5,9 +5,10 @@ import type { FloatingFrameBox, FloatingFrameRegions } from './floatingFrameCove
 const OPEN_INSET = 24;
 /**
  * How far from the window's left edge the frame first stands where its room starts at the Sidebar:
- * it runs left over the Sidebar and leaves this much of it free.
+ * it runs left over the Sidebar's list and leaves free the 48 px rail and 60 px of the list, where
+ * the Workspaces' icons and the Agents' states stand.
  */
-const FLOATING_FRAME_SIDEBAR_MARGIN = 60;
+const FLOATING_FRAME_SIDEBAR_MARGIN = 108;
 /** How far from a docked File Bar the frame stands once it has cleared it. */
 const FILE_BAR_CLEARANCE = 8;
 /**
@@ -97,8 +98,8 @@ function openLeast(bounds: FloatingFrameBox): Pick<FloatingFrameBox, 'height' | 
 
 /**
  * Where the open frame first stands, before a move or a resize: 24 px inside its room, which leaves
- * the docked File Bar clear, and from there left over the Sidebar to 60 px from the window's left
- * edge, where the room starts at the Sidebar.
+ * the docked File Bar clear, and from there left over the Sidebar's list but for its first 60 px,
+ * where the room starts at the Sidebar.
  */
 function firstBox(regions: FloatingFrameRegions): FloatingFrameBox {
 	const room = floatingFrameRoom(regions);
