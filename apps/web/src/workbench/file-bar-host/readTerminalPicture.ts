@@ -35,7 +35,7 @@ export async function readTerminalPicture(
 		const snapshot = await readFileSnapshot(session, signal);
 		if (snapshot === null) return null;
 		const { root, rules } = snapshot;
-		const paths = await terminalLinkPaths(path.replaceAll('\\', '/'), {
+		const paths = await terminalLinkPaths(path, {
 			home: () => machineHome(session, signal),
 			root: root.state === 'present' ? root.path : null,
 			rules,

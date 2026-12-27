@@ -18,7 +18,8 @@ const OPENED: ActionExecution<void> = {
 };
 
 describe('openTerminalFileLink', () => {
-	// The terminal writes every link's path with `/`, a Windows machine's paths included.
+	// The terminal writes every link's path with `/`, a Windows machine's paths included, and an
+	// Agent names its files there with `\`.
 	it("opens a link to a Windows machine's file by the path that machine writes", async () => {
 		const port = new MemoryFileSessionPort({
 			rules: { caseSensitive: false, os: 'windows', separator: '\\' },
@@ -35,18 +36,17 @@ describe('openTerminalFileLink', () => {
 			openFile,
 			sessions: new FileSessionRegistry(port),
 			terminal: null,
-			terminalDirectory: () => Promise.resolve(null),
+			terminalDirectory: () => Promise.resolve('C:\\w\\src'),
 			workspaceId: WORKSPACE,
 		};
+		const follow = (path: string) =>
+			openTerminalFileLink(link, { path }, new AbortController().signal);
 
-		const outcome = await openTerminalFileLink(
-			link,
-			{ path: 'C:/w/src/a.ts' },
-			new AbortController().signal,
-		);
+		await expect(follow('C:/w/src/a.ts')).resolves.toEqual({ kind: 'completed' });
+		await expect(follow('C:\\w\\src\\a.ts')).resolves.toEqual({ kind: 'completed' });
+		await expect(follow('..\\src\\a.ts')).resolves.toEqual({ kind: 'completed' });
 
-		expect(outcome).toEqual({ kind: 'completed' });
-		expect(opened).toEqual(['C:\\w\\src\\a.ts']);
+		expect(opened).toEqual(Array.from({ length: 3 }, () => 'C:\\w\\src\\a.ts'));
 	});
 
 	// Without a directory its shell reported, the terminal leaves a link's path as it wrote it.

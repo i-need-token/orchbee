@@ -6,14 +6,14 @@ import {
 	type FileWorkspaceSession,
 } from '../../file-session';
 
-/** Whether the terminal wrote the path from where it stands: no root, drive or home starts it. */
+/** Whether the path starts from where the terminal stands: no root, drive or home starts it. */
 export function isRelativeLinkPath(path: string): boolean {
-	return !path.startsWith('/') && !path.startsWith('~') && !/^[A-Za-z]:\//u.test(path);
+	return !/^(?:[/~\\]|[A-Za-z]:[/\\])/u.test(path);
 }
 
 /**
- * A link's path as the machine of its files writes it. The terminal writes every link's path with
- * `/`, which a Windows machine's file session refuses, so there each one turns back into `\`.
+ * A link's path as the machine of its files writes it. A Windows machine's file session refuses
+ * `/`, so there each one turns back into `\`.
  */
 function machinePath(path: string, rules: FilePathRules): string {
 	return rules.separator === '/' ? path : path.replaceAll('/', rules.separator);
@@ -93,12 +93,14 @@ export interface TerminalLinkStart {
  * The places a terminal link's path may name, in the order following it tries them, at most three:
  * a relative path from where the terminal stands, and then as VS Code also tries it, without the
  * `../` it starts with and from the root of the files; a leading `~` from the home folder; and any
- * other path as it is. Null where the home folder a `~` stands for cannot be told.
+ * other path as it is. Null where the home folder a `~` stands for cannot be told. The terminal
+ * writes every link's path with `/`; an Agent names a file as its machine does, on Windows with `\`.
  */
 export async function terminalLinkPaths(
-	path: string,
+	written: string,
 	start: TerminalLinkStart,
 ): Promise<readonly string[] | null> {
+	const path = start.rules.separator === '\\' ? written.replaceAll('\\', '/') : written;
 	if (isRelativeLinkPath(path)) {
 		return relativeLinkPaths(path, await start.standing, start.root, start.rules);
 	}
