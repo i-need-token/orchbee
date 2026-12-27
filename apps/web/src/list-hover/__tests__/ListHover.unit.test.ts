@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TreeHover, type TreeHoverTarget } from '../TreeHover';
+import { ListHover, type ListHoverTarget } from '../ListHover';
 
-type Target = TreeHoverTarget<string, string>;
-
-function target(key: string, kind: Target['kind']): Target {
-	const row = { element: key, key } as Target['row'];
-	return { element: { tagName: key } as Element, kind, row };
+function target(key: string, kind: ListHoverTarget['kind']): ListHoverTarget {
+	return { element: { tagName: key } as Element, key, kind };
 }
 
 beforeEach(() => {
@@ -17,9 +14,9 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-function createHover(): { hover: TreeHover<string, string>; shown: () => string | null } {
-	const hover = new TreeHover<string, string>({
-		contentOf: ({ row }) => (row.key === 'bare' ? null : row.key),
+function createHover(): { hover: ListHover<ListHoverTarget>; shown: () => string | null } {
+	const hover = new ListHover<ListHoverTarget>({
+		contentOf: ({ key }) => (key === 'bare' ? null : String(key)),
 		delay: 500,
 	});
 	return {
@@ -31,7 +28,7 @@ function createHover(): { hover: TreeHover<string, string>; shown: () => string 
 	};
 }
 
-describe('the hover of a tree', () => {
+describe('the hover of a list', () => {
 	it('waits out its delay on each row, however the pointer moves there', () => {
 		const { hover, shown } = createHover();
 		const [a, b] = [target('a', 'text'), target('b', 'text')];

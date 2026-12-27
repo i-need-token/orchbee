@@ -1,27 +1,26 @@
 import type * as React from 'react';
 
-import type { VirtualTreeRow } from '../model/virtual-tree-types';
-
 /** What has a hover: an element that says its text, or a row that shows a card. */
-export interface TreeHoverTarget<K, T> {
+export interface ListHoverTarget {
 	/** The element the text shows below, or the row's, which the card shows beside. */
 	readonly element: Element;
+	/** What names the row, since a list may show another row in the same element later. */
+	readonly key: unknown;
 	readonly kind: 'card' | 'text';
-	readonly row: VirtualTreeRow<K, T>;
 }
 
-/** The tree's hover as it shows, kept while it goes. */
-export interface TreeHoverView<K, T> {
+/** The list's hover as it shows, kept while it goes. */
+export interface ListHoverView<Target extends ListHoverTarget> {
 	readonly content: React.ReactNode;
 	readonly open: boolean;
 	/** How far across the window the pointer was as it showed; null when the keyboard asked for it. */
 	readonly pointerX: number | null;
-	readonly target: TreeHoverTarget<K, T>;
+	readonly target: Target;
 }
 
-interface TreeHoverOptions<K, T> {
+interface ListHoverOptions<Target extends ListHoverTarget> {
 	/** What a target shows now; null for nothing. */
-	readonly contentOf: (target: TreeHoverTarget<K, T>) => React.ReactNode;
+	readonly contentOf: (target: Target) => React.ReactNode;
 	/** How long the pointer rests on a target before its hover shows, in milliseconds. */
 	readonly delay: number;
 }
@@ -29,34 +28,31 @@ interface TreeHoverOptions<K, T> {
 /** How long VS Code keeps a hover after the pointer has left what it is of, in milliseconds. */
 const LEAVE_DELAY = 200;
 
-function isSameTarget<K, T>(
-	one: TreeHoverTarget<K, T> | null,
-	other: TreeHoverTarget<K, T> | null,
-): boolean {
+function isSameTarget(one: ListHoverTarget | null, other: ListHoverTarget | null): boolean {
 	if (one === null || other === null) return one === other;
-	return one.element === other.element && one.row.key === other.row.key;
+	return one.element === other.element && one.key === other.key;
 }
 
 /**
- * The one hover of a tree, as VS Code's hovers show over its lists: once the pointer has rested on a
+ * The one hover of a list, as VS Code's hovers show over its lists: once the pointer has rested on a
  * target for the delay, and for 200 ms after it left, or while it is on a card it moved to meanwhile.
  * While a card shows, the next row's shows at once. A hover that was dismissed stays away until the
  * pointer has been elsewhere; one the keyboard asked for stays until it is dismissed.
  */
-export class TreeHover<K, T> {
-	private readonly contentOf: TreeHoverOptions<K, T>['contentOf'];
+export class ListHover<Target extends ListHoverTarget> {
+	private readonly contentOf: ListHoverOptions<Target>['contentOf'];
 	private readonly delay: number;
 	private readonly listeners = new Set<() => void>();
 	/** What the pointer is on; the pointer may stay there after its hover was dismissed. */
-	private over: TreeHoverTarget<K, T> | null = null;
-	/** Whether the pointer is on the hover's card, which may say so before the tree says it left. */
+	private over: Target | null = null;
+	/** Whether the pointer is on the hover's card, which may say so before the list says it left. */
 	private onCard = false;
 	private pointerX = 0;
 	private showTimer: ReturnType<typeof setTimeout> | undefined = undefined;
 	private hideTimer: ReturnType<typeof setTimeout> | undefined = undefined;
-	private view: TreeHoverView<K, T> | null = null;
+	private view: ListHoverView<Target> | null = null;
 
-	constructor({ contentOf, delay }: TreeHoverOptions<K, T>) {
+	constructor({ contentOf, delay }: ListHoverOptions<Target>) {
 		this.contentOf = contentOf;
 		this.delay = delay;
 	}
@@ -68,15 +64,15 @@ export class TreeHover<K, T> {
 		};
 	};
 
-	readonly getSnapshot = (): TreeHoverView<K, T> | null => this.view;
+	readonly getSnapshot = (): ListHoverView<Target> | null => this.view;
 
 	/** What the hover that shows or waits to show is of; null while there is none. */
-	get target(): TreeHoverTarget<K, T> | null {
+	get target(): Target | null {
 		return this.view?.open === true ? this.view.target : this.over;
 	}
 
 	/** The pointer is on `target`, `x` across the window; null for nothing with a hover. */
-	pointerOn(target: TreeHoverTarget<K, T> | null, x: number): void {
+	pointerOn(target: Target | null, x: number): void {
 		this.pointerX = x;
 		if (isSameTarget(this.over, target)) return;
 		this.over = target;
@@ -105,7 +101,7 @@ export class TreeHover<K, T> {
 	};
 
 	/** Shows the hover of `target`, for the keyboard. */
-	showFor(target: TreeHoverTarget<K, T>): void {
+	showFor(target: Target): void {
 		clearTimeout(this.showTimer);
 		this.show(target, null);
 	}
@@ -122,7 +118,7 @@ export class TreeHover<K, T> {
 		this.dismiss();
 	}
 
-	private show(target: TreeHoverTarget<K, T>, pointerX: number | null): void {
+	private show(target: Target, pointerX: number | null): void {
 		clearTimeout(this.hideTimer);
 		const content = this.contentOf(target);
 		if (content === null || content === '') this.dismiss();
@@ -141,7 +137,7 @@ export class TreeHover<K, T> {
 		this.hideTimer = setTimeout(this.hide, LEAVE_DELAY);
 	}
 
-	private setView(view: TreeHoverView<K, T>): void {
+	private setView(view: ListHoverView<Target>): void {
 		this.view = view;
 		for (const listener of this.listeners) listener();
 	}

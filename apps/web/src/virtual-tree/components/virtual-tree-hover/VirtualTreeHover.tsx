@@ -1,10 +1,11 @@
 import { AnchoredHoverCard, type HoverCardAnchor } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import type { TreeHover, TreeHoverTarget } from '../../interaction/TreeHover';
+import type { ListHover } from '../../../list-hover';
+import type { TreeHoverTarget } from '../../types/tree-hover-target';
 
 interface VirtualTreeHoverProps<K, T> {
-	readonly hover: TreeHover<K, T>;
+	readonly hover: ListHover<TreeHoverTarget<K, T>>;
 }
 
 /** How far right of the pointer VS Code's hover over a label starts, in pixels. */

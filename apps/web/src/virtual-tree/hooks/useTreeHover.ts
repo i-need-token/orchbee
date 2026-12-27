@@ -2,9 +2,10 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
-import { TreeHover, type TreeHoverTarget } from '../interaction/TreeHover';
+import { ListHover } from '../../list-hover';
 import type { TreeViewport } from '../layout/TreeViewport';
 import type { VirtualTreeRow } from '../model/virtual-tree-types';
+import type { TreeHoverTarget } from '../types/tree-hover-target';
 import { hitTreeRow, TREE_ROW_CONTROLS, treePointerTarget } from '../utils/tree-row-hit';
 
 /** What says what it does itself while the pointer is on it. */
@@ -17,7 +18,7 @@ const TEXT = '[data-tree-hover]';
 const DELAYS: Readonly<Record<KeyboardShortcutPlatform, number>> = { apple: 1500, standard: 500 };
 
 interface TreeHoverHandle<K, T> {
-	readonly hover: TreeHover<K, T>;
+	readonly hover: ListHover<TreeHoverTarget<K, T>>;
 	/** Shows the focused row's hover and gives it the keys, as VS Code's `list.showHover`. */
 	readonly showFocused: () => void;
 }
@@ -40,7 +41,10 @@ export function useTreeHover<K, T>(
 			kind === 'text' ? element.getAttribute('data-tree-hover') : (card?.(row) ?? null),
 	);
 	const delay = DELAYS[platform];
-	const hover = React.useMemo(() => new TreeHover<K, T>({ contentOf, delay }), [contentOf, delay]);
+	const hover = React.useMemo(
+		() => new ListHover<TreeHoverTarget<K, T>>({ contentOf, delay }),
+		[contentOf, delay],
+	);
 	const hasCards = card !== null;
 
 	React.useEffect(() => {
@@ -52,9 +56,11 @@ export function useTreeHover<K, T>(
 			if (target === null || hit === null) return null;
 			const { row } = hit;
 			const text = target.closest(TEXT);
-			if (text !== null && frame.contains(text)) return { element: text, kind: 'text', row };
+			if (text !== null && frame.contains(text)) {
+				return { element: text, key: row.key, kind: 'text', row };
+			}
 			const element = hasCards ? target.closest('[data-row-index], [data-sticky-index]') : null;
-			return element === null ? null : { element, kind: 'card', row };
+			return element === null ? null : { element, key: row.key, kind: 'card', row };
 		};
 		const onPointer = (event: PointerEvent) => {
 			// A held button drags, or is about to.
@@ -104,8 +110,8 @@ export function useTreeHover<K, T>(
 		if (bottom <= bounds.top || top >= bounds.bottom) return;
 		const row = viewport.model.rowAt(focusIndex);
 		const text = element.querySelector(TEXT);
-		if (text !== null) hover.showFor({ element: text, kind: 'text', row });
-		else if (hasCards) hover.showFor({ element, kind: 'card', row });
+		if (text !== null) hover.showFor({ element: text, key: row.key, kind: 'text', row });
+		else if (hasCards) hover.showFor({ element, key: row.key, kind: 'card', row });
 	});
 	return { hover, showFocused };
 }
