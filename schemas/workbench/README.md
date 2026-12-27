@@ -1690,7 +1690,8 @@ terminal room while no other Client controls it. A surface is one of:
   64 KiB of its `text` so far, in Markdown, and its `step`, as the Agent's own record of the
   conversation counts steps, which holds the answer once it is whole. It is read from the Agent's own
   files rather than its screen, and only for a connection that shows the conversation too, with a
-  `conversation` stream of the Presentation open.
+  `conversation` stream of the Presentation open; and `compactsAt`, where the Agent's own files tell
+  it, the tokens past which the Agent compacts a conversation with its `model` by itself.
 - `dialog`, one of the kinds `choose` names, with its `title`, its `subject` and what it shows of it
   as `detail`, each 0 to 128 rows, the `question` it asks and its `options`, and, only where the
   Agent says why it asks, that `reason`.

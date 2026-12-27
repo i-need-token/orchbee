@@ -4,7 +4,7 @@
 //! reading goes with the last stream. A reading holds words the Agent's screen shows, so nothing
 //! here is logged.
 use std::collections::BTreeMap;
-use std::num::NonZeroU16;
+use std::num::{NonZeroU16, NonZeroU32};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -20,7 +20,9 @@ use orchbee_workbench_protocol::{
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
 use crate::agent_interface::{Mode, Reading, Screen, ToldSettings, interface, looks};
 use crate::agent_screen::Version;
-use crate::session_coordinator::{HostAgentRun, antigravity_run, antigravity_starting};
+use crate::session_coordinator::{
+    AntigravityCompaction, HostAgentRun, antigravity_run, antigravity_starting,
+};
 use crate::terminal_coordinator::BindingViewerTarget;
 
 /// A physical terminal: the Worker generation that runs it and the Host's identity for it.
@@ -46,14 +48,31 @@ struct Watched {
     read: Option<Read>,
     /// Whether the terminal runs on this computer, where its Agent's own files are then.
     here: bool,
-    /// The run whose files were read, and the release they name.
-    release: Option<(HostAgentRun, Option<Version>)>,
+    /// The run whose files were read, and what they told.
+    files: Option<(HostAgentRun, Option<RunFiles>)>,
     /// What the prompt box last held with no intent under way in the terminal.
     draft: Option<AgentInterfaceDraft>,
     /// Whether the prompt box edits like Vim, as far as the last intent there found.
     vim: bool,
     /// The run whose screens told its mode and its model, and what they told.
     told: (Option<HostAgentRun>, ToldSettings),
+}
+
+/// What a run's own files told of it.
+#[derive(Clone)]
+struct RunFiles {
+    release: Version,
+    /// Read again as the run's log grows, for which no other terminal waits.
+    compaction: Option<Arc<Mutex<AntigravityCompaction>>>,
+}
+
+impl RunFiles {
+    /// The tokens past which the run compacts a conversation with `model`, as far as its log tells.
+    fn compacts_at(&self, model: &str) -> Option<NonZeroU32> {
+        let compaction = self.compaction.as_ref()?;
+        let mut compaction = compaction.lock().unwrap_or_else(PoisonError::into_inner);
+        compaction.at(model)
+    }
 }
 
 impl Watched {
@@ -168,27 +187,30 @@ impl Surfaces {
         }
     }
 
-    /// The release of `run` in `terminal`, read once from the run's own files; none where they do
-    /// not tell, and for a terminal on another computer.
-    fn release(&self, terminal: [u8; 16], run: HostAgentRun) -> Option<Version> {
+    /// What the own files of `run` in `terminal` told, looked for once; none where they do not name
+    /// it, and for a terminal on another computer.
+    fn files(&self, terminal: [u8; 16], run: HostAgentRun) -> Option<RunFiles> {
         {
             let watched = self.watched();
             let entry = watched.get(&terminal).filter(|entry| entry.here)?;
-            if let Some((known, release)) = &entry.release
+            if let Some((known, files)) = &entry.files
                 && *known == run
             {
-                return release.clone();
+                return files.clone();
             }
         }
         let starting = antigravity_starting(run);
-        let release = antigravity_run(run, !starting).map(|files| files.version);
+        let files = antigravity_run(run, !starting).map(|run| RunFiles {
+            release: run.version,
+            compaction: run.compaction.map(Mutex::new).map(Arc::new),
+        });
         // The next frame looks again while the run may still write what names it.
-        if (release.is_some() || !starting)
+        if (files.is_some() || !starting)
             && let Some(entry) = self.watched().get_mut(&terminal)
         {
-            entry.release = Some((run, release.clone()));
+            entry.files = Some((run, files.clone()));
         }
-        release
+        files
     }
 }
 
@@ -336,7 +358,7 @@ impl LocalTerminalService {
                 let Some(recognizers) = self.agent_interfaces.recognizers() else {
                     return;
                 };
-                let release = surfaces.release(key, run);
+                let files = surfaces.files(key, run);
                 let rows: Vec<String> = text.split('\n').map(str::to_owned).collect();
                 let blank = rows.iter().all(|row| row.trim().is_empty());
                 let cursor = frame.cursor;
@@ -348,7 +370,7 @@ impl LocalTerminalService {
                 };
                 let cells = |count| NonZeroU16::new(count);
                 let mut reading = (!blank)
-                    .then(|| recognizers.read(&screen, release.as_ref()))
+                    .then(|| recognizers.read(&screen, files.as_ref().map(|files| &files.release)))
                     .flatten();
                 if let Some(entry) = surfaces.watched().get_mut(&key) {
                     entry.follow(run, reading.as_mut(), acting);
@@ -357,12 +379,24 @@ impl LocalTerminalService {
                     // An Agent that has drawn nothing yet, as one that starts, shows nothing to read.
                     (Some(read), None, AgentInterface::Pending {})
                 } else {
+                    let mut interface = interface(reading.as_ref(), &rows);
+                    if let AgentInterface::Read {
+                        surface:
+                            AgentInterfaceSurface::Main {
+                                model: Some(model),
+                                compacts_at,
+                                ..
+                            },
+                    } = &mut interface
+                    {
+                        *compacts_at = files.and_then(|files| files.compacts_at(model));
+                    }
                     (
                         Some(read),
                         cells(frame.geometry.columns)
                             .zip(cells(frame.geometry.rows))
                             .map(|(columns, rows)| AgentInterfaceSize { columns, rows }),
-                        interface(reading.as_ref(), &rows),
+                        interface,
                     )
                 }
             }

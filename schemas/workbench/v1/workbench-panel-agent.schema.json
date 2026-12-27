@@ -3908,6 +3908,12 @@
 								}
 							},
 							"required": ["step", "text"]
+						},
+						"compactsAt": {
+							"$comment": "The tokens past which the Agent compacts a conversation with this model by itself, from the Agent's own files. Absent where they do not tell that.",
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 4294967295
 						}
 					},
 					"required": [

@@ -1,5 +1,6 @@
 //! A run's release comes only from the one log that run made or shares with those started in the same
-//! second, and its mode key only from bindings it can have started with.
+//! second, when it compacts from what that log says of its model, and its mode key only from bindings
+//! it can have started with.
 use super::{AntigravityRun, read};
 use crate::agent_screen::Version;
 use std::{
@@ -172,4 +173,67 @@ fn the_key_that_leaves_the_agent_view_counts_until_it_is_known_to_do_something_e
         home.bindings(bindings);
         assert_eq!(rebinds(), expected, "{bindings}");
     }
+}
+
+/// What Antigravity writes into its log as the thread `thread` picks a model a person added, of which
+/// their settings say `limits`.
+fn picked(thread: u32, model: &str, limits: &str) -> String {
+    let line =
+        |text: String| format!("I1227 04:58:16.809309  {thread:>6} server.go:3020] {text}\n");
+    [
+        line(format!("Resolving model {model}")),
+        line(format!(
+            "Custom model config override: model_id:MODEL_BYOM  {limits}model_features:{{supports_pdf:true  \
+             supported_mime_types:{{key:\"image/png\"  value:true}}}}  model_name:\"example\""
+        )),
+    ]
+    .concat()
+}
+
+#[test]
+fn a_run_compacts_as_its_log_says_of_the_model() {
+    let home = Home::new();
+    let log = "log/cli-20261227_045816.log";
+    // Each limit is where agy 1.6.4 was seen to compact with a model of these settings.
+    let mut text = [
+        head(PID, "1.6.4"),
+        picked(1, "t/small", "max_tokens:128000  "),
+        picked(1, "t/short", "max_tokens:256000  max_output_tokens:8192 "),
+        picked(1, "t/large", "max_tokens:1048576  "),
+        picked(1, "t/none", ""),
+        picked(1, "t/answer", "max_tokens:60000  "),
+    ]
+    .concat();
+    home.write(log, &text);
+    let mut compaction = home.run(0).unwrap().compaction.unwrap();
+    let mut at = |model: &str| compaction.at(model).map(std::num::NonZeroU32::get);
+    assert_eq!(at("t/small"), Some(62_464));
+    assert_eq!(at("t/small · high"), Some(62_464));
+    assert_eq!(at("t/short"), Some(216_000));
+    assert_eq!(at("t/large"), Some(512_000));
+    assert_eq!(at("t/none"), Some(512_000));
+    assert_eq!(at("t/answer"), None, "no room beside its answer");
+    assert_eq!(at("Gemini 3.5 Pro · high"), Some(512_000));
+    assert_eq!(at("Claude Sonnet 5"), None, "nothing tells");
+
+    // Two threads that pick at once: neither one's settings are taken for the other's model.
+    let (later, other) = (
+        picked(1, "t/later", "max_tokens:200000  "),
+        picked(27, "t/other", "max_tokens:100000  "),
+    );
+    for lines in later.lines().zip(other.lines()) {
+        text.push_str(&format!("{}\n{}\n", lines.0, lines.1));
+    }
+    home.write(log, &text);
+    assert_eq!(at("t/other"), Some(34_464));
+    assert_eq!(at("t/later"), None);
+
+    // A line counts once it is whole.
+    let (part, rest) = later.split_at(later.len() - 20);
+    text.push_str(part);
+    home.write(log, &text);
+    assert_eq!(at("t/later"), None);
+    text.push_str(rest);
+    home.write(log, &text);
+    assert_eq!(at("t/later"), Some(134_464));
 }

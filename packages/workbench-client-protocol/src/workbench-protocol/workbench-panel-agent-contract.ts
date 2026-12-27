@@ -823,6 +823,11 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 				.strictObject({ step: interfaceNumber, text: interfaceWrittenAnswer })
 				.readonly()
 				.optional(),
+			/**
+			 * The tokens past which the Agent compacts a conversation with this model by itself. It comes
+			 * from the Agent's own files, and is absent where they do not tell that.
+			 */
+			compactsAt: interfaceRowNumber.optional(),
 		})
 		.readonly(),
 	z

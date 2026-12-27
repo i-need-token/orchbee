@@ -10,7 +10,7 @@ use super::interface::{
 use super::nullable;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
-use std::num::NonZeroU16;
+use std::num::{NonZeroU16, NonZeroU32};
 
 /// The most options a dialog or a question draws; an intent names one by a digit.
 pub const MAXIMUM_AGENT_INTERFACE_OPTIONS: usize = 9;
@@ -539,6 +539,10 @@ pub enum AgentInterfaceSurface {
         /// absent while it writes none, and for a Client that does not show the conversation.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reply: Option<Box<AgentInterfaceReply>>,
+        /// The tokens past which the Agent compacts a conversation with this model by itself, as its
+        /// own files tell; absent where they do not.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        compacts_at: Option<NonZeroU32>,
     },
     /// A confirmation an intent may choose in, `title` as drawn, about `subject`, the rows the
     /// dialog shows it in, with `detail`, the rows it shows of it, such as the lines a file edit

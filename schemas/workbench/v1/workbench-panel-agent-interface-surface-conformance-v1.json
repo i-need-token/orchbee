@@ -450,6 +450,39 @@
 			}
 		},
 		{
+			"name": "interface-telling-when-it-compacts",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"compactsAt": 190464
+						}
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-shell-commands",
 			"direction": "response",
 			"document": {
@@ -2523,6 +2556,39 @@
 								"attempts": 9,
 								"seconds": 3
 							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-compacting-at-no-token",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"compactsAt": 0
 						}
 					}
 				}

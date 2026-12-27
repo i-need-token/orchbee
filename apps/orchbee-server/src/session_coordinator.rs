@@ -65,7 +65,7 @@ mod agent_registration;
 mod agent_resume;
 mod conversation_titles;
 pub(crate) use agent_resume::{
-    AnswerReader, AntigravityRun, ConversationAgent, ConversationTitleReader, FoundConversation,
+    AnswerReader, AntigravityCompaction, AntigravityRun, ConversationAgent, ConversationTitleReader, FoundConversation,
     Location, ProcessSourceEntry, RecordMemory, RunProbe, SideReader, antigravity_deleted,
     antigravity_open, antigravity_run, antigravity_starting, antigravity_taken, comes_back,
     conversation_name, earlier_conversations, locate_conversation, locate_known_conversation,

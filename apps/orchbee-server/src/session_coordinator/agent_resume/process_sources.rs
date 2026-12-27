@@ -34,7 +34,9 @@ mod session_stores;
 mod sqlite_table;
 
 pub(crate) use answers::AnswerReader;
-pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
+pub(crate) use antigravity::{
+    AntigravityCompaction, AntigravityRun, antigravity_run, antigravity_starting,
+};
 pub(crate) use conversations::{SideReader, TitleReader, earlier as earlier_conversations};
 pub(crate) use records::{
     Found, Location, RecordMemory, antigravity_deleted, antigravity_open, antigravity_taken,

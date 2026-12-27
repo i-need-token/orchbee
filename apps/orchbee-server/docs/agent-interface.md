@@ -342,12 +342,22 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 
 - Every run writes a log of its own as it starts, in `~/.gemini/antigravity-cli/log`, and names its
   process id and its version in the first lines. The Server opens only the logs made as the run
-  started, reads the first 4 KiB of each, and keeps nothing but the version: that of the one log
-  that names the run's process. The log's name is the second it is made in, so runs that start
+  started and reads the first 4 KiB of each for the version: that of the one log that names the
+  run's process. The log's name is the second it is made in, so runs that start
   within one second, as when several terminals open again, write into one log, which may name only
   the last of them. For an intent the Server then asks the system which of the logs the run's
   process holds open. With no such log, or several, the version is unknown. So it is for a run
   started with another home or `--log-file`, or on another machine.
+- agy 1.6.4 compacts before a request once the tokens its record names for the last answer, read and
+  written together, are more than the model takes less the room for an answer: the longest answer of
+  the model, 65,536 where its settings name none and never less than 40,000. A model that takes more,
+  as its own `Gemini` ones do, or one whose settings do not say what it takes, is compacted at
+  512,000. `compactsAt` carries that number. For a model a person added it comes from the run's log,
+  whose lines `Resolving model` and `Custom model config override` name the model and both limits
+  within a tenth of a second of the pick; of other makers' models that agy offers nothing tells it.
+  `AGY_CLI_AUTO_COMPACT_OVERRIDE`, which moves it, does not show in the log, so a run with that
+  variable compacts elsewhere than `compactsAt` says. The share agy itself shows, as in `ctx 8%`, is
+  an estimate of its own and may differ.
 - A digit in a confirmation or a question chooses that option and submits it, whichever is
   marked. Choosing the option that writes an answer opens a `Your answer:` field in the question.
 - That field shows three rows and scrolls without a sign of it, so of a longer answer it shows

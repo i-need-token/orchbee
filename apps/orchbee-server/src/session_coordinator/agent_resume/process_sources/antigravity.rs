@@ -1,6 +1,6 @@
 //! What an Antigravity run's own files say of the run that its screen does not: the release it is,
-//! whether Shift+Tab goes on to its next mode, and whether Alt+] does something else than leave its
-//! Agent View. Nothing else of either file is kept.
+//! when it compacts a conversation by itself, whether Shift+Tab goes on to its next mode, and
+//! whether Alt+] does something else than leave its Agent View. Nothing else of either file is kept.
 //!
 //! - The release: every run writes a log as it starts, under `~/.gemini/antigravity-cli/log`, whose
 //!   first lines name its process id and its release. A log is named by the second it was made in,
@@ -24,10 +24,13 @@ use std::{
     collections::HashMap,
     fs::File,
     io::{ErrorKind, Read},
-    path::Path,
+    path::{Path, PathBuf},
     time::SystemTime,
 };
 
+pub(crate) use compaction::AntigravityCompaction;
+
+mod compaction;
 #[cfg(test)]
 mod tests;
 
@@ -48,6 +51,8 @@ type Bindings = HashMap<String, Vec<String>>;
 /// What one run's own files say of it.
 pub(crate) struct AntigravityRun {
     pub(crate) version: Version,
+    /// When it compacts a conversation by itself; none for a release that may do so another way.
+    pub(crate) compaction: Option<AntigravityCompaction>,
     /// Shift+Tab goes on to the run's next mode, and no other action of the run has that key.
     pub(crate) cycles_modes: bool,
     /// Alt+] is bound to something else than going on from the list of the run's Agent View.
@@ -86,18 +91,25 @@ fn read(
     let data = home.join(".gemini").join("antigravity-cli");
     let bindings = bindings(&data.join("keybindings.json"), started);
     let keeps = |action| bindings.as_ref().map(|bindings| keeps(bindings, action));
+    let (version, log) = release(&data.join("log"), pid, started, holds)?;
     Some(AntigravityRun {
-        version: release(&data.join("log"), pid, started, holds)?,
+        compaction: AntigravityCompaction::of(&version, log),
+        version,
         cycles_modes: keeps(CYCLE_MODE) == Some(true),
         rebinds_view: keeps(FOCUS_RIGHT) == Some(false),
     })
 }
 
-/// The release of the process `pid` started at `started`, from the one log in `logs` that names it,
-/// else from the one that it `holds` open; written since and, where the system tells, made as it
+/// The release of the process `pid` started at `started`, and its log: the one in `logs` that names
+/// it, else the one that it `holds` open; written since and, where the system tells, made as it
 /// started. An earlier process wrote its own log before, so a process id used again never takes that
 /// one's release.
-fn release(logs: &Path, pid: u32, started: u64, holds: impl Fn(&Path) -> bool) -> Option<Version> {
+fn release(
+    logs: &Path,
+    pid: u32,
+    started: u64,
+    holds: impl Fn(&Path) -> bool,
+) -> Option<(Version, PathBuf)> {
     let made: Vec<_> = listed(logs)
         .into_iter()
         .filter(|(name, _, metadata)| {
@@ -121,9 +133,9 @@ fn release(logs: &Path, pid: u32, started: u64, holds: impl Fn(&Path) -> bool) -
                 holds(log)
             }
         })
-        .map(|(_, release, _)| release);
-    let release = own.next()?;
-    own.next().is_none().then_some(release)
+        .map(|(_, release, log)| (release, log));
+    let found = own.next()?;
+    own.next().is_none().then_some(found)
 }
 
 /// The processes that the head of the log at `path` names, as several may that share it, and their
