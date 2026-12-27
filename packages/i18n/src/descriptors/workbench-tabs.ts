@@ -218,7 +218,7 @@ export const workbenchTabMessages = defineMessages({
 		id: 'workbench.tabs.titles.newConversation',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.titles.newConversation'],
 		description:
-			"Names a Panel, its header and its Tab while it holds a new conversation with an Agent that no one named, until the Agent's start fails or it exits; {agent} is the Agent's product name.",
+			"Names a Panel, its header and its Tab, which show the Agent's mark beside it, while it holds a new conversation with an Agent that no one named, until the Agent's start fails or it exits.",
 	},
 	newTabTitle: {
 		id: 'workbench.tabs.titles.new',

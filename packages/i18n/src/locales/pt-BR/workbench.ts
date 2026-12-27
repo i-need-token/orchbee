@@ -442,7 +442,7 @@ export const ptBRWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'Prompt de Comando',
 	'workbench.tabs.titles.loading': 'Carregando…',
 	'workbench.tabs.titles.new': 'Nova aba',
-	'workbench.tabs.titles.newConversation': 'Nova conversa com {agent}',
+	'workbench.tabs.titles.newConversation': 'Nova conversa',
 	'workbench.tabs.titles.position': 'Aba {position}',
 	'workbench.tabs.titles.terminal': 'Terminal',
 	'workbench.tabs.actions.new': 'Nova aba',

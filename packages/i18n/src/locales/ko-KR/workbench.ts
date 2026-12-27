@@ -428,7 +428,7 @@ export const koKRWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': '명령 프롬프트',
 	'workbench.tabs.titles.loading': '로드하는 중…',
 	'workbench.tabs.titles.new': '새 탭',
-	'workbench.tabs.titles.newConversation': '{agent} 새 대화',
+	'workbench.tabs.titles.newConversation': '새 대화',
 	'workbench.tabs.titles.position': '탭 {position}',
 	'workbench.tabs.titles.terminal': '터미널',
 	'workbench.tabs.actions.new': '새 탭',

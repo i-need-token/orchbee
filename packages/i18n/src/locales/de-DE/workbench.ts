@@ -451,7 +451,7 @@ export const deDEWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'Eingabeaufforderung',
 	'workbench.tabs.titles.loading': 'Wird geladen…',
 	'workbench.tabs.titles.new': 'Neuer Tab',
-	'workbench.tabs.titles.newConversation': 'Neue Unterhaltung mit {agent}',
+	'workbench.tabs.titles.newConversation': 'Neue Unterhaltung',
 	'workbench.tabs.titles.position': 'Tab {position}',
 	'workbench.tabs.titles.terminal': 'Terminal',
 	'workbench.tabs.actions.new': 'Neuer Tab',

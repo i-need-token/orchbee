@@ -256,10 +256,7 @@ export type {
 export { hasWorkbenchExclusiveFocusSurface } from './utils/workbench-focus-dom';
 
 export { resolveWorkbenchAgentDisplayState } from './utils/resolveWorkbenchAgentDisplayState';
-export {
-	formatWorkbenchAgentProvider,
-	resolveWorkbenchAgentRowName,
-} from './utils/workbench-agent-names';
+export { resolveWorkbenchAgentRowName } from './utils/workbench-agent-names';
 export type {
 	WorkbenchAgentNavigationInput,
 	WorkbenchAgentNavigationSubscription,

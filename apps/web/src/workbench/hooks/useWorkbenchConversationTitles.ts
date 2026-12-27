@@ -43,7 +43,7 @@ export function useWorkbenchConversationTitles(
 			names.set(presentationId, {
 				untitled:
 					kept === null || agents.has(presentationId)
-						? intl.formatMessage(workbenchTabMessages.newConversationTitle, { agent })
+						? intl.formatMessage(workbenchTabMessages.newConversationTitle)
 						: agent,
 				title: views.titleOf(presentationId),
 			});

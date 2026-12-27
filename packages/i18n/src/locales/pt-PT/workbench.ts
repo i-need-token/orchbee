@@ -445,7 +445,7 @@ export const ptPTWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'Linha de Comandos',
 	'workbench.tabs.titles.loading': 'A carregar…',
 	'workbench.tabs.titles.new': 'Novo separador',
-	'workbench.tabs.titles.newConversation': 'Nova conversa com o {agent}',
+	'workbench.tabs.titles.newConversation': 'Nova conversa',
 	'workbench.tabs.titles.position': 'Separador {position}',
 	'workbench.tabs.titles.terminal': 'Terminal',
 	'workbench.tabs.actions.new': 'Novo separador',

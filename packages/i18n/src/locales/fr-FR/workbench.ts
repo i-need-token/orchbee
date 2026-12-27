@@ -446,7 +446,7 @@ export const frFRWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'Invite de commandes',
 	'workbench.tabs.titles.loading': 'Chargement…',
 	'workbench.tabs.titles.new': 'Nouvel onglet',
-	'workbench.tabs.titles.newConversation': 'Nouvelle conversation avec {agent}',
+	'workbench.tabs.titles.newConversation': 'Nouvelle conversation',
 	'workbench.tabs.titles.position': 'Onglet {position}',
 	'workbench.tabs.titles.terminal': 'Terminal',
 	'workbench.tabs.actions.new': 'Nouvel onglet',

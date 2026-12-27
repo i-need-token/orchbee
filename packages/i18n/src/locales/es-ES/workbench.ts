@@ -443,7 +443,7 @@ export const esESWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'Símbolo del sistema',
 	'workbench.tabs.titles.loading': 'Cargando…',
 	'workbench.tabs.titles.new': 'Nueva pestaña',
-	'workbench.tabs.titles.newConversation': 'Nueva conversación con {agent}',
+	'workbench.tabs.titles.newConversation': 'Nueva conversación',
 	'workbench.tabs.titles.position': 'Pestaña {position}',
 	'workbench.tabs.titles.terminal': 'Terminal',
 	'workbench.tabs.actions.new': 'Nueva pestaña',

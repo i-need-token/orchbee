@@ -406,7 +406,7 @@ export const zhTWWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': '命令提示字元',
 	'workbench.tabs.titles.loading': '正在載入…',
 	'workbench.tabs.titles.new': '新分頁',
-	'workbench.tabs.titles.newConversation': '與 {agent} 的新對話',
+	'workbench.tabs.titles.newConversation': '新對話',
 	'workbench.tabs.titles.position': '分頁 {position}',
 	'workbench.tabs.titles.terminal': '終端機',
 	'workbench.tabs.actions.new': '新增分頁',

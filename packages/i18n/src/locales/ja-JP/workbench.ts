@@ -436,7 +436,7 @@ export const jaJPWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': 'コマンド プロンプト',
 	'workbench.tabs.titles.loading': '読み込んでいます…',
 	'workbench.tabs.titles.new': '新しいタブ',
-	'workbench.tabs.titles.newConversation': '{agent}との新しい会話',
+	'workbench.tabs.titles.newConversation': '新しい会話',
 	'workbench.tabs.titles.position': 'タブ{position}',
 	'workbench.tabs.titles.terminal': 'ターミナル',
 	'workbench.tabs.actions.new': '新しいタブ',

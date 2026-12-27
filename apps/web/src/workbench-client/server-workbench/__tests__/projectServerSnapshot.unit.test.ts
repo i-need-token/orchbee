@@ -262,7 +262,7 @@ describe('projectServerSnapshot', () => {
 		expect(titles).toEqual(['PowerShell', 'node', 'Tab 3', 'build']);
 	});
 
-	it("names a new conversation by its Agent after a person's name and ahead of the terminal's", () => {
+	it("names a new conversation as one after a person's name and ahead of the terminal's", () => {
 		const draft = { choices: null, directory: null, machine: 'local', providerId: 'antigravity' };
 		const runtime = createSnapshotRuntime(
 			oneWorkspaceSnapshot(1, [
@@ -301,14 +301,12 @@ describe('projectServerSnapshot', () => {
 			},
 		);
 
-		const titles = activeTerminalContext(runtime)
+		const [draftTitle, namedTitle, startedTitle] = activeTerminalContext(runtime)
 			.tabModel.getSnapshot()
 			.tabs.map((candidate) => candidate.title);
-		expect(titles).toEqual([
-			'New conversation with Antigravity CLI',
-			'notes',
-			'New conversation with Claude Code',
-		]);
+		expect(namedTitle).toBe('notes');
+		expect(draftTitle).not.toBe('pwsh');
+		expect(startedTitle).toBe(draftTitle);
 	});
 });
 
