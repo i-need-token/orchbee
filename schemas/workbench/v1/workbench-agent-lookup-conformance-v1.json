@@ -277,6 +277,54 @@
 			}
 		},
 		{
+			"name": "conversations-listed-with-what-was-said-last",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversations",
+					"conversations": {
+						"conversations": [
+							{
+								"id": "c0ffee-0003",
+								"title": "Plan the release",
+								"lastActive": 1765000000000,
+								"openIn": {
+									"kind": "outside"
+								},
+								"last": {
+									"message": "Which steps are left?\n\tIn a list",
+									"answer": "Two:\n\n- the **notes**\n- the tag"
+								}
+							},
+							{
+								"id": "c0ffee-0002",
+								"title": "Fix the build",
+								"lastActive": 1764000000000,
+								"last": {
+									"message": "Why does it fail?",
+									"answer": null
+								}
+							},
+							{
+								"id": "c0ffee-0001",
+								"title": null,
+								"lastActive": 1763000000000,
+								"last": {
+									"message": null,
+									"answer": "The log is long."
+								}
+							}
+						],
+						"more": false
+					}
+				}
+			}
+		},
+		{
 			"name": "failed-unsupported",
 			"direction": "response",
 			"document": {
@@ -763,6 +811,62 @@
 							}
 						],
 						"more": true
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-last-said-nothing",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversations",
+					"conversations": {
+						"conversations": [
+							{
+								"id": "c0ffee-0001",
+								"title": null,
+								"lastActive": 1764000000000,
+								"last": {
+									"message": null,
+									"answer": null
+								}
+							}
+						],
+						"more": false
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-last-message-too-long",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversations",
+					"conversations": {
+						"conversations": [
+							{
+								"id": "c0ffee-0001",
+								"title": null,
+								"lastActive": 1764000000000,
+								"last": {
+									"message": "字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字",
+									"answer": null
+								}
+							}
+						],
+						"more": false
 					}
 				}
 			}

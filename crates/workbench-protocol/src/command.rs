@@ -249,9 +249,10 @@ pub use agent_integration::{
 mod agent_lookup;
 pub use agent_lookup::{
     AgentCommandKind, AgentCommandList, AgentConversationList, AgentEffort, AgentLookup,
-    AgentLookupCommand, AgentLookupConversation, AgentLookupFailure, AgentLookupKind,
-    AgentLookupModel, AgentLookupOutcome, AgentLookupRequest, AgentLookupResult, AgentStartOptions,
-    MAXIMUM_AGENT_COMMAND_DESCRIPTION_BYTES, MAXIMUM_AGENT_COMMAND_HINT_BYTES,
+    AgentLookupCommand, AgentLookupConversation, AgentLookupExchange, AgentLookupFailure,
+    AgentLookupKind, AgentLookupModel, AgentLookupOutcome, AgentLookupRequest, AgentLookupResult,
+    AgentStartOptions, MAXIMUM_AGENT_COMMAND_DESCRIPTION_BYTES, MAXIMUM_AGENT_COMMAND_HINT_BYTES,
+    MAXIMUM_AGENT_LAST_ANSWER_BYTES, MAXIMUM_AGENT_LAST_MESSAGE_BYTES,
     MAXIMUM_AGENT_LOOKUP_COMMANDS, MAXIMUM_AGENT_LOOKUP_CONVERSATIONS, MAXIMUM_AGENT_LOOKUP_MODELS,
     MAXIMUM_AGENT_MODEL_LABEL_BYTES, MAXIMUM_ENCODED_AGENT_LOOKUP_RESULT_BYTES,
 };

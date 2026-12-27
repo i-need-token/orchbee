@@ -35,6 +35,15 @@
 				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
 			}
 		},
+		"prose": {
+			"$comment": "A not blank string without control characters but line ends and tabs, cut at a character's end; each use bounds its UTF-8 bytes.",
+			"type": "string",
+			"minLength": 1,
+			"pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]*$",
+			"not": {
+				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+			}
+		},
 		"effort": {
 			"enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 		},
@@ -205,6 +214,48 @@
 				}
 			]
 		},
+		"exchange": {
+			"$comment": "At least one of the two is there.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["message", "answer"],
+			"properties": {
+				"message": {
+					"$comment": "The start of the person's last message that is more than a slash command, at most 1,024 UTF-8 bytes; null where the Server did not read as far back as it.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/prose",
+							"maxLength": 1024
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"answer": {
+					"$comment": "The start of what the Agent answered to it, in Markdown, at most 3,072 UTF-8 bytes; null while there is none.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/prose",
+							"maxLength": 3072
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"not": {
+				"properties": {
+					"message": {
+						"type": "null"
+					},
+					"answer": {
+						"type": "null"
+					}
+				}
+			}
+		},
 		"conversation": {
 			"type": "object",
 			"additionalProperties": false,
@@ -236,6 +287,10 @@
 				"openIn": {
 					"$comment": "Where the Agent has it open now; absent where it has not, and where that cannot be told.",
 					"$ref": "#/$defs/conversationPlace"
+				},
+				"last": {
+					"$comment": "What was said last in it; absent where nothing can be told.",
+					"$ref": "#/$defs/exchange"
 				}
 			}
 		},

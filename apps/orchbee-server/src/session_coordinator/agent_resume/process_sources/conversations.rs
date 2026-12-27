@@ -1,14 +1,16 @@
 //! What an Agent's own records say of its conversations: the title of each, by the rule its
 //! records follow, the earlier conversations it held in a folder, each by its id, title and when
-//! it was last active, and the side question Antigravity last answered beside one. The title is what the Agent gave the conversation where it gives one,
-//! else the first line of the person's first message that is more than a slash command, cut at
-//! [`MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS`] characters; each provider's module names its sources.
-//! Every read is bounded, and nothing read here is kept beyond what its caller holds or logged.
+//! it was last active, with what was said last in the newest of Antigravity's, and the side
+//! question Antigravity last answered beside one. The title is what the Agent gave the
+//! conversation where it gives one, else the first line of the person's first message that is more
+//! than a slash command, cut at [`MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS`] characters; each
+//! provider's module names its sources. Every read is bounded, and nothing read here is kept beyond
+//! what its caller holds or logged.
 //!
 //! [`MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS`]: orchbee_workbench_protocol::MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS
 
 use orchbee_workbench_protocol::{
-    AgentConversationList, AgentConversationProvider, AgentLookupConversation,
+    AgentConversationList, AgentConversationProvider, AgentLookupConversation, AgentLookupExchange,
     MAXIMUM_AGENT_LOOKUP_CONVERSATIONS, PresentationConversationTitle,
 };
 use std::{
@@ -33,6 +35,11 @@ const LIST_TAIL_BYTES: u64 = 64 * 1024;
 /// The most records one list reads: twice what it shows, so that the subagents' and other
 /// folders' records it passes over seldom shorten it.
 const MAXIMUM_LIST_READS: usize = 2 * MAXIMUM_AGENT_LOOKUP_CONVERSATIONS;
+/// The most conversations of a list, its newest, that say what was said last in them.
+const MAXIMUM_LIST_EXCHANGES: usize = 50;
+/// The most bytes a list grows to, encoded, with what was said last: under the result's budget by
+/// what the answer adds around the list and where its conversations are open.
+const LIST_BYTES_WITH_EXCHANGES: usize = 240 * 1024;
 /// The latest time a list can carry: the largest integer a JSON number holds exactly.
 const MAXIMUM_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
@@ -113,7 +120,7 @@ fn earlier_in(
     });
     more |= found.len() > MAXIMUM_AGENT_LOOKUP_CONVERSATIONS;
     found.truncate(MAXIMUM_AGENT_LOOKUP_CONVERSATIONS);
-    AgentConversationList {
+    let mut list = AgentConversationList {
         conversations: found
             .into_iter()
             .map(|earlier| AgentLookupConversation {
@@ -121,9 +128,39 @@ fn earlier_in(
                 title: earlier.title.map(|title| title.as_str().to_owned()),
                 last_active: earlier.last_active,
                 open_in: None,
+                last: None,
             })
             .collect(),
         more,
+    };
+    if provider == AgentConversationProvider::Antigravity {
+        add_exchanges(&mut list, |id| antigravity::last_exchange(home, id));
+    }
+    list
+}
+
+/// Adds what was said last, as `read` finds it for an id, to the newest conversations of `list`,
+/// up to the one with which the list would outgrow [`LIST_BYTES_WITH_EXCHANGES`].
+fn add_exchanges(
+    list: &mut AgentConversationList,
+    read: impl Fn(&str) -> Option<AgentLookupExchange>,
+) {
+    let Ok(encoded) = serde_json::to_vec(list) else {
+        return;
+    };
+    let mut bytes = encoded.len();
+    for row in list.conversations.iter_mut().take(MAXIMUM_LIST_EXCHANGES) {
+        let Some(last) = read(&row.id) else {
+            continue;
+        };
+        let Ok(encoded) = serde_json::to_vec(&last) else {
+            continue;
+        };
+        bytes += r#","last":"#.len() + encoded.len();
+        if bytes >= LIST_BYTES_WITH_EXCHANGES {
+            return;
+        }
+        row.last = Some(last);
     }
 }
 

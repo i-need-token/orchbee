@@ -256,7 +256,10 @@ own files, read only for that request.
   that only its database places, one `cache/conversation_metadata.json` marks `is_internal`, and
   one with neither a transcript nor a title file, which is how agy keeps a conversation in which
   the person only ran commands; its last activity is that file's `last_modified_time`, else when
-  its transcript or title file was written. Claude Code's are the transcripts in
+  its transcript or title file was written. Of agy's 50 newest, a row also tells what was said last,
+  as long as the encoded list stays under 240 KiB: from the last 256 KiB of its transcript, the start
+  of the person's last message that is more than a slash command and of the last thing agy finished
+  saying after it. Claude Code's are the transcripts in
   the folder's `projects` folder of each configuration directory it may use, whose first line names
   the folder; Codex's are the records under `~/.codex/sessions` whose `session_meta` names the
   folder, and since a record Codex compressed, as it does a week on, is not read, `more` is set

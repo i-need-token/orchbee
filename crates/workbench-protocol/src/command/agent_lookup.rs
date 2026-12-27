@@ -20,6 +20,10 @@ pub const MAXIMUM_AGENT_LOOKUP_MODELS: usize = 128;
 pub const MAXIMUM_AGENT_LOOKUP_COMMANDS: usize = 256;
 /// The most conversations a conversations answer lists.
 pub const MAXIMUM_AGENT_LOOKUP_CONVERSATIONS: usize = 200;
+/// The most UTF-8 bytes a conversation's row carries of the person's last message.
+pub const MAXIMUM_AGENT_LAST_MESSAGE_BYTES: usize = 1024;
+/// The most UTF-8 bytes a conversation's row carries of what the Agent answered to it.
+pub const MAXIMUM_AGENT_LAST_ANSWER_BYTES: usize = 3072;
 /// The most UTF-8 bytes of a model's label or family.
 pub const MAXIMUM_AGENT_MODEL_LABEL_BYTES: usize = 128;
 /// The most UTF-8 bytes of a command's argument hint.
@@ -139,6 +143,19 @@ pub struct AgentCommandList {
     pub partial: bool,
 }
 
+/// What was said last in a conversation, each the start of it; at least one of the two is there.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentLookupExchange {
+    /// The person's last message that is more than a slash command; null where the Server did not
+    /// read as far back as it.
+    #[serde(deserialize_with = "nullable")]
+    pub message: Option<String>,
+    /// What the Agent answered to it, in Markdown; null while there is none.
+    #[serde(deserialize_with = "nullable")]
+    pub answer: Option<String>,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentLookupConversation {
@@ -151,6 +168,9 @@ pub struct AgentLookupConversation {
     /// Where the Agent has it open now; absent where it has not, and where that cannot be told.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub open_in: Option<AgentConversationPlace>,
+    /// Absent where nothing can be told of it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last: Option<AgentLookupExchange>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -208,6 +228,16 @@ fn text(value: &str, maximum: usize) -> bool {
     !value.trim().is_empty() && value.len() <= maximum && !value.chars().any(char::is_control)
 }
 
+/// A not blank string of at most `maximum` UTF-8 bytes, without control characters but line ends
+/// and tabs.
+fn prose(value: &str, maximum: usize) -> bool {
+    !value.trim().is_empty()
+        && value.len() <= maximum
+        && value
+            .chars()
+            .all(|c| c == '\t' || c == '\n' || !c.is_control())
+}
+
 fn conversation_id(id: &str) -> bool {
     (1..=crate::MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&id.len())
         && id
@@ -254,6 +284,16 @@ impl AgentCommandList {
     }
 }
 
+impl AgentLookupExchange {
+    fn valid(&self) -> bool {
+        (self.message.is_some() || self.answer.is_some())
+            && (self.message.as_deref())
+                .is_none_or(|message| prose(message, MAXIMUM_AGENT_LAST_MESSAGE_BYTES))
+            && (self.answer.as_deref())
+                .is_none_or(|answer| prose(answer, MAXIMUM_AGENT_LAST_ANSWER_BYTES))
+    }
+}
+
 impl AgentConversationList {
     fn valid(&self) -> bool {
         let ids: BTreeSet<_> = self.conversations.iter().map(|row| &row.id).collect();
@@ -268,6 +308,7 @@ impl AgentConversationList {
                     && (1..=MAXIMUM_SAFE_INTEGER).contains(&row.last_active)
                     && (row.title.as_deref())
                         .is_none_or(|title| text(title, MAXIMUM_AGENT_CONVERSATION_TITLE_BYTES))
+                    && row.last.as_ref().is_none_or(AgentLookupExchange::valid)
             })
     }
 }

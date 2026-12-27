@@ -29,6 +29,16 @@ const lookupText = (most: number) =>
 				!/[\p{Cc}\uD800-\uDFFF]/u.test(value) &&
 				utf8.encode(value).length <= most,
 		);
+/** Words of a conversation: `lookupText` that may hold line ends and tabs. */
+const lookupProse = (most: number) =>
+	z
+		.string()
+		.refine(
+			(value) =>
+				trim(value).length > 0 &&
+				!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
+				utf8.encode(value).length <= most,
+		);
 const unique = <Item>(items: readonly Item[], key: (item: Item) => string) =>
 	new Set(items.map(key)).size === items.length;
 
@@ -108,6 +118,19 @@ const AgentCommandListSchema = z
 	})
 	.readonly();
 
+/** What was said last in a conversation, each the start of it; at least one of the two is there. */
+const AgentLookupExchangeSchema = z
+	.strictObject({
+		/**
+		 * The person's last message that is more than a slash command; null where the Server did not
+		 * read as far back as it.
+		 */
+		message: lookupProse(1024).nullable(),
+		/** What the Agent answered to it, in Markdown; null while there is none. */
+		answer: lookupProse(3072).nullable(),
+	})
+	.refine(({ answer, message }) => answer !== null || message !== null)
+	.readonly();
 /** An earlier conversation of the Agent's in the folder. */
 const AgentLookupConversationSchema = z
 	.strictObject({
@@ -117,6 +140,8 @@ const AgentLookupConversationSchema = z
 		lastActive: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
 		/** Where the Agent has it open now; absent where it has not, and where that cannot be told. */
 		openIn: AgentConversationPlaceSchema.optional(),
+		/** Absent where nothing can be told of it. */
+		last: AgentLookupExchangeSchema.optional(),
 	})
 	.readonly();
 const AgentConversationListSchema = z

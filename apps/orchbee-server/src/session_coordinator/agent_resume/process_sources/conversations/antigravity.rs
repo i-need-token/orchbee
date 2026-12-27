@@ -6,7 +6,9 @@
 //! the last line of `history.jsonl` that names one, else `cache/last_conversations.json`, which
 //! names each folder's latest; one that only agy's database places is left out, as is one agy
 //! marks internal, a subagent's, and one with neither a transcript nor a title file, in which the
-//! person only ran commands.
+//! person only ran commands. What was said last in one is at the end of its transcript: the
+//! person's last message that is more than a slash command, and the last thing agy finished saying
+//! after it.
 //!
 //! A side question `/btw` asks is a conversation of its own, which agy forks from the one open,
 //! marks internal and keeps out of that one's record: the same title file names the latest as
@@ -17,6 +19,7 @@ use super::super::{forks, modified, rfc3339_milliseconds, same_directory};
 use super::lines::{self, Line, Lines};
 use super::{Earlier, LIST_HEAD_BYTES, MAXIMUM_LIST_READS, bare_command, identity, tail_text};
 use orchbee_workbench_protocol::{
+    AgentLookupExchange, MAXIMUM_AGENT_LAST_ANSWER_BYTES, MAXIMUM_AGENT_LAST_MESSAGE_BYTES,
     MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
 };
 use serde::Deserialize;
@@ -36,8 +39,12 @@ const MAXIMUM_INDEX_BYTES: u64 = 16 * 1024 * 1024;
 /// The most bytes of a transcript's start a list reads for the person's first message when its
 /// usual start holds none.
 const LONG_HEAD_BYTES: u64 = 1024 * 1024;
+/// The most bytes of a transcript's end read for what was said last.
+const LAST_EXCHANGE_BYTES: u64 = 256 * 1024;
 /// The most bytes of a side question's transcript read.
 const MAXIMUM_SIDE_TRANSCRIPT_BYTES: u64 = 1024 * 1024;
+/// How agy's model tells agy, in the middle of an answer, that a goal is reached or given up.
+const GOAL_MARKS: [&str; 2] = ["<!-- GOAL_COMPLETE -->", "<!-- GOAL_CANCELLED -->"];
 
 #[derive(Deserialize)]
 struct Step {
@@ -259,6 +266,53 @@ pub(super) fn earlier(home: &Path, folder: &str) -> (Vec<Earlier>, bool) {
         })
         .collect();
     (listed, more)
+}
+
+/// What was said last in the conversation `id`, as the end of its transcript holds it; none where
+/// that end holds neither a message of the person's nor an answer.
+pub(super) fn last_exchange(home: &Path, id: &str) -> Option<AgentLookupExchange> {
+    let record = forks::transcript(&root(home), id)?;
+    let (_, steps) = lines::ends(&record, 0, LAST_EXCHANGE_BYTES).ok()?;
+    let mut message = None;
+    let mut answer = None;
+    // From the end back, the first answer met is the last one given.
+    for line in steps.iter().rev() {
+        let Ok(step) = serde_json::from_slice::<Step>(line) else {
+            continue;
+        };
+        let content = step.content.unwrap_or_default();
+        match step.kind.as_deref() {
+            Some("PLANNER_RESPONSE")
+                if answer.is_none() && step.status.as_deref() == Some("DONE") =>
+            {
+                let said = GOAL_MARKS
+                    .iter()
+                    .fold(content, |said, mark| said.replace(mark, ""));
+                answer = start_of(&said, MAXIMUM_AGENT_LAST_ANSWER_BYTES);
+            }
+            Some("USER_INPUT") => {
+                let said = message_text(&content);
+                if !said.is_empty() && !bare_command(&said) {
+                    message = start_of(&said, MAXIMUM_AGENT_LAST_MESSAGE_BYTES);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    (message.is_some() || answer.is_some()).then_some(AgentLookupExchange { message, answer })
+}
+
+/// The start of `text` in at most `most` bytes, up to a character's end, without control characters
+/// but line ends and tabs; none for a text that says nothing.
+fn start_of(text: &str, most: usize) -> Option<String> {
+    let mut start: String = text
+        .trim()
+        .chars()
+        .filter(|character| matches!(character, '\n' | '\t') || !character.is_control())
+        .collect();
+    start.truncate(start.floor_char_boundary(most));
+    (!start.trim().is_empty()).then_some(start)
 }
 
 /// agy's own folder in the home folder `home`.

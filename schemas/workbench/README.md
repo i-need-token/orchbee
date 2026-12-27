@@ -1878,20 +1878,25 @@ look this up for that Agent or machine).
   `agentChoices.conversationId` or the `resume` intent sends back, its `title` by the rule of a
   Presentation's `conversationTitle`, or null, `lastActive` in Unix milliseconds by the clock of the
   Agent's machine, and the optional `openIn`, where the Agent has it open now, as a located
-  conversation's `alsoOpenIn` names it, a terminal whose Agent comes back to it included; `more` says
-  older ones were left out, or may have been, where some of the Agent's records could not be read.
+  conversation's `alsoOpenIn` names it, a terminal whose Agent comes back to it included, and the
+  optional `last`, what was said last in it, where the Server can tell: the start of the person's
+  last `message` that is more than a slash command, or null where it lies further back than the Server
+  read, and the start of the Agent's `answer` to it in Markdown, or null while there is none, never
+  both null; `more` says older ones were left out, or may have been, where some of the Agent's records
+  could not be read.
 
-A title, a description and an argument hint carry words from the Agent's or the person's own files:
-the Server reads them only for a request, sends them only to the asking connection and logs none of
-them, and a Client asks only while a conversation view is open. Strings are control-free and not
-blank: a label and a family hold at most 128 UTF-8 bytes, an argument hint 128, a description 1,024
-and a title 512, with at most 128 models, 256 commands and 200 conversations. Rust and TypeScript
-enforce the byte bounds, unique names and ids, the newest-first order, null descriptions of built-in
-commands, at most one default model and the 256 KiB result limit in addition to JSON Schema. Shared
-conformance cases in `workbench-agent-lookup-conformance-v1.json` cover each lookup, each failure,
-the bounds and the rejected shapes. The
-[Server](../../apps/orchbee-server/docs/agent-interface.md#agent-lookups) owns where each answer
-comes from.
+A title, what was said last, a description and an argument hint carry words from the Agent's or the
+person's own files: the Server reads them only for a request, sends them only to the asking
+connection and logs none of them, and a Client asks only while a conversation view is open. Strings
+are control-free, but for the line ends and tabs of what was said last, and not blank: a label and a
+family hold at most 128 UTF-8 bytes, an argument hint 128, a description 1,024, a title 512, and of
+what was said last the message 1,024 and the answer 3,072, with at most 128 models, 256 commands and
+200 conversations. Rust and TypeScript enforce the byte bounds, unique names and ids, the
+newest-first order, null descriptions of built-in commands, at most one default model and the 256
+KiB result limit in addition to JSON Schema. Shared conformance cases in
+`workbench-agent-lookup-conformance-v1.json` cover each lookup, each failure, the bounds and the
+rejected shapes. The [Server](../../apps/orchbee-server/docs/agent-interface.md#agent-lookups) owns
+where each answer comes from.
 
 ## Session terminal-runtime reads
 

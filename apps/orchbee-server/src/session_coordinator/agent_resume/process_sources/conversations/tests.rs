@@ -2,8 +2,8 @@
 //! title is the one the Agent gave it, else the first line of the person's first message that is
 //! more than a slash command; a folder's list holds the conversations the Agent's own files place
 //! there, newest first, without a subagent's, an internal one, another folder's or one of agy's
-//! that holds nothing the person said; and agy's side question beside a conversation is the one its
-//! title file names.
+//! that holds nothing the person said, and tells what was said last in agy's newest while it keeps
+//! its budget; and agy's side question beside a conversation is the one its title file names.
 use super::super::claude;
 use super::{
     antigravity::{Antigravity, SideReader},
@@ -477,4 +477,86 @@ fn an_antigravity_list_holds_what_its_files_place_in_the_folder_without_internal
         ]
     );
     assert!(!list.more);
+}
+
+#[test]
+fn an_antigravity_list_tells_the_last_exchange_of_each_only_while_it_keeps_its_budget() {
+    let home = Home::new();
+    let folder = home.0.join("app").display().to_string();
+    let root = home.0.join(".gemini/antigravity-cli");
+    let asked = |text: &str| {
+        let request = format!("<USER_REQUEST>\n{text}\n</USER_REQUEST>");
+        json!({"type": "USER_INPUT", "status": "DONE", "content": request})
+    };
+    let said = |status: &str, text: &str| json!({"type": "PLANNER_RESPONSE", "status": status, "content": text});
+    // Encoded, a quotation mark takes two bytes: fifty such rows are more than a list may hold.
+    let quotes = "\"".repeat(4096);
+    let mut transcripts = vec![
+        vec![
+            asked("Which planet is blue?"),
+            said("DONE", "Earth"),
+            asked("Which planet is red?\nIn a word"),
+            said("DONE", "Let me look it up."),
+            said("DONE", "**Mars**"),
+            said("DONE", " "),
+            said("RUNNING", "It is"),
+            asked("/compact"),
+        ],
+        vec![said("DONE", "To an earlier one"), asked("And its moons?")],
+        // The person's message lies before what is read of the record.
+        vec![
+            asked("Read the log"),
+            json!({"type": "GENERIC", "content": "x".repeat(300 * 1024)}),
+            said("DONE", "It is long."),
+        ],
+    ];
+    transcripts.extend((0..47).map(|_| vec![asked(&quotes), said("DONE", &quotes)]));
+    let ids: Vec<String> = (10..10 + transcripts.len())
+        .map(|at| format!("conversation-{at}"))
+        .collect();
+    let placed: Vec<Value> = ids
+        .iter()
+        .map(|id| json!({"conversationId": id, "workspace": folder}))
+        .collect();
+    write(&root.join("history.jsonl"), &placed);
+    // All were active at one time, when their ids order them.
+    let noted: serde_json::Map<String, Value> = ids
+        .iter()
+        .map(|id| {
+            (
+                id.clone(),
+                json!({"last_modified_time": "2026-12-10T10:00:00Z"}),
+            )
+        })
+        .collect();
+    write(
+        &root.join("cache/conversation_metadata.json"),
+        &[json!({"conversations": noted})],
+    );
+    for (id, lines) in ids.iter().zip(&transcripts) {
+        let logs = root.join("brain").join(id).join(".system_generated/logs");
+        write(&logs.join("transcript_full.jsonl"), lines);
+    }
+    let list = earlier_in(Provider::Antigravity, &home.0, &[], &folder);
+    assert_eq!(list.conversations.len(), transcripts.len());
+    let last = |at: usize| {
+        let last = list.conversations[at].last.as_ref()?;
+        Some((last.message.as_deref(), last.answer.as_deref()))
+    };
+    assert_eq!(
+        last(0),
+        Some((Some("Which planet is red?\nIn a word"), Some("**Mars**")))
+    );
+    assert_eq!(last(1), Some((Some("And its moons?"), None)));
+    assert_eq!(last(2), Some((None, Some("It is long."))));
+    assert_eq!(
+        last(3),
+        Some((Some(&quotes[..1024]), Some(&quotes[..3072])))
+    );
+    let told = (0..transcripts.len())
+        .take_while(|at| last(*at).is_some())
+        .count();
+    assert!(told < transcripts.len() && (told..transcripts.len()).all(|at| last(at).is_none()));
+    let encoded = serde_json::to_vec(&list).unwrap().len();
+    assert!((230 * 1024..240 * 1024).contains(&encoded), "{encoded}");
 }
