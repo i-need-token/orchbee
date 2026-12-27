@@ -7,7 +7,7 @@ interface CardPathProps {
 }
 
 /** The characters at a path's end that stay in sight however long the path is. */
-const KEPT_END = 20;
+const KEPT_END = 24;
 
 /** Parts a path before its last folder, or before the last characters of a long one. */
 function partPath(path: string): readonly [start: string, end: string] {
