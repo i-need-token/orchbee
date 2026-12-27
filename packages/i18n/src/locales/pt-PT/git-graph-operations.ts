@@ -206,8 +206,6 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.look': 'Mudar para este commit…',
 	'gitGraphOperations.menu.lookAt': 'Mudar para {name}…',
 	'gitGraphOperations.menu.merge': 'Integrar em {branch}…',
-	'gitGraphOperations.menu.moveBack': 'Mover {branch} de volta para aqui…',
-	'gitGraphOperations.menu.moveHere': 'Mover {branch} para aqui…',
 	'gitGraphOperations.menu.moveOther': 'Mover outro ramo para aqui…',
 	'gitGraphOperations.menu.pick': 'Copiar para {branch}…',
 	'gitGraphOperations.menu.pickCurrent': 'Copiar para o ramo atual',
@@ -396,7 +394,6 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.rename.submit': 'Mudar o nome',
 	'gitGraphOperations.rename.title': 'Mudar o nome de {branch}',
 	'gitGraphOperations.reset.back': 'Mover {branch} de volta para {name}',
-	'gitGraphOperations.reset.backDone': '{branch} está de volta a {name}.',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, one {{branch} recebe # commit que não tinha.} other {{branch} recebe # commits que não tinha.}}',
 	'gitGraphOperations.reset.files': 'O que acontece aos ficheiros',

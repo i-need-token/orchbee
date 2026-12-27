@@ -450,7 +450,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	failureNothingToUndo: message(
 		'gitGraphOperations.failure.nothingToUndo',
-		'Notice when changes were to be undone that the branch does not have any more.',
+		'Notice when commits were to be reverted whose changes the branch does not have any more.',
 	),
 	failureNoUpstream: message(
 		'gitGraphOperations.failure.noUpstream',
@@ -598,14 +598,6 @@ export const gitGraphOperationsMessages = defineMessages({
 		'gitGraphOperations.menu.more',
 		'Menu item of a commit, a branch or a tag that opens a submenu with what few people use; the last row before Delete.',
 	),
-	menuMoveBack: message(
-		'gitGraphOperations.menu.moveBack',
-		'Menu item of an earlier commit of the current branch; Git’s reset.',
-	),
-	menuMoveHere: message(
-		'gitGraphOperations.menu.moveHere',
-		'Menu item of a commit the current branch was not made on, or of a remote branch; Git’s reset.',
-	),
 	menuMoveOther: message(
 		'gitGraphOperations.menu.moveOther',
 		'Menu item of a commit: a branch that is not checked out moves there.',
@@ -650,6 +642,10 @@ export const gitGraphOperationsMessages = defineMessages({
 		'Menu item of commits of the current branch, which go with what they changed.',
 	),
 	menuRename: message('gitGraphOperations.menu.rename', 'Menu item of a branch.'),
+	menuReset: message(
+		'gitGraphOperations.menu.reset',
+		'Menu item of a commit the current branch is not at, or of a remote branch: the current branch moves there; Git’s reset.',
+	),
 	menuRevert: message(
 		'gitGraphOperations.menu.revert',
 		'Menu item of commits: adds commits that take back what they changed; Git’s revert.',
@@ -676,7 +672,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuTagHere: message('gitGraphOperations.menu.tagHere', 'Menu item of a commit.'),
 	menuTakeBack: message(
 		'gitGraphOperations.menu.takeBack',
-		'Menu item of the current branch’s latest commit: it goes while its changes stay in the files.',
+		'Menu item of the current branch’s latest commit: it goes while its changes stay in the files; the name Source Control has for it.',
 	),
 	menuUpdate: message(
 		'gitGraphOperations.menu.update',
@@ -784,7 +780,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	pickSubmit: message(
 		'gitGraphOperations.pick.submit',
-		'Button that copies commits onto the current branch.',
+		'Button that cherry-picks commits onto the current branch.',
 	),
 	pickSummary: message('gitGraphOperations.pick.summary', 'What copying commits does.'),
 	pickTitle: message(
@@ -1133,15 +1129,15 @@ export const gitGraphOperationsMessages = defineMessages({
 	renameTitle: message('gitGraphOperations.rename.title', 'Title of the dialog.'),
 	resetBack: message(
 		'gitGraphOperations.reset.back',
-		'Title of the dialog that resets the current branch to an earlier commit. {name} brings the spaces it needs in Chinese.',
-	),
-	resetBackDone: message(
-		'gitGraphOperations.reset.backDone',
-		'Notice after a reset to an earlier commit, with an Undo button.',
+		'Title of the dialog that moves a branch that is not checked out to an earlier commit of its own. {name} brings the spaces it needs in Chinese.',
 	),
 	resetComes: message(
 		'gitGraphOperations.reset.comes',
 		'What moving the current branch to a commit of another one brings.',
+	),
+	resetDone: message(
+		'gitGraphOperations.reset.done',
+		'Notice after a reset of the current branch, with an Undo button. {name} brings the spaces it needs in Chinese.',
 	),
 	resetFiles: message(
 		'gitGraphOperations.reset.files',
@@ -1175,7 +1171,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	resetSubmit: message(
 		'gitGraphOperations.reset.submit',
-		'Button that resets the current branch, to an earlier commit or to any other.',
+		'Button that resets the current branch to a commit.',
 	),
 	resetSubmitHard: message(
 		'gitGraphOperations.reset.submitHard',
@@ -1183,23 +1179,27 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	resetTakeBack: message(
 		'gitGraphOperations.reset.takeBack',
-		'Title of the dialog that takes back the latest commit. {name} is its message in quotation marks.',
+		'Title of the dialog that undoes the latest commit, whose changes stay in the files. {name} is its message in quotation marks.',
 	),
 	resetTakeBackDone: message(
 		'gitGraphOperations.reset.takeBackDone',
-		'Notice after the latest commit was taken back, with an Undo button.',
+		'Notice after the latest commit was undone, with an Undo button. {name} is its message in quotation marks.',
 	),
 	resetTakeBackSubmit: message(
 		'gitGraphOperations.reset.takeBackSubmit',
-		'Button that takes back the latest commit.',
+		'Button that undoes the latest commit; the name Source Control has for it.',
 	),
 	resetTakeBackSubmitHard: message(
 		'gitGraphOperations.reset.takeBackSubmitHard',
 		'The same button while all changes are discarded.',
 	),
+	resetTitle: message(
+		'gitGraphOperations.reset.title',
+		'Title of the dialog that resets the current branch to a commit. {name} brings the spaces it needs in Chinese.',
+	),
 	resetTo: message(
 		'gitGraphOperations.reset.to',
-		'Title of the dialog that resets the current branch to a commit it was not made on.',
+		'Title of the dialog that moves a branch that is not checked out to a commit it was not made on.',
 	),
 	revertDone: message(
 		'gitGraphOperations.revert.done',
@@ -1352,7 +1352,7 @@ export const gitGraphOperationsMessages = defineMessages({
 	),
 	upstreamSubmit: message(
 		'gitGraphOperations.upstream.submit',
-		'Button that saves which remote branch a branch follows.',
+		'Button that sets which remote branch a branch follows.',
 	),
 	upstreamSummary: message(
 		'gitGraphOperations.upstream.summary',

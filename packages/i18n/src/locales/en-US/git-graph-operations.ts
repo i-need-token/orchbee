@@ -1,12 +1,12 @@
 export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.abort.submit':
-		'{operation, select, merge {Abort Merge} rebase {Abort Rebase} pick {Abort Cherry-pick} other {Abort Revert}}',
+		'{operation, select, merge {Abort Merge} rebase {Abort Rebase} pick {Abort Cherry-Pick} other {Abort Revert}}',
 	'gitGraphOperations.abort.summary':
 		'Everything goes back to how it was before it started. Conflicts you already resolved are lost.',
 	'gitGraphOperations.abort.title':
 		'{operation, select, merge {Abort the merge} rebase {Abort the rebase} pick {Abort the cherry-pick} other {Abort the revert}}',
 	'gitGraphOperations.activity':
-		'{act, select, delete {Deleting branches…} fetch {Fetching…} merge {Merging…} pick {Copying commits…} pull {Pulling…} push {Pushing…} rebase {Rebasing…} revert {Undoing changes…} rewrite {Rewriting commits…} stash {Stashing…} switch {Switching…} other {Working…}}',
+		'{act, select, delete {Deleting branches…} fetch {Fetching…} merge {Merging…} pick {Cherry-picking…} pull {Pulling…} push {Pushing…} rebase {Rebasing…} revert {Reverting…} rewrite {Rewriting commits…} stash {Stashing…} switch {Switching…} other {Working…}}',
 	'gitGraphOperations.aside.conflicts':
 		'{done, select, none {} other {{done} }}Putting your uncommitted changes back led to conflicts. Decide what stays; they are also in a stash, so nothing is lost.',
 	'gitGraphOperations.autostash.hint': 'They are put back right after.',
@@ -26,7 +26,7 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.banner.rewriting': 'Rewriting commits of {branch}',
 	'gitGraphOperations.banner.skip': 'Skip This Commit',
 	'gitGraphOperations.banner.title':
-		'{operation, select, merge {Merging {name} into {branch}} rebase {Rebasing {branch} onto {name}} pick {Copying {name} onto {branch}} other {Undoing the changes of {name}}}',
+		'{operation, select, merge {Merging {name} into {branch}} rebase {Rebasing {branch} onto {name}} pick {Cherry-picking {name} onto {branch}} other {Reverting {name}}}',
 	'gitGraphOperations.blocked.along': 'Take them along',
 	'gitGraphOperations.blocked.alongDetail':
 		'They are set aside and put back after the switch. Where the two sides differ, you may have to decide.',
@@ -120,10 +120,10 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.drop.merge': 'Merge {name} into {onto}…',
 	'gitGraphOperations.drop.move': 'Move {name} to {onto}…',
 	'gitGraphOperations.drop.pick':
-		'{count, plural, one {Copy {name} onto {onto}…} other {Copy # Commits onto {onto}…}}',
+		'{count, plural, one {Cherry-Pick {name} onto {onto}…} other {Cherry-Pick # Commits onto {onto}…}}',
 	'gitGraphOperations.drop.pull': 'Pull {name} into {onto}{asks, select, true {…} other {}}',
 	'gitGraphOperations.drop.push': 'Push {name} to {onto}{asks, select, true {…} other {}}',
-	'gitGraphOperations.drop.rebase': 'Put {name} on Top of {onto}…',
+	'gitGraphOperations.drop.rebase': 'Rebase {name} onto {onto}…',
 	'gitGraphOperations.drop.update': 'Update {onto} from {name}',
 	'gitGraphOperations.edit.action': 'What happens to {name}',
 	'gitGraphOperations.edit.done':
@@ -149,7 +149,7 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.failure.nothingToCopy':
 		'{branch} already has these changes, so nothing was added.',
 	'gitGraphOperations.failure.nothingToUndo':
-		'{branch} no longer has these changes, so there was nothing to undo.',
+		'{branch} no longer has these changes, so there was nothing to revert.',
 	'gitGraphOperations.failure.noUpstream':
 		'{gone, select, true {The remote branch that {branch} followed is gone.} other {{branch} does not follow a remote branch yet.}}',
 	'gitGraphOperations.failure.operation':
@@ -201,12 +201,10 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.lookAt': 'Switch to {name}…',
 	'gitGraphOperations.menu.merge': 'Merge into {branch}…',
 	'gitGraphOperations.menu.more': 'More',
-	'gitGraphOperations.menu.moveBack': 'Move {branch} Back to Here…',
-	'gitGraphOperations.menu.moveHere': 'Move {branch} Here…',
 	'gitGraphOperations.menu.moveOther': 'Move Another Branch Here…',
-	'gitGraphOperations.menu.pick': 'Copy onto {branch}…',
-	'gitGraphOperations.menu.pickCurrent': 'Copy onto the Current Branch',
-	'gitGraphOperations.menu.pickMany': 'Copy {count} Commits onto {branch}…',
+	'gitGraphOperations.menu.pick': 'Cherry-Pick onto {branch}…',
+	'gitGraphOperations.menu.pickCurrent': 'Cherry-Pick onto the Current Branch',
+	'gitGraphOperations.menu.pickMany': 'Cherry-Pick {count} Commits onto {branch}…',
 	'gitGraphOperations.menu.positions': 'Earlier Positions of {branch}…',
 	'gitGraphOperations.menu.prune': 'Forget Deleted Remote Branches',
 	'gitGraphOperations.menu.publish': 'Publish…',
@@ -215,12 +213,13 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.pushTag': 'Push to {remote}',
 	'gitGraphOperations.menu.pushUpTo':
 		'{count, plural, =0 {Push up to Here} one {Push # Commit up to Here} other {Push # Commits up to Here}}',
-	'gitGraphOperations.menu.rebase': 'Put {branch} on Top of This…',
+	'gitGraphOperations.menu.rebase': 'Rebase {branch} onto This…',
 	'gitGraphOperations.menu.remove':
 		'{count, plural, one {Remove from {branch}…} other {Remove # Commits from {branch}…}}',
 	'gitGraphOperations.menu.rename': 'Rename…',
+	'gitGraphOperations.menu.reset': 'Reset {branch} to Here…',
 	'gitGraphOperations.menu.revert':
-		'{count, plural, one {Undo Its Changes…} other {Undo the Changes of # Commits…}}',
+		'{count, plural, one {Revert This Commit…} other {Revert # Commits…}}',
 	'gitGraphOperations.menu.reword': 'Change Its Message…',
 	'gitGraphOperations.menu.showWorkspace': 'Go to {workspace}',
 	'gitGraphOperations.menu.stash': 'Stash Changes…',
@@ -229,9 +228,9 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.stashPop': 'Apply and Delete the Stash',
 	'gitGraphOperations.menu.switch': 'Switch to {name}',
 	'gitGraphOperations.menu.tagHere': 'Create Tag Here…',
-	'gitGraphOperations.menu.takeBack': 'Take Back the Last Commit…',
+	'gitGraphOperations.menu.takeBack': 'Undo Last Commit…',
 	'gitGraphOperations.menu.update': 'Update from {upstream}',
-	'gitGraphOperations.menu.upstream': 'Choose the Branch It Follows…',
+	'gitGraphOperations.menu.upstream': 'Set Upstream…',
 	'gitGraphOperations.menu.web': 'Open on {site}',
 	'gitGraphOperations.merge.always': 'Always create a merge commit',
 	'gitGraphOperations.merge.alwaysHint':
@@ -265,28 +264,29 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.name.empty': 'Enter a name.',
 	'gitGraphOperations.name.exists': '{name} already exists.',
 	'gitGraphOperations.pick.done':
-		'{count, plural, one {Copied {name} onto {branch}.} other {Copied # commits onto {branch}.}}',
+		'{count, plural, one {Cherry-picked {name} onto {branch}.} other {Cherry-picked # commits onto {branch}.}}',
 	'gitGraphOperations.pick.origin': 'Note the original commit in the message',
 	'gitGraphOperations.pick.pause':
 		'If one of them conflicts, copying stops there and waits for you to decide.',
 	'gitGraphOperations.pick.side': 'This commit is a merge. Which changes should be copied?',
-	'gitGraphOperations.pick.submit': '{count, plural, one {Copy Commit} other {Copy # Commits}}',
+	'gitGraphOperations.pick.submit':
+		'{count, plural, one {Cherry-Pick} other {Cherry-Pick # Commits}}',
 	'gitGraphOperations.pick.summary':
 		'{count, plural, one {{branch} gets a new commit with the same changes. The original stays where it is.} other {{branch} gets # new commits with the same changes, the oldest first. The originals stay where they are.}}',
 	'gitGraphOperations.pick.title':
-		'{count, plural, one {Copy {name} onto {branch}} other {Copy # commits onto {branch}}}',
+		'{count, plural, one {Cherry-pick {name} onto {branch}} other {Cherry-pick # commits onto {branch}}}',
 	'gitGraphOperations.position.amend': 'Changed the last commit',
 	'gitGraphOperations.position.commit': 'Committed',
 	'gitGraphOperations.position.create': 'Created the branch',
 	'gitGraphOperations.position.fetch': 'Updated from the remote branch',
 	'gitGraphOperations.position.merge': 'Merged {name}',
 	'gitGraphOperations.position.now': 'Now',
-	'gitGraphOperations.position.pick': 'Copied a commit',
+	'gitGraphOperations.position.pick': 'Cherry-picked a commit',
 	'gitGraphOperations.position.pull': 'Pulled',
 	'gitGraphOperations.position.rebase': 'Rebased',
 	'gitGraphOperations.position.rename': 'Renamed the branch',
-	'gitGraphOperations.position.reset': 'Moved the branch',
-	'gitGraphOperations.position.revert': 'Undid a commit',
+	'gitGraphOperations.position.reset': 'Reset the branch',
+	'gitGraphOperations.position.revert': 'Reverted a commit',
 	'gitGraphOperations.positions.back': 'Move {branch} Back',
 	'gitGraphOperations.positions.branchName': 'Name of the new branch',
 	'gitGraphOperations.positions.empty': 'Git kept no record of where {branch} was.',
@@ -341,7 +341,7 @@ export const enUSGitGraphOperationsMessages = {
 		'{count, plural, one {Switch to {branch} and pull to keep it. A force push throws it away for everyone who uses {upstream}.} other {Switch to {branch} and pull to keep them. A force push throws them away for everyone who uses {upstream}.}}',
 	'gitGraphOperations.push.title':
 		'{count, plural, one {{upstream} has a commit that {branch} does not have} other {{upstream} has # commits that {branch} does not have}}',
-	'gitGraphOperations.rebase.done': '{branch} is on top of {name} now.',
+	'gitGraphOperations.rebase.done': 'Rebased {branch} onto {name}.',
 	'gitGraphOperations.rebase.forward':
 		'{branch} has no commits of its own, so it just moves forward to {name}.',
 	'gitGraphOperations.rebase.merges':
@@ -349,7 +349,7 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.rebase.submit': 'Rebase',
 	'gitGraphOperations.rebase.summary':
 		'{count, plural, one {The commit that only {branch} has is made again after {name}, so the history stays one line.} other {The # commits that only {branch} has are made again after {name}, so the history stays one line.}}',
-	'gitGraphOperations.rebase.title': 'Put {branch} on top of {name}',
+	'gitGraphOperations.rebase.title': 'Rebase {branch} onto {name}',
 	'gitGraphOperations.reference.name': '{name}',
 	'gitGraphOperations.refused.apart': 'Not next to each other',
 	'gitGraphOperations.refused.away': 'Not connected',
@@ -390,9 +390,9 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.rename.submit': 'Rename',
 	'gitGraphOperations.rename.title': 'Rename {branch}',
 	'gitGraphOperations.reset.back': 'Move {branch} back to {name}',
-	'gitGraphOperations.reset.backDone': '{branch} is back at {name}.',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, one {{branch} gets # commit it did not have.} other {{branch} gets # commits it did not have.}}',
+	'gitGraphOperations.reset.done': 'Reset {branch} to {name}.',
 	'gitGraphOperations.reset.files': 'What happens to your files',
 	'gitGraphOperations.reset.hard': 'Discard all changes',
 	'gitGraphOperations.reset.hardDetail':
@@ -411,24 +411,24 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Keep all changes, ready to commit',
 	'gitGraphOperations.reset.softDetail':
 		'The same, but already staged, so that you can commit it anew at once.',
-	'gitGraphOperations.reset.submit': '{back, select, true {Move Back} other {Move Branch}}',
-	'gitGraphOperations.reset.submitHard':
-		'{back, select, true {Move Back and Discard} other {Move and Discard}}',
-	'gitGraphOperations.reset.takeBack': 'Take back {name}',
-	'gitGraphOperations.reset.takeBackDone': 'Took back {name}.',
-	'gitGraphOperations.reset.takeBackSubmit': 'Take Back',
-	'gitGraphOperations.reset.takeBackSubmitHard': 'Take Back and Discard',
+	'gitGraphOperations.reset.submit': 'Reset',
+	'gitGraphOperations.reset.submitHard': 'Reset and Discard',
+	'gitGraphOperations.reset.takeBack': 'Undo the last commit, {name}',
+	'gitGraphOperations.reset.takeBackDone': 'Undid the last commit, {name}.',
+	'gitGraphOperations.reset.takeBackSubmit': 'Undo Last Commit',
+	'gitGraphOperations.reset.takeBackSubmitHard': 'Undo and Discard',
+	'gitGraphOperations.reset.title': 'Reset {branch} to {name}',
 	'gitGraphOperations.reset.to': 'Move {branch} to {name}',
 	'gitGraphOperations.revert.done':
-		'{count, plural, one {Undid the changes of {name}.} other {Undid the changes of # commits.}}',
+		'{count, plural, one {Reverted {name}.} other {Reverted # commits.}}',
 	'gitGraphOperations.revert.pause':
 		'If one of them conflicts, it stops there and waits for you to decide.',
 	'gitGraphOperations.revert.side': 'This commit is a merge. Which changes should be undone?',
-	'gitGraphOperations.revert.submit': 'Undo Changes',
+	'gitGraphOperations.revert.submit': 'Revert',
 	'gitGraphOperations.revert.summary':
 		'{count, plural, one {Adds a commit that takes them back. The commit itself stays in the history, so this is safe even after others got it.} other {Adds # commits that take them back, the newest first. The commits themselves stay in the history, so this is safe even after others got them.}}',
 	'gitGraphOperations.revert.title':
-		'{count, plural, one {Undo the changes of {name}} other {Undo the changes of # commits}}',
+		'{count, plural, one {Revert {name}} other {Revert # commits}}',
 	'gitGraphOperations.reword.done': 'Changed the message.',
 	'gitGraphOperations.reword.submit': 'Change Message',
 	'gitGraphOperations.reword.title': 'Change the message of {name}',
@@ -480,9 +480,9 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.undo.submit': 'Undo',
 	'gitGraphOperations.upstream.field': 'Remote branch',
 	'gitGraphOperations.upstream.none': 'None',
-	'gitGraphOperations.upstream.submit': 'Save',
+	'gitGraphOperations.upstream.submit': 'Set Upstream',
 	'gitGraphOperations.upstream.summary': 'Pull and push use this branch.',
-	'gitGraphOperations.upstream.title': 'Choose the remote branch {branch} follows',
+	'gitGraphOperations.upstream.title': 'Set the upstream of {branch}',
 	'gitGraphOperations.web.title': 'Open on the Web',
 	'gitGraphOperations.word.checkout': 'checkout',
 	'gitGraphOperations.word.detached': 'detached HEAD',

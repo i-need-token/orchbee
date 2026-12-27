@@ -40,7 +40,7 @@ export interface BranchMove {
 }
 
 /** Whether a branch would only go back, to a commit it was made on. */
-export function resetGoesBack(
+function resetGoesBack(
 	{ distances }: ReadHistory,
 	{ from, to }: Pick<BranchMove, 'from' | 'to'>,
 ): boolean {
@@ -174,7 +174,6 @@ export function describeReset(
 	const hard = mode === 'hard';
 	const submit = hard ? messages.resetSubmitHard : messages.resetSubmit;
 	const takeBack = hard ? messages.resetTakeBackSubmitHard : messages.resetTakeBackSubmit;
-	const title = back ? messages.resetBack : messages.resetTo;
 	const gets = back ? null : words.say(messages.resetComes, { branch, count: comes });
 	return {
 		blocks: [
@@ -198,12 +197,12 @@ export function describeReset(
 		command: gitCommand('reset', `--${mode}`, shortCommit(to.commit)),
 		primary: {
 			destructive: hard,
-			label: last ? words.say(takeBack) : words.say(submit, { back: String(back) }),
+			label: words.say(last ? takeBack : submit),
 		},
 		summary: alone && left.keeper !== null ? kept : gets,
 		title: last
 			? words.say(messages.resetTakeBack, { name: words.commit(from.commit) })
-			: words.say(title, { branch, name }),
+			: words.say(messages.resetTitle, { branch, name }),
 	};
 }
 

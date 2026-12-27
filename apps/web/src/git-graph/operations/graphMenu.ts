@@ -98,10 +98,9 @@ export function graphMenu(
 	const compareBranch = (): Row =>
 		row('compare-branch', say(messages.menuCompareWith, { branch: branch ?? '' }));
 
-	const onCommit = (commit: string): readonly GraphMenuGroup[] => {
+	const onCommit = (): readonly GraphMenuGroup[] => {
 		const pushed =
 			head === null || point === null ? null : pushedUpTo(history, pushState(history, head), point);
-		const back = history.distances.between(commit, head?.commit ?? commit)?.ahead === 0;
 		return together(
 			group(
 				row('create-branch', say(messages.menuBranchHere)),
@@ -123,9 +122,7 @@ export function graphMenu(
 			group(
 				merge(),
 				rebase(),
-				onBranch('reset', (name) =>
-					say(back ? messages.menuMoveBack : messages.menuMoveHere, { branch: name }),
-				),
+				onBranch('reset', (name) => say(messages.menuReset, { branch: name })),
 				row('take-back', say(messages.menuTakeBack)),
 			),
 			group(
@@ -187,7 +184,7 @@ export function graphMenu(
 						row('switch', say(messages.menuSwitch, { name: short })),
 						merge(),
 						rebase(),
-						onBranch('reset', (name) => say(messages.menuMoveHere, { branch: name })),
+						onBranch('reset', (name) => say(messages.menuReset, { branch: name })),
 					),
 					group(web(), copyName, more(group(branchFrom, compareBranch()))),
 					group(row('delete-remote-branch', say(messages.menuDeleteRemote, { remote }))),
@@ -232,7 +229,7 @@ export function graphMenu(
 					),
 				];
 			case 'commit':
-				return onCommit(target.commit);
+				return onCommit();
 			case 'commits':
 				return onCommits(targetCommits(target).length);
 			case 'reference':

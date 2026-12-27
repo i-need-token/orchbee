@@ -200,8 +200,6 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.look': 'このコミットに切り替え…',
 	'gitGraphOperations.menu.lookAt': '{name}に切り替え…',
 	'gitGraphOperations.menu.merge': '{branch}にマージ…',
-	'gitGraphOperations.menu.moveBack': '{branch}をここまで戻す…',
-	'gitGraphOperations.menu.moveHere': '{branch}をここに移動…',
 	'gitGraphOperations.menu.moveOther': '別のブランチをここに移動…',
 	'gitGraphOperations.menu.pick': '{branch}にコピー…',
 	'gitGraphOperations.menu.pickCurrent': '現在のブランチにコピー',
@@ -389,7 +387,6 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.rename.submit': '名前の変更',
 	'gitGraphOperations.rename.title': '{branch}の名前の変更',
 	'gitGraphOperations.reset.back': '{branch}を{name}に戻す',
-	'gitGraphOperations.reset.backDone': '{branch}を{name}に戻しました。',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, other {{branch}に、これまでなかったコミットが#個加わります。}}',
 	'gitGraphOperations.reset.files': 'ファイルの扱い',

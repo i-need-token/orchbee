@@ -208,8 +208,6 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.look': 'Basculer vers ce commit…',
 	'gitGraphOperations.menu.lookAt': 'Basculer vers {name}…',
 	'gitGraphOperations.menu.merge': 'Fusionner dans {branch}…',
-	'gitGraphOperations.menu.moveBack': 'Ramener {branch} ici…',
-	'gitGraphOperations.menu.moveHere': 'Déplacer {branch} ici…',
 	'gitGraphOperations.menu.moveOther': 'Déplacer une autre branche ici…',
 	'gitGraphOperations.menu.pick': 'Copier sur {branch}…',
 	'gitGraphOperations.menu.pickCurrent': 'Copier sur la branche actuelle',
@@ -400,7 +398,6 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.rename.submit': 'Renommer',
 	'gitGraphOperations.rename.title': 'Renommer {branch}',
 	'gitGraphOperations.reset.back': 'Ramener {branch} à {name}',
-	'gitGraphOperations.reset.backDone': '{branch} est revenue à {name}.',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, one {{branch} reçoit # commit qu’elle n’avait pas.} other {{branch} reçoit # commits qu’elle n’avait pas.}}',
 	'gitGraphOperations.reset.files': 'Ce qu’il advient de vos fichiers',

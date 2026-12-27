@@ -9,7 +9,6 @@ import {
 	chosenPosition,
 	describePositions,
 	describeReset,
-	resetGoesBack,
 	resetMode,
 	resetModes,
 	type PositionChoices,
@@ -76,15 +75,14 @@ export function moveActs(git: GraphGit): Pick<GraphActRuns, 'positions' | 'reset
 		const to = answer === null ? null : destination(answer.view.history, answer.head, target, last);
 		if (answer === null || to === null) return CANCELLED;
 		const { choices, head, view } = answer;
-		const { history, words } = view;
-		const back = resetGoesBack(history, { from: head, to });
+		const { words } = view;
 		const mode = resetMode(resetModes(view, { from: head, last, to }), choices);
 		const names = { branch: head.reference.short, name: words.point(to) };
 		return git.changeHead(context, {
 			activity: 'other',
 			done: last
 				? words.say(messages.resetTakeBackDone, { name: words.commit(head.commit) })
-				: words.say(back ? messages.resetBackDone : messages.moveDone, names),
+				: words.say(messages.resetDone, names),
 			head,
 			mutation: { commit: to.commit, head: head.commit, mode, op: 'reset', repository },
 			stops: null,

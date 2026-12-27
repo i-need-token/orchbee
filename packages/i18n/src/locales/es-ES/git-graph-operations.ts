@@ -206,8 +206,6 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.look': 'Cambiar a esta confirmación…',
 	'gitGraphOperations.menu.lookAt': 'Cambiar a {name}…',
 	'gitGraphOperations.menu.merge': 'Combinar en {branch}…',
-	'gitGraphOperations.menu.moveBack': 'Mover {branch} de vuelta aquí…',
-	'gitGraphOperations.menu.moveHere': 'Mover {branch} aquí…',
 	'gitGraphOperations.menu.moveOther': 'Mover otra rama aquí…',
 	'gitGraphOperations.menu.pick': 'Copiar en {branch}…',
 	'gitGraphOperations.menu.pickCurrent': 'Copiar en la rama actual',
@@ -398,7 +396,6 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.rename.submit': 'Cambiar nombre',
 	'gitGraphOperations.rename.title': 'Cambiar el nombre de {branch}',
 	'gitGraphOperations.reset.back': 'Mover {branch} de vuelta a {name}',
-	'gitGraphOperations.reset.backDone': '{branch} vuelve a estar en {name}.',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, one {{branch} recibe # confirmación que no tenía.} other {{branch} recibe # confirmaciones que no tenía.}}',
 	'gitGraphOperations.reset.files': 'Qué pasa con tus archivos',

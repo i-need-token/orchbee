@@ -52,7 +52,7 @@ export const GRAPH_ACT_LOOKS: Readonly<Record<GraphActKind, GraphActLook>> = {
 	rebase: { icon: 'arrow-up', title: messages.rebaseSubmit, word: messages.wordRebase },
 	remove: { destructive: true, icon: 'remove', title: messages.editDrop, word: messages.wordDrop },
 	rename: { icon: 'edit', title: messages.renameSubmit },
-	reset: { icon: 'history', title: messages.moveSubmit, word: messages.wordReset },
+	reset: { icon: 'history', title: messages.resetSubmit, word: messages.wordReset },
 	revert: { icon: 'discard', title: messages.revertSubmit, word: messages.wordRevert },
 	reword: { icon: 'edit', title: messages.rewordSubmit },
 	'show-changes': { icon: 'source-control', title: messages.menuCommit },

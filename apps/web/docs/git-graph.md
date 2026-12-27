@@ -75,6 +75,12 @@ works on this module reads its source.
 - **For someone who knows no Git command.** A dialog says in one sentence what will happen to their
   branch, computed from the graph and never guessed: how many commits come, which are lost, whether it
   will conflict, who has them already. The command it runs stands below, for those who do know it.
+- **A row is named by Git's verb where people meet that verb elsewhere.** Cherry-pick, revert, rebase,
+  reset and upstream are the words of an Agent's output, of Git's own messages and of Source Control,
+  so the row, the dialog's title and its button take them, and the dialog's sentence says what the
+  word means to someone who does not know it. A plain name stays where it is the one people meet:
+  Switch, and Undo Last Commit, which is Source Control's. A row after a drop that moves a branch
+  says Move, which is what the hand just did.
 - **Only what loses work or needs an answer asks.** Everything else runs at once, and what it moved or
   removed comes back with Undo.
 - **Nothing runs on what is no longer so.** A change names where the branch stood when the person

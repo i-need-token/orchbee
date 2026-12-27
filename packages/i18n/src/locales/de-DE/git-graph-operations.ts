@@ -208,8 +208,6 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.look': 'Zu diesem Commit wechseln…',
 	'gitGraphOperations.menu.lookAt': 'Zu {name} wechseln…',
 	'gitGraphOperations.menu.merge': 'In {branch} zusammenführen…',
-	'gitGraphOperations.menu.moveBack': '{branch} hierher zurücksetzen…',
-	'gitGraphOperations.menu.moveHere': '{branch} hierher verschieben…',
 	'gitGraphOperations.menu.moveOther': 'Anderen Branch hierher verschieben…',
 	'gitGraphOperations.menu.pick': 'Auf {branch} kopieren…',
 	'gitGraphOperations.menu.pickCurrent': 'Auf den aktuellen Branch kopieren',
@@ -401,7 +399,6 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.rename.submit': 'Umbenennen',
 	'gitGraphOperations.rename.title': '{branch} umbenennen',
 	'gitGraphOperations.reset.back': '{branch} auf {name} zurücksetzen',
-	'gitGraphOperations.reset.backDone': '{branch} steht wieder auf {name}.',
 	'gitGraphOperations.reset.comes':
 		'{count, plural, one {{branch} erhält # Commit, der dort bisher fehlte.} other {{branch} erhält # Commits, die dort bisher fehlten.}}',
 	'gitGraphOperations.reset.files': 'Was mit Ihren Dateien geschieht',
