@@ -80,7 +80,7 @@ export function AgentCard({
 						</CardLine>
 					)}
 					{confirmation === undefined || confirmation.choice === 'off' ? null : (
-						<CardLine label={messages.agentMenuConfirmations}>
+						<CardLine label={intl.formatMessage(workbenchMessages.sidebarCardAutoAllow)}>
 							{confirmation.choice === 'run'
 								? messages.agentMenuConfirmationsRun
 								: confirmation.agentTypeLabel}

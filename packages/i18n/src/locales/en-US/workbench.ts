@@ -746,6 +746,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
 	'workbench.sidebar.card.agent': 'Agent',
 	'workbench.sidebar.card.agents': 'Agents',
+	'workbench.sidebar.card.autoAllow': 'Auto-allow',
 	'workbench.sidebar.card.branch': 'Branch',
 	'workbench.sidebar.card.folder': 'Folder',
 	'workbench.sidebar.card.machine': 'Machine',

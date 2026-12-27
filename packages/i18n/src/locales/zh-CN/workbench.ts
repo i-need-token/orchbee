@@ -695,6 +695,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}，{location}',
 	'workbench.sidebar.card.agent': 'Agent',
 	'workbench.sidebar.card.agents': 'Agent',
+	'workbench.sidebar.card.autoAllow': '自动允许',
 	'workbench.sidebar.card.branch': '分支',
 	'workbench.sidebar.card.folder': '文件夹',
 	'workbench.sidebar.card.machine': '机器',

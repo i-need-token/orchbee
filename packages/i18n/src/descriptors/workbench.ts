@@ -2912,6 +2912,12 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.agents'],
 		description: "Label in the card beside a Workspace row, before its Agents' states in words.",
 	},
+	sidebarCardAutoAllow: {
+		id: 'workbench.sidebar.card.autoAllow',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.autoAllow'],
+		description:
+			"Short label in the card beside an Agent row, before the choice of the row menu's Allow confirmations: This Agent only or Always for the Agent's product. Keep it as short as the card's other labels.",
+	},
 	sidebarCardBranch: {
 		id: 'workbench.sidebar.card.branch',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.branch'],
