@@ -36,8 +36,6 @@ interface SyncButton {
 	readonly label: string;
 	readonly name: string;
 	readonly run: () => void;
-	/** Whether its tooltip tells what its name leaves out, and so shows beside the name too. */
-	readonly tells?: boolean;
 }
 
 /** Fetch, pull and push of the branch checked out, with how many commits wait either way. */
@@ -70,7 +68,6 @@ export function GitGraphSync({
 				: name(gitGraphMessages.fetch),
 			name: name(gitGraphMessages.fetch),
 			run: onFetch,
-			tells: fromAll,
 		},
 		{
 			busy: busy === 'pull' || busy === 'sync',
@@ -101,8 +98,8 @@ export function GitGraphSync({
 	];
 	return (
 		<div className={styles['root']}>
-			{buttons.map(({ busy: runs, count, disabled, icon, id, label, name: text, run, tells }) => (
-				<Tooltip disabled={wide && tells !== true} key={id}>
+			{buttons.map(({ busy: runs, count, disabled, icon, id, label, name: text, run }) => (
+				<Tooltip disabled={wide} key={id}>
 					<TooltipTrigger
 						render={
 							<Button
