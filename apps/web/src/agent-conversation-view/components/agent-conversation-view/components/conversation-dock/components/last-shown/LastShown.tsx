@@ -3,13 +3,14 @@ import { Button } from '@orchbee/ui/components';
 import { useId, type ReactNode } from 'react';
 
 import type { ConversationStart } from '../../../../../../agent-conversation-view-ports';
-import { useConversationView } from '../../../../contexts/conversation-view-context';
 import styles from './LastShown.module.css';
 
 interface LastShownProps {
 	/** The Agent's name, as the product writes it. */
 	readonly agent: string;
 	readonly shown: NonNullable<ConversationStart['lastShown']>;
+	/** Shows the terminal in place of the conversation; undefined where nothing can. */
+	readonly showTerminal: (() => void) | undefined;
 	/** Whether the command that starts the Agent still runs in the terminal. */
 	readonly starting: boolean;
 }
@@ -30,9 +31,8 @@ function wordsOf(rows: readonly string[]): string {
  * wait for the person, as where that command asks something first, and only the terminal takes their
  * answer.
  */
-export function LastShown({ agent, shown, starting }: LastShownProps): ReactNode {
+export function LastShown({ agent, shown, showTerminal, starting }: LastShownProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { ports } = useConversationView();
 	const titleId = useId();
 	const words = wordsOf(shown.rows);
 	if (words === '') return null;
@@ -47,8 +47,8 @@ export function LastShown({ agent, shown, starting }: LastShownProps): ReactNode
 						{title}
 					</h3>
 				</div>
-				{starting && ports.showTerminal !== undefined ? (
-					<Button size='sm' variant='secondary' onClick={ports.showTerminal}>
+				{starting && showTerminal !== undefined ? (
+					<Button size='sm' variant='secondary' onClick={showTerminal}>
 						{intl.formatMessage(messages.startToTerminal)}
 					</Button>
 				) : null}

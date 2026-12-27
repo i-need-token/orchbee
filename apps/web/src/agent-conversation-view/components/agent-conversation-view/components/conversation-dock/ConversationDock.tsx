@@ -319,6 +319,7 @@ export const ConversationDock = memo(function ConversationDock({
 				<LastShown
 					agent={agentName(intl, start.agent)}
 					shown={start.lastShown}
+					showTerminal={host.ports.showTerminal}
 					starting={start.progress !== null}
 				/>
 			) : null}

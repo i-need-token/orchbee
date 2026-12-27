@@ -111,6 +111,7 @@ export interface ComposerHost {
 		| 'readContent'
 		| 'readImage'
 		| 'shortcutPlatform'
+		| 'showTerminal'
 	>;
 	/** The conversation as it stands, whose messages the box recalls. */
 	readonly conversation: () => AgentConversation;
