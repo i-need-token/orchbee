@@ -1,0 +1,9 @@
+/* The button's tile, whose edge stands over the sheet's, and 2 px after it. A desktop window adds what
+   its own buttons take before it. */
+.root {
+	flex: none;
+	width: calc(
+		var(--ob-comp-workbench-sheet-inset) + var(--ob-ref-size-control-sm) + var(--ob-ref-space-0-5)
+	);
+	height: 100%;
+}

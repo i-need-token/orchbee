@@ -91,19 +91,17 @@
 	display: flex;
 	flex: none;
 }
+/* A row's first Tab surface stands 11 px from the row's start, or from its leading actions: half of
+   what two Tabs overlap by and half the gap between their surfaces. A host names another distance in
+   --ob-comp-tab-strip-row-start-inset; the track then starts earlier by the difference, its empty
+   lead cut by the row or lying over the end of the leading actions, and the first surface stands at
+   that distance. */
 .ct-horizontal-track {
 	position: relative;
 	min-width: 0;
 	flex: 1;
-	overflow: hidden;
-}
-/* A row's first Tab surface stands 11 px from the row's start: half of what two Tabs overlap by and
-   half the gap between their surfaces. A host names another distance in
-   --ob-comp-tab-strip-row-start-inset; the track then starts before the row by the difference, the
-   row cuts its empty lead, and the first surface stands at that distance. Leading actions keep the
-   11 px after them. */
-.ct-horizontal-track:first-child {
 	margin-left: calc(var(--ob-comp-tab-strip-row-start-inset) - var(--ob-comp-tab-strip-length-11));
+	overflow: hidden;
 }
 /* The row's items scroll inside a clip that never scrolls itself, so focus cannot move them behind
    the scroll offset. Presses pass through the clip and the scroller to the track's blank space. */
@@ -113,7 +111,8 @@
 	overflow: clip;
 	pointer-events: none;
 }
-/* A Tab the clip cuts fades out there, so the row reads as going on. */
+/* A Tab the clip cuts fades out there, so the row reads as going on; at the row's start the fade
+   begins where the track's empty lead ends. */
 .ct-horizontal-viewport[data-goes-on-after] {
 	mask-image: linear-gradient(
 		to left,
@@ -124,23 +123,6 @@
 .ct-horizontal-viewport[data-goes-on-before] {
 	mask-image: linear-gradient(
 		to right,
-		transparent,
-		var(--ob-sys-color-text-primary) var(--ob-comp-tab-strip-length-24)
-	);
-}
-.ct-horizontal-viewport[data-goes-on-after][data-goes-on-before] {
-	mask-image: linear-gradient(
-		to right,
-		transparent,
-		var(--ob-sys-color-text-primary) var(--ob-comp-tab-strip-length-24),
-		var(--ob-sys-color-text-primary) calc(100% - var(--ob-comp-tab-strip-length-24)),
-		transparent
-	);
-}
-/* Where the track starts before the row, the fade at the row's start begins at the row's edge. */
-.ct-horizontal-track:first-child .ct-horizontal-viewport[data-goes-on-before] {
-	mask-image: linear-gradient(
-		to right,
 		transparent calc(var(--ob-comp-tab-strip-length-11) - var(--ob-comp-tab-strip-row-start-inset)),
 		var(--ob-sys-color-text-primary)
 			calc(
@@ -149,7 +131,7 @@
 			)
 	);
 }
-.ct-horizontal-track:first-child .ct-horizontal-viewport[data-goes-on-after][data-goes-on-before] {
+.ct-horizontal-viewport[data-goes-on-after][data-goes-on-before] {
 	mask-image: linear-gradient(
 		to right,
 		transparent calc(var(--ob-comp-tab-strip-length-11) - var(--ob-comp-tab-strip-row-start-inset)),

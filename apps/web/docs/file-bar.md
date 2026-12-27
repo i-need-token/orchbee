@@ -335,11 +335,11 @@ is 4 ms.
   background, and leave it once something else in the window takes them or the File Bar goes out
   of sight. Every form of the File Bar follows this. At the window's top, docked or filling the
   window, the row is the column's part of the title bar and keeps the places of the buttons
-  floating over it: the mobile layout's Sidebar button's, or a desktop window's own as far as they reach past the rail,
-  at the window's start and the File Bar button's at its
-  end. Only where a desktop window's caption buttons stand at that end does the column keep a band
-  above the row for the File Bar button's and the caption buttons' places, and the row below it is
-  as tall as a Panel's title row and level with the title rows beside it.
+  floating over it: at the window's start the Sidebar button's while the list hides, after a desktop
+  window's own as far as they reach past the rail, and the File Bar button's at its end. Only where a
+  desktop window's caption buttons stand at that end does the column keep a band above the row for
+  those places and the caption buttons', and the row below it is as tall as a Panel's title row and
+  level with the title rows beside it.
 - The File Bar button is one element in every state rather than one per row, so it keeps focus as it
   toggles. It stays at the window's top end, before the caption buttons, and follows the layout and
   the File Bar over it in the document because Electron folds app regions in document order and its

@@ -146,6 +146,7 @@ export function FileBarColumn({
 			    band above its row for them; its stylesheet shows the band there and nowhere else. */}
 			{trailingPlaces ? (
 				<div className={styles['topRow']} data-slot='file-bar-top-row'>
+					{topRow?.leadingPlace ?? null}
 					<span className={styles['fileBarTogglePlace']} data-file-bar-toggle-place='' />
 					<span
 						className={styles['windowControlsPlace']}

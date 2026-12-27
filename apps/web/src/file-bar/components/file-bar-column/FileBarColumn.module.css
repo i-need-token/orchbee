@@ -6,9 +6,10 @@
 }
 
 /* Only where a desktop window's caption buttons stand at the window's top end, the column's part of
-   the title bar above its row, on the surface the row lies on: it holds the places of the File Bar
-   button and the caption buttons floating over it, which leave the row too little room beside its
-   toggles. Everywhere else the row is the column's top, as a Tab row is an Area's. */
+   the title bar above its row, on the surface the row lies on: it holds the places of the Sidebar's
+   button, the File Bar button and the caption buttons floating over it, which leave the row too
+   little room beside its toggles. Everywhere else the row is the column's top, as a Tab row is an
+   Area's. */
 .topRow {
 	display: none;
 	flex: none;
@@ -31,8 +32,11 @@
 	margin-inline-start: auto;
 }
 
-/* Where the band above holds the File Bar button's place, the row keeps none. */
-:global(:root[data-window-controls='trailing']) .rowFileBarTogglePlace {
+/* Where the band above holds the places of the buttons, the row keeps none. */
+:global(:root[data-window-controls='trailing']) .rowFileBarTogglePlace,
+:global(:root[data-window-controls='trailing'])
+	.togglesRow[data-trailing-places]
+	> :is([data-sidebar-toggle-place], [data-window-start-place]) {
 	display: none;
 }
 
@@ -64,8 +68,17 @@
 
 /* Where the row keeps the Sidebar button's place, that place is all that stands before the
    toggles. */
-.root .togglesRow:has(> [data-sidebar-toggle-place]) {
+.root
+	.togglesRow:has(> :is([data-sidebar-toggle-place], [data-window-start-place])):not(
+		:global(:root[data-window-controls='trailing'] [data-trailing-places])
+	) {
 	padding-inline-start: var(--ob-ref-space-0);
+}
+
+/* Beside the rail that button and the toggles are icons in one row, and it is none of them: it stands
+   farther from the first than they do from each other. */
+.root .togglesRow > [data-window-start-place] {
+	margin-inline-end: var(--ob-ref-space-2);
 }
 
 /* Below the band, the row is level with the title rows of the Panels beside it. */

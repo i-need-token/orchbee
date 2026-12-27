@@ -13,12 +13,14 @@ import styles from './WorkbenchColumnToggle.module.css';
 
 interface WorkbenchColumnToggleProps {
 	/**
-	 * The column it shows and hides: the Sidebar, whose button stands at the window's start, or the
-	 * File Bar, whose button stands at its end on either side of the terminal area.
+	 * The column it shows and hides: the Sidebar, whose button ends its top row and while it hides
+	 * starts the content's, or the File Bar, whose button stands at the window's end on either side of
+	 * the terminal area.
 	 */
 	readonly column: 'file-bar' | 'sidebar';
 	readonly label: string;
-	readonly onToggle: () => void;
+	/** `keyboard` where a key pressed it, whose holder may have the keys follow the button. */
+	readonly onToggle: (source: 'button' | 'keyboard') => void;
 	/** Whether the column shows. */
 	readonly pressed: boolean;
 	readonly shortcutId: string;
@@ -66,7 +68,7 @@ export const WorkbenchColumnToggle = React.memo(function WorkbenchColumnToggle({
 						data-touch={touch || undefined}
 						size='icon-sm'
 						variant='ghost'
-						onClick={onToggle}
+						onClick={(event) => onToggle(event.detail === 0 ? 'keyboard' : 'button')}
 					/>
 				}
 			>

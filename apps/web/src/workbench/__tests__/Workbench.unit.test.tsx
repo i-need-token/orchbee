@@ -220,7 +220,7 @@ describe('Workbench', () => {
 		expect(markup).toContain('aria-pressed="true"');
 	});
 
-	it('keeps the rail when stored layout state hides the sidebar', () => {
+	it('keeps the rail and a way back when stored layout state hides the sidebar', () => {
 		const markup = renderWorkbench((key) =>
 			key === 'orchbee:workbench:left-panel-visibility:v1' ? '{"visible":false}' : null,
 		);
@@ -230,6 +230,6 @@ describe('Workbench', () => {
 		expect(markup).toContain('data-slot="workbench-right-panel"');
 		expect(markup).toContain('data-slot="workbench-rail-all"');
 		expect(markup).toContain('data-slot="workbench-rail-settings"');
-		expect(markup).not.toContain('data-slot="workbench-sidebar-toggle"');
+		expect(markup).toContain('aria-label="Show Sidebar"');
 	});
 });

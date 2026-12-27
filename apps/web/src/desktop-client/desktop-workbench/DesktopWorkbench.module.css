@@ -17,19 +17,18 @@
 /* The rows along the window's top are its title bar: a Tab row there drags the window, or the band
    above one too narrow to stand beside the window's buttons, and so does the File Bar's row, or the
    band above it where Windows or Linux draw the caption buttons over its end; one lower in the layout
-   does not. Electron folds the app regions in document
-   order, each drag region adding its box and each no-drag region removing its own, so a drag region
-   later in the document covers an earlier control. Each drag region therefore precedes every control
-   that sits over it: a control inside a drag region follows it, the rail's and the Sidebar's top
-   row's controls follow the regions beneath them, the mobile layout's sidebar button's and the File
-   Bar button's places in the chrome beneath them are no-drag after that chrome's drag region, the
-   File Bar button
-   follows the layout and the File Bar filling the window, whose top rows it covers, and a covered
-   layout, which follows the surfaces over it, claims no region. A region is an element's whole box,
-   which nothing that scrolls or clips it cuts, so in a Tab row too full to show every Tab the clip
-   that shows them is no-drag, never the Tabs, which would reach past it over the rest of the title
-   bar. The rail is one region from the window's top to its foot, so what lies over the layout and may
-   reach over it, the floating window and the dialogs, takes its own box out. */
+   does not. Electron folds the app regions in document order, each drag region adding its box and
+   each no-drag region removing its own, so a drag region later in the document covers an earlier
+   control. Each drag region therefore precedes every control that sits over it: a control inside a
+   drag region follows it, the rail's and the Sidebar's top row's controls follow the regions beneath
+   them, the places that the chrome beneath keeps for the Sidebar's button, which floats while the
+   list hides, and for the File Bar button are no-drag after that chrome's drag region, the File Bar
+   button follows the layout and the File Bar filling the window, whose top rows it covers, and a
+   covered layout, which follows the surfaces over it, claims no region. A region is an element's
+   whole box, which nothing that scrolls or clips it cuts, so in a Tab row too full to show every Tab
+   the clip that shows them is no-drag, never the Tabs, which would reach past it over the rest of the
+   title bar. The rail is one region from the window's top to its foot, so what lies over the layout
+   and may reach over it, the floating window and the dialogs, takes its own box out. */
 .root
 	:global(
 		:is(
@@ -59,6 +58,7 @@
 		:is(
 			[data-slot='workbench-sidebar-toggle-position'],
 			[data-sidebar-toggle-place],
+			[data-window-start-place],
 			[data-slot='workbench-rail'] button,
 			[data-slot='workbench-session-switcher'],
 			[data-slot='workbench-sidebar-toggle'],
@@ -106,8 +106,8 @@
 }
 
 /* The traffic lights stand in the rail's top band and reach past it: the mark stands below the band,
-   and beside it the Sidebar's name, or with the Sidebar hidden the first docked row, starts where
-   they end. */
+   and beside it the Sidebar's name, or with the Sidebar hidden its button at the start of the first
+   docked row, starts where they end. */
 .root[data-window-controls='leading'] :global([data-slot='workbench-rail-head']) {
 	padding-block-start: var(--ob-comp-workbench-horizontal-chrome-height);
 }
@@ -118,16 +118,16 @@
 	);
 }
 
-.root[data-window-controls='leading']
-	:global(:is([data-window-start-place], [data-slot='workbench-tab-bar-window-start-place'])) {
+.root[data-window-controls='leading'] :global([data-window-start-place]) {
 	width: calc(
-		var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-comp-workbench-rail-inline-size)
+		var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-comp-workbench-rail-inline-size) +
+			var(--ob-ref-size-control-sm) + var(--ob-ref-space-0-5)
 	);
 }
 
 .root[data-window-controls='leading']
 	:global(
-		:is([data-slot='workbench-window-drag-region'], [data-slot='file-bar-top-row'])
+		:is([data-slot='workbench-window-drag-region'], [data-slot='file-bar-toggles-row'])
 			[data-sidebar-toggle-place]
 	) {
 	width: calc(
@@ -189,7 +189,7 @@
 .root[data-window-controls='leading']
 	:global(
 		[data-workbench-touch]
-			:is([data-slot='workbench-window-drag-region'], [data-slot='file-bar-top-row'])
+			:is([data-slot='workbench-window-drag-region'], [data-slot='file-bar-toggles-row'])
 			[data-sidebar-toggle-place]
 	) {
 	width: calc(
@@ -227,10 +227,19 @@
 
 /* A Linux desktop may draw caption buttons at the top start too, and the title-bar area then starts
    after them: the mobile layout's sidebar button and its places move past them. Elsewhere the mark
-   stands below them, and the Sidebar's name and the first docked row start after them as far as they
-   reach past the rail. */
+   stands below them, and the Sidebar's name, or its button at the start of the first docked row,
+   starts after them as far as they reach past the rail. */
 .root[data-window-controls='trailing'] :global([data-slot='workbench-sidebar-toggle-position']) {
 	margin-inline-start: env(titlebar-area-x);
+}
+
+.root[data-window-controls='trailing']
+	:global([data-slot='workbench-sidebar-toggle-position'][data-beside-rail]) {
+	inset-inline-start: max(
+		var(--ob-comp-workbench-rail-inline-size) + var(--ob-comp-workbench-sheet-inset),
+		env(titlebar-area-x)
+	);
+	margin-inline-start: var(--ob-ref-space-0);
 }
 
 .root[data-window-controls='trailing'] :global([data-slot='workbench-rail-head']) {
@@ -247,11 +256,13 @@
 	);
 }
 
-.root[data-window-controls='trailing']
-	:global(:is([data-window-start-place], [data-slot='workbench-tab-bar-window-start-place'])) {
-	width: max(
-		var(--ob-ref-space-0),
-		env(titlebar-area-x) - var(--ob-comp-workbench-rail-inline-size)
+.root[data-window-controls='trailing'] :global([data-window-start-place]) {
+	width: calc(
+		max(
+				var(--ob-comp-workbench-sheet-inset),
+				env(titlebar-area-x) - var(--ob-comp-workbench-rail-inline-size)
+			) +
+			var(--ob-ref-size-control-sm) + var(--ob-ref-space-0-5)
 	);
 }
 

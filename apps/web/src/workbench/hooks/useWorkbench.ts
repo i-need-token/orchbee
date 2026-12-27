@@ -26,6 +26,7 @@ import {
 	type TabStripTabCreationIntent,
 } from '@orchbee/tab-strip';
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 import {
 	TerminalPresentationIdSchema,
 	type UserLaunchProfile,
@@ -619,7 +620,8 @@ export interface WorkbenchView {
 	readonly tabStripFocusRequest: number;
 	/** The Area of Tabs whose Tab row that request is for; null for the first docked one. */
 	readonly tabStripFocusArea: string | null;
-	readonly toggleSidebar: () => void;
+	/** Shows or hides the Sidebar; where a key pressed its button, the keys go along with the button. */
+	readonly toggleSidebar: (source?: 'button' | 'keyboard') => void;
 	readonly toggleProjectExpansion: (projectId: string) => void;
 	/**
 	 * A press on the rail's tile of one Project, or of every Workspace for null: has the Sidebar list
@@ -2103,7 +2105,16 @@ export function useWorkbench({
 			'context-menu',
 		);
 	});
-	const invokeToggleSidebar = useMemoizedFn(() => {
+	const invokeToggleSidebar = useMemoizedFn((source: 'button' | 'keyboard' = 'button') => {
+		if (source === 'keyboard' && !sidebar.mobile) {
+			// The button a key pressed stands at its other place once this is drawn, and takes the keys
+			// there, after the list that opens over the content has asked for them.
+			flushSync(() => actions.invoke(WORKBENCH_ACTION_IDS.toggleSidebar, undefined, 'button'));
+			shortcutScopeReference.current
+				?.querySelector<HTMLElement>('[data-slot="workbench-sidebar-toggle"]')
+				?.focus();
+			return;
+		}
 		// The Sidebar leaves with its button and its list, and keys either of them held would be nowhere.
 		const takesKeysAway =
 			isSidebarVisible &&

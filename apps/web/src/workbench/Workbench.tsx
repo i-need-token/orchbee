@@ -86,6 +86,7 @@ import { useWorkbenchDockedOwnViewPanels } from './hooks/useWorkbenchDockedOwnVi
 import { WorkbenchMobileBar } from './components/workbench-mobile-bar/WorkbenchMobileBar';
 import { WorkbenchTabList } from './components/workbench-tab-list/WorkbenchTabList';
 import { WorkbenchWebPeek } from './components/workbench-web-peek/WorkbenchWebPeek';
+import { WorkbenchWindowStartPlace } from './components/workbench-window-start-place/WorkbenchWindowStartPlace';
 import { NameDialog } from './components/name-dialog/NameDialog';
 import { WorkbenchWorktreeFormDialog } from './components/workbench-worktree-form-dialog/WorkbenchWorktreeFormDialog';
 import { WorkbenchWorktreeRemovalDialog } from './components/workbench-worktree-removal-dialog/WorkbenchWorktreeRemovalDialog';
@@ -1385,13 +1386,11 @@ export function Workbench({
 	const sidebarTogglePlace = (
 		<span className={styles['sidebarTogglePlace']} data-sidebar-toggle-place='' />
 	);
-	// Everywhere else the rail stands at the window's start, and with the Sidebar hidden the row after
-	// it at the window's top keeps clear what a desktop window's own buttons reach past it.
+	// Everywhere else the rail stands at the window's start, and while the Sidebar is not docked beside
+	// it the row after it at the window's top keeps the button's place, after what a desktop window's
+	// own buttons reach past the rail. The Sidebar open over the content changes nothing beneath it.
 	const railShown = !view.mobileLayout;
 	const windowStartPlaceShown = railShown && view.sidebarPresentation !== 'docked';
-	const windowStartPlace = (
-		<span className={styles['windowStartPlace']} data-window-start-place='' />
-	);
 	// Every place that names a Workspace or a Project shows the icon chosen for it.
 	const navigationIconChoices = useWorkbenchNavigationIconChoices(view.authority.navigationIcons);
 	const { openShown: openShownProcessesPage } = processesPages;
@@ -1595,8 +1594,8 @@ export function Workbench({
 	};
 	const mobileTabCallbacks = mobileContext === null ? null : tabCallbacksOf(mobileContext);
 	// Each docked Area's own Tab row. Only the rows along the window's top keep the places of the
-	// buttons floating over the title bar. No Workspace has no Tab Strip, so its row keeps the toggle's
-	// place and the window's drag. The mobile layout's bar takes the strip's place.
+	// buttons floating over the title bar. No Workspace has no Tab Strip, so its row keeps the Sidebar
+	// button's place and the window's drag. The mobile layout's bar takes the strip's place.
 	const renderDockedTabRow = (
 		context: WorkbenchTerminalContext | null,
 		place: WorkbenchDockedAreaPlace,
@@ -1609,6 +1608,7 @@ export function Workbench({
 					data-slot='workbench-window-drag-region'
 				>
 					{view.mobileLayout ? sidebarTogglePlace : null}
+					{windowStartPlaceShown ? <WorkbenchWindowStartPlace /> : null}
 				</div>
 			);
 		}
@@ -1870,7 +1870,8 @@ export function Workbench({
 		fileBarTopRow = { leadingPlace: sidebarTogglePlace, trailingPlaces: true };
 	} else if (dockedFileBarPlace?.top === true) {
 		fileBarTopRow = {
-			leadingPlace: dockedFileBarPlace.start && windowStartPlaceShown ? windowStartPlace : null,
+			leadingPlace:
+				dockedFileBarPlace.start && windowStartPlaceShown ? <WorkbenchWindowStartPlace /> : null,
 			trailingPlaces: dockedFileBarPlace.end,
 		};
 	}
@@ -2351,9 +2352,15 @@ export function Workbench({
 				</div>
 			) : null}
 			{fileBarSurface}
-			{/* The mobile layout's, while the Sidebar hides; the Tab list covers it, as it covers the bar. */}
-			{!view.mobileLayout || view.isSidebarVisible || tabListShown ? null : (
-				<div className={styles['sidebarToggle']} data-slot='workbench-sidebar-toggle-position'>
+			{/* While the Sidebar hides, its button floats over the start of the row at the content's upper
+			    left, whichever row that is, so it stays in one place as Areas and Tabs come and go. The Tab
+			    list covers it, as it covers the bar. */}
+			{view.isSidebarVisible || tabListShown ? null : (
+				<div
+					className={styles['sidebarToggle']}
+					data-beside-rail={railShown || undefined}
+					data-slot='workbench-sidebar-toggle-position'
+				>
 					{sidebarToggle}
 				</div>
 			)}

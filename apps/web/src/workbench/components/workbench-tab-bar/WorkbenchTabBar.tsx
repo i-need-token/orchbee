@@ -39,6 +39,7 @@ import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu
 import { subscribeToNothing } from '../../utils/subscribeToNothing';
 import { NameDialog } from '../name-dialog/NameDialog';
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
+import { WorkbenchWindowStartPlace } from '../workbench-window-start-place/WorkbenchWindowStartPlace';
 import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
 import { TabRowAreaMenu } from './components/tab-row-area-menu/TabRowAreaMenu';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
@@ -140,7 +141,7 @@ interface WorkbenchTabBarProps {
 	readonly reserveFileBarToggleSpace?: boolean | undefined;
 	/**
 	 * Keeps a place at the start for a desktop window's own buttons, as far as they reach past the
-	 * rail; empty where none stand there.
+	 * rail, and for the Sidebar's button, which floats over it while the list hides.
 	 */
 	readonly reserveWindowStartSpace?: boolean | undefined;
 	/** Keeps a place at the end for a desktop window's own controls, which draw over it there. */
@@ -270,12 +271,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	const choices = (newTabSections ?? []).reduce((sum, section) => sum + section.choices.length, 0);
 	const newTabInMenu = docked && (!share.newTab || (!share.newTabMenu && choices > 1));
 	const leading = reserveWindowStartSpace ? (
-		<div
-			className={styles['windowStartPlace']}
-			data-slot='workbench-tab-bar-window-start-place'
-			data-tab-row-fixed='start'
-			ref={setLeadingPlace}
-		/>
+		<WorkbenchWindowStartPlace ref={setLeadingPlace} />
 	) : null;
 	// The File Bar button's place, then a desktop window's own controls at the top end, where they draw
 	// over the page.

@@ -10,12 +10,6 @@
 	flex: none;
 }
 
-/* Empty unless a desktop window's own buttons reach past the rail at the top start. */
-.windowStartPlace {
-	box-sizing: border-box;
-	height: 100%;
-}
-
 /* The ⋯ that opens the Area's menu, at the row's end before the File Bar button's place: 2 px inside
    the sheet's edge, so its glyph stands over the one of a Panel's last button, which is 4 px smaller
    and 4 px inside that edge. */

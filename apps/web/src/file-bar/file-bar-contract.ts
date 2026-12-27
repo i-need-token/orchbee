@@ -81,8 +81,8 @@ export type FileBarFileOperations = FileExplorerProps['fileOperations'] & Search
 /** What floats over the column's band in the window's title bar. */
 interface FileBarColumnTopRow {
 	/**
-	 * The place of the mobile layout's Sidebar button, or of a desktop window's own buttons as far as
-	 * they reach past the rail, over the band's start; null where nothing stands there.
+	 * The place of the Sidebar's button while the list hides, after a desktop window's own buttons as
+	 * far as they reach past the rail, over the band's start; null where nothing stands there.
 	 */
 	readonly leadingPlace: ReactElement | null;
 	/** Whether the File Bar button and a desktop window's caption buttons float over the band's end. */
