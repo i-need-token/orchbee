@@ -108,7 +108,9 @@ single short value. A row's accessible name says its cells in words.
 A row stays on one line. Where its label and its trailing slot do not both fit, the label gives way
 first, down to two fifths of the row, then the trailing slot, each cut with an ellipsis, while the
 row's accessible name keeps both whole. What tells rows apart, such as where an Area sits, stands in
-the trailing slot, so a name gives way before it.
+the trailing slot, so a name gives way before it. A phrase that says why a row is unavailable, such as
+that the Agent is still at work, is too long for that slot: it stands under the label, whole, in the
+small label type.
 
 Use separators to express meaningful groups, including separation of destructive commands when
 their consequence requires it. Do not add lines around individual menu items.

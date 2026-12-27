@@ -27,6 +27,8 @@ export interface WorkbenchActionMenuCommand {
 	readonly label: string;
 	readonly leadingMark?: React.ReactNode;
 	readonly onSelect: (event: React.MouseEvent<HTMLElement>) => void;
+	/** Why it is unavailable, in a phrase that stands under the label and never cuts it short. */
+	readonly reason?: string | undefined;
 	readonly shortcut?: string | undefined;
 }
 

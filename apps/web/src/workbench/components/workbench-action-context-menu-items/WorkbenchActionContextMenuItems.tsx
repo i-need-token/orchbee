@@ -39,12 +39,20 @@ export function WorkbenchActionContextMenuItems({
 	const commandItem = (command: WorkbenchActionMenuCommand) => (
 		<ContextMenuItem
 			key={command.id}
+			className={command.reason === undefined ? undefined : styles['explained']}
 			disabled={command.disabled}
 			variant={command.destructive === true ? 'destructive' : 'default'}
 			onClick={command.onSelect}
 		>
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
-			<span className={styles['label']}>{command.label}</span>
+			{command.reason === undefined ? (
+				<span className={styles['label']}>{command.label}</span>
+			) : (
+				<span className={styles['words']}>
+					<span className={styles['label']}>{command.label}</span>
+					<span className={styles['reason']}>{command.reason}</span>
+				</span>
+			)}
 			{(command.shortcut ?? command.detail) === undefined ? null : (
 				<ContextMenuShortcut
 					className={styles[command.shortcut === undefined ? 'detail' : 'trailing']}

@@ -31,3 +31,23 @@
 	composes: trailing;
 	letter-spacing: normal;
 }
+
+/* A row that says why it is unavailable has that under its label, as long as it is, with the icon
+   on the label's line. */
+.explained {
+	align-items: flex-start;
+}
+
+.explained > :first-child {
+	margin-block-start: var(--ob-ref-space-0-5);
+}
+
+.words {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+}
+
+.reason {
+	font: var(--ob-sys-typography-label-sm);
+}

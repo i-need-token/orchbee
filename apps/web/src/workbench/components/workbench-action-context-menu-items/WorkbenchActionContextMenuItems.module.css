@@ -14,3 +14,15 @@
 .detail {
 	composes: detail from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
 }
+
+.explained {
+	composes: explained from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
+}
+
+.words {
+	composes: words from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
+}
+
+.reason {
+	composes: reason from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
+}
