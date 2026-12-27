@@ -60,13 +60,13 @@ export function machineSwatchColor(color: MachineColor): string {
 
 /**
  * The `--ob-comp-machine-color` value a machine's name, mark or dot is drawn in: a preset's theme
- * token, or the custom color where it reads. Where it would not, each theme takes the nearest color
- * of its hue that does, as an icon's drawing does.
+ * token, or the custom color where a name in it reads. Where it would not, each theme takes the
+ * nearest color of its hue that does.
  */
 export function machineColorValue(color: MachineColor): string {
 	if (!isMachineCustomColor(color)) return machineSwatchColor(color);
-	const onLight = readableColor(color, LIGHT_SURFACE, true);
-	const onDark = readableColor(color, DARK_SURFACE, false);
+	const onLight = readableColor(color, LIGHT_SURFACE, true, 'text');
+	const onDark = readableColor(color, DARK_SURFACE, false, 'text');
 	return onLight === color && onDark === color ? color : `light-dark(${onLight}, ${onDark})`;
 }
 
