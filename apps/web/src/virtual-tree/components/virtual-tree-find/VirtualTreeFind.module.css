@@ -18,18 +18,11 @@
 	flex: 1;
 }
 
-.field .input {
-	min-width: var(--ob-ref-space-0);
-	height: var(--ob-ref-size-control-sm);
+.input {
 	padding-inline-end: calc(
 		var(--ob-ref-size-control-xs) + var(--ob-ref-size-control-xs) + var(--ob-ref-space-0-5) +
 			var(--ob-ref-space-2)
 	);
-	font: var(--ob-sys-typography-label-md);
-}
-
-.field .input:focus-visible {
-	box-shadow: none;
 }
 
 .toggles {
@@ -41,22 +34,13 @@
 	transform: translateY(-50%);
 }
 
-.toggle {
-	width: var(--ob-ref-size-control-xs);
-	height: var(--ob-ref-size-control-xs);
-	min-width: var(--ob-ref-size-control-xs);
-	padding: var(--ob-ref-space-0);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	color: var(--ob-sys-color-text-secondary);
-}
-
-.toggle[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
-}
-
 .close {
 	color: var(--ob-sys-color-icon-muted);
+}
+
+.close:hover,
+.close:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
 }
 
 /* The warning message under the field, opaque over the rows it covers. */

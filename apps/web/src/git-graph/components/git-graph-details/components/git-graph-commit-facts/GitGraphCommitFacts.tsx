@@ -115,8 +115,8 @@ export function GitGraphCommitFacts({
 						{authorName === undefined || authorName === '' ? null : (
 							<GitGraphTool
 								icon='list-filter'
-								inField
 								label={intl.formatMessage(gitGraphMessages.onlyAuthor, { author: authorName })}
+								row
 								onClick={() => model.findOnly(withGraphFilter('', 'author', authorName).text)}
 							/>
 						)}

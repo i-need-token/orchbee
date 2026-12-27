@@ -41,73 +41,54 @@
 
 /*
  * A default chord that a configured command holds keeps the row's one line: a warning marker before
- * the key cap, with the command in the recorder's tooltip.
+ * the chord, with the command in the recorder's tooltip.
  */
 .conflict {
-	position: relative;
-	z-index: var(--ob-ref-layer-raised);
 	display: inline-flex;
-	margin-inline-end: var(--ob-ref-space-1);
 	color: var(--ob-sys-color-status-warning-text);
 }
 
 .prompt {
-	position: relative;
-	z-index: var(--ob-ref-layer-raised);
-	padding-inline: var(--ob-ref-space-1-5);
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
-	white-space: nowrap;
 }
 
-.recorder {
-	position: relative;
-	display: inline-flex;
-	min-width: var(--ob-ref-space-16);
-	min-height: var(--ob-ref-size-control-xs);
-	align-items: center;
-	justify-content: flex-end;
-	padding: var(--ob-ref-space-0);
-	border: none;
-	outline: none;
-	background: transparent;
-	color: var(--ob-sys-color-text-primary);
-	isolation: isolate;
+.chord {
+	font: var(--ob-sys-typography-control-sm);
 }
 
 /*
- * The hover and focus box is drawn around the key cap without taking layout space, so the cap's
- * end edge sits on the row's inset like every other row's control. The button isolates its own
- * stacking context: the box sits on the base layer and the key cap is raised above it.
+ * A shortcut is typed, so its recorder is a field: a field's line and corner, as tall as the other
+ * rows' controls, and the focus color while it has the keys, whether it records them yet or not. One
+ * width that nearly every chord fits keeps the page's recorders in a column.
  */
-.recorder::before {
-	position: absolute;
-	z-index: var(--ob-ref-layer-base);
-	inset: var(--ob-ref-space-0)
-		calc(-1 * (var(--ob-ref-space-1) + var(--ob-ref-border-width-default)));
-	border: var(--ob-ref-border-width-default) solid transparent;
-	border-radius: var(--ob-ref-radius-ui-sm);
-	content: '';
-}
-
-.recorder:hover::before {
-	border-color: var(--ob-sys-color-border-default);
-	background: var(--ob-sys-color-surface-hovered);
-}
-
-.recorder > :global([data-slot='kbd']) {
-	position: relative;
-	z-index: var(--ob-ref-layer-raised);
+.recorder {
+	display: inline-flex;
+	min-width: calc(2 * var(--ob-ref-space-16));
+	height: var(--ob-ref-size-control-sm);
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-space-1);
+	padding: 0 var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: none;
+	background: transparent;
 	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-control-sm);
+	white-space: nowrap;
+	transition: border-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
-.recorder:focus-visible::before,
-.recorder[data-recording='true']::before {
+.recorder:hover {
+	border-color: var(--ob-sys-color-border-strong);
+}
+
+.recorder:focus-visible,
+.recorder[data-recording='true'] {
 	border-color: var(--ob-sys-color-border-focus);
-	box-shadow: 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
 }
 
-/* A refused chord keeps its recorder outlined in the danger role while its notice shows. */
-.recorder[aria-invalid='true']::before {
-	border-color: var(--ob-sys-color-status-danger-border);
+/* A refused chord keeps its recorder in the danger color while its notice shows. */
+.recorder[aria-invalid='true'] {
+	border-color: var(--ob-sys-color-status-danger);
 }

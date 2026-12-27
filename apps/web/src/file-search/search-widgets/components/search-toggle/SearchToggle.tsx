@@ -46,7 +46,7 @@ export function SearchToggle({
 						}}
 						pressed={pressed}
 						ref={toggleRef}
-						size='sm'
+						size='icon-xs'
 						variant='default'
 					/>
 				}

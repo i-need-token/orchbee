@@ -125,6 +125,7 @@ export function ExplorerNameInput({ edit }: ExplorerNameInputProps): React.React
 					}
 				}}
 				ref={inputReference}
+				size='xs'
 				spellCheck={false}
 				value={view.value}
 			/>

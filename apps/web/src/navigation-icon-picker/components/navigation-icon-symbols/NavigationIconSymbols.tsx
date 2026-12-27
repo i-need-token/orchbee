@@ -56,6 +56,7 @@ export function NavigationIconSymbols({
 				autoComplete='off'
 				className={styles['search']}
 				placeholder={searchLabel}
+				size='xs'
 				spellCheck={false}
 				value={search}
 				onChange={(event) => setSearch(event.currentTarget.value)}

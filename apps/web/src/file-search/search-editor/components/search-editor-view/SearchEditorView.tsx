@@ -157,6 +157,7 @@ export function SearchEditorView({
 						aria-label={intl.formatMessage(fileSearchMessages.editorContextLines)}
 						className={styles['contextLines']}
 						onChange={(event) => model.typeContextLines(event.currentTarget.value)}
+						size='sm'
 						type='number'
 						value={boxes.contextLines}
 					/>

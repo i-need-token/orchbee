@@ -39,8 +39,8 @@
 }
 
 .row:has(:focus-visible) {
-	outline: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(-1 * var(--ob-ref-border-width-strong));
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
 }
 
 /* The row itself is the mark; the control below it only takes the keys. */

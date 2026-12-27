@@ -32,7 +32,5 @@
 /* The field holds two characters, in the middle, as the picture above shows them. */
 .field {
 	width: var(--ob-ref-space-24);
-	height: var(--ob-ref-size-control-sm);
-	font: var(--ob-sys-typography-body-sm);
 	text-align: center;
 }

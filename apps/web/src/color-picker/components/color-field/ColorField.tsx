@@ -95,6 +95,7 @@ export function ColorField({
 				autoCapitalize='off'
 				autoComplete='off'
 				className={styles['hex']}
+				size='xs'
 				spellCheck={false}
 				value={typed ?? color}
 				onBlur={settle}

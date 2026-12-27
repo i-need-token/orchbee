@@ -51,6 +51,7 @@ export function VirtualTreeFind<K, T>({
 							onKeyDown={view.onInputKeyDown}
 							placeholder={view.placeholder}
 							ref={view.inputReference}
+							size='sm'
 							spellCheck={false}
 							value={value}
 						/>
@@ -60,12 +61,11 @@ export function VirtualTreeFind<K, T>({
 									render={
 										<Toggle
 											aria-label={view.filterLabel}
-											className={styles['toggle']}
 											onPressedChange={(pressed, details) =>
 												view.onFilterChange(pressed, details.event)
 											}
 											pressed={mode === 'filter'}
-											size='sm'
+											size='icon-xs'
 											variant='default'
 										/>
 									}
@@ -79,12 +79,11 @@ export function VirtualTreeFind<K, T>({
 									render={
 										<Toggle
 											aria-label={view.fuzzyMatchLabel}
-											className={styles['toggle']}
 											onPressedChange={(pressed, details) =>
 												view.onFuzzyMatchChange(pressed, details.event)
 											}
 											pressed={matchType === 'fuzzy'}
-											size='sm'
+											size='icon-xs'
 											variant='default'
 										/>
 									}

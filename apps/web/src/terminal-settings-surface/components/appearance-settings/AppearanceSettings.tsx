@@ -211,6 +211,7 @@ function ColorRow({ description, draft, query, setting }: ColorRowProps): React.
 					aria-label={label}
 					className={styles['hexInput']}
 					readOnly={draft.readOnly}
+					size='sm'
 					spellCheck={false}
 					value={draft.draft}
 					onBlur={draft.onBlur}

@@ -4,18 +4,36 @@
 	gap: var(--ob-ref-space-2);
 }
 
+/* As tall as the field beside it, with the field's line and corner around the color. */
 .colorPicker {
 	box-sizing: border-box;
 	width: var(--ob-ref-size-control-sm);
 	height: var(--ob-ref-size-control-sm);
-	padding: var(--ob-ref-space-0-5);
+	padding: var(--ob-ref-border-width-default);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: transparent;
+}
+
+.colorPicker:hover:enabled {
+	border-color: var(--ob-sys-color-border-strong);
+}
+
+/* The focus line can't be seen on every color, so it stands outside. */
+.colorPicker:focus-visible {
+	outline-offset: var(--ob-sys-focus-ring-width);
+}
+
+.colorPicker::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+
+.colorPicker::-webkit-color-swatch {
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
 }
 
 .hexInput {
 	width: calc(var(--ob-ref-space-16) + var(--ob-ref-space-6));
-	height: var(--ob-ref-size-control-sm);
 	font: var(--ob-sys-typography-code-sm);
 }

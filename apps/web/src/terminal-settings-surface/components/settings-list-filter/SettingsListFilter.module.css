@@ -6,7 +6,6 @@
 }
 
 .input {
-	height: var(--ob-ref-size-control-navigation);
 	flex: 1;
 }
 

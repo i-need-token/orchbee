@@ -61,13 +61,12 @@ export function PageToolbar({
 					</button>
 				))}
 			</div>
-			<InputGroup className={styles['field']}>
-				<InputGroupAddon className={styles['lead']}>
+			<InputGroup className={styles['field']} size='xs'>
+				<InputGroupAddon>
 					<ProductIcon name='search' />
 				</InputGroupAddon>
 				<InputGroupInput
 					aria-label={placeholder}
-					className={styles['filter']}
 					placeholder={placeholder}
 					ref={input}
 					spellCheck={false}
@@ -84,13 +83,12 @@ export function PageToolbar({
 					}}
 				/>
 				{filter === '' ? null : (
-					<InputGroupAddon align='inline-end' className={styles['trail']}>
+					<InputGroupAddon align='inline-end'>
 						<Tooltip>
 							<TooltipTrigger
 								render={
 									<InputGroupButton
 										aria-label={clear}
-										className={styles['clear']}
 										size='icon-xs'
 										onClick={() => {
 											onFilter('');

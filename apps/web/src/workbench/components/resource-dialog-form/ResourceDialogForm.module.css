@@ -4,23 +4,6 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
-.form :global([data-slot='field-label']),
-.form :global([data-slot='field-legend']),
-.form :global([data-slot='button']),
-.form :global([data-slot='select-trigger']) {
-	font: var(--ob-sys-typography-control-sm);
-}
-
-.form :global([data-slot='input']),
-.form :global([data-slot='input-group-control']) {
-	font: var(--ob-sys-typography-body-sm);
-}
-
-.form :global([data-slot='field-description']),
-.form :global([data-slot='field-error']) {
-	font: var(--ob-sys-typography-body-sm);
-}
-
 .form :global([data-resource-dialog-value='code']),
 .form :global([data-code-like='true']) {
 	font: var(--ob-sys-typography-code-sm);

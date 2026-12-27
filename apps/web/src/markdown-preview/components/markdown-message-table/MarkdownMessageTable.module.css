@@ -50,5 +50,5 @@
 
 .toggle:focus-visible {
 	border-radius: var(--ob-ref-radius-xs);
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: 0;
 }

@@ -9,8 +9,6 @@ import {
 } from '@orchbee/ui/components';
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
-import styles from './GitGraphField.module.css';
-
 interface GitGraphFieldProps {
 	/** What follows the text, before the button that clears it. */
 	readonly children?: ReactNode;
@@ -37,13 +35,12 @@ export function GitGraphField({
 }: GitGraphFieldProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
-		<InputGroup className={styles['root']}>
-			<InputGroupAddon className={styles['lead']}>
+		<InputGroup size='xs'>
+			<InputGroupAddon>
 				<ProductIcon name={icon} />
 			</InputGroupAddon>
 			<InputGroupInput
 				aria-label={label}
-				className={styles['input']}
 				placeholder={placeholder}
 				ref={reference}
 				spellCheck={false}
@@ -58,12 +55,11 @@ export function GitGraphField({
 					onKeyDown?.(event);
 				}}
 			/>
-			<InputGroupAddon align='inline-end' className={styles['trail']}>
+			<InputGroupAddon align='inline-end'>
 				{children}
 				{value === '' ? null : (
 					<InputGroupButton
 						aria-label={intl.formatMessage(gitGraphMessages.findClear)}
-						className={styles['clear']}
 						size='icon-xs'
 						onClick={() => onChange('')}
 					>

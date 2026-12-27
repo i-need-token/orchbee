@@ -1320,6 +1320,11 @@
 	--ob-comp-floating-frame-pip-shadow:
 		0 16px 40px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 60%, transparent),
 		0 4px 12px -2px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 35%, transparent);
+	/* The corner of a find bar that stands over what it searches: its field's, carried out through the
+	   bar's padding and border. */
+	--ob-comp-find-bar-radius: calc(
+		var(--ob-ref-radius-ui-md) + var(--ob-ref-space-1) + var(--ob-ref-border-width-default)
+	);
 	/* The width of the file list beside a multi-diff's diffs, which a drag changes. */
 	--ob-comp-file-overlay-file-list-width: 0px;
 	/* How far along the overlay's tabs a line shows where dragged files would open. */

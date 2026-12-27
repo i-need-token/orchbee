@@ -81,7 +81,7 @@ export function WorkbenchAgentStartDialog({
 				initialFocus={view.searchRef}
 			>
 				<DialogHeader className={styles['header']}>
-					<DialogTitle className={styles['title']}>{view.title}</DialogTitle>
+					<DialogTitle>{view.title}</DialogTitle>
 				</DialogHeader>
 				<Input
 					aria-activedescendant={view.activeDescendant}
@@ -92,7 +92,6 @@ export function WorkbenchAgentStartDialog({
 					autoCapitalize='none'
 					autoComplete='off'
 					autoCorrect='off'
-					className={styles['search']}
 					data-slot='workbench-agent-start-search'
 					placeholder={view.searchLabel}
 					ref={view.searchRef}
@@ -164,7 +163,7 @@ export function WorkbenchAgentStartDialog({
 							value={view.place === '' ? null : view.place}
 							onValueChange={view.onPlaceChange}
 						>
-							<SelectTrigger id={view.placeId} size='sm'>
+							<SelectTrigger id={view.placeId}>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>

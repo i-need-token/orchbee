@@ -9,9 +9,6 @@
 /* The field is as wide as the rows of symbols, short of the room kept for their scrollbar. */
 .search {
 	width: calc(100% - var(--ob-ref-space-3));
-	height: var(--ob-ref-size-control-xs);
-	padding-inline: var(--ob-ref-space-2);
-	font: var(--ob-sys-typography-label-sm);
 }
 
 .none {

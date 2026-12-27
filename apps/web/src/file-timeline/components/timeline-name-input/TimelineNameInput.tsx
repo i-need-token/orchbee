@@ -49,6 +49,7 @@ export function TimelineNameInput({ initial, onFinish }: TimelineNameInputProps)
 				}
 			}}
 			ref={inputReference}
+			size='xs'
 			spellCheck={false}
 			value={value}
 		/>

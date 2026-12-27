@@ -60,9 +60,9 @@ export function MarkdownFind({ find }: MarkdownFindProps): ReactNode {
 		>
 			<Input
 				aria-label={label}
-				className={styles['input']}
 				placeholder={label}
 				ref={find.input}
+				size='sm'
 				spellCheck={false}
 				value={find.query}
 				onChange={({ currentTarget, nativeEvent }) =>

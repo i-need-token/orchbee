@@ -16,6 +16,4 @@
 .link:focus-visible {
 	color: var(--ob-sys-color-text-link-focus);
 	text-decoration: var(--ob-sys-text-decoration-link-focus);
-	outline: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(var(--ob-ref-border-width-default) * -1);
 }

@@ -6,7 +6,6 @@
 
 .numberInput {
 	width: var(--ob-ref-space-16);
-	height: var(--ob-ref-size-control-sm);
 	font-variant-numeric: tabular-nums;
 }
 

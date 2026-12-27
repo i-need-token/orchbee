@@ -1,5 +1,5 @@
 import { fileSearchMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { Input } from '@orchbee/ui/components';
+import { Input, Textarea } from '@orchbee/ui/components';
 import {
 	useState,
 	type ChangeEvent,
@@ -89,7 +89,7 @@ export function SearchField(props: SearchLineFieldProps | SearchTextFieldProps):
 	const box =
 		props.multiline === true ? (
 			<div className={styles['growing']} data-value={value}>
-				<textarea
+				<Textarea
 					aria-describedby={errorId}
 					aria-invalid={errorId === undefined ? undefined : true}
 					aria-label={label}
@@ -102,6 +102,7 @@ export function SearchField(props: SearchLineFieldProps | SearchTextFieldProps):
 					placeholder={hint}
 					ref={props.boxReference}
 					rows={1}
+					size='sm'
 					spellCheck={false}
 					value={value}
 				/>
@@ -119,6 +120,7 @@ export function SearchField(props: SearchLineFieldProps | SearchTextFieldProps):
 				onKeyDown={onBoxKeyDown}
 				placeholder={hint}
 				ref={props.boxReference}
+				size='sm'
 				spellCheck={false}
 				value={value}
 			/>

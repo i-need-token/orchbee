@@ -54,6 +54,6 @@
 
 .add:focus-visible,
 .menu:focus-visible {
-	outline: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(var(--ob-ref-border-width-strong) * -1);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }

@@ -250,6 +250,7 @@ function SignInForm({ onAnswer, takesKeyboard }: SignInFormProps): React.ReactNo
 				autoComplete='username'
 				id={usernameId}
 				ref={name}
+				size='sm'
 				spellCheck={false}
 				value={username}
 				onChange={(event) => setUsername(event.currentTarget.value)}
@@ -260,6 +261,7 @@ function SignInForm({ onAnswer, takesKeyboard }: SignInFormProps): React.ReactNo
 			<Input
 				autoComplete='current-password'
 				id={passwordId}
+				size='sm'
 				type='password'
 				value={password}
 				onChange={(event) => setPassword(event.currentTarget.value)}

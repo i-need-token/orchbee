@@ -8,6 +8,7 @@ import {
 	DropdownMenuSubContent,
 	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
+	Input,
 	InputGroupButton,
 	ProductIcon,
 	Tooltip,
@@ -404,16 +405,16 @@ function ProfileNameField({ catalog, onCancel, onSubmit }: ProfileNameFieldProps
 	const label = intl.formatMessage(webPageMessages.profileName);
 	return (
 		<div className={styles['naming']}>
-			<input
+			<Input
 				ref={field}
 				aria-busy={pending || undefined}
 				aria-describedby={reason === null ? undefined : reasonId}
 				aria-invalid={reason === null ? undefined : true}
 				aria-label={label}
 				autoComplete='off'
-				className={styles['field']}
 				placeholder={label}
 				readOnly={pending}
+				size='sm'
 				spellCheck={false}
 				value={draft}
 				onChange={(event) => {

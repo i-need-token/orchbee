@@ -72,6 +72,7 @@ export const designTokenNames = [
 	'--ob-comp-file-overlay-tab-drop-edge',
 	'--ob-comp-file-tab-reorder-gather',
 	'--ob-comp-file-tab-reorder-offset',
+	'--ob-comp-find-bar-radius',
 	'--ob-comp-floating-frame-block-size',
 	'--ob-comp-floating-frame-block-start',
 	'--ob-comp-floating-frame-cover-block-size',

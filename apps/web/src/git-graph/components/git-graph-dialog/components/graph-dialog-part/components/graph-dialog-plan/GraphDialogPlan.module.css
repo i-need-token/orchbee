@@ -56,8 +56,8 @@
 }
 
 .handle:focus-visible {
-	outline: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(-1 * var(--ob-ref-border-width-strong));
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(-1 * var(--ob-sys-focus-ring-width));
 }
 
 .subject {
@@ -76,12 +76,10 @@
 .action {
 	max-inline-size: 60%;
 	flex: none;
-	font: var(--ob-sys-typography-control-sm);
 }
 
 /* A commit that stays as it is needs no control to look at until someone means to change it. */
 .step[data-action='pick'] .action:not(:hover, :focus-visible, [data-popup-open]) {
-	background: transparent;
 	border-color: transparent;
 	color: var(--ob-sys-color-text-secondary);
 }

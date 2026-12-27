@@ -49,7 +49,7 @@ export function FontSizeStepper({
 		if (next !== value) onStep(next);
 	};
 	return (
-		<InputGroup className={styles['stepper']} data-disabled={readOnly || undefined}>
+		<InputGroup className={styles['stepper']} data-disabled={readOnly || undefined} size='sm'>
 			<InputGroupAddon>
 				<InputGroupButton
 					aria-label={intl.formatMessage(terminalSettingsMessages.pageFontSizeDecrease)}

@@ -72,6 +72,7 @@ export function NavigationIconLetters({
 				autoComplete='off'
 				className={styles['field']}
 				placeholder={ofName.kind === 'letters' ? ofName.text : undefined}
+				size='sm'
 				spellCheck={false}
 				value={typed}
 				onChange={(event) => {

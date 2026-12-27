@@ -433,7 +433,9 @@ export function WebPageAddressBar({
 			{loading
 				? commandButton('stop', 'close', true)
 				: commandButton('reload', 'refresh', state !== null)}
-			<InputGroup className={styles['field']}>
+			{/* In a Panel's title bar the field is as tall as the bar's buttons, so that it keeps the room
+			    they keep to the sheet's edge above and to the bar's line below. */}
+			<InputGroup className={styles['field']} size={titleBar ? 'xs' : 'sm'}>
 				<InputGroupInput
 					aria-describedby={invalid ? hintId : undefined}
 					aria-invalid={invalid || undefined}

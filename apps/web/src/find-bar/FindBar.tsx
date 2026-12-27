@@ -120,6 +120,7 @@ export function FindBar({
 					onKeyDown={field.onKeyDown}
 					placeholder={field.placeholder}
 					ref={field.inputRef}
+					size='sm'
 					spellCheck={false}
 					value={field.value}
 				/>
@@ -136,7 +137,7 @@ export function FindBar({
 												option.onPressedChange(pressed, details.event)
 											}
 											pressed={option.pressed}
-											size='sm'
+											size='icon-xs'
 											variant='default'
 										/>
 									}

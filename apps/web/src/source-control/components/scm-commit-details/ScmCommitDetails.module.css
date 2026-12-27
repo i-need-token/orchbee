@@ -22,6 +22,10 @@ button.author:hover {
 	text-decoration: var(--ob-sys-text-decoration-link-hover);
 }
 
+button.author:focus-visible {
+	outline-offset: 0;
+}
+
 .message {
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;

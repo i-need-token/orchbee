@@ -37,37 +37,9 @@
 	color: var(--ob-sys-color-icon-hover);
 }
 
-.root .field {
-	height: var(--ob-ref-size-control-sm);
-	min-width: var(--ob-ref-space-0);
+.field {
 	flex: 1;
 	margin-inline: var(--ob-ref-space-1);
-	font: var(--ob-sys-typography-body-sm);
-}
-
-/* In a Panel's title bar the field is as tall as the bar's buttons, so that it keeps the same room to
-   the sheet's edge above and to the bar's line below as they do, its address reads in a title's
-   size, and what stands at its end fits inside its outline. */
-.root[data-title-bar] .field {
-	height: var(--ob-ref-size-control-xs);
-	border-radius: var(--ob-ref-radius-ui-md);
-}
-
-.root[data-title-bar] .address {
-	font: var(--ob-sys-typography-body-sm);
-}
-
-/* What stands at the field's end stays 2px inside its outline above, below and at the end, with
-   corners that follow the field's. The group pulls an addon that holds a button toward the edge,
-   which is undone here so that the room at the end is the same as above and below. */
-.root[data-title-bar] .end {
-	margin-inline-end: 0;
-	padding-inline-end: var(--ob-ref-border-width-default);
-}
-
-.root[data-title-bar] .end button {
-	height: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
-	border-radius: var(--ob-ref-radius-ui-sm);
 }
 
 .address {

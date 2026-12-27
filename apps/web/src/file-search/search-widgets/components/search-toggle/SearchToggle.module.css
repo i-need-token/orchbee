@@ -1,17 +1,3 @@
-.root {
-	width: var(--ob-ref-size-control-xs);
-	height: var(--ob-ref-size-control-xs);
-	min-width: var(--ob-ref-size-control-xs);
-	padding: var(--ob-ref-space-0);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	color: var(--ob-sys-color-text-secondary);
-}
-
-.root[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
-}
-
 .root[aria-disabled='true'] {
 	background: none;
 	color: var(--ob-sys-color-icon-disabled);

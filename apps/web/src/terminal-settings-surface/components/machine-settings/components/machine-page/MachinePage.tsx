@@ -200,6 +200,7 @@ function NameRow({ machine, machines }: Omit<MachinePageProps, 'passwords'>): Re
 				aria-label={label}
 				className={styles['name']}
 				disabled={machine.removing === true}
+				size='sm'
 				spellCheck={false}
 				value={draft}
 				onBlur={commit}

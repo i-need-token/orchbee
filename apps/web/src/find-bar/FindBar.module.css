@@ -17,7 +17,7 @@
 /* Over what it searches, the bar is a surface of its own. */
 .root[data-floating] {
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-md);
+	border-radius: var(--ob-comp-find-bar-radius);
 	background: var(--ob-sys-color-surface-overlay);
 	box-shadow: var(--ob-sys-shadow-overlay);
 }
@@ -26,12 +26,6 @@
 	position: relative;
 	min-width: var(--ob-ref-space-0);
 	grid-column: 1;
-}
-
-.queryField .input {
-	min-width: var(--ob-ref-space-0);
-	height: var(--ob-ref-size-control-sm);
-	font: var(--ob-sys-typography-label-md);
 }
 
 /* The field keeps its text clear of the options at its end, one toggle's width and gap for each. */
@@ -63,18 +57,7 @@
 }
 
 .option {
-	width: var(--ob-ref-size-control-xs);
-	height: var(--ob-ref-size-control-xs);
-	min-width: var(--ob-ref-size-control-xs);
-	padding: var(--ob-ref-space-0);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-xs);
-}
-
-.option[aria-pressed='true'] {
-	background: var(--ob-sys-color-surface-selected);
-	color: var(--ob-sys-color-text-primary);
 }
 
 .resultCount {
@@ -96,6 +79,11 @@
 
 .action {
 	color: var(--ob-sys-color-icon-muted);
+}
+
+.action:hover,
+.action:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
 }
 
 /* In a narrow place the field takes a row of its own, so what is typed in it stays in sight. */

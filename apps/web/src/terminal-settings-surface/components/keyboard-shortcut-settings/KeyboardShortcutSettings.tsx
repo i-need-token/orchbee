@@ -1,13 +1,12 @@
 import { terminalSettingsMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import {
-	Button,
 	InputGroup,
 	InputGroupAddon,
 	InputGroupButton,
 	InputGroupInput,
-	Kbd,
 	ProductIcon,
+	Toggle,
 	Tooltip,
 	TooltipContent,
 	TooltipTrigger,
@@ -56,7 +55,11 @@ export function KeyboardShortcutSettings({
 			{filterVisible ? (
 				<div className={styles['filter']} data-settings-row data-slot='keyboard-shortcut-discovery'>
 					<div className={styles['filterControls']}>
-						<InputGroup className={styles['filterInput']} data-recording={view.search.recording}>
+						<InputGroup
+							className={styles['filterInput']}
+							data-recording={view.search.recording}
+							size='sm'
+						>
 							<InputGroupAddon>
 								<ProductIcon name='search' />
 							</InputGroupAddon>
@@ -84,15 +87,15 @@ export function KeyboardShortcutSettings({
 								</InputGroupAddon>
 							)}
 						</InputGroup>
-						<Button
-							aria-pressed={view.search.recording}
+						<Toggle
 							data-slot='keyboard-shortcut-record-keys'
+							pressed={view.search.recording}
 							size='sm'
-							variant={view.search.recording ? 'secondary' : 'outline'}
+							variant='outline'
 							onClick={view.search.onRecordingToggle}
 						>
 							{view.search.recordingToggleLabel}
-						</Button>
+						</Toggle>
 						<span aria-hidden='true' className={styles['count']}>
 							{intl.formatMessage(terminalSettingsMessages.pageFilterCount, {
 								shown: view.rows.length,
@@ -132,7 +135,7 @@ export function KeyboardShortcutSettings({
 								<ProductIcon name='warning' />
 							</span>
 						)}
-						<Kbd>{row.chord}</Kbd>
+						<kbd className={styles['chord']}>{row.chord}</kbd>
 					</>
 				);
 				return (

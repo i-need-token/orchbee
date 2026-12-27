@@ -239,7 +239,7 @@ export function SessionNewDialog({
 								if (typeof value === 'string') setSource(value);
 							}}
 						>
-							<SelectTrigger className={styles['source']} id={sourceId} size='sm'>
+							<SelectTrigger className={styles['source']} id={sourceId}>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>

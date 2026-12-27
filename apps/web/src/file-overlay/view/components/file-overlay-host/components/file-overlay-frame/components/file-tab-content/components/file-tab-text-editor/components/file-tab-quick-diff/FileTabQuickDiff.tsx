@@ -131,7 +131,7 @@ export function FileTabQuickDiff({
 					<SelectTrigger
 						aria-label={intl.formatMessage(sourceControlMessages.quickDiffBase)}
 						className={styles['base']}
-						size='sm'
+						size='xs'
 					>
 						<SelectValue />
 					</SelectTrigger>

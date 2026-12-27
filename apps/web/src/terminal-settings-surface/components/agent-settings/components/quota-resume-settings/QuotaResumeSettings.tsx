@@ -85,6 +85,7 @@ export function QuotaResumeSettings({
 					aria-invalid={invalid}
 					aria-label={promptLabel}
 					readOnly={prompt.readOnly}
+					size='sm'
 					value={editor.draft}
 					onBlur={(event) => {
 						// Moving to this row's Restore discards the draft instead of saving it first.

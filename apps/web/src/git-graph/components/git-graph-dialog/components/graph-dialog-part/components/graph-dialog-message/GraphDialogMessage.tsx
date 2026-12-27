@@ -1,4 +1,5 @@
 import { gitGraphOperationsMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { Textarea } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import styles from './GraphDialogMessage.module.css';
@@ -32,7 +33,7 @@ export function GraphDialogMessage({
 	const intl = useOrchbeeIntl();
 	const reading = value === null;
 	return (
-		<textarea
+		<Textarea
 			aria-busy={reading}
 			aria-describedby={describedBy}
 			aria-invalid={invalid}

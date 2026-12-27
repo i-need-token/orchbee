@@ -11,21 +11,17 @@
 	align-items: center;
 	gap: var(--ob-ref-space-0-5);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-md);
+	border-radius: var(--ob-comp-find-bar-radius);
 	background: var(--ob-sys-color-surface-overlay);
 	box-shadow: var(--ob-sys-shadow-overlay);
 	color: var(--ob-sys-color-text-primary);
 }
 
-.root .input {
-	min-width: var(--ob-ref-space-0);
-	font: var(--ob-sys-typography-label-md);
-}
-
-.root .input:focus-visible {
-	box-shadow: none;
-}
-
 .action {
 	color: var(--ob-sys-color-icon-muted);
+}
+
+.action:hover,
+.action:focus-visible {
+	color: var(--ob-sys-color-icon-hover);
 }

@@ -215,6 +215,7 @@ function TerminalHistoryRow({
 					className={styles['numberInput']}
 					inputMode='decimal'
 					readOnly={setting.readOnly}
+					size='sm'
 					value={scrollback.draft}
 					onBlur={commit}
 					onChange={(event) => scrollback.change(event.currentTarget.value)}

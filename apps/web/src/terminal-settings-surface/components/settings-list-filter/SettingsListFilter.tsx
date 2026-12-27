@@ -30,6 +30,7 @@ export function SettingsListFilter({
 				aria-label={placeholder}
 				className={styles['input']}
 				placeholder={placeholder}
+				size='sm'
 				type='search'
 				value={value}
 				onChange={(event) => onChange(event.currentTarget.value)}

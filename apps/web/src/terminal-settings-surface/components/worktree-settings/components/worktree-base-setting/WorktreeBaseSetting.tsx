@@ -78,6 +78,7 @@ export function WorktreeBaseSetting({
 					data-code-like='true'
 					placeholder='HEAD'
 					readOnly={setting.readOnly}
+					size='sm'
 					spellCheck={false}
 					value={editor.draft}
 					onBlur={(event) => {

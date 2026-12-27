@@ -14,22 +14,10 @@
    its place, so it does not move as the field comes and goes. */
 .input {
 	height: calc(var(--ob-ref-size-control-xs) - 2 * var(--ob-ref-border-width-default));
-	min-width: var(--ob-ref-space-0);
 	flex: 1;
 	margin-inline-start: calc(-1 * var(--ob-ref-space-1) - var(--ob-ref-border-width-default));
 	padding: var(--ob-ref-space-0) var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-ui-sm);
 	background: var(--ob-sys-color-surface-canvas);
-	font: var(--ob-sys-typography-body-sm);
-}
-
-.input:focus-visible {
-	border-color: var(--ob-sys-color-border-focus);
-	box-shadow: none;
-}
-
-.input[data-message='error'] {
-	border-color: var(--ob-sys-color-status-danger-border);
 }
 
 .input[data-message='warning'] {

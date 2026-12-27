@@ -23,6 +23,8 @@
 	background: var(--ob-sys-color-surface-hovered);
 }
 
+/* As a checkbox: a line that can be seen, the action's color once chosen, and the focus line outside,
+   where it can be told from both. */
 .radio {
 	box-sizing: border-box;
 	inline-size: var(--ob-ref-size-icon-md);
@@ -32,7 +34,6 @@
 	background: transparent;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
 	border-radius: var(--ob-ref-radius-full);
-	outline: none;
 }
 
 .radio:checked {
@@ -41,9 +42,7 @@
 }
 
 .radio:focus-visible {
-	outline: var(--ob-ref-border-width-strong) solid
-		color-mix(in srgb, var(--ob-sys-color-border-focus) 50%, transparent);
-	outline-offset: var(--ob-ref-border-width-default);
+	outline-offset: var(--ob-sys-focus-ring-width);
 }
 
 .term {

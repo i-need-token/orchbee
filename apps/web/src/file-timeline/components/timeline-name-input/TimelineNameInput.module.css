@@ -2,17 +2,9 @@
    tile and with its corner, on the input's own surface. */
 .input {
 	height: calc(var(--ob-ref-size-control-xs) - 2 * var(--ob-ref-border-width-default));
-	min-width: var(--ob-ref-space-0);
 	flex: 1;
 	margin-inline: calc(-1 * var(--ob-ref-space-1) - var(--ob-ref-border-width-default))
 		calc(var(--ob-ref-space-2) - var(--ob-ref-space-3));
 	padding: var(--ob-ref-space-0) var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-ui-sm);
 	background: var(--ob-sys-color-surface-canvas);
-	font: var(--ob-sys-typography-body-sm);
-}
-
-.input:focus-visible {
-	border-color: var(--ob-sys-color-border-focus);
-	box-shadow: none;
 }

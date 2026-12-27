@@ -34,16 +34,13 @@
 }
 
 /*
- * The dialog's close button, a 28 px square in its top-end corner over the content, centered on the
- * search field's line: the navigation column's top padding plus half the height difference.
+ * The dialog's close button, a 28 px square in its top-end corner over the content, level with the
+ * search field at the top of the navigation column.
  */
 .close {
 	position: absolute;
 	z-index: var(--ob-ref-layer-raised);
-	inset-block-start: calc(
-		var(--ob-ref-space-4) + var(--ob-ref-space-0-5) +
-			(var(--ob-ref-size-control-navigation) - var(--ob-ref-size-control-sm)) / 2
-	);
+	inset-block-start: calc(var(--ob-ref-space-4) + var(--ob-ref-space-0-5));
 	inset-inline-end: var(--ob-ref-space-3);
 	display: inline-flex;
 	width: var(--ob-ref-size-control-sm);
@@ -69,12 +66,6 @@
 
 .close:focus-visible {
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
-}
-
-.root :global([data-slot='button']),
-.root :global([data-slot='input']),
-.root :global([data-slot='select-trigger']) {
-	font: var(--ob-sys-typography-control-sm);
 }
 
 .windowDragRegion {
@@ -147,31 +138,17 @@
 }
 
 .search {
-	display: flex;
-	min-height: var(--ob-ref-size-control-navigation);
-	align-items: center;
-	gap: var(--ob-ref-space-2);
+	flex: none;
 	margin-block-end: var(--ob-ref-space-4);
-	padding-inline: var(--ob-ref-space-2-5);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-surface-canvas);
-	color: var(--ob-sys-color-icon-secondary);
 }
 
-.search:focus-within {
-	border-color: var(--ob-sys-color-border-focus);
-	box-shadow: 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+/* The field's icon and its text stand over the categories' icons and names. */
+.searchIcon {
+	padding-inline-start: calc(var(--ob-ref-space-2-5) - var(--ob-ref-border-width-default));
 }
 
-.root .searchInput {
-	height: var(--ob-ref-size-control-sm);
-	min-width: var(--ob-ref-space-0);
-	flex: 1;
-	padding: var(--ob-ref-space-0);
-	border: none;
-	background: transparent;
-	box-shadow: none;
+.searchInput {
+	padding-inline-start: var(--ob-ref-space-2-5);
 }
 
 .categories {
@@ -303,6 +280,7 @@
 
 	/* The stacked search field leaves the close button its corner, with a 4 px gap. */
 	.search {
+		width: auto;
 		margin-inline-end: calc(
 			var(--ob-ref-size-control-sm) + var(--ob-ref-space-3) + var(--ob-ref-space-1) -
 				var(--ob-ref-space-2-5)

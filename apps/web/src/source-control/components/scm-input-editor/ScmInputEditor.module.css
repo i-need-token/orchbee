@@ -13,8 +13,13 @@
 	min-width: 0;
 	flex: 1;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-lg);
+	border-radius: var(--ob-ref-radius-ui-md);
 	font: var(--ob-sys-typography-body-sm);
+	transition: border-color var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+.box:hover {
+	border-color: var(--ob-sys-color-border-strong);
 }
 
 /* The box's edge takes the focus color while its text has focus, and the warning color whenever it
@@ -38,7 +43,7 @@
 	height: var(--ob-comp-source-control-input-height);
 	flex: 1;
 	overflow: hidden;
-	border-radius: var(--ob-ref-radius-ui-lg);
+	border-radius: var(--ob-ref-radius-ui-md);
 }
 
 /* The editor shows the box's surface rather than the editor theme's, as VS Code's input does. */
@@ -55,7 +60,7 @@
 }
 
 .editor :global(.monaco-editor .editorPlaceholder) {
-	color: var(--ob-sys-color-text-placeholder);
+	color: var(--ob-sys-color-text-muted);
 }
 
 /* Monaco's hovers and other widgets that overflow the editor render here, above the view. */
@@ -82,8 +87,8 @@
 	padding: var(--ob-ref-space-0-5);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-status-warning-border);
 	border-top: none;
-	border-end-end-radius: var(--ob-ref-radius-ui-lg);
-	border-end-start-radius: var(--ob-ref-radius-ui-lg);
+	border-end-end-radius: var(--ob-ref-radius-ui-md);
+	border-end-start-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-status-warning-surface);
 	color: var(--ob-sys-color-status-warning-text);
 	font: var(--ob-sys-typography-label-sm);

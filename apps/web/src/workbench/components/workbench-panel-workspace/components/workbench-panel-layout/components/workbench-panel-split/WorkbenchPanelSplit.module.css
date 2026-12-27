@@ -46,3 +46,7 @@
 .separator[data-separator='active'] {
 	background: var(--ob-sys-color-border-strong);
 }
+
+.separator:focus-visible {
+	background: var(--ob-sys-color-border-focus);
+}

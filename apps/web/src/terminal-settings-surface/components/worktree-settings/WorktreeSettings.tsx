@@ -129,6 +129,7 @@ export function WorktreeSettings({ query, userSettings }: WorktreeSettingsProps)
 						className={styles['pattern']}
 						data-code-like='true'
 						readOnly={readOnly}
+						size='sm'
 						spellCheck={false}
 						value={draft}
 						onBlur={(event) => {

@@ -253,6 +253,7 @@ function AddProfileRow({
 				disabled={view.addProfile.inputDisabled}
 				placeholder={view.addProfile.inputPlaceholder}
 				required
+				size='sm'
 				value={view.addProfile.inputValue}
 				onChange={view.addProfile.onInputChange}
 				onKeyDown={(event) => {
@@ -304,6 +305,7 @@ function ProfileEditor({
 					id='terminal-profile-name'
 					placeholder={nameEditor.placeholder}
 					required={nameEditor.required}
+					size='sm'
 					value={nameEditor.value}
 					onChange={nameEditor.onChange}
 				/>
@@ -350,6 +352,7 @@ function ProfileEditor({
 							id='terminal-profile-executable'
 							placeholder={commandEditor.executablePlaceholder}
 							required
+							size='sm'
 							spellCheck={false}
 							value={commandEditor.executableValue}
 							onChange={commandEditor.onExecutableChange}
@@ -398,6 +401,7 @@ function ProfileEditor({
 									autoCorrect='off'
 									className={styles['codeInput']}
 									disabled={argument.disabled}
+									size='sm'
 									spellCheck={false}
 									value={argument.value}
 									onChange={argument.onChange}

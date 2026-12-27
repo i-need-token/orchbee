@@ -47,5 +47,5 @@
 }
 
 .column:focus-visible {
-	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: 0;
 }

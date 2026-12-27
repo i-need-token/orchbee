@@ -32,14 +32,12 @@
 	color: var(--ob-sys-color-icon-secondary);
 }
 
-/* Beside text it is as small, with a corner to match; a field gives the ones at its end its own
-   size and corner. */
+/* In a field it stands 2px inside the line on every side, as the field's own buttons do. */
 .inField {
 	composes: tool;
-	width: var(--ob-ref-size-control-2xs);
-	height: var(--ob-ref-size-control-2xs);
+	width: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
+	height: calc(var(--ob-ref-size-control-xs) - var(--ob-ref-space-1));
 	border-radius: var(--ob-ref-radius-sm);
-	margin-inline-end: 0;
 }
 
 /* An icon turns while what its button asked for is under way, at the pace of every turning icon. */

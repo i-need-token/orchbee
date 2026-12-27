@@ -186,6 +186,7 @@ export function FontFamilyPicker({
 				aria-label={label}
 				className={styles['input']}
 				readOnly={readOnly}
+				size='sm'
 				spellCheck={false}
 				value={value}
 				onBlur={onBlur}

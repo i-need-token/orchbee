@@ -5,7 +5,9 @@ import {
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 import {
-	Input,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
 	Kbd,
 	ProductIcon,
 	Tooltip,
@@ -108,9 +110,11 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 						<ViewProgress label={intl.formatMessage(terminalSettingsMessages.pageUpdating)} />
 					) : null}
 					<nav aria-label={title} className={styles['sidebar']}>
-						<label className={styles['search']}>
-							<ProductIcon name='search' />
-							<Input
+						<InputGroup className={styles['search']} size='sm'>
+							<InputGroupAddon className={styles['searchIcon']}>
+								<ProductIcon name='search' />
+							</InputGroupAddon>
+							<InputGroupInput
 								ref={page.searchReference}
 								aria-label={searchLabel}
 								autoComplete='off'
@@ -121,7 +125,7 @@ export function TerminalSettingsSurface(props: TerminalSettingsSurfaceProps): Re
 								value={page.query}
 								onChange={(event) => page.onQueryChange(event.currentTarget.value)}
 							/>
-						</label>
+						</InputGroup>
 						<ul className={styles['categories']}>
 							{page.categories.map((definition) => {
 								const selected = !page.searching && definition.id === page.category;

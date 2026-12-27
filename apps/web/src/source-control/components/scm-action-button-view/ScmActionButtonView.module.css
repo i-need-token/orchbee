@@ -9,7 +9,7 @@
 	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-action-primary);
 	color: var(--ob-sys-color-action-primary-text);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-control-sm);
 }
 
 /* A disabled button fades as a whole. */
@@ -28,7 +28,7 @@
 	background: none;
 	color: inherit;
 	cursor: default;
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-control-sm);
 }
 
 .primary {

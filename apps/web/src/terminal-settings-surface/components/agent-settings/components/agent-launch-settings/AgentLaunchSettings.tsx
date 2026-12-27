@@ -227,6 +227,7 @@ function AgentLaunchEditor({
 					aria-label={label}
 					className={styles['launchArguments']}
 					readOnly={readOnly}
+					size='sm'
 					spellCheck={false}
 					value={draft}
 					onBlur={commit}
