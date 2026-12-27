@@ -3,6 +3,7 @@ import { activateCopyButtons } from './components/copy-button/activateCopyButton
 import { activateDownloadDialog } from './components/download-dialog/activateDownloadDialog';
 import { activateDownloadOptions } from './components/download-options/activateDownloadOptions';
 import { homePageActivations } from './components/home-page/activations';
+import { activateLanguageMenu } from './components/language-menu/activateLanguageMenu';
 import { activateLattice } from './components/lattice/activateLattice';
 import { activateLanguageLinks } from './language-link/activateLanguageLinks';
 import { activateReveal } from './components/page-shell/activateReveal';
@@ -16,6 +17,7 @@ export const activations: readonly Activation[] = [
 	activateDownloadOptions,
 	activateDownloadDialog,
 	activateLanguageLinks,
+	activateLanguageMenu,
 	activateLattice,
 	activateReveal,
 	activateCopyButtons,

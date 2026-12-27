@@ -2102,13 +2102,13 @@
 	--ob-comp-website-window-room: 100cqw;
 }
 
-/* Chinese headings keep their natural spacing: the negative tracking that tightens the Latin
- * display type would crowd Han characters together. The home page's slogan, the largest of them,
- * keeps a slight tightening. */
-:root:lang(zh) {
+/* Chinese, Japanese and Korean headings keep their natural spacing: the negative tracking that
+ * tightens the Latin display type would crowd their characters together. The home page's slogan, the
+ * largest of them, keeps a slight tightening. */
+:root:is(:lang(zh), :lang(ja), :lang(ko)) {
 	--ob-sys-typography-website-away-title-tracking: 0;
 	--ob-sys-typography-website-card-title-tracking: 0;
-	/* Windows has no medium Chinese face, which left the Latin words in a line heavier than the rest. */
+	/* Windows has no medium face for them, which left the Latin words in a line heavier than the rest. */
 	--ob-sys-typography-website-demo-line: 400 clamp(15px, 1.25vw, 18px) / 1.3
 		var(--ob-ref-font-family-website-sans);
 	--ob-sys-typography-website-demo-line-tracking: 0;

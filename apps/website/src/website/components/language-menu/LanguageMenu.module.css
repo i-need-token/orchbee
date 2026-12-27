@@ -1,0 +1,90 @@
+.menu {
+	position: relative;
+	flex: none;
+}
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--ob-ref-length-website-7);
+	height: var(--ob-ref-length-website-32);
+	padding: 0 var(--ob-ref-length-website-13);
+	border: var(--ob-ref-length-website-1) solid var(--ob-sys-color-website-line-strong);
+	border-radius: var(--ob-ref-length-website-999);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-pill-small);
+	white-space: nowrap;
+	list-style: none;
+	cursor: pointer;
+	transition:
+		color var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease),
+		background var(--ob-sys-motion-duration-website-150) var(--ob-sys-motion-easing-website-ease);
+}
+.button::-webkit-details-marker {
+	display: none;
+}
+.button:hover,
+.menu[open] .button {
+	color: var(--ob-sys-color-website-fg);
+	background: var(--ob-sys-color-website-hover-soft);
+}
+.chevron {
+	display: inline-flex;
+	margin-right: calc(-1 * var(--ob-ref-length-website-4));
+	transition: rotate var(--ob-sys-motion-duration-website-150)
+		var(--ob-sys-motion-easing-website-ease);
+}
+.menu[open] .chevron {
+	rotate: 180deg;
+}
+/* The list hangs from the button’s right edge and scrolls where the screen is too low for all of it, a
+   phone’s own bars included. */
+.list {
+	position: absolute;
+	top: calc(100% + var(--ob-ref-length-website-8));
+	right: 0;
+	min-width: var(--ob-ref-length-website-190);
+	max-height: calc(var(--ob-ref-length-website-viewport-height) - var(--ob-ref-length-website-120));
+	padding: var(--ob-ref-length-website-6);
+	overflow-y: auto;
+	border-radius: var(--ob-ref-length-website-14);
+	background: var(--ob-sys-color-website-bg);
+	box-shadow: var(--ob-sys-shadow-website-window);
+}
+.link {
+	display: flex;
+	align-items: center;
+	height: var(--ob-ref-length-website-36);
+	padding: 0 var(--ob-ref-length-website-12);
+	border-radius: var(--ob-ref-length-website-9);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-pill-small);
+	white-space: nowrap;
+}
+.link:hover {
+	color: var(--ob-sys-color-website-fg);
+	background: var(--ob-sys-color-website-hover-soft);
+}
+.link[aria-current] {
+	color: var(--ob-sys-color-website-fg);
+	background: var(--ob-sys-color-website-hover-current);
+}
+/* A phone draws the button as its icon alone, in a circle, and hangs the list from the bar, at the
+   screen's right edge, since a bar with more after the button leaves no room to its left. */
+@media (max-width: 40rem) {
+	.menu {
+		position: static;
+	}
+	.list {
+		top: 100%;
+		right: var(--ob-ref-length-website-gutter);
+	}
+	.button {
+		width: var(--ob-ref-length-website-32);
+		padding: 0;
+	}
+	.name,
+	.chevron {
+		display: none;
+	}
+}

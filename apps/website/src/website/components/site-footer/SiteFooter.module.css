@@ -21,16 +21,21 @@
 	color: var(--ob-sys-color-website-fg);
 	font: var(--ob-sys-typography-website-footer-strong);
 }
-.links {
+.links,
+.languages {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--ob-ref-length-website-6) var(--ob-ref-length-website-22);
+}
+.languages {
+	grid-column: 1 / -1;
 }
 .link {
 	transition: color var(--ob-sys-motion-duration-website-150)
 		var(--ob-sys-motion-easing-website-ease);
 }
-.link:hover {
+.link:hover,
+.link[aria-current] {
 	color: var(--ob-sys-color-website-fg);
 }
 @media (max-width: 64rem) {

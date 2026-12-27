@@ -18,8 +18,13 @@
 	word-break: keep-all;
 	overflow-wrap: anywhere;
 }
+/* Japanese has no spaces and few commas to break at, so it breaks as the page's text does. */
+.slogan:lang(ja) {
+	word-break: inherit;
+}
 .rest {
 	color: var(--ob-sys-color-website-fg3);
+	white-space: nowrap;
 }
 .lead {
 	margin-top: var(--ob-ref-length-website-16);
@@ -133,6 +138,7 @@
 	color: var(--ob-sys-color-website-fg3);
 	font: var(--ob-sys-typography-website-facts);
 	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+	text-wrap: balance;
 }
 .repo {
 	color: var(--ob-sys-color-website-fg2);
@@ -142,4 +148,10 @@
 }
 .repo:hover {
 	color: var(--ob-sys-color-website-fg);
+}
+/* A slogan too long for one line of a wide screen ends the first after its first sentence. */
+@media (min-width: 64rem) {
+	.slogan > span {
+		display: inline-block;
+	}
 }

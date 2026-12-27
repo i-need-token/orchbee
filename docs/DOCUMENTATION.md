@@ -4,7 +4,7 @@
 
 | Content                                                                            | Authority                                                                    |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Synchronized project value, capabilities, installation, and first use              | `README.md` and `README.zh-CN.md`                                            |
+| Synchronized project value, capabilities, installation, and first use              | `README.md` and its [translations](#language)                                |
 | What a package is responsible for, its decisions, and how to change it             | The owning package's Markdown, under [Package documents](#package-documents) |
 | Behavior, parameters, limits, defaults, exit codes, and fields                     | The code, help text, or schema that declares them                            |
 | AI-agent project map, hard rules, and standard links                               | `CLAUDE.md`                                                                  |
@@ -39,7 +39,7 @@ It does not hold:
 A code change edits a package document only when it changes something the document states under the
 five kept kinds. A reason that explains one piece of code belongs in a comment at that code.
 
-Product copy that ships is not a package document: the root `README` pair,
+Product copy that ships is not a package document: the root `README` and its translations,
 `apps/orchbee/docs/cli-agent-skill.md` with its `zh-CN` twin, and any Markdown a binary embeds keep
 the form their reader or consumer needs.
 
@@ -97,8 +97,8 @@ one of the three is missing, keep the artifact out of the repository.
 
 ## Language
 
-- Repository Markdown is written in English and uses an unsuffixed `.md` filename. Do not add Chinese translations of other documents; `pnpm test:lint-rules` rejects Chinese Markdown outside the two files below.
-- `README.zh-CN.md` is the only translated document. Update it with `README.md` in the same change, keeping meaning and coverage equal. English resolves conflicts.
+- Repository Markdown is written in English and uses an unsuffixed `.md` filename. Do not add translations of other documents; `pnpm test:lint-rules` rejects translated Markdown outside the files below.
+- `README.<locale>.md` translates `README.md` into every other [shipped locale](frontend/localization.md#authority-and-locales), with equal meaning and coverage. Update `README.zh-CN.md` in the same change as `README.md`, and the others before the release. English resolves conflicts.
 - `apps/orchbee/docs/cli-agent-skill.zh-CN.md` is product copy that `orchbee --skill` prints under `zh-CN`. Update it with its English source in the same change.
 
 ## Links and anchors
@@ -110,13 +110,13 @@ one of the three is missing, keep the artifact out of the repository.
 
 ## Verification
 
-| Change                | Required check                                                                                                                                                                                                                                           |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New or moved content  | Classify it by the ownership table and confirm every referenced workspace exists.                                                                                                                                                                        |
-| Rename or move        | Search for the old term, path, heading, rule ID, and script input.                                                                                                                                                                                       |
-| Command or example    | Run it successfully before documenting it.                                                                                                                                                                                                               |
-| Root README edit      | Update `README.md` and `README.zh-CN.md` in the same change.                                                                                                                                                                                             |
-| Diagnostic edit       | State the action, violated constraint, and repository-relative `path#anchor`.                                                                                                                                                                            |
-| Enforced rule edit    | Update the implementation, configuration, standard, and rule tests together.                                                                                                                                                                             |
-| Markdown verification | Run `pnpm test:lint-rules`; it checks local inline-link paths and Markdown heading anchors across repository Markdown and the Chinese Markdown allowlist under [Language](#language). Fenced and inline code examples are excluded from link resolution. |
-| Contract edit         | Run the [applicable root gate](VERIFICATION.md#merge-gate).                                                                                                                                                                                              |
+| Change                | Required check                                                                                                                                                                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New or moved content  | Classify it by the ownership table and confirm every referenced workspace exists.                                                                                                                                                                           |
+| Rename or move        | Search for the old term, path, heading, rule ID, and script input.                                                                                                                                                                                          |
+| Command or example    | Run it successfully before documenting it.                                                                                                                                                                                                                  |
+| Root README edit      | Update its translations as [Language](#language) says.                                                                                                                                                                                                      |
+| Diagnostic edit       | State the action, violated constraint, and repository-relative `path#anchor`.                                                                                                                                                                               |
+| Enforced rule edit    | Update the implementation, configuration, standard, and rule tests together.                                                                                                                                                                                |
+| Markdown verification | Run `pnpm test:lint-rules`; it checks local inline-link paths and Markdown heading anchors across repository Markdown and the translated Markdown allowlist under [Language](#language). Fenced and inline code examples are excluded from link resolution. |
+| Contract edit         | Run the [applicable root gate](VERIFICATION.md#merge-gate).                                                                                                                                                                                                 |

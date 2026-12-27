@@ -11,7 +11,8 @@ export const frFRWebsiteShellMessages = {
 	'website.shell.footerNavigation': 'Projet',
 	'website.shell.nav.download': 'Télécharger',
 	'website.shell.nav.install': 'Installer',
-	'website.shell.otherLanguage': 'English',
+	'website.shell.language': 'Langue : {language}',
+	'website.shell.languages': 'Langues',
 	'website.shell.downloadForWindows': 'Télécharger pour Windows',
 	'website.shell.platform.windows': 'Windows',
 	'website.shell.platform.macos': 'macOS',
@@ -58,6 +59,6 @@ export const frFRWebsiteShellMessages = {
 	'website.shell.copyCommand': 'Copier la commande',
 	'website.shell.footer.name':
 		'Le nom associe <b>orch</b>estrator (chef d’orchestre) et <b>bee</b> (abeille) : des ouvrières indépendantes qui agissent comme une seule.',
-	'website.shell.footer.releases': 'versions',
-	'website.shell.footer.license': 'licence',
+	'website.shell.footer.releases': 'Versions',
+	'website.shell.footer.license': 'Licence',
 } as const satisfies Readonly<Partial<Record<WebsiteShellMessageId, string>>>;

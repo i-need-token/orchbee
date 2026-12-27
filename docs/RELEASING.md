@@ -69,7 +69,9 @@ repository>`. Print each public half with the command in
 1. Translate what the other locales lack, on `dev` before `main` takes it:
    `node scripts/check-locale-catalogs.mjs --since <last release tag> --list` names every missing
    message and every one whose English changed under an unchanged translation. The release workflow
-   runs the same check without `--since` and stops while a message is missing.
+   runs the same check without `--since` and stops while a message is missing. Bring the
+   `README.<locale>.md` files up to `README.md` too: `git diff <last release tag> -- README.md` shows
+   what changed.
 2. On `main`, set the version and commit it: `node scripts/release-version.mjs set 0.1.0-beta.1`,
    then `node scripts/release-version.mjs check v0.1.0-beta.1`. Tags ascend in SemVer order and a
    pre-release is `<version>-beta.<n>`.

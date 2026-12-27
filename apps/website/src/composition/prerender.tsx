@@ -1,4 +1,5 @@
-import { OrchbeeI18nProvider } from '@orchbee/i18n';
+import { OrchbeeI18nProvider, registerOrchbeeCatalogs } from '@orchbee/i18n';
+import { additionalOrchbeeCatalogs } from '@orchbee/i18n/additional-locales';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
@@ -12,6 +13,8 @@ import {
 	type StructuredData,
 	type WebsiteLocale,
 } from '../website';
+
+registerOrchbeeCatalogs(additionalOrchbeeCatalogs);
 
 // Renders one page in one language to static markup, with the metadata and the structured data its
 // document head needs.

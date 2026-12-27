@@ -2,12 +2,12 @@ import { useOrchbeeIntl, websiteShellMessages as messages } from '@orchbee/i18n'
 import type { ReactElement } from 'react';
 
 import { type RenderedPage, type WebsiteLocale } from '../../pages';
-import { useLanguageLink } from '../../language-link/useLanguageLink';
+import { useLanguageLinks } from '../../language-link/useLanguageLinks';
 import { REPOSITORY_URL } from '../../release';
 import { richText } from '../../rich-text';
 import styles from './SiteFooter.module.css';
 
-// Where the name comes from, and the project links.
+// Where the name comes from, the project links, and the page in every language.
 export function SiteFooter({
 	locale,
 	page,
@@ -16,7 +16,7 @@ export function SiteFooter({
 	page: RenderedPage;
 }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
-	const language = useLanguageLink(locale, page);
+	const languages = useLanguageLinks(locale, page);
 	return (
 		<footer className={styles['footer']}>
 			<div className={styles['foot']}>
@@ -41,15 +41,21 @@ export function SiteFooter({
 					>
 						{t(messages.footerLicense)}
 					</a>
-					<a
-						className={styles['link']}
-						href={language.href}
-						hrefLang={language.locale}
-						lang={language.locale}
-						data-language-link=''
-					>
-						{language.label}
-					</a>
+				</nav>
+				<nav className={styles['languages']} aria-label={t(messages.languages)}>
+					{languages.map((language) => (
+						<a
+							className={styles['link']}
+							href={language.href}
+							hrefLang={language.locale}
+							lang={language.locale}
+							aria-current={language.current ? 'true' : undefined}
+							data-language-link=''
+							key={language.locale}
+						>
+							{language.name}
+						</a>
+					))}
 				</nav>
 			</div>
 		</footer>
