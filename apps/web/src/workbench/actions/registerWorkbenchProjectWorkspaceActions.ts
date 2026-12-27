@@ -433,7 +433,14 @@ export function registerWorkbenchProjectWorkspaceActions({
 						: { kind: 'disabled' };
 				},
 				handler: {
-					execute: (context, input) => {
+					execute: (context, asked) => {
+						// A command that names no Project acts where the list stands: in the one Project it
+						// shows, as that Project's own New Workspace does.
+						const { scopedProjectId } = projectWorkspaceRuntime.getSnapshot();
+						const input =
+							asked === undefined && scopedProjectId !== null
+								? { projectId: scopedProjectId }
+								: asked;
 						let creation: WorkbenchAuthorityCreation;
 						if (input !== undefined && 'path' in input) {
 							creation = {
@@ -450,7 +457,7 @@ export function registerWorkbenchProjectWorkspaceActions({
 							};
 						} else {
 							creation = {
-								// Only a command that names no row reads where the focused Panel stands.
+								// Only a command that names no Project reads where the focused Panel stands.
 								focusedPanel:
 									input === undefined ? resolveFocusedPanel(projectWorkspaceRuntime) : null,
 								projectId: input?.projectId ?? null,

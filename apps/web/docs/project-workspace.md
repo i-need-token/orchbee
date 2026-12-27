@@ -85,7 +85,7 @@ Close Workspace is a destructive Action with the shared confirmation dialog. Ung
 
 ## Project Folder acquisition
 
-The sidebar's New Workspace control is immediate. The sidebar has no New Project row: New Project… (`workbench.project.new`) in Search offers Select Folder and New Folder, the latter only where the host supplies the creation capability, and the workflow belongs to the window, so it runs while the sidebar is hidden. As in the TUI, New Project… also sits in a Workspace's Move to Project submenu. Native Desktop selection picks one folder without changing disk state, and the Server decides whether it can hold a Workspace; a composition without that capability asks for one path instead and does not validate it. Folder-derived group names use the final path segment, falling back to the trimmed path for a root.
+The sidebar's New Workspace control is immediate, and creates in [the listed Project](#the-listed-project) where the list shows one. The sidebar has no New Project row: New Project… (`workbench.project.new`) in Search offers Select Folder and New Folder, the latter only where the host supplies the creation capability, and the workflow belongs to the window, so it runs while the sidebar is hidden. As in the TUI, New Project… also sits in a Workspace's Move to Project submenu. Native Desktop selection picks one folder without changing disk state, and the Server decides whether it can hold a Workspace; a composition without that capability asks for one path instead and does not validate it. Folder-derived group names use the final path segment, falling back to the trimmed path for a root.
 
 Rename asks for a Project's or Workspace's name in one field that the Dialog's title labels, prefilled with the current name. The name is kept exactly as typed, as the protocol and the TUI keep it: a name that is blank by Unicode White_Space or longer than 512 characters is refused on submit or blur with a localized reason. Renaming a Workspace keeps the directory it records. New Project… in a Workspace's Move to Project submenu asks the same way for the new Project's name, prefilled with the Workspace's, and commits the Project and that Workspace's membership together. A Dialog whose Project or Workspace leaves closes with it. A Project gains a folder only through a Workspace that records it.
 
@@ -206,9 +206,14 @@ Menus still name every Project.
 The choice is this window's view, kept in `scopedProjectId` beside `expandedProjectIds` and lost with
 the window's page. The list always holds where the person is: when the window comes to another
 Workspace, or its Workspace to another Project, a list that does not hold that Workspace becomes its
-Project's, or every Workspace's for one in no Project. So New Workspace, which creates outside any
-Project, leads back to all of them. A Project that goes away does too. A person who lists another
-Project than the shown Workspace's keeps that list until the window goes somewhere else.
+Project's, or every Workspace's for one in no Project. A Project that goes away leads back to every
+Workspace too. A person who lists another Project than the shown Workspace's keeps that list until the
+window goes somewhere else.
+
+New Workspace creates in the listed Project, as the first row of that Project's `+` menu does, so the
+list stays on it; with every Workspace listed it creates outside any Project. The sidebar's row, its
+key and the Action from Search are one command, `workbench.workspace.create` without input, and follow
+the choice while the sidebar hides as well, when the rail still shows it.
 
 ## Project and Workspace icons
 
