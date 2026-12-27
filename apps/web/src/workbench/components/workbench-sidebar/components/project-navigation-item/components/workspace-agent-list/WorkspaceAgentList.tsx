@@ -1,10 +1,10 @@
 import { ContextMenu, ContextMenuTrigger, ProductIcon } from '@orchbee/ui/components';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
-import { useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { useId, type MouseEvent, type ReactNode } from 'react';
 
 import { AgentProviderIcon, hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
-import { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
+import type { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
 import { WorkbenchMachineMarkText } from '../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../types/workbench-other-machines';
 import type {
@@ -20,17 +20,11 @@ import {
 	type WorkbenchAgentRowMenuHandlers,
 } from '../../../../../../utils/workbench-agent-row-menu';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
+import { useAgentStateClock } from '../../../../hooks/useAgentStateClock';
 import type { WorkbenchProjectNavigationMessages } from '../../../../types/workbench-sidebar-types';
-import { SidebarTruncationTooltip } from '../../../sidebar-truncation-tooltip/SidebarTruncationTooltip';
 import { WorkspaceAgentStatusLine } from '../workspace-agent-status-line/WorkspaceAgentStatusLine';
 import { WorkspaceAgentTime } from '../workspace-agent-time/WorkspaceAgentTime';
 import styles from './WorkspaceAgentList.module.css';
-
-/**
- * How often the rows' times move on. A time is said in whole minutes at the least, so it may show
- * this much late and the list still does nothing between two ticks.
- */
-const TIME_TICK_MILLISECONDS = 20_000;
 
 /** Opens a row's terminal; a main terminal that runs no Agent opens without the Agent check. */
 type WorkspaceAgentNavigate = (presentationId: TerminalPresentationId, terminal: boolean) => void;
@@ -70,11 +64,7 @@ export function WorkspaceAgentList({
 	toggleMainAgentRow,
 }: WorkspaceAgentListProps): ReactNode {
 	const markPrefix = useId();
-	const [clock] = useState(() => {
-		const made = new WorkbenchRunningClock(TIME_TICK_MILLISECONDS);
-		made.show(true);
-		return made;
-	});
+	const clock = useAgentStateClock();
 	const entries: readonly ListEntry[] = overview.mainRows.flatMap((row): ListEntry[] => [
 		{ kind: 'main', row },
 		...(row.expanded ? row.subRows.map((sub): ListEntry => ({ kind: 'sub-agent', row: sub })) : []),
@@ -187,8 +177,8 @@ interface WorkspaceAgentRowProps {
  * whatever the row's state; a row without a product mark keeps the sign's room, so the titles line
  * up down the Sidebar. A product without a mark is named after the title instead, unless the title
  * is that name already. A press anywhere on the row but its fold opens its terminal. The current
- * row takes the current fill across its whole width, as the Workspace above it does. A title the
- * row cuts short shows whole in a tooltip; nothing else on the row has one. A double-click on a
+ * row takes the current fill across its whole width, as the Workspace above it does. The
+ * Sidebar's card beside the row says the title whole and more of the Agent. A double-click on a
  * finished Agent marks its turn as seen, as typing into it does, where the Server takes that. A
  * right-click opens the row's menu, where it has one.
  */
@@ -291,18 +281,12 @@ function WorkspaceAgentRow({
 					</button>
 				</span>
 			)}
-			<SidebarTruncationTooltip
-				content={[
-					machine === undefined ? title : `${title} @${machine.name}`,
-					...(provider === null || marked ? [] : [provider]),
-				].join(' · ')}
-				render={<span className={styles['text']} />}
-			>
+			<span className={styles['text']}>
 				<span className={styles['title']}>{title}</span>
 				{provider === null || marked ? null : (
 					<span className={styles['provider']}>{provider}</span>
 				)}
-			</SidebarTruncationTooltip>
+			</span>
 			<span className={styles['end']}>
 				{machine === undefined ? null : (
 					<WorkbenchMachineMarkText besideGlyph folds lineEnd mark={machine} />

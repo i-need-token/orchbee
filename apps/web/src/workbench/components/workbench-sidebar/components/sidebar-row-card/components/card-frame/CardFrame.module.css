@@ -1,0 +1,44 @@
+/* The card with its padding and border is as wide as a wide menu; space alone parts the head from the
+   lines. */
+.card {
+	display: grid;
+	box-sizing: border-box;
+	width: calc(
+		var(--ob-ref-size-menu-wide) - 2 * (var(--ob-ref-space-3) + var(--ob-ref-border-width-default))
+	);
+	max-width: 100%;
+	grid-template-columns: minmax(0, 1fr);
+	padding-block: var(--ob-ref-space-0-5);
+	gap: var(--ob-ref-space-3);
+	user-select: text;
+}
+
+.head {
+	display: grid;
+	min-width: 0;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-space-1);
+}
+
+.title {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+}
+
+/* The labels' column is as wide as its longest label, up to two fifths of the card. */
+.lines {
+	display: grid;
+	align-items: baseline;
+	margin: 0;
+	column-gap: var(--ob-ref-space-3);
+	grid-template-columns: fit-content(40%) minmax(0, 1fr);
+	row-gap: var(--ob-ref-space-1-5);
+}
+
+.lines:empty {
+	display: none;
+}

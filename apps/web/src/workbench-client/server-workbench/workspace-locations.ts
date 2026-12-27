@@ -242,7 +242,7 @@ function separator(character: string | undefined): boolean {
  * and trailing separators. Null for any other path, which stays verbatim. Mirrors `home_relative` in
  * the TUI sidebar.
  */
-function homeRelative(path: string, home: string): string | null {
+export function homeRelative(path: string, home: string): string | null {
 	const base = home.replace(/[\\/]+$/u, '');
 	if (base === '' || path.length < base.length) return null;
 	for (let index = 0; index < base.length; index += 1) {

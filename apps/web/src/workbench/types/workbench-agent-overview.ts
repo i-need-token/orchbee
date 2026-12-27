@@ -28,6 +28,8 @@ export interface WorkbenchWorkspaceAgentRowView {
 	readonly current: boolean;
 	/** Whether the row shows the Agent's turn as finished, which a double-click marks as seen. */
 	readonly finished: boolean;
+	/** The folder the Agent's terminal is in, as its shell last said; null until it says one. */
+	readonly folder: string | null;
 	readonly kind: 'agent';
 	/** The Panel holding the Agent's terminal; Rename and Close name it. */
 	readonly panelId: string;
@@ -51,6 +53,8 @@ export interface WorkbenchWorkspaceAgentRowView {
 export interface WorkbenchWorkspaceTerminalRowView {
 	readonly accessibleLabel: string;
 	readonly current: boolean;
+	/** The folder the terminal is in, as its shell last said; null until it says one. */
+	readonly folder: string | null;
 	readonly kind: 'terminal';
 	readonly panelId: string;
 	readonly presentationId: TerminalPresentationId;
@@ -98,6 +102,8 @@ export interface WorkbenchMainAgentRowView {
 	readonly subGlyphs: readonly WorkbenchAgentStatusGlyphView[];
 	/** The sub-Agents in canonical order. */
 	readonly subRows: readonly WorkbenchWorkspaceAgentRowView[];
+	/** Each distinct sub-Agent state in words, most urgent first; null without sub-Agents. */
+	readonly subStatusLabel: string | null;
 	readonly unfoldLabel: string;
 }
 

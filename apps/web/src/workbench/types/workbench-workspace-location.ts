@@ -32,5 +32,10 @@ export interface WorkbenchWorkspaceLocation {
 export interface WorkbenchWorkspaceLocationSource {
 	/** The latest locations by Workspace ID; the same object until one changes. */
 	getSnapshot(): ReadonlyMap<string, WorkbenchWorkspaceLocation>;
+	/**
+	 * A folder as the locations write theirs, with a local home folder shortened to `~`; absent where
+	 * the host knows no home folder.
+	 */
+	readonly shortenFolder?: ((folder: string) => string) | undefined;
 	subscribe(listener: () => void): () => void;
 }

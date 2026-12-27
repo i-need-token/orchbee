@@ -1,0 +1,31 @@
+.path {
+	display: flex;
+	min-width: 0;
+	user-select: all;
+	white-space: pre;
+}
+
+.start,
+.end {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.start {
+	min-width: 0;
+	flex: 0 1 auto;
+}
+
+/* The end stays whole while the start gives way; wide characters alone can reach its limit. */
+.end {
+	max-width: 80%;
+	flex: none;
+}
+
+.start:empty {
+	display: none;
+}
+
+.start:empty + .end {
+	max-width: 100%;
+}

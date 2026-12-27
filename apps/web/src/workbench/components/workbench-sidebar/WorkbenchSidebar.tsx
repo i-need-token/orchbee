@@ -20,6 +20,7 @@ import type { WorkbenchTerminalLocationActivationOrigin } from '../../model/work
 import { NameDialog } from '../name-dialog/NameDialog';
 import { SidebarNavigationIconChooser } from './components/sidebar-navigation-icon-chooser/SidebarNavigationIconChooser';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
+import { SidebarRowCard } from './components/sidebar-row-card/SidebarRowCard';
 import { StarHintCard } from './components/star-hint-card/StarHintCard';
 import { useWorkbenchSidebar } from './hooks/useWorkbenchSidebar';
 import type { WorkbenchDragHover } from '../../model/WorkbenchDragHover';
@@ -508,6 +509,13 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 					)}
 				</div>
 			</aside>
+			<SidebarRowCard
+				agentOverviews={workspaceAgentOverviews}
+				listReference={keyboard.listReference}
+				machineMarks={machineMarks}
+				messages={projectNavigationMessages}
+				shortenFolder={workspaceLocationSource?.shortenFolder}
+			/>
 			{navigationIcons === undefined || icons === undefined || icons.choosing === null ? null : (
 				<SidebarNavigationIconChooser
 					// Each Project and Workspace opens the chooser anew, on the page of its own picture.

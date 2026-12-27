@@ -1,0 +1,32 @@
+.state,
+.agent {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+.state {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+/* The line's label sits on the product name's baseline, not on the mark's foot. */
+.product {
+	align-self: baseline;
+}
+
+/* The product's mark in its own colors, in the primary text color where the product draws it in one
+   ink, and a little transparent, so the state's color still leads the card. */
+.mark {
+	display: flex;
+	flex: none;
+	color: var(--ob-sys-color-text-primary);
+	opacity: var(--ob-sys-opacity-muted);
+}
+
+.mark > svg {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+}

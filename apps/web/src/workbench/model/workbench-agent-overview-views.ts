@@ -168,6 +168,7 @@ export function buildWorkbenchAgentOverviewViews({
 						},
 			current: destination.presentationId === currentPresentationId,
 			finished: observation.state === 'done',
+			folder: destination.currentDirectory,
 			kind: 'agent',
 			panelId: destination.panelId,
 			presentationId: destination.presentationId,
@@ -198,6 +199,7 @@ export function buildWorkbenchAgentOverviewViews({
 					terminal: destination.terminalTitle,
 				}),
 				current: destination.presentationId === currentPresentationId,
+				folder: destination.currentDirectory,
 				kind: 'terminal',
 				panelId: destination.panelId,
 				presentationId: destination.presentationId,
@@ -225,12 +227,17 @@ export function buildWorkbenchAgentOverviewViews({
 		const name = main.kind === 'terminal' ? main.title : agentName(main);
 		const expanded = subRows.length > 0 && folds.unfoldedPanelIds.has(destination.panelId);
 		const folded = subRows.length > 0 && !expanded;
-		const summary = folded
-			? intl.formatMessage(workbenchMessages.workspaceSubAgentSummary, {
-					count: subRows.length,
-					states: statesLabel(panel.subsByUrgency.map((sub) => sub.observation.state)),
-				})
-			: null;
+		const subStatusLabel =
+			subRows.length === 0
+				? null
+				: statesLabel(panel.subsByUrgency.map((sub) => sub.observation.state));
+		const summary =
+			folded && subStatusLabel !== null
+				? intl.formatMessage(workbenchMessages.workspaceSubAgentSummary, {
+						count: subRows.length,
+						states: subStatusLabel,
+					})
+				: null;
 		return {
 			accessibleLabel:
 				summary === null ? main.accessibleLabel : `${main.accessibleLabel}. ${summary}`,
@@ -245,6 +252,7 @@ export function buildWorkbenchAgentOverviewViews({
 			panelId: destination.panelId,
 			subGlyphs,
 			subRows,
+			subStatusLabel,
 			unfoldLabel: intl.formatMessage(workbenchMessages.workspaceSubAgentsUnfold, {
 				agent: name,
 				count: subRows.length,

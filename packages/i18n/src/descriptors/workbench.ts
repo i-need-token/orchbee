@@ -2902,6 +2902,29 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Accessible name of a main Agent row whose main terminal runs no Agent: the terminal's name and where it is.",
 	},
+	sidebarCardAgent: {
+		id: 'workbench.sidebar.card.agent',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.agent'],
+		description: "Label in the card beside a Sidebar Agent row, before the Agent's product name.",
+	},
+	sidebarCardFolder: {
+		id: 'workbench.sidebar.card.folder',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.folder'],
+		description:
+			'Label in the card beside a Sidebar row, before the folder the Agent or Workspace is in.',
+	},
+	sidebarCardMachine: {
+		id: 'workbench.sidebar.card.machine',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.machine'],
+		description:
+			'Label in the card beside a Sidebar row, before the name of the other machine it runs on.',
+	},
+	sidebarCardSubAgents: {
+		id: 'workbench.sidebar.card.subAgents',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.subAgents'],
+		description:
+			"Label in the card beside a main Agent row, before its sub-Agents' states in words.",
+	},
 	agentViewLabel: {
 		description:
 			"Accessible name of the Panel header's switch between the Agent's conversation and its terminal.",

@@ -744,6 +744,10 @@ export const enUSWorkbenchMessages = {
 	'workbench.workspaces.agents.subAgentSummary':
 		'{count, plural, one {# sub-Agent} other {# sub-Agents}}: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
+	'workbench.sidebar.card.agent': 'Agent',
+	'workbench.sidebar.card.folder': 'Folder',
+	'workbench.sidebar.card.machine': 'Machine',
+	'workbench.sidebar.card.subAgents': 'Sub-Agents',
 	'workbench.panels.agentView.label': 'Show conversation or terminal',
 	'workbench.panels.agentView.conversation': 'Conversation',
 	'workbench.panels.agentView.terminal': 'Terminal',

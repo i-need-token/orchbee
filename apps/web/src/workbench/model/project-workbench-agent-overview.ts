@@ -20,6 +20,8 @@ type WorkbenchAgentTerminalPosition =
 
 /** Where a terminal Presentation sits in its Workspace, in a docked Area of Tabs or the floating one. */
 export interface WorkbenchAgentDestination {
+	/** The folder the terminal's shell last said it is in; null until it says one. */
+	readonly currentDirectory: string | null;
 	readonly panelId: string;
 	readonly panelPosition: number;
 	readonly presentationId: TerminalPresentationId;
@@ -283,6 +285,7 @@ function collectAreaDestinations(
 			const soleInTab = panels.length === 1 && content.childPresentations.length === 0;
 			destinations.push({
 				...location,
+				currentDirectory: content.primaryPresentation.currentCwd,
 				presentationId: content.primaryPresentation.presentationId,
 				soleInTab,
 				terminalNames: content.primaryPresentation,
@@ -292,6 +295,7 @@ function collectAreaDestinations(
 			for (const [childIndex, child] of content.childPresentations.entries()) {
 				destinations.push({
 					...location,
+					currentDirectory: child.currentCwd,
 					presentationId: child.presentationId,
 					soleInTab,
 					terminalNames: child,

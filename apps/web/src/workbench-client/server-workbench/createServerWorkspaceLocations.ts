@@ -10,6 +10,7 @@ import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 import {
 	acceptWorkspaceGit,
 	followWorkspaceSnapshot,
+	homeRelative,
 	nextHoldDeadline,
 	NO_WORKSPACE_LOCATIONS,
 	presentWorkspaceLocations,
@@ -292,6 +293,10 @@ export function createServerWorkspaceLocations({
 			stop();
 		},
 		getSnapshot: () => presented,
+		shortenFolder:
+			homeDirectory === null
+				? undefined
+				: (folder) => homeRelative(folder, homeDirectory) ?? folder,
 		subscribe(listener) {
 			if (disposed) return () => undefined;
 			listeners.add(listener);
