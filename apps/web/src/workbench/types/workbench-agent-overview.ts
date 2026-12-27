@@ -128,3 +128,14 @@ export interface WorkbenchWorkspaceAgentOverviewView {
 	readonly status: WorkbenchAgentStatusView;
 	readonly workspaceId: string;
 }
+
+/** The Agents of one Project's Workspaces, or of those in no Project, taken together. */
+export interface WorkbenchProjectAgentsView {
+	/**
+	 * Their most urgent state where it asks for the person: one waits for an answer or failed, or one
+	 * finished and the person has not looked at it yet. Null while nothing asks.
+	 */
+	readonly asking: WorkbenchAgentStatusView | null;
+	/** Their states in words, most urgent first. */
+	readonly statesLabel: string;
+}

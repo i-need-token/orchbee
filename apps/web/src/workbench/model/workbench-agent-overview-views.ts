@@ -8,6 +8,7 @@ import type {
 import type {
 	WorkbenchAgentStatusGlyphView,
 	WorkbenchMainAgentRowView,
+	WorkbenchProjectAgentsView,
 	WorkbenchWorkspaceAgentOverviewView,
 	WorkbenchWorkspaceAgentRowView,
 	WorkbenchWorkspaceTerminalRowView,
@@ -20,6 +21,7 @@ import {
 	resolveWorkbenchAgentRowName,
 } from '../utils/workbench-agent-names';
 import {
+	mostUrgentWorkbenchAgentState,
 	workbenchAgentStateUrgency,
 	type WorkbenchAgentPanelOverview,
 	type WorkbenchAgentRowOverview,
@@ -37,6 +39,8 @@ interface WorkbenchAgentOverviewViewInput {
 }
 
 interface WorkbenchAgentOverviewViews {
+	/** The Agents of each Project that has any, by its ID, and under null those in no Project. */
+	readonly projects: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
 	/** Each Agent's row, main or sub, by Presentation ID, for the places that stand for that row. */
 	readonly rowsByPresentation: ReadonlyMap<string, WorkbenchWorkspaceAgentRowView>;
 	readonly workspaces: readonly WorkbenchWorkspaceAgentOverviewView[];
@@ -60,6 +64,9 @@ const TIMED_STATES: ReadonlySet<WorkbenchAgentState> = new Set([
 	'error',
 	'working',
 ]);
+
+/** The states that ask for the person; an Agent at work or at rest asks for nothing. */
+const ASKING_STATES: ReadonlySet<WorkbenchAgentState> = new Set(['blocked', 'done', 'error']);
 
 export const NO_WORKBENCH_AGENT_ROW_FOLDS: WorkbenchAgentRowFolds = {
 	foldedWorkspaceIds: new Set(),
@@ -281,13 +288,7 @@ export function buildWorkbenchAgentOverviewViews({
 				workspace: workspace.workspaceName,
 			}),
 			expanded,
-			foldedStatusLabel: statesLabel(
-				workspace.rows
-					.map((row) => row.observation.state)
-					.sort(
-						(left, right) => workbenchAgentStateUrgency(right) - workbenchAgentStateUrgency(left),
-					),
-			),
+			foldedStatusLabel: statesLabel(byUrgency(workspace.rows.map((row) => row.observation.state))),
 			mainRows,
 			projectId: workspace.projectId,
 			status: formatWorkbenchAgentStatus(intl, workspace.state),
@@ -300,7 +301,34 @@ export function buildWorkbenchAgentOverviewViews({
 			.flatMap((row) => (row.main.kind === 'agent' ? [row.main, ...row.subRows] : row.subRows))
 			.map((row) => [row.presentationId, row] as const),
 	);
-	return { rowsByPresentation, workspaces };
+	const states = new Map<string | null, WorkbenchAgentState[]>();
+	for (const { projectId, rows } of overview) {
+		const gathered = states.get(projectId) ?? [];
+		gathered.push(...rows.map((row) => row.observation.state));
+		states.set(projectId, gathered);
+	}
+	const projects = new Map(
+		[...states].map(([projectId, gathered]): [string | null, WorkbenchProjectAgentsView] => {
+			const urgent = mostUrgentWorkbenchAgentState(gathered);
+			return [
+				projectId,
+				{
+					asking:
+						urgent !== null && ASKING_STATES.has(urgent)
+							? formatWorkbenchAgentStatus(intl, urgent)
+							: null,
+					statesLabel: statesLabel(byUrgency(gathered)),
+				},
+			];
+		}),
+	);
+	return { projects, rowsByPresentation, workspaces };
+}
+
+function byUrgency(states: readonly WorkbenchAgentState[]): readonly WorkbenchAgentState[] {
+	return [...states].sort(
+		(left, right) => workbenchAgentStateUrgency(right) - workbenchAgentStateUrgency(left),
+	);
 }
 
 /** What a fold names an Agent by: its title, or the Agent's own name while it has none. */

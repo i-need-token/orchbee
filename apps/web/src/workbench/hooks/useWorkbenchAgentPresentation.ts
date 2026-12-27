@@ -45,6 +45,7 @@ import type {
 } from '../types/workbench-agent-observation';
 import type {
 	WorkbenchAgentConfirmationOfferView,
+	WorkbenchProjectAgentsView,
 	WorkbenchWorkspaceAgentOverviewView,
 	WorkbenchWorkspaceAgentRowView,
 } from '../types/workbench-agent-overview';
@@ -101,6 +102,8 @@ interface WorkbenchAgentPresentationView {
 	readonly presentationAgentStatuses: ReadonlyMap<string, WorkbenchAgentStatusView>;
 	/** The Agents whose conversations their Panels can show, by Presentation ID. */
 	readonly presentationConversationAgents: ReadonlyMap<string, WorkbenchConversationAgent>;
+	/** The Agents of each Project that has any, by its ID, and under null those in no Project. */
+	readonly projectAgents: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
 	/** Folds or unfolds one main Agent row's sub-Agent rows, by its Panel. */
 	readonly toggleMainAgentRow: (panelId: string) => void;
 	/** The Agent marks of the shown Workspace's Tabs, in every one of its Areas, by Tab ID. */
@@ -114,9 +117,10 @@ interface WorkbenchAgentPresentationView {
 const NO_AGENT_NAMES: ReadonlyMap<string, WorkbenchAgentNames> = new Map();
 const NO_CONFIRMATIONS: ReadonlyMap<string, WorkbenchAgentConfirmation> = new Map();
 const NO_AGENT_OVERVIEW_VIEWS: {
+	readonly projects: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
 	readonly rowsByPresentation: ReadonlyMap<string, WorkbenchWorkspaceAgentRowView>;
 	readonly workspaces: readonly WorkbenchWorkspaceAgentOverviewView[];
-} = { rowsByPresentation: new Map(), workspaces: [] };
+} = { projects: new Map(), rowsByPresentation: new Map(), workspaces: [] };
 
 /**
  * The Agent states as the Clients show them: the Server's completion turns an idle Agent that
@@ -454,6 +458,7 @@ export function useWorkbenchAgentPresentation({
 			confirmationOffer,
 			presentationAgentStatuses,
 			presentationConversationAgents,
+			projectAgents: overviewViews.projects,
 			tabIdentityIcons: tabPresentation.identityIcons,
 			tabStatusAdornments: tabPresentation.statusAdornments,
 			toggleMainAgentRow,

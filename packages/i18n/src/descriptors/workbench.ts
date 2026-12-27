@@ -1934,6 +1934,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Name and tooltip of the tile with the Orchbee mark, which has the sidebar list every Workspace.',
 	},
+	railScopeState: {
+		id: 'workbench.rail.scopeState',
+		defaultMessage: enUSWorkbenchMessages['workbench.rail.scopeState'],
+		description:
+			"Accessible name of a tile that marks its most urgent Agent's state. scope is the Project's name or All Workspaces, state the state in words, such as Needs attention.",
+	},
 	productName: {
 		id: 'workbench.sidebar.productName',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.productName'],

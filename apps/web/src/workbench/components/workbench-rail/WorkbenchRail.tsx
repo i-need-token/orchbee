@@ -6,6 +6,7 @@ import { NavigationIcon } from '../../../navigation-icon';
 import type { WorkbenchProject } from '../../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../../actions/workbench-action-ids';
 import { projectTileIconView } from '../../model/workbench-navigation-icon-views';
+import type { WorkbenchProjectAgentsView } from '../../types/workbench-agent-overview';
 import type { WorkbenchNavigationIconChoices } from '../../types/workbench-navigation-icons';
 import { RailDoor } from './components/rail-door/RailDoor';
 import { RailMark } from './components/rail-mark/RailMark';
@@ -22,6 +23,8 @@ interface WorkbenchRailProps {
 	/** False while the window shows no Workspace to open the page in. */
 	readonly processesPageAvailable: boolean;
 	readonly processesPageShortcutLabel: string | undefined;
+	/** The Agents of each Project, and under null of the Workspaces in none. */
+	readonly projectAgents: ReadonlyMap<string | null, WorkbenchProjectAgentsView>;
 	/** In the Server's order. */
 	readonly projects: readonly WorkbenchProject[];
 	/** The Project the Sidebar lists; null while it lists every Workspace. */
@@ -43,6 +46,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 	onSettings,
 	processesPageAvailable,
 	processesPageShortcutLabel,
+	projectAgents,
 	projects,
 	scopedProjectId,
 	settingsLabel,
@@ -51,6 +55,11 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 }: WorkbenchRailProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const allWorkspaces = intl.formatMessage(workbenchMessages.railAllWorkspaces);
+	const askingOf = (projectId: string | null) => projectAgents.get(projectId)?.asking ?? null;
+	const labelOf = (scope: string, asking: WorkbenchProjectAgentsView['asking']) =>
+		asking === null
+			? scope
+			: intl.formatMessage(workbenchMessages.railScopeState, { scope, state: asking.status });
 	const projectsReference = React.useRef<HTMLDivElement>(null);
 	// The scope also follows the window, so its tile comes into view where the Projects scroll.
 	React.useEffect(() => {
@@ -76,9 +85,10 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 			/>
 			<div className={styles['head']} data-slot='workbench-rail-head'>
 				<RailScopeButton
-					label={allWorkspaces}
+					label={labelOf(allWorkspaces, askingOf(null))}
 					pressed={scopedProjectId === null}
 					slot='workbench-rail-all'
+					state={askingOf(null)}
 					tooltip={allWorkspaces}
 					onPress={() => onScope(null)}
 				>
@@ -93,9 +103,10 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 				{projects.map((project) => (
 					<RailScopeButton
 						key={project.id}
-						label={project.name}
+						label={labelOf(project.name, askingOf(project.id))}
 						pressed={scopedProjectId === project.id}
 						slot='workbench-rail-project'
+						state={askingOf(project.id)}
 						tooltip={project.name}
 						onPress={() => onScope(project.id)}
 					>

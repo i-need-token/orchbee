@@ -1,6 +1,8 @@
 import { Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/ui/components';
 import type * as React from 'react';
 
+import { AgentStateGlyph, type AgentStateLook } from '../../../../../agent-state-glyph';
+
 import styles from './RailScopeButton.module.css';
 
 interface RailScopeButtonProps {
@@ -11,6 +13,8 @@ interface RailScopeButtonProps {
 	/** What the Sidebar lists is this one's: the rail's one raised place. */
 	readonly pressed: boolean;
 	readonly slot: string;
+	/** The state its Agents ask for the person with; null while none does. */
+	readonly state: AgentStateLook | null;
 	/** What names it under the pointer; absent where a card does. */
 	readonly tooltip?: string | undefined;
 }
@@ -22,6 +26,7 @@ export function RailScopeButton({
 	onPress,
 	pressed,
 	slot,
+	state,
 	tooltip,
 }: RailScopeButtonProps): React.ReactNode {
 	const button = (
@@ -36,7 +41,16 @@ export function RailScopeButton({
 	);
 	return (
 		<Tooltip disabled={tooltip === undefined}>
-			<TooltipTrigger render={button}>{children}</TooltipTrigger>
+			<TooltipTrigger render={button}>
+				<span className={styles['tile']}>
+					{children}
+					{state === null ? null : (
+						<span className={styles['state']}>
+							<AgentStateGlyph status={state} />
+						</span>
+					)}
+				</span>
+			</TooltipTrigger>
 			<TooltipContent side='right'>{tooltip}</TooltipContent>
 		</Tooltip>
 	);

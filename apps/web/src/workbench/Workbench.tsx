@@ -1311,6 +1311,7 @@ export function Workbench({
 			onSettings={view.settings}
 			processesPageAvailable={activeLocation.kind === 'workspace'}
 			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}
+			projectAgents={agentPresentation.projectAgents}
 			projects={view.projectWorkspaceState.projects}
 			scopedProjectId={view.projectWorkspaceState.scopedProjectId}
 			settingsLabel={view.settingsLabel}

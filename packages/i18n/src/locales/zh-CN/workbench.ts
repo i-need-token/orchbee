@@ -80,6 +80,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.terminal.actions.fontSize.reset': '重置终端字号',
 	'workbench.rail.label': '项目',
 	'workbench.rail.allWorkspaces': '全部工作区',
+	'workbench.rail.scopeState': '{scope}，{state}',
 	'workbench.sidebar.productName': 'Orchbee',
 	'workbench.sidebar.label': '工作区导航',
 	'workbench.sidebar.actions.hide': '隐藏边栏',
