@@ -86,24 +86,6 @@ function leadIcon(lead: WorkspaceLead, expanded: boolean): ProductIconName {
 	return expanded ? 'folder-opened' : 'folder';
 }
 
-/** The nonzero counts of lines added and removed by uncommitted changes. */
-function WorkspaceChanges({
-	location,
-}: {
-	readonly location: WorkbenchSidebarWorkspaceLocation | undefined;
-}): ReactNode {
-	const { added = 0, removed = 0 } = location ?? {};
-	if (added === 0 && removed === 0) return null;
-	// The signs distinguish additions and deletions without color, and the row's accessible name
-	// says the counts in words.
-	return (
-		<span aria-hidden='true' className={styles['changes']}>
-			{added > 0 ? <span className={styles['added']}>+{added}</span> : null}
-			{removed > 0 ? <span className={styles['removed']}>−{removed}</span> : null}
-		</span>
-	);
-}
-
 /** What runs on a Workspace, in words. */
 export interface WorkspaceRowProgress {
 	/** How far the files of its Worktree are, while the command writes or deletes them. */
@@ -180,9 +162,8 @@ interface WorkspaceNavigationRowProps {
  * Project, and whatever a person chose for it anywhere.
  * The name follows, and another machine's name ends the line; under the pointer or focus the row
  * tools take its place, in room kept for the wider of the two, so the name keeps its width. Line 2
- * names the branch, else the folder, and ends with the uncommitted line counts. On a disconnected
- * machine the counts give way to a warning, Blocked while an Orchbee running as administrator keeps
- * the machine connections, and the row dims. For folded Agents, line 3 shows the main Agent's glyph
+ * names the branch, else the folder. On a disconnected machine it ends with a warning, Blocked while
+ * an Orchbee running as administrator keeps the machine connections, and the row dims. For folded Agents, line 3 shows the main Agent's glyph
  * and title or the main Agents' status lines. The fold chevron and tools act on their own. A press
  * elsewhere selects the Workspace, and a right-click anywhere opens its menu.
  */
@@ -557,9 +538,7 @@ export function WorkspaceNavigationRow(
 							)}
 							{disconnected ? (
 								<span className={styles['disconnected']}>{disconnectedWord}</span>
-							) : (
-								<WorkspaceChanges location={location} />
-							)}
+							) : null}
 						</span>
 						{folded ? (
 							// Folded Agents are no targets: a press on them is a press on the row, whose

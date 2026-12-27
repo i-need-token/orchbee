@@ -242,7 +242,6 @@
    ascenders and descenders inside the truncation clip. */
 .name,
 .lineText,
-.changes > span,
 .disconnected {
 	padding-block: var(--ob-ref-space-1);
 	text-box: trim-both cap alphabetic;
@@ -264,7 +263,7 @@
 	color: var(--ob-sys-color-text-primary);
 }
 
-/* The branch or folder gives way to the changes, which never shrink. */
+/* The branch or folder gives way to the word after it, which never shrinks. */
 .lineText {
 	flex: 0 1 auto;
 }
@@ -328,25 +327,7 @@
 	visibility: hidden;
 }
 
-/* Line 2's end: the changes, 4 px apart, or the word that says the machine is disconnected. */
-.changes {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var(--ob-ref-space-1);
-	margin-inline-start: auto;
-	padding-inline-start: var(--ob-ref-space-2);
-	font-variant-numeric: tabular-nums;
-}
-
-.added {
-	color: var(--ob-sys-color-git-lines-added);
-}
-
-.removed {
-	color: var(--ob-sys-color-git-lines-removed);
-}
-
+/* Line 2's end: the word that says the machine is disconnected. */
 .disconnected {
 	flex: none;
 	margin-inline-start: auto;

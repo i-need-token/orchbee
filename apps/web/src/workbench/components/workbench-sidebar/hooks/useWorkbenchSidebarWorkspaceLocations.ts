@@ -10,13 +10,13 @@ import {
 	type WorkbenchWorkspaceLocationLine,
 } from '../../../utils/workbench-workspace-location-line';
 
-/** What a Workspace row shows of where it stands. */
+/** What a Workspace's row and its card show of where it stands. */
 export interface WorkbenchSidebarWorkspaceLocation {
-	/** Lines the uncommitted changes add; the row shows a positive count. */
+	/** Lines the uncommitted changes add; the card shows a positive count. */
 	readonly added: number;
 	/** The checked-out branch; null while there is none or Git has not answered. */
 	readonly branch: string | null;
-	/** The shown counts in words, for the row's accessible name. */
+	/** The positive counts in words, for the row's accessible name. */
 	readonly changesLabel: string | null;
 	/** Commits to push and to pull, in the form the Git view's sync has; null while both are zero. */
 	readonly divergenceLabel: string | null;
@@ -25,7 +25,7 @@ export interface WorkbenchSidebarWorkspaceLocation {
 	readonly heldName: string | null;
 	/** The second line: the branch, otherwise the directory's own folder name, or `~` for home. */
 	readonly line: WorkbenchWorkspaceLocationLine | null;
-	/** Lines the uncommitted changes remove; the row shows a positive count. */
+	/** Lines the uncommitted changes remove; the card shows a positive count. */
 	readonly removed: number;
 }
 
@@ -53,7 +53,7 @@ export function useWorkbenchSidebarWorkspaceLocations(
 	return React.useMemo(() => {
 		const rows = new Map<string, WorkbenchSidebarWorkspaceLocation>();
 		for (const [workspaceId, location] of locations) {
-			// Unknown counts read as none: the row shows nothing for them, never a zero.
+			// Unknown counts read as none: nothing shows for them, never a zero.
 			const added = location.git?.changes?.added ?? 0;
 			const removed = location.git?.changes?.removed ?? 0;
 			const counts = [
