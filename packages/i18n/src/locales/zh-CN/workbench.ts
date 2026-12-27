@@ -694,6 +694,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.workspaces.agents.subAgentSummary': '{count} 个子 Agent：{states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}，{location}',
 	'workbench.sidebar.card.agent': 'Agent',
+	'workbench.sidebar.card.agents': 'Agent',
+	'workbench.sidebar.card.branch': '分支',
 	'workbench.sidebar.card.folder': '文件夹',
 	'workbench.sidebar.card.machine': '机器',
 	'workbench.sidebar.card.subAgents': '子 Agent',

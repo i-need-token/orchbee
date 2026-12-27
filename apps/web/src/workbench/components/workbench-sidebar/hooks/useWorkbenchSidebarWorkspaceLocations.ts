@@ -1,4 +1,4 @@
-import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
+import { sourceControlMessages, useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type {
@@ -14,8 +14,14 @@ import {
 export interface WorkbenchSidebarWorkspaceLocation {
 	/** Lines the uncommitted changes add; the row shows a positive count. */
 	readonly added: number;
+	/** The checked-out branch; null while there is none or Git has not answered. */
+	readonly branch: string | null;
 	/** The shown counts in words, for the row's accessible name. */
 	readonly changesLabel: string | null;
+	/** Commits to push and to pull, in the form the Git view's sync has; null while both are zero. */
+	readonly divergenceLabel: string | null;
+	/** The whole folder, with a local home folder shortened to `~`; null while unknown. */
+	readonly folder: string | null;
 	readonly heldName: string | null;
 	/** The second line: the branch, otherwise the directory's own folder name, or `~` for home. */
 	readonly line: WorkbenchWorkspaceLocationLine | null;
@@ -57,9 +63,16 @@ export function useWorkbenchSidebarWorkspaceLocations(
 			const labels = counts.flatMap(([message, count]) =>
 				count > 0 ? [intl.formatMessage(message, { count })] : [],
 			);
+			const { ahead, behind } = location.git?.divergence ?? { ahead: 0, behind: 0 };
 			rows.set(workspaceId, {
 				added,
+				branch: location.git?.branch ?? null,
 				changesLabel: labels.length === 0 ? null : labels.join('. '),
+				divergenceLabel:
+					ahead === 0 && behind === 0
+						? null
+						: intl.formatMessage(sourceControlMessages.syncBoth, { ahead, behind }),
+				folder: location.folder,
 				heldName: location.heldName,
 				line: workbenchWorkspaceLocationLine(location),
 				removed,

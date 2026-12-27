@@ -2907,6 +2907,16 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.agent'],
 		description: "Label in the card beside a Sidebar Agent row, before the Agent's product name.",
 	},
+	sidebarCardAgents: {
+		id: 'workbench.sidebar.card.agents',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.agents'],
+		description: "Label in the card beside a Workspace row, before its Agents' states in words.",
+	},
+	sidebarCardBranch: {
+		id: 'workbench.sidebar.card.branch',
+		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.branch'],
+		description: 'Label in the card beside a Workspace row, before the checked-out Git branch.',
+	},
 	sidebarCardFolder: {
 		id: 'workbench.sidebar.card.folder',
 		defaultMessage: enUSWorkbenchMessages['workbench.sidebar.card.folder'],

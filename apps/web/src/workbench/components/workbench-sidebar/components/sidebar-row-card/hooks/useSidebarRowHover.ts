@@ -5,8 +5,9 @@ import { ListHover, type ListHoverTarget } from '../../../../../../list-hover';
 
 /** A row the Sidebar shows a card beside. */
 export interface SidebarRowTarget extends ListHoverTarget {
-	/** The row's terminal Presentation. */
+	/** The Workspace's ID, or the terminal Presentation of an Agent's row. */
 	readonly key: string;
+	readonly level: 'agent' | 'workspace';
 }
 
 /** How long the pointer rests on a row before its card shows, in milliseconds, on every platform. */
@@ -20,10 +21,12 @@ const CARD_ROOM = 324;
 
 function rowTargetAt(list: HTMLElement, node: EventTarget | null): SidebarRowTarget | null {
 	if (!(node instanceof Element) || node.closest(ROW_CONTROLS) !== null) return null;
-	const element = node.closest('[data-agent-row]');
-	const key = element?.getAttribute('data-presentation-id') ?? null;
-	if (element === null || key === null || !list.contains(element)) return null;
-	return { element, key, kind: 'card' };
+	const element = node.closest('[data-agent-row], [data-workspace-row]');
+	if (element === null || !list.contains(element)) return null;
+	const workspaceId = element.getAttribute('data-workspace-row');
+	const key = workspaceId ?? element.getAttribute('data-presentation-id');
+	if (key === null) return null;
+	return { element, key, kind: 'card', level: workspaceId === null ? 'agent' : 'workspace' };
 }
 
 /** Whether a menu of the row or the chooser of its icon is open, which the card would lie beside. */

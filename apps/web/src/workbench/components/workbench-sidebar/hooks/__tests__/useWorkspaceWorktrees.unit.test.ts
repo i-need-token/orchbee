@@ -45,7 +45,10 @@ function location(
 			WORKSPACE,
 			{
 				added: 0,
+				branch: null,
 				changesLabel: null,
+				divergenceLabel: null,
+				folder: null,
 				heldName: null,
 				line,
 				removed: 0,

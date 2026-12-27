@@ -1,0 +1,38 @@
+.project {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.branch,
+.changes {
+	display: flex;
+	min-width: 0;
+	flex-wrap: wrap;
+	align-items: baseline;
+}
+
+.branch {
+	column-gap: var(--ob-ref-space-2);
+}
+
+.changes {
+	column-gap: var(--ob-ref-space-1);
+}
+
+.divergence,
+.changes {
+	font-variant-numeric: tabular-nums;
+}
+
+.divergence {
+	color: var(--ob-sys-color-text-muted);
+	white-space: nowrap;
+}
+
+.added {
+	color: var(--ob-sys-color-git-lines-added);
+}
+
+.removed {
+	color: var(--ob-sys-color-git-lines-removed);
+}

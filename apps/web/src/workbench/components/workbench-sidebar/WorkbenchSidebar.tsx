@@ -512,9 +512,11 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 			<SidebarRowCard
 				agentOverviews={workspaceAgentOverviews}
 				listReference={keyboard.listReference}
+				locations={workspaceLocations}
 				machineMarks={machineMarks}
 				messages={projectNavigationMessages}
 				shortenFolder={workspaceLocationSource?.shortenFolder}
+				state={projectWorkspaceState}
 			/>
 			{navigationIcons === undefined || icons === undefined || icons.choosing === null ? null : (
 				<SidebarNavigationIconChooser

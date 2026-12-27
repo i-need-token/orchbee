@@ -745,6 +745,8 @@ export const enUSWorkbenchMessages = {
 		'{count, plural, one {# sub-Agent} other {# sub-Agents}}: {states}',
 	'workbench.workspaces.agents.terminalNavigationLabel': '{terminal}, {location}',
 	'workbench.sidebar.card.agent': 'Agent',
+	'workbench.sidebar.card.agents': 'Agents',
+	'workbench.sidebar.card.branch': 'Branch',
 	'workbench.sidebar.card.folder': 'Folder',
 	'workbench.sidebar.card.machine': 'Machine',
 	'workbench.sidebar.card.subAgents': 'Sub-Agents',

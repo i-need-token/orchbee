@@ -7,7 +7,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
-import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import type { MouseEvent, PointerEvent, ReactNode } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import { NavigationIcon } from '../../../../../../../navigation-icon';
@@ -39,7 +39,6 @@ import type {
 	WorkspaceFileBarMenu,
 	WorkspaceMachineMenu,
 } from '../../../../types/workbench-sidebar-types';
-import { SidebarTruncationTooltip } from '../../../sidebar-truncation-tooltip/SidebarTruncationTooltip';
 import { WorkbenchSidebarDropdownMenu } from '../../../workbench-sidebar-dropdown-menu/WorkbenchSidebarDropdownMenu';
 import type { ProjectNavigationMenuFocus } from '../../hooks/useProjectNavigationMenuFocus';
 import {
@@ -192,8 +191,6 @@ export function WorkspaceNavigationRow(
 		| WorkspaceNavigationRowProps
 		| { readonly pendingName: string; readonly progress: WorkspaceRowProgress },
 ): ReactNode {
-	// The tooltip of a cut name opens under the whole row, clear of its lower lines.
-	const rowReference = useRef<HTMLDivElement>(null);
 	// Match the two lines of the future Workspace without making it a navigation or drag target.
 	if ('pendingName' in props) {
 		return (
@@ -374,7 +371,6 @@ export function WorkspaceNavigationRow(
 					<ContextMenuTrigger
 						render={
 							<div
-								ref={rowReference}
 								className={styles['row']}
 								data-choosing-icon={choosingIcon || undefined}
 								data-current={(active && !currentAgentBelow) || undefined}
@@ -383,6 +379,7 @@ export function WorkspaceNavigationRow(
 								data-machine-mark-host=''
 								data-navigation-icon-row=''
 								data-navigation-reorder-row='true'
+								data-workspace-row={workspace.id}
 								onClick={activate}
 								onContextMenuCapture={suppressDuplicateNavigationContextMenu}
 								onKeyDown={(event) =>
@@ -446,13 +443,7 @@ export function WorkspaceNavigationRow(
 									</button>
 								)}
 							</span>
-							<SidebarTruncationTooltip
-								clears={rowReference}
-								content={name}
-								render={<span className={styles['name']} />}
-							>
-								{name}
-							</SidebarTruncationTooltip>
+							<span className={styles['name']}>{name}</span>
 							<span className={styles['end']}>
 								{machineMark === null ? null : (
 									<WorkbenchMachineMarkText besideGlyph lineEnd mark={machineMark} />

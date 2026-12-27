@@ -1,20 +1,25 @@
 import { AnchoredHoverCard, type HoverCardAnchor } from '@orchbee/ui/components';
 import * as React from 'react';
 
+import type { ProjectWorkspaceState } from '../../../../../project-workspace';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../../../../types/workbench-agent-overview';
 import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
+import type { WorkbenchSidebarWorkspaceLocation } from '../../hooks/useWorkbenchSidebarWorkspaceLocations';
 import type { WorkbenchProjectNavigationMessages } from '../../types/workbench-sidebar-types';
 import { AgentCard } from './components/agent-card/AgentCard';
+import { WorkspaceCard } from './components/workspace-card/WorkspaceCard';
 import { useSidebarRowHover, type SidebarRowTarget } from './hooks/useSidebarRowHover';
 import { sidebarRowMachine } from './utils/sidebarRowMachine';
 
 interface SidebarRowCardProps {
 	readonly agentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 	readonly listReference: React.RefObject<HTMLElement | null>;
+	readonly locations: ReadonlyMap<string, WorkbenchSidebarWorkspaceLocation>;
 	readonly machineMarks: WorkbenchMachineMarks | null;
 	readonly messages: WorkbenchProjectNavigationMessages;
 	/** Writes a folder with the home folder shortened, where the host knows it. */
 	readonly shortenFolder: ((folder: string) => string) | undefined;
+	readonly state: ProjectWorkspaceState;
 }
 
 /** How far below its anchor's top the shared card starts, in pixels, which the anchor takes back. */
@@ -46,9 +51,11 @@ function readSide(row: Element): 'left' | 'right' {
 export function SidebarRowCard({
 	agentOverviews,
 	listReference,
+	locations,
 	machineMarks,
 	messages,
 	shortenFolder,
+	state,
 }: SidebarRowCardProps): React.ReactNode {
 	const folderText = (folder: string | null): string | null =>
 		folder === null ? null : (shortenFolder?.(folder) ?? folder);
@@ -75,7 +82,23 @@ export function SidebarRowCard({
 		}
 		return null;
 	};
-	const cardOf = ({ key }: SidebarRowTarget): React.ReactNode => agentCard(key);
+	const workspaceCard = (workspaceId: string): React.ReactNode => {
+		const workspace = state.workspaces.find(({ id }) => id === workspaceId);
+		if (workspace === undefined) return null;
+		const project = state.projects.find(({ id }) => id === workspace.projectId);
+		const overview = agentOverviews.find((candidate) => candidate.workspaceId === workspaceId);
+		return (
+			<WorkspaceCard
+				agentStatusLabel={overview?.foldedStatusLabel ?? null}
+				location={locations.get(workspaceId)}
+				machine={machineMarks?.workspaces[workspaceId] ?? null}
+				projectName={project?.name ?? null}
+				workspaceName={workspace.name}
+			/>
+		);
+	};
+	const cardOf = ({ key, level }: SidebarRowTarget): React.ReactNode =>
+		level === 'workspace' ? workspaceCard(key) : agentCard(key);
 	const hover = useSidebarRowHover(listReference, cardOf);
 	const view = React.useSyncExternalStore(hover.subscribe, hover.getSnapshot);
 	const row = view?.target.element;
