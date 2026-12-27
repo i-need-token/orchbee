@@ -67,6 +67,18 @@
 			"page": true
 		},
 		{
+			"path": "appearance.accent_color",
+			"type": "auto-color",
+			"default": "auto",
+			"scope": "client",
+			"owner": "session",
+			"clients": "desktop",
+			"effect": "immediate",
+			"category": "themes",
+			"group": "accent",
+			"page": true
+		},
+		{
 			"path": "appearance.terminal_colors",
 			"type": "choice",
 			"choices": ["theme", "host", "custom"],

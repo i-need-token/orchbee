@@ -193,6 +193,7 @@ fn values(setting: &SettingKey) -> String {
             shape,
         } => format!("{shape}, up to {maximum_bytes} bytes"),
         SettingValue::Color => "\"#rrggbb\" in lowercase hexadecimal".into(),
+        SettingValue::AutoColor => "\"auto\", or \"#rrggbb\" in lowercase hexadecimal".into(),
         SettingValue::Theme => {
             "a color-theme id of lowercase letters, digits and hyphens, up to 64 characters".into()
         }

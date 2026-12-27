@@ -74,6 +74,7 @@ fn entry(setting: &SettingKey) -> Vec<(&'static str, Value)> {
             ("maximumBytes", json!(maximum_bytes)),
         ]),
         V::Color => fields.push(("type", json!("color"))),
+        V::AutoColor => fields.push(("type", json!("auto-color"))),
         V::Theme => fields.extend([
             ("type", json!("theme")),
             ("maximumBytes", json!(THEME_ID_BYTES)),

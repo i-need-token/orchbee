@@ -71,12 +71,16 @@ const WORKTREE_BASE: &str = "worktrees.base";
 /// Longest color-theme id, the bound the typed values admit.
 const THEME_ID_BYTES: usize = 64;
 
+/// What a [`SettingValue::AutoColor`] key holds while Orchbee chooses the color.
+const AUTO_COLOR: &str = "auto";
+
 /// Settings-page category, in page order. Display names belong to each client's localization.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum SettingCategory {
     General,
     Appearance,
-    /// Holds the light and dark theme choices, whose keys stay in the `appearance` table.
+    /// Holds the theme color and the light and dark theme choices, whose keys stay in the
+    /// `appearance` table.
     Themes,
     Terminal,
     /// Where new worktrees go and each repository's creation defaults.
@@ -122,6 +126,8 @@ pub enum SettingGroup {
     TerminalColors,
     TerminalText,
     Sidebar,
+    /// The color of what acts or is chosen, whichever theme shows.
+    Accent,
     Light,
     Dark,
     Input,
@@ -162,6 +168,7 @@ impl SettingGroup {
             Self::TerminalColors => "tcolors",
             Self::TerminalText => "text",
             Self::Sidebar => "sidebar",
+            Self::Accent => "accent",
             Self::Light => "light",
             Self::Dark => "dark",
             Self::Input => "input",
@@ -283,6 +290,8 @@ pub enum SettingValue {
     },
     /// `#` followed by six lowercase hexadecimal digits.
     Color,
+    /// A color as [`Self::Color`] writes it, or `auto` for the one Orchbee chooses.
+    AutoColor,
     /// A color-theme id: lowercase letters, digits and single hyphens, at most 64 characters.
     Theme,
     /// An absolute folder, a folder under `~`, or one relative to the settings file.
@@ -444,7 +453,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         D::Text("orchbee-light"),
         (C::Themes, G::Light),
         CLIENT,
-        "Color theme in light appearance; an id this build does not ship reads as Orchbee Light.",
+        "Color theme in light appearance; an id this build does not ship reads as orchbee-light.",
     )
     .page(),
     key(
@@ -453,9 +462,19 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         D::Text("orchbee-dark"),
         (C::Themes, G::Dark),
         CLIENT,
-        "Color theme in dark appearance; an id this build does not ship reads as Orchbee Dark.",
+        "Color theme in dark appearance; an id this build does not ship reads as orchbee-dark.",
     )
     .page(),
+    key(
+        "appearance.accent_color",
+        V::AutoColor,
+        D::Text(AUTO_COLOR),
+        (C::Themes, G::Accent),
+        CLIENT,
+        "Color of buttons, links, focus and what is chosen in the desktop app; auto takes the color theme's own.",
+    )
+    .page()
+    .clients(DESKTOP),
     key(
         "appearance.terminal_colors",
         V::Choice(&["theme", "host", "custom"]),
@@ -1369,14 +1388,14 @@ impl SettingKey {
                 }
                 Ok(Scalar::Text(value.to_owned()))
             }
-            V::Color => {
+            V::Color | V::AutoColor => {
                 let value = value.as_str().ok_or("wrong-type")?;
                 let digits = value.strip_prefix('#').unwrap_or_default();
-                if digits.len() == 6
+                let color = digits.len() == 6
                     && digits
                         .bytes()
-                        .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'))
-                {
+                        .all(|byte| byte.is_ascii_digit() || matches!(byte, b'a'..=b'f'));
+                if color || (self.value == V::AutoColor && value == AUTO_COLOR) {
                     Ok(Scalar::Text(value.to_owned()))
                 } else {
                     Err("invalid-value")

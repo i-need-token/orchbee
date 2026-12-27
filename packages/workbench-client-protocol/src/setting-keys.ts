@@ -83,6 +83,18 @@ export const SETTING_KEY_TABLE = {
 			page: true,
 		},
 		{
+			path: 'appearance.accent_color',
+			type: 'auto-color',
+			default: 'auto',
+			scope: 'client',
+			owner: 'session',
+			clients: 'desktop',
+			effect: 'immediate',
+			category: 'themes',
+			group: 'accent',
+			page: true,
+		},
+		{
 			path: 'appearance.terminal_colors',
 			type: 'choice',
 			choices: ['theme', 'host', 'custom'],
@@ -1222,6 +1234,8 @@ function isSettingValue<Key extends SettingKey>(
 			return definition.choices.some((choice) => choice === value);
 		case 'color':
 			return typeof value === 'string' && COLOR.test(value);
+		case 'auto-color':
+			return typeof value === 'string' && (value === 'auto' || COLOR.test(value));
 		case 'theme':
 			return text(value, definition.maximumBytes) && THEME_ID.test(value);
 		case 'text':

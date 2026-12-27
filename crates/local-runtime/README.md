@@ -1711,7 +1711,7 @@ Each top-level table names the page category whose keys it mainly holds: `[gener
 `[worktrees]` holds checkout and [repository defaults](../../apps/orchbee/docs/windows-worktrees.md#repository-defaults). `[update]` holds update preferences. `[explorer]` and `[git]` keep VS Code's names for
 keys of the File Bar category. The page category is metadata,
 so a key can appear under another category's group, as the table below shows. Themes is the one
-category without a table of its own: its two keys keep their `[appearance]` paths, the single
+category without a table of its own: its three keys keep their `[appearance]` paths, the single
 exception to a table naming its category. `<platform>` stands for `windows`, `macos` or `linux`,
 `<action>` for a registered Client action and `*` for any name. `orchbee config default` prints
 every key's purpose, allowed values and default.
@@ -1722,6 +1722,7 @@ every key's purpose, allowed values and default.
 | `appearance.mode`                                                                           | `"system"`                       | Appearance / Theme                   |
 | `appearance.light_theme`                                                                    | `"orchbee-light"`                | Themes / Light                       |
 | `appearance.dark_theme`                                                                     | `"orchbee-dark"`                 | Themes / Dark                        |
+| `appearance.accent_color`                                                                   | `"auto"`                         | Themes / Accent (Desktop)            |
 | `appearance.terminal_colors`                                                                | `"theme"`                        | Appearance / Terminal colors         |
 | `appearance.custom_foreground`, `custom_background`                                         | `"#141414"`, `"#fcfcfc"`         | Appearance / Terminal colors         |
 | `appearance.window_title`                                                                   | `"{hostname}: {workspace}"`      | file only                            |
