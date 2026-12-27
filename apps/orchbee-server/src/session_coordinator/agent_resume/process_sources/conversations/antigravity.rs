@@ -244,13 +244,19 @@ pub(super) fn earlier(home: &Path, folder: &str) -> (Vec<Earlier>, bool) {
             if noted.and_then(|noted| noted.get("is_internal")?.as_bool()) == Some(true) {
                 return None;
             }
+            let written = |path: &Path| modified(&fs::metadata(path).ok()?);
+            let said = forks::transcript(&root, &id).and_then(|record| written(&record));
             // agy keeps one in which the person only ran commands without a transcript or a title.
-            let kept = forks::transcript(&root, &id)
-                .or_else(|| Some(annotation(&root, &id)).filter(|path| path.is_file()))?;
-            let last_active = noted
+            let kept = said.or_else(|| written(&annotation(&root, &id)))?;
+            let noted = noted
                 .and_then(|noted| noted.get("last_modified_time")?.as_str())
-                .and_then(rfc3339_milliseconds)
-                .or_else(|| modified(&fs::metadata(kept).ok()?))?;
+                .and_then(rfc3339_milliseconds);
+            // agy notes when the database changed, which after a run that was cut off its next start
+            // does too; a transcript changes only with what is said.
+            let last_active = match (noted, said) {
+                (Some(noted), Some(said)) => noted.min(said),
+                (noted, _) => noted.unwrap_or(kept),
+            };
             Some((last_active, id))
         })
         .collect();

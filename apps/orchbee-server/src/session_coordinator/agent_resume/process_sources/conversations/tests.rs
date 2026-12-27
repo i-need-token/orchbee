@@ -19,6 +19,7 @@ use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    time::{Duration, SystemTime},
 };
 
 const THREAD: &str = "019a8b6e-5f0e-7c11-9d3e-2b4f6a8c0d1e";
@@ -454,6 +455,13 @@ fn an_antigravity_list_holds_what_its_files_place_in_the_folder_without_internal
             json!({"step_index": 0, "type": "USER_INPUT", "content": "<USER_REQUEST>\nMove the config\n</USER_REQUEST>"}),
         ],
     );
+    // agy noted a later change of its database, which nobody's words made.
+    let said_at = SystemTime::UNIX_EPOCH + Duration::from_secs(1_796_817_600);
+    fs::File::options()
+        .write(true)
+        .open(root.join("brain/moved/.system_generated/logs/transcript_full.jsonl"))
+        .and_then(|transcript| transcript.set_modified(said_at))
+        .unwrap();
     // A transcript whose one request is a slash command names nothing.
     write(
         &root.join("brain/latest/.system_generated/logs/transcript.jsonl"),
@@ -471,8 +479,8 @@ fn an_antigravity_list_holds_what_its_files_place_in_the_folder_without_internal
     assert_eq!(
         rows(&list),
         [
-            ("moved", Some("Move the config")),
             ("titled", Some("Plan the release")),
+            ("moved", Some("Move the config")),
             ("latest", None)
         ]
     );

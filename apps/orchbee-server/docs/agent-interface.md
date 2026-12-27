@@ -255,8 +255,9 @@ own files, read only for that request.
   it, else by `cache/last_conversations.json`, which names each folder's latest, and leaves out one
   that only its database places, one `cache/conversation_metadata.json` marks `is_internal`, and
   one with neither a transcript nor a title file, which is how agy keeps a conversation in which
-  the person only ran commands; its last activity is that file's `last_modified_time`, else when
-  its transcript or title file was written. Of agy's 50 newest, a row also tells what was said last,
+  the person only ran commands; its last activity is that file's `last_modified_time` or, where that
+  is earlier, when its transcript was written, as agy's start also changes the database of a run that
+  was cut off, else when its title file was written. Of agy's 50 newest, a row also tells what was said last,
   as long as the encoded list stays under 240 KiB: from the last 256 KiB of its transcript, the start
   of the person's last message that is more than a slash command and of the last thing agy finished
   saying after it. Claude Code's are the transcripts in
