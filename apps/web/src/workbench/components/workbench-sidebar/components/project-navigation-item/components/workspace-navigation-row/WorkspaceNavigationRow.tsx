@@ -23,10 +23,7 @@ import type {
 	WorkbenchMainAgentRowView,
 	WorkbenchWorkspaceAgentOverviewView,
 } from '../../../../../../types/workbench-agent-overview';
-import type {
-	WorkbenchMachineMark,
-	WorkbenchWorkspaceMachineMark,
-} from '../../../../../../types/workbench-other-machines';
+import type { WorkbenchWorkspaceMachineMark } from '../../../../../../types/workbench-other-machines';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../../../utils/workbench-agent-row-menu';
 import { WorkbenchActionContextMenuContent } from '../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import type { WorkbenchSidebarWorkspaceLocation } from '../../../../hooks/useWorkbenchSidebarWorkspaceLocations';
@@ -116,8 +113,6 @@ interface WorkspaceNavigationRowProps {
 	) => void;
 	readonly agentOverview: WorkbenchWorkspaceAgentOverviewView | undefined;
 	readonly agentMenu?: WorkspaceAgentMenu | undefined;
-	/** The machine a folded main Agent's line names, by Presentation ID, where one does. */
-	readonly agentMarks: Readonly<Record<string, WorkbenchMachineMark>> | undefined;
 	/** Change machine, where the window holds other machines' Sessions. */
 	readonly machineMenu?: WorkspaceMachineMenu | undefined;
 	/** Reveal in File Bar and View Changes, where the window offers them. */
@@ -198,7 +193,6 @@ export function WorkspaceNavigationRow(
 		activateWorkspace,
 		agentOverview,
 		agentMenu,
-		agentMarks,
 		machineMenu,
 		fileBarMenu,
 		deleteWorkspace,
@@ -356,7 +350,6 @@ export function WorkspaceNavigationRow(
 								data-current={(active && !currentAgentBelow) || undefined}
 								data-current-agent-below={currentAgentBelow || undefined}
 								data-disconnected={disconnected || undefined}
-								data-machine-mark-host=''
 								data-navigation-icon-row=''
 								data-navigation-reorder-row='true'
 								data-workspace-row={workspace.id}
@@ -544,12 +537,7 @@ export function WorkspaceNavigationRow(
 								className={styles['line3']}
 								data-agent-status={mainLineRow === undefined ? '' : undefined}
 							>
-								{mainLineRow === undefined ? null : (
-									<WorkspaceMainAgentLine
-										mark={agentMarks?.[mainLineRow.main.presentationId]}
-										row={mainLineRow}
-									/>
-								)}
+								{mainLineRow === undefined ? null : <WorkspaceMainAgentLine row={mainLineRow} />}
 								{mainLineRow === undefined && singleStatusLine ? (
 									<WorkspaceAgentStatusLine
 										glyphs={agentOverview.mainRows.map((row) => row.mainGlyph)}

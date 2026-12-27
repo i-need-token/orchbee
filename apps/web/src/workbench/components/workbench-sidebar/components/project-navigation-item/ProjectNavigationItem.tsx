@@ -439,7 +439,6 @@ export function ProjectNavigationItem({
 								toggleWorkspaceAgents={toggleWorkspaceAgents}
 								workspace={workspace}
 								worktrees={worktreeMenu(workspace.id)}
-								agentMarks={machineMarks?.agents}
 								machineMark={machineMarks?.workspaces[workspace.id] ?? null}
 							/>
 						);

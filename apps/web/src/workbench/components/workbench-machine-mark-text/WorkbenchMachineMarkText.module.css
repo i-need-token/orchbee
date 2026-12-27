@@ -58,56 +58,8 @@
 	pointer-events: none;
 }
 
-/* A mark that folds is its `@` alone, drawn here so the mark's text stays the whole name: the name
-   is out of the layout, so the mark is as wide as the sign and the title beside it keeps the room.
-   Its host, the ancestor marked `data-machine-mark-host`, unfolds it while it is current, under the
-   pointer, focused or has its menu open; then the mark is laid out as any other. */
-.mark[data-folds] {
-	display: flex;
-}
-
-.mark[data-folds]::before {
-	content: '@';
-}
-
-.mark[data-folds] > * {
-	display: none;
-}
-
-:global([data-machine-mark-host]):is(
-		:hover,
-		[data-popup-open],
-		:has(:focus-visible),
-		[data-current]
-	)
-	.mark[data-folds] {
-	display: grid;
-}
-
-:global([data-machine-mark-host]):is(
-		:hover,
-		[data-popup-open],
-		:has(:focus-visible),
-		[data-current]
-	)
-	.mark[data-folds]::before {
-	content: none;
-}
-
-:global([data-machine-mark-host]):is(
-		:hover,
-		[data-popup-open],
-		:has(:focus-visible),
-		[data-current]
-	)
-	.mark[data-folds]
-	> * {
-	display: block;
-}
-
 /* Text beside a glyph sits on its center line (G19): trimmed to cap height, raised by the shared
    shift, and padded so ascenders and descenders stay inside the truncation clip. */
-.mark[data-beside-glyph][data-folds]::before,
 .mark[data-beside-glyph] > .head,
 .mark[data-beside-glyph] > .end,
 .mark[data-beside-glyph] > .fitted {
