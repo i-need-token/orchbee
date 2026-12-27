@@ -293,8 +293,7 @@
 /* Text beside icons sits on the icons' center line (G19): trimmed to its cap height and baseline,
    then raised a quarter of the cap height's lead over the x-height; the padding keeps ascenders
    and descenders inside the truncation clip. */
-.title,
-.provider {
+.title {
 	padding-block: var(--ob-ref-space-1);
 	overflow: hidden;
 	text-box: trim-both cap alphabetic;
@@ -305,18 +304,6 @@
 .title {
 	flex: 0 1 auto;
 	min-width: 0;
-}
-
-/* The provider stays whole while the title truncates first (ORC-319). */
-.provider {
-	flex: 0 0 auto;
-	max-width: 70%;
-	color: var(--ob-sys-color-text-muted);
-}
-
-.provider::before {
-	padding-inline: var(--ob-ref-space-1);
-	content: '·';
 }
 
 /* Touch sizes (D18): an Agent row is a 44 px row. */

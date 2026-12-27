@@ -1,7 +1,6 @@
 import { ProductIcon } from '@orchbee/ui/components';
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { AgentProviderIcon, hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
 import type { WorkbenchMainAgentRowView } from '../../../../../../types/workbench-agent-overview';
 import styles from './WorkspaceMainAgentLine.module.css';
@@ -12,39 +11,16 @@ interface WorkspaceMainAgentLineProps {
 
 /**
  * A folded Workspace's line for its one main Agent row without sub-Agents: the main terminal's state
- * glyph, or the terminal icon where it runs no Agent, and its name, and at the line's end its
- * product's mark, whether the Agent sets a title or not; a product without a mark is named after the name in
- * quieter text instead, unless the name is that already. It is no target and has no
- * tooltip or menu of its own: a press or a right-click on it is one on the Workspace row.
+ * glyph, or the terminal icon where it runs no Agent, and what names it, as on its own row. It is no
+ * target and has no tooltip or menu of its own: a press or a right-click on it is one on the
+ * Workspace row.
  */
-export function WorkspaceMainAgentLine({ row }: WorkspaceMainAgentLineProps): ReactNode {
-	const { main } = row;
-	const markPrefix = useId();
+export function WorkspaceMainAgentLine({ row: { main } }: WorkspaceMainAgentLineProps): ReactNode {
 	let name: string;
-	let provider: ReactNode = null;
-	let product: ReactNode = null;
-	if (main.kind === 'terminal') {
-		name = main.title;
-	} else {
-		// An untitled Agent's name is its product's, so the line names the product once; the mark shows
-		// whether the Agent sets a title or not.
-		name = main.titleLabel === '' ? main.agentLabel : main.titleLabel;
-		if (hasAgentProductMark(main.providerId)) {
-			product = (
-				<span className={styles['mark']}>
-					<AgentProviderIcon agents={[main.providerId]} gradientPrefix={markPrefix} />
-				</span>
-			);
-		} else if (main.titleLabel !== '') {
-			provider = <span className={styles['provider']}>{main.agentLabel}</span>;
-		}
-	}
+	if (main.kind === 'terminal') name = main.title;
+	else name = main.titleLabel === '' ? main.agentLabel : main.titleLabel;
 	return (
-		<span
-			className={styles['line']}
-			data-current={row.current || undefined}
-			data-slot='workbench-workspace-main-agent'
-		>
+		<span className={styles['line']} data-slot='workbench-workspace-main-agent'>
 			<span className={styles['glyph']}>
 				{main.kind === 'agent' ? (
 					<AgentStateGlyph status={main.status} />
@@ -53,8 +29,6 @@ export function WorkspaceMainAgentLine({ row }: WorkspaceMainAgentLineProps): Re
 				)}
 			</span>
 			<span className={styles['name']}>{name}</span>
-			{provider}
-			{product}
 		</span>
 	);
 }

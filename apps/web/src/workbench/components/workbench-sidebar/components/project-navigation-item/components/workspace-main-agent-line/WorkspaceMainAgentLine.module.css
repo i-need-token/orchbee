@@ -1,5 +1,5 @@
-/* The glyph and name lead the folded Workspace's 12 px third line, which the line fills, and the
-   product mark ends it: the name truncates before the mark. */
+/* The glyph and name of the folded Workspace's 12 px third line, which the line fills; a name it
+   cannot hold is truncated. */
 .line {
 	display: flex;
 	min-width: 0;
@@ -15,8 +15,7 @@
 	justify-content: center;
 }
 
-.name,
-.provider {
+.name {
 	min-width: 0;
 	padding-block: var(--ob-ref-space-1);
 	overflow: hidden;
@@ -29,35 +28,4 @@
 .name {
 	flex: 0 1 auto;
 	color: var(--ob-sys-color-text-secondary);
-}
-
-/* A product without a mark follows the name after a dot, and stays whole while the name truncates
-   first, as on an Agent row; the line's gap stands before the dot. */
-.provider {
-	flex: 0 0 auto;
-	max-width: 70%;
-}
-
-.provider::before {
-	padding-inline-end: var(--ob-ref-space-1);
-	content: '·';
-}
-
-/* The mark stands at the line's end, centered in a 16 px box, in its product's own colors, in the
-   primary text color where the product draws it in one ink. It is a little transparent
-   until the main Agent is current: the line's sign that the shown terminal is
-   this Agent's. */
-.mark {
-	display: inline-flex;
-	width: var(--ob-ref-size-icon-md);
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	margin-inline-start: auto;
-	color: var(--ob-sys-color-text-primary);
-	transition: opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
-}
-
-.line:not([data-current]) .mark {
-	opacity: var(--ob-sys-opacity-muted);
 }

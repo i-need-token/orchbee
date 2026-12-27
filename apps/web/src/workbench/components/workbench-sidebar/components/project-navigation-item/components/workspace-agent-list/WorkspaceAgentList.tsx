@@ -2,7 +2,6 @@ import { ContextMenu, ContextMenuTrigger, ProductIcon } from '@orchbee/ui/compon
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import { useId, type MouseEvent, type ReactNode } from 'react';
 
-import { hasAgentProductMark } from '../../../../../../../agent-provider-icon';
 import { AgentStateGlyph } from '../../../../../../../agent-state-glyph';
 import type { WorkbenchRunningClock } from '../../../../../../model/WorkbenchRunningClock';
 import type {
@@ -153,13 +152,14 @@ interface WorkspaceAgentRowProps {
 
 /**
  * One row: its sign, the state's hexagon or the terminal icon, then the title, which has the rest of
- * the row's width. The hexagon keeps its state's color whatever the row's state. A product without a mark is named after the title,
- * unless the title is that name already. How long the row's state has lasted, in its largest whole
- * unit and only from the first minute on, describes the row's control in words; the Sidebar's card
- * beside the row shows it, with the whole title and more of the Agent. A press anywhere on the row
- * but its fold opens its terminal. The current row takes the current fill across its whole width, as
- * the Workspace above it does. A double-click on a finished Agent marks its turn as seen, as typing
- * into it does, where the Server takes that. A right-click opens the row's menu, where it has one.
+ * the row's width. The hexagon keeps its state's color whatever the row's state. The title is the
+ * product's name where nothing names the Agent. How long the row's state has lasted, in its largest
+ * whole unit and only from the first minute on, describes the row's control in words; the Sidebar's
+ * card beside the row shows it, with the whole title, the product and more of the Agent. A press
+ * anywhere on the row but its fold opens its terminal. The current row takes the current fill across
+ * its whole width, as the Workspace above it does. A double-click on a finished Agent marks its turn
+ * as seen, as typing into it does, where the Server takes that. A right-click opens the row's menu,
+ * where it has one.
  */
 function WorkspaceAgentRow({
 	accessibleLabel,
@@ -179,15 +179,12 @@ function WorkspaceAgentRow({
 	const since = agent?.since ?? null;
 	const timeId = useId();
 	let title: string;
-	let provider: string | null = null;
 	if (agent === null) {
 		title = row.kind === 'terminal' ? row.title : '';
 	} else if (agent.titleLabel === '') {
 		title = agent.agentLabel;
 	} else {
 		title = agent.titleLabel;
-		// The card shows a product's mark; a product without one is named on the row too.
-		if (!hasAgentProductMark(agent.providerId)) provider = agent.agentLabel;
 	}
 	// Portaled menus are not inside the row, so only a click within it opens the terminal.
 	const within = (event: MouseEvent<HTMLLIElement>) =>
@@ -246,7 +243,6 @@ function WorkspaceAgentRow({
 			)}
 			<span className={styles['text']}>
 				<span className={styles['title']}>{title}</span>
-				{provider === null ? null : <span className={styles['provider']}>{provider}</span>}
 			</span>
 			{since === null ? null : (
 				<WorkspaceAgentTime clock={clock} descriptionId={timeId} since={since} />
