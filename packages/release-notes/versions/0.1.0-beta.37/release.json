@@ -1,0 +1,94 @@
+{
+	"version": "0.1.0-beta.37",
+	"date": "2026-12-27",
+	"entries": [
+		{
+			"id": "antigravity-conversations",
+			"kind": "new"
+		},
+		{
+			"id": "conversation-start",
+			"kind": "new"
+		},
+		{
+			"id": "conversation-context",
+			"kind": "new"
+		},
+		{
+			"id": "new-look",
+			"kind": "new"
+		},
+		{
+			"id": "color-schemes",
+			"kind": "new"
+		},
+		{
+			"id": "project-bar",
+			"kind": "new"
+		},
+		{
+			"id": "workspace-icons",
+			"kind": "new"
+		},
+		{
+			"id": "sidebar-cards",
+			"kind": "new"
+		},
+		{
+			"id": "agent-in-this-terminal",
+			"kind": "new"
+		},
+		{
+			"id": "whats-new",
+			"kind": "new"
+		},
+		{
+			"id": "diagrams",
+			"kind": "new"
+		},
+		{
+			"id": "update-steps",
+			"kind": "improved"
+		},
+		{
+			"id": "git-graph-menus",
+			"kind": "improved"
+		},
+		{
+			"id": "floating-window-moves",
+			"kind": "improved"
+		},
+		{
+			"id": "panel-titles",
+			"kind": "improved"
+		},
+		{
+			"id": "maximize-tabs",
+			"kind": "improved"
+		},
+		{
+			"id": "machine-colors",
+			"kind": "improved"
+		},
+		{
+			"id": "codex-paste-windows",
+			"kind": "fixed"
+		},
+		{
+			"id": "terminal-after-forced-end",
+			"kind": "fixed"
+		},
+		{
+			"id": "agent-options-once",
+			"kind": "fixed"
+		},
+		{
+			"id": "page-profile-keys",
+			"kind": "fixed"
+		},
+		{
+			"id": "busy-installation-check",
+			"kind": "fixed"
+		}
+	]
+}

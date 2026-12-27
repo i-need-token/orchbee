@@ -1,0 +1,79 @@
+{
+	"antigravity-conversations": {
+		"title": "Antigravity CLI as a conversation",
+		"text": "Press **Conversation** at the top of an Antigravity CLI Panel and its work shows as a chat: answers, changed files, questions and the commands it wants to run, each with buttons to reply. The same Agent keeps running in the terminal, one press away."
+	},
+	"conversation-start": {
+		"title": "A new conversation starts with what you want done",
+		"text": "After you have used the conversation once, a new Antigravity CLI Tab opens with an input box. Choose the folder, the model and the effort there and write your first message, or go on with an earlier conversation of that folder."
+	},
+	"conversation-context": {
+		"title": "How much context is left",
+		"text": "A ring beside the model fills up to the point where Antigravity CLI compacts the conversation by itself. Rest on it to see how much is used and left, and to compact right away."
+	},
+	"new-look": {
+		"title": "A new look",
+		"text": "Calmer surfaces, lighter text, one raised place for what is current, and icons drawn for Orchbee, in every part of the window."
+	},
+	"color-schemes": {
+		"title": "Twenty color schemes and a theme color",
+		"text": "Settings › Themes offers ten light and ten dark schemes made for Orchbee beside the well-known ones. The theme color of buttons, links and switches is yours too: one of eleven, a random one or any other."
+	},
+	"project-bar": {
+		"title": "Projects at the window's edge",
+		"text": "A narrow bar at the left shows each Project as a tile. Press one, and the Sidebar lists that Project alone. A yellow or red sign says that an Agent there needs you, also while the Sidebar is hidden."
+	},
+	"workspace-icons": {
+		"title": "Icons for Projects and Workspaces",
+		"text": "Right-click one and choose **Change Icon…**: a symbol, letters or a picture of your own, in any color."
+	},
+	"sidebar-cards": {
+		"title": "More about a row when you rest on it",
+		"text": "A card beside the Sidebar shows an Agent's state, type, folder and machine, or a Workspace's branch and changes. Press the eye beside a line to keep it at the end of every Agent's row."
+	},
+	"agent-in-this-terminal": {
+		"title": "Run an Agent in the terminal you are in",
+		"text": "The terminal's menu starts it right there instead of in a new Tab, with the arguments and the environment you set for it."
+	},
+	"whats-new": {
+		"title": "What's new, inside Orchbee",
+		"text": "Settings › About › What's new lists what every version changed, in your language."
+	},
+	"diagrams": {
+		"title": "Diagrams in previews",
+		"text": "A Markdown preview draws Mermaid diagrams."
+	},
+	"update-steps": {
+		"text": "After you press Update, the sign at the lower left stays and says how far it is until the new version runs. With automatic downloads off, Orchbee still looks for new versions and marks Settings with a dot."
+	},
+	"git-graph-menus": {
+		"text": "The Git Graph's menus are short and use Git's own words, and tags have one of their own. You can show one branch alone or hide it, pull, push a tag to the remote you choose, switch the repository and choose the columns."
+	},
+	"floating-window-moves": {
+		"text": "The floating window moves and resizes freely and stays where it is while you work beside it. A double click on its bar fills the window, another brings it back, and picture in picture goes anywhere."
+	},
+	"panel-titles": {
+		"text": "Terminals, files and web pages show their title and menu in the same place, also when a Tab holds only one."
+	},
+	"maximize-tabs": {
+		"text": "The menu of any Tab maximizes the whole row of Tabs it stands in."
+	},
+	"machine-colors": {
+		"text": "A machine can have any color, in Settings › Machines."
+	},
+	"codex-paste-windows": {
+		"text": "On Windows, a long paste into Codex arrives at once. Before, 6,000 characters took twelve seconds."
+	},
+	"terminal-after-forced-end": {
+		"text": "On Windows, a terminal takes commands again after a program in it was ended by force."
+	},
+	"agent-options-once": {
+		"text": "An option that your alias or function adds to an Agent is no longer added once more with every restart, until all of its options were dropped."
+	},
+	"page-profile-keys": {
+		"text": "A web page keeps the keyboard when you change its profile."
+	},
+	"busy-installation-check": {
+		"text": "On a busy computer, an `orchbee` command says that a check took too long, instead of asking you to verify the installation."
+	}
+}

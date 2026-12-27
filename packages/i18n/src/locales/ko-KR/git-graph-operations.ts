@@ -7,8 +7,6 @@ export const koKRGitGraphOperationsMessages = {
 		'모든 것이 시작하기 전 상태로 돌아갑니다. 이미 해결한 충돌은 사라집니다.',
 	'gitGraphOperations.abort.title':
 		'{operation, select, merge {이 병합 중단} rebase {이 리베이스 중단} pick {이 체리 픽 중단} other {이 되돌리기 중단}}',
-	'gitGraphOperations.activity':
-		'{act, select, delete {분기를 삭제하는 중…} fetch {페치하는 중…} merge {병합하는 중…} pick {커밋을 복사하는 중…} pull {풀하는 중…} push {푸시하는 중…} rebase {리베이스하는 중…} revert {변경 내용을 되돌리는 중…} rewrite {커밋을 다시 쓰는 중…} stash {스태시하는 중…} switch {전환하는 중…} other {작업하는 중…}}',
 	'gitGraphOperations.aside.conflicts':
 		'{done, select, none {} other {{done} }}커밋되지 않은 변경 내용을 다시 적용하는 중에 충돌이 발생했습니다. 무엇을 남길지 결정하세요. 변경 내용은 스태시에도 있으므로 아무것도 사라지지 않습니다.',
 	'gitGraphOperations.autostash.hint': '작업이 끝나면 바로 다시 적용됩니다.',
@@ -27,8 +25,6 @@ export const koKRGitGraphOperationsMessages = {
 	'gitGraphOperations.banner.ready': '더 결정할 것이 없습니다. 계속을 눌러 완료하세요.',
 	'gitGraphOperations.banner.rewriting': '{branch}의 커밋을 다시 쓰는 중',
 	'gitGraphOperations.banner.skip': '이 커밋 건너뛰기',
-	'gitGraphOperations.banner.title':
-		'{operation, select, merge {{branch}에 {name} 병합 중} rebase {{name} 위로 {branch} 리베이스 중} pick {{branch}에 {name} 복사 중} other {{name}의 변경 내용을 되돌리는 중}}',
 	'gitGraphOperations.blocked.along': '함께 가져가기',
 	'gitGraphOperations.blocked.alongDetail':
 		'따로 보관했다가 전환한 후 다시 적용합니다. 양쪽이 서로 다른 부분은 직접 결정해야 할 수 있습니다.',
@@ -114,11 +110,8 @@ export const koKRGitGraphOperationsMessages = {
 	'gitGraphOperations.drop.forward': '{name} 분기를 {onto}까지 앞으로 이동',
 	'gitGraphOperations.drop.merge': '{onto}에 {name} 병합…',
 	'gitGraphOperations.drop.move': '{name} 분기를 {onto}(으)로 이동…',
-	'gitGraphOperations.drop.pick':
-		'{count, plural, =1 {{onto}에 {name} 복사…} other {{onto}에 커밋 #개 복사…}}',
 	'gitGraphOperations.drop.pull': '{onto}에 {name} 풀{asks, select, true {…} other {}}',
 	'gitGraphOperations.drop.push': '{onto}에 {name} 푸시{asks, select, true {…} other {}}',
-	'gitGraphOperations.drop.rebase': '{onto} 위에 {name} 올리기…',
 	'gitGraphOperations.drop.update': '{name}에서 {onto} 업데이트',
 	'gitGraphOperations.edit.action': '{name} 처리 방법',
 	'gitGraphOperations.edit.done': '{branch}의 {count, plural, other {커밋 #개}}를 편집했습니다.',
@@ -142,8 +135,6 @@ export const koKRGitGraphOperationsMessages = {
 		'한 번에 처리하기에는 너무 많습니다. 텍스트를 줄이거나 커밋을 더 적게 선택한 후 다시 시도하세요.',
 	'gitGraphOperations.failure.nothingToCopy':
 		'{branch}에 이미 이 변경 내용이 있어 아무것도 추가하지 않았습니다.',
-	'gitGraphOperations.failure.nothingToUndo':
-		'{branch}에 이 변경 내용이 더 이상 없어 되돌릴 것이 없었습니다.',
 	'gitGraphOperations.failure.noUpstream':
 		'{gone, select, true {{branch} 분기가 추적하던 원격 분기가 없어졌습니다.} other {{branch} 분기는 아직 원격 분기를 추적하지 않습니다.}}',
 	'gitGraphOperations.failure.operation':
@@ -174,13 +165,11 @@ export const koKRGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.delete': '삭제…',
 	'gitGraphOperations.menu.discard': '모든 변경 내용 취소…',
 	'gitGraphOperations.menu.fetch': '페치',
-	'gitGraphOperations.menu.pickCurrent': '현재 분기에 복사',
 	'gitGraphOperations.menu.publish': '게시…',
 	'gitGraphOperations.menu.pull': '풀',
 	'gitGraphOperations.menu.push': '푸시',
 	'gitGraphOperations.menu.rename': '이름 바꾸기…',
 	'gitGraphOperations.menu.showWorkspace': '{workspace}(으)로 이동',
-	'gitGraphOperations.menu.takeBack': '마지막 커밋 실행 취소…',
 	'gitGraphOperations.menu.web': '{site}에서 열기',
 	'gitGraphOperations.merge.always': '항상 병합 커밋 만들기',
 	'gitGraphOperations.merge.alwaysHint':
@@ -213,29 +202,21 @@ export const koKRGitGraphOperationsMessages = {
 		'{other}이(가) 이미 있어 Git에서 두 이름을 함께 사용할 수 없습니다.',
 	'gitGraphOperations.name.empty': '이름을 입력하세요.',
 	'gitGraphOperations.name.exists': '{name}이(가) 이미 있습니다.',
-	'gitGraphOperations.pick.done':
-		'{count, plural, =1 {{branch}에 {name}을(를) 복사했습니다.} other {{branch}에 커밋 #개를 복사했습니다.}}',
 	'gitGraphOperations.pick.origin': '메시지에 원본 커밋 기록',
 	'gitGraphOperations.pick.pause':
 		'그중 하나에서 충돌이 발생하면 복사가 거기서 멈추고 결정을 기다립니다.',
 	'gitGraphOperations.pick.side': '병합 커밋입니다. 어느 쪽 변경 내용을 복사할까요?',
-	'gitGraphOperations.pick.submit': '{count, plural, =1 {커밋 복사} other {커밋 #개 복사}}',
 	'gitGraphOperations.pick.summary':
 		'{count, plural, =1 {{branch}에 같은 변경 내용을 담은 새 커밋이 생깁니다. 원본은 그대로 남습니다.} other {{branch}에 같은 변경 내용을 담은 새 커밋 #개가 오래된 것부터 생깁니다. 원본은 그대로 남습니다.}}',
-	'gitGraphOperations.pick.title':
-		'{count, plural, =1 {{branch}에 {name} 복사} other {{branch}에 커밋 #개 복사}}',
 	'gitGraphOperations.position.amend': '마지막 커밋 수정',
 	'gitGraphOperations.position.commit': '커밋',
 	'gitGraphOperations.position.create': '분기 생성',
 	'gitGraphOperations.position.fetch': '원격 분기에서 업데이트',
 	'gitGraphOperations.position.merge': '{name} 병합',
 	'gitGraphOperations.position.now': '현재',
-	'gitGraphOperations.position.pick': '커밋 복사',
 	'gitGraphOperations.position.pull': '풀',
 	'gitGraphOperations.position.rebase': '리베이스',
 	'gitGraphOperations.position.rename': '분기 이름 변경',
-	'gitGraphOperations.position.reset': '분기 이동',
-	'gitGraphOperations.position.revert': '커밋 되돌리기',
 	'gitGraphOperations.positions.back': '{branch} 분기를 뒤로 이동',
 	'gitGraphOperations.positions.branchName': '새 분기 이름',
 	'gitGraphOperations.positions.empty': 'Git에 {branch}의 이전 위치 기록이 없습니다.',
@@ -289,7 +270,6 @@ export const koKRGitGraphOperationsMessages = {
 		'{count, plural, =1 {유지하려면 {branch}(으)로 전환한 후 풀하세요. 강제 푸시하면 {upstream}을(를) 사용하는 모든 사람에게서 이 커밋이 사라집니다.} other {유지하려면 {branch}(으)로 전환한 후 풀하세요. 강제 푸시하면 {upstream}을(를) 사용하는 모든 사람에게서 이 커밋들이 사라집니다.}}',
 	'gitGraphOperations.push.title':
 		'{count, plural, =1 {{branch}에 없는 커밋이 {upstream}에 있습니다} other {{branch}에 없는 커밋 #개가 {upstream}에 있습니다}}',
-	'gitGraphOperations.rebase.done': '{branch} 분기가 이제 {name} 위에 있습니다.',
 	'gitGraphOperations.rebase.forward':
 		'{branch}에는 자체 커밋이 없으므로 {name}까지 그대로 앞으로 이동합니다.',
 	'gitGraphOperations.rebase.merges':
@@ -297,7 +277,6 @@ export const koKRGitGraphOperationsMessages = {
 	'gitGraphOperations.rebase.submit': '리베이스',
 	'gitGraphOperations.rebase.summary':
 		'{count, plural, =1 {{branch}에만 있는 커밋을 {name} 뒤에 다시 만들어 기록이 한 줄로 유지됩니다.} other {{branch}에만 있는 커밋 #개를 {name} 뒤에 다시 만들어 기록이 한 줄로 유지됩니다.}}',
-	'gitGraphOperations.rebase.title': '{name} 위에 {branch} 올리기',
 	'gitGraphOperations.reference.name': '{name}',
 	'gitGraphOperations.refused.apart': '연속되지 않음',
 	'gitGraphOperations.refused.away': '연결되지 않음',
@@ -354,21 +333,12 @@ export const koKRGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': '모든 변경 내용 유지, 커밋 준비',
 	'gitGraphOperations.reset.softDetail':
 		'위와 같지만 이미 스테이징되어 있어 바로 다시 커밋할 수 있습니다.',
-	'gitGraphOperations.reset.takeBack': '{name} 커밋 실행 취소',
-	'gitGraphOperations.reset.takeBackDone': '{name} 커밋을 실행 취소했습니다.',
-	'gitGraphOperations.reset.takeBackSubmit': '실행 취소',
-	'gitGraphOperations.reset.takeBackSubmitHard': '실행 취소하고 변경 내용 버리기',
 	'gitGraphOperations.reset.to': '{branch} 분기를 {name}(으)로 이동',
-	'gitGraphOperations.revert.done':
-		'{count, plural, =1 {{name}의 변경 내용을 되돌렸습니다.} other {커밋 #개의 변경 내용을 되돌렸습니다.}}',
 	'gitGraphOperations.revert.pause':
 		'그중 하나에서 충돌이 발생하면 거기서 멈추고 결정을 기다립니다.',
 	'gitGraphOperations.revert.side': '병합 커밋입니다. 어느 쪽 변경 내용을 되돌릴까요?',
-	'gitGraphOperations.revert.submit': '변경 내용 되돌리기',
 	'gitGraphOperations.revert.summary':
 		'{count, plural, =1 {변경 내용을 되돌리는 커밋을 추가합니다. 원래 커밋은 기록에 남으므로 다른 사람이 이미 받았어도 안전합니다.} other {변경 내용을 되돌리는 커밋 #개를 최신 것부터 추가합니다. 원래 커밋들은 기록에 남으므로 다른 사람이 이미 받았어도 안전합니다.}}',
-	'gitGraphOperations.revert.title':
-		'{count, plural, =1 {{name}의 변경 내용 되돌리기} other {커밋 #개의 변경 내용 되돌리기}}',
 	'gitGraphOperations.reword.done': '커밋 메시지를 변경했습니다.',
 	'gitGraphOperations.reword.submit': '메시지 변경',
 	'gitGraphOperations.reword.title': '{name}의 메시지 변경',
@@ -418,9 +388,7 @@ export const koKRGitGraphOperationsMessages = {
 	'gitGraphOperations.undo.submit': '실행 취소',
 	'gitGraphOperations.upstream.field': '원격 분기',
 	'gitGraphOperations.upstream.none': '없음',
-	'gitGraphOperations.upstream.submit': '저장',
 	'gitGraphOperations.upstream.summary': '풀과 푸시에 이 분기를 사용합니다.',
-	'gitGraphOperations.upstream.title': '{branch} 분기가 추적할 원격 분기 선택',
 	'gitGraphOperations.web.title': '웹에서 열기',
 	'gitGraphOperations.word.detached': '분리된 HEAD',
 	'gitGraphOperations.word.rebase': '리베이스 rebase',

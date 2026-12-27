@@ -7,8 +7,6 @@ export const frFRGitGraphOperationsMessages = {
 		'Tout revient à l’état d’avant le début. Les conflits déjà résolus sont perdus.',
 	'gitGraphOperations.abort.title':
 		'{operation, select, merge {Abandonner la fusion} rebase {Abandonner la rebase} pick {Abandonner le cherry-pick} other {Abandonner le revert}}',
-	'gitGraphOperations.activity':
-		'{act, select, delete {Suppression des branches…} fetch {Récupération…} merge {Fusion…} pick {Copie des commits…} pull {Tirage…} push {Envoi…} rebase {Rebase en cours…} revert {Annulation des modifications…} rewrite {Réécriture des commits…} stash {Remisage…} switch {Basculement…} other {Traitement en cours…}}',
 	'gitGraphOperations.aside.conflicts':
 		'{done, select, none {} other {{done} }}Le rétablissement de vos modifications non validées a provoqué des conflits. Décidez ce qui doit rester ; elles sont aussi conservées dans une remise, rien n’est perdu.',
 	'gitGraphOperations.autostash.hint': 'Elles sont rétablies juste après.',
@@ -27,8 +25,6 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.banner.ready': 'Il n’y a plus rien à décider. Continuez pour terminer.',
 	'gitGraphOperations.banner.rewriting': 'Réécriture des commits de {branch}',
 	'gitGraphOperations.banner.skip': 'Passer ce commit',
-	'gitGraphOperations.banner.title':
-		'{operation, select, merge {Fusion de {name} dans {branch}} rebase {Rebase de {branch} sur {name}} pick {Copie de {name} sur {branch}} other {Annulation des modifications de {name}}}',
 	'gitGraphOperations.blocked.along': 'Les emporter',
 	'gitGraphOperations.blocked.alongDetail':
 		'Elles sont mises de côté, puis rétablies après le basculement. Là où les deux côtés diffèrent, vous devrez peut-être trancher.',
@@ -124,11 +120,8 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.drop.forward': 'Avancer {name} jusqu’à {onto}',
 	'gitGraphOperations.drop.merge': 'Fusionner {name} dans {onto}…',
 	'gitGraphOperations.drop.move': 'Déplacer {name} vers {onto}…',
-	'gitGraphOperations.drop.pick':
-		'{count, plural, one {Copier {name} sur {onto}…} other {Copier # commits sur {onto}…}}',
 	'gitGraphOperations.drop.pull': 'Tirer {name} dans {onto}{asks, select, true {…} other {}}',
 	'gitGraphOperations.drop.push': 'Envoyer {name} vers {onto}{asks, select, true {…} other {}}',
-	'gitGraphOperations.drop.rebase': 'Placer {name} au-dessus de {onto}…',
 	'gitGraphOperations.drop.update': 'Mettre à jour {onto} depuis {name}',
 	'gitGraphOperations.edit.action': 'Action pour {name}',
 	'gitGraphOperations.edit.done':
@@ -155,8 +148,6 @@ export const frFRGitGraphOperationsMessages = {
 		'C’est trop en une seule fois. Raccourcissez le texte ou choisissez moins de commits, puis réessayez.',
 	'gitGraphOperations.failure.nothingToCopy':
 		'{branch} contient déjà ces modifications, rien n’a donc été ajouté.',
-	'gitGraphOperations.failure.nothingToUndo':
-		'{branch} ne contient plus ces modifications, il n’y avait donc rien à annuler.',
 	'gitGraphOperations.failure.noUpstream':
 		'{gone, select, true {La branche distante que suivait {branch} a disparu.} other {{branch} ne suit pas encore de branche distante.}}',
 	'gitGraphOperations.failure.operation':
@@ -189,13 +180,11 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.delete': 'Supprimer…',
 	'gitGraphOperations.menu.discard': 'Ignorer toutes les modifications…',
 	'gitGraphOperations.menu.fetch': 'Récupérer',
-	'gitGraphOperations.menu.pickCurrent': 'Copier sur la branche actuelle',
 	'gitGraphOperations.menu.publish': 'Publier…',
 	'gitGraphOperations.menu.pull': 'Tirer',
 	'gitGraphOperations.menu.push': 'Envoyer',
 	'gitGraphOperations.menu.rename': 'Renommer…',
 	'gitGraphOperations.menu.showWorkspace': 'Aller à {workspace}',
-	'gitGraphOperations.menu.takeBack': 'Reprendre le dernier commit…',
 	'gitGraphOperations.menu.web': 'Ouvrir sur {site}',
 	'gitGraphOperations.merge.always': 'Toujours créer un commit de fusion',
 	'gitGraphOperations.merge.alwaysHint':
@@ -228,31 +217,22 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.name.beside': '{other} existe, et Git ne peut pas conserver les deux noms.',
 	'gitGraphOperations.name.empty': 'Saisissez un nom.',
 	'gitGraphOperations.name.exists': '{name} existe déjà.',
-	'gitGraphOperations.pick.done':
-		'{count, plural, one {Commit {name} copié sur {branch}.} other {# commits copiés sur {branch}.}}',
 	'gitGraphOperations.pick.origin': 'Indiquer le commit d’origine dans le message',
 	'gitGraphOperations.pick.pause':
 		'Si l’un d’eux provoque un conflit, la copie s’arrête là et attend votre décision.',
 	'gitGraphOperations.pick.side':
 		'Ce commit est une fusion. Quelles modifications faut-il copier ?',
-	'gitGraphOperations.pick.submit':
-		'{count, plural, one {Copier le commit} other {Copier # commits}}',
 	'gitGraphOperations.pick.summary':
 		'{count, plural, one {{branch} reçoit un nouveau commit avec les mêmes modifications. L’original reste où il est.} other {{branch} reçoit # nouveaux commits avec les mêmes modifications, les plus anciens d’abord. Les originaux restent où ils sont.}}',
-	'gitGraphOperations.pick.title':
-		'{count, plural, one {Copier {name} sur {branch}} other {Copier # commits sur {branch}}}',
 	'gitGraphOperations.position.amend': 'Dernier commit modifié',
 	'gitGraphOperations.position.commit': 'Commit effectué',
 	'gitGraphOperations.position.create': 'Branche créée',
 	'gitGraphOperations.position.fetch': 'Mise à jour depuis la branche distante',
 	'gitGraphOperations.position.merge': 'Fusion de {name}',
 	'gitGraphOperations.position.now': 'Maintenant',
-	'gitGraphOperations.position.pick': 'Commit copié',
 	'gitGraphOperations.position.pull': 'Tirage effectué',
 	'gitGraphOperations.position.rebase': 'Rebase effectuée',
 	'gitGraphOperations.position.rename': 'Branche renommée',
-	'gitGraphOperations.position.reset': 'Branche déplacée',
-	'gitGraphOperations.position.revert': 'Commit annulé',
 	'gitGraphOperations.positions.back': 'Ramener {branch}',
 	'gitGraphOperations.positions.branchName': 'Nom de la nouvelle branche',
 	'gitGraphOperations.positions.empty': 'Git n’a gardé aucune trace des positions de {branch}.',
@@ -307,7 +287,6 @@ export const frFRGitGraphOperationsMessages = {
 		'{count, plural, one {Basculez vers {branch} et tirez pour le conserver. Un envoi forcé le supprime pour tous ceux qui utilisent {upstream}.} other {Basculez vers {branch} et tirez pour les conserver. Un envoi forcé les supprime pour tous ceux qui utilisent {upstream}.}}',
 	'gitGraphOperations.push.title':
 		'{count, plural, one {{upstream} contient un commit que {branch} n’a pas} other {{upstream} contient # commits que {branch} n’a pas}}',
-	'gitGraphOperations.rebase.done': '{branch} est maintenant au-dessus de {name}.',
 	'gitGraphOperations.rebase.forward':
 		'{branch} n’a pas de commits propres, elle avance donc simplement jusqu’à {name}.',
 	'gitGraphOperations.rebase.merges':
@@ -315,7 +294,6 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.rebase.submit': 'Rebaser',
 	'gitGraphOperations.rebase.summary':
 		'{count, plural, one {Le commit propre à {branch} est refait après {name}, l’historique reste ainsi sur une seule ligne.} other {Les # commits propres à {branch} sont refaits après {name}, l’historique reste ainsi sur une seule ligne.}}',
-	'gitGraphOperations.rebase.title': 'Placer {branch} au-dessus de {name}',
 	'gitGraphOperations.reference.name': '{name}',
 	'gitGraphOperations.refused.apart': 'Non consécutifs',
 	'gitGraphOperations.refused.away': 'Non connecté',
@@ -374,22 +352,13 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Tout conserver, prêt à valider',
 	'gitGraphOperations.reset.softDetail':
 		'Même chose, mais tout est déjà indexé, pour pouvoir refaire un commit immédiatement.',
-	'gitGraphOperations.reset.takeBack': 'Reprendre {name}',
-	'gitGraphOperations.reset.takeBackDone': 'Commit {name} repris.',
-	'gitGraphOperations.reset.takeBackSubmit': 'Reprendre',
-	'gitGraphOperations.reset.takeBackSubmitHard': 'Reprendre et tout ignorer',
 	'gitGraphOperations.reset.to': 'Déplacer {branch} vers {name}',
-	'gitGraphOperations.revert.done':
-		'{count, plural, one {Modifications de {name} annulées.} other {Modifications de # commits annulées.}}',
 	'gitGraphOperations.revert.pause':
 		'Si l’un d’eux provoque un conflit, l’opération s’arrête là et attend votre décision.',
 	'gitGraphOperations.revert.side':
 		'Ce commit est une fusion. Quelles modifications faut-il annuler ?',
-	'gitGraphOperations.revert.submit': 'Annuler les modifications',
 	'gitGraphOperations.revert.summary':
 		'{count, plural, one {Ajoute un commit qui les annule. Le commit reste dans l’historique : c’est donc sans risque, même si d’autres l’ont déjà récupéré.} other {Ajoute # commits qui les annulent, les plus récents d’abord. Les commits restent dans l’historique : c’est donc sans risque, même si d’autres les ont déjà récupérés.}}',
-	'gitGraphOperations.revert.title':
-		'{count, plural, one {Annuler les modifications de {name}} other {Annuler les modifications de # commits}}',
 	'gitGraphOperations.reword.done': 'Message modifié.',
 	'gitGraphOperations.reword.submit': 'Modifier le message',
 	'gitGraphOperations.reword.title': 'Modifier le message de {name}',
@@ -442,9 +411,7 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.undo.submit': 'Annuler',
 	'gitGraphOperations.upstream.field': 'Branche distante',
 	'gitGraphOperations.upstream.none': 'Aucune',
-	'gitGraphOperations.upstream.submit': 'Enregistrer',
 	'gitGraphOperations.upstream.summary': 'Les commandes Tirer et Envoyer utilisent cette branche.',
-	'gitGraphOperations.upstream.title': 'Choisir la branche distante que suit {branch}',
 	'gitGraphOperations.web.title': 'Ouvrir sur le Web',
 	'gitGraphOperations.word.detached': 'HEAD détachée',
 	'gitGraphOperations.word.rebase': 'rebase',

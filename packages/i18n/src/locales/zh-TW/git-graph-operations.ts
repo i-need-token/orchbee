@@ -6,8 +6,6 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.abort.summary': '一切都會回到開始之前的狀態。已經解決的衝突不會保留。',
 	'gitGraphOperations.abort.title':
 		'{operation, select, merge {中止這次合併} rebase {中止這次重定基底} pick {中止這次揀選} other {中止這次還原}}',
-	'gitGraphOperations.activity':
-		'{act, select, delete {正在刪除分支…} fetch {正在擷取…} merge {正在合併…} pick {正在複製提交…} pull {正在提取…} push {正在推送…} rebase {正在重定基底…} revert {正在復原變更…} rewrite {正在改寫提交…} stash {正在儲藏…} switch {正在切換…} other {正在處理…}}',
 	'gitGraphOperations.aside.conflicts':
 		'{done, select, none {} other {{done}}}放回未提交的變更時發生衝突。請決定要保留哪些內容；這些變更也還在儲藏中，不會遺失。',
 	'gitGraphOperations.autostash.hint': '完成後會立刻放回。',
@@ -25,8 +23,6 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.banner.ready': '沒有需要決定的項目了。按「繼續」即可完成。',
 	'gitGraphOperations.banner.rewriting': '正在改寫 {branch} 的提交',
 	'gitGraphOperations.banner.skip': '略過此提交',
-	'gitGraphOperations.banner.title':
-		'{operation, select, merge {正在將{name}合併到 {branch}} rebase {正在將 {branch} 重定基底到{name}上} pick {正在將{name}複製到 {branch}} other {正在復原{name}的變更}}',
 	'gitGraphOperations.blocked.along': '一併帶過去',
 	'gitGraphOperations.blocked.alongDetail':
 		'先收起來，切換後再放回。兩邊改到同一處時，可能需要由你決定。',
@@ -110,11 +106,8 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.drop.forward': '將{name}快轉到{onto}',
 	'gitGraphOperations.drop.merge': '將{name}合併到{onto}…',
 	'gitGraphOperations.drop.move': '將{name}移至{onto}…',
-	'gitGraphOperations.drop.pick':
-		'{count, plural, =1 {將{name}複製到{onto}…} other {將 # 個提交複製到{onto}…}}',
 	'gitGraphOperations.drop.pull': '將{name}提取到{onto}{asks, select, true {…} other {}}',
 	'gitGraphOperations.drop.push': '將{name}推送至{onto}{asks, select, true {…} other {}}',
-	'gitGraphOperations.drop.rebase': '將{name}接到{onto}之上…',
 	'gitGraphOperations.drop.update': '從{name}更新{onto}',
 	'gitGraphOperations.edit.action': '如何處理{name}',
 	'gitGraphOperations.edit.done': '已編輯 {branch} 的 {count, plural, other {# 個提交}}。',
@@ -137,7 +130,6 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.failure.long':
 		'一次要處理的內容太多。請縮短文字或少選一些提交，然後再試一次。',
 	'gitGraphOperations.failure.nothingToCopy': '{branch} 已經有這些變更，因此沒有新增任何內容。',
-	'gitGraphOperations.failure.nothingToUndo': '{branch} 已經沒有這些變更，因此沒有可復原的內容。',
 	'gitGraphOperations.failure.noUpstream':
 		'{gone, select, true {{branch} 追蹤的遠端分支已不存在。} other {{branch} 尚未追蹤任何遠端分支。}}',
 	'gitGraphOperations.failure.operation': '合併或重定基底仍在進行中。請先完成或中止。',
@@ -166,13 +158,11 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.delete': '刪除…',
 	'gitGraphOperations.menu.discard': '捨棄所有變更…',
 	'gitGraphOperations.menu.fetch': '擷取',
-	'gitGraphOperations.menu.pickCurrent': '複製到目前分支',
 	'gitGraphOperations.menu.publish': '發佈…',
 	'gitGraphOperations.menu.pull': '提取',
 	'gitGraphOperations.menu.push': '推送',
 	'gitGraphOperations.menu.rename': '重新命名…',
 	'gitGraphOperations.menu.showWorkspace': '前往 {workspace}',
-	'gitGraphOperations.menu.takeBack': '收回上次提交…',
 	'gitGraphOperations.menu.web': '在 {site} 上開啟',
 	'gitGraphOperations.merge.always': '一律建立合併提交',
 	'gitGraphOperations.merge.alwaysHint': '歷程記錄會顯示這些提交來自獨立的分支。',
@@ -201,28 +191,20 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.name.beside': '{other} 已存在，Git 無法同時保留這兩個名稱。',
 	'gitGraphOperations.name.empty': '請輸入名稱。',
 	'gitGraphOperations.name.exists': '{name} 已存在。',
-	'gitGraphOperations.pick.done':
-		'{count, plural, =1 {已將{name}複製到 {branch}。} other {已將 # 個提交複製到 {branch}。}}',
 	'gitGraphOperations.pick.origin': '在訊息中註明原始提交',
 	'gitGraphOperations.pick.pause': '如果其中一個發生衝突，複製會停在那裡，等你決定。',
 	'gitGraphOperations.pick.side': '這是合併提交。要複製哪些變更？',
-	'gitGraphOperations.pick.submit': '{count, plural, =1 {複製提交} other {複製 # 個提交}}',
 	'gitGraphOperations.pick.summary':
 		'{count, plural, =1 {{branch} 會多一個內容相同的新提交。原始提交仍留在原處。} other {{branch} 會多 # 個內容相同的新提交，從最舊的開始。原始提交仍留在原處。}}',
-	'gitGraphOperations.pick.title':
-		'{count, plural, =1 {將{name}複製到 {branch}} other {將 # 個提交複製到 {branch}}}',
 	'gitGraphOperations.position.amend': '修改了上次提交',
 	'gitGraphOperations.position.commit': '提交',
 	'gitGraphOperations.position.create': '建立了分支',
 	'gitGraphOperations.position.fetch': '從遠端分支更新',
 	'gitGraphOperations.position.merge': '合併了 {name}',
 	'gitGraphOperations.position.now': '目前',
-	'gitGraphOperations.position.pick': '複製了一個提交',
 	'gitGraphOperations.position.pull': '提取',
 	'gitGraphOperations.position.rebase': '重定基底',
 	'gitGraphOperations.position.rename': '重新命名了分支',
-	'gitGraphOperations.position.reset': '移動了分支',
-	'gitGraphOperations.position.revert': '復原了一個提交',
 	'gitGraphOperations.positions.back': '將 {branch} 移回',
 	'gitGraphOperations.positions.branchName': '新分支名稱',
 	'gitGraphOperations.positions.empty': 'Git 沒有保留 {branch} 先前位置的記錄。',
@@ -272,14 +254,12 @@ export const zhTWGitGraphOperationsMessages = {
 		'{count, plural, =1 {切換至 {branch} 並提取即可保留它。強制推送會讓所有使用 {upstream} 的人都失去它。} other {切換至 {branch} 並提取即可保留它們。強制推送會讓所有使用 {upstream} 的人都失去它們。}}',
 	'gitGraphOperations.push.title':
 		'{count, plural, =1 {{upstream} 有一個 {branch} 沒有的提交} other {{upstream} 有 # 個 {branch} 沒有的提交}}',
-	'gitGraphOperations.rebase.done': '已將 {branch} 接到{name}之上。',
 	'gitGraphOperations.rebase.forward': '{branch} 沒有自己的提交，因此只會往前移至{name}。',
 	'gitGraphOperations.rebase.merges':
 		'{count, plural, =1 {有 # 個合併提交會消失。它帶入的內容會以一般提交的形式保留。} other {有 # 個合併提交會消失。它們帶入的內容會以一般提交的形式保留。}}',
 	'gitGraphOperations.rebase.submit': '重定基底',
 	'gitGraphOperations.rebase.summary':
 		'{count, plural, =1 {只有 {branch} 才有的那個提交會在{name}之後重新建立，歷程記錄保持一條線。} other {只有 {branch} 才有的 # 個提交會在{name}之後重新建立，歷程記錄保持一條線。}}',
-	'gitGraphOperations.rebase.title': '將 {branch} 接到{name}之上',
 	'gitGraphOperations.reference.name': ' {name} ',
 	'gitGraphOperations.refused.apart': '彼此不相鄰',
 	'gitGraphOperations.refused.away': '未連線',
@@ -332,20 +312,11 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.mixedDetail': '你的檔案維持原樣。不同之處會顯示為未提交的變更。',
 	'gitGraphOperations.reset.soft': '保留所有變更，可直接提交',
 	'gitGraphOperations.reset.softDetail': '同上，但已經暫存，可以立即重新提交。',
-	'gitGraphOperations.reset.takeBack': '收回{name}',
-	'gitGraphOperations.reset.takeBackDone': '已收回{name}。',
-	'gitGraphOperations.reset.takeBackSubmit': '收回',
-	'gitGraphOperations.reset.takeBackSubmitHard': '收回並捨棄變更',
 	'gitGraphOperations.reset.to': '將 {branch} 移至{name}',
-	'gitGraphOperations.revert.done':
-		'{count, plural, =1 {已復原{name}的變更。} other {已復原 # 個提交的變更。}}',
 	'gitGraphOperations.revert.pause': '如果其中一個發生衝突，會停在那裡等你決定。',
 	'gitGraphOperations.revert.side': '這是合併提交。要復原哪些變更？',
-	'gitGraphOperations.revert.submit': '復原變更',
 	'gitGraphOperations.revert.summary':
 		'{count, plural, =1 {會新增一個提交來抵銷這些變更。原提交仍保留在歷程記錄中，因此即使別人已經取得它，這樣做也很安全。} other {會新增 # 個提交來抵銷這些變更，從最新的開始。原提交仍保留在歷程記錄中，因此即使別人已經取得它們，這樣做也很安全。}}',
-	'gitGraphOperations.revert.title':
-		'{count, plural, =1 {復原{name}的變更} other {復原 # 個提交的變更}}',
 	'gitGraphOperations.reword.done': '已修改提交訊息。',
 	'gitGraphOperations.reword.submit': '修改訊息',
 	'gitGraphOperations.reword.title': '修改{name}的提交訊息',
@@ -393,9 +364,7 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.undo.submit': '復原',
 	'gitGraphOperations.upstream.field': '遠端分支',
 	'gitGraphOperations.upstream.none': '無',
-	'gitGraphOperations.upstream.submit': '儲存',
 	'gitGraphOperations.upstream.summary': '提取與推送會使用這個分支。',
-	'gitGraphOperations.upstream.title': '選擇 {branch} 追蹤的遠端分支',
 	'gitGraphOperations.web.title': '在網頁上開啟',
 	'gitGraphOperations.word.detached': '分離 HEAD',
 	'gitGraphOperations.word.rebase': '重定基底 rebase',

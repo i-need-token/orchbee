@@ -7,8 +7,6 @@ export const deDEGitGraphOperationsMessages = {
 		'Alles wird wieder so, wie es vor dem Start war. Bereits gelöste Konflikte gehen verloren.',
 	'gitGraphOperations.abort.title':
 		'{operation, select, merge {Merge abbrechen} rebase {Rebase abbrechen} pick {Cherry-Pick abbrechen} other {Revert abbrechen}}',
-	'gitGraphOperations.activity':
-		'{act, select, delete {Branches werden gelöscht…} fetch {Wird abgerufen…} merge {Wird zusammengeführt…} pick {Commits werden kopiert…} pull {Pull läuft…} push {Push läuft…} rebase {Rebase läuft…} revert {Änderungen werden rückgängig gemacht…} rewrite {Commits werden umgeschrieben…} stash {Wird gestasht…} switch {Wird gewechselt…} other {Wird verarbeitet…}}',
 	'gitGraphOperations.aside.conflicts':
 		'{done, select, none {} other {{done} }}Beim Zurückholen Ihrer nicht committeten Änderungen gab es Konflikte. Entscheiden Sie, was bleibt; die Änderungen liegen außerdem in einem Stash, es geht also nichts verloren.',
 	'gitGraphOperations.autostash.hint': 'Direkt danach werden sie zurückgeholt.',
@@ -28,8 +26,6 @@ export const deDEGitGraphOperationsMessages = {
 		'Es gibt nichts mehr zu entscheiden. Fahren Sie fort, um den Vorgang abzuschließen.',
 	'gitGraphOperations.banner.rewriting': 'Commits von {branch} werden umgeschrieben',
 	'gitGraphOperations.banner.skip': 'Diesen Commit überspringen',
-	'gitGraphOperations.banner.title':
-		'{operation, select, merge {Merge von {name} in {branch}} rebase {Rebase von {branch} auf {name}} pick {Kopieren von {name} auf {branch}} other {Änderungen von {name} werden rückgängig gemacht}}',
 	'gitGraphOperations.blocked.along': 'Mitnehmen',
 	'gitGraphOperations.blocked.alongDetail':
 		'Sie werden beiseitegelegt und nach dem Wechsel zurückgeholt. Wo sich beide Seiten unterscheiden, müssen Sie eventuell entscheiden.',
@@ -124,11 +120,8 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.drop.forward': '{name} auf {onto} vorrücken',
 	'gitGraphOperations.drop.merge': '{name} in {onto} zusammenführen…',
 	'gitGraphOperations.drop.move': '{name} auf {onto} verschieben…',
-	'gitGraphOperations.drop.pick':
-		'{count, plural, one {{name} auf {onto} kopieren…} other {# Commits auf {onto} kopieren…}}',
 	'gitGraphOperations.drop.pull': '{name} in {onto} pullen{asks, select, true {…} other {}}',
 	'gitGraphOperations.drop.push': '{name} nach {onto} pushen{asks, select, true {…} other {}}',
-	'gitGraphOperations.drop.rebase': '{name} auf {onto} aufsetzen…',
 	'gitGraphOperations.drop.update': '{onto} aus {name} aktualisieren',
 	'gitGraphOperations.edit.action': 'Was mit {name} geschieht',
 	'gitGraphOperations.edit.done':
@@ -154,8 +147,6 @@ export const deDEGitGraphOperationsMessages = {
 		'Das ist zu viel auf einmal. Kürzen Sie den Text oder wählen Sie weniger Commits und versuchen Sie es dann erneut.',
 	'gitGraphOperations.failure.nothingToCopy':
 		'{branch} hat diese Änderungen bereits, daher wurde nichts hinzugefügt.',
-	'gitGraphOperations.failure.nothingToUndo':
-		'{branch} enthält diese Änderungen nicht mehr, es gab also nichts rückgängig zu machen.',
 	'gitGraphOperations.failure.noUpstream':
 		'{gone, select, true {Der von {branch} verfolgte Remotebranch existiert nicht mehr.} other {{branch} verfolgt noch keinen Remotebranch.}}',
 	'gitGraphOperations.failure.operation':
@@ -189,13 +180,11 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.delete': 'Löschen…',
 	'gitGraphOperations.menu.discard': 'Alle Änderungen verwerfen…',
 	'gitGraphOperations.menu.fetch': 'Abrufen',
-	'gitGraphOperations.menu.pickCurrent': 'Auf den aktuellen Branch kopieren',
 	'gitGraphOperations.menu.publish': 'Veröffentlichen…',
 	'gitGraphOperations.menu.pull': 'Pull',
 	'gitGraphOperations.menu.push': 'Push',
 	'gitGraphOperations.menu.rename': 'Umbenennen…',
 	'gitGraphOperations.menu.showWorkspace': 'Zu {workspace} wechseln',
-	'gitGraphOperations.menu.takeBack': 'Letzten Commit zurücknehmen…',
 	'gitGraphOperations.menu.web': 'Auf {site} öffnen',
 	'gitGraphOperations.merge.always': 'Immer einen Merge-Commit erstellen',
 	'gitGraphOperations.merge.alwaysHint':
@@ -229,31 +218,22 @@ export const deDEGitGraphOperationsMessages = {
 		'{other} ist bereits vorhanden, und Git kann nicht beide Namen behalten.',
 	'gitGraphOperations.name.empty': 'Geben Sie einen Namen ein.',
 	'gitGraphOperations.name.exists': '{name} ist bereits vorhanden.',
-	'gitGraphOperations.pick.done':
-		'{count, plural, one {{name} wurde auf {branch} kopiert.} other {# Commits wurden auf {branch} kopiert.}}',
 	'gitGraphOperations.pick.origin': 'Ursprünglichen Commit in der Nachricht vermerken',
 	'gitGraphOperations.pick.pause':
 		'Tritt bei einem davon ein Konflikt auf, hält das Kopieren dort an und wartet auf Ihre Entscheidung.',
 	'gitGraphOperations.pick.side':
 		'Dieser Commit ist ein Merge. Welche Änderungen sollen kopiert werden?',
-	'gitGraphOperations.pick.submit':
-		'{count, plural, one {Commit kopieren} other {# Commits kopieren}}',
 	'gitGraphOperations.pick.summary':
 		'{count, plural, one {{branch} erhält einen neuen Commit mit denselben Änderungen. Das Original bleibt, wo es ist.} other {{branch} erhält # neue Commits mit denselben Änderungen, die ältesten zuerst. Die Originale bleiben, wo sie sind.}}',
-	'gitGraphOperations.pick.title':
-		'{count, plural, one {{name} auf {branch} kopieren} other {# Commits auf {branch} kopieren}}',
 	'gitGraphOperations.position.amend': 'Letzten Commit geändert',
 	'gitGraphOperations.position.commit': 'Committet',
 	'gitGraphOperations.position.create': 'Branch erstellt',
 	'gitGraphOperations.position.fetch': 'Aus dem Remotebranch aktualisiert',
 	'gitGraphOperations.position.merge': '{name} zusammengeführt',
 	'gitGraphOperations.position.now': 'Jetzt',
-	'gitGraphOperations.position.pick': 'Commit kopiert',
 	'gitGraphOperations.position.pull': 'Gepullt',
 	'gitGraphOperations.position.rebase': 'Rebase durchgeführt',
 	'gitGraphOperations.position.rename': 'Branch umbenannt',
-	'gitGraphOperations.position.reset': 'Branch verschoben',
-	'gitGraphOperations.position.revert': 'Commit rückgängig gemacht',
 	'gitGraphOperations.positions.back': '{branch} zurücksetzen',
 	'gitGraphOperations.positions.branchName': 'Name des neuen Branches',
 	'gitGraphOperations.positions.empty': 'Git hat nicht aufgezeichnet, wo {branch} war.',
@@ -308,7 +288,6 @@ export const deDEGitGraphOperationsMessages = {
 		'{count, plural, one {Wechseln Sie zu {branch} und führen Sie einen Pull aus, um ihn zu behalten. Ein erzwungener Push verwirft ihn für alle, die {upstream} verwenden.} other {Wechseln Sie zu {branch} und führen Sie einen Pull aus, um sie zu behalten. Ein erzwungener Push verwirft sie für alle, die {upstream} verwenden.}}',
 	'gitGraphOperations.push.title':
 		'{count, plural, one {{upstream} hat einen Commit, den {branch} nicht hat} other {{upstream} hat # Commits, die {branch} nicht hat}}',
-	'gitGraphOperations.rebase.done': '{branch} ist jetzt auf {name} aufgesetzt.',
 	'gitGraphOperations.rebase.forward':
 		'{branch} hat keine eigenen Commits und rückt daher einfach auf {name} vor.',
 	'gitGraphOperations.rebase.merges':
@@ -316,7 +295,6 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.rebase.submit': 'Rebasen',
 	'gitGraphOperations.rebase.summary':
 		'{count, plural, one {Der Commit, den nur {branch} hat, wird nach {name} neu erstellt, sodass der Verlauf eine Linie bleibt.} other {Die # Commits, die nur {branch} hat, werden nach {name} neu erstellt, sodass der Verlauf eine Linie bleibt.}}',
-	'gitGraphOperations.rebase.title': '{branch} auf {name} aufsetzen',
 	'gitGraphOperations.reference.name': '{name}',
 	'gitGraphOperations.refused.apart': 'Nicht benachbart',
 	'gitGraphOperations.refused.away': 'Nicht verbunden',
@@ -375,22 +353,13 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Alle Änderungen behalten, bereit zum Committen',
 	'gitGraphOperations.reset.softDetail':
 		'Ebenso, aber bereits bereitgestellt, sodass Sie sie sofort neu committen können.',
-	'gitGraphOperations.reset.takeBack': '{name} zurücknehmen',
-	'gitGraphOperations.reset.takeBackDone': '{name} wurde zurückgenommen.',
-	'gitGraphOperations.reset.takeBackSubmit': 'Zurücknehmen',
-	'gitGraphOperations.reset.takeBackSubmitHard': 'Zurücknehmen und verwerfen',
 	'gitGraphOperations.reset.to': '{branch} auf {name} verschieben',
-	'gitGraphOperations.revert.done':
-		'{count, plural, one {Die Änderungen von {name} wurden rückgängig gemacht.} other {Die Änderungen von # Commits wurden rückgängig gemacht.}}',
 	'gitGraphOperations.revert.pause':
 		'Tritt bei einem davon ein Konflikt auf, hält der Vorgang dort an und wartet auf Ihre Entscheidung.',
 	'gitGraphOperations.revert.side':
 		'Dieser Commit ist ein Merge. Welche Änderungen sollen rückgängig gemacht werden?',
-	'gitGraphOperations.revert.submit': 'Änderungen rückgängig machen',
 	'gitGraphOperations.revert.summary':
 		'{count, plural, one {Fügt einen Commit hinzu, der sie zurücknimmt. Der ursprüngliche Commit bleibt im Verlauf, daher ist das auch dann sicher, wenn andere ihn schon haben.} other {Fügt # Commits hinzu, die sie zurücknehmen, die neuesten zuerst. Die ursprünglichen Commits bleiben im Verlauf, daher ist das auch dann sicher, wenn andere sie schon haben.}}',
-	'gitGraphOperations.revert.title':
-		'{count, plural, one {Änderungen von {name} rückgängig machen} other {Änderungen von # Commits rückgängig machen}}',
 	'gitGraphOperations.reword.done': 'Die Commitnachricht wurde geändert.',
 	'gitGraphOperations.reword.submit': 'Nachricht ändern',
 	'gitGraphOperations.reword.title': 'Nachricht von {name} ändern',
@@ -443,9 +412,7 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.undo.submit': 'Rückgängig',
 	'gitGraphOperations.upstream.field': 'Remotebranch',
 	'gitGraphOperations.upstream.none': 'Keiner',
-	'gitGraphOperations.upstream.submit': 'Speichern',
 	'gitGraphOperations.upstream.summary': 'Pull und Push verwenden diesen Branch.',
-	'gitGraphOperations.upstream.title': 'Remotebranch wählen, den {branch} verfolgt',
 	'gitGraphOperations.web.title': 'Im Web öffnen',
 	'gitGraphOperations.word.detached': 'detached HEAD',
 	'gitGraphOperations.word.rebase': 'rebase',
