@@ -35,7 +35,7 @@ export function ReadOnlyLine({ agent, onLeave, waiting }: ReadOnlyLineProps): Re
 				<span className={styles['text']} data-waiting={waiting !== null || undefined} role='status'>
 					{intl.formatMessage(text, { agent })}
 				</span>
-				<Button size='xs' variant={waiting === null ? 'outline' : 'default'} onClick={onLeave}>
+				<Button size='xs' variant={waiting === null ? 'secondary' : 'default'} onClick={onLeave}>
 					{intl.formatMessage(workbenchMessages.panelConversationToTerminal)}
 				</Button>
 			</div>
