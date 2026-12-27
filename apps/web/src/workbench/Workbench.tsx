@@ -1307,7 +1307,8 @@ export function Workbench({
 		<WorkbenchRail
 			iconChoices={navigationIconChoices}
 			onProcessesPage={openShownProcessesPage === undefined ? undefined : openProcessesPageFromRail}
-			onScope={view.showSidebarScope}
+			listOpen={railShown ? view.isSidebarVisible : undefined}
+			onScope={view.pressSidebarScope}
 			onSettings={view.settings}
 			processesPageAvailable={activeLocation.kind === 'workspace'}
 			processesPageShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.openProcessesPage)}

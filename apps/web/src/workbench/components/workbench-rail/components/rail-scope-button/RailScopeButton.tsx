@@ -7,6 +7,8 @@ import styles from './RailScopeButton.module.css';
 
 interface RailScopeButtonProps {
 	readonly children: React.ReactNode;
+	/** On the raised tile, whether the list it shows and hides is open. */
+	readonly expanded: boolean | undefined;
 	/** What it has the Sidebar list, with the state its mark shows. */
 	readonly label: string;
 	readonly onPress: () => void;
@@ -24,6 +26,7 @@ interface RailScopeButtonProps {
 /** One choice of what the Sidebar lists: a slot of the rail around the mark or a Project's tile. */
 export function RailScopeButton({
 	children,
+	expanded,
 	label,
 	onPress,
 	pressed,
@@ -34,6 +37,7 @@ export function RailScopeButton({
 }: RailScopeButtonProps): React.ReactNode {
 	const button = (
 		<button
+			aria-expanded={expanded}
 			aria-label={label}
 			aria-pressed={pressed}
 			className={styles['root']}

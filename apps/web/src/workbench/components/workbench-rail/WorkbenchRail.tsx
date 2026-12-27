@@ -16,9 +16,14 @@ import styles from './WorkbenchRail.module.css';
 
 interface WorkbenchRailProps {
 	readonly iconChoices: WorkbenchNavigationIconChoices | null;
+	/** Whether the Sidebar's list shows; absent where it fills the window and no tile hides it. */
+	readonly listOpen: boolean | undefined;
 	/** Opens Ports & Processes; absent where the Session lists none. */
 	readonly onProcessesPage: ((source: 'button' | 'keyboard') => void) | undefined;
-	/** Has the Sidebar list one Project, or every Workspace for null, and shows it where it hides. */
+	/**
+	 * A press on a Project's tile, or on the mark for null: shows the Sidebar's list of it, or hides the
+	 * list that shows it already.
+	 */
 	readonly onScope: (projectId: string | null) => void;
 	readonly onSettings: (() => void) | undefined;
 	/** False while the window shows no Workspace to open the page in. */
@@ -39,10 +44,12 @@ interface WorkbenchRailProps {
 /**
  * The narrow bar at the window's start, which stays while the Sidebar's list beside it hides: the
  * product's mark, which has the list show every Workspace, a tile for each Project, which has it show
- * that one, and at the foot what belongs to no Workspace. It switches what the list shows, never what the window does.
+ * that one, and at the foot what belongs to no Workspace. The raised tile, whose list shows, hides it,
+ * so each tile is its own way back. It switches what the list shows, never what the window does.
  */
 export const WorkbenchRail = React.memo(function WorkbenchRail({
 	iconChoices,
+	listOpen,
 	onProcessesPage,
 	onScope,
 	onSettings,
@@ -88,6 +95,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 			/>
 			<div className={styles['head']} data-slot='workbench-rail-head'>
 				<RailScopeButton
+					expanded={scopedProjectId === null ? listOpen : undefined}
 					label={labelOf(allWorkspaces, askingOf(null))}
 					pressed={scopedProjectId === null}
 					slot='workbench-rail-all'
@@ -106,6 +114,7 @@ export const WorkbenchRail = React.memo(function WorkbenchRail({
 				{projects.map((project) => (
 					<RailScopeButton
 						key={project.id}
+						expanded={scopedProjectId === project.id ? listOpen : undefined}
 						label={labelOf(project.name, askingOf(project.id))}
 						pressed={scopedProjectId === project.id}
 						slot='workbench-rail-project'

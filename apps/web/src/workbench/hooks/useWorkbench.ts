@@ -618,8 +618,12 @@ export interface WorkbenchView {
 	readonly tabStripFocusArea: string | null;
 	readonly toggleSidebar: () => void;
 	readonly toggleProjectExpansion: (projectId: string) => void;
-	/** Has the Sidebar list one Project, or every Workspace for null, and shows it where it hides. */
-	readonly showSidebarScope: (projectId: string | null) => void;
+	/**
+	 * A press on the rail's tile of one Project, or of every Workspace for null: has the Sidebar list
+	 * it, and shows the Sidebar where it hides. The tile of what the Sidebar shows already hides it,
+	 * except where the Sidebar fills the window.
+	 */
+	readonly pressSidebarScope: (projectId: string | null) => void;
 	readonly toggleRecentsExpansion: () => void;
 	readonly activateWorkspace: (
 		workspaceId: string,
@@ -2086,7 +2090,11 @@ export function useWorkbench({
 		actions.invoke(WORKBENCH_ACTION_IDS.toggleSidebar, undefined, 'button');
 		if (takesKeysAway) focusRouting.returnKeyboard();
 	});
-	const showSidebarScope = useMemoizedFn((projectId: string | null) => {
+	const pressSidebarScope = useMemoizedFn((projectId: string | null) => {
+		if (isSidebarVisible && projectWorkspaceState.scopedProjectId === projectId) {
+			if (!sidebar.mobile) invokeToggleSidebar();
+			return;
+		}
 		if (projectWorkspaceState.scopedProjectId !== projectId) {
 			actions.invoke(WORKBENCH_ACTION_IDS.chooseSidebarScope, { projectId }, 'button');
 		}
@@ -2439,7 +2447,7 @@ export function useWorkbench({
 		tabStripFocusArea: focusRouting.tabStripFocusArea,
 		toggleSidebar: invokeToggleSidebar,
 		toggleProjectExpansion,
-		showSidebarScope,
+		pressSidebarScope,
 		toggleRecentsExpansion,
 		updateWorkspace,
 		updateSearch,
