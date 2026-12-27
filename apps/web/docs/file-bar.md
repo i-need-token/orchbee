@@ -327,8 +327,13 @@ is 4 ms.
   one raised surface it brings, in the ground's tint, with no sheet inside it. The Sidebar keeps
   its own top row and resize edge from the window's top to its bottom, and lies on the window's
   ground.
-- The view toggles sit in the toggles row as tabs, the current view's raised as an Area's active
-  Tab is, so none reads as a second File Bar button. At the window's top, docked or filling the
+- The view toggles sit in the toggles row as tabs, so none reads as a second File Bar button. The
+  current view's is raised, as an Area's active Tab is, only while the keys are in the File Bar,
+  and every row's active Tab lies flat meanwhile; otherwise it lies flat, as the active Tab of a
+  row the keys do not act on does, outlined, with its icon in the other toggles' ink. The keys stay
+  in the File Bar while a menu or a dialog opened from it shows and while the window is in the
+  background, and leave it once something else in the window takes them or the File Bar goes out
+  of sight. Every form of the File Bar follows this. At the window's top, docked or filling the
   window, the row is the column's part of the title bar and keeps the places of the buttons
   floating over it: the Sidebar button's at the window's start and the File Bar button's at its
   end. Only where a desktop window's caption buttons stand at that end does the column keep a band

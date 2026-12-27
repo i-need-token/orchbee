@@ -21,9 +21,10 @@
 	visibility: hidden;
 }
 
-/* While the keys act on a docked Area the row's active Tab lies flat, as a docked row's does that
-   the keys do not act on, so one Tab alone is raised in the window. */
-.row[data-keys-beside]
+/* While the keys act on a docked Area or are in the File Bar, the row's active Tab lies flat, as a
+   docked row's does that the keys do not act on, so one place alone is raised among the window's
+   rows. */
+.row[data-keys-elsewhere]
 	[role='tablist']:not([data-marked])
 	[data-active]
 	> :is([data-tab-surface], [data-group-surface]) {
@@ -31,7 +32,7 @@
 	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
 }
 
-.row[data-keys-beside] [role='tablist']:not([data-marked]) [role='tab'][data-active] {
+.row[data-keys-elsewhere] [role='tablist']:not([data-marked]) [role='tab'][data-active] {
 	color: var(--ob-sys-color-text-secondary);
 }
 

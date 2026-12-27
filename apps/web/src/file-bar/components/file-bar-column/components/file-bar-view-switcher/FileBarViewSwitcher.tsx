@@ -34,6 +34,8 @@ interface FileBarViewSwitcherProps {
 	 * icon while there are any; null before they are known.
 	 */
 	readonly changes: number | null;
+	/** Whether the keys are in the File Bar, where the selected toggle stands raised. */
+	readonly holdsKeys: boolean;
 	readonly onSelectView: (view: FileBarViewId) => void;
 	readonly tabIdOf: (view: FileBarViewId) => string;
 	/** The toggles to show, in the row's order. */
@@ -44,14 +46,16 @@ interface FileBarViewSwitcherProps {
 
 /**
  * The File Bar's view toggles, as VS Code's activity bar shows them at the top of its Side Bar, drawn
- * as tabs: the selected one is the column's current view. ← and → move focus between them, Home and
- * End to the ends, and Enter or Space selects one; Tab leaves at the selected toggle. Source
- * Control's toggle counts its pending changes after its icon, as VS Code's badge does, in plain muted
- * text rather than a badge, since nothing there needs attention; its name says the count.
+ * as tabs: the selected one is the column's current view, raised while the keys are in the File Bar
+ * and flat otherwise. ← and → move focus between them, Home and End to the ends, and Enter or Space
+ * selects one; Tab leaves at the selected toggle. Source Control's toggle counts its pending changes
+ * after its icon, as VS Code's badge does, in plain muted text rather than a badge, since nothing
+ * there needs attention; its name says the count.
  */
 export function FileBarViewSwitcher({
 	activeView,
 	changes,
+	holdsKeys,
 	onSelectView,
 	tabIdOf,
 	toggles,
@@ -87,6 +91,7 @@ export function FileBarViewSwitcher({
 		<div
 			aria-label={intl.formatMessage(fileBarMessages.viewSwitcher)}
 			className={styles['root']}
+			data-holds-keys={holdsKeys ? '' : undefined}
 			role='tablist'
 			onKeyDown={onKeyDown}
 		>

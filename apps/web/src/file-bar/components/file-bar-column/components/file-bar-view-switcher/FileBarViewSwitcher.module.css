@@ -35,9 +35,19 @@
 	color: var(--ob-sys-color-icon-hover);
 }
 
-/* The selected toggle is the column's current view: it stands raised on the row, as the active Tab
-   of an Area does. */
+/* The selected toggle is the File Bar's current view. While the keys are elsewhere it lies flat, as
+   the active Tab of a row the keys do not act on does: an outline in place of the raised surface,
+   and its icon in the ink of the other toggles. The pointer changes nothing on it. */
 .tab[aria-selected='true'] {
+	background: transparent;
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-default);
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+/* While the keys are in the File Bar it stands raised on the row, as the active Tab of the row the
+   keys act on does, and every row's active Tab lies flat meanwhile: one place alone is raised
+   among the window's rows. */
+.root[data-holds-keys] .tab[aria-selected='true'] {
 	background: var(--ob-sys-color-surface-overlay);
 	box-shadow: var(--ob-sys-shadow-current);
 	color: var(--ob-sys-color-icon-primary);

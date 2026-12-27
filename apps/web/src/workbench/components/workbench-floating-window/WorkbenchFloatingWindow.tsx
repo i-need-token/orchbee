@@ -58,6 +58,11 @@ interface WorkbenchFloatingWindowProps {
 	 */
 	readonly floatDrop: WorkbenchFloatDrop;
 	readonly frame: WorkbenchFloatingFrame;
+	/**
+	 * Whether the keys are in the File Bar, whose current view's toggle is then the one raised place:
+	 * the row's active Tab lies flat meanwhile, as while the keys are in the layout beside the window.
+	 */
+	readonly keysInFileBar: boolean;
 	/** Where the text of a terminal picture-in-picture shows ends, where this window reads that. */
 	readonly lastLines: WorkbenchTerminalLastLines | undefined;
 	readonly layout: WorkbenchFloatingFrameLayout;
@@ -145,6 +150,7 @@ export function WorkbenchFloatingWindow({
 	focusOwnViews,
 	floatDrop,
 	frame,
+	keysInFileBar,
 	lastLines,
 	layout,
 	previewTabs,
@@ -327,7 +333,7 @@ export function WorkbenchFloatingWindow({
 				<div
 					className={styles['row']}
 					data-floating-frame-handle=''
-					data-keys-beside={layout.inactive || undefined}
+					data-keys-elsewhere={layout.inactive || keysInFileBar || undefined}
 					data-pip={pip || undefined}
 					data-slot='workbench-floating-window-row'
 					inert={pip}

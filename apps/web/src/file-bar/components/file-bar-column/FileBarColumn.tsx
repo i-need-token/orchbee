@@ -52,6 +52,7 @@ export function FileBarColumn({
 	fileOperations,
 	findInFolders,
 	gitSessions,
+	holdsKeys,
 	localFileHost,
 	localHistory,
 	notifications,
@@ -165,6 +166,7 @@ export function FileBarColumn({
 					<FileBarViewSwitcher
 						activeView={activeView}
 						changes={changes}
+						holdsKeys={holdsKeys}
 						onSelectView={onSelectView}
 						tabIdOf={tabIdOf}
 						toggles={toggles}

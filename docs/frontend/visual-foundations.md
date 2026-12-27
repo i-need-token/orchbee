@@ -312,8 +312,11 @@ layout space for an outer indicator.
 The selected surface sits one step above hover, and its hover one step above that, in both themes,
 so a current row under the pointer still reads as current. On the window's ground, what is current
 is raised instead: a Sidebar row, a row's active Tab, and the toggle of the File Bar's current view
-take `--ob-sys-color-surface-overlay` with `--ob-sys-shadow-current`, one raised place in each list
-or row, and the pointer changes nothing on it.
+take `--ob-sys-color-surface-overlay` with `--ob-sys-shadow-current`, and the pointer changes
+nothing on it. A list has one raised place. The rows of Tabs and the File Bar's row of toggles
+share one, where the keys are: the active Tab of the row the keys act on, or the toggle of the
+current view while the keys are in the File Bar. What is current in each other row lies flat: no
+fill, an outline in `--ob-sys-color-border-default`, and the ink of what is not current beside it.
 
 The window is one ground, `--ob-sys-color-surface-subtle`, which the Sidebar, every Tab row, and
 the File Bar's row of view toggles lie on, and what an Area shows stands on a sheet set into it:
@@ -379,8 +382,8 @@ built on them takes the numbers below from them and restates none.
   and what it shows of them stands on its tile: `--ob-sys-color-surface-hovered` under the pointer
   and as a drop target, `--ob-sys-color-surface-selected` when selected, its hover step when both,
   and the focus line inside the tile. Rows selected together read as a stack of tiles. What is
-  raised stays in the File Bar's row of toggles, where it marks the current view: a selection in a
-  list is never raised.
+  raised stays in the File Bar's row of toggles, where it marks the current view while the keys are
+  in the File Bar: a selection in a list is never raised.
 - **One axis at the row's end.** The heading's last tool, a group's count and the rows' letters
   stand in the middle of the same `18px`, which end `space-3` from the list's edge. A row's tools
   never move its letter: they stand before it, or in the place of the count that follows it, which

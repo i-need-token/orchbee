@@ -110,6 +110,11 @@ export interface FileBarColumnProps {
 	readonly fileOperations: FileBarFileOperations;
 	/** The sessions whose Git asks this window, which Source Control's operations keep. */
 	readonly gitSessions: SourceControlGitSessions;
+	/**
+	 * Whether the keys are in the File Bar. The toggle of the current view stands raised only then, and
+	 * lies flat otherwise, as the active Tab of a row the keys do not act on.
+	 */
+	readonly holdsKeys: boolean;
 	/** Downloads to this computer, where the Explorer downloads items; null where it cannot. */
 	readonly downloads: FileExplorerProps['downloads'];
 	/** This computer's file manager, where the Explorer reveals items; null where it cannot. */

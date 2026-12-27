@@ -92,6 +92,11 @@ export function resolveWorkbenchDockedAreaFromTarget(target: EventTarget | null)
 	);
 }
 
+/** The File Bar's landmark that holds `target`, wherever the File Bar shows; null outside it. */
+export function resolveWorkbenchFileBarFromTarget(target: EventTarget | null): Element | null {
+	return target instanceof Element ? target.closest('[data-slot="file-bar"]') : null;
+}
+
 /**
  * The layout's stops in its order, given as the layout holds them, with the File Bar where it takes
  * the keys: in its place in the layout, docked, opened over the layout from there, or behind a

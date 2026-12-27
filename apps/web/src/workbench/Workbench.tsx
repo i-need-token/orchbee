@@ -95,6 +95,7 @@ import { WorkspaceIconContext } from './contexts/workspace-icon-context';
 import { useWorkbench } from './hooks/useWorkbench';
 import { useWorkbenchNavigationIconChoices } from './hooks/useWorkbenchNavigationIconChoices';
 import { useWorkbenchAgentPresentation } from './hooks/useWorkbenchAgentPresentation';
+import { useWorkbenchFileBarKeys } from './hooks/useWorkbenchFileBarKeys';
 import { useWorkbenchFloatingFrame } from './hooks/useWorkbenchFloatingFrame';
 import { useWorkbenchTerminalsLeft } from './hooks/useWorkbenchTerminalsLeft';
 import { useWorkbenchSessionAgentNotifications } from './hooks/useWorkbenchSessionAgentNotifications';
@@ -171,6 +172,7 @@ import {
 } from './utils/workbench-shortcuts';
 import { buildWorkbenchAgentRowMenu } from './utils/workbench-agent-row-menu';
 import { captureDividerPointer } from './utils/captureDividerPointer';
+import { resolveWorkbenchFileBarFromTarget } from './utils/workbench-focus-dom';
 import { subscribeToNothing } from './utils/subscribeToNothing';
 import { useWorkbenchProcessesPages } from './processes-page/useWorkbenchProcessesPages';
 import { useWebPageCommands } from './web-pages/useWebPageCommands';
@@ -205,8 +207,6 @@ const NO_WORKSPACE_AREA = '';
 const AREA_MENU = '[aria-haspopup="menu"]';
 /** A row's own control, which a press focuses wherever the row stands. */
 const ROW_CONTROL = 'button';
-/** The File Bar's landmark, wherever it shows. */
-const FILE_BAR = '[data-slot="file-bar"]';
 
 /** What a row of an Area's Tabs does with them. */
 interface AreaTabCallbacks {
@@ -652,6 +652,10 @@ export function Workbench({
 	// Whether the File Bar over the layout stands out of the way of a drag of it, until that settles.
 	const [fileBarAway, setFileBarAway] = React.useState(false);
 	const [fileBarElement, setFileBarElement] = React.useState<HTMLElement | null>(null);
+	// While the keys are in the File Bar, the toggle of its current view is the one raised place among
+	// the window's rows, and every row's active Tab lies flat. Out of the way of a drag it holds none.
+	const fileBarHoldsKeys =
+		useWorkbenchFileBarKeys(view.shortcutScopeReference, fileBarElement, webPages) && !fileBarAway;
 	const fileBarShown = fileBar?.toggle.shown === true;
 	const fileBarContent = fileBarColumn ?? fileBarOverlay;
 	// Another function once the File Bar docks or stands over the layout, which attaches it anew, so
@@ -1420,10 +1424,12 @@ export function Workbench({
 	const dockedLayout = placeWorkbenchFileBar(dockedTree, fileBar?.position ?? 'right');
 	const dockedAreas = listDockedAreaContexts(dockedLayout);
 	// With several rows of Tabs in sight, the docked Areas' and the open floating window's, the Area
-	// the keys act on marks its Tab row, and while that is the window's no docked row is marked.
+	// the keys act on marks its Tab row, and while that is the window's no docked row is marked. While
+	// the keys are in the File Bar no row is marked at all: the Area they act on stays the same, and
+	// its active Tab lies flat with every other row's, a lone row's too.
 	const windowQuiet = view.floatingFrame !== null && floatingFrame.layout.inactive;
 	const keysInWindow = view.floatingFrame !== null && windowLarge;
-	const markedArea = dockedAreas.length > 1 || windowQuiet ? keysArea : null;
+	const markedArea = !fileBarHoldsKeys && (dockedAreas.length > 1 || windowQuiet) ? keysArea : null;
 	// A request to focus the Tab row reaches the docked Area the keys acted on as it was made, else the
 	// first.
 	const tabRowFocusArea =
@@ -1671,7 +1677,7 @@ export function Workbench({
 					if (menu) return;
 					const areaBefore = projectWorkspaceRuntime.getFocusedArea();
 					const { activeElement: keys, body } = event.currentTarget.ownerDocument;
-					const keysInFileBar = keys instanceof Element && keys.closest(FILE_BAR) !== null;
+					const keysInFileBar = resolveWorkbenchFileBarFromTarget(keys) !== null;
 					areaDrags.pressArea(
 						{ kind: 'file-bar' },
 						event,
@@ -1772,6 +1778,7 @@ export function Workbench({
 							fileOperations={fileBarView.fileOperations}
 							findInFolders={fileBarContent.findInFolders}
 							gitSessions={fileBarView.gitSessions}
+							holdsKeys={fileBarHoldsKeys}
 							localFileHost={fileBarView.localFileHost}
 							localHistory={fileBarView.localHistory}
 							notifications={fileBarView.sourceControlNotifications}
@@ -2097,6 +2104,7 @@ export function Workbench({
 				focusArea={view.requestTerminalFocus}
 				focusOwnViews={focusOwnViews}
 				frame={view.floatingFrame}
+				keysInFileBar={fileBarHoldsKeys}
 				lastLines={terminalLastLines}
 				layout={floatingFrame.layout}
 				renderOwnViews={({ front: shown, slots }) =>
@@ -2278,7 +2286,7 @@ export function Workbench({
 								besideSidebar={view.sidebarPresentation === 'docked'}
 								fileBar={dockedFileBar}
 								hiddenAreas={hiddenAreas}
-								keysAbove={keysInWindow}
+								keysElsewhere={keysInWindow || fileBarHoldsKeys}
 								layer={dockedLayer}
 								layout={dockedLayout}
 								renderArea={renderDockedArea}
