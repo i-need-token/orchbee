@@ -9,7 +9,7 @@ import {
 	type ReleaseNoteKind,
 } from './release-note-format';
 
-export interface ReleaseNotesEntry {
+interface ReleaseNotesEntry {
 	readonly id: string;
 	readonly kind: ReleaseNoteKind;
 	/** The language the words are in: the one asked for, or English where it has none. */

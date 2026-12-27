@@ -28,7 +28,6 @@ import { ORCHBEE_LOCALES } from '../packages/i18n/src/locale/locale.ts';
 import { parseReleaseNoteText } from '../packages/release-notes/src/parseReleaseNoteText.ts';
 import {
 	RELEASE_NOTE_KINDS,
-	RELEASE_NOTE_LIMITS,
 	RELEASE_NOTES_SCHEMA_VERSION,
 	RELEASE_NOTES_SOURCE_LANGUAGE,
 } from '../packages/release-notes/src/release-note-format.ts';
@@ -42,6 +41,8 @@ const factsFile = 'release.json';
 // The versions before it were published in English alone.
 const firstInChinese = '0.1.0-beta.29';
 const documentVersions = 12;
+// What a version's files keep to. A text is one to three sentences.
+const limits = { entries: 60, idCharacters: 48, textCharacters: 600, titleCharacters: 120 };
 const messageHeadings = { new: 'New', improved: 'Changes', fixed: 'Fixes' };
 const usage =
 	'Usage: node scripts/release-notes.mjs check [--release <version>]\n' +
@@ -84,8 +85,8 @@ function factsProblems(facts, version) {
 	if (facts.version !== version) problems.push(`is of version ${facts.version}, not its folder's`);
 	if (!isDay(facts.date)) problems.push('has a date that is not a day such as 2026-01-31');
 	const { entries } = facts;
-	if (!Array.isArray(entries) || entries.length < 1 || entries.length > RELEASE_NOTE_LIMITS.entries)
-		return [...problems, `must list 1 to ${RELEASE_NOTE_LIMITS.entries} entries`];
+	if (!Array.isArray(entries) || entries.length < 1 || entries.length > limits.entries)
+		return [...problems, `must list 1 to ${limits.entries} entries`];
 	const ids = new Set();
 	let group = 0;
 	for (const entry of entries) {
@@ -96,9 +97,9 @@ function factsProblems(facts, version) {
 			continue;
 		}
 		const { id, kind } = entry;
-		if (!/^[a-z][a-z\d]*(?:-[a-z\d]+)*$/u.test(id) || id.length > RELEASE_NOTE_LIMITS.idCharacters)
+		if (!/^[a-z][a-z\d]*(?:-[a-z\d]+)*$/u.test(id) || id.length > limits.idCharacters)
 			problems.push(
-				`has the id ${id}, which is not kebab-case of at most ${RELEASE_NOTE_LIMITS.idCharacters} characters`,
+				`has the id ${id}, which is not kebab-case of at most ${limits.idCharacters} characters`,
 			);
 		if (ids.has(id)) problems.push(`has the id ${id} twice`);
 		ids.add(id);
@@ -153,10 +154,10 @@ function wordsProblems(words, ids) {
 			problems.push(`must give ${id} a text, maybe a title, and nothing else`);
 			continue;
 		}
-		for (const problem of textProblems(own.text, RELEASE_NOTE_LIMITS.textCharacters, false))
+		for (const problem of textProblems(own.text, limits.textCharacters, false))
 			problems.push(`has a text of ${id} that ${problem}`);
 		if (own.title === undefined) continue;
-		for (const problem of textProblems(own.title, RELEASE_NOTE_LIMITS.titleCharacters, true))
+		for (const problem of textProblems(own.title, limits.titleCharacters, true))
 			problems.push(`has a title of ${id} that ${problem}`);
 	}
 	return problems;

@@ -11,11 +11,3 @@ export const RELEASE_NOTES_SOURCE_LANGUAGE = 'en-US';
 
 /** The form of the published document. A member it gains changes no number: readers skip it. */
 export const RELEASE_NOTES_SCHEMA_VERSION = 1;
-
-/** What a version's files keep to. Text is for one to three sentences. */
-export const RELEASE_NOTE_LIMITS = {
-	entries: 60,
-	idCharacters: 48,
-	textCharacters: 600,
-	titleCharacters: 120,
-} as const;
