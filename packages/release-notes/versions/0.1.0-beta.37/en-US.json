@@ -53,7 +53,7 @@
 		"text": "The floating window moves and resizes freely and stays where it is while you work beside it. A double click on its bar fills the window, another brings it back, and picture in picture goes anywhere."
 	},
 	"panel-titles": {
-		"text": "Terminals, files and web pages show their title and menu in the same place, also when a Tab holds only one."
+		"text": "Terminals, files and web pages show their title and menu in the same place, even when a Tab holds just one of them."
 	},
 	"maximize-tabs": {
 		"text": "The menu of any Tab maximizes the whole row of Tabs it stands in."
@@ -68,7 +68,7 @@
 		"text": "On Windows, a terminal takes commands again after a program in it was ended by force."
 	},
 	"agent-options-once": {
-		"text": "An option that your alias or function adds to an Agent is no longer added once more with every restart, until all of its options were dropped."
+		"text": "Options that your alias or function adds to an Agent are added only once. Each restart used to add them again, until the Agent lost all of its options."
 	},
 	"page-profile-keys": {
 		"text": "A web page keeps the keyboard when you change its profile."

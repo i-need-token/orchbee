@@ -1,0 +1,79 @@
+{
+	"antigravity-conversations": {
+		"title": "Antigravity CLI em forma de conversa",
+		"text": "Prima **Conversa** no topo de um painel do Antigravity CLI e o trabalho dele aparece como um chat: respostas, ficheiros alterados, perguntas e os comandos que quer executar, cada um com botões para responder. O mesmo agente continua em execução no terminal, à distância de um clique."
+	},
+	"conversation-start": {
+		"title": "Uma conversa nova começa pelo que se quer fazer",
+		"text": "Depois de usar a conversa uma vez, um novo separador do Antigravity CLI abre com uma caixa de texto. Aí escolhe-se a pasta, o modelo e o esforço e escreve-se a primeira mensagem, ou continua-se uma conversa anterior dessa pasta."
+	},
+	"conversation-context": {
+		"title": "Quanto contexto resta",
+		"text": "Um anel junto ao modelo vai enchendo até ao ponto em que o Antigravity CLI compacta a conversa sozinho. Passe o ponteiro sobre ele para ver quanto foi usado e quanto resta, e para compactar de imediato."
+	},
+	"new-look": {
+		"title": "Um novo visual",
+		"text": "Superfícies mais calmas, texto mais leve, um único elemento em relevo para o que está ativo e ícones desenhados para o Orchbee, em todas as partes da janela."
+	},
+	"color-schemes": {
+		"title": "Vinte esquemas de cores e uma cor do tema",
+		"text": "Em Definições › Temas há dez esquemas claros e dez escuros feitos para o Orchbee, a par dos mais conhecidos. A cor do tema dos botões, das ligações e dos interruptores também se escolhe: uma de onze, uma aleatória ou qualquer outra."
+	},
+	"project-bar": {
+		"title": "Projetos na margem da janela",
+		"text": "Uma barra estreita à esquerda mostra um mosaico por projeto. Ao premir um, a barra lateral lista apenas esse projeto. Um sinal amarelo ou vermelho indica que um agente nele precisa de atenção, mesmo com a barra lateral oculta."
+	},
+	"workspace-icons": {
+		"title": "Ícones para projetos e espaços de trabalho",
+		"text": "Clique com o botão direito num deles e escolha **Mudar ícone…**: um símbolo, letras ou uma imagem à escolha, em qualquer cor."
+	},
+	"sidebar-cards": {
+		"title": "Mais sobre uma linha ao passar o ponteiro",
+		"text": "Um cartão junto à barra lateral mostra o estado, o tipo, a pasta e a máquina de um agente, ou o ramo e as alterações de um espaço de trabalho. Prima o olho ao lado de um campo para o manter no fim da linha de cada agente."
+	},
+	"agent-in-this-terminal": {
+		"title": "Executar um agente no terminal onde se está",
+		"text": "O menu do terminal inicia-o ali mesmo, em vez de num novo separador, com os argumentos e o ambiente definidos para ele."
+	},
+	"whats-new": {
+		"title": "As novidades, dentro do Orchbee",
+		"text": "Definições › Acerca de › Novidades indica o que mudou em cada versão, no seu idioma."
+	},
+	"diagrams": {
+		"title": "Diagramas nas pré-visualizações",
+		"text": "A pré-visualização de Markdown desenha diagramas Mermaid."
+	},
+	"update-steps": {
+		"text": "Depois de premir Atualizar, o indicador no canto inferior esquerdo mantém-se e mostra o andamento até a nova versão estar em execução. Com as transferências automáticas desativadas, o Orchbee continua a procurar novas versões e assinala as Definições com um ponto."
+	},
+	"git-graph-menus": {
+		"text": "Os menus do gráfico do Git são curtos e usam os termos do próprio Git, e as etiquetas têm um menu só delas. É possível mostrar apenas um ramo ou ocultá-lo, fazer pull, fazer push de uma etiqueta para o remoto escolhido, mudar de repositório e escolher as colunas."
+	},
+	"floating-window-moves": {
+		"text": "A janela flutuante move-se e redimensiona-se livremente e fica onde está enquanto se trabalha ao lado. Um duplo clique na sua barra fá-la preencher a janela, outro repõe-na, e a imagem na imagem pode ir para qualquer sítio."
+	},
+	"panel-titles": {
+		"text": "Os terminais, os ficheiros e as páginas Web mostram o título e o menu no mesmo sítio, também quando um separador tem apenas um."
+	},
+	"maximize-tabs": {
+		"text": "O menu de qualquer separador maximiza toda a fila de separadores em que este se encontra."
+	},
+	"machine-colors": {
+		"text": "Uma máquina pode ter qualquer cor, em Definições › Máquinas."
+	},
+	"codex-paste-windows": {
+		"text": "No Windows, um texto longo colado no Codex chega de imediato. Antes, 6000 caracteres demoravam doze segundos."
+	},
+	"terminal-after-forced-end": {
+		"text": "No Windows, um terminal volta a aceitar comandos depois de um programa em execução nele ter sido terminado à força."
+	},
+	"agent-options-once": {
+		"text": "Uma opção que o alias ou a função acrescenta a um agente já não se repete a cada reinício, o que acabava por fazer perder todas as opções do agente."
+	},
+	"page-profile-keys": {
+		"text": "Uma página Web continua a receber o teclado quando se muda o seu perfil."
+	},
+	"busy-installation-check": {
+		"text": "Num computador muito ocupado, um comando `orchbee` indica que uma verificação demorou demasiado, em vez de pedir para verificar a instalação."
+	}
+}

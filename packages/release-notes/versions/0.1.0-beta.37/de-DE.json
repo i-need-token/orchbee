@@ -1,0 +1,79 @@
+{
+	"antigravity-conversations": {
+		"title": "Antigravity CLI als Unterhaltung",
+		"text": "Klicken Sie oben in einem Panel von Antigravity CLI auf **Unterhaltung**, und die Arbeit erscheint als Chat: Antworten, geänderte Dateien, Fragen und die Befehle, die der Agent ausführen möchte, jeweils mit Schaltflächen zum Antworten. Derselbe Agent läuft im Terminal weiter, nur einen Klick entfernt."
+	},
+	"conversation-start": {
+		"title": "Eine neue Unterhaltung beginnt mit Ihrem Auftrag",
+		"text": "Sobald Sie die Unterhaltung einmal benutzt haben, öffnet sich ein neuer Tab von Antigravity CLI mit einem Eingabefeld. Wählen Sie dort Ordner, Modell und Denkaufwand und schreiben Sie Ihre erste Nachricht, oder setzen Sie eine frühere Unterhaltung dieses Ordners fort."
+	},
+	"conversation-context": {
+		"title": "Wie viel Kontext noch frei ist",
+		"text": "Ein Ring neben dem Modell füllt sich bis zu dem Punkt, an dem Antigravity CLI die Unterhaltung von selbst komprimiert. Zeigen Sie darauf, um zu sehen, wie viel belegt und wie viel noch frei ist, und um sofort zu komprimieren."
+	},
+	"new-look": {
+		"title": "Ein neues Aussehen",
+		"text": "Ruhigere Flächen, leichtere Schrift, eine einzige hervorgehobene Stelle für das Aktuelle und eigens für Orchbee gezeichnete Symbole, in jedem Teil des Fensters."
+	},
+	"color-schemes": {
+		"title": "Zwanzig Farbschemata und eine Designfarbe",
+		"text": "Einstellungen › Designs bietet neben den bekannten Farbschemata zehn helle und zehn dunkle, die für Orchbee gemacht sind. Auch die Designfarbe von Schaltflächen, Links und Schaltern bestimmen Sie: eine von elf, eine zufällige oder jede beliebige andere."
+	},
+	"project-bar": {
+		"title": "Projekte am Fensterrand",
+		"text": "Eine schmale Leiste links zeigt jedes Projekt als Kachel. Klicken Sie auf eine, und die Seitenleiste listet nur dieses Projekt auf. Ein gelbes oder rotes Zeichen sagt Ihnen, dass dort ein Agent Sie braucht, auch wenn die Seitenleiste ausgeblendet ist."
+	},
+	"workspace-icons": {
+		"title": "Symbole für Projekte und Arbeitsbereiche",
+		"text": "Klicken Sie mit der rechten Maustaste darauf und wählen Sie **Symbol ändern…**: ein Zeichen, Buchstaben oder ein eigenes Bild, in jeder Farbe."
+	},
+	"sidebar-cards": {
+		"title": "Mehr über eine Zeile, wenn Sie darauf zeigen",
+		"text": "Eine Karte neben der Seitenleiste zeigt Status, Typ, Ordner und Maschine eines Agenten oder Branch und Änderungen eines Arbeitsbereichs. Klicken Sie auf das Auge neben einer Angabe, damit sie am Ende jeder Agentenzeile stehen bleibt."
+	},
+	"agent-in-this-terminal": {
+		"title": "Einen Agenten im aktuellen Terminal starten",
+		"text": "Über das Menü des Terminals startet er direkt dort statt in einem neuen Tab, mit den Argumenten und der Umgebung, die Sie für ihn festgelegt haben."
+	},
+	"whats-new": {
+		"title": "Neuigkeiten direkt in Orchbee",
+		"text": "Einstellungen › Info › Neuigkeiten listet in Ihrer Sprache auf, was jede Version geändert hat."
+	},
+	"diagrams": {
+		"title": "Diagramme in der Vorschau",
+		"text": "Die Markdown-Vorschau zeichnet Mermaid-Diagramme."
+	},
+	"update-steps": {
+		"text": "Nachdem Sie auf „Aktualisieren“ geklickt haben, bleibt das Zeichen unten links stehen und zeigt, wie weit das Update ist, bis die neue Version läuft. Sind automatische Downloads aus, sucht Orchbee trotzdem nach neuen Versionen und markiert die Einstellungen mit einem Punkt."
+	},
+	"git-graph-menus": {
+		"text": "Die Menüs im Git-Diagramm sind kurz und verwenden Gits eigene Wörter, und Tags haben ein eigenes Menü. Sie können einen Branch allein anzeigen oder ihn ausblenden, pullen, ein Tag auf das Remote Ihrer Wahl pushen, das Repository wechseln und die Spalten wählen."
+	},
+	"floating-window-moves": {
+		"text": "Das schwebende Fenster lässt sich frei verschieben und in der Größe ändern und bleibt, wo es ist, während Sie daneben arbeiten. Ein Doppelklick auf seine Leiste lässt es das ganze Fenster ausfüllen, ein weiterer holt es zurück, und als Bild-in-Bild lässt es sich überallhin legen."
+	},
+	"panel-titles": {
+		"text": "Terminals, Dateien und Webseiten zeigen Titel und Menü an derselben Stelle, auch wenn ein Tab nur eines davon enthält."
+	},
+	"maximize-tabs": {
+		"text": "Über das Menü eines beliebigen Tabs lässt sich die ganze Tableiste maximieren, in der er steht."
+	},
+	"machine-colors": {
+		"text": "Eine Maschine kann jede beliebige Farbe haben, einzustellen unter Einstellungen › Maschinen."
+	},
+	"codex-paste-windows": {
+		"text": "Unter Windows kommt ein langer eingefügter Text jetzt sofort in Codex an. Vorher dauerten 6.000 Zeichen zwölf Sekunden."
+	},
+	"terminal-after-forced-end": {
+		"text": "Unter Windows nimmt ein Terminal wieder Befehle an, nachdem ein Programm darin zwangsweise beendet wurde."
+	},
+	"agent-options-once": {
+		"text": "Eine Option, die Ihr Alias oder Ihre Funktion einem Agenten hinzufügt, wird nicht mehr bei jedem Neustart ein weiteres Mal angehängt, was so weit führen konnte, dass alle seine Optionen wegfielen."
+	},
+	"page-profile-keys": {
+		"text": "Eine Webseite behält den Tastaturfokus, wenn Sie ihr Profil wechseln."
+	},
+	"busy-installation-check": {
+		"text": "Auf einem ausgelasteten Computer meldet ein `orchbee`-Befehl jetzt, dass eine Prüfung zu lange gedauert hat, statt Sie zu bitten, die Installation zu überprüfen."
+	}
+}
