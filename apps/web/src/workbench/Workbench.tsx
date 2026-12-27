@@ -1744,7 +1744,9 @@ export function Workbench({
 			<aside
 				aria-label={fileBarContent.label}
 				className={styles['fileBarPanel']}
+				data-docked={fileBarColumn === null ? undefined : ''}
 				data-slot='file-bar'
+				data-trailing-places={fileBarTopRow?.trailingPlaces === true ? '' : undefined}
 				data-workbench-focus-region='file-bar'
 				onKeyDown={fileBarOverlay?.onKeyDown}
 				ref={attachFileBar}
@@ -1792,6 +1794,7 @@ export function Workbench({
 							settings={userSettings}
 							shortcutLabelForAction={shortcutLabelForAction}
 							storage={fileBarView.recordStorage}
+							surface={fileBarColumn === null ? 'ground' : 'sheet'}
 							terminals={fileBarView.terminals}
 							textFiles={fileBarView.textFiles}
 							timelineFollowing={fileBarView.timelineFollowing}
@@ -1803,14 +1806,18 @@ export function Workbench({
 						/>
 					</div>
 				)}
-				{fileBarContent.failure === null || fileBarContent.machineDeleted !== null ? null : (
-					<p className={styles['fileBarFailure']}>{fileBarContent.failure}</p>
-				)}
-				<div className={styles['fileBarNotice']}>
-					<fileBarView.MachineDeleted
-						deleted={fileBarContent.machineDeleted}
-						focusRequest={fileBarContent.viewFocusRequest}
-					/>
+				{/* What stands in place of the views while they load, cannot load or have no machine to
+				    show: docked, on the sheet the views stand on, under a row's height of ground. */}
+				<div className={styles['fileBarInstead']}>
+					{fileBarContent.failure === null || fileBarContent.machineDeleted !== null ? null : (
+						<p className={styles['fileBarFailure']}>{fileBarContent.failure}</p>
+					)}
+					<div className={styles['fileBarNotice']}>
+						<fileBarView.MachineDeleted
+							deleted={fileBarContent.machineDeleted}
+							focusRequest={fileBarContent.viewFocusRequest}
+						/>
+					</div>
 				</div>
 				{fileBarColumn !== null && placedByLayout ? renderAreaDrop(null) : null}
 			</aside>

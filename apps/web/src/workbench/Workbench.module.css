@@ -81,8 +81,9 @@ button.statusNoticeText {
 	z-index: var(--ob-ref-layer-raised);
 }
 
-/* The window's ground: the Sidebar, the File Bar and every Tab row lie on it, and what an Area shows
-   stands on a sheet set into it. */
+/* The window's ground: the Sidebar, every Tab row and the File Bar's row of view toggles lie on it,
+   and what an Area shows stands on a sheet set into it, what its active Tab shows and the File Bar's
+   view alike. */
 .layout {
 	height: 100%;
 	min-height: 0;
@@ -185,7 +186,8 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-surface-hovered);
 }
 
-/* Over the terminal area the File Bar brings the ground's tint with it. */
+/* Over the terminal area the File Bar brings the ground's tint with it, on the raised surface that
+   holds it: its row and its view lie on that one surface, with no sheet inside it. */
 .fileBarOverlay .fileBarPanel,
 .fileBarFill .fileBarPanel {
 	flex: 1;
@@ -285,7 +287,8 @@ button.statusNoticeText {
 	display: contents;
 }
 
-/* Docked, the File Bar lies on the window's ground, as the Sidebar does. */
+/* Docked, the File Bar is drawn as an Area of Tabs is: its row of view toggles lies on the window's
+   ground and what its view shows stands on a sheet below it, which the column draws. */
 .fileBarPanel {
 	overflow: hidden;
 	position: relative;
@@ -307,6 +310,48 @@ button.statusNoticeText {
 }
 
 .fileBarViews[data-hidden] {
+	display: none;
+}
+
+/* What stands in place of the File Bar's views: the failure to load them, or what says the active
+   Workspace's machine was deleted. Over the layout and filling the window it lays out as the
+   column's own, on the surface the File Bar brings. */
+.fileBarInstead {
+	display: contents;
+}
+
+/* Docked, it stands where the views do: on the File Bar's sheet, an Area's sheet in every measure,
+   under a row's height of ground, so the File Bar keeps its form while its views load or cannot
+   show. */
+.fileBarPanel[data-docked] > .fileBarInstead {
+	display: block;
+	height: calc(
+		100% - var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-comp-workbench-sheet-inset)
+	);
+	margin: var(--ob-comp-workbench-horizontal-chrome-height) var(--ob-comp-workbench-sheet-inset)
+		var(--ob-comp-workbench-sheet-inset);
+	overflow: hidden;
+	border-radius: var(--ob-comp-workbench-sheet-radius);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-sheet);
+}
+
+/* Under the band a desktop window's caption buttons keep above the File Bar's row, where the row is
+   as tall as a Panel's title row, the sheet starts below both. */
+:global(:root[data-window-controls='trailing'])
+	.fileBarPanel[data-docked][data-trailing-places]
+	> .fileBarInstead {
+	height: calc(
+		100% - var(--ob-comp-workbench-horizontal-chrome-height) -
+			var(--ob-comp-workbench-panel-header-height) - var(--ob-comp-workbench-sheet-inset)
+	);
+	margin-block-start: calc(
+		var(--ob-comp-workbench-horizontal-chrome-height) + var(--ob-comp-workbench-panel-header-height)
+	);
+}
+
+/* While the views show, they are all the File Bar shows. */
+.fileBarViews:not([data-hidden]) ~ .fileBarInstead {
 	display: none;
 }
 

@@ -126,12 +126,16 @@ export function WorkbenchDockedLayout({
 	React.useLayoutEffect(() => {
 		surfaces.retain(new Set(areas.map(({ terminalContextId }) => terminalContextId)));
 	});
+	// The end of the layout where the docked File Bar stands beside every Area; null where it stands
+	// among them or does not dock.
+	const fileBarEnd = fileBarShown ? fileBarEdge(layout) : null;
 	// The Areas start at the Sidebar's edge unless the docked File Bar stands between the two.
-	const areasBesideSidebar = besideSidebar && !(fileBarShown && fileBarEdge(layout) === 'left');
+	const areasBesideSidebar = besideSidebar && fileBarEnd !== 'left';
 	// The layer lies over the Areas beside a File Bar at the layout's end, else over the whole layout.
 	const wrapRegion = (content: React.ReactNode): React.ReactNode => (
 		<div
 			className={styles['region']}
+			data-beside-file-bar={fileBarEnd ?? undefined}
 			data-beside-sidebar={areasBesideSidebar || undefined}
 			data-keys-above={keysAbove || undefined}
 			data-slot='workbench-docked-region'
@@ -156,6 +160,7 @@ export function WorkbenchDockedLayout({
 				return holdsFileBar(node) && node.orientation === 'horizontal' ? (
 					<FileBarSplit
 						beside={fileBarSplit?.split === node}
+						besideSidebar={besideSidebar}
 						fileBar={fileBar}
 						key={node === layout ? LAYOUT_END_KEY : node.splitId}
 						renderNode={renderNode}
@@ -194,10 +199,13 @@ export function WorkbenchDockedLayout({
 /**
  * The File Bar and its neighbor side by side, where the File Bar keeps the width this window gives
  * it, as it always has. Without the File Bar the neighbor takes the whole space in the same place, so
- * what it shows stays mounted.
+ * what it shows stays mounted. At the layout's end the File Bar stands beside the Areas' region, and
+ * keeps from the window's side and foot what that region keeps, so its sheet stands where an Area's
+ * would; the divider between the two is the one between two Areas.
  */
 function FileBarSplit({
 	beside,
+	besideSidebar,
 	fileBar,
 	renderNode,
 	split,
@@ -205,9 +213,12 @@ function FileBarSplit({
 }: {
 	/** Whether the neighbor shows an Area; where a maximized one elsewhere covers it, it does not. */
 	readonly beside: boolean;
+	/** Whether the docked Sidebar stands at the layout's start. */
+	readonly besideSidebar: boolean;
 	readonly fileBar: WorkbenchDockedFileBar | null;
 	readonly renderNode: RenderNode;
 	readonly split: WorkbenchDockedSplit;
+	/** Wraps the neighbor in the Areas' region; present where the split is the whole layout. */
 	readonly wrapNeighbor: ((content: React.ReactNode) => React.ReactNode) | undefined;
 }): React.ReactNode {
 	// The group stays mounted as it starts or stops showing an Area, so a ref handed to the panel group
@@ -222,6 +233,10 @@ function FileBarSplit({
 	const column = fileBar?.column ?? null;
 	const fileBarFirst = split.first.kind === 'file-bar';
 	const neighbor = renderNode(fileBarFirst ? split.second : split.first);
+	// The end of the layout it stands at, where the window's side and foot are its own to keep from;
+	// among the Areas their region keeps from them for it.
+	let layoutEnd: 'left' | 'right' | undefined;
+	if (wrapNeighbor !== undefined) layoutEnd = fileBarFirst ? 'left' : 'right';
 	const fileBarPanel =
 		column === null ? null : (
 			<ResizablePanel
@@ -232,17 +247,21 @@ function FileBarSplit({
 				onResize={column.onResize}
 				panelRef={column.panelReference}
 			>
-				{column.content}
+				<div
+					className={styles['fileBarColumn']}
+					data-beside-sidebar={(besideSidebar && layoutEnd === 'left') || undefined}
+					data-layout-end={layoutEnd}
+					data-slot='workbench-docked-file-bar'
+				>
+					{column.content}
+				</div>
 			</ResizablePanel>
 		);
-	// At the layout's end the Areas keep the window's inset from the File Bar, which the divider takes.
-	const layoutEnd = fileBarFirst ? 'left' : 'right';
 	const divider =
 		column === null ? null : (
 			<ResizableHandle
 				aria-label={column.dividerLabel}
 				className={styles['divider']}
-				data-file-bar-edge={wrapNeighbor === undefined ? undefined : layoutEnd}
 				data-resizable
 				onDoubleClick={column.onDividerDoubleClick}
 				onKeyDown={column.onDividerKeyDown}

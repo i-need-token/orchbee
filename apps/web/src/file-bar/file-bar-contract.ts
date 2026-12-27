@@ -173,6 +173,12 @@ export interface FileBarColumnProps {
 	readonly shortcutLabelForAction: FileExplorerProps['shortcutLabelForAction'];
 	/** Device-local storage for what the views remember between runs; without it they remember nothing. */
 	readonly storage: FileRecordStorage | undefined;
+	/**
+	 * What the active view stands on: the File Bar's own sheet, set into the window's ground below the
+	 * toggles row as an Area's is, while it docks in the layout; and the ground's tint it brings with it
+	 * where it opens over the layout or fills the window, which is a raised surface already.
+	 */
+	readonly surface: 'ground' | 'sheet';
 	/** Where the views' terminal commands open Tabs and type paths. */
 	readonly terminals: FileBarTerminals;
 	/** The overlay's text editors, where Source Control's Add to .gitignore writes. */

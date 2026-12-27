@@ -32,10 +32,12 @@ const FILE_BAR_KEYBOARD_SCOPE: WorkbenchKeyboardScope = { kind: 'file-bar' };
 
 /**
  * The toggles row, where the view toggles sit and whose menu holds them and the File Bar's place,
- * above the active view. At the window's top the row stands level with the Tab rows, as their
- * equal; only where a desktop window's caption buttons cover its end does a band above it hold
- * them. A view mounts the first time it shows and stays while the column does, as VS Code keeps a
- * view it has created, so switching back finds it as it was.
+ * above the active view. Docked, the row lies on the window's ground and the view stands on a sheet
+ * below it, as what an Area of Tabs shows stands below its Tab row; over the layout or filling the
+ * window, both lie on the one surface the File Bar brings. At the window's top the row stands level
+ * with the Tab rows, as their equal; only where a desktop window's caption buttons cover its end
+ * does a band above it hold them. A view mounts the first time it shows and stays while the column
+ * does, as VS Code keeps a view it has created, so switching back finds it as it was.
  */
 export function FileBarColumn({
 	actionRuntime,
@@ -73,6 +75,7 @@ export function FileBarColumn({
 	settings,
 	shortcutLabelForAction,
 	storage,
+	surface,
 	terminals,
 	textFiles,
 	timelineFollowing,
@@ -137,7 +140,7 @@ export function FileBarColumn({
 	const viewReference = useFileBarViewFocusRequest(viewFocusRequest, focusView);
 	const trailingPlaces = topRow?.trailingPlaces ?? false;
 	return (
-		<div className={styles['root']} ref={rootReference}>
+		<div className={styles['root']} data-surface={surface} ref={rootReference}>
 			{/* Only where a desktop window's caption buttons stand at the top end does the column keep a
 			    band above its row for them; its stylesheet shows the band there and nowhere else. */}
 			{trailingPlaces ? (

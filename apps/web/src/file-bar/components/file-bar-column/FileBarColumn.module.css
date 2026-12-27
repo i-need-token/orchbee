@@ -6,10 +6,9 @@
 }
 
 /* Only where a desktop window's caption buttons stand at the window's top end, the column's part of
-   the title bar above its row, on the column's own surface, whose tint the Tab rows share: it holds
-   the places of the File Bar button and the caption buttons floating over it, which leave the row too
-   little room beside its toggles. Everywhere else the row is the column's top, as a Tab row is an
-   Area's. */
+   the title bar above its row, on the surface the row lies on: it holds the places of the File Bar
+   button and the caption buttons floating over it, which leave the row too little room beside its
+   toggles. Everywhere else the row is the column's top, as a Tab row is an Area's. */
 .topRow {
 	display: none;
 	flex: none;
@@ -45,9 +44,9 @@
 
 /* The view toggles as tabs, in a row as tall as a Tab row and level with the Tab rows beside it; at
    the window's top it is the column's part of the title bar and keeps the places of the buttons
-   floating over it. The toggles start 8 px in, after the Sidebar button's place where it keeps one,
-   and the rest of the row is left for what joins them. No line closes the row, as none closes a Tab
-   row. */
+   floating over it. Over the layout and filling the window the toggles start 8 px in, where the
+   rows below them do, and the rest of the row is left for what joins them. No line closes the row,
+   as none closes a Tab row. */
 .togglesRow {
 	position: relative;
 	display: flex;
@@ -57,7 +56,15 @@
 	padding-inline-start: var(--ob-ref-space-2);
 }
 
-.togglesRow:has(> [data-sidebar-toggle-place]) {
+/* Docked, the row lies on the window's ground over the sheet, and its first toggle stands where the
+   sheet starts, as a Tab row's first Tab does. */
+.root[data-surface='sheet'] .togglesRow {
+	padding-inline-start: var(--ob-comp-workbench-sheet-inset);
+}
+
+/* Where the row keeps the Sidebar button's place, that place is all that stands before the
+   toggles. */
+.root .togglesRow:has(> [data-sidebar-toggle-place]) {
 	padding-inline-start: var(--ob-ref-space-0);
 }
 
@@ -86,6 +93,29 @@
 
 .view:focus-visible {
 	box-shadow: inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus);
+}
+
+/* Docked, what the active view shows stands on a sheet, the sheet of an Area of Tabs in every
+   measure: set into the ground on three sides under the row, by an Area's inset, with an Area's
+   corners, which cut what it holds, and the hairline and shadow that lift it off the ground in
+   place of a border. Over the layout and filling the window the File Bar brings one raised surface,
+   and the view lies on that as it is, with no sheet inside it. */
+.root[data-surface='sheet'] .view {
+	position: relative;
+	margin: var(--ob-ref-space-0) var(--ob-comp-workbench-sheet-inset)
+		var(--ob-comp-workbench-sheet-inset);
+	overflow: hidden;
+	border-radius: var(--ob-comp-workbench-sheet-radius);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-sheet);
+}
+
+/* The sheet's own focus line lies inside its edge and follows its corners, and the hairline and
+   shadow stay around it. */
+.root[data-surface='sheet'] .view:focus-visible {
+	box-shadow:
+		inset 0 0 0 var(--ob-sys-focus-ring-width) var(--ob-sys-color-border-focus),
+		var(--ob-sys-shadow-sheet);
 }
 
 /* A view the column keeps while another shows takes no room; `hidden` hides it. */
