@@ -705,11 +705,11 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		});
 		const overlay = () => document.querySelector('[data-slot="workbench-sidebar-overlay"]');
 		const openOverlay = async () => {
-			fireEvent.click(screen.getByRole('button', { name: 'Show Sidebar' }));
+			fireEvent.click(screen.getByRole('button', { name: 'All Workspaces' }));
 			await waitFor(() => expect(overlay()).not.toBeNull());
 		};
 
-		// Hidden on its own; the toggle opens it over the content, and it takes the keyboard.
+		// Hidden on its own; the rail's mark opens it over the content, and it takes the keyboard.
 		expect(document.querySelector('[data-slot="workbench-left-panel"]')).toBeNull();
 		await openOverlay();
 		await waitFor(() =>
@@ -756,7 +756,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		fireEvent.click(screen.getByRole('button', { name: 'Hide Sidebar' }));
 		expect(sidebar()).toBeUndefined();
 		windowWidth = 1_400;
-		fireEvent.click(screen.getByRole('button', { name: 'Show Sidebar' }));
+		fireEvent.click(screen.getByRole('button', { name: 'All Workspaces' }));
 
 		expect(width()).toBe(260);
 	});
