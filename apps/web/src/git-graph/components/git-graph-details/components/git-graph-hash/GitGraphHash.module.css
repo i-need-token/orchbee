@@ -1,4 +1,5 @@
-/* The name lines up with the text below it, its own padding hanging over the edge. */
+/* The name lines up with the text below it, its own padding hanging over the edge, where the title
+   that holds it leaves it room. */
 .root {
 	margin-inline-start: calc(-1 * var(--ob-ref-space-2));
 	color: var(--ob-sys-color-text-secondary);
