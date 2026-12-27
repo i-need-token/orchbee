@@ -188,6 +188,9 @@
 .ob-product-icon[data-icon='git-branch-staged-changes']::before {
 	mask-image: url('./product-icon/icons/git-branch-staged-changes.svg');
 }
+.ob-product-icon[data-icon='git-cherry-pick']::before {
+	mask-image: url('./product-icon/icons/git-cherry-pick.svg');
+}
 .ob-product-icon[data-icon='git-commit']::before {
 	mask-image: url('./product-icon/icons/git-commit.svg');
 }
@@ -199,6 +202,15 @@
 }
 .ob-product-icon[data-icon='git-merge']::before {
 	mask-image: url('./product-icon/icons/git-merge.svg');
+}
+.ob-product-icon[data-icon='git-rebase']::before {
+	mask-image: url('./product-icon/icons/git-rebase.svg');
+}
+.ob-product-icon[data-icon='git-reset']::before {
+	mask-image: url('./product-icon/icons/git-reset.svg');
+}
+.ob-product-icon[data-icon='git-revert']::before {
+	mask-image: url('./product-icon/icons/git-revert.svg');
 }
 .ob-product-icon[data-icon='git-stash']::before {
 	mask-image: url('./product-icon/icons/git-stash.svg');
