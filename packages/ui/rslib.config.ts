@@ -8,6 +8,7 @@ import { pluginTailwindcss } from '@rsbuild/plugin-tailwindcss';
 const codeEntries = {
 	'components/index': './src/components/index.ts',
 	'file-icon/index': './src/file-icon/index.ts',
+	'product-icon-drawings/index': './src/product-icon-drawings/index.ts',
 	'symbol-icon/index': './src/symbol-icon/index.ts',
 };
 
