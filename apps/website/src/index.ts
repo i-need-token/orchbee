@@ -1,2 +1,2 @@
 export { renderPage } from './composition';
-export { WEBSITE_PAGES } from './website';
+export { WEBSITE_LOCALES, WEBSITE_PAGES } from './website';

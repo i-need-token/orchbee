@@ -6,10 +6,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const output = new URL('../dist/', import.meta.url);
-const { renderPage, WEBSITE_PAGES } = await import(
+const { renderPage, WEBSITE_LOCALES, WEBSITE_PAGES } = await import(
 	new URL('../dist/.prerender/render.mjs', import.meta.url).href
 );
-const LOCALES = ['en-US', 'zh-CN'];
 const shell = await readFile(new URL('index.html', output), 'utf8');
 
 // The published script only activates prerendered markup, so it stays small. A build over budget
@@ -59,8 +58,9 @@ ${alternateLinks(page, (language, href) => `<link rel="alternate" hreflang="${la
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Orchbee">
 <meta property="og:locale" content="${locale.replace('-', '_')}">
-<meta property="og:locale:alternate" content="${locale === 'zh-CN' ? 'en_US' : 'zh_CN'}">
-<meta name="twitter:card" content="summary_large_image">
+${WEBSITE_LOCALES.filter((other) => other !== locale)
+	.map((other) => `<meta property="og:locale:alternate" content="${other.replace('-', '_')}">\n`)
+	.join('')}<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escape(page.title)}">
 <meta name="twitter:description" content="${escape(page.description)}">
 <meta name="twitter:image" content="${origin}/og.png">
@@ -93,7 +93,7 @@ ${discovery}`;
 }
 
 const indexed = [];
-for (const locale of LOCALES) {
+for (const locale of WEBSITE_LOCALES) {
 	for (const name of WEBSITE_PAGES) {
 		const page = renderPage(locale, name);
 		const directory = new URL(`.${new URL(page.canonical).pathname}`, output);
@@ -102,7 +102,7 @@ for (const locale of LOCALES) {
 		indexed.push(page);
 	}
 	// Cloudflare serves the nearest 404.html above a missing path, so /zh-CN/… gets Chinese.
-	const directory = locale === 'zh-CN' ? new URL('zh-CN/', output) : output;
+	const directory = locale === 'en-US' ? output : new URL(`${locale}/`, output);
 	await writeFile(
 		new URL('404.html', directory),
 		documentFor(locale, renderPage(locale, 'not-found')),
@@ -136,5 +136,5 @@ if (existsSync(update)) {
 // Build-time React code is not part of the published static artifact.
 await rm(new URL('.prerender/', output), { recursive: true });
 console.log(
-	`Generated ${indexed.length} static pages and ${LOCALES.length} 404 pages in ${fileURLToPath(output)}`,
+	`Generated ${indexed.length} static pages and ${WEBSITE_LOCALES.length} 404 pages in ${fileURLToPath(output)}`,
 );

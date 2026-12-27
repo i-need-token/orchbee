@@ -1,13 +1,12 @@
-import type { OrchbeeLocale } from '@orchbee/i18n';
+import { ORCHBEE_LOCALES, type OrchbeeLocale } from '@orchbee/i18n';
 
 /**
- * The site's languages, a subset of the product's: its language link switches between two. Each
- * page is generated in each of them, English at its path and Simplified Chinese under /zh-CN/
- * followed by the same path.
+ * The site's languages, which are the product's. Each page is generated in each of them, English at
+ * its path and every other under its locale, such as /zh-CN/, followed by the same path.
  */
-export const WEBSITE_LOCALES = ['en-US', 'zh-CN'] as const satisfies readonly OrchbeeLocale[];
+export const WEBSITE_LOCALES = ORCHBEE_LOCALES;
 
-export type WebsiteLocale = (typeof WEBSITE_LOCALES)[number];
+export type WebsiteLocale = OrchbeeLocale;
 
 // The site's pages, each generated in every website locale.
 export const WEBSITE_PAGES = ['home'] as const;
@@ -21,14 +20,14 @@ const PAGE_PATHS: Readonly<Record<WebsitePage, string>> = {
 	home: '/',
 };
 
-const LOCALE_PREFIXES: Readonly<Record<WebsiteLocale, string>> = {
-	'en-US': '',
-	'zh-CN': '/zh-CN',
-};
-
 /** The address of `page` in `locale`, from the site root, ending in a slash. */
 export function pagePath(page: WebsitePage, locale: WebsiteLocale): string {
-	return `${LOCALE_PREFIXES[locale]}${PAGE_PATHS[page]}`;
+	return `${locale === 'en-US' ? '' : `/${locale}`}${PAGE_PATHS[page]}`;
+}
+
+/** The locale an address belongs to, whether or not the site has a page there. */
+export function localeAtPath(path: string): WebsiteLocale {
+	return WEBSITE_LOCALES.find((locale) => path.split('/')[1] === locale) ?? 'en-US';
 }
 
 /** The page and locale an address names, or undefined when the site has no such page. */
@@ -45,8 +44,4 @@ export type PageTheme = 'dark' | 'light';
 
 export function pageTheme(page: RenderedPage): PageTheme {
 	return page === 'home' ? 'light' : 'dark';
-}
-
-export function otherLocale(locale: WebsiteLocale): WebsiteLocale {
-	return locale === 'zh-CN' ? 'en-US' : 'zh-CN';
 }

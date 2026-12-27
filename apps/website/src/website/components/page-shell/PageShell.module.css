@@ -28,6 +28,14 @@
 	-moz-osx-font-smoothing: grayscale;
 	text-rendering: optimizeLegibility;
 }
+/* Korean ends a line at a space, and Japanese between phrases where the browser can tell them apart. */
+.root:lang(ko) {
+	word-break: keep-all;
+	overflow-wrap: anywhere;
+}
+.root:lang(ja) {
+	word-break: auto-phrase;
+}
 .root ::selection {
 	background: var(--ob-sys-color-website-selection);
 }

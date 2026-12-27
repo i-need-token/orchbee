@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { WEBSITE_PAGES } from '../../website';
+import { WEBSITE_LOCALES, WEBSITE_PAGES } from '../../website';
 import { renderPage } from '../prerender';
 
-const LOCALES = ['en-US', 'zh-CN'] as const;
 const PAGES = [...WEBSITE_PAGES, 'not-found'] as const;
-const CASES = LOCALES.flatMap((locale) => PAGES.map((page) => [locale, page] as const));
+const CASES = WEBSITE_LOCALES.flatMap((locale) => PAGES.map((page) => [locale, page] as const));
 const DOWNLOADS = 'https://github.com/i-need-token/orchbee/releases/download/v9.9.9-test.1';
 const PUBLISHED = {
 	published: true,
@@ -55,7 +54,7 @@ describe('localized static website', () => {
 		},
 	);
 
-	it.each(LOCALES)(
+	it.each(WEBSITE_LOCALES)(
 		'offers the installer, the PowerShell command and the npm package after a release (%s)',
 		(locale) => {
 			const { markup } = renderPage(locale, 'home', PUBLISHED);
@@ -68,7 +67,7 @@ describe('localized static website', () => {
 	);
 
 	// Nothing unshipped appears: macOS is offered only by a release that published a macOS row.
-	it.each(PAGES.flatMap((page) => LOCALES.map((locale) => [locale, page] as const)))(
+	it.each(PAGES.flatMap((page) => WEBSITE_LOCALES.map((locale) => [locale, page] as const)))(
 		'offers macOS only with a macOS download (%s %s)',
 		(locale, page) => {
 			const { markup } = renderPage(locale, page, PUBLISHED);
@@ -77,31 +76,36 @@ describe('localized static website', () => {
 		},
 	);
 
-	it.each(LOCALES)('offers the disk images and the install script with them (%s)', (locale) => {
-		const { markup } = renderPage(locale, 'home', PUBLISHED_MACOS);
-		for (const url of Object.values(PUBLISHED_MACOS.downloads))
-			expect(markup).toContain(`href="${url}"`);
-		expect(markup).toContain(INSTALL_SCRIPT);
-	});
+	it.each(WEBSITE_LOCALES)(
+		'offers the disk images and the install script with them (%s)',
+		(locale) => {
+			const { markup } = renderPage(locale, 'home', PUBLISHED_MACOS);
+			for (const url of Object.values(PUBLISHED_MACOS.downloads))
+				expect(markup).toContain(`href="${url}"`);
+			expect(markup).toContain(INSTALL_SCRIPT);
+		},
+	);
 
 	it.each(WEBSITE_PAGES)('gives the %s page a canonical address in each language', (page) => {
-		const english = renderPage('en-US', page);
-		const chinese = renderPage('zh-CN', page);
-		expect(english.canonical).toMatch(/^https:\/\/orchbee\.com\//u);
-		expect(chinese.canonical).toBe(english.canonical?.replace('.com/', '.com/zh-CN/'));
-		for (const metadata of [english, chinese])
-			expect(metadata.alternates).toEqual([
-				{ language: 'en-US', href: english.canonical },
-				{ language: 'zh-CN', href: chinese.canonical },
-			]);
-		expect(english.title).not.toEqual(chinese.title);
-		expect(english.description).not.toEqual(chinese.description);
+		const languages = WEBSITE_LOCALES.map((locale) => renderPage(locale, page));
+		const alternates = languages.map(({ canonical, language }) => ({ language, href: canonical }));
+		const [english, ...others] = languages;
+		expect(english?.canonical).toMatch(/^https:\/\/orchbee\.com\//u);
+		for (const { canonical, language } of others)
+			expect(canonical).toBe(english?.canonical?.replace('.com/', `.com/${language}/`));
+		for (const metadata of languages) expect(metadata.alternates).toEqual(alternates);
+		// A locale whose catalog is missing or not registered would repeat the English page.
+		expect(new Set(languages.map(({ title }) => title)).size).toBe(languages.length);
+		expect(new Set(languages.map(({ description }) => description)).size).toBe(languages.length);
 	});
 
-	it.each(LOCALES)('renders a %s not-found page that leads home and is not indexed', (locale) => {
-		const page = renderPage(locale, 'not-found');
-		expect(page.markup).toContain(`href="${locale === 'zh-CN' ? '/zh-CN/' : '/'}"`);
-		expect(page.canonical).toBeUndefined();
-		expect(page.title).not.toEqual(renderPage(locale, 'home').title);
-	});
+	it.each(WEBSITE_LOCALES)(
+		'renders a %s not-found page that leads home and is not indexed',
+		(locale) => {
+			const page = renderPage(locale, 'not-found');
+			expect(page.markup).toContain(`href="${locale === 'en-US' ? '/' : `/${locale}/`}"`);
+			expect(page.canonical).toBeUndefined();
+			expect(page.title).not.toEqual(renderPage(locale, 'home').title);
+		},
+	);
 });

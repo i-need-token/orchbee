@@ -30,9 +30,13 @@ export const websiteShellMessages = defineMessages({
 		'website.shell.nav.install',
 		'Navigation button to the install section while no release is published.',
 	),
-	otherLanguage: message(
-		'website.shell.otherLanguage',
-		'Link to the same page in the other language, written in that language.',
+	language: message(
+		'website.shell.language',
+		'Name of the button that shows the page’s language, {language}, by its own name, and opens the list of every language.',
+	),
+	languages: message(
+		'website.shell.languages',
+		'Accessible name of the list of links in the footer that lead to the page in each language.',
 	),
 	downloadForWindows: message(
 		'website.shell.downloadForWindows',

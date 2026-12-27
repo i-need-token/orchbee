@@ -7,6 +7,10 @@
 	word-break: keep-all;
 	overflow-wrap: anywhere;
 }
+/* Japanese has no spaces and few commas to break at, so it breaks as the page's text does. */
+.head:lang(ja) {
+	word-break: inherit;
+}
 .title {
 	font: var(--ob-sys-typography-website-statement);
 	letter-spacing: var(--ob-sys-typography-website-statement-tracking);

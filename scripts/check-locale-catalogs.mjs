@@ -25,7 +25,7 @@ const NOT_DOMAINS = new Set(['index.ts', 'messages.ts', 'monaco-editor.ts']);
 /**
  * The domains no release window shows in these locales, so a release needs no translation of them:
  * those of the conversation view, which no release window offers yet, of its preview, a page of the
- * development server, and of the website, which ships its pages in en-US and zh-CN only. The change
+ * development server, and of the website demo, which speaks en-US and zh-CN only. The change
  * that offers the view in release windows (`conversationsServed` in
  * `startDesktopServerWorkbench.ts`) removes its domains, all but the preview, from this list.
  */
@@ -36,8 +36,6 @@ const NOT_IN_RELEASES = new Set([
 	'agent-conversation-requests.ts',
 	'agent-conversation.ts',
 	'website-demo.ts',
-	'website-home.ts',
-	'website-shell.ts',
 ]);
 
 const isDomain = (path) => path.endsWith('.ts') && !NOT_DOMAINS.has(basename(path));
