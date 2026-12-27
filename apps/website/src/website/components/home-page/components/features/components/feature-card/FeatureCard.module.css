@@ -20,7 +20,7 @@
 	text-wrap: balance;
 }
 .card[data-look='quiet'] .title {
-	color: var(--ob-sys-color-website-fg3);
+	color: var(--ob-sys-color-website-fg2);
 }
 .lead {
 	margin-block: var(--ob-ref-length-website-8) var(--ob-ref-length-website-28);

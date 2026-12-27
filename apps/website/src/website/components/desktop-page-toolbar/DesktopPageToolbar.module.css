@@ -76,3 +76,12 @@
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 }
+/* A narrow page leaves out the buttons after the field, which would leave it no room. */
+@media (max-width: 48rem) {
+	.tools {
+		display: none;
+	}
+	.field {
+		flex: 1;
+	}
+}

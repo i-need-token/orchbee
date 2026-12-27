@@ -22,8 +22,6 @@
 /* The edge of the theme the window wears stands off its picture, as it does in the product. */
 .picture {
 	position: relative;
-	display: grid;
-	grid-template-columns: 38% minmax(0, 1fr);
 	aspect-ratio: 8 / 5;
 	overflow: hidden;
 	border-radius: var(--ob-ref-radius-ui-md);
@@ -44,6 +42,15 @@
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	border-radius: inherit;
 	content: '';
+}
+/* A box of its own, because before version 26 Safari does not stretch a grid's row to a height that
+   comes from an aspect ratio. */
+.window {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template-columns: 38% minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
 }
 .rows,
 .sheet {
