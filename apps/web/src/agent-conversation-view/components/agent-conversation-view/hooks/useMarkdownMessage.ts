@@ -15,17 +15,25 @@ export type MarkdownMessageState =
 
 const LOADING: MarkdownMessageState = { kind: 'loading' };
 
+/** The chunk once a view has loaded it, which the views after it draw with from their first frame. */
+let loaded: MarkdownMessageState | null = null;
+
 /**
- * Loads the Markdown chunk, which the file overlay's preview shares, as the view first shows. The
+ * Loads the Markdown chunk, which the file overlay's preview shares, as the first view shows. The
  * view waits for it, so that no message shows as plain text first and changes height as it loads.
  */
 export function useMarkdownMessage(): MarkdownMessageState {
-	const [state, setState] = useState<MarkdownMessageState>(LOADING);
+	const [state, setState] = useState<MarkdownMessageState>(() => loaded ?? LOADING);
 	useEffect(() => {
 		let current = true;
+		if (loaded !== null) {
+			setState(loaded);
+			return undefined;
+		}
 		loadMarkdownPreview().then(
 			(runtime) => {
-				if (current) setState({ component: runtime.MarkdownMessage, kind: 'loaded' });
+				loaded ??= { component: runtime.MarkdownMessage, kind: 'loaded' };
+				if (current) setState(loaded);
 			},
 			() => {
 				if (current) setState({ kind: 'failed' });

@@ -970,29 +970,32 @@ function failsNext(items: readonly ConversationItem[], index: number): boolean {
 	return failedRequest(items.slice(index).find((item) => item.kind !== 'thinking'));
 }
 
+/** Steps that ended one after another, or subagents started together, which one line sums up. */
+interface ProcessGroup {
+	readonly kind: 'group' | 'subagents';
+	readonly key: string;
+	readonly steps: readonly ConversationToolStep[];
+}
+
 /**
  * A process as its rows show it: steps that ended one after another summed up in one line, subagents
  * started together as one group, tries at a request until one went through in one line, and the rest
  * one by one.
  */
 type ProcessEntry =
-	| {
-			readonly kind: 'group';
-			readonly key: string;
-			readonly steps: readonly ConversationToolStep[];
-	  }
+	| ProcessGroup
 	| {
 			readonly kind: 'retries';
 			readonly key: string;
 			readonly errors: readonly ConversationError[];
 			readonly last: ConversationError;
 	  }
-	| {
-			readonly kind: 'subagents';
-			readonly key: string;
-			readonly steps: readonly ConversationToolStep[];
-	  }
 	| { readonly kind: 'item'; readonly item: ConversationItem };
+
+/** Whether a process shows an entry: not thinking of which the record holds no words. */
+function shows(entry: ProcessEntry): boolean {
+	return entry.kind !== 'item' || entry.item.kind !== 'thinking' || hasWords(entry.item);
+}
 
 /**
  * Whether a step keeps a line of its own among the steps around it: a change, which opens to what it
@@ -1322,22 +1325,39 @@ class TurnRowWriter {
 		}
 	}
 
+	/** A row for each step or subagent of a group. */
+	#members(entry: ProcessGroup, fold: string, depth: 1 | 2): void {
+		if (entry.kind === 'group') {
+			for (const step of entry.steps) this.step(step, fold, depth, false);
+			return;
+		}
+		const siblings = siblingsOf(entry.steps);
+		for (const step of entry.steps) this.subagent(step, fold, depth, siblings);
+	}
+
 	/**
 	 * A process, a row for each step, group, thinking, text and notice in the order they happened:
 	 * opened under its fold line at `depth` 1, or open as it happens at `depth` 0 in a turn under way.
-	 * Each row names the open rows it shows in, which a view keeps open while someone reads them.
+	 * A group that is all a fold line holds has no line of its own there, which would say what that
+	 * one does. Each row names the open rows it shows in, which a view keeps open while someone reads
+	 * them.
 	 */
 	process(entries: readonly ProcessEntry[], fold: string, depth: 0 | 1): void {
 		const inner = depth === 0 ? 1 : 2;
 		const inFold = [fold];
 		this.#autoOpen = inFold;
-		for (const entry of entries) {
+		const shown = entries.filter(shows);
+		for (const entry of shown) {
 			if (entry.kind === 'item') {
 				this.#processItem(entry.item, fold, depth);
 				continue;
 			}
 			if (entry.kind === 'retries') {
 				this.retries(entry, fold, depth);
+				continue;
+			}
+			if (depth === 1 && shown.length === 1) {
+				this.#members(entry, fold, depth);
 				continue;
 			}
 			const base = this.base(entry.key, fold, depth);
@@ -1349,8 +1369,6 @@ class TurnRowWriter {
 					kind: 'group',
 					summary: stepCounts(entry.steps),
 				});
-				this.#autoOpen = inside;
-				if (base.open) for (const step of entry.steps) this.step(step, fold, inner, false);
 			} else {
 				this.rows.push({
 					...base,
@@ -1359,12 +1377,9 @@ class TurnRowWriter {
 					kind: 'subagents',
 					states: stateCounts(entry.steps),
 				});
-				this.#autoOpen = inside;
-				if (base.open) {
-					const siblings = siblingsOf(entry.steps);
-					for (const step of entry.steps) this.subagent(step, fold, inner, siblings);
-				}
 			}
+			this.#autoOpen = inside;
+			if (base.open) this.#members(entry, fold, inner);
 			this.#autoOpen = inFold;
 		}
 		this.#autoOpen = NOT_AUTO_OPEN;
@@ -1394,13 +1409,11 @@ class TurnRowWriter {
 				this.request(item, fold, depth);
 				break;
 			case 'thinking':
-				if (hasWords(item)) {
-					this.rows.push({
-						...this.base(`k:${item.id}`, fold, depth),
-						kind: 'thinking',
-						thinking: item,
-					});
-				}
+				this.rows.push({
+					...this.base(`k:${item.id}`, fold, depth),
+					kind: 'thinking',
+					thinking: item,
+				});
 				break;
 		}
 	}

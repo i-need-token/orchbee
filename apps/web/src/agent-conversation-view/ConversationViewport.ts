@@ -161,6 +161,8 @@ export class ConversationViewport {
 	#reaching = false;
 	/** How far the person scrolled the list, whichever the way. */
 	#travelled = 0;
+	/** Whether the last draw is measured and in place, with no other to come of it. */
+	#settled = false;
 
 	/** Shows the list at `place` from the start, or at its end where none is given. */
 	constructor(place: ConversationListPlace | null = null) {
@@ -226,12 +228,19 @@ export class ConversationViewport {
 		return Math.min(this.#heights.indexAt(line), this.#rows.length - 1);
 	}
 
-	/** Whether a row shows from its first line to its last, so that a jump to it has nowhere to go. */
+	/** Whether where each row shows is known: not before a view has drawn what it starts at. */
+	get settled(): boolean {
+		return this.#settled;
+	}
+
+	/** Whether a row is in sight, half of it or half a screen of it, so that a jump to it goes nowhere. */
 	shows(key: string): boolean {
 		const index = this.#indexes.get(key);
 		if (index === undefined) return false;
 		const top = this.#padding + this.#heights.positionOf(index) - this.#top;
-		return top >= -LEEWAY && top + this.#heights.heightOf(index) <= this.#height + LEEWAY;
+		const height = this.#heights.heightOf(index);
+		const inSight = Math.min(top + height, this.#height) - Math.max(top, 0);
+		return inSight * 2 >= Math.min(height, this.#height);
 	}
 
 	/** The rows in sight, not those drawn beside them. */
@@ -365,6 +374,7 @@ export class ConversationViewport {
 	settle(): void {
 		const list = this.#list;
 		if (list === null) return;
+		this.#settled = false;
 		for (let pass = 0; pass < PASSES; pass += 1) {
 			const height = list.clientHeight;
 			// Nothing is laid out yet.
@@ -393,9 +403,10 @@ export class ConversationViewport {
 				// adds, stays asked for until it is.
 				const waiting = this.#anchor !== null && !this.#indexes.has(this.#anchor.key);
 				if (Math.abs(this.#top - target) < 1 && !waiting) this.#reanchor();
-				return;
+				break;
 			}
 		}
+		this.#settled = true;
 	}
 
 	#emit(): void {

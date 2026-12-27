@@ -358,16 +358,18 @@ export function AgentConversationView({
 	const announcement = useConversationAnnouncement(snapshot.conversation, agentState);
 	const focusInput = useMemoizedFn(() => dock.current?.focusInput() ?? false);
 	useKeysAcrossExit(agentState, touch, listReference, focusInput);
-	// A request to bring something into sight waits until what it names is read, then is done once.
+	// A request to bring something into sight waits until what it names is read and the list shows
+	// where the person left it, then is done once.
 	const revealed = useRef<number | null>(null);
 	useEffect(() => {
 		if (revealRequest === null || revealRequest.serial === revealed.current) return;
+		if (markdown.kind === 'loading' || !viewport.settled) return;
 		const { target } = revealRequest;
 		const place = target.kind === 'place' ? target.place : placeOfItem(target.itemId);
 		if (place === null) return;
 		revealed.current = revealRequest.serial;
 		revealPlace(place);
-	}, [conversation, placeOfItem, revealPlace, revealRequest]);
+	}, [conversation, markdown, placeOfItem, revealPlace, revealRequest, view, viewport]);
 	const waits = useMemo(() => conversationWaits(shown.pending), [shown.pending]);
 	const messagePorts = useMemo(
 		(): MarkdownMessagePorts => ({

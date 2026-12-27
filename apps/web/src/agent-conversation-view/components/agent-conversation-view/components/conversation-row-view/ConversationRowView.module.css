@@ -9,20 +9,40 @@
 	/* The column stands where the input box does, in the middle of the view, whatever room the list
 	   leaves its scrollbar beside the rows. */
 	padding-inline: calc((100% - 100cqi) / 2 + var(--ob-ref-space-4));
-	/* A row someone just jumped to fades back from the selection fill as it leaves. */
-	transition: background-color var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-exit);
 }
 
 .column {
+	position: relative;
 	box-sizing: border-box;
 	max-inline-size: var(--ob-ref-container-3xl);
 	min-inline-size: 0;
 	margin-inline: auto;
 }
 
+/* A row someone just jumped to takes the selection fill at once, as a block about what it holds, and
+   fades back from it. */
+.column::after {
+	position: absolute;
+	inset-block: 0;
+	inset-inline: calc(var(--ob-ref-space-2) * -1);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-selected);
+	content: '';
+	pointer-events: none;
+}
+
+.row:not([data-flashed]) > .column::after {
+	opacity: 0;
+	transition: opacity var(--ob-sys-motion-duration-slow) var(--ob-sys-motion-easing-exit);
+}
+
 /* The steps of an opened group stand under its words. */
 .row[data-depth='2'] > .column {
 	padding-inline-start: var(--ob-ref-space-6);
+}
+
+.row[data-depth='2'] > .column::after {
+	inset-inline-start: var(--ob-ref-space-4);
 }
 
 /* A turn's start: the person's message, or what started the turn without them. */
@@ -138,10 +158,4 @@
 .row:focus-visible {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
-}
-
-/* A row someone just jumped to takes the selection fill at once. */
-.row[data-flashed] {
-	background: var(--ob-sys-color-surface-selected);
-	transition: none;
 }
