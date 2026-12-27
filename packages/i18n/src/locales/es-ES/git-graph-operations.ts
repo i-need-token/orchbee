@@ -416,9 +416,6 @@ export const esESGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Conservar todos los cambios, listos para confirmar',
 	'gitGraphOperations.reset.softDetail':
 		'Lo mismo, pero ya almacenados provisionalmente, para que puedas volver a confirmarlos enseguida.',
-	'gitGraphOperations.reset.submit': '{back, select, true {Mover de vuelta} other {Mover rama}}',
-	'gitGraphOperations.reset.submitHard':
-		'{back, select, true {Mover de vuelta y descartar} other {Mover y descartar}}',
 	'gitGraphOperations.reset.takeBack': 'Deshacer {name}',
 	'gitGraphOperations.reset.takeBackDone': 'Se ha deshecho {name}.',
 	'gitGraphOperations.reset.takeBackSubmit': 'Deshacer',

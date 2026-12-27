@@ -407,8 +407,6 @@ export const jaJPGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'すべての変更をステージ済みで保持',
 	'gitGraphOperations.reset.softDetail':
 		'上と同じですが、ステージ済みになるため、すぐにコミットし直せます。',
-	'gitGraphOperations.reset.submit': '{back, select, true {ここに戻す} other {ブランチの移動}}',
-	'gitGraphOperations.reset.submitHard': '{back, select, true {破棄して戻す} other {破棄して移動}}',
 	'gitGraphOperations.reset.takeBack': '{name}を取り消す',
 	'gitGraphOperations.reset.takeBackDone': '{name}を取り消しました。',
 	'gitGraphOperations.reset.takeBackSubmit': '取り消す',

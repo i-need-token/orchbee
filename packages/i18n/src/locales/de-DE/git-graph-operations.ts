@@ -419,10 +419,6 @@ export const deDEGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Alle Änderungen behalten, bereit zum Committen',
 	'gitGraphOperations.reset.softDetail':
 		'Ebenso, aber bereits bereitgestellt, sodass Sie sie sofort neu committen können.',
-	'gitGraphOperations.reset.submit':
-		'{back, select, true {Zurücksetzen} other {Branch verschieben}}',
-	'gitGraphOperations.reset.submitHard':
-		'{back, select, true {Zurücksetzen und verwerfen} other {Verschieben und verwerfen}}',
 	'gitGraphOperations.reset.takeBack': '{name} zurücknehmen',
 	'gitGraphOperations.reset.takeBackDone': '{name} wurde zurückgenommen.',
 	'gitGraphOperations.reset.takeBackSubmit': 'Zurücknehmen',

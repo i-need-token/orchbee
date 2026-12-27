@@ -414,9 +414,6 @@ export const ptPTGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Manter todas as alterações, prontas para commit',
 	'gitGraphOperations.reset.softDetail':
 		'O mesmo, mas com as alterações já preparadas, para poder fazer logo um novo commit.',
-	'gitGraphOperations.reset.submit': '{back, select, true {Mover de volta} other {Mover ramo}}',
-	'gitGraphOperations.reset.submitHard':
-		'{back, select, true {Mover de volta e descartar} other {Mover e descartar}}',
 	'gitGraphOperations.reset.takeBack': 'Anular {name}',
 	'gitGraphOperations.reset.takeBackDone': 'Commit anulado: {name}.',
 	'gitGraphOperations.reset.takeBackSubmit': 'Anular commit',

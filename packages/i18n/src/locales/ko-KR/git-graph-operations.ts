@@ -398,9 +398,6 @@ export const koKRGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': '모든 변경 내용 유지, 커밋 준비',
 	'gitGraphOperations.reset.softDetail':
 		'위와 같지만 이미 스테이징되어 있어 바로 다시 커밋할 수 있습니다.',
-	'gitGraphOperations.reset.submit': '{back, select, true {뒤로 이동} other {분기 이동}}',
-	'gitGraphOperations.reset.submitHard':
-		'{back, select, true {뒤로 이동하고 변경 내용 버리기} other {이동하고 변경 내용 버리기}}',
 	'gitGraphOperations.reset.takeBack': '{name} 커밋 실행 취소',
 	'gitGraphOperations.reset.takeBackDone': '{name} 커밋을 실행 취소했습니다.',
 	'gitGraphOperations.reset.takeBackSubmit': '실행 취소',

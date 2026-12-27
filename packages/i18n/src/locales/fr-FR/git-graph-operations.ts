@@ -418,10 +418,6 @@ export const frFRGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Tout conserver, prêt à valider',
 	'gitGraphOperations.reset.softDetail':
 		'Même chose, mais tout est déjà indexé, pour pouvoir refaire un commit immédiatement.',
-	'gitGraphOperations.reset.submit':
-		'{back, select, true {Ramener ici} other {Déplacer la branche}}',
-	'gitGraphOperations.reset.submitHard':
-		'{back, select, true {Ramener et tout ignorer} other {Déplacer et tout ignorer}}',
 	'gitGraphOperations.reset.takeBack': 'Reprendre {name}',
 	'gitGraphOperations.reset.takeBackDone': 'Commit {name} repris.',
 	'gitGraphOperations.reset.takeBackSubmit': 'Reprendre',

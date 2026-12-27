@@ -413,9 +413,6 @@ export const ptBRGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.soft': 'Manter tudo, pronto para o commit',
 	'gitGraphOperations.reset.softDetail':
 		'O mesmo, mas com as alterações já preparadas, para você refazer o commit na hora.',
-	'gitGraphOperations.reset.submit': '{back, select, true {Mover de volta} other {Mover branch}}',
-	'gitGraphOperations.reset.submitHard':
-		'{back, select, true {Mover de volta e descartar} other {Mover e descartar}}',
 	'gitGraphOperations.reset.takeBack': 'Desfazer {name}',
 	'gitGraphOperations.reset.takeBackDone': 'Commit {name} desfeito.',
 	'gitGraphOperations.reset.takeBackSubmit': 'Desfazer commit',

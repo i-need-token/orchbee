@@ -376,9 +376,6 @@ export const zhTWGitGraphOperationsMessages = {
 	'gitGraphOperations.reset.mixedDetail': '你的檔案維持原樣。不同之處會顯示為未提交的變更。',
 	'gitGraphOperations.reset.soft': '保留所有變更，可直接提交',
 	'gitGraphOperations.reset.softDetail': '同上，但已經暫存，可以立即重新提交。',
-	'gitGraphOperations.reset.submit': '{back, select, true {移回} other {移動分支}}',
-	'gitGraphOperations.reset.submitHard':
-		'{back, select, true {移回並捨棄變更} other {移動並捨棄變更}}',
 	'gitGraphOperations.reset.takeBack': '收回{name}',
 	'gitGraphOperations.reset.takeBackDone': '已收回{name}。',
 	'gitGraphOperations.reset.takeBackSubmit': '收回',
