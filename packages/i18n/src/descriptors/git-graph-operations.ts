@@ -627,6 +627,10 @@ export const gitGraphOperationsMessages = defineMessages({
 		'Menu item of a branch that no remote has yet.',
 	),
 	menuPull: message('gitGraphOperations.menu.pull', 'Menu item of the current branch.'),
+	menuPullInto: message(
+		'gitGraphOperations.menu.pullInto',
+		'Menu item of the remote branch that the current branch follows: pulls it into that branch, which {branch} names.',
+	),
 	menuPush: message('gitGraphOperations.menu.push', 'Menu item of a branch.'),
 	menuPushTag: message('gitGraphOperations.menu.pushTag', 'Menu item of a tag.'),
 	menuPushTagTo: message(
@@ -685,6 +689,10 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuUpdate: message(
 		'gitGraphOperations.menu.update',
 		'Menu item of a branch that is not checked out: moves it forward to its remote branch.',
+	),
+	menuUpdateLocal: message(
+		'gitGraphOperations.menu.updateLocal',
+		'Menu item of a remote branch that a local branch follows which is not checked out: brings the local branch {local} up to it without switching.',
 	),
 	menuUpstream: message(
 		'gitGraphOperations.menu.upstream',

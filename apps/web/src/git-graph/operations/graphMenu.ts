@@ -5,6 +5,7 @@ import { GRAPH_ACT_LOOKS } from './constants/graph-act-looks';
 import type { GraphWords } from './describe/graphWords';
 import type { GraphActGround } from './facts/graphActAvailability';
 import { headPoint, upstreamOf, usualRemote } from './facts/graph-points';
+import { localTwin } from './facts/localTwin';
 import { pushedUpTo, pushState } from './facts/push-state';
 import { webPage } from './facts/webPage';
 import { graphMenuRow } from './graphMenuRow';
@@ -67,6 +68,9 @@ export function graphMenu(
 			{ able: availability(act, target), act, icon, label, run: () => run(act, target) },
 			say,
 		);
+	/** A row for an act on something else than what the menu opened on. */
+	const rowOn = (act: GraphActKind, on: GraphActTarget, label: string): Row =>
+		graphMenuRow({ able: availability(act, on), act, label, run: () => run(act, on) }, say);
 
 	/** A row that names the branch checked out, or just the act while none is. */
 	const onBranch = (act: GraphActKind, label: (name: string) => string): Row =>
@@ -184,12 +188,31 @@ export function graphMenu(
 					),
 					group(row('delete-branch', say(messages.menuDelete))),
 				];
-			case 'remote-branch':
+			case 'remote-branch': {
+				const twin = localTwin(history, reference);
+				// One of its name that follows another branch, or none, is not brought up to this one.
+				const follower =
+					twin.kind === 'local' && twin.branch.upstream === reference.name ? twin.branch : null;
+				const pulled = head !== null && upstreamOf(history, head.reference) === reference;
 				return [
 					...together(
 						group(
 							row('switch', say(messages.menuSwitch, { name: short })),
-							merge(),
+							follower === null
+								? null
+								: rowOn(
+										'update',
+										{ kind: 'reference', name: follower.name },
+										say(messages.menuUpdateLocal, { local: follower.short, name: short }),
+									),
+							// What the branch checked out follows is pulled, which fetches before it merges.
+							pulled
+								? rowOn(
+										'pull',
+										{ kind: 'repository' },
+										say(messages.menuPullInto, { branch: branch ?? '' }),
+									)
+								: merge(),
 							rebase(),
 							onBranch('reset', (name) => say(messages.menuReset, { branch: name })),
 						),
@@ -198,16 +221,12 @@ export function graphMenu(
 					group(web(), copyName, more(group(branchFrom, compareBranch()))),
 					group(row('delete-remote-branch', say(messages.menuDeleteRemote, { remote }))),
 				];
+			}
 			case 'tag': {
 				const remotes = history.graph.remotes.map(({ name }) => name);
 				/** A tag goes to the remote that is chosen, where the repository has several. */
 				const pushTo = (to: string): Row => {
-					const send: GraphActTarget = { kind: 'send', remote: to, tag: reference.name };
-					const able = availability('push-tag', send);
-					const item = graphMenuRow(
-						{ able, act: 'push-tag', label: to, run: () => run('push-tag', send) },
-						say,
-					);
+					const item = rowOn('push-tag', { kind: 'send', remote: to, tag: reference.name }, to);
 					return item === null ? null : { ...item, id: `push-tag:${to}` };
 				};
 				const pushIcon = GRAPH_ACT_LOOKS['push-tag'].icon;
