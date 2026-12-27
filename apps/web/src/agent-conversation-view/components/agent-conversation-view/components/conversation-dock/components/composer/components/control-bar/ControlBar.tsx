@@ -352,7 +352,7 @@ export const ControlBar = memo(function ControlBar({
 			: intl.formatMessage(messages.controlLabel, { group: one.group, value: one.label });
 	const triggerLabel = (one: ShownControl): string =>
 		one === model && effort !== undefined
-			? intl.formatList([label(one), label(effort)], { type: 'unit' })
+			? intl.formatList([label(one), label(effort)], { style: 'narrow', type: 'conjunction' })
 			: label(one);
 	const folded = bars.filter(({ control }) => hidden.has(control.id));
 	const register = (id: string) => (handle: ControlMenuHandle | null) => {

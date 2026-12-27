@@ -47,7 +47,7 @@ export function UsageButton({
 			? ''
 			: intl.formatList(
 					[shown.context?.label, shown.quota].filter((part) => part !== undefined && part !== null),
-					{ type: 'unit' },
+					{ style: 'narrow', type: 'conjunction' },
 				);
 	return (
 		<Popover
