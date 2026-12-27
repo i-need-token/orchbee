@@ -168,22 +168,37 @@ button.statusNoticeText {
 }
 
 /* A drag of the docked File Bar's toggles row: a layer over the whole Workbench, the file overlay
-   included, catches it, and past the terminal area's middle lights up the place the File Bar would
-   take at its width from the window's top, as a drag of files lights up the terminal it would drop
-   on. */
+   included, catches it, and past the terminal area's middle shows the File Bar as it would stand on
+   the area's other side, at its width from the window's top: its row over its sheet, in the tint of
+   every drop in the window. */
 .fileBarMoveCatcher {
 	position: absolute;
 	inset: 0;
 	z-index: var(--ob-ref-layer-modal);
 }
 
+/* The place the File Bar would take, which keeps from the window's side and foot what its place in
+   the docked layout keeps, and nothing from the docked Sidebar. */
 .fileBarMoveZone {
 	position: absolute;
 	inset-block-start: var(--ob-ref-space-0);
 	inset-block-end: var(--ob-ref-space-0);
 	inset-inline-start: var(--ob-comp-workbench-file-bar-move-zone-inline-start);
+	box-sizing: border-box;
 	width: var(--ob-comp-workbench-file-bar-move-zone-inline-size);
-	background: var(--ob-sys-color-surface-hovered);
+	padding-block-end: var(--ob-comp-workbench-region-inset);
+}
+
+.fileBarMoveZone[data-side='left'] {
+	padding-inline-start: var(--ob-comp-workbench-region-inset);
+}
+
+.fileBarMoveZone[data-side='right'] {
+	padding-inline-end: var(--ob-comp-workbench-region-inset);
+}
+
+.fileBarMoveZone[data-beside-sidebar] {
+	padding-inline-start: var(--ob-ref-space-0);
 }
 
 /* Over the terminal area the File Bar brings the ground's tint with it, on the raised surface that

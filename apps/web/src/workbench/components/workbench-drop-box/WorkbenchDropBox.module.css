@@ -51,7 +51,8 @@
 
 /* A new Area as it will stand: its one Tab on the window's ground, which hides the row beneath, over
    its sheet, set into the ground as every sheet is. The Tab starts where the sheet does, and both
-   keep the hairline inside their own edge. */
+   keep the hairline inside their own edge. The File Bar stands the same way, its row over its sheet,
+   and the row shows no Tab. */
 .root[data-head='tab-row'] {
 	overflow: visible;
 	border-style: none;
@@ -84,9 +85,4 @@
 		var(--ob-comp-workbench-sheet-inset);
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
 	border-radius: var(--ob-comp-workbench-sheet-radius);
-}
-
-/* What shows no Tab of its own keeps the sheet's inset at the top too. */
-.root[data-head='tab-row'] .content:first-child {
-	margin-block-start: var(--ob-comp-workbench-sheet-inset);
 }

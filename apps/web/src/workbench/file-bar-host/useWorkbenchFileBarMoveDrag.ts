@@ -13,12 +13,17 @@ import {
 /** Drags of the File Bar's toggles row, which carry the side the File Bar leaves. */
 const FILE_BAR_MOVE_DRAG = new PointerDragKind<FileBarPosition>();
 
+/** The File Bar's place in the docked layout, which keeps its sheet from the window's side and foot. */
+const FILE_BAR_PLACE = '[data-slot="workbench-docked-file-bar"]';
+
 /** The place a drop would move the File Bar to, across the Workbench root's height. */
 interface WorkbenchFileBarMoveZone {
-	/** The File Bar's width, as far as the terminal area reaches. */
+	/** The width of the File Bar's place, as far as the terminal area reaches. */
 	readonly inlineSize: number;
 	/** Where it starts in the Workbench root, against the terminal area's far edge. */
 	readonly inlineStart: number;
+	/** The side of the terminal area it lies on, which the File Bar would take. */
+	readonly side: FileBarPosition;
 }
 
 /** What a drag measured as it started. */
@@ -60,9 +65,9 @@ interface UseWorkbenchFileBarMoveDragOptions {
 /**
  * Dragging the docked File Bar's toggles row past the Tab Strip's threshold, then past the middle of
  * the terminal area, shows the place the File Bar would take at its width on the area's other side,
- * and a release there moves it, as Move File Bar Left or Right does; a release elsewhere or Esc
- * leaves it. While the drag runs, a layer over the Workbench catches it, so the terminals and the file
- * overlay beneath take no part.
+ * where the Workbench draws it as it will stand, and a release there moves it, as Move File Bar Left
+ * or Right does; a release elsewhere or Esc leaves it. While the drag runs, a layer over the
+ * Workbench catches it, so the terminals and the file overlay beneath take no part.
  */
 export function useWorkbenchFileBarMoveDrag({
 	areaReference,
@@ -81,7 +86,9 @@ export function useWorkbenchFileBarMoveDrag({
 		const root = rootReference.current;
 		if (area === null || element === null || root === null) return null;
 		const areaBox = area.getBoundingClientRect();
-		const barBox = element.getBoundingClientRect();
+		// The File Bar's place is as wide as the File Bar on the terminal area's side, and wider by what
+		// it keeps from the window's side.
+		const barBox = (element.closest(FILE_BAR_PLACE) ?? element).getBoundingClientRect();
 		const rootBox = root.getBoundingClientRect();
 		// The terminal area runs between the File Bar and the far end of the group they share.
 		const start = position === 'left' ? barBox.right : areaBox.left;
@@ -92,6 +99,7 @@ export function useWorkbenchFileBarMoveDrag({
 			zone: {
 				inlineSize,
 				inlineStart: (position === 'left' ? end - inlineSize : start) - rootBox.left,
+				side: position === 'left' ? 'right' : 'left',
 			},
 		});
 		return FILE_BAR_MOVE_DRAG.carry(position, label);

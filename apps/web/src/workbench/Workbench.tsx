@@ -67,6 +67,7 @@ import { WorkbenchSearchSurface } from './components/workbench-search-surface/Wo
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchAreaDrop } from './components/workbench-area-drop/WorkbenchAreaDrop';
+import { WorkbenchDropBox } from './components/workbench-drop-box/WorkbenchDropBox';
 import { WorkbenchOwnViewTabRow } from './components/workbench-own-view-tab-row/WorkbenchOwnViewTabRow';
 import { WorkbenchFloatingWindow } from './components/workbench-floating-window/WorkbenchFloatingWindow';
 import type { FileOverlayFrameLayout, FileOverlayWindowLayout } from '../file-overlay';
@@ -2319,7 +2320,8 @@ export function Workbench({
 				</div>
 			)}
 			{/* A drag of the docked File Bar's toggles row: the layer over everything that catches it, and
-			    the place the File Bar would take while a release there would move it. */}
+			    the place the File Bar would take while a release there would move it, where it shows as
+			    it will stand: its row over its sheet. */}
 			{fileBarMoveCatcher === null ? null : (
 				<div
 					aria-hidden='true'
@@ -2330,6 +2332,12 @@ export function Workbench({
 					{fileBarMoveCatcher.zone === null ? null : (
 						<div
 							className={styles['fileBarMoveZone']}
+							data-beside-sidebar={
+								(fileBarMoveCatcher.zone.side === 'left' &&
+									view.sidebarPresentation === 'docked') ||
+								undefined
+							}
+							data-side={fileBarMoveCatcher.zone.side}
 							data-slot='workbench-file-bar-move-zone'
 							style={
 								{
@@ -2337,7 +2345,9 @@ export function Workbench({
 									'--ob-comp-workbench-file-bar-move-zone-inline-start': `${fileBarMoveCatcher.zone.inlineStart}px`,
 								} satisfies CSSProperties
 							}
-						/>
+						>
+							<WorkbenchDropBox ghost={null} head='tab-row' />
+						</div>
 					)}
 				</div>
 			)}
