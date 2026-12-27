@@ -60,6 +60,21 @@ const KINDS: Readonly<
 	subagent: { icon: 'agent', name: messages.backgroundSubagent },
 };
 
+/** What stands for several tasks in one line: subagents and commands by what they are, others as tasks. */
+function severalOf(tasks: readonly BackgroundTask[]): {
+	readonly icon: ProductIconName;
+	readonly words: MessageDescriptor;
+} {
+	if (tasks.every(({ kind }) => kind === 'subagent')) {
+		return { icon: KINDS.subagent.icon, words: messages.backgroundSubagents };
+	}
+	const commands = tasks.every(({ kind }) => kind === 'command');
+	return {
+		icon: KINDS.command.icon,
+		words: commands ? messages.backgroundCommands : messages.backgroundSummary,
+	};
+}
+
 /** How long a task under way has run, which moves on with the clock. */
 function RunTime({
 	clock,
@@ -224,13 +239,14 @@ export const BackgroundList = memo(function BackgroundList({
 			<section aria-label={intl.formatMessage(messages.backgroundLabel)}>{line(only)}</section>
 		);
 	}
+	const several = severalOf(tasks);
 	return (
 		<section>
 			<DockLine
-				icon={<ProductIcon name='terminal' />}
+				icon={<ProductIcon name={several.icon} />}
 				toggle={{ controls: listId, onToggle: () => setOpen(!open), open }}
 			>
-				{intl.formatMessage(messages.backgroundSummary, { count: tasks.length })}
+				{intl.formatMessage(several.words, { count: tasks.length })}
 			</DockLine>
 			{open ? (
 				<ul

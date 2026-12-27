@@ -24,6 +24,28 @@ export function staysOutsideFold(
 	return item.request.kind !== 'approval' || item.request.note !== null;
 }
 
+/**
+ * Whether an approval says no more than the step it let through: one of the main Agent's allowed this
+ * once, or settled outside the conversation, with no words of the person's. What was allowed for
+ * longer is told, for the steps that are not asked about after it.
+ */
+function toldByItsStep({ origin, outcome, request }: ConversationRequestRecord): boolean {
+	if (request.kind !== 'approval' || request.note !== null || origin.kind !== 'main') return false;
+	return (
+		outcome === 'elsewhere' || (outcome === 'answered' && request.option?.kind === 'allow-once')
+	);
+}
+
+/** A turn's items without the approvals that the step right before them tells by itself. */
+export function withoutToldApprovals(
+	items: readonly ConversationItem[],
+): readonly ConversationItem[] {
+	return items.filter(
+		(item, index) =>
+			item.kind !== 'request' || items[index - 1]?.kind !== 'tool' || !toldByItsStep(item),
+	);
+}
+
 /** What a step that waits for the person's approval would do, as the request names it. */
 export function awaitingSubject(presentation: StepPresentation): ConversationApprovalSubject {
 	const subject = presentation.subject ?? presentation.tool;

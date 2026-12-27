@@ -347,6 +347,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.background.command',
 		'Accessible name of the icon of a background task that is a command.',
 	),
+	backgroundCommands: message(
+		'agentConversationComposer.background.commands',
+		'Button that shows or hides the commands the Agent runs in the background, where all of its background tasks are commands.',
+	),
 	backgroundLabel: message(
 		'agentConversationComposer.background.label',
 		"Accessible name of the list of the Agent's background tasks.",
@@ -386,6 +390,10 @@ export const agentConversationComposerMessages = defineMessages({
 	backgroundSubagent: message(
 		'agentConversationComposer.background.subagent',
 		'Accessible name of the icon of a background task that is a subagent.',
+	),
+	backgroundSubagents: message(
+		'agentConversationComposer.background.subagents',
+		'Button that shows or hides the subagents that work in the background, where all of the background tasks are subagents.',
 	),
 	backgroundSummary: message(
 		'agentConversationComposer.background.summary',

@@ -101,6 +101,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.autoAllow.failed': 'Couldn’t change Allow confirmations',
 	'agentConversationComposer.autoAllow.on': 'Auto-allow',
 	'agentConversationComposer.background.command': 'Command',
+	'agentConversationComposer.background.commands':
+		'{count, plural, one {# command running} other {# commands running}}',
 	'agentConversationComposer.background.label': 'Background tasks',
 	'agentConversationComposer.background.monitor': 'Monitor',
 	'agentConversationComposer.background.nextFire': 'Next at {time}',
@@ -111,6 +113,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.background.schedule': 'Schedule',
 	'agentConversationComposer.background.stopFailed': 'Couldn’t stop {title}',
 	'agentConversationComposer.background.subagent': 'Subagent',
+	'agentConversationComposer.background.subagents':
+		'{count, plural, one {# subagent running} other {# subagents running}}',
 	'agentConversationComposer.background.summary':
 		'{count, plural, one {# background task running} other {# background tasks running}}',
 	'agentConversationComposer.background.unknown': 'Status unknown',

@@ -9,6 +9,7 @@ import type {
 import { conversationShortcutKeys } from '../../../agent-conversation-shortcuts';
 import type { ConversationSwitches } from '../types/conversation-switches';
 import { conversationTitle } from '../utils/conversationTitle';
+import { giveListKeys } from '../utils/giveListKeys';
 
 interface ConversationHeadingOptions {
 	readonly conversation: AgentConversation;
@@ -42,7 +43,7 @@ export function useConversationHeading({
 	const pullRequestUrl = conversation.pullRequest?.url ?? null;
 	const pullRequestNumber = conversation.pullRequest?.number ?? null;
 	const heading = useMemo((): ConversationHeading => {
-		const giveKeys = (): void => list.current?.focus({ preventScroll: true });
+		const giveKeys = (): void => giveListKeys(list.current);
 		const keyed = (way: ConversationWay | null): ConversationWay | null =>
 			way === null
 				? null

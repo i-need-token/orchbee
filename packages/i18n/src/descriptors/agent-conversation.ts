@@ -725,17 +725,9 @@ export const agentConversationMessages = defineMessages({
 		'Step row under way: the Agent is reading a file; {name} is the file.',
 	),
 	stepRun: message('agentConversation.step.run', 'Step row: the Agent ran a command.'),
-	stepRunDescribed: message(
-		'agentConversation.step.runDescribed',
-		'Step that ran a command, named by what the Agent said it does; {description} is a few words of the Agent’s, as "Show the current git branch".',
-	),
 	stepRunning: message(
 		'agentConversation.step.running',
 		'Step row under way: the Agent is running a command.',
-	),
-	stepRunningDescribed: message(
-		'agentConversation.step.runningDescribed',
-		'Step that runs a command now, named by what the Agent said it does; {description} is a few words of the Agent’s.',
 	),
 	stepSchedule: message(
 		'agentConversation.step.schedule',

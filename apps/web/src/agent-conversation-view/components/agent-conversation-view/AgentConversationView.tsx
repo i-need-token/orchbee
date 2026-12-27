@@ -56,6 +56,7 @@ import { ConversationViewport } from '../../ConversationViewport';
 import { RecentCommands } from '../../RecentCommands';
 import { ShownFeed } from '../../ShownFeed';
 import { withoutWithdrawn } from '../../withoutWithdrawn';
+import { giveListKeys } from './utils/giveListKeys';
 import { readPicture } from './utils/picture-reference';
 import { startingActivity } from './utils/starting-activity';
 import styles from './AgentConversationView.module.css';
@@ -280,7 +281,7 @@ export function AgentConversationView({
 		return list === null ? undefined : state.feed.attach(list);
 	}, [state.feed]);
 	const dock = useRef<ConversationDockHandle>(null);
-	const focusList = useMemoizedFn(() => listReference.current?.focus({ preventScroll: true }));
+	const focusList = useMemoizedFn(() => giveListKeys(listReference.current));
 	useEffect(() => {
 		if (focusRequest === null) return;
 		if (focusRequest.target === 'input' && dock.current?.focusInput() === true) return;

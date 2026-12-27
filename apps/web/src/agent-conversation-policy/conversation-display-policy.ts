@@ -42,7 +42,11 @@ import type {
 	TurnTrigger,
 } from './conversation-rows';
 import { agentAway } from './agentAway';
-import { staysOutsideFold, withoutReplacedPlanUpdates } from './conversation-request-policy';
+import {
+	staysOutsideFold,
+	withoutReplacedPlanUpdates,
+	withoutToldApprovals,
+} from './conversation-request-policy';
 
 /** The command that has an Agent compact what came before in its conversation, as a person types it. */
 export const COMPACT_COMMAND = '/compact';
@@ -1413,8 +1417,9 @@ class TurnRowWriter {
 		const process =
 			errors.length === 0 ? items : items.filter((item) => !errors.some((error) => error === item));
 		const waits = turnState(activity)?.kind === 'waiting';
-		const last = process.at(-1);
-		// The step under way stands in the last line, in place of a line of its own above it.
+		const last = process.filter(({ kind }) => kind !== 'request').at(-1);
+		// The step under way stands in the last line, in place of a line of its own above it, and after
+		// what the person allowed for it to go on.
 		const current =
 			this.#live &&
 			turnState(activity) === null &&
@@ -1423,10 +1428,8 @@ class TurnRowWriter {
 			stepKind(last) !== 'subagent'
 				? last
 				: undefined;
-		let shown = current === undefined ? process : process.slice(0, -1);
-		if (waits) {
-			shown = shown.filter((item) => item.kind !== 'tool' || item.status !== 'awaiting-approval');
-		}
+		let shown = current === undefined ? process : process.filter((item) => item !== current);
+		if (waits) shown = shown.filter((item) => item.kind !== 'tool' || !waitsForPerson(item));
 		// What the Agent writes after its last step reads as its answer while it writes it, so that the
 		// answer keeps its place and its face once the turn ends.
 		const answers = answerMessages(shown);
@@ -1467,6 +1470,13 @@ class TurnRowWriter {
 			since: activity?.turnStartedAt ?? startedAt,
 		});
 	}
+}
+
+/** Whether a step waits for the person, to allow it or to answer what it asks. */
+function waitsForPerson(step: ConversationToolStep): boolean {
+	return (
+		step.status === 'awaiting-approval' || (step.status === 'running' && stepKind(step) === 'ask')
+	);
 }
 
 /** What stays outside the process of a turn under way: the person's words, notes, and requests. */
@@ -1580,7 +1590,9 @@ export function turnRows({
 }: TurnRowsInput): ConversationRow[] {
 	const items = messagesBeforeTries(
 		withoutReplacedPlanUpdates(
-			(turn.ending === 'unfinished' ? turn.items.map(askedInVain) : turn.items).filter(
+			withoutToldApprovals(
+				turn.ending === 'unfinished' ? turn.items.map(askedInVain) : turn.items,
+			).filter(
 				(item) => item.kind !== 'tool' || showInternalSteps || !INTERNAL_TOOLS.has(item.toolName),
 			),
 		),

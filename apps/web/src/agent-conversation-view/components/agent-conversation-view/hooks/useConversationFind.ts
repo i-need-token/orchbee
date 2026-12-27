@@ -20,6 +20,7 @@ import type {
 } from '../../../ConversationSearch';
 import type { ConversationRowsView, ConversationViewport } from '../../../ConversationViewport';
 import { findOpens } from '../utils/findOpens';
+import { giveListKeys } from '../utils/giveListKeys';
 
 interface ConversationFindOptions {
 	readonly conversation: AgentConversation;
@@ -251,7 +252,7 @@ export function useConversationFind({
 		disclosure.showForFind(new Map(), new Map(), true);
 		setCurrent(null);
 		setOpen(false);
-		list.current?.focus({ preventScroll: true });
+		giveListKeys(list.current);
 	});
 	const onKeyDown = useMemoizedFn((event: KeyboardEvent) => {
 		const modified = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;

@@ -2,6 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 import type { ConversationActivity } from '../../../../agent-conversation-model';
 import { agentAway } from '../../../../agent-conversation-policy';
+import { giveListKeys } from '../utils/giveListKeys';
 
 /**
  * Keeps the keys in the conversation where they would fall out of it, as the Agent exits, starts
@@ -28,6 +29,6 @@ export function useKeysAcrossExit(
 			return;
 		}
 		if (activeElement !== body || (!touch && focusInput())) return;
-		list.current?.focus({ preventScroll: true });
+		giveListKeys(list.current);
 	}, [away, focusInput, list, touch]);
 }

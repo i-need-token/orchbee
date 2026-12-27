@@ -132,12 +132,12 @@ function findTitle(
 
 function commandTitle(intl: IntlShape, presentation: StepPresentation, subject: string): ReactNode {
 	const { description } = presentation;
-	// What the Agent said the command does names it, and the command shows whole in its box.
+	// What the Agent said the command does names it, with no verb of ours before the Agent's own, and
+	// the command shows whole in its box.
 	if (description !== null) {
-		return intl.formatMessage(
-			presentation.kind === 'run' ? messages.stepRunDescribed : messages.stepBackgroundDescribed,
-			{ description: named(description) },
-		);
+		return presentation.kind === 'run'
+			? named(description)
+			: intl.formatMessage(messages.stepBackgroundDescribed, { description: named(description) });
 	}
 	const title = intl.formatMessage(
 		presentation.kind === 'run' ? messages.stepRun : messages.stepBackground,
@@ -345,11 +345,7 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 					});
 		}
 		case 'run':
-			if (presentation.description !== null) {
-				return intl.formatMessage(messages.stepRunningDescribed, {
-					description: named(presentation.description),
-				});
-			}
+			if (presentation.description !== null) return named(presentation.description);
 			return subject === null
 				? null
 				: intl.formatMessage(messages.stepRunning, { command: code(subject) });

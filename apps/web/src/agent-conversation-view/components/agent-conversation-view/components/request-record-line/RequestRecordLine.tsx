@@ -246,6 +246,23 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 		case 'plan-review':
 			return planText(intl, record.outcome, request, agent);
 		case 'questions': {
+			const [question] = request.questions;
+			if (
+				record.outcome === 'answered' &&
+				request.questions.length === 1 &&
+				question !== undefined
+			) {
+				const answer = answerText(
+					intl,
+					question,
+					request.answers.find(({ questionId }) => questionId === question.id),
+				);
+				if (answer !== null) {
+					return intl.formatMessage(messages.recordAnswer, {
+						answer: withoutDirectionControls(answer),
+					});
+				}
+			}
 			const outcome = questionsOutcome(intl, record, agent);
 			return (
 				<>
@@ -270,9 +287,10 @@ function recordIcon(record: ConversationRequestRecord): ProductIconName {
 
 /**
  * What became of something the Agent asked of the person, in a line of the process: what was
- * allowed or declined, a plan approved or not, or how many questions were asked, with how it ended
- * where the person did not settle it here, and the subagent it came from. Questions open to each
- * question and its answer, and a line with the person's own words opens to them.
+ * allowed or declined, a plan approved or not, the answer to a question, or how many questions were
+ * asked, with how it ended where the person did not settle it here, and the subagent it came from.
+ * Questions open to each question and its answer, and a line with the person's own words opens to
+ * them.
  */
 export function RequestRecordLine({ row }: RequestRecordLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
