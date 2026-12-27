@@ -1,15 +1,7 @@
 import { ProductIcon } from '@orchbee/ui/components';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 
-import { ChangePopover } from '../change-popover/ChangePopover';
 import styles from './ProcessLine.module.css';
-
-/** What a line shows in a popup on a click, as a change's line shows the change. */
-interface ProcessLinePopup {
-	/** Names what the popup shows. */
-	readonly title: string;
-	readonly content: ReactNode;
-}
 
 interface ProcessLineProps {
 	/**
@@ -24,8 +16,6 @@ interface ProcessLineProps {
 	/** Whether what the line opens to shows under it; null for a line that opens nothing in place. */
 	readonly open: boolean | null;
 	readonly onOpenChange?: (open: boolean) => void;
-	/** What a click on the line shows in a popup instead. */
-	readonly popup?: ProcessLinePopup | undefined;
 }
 
 /** Whether the person selected text in an element, as a drag over it does, rather than clicked it. */
@@ -48,7 +38,6 @@ export function ProcessLine({
 	icon,
 	onOpenChange,
 	open,
-	popup,
 	words,
 }: ProcessLineProps): ReactNode {
 	const content = (
@@ -58,7 +47,7 @@ export function ProcessLine({
 				{words}
 			</span>
 			{facts}
-			{open === null && popup === undefined ? null : (
+			{open === null ? null : (
 				<span className={styles['chevron']}>
 					<ProductIcon name={open === true ? 'chevron-down' : 'chevron-right'} size='disclosure' />
 				</span>
@@ -66,18 +55,6 @@ export function ProcessLine({
 		</>
 	);
 	const signed = icon === undefined ? undefined : '';
-	if (popup !== undefined) {
-		return (
-			<ChangePopover
-				line={<div className={styles['root']} data-signed={signed} />}
-				lineContent={content}
-				nativeButton={false}
-				title={popup.title}
-			>
-				{popup.content}
-			</ChangePopover>
-		);
-	}
 	if (open === null || onOpenChange === undefined) {
 		return (
 			<div className={styles['root']} data-signed={signed}>

@@ -546,7 +546,7 @@ export interface ConversationWay {
 }
 
 /** A way through the conversation that shows, which gives it the keys. */
-export interface ConversationMove {
+interface ConversationMove {
 	/** Its keys as the view's shortcuts take them on its platform; null for none. */
 	readonly keys: string | null;
 	readonly run: () => void;

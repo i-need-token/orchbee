@@ -38,6 +38,7 @@ import type {
 	SubagentSibling,
 	TaskNotice,
 	TextPiece,
+	TurnChanges,
 	TurnResume,
 	TurnTrigger,
 } from './conversation-rows';
@@ -72,6 +73,8 @@ export const CONVERSATION_LIMITS = {
 	diffInPlace: 400,
 	/** A new file shows its first lines up to this many. */
 	createdFileLines: 20,
+	/** The pane of a turn's changes shows each change up to this many lines before the rest. */
+	paneLines: 500,
 	/** A step that changed more files than this shows each file's title line first. */
 	stepFilesOpen: 3,
 	/** The list of files a turn changed names this many before "more". */
@@ -1880,37 +1883,15 @@ export function turnRows({
 	}
 	if (!wroteLastFold && needsEndingLine) writeFold(null, true, true);
 
-	// A document the turn wrote for the person shows whole as one, and is none of their files.
-	const documents = new Set(
-		turn.items.flatMap((item) =>
-			item.kind === 'plan' && item.path !== null ? [normalizedPath(item.path)] : [],
-		),
-	);
-	// What a turn that broke off was at may never have happened, as where it waited for the person.
-	const told = steps.filter(
-		(step) => ending === 'completed' || stepOutcome(step).kind !== 'unknown',
-	);
-	const changed = changedFiles(
-		told.filter(({ changes }) => !changes.every(({ path }) => documents.has(normalizedPath(path)))),
-		workspace,
-	);
+	const changed = turnChanges(turn, workspace);
 	if (changed.files.length > 0) {
-		let added: number | null = null;
-		let removed: number | null = null;
-		for (const file of changed.files) {
-			added = sum(added, file.added);
-			removed = sum(removed, file.removed);
-		}
 		const previous = writer.rows.at(-1);
 		writer.rows.push({
 			...writer.base(`c:${turn.id}`, null, 0),
-			added,
-			base: changed.base,
-			files: changed.files,
+			...changed,
 			followsAnswer:
 				previous?.kind === 'text' && previous.role === 'answer' && previous.fold === null,
 			kind: 'changes',
-			removed,
 		});
 	}
 	for (const record of turn.unrecognized) {
@@ -2076,6 +2057,31 @@ export function startedSubagents(conversation: AgentConversation): number {
 	let count = 0;
 	for (const step of stepsBackwards(conversation)) if (step.subagent !== null) count += 1;
 	return count;
+}
+
+/** What a turn changed with its editing tools, as far as it has gone. */
+export function turnChanges(turn: ConversationTurn, workspace: string | null): TurnChanges {
+	// A document the turn wrote for the person shows whole as one, and is none of their files.
+	const documents = new Set(
+		turn.items.flatMap((item) =>
+			item.kind === 'plan' && item.path !== null ? [normalizedPath(item.path)] : [],
+		),
+	);
+	const steps = turn.items.filter(
+		(item): item is ConversationToolStep =>
+			item.kind === 'tool' &&
+			// What a turn that broke off was at may never have happened, as where it waited for the person.
+			(turn.ending === 'completed' || stepOutcome(item).kind !== 'unknown') &&
+			!item.changes.every(({ path }) => documents.has(normalizedPath(path))),
+	);
+	const { base, files } = changedFiles(steps, workspace);
+	let added: number | null = null;
+	let removed: number | null = null;
+	for (const file of files) {
+		added = sum(added, file.added);
+		removed = sum(removed, file.removed);
+	}
+	return { added, base, files, removed };
 }
 
 /**

@@ -389,7 +389,7 @@ export const ConversationDock = memo(function ConversationDock({
 		);
 	} else if (previous !== null) before = <PreviousConversation way={previous} />;
 	return (
-		<div ref={root} className={styles['root']} data-blank={blank ? '' : undefined}>
+		<div ref={root} className={styles['root']}>
 			{input === undefined ? (
 				<Composer
 					ref={composer}

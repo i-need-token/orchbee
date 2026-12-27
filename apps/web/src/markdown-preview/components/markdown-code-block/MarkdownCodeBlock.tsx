@@ -1,7 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { createElement, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
-import type { CodeEditorCodeLines } from '../../../code-editor';
+import { CodeRuns, type CodeEditorCodeLines } from '../../../code-editor';
 import {
 	MarkdownElementPortsContext,
 	requiredMarkdownElementPorts,
@@ -64,15 +64,7 @@ export function MarkdownCodeBlock({
 						? children
 						: lines.map((line, index) => (
 								<span key={index}>
-									{line.map(({ role, text }, run) =>
-										role === null ? (
-											text
-										) : (
-											<span key={run} className={styles[role]}>
-												{text}
-											</span>
-										),
-									)}
+									<CodeRuns runs={line} />
 									{index < lines.length - 1 ? '\n' : null}
 								</span>
 							))}

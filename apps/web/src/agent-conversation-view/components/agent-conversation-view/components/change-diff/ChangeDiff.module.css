@@ -1,5 +1,5 @@
-/* A change's lines on a code surface that scrolls sideways, where only added and removed lines have
-   a color; a long change shown in full scrolls in a viewer of its own. */
+/* A change's lines: in a card on a quiet surface of their own, where a long change shown in full
+   scrolls inside it, and flush in the pane that is there to read changes in, whose edges they reach. */
 .root {
 	display: flex;
 	flex-direction: column;
@@ -11,71 +11,17 @@
 .diff {
 	box-sizing: border-box;
 	inline-size: 100%;
-	padding-block: var(--ob-ref-space-1);
-	overflow-x: auto;
-	border-radius: var(--ob-ref-radius-ui-sm);
+	overflow: hidden;
+}
+
+.diff:not([data-flush]) {
+	border-radius: var(--ob-ref-radius-ui-md);
 	background: var(--ob-sys-color-surface-subtle);
-	font: var(--ob-sys-typography-code-md);
 }
 
 .diff[data-viewer] {
 	max-block-size: 30lh;
 	overflow-y: auto;
-}
-
-.lines,
-.block {
-	inline-size: max-content;
-	min-inline-size: 100%;
-}
-
-.block {
-	content-visibility: auto;
-	contain-intrinsic-block-size: auto 100lh;
-}
-
-.line {
-	display: flex;
-	white-space: pre;
-}
-
-.line[data-kind='added'] {
-	background: var(--ob-sys-color-status-success-surface);
-}
-
-.line[data-kind='removed'] {
-	background: var(--ob-sys-color-status-danger-surface);
-}
-
-.number {
-	box-sizing: border-box;
-	flex: none;
-	min-inline-size: var(--ob-ref-space-10);
-	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-muted);
-	text-align: end;
-	user-select: none;
-}
-
-.mark {
-	flex: none;
-	inline-size: var(--ob-ref-space-4);
-	color: var(--ob-sys-color-text-muted);
-	user-select: none;
-}
-
-/* Without the numbers the marks stand first. */
-.mark:first-child {
-	margin-inline-start: var(--ob-ref-space-2);
-}
-
-.code {
-	padding-inline-end: var(--ob-ref-space-3);
-	color: var(--ob-sys-color-text-primary);
-}
-
-.line[data-kind='hunk'] .code {
-	color: var(--ob-sys-color-text-muted);
 }
 
 .status {
@@ -84,12 +30,20 @@
 	font: var(--ob-sys-typography-body-sm);
 }
 
+.status[data-flush] {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-2);
+}
+
 .toggle {
 	padding: 0;
 	border: none;
 	background: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+.toggle[data-flush] {
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-3);
 }
 
 .toggle:hover {

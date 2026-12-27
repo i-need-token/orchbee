@@ -2,7 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { markdownPreviewMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { createElement, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import type { CodeEditorCodeLines } from '../../../code-editor';
+import { CodeRuns, type CodeEditorCodeLines } from '../../../code-editor';
 import {
 	MarkdownElementPortsContext,
 	requiredMarkdownElementPorts,
@@ -95,17 +95,7 @@ export function MarkdownMessageCodeBlock({
 								return (
 									// Lines have no identity of their own, and coloring never reorders them.
 									<span key={index}>
-										{runs === undefined
-											? line
-											: runs.map(({ role, text }, run) =>
-													role === null ? (
-														text
-													) : (
-														<span key={run} className={styles[role]}>
-															{text}
-														</span>
-													),
-												)}
+										{runs === undefined ? line : <CodeRuns runs={runs} />}
 										{index < shownLines.length - 1 ? '\n' : null}
 									</span>
 								);

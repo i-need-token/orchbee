@@ -1172,6 +1172,10 @@
 	--ob-comp-agent-conversation-content-height: 0px;
 	--ob-comp-agent-conversation-content-offset: 0px;
 	--ob-comp-agent-conversation-placeholder-height: 0px;
+	/* A change to a file: how tall it is guessed to be before it is drawn, and how wide the numbers of
+	   its lines are. */
+	--ob-comp-agent-conversation-change-height: 0px;
+	--ob-comp-agent-conversation-change-number-width: 0px;
 	/* The box every thumbnail of an image in an Agent conversation keeps, which the image fits inside
 	   in its own proportions. */
 	--ob-comp-agent-conversation-thumbnail-height: 10rem;

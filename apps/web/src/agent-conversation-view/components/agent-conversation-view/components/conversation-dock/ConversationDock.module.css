@@ -1,17 +1,13 @@
 /* The dock takes the room its parts need below the list, which keeps the rest, and no more than the
-   column they all stand in. */
+   column they all stand in. While nothing is in the conversation, the view gives it more than that,
+   and the input box stands at its top, a little above the middle of the view. */
 .root {
 	display: flex;
 	box-sizing: border-box;
-	flex: none;
+	grid-area: dock;
 	flex-direction: column;
+	min-inline-size: 0;
 	inline-size: 100%;
 	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
 	margin-inline: auto;
-}
-
-/* While nothing is in the conversation, the input box stands a little above the middle of the view: the
-   dock takes three fifths of the height, from its top, or more where what is in it needs that. */
-.root[data-blank] {
-	flex: 3 1 0;
 }

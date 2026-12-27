@@ -398,13 +398,17 @@ export interface RetriesRow extends RowBase {
 	readonly last: ConversationError;
 }
 
-export interface ChangesRow extends RowBase {
-	readonly kind: 'changes';
+/** The files a turn changed, and their lines summed up. */
+export interface TurnChanges {
 	readonly files: readonly ChangedFile[];
 	/** The folder the files' places start from, where that is not the workspace. */
 	readonly base: string | null;
 	readonly added: number | null;
 	readonly removed: number | null;
+}
+
+export interface ChangesRow extends RowBase, TurnChanges {
+	readonly kind: 'changes';
 	/** Whether it comes right under the turn's answer, whose room for its copy button stands between. */
 	readonly followsAnswer: boolean;
 }

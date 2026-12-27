@@ -165,8 +165,7 @@ function hasDetails(step: ConversationToolStep, presentation: StepPresentation):
 		case 'background':
 			return true;
 		case 'change':
-			// A change opens in a popup instead.
-			return false;
+			return step.changes.length > 0 || failureWords(step, presentation) !== null;
 		case 'plan':
 			return step.plan !== null && step.plan.length > 0;
 		case 'ask':
@@ -201,9 +200,16 @@ function StepDetails({ row }: Pick<StepLineProps, 'row'>): ReactNode {
 		case 'run':
 		case 'background':
 			return <CommandBlock row={row} />;
-		case 'change':
-			// A change opens in a popup instead.
-			return null;
+		case 'change': {
+			// A change the turn made shows in the pane of its changes; this one never came to be.
+			const words = failureWords(step, presentation);
+			return (
+				<>
+					{words === null ? null : <p className={styles['failure']}>{words}</p>}
+					<ChangeBlock row={row} />
+				</>
+			);
+		}
 		case 'search':
 		case 'find':
 			return <SearchResults row={row} />;
@@ -245,58 +251,35 @@ function StepDetails({ row }: Pick<StepLineProps, 'row'>): ReactNode {
 	}
 }
 
-/** What the popup of a change step is titled by: the file it changed, or how many files. */
-function changeTitle(intl: IntlShape, presentation: StepPresentation): string {
-	if (presentation.files > 1) {
-		return intl.formatMessage(agentConversationMessages.stepChangeFiles, {
-			count: presentation.files,
-		});
-	}
-	return presentation.fullSubject ?? presentation.subject ?? presentation.tool;
-}
-
 /**
  * One step the Agent took, in a line of the process: the icon of its kind, what it did to what, the
  * lines it changed, how it ended where that was out of the ordinary, and how long it took where that
  * was long. It opens in place to the details its kind has, under its words: the command, the matches,
- * the pages, the message it sent, or what the tool was given and gave back; a change opens in a
- * popup, so that a diff never moves the conversation. A step under way says what it is doing now,
- * under the working hexagon.
+ * the pages, the message it sent, or what the tool was given and gave back. A change the turn made
+ * shows in the pane of the turn's changes instead, so that a diff never moves the conversation. A
+ * step under way says what it is doing now, under the working hexagon.
  */
 export function StepLine({ elapsed = null, row }: StepLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { toggle } = useConversationView();
+	const { showChanges, toggle } = useConversationView();
 	const { presentation, step } = row;
-	const icon = <StepIcon presentation={presentation} />;
-	const words = <StepTitle presentation={presentation} />;
-	const facts = (
-		<>
-			{stepFacts(intl, presentation)}
-			{elapsed}
-		</>
-	);
-	if (presentation.kind === 'change' && step.changes.length > 0) {
-		return (
-			<div className={styles['root']}>
-				<ProcessLine
-					facts={facts}
-					icon={icon}
-					open={null}
-					popup={{ content: <ChangeBlock row={row} />, title: changeTitle(intl, presentation) }}
-					words={words}
-				/>
-			</div>
-		);
-	}
 	const expandable = hasDetails(step, presentation);
 	return (
 		<div className={styles['root']}>
 			<ProcessLine
-				facts={facts}
-				icon={icon}
+				facts={
+					<>
+						{stepFacts(intl, presentation)}
+						{elapsed}
+					</>
+				}
+				icon={<StepIcon presentation={presentation} />}
 				open={expandable ? row.open : null}
-				words={words}
-				onOpenChange={(open) => toggle(row, open)}
+				words={<StepTitle presentation={presentation} />}
+				onOpenChange={(open) => {
+					if (open && presentation.kind === 'change' && showChanges(row.turn, step)) return;
+					toggle(row, open);
+				}}
 			/>
 			{expandable && row.open ? (
 				<div className={styles['details']}>

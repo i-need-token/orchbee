@@ -1,0 +1,91 @@
+/* The lines of a change, a code face one step smaller than the text around it, so that a line of
+   code fits its room more often than not. Only what came and what went has a fill, the product's own
+   for it; the signs and the numbers are no part of a selection. */
+.root {
+	padding-block: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+	tab-size: 4;
+}
+
+.block {
+	content-visibility: auto;
+	contain-intrinsic-block-size: auto 100lh;
+}
+
+.line {
+	display: flex;
+}
+
+.line[data-kind='added'] {
+	background: var(--ob-sys-color-status-success-surface);
+}
+
+.line[data-kind='removed'] {
+	background: var(--ob-sys-color-status-danger-surface);
+}
+
+/* All of a new file came with it, so the fill would tell no line from another. */
+.root[data-created] .line[data-kind='added'] {
+	background: none;
+}
+
+.number {
+	box-sizing: content-box;
+	flex: none;
+	inline-size: var(--ob-comp-agent-conversation-change-number-width);
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	text-align: end;
+	user-select: none;
+}
+
+.mark {
+	flex: none;
+	inline-size: var(--ob-ref-space-5);
+	color: var(--ob-sys-color-text-muted);
+	text-align: center;
+	user-select: none;
+}
+
+.line[data-kind='added'] > .mark {
+	color: var(--ob-sys-color-status-success-text);
+}
+
+.line[data-kind='removed'] > .mark {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.code {
+	flex: 1;
+	min-inline-size: 0;
+	padding-inline-end: var(--ob-ref-space-3);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.code:first-child {
+	padding-inline-start: var(--ob-ref-space-3);
+}
+
+/* Where no sign stands between them. */
+.number + .code {
+	padding-inline-start: var(--ob-ref-space-1-5);
+}
+
+.line[data-kind='hunk'] {
+	color: var(--ob-sys-color-text-muted);
+	user-select: none;
+}
+
+.words {
+	border-radius: var(--ob-ref-radius-xs);
+}
+
+.line[data-kind='added'] .words {
+	background: var(--ob-sys-color-status-success-surface-hover);
+}
+
+.line[data-kind='removed'] .words {
+	background: var(--ob-sys-color-status-danger-surface-hover);
+}

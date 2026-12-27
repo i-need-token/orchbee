@@ -15,10 +15,10 @@ interface ChangeBlockProps {
 }
 
 /**
- * The files one step changed, as its popup shows them: each in a line with its change under it; past
- * a few, each file's line first, which opens to its change in place. A step that changed files
- * outside the workspace names the folder they are in once, above them. A step that changed one file
- * shows only the change, since the popup's title names the file.
+ * The files one step was to change, under its line: each in a line with its change under it; past a
+ * few, each file's line first, which opens to its change in place. A step for files outside the
+ * workspace names the folder they are in once, above them. One for a single file shows only the
+ * change, since the step's line names the file.
  */
 export function ChangeBlock({ row }: ChangeBlockProps): ReactNode {
 	const { togglePart, workspace } = useConversationView();

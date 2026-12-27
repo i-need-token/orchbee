@@ -1,15 +1,10 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 
-import {
-	type ChangedFile,
-	type ChangesRow,
-	CONVERSATION_LIMITS,
-} from '../../../../../agent-conversation-policy';
+import { type ChangesRow, CONVERSATION_LIMITS } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { ChangedFileLine } from '../changed-file-line/ChangedFileLine';
-import { FileChangeBody } from '../file-change-body/FileChangeBody';
 import { LineCounts } from '../line-counts/LineCounts';
 import styles from './ChangesList.module.css';
 
@@ -17,33 +12,35 @@ interface ChangesListProps {
 	readonly row: ChangesRow;
 }
 
-/** The changes a file's line opens: each the turn made, or only its deletion where it ended so. */
-function shownChanges(file: ChangedFile): ChangedFile['changes'] {
-	const last = file.changes.at(-1);
-	return file.deleted && last !== undefined ? [last] : file.changes;
-}
-
 /**
  * The files a turn changed with its editing tools, on a quiet surface under its answer: how many and
- * by how many lines, then the first few, and the rest once asked for. Each file's line opens what the turn changed in it in a popup, so that
- * reading a diff never moves the conversation.
+ * by how many lines, then the first few, and the rest once asked for. A press on a file shows what the
+ * turn changed from that file on in a pane of its own, so that reading it never moves the
+ * conversation; the file in sight there is marked here, where another press puts the pane away.
  */
 export function ChangesList({ row }: ChangesListProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { toggle } = useConversationView();
+	const { changes, closeChanges, showChanges, toggle } = useConversationView();
+	const { turn } = row;
+	const inSight = useSyncExternalStore(changes.subscribe, () => changes.fileOf(turn));
 	const limit = CONVERSATION_LIMITS.changedFiles;
 	const files = row.open ? row.files : row.files.slice(0, limit);
 	return (
 		<div className={styles['root']}>
-			<div className={styles['header']}>
+			<button
+				aria-expanded={inSight !== null}
+				className={styles['header']}
+				type='button'
+				onClick={() => (inSight === null ? showChanges(turn, null) : closeChanges())}
+			>
 				<span className={styles['title']}>
 					{intl.formatMessage(agentConversationMessages.changesTitle, { count: row.files.length })}
 				</span>
 				<LineCounts added={row.added} removed={row.removed} />
-			</div>
+			</button>
 			{row.base === null ? null : <p className={styles['base']}>{row.base}</p>}
 			<ul className={styles['list']}>
-				{files.map((file, index) => (
+				{files.map((file) => (
 					<li key={file.path} className={styles['file']}>
 						<ChangedFileLine
 							added={file.added}
@@ -51,21 +48,12 @@ export function ChangesList({ row }: ChangesListProps): ReactNode {
 							deleted={file.deleted}
 							movedTo={file.movedTo}
 							opens={{
-								change: (
-									<div className={styles['changes']}>
-										{shownChanges(file).map((change, changeIndex) => (
-											// A file keeps its place in the list, and its changes the order the turn
-											// made them in, under which their parts are kept.
-											<FileChangeBody
-												key={changeIndex}
-												change={change}
-												part={`d${String(index)}.${String(changeIndex)}`}
-												row={row}
-											/>
-										))}
-									</div>
-								),
-								kind: 'popup',
+								kind: 'pane',
+								press: () => {
+									if (inSight === file.path) closeChanges();
+									else showChanges(turn, file.path);
+								},
+								shown: inSight === file.path,
 							}}
 							path={file.path}
 							place={file.place}

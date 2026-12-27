@@ -11,22 +11,49 @@
    just above the dock. The view is the container whose height a card in the dock measures its own
    against. */
 .frame {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template: 'list' minmax(0, 1fr) 'dock' auto / minmax(0, 1fr);
 	block-size: 100%;
 	outline: none;
 	container-type: size;
 }
 
-.body {
-	position: relative;
-	flex: 1;
-	min-block-size: 0;
+/* A conversation with nothing in it yet leaves the dock three fifths of the height, or more where
+   what is in it needs that. */
+.frame[data-blank] {
+	grid-template-rows: minmax(0, 2fr) minmax(auto, 3fr);
 }
 
-/* A conversation with nothing in it yet leaves the dock three fifths of the height. */
-.frame[data-blank] .body {
-	flex: 2 1 0;
+/* A turn's changes stand beside the conversation, dock and all, and take the wider part, since code
+   needs the room more than text does. */
+.frame[data-beside] {
+	grid-template:
+		'list pane' minmax(0, 1fr)
+		'dock pane' auto / minmax(0, 2fr) minmax(0, 3fr);
+}
+
+/* What floats over the list keeps to it, under the pane where that lies over both. */
+.body {
+	position: relative;
+	grid-area: list;
+	min-block-size: 0;
+	container-type: inline-size;
+	isolation: isolate;
+}
+
+/* Where there is no room beside the conversation, the changes lie over its list, which stays where
+   it is under them, and leave the dock in reach. */
+.pane {
+	position: relative;
+	grid-area: list;
+	min-block-size: 0;
+	min-inline-size: 0;
+	isolation: isolate;
+}
+
+.frame[data-beside] > .pane {
+	grid-area: pane;
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
 .root {

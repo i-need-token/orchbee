@@ -1,7 +1,6 @@
 /* The files a turn changed, on a surface of their own: how many and by how much, the folder the files
    share when that is not the workspace, a line a file, and a last line that shows the rest. The lines'
-   corners follow the surface's, one step in. A file's change shows in a popup, the changes one under
-   another. */
+   corners follow the surface's, one step in. */
 .root {
 	display: flex;
 	flex-direction: column;
@@ -16,12 +15,26 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	inline-size: 100%;
 	min-block-size: var(--ob-ref-size-control-sm);
-	padding-inline: var(--ob-ref-space-2);
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
 }
 
-.title {
-	color: var(--ob-sys-color-text-muted);
+.header:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.header:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .base {
@@ -44,12 +57,6 @@
 	display: flex;
 	flex-direction: column;
 	min-inline-size: 0;
-}
-
-.changes {
-	display: flex;
-	flex-direction: column;
-	gap: var(--ob-ref-space-2);
 }
 
 .more {

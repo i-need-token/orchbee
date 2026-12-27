@@ -79,4 +79,5 @@ export { imageZoomText } from './imageZoomText';
 export type { ImageViewerScale } from './ImageViewer';
 export { mediaPreviewMimeType, PDF_MIME_TYPE } from './media-preview-mime-type';
 export { prefetchCodeEditor } from './prefetchCodeEditor';
+export { CodeRuns } from './components/code-runs/CodeRuns';
 export type { CodeEditorCodeLines } from './tokenizeCode';

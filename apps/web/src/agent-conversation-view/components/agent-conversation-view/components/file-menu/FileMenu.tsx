@@ -5,6 +5,7 @@ import {
 	DropdownMenuContent,
 	DropdownMenuItem,
 	DropdownMenuSeparator,
+	ProductIcon,
 } from '@orchbee/ui/components';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -20,9 +21,10 @@ interface FileMenuProps {
 
 /**
  * The menu a conversation's list opens on a file's name, with the product's file actions: open the
- * file, show it in the File Bar where one can, copy its path. It keeps the file asked for while it closes. As the
- * product's tree menus do, it gives the keys back to what had them before a chosen action runs, so
- * an action that moves them, as opening the file does, keeps them where it moved them.
+ * file, show it in the File Bar where one can, copy its path. It keeps the file asked for while it
+ * closes. As the product's tree menus do, it gives the keys back to what had them before a chosen
+ * action runs, so an action that moves them, as opening the file does, keeps them where it moved
+ * them.
  */
 export function FileMenu({ onClose, ports, request }: FileMenuProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -70,6 +72,7 @@ export function FileMenu({ onClose, ports, request }: FileMenuProps): ReactNode 
 						chosen.current = () => ports.openFile(path);
 					}}
 				>
+					<ProductIcon name='go-to-file' size='menu-leading' />
 					{intl.formatMessage(messages.fileOpen)}
 				</DropdownMenuItem>
 				{revealFile === undefined ? null : (
@@ -78,6 +81,7 @@ export function FileMenu({ onClose, ports, request }: FileMenuProps): ReactNode 
 							chosen.current = () => revealFile(path);
 						}}
 					>
+						<ProductIcon name='files' size='menu-leading' />
 						{intl.formatMessage(messages.fileReveal)}
 					</DropdownMenuItem>
 				)}
@@ -87,6 +91,7 @@ export function FileMenu({ onClose, ports, request }: FileMenuProps): ReactNode 
 						chosen.current = () => ports.copyPath(path);
 					}}
 				>
+					<ProductIcon name='copy' size='menu-leading' />
 					{intl.formatMessage(messages.fileCopyPath)}
 				</DropdownMenuItem>
 			</DropdownMenuContent>

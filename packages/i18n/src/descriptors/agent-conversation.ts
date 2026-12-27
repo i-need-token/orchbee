@@ -75,13 +75,29 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.trigger.backgroundStoppedUnnamed',
 		'Line that starts a turn after a background task whose command the record does not give was stopped.',
 	),
+	changesBack: message(
+		'agentConversation.changes.back',
+		'Icon button at the start of the pane of a turn’s changes where that lies over the conversation: goes back to the conversation.',
+	),
+	changesClose: message(
+		'agentConversation.changes.close',
+		'Icon button at the start of the pane of a turn’s changes where that stands beside the conversation: closes the pane.',
+	),
+	changesFiles: message(
+		'agentConversation.changes.files',
+		'Accessible name of the menu of files a turn changed, which goes to the one chosen in the pane of the changes.',
+	),
 	changesMore: message(
 		'agentConversation.changes.more',
 		'Row across the bottom of the list of files a turn changed that shows the rest of them.',
 	),
+	changesOpenFile: message(
+		'agentConversation.changes.openFile',
+		'Icon button beside a changed file: opens the file itself.',
+	),
 	changesTitle: message(
 		'agentConversation.changes.title',
-		'Heading of the list of files a turn changed, under its answer.',
+		'Heading of the list of files a turn changed, under its answer, and of the pane that shows their changes.',
 	),
 	collapse: message(
 		'agentConversation.fold.collapse',

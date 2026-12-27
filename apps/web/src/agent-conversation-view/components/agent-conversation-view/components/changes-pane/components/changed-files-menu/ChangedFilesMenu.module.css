@@ -1,0 +1,62 @@
+/* The title stands in the line of tools as the text of a button does, whether it opens the list or
+   not, so that it keeps its place as the turn changes its second file. */
+.title,
+.trigger {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-sm);
+	margin: 0;
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	white-space: nowrap;
+}
+
+.trigger:hover,
+.trigger[data-popup-open] {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.trigger:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.words,
+.name,
+.directory {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.menu {
+	width: var(--ob-ref-size-menu-wide);
+}
+
+.file {
+	display: flex;
+	flex: 1;
+	align-items: baseline;
+	gap: var(--ob-ref-space-1-5);
+	min-inline-size: 0;
+}
+
+.name {
+	flex: 0 1 auto;
+}
+
+/* The folder takes what the name leaves, so that the name is cut only once the folder is gone. */
+.directory {
+	flex: 1 1 0;
+	max-inline-size: max-content;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

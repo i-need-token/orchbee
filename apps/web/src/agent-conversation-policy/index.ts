@@ -18,6 +18,7 @@ export {
 	startedSubagents,
 	subagentSiblings,
 	textAtHand,
+	turnChanges,
 	turnRows,
 	withoutDirectionControls,
 	type ConversationDisclosureView,
@@ -90,6 +91,7 @@ export type {
 	ThinkingRow,
 	ThoughtRow,
 	TriggerRow,
+	TurnChanges,
 	TurnResume,
 	UnrecognizedRow,
 } from './conversation-rows';
