@@ -401,6 +401,18 @@ export const gitGraphMessages = defineMessages({
 		'gitGraph.view.refresh',
 		'Button on the bar that reads the history again; a row of the view menu where the bar is too narrow for the button.',
 	),
+	repositoryNone: message(
+		'gitGraph.repository.none',
+		'Says that no repository in the menu of the repository switcher matches what is typed.',
+	),
+	repositorySearch: message(
+		'gitGraph.repository.search',
+		'Search field that heads the menu of the repository switcher where it lists many repositories.',
+	),
+	repositorySwitch: message(
+		'gitGraph.repository.switch',
+		'Accessible name of the button on the bar that names the repository the graph shows and opens the list of the others, and its tooltip where the button is an icon alone; {repository} is the folder name of the one shown.',
+	),
 	retry: message('gitGraph.list.retry', 'Button that reads the history once more after it failed.'),
 	rowMenu: message(
 		'gitGraph.list.menu',

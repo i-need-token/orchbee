@@ -191,6 +191,7 @@ export function GitGraph({ gone, graph, onFocus }: GitGraphProps): ReactNode {
 				onLeaveSearch={toList}
 				onPull={() => commands.pull()}
 				onPush={() => commands.push()}
+				onShowRepository={(other) => host.showRepository(other, model.session.terminal)}
 				onToggleBranches={() => {
 					if (branchesFit) model.setPanes({ branches: !branchesShown });
 					else setBranchesOver((open) => !open);

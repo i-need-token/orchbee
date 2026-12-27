@@ -23,6 +23,7 @@ import {
 	FILE_OVERLAY_ACTION_IDS,
 	FileOverlayRegistry,
 	fileTabFile,
+	fileTabId,
 	fileTabSide,
 	loadFileOverlay,
 	readFileOverlayDiffView,
@@ -259,6 +260,17 @@ export interface WorkbenchFileOverlayView {
 	readonly activeFile: FileResource | null;
 	/** What the shown overlay's active tab shows, whichever version of its file that is; null without one. */
 	readonly activeSide: FileChangeSide | null;
+	/**
+	 * Has a tab that shows a repository's graph show another repository of its machine, in its place
+	 * and state, read through `terminal` where one is named, and with the keys in it in the shown
+	 * Workspace. Where a tab shows that graph already, that one comes forward instead.
+	 */
+	readonly changeGitGraph: (
+		workspaceId: string,
+		tabId: string,
+		input: FileTabGitGraphInput,
+		terminal?: string,
+	) => void;
 	/**
 	 * Closes what the frame over the layout holds: every tab of the overlay, or the floating window's
 	 * Tabs with the views this window alone holds in it.
@@ -994,6 +1006,21 @@ export function useWorkbenchFileOverlay({
 			focusOverlay(true);
 		},
 	);
+	const changeGitGraph = useMemoizedFn(
+		(...[id, tabId, input, terminal]: Parameters<WorkbenchFileOverlayView['changeGitGraph']>) => {
+			const tabs = workspaceTabs(id);
+			const openTabs = tabs.store.state.getState().tabs.tabs;
+			const tab = openTabs.find((each) => each.id === tabId);
+			if (tab === undefined) return;
+			if (openTabs.some((each) => each.id === fileTabId(input, tab.machine))) {
+				openEditor(id, input, false, { machine: tab.machine, terminal: terminal ?? tab.terminal });
+				return;
+			}
+			tabs.dispatch({ id: tabId, input, terminal, type: 'git-graph-changed' });
+			// The view that held the keys is gone with the graph it showed.
+			if (id === workspaceId) focusOverlay(true);
+		},
+	);
 	const readKeysBeside = (): boolean =>
 		workspaceId !== null && floatingWindows.keysBeside(workspaceId);
 	const keysBeside = React.useSyncExternalStore(
@@ -1263,6 +1290,7 @@ export function useWorkbenchFileOverlay({
 	return {
 		activeFile,
 		activeSide,
+		changeGitGraph,
 		closeFrame: invokeCloseOverlay,
 		dropWorkspace: registry.drop,
 		focusBreadcrumbs,

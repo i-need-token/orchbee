@@ -133,6 +133,7 @@ async function commandsAt(places: Places, fetched = places) {
 		openLink: null,
 		places: () => new Map(),
 		platform: 'standard',
+		showRepository: () => undefined,
 		showWorkspace: () => undefined,
 		subscribePlaces: () => () => undefined,
 		unsavedFiles: { list: () => [], save: () => Promise.resolve() },

@@ -3,6 +3,7 @@ import { useState, type ReactNode, type RefObject } from 'react';
 
 import type { GitGraphModel, GitGraphState } from '../../model/GitGraphModel';
 import { GitGraphTool } from '../git-graph-tool/GitGraphTool';
+import { GitGraphRepositories } from './components/git-graph-repositories/GitGraphRepositories';
 import { GitGraphScope } from './components/git-graph-scope/GitGraphScope';
 import { GitGraphSearch } from './components/git-graph-search/GitGraphSearch';
 import { GitGraphSync } from './components/git-graph-sync/GitGraphSync';
@@ -17,6 +18,8 @@ interface GitGraphBarProps {
 	readonly onPush: () => void;
 	/** Gives the keys back to the list. */
 	readonly onLeaveSearch: () => void;
+	/** Has the graph's tab show another repository. */
+	readonly onShowRepository: (repository: string) => void;
 	readonly onToggleBranches: () => void;
 	readonly searchField: RefObject<HTMLInputElement | null>;
 	readonly state: GitGraphState;
@@ -24,14 +27,19 @@ interface GitGraphBarProps {
 }
 
 /**
- * The widths from which the buttons have their names, from which Refresh stands on the bar, and
- * from which the search has a place of its own. A narrower bar gives them up in that order.
+ * The widths from which the buttons have their names, from which the repository's button has its
+ * name, from which Refresh stands on the bar, and from which the search has a place of its own. A
+ * narrower bar gives them up in that order.
  */
 const NAMES_FROM = 860;
+const REPOSITORY_FROM = 720;
 const REFRESH_FROM = 640;
 const SEARCH_FROM = 560;
 
-/** What shows, the search through it, the way to and from the remote, and reading it all again. */
+/**
+ * Which repository shows where the files show several, what shows of it, the search through it, the
+ * way to and from the remote, and reading it all again.
+ */
 export function GitGraphBar({
 	branchesShown,
 	model,
@@ -39,9 +47,10 @@ export function GitGraphBar({
 	onLeaveSearch,
 	onPull,
 	onPush,
+	onShowRepository,
 	onToggleBranches,
 	searchField,
-	state: { find, history, live, options, reading, summary },
+	state: { find, history, live, options, reading, repositories, root, rules, summary },
 	width,
 }: GitGraphBarProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -50,6 +59,9 @@ export function GitGraphBar({
 	const narrow = width < SEARCH_FROM;
 	const searching = !narrow || opened || find !== null;
 	const { main = [] } = history?.references ?? {};
+	const { repository } = model;
+	/** The switcher stands only where there is another repository to show. */
+	const others = repositories.some((each) => each.repository !== repository);
 	const refresh = (): void => model.refresh();
 	/** Refresh is in one place at a time: on the bar, or in the view's menu on a bar short of room. */
 	const refreshOnBar = width >= REFRESH_FROM;
@@ -81,6 +93,16 @@ export function GitGraphBar({
 				search
 			) : (
 				<>
+					{others ? (
+						<GitGraphRepositories
+							named={width >= REPOSITORY_FROM}
+							repositories={repositories}
+							repository={repository}
+							root={root}
+							rules={rules}
+							onShow={onShowRepository}
+						/>
+					) : null}
 					{history === null || history.graph.commits.count === 0 ? null : (
 						<GitGraphScope
 							references={history.references}

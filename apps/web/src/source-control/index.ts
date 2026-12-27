@@ -5,6 +5,8 @@ export { SCM_INCOMING_MARKS } from './constants/scm-incoming-marks';
 export { SCM_STATUS_MESSAGES } from './constants/scm-status-messages';
 export { followScmPathDecorations } from './model/followScmPathDecorations';
 export { scmBranchName, scmRefName } from './model/scm-git-names';
+export { scmRepositoryKind, scmRepositoryParents } from './model/scm-repository-parents';
+export type { ScmPlacedRepository, ScmRepositoryKind } from './model/scm-repository-parents';
 export { ScmClosedRepositories } from './model/ScmClosedRepositories';
 export { scmChangedFiles } from './model/scmChangedFiles';
 export type { ScmStatusColor } from './model/scm-resource';

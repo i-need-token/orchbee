@@ -9,6 +9,13 @@ through its `GitGraphHost`; it knows neither the overlay nor the Workbench, whic
 its views (`workbench/file-bar-host/WorkbenchGitGraphs.ts`). A graph is one per repository in a
 window, outlives its view, and stays as it was while no session serves the repository.
 
+Where the session a graph reads through shows several repositories, the bar names the one shown and
+lists the others as Source Control nests them. Choosing one changes the tab and opens no second
+one: the tab is that repository's from then on, in its place, and a Panel's content follows it as it
+follows a renamed file; a tab that shows that repository already comes forward instead. The graph
+that is left goes with what it had read, so it starts at its top when the person comes back, while
+how its view was set up stays, as that is kept by repository.
+
 VS Code's own graph of commits stays in Source Control as VS Code has it. This one is Orchbee's: its
 look and behavior come from what people ask of such tools. The extension Git Graph
 (`mhutchie/vscode-git-graph`) set that bar, but its license allows no derived work, so nobody who

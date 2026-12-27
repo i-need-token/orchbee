@@ -9,10 +9,19 @@ import {
 /** What VS Code's Git tells repositories apart by: one, a submodule of one, or a linked worktree. */
 export type ScmRepositoryKind = 'repository' | 'submodule' | 'worktree';
 
+/**
+ * What places a repository among the others: its top folder, the submodules it declares, and the Git
+ * directory a linked worktree shares.
+ */
+export type ScmPlacedRepository = Pick<
+	GitRepositorySummary,
+	'commonDirectory' | 'repository' | 'submodules'
+>;
+
 /** The listed repository that declares this one as its submodule; null for none. */
 function superproject(
 	repository: string,
-	repositories: readonly GitRepositorySummary[],
+	repositories: readonly ScmPlacedRepository[],
 	rules: FilePathRules,
 ): string | null {
 	const key = filePathKey(repository, rules);
@@ -23,8 +32,8 @@ function superproject(
 }
 
 export function scmRepositoryKind(
-	{ commonDirectory, repository }: GitRepositorySummary,
-	repositories: readonly GitRepositorySummary[],
+	{ commonDirectory, repository }: ScmPlacedRepository,
+	repositories: readonly ScmPlacedRepository[],
 	rules: FilePathRules,
 ): ScmRepositoryKind {
 	if (commonDirectory !== null) return 'worktree';
@@ -34,7 +43,7 @@ export function scmRepositoryKind(
 /** The innermost listed repository that holds a folder outside its submodules; null for none. */
 function holder(
 	folder: string,
-	repositories: readonly GitRepositorySummary[],
+	repositories: readonly ScmPlacedRepository[],
 	rules: FilePathRules,
 ): string | null {
 	let innermost: string | null = null;
@@ -54,7 +63,7 @@ function holder(
  * repository missing here is at the top.
  */
 export function scmRepositoryParents(
-	repositories: readonly GitRepositorySummary[],
+	repositories: readonly ScmPlacedRepository[],
 	rules: FilePathRules,
 ): ReadonlyMap<string, string> {
 	const parents = new Map<string, string>();

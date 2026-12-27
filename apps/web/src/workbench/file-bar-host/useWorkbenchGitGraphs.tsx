@@ -3,6 +3,7 @@ import { gitGraphMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
 import type { FileOverlayGitGraphView, FileOverlayRenderGitGraph } from '../../file-overlay';
+import type { FileRecordStorage } from '../../file-session';
 import type { GitGraphHost } from '../../git-graph';
 import type { GitGraphAim } from '../../git-graph-actions';
 import {
@@ -13,6 +14,8 @@ import {
 	type SourceControlWorktrees,
 } from '../../source-control';
 import type { WorkbenchWorkspaceAgentOverviewView } from '../types/workbench-agent-overview';
+import { writeOpenedRepository } from './git-graph-opened-storage';
+import { gitGraphTabInput } from './gitGraphTabInput';
 import { useAwayMachine } from './useAwayMachine';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import type { WorkbenchFileBarHostOptions } from './workbench-file-bar-host-contract';
@@ -31,12 +34,14 @@ interface UseWorkbenchGitGraphsOptions extends Pick<
 > {
 	readonly fileOverlay: Pick<
 		WorkbenchFileOverlayView,
-		'openFile' | 'peekWorkspace' | 'subscribeTabs'
+		'changeGitGraph' | 'openFile' | 'peekWorkspace' | 'subscribeTabs'
 	>;
 	readonly gitSessions: SourceControlGitSessions;
 	/** The machine that holds a Workspace's files, by its id. */
 	readonly machineOf: (workspaceId: string) => string;
 	readonly notifications: SourceControlNotifications;
+	/** Where the device keeps what it remembers of Workspaces; absent where it keeps nothing. */
+	readonly recordStorage: FileRecordStorage | undefined;
 	/** Finds the session that shows a tab's repository; null until the File Bar's chunk has loaded. */
 	readonly repositories: WorkbenchTabRepositories | null;
 	readonly unsavedFiles: SourceControlUnsavedFiles;
@@ -110,6 +115,7 @@ export function useWorkbenchGitGraphs({
 	notifications,
 	openExternal,
 	otherMachines,
+	recordStorage,
 	repositories,
 	shortcutPlatform,
 	unsavedFiles,
@@ -118,7 +124,7 @@ export function useWorkbenchGitGraphs({
 	worktrees,
 }: UseWorkbenchGitGraphsOptions): WorkbenchGitGraphsView {
 	const intl = useOrchbeeIntl();
-	const { openFile, peekWorkspace, subscribeTabs } = fileOverlay;
+	const { changeGitGraph, openFile, peekWorkspace, subscribeTabs } = fileOverlay;
 	const [places] = React.useState(() => new WorkbenchGitGraphPlaces(machineOf));
 	const { workspaces } = view.projectWorkspaceState;
 	React.useEffect(() => places.setWorkspaces(workspaces), [places, workspaces]);
@@ -152,6 +158,24 @@ export function useWorkbenchGitGraphs({
 	const showWorkspace = useMemoizedFn((id: string) => {
 		view.activateWorkspace(id, 'other');
 	});
+	/**
+	 * Has a graph's tab show another repository, which is then the one its Workspace showed last. The
+	 * graph's switcher is there only while its files show several, so the tab's name says which it is.
+	 */
+	const showRepository = useMemoizedFn(
+		(
+			{ tab, workspaceId: id }: WorkbenchGitGraphPlace,
+			repository: string,
+			terminal: string | null,
+		) => {
+			writeOpenedRepository(
+				recordStorage,
+				{ machine: tab.machine ?? machineOf(id), workspaceId: id },
+				repository,
+			);
+			changeGitGraph(id, tab.id, gitGraphTabInput(intl, repository, true), terminal ?? undefined);
+		},
+	);
 	const hostOf = useMemoizedFn((place: WorkbenchGitGraphPlace): GitGraphHost => {
 		const { repository, tab, workspaceId: id } = place;
 		return {
@@ -166,6 +190,7 @@ export function useWorkbenchGitGraphs({
 			places: () =>
 				places.of({ machine: tab.machine ?? machineOf(id), repository, workspaceId: id }),
 			platform: shortcutPlatform,
+			showRepository: (other, terminal) => showRepository(place, other, terminal),
 			showWorkspace,
 			subscribePlaces: places.subscribe,
 			unsavedFiles,

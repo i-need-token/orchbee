@@ -3,6 +3,7 @@ import type {
 	FileTabChange,
 	FileTabChangeList,
 	FileTabFileInput,
+	FileTabGitGraphInput,
 	FileTabInput,
 	FileTabMarkdownPreviewInput,
 	FileTabRestorableInput,
@@ -187,6 +188,17 @@ export type FileTabsEvent =
 			/** The terminal whose files a new tab shows; absent for the Workspace's own. */
 			readonly terminal?: string | undefined;
 			readonly type: 'file-opened';
+	  }
+	/**
+	 * A graph takes another repository of its machine, in its place and state, and from then on reads
+	 * it through `terminal` where one is named. A tab whose new id another open tab has already stays
+	 * as it was.
+	 */
+	| {
+			readonly id: string;
+			readonly input: FileTabGitGraphInput;
+			readonly terminal?: string | undefined;
+			readonly type: 'git-graph-changed';
 	  }
 	/**
 	 * A Markdown preview takes another file, or locks to its own or unlocks, in its place and state.
@@ -1052,6 +1064,22 @@ function changeMarkdownPreview(
 	renew(draft, indexOfTab(draft, id), changedId, input, { machine, terminal });
 }
 
+function changeGitGraph(
+	draft: FileTabsDraft,
+	id: string,
+	input: FileTabGitGraphInput,
+	terminal: string | undefined,
+): void {
+	const index = indexOfTab(draft, id);
+	const tab = draft.tabs[index];
+	if (tab?.input.kind !== 'git-graph') return;
+	const changedId = fileTabId(input, tab.machine);
+	if (changedId === id || indexOfTab(draft, changedId) >= 0) return;
+	forget(draft, changedId);
+	const place = terminal === undefined ? undefined : { machine: tab.machine, terminal };
+	renew(draft, index, changedId, input, place);
+}
+
 function replaceDiff(draft: FileTabsDraft, id: string, input: FileTabChange): void {
 	const tab = draft.tabs[indexOfTab(draft, id)];
 	if (tab?.input.kind !== 'change') return;
@@ -1288,6 +1316,9 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			if (tab !== undefined && tab.editor !== editor) draft.tabs[index] = { ...tab, editor };
 			break;
 		}
+		case 'git-graph-changed':
+			changeGitGraph(draft, event.id, event.input, event.terminal);
+			break;
 		case 'markdown-preview-changed':
 			changeMarkdownPreview(draft, event.id, event.input, event.from);
 			break;

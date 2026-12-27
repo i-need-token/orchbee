@@ -729,6 +729,7 @@ export function useWorkbenchFileBarHost({
 		notifications: sourceControlNotifications,
 		openExternal,
 		otherMachines,
+		recordStorage,
 		repositories: fileBar.gitSession?.repositories ?? null,
 		shortcutPlatform,
 		unsavedFiles,

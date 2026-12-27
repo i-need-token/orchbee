@@ -71,6 +71,12 @@ export interface GitGraphHost {
 	openFile(file: FileResource, opening: GraphTabOpening): void;
 	/** The same until some of it changed. */
 	places(): GraphPlaces;
+	/**
+	 * Shows another repository in the graph's tab, which is that repository's from then on; where a
+	 * tab shows it already, that one comes forward instead. `terminal` is the one whose files show the
+	 * repository, by its Presentation, or null for the Workspace's own.
+	 */
+	showRepository(repository: string, terminal: string | null): void;
 	/** Shows a Workspace. */
 	showWorkspace(workspaceId: string): void;
 	/** Calls back each time `places` may give something else. */

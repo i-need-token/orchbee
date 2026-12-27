@@ -1,5 +1,5 @@
 import {
-	readFilePathRules,
+	readFileSnapshot,
 	type FileError,
 	type FilePathRules,
 	type FileWorkspaceSession,
@@ -8,6 +8,7 @@ import {
 	type GitRepositorySummary,
 	type GitWorktree,
 } from '../../file-session';
+import type { ScmPlacedRepository } from '../../source-control';
 import { NO_ROW } from '../graph/graph-rows';
 import type { GraphAwayMachine } from '../types/git-graph-host';
 import { CommitSummaries } from './CommitSummaries';
@@ -78,6 +79,13 @@ export interface GitGraphState {
 	readonly panes: GraphPanes;
 	/** Whether the history is being read. */
 	readonly reading: boolean;
+	/**
+	 * The repositories that the session which showed this one last showed with it, this one among
+	 * them, by what places each among the others; empty until one told.
+	 */
+	readonly repositories: readonly ScmPlacedRepository[];
+	/** The folder that session's files start at; null until it said so, and where it has none. */
+	readonly root: string | null;
 	/** How the repository's machine spells paths; null until it said so. */
 	readonly rules: FilePathRules | null;
 	readonly selection: GraphSelection;
@@ -215,6 +223,8 @@ export class GitGraphModel {
 			options,
 			panes,
 			reading: false,
+			repositories: [],
+			root: null,
 			rules: null,
 			selection: NO_SELECTION,
 			summary: null,
@@ -523,6 +533,7 @@ export class GitGraphModel {
 			}
 			const summary = event.summary.repositories.find((each) => each.repository === repository);
 			if (summary === undefined) return;
+			this.#takeRepositories(event.summary.repositories);
 			if (this.#state.live) this.#hear(summary);
 			else this.#begin(followed, summary);
 		});
@@ -549,9 +560,12 @@ export class GitGraphModel {
 		this.#finder.serve(git);
 		this.refresh();
 		if (this.#read !== null) this.refreshWorktrees();
-		if (this.#state.rules !== null) return;
-		void readFilePathRules(session, stopping.signal).then((rules) => {
-			if (rules !== null) this.#change({ rules });
+		// Each session has its own folder to start at; the machine spells paths one way.
+		void readFileSnapshot(session, stopping.signal).then((snapshot) => {
+			if (snapshot === null) return;
+			const root = snapshot.root.state === 'none' ? null : snapshot.root.path;
+			const { root: before, rules } = this.#state;
+			if (rules === null || before !== root) this.#change({ root, rules: rules ?? snapshot.rules });
 		});
 	}
 
@@ -580,6 +594,20 @@ export class GitGraphModel {
 		const moved = before === null || !isSameHistory(before, summary);
 		if (moved) this.#finder.outdate();
 		if (moved || error !== null) this.refresh();
+	}
+
+	/** Takes which repositories a session shows with this one, for the switcher on the bar. */
+	#takeRepositories(summaries: readonly GitRepositorySummary[]): void {
+		const repositories = summaries.map(
+			({ commonDirectory, repository, submodules }): ScmPlacedRepository => ({
+				commonDirectory,
+				repository,
+				submodules,
+			}),
+		);
+		// Every status tells of them all, and nearly none changes which they are.
+		if (JSON.stringify(repositories) === JSON.stringify(this.#state.repositories)) return;
+		this.#change({ repositories });
 	}
 
 	#takeSummary(summary: GitRepositorySummary): void {

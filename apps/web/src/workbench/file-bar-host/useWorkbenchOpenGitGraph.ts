@@ -29,6 +29,7 @@ import { scmActionInput } from '../../source-control';
 import type { WorkbenchNotificationQueue } from '../components/workbench-notification-cards/model/WorkbenchNotificationQueue';
 import type { WorkbenchQuickInputSessions } from '../components/workbench-search-surface/model/WorkbenchQuickInputSessions';
 import { readOpenedRepository, writeOpenedRepository } from './git-graph-opened-storage';
+import { gitGraphTabInput } from './gitGraphTabInput';
 import { looseRulesOf } from './looseRulesOf';
 import type { WorkbenchFileOverlayView } from './useWorkbenchFileOverlay';
 import type { useWorkbenchGitGraphs } from './useWorkbenchGitGraphs';
@@ -196,12 +197,7 @@ export function useWorkbenchOpenGitGraph({
 				{ machine: machineOfFiles(files), workspaceId: id },
 				repository,
 			);
-			const title = several
-				? intl.formatMessage(gitGraphMessages.titleOf, {
-						repository: filePathName(repository, looseRulesOf(repository)),
-					})
-				: undefined;
-			openEditor(id, { kind: 'git-graph', repository, title }, false, {
+			openEditor(id, gitGraphTabInput(intl, repository, several), false, {
 				machine,
 				terminal: shownBy ?? undefined,
 			});

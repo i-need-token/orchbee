@@ -59,7 +59,8 @@ export interface FileOverlayStore {
 
 /**
  * A tab of a Panel's file content that this window moved to another file, as a rename or a Save As
- * does, or closed, as a command or the file's deletion does, which the content then follows.
+ * does, or to another repository, as a graph's switcher does, or closed, as a command or the file's
+ * deletion does, which the content then follows.
  */
 export type FileOverlayPanelTabChange =
 	| { readonly from: FileTab; readonly kind: 'retargeted'; readonly to: FileTab }
@@ -85,7 +86,10 @@ interface FileOverlayUnsavedTab {
 
 const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 
-/** The tabs of Panels' file contents that this window's own change moved to another file or closed. */
+/**
+ * The tabs of Panels' file contents that this window's own change moved to another file or
+ * repository, or closed.
+ */
 function panelTabChanges(
 	before: readonly FileTab[],
 	after: readonly FileTab[],
@@ -102,6 +106,13 @@ function panelTabChanges(
 			return [...panelTabs.values()].flatMap((tab): FileOverlayPanelTabChange[] =>
 				afterTabs.has(tab.id) ? [] : [{ kind: 'closed', tab }],
 			);
+		case 'git-graph-changed': {
+			const from = panelTabs.get(event.id);
+			const to =
+				from === undefined ? undefined : afterTabs.get(fileTabId(event.input, from.machine));
+			const moved = from !== undefined && to !== undefined && !afterTabs.has(event.id);
+			return moved ? [{ from, kind: 'retargeted', to }] : [];
+		}
 		case 'tabs-retargeted':
 			break;
 		default:

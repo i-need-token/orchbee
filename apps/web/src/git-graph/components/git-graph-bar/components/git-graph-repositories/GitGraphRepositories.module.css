@@ -1,0 +1,56 @@
+/* The button that names the repository: with its name it reads as text, as the bar's other named
+   buttons do, and an icon alone is as quiet as the bar's others. */
+.trigger {
+	composes: tool from '../../../git-graph-tool/GitGraphTool.module.css';
+}
+
+.trigger[data-named] {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.trigger[data-named]:hover,
+.trigger[data-named]:focus-visible,
+.trigger[data-named][aria-expanded='true'] {
+	color: var(--ob-sys-color-icon-hover);
+}
+
+/* A long name gives way, so that the bar keeps its other controls. */
+.name {
+	overflow: hidden;
+	min-width: 0;
+	max-width: calc(var(--ob-ref-space-24) + var(--ob-ref-space-12));
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.menu {
+	width: var(--ob-ref-size-menu-wide);
+}
+
+/* One step for each repository a row stands under, so its icon starts where the name above it does. */
+.indent {
+	width: var(--ob-ref-size-icon-md);
+	flex: none;
+}
+
+.label {
+	composes: label from '../../../git-graph-menu/components/git-graph-menu-groups/GitGraphMenuGroups.module.css';
+}
+
+/* Where the repository lies: words, which give way after its name. */
+.where {
+	composes: words from '../../../git-graph-menu/components/git-graph-menu-groups/GitGraphMenuGroups.module.css';
+}
+
+/* The check of the one shown, in a place every row keeps, so that what stands before it ends in one
+   line down the menu. */
+.mark {
+	display: inline-flex;
+	width: var(--ob-ref-size-icon-md);
+	flex: none;
+	justify-content: center;
+}
+
+.label + .mark {
+	margin-inline-start: auto;
+}
