@@ -10,7 +10,10 @@ import type {
 	WorkbenchAgentLookups,
 	WorkbenchConversationAgent,
 } from './workbench-agent-conversations';
-import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
+import type {
+	WorkbenchAgentCatalogSource,
+	WorkbenchAgentConversationStart,
+} from './workbench-agent-start';
 import type { WorkbenchAuthority } from './workbench-authority';
 
 /**
@@ -90,6 +93,11 @@ export interface WorkbenchPanelAgentStarts {
 	readonly catalog: WorkbenchAgentCatalogSource | undefined;
 	/** The folder a new Tab of the Workspace holding the Presentation starts in; null where unknown. */
 	readonly folderOf: (presentationId: TerminalPresentationId) => string | null;
+	/**
+	 * Opens an earlier conversation of an Agent in a new Tab, where the Agent starts in it; absent while
+	 * none can start in one, as where a new Tab runs on another machine.
+	 */
+	readonly openConversation: WorkbenchAgentConversationStart | undefined;
 	/** Each draft's input box and start in this window. */
 	readonly starts: WorkbenchAgentStarts;
 }

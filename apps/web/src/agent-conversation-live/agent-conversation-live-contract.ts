@@ -424,6 +424,11 @@ export interface AgentConversationLiveProps {
 	 * to one; null where they cannot be listed, which leaves the view no way to them.
 	 */
 	readonly earlier: LiveEarlierConversations | null;
+	/**
+	 * Opens one of those in a new Tab beside this one's, whatever the Agent does here; null where none
+	 * can.
+	 */
+	readonly openInTab: ConversationActions['openConversationInTab'] | null;
 }
 
 /** A file or folder where the Agent runs, its path below there with forward slashes. */

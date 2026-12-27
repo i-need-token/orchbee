@@ -1,40 +1,59 @@
 import type {
+	ConversationActions,
+	ConversationEarlier,
 	ConversationEarlierList,
+	ConversationListWay,
 	ConversationWay,
 } from '../../../agent-conversation-view-ports';
 
-/** The Agent's earlier conversations in its folder, for the person to go to one. */
+/** The Agent's conversations in its folder, for the person to go to one. */
 export interface ConversationEarlierListing {
 	/** Lists them, the newest first; null where they could not be listed. */
 	readonly load: () => Promise<ConversationEarlierList | null>;
 	/** As they were last listed here, to show until they are listed again; null where they were not. */
 	readonly last: () => ConversationEarlierList | null;
-	/** Goes to the one picked, which closes the view's own list of them. */
-	readonly pick: (conversationId: string) => void;
+	/** Goes to the one picked: here, or in a new Tab while `inTab` says so. */
+	readonly pick: (conversation: ConversationEarlier) => void;
+	/** Opens one in a new Tab beside this one, whatever the Agent does here; null where none can. */
+	readonly pickInTab: ConversationActions['openConversationInTab'] | null;
 	/** Why the person cannot go to another now, in words for them; null where they can. */
 	readonly held: string | null;
-	/** The ID of the conversation that shows, which the list leaves out. */
+	/** Why the one picked opens in a new Tab, in words for the person; null while it opens here. */
+	readonly inTab: string | null;
+	/** The ID of the conversation that shows. */
 	readonly current: string;
 }
 
-/** The view's own list of the Agent's earlier conversations, while it is open. */
-export interface ConversationEarlierPicker extends ConversationEarlierListing {
+/** Where the view's own list of the Agent's conversations is open. */
+export interface ConversationListPlace {
+	/** What the person asked for it at, which gets the keys back. */
+	readonly at: HTMLElement;
+	/** Whether that is a button of its own, a button whose menu has a row for it, or the input box. */
+	readonly kind: 'button' | 'input' | 'menu';
+}
+
+/** The view's own list of the Agent's conversations, which opens where the person asked for it. */
+export interface ConversationEarlierPicker {
+	/** Where it is open; null while it is closed. */
+	readonly place: ConversationListPlace | null;
 	readonly close: () => void;
+}
+
+/** The way to an earlier conversation, from a button or from the input box. */
+export interface ConversationEarlierWay extends ConversationListWay {
+	/** Opens the list above `box`, the input box the person asked for it in, which gets the keys back. */
+	readonly openAbove: (box: HTMLElement) => void;
 }
 
 /** The ways to another conversation, each null where the conversation cannot take it for the Agent. */
 export interface ConversationSwitches {
 	/** To a new one. */
 	readonly fresh: ConversationWay | null;
-	/**
-	 * To an earlier one, which the person picks from the view's own list where the Agent's
-	 * conversations can be listed, and from the Agent's own list otherwise.
-	 */
-	readonly earlier: ConversationWay | null;
-	/** The earlier conversations; null where they cannot be listed. */
+	/** To an earlier one, which the person picks from the view's own list. */
+	readonly earlier: ConversationEarlierWay | null;
+	/** The Agent's conversations; null where they cannot be listed. */
 	readonly listing: ConversationEarlierListing | null;
-	/** The view's own list of earlier conversations while it is open; null while it is not. */
-	readonly picker: ConversationEarlierPicker | null;
+	readonly picker: ConversationEarlierPicker;
 	/** Back to the one before this one, which has nothing in it yet. */
 	readonly previous: ConversationWay | null;
 	/** To a copy of this one; null also while nothing is in it to copy. */

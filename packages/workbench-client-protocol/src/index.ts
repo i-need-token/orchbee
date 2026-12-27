@@ -41,6 +41,7 @@ export {
 	parseWorkbenchRequest,
 	parseWorkbenchResponse,
 	workbenchAgentTakesChoices,
+	workbenchAgentTakesConversation,
 	workbenchAgentTakesMessage,
 	workbenchContentId,
 	workspaceTerminalContexts,

@@ -1,0 +1,114 @@
+/* A row is as tall as a control for its title, and a line taller with what was said last. Its text
+   stands as far from the row's edge above as below. */
+.root {
+	position: relative;
+	display: flex;
+	align-items: center;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	cursor: default;
+}
+
+/* The conversation that shows is raised as whatever is current in the shell is. */
+.root[data-current] {
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
+}
+
+.root[data-highlighted] {
+	background: var(--ob-sys-color-action-secondary-hover);
+}
+
+.option {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.head {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	min-block-size: var(--ob-ref-size-control-xs);
+}
+
+.title,
+.said,
+.fact {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* In a narrow window the words for where it is open give way before the title does. */
+.title {
+	flex: 1;
+	min-inline-size: 40%;
+}
+
+.title[data-untitled] {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.said {
+	margin-block-end: var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.fact {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* At least as wide as the button that lies over it, which so covers nothing of the title. */
+.age {
+	flex: none;
+	min-inline-size: var(--ob-ref-size-control-xs);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+	text-align: end;
+	white-space: nowrap;
+}
+
+/* On the highlight's wash the quietest ink would be too faint to read. */
+.root:is([data-current], [data-highlighted]) .age,
+.root[data-highlighted] .said {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.option[aria-disabled='true'] :is(.title, .said, .fact, .age) {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.inTab {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-1);
+	inset-inline-end: calc(var(--ob-ref-space-2) - var(--ob-ref-space-1));
+}
+
+.root:not([data-current]):has(.inTab) .age {
+	visibility: hidden;
+}
+
+/* Where a finger presses, every row has the button, after its age, and the ages stay in line. */
+[data-touch] .inTab {
+	position: static;
+	flex: none;
+	margin-inline-start: var(--ob-ref-space-1);
+}
+
+[data-touch] .root:has(.inTab) .age {
+	visibility: visible;
+}
+
+[data-touch]:has(.inTab) .root:not(:has(.inTab)) {
+	padding-inline-end: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-space-1) + var(--ob-ref-size-control-md)
+	);
+}

@@ -356,6 +356,25 @@ describe('WorkbenchAgentStarts', () => {
 		]);
 	});
 
+	it('goes by itself to the conversation its Tab was opened for, and not again once it came back', async () => {
+		const choices = { conversationId: 'earlier', mode: null, model: null };
+		const opens = { ...DRAFT, choices };
+		const { drafts, starts } = startedDraft({ kind: 'not-started', reason: 'busy' });
+		expect(starts.opens(TERMINAL, opens)).toBe(true);
+		const ended = starts.open(TERMINAL, opens, TYPING);
+		expect(starts.opens(TERMINAL, null)).toBe(true);
+		await expect(ended).resolves.toEqual({ kind: 'back', reason: 'busy' });
+
+		// The Presentation still holds that draft until the Session has the one without it.
+		expect(starts.opens(TERMINAL, opens)).toBe(false);
+		expect(starts.open(TERMINAL, opens, TYPING)).toBeNull();
+		expect(starts.takeReturned(TERMINAL)).toBe('busy');
+		expect(drafts).toEqual([
+			{ draft: opens, kind: 'start' },
+			{ draft: { ...DRAFT, choices: { ...choices, conversationId: null } }, kind: 'update' },
+		]);
+	});
+
 	it('keeps the draft where its terminal never started', async () => {
 		const { starts } = startedDraft({ kind: 'not-started', reason: 'busy' });
 

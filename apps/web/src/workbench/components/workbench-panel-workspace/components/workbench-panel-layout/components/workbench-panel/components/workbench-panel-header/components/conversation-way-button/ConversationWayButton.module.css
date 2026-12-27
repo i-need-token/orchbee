@@ -1,7 +1,13 @@
-/* In the muted color of the header's other icon buttons; one that cannot be used now is greyed and
-   keeps no hover. */
+/* As the header's other icon buttons: quiet at rest, in the hover ink under the pointer, at the keys
+   and while its list is open. One that cannot be used now is greyed and keeps no hover. */
 .root {
 	color: var(--ob-sys-color-icon-muted);
+}
+
+.root:hover,
+.root:focus-visible,
+.root[aria-expanded='true'] {
+	color: var(--ob-sys-color-icon-hover);
 }
 
 .root[aria-disabled='true'] {

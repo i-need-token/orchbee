@@ -13,7 +13,6 @@ import {
 	scenarioControlStops,
 	scenarioConversations,
 	scenarioDraft,
-	scenarioEarlier,
 	scenarioHeldDraft,
 	scenarioModelList,
 	scenarioQueueActions,
@@ -36,6 +35,7 @@ import {
 	contextUsage,
 	queuedMessage,
 } from './composer-scenario-data';
+import { scenarioEarlier } from './scenarioEarlier';
 import type { PreviewScenario, PreviewScenarioArea, ScenarioStage } from './preview-scenario';
 import {
 	scenarioActivity,
@@ -306,6 +306,7 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			...busyAgent('composer-mode-in-turn', stage),
 			actions: {
 				...scenarioConversations(stage, conversation),
+				...scenarioEarlier(stage, conversation, false),
 				...scenarioModelList(stage, ANTIGRAVITY_MODELS),
 			},
 			conversation,

@@ -381,6 +381,11 @@ export function workbenchAgentTakesChoices(
 	);
 }
 
+/** Whether a start of `provider` may go on with one of its earlier conversations. */
+export function workbenchAgentTakesConversation(provider: WorkbenchAgentStartProvider): boolean {
+	return AGENT_START_TAKES[provider]?.conversation === true;
+}
+
 /** Whether a start of `provider` may carry a first message, which the Server sees the Agent take. */
 export function workbenchAgentTakesMessage(provider: WorkbenchAgentStartProvider): boolean {
 	return AGENT_START_TAKES[provider]?.message === true;

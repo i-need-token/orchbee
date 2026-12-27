@@ -26,7 +26,7 @@ interface SharedTabCreationOptions {
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	/** The floating window's Area of Tabs to add the Tab to. */
+	/** The Area of Tabs to add the Tab to, where it need not be the one the keys act on. */
 	readonly terminalContextId?: string | undefined;
 	/** The Workspace to add the Tab to, in the docked Area that last had this window's keys there. */
 	readonly workspaceId?: string | undefined;
@@ -117,6 +117,21 @@ function tabCreationArea(
 	return terminalContextId === undefined
 		? runtime.getFocusedTerminalContext()
 		: runtime.getTerminalContext(terminalContextId);
+}
+
+/**
+ * The place right after a Tab of `area`, or after its pinned Tabs for one of them, as a new Tab is
+ * never pinned; last where the Area no longer holds that Tab.
+ */
+export function besideTab(
+	{ tabModel }: Pick<WorkbenchTerminalContext, 'tabModel'>,
+	tabId: string,
+): WorkbenchAuthorityTabCreation['placement'] {
+	const { tabs } = tabModel.getSnapshot();
+	const at = tabs.findIndex((tab) => tab.id === tabId);
+	const pinned = tabs.filter((tab) => tab.pinned).length;
+	const previous = at < 0 ? undefined : tabs[Math.max(at, pinned - 1)];
+	return previous === undefined ? null : { kind: 'after-tab', tabId: previous.id };
 }
 
 function withoutReceipt<Receipt>(result: ActionResult<Receipt>): ActionResult<void> {

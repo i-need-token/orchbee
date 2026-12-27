@@ -23,6 +23,8 @@ interface ConversationMenuOptions {
 	 * the row put them itself, as find in its box.
 	 */
 	readonly leavesKeys: (where: 'conversation' | 'kept') => void;
+	/** Opens the list of the Agent's earlier conversations once the menu has gone. */
+	readonly openEarlier: () => void;
 }
 
 const messages = agentConversationNavigationMessages;
@@ -40,7 +42,7 @@ function group(
  * conversation where the header folds them, each greyed with why where it cannot be taken now; find,
  * with its keys; and the pull request the Agent opened.
  * Each group ends in a separator before the Panel's own rows. A row that leads into the conversation
- * leaves it the keys, and find leaves them in its box.
+ * leaves it the keys, and find and the list of earlier conversations take them for their own.
  */
 export function conversationMenuEntries({
 	busyMark,
@@ -48,6 +50,7 @@ export function conversationMenuEntries({
 	heading,
 	intl,
 	leavesKeys,
+	openEarlier,
 }: ConversationMenuOptions): readonly WorkbenchActionMenuEntry[] {
 	const intoConversation =
 		(run: () => void, where: 'conversation' | 'kept' = 'conversation') =>
@@ -59,20 +62,21 @@ export function conversationMenuEntries({
 		id: string,
 		icon: ProductIconName,
 		label: string,
-		taken: ConversationWay | null,
+		taken: Pick<ConversationWay, 'held' | 'underWay'> | null,
+		onSelect: () => void,
 	): readonly WorkbenchActionMenuCommand[] =>
 		taken === null
 			? []
 			: [
 					{
-						detail: taken.held ?? undefined,
 						disabled: taken.held !== null,
 						icon,
 						id,
 						kind: 'command',
 						label,
 						leadingMark: taken.underWay ? busyMark : undefined,
-						onSelect: intoConversation(() => taken.take()),
+						onSelect,
+						reason: taken.held ?? undefined,
 					},
 				];
 	const ways = foldsWays
@@ -82,12 +86,14 @@ export function conversationMenuEntries({
 					'add',
 					intl.formatMessage(messages.newConversation),
 					heading.fresh,
+					intoConversation(() => heading.fresh?.take()),
 				),
 				...way(
 					'conversation-earlier',
 					'history',
-					intl.formatMessage(messages.earlierConversation),
+					intl.formatMessage(messages.earlierMenu),
 					heading.earlier,
+					intoConversation(openEarlier, 'kept'),
 				),
 			]
 		: [];

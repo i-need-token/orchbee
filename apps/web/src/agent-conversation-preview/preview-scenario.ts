@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from '@orchbee/i18n';
 
 import type { ConversationActions, ConversationSnapshot } from '../agent-conversation-view';
+import type { PreviewNotice } from './PreviewNotice';
 
 /** The groups the page lists scenarios in, by what each tries out. */
 export type PreviewScenarioArea =
@@ -57,4 +58,6 @@ export interface ScenarioStage {
 	readonly after: (ms: number, task: () => void) => void;
 	/** Settles with `value` once `ms` have passed, as an Agent that takes that long to answer. */
 	readonly reply: <Value>(ms: number, value: Value) => Promise<Value>;
+	/** Says over the view, for a few seconds, that the page cannot do what the person pressed. */
+	readonly say: PreviewNotice['say'];
 }

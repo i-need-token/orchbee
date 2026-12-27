@@ -17,19 +17,38 @@ export const enUSAgentConversationNavigationMessages = {
 		'Couldn’t go back to the previous conversation',
 	'agentConversationNavigation.conversation.resumeFailed': 'That conversation didn’t open',
 	'agentConversationNavigation.earlier.all': 'Show all',
-	'agentConversationNavigation.earlier.close': 'Close',
+	'agentConversationNavigation.earlier.current': 'Current',
 	'agentConversationNavigation.earlier.failed': 'Couldn’t list earlier conversations',
+	'agentConversationNavigation.earlier.group.month': 'Last 30 days',
+	'agentConversationNavigation.earlier.group.older': 'Older',
+	'agentConversationNavigation.earlier.group.today': 'Today',
+	'agentConversationNavigation.earlier.group.week': 'Last 7 days',
+	'agentConversationNavigation.earlier.group.yesterday': 'Yesterday',
+	'agentConversationNavigation.earlier.inTab': 'Open in a new tab',
+	'agentConversationNavigation.earlier.inTab.command':
+		'A command is still running, so it opens in a new tab',
+	'agentConversationNavigation.earlier.inTab.queue':
+		'Messages are still queued, so it opens in a new tab',
+	'agentConversationNavigation.earlier.inTab.starting':
+		'{agent} is still starting, so it opens in a new tab',
+	'agentConversationNavigation.earlier.inTab.subagents':
+		'Subagents are still working, so it opens in a new tab',
+	'agentConversationNavigation.earlier.inTab.turn':
+		'This turn is still going, so it opens in a new tab',
 	'agentConversationNavigation.earlier.label': 'Earlier conversations',
+	'agentConversationNavigation.earlier.lastActive': 'Last active {ago} ({time})',
 	'agentConversationNavigation.earlier.loading': 'Listing earlier conversations…',
 	'agentConversationNavigation.earlier.manage': 'Manage conversations…',
 	'agentConversationNavigation.earlier.manageFailed': 'Couldn’t open the list of conversations',
-	'agentConversationNavigation.earlier.noMatch': 'No titles match',
+	'agentConversationNavigation.earlier.menu': 'Open an earlier conversation…',
+	'agentConversationNavigation.earlier.noMatch': 'No conversations match',
 	'agentConversationNavigation.earlier.none': 'No earlier conversations in this folder',
 	'agentConversationNavigation.earlier.older': 'Older conversations aren’t listed',
 	'agentConversationNavigation.earlier.open': 'Open',
 	'agentConversationNavigation.earlier.openOutside': 'Open outside Orchbee',
-	'agentConversationNavigation.earlier.search': 'Search by title',
+	'agentConversationNavigation.earlier.search': 'Search conversations',
 	'agentConversationNavigation.earlier.untitled': 'Untitled conversation',
+	'agentConversationNavigation.earlier.you': 'You: {text}',
 	'agentConversationNavigation.elsewhere.copy': 'Continue in a copy',
 	'agentConversationNavigation.elsewhere.outside':
 		'This conversation is open outside Orchbee too. {agent} there won’t know what you send here.',
@@ -67,6 +86,19 @@ export const enUSAgentConversationNavigationMessages = {
 		'Changing conversation has to wait until this turn ends',
 	'agentConversationNavigation.switch.alreadyNew': 'This conversation is already new',
 	'agentConversationNavigation.switch.underWay': 'Changing conversation…',
+	'agentConversationNavigation.unopened.busy': 'Orchbee is busy. Open it again in a moment',
+	'agentConversationNavigation.unopened.failed':
+		'Orchbee couldn’t start {agent} in this folder. Check that the folder still exists, then open the conversation again',
+	'agentConversationNavigation.unopened.notSent':
+		'Orchbee lost its connection. Once it’s back, open the conversation again',
+	'agentConversationNavigation.unopened.terminalTooOld':
+		'An older Orchbee is still running in the background, so {agent} couldn’t start. Restart Orchbee, then open the conversation again',
+	'agentConversationNavigation.unopened.unavailable':
+		'Orchbee can’t start {agent} right now. Open the conversation again in a moment',
+	'agentConversationNavigation.unopened.unknown':
+		'Orchbee lost its connection while starting {agent}. If {agent} doesn’t start, open the conversation again',
+	'agentConversationNavigation.unopened.unsupportedShell':
+		'{agent} can’t start from your default launch profile. In {place}, choose “{button}” for a PowerShell, zsh, bash or fish 3.1+ profile, then open the conversation again',
 } as const;
 
 export type AgentConversationNavigationMessageId =

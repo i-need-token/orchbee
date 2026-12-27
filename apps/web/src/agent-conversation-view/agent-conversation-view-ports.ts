@@ -176,6 +176,8 @@ export interface ConversationUnsentDraft {
  * it until the person puts it back.
  */
 export interface ConversationReturnedMessage {
+	/** Whether an earlier conversation was to open, which did not, and there was no message. */
+	readonly unopened?: boolean | undefined;
 	readonly text: string;
 	/** Why it did not go, in the person's words; null where nothing says. */
 	readonly reason: string | null;
@@ -265,9 +267,19 @@ export interface ConversationElsewhere {
 	readonly show: (() => boolean) | null;
 }
 
-/** One of the Agent's earlier conversations in its folder. */
+/** What was said last in a conversation, each part only as it starts; never both null. */
+interface ConversationLastSaid {
+	/** The person's last message; null where it lies further back than was read. */
+	readonly message: string | null;
+	/** What the Agent answered to it, in Markdown; null while there is no answer. */
+	readonly answer: string | null;
+}
+
+/** One of the Agent's conversations in its folder. */
 export interface ConversationEarlier {
 	readonly id: string;
+	/** What was said there last; null where that cannot be told. */
+	readonly last: ConversationLastSaid | null;
 	/** Where a run of the Agent has it open now; null where none has, or where nothing can tell. */
 	readonly open: ConversationElsewhere | null;
 	/** Its title; null for one without. */
@@ -276,7 +288,7 @@ export interface ConversationEarlier {
 	readonly lastActive: number;
 }
 
-/** The Agent's earlier conversations in its folder, the newest first. */
+/** The Agent's conversations in its folder, the newest first, the one that shows among them. */
 export interface ConversationEarlierList {
 	readonly conversations: readonly ConversationEarlier[];
 	/** Whether older ones were left out. */
@@ -302,6 +314,12 @@ export interface ConversationActions {
 	readonly manageConversations: () => Promise<ConversationActionResult>;
 	/** Has an idle Agent go to the earlier conversation the person picked from the view's list. */
 	readonly resumeConversation: (conversationId: string) => Promise<ConversationActionResult>;
+	/**
+	 * Opens an earlier conversation in a new Tab beside this one's, where another run of the Agent
+	 * goes on with it, whatever the Agent does here. The application goes there, and says so itself
+	 * where it could not; absent where it can open none.
+	 */
+	readonly openConversationInTab: (conversation: Pick<ConversationEarlier, 'id' | 'title'>) => void;
 	/**
 	 * Has an idle Agent go back to before the person's message with this id, which leaves the
 	 * conversation with all that came after it, its text back in the input box. The files the Agent
@@ -545,6 +563,20 @@ export interface ConversationWay {
 	readonly take: (refused?: () => void) => void;
 }
 
+/** The way to an earlier conversation, which the person picks from the view's own list of them. */
+export interface ConversationListWay {
+	/** Why the list does not open now, in words for the person; null where it does. */
+	readonly held: string | null;
+	/** Whether the Agent is going to the one picked. */
+	readonly underWay: boolean;
+	/** The button the list stands at while it is open; null for none. */
+	readonly openAt: Element | null;
+	/** Opens the list at `button`, from whose menu the person took it; the keys return there after. */
+	readonly open: (button: HTMLElement) => void;
+	/** Opens the list at `button`, which the person pressed, and closes it there at the next press. */
+	readonly toggle: (button: HTMLElement) => void;
+}
+
 /** A way through the conversation that shows, which gives it the keys. */
 interface ConversationMove {
 	/** Its keys as the view's shortcuts take them on its platform; null for none. */
@@ -554,8 +586,8 @@ interface ConversationMove {
 
 /**
  * What names the conversation that shows and the ways from it, for the application to show where it
- * names the view. A way to another conversation taken from there gives the conversation the keys
- * first, so that they follow it to the one it goes to.
+ * names the view. A way to a new conversation taken from there gives the conversation the keys
+ * first, so that they follow it to the one it goes to; the list of earlier ones takes them itself.
  */
 export interface ConversationHeading {
 	/**
@@ -568,7 +600,7 @@ export interface ConversationHeading {
 	/** To a new conversation; null where the conversation cannot take it for the Agent. */
 	readonly fresh: ConversationWay | null;
 	/** To an earlier one, likewise. */
-	readonly earlier: ConversationWay | null;
+	readonly earlier: ConversationListWay | null;
 	readonly find: ConversationMove;
 	/** The pull request the Agent opened, with what opens it; null for none. */
 	readonly pullRequest: {

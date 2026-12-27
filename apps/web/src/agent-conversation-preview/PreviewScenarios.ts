@@ -6,6 +6,7 @@ import type {
 } from './OpenedTranscript';
 import type { PreviewReplay, PreviewReplayState } from './PreviewReplay';
 import type { PreviewScenario, ScenarioCapabilities } from './preview-scenario';
+import type { PreviewNotice } from './PreviewNotice';
 import { drawnPicture } from './drawnPicture';
 import { ScenarioFeed } from './ScenarioFeed';
 
@@ -36,14 +37,16 @@ function recordAsked(previous: OpenedTranscriptState, next: OpenedTranscriptStat
  */
 export class PreviewScenarios {
 	readonly #view: Window;
+	readonly #notice: PreviewNotice;
 	readonly #ports: AgentConversationViewPorts;
 	readonly #listeners = new Set<() => void>();
 	#state: PreviewScenarioState = { kind: 'none' };
 	#capabilities: ScenarioCapabilities = 'scenario';
 	#serial = 0;
 
-	constructor(view: Window, messagePorts: PreviewMessagePorts) {
+	constructor(view: Window, messagePorts: PreviewMessagePorts, notice: PreviewNotice) {
 		this.#view = view;
+		this.#notice = notice;
 		this.#ports = {
 			...messagePorts,
 			// A scenario's conversation holds its text in full and links to no other.
@@ -84,7 +87,7 @@ export class PreviewScenarios {
 		this.#serial += 1;
 		const { files } = scenario;
 		this.#set({
-			feed: new ScenarioFeed(this.#view, scenario, this.#capabilities),
+			feed: new ScenarioFeed(this.#view, scenario, this.#capabilities, this.#notice),
 			kind: 'shown',
 			// The page reads no files: a scenario's messages name those its made-up folder holds.
 			ports:

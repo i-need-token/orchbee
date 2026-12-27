@@ -24,7 +24,9 @@ interface StripAction {
 	readonly icon: ProductIconName;
 	readonly id: string;
 	readonly name: string;
-	readonly run: () => void;
+	/** For one that opens a list, the button that list is open at; null while it is closed. */
+	readonly openAt?: Element | null;
+	readonly run: (button: HTMLElement) => void;
 }
 
 /**
@@ -57,7 +59,8 @@ export function HeadingStrip({ heading }: HeadingStripProps): ReactNode {
 			icon: 'history',
 			id: 'earlier',
 			name: intl.formatMessage(messages.earlierConversation),
-			run: () => earlier.take(),
+			openAt: earlier.openAt,
+			run: earlier.toggle,
 		});
 	}
 	actions.push({
@@ -101,11 +104,20 @@ export function HeadingStrip({ heading }: HeadingStripProps): ReactNode {
 								render={
 									<Button
 										aria-disabled={action.held === null ? undefined : true}
+										aria-expanded={
+											action.openAt === undefined
+												? undefined
+												: action.openAt?.getAttribute('data-action') === action.id
+										}
+										aria-haspopup={action.openAt === undefined ? undefined : 'dialog'}
 										aria-label={label}
 										className={styles['action']}
+										data-action={action.id}
 										size='icon-xs'
 										variant='ghost'
-										onClick={action.held === null ? action.run : undefined}
+										onClick={
+											action.held === null ? (event) => action.run(event.currentTarget) : undefined
+										}
 									/>
 								}
 							>

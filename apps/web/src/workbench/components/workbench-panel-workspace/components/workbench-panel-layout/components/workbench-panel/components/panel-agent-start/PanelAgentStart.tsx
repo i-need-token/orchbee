@@ -57,7 +57,10 @@ interface PanelAgentStartProps {
 	/** Whether the page takes the keys by itself, as the terminal in its place would. */
 	readonly autoFocus: boolean;
 	readonly conversations: WorkbenchPanelAgentConversations;
-	/** The draft the main Presentation holds; null while its Agent starts. */
+	/**
+	 * The draft the main Presentation holds, which names an earlier conversation where its Tab was
+	 * opened for that; null while its Agent starts.
+	 */
 	readonly draft: WorkbenchAgentDraft | null;
 	/** Each number larger than the last gives the page the keys, as it would the terminal. */
 	readonly focusRequest: number;
@@ -79,6 +82,14 @@ type Actions = ConversationActions;
 
 const DONE: ConversationActionResult = { kind: 'done' };
 const NOT_DONE: ConversationActionResult = { kind: 'failed', reason: null };
+
+/** The draft as its page changes and starts it, which never goes on with an earlier conversation. */
+function ofNewConversation(draft: WorkbenchAgentDraft | null): WorkbenchAgentDraft | null {
+	const choices = draft?.choices ?? null;
+	return draft === null || choices === null || choices.conversationId === null
+		? draft
+		: { ...draft, choices: { ...choices, conversationId: null } };
+}
 
 /** The Agent of a draft as the conversation names it; null for one whose conversations do not show. */
 function sourceOf(provider: WorkbenchAgentStartProvider): AgentConversationSource | null {
@@ -146,12 +157,13 @@ function answered(
  * where it stopped; sending again tries again. One the person stops goes back too. Once the Agent
  * runs, its conversation takes over, for a message the Agent took once the conversation holds it, and
  * the line says so where that takes longer than it usually does. The text in the box stays in this
- * window.
+ * window. In a Tab opened for an earlier conversation the Agent starts there by itself, and the page
+ * shows only where that conversation did not open, which it says.
  */
 export function PanelAgentStart({
 	autoFocus,
 	conversations,
-	draft,
+	draft: held,
 	focusRequest,
 	layer,
 	layoutSettled,
@@ -168,11 +180,13 @@ export function PanelAgentStart({
 	const version = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 	const progress = store.view(presentationId);
 	const keep = React.useMemo(() => store.keep(presentationId), [presentationId, store]);
+	const opens = store.opens(presentationId, held);
+	const draft = React.useMemo(() => ofNewConversation(held), [held]);
 	// While its Agent starts, the Presentation holds no draft, and the page shows the one that started.
 	const shownDraft = draft ?? store.draftOf(presentationId);
 	React.useEffect(() => {
-		if (draft !== null) store.sawDraft(presentationId);
-	}, [draft, presentationId, store, version]);
+		if (held !== null) store.sawDraft(presentationId);
+	}, [held, presentationId, store, version]);
 
 	const reportReady = useMemoizedFn(() =>
 		layer.reportPresentationReady(presentationId, 'activation-ready'),
@@ -183,6 +197,7 @@ export function PanelAgentStart({
 	}, [layer.epoch, layer.mode, layoutSettled, reportReady]);
 
 	const root = React.useRef<HTMLDivElement>(null);
+	const status = React.useRef<HTMLDivElement>(null);
 	const [keys, setKeys] = React.useState<ConversationFocusRequest | null>(null);
 	const appliedFocusRequest = React.useRef(0);
 	React.useEffect(() => {
@@ -194,6 +209,8 @@ export function PanelAgentStart({
 		if (!requested && element?.contains(element.ownerDocument.activeElement) === true) return;
 		// On a touch screen the keyboard would cover the page the person came to read.
 		setKeys({ target: conversations.touch ? 'list' : 'input' });
+		// What stands in the page's place keeps them for the conversation that takes over.
+		status.current?.focus({ preventScroll: true });
 	}, [autoFocus, conversations.touch, focusRequest, layer.mode]);
 
 	const provider = shownDraft?.providerId ?? null;
@@ -230,7 +247,7 @@ export function PanelAgentStart({
 		return source === null || found.includes(source) ? found : [source, ...found];
 	}, [listed, source]);
 
-	const { earlier, input } = useConversationSources(
+	const { earlier, input, openInTab } = useConversationSources(
 		conversations,
 		view,
 		panelId,
@@ -282,18 +299,32 @@ export function PanelAgentStart({
 	const typing = useMemoizedFn(
 		() => root.current?.contains(root.current.ownerDocument.activeElement) === true,
 	);
-	/** What became of a start; its conversation shows once the Agent runs, whatever this device shows first. */
+	/**
+	 * What became of a start; its conversation shows once the Agent runs, whatever this device shows
+	 * first. `earlierId` is the ID of the earlier conversation it goes to; null for a new one.
+	 */
 	const startedAs = async (
 		started: Promise<WorkbenchAgentStartEnd> | null,
+		earlierId: string | null,
 	): Promise<ConversationActionResult> => {
 		if (started === null) return NOT_DONE;
-		if (source !== null) conversations.views.starts(presentationId, source);
+		if (source !== null) conversations.views.starts(presentationId, source, earlierId);
 		const end = await started;
 		// The message of a start the person stopped is back in the box as they asked.
-		return end.kind === 'back'
-			? { kind: 'failed', reason: startFailureText(intl, end.reason, agentName) }
-			: DONE;
+		if (end.kind !== 'back') return DONE;
+		const conversation = earlierId === null ? 'new' : 'earlier';
+		return {
+			kind: 'failed',
+			reason: startFailureText(intl, end.reason, agentName, conversation),
+		};
 	};
+	const openConversation = useMemoizedFn(() => {
+		if (held === null) return;
+		void startedAs(store.open(presentationId, held, typing), held.choices?.conversationId ?? null);
+	});
+	React.useEffect(() => {
+		if (opens) openConversation();
+	}, [openConversation, opens]);
 	/** What became of a message sent while the Agent starts. */
 	const wentAs = async (
 		sent: Promise<WorkbenchAgentNextEnd>,
@@ -303,7 +334,7 @@ export function PanelAgentStart({
 			case 'over':
 				return DONE;
 			case 'back':
-				return { kind: 'failed', reason: startFailureText(intl, end.reason, agentName) };
+				return { kind: 'failed', reason: startFailureText(intl, end.reason, agentName, 'new') };
 			case 'refused':
 				return {
 					kind: 'failed',
@@ -316,7 +347,7 @@ export function PanelAgentStart({
 		const next = store.sendNext(presentationId, localId, text);
 		if (next !== null) return wentAs(next);
 		if (draft === null) return NOT_DONE;
-		return startedAs(store.send(presentationId, draft, { sentAt: Date.now(), text }, typing));
+		return startedAs(store.send(presentationId, draft, { sentAt: Date.now(), text }, typing), null);
 	});
 	const takeNext = (messageId: string, edit: boolean): Promise<ConversationActionResult> =>
 		Promise.resolve(store.takeNext(presentationId, messageId, edit) ? DONE : NOT_DONE);
@@ -336,7 +367,7 @@ export function PanelAgentStart({
 	const resumeConversation = useMemoizedFn(async (conversationId: string) =>
 		draft === null
 			? NOT_DONE
-			: startedAs(store.resume(presentationId, draft, conversationId, typing)),
+			: startedAs(store.resume(presentationId, draft, conversationId, typing), conversationId),
 	);
 	const chooseStart = useMemoizedFn(async (choice: Parameters<Actions['chooseStart']>[0]) => {
 		if (draft === null) return NOT_DONE;
@@ -372,9 +403,14 @@ export function PanelAgentStart({
 	});
 	const takeReturned = useMemoizedFn(() => {
 		const reason = store.takeReturned(presentationId);
-		return reason === null
-			? null
-			: { reason: startFailureText(intl, reason, agentName), text: '', unsure: false };
+		if (reason === null) return null;
+		const unopened = store.cameBackFromConversation(presentationId);
+		return {
+			reason: startFailureText(intl, reason, agentName, unopened ? 'earlier' : 'new'),
+			text: '',
+			unopened,
+			unsure: false,
+		};
 	});
 	const actions = React.useMemo(
 		(): Partial<Actions> => ({
@@ -384,7 +420,11 @@ export function PanelAgentStart({
 			dismiss,
 			...(earlier === null || !runsCommands
 				? {}
-				: { earlierConversations: earlier, resumeConversation }),
+				: {
+						earlierConversations: earlier,
+						...(openInTab === null ? {} : { openConversationInTab: openInTab }),
+						resumeConversation,
+					}),
 			editQueued,
 			readDraft,
 			removeQueued,
@@ -402,6 +442,7 @@ export function PanelAgentStart({
 			dismiss,
 			earlier,
 			editQueued,
+			openInTab,
 			readDraft,
 			removeQueued,
 			resumeConversation,
@@ -468,24 +509,30 @@ export function PanelAgentStart({
 		[messagePorts, showTerminal],
 	);
 
-	let status: string | null = null;
-	/** Whether the status only says that the page is on its way. */
+	let said: string | null = null;
+	/** Whether that only says that the page or the conversation is on its way. */
 	let coming = false;
+	/** Whether the page did not load, which the person can have tried again. */
+	let failed = false;
 	if (switching) {
-		status = intl.formatMessage(agentConversationComposerMessages.startStarting, {
+		said = intl.formatMessage(agentConversationComposerMessages.startStarting, {
 			agent: agentName,
 		});
+	} else if (opens) {
+		said = intl.formatMessage(workbenchMessages.panelConversationOpening);
+		coming = true;
 	} else if (chunk.kind === 'failed') {
-		status = intl.formatMessage(workbenchMessages.panelConversationLoadFailed);
+		said = intl.formatMessage(workbenchMessages.panelConversationLoadFailed);
+		failed = true;
 	} else if (provider !== null && source === null) {
-		status = intl.formatMessage(workbenchMessages.panelConversationUnsupportedAgent, {
+		said = intl.formatMessage(workbenchMessages.panelConversationUnsupportedAgent, {
 			agent: agentName,
 		});
 	} else if (snapshot === null) {
-		status = intl.formatMessage(workbenchMessages.panelConversationOpening);
+		said = intl.formatMessage(workbenchMessages.panelConversationOpening);
 		coming = true;
 	}
-	if (status === null && snapshot !== null && module !== null) {
+	if (said === null && snapshot !== null && module !== null) {
 		return (
 			<div
 				className={styles['root']}
@@ -514,11 +561,11 @@ export function PanelAgentStart({
 			data-status=''
 			ref={root}
 		>
-			<div className={styles['status']} tabIndex={-1}>
+			<div className={styles['status']} ref={status} tabIndex={-1}>
 				<p className={styles['statusText']} data-coming={coming ? '' : undefined} role='status'>
-					{status}
+					{said}
 				</p>
-				{chunk.kind === 'failed' ? (
+				{failed ? (
 					<Button size='sm' variant='outline' onClick={retry}>
 						{intl.formatMessage(workbenchMessages.panelConversationRetry)}
 					</Button>

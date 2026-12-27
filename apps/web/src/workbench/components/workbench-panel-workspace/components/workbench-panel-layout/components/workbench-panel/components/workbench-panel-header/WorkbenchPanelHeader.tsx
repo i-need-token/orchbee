@@ -141,8 +141,21 @@ export function WorkbenchPanelHeader({
 			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
 	// Where a chosen row of the menu leaves the keys once it closes: in the conversation, or `kept` by
-	// what it opened, a split's new terminal or the terminal's find; null for where they were.
+	// what it opened, a split's new terminal, the terminal's find or the list of earlier conversations;
+	// null for where they were.
 	const keysAfterMenu = React.useRef<'conversation' | 'kept' | null>(null);
+	// The list of earlier conversations that a row of a menu asked for opens at the menu's button once
+	// the menu has gone, whose last keys would otherwise close it.
+	const menuButton = React.useRef<HTMLButtonElement>(null);
+	const listAfterMenu = React.useRef(false);
+	const menuOpens = (open: boolean): void => {
+		if (open) listAfterMenu.current = false;
+	};
+	const menuClosed = (open: boolean): void => {
+		if (open || !listAfterMenu.current) return;
+		listAfterMenu.current = false;
+		if (menuButton.current !== null) conversation?.current()?.earlier?.open(menuButton.current);
+	};
 	// Unless the person named the Panel, the title of the conversation its Agent holds names it in both
 	// modes, as it names its Tab; while the conversation shows, the title this window reads from it
 	// stands in where the Session sends none, and stays in this window. Before either, the Panel keeps
@@ -199,25 +212,32 @@ export function WorkbenchPanelHeader({
 						leavesKeys: (where) => {
 							keysAfterMenu.current = where;
 						},
+						openEarlier: () => {
+							listAfterMenu.current = true;
+						},
 					}),
 					...panelMenuEntries,
 				];
 	let ways: React.ReactNode = null;
 	if (heading !== null && !foldsWays && (heading.fresh !== null || heading.earlier !== null)) {
+		const { earlier, fresh } = heading;
 		ways = (
 			<div className={styles['ways']}>
-				{heading.fresh === null ? null : (
+				{fresh === null ? null : (
 					<ConversationWayButton
 						icon='add'
 						label={intl.formatMessage(agentConversationNavigationMessages.newConversation)}
-						way={heading.fresh}
+						way={fresh}
+						onPress={() => fresh.take()}
 					/>
 				)}
-				{heading.earlier === null ? null : (
+				{earlier === null ? null : (
 					<ConversationWayButton
 						icon='history'
 						label={intl.formatMessage(agentConversationNavigationMessages.earlierConversation)}
-						way={heading.earlier}
+						openAt={earlier.openAt}
+						way={earlier}
+						onPress={earlier.toggle}
 					/>
 				)}
 			</div>
@@ -299,14 +319,21 @@ export function WorkbenchPanelHeader({
 				<PanelRestoreButton panelId={panel.id} tooltipSide='bottom' view={view} />
 				<Tooltip>
 					<DropdownMenu
-						onOpenChange={terminalFind.dropdownMenu.onOpenChange}
-						onOpenChangeComplete={terminalFind.dropdownMenu.onOpenChangeComplete}
+						onOpenChange={(open) => {
+							menuOpens(open);
+							terminalFind.dropdownMenu.onOpenChange(open);
+						}}
+						onOpenChangeComplete={(open) => {
+							terminalFind.dropdownMenu.onOpenChangeComplete(open);
+							menuClosed(open);
+						}}
 					>
 						<DropdownMenuTrigger
 							render={
 								<TooltipTrigger
 									render={
 										<Button
+											ref={menuButton}
 											aria-label={view.messages.more}
 											className={styles['mutedAction']}
 											size='icon-xs'
@@ -351,8 +378,14 @@ export function WorkbenchPanelHeader({
 
 	return (
 		<ContextMenu
-			onOpenChange={terminalFind.contextMenu.onOpenChange}
-			onOpenChangeComplete={terminalFind.contextMenu.onOpenChangeComplete}
+			onOpenChange={(open) => {
+				menuOpens(open);
+				terminalFind.contextMenu.onOpenChange(open);
+			}}
+			onOpenChangeComplete={(open) => {
+				terminalFind.contextMenu.onOpenChangeComplete(open);
+				menuClosed(open);
+			}}
 		>
 			<ContextMenuTrigger render={<div className={styles['contextTrigger']} />}>
 				{header}

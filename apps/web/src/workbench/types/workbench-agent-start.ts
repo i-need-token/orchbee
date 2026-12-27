@@ -54,8 +54,25 @@ export interface WorkbenchWorkspaceAgentLaunch {
 	readonly start: (workspaceId: string, providerId: WorkbenchAgentStartProvider) => void;
 }
 
+/** An earlier conversation of an Agent that a new Tab opens. */
+export interface WorkbenchAgentStartConversation {
+	/** The Tab the new one stands beside, in its Area of Tabs. */
+	readonly besideTabId: string;
+	/** The folder the conversation is of; null for the one a new Tab of the Workspace starts in. */
+	readonly folder: string | null;
+	readonly id: string;
+}
+
+/** Starts an Agent in one of its earlier conversations, in a new Tab that shows that conversation. */
+export type WorkbenchAgentConversationStart = (
+	providerId: WorkbenchAgentStartProvider,
+	conversation: WorkbenchAgentStartConversation,
+) => void;
+
 /** One Agent to start and where it opens. */
 export interface WorkbenchAgentStartInput {
+	/** The earlier conversation a new-Tab start goes on with, which also says where its Tab stands. */
+	readonly conversation?: WorkbenchAgentStartConversation;
 	readonly place: WorkbenchAgentStartPlace;
 	readonly providerId: WorkbenchAgentStartProvider;
 	/** The Area of Tabs a new-Tab start adds its Tab to, such as the floating window's. */

@@ -1,0 +1,7 @@
+/* The popup's own bounds keep it inside the window, and only the list's rows scroll. */
+.popup {
+	display: flex;
+	flex-direction: column;
+	inline-size: var(--ob-ref-container-sm);
+	overflow: hidden;
+}

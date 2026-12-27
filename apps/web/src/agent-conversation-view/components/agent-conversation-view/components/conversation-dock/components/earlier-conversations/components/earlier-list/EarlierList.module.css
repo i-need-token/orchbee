@@ -1,0 +1,122 @@
+/* A menu's search field over the rows, which alone scroll, and under them the way to the Agent's own
+   page. All words start on one line, where the rows' titles start. */
+.root {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-block-size: 0;
+	outline: none;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.search {
+	flex: none;
+	box-sizing: border-box;
+	block-size: var(--ob-ref-size-control-md);
+	padding-block: 0;
+	padding-inline: calc(var(--ob-ref-space-1) + var(--ob-ref-space-2));
+	border-color: var(--ob-sys-color-border-default);
+	border-style: solid;
+	border-width: 0 0 var(--ob-ref-border-width-default);
+	border-radius: 0;
+	outline: none;
+	background: transparent;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.search::placeholder {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.reason {
+	flex: none;
+	margin: 0;
+	padding: var(--ob-ref-space-2) calc(var(--ob-ref-space-1) + var(--ob-ref-space-2)) 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* As tall as ten rows of two lines: their padding, the title and what was said last. */
+.rows {
+	flex: 1 1 auto;
+	min-block-size: 0;
+	max-block-size: calc(
+		10 *
+			(2 * var(--ob-ref-space-1) + var(--ob-ref-size-control-xs) + var(--ob-ref-space-4) +
+				var(--ob-ref-space-0-5))
+	);
+	padding: var(--ob-ref-space-1);
+	overflow: hidden auto;
+	overscroll-behavior: contain;
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+}
+
+/* A hair between the rows, where the raised one's edge shows. */
+.group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-0-5);
+}
+
+.days {
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* The first row of some days comes into sight with what days they are. */
+.days + * {
+	scroll-margin-block-start: calc(var(--ob-ref-size-control-xs) + var(--ob-ref-space-1));
+}
+
+.group > * {
+	scroll-margin-block-end: var(--ob-ref-space-1);
+}
+
+.status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	margin: 0;
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
+	column-gap: var(--ob-ref-space-2);
+	row-gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* What comes in a moment is there before anyone could read that it is on its way. */
+.coming {
+	animation: appear var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-enter) both;
+	animation-delay: calc(var(--ob-sys-motion-duration-fast) * 4);
+}
+
+@keyframes appear {
+	from {
+		opacity: 0;
+	}
+}
+
+.foot {
+	flex: none;
+	padding: var(--ob-ref-space-1);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+
+.foot .manage {
+	justify-content: flex-start;
+	inline-size: 100%;
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.foot .manage:hover:not([aria-disabled='true']) {
+	color: var(--ob-sys-color-text-primary);
+}

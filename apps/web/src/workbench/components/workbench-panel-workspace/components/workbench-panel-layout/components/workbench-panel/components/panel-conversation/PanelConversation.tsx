@@ -207,7 +207,7 @@ export function PanelConversation({
 		conversations.views.set(presentationId, 'terminal');
 		view.requestTerminalFocus();
 	});
-	const { earlier, input } = useConversationSources(
+	const { earlier, input, openInTab } = useConversationSources(
 		conversations,
 		view,
 		panelId,
@@ -245,6 +245,7 @@ export function PanelConversation({
 					hoverless={conversations.touch}
 					input={line}
 					keep={shown.keep}
+					openInTab={openInTab}
 					ports={ports}
 					previous={shown.previous}
 					reopening={shown.reopening}

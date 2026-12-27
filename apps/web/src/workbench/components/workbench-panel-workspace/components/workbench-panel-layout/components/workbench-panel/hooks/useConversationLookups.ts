@@ -19,9 +19,15 @@ import { conversationElsewhere } from '../utils/conversationElsewhere';
 interface ConversationLookups {
 	readonly commands: LiveCommandList | null;
 	readonly earlier: LiveEarlierConversations | null;
+	/** The folder both are of; null where nothing tells it. */
+	readonly folderNow: () => Promise<string | null>;
 }
 
-const NONE: ConversationLookups = { commands: null, earlier: null };
+const NONE: ConversationLookups = {
+	commands: null,
+	earlier: null,
+	folderNow: () => Promise.resolve(null),
+};
 
 /**
  * What the Agent in a Panel's main terminal offers its conversation, as the Session lists it for the
@@ -69,8 +75,9 @@ export function useConversationLookups(
 						if (outcome?.kind !== 'conversations') return null;
 						const { conversations, more } = outcome.conversations;
 						return {
-							conversations: conversations.map(({ id, lastActive, openIn, title }) => ({
+							conversations: conversations.map(({ id, last, lastActive, openIn, title }) => ({
 								id,
+								last: last ?? null,
 								lastActive,
 								open:
 									openIn === undefined ||
@@ -83,6 +90,7 @@ export function useConversationLookups(
 						};
 					}
 				: null,
+			folderNow: async () => (await where())?.folder ?? null,
 		};
 	}, [folder, lookups, presentationId, provider, readFolder, showConversation]);
 }

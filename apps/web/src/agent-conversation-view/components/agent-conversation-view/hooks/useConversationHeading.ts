@@ -4,7 +4,6 @@ import type { AgentConversation } from '../../../../agent-conversation-model';
 import type {
 	AgentConversationViewPorts,
 	ConversationHeading,
-	ConversationWay,
 } from '../../../agent-conversation-view-ports';
 import { conversationShortcutKeys } from '../../../agent-conversation-shortcuts';
 import type { ConversationSwitches } from '../types/conversation-switches';
@@ -40,22 +39,20 @@ export function useConversationHeading({
 	const title = conversationTitle(conversation);
 	const pullRequestUrl = conversation.pullRequest?.url ?? null;
 	const pullRequestNumber = conversation.pullRequest?.number ?? null;
-	const heading = useMemo((): ConversationHeading => {
-		const giveKeys = (): void => giveListKeys(list.current);
-		const keyed = (way: ConversationWay | null): ConversationWay | null =>
-			way === null
-				? null
-				: {
-						...way,
-						take: (refused) => {
-							giveKeys();
-							way.take(refused);
-						},
-					};
-		return {
-			earlier: keyed(earlier),
+	const heading = useMemo(
+		(): ConversationHeading => ({
+			earlier,
 			find: { keys: conversationShortcutKeys('find', shortcutPlatform), run: find },
-			fresh: keyed(fresh),
+			fresh:
+				fresh === null
+					? null
+					: {
+							...fresh,
+							take: (refused) => {
+								giveListKeys(list.current);
+								fresh.take(refused);
+							},
+						},
 			keysHolder: () => list.current,
 			pullRequest:
 				pullRequestUrl === null
@@ -64,20 +61,21 @@ export function useConversationHeading({
 			title,
 			touch,
 			trail,
-		};
-	}, [
-		earlier,
-		find,
-		fresh,
-		list,
-		openLink,
-		pullRequestNumber,
-		pullRequestUrl,
-		shortcutPlatform,
-		title,
-		touch,
-		trail,
-	]);
+		}),
+		[
+			earlier,
+			find,
+			fresh,
+			list,
+			openLink,
+			pullRequestNumber,
+			pullRequestUrl,
+			shortcutPlatform,
+			title,
+			touch,
+			trail,
+		],
+	);
 	useLayoutEffect(() => {
 		showHeading?.(heading);
 	}, [heading, showHeading]);

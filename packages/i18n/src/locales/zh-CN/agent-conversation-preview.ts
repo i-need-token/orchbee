@@ -193,6 +193,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.language': '语言',
 	'agentConversationPreview.listFailed': '没能读完这些记录',
 	'agentConversationPreview.listing': '正在读 {done}/{total}',
+	'agentConversationPreview.newTab.unopenable': '预览页里打不开标签页',
 	'agentConversationPreview.noFolder': '没有目录',
 	'agentConversationPreview.open': '打开对话预览页',
 	'agentConversationPreview.openFailed': '读不了这个对话的记录',

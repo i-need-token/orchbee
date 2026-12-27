@@ -192,6 +192,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.language': 'Language',
 	'agentConversationPreview.listFailed': 'Couldn’t finish reading the records',
 	'agentConversationPreview.listing': 'Reading {done} of {total}',
+	'agentConversationPreview.newTab.unopenable': 'Tabs can’t be opened in the preview',
 	'agentConversationPreview.noFolder': 'No folder',
 	'agentConversationPreview.open': 'Open the conversation preview',
 	'agentConversationPreview.openFailed': 'Couldn’t read this conversation’s record',

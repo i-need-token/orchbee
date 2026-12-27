@@ -117,16 +117,53 @@ export function fileName(path: string): string {
 	return slash < 0 ? trimmed : trimmed.slice(slash + 1);
 }
 
+/** A span of code, whose text has no marks. */
+const CODE_SPAN = /(`+)(.+?)\1/gu;
+/** Stands for a span of code while the marks around it come off. */
+const CODE_PLACE = '\uE000';
+
+/** A line of Markdown as the words it shows: the marks of links, pictures, stressed text and code come off. */
+function wordsOfLine(line: string): string {
+	const spans: string[] = [];
+	const marked = line
+		.replaceAll(CODE_PLACE, '')
+		.replace(CODE_SPAN, (_span: string, _marks: string, code: string) => {
+			spans.push(code);
+			return CODE_PLACE;
+		});
+	return marked
+		.replace(/!?\[([^\]]*)\]\([^)]*\)/gu, '$1')
+		.replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/gu, '$2')
+		.replace(/(?<![\p{L}\p{N}*_])([*_])(?![\s*_])(.+?)(?<![\s*_])\1(?![\p{L}\p{N}*_])/gu, '$2')
+		.replaceAll(CODE_PLACE, () => spans.shift() ?? '');
+}
+
 /**
  * The first line of a Markdown text as the words it shows, for a line that has no room to render it:
  * a heading, quote or list mark at its start and the marks of strong text, code and links come off.
  */
 export function firstMarkdownLine(text: string): string {
-	return firstLine(text)
-		.replace(/^(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/u, '')
-		.replace(/\[([^\]]*)\]\([^)]*\)/gu, '$1')
-		.replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/gu, '$2')
-		.replace(/(`+)(.+?)\1/gu, '$2');
+	return wordsOfLine(firstLine(text).replace(/^(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/u, ''));
+}
+
+/** A line of Markdown that shows no words: a code block's fence, a rule, or what is under a table's head. */
+const WORDLESS =
+	/^\s*(?:`{3,}[^`]*|~{3,}.*|(?:[-*_=]\s*){3,}|\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?\s*)?)$/u;
+/** What makes a line a heading, a quote, an item of a list, or a task of one. */
+const LINE_MARKS = /^\s*(?:(?:#{1,6}\s+|>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?))+/u;
+
+/** A Markdown text as the words it shows, all in one line, for a line that says how it starts. */
+export function markdownWords(text: string): string {
+	return text
+		.split('\n')
+		.filter((line) => !WORDLESS.test(line))
+		.map((line) => {
+			const words = line.replace(LINE_MARKS, '');
+			return wordsOfLine(/^\s*\|.*\|\s*$/u.test(words) ? words.replaceAll('|', ' ') : words);
+		})
+		.join(' ')
+		.replace(/\s+/gu, ' ')
+		.trim();
 }
 
 const TOKENS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0, notation: 'compact' });

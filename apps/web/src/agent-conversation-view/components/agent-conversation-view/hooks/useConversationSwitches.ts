@@ -18,6 +18,7 @@ import type {
 } from '../../../agent-conversation-view-ports';
 import type {
 	ConversationEarlierListing,
+	ConversationListPlace,
 	ConversationSwitches,
 } from '../types/conversation-switches';
 import { agentName } from '../utils/agentName';
@@ -43,8 +44,15 @@ const FAILURES: Readonly<Record<Way, MessageDescriptor>> = {
 /** Why the person cannot go now, with what the composer watches for to take a note of it away. */
 interface Hold {
 	readonly cause?: ConversationHindrance;
+	/** That an earlier conversation opens in a new Tab for it. */
+	readonly inTab: MessageDescriptor;
 	readonly said: MessageDescriptor;
 }
+
+const STARTING: Hold = {
+	inTab: messages.earlierInTabStarting,
+	said: agentConversationComposerMessages.startStarting,
+};
 
 /**
  * What the Agent still does here that leaving would take from it, or that it only starts, for the
@@ -61,33 +69,45 @@ function heldBy({
 		case 'ended':
 			return null;
 		case 'opening':
-			return { said: agentConversationComposerMessages.startStarting };
+			return STARTING;
 		case 'waiting':
 		case 'working':
-			return { cause: 'turn', said: messages.switchAfterTurn };
+			return {
+				cause: 'turn',
+				inTab: messages.earlierInTabTurn,
+				said: messages.switchAfterTurn,
+			};
 		case 'awaiting-command':
-			return { cause: 'turn', said: messages.switchAfterCommand };
+			return {
+				cause: 'turn',
+				inTab: messages.earlierInTabCommand,
+				said: messages.switchAfterCommand,
+			};
 		case 'disconnected':
 		case 'idle':
 		case 'unknown':
 		case undefined:
 			break;
 	}
-	if ((start?.progress ?? awaited ?? null) !== null) {
-		return { said: agentConversationComposerMessages.startStarting };
+	if ((start?.progress ?? awaited ?? null) !== null) return STARTING;
+	if (queue.length > 0) {
+		return { inTab: messages.earlierInTabQueue, said: messages.switchAfterQueue };
 	}
-	if (queue.length > 0) return { said: messages.switchAfterQueue };
 	const subagents = background.some(
 		({ kind, state }) => kind === 'subagent' && state !== 'unknown',
 	);
-	return subagents ? { said: messages.switchAfterSubagents } : null;
+	return subagents
+		? { inTab: messages.earlierInTabSubagents, said: messages.switchAfterSubagents }
+		: null;
 }
 
 /**
  * The ways to another conversation of the same Agent, one at a time, each held while the Agent still
  * does something here, and the way on with this one once the Agent exited. The view goes with the
  * conversation once the Agent is in another, and `failed` says what did not work. An earlier
- * conversation is picked from the view's own list of them, where they can be listed.
+ * conversation is picked from the view's own list of them, where they can be listed; while the Agent
+ * does something here it opens in a new Tab, where the application can open one, and is held as the
+ * other ways are where it cannot.
  */
 export function useConversationSwitches(
 	actions: Partial<ConversationActions>,
@@ -100,7 +120,7 @@ export function useConversationSwitches(
 	const empty = conversation.entries.length === 0 && snapshot.placeholderHeight === null;
 	const away = agentAway(activity?.state ?? null);
 	const [going, setGoing] = useState<Going | null>(null);
-	const [listing, setListing] = useState(false);
+	const [place, setPlace] = useState<ConversationListPlace | null>(null);
 	const failure = useMemoizedFn((way: Way): string =>
 		intl.formatMessage(way === 'reopen' && empty ? messages.openAgentAgainFailed : FAILURES[way], {
 			agent,
@@ -125,6 +145,7 @@ export function useConversationSwitches(
 	const opens = activity?.state === 'opening';
 	const holding = heldBy(snapshot);
 	const held = holding === null ? null : intl.formatMessage(holding.said, { agent });
+	const heldInTab = holding === null ? null : intl.formatMessage(holding.inTab, { agent });
 	const cause = holding?.cause;
 	const current = conversation.id;
 	const { earlierConversations } = actions;
@@ -139,7 +160,9 @@ export function useConversationSwitches(
 		if (list !== null) lastListed.current = { list, whose };
 		return list;
 	});
-	const lists = earlierConversations !== undefined;
+	const lists = earlierConversations !== undefined && actions.resumeConversation !== undefined;
+	// A list that is gone does not open again by itself once there is one again.
+	if (!lists && place !== null) setPlace(null);
 	return useMemo(() => {
 		const underWay =
 			going === null
@@ -149,18 +172,21 @@ export function useConversationSwitches(
 						{ agent },
 					);
 		const switching = opens ? null : underWay;
-		const { reopen, resumeConversation, showConversation } = actions;
+		const { openConversationInTab, reopen, resumeConversation, showConversation } = actions;
+		const inTab = switching === null && openConversationInTab !== undefined ? heldInTab : null;
 		const listed: ConversationEarlierListing | null =
 			lists && resumeConversation !== undefined
 				? {
 						current,
-						held: switching ?? held,
+						held: inTab === null ? (switching ?? held) : null,
+						inTab,
 						last,
 						load,
-						pick: (conversationId) => {
-							setListing(false);
-							take('resume', () => resumeConversation(conversationId));
+						pick: (picked) => {
+							if (inTab === null) take('resume', () => resumeConversation(picked.id));
+							else openConversationInTab?.(picked);
 						},
+						pickInTab: openConversationInTab ?? null,
 					}
 				: null;
 		const wayBy = (
@@ -185,8 +211,12 @@ export function useConversationSwitches(
 				listed === null
 					? null
 					: {
-							held: listed.held,
-							take: () => setListing(true),
+							held: switching,
+							open: (button) => setPlace({ at: button, kind: 'menu' }),
+							openAbove: (box) => setPlace({ at: box, kind: 'input' }),
+							openAt: place === null || place.kind === 'input' ? null : place.at,
+							toggle: (button) =>
+								setPlace((open) => (open?.at === button ? null : { at: button, kind: 'button' })),
 							underWay: going?.way === 'resume',
 						},
 			fresh: wayBy(
@@ -195,7 +225,7 @@ export function useConversationSwitches(
 				empty ? intl.formatMessage(messages.switchAlreadyNew) : null,
 			),
 			listing: listed,
-			picker: listed !== null && listing ? { ...listed, close: () => setListing(false) } : null,
+			picker: { close: () => setPlace(null), place: listed === null ? null : place },
 			goTo: (conversationId) => {
 				if (resumeConversation === undefined) return;
 				if (going !== null) {
@@ -237,12 +267,13 @@ export function useConversationSwitches(
 		failure,
 		going,
 		held,
+		heldInTab,
 		intl,
 		last,
-		listing,
 		lists,
 		load,
 		opens,
+		place,
 		take,
 	]);
 }

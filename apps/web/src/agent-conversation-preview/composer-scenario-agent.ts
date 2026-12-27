@@ -15,7 +15,6 @@ import type {
 	ConversationActionResult,
 	ConversationActions,
 	ConversationAttachResult,
-	ConversationElsewhere,
 	ConversationOutgoingMessage,
 	ConversationSnapshot,
 	ConversationUnsentDraft,
@@ -425,81 +424,6 @@ export function scenarioConversations(
 	return {
 		newConversation: goTo({ ...previous, entries: [], title: null }),
 		previousConversation: goTo(previous),
-	};
-}
-
-/**
- * Made-up earlier conversations of the cart project, the newest first, as long ago as each says: one
- * is open in another tab, which this page has none of to go to, and one outside the application.
- */
-const EARLIER: readonly {
-	readonly id: string;
-	readonly title: string | null;
-	readonly ago: number;
-	readonly open?: ConversationElsewhere;
-}[] = [
-	{
-		ago: 5 * 60_000,
-		id: 'earlier-coupons',
-		open: { show: () => false },
-		title: 'Coupons that make the total negative',
-	},
-	{
-		ago: 3 * 3_600_000,
-		id: 'earlier-tax',
-		open: { show: null },
-		title: 'Round the tax per line, not per order',
-	},
-	{ ago: 26 * 3_600_000, id: 'earlier-untitled', title: null },
-	{ ago: 3 * 86_400_000, id: 'earlier-currency', title: 'Show prices in the shopper’s currency' },
-	{ ago: 9 * 86_400_000, id: 'earlier-tests', title: 'Speed up the checkout tests' },
-	{ ago: 40 * 86_400_000, id: 'earlier-refunds', title: 'Refund part of an order' },
-];
-
-/**
- * Lists the Agent's earlier conversations once a moment has passed, the first time failing where
- * `failsFirst`, with the one under way among them as a Session lists it, and goes to the one picked
- * once another moment has passed, with nothing in it but its title. The page to manage them on does
- * not open.
- */
-export function scenarioEarlier(
-	stage: ScenarioStage,
-	current: AgentConversation,
-	failsFirst: boolean,
-): Pick<
-	ConversationActions,
-	'earlierConversations' | 'manageConversations' | 'resumeConversation'
-> {
-	let lists = 0;
-	return {
-		earlierConversations: () => {
-			lists += 1;
-			if (failsFirst && lists === 1) return stage.reply(CONFIRM_MS, null);
-			const now = stage.now();
-			return stage.reply(CONFIRM_MS, {
-				conversations: [
-					{ id: current.id, lastActive: now, open: null, title: current.title },
-					...EARLIER.map(({ ago, id, open = null, title }) => ({
-						id,
-						lastActive: now - ago,
-						open,
-						title,
-					})),
-				],
-				more: true,
-			});
-		},
-		manageConversations: () => stage.reply(CONFIRM_MS, DONE),
-		resumeConversation: (conversationId) => {
-			const title = EARLIER.find(({ id }) => id === conversationId)?.title ?? null;
-			stage.after(CONFIRM_MS, () =>
-				stage.update((snapshot) => ({
-					...snapshot,
-					conversation: { ...current, entries: [], id: conversationId, title },
-				})),
-			);
-			return stage.reply(CONFIRM_MS, DONE);
-		},
 	};
 }
 

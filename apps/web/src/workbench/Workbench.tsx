@@ -828,6 +828,7 @@ export function Workbench({
 	);
 	const { agentsComplete, presentationConversationAgents: conversationAgents } = agentPresentation;
 	const agentCatalog = view.authority.agentCatalog;
+	const openConversation = view.conversationStart;
 	const panelAgentStarts = React.useMemo(
 		() =>
 			agentStarts === undefined
@@ -836,9 +837,10 @@ export function Workbench({
 						catalog: agentCatalog,
 						folderOf: (presentationId: TerminalPresentationId) =>
 							projectWorkspaceRuntime.getPresentationWorkspaceFolder(presentationId),
+						openConversation,
 						starts: agentStarts,
 					},
-		[agentCatalog, agentStarts, projectWorkspaceRuntime],
+		[agentCatalog, agentStarts, openConversation, projectWorkspaceRuntime],
 	);
 	const [recentCommands] = React.useState(() => new WorkbenchRecentCommands(layoutStorage));
 	const [noticePlace] = React.useState(() => new WorkbenchNoticePlace());

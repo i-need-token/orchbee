@@ -808,6 +808,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.readings.memory',
 		'How much memory the page uses now and at most since the conversation opened.',
 	),
+	newTabUnopenable: message(
+		'agentConversationPreview.newTab.unopenable',
+		'Notice shown for a few seconds after a person opens an earlier conversation in a new tab; the preview page has no tabs.',
+	),
 	noFolder: message(
 		'agentConversationPreview.noFolder',
 		'Heading in the list of conversations whose folder the record does not name.',
@@ -1076,7 +1080,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	scenarioComposerEarlierList: message(
 		'agentConversationPreview.scenario.composer.earlierList',
-		"Scenario: the person opens the list of the Agent's earlier conversations in this folder, searches it by title, and goes to one.",
+		"Scenario: the person opens the list of the Agent's earlier conversations in this folder, searches it, and goes to one.",
 	),
 	scenarioComposerNewConversation: message(
 		'agentConversationPreview.scenario.composer.newConversation',

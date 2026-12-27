@@ -9,20 +9,32 @@ import {
 	type TypedActionRuntime,
 } from '@orchbee/actions';
 import { agentStartMessages, workbenchMessages } from '@orchbee/i18n';
-import { workbenchAgentTakesMessage } from '@orchbee/workbench-client-protocol';
+import {
+	workbenchAgentTakesConversation,
+	workbenchAgentTakesMessage,
+	type WorkbenchAgentStartProvider,
+} from '@orchbee/workbench-client-protocol';
 
 import { findWorkbenchWorkspace } from '../../project-workspace';
-import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import { findWorkbenchTabArea } from '../model/findWorkbenchTabArea';
+import type {
+	WorkbenchProjectWorkspaceRuntime,
+	WorkbenchTerminalContext,
+} from '../model/WorkbenchProjectWorkspaceRuntime';
 import {
 	WORKBENCH_AGENT_START_PLACES,
 	type WorkbenchAgentCatalogSource,
+	type WorkbenchAgentStartConversation,
 	type WorkbenchAgentStartElsewhere,
 	type WorkbenchAgentStartPlace,
 } from '../types/workbench-agent-start';
-import type { WorkbenchAuthority } from '../types/workbench-authority';
+import type {
+	WorkbenchAuthority,
+	WorkbenchAuthorityTabCreation,
+} from '../types/workbench-authority';
 import type { WorkbenchTerminalHandover } from '../types/workbench-focus-routing';
 import type { WorkbenchNavigationPort } from '../types/workbench-host-actions';
-import { createSharedTab } from './workbench-shared-tab-creation';
+import { besideTab, createSharedTab } from './workbench-shared-tab-creation';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
@@ -74,6 +86,8 @@ function withoutValue<Value>(result: ActionResult<Value>): ActionResult<void> {
  * While every place that could serve opens there, Start Agent is unavailable and says why. On a
  * device that shows conversations, a New Tab start of an Agent that takes a first message opens its
  * conversation's page first where the Session holds drafts, and the Agent starts with that message.
+ * A start that names an earlier conversation opens a Tab whose draft names it too, on any device and
+ * only where the Session holds drafts: its Panel starts the Agent in that conversation as it shows.
  */
 export function registerWorkbenchAgentStartActions({
 	agentCatalog,
@@ -122,6 +136,29 @@ export function registerWorkbenchAgentStartActions({
 		return availability.kind === 'enabled' && elsewhere(place) ? OTHER_MACHINE : availability;
 	};
 
+	const newTab = (
+		providerId: WorkbenchAgentStartProvider,
+	): Omit<WorkbenchAuthorityTabCreation, 'terminalContextId'> => ({
+		...(authority.agentDrafts !== undefined &&
+		showsConversations() &&
+		workbenchAgentTakesMessage(providerId)
+			? { agentDraft: true }
+			: {}),
+		agentStart: providerId,
+		placement: null,
+	});
+	const conversationTab = (
+		providerId: WorkbenchAgentStartProvider,
+		{ besideTabId, folder, id }: WorkbenchAgentStartConversation,
+		area: WorkbenchTerminalContext | null,
+	): Omit<WorkbenchAuthorityTabCreation, 'terminalContextId'> => ({
+		agentChoices: { conversationId: id, mode: null, model: null },
+		agentDraft: true,
+		agentStart: providerId,
+		...(folder === null ? {} : { cwd: folder }),
+		placement: area === null ? null : besideTab(area, besideTabId),
+	});
+
 	return [
 		typedRuntime.register(
 			scope,
@@ -164,12 +201,20 @@ export function registerWorkbenchAgentStartActions({
 				category,
 				execution: {
 					concurrency: 'reject-duplicate',
-					concurrencyKey: (input) => `${input.workspaceId ?? input.place}:${input.providerId}`,
+					concurrencyKey: ({ conversation, place, providerId, workspaceId }) =>
+						`${workspaceId ?? place}:${providerId}:${conversation?.id ?? ''}`,
 					mode: 'foreground',
 				},
 				getAvailability: (context, input) => {
 					const catalog = agentCatalog.getSnapshot();
 					if (catalog?.startable !== true) return HIDDEN;
+					if (
+						input.conversation !== undefined &&
+						(authority.agentDrafts === undefined ||
+							!workbenchAgentTakesConversation(input.providerId))
+					) {
+						return HIDDEN;
+					}
 					if (input.workspaceId === undefined) return placeAvailability(input.place, context);
 					const workspace = findWorkbenchWorkspace(
 						projectWorkspaceRuntime.getSnapshot(),
@@ -186,30 +231,32 @@ export function registerWorkbenchAgentStartActions({
 					return elsewhere('new-tab', input.workspaceId) ? OTHER_MACHINE : { kind: 'enabled' };
 				},
 				handler: {
-					execute: async (context, { place, providerId, terminalContextId, workspaceId }) => {
+					execute: async (
+						context,
+						{ conversation, place, providerId, terminalContextId, workspaceId },
+					) => {
 						const invocation = { scope, source: context.source };
 						switch (place) {
-							case 'new-tab':
+							case 'new-tab': {
+								const area =
+									conversation === undefined
+										? null
+										: findWorkbenchTabArea(projectWorkspaceRuntime, conversation.besideTabId);
 								return await createSharedTab(
 									context,
-									{
-										...(authority.agentDrafts !== undefined &&
-										showsConversations() &&
-										workbenchAgentTakesMessage(providerId)
-											? { agentDraft: true }
-											: {}),
-										agentStart: providerId,
-										placement: null,
-									},
+									conversation === undefined
+										? newTab(providerId)
+										: conversationTab(providerId, conversation, area),
 									{
 										authority,
 										beginTerminalHandover,
 										navigation,
 										runtime: projectWorkspaceRuntime,
-										terminalContextId,
+										terminalContextId: area?.terminalContextId ?? terminalContextId,
 										workspaceId,
 									},
 								);
+							}
 							case 'split-down':
 							case 'split-right':
 								return await typedRuntime.execute(

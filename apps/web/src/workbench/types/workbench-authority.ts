@@ -4,6 +4,7 @@ import type {
 	TerminalPresentationId,
 	UserLaunchProfile,
 	UserLaunchProfileCatalog,
+	WorkbenchAgentChoices,
 	WorkbenchAgentStartProvider,
 } from '@orchbee/workbench-client-protocol';
 
@@ -174,6 +175,8 @@ export type WorkbenchAuthorityCreation =
 
 /** A Tab with its first terminal, committed as one change. */
 export interface WorkbenchAuthorityTabCreation {
+	/** What the start of `agentStart` passes, as the earlier conversation it goes on with. */
+	readonly agentChoices?: WorkbenchAgentChoices | undefined;
 	/**
 	 * Holds the start of `agentStart` as a draft in place of a terminal until a person starts it; only
 	 * where the authority holds drafts.

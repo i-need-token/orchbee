@@ -17,13 +17,13 @@ import {
 import {
 	scenarioAttach,
 	scenarioDraft,
-	scenarioEarlier,
 	scenarioQueueActions,
 	scenarioSend,
 	scenarioSetControl,
 	scenarioSuggest,
 } from './composer-scenario-agent';
 import { antigravityControls, CAPABLE, cartConversation } from './composer-scenario-data';
+import { scenarioEarlier } from './scenarioEarlier';
 import type { PreviewScenario, ScenarioStage } from './preview-scenario';
 import { approvalRequest, answeringActions, scenarioOption } from './request-scenario-kit';
 import {

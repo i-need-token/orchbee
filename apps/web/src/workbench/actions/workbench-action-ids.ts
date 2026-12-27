@@ -18,6 +18,7 @@ import type { PanelFocusPosition } from '../components/workbench-panel-workspace
 import { isWorkbenchWorktreeFailureCause } from '../model/workbench-worktree-failure';
 import {
 	WORKBENCH_AGENT_START_PLACES,
+	type WorkbenchAgentStartConversation,
 	type WorkbenchAgentStartInput,
 } from '../types/workbench-agent-start';
 import type { WorkbenchAgentConfirmationAnswer } from '../types/workbench-agent-confirmations';
@@ -1196,6 +1197,14 @@ export const workbenchTerminalAgentStartInput: ActionInputValidation<WorkbenchTe
 		},
 	};
 
+function agentStartConversation(input: unknown): WorkbenchAgentStartConversation | null {
+	if (!isRecord(input)) return null;
+	const { besideTabId, folder, id } = input;
+	return isId(besideTabId) && isId(id) && (folder === null || isId(folder))
+		? { besideTabId, folder, id }
+		: null;
+}
+
 export const workbenchAgentStartInput: ActionInputValidation<WorkbenchAgentStartInput> = {
 	name: 'WorkbenchAgentStartInput',
 	parse: (input) => {
@@ -1203,9 +1212,16 @@ export const workbenchAgentStartInput: ActionInputValidation<WorkbenchAgentStart
 		const providerId = WorkbenchAgentStartProviderSchema.safeParse(input['providerId']);
 		const place = WORKBENCH_AGENT_START_PLACES.find((candidate) => candidate === input['place']);
 		const { terminalContextId, workspaceId } = input;
+		const conversation =
+			input['conversation'] === undefined
+				? undefined
+				: agentStartConversation(input['conversation']);
 		if (
 			!providerId.success ||
 			place === undefined ||
+			conversation === null ||
+			(conversation !== undefined &&
+				(place !== 'new-tab' || terminalContextId !== undefined || workspaceId !== undefined)) ||
 			(workspaceId !== undefined &&
 				(place !== 'new-tab' || typeof workspaceId !== 'string' || workspaceId === '')) ||
 			(terminalContextId !== undefined &&
@@ -1216,6 +1232,7 @@ export const workbenchAgentStartInput: ActionInputValidation<WorkbenchAgentStart
 		return {
 			success: true,
 			data: {
+				...(conversation === undefined ? {} : { conversation }),
 				place,
 				providerId: providerId.data,
 				...(terminalContextId === undefined ? {} : { terminalContextId }),

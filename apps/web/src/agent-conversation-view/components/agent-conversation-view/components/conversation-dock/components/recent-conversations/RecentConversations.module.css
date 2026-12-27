@@ -69,19 +69,28 @@
 	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
-.title {
-	flex: 1;
+.title,
+.fact {
 	min-inline-size: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
+/* In a narrow Panel the words for where it is open give way before the title does. */
+.title {
+	flex: 1;
+	min-inline-size: 40%;
+}
+
 .fact {
-	flex: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
+}
+
+.fact:last-child {
+	flex: none;
 }
 
 @container (block-size < 40rem) {

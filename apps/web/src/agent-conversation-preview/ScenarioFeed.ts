@@ -6,6 +6,7 @@ import type {
 } from '../agent-conversation-view';
 import { scenarioDraft, scenarioSend } from './composer-scenario-agent';
 import type { PreviewScenario, ScenarioCapabilities, ScenarioStage } from './preview-scenario';
+import type { PreviewNotice } from './PreviewNotice';
 
 /** Whether the control is the model's and the Agent gives a list of them. */
 function listsModels({ category, list, options }: ConversationControl): boolean {
@@ -104,7 +105,12 @@ export class ScenarioFeed implements ConversationFeed {
 	#left = false;
 	readonly actions: Partial<ConversationActions>;
 
-	constructor(view: Window, scenario: PreviewScenario, capabilities: ScenarioCapabilities) {
+	constructor(
+		view: Window,
+		scenario: PreviewScenario,
+		capabilities: ScenarioCapabilities,
+		notice: PreviewNotice,
+	) {
 		this.#view = view;
 		this.#capabilities = capabilities;
 		const stage: ScenarioStage = {
@@ -112,6 +118,7 @@ export class ScenarioFeed implements ConversationFeed {
 			current: () => this.#snapshot,
 			now: () => Date.now(),
 			reply: (ms, value) => new Promise((resolve) => this.#after(ms, () => resolve(value))),
+			say: (message) => notice.say(message),
 			update: (change) => this.#update(change),
 		};
 		const setup = scenario.start(stage);

@@ -1,0 +1,77 @@
+/* As wide as the product's other cards beside a list, and no taller than a card gets before it
+   scrolls: the answer gives way first, so that when it was stays in sight. */
+.root {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	gap: var(--ob-ref-space-3);
+	inline-size: calc(
+		var(--ob-ref-size-menu-wide) - 2 * (var(--ob-ref-space-3) + var(--ob-ref-border-width-default))
+	);
+	max-inline-size: 100%;
+	max-block-size: calc(
+		var(--ob-ref-size-menu-list) - 2 * (var(--ob-ref-space-2) + var(--ob-ref-border-width-default))
+	);
+	padding-block: var(--ob-ref-space-0-5);
+	font: var(--ob-sys-typography-body-sm);
+	user-select: text;
+}
+
+.title {
+	flex: none;
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* The person's message as the conversation shows it: on the right, in its bubble. */
+.bubble {
+	flex: none;
+	align-self: flex-end;
+	box-sizing: border-box;
+	max-inline-size: 90%;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border-radius: var(--ob-ref-radius-ui-xl);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.message {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.answer {
+	flex: 0 1 auto;
+	min-block-size: 0;
+	max-block-size: 12lh;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* Where the answer goes on past its room it fades out, as the conversation's rows do. */
+.answer[data-goes-on] {
+	mask-image: linear-gradient(
+		to top,
+		transparent,
+		var(--ob-sys-color-surface-canvas) var(--ob-ref-space-12)
+	);
+}
+
+.plain {
+	margin: 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.when {
+	flex: none;
+	margin: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}

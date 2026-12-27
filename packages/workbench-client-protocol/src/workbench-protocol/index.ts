@@ -25,6 +25,7 @@ export {
 	panelSoleTerminal,
 	panelTerminals,
 	workbenchAgentTakesChoices,
+	workbenchAgentTakesConversation,
 	workbenchAgentTakesMessage,
 	workbenchContentId,
 } from './workbench-semantic-contract';

@@ -22,6 +22,7 @@ import type { WorkbenchActionMenuCatalog } from '../types/workbench-action-menu'
 import type {
 	WorkbenchAgentCatalogSnapshot,
 	WorkbenchAgentCatalogSource,
+	WorkbenchAgentConversationStart,
 } from '../types/workbench-agent-start';
 import type { WorkbenchLaunchProfiles } from '../types/workbench-authority';
 import { newTabCatalog } from '../utils/new-tab-menu';
@@ -34,6 +35,12 @@ interface WorkbenchNewTabChoices {
 	 * offers no menu.
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
+	/**
+	 * Opens an earlier conversation of an Agent in a new Tab beside the one it is asked for in; absent
+	 * while the Session starts no Agent, and where a new Tab runs on another machine, which has none of
+	 * this computer's conversations.
+	 */
+	readonly conversationStart: WorkbenchAgentConversationStart | undefined;
 	/**
 	 * The Agents a terminal of a Panel can start while it already runs, each starting in it, as the
 	 * Start Agent in this terminal rows of the Panel menu and the terminal's right-click menu list
@@ -108,6 +115,8 @@ interface UseWorkbenchNewTabChoicesOptions {
 	readonly startAgentInTerminal:
 		| ((presentationId: string, providerId: WorkbenchAgentStartProvider) => void)
 		| undefined;
+	/** Runs `workbench.agent.start-provider` in a new Tab that goes to the earlier conversation. */
+	readonly startConversation: WorkbenchAgentConversationStart;
 }
 
 /**
@@ -132,6 +141,7 @@ export function useWorkbenchNewTabChoices({
 	launchProfiles,
 	startAgentIn,
 	startAgentInTerminal,
+	startConversation,
 }: UseWorkbenchNewTabChoicesOptions): WorkbenchNewTabChoices {
 	const intl = useOrchbeeIntl();
 	const markPrefix = React.useId();
@@ -264,9 +274,11 @@ export function useWorkbenchNewTabChoices({
 			},
 		[agents, elsewhere, intl, markPrefix, startInTerminal, startsInTerminals],
 	);
+	const startsConversations = agents?.startable === true && inWorkspace && !elsewhere.tab;
+	const conversationStart = startsConversations ? startConversation : undefined;
 	return React.useMemo(
-		() => ({ childTerminalCreation, newTabSections, terminalAgentStart }),
-		[childTerminalCreation, newTabSections, terminalAgentStart],
+		() => ({ childTerminalCreation, conversationStart, newTabSections, terminalAgentStart }),
+		[childTerminalCreation, conversationStart, newTabSections, terminalAgentStart],
 	);
 }
 

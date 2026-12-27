@@ -53,11 +53,12 @@ const LASTING: ReadonlyMap<LiveInterfaceRefusal, ConversationHindrance> = new Ma
 ]);
 
 /**
- * What the input box takes from where the Agent runs, the Agent's earlier conversations there, and
- * the way to open the Agent again once it exited.
+ * What the input box takes from where the Agent runs, the Agent's earlier conversations there, with
+ * the way to one in a new Tab, and the way to open the Agent again once it exited.
  */
 interface Sources extends LiveInputSources {
 	readonly earlier: LiveEarlierConversations | null;
+	readonly openInTab: AgentConversationLiveProps['openInTab'];
 	readonly reopening: LiveReopening | null;
 }
 
@@ -73,7 +74,7 @@ function terminalActions(
 	terminal: LiveTerminalActions,
 	draft: LiveConversationDraft,
 	previous: string | null,
-	{ earlier, reopening, ...sources }: Sources,
+	{ earlier, openInTab, reopening, ...sources }: Sources,
 ): Partial<ConversationActions> {
 	// The Agent's name, which the words of what it did not do name it by.
 	const agent = (): string => agentName(intl, feed.current().conversation.source);
@@ -144,6 +145,7 @@ function terminalActions(
 			? {}
 			: {
 					earlierConversations: earlier,
+					...(openInTab === null ? {} : { openConversationInTab: openInTab }),
 					resumeConversation: resume,
 					showConversation,
 				}),
@@ -239,6 +241,7 @@ export function AgentConversationLive({
 	hoverless,
 	input,
 	keep,
+	openInTab,
 	ports,
 	previous,
 	reopening,
@@ -259,6 +262,7 @@ export function AgentConversationLive({
 							commands,
 							earlier,
 							findFiles,
+							openInTab,
 							reopening,
 							storeFile,
 						}),
@@ -266,7 +270,19 @@ export function AgentConversationLive({
 						now: feed.now,
 						subscribe: feed.subscribe,
 					},
-		[commands, draft, earlier, feed, findFiles, intl, previous, reopening, storeFile, terminal],
+		[
+			commands,
+			draft,
+			earlier,
+			feed,
+			findFiles,
+			intl,
+			openInTab,
+			previous,
+			reopening,
+			storeFile,
+			terminal,
+		],
 	);
 	if (opened !== null) {
 		return (

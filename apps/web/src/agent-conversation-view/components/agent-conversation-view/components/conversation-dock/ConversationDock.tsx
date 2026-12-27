@@ -19,7 +19,12 @@ import type {
 	AgentPageChoice,
 	AgentPageStep,
 } from '../../../../../agent-conversation-model';
-import { listedPoints, listsMessages, rewindLoss } from '../../../../../agent-conversation-policy';
+import {
+	agentAway,
+	listedPoints,
+	listsMessages,
+	rewindLoss,
+} from '../../../../../agent-conversation-policy';
 import type {
 	AgentConversationViewPorts,
 	ConversationActions,
@@ -35,6 +40,7 @@ import { AgentPageCard } from './components/agent-page-card/AgentPageCard';
 import { BackgroundList } from './components/background-list/BackgroundList';
 import { Composer } from './components/composer/Composer';
 import { DockBox } from './components/dock-box/DockBox';
+import { EarlierConversations } from './components/earlier-conversations/EarlierConversations';
 import { ElsewhereLine } from './components/elsewhere-line/ElsewhereLine';
 import { PendingDock } from './components/pending-dock/PendingDock';
 import { PlanProgressLine } from './components/plan-progress-line/PlanProgressLine';
@@ -376,15 +382,16 @@ export const ConversationDock = memo(function ConversationDock({
 		() => (root.current === null ? undefined : keepClear?.(root.current)),
 		[keepClear],
 	);
-	const { listing, previous } = switches;
+	const { earlier, listing, picker, previous } = switches;
 	let before: ReactNode = null;
 	if (listing !== null) {
 		before = (
 			<RecentConversations
 				key={`${source}\n${conversation.workspace ?? ''}`}
+				all={earlier}
 				list={listing}
 				now={host.now}
-				onShowAll={() => switches.earlier?.take()}
+				platform={host.ports.shortcutPlatform}
 			/>
 		);
 	} else if (previous !== null) before = <PreviousConversation way={previous} />;
@@ -399,7 +406,6 @@ export const ConversationDock = memo(function ConversationDock({
 					autoAllow={snapshot.autoAllow}
 					backToMain={backToMain}
 					background={snapshot.background}
-					below={blank}
 					capabilities={capabilities}
 					cards={cards}
 					controls={snapshot.controls}
@@ -408,7 +414,6 @@ export const ConversationDock = memo(function ConversationDock({
 					hindrances={hindrances}
 					host={host}
 					lines={lines}
-					manageEarlier={manageEarlier}
 					queue={snapshot.queue}
 					revealItem={revealItem}
 					showOutput={showOutput}
@@ -444,7 +449,18 @@ export const ConversationDock = memo(function ConversationDock({
 					{input}
 				</>
 			)}
-			{!blank || held || switches.picker !== null ? null : before}
+			{!blank || held ? null : before}
+			{listing === null ? null : (
+				<EarlierConversations
+					focusComposer={focusComposer}
+					listing={listing}
+					manage={agentAway(agentState) ? null : manageEarlier}
+					now={host.now}
+					picker={picker}
+					platform={host.ports.shortcutPlatform}
+					touch={touch}
+				/>
+			)}
 		</div>
 	);
 });

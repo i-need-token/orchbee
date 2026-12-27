@@ -154,6 +154,7 @@ import {
 import type { WorkbenchFloatingFrame } from '../types/workbench-floating-frame';
 import type { WorkbenchFocusRouting, WorkbenchFront } from '../types/workbench-focus-routing';
 import type {
+	WorkbenchAgentConversationStart,
 	WorkbenchAgentStartElsewhere,
 	WorkbenchAgentStartInput,
 	WorkbenchWorkspaceAgentLaunch,
@@ -359,6 +360,8 @@ export interface WorkbenchView {
 	readonly closeAgentStart: () => void;
 	/** Closes Start Agent and runs `workbench.agent.start-provider`. */
 	readonly startAgent: (input: WorkbenchAgentStartInput) => void;
+	/** Opens an Agent's earlier conversation in a new Tab; absent where none can open there. */
+	readonly conversationStart: WorkbenchAgentConversationStart | undefined;
 	/** Present while the New Worktree form is open. */
 	readonly worktreeForm: WorkbenchWorktreeFormModel | undefined;
 	/** Present while the question before a Worktree removal is open. */
@@ -1603,6 +1606,17 @@ export function useWorkbench({
 			);
 		},
 	);
+	const startConversation = useMemoizedFn<
+		undefined,
+		Parameters<WorkbenchAgentConversationStart>,
+		void
+	>((providerId, conversation) => {
+		actions.invoke(
+			WORKBENCH_ACTION_IDS.startAgent,
+			{ conversation, place: 'new-tab', providerId },
+			'button',
+		);
+	});
 	const createChildTerminalWith = useMemoizedFn(
 		(
 			panelId: string,
@@ -1630,19 +1644,23 @@ export function useWorkbench({
 		},
 	);
 	const pagesOpen = webPagesShown && authorityNotice.authority.webContents !== undefined;
-	const { childTerminalCreation, newTabSections, terminalAgentStart } = useWorkbenchNewTabChoices({
-		childTerminalActions: authorityNotice.authority.childTerminalActions === true,
-		agentCatalog: authorityNotice.authority.agentCatalog,
-		createChildTerminal: createChildTerminalWith,
-		createTabIn,
-		createWebPageIn: pagesOpen ? createWebPageIn : undefined,
-		elsewhere: newTerminalsElsewhere,
-		inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
-		launchProfiles: authorityNotice.authority.launchProfiles,
-		startAgentIn,
-		startAgentInTerminal:
-			authorityNotice.authority.startAgentInTerminal === undefined ? undefined : startTerminalAgent,
-	});
+	const { childTerminalCreation, conversationStart, newTabSections, terminalAgentStart } =
+		useWorkbenchNewTabChoices({
+			childTerminalActions: authorityNotice.authority.childTerminalActions === true,
+			agentCatalog: authorityNotice.authority.agentCatalog,
+			createChildTerminal: createChildTerminalWith,
+			createTabIn,
+			createWebPageIn: pagesOpen ? createWebPageIn : undefined,
+			elsewhere: newTerminalsElsewhere,
+			inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
+			launchProfiles: authorityNotice.authority.launchProfiles,
+			startAgentIn,
+			startAgentInTerminal:
+				authorityNotice.authority.startAgentInTerminal === undefined
+					? undefined
+					: startTerminalAgent,
+			startConversation,
+		});
 	const invokeLocationActivation = useMemoizedFn(
 		(targetLocation: WorkbenchActiveLocation, source: 'button' | 'keyboard' | 'pointer') => {
 			// No Workspace opens by itself once none is left, so nothing activates it.
@@ -2138,6 +2156,7 @@ export function useWorkbench({
 		reportActionOutcome: authorityNotice.reportActionOutcome,
 		reportSessionSwitcherFailure: authorityNotice.reportSessionSwitcherFailure,
 		startAgent,
+		conversationStart,
 		worktreeForm: worktreeForm.form,
 		worktreeRemoval: worktreeRemoval.removal,
 		openWorktreeSetting: onSettingOpen === undefined ? undefined : openWorktreeSetting,

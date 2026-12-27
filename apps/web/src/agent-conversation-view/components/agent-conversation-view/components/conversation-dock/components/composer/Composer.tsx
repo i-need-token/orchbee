@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	agentConversationComposerMessages,
+	agentConversationNavigationMessages,
 	useOrchbeeIntl,
 	type IntlShape,
 	type MessageDescriptor,
@@ -69,7 +70,6 @@ import { AttachmentStrip } from './components/attachment-strip/AttachmentStrip';
 import { ComposerInput } from './components/composer-input/ComposerInput';
 import { ComposerNotes } from './components/composer-notes/ComposerNotes';
 import { ControlBar, type ControlBarHandle } from './components/control-bar/ControlBar';
-import { EarlierConversations } from './components/earlier-conversations/EarlierConversations';
 import type { ControlListActions } from './components/control-bar/types/shown-control';
 import { LastShown } from './components/last-shown/LastShown';
 import { QueueList, type QueueWork } from './components/queue-list/QueueList';
@@ -122,8 +122,6 @@ interface ComposerProps {
 	readonly revealItem: (itemId: string) => void;
 	/** Shows what a background task has printed so far, on a page of the Agent's; null where none can. */
 	readonly showOutput: ConversationActions['showBackground'] | null;
-	/** Opens the Agent's page of all its conversations; null where it has none to show here. */
-	readonly manageEarlier: (() => void) | null;
 	readonly host: ComposerHost;
 	readonly source: AgentConversationSource;
 	/** Whether the conversation is a subagent's, which takes its messages from the main Agent. */
@@ -150,8 +148,6 @@ interface ComposerProps {
 	readonly autoAllow: ConversationAutoAllow | null;
 	/** The ways to another conversation, which the Agent's commands for them take too. */
 	readonly switches: ConversationSwitches;
-	/** Whether the list of earlier conversations opens under the box, as where the view is empty. */
-	readonly below: boolean;
 	/** What the Agent starts with, for a conversation whose Agent has not started; null for any other. */
 	readonly start: ConversationStart | null;
 	/** Whether the person works with a finger, whose tap alone puts the keys in the box. */
@@ -315,7 +311,6 @@ export const Composer = memo(function Composer({
 	autoAllow,
 	background,
 	backToMain,
-	below,
 	capabilities,
 	cards,
 	controls,
@@ -324,7 +319,6 @@ export const Composer = memo(function Composer({
 	hindrances,
 	host,
 	lines,
-	manageEarlier,
 	onHeld,
 	queue,
 	ref,
@@ -718,7 +712,18 @@ export const Composer = memo(function Composer({
 				takeCommand(back);
 				host.ports.openFile(namedPath(mentionsSent(rest, mentions)));
 				return;
-			case 'earlier':
+			case 'earlier': {
+				const { earlier } = switches;
+				if (earlier === null || textPart.current === null) return;
+				if (earlier.held !== null) {
+					note(earlier.held, 'info', null, 'earlier-held');
+					if (back !== null) restoreCommand(back);
+					return;
+				}
+				takeCommand(back);
+				earlier.openAbove(textPart.current);
+				return;
+			}
 			case 'fork':
 			case 'fresh': {
 				if (chosen.work === 'fresh' && blank) {
@@ -727,8 +732,9 @@ export const Composer = memo(function Composer({
 					return;
 				}
 				const to = leaving(chosen.work);
-				const taken = to === null ? null : switches[to.way];
-				if (to === null || taken === null) return;
+				if (to === null || to.way === 'earlier') return;
+				const taken = switches[to.way];
+				if (taken === null) return;
 				if (taken.held !== null) {
 					note(taken.held, 'info', null, to.cause);
 					if (back !== null) restoreCommand(back);
@@ -966,12 +972,11 @@ export const Composer = memo(function Composer({
 	// in the box.
 	const tookBack = useMemoizedFn((back: ConversationReturnedMessage) => {
 		if (!back.unsure) {
-			note(
-				failure(intl, intl.formatMessage(messages.notSent), back.reason),
-				'error',
-				null,
-				back.cause ?? null,
-			);
+			const what =
+				back.unopened === true
+					? agentConversationNavigationMessages.resumeConversationFailed
+					: messages.notSent;
+			note(failure(intl, intl.formatMessage(what), back.reason), 'error', null, back.cause ?? null);
 			return;
 		}
 		const action: NonNullable<ComposerNote['action']> = {
@@ -1373,7 +1378,6 @@ export const Composer = memo(function Composer({
 		[appendToDraft, focus, noteFailure, requestStop, rests, sendOtherWay],
 	);
 
-	const reopenButton = useRef<HTMLButtonElement>(null);
 	const { reopen } = switches;
 	const openAgain = useMemoizedFn(() => {
 		setNotes([]);
@@ -1504,16 +1508,6 @@ export const Composer = memo(function Composer({
 				onFocus={() => setWriting(document.activeElement === input.current)}
 				onMouseDown={pressBox}
 			>
-				{switches.picker === null ? null : (
-					<EarlierConversations
-						below={below}
-						manage={away ? null : manageEarlier}
-						now={host.now}
-						picker={switches.picker}
-						touch={touch}
-						onClosed={() => (canType ? goOn() : reopenButton.current?.focus())}
-					/>
-				)}
 				{suggestions.trigger === null ? null : (
 					<SuggestionMenu
 						highlight={highlight?.id ?? null}
@@ -1542,7 +1536,6 @@ export const Composer = memo(function Composer({
 						{reopen === null ? null : (
 							// It goes as the Agent starts, and the input box takes the keys over from it.
 							<Button
-								ref={reopenButton}
 								aria-disabled={reopen.held === null ? undefined : true}
 								size='sm'
 								type='button'

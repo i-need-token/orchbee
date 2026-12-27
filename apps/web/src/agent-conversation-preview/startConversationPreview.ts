@@ -64,7 +64,7 @@ export function startConversationPreview(view: Window): void {
 	const opened = new OpenedTranscript(client, library, readings, messagePorts);
 	const scan = new CoverageScan(library, view);
 	const replay = new PreviewReplay(view, opened);
-	const scenarios = new PreviewScenarios(view, messagePorts);
+	const scenarios = new PreviewScenarios(view, messagePorts, notice);
 	const stopFollowing = scenarios.followRecord(opened, replay);
 	// A conversation's messages need the Markdown chunk and their code the code editor. Both load
 	// while the page waits for a pick, so neither holds up the first conversation or its scrolling.

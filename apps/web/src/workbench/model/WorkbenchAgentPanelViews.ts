@@ -36,12 +36,14 @@ export class WorkbenchAgentPanelViews {
 	readonly #outlived = new Map<string, WorkbenchConversationAgent>();
 	/** What this device keeps of the Panels for the windows after this one. */
 	readonly records: WorkbenchAgentPanelRecords;
-	/** The Panels whose Agents are starting, which keep what they show until their Agents run. */
-	readonly #starting = new Set<string>();
+	/** The Agents that are starting, whose Panels keep what they show until the Agents run. */
+	readonly #starting = new Map<string, WorkbenchConversationAgent>();
 	readonly #storage: WorkbenchLayoutStorage | undefined;
 	readonly #switched = new Set<PanelSwitchListener>();
 	/** The titles this window read of the conversations the Panels show, or showed last. */
 	readonly #titles = new Map<string, string>();
+	/** The titles of earlier conversations that open in new Tabs, by ID, until those Tabs show. */
+	readonly #titlesOfOpening = new Map<string, string>();
 	/** The Panels another window showed an Agent in that this one has not seen run there yet. */
 	readonly #unseen = new Set<string>();
 	#version = 0;
@@ -122,6 +124,11 @@ export class WorkbenchAgentPanelViews {
 		return this.#titles.get(presentationId) ?? null;
 	}
 
+	/** An earlier conversation of this title opens in a new Tab, which goes by it from the start. */
+	opensInTab(conversationId: string, title: string | null): void {
+		if (title !== null) this.#titlesOfOpening.set(conversationId, title);
+	}
+
 	/** Takes the title of the conversation the Panel shows as its view reads it; null for one without. */
 	setTitle(presentationId: string, title: string | null): void {
 		if (this.titleOf(presentationId) === title) return;
@@ -151,14 +158,29 @@ export class WorkbenchAgentPanelViews {
 		);
 	}
 
+	/** The Panels whose Agents start from their conversations' pages, until the Agents run. */
+	starting(running: ReadonlyMap<string, unknown>): ReadonlyMap<string, WorkbenchConversationAgent> {
+		return new Map([...this.#starting].filter(([presentationId]) => !running.has(presentationId)));
+	}
+
 	/**
 	 * A Panel whose Agent, one of `provider`, starts from its conversation's page shows its conversation
 	 * once the Agent runs, without changing what the next Panels on this device show first.
+	 * `conversationId` names the earlier conversation the Agent goes to; null for a new one.
 	 */
-	starts(presentationId: string, provider: WorkbenchConversationProvider): void {
-		this.#starting.add(presentationId);
+	starts(
+		presentationId: string,
+		provider: WorkbenchConversationProvider,
+		conversationId: string | null,
+	): void {
+		this.#starting.set(presentationId, { provider, state: 'working' });
 		this.#views.set(presentationId, 'conversation');
 		this.records.keepView(presentationId, provider, 'conversation');
+		if (conversationId === null) return;
+		const title = this.#titlesOfOpening.get(conversationId);
+		if (title === undefined) return;
+		this.#titlesOfOpening.delete(conversationId);
+		this.setTitle(presentationId, title);
 	}
 
 	/**

@@ -162,6 +162,8 @@ interface Run {
 	readonly settle: (end: WorkbenchAgentStartEnd) => void;
 	/** Whether the person types on the page now, which the conversation that takes over goes on with. */
 	readonly typing: () => boolean;
+	/** Whether it goes by itself to the conversation its Tab was opened for, with no page meanwhile. */
+	readonly opens: boolean;
 	step: StartStep;
 	takenAt: number | null;
 	late: boolean;
@@ -201,7 +203,12 @@ interface Place {
 	keys: boolean;
 	text: string;
 	run: Run | null;
-	/** Why a start in its terminal went back, until the page's input box shows again and takes it. */
+	/**
+	 * The earlier conversation its last start went to and came back from, where its draft no longer
+	 * goes by itself; null for none.
+	 */
+	unopened: string | null;
+	/** Why a start the page did not make went back, until its input box shows and takes it. */
 	returned: WorkbenchAgentStartReturn | null;
 	/** Whether the page shows while the Presentation catches up with a start that came back. */
 	held: boolean;
@@ -436,6 +443,22 @@ export class WorkbenchAgentStarts {
 		};
 	}
 
+	/**
+	 * Whether the Tab was opened for the earlier conversation its `draft` names, and goes there by
+	 * itself: until a start came back from there, nothing asks the person for a first message.
+	 */
+	opens(presentationId: TerminalPresentationId, draft: WorkbenchAgentDraft | null): boolean {
+		const place = this.#places.get(presentationId);
+		if (place !== undefined && place.run !== null) return place.run.opens;
+		const conversationId = draft?.choices?.conversationId ?? null;
+		return conversationId !== null && place?.unopened !== conversationId;
+	}
+
+	/** Whether the last start went to an earlier conversation and came back from there. */
+	cameBackFromConversation(presentationId: TerminalPresentationId): boolean {
+		return (this.#places.get(presentationId)?.unopened ?? null) !== null;
+	}
+
 	/** The draft of the start under way, which the page shows while the Presentation holds none. */
 	draftOf(presentationId: TerminalPresentationId): WorkbenchAgentDraft | null {
 		return this.#places.get(presentationId)?.run?.draft ?? null;
@@ -599,14 +622,24 @@ export class WorkbenchAgentStarts {
 		conversationId: string,
 		typing: () => boolean,
 	): Promise<WorkbenchAgentStartEnd> | null {
-		const choices = { ...(draft.choices ?? NO_CHOICES), conversationId };
-		const started = this.#run(presentationId, { ...draft, choices }, null, null, typing);
-		return (
-			started?.then((end) => {
-				if (end.kind === 'back') void this.#drafts.update(presentationId, draft);
-				return end;
-			}) ?? null
-		);
+		return this.#goTo(presentationId, draft, conversationId, typing, false);
+	}
+
+	/**
+	 * Goes to the earlier conversation the draft names, for which its Tab was opened; null where the
+	 * draft does not go there by itself. One that never ran leaves the draft without that conversation,
+	 * with why for the page's box to say once it shows.
+	 */
+	open(
+		presentationId: TerminalPresentationId,
+		draft: WorkbenchAgentDraft,
+		typing: () => boolean,
+	): Promise<WorkbenchAgentStartEnd> | null {
+		const choices = draft.choices ?? NO_CHOICES;
+		const { conversationId } = choices;
+		if (conversationId === null || !this.opens(presentationId, draft)) return null;
+		const rest = { ...draft, choices: { ...choices, conversationId: null } };
+		return this.#goTo(presentationId, rest, conversationId, typing, true);
 	}
 
 	/**
@@ -664,7 +697,7 @@ export class WorkbenchAgentStarts {
 		return keys;
 	}
 
-	/** Takes, once, why the last start in the draft's terminal went back. */
+	/** Takes, once, why the last start that the page did not make went back. */
 	takeReturned(presentationId: TerminalPresentationId): WorkbenchAgentStartReturn | null {
 		const place = this.#places.get(presentationId);
 		if (place === undefined) return null;
@@ -718,8 +751,27 @@ export class WorkbenchAgentStarts {
 			returned: null,
 			run: null,
 			text,
+			unopened: null,
 			view: EMPTY,
 		};
+	}
+
+	/** Starts `draft` in its Agent's conversation `conversationId`, and takes that out where it fails. */
+	#goTo(
+		presentationId: TerminalPresentationId,
+		draft: WorkbenchAgentDraft,
+		conversationId: string,
+		typing: () => boolean,
+		opens: boolean,
+	): Promise<WorkbenchAgentStartEnd> | null {
+		const choices = { ...(draft.choices ?? NO_CHOICES), conversationId };
+		const started = this.#run(presentationId, { ...draft, choices }, null, null, typing, opens);
+		return (
+			started?.then((end) => {
+				if (end.kind === 'back') void this.#drafts.update(presentationId, draft);
+				return end;
+			}) ?? null
+		);
 	}
 
 	#run(
@@ -728,6 +780,7 @@ export class WorkbenchAgentStarts {
 		first: WorkbenchAgentFirstMessage | null,
 		message: WorkbenchAgentDraftMessage | null,
 		typing: () => boolean,
+		opens = false,
 	): Promise<WorkbenchAgentStartEnd> | null {
 		const begun = this.#placeOf(presentationId);
 		if (begun.run !== null) return null;
@@ -744,6 +797,7 @@ export class WorkbenchAgentStarts {
 				late: false,
 				lateTimer: null,
 				next: NOTHING_NEXT,
+				opens,
 				sends: false,
 				settle,
 				step: 'starting',
@@ -760,6 +814,7 @@ export class WorkbenchAgentStarts {
 			begun.held = false;
 			begun.lastShown = null;
 			begun.returned = null;
+			begun.unopened = null;
 			this.#update(begun);
 			run.asked = this.#start(presentationId, begun, run, message);
 		});
@@ -1032,6 +1087,8 @@ export class WorkbenchAgentStarts {
 		place.agent = null;
 		place.held = held;
 		place.lastShown = lastShown;
+		place.unopened = run.draft.choices?.conversationId ?? null;
+		if (run.opens && end.kind === 'back') place.returned = end.reason;
 		// The first message goes back in the box after those sent since, and so before them.
 		this.#settleNext(run, stopped ? OVER : end);
 		this.#update(place);
