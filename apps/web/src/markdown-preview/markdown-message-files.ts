@@ -10,10 +10,17 @@ export interface MarkdownMessageFiles {
 
 export const MarkdownMessageFilesContext = createContext<MarkdownMessageFiles | null>(null);
 
-/** A piece of a run of text: as the message writes it, or a name of a file it may name. */
-export interface MarkdownTextPiece {
+/** A file a message may name, and the lines it says to look at there. */
+export interface MarkdownFileMention {
+	readonly name: string;
+	/** The lines as a link's fragment names them, such as `L3` or `L3-L8`; empty for none. */
+	readonly lines: string;
+}
+
+/** A piece of a run of text: as the message writes it, or a file it may name. */
+interface MarkdownTextPiece {
 	readonly text: string;
-	readonly file: boolean;
+	readonly file: MarkdownFileMention | null;
 }
 
 /** The most names of one message that the application is asked about. */
@@ -34,6 +41,8 @@ const FOLDERS = /[^\\/][\\/]+[^\\/]/u;
 const LETTER = /[a-z]/iu;
 /** What ends a sentence or a clause rather than a name. */
 const TRAILING = /[.-]+$/u;
+/** The lines written right behind a file's name: `:3`, `:3:14` with a column, `:3-8` or `#L3-L8`. */
+const LINES = /^(?::(\d+)(?::(\d+)|-(\d+))?|#L(\d+)(?:-L?(\d+))?)(?![\w:])/u;
 
 /**
  * The name of a file a run of text may be, by one rule for everything a message writes: a run that
@@ -47,25 +56,37 @@ function fileNameOf(run: string): string | null {
 	return FILE.test(last) || (LETTER.test(last) && FOLDERS.test(name)) ? name : null;
 }
 
-/** An inline code span's text as the name of a file it may be, whole; null where it is none. */
-export function codeFileName(code: string): string | null {
-	const text = code.trim();
-	const run = text.match(RUN);
-	return run?.length === 1 && run[0] === text ? fileNameOf(text) : null;
+/** The lines written right behind a file's name, and how long they are written. */
+function linesBehind(text: string): { readonly lines: string; readonly length: number } {
+	const match = LINES.exec(text);
+	if (match === null) return { length: 0, lines: '' };
+	const [written, line, column, end, hashLine, hashEnd] = match;
+	const first = line ?? hashLine ?? '';
+	const last = end ?? hashEnd;
+	const start = column === undefined ? `L${first}` : `L${first},${column}`;
+	return { length: written.length, lines: last === undefined ? start : `${start}-L${last}` };
 }
 
-/** A run of text in pieces: as the message writes them, and the names of files they may be. */
+/** An inline code span's text as the file it may name, whole; null where it names none. */
+export function codeFile(code: string): MarkdownFileMention | null {
+	const [first, second] = textPieces(code.trim());
+	return second === undefined ? (first?.file ?? null) : null;
+}
+
+/** A run of text in pieces: as the message writes them, and the files they may name. */
 export function textPieces(text: string): readonly MarkdownTextPiece[] {
 	const pieces: MarkdownTextPiece[] = [];
 	let written = 0;
 	for (const match of text.matchAll(RUN)) {
 		const name = fileNameOf(match[0]);
 		if (name === null) continue;
-		if (match.index > written) pieces.push({ file: false, text: text.slice(written, match.index) });
-		pieces.push({ file: true, text: name });
-		written = match.index + name.length;
+		const end = match.index + name.length;
+		const { length, lines } = linesBehind(text.slice(end));
+		if (match.index > written) pieces.push({ file: null, text: text.slice(written, match.index) });
+		written = end + length;
+		pieces.push({ file: { lines, name }, text: text.slice(match.index, written) });
 	}
-	if (written < text.length) pieces.push({ file: false, text: text.slice(written) });
+	if (written < text.length) pieces.push({ file: null, text: text.slice(written) });
 	return pieces;
 }
 
@@ -79,15 +100,15 @@ export function messageFileNames(rendered: DocumentFragment): readonly string[] 
 	const visit = (node: Node): void => {
 		if (names.size >= MOST_ASKED) return;
 		if (node instanceof Text) {
-			for (const piece of textPieces(node.data)) if (piece.file) names.add(piece.text);
+			for (const { file } of textPieces(node.data)) if (file !== null) names.add(file.name);
 			return;
 		}
 		if (!(node instanceof Element || node instanceof DocumentFragment)) return;
 		if (node instanceof Element) {
 			if (node.localName === 'a' || node.localName === 'pre') return;
 			if (node.localName === 'code') {
-				const name = codeFileName(node.textContent);
-				if (name !== null) names.add(name);
+				const file = codeFile(node.textContent);
+				if (file !== null) names.add(file.name);
 				return;
 			}
 		}

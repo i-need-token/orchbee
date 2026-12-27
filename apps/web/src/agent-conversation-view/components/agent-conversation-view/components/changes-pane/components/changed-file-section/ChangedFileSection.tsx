@@ -14,6 +14,7 @@ import {
 	CONVERSATION_LIMITS,
 } from '../../../../../../../agent-conversation-policy';
 import { useConversationView } from '../../../../contexts/conversation-view-context';
+import { changedPassages } from '../../../../utils/changedPassages';
 import { ChangeDiff } from '../../../change-diff/ChangeDiff';
 import { ChangedFileLine } from '../../../changed-file-line/ChangedFileLine';
 import { useNearSight } from '../../hooks/useNearSight';
@@ -52,8 +53,8 @@ function guessedLines(changes: ChangedFile['changes']): number {
 
 /**
  * One file in the pane of a turn's changes: its name, which stays above them as they scroll by and
- * folds them, a way to the file itself, and the changes in the order made. They are read and drawn
- * once they come near sight.
+ * folds them, a way to the file itself where it changed, and the changes in the order made. They are
+ * read and drawn once they come near sight.
  */
 export const ChangedFileSection = memo(function ChangedFileSection({
 	atOnce,
@@ -94,7 +95,7 @@ export const ChangedFileSection = memo(function ChangedFileSection({
 									aria-label={openFile}
 									size='icon-xs'
 									variant='ghost'
-									onClick={() => ports.openFile(now)}
+									onClick={() => ports.openFile(now, changedPassages(changes))}
 								/>
 							}
 						>

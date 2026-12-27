@@ -1,7 +1,12 @@
 import type { ActionResult, ActionScope } from '@orchbee/actions';
 
 import type { FileOverlayOpenFile } from '../../file-overlay';
-import { filePathKey, readFileSnapshot, type FileSessionRegistry } from '../../file-session';
+import {
+	filePathKey,
+	readFileSnapshot,
+	type FileSessionRegistry,
+	type FileWorkspaceSession,
+} from '../../file-session';
 import type {
 	WorkbenchTerminalFileOpenResult,
 	WorkbenchTerminalFileTarget,
@@ -28,6 +33,11 @@ export interface TerminalFileLinkContext {
 	readonly workspaceId: string;
 }
 
+/** The largest file read for the line of a passage before it opens; a larger one opens at its start. */
+const SEARCHED_BYTES = 2 * 1024 * 1024;
+/** How long that read may keep the file from opening. */
+const SEARCHED_MS = 2_000;
+
 const CANCELLED: WorkbenchTerminalFileOpenResult = { kind: 'cancelled' };
 const COMPLETED: WorkbenchTerminalFileOpenResult = { kind: 'completed' };
 
@@ -52,12 +62,36 @@ function openOutcome(result: ActionResult<void>): WorkbenchTerminalFileOpenResul
 	}
 }
 
+/** The line the target names, or the one the first passage that stands in the file once is on. */
+async function lineOf(
+	{ line, passages = [] }: WorkbenchTerminalFileTarget,
+	path: string,
+	{ content }: FileWorkspaceSession,
+	signal: AbortSignal,
+): Promise<number | undefined> {
+	if (line !== undefined || passages.length === 0) return line;
+	const read = await content
+		.read(
+			{ limit: SEARCHED_BYTES, mode: 'text', path },
+			AbortSignal.any([signal, AbortSignal.timeout(SEARCHED_MS)]),
+		)
+		.catch(() => null);
+	if (read?.kind !== 'ok' || read.value.kind !== 'text') return undefined;
+	const text = read.value.text.replaceAll('\r\n', '\n');
+	for (const passage of passages) {
+		const at = text.indexOf(passage.text);
+		if (at === -1 || text.includes(passage.text, at + 1)) continue;
+		return text.slice(0, at).split('\n').length + passage.line;
+	}
+	return undefined;
+}
+
 /**
  * Opens the file a followed terminal link names, as VS Code's terminal opens a link to a local file:
  * in the file overlay as a pinned tab that takes the keys, with the cursor at the line and column the
- * link names, wherever on the machine the file lies: the Workspace's, or the one that runs the
- * terminal where that is another, whose files the terminal's own session reads, rooted where it
- * stands. A relative path names its file from where the terminal stands, the directory its shell
+ * link names, or where a passage it names stands, wherever on the machine the file lies: the
+ * Workspace's, or the one that runs the terminal where that is another, whose files the terminal's
+ * own session reads, rooted where it stands. A relative path names its file from where the terminal stands, the directory its shell
  * reported or else its process's, and then as VS Code also tries it, without the `../` it starts with
  * and from the root of those files. A leading `~` stands for the home folder of that machine, as
  * Quick Open takes it. A folder ends the lookup without opening a tab. A missing
@@ -102,7 +136,8 @@ export async function openTerminalFileLink(
 		if (found.kind === 'missed') return signal.aborted ? CANCELLED : failed(found.code);
 		if (found.granted) lookedUp = found.path;
 		if (signal.aborted) return CANCELLED;
-		const line = target.line;
+		const line = await lineOf(target, found.path, hold.session, signal);
+		if (signal.aborted) return CANCELLED;
 		const column = target.column ?? 1;
 		const opened = openFile(
 			{

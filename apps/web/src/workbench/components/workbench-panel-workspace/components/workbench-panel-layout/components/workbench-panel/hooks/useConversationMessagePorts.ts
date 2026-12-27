@@ -12,10 +12,11 @@ import type {
 	LiveRecentCommands,
 } from '../../../../../../../../agent-conversation-live';
 import { loadCodeEditor } from '../../../../../../../../code-editor';
-import { markdownLinkTarget } from '../../../../../../../../markdown-preview';
+import { markdownLinkRange, markdownLinkTarget } from '../../../../../../../../markdown-preview';
 import { registerConversationInputActions } from '../../../../../../../actions/registerConversationInputActions';
 import { terminalActionScopeId } from '../../../../../../../actions/terminal-action-contracts';
 import type { WorkbenchPanelAgentConversations } from '../../../../../../../types/workbench-panel-agent-conversations';
+import type { WorkbenchTerminalFileTarget } from '../../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
 /** What a file that would not open says, by the File Bar's code for why, as a terminal link does. */
@@ -27,9 +28,9 @@ const OPEN_FAILURES: ReadonlyMap<string, MessageDescriptor> = new Map([
 
 /**
  * What a Panel's conversation does with the files, links and code its messages name: a file opens as
- * the terminal's own file links open it, from the terminal's folder on its machine, where a name of
- * one is looked up as the terminal looks up its links' files, a web address in the person's
- * browser, and a failure says why where the terminal's link would. The commands the
+ * the terminal's own file links open it, from the terminal's folder on its machine, at the lines
+ * named with it or where a change left its text, where a name of one is looked up as the terminal
+ * looks up its links' files, a web address in the person's browser, and a failure says why where the terminal's link would. The commands the
  * person ran lately are those of every conversation of the same Agent, and what names the
  * conversation goes to the Panel's header through `showHeading`. Files on the computer the Agent runs
  * on already, which it reads where they are, are picked there from `folder` on, the Agent's. What the
@@ -56,12 +57,12 @@ export function useConversationMessagePorts(
 		const warn = (message: string): void => {
 			notifications?.notify({ message, severity: 'warning' }).catch(() => undefined);
 		};
-		const openFile = (path: string): void => {
+		const open = (target: WorkbenchTerminalFileTarget): void => {
 			if (fileLinks === undefined) {
 				warn(intl.formatMessage(projectedTerminalMessages.linkFailed));
 				return;
 			}
-			fileLinks.open({ panelId, presentationId }, { path }, new AbortController().signal).then(
+			fileLinks.open({ panelId, presentationId }, target, new AbortController().signal).then(
 				(result) => {
 					if (result.kind !== 'failed') return;
 					warn(
@@ -106,11 +107,13 @@ export function useConversationMessagePorts(
 					endActions();
 				};
 			},
-			openFile,
+			openFile: (path, passages) => open({ passages, path }),
 			openLink: (href) => {
 				const target = markdownLinkTarget(href);
 				if (target.kind === 'address') openExternal?.(target.address);
-				else if (target.kind === 'path') openFile(target.path);
+				if (target.kind !== 'path') return;
+				const range = markdownLinkRange(target.fragment);
+				open({ column: range?.startColumn, line: range?.startLineNumber, path: target.path });
 			},
 			probeFile:
 				fileLinks === undefined

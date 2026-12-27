@@ -55,6 +55,11 @@ export interface WorkbenchTerminalActionContextProvider {
 export interface WorkbenchTerminalFileTarget {
 	readonly column?: number | undefined;
 	readonly line?: number | undefined;
+	/**
+	 * Text to open the file at where no line is known, as a change left it there: the first of these
+	 * that stands in the file once, at its own `line`, from 0.
+	 */
+	readonly passages?: readonly { readonly line: number; readonly text: string }[] | undefined;
 	readonly path: string;
 }
 

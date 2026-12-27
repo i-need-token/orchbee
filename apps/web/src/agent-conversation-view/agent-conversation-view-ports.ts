@@ -441,6 +441,13 @@ export interface PendingAnswer {
 	readonly answers: readonly ConversationQuestionAnswer[];
 }
 
+/** Text that a change left in a file, by which the file opens there. */
+export interface ConversationFilePassage {
+	/** Which of its lines changed first, from 0. */
+	readonly line: number;
+	readonly text: string;
+}
+
 /** What the view asks of the application that shows it. */
 export interface AgentConversationViewPorts {
 	/**
@@ -463,8 +470,11 @@ export interface AgentConversationViewPorts {
 	readonly highlight: MarkdownMessagePorts['highlight'];
 	/** Opens what a link in a message names. */
 	readonly openLink: MarkdownMessagePorts['openLink'];
-	/** Opens a file the conversation names, as the product opens one from its other lists. */
-	readonly openFile: (path: string) => void;
+	/**
+	 * Opens a file the conversation names, as the product opens one from its other lists, at the first
+	 * of the passages that stands in it once.
+	 */
+	readonly openFile: (path: string, passages?: readonly ConversationFilePassage[]) => void;
 	/**
 	 * Whether a name a message writes names a file, from the folder the Agent works in where it is not
 	 * a whole path, so that the name opens the file; absent where nothing can tell.

@@ -13,7 +13,7 @@ import {
 	type MarkdownTextRenderer,
 } from '../../markdown-elements';
 import {
-	codeFileName,
+	codeFile,
 	MarkdownMessageFilesContext,
 	messageFileNames,
 	textPieces,
@@ -71,27 +71,27 @@ const renderImage: MarkdownImageRenderer = ({ alt, source }, key) => (
  */
 const renderText: MarkdownTextRenderer = ({ kind, shown, text }, key) => {
 	if (kind === 'code') {
-		const name = codeFileName(text);
-		return name === null ? (
+		const file = codeFile(text);
+		return file === null ? (
 			shown
 		) : (
-			<MarkdownFileName key={key} name={name}>
+			<MarkdownFileName key={key} file={file}>
 				{shown}
 			</MarkdownFileName>
 		);
 	}
 	const pieces = textPieces(text);
-	if (!pieces.some((piece) => piece.file)) return shown;
+	if (!pieces.some((piece) => piece.file !== null)) return shown;
 	return (
 		<Fragment key={key}>
 			{pieces.map((piece, index) =>
-				piece.file ? (
+				piece.file === null ? (
+					piece.text
+				) : (
 					// A text's pieces keep their order and never change for the same text.
-					<MarkdownFileName key={index} name={piece.text}>
+					<MarkdownFileName key={index} file={piece.file}>
 						{piece.text}
 					</MarkdownFileName>
-				) : (
-					piece.text
 				),
 			)}
 		</Fragment>
