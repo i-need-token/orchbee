@@ -2,34 +2,45 @@ import { useOrchbeeIntl, websiteHomeMessages as messages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { SectionHead } from '../../../section-head/SectionHead';
-import { AgentMarquee } from './components/agent-marquee/AgentMarquee';
-import { CommandsWindow } from './components/commands-window/CommandsWindow';
+import { AgentMarks } from './components/agent-marks/AgentMarks';
+import { CommandsPicture } from './components/commands-picture/CommandsPicture';
 import { CompareCards } from './components/compare-cards/CompareCards';
+import { ConversationWindow } from './components/conversation-window/ConversationWindow';
 import { FeatureCard } from './components/feature-card/FeatureCard';
-import { GraphWindow } from './components/graph-window/GraphWindow';
-import { MachinesWindow } from './components/machines-window/MachinesWindow';
-import { PortsWindow } from './components/ports-window/PortsWindow';
-import { ReviewWindow } from './components/review-window/ReviewWindow';
-import { SearchWindow } from './components/search-window/SearchWindow';
+import { GraphPicture } from './components/graph-picture/GraphPicture';
+import { MachinesPicture } from './components/machines-picture/MachinesPicture';
+import { PortsPicture } from './components/ports-picture/PortsPicture';
+import { ReviewPicture } from './components/review-picture/ReviewPicture';
+import { SearchPicture } from './components/search-picture/SearchPicture';
 import { SessionWindows } from './components/session-windows/SessionWindows';
 import { SubAgentsWindow } from './components/sub-agents-window/SubAgentsWindow';
-import { TabsWindow } from './components/tabs-window/TabsWindow';
-import { WorktreesWindow } from './components/worktrees-window/WorktreesWindow';
+import { TabsPicture } from './components/tabs-picture/TabsPicture';
+import { ThemesPicture } from './components/themes-picture/ThemesPicture';
+import { WorktreesPicture } from './components/worktrees-picture/WorktreesPicture';
 import styles from './Features.module.css';
 
-// Under the demo, one thought at a time, each a sentence and a picture that moves, in the order a
-// visitor asks: which Agents it runs; what it changes for someone who has many of them open; how far one
-// prompt goes; where the Agents are once the window is closed; then what else there is to work with.
+// Under the demo, one thought at a time, each a sentence and a picture that stands still, in the order a
+// visitor asks: which Agents it runs; what it changes for someone who has many of them open; what an
+// Agent looks like as a conversation; how far one prompt goes; where the Agents are once the window is
+// closed; what else there is to work with; and that it can look the way they like.
 export function Features(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<div className={styles['features']}>
 			<section className={styles['section']}>
 				<SectionHead title={t(messages.agentsTitle)} lead={t(messages.agentsLead)} />
-				<AgentMarquee />
+				<AgentMarks />
 			</section>
 			<section className={styles['section']} aria-label={t(messages.compareLabel)}>
 				<CompareCards />
+			</section>
+			<section className={styles['section']}>
+				<SectionHead title={t(messages.conversationTitle)} lead={t(messages.conversationLead)} />
+				<div className={styles['field']}>
+					<div className={styles['whole']}>
+						<ConversationWindow label={t(messages.conversationPicture)} />
+					</div>
+				</div>
 			</section>
 			<section className={styles['section']}>
 				<SectionHead title={t(messages.crewTitle)} lead={t(messages.crewLead)} />
@@ -45,7 +56,6 @@ export function Features(): ReactElement {
 					<SessionWindows
 						label={t(messages.backPicture)}
 						appName={t(messages.backApp)}
-						closedNote={t(messages.backClosed)}
 						terminalName={t(messages.backTerminal)}
 					/>
 				</div>
@@ -55,51 +65,43 @@ export function Features(): ReactElement {
 				<div className={styles['cards']}>
 					<div className={styles['broad']}>
 						<FeatureCard title={t(messages.worktreesTitle)} lead={t(messages.worktreesLead)}>
-							<div className={styles['fitting']}>
-								<WorktreesWindow label={t(messages.worktreesPicture)} />
-							</div>
+							<WorktreesPicture label={t(messages.worktreesPicture)} />
 						</FeatureCard>
 					</div>
 					<FeatureCard title={t(messages.commandsTitle)} lead={t(messages.commandsLead)}>
-						<div className={styles['fitting']}>
-							<CommandsWindow label={t(messages.commandsPicture)} />
-						</div>
+						<CommandsPicture label={t(messages.commandsPicture)} />
 					</FeatureCard>
 					<FeatureCard title={t(messages.searchTitle)} lead={t(messages.searchLead)}>
-						<div className={styles['fitting']}>
-							<SearchWindow label={t(messages.searchPicture)} />
-						</div>
+						<SearchPicture label={t(messages.searchPicture)} />
 					</FeatureCard>
 					<div className={styles['broad']}>
 						<FeatureCard title={t(messages.tabsTitle)} lead={t(messages.tabsLead)}>
-							<div className={styles['tall']}>
-								<TabsWindow label={t(messages.tabsPicture)} />
-							</div>
+							<TabsPicture label={t(messages.tabsPicture)} />
 						</FeatureCard>
 					</div>
 					<div className={styles['broad']}>
 						<FeatureCard title={t(messages.reviewTitle)} lead={t(messages.reviewLead)}>
-							<div className={styles['tall']}>
-								<ReviewWindow label={t(messages.reviewPicture)} />
-							</div>
+							<ReviewPicture label={t(messages.reviewPicture)} />
 						</FeatureCard>
 					</div>
 					<FeatureCard title={t(messages.portsTitle)} lead={t(messages.portsLead)}>
-						<div className={styles['fitting']}>
-							<PortsWindow label={t(messages.portsPicture)} />
-						</div>
+						<PortsPicture label={t(messages.portsPicture)} />
 					</FeatureCard>
-					<FeatureCard title={t(messages.graphTitle)} lead={t(messages.graphLead)}>
-						<div className={styles['fitting']}>
-							<GraphWindow label={t(messages.graphPicture)} />
-						</div>
+					<FeatureCard title={t(messages.machinesTitle)} lead={t(messages.machinesLead)}>
+						<MachinesPicture label={t(messages.machinesPicture)} />
 					</FeatureCard>
 					<div className={styles['broad']}>
-						<FeatureCard title={t(messages.machinesTitle)} lead={t(messages.machinesLead)}>
-							<div className={styles['window']}>
-								<MachinesWindow label={t(messages.machinesPicture)} />
-							</div>
+						<FeatureCard title={t(messages.graphTitle)} lead={t(messages.graphLead)}>
+							<GraphPicture label={t(messages.graphPicture)} />
 						</FeatureCard>
+					</div>
+				</div>
+			</section>
+			<section className={styles['section']}>
+				<SectionHead title={t(messages.themesTitle)} lead={t(messages.themesLead)} />
+				<div className={styles['field']}>
+					<div className={styles['themes']}>
+						<ThemesPicture label={t(messages.themesPicture)} />
 					</div>
 				</div>
 			</section>

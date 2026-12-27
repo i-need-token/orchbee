@@ -1,0 +1,15 @@
+.area {
+	position: relative;
+	display: grid;
+	flex: 1 1 0;
+	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
+	min-height: 0;
+}
+.content {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	min-height: 0;
+	margin: 0 var(--ob-comp-workbench-sheet-inset) var(--ob-comp-workbench-sheet-inset);
+}

@@ -19,25 +19,6 @@
 	grid-column: span 2;
 	min-width: 0;
 }
-/* The desktop app at its real size: its holder is as wide as the window, which keeps it at scale 1,
-   and the card cuts off its right and bottom. */
-.window {
-	position: absolute;
-	inset: 0 auto 0 var(--ob-ref-length-website-field-inset);
-	width: var(--ob-ref-length-website-1180);
-	container-type: inline-size;
-}
-/* A window as wide as its card leaves it. The card cuts off its bottom above the Sidebar's footer, or,
-   where a window floats in it, further up, so that one is cut off too. */
-.fitting,
-.tall {
-	position: absolute;
-	inset: 0 0 calc(-1 * var(--ob-ref-length-website-36)) var(--ob-ref-length-website-field-inset);
-	container-type: inline-size;
-}
-.tall {
-	bottom: calc(-1 * var(--ob-ref-length-website-64));
-}
 /* A field of its own under a sentence, the window across it down to its bottom edge. The window keeps
    its text readable: a field too narrow for that cuts off its right. */
 .field {
@@ -51,6 +32,14 @@
 	min-width: calc(0.86 * var(--ob-ref-length-website-1180));
 	height: var(--ob-ref-length-website-560);
 	container-type: inline-size;
+}
+/* A window that shows all of itself, with as much room under it as beside it. */
+.whole {
+	padding-bottom: var(--ob-ref-length-website-field-inset);
+	container-type: inline-size;
+}
+.themes {
+	padding-bottom: var(--ob-ref-length-website-28);
 }
 .pair {
 	height: var(--ob-ref-length-website-500);

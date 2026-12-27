@@ -23,8 +23,6 @@ export const frFRWebsiteHomeMessages = {
 		'L’application Orchbee : cinq agents dans une liste ; celui qui attend une réponse est marqué en jaune',
 	'website.home.demo.pointPicture':
 		'L’application Orchbee : Claude Code à côté de la page qu’il construit, dont une partie est sélectionnée pour lui être envoyée',
-	'website.home.motion.pause': 'Mettre toutes les animations en pause',
-	'website.home.motion.play': 'Relancer toutes les animations',
 	'website.home.agents.title': 'Fonctionne avec les agents que vous utilisez déjà',
 	'website.home.agents.lead':
 		'Mêmes installations, mêmes identifiants, mêmes paramètres. Plus de 30 agents au total.',
@@ -40,13 +38,10 @@ export const frFRWebsiteHomeMessages = {
 	'website.home.crew.title': 'Un prompt, 48 sous-\u2060agents au travail',
 	'website.home.crew.lead':
 		'Votre agent découpe les grosses tâches et lance lui-\u2060même les sous-\u2060agents. Chacun a son propre terminal : vous pouvez y jeter un œil ou intervenir à tout moment.',
-	'website.home.crew.picture':
-		'Trois agents chefs de file dans l’application Orchbee et, listés sous eux, les 48 sous-agents qu’ils ont lancés, avec leur état',
 	'website.home.back.title': 'Fermez la fenêtre. Reprenez où vous voulez.',
 	'website.home.back.lead':
 		'Les agents tournent en arrière-plan sur votre ordinateur, pas dans la fenêtre. Rouvrez-les dans l’application ou dans n’importe quel terminal.',
 	'website.home.back.app': 'Dans l’application',
-	'website.home.back.closed': 'Fenêtre fermée. Vos agents continuent de travailler.',
 	'website.home.back.terminal': 'Dans un terminal, même via SSH',
 	'website.home.back.picture': 'Les mêmes agents dans l’application Orchbee et dans un terminal',
 	'website.home.more.title': 'Tout le reste, dans la même fenêtre',
@@ -55,13 +50,9 @@ export const frFRWebsiteHomeMessages = {
 	'website.home.worktrees.title': 'À chaque tâche sa branche',
 	'website.home.worktrees.lead':
 		'Ouvrez un arbre de travail Git depuis la barre latérale, et aucun agent ne touche aux fichiers d’un autre. Une fois la fusion faite, supprimez l’arbre et sa branche en même temps.',
-	'website.home.worktrees.picture':
-		'L’application Orchbee : un nouvel arbre de travail s’ajoute à la barre latérale et Codex y démarre, puis un autre, déjà fusionné, est supprimé',
 	'website.home.commands.title': 'Des agents qui pilotent des agents',
 	'website.home.commands.lead':
 		'Avec une seule commande, un agent en lance un autre, lui confie du travail et lit sa réponse.',
-	'website.home.commands.picture':
-		'Dans deux terminaux de l’application Orchbee, Codex lance Claude Code avec une commande, lit sa réponse et lui envoie une ligne de plus',
 	'website.home.search.title': 'Retrouvez tout',
 	'website.home.search.lead':
 		'Agents, espaces de travail, fichiers et paramètres. Les agents qui vous attendent arrivent en tête.',
@@ -70,8 +61,6 @@ export const frFRWebsiteHomeMessages = {
 	'website.home.tabs.title': 'Mettez tout côte à côte',
 	'website.home.tabs.lead':
 		'Agents, fichiers, pages web et terminaux : tout est un onglet. Faites-en glisser un vers un bord pour diviser la fenêtre, ou laissez-le flotter par-dessus.',
-	'website.home.tabs.picture':
-		'L’application Orchbee : une page web et un fichier sont sortis de la barre d’onglets et se placent à côté de l’agent et en dessous',
 	'website.home.review.title': 'Relisez chaque modification avant de livrer',
 	'website.home.review.lead':
 		'Parcourez ce qu’un agent a modifié, fichier par fichier, et faites le commit sur place.',
@@ -90,8 +79,6 @@ export const frFRWebsiteHomeMessages = {
 	'website.home.machines.title': 'Utilisez aussi vos autres ordinateurs',
 	'website.home.machines.lead':
 		'Ajoutez n’importe quelle machine accessible via SSH. Ses agents apparaissent dans la même liste.',
-	'website.home.machines.picture':
-		'Les espaces de travail et les terminaux de cet ordinateur et de deux autres dans l’application Orchbee',
 	'website.home.install.title': 'Gratuit et open source. Sans\u00A0compte, sans\u00A0télémétrie.',
 	'website.home.install.lead':
 		'Orchbee est en bêta. Il fonctionne aujourd’hui sous Windows (x86_64) ; les versions macOS et Linux sont en préparation.',

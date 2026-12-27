@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 
-import { cueOf } from '../figure/figure-attributes';
 import type { Cue, Track } from '../figure/tellStory';
 import { PressedKey } from '../pressed-key/PressedKey';
 import styles from './Pointer.module.css';
@@ -16,30 +15,22 @@ const OUTLINE_STROKE = 9.2;
  * The person's pointer in a drawn figure: a chunky arrowhead in ink with a thick light outline, larger
  * than a system's and without its stem, so no visitor mistakes it for theirs. `places` names the parts
  * it goes to (`data-place`), one after the other: `rest` is a point of its own in the middle of the
- * window, or nearer its start where its end is cut off (`near`), and `away` hides it. A figure with two
- * pointers gives each a `rest` of another name. `presses` says when it presses where it stands. While the
- * person presses Enter instead (`enters`), the key shows beside it, and while they drag something
- * (`carries`), its name on the product's own label. It moves over the positioned box that holds it, and
+ * window, and `away` hides it. `presses` says when it presses where it stands. While the person presses
+ * Enter instead (`enters`), the key shows beside it. It moves over the positioned box that holds it, and
  * only a script shows it.
  */
 export function Pointer({
-	rest = 'rest',
 	places,
 	presses,
 	enters = [],
-	carries = [],
-	near = false,
 }: {
-	rest?: string;
 	places: Track<string>;
 	presses: readonly number[];
 	enters?: readonly Cue[];
-	carries?: readonly { readonly name: string; readonly cue: Cue }[];
-	near?: boolean;
 }): ReactElement {
 	return (
 		<>
-			<span className={styles['rest']} data-near={near ? '' : undefined} data-place={rest} />
+			<span className={styles['rest']} data-place='rest' />
 			<div
 				className={styles['pointer']}
 				aria-hidden='true'
@@ -66,11 +57,6 @@ export function Pointer({
 				<span className={styles['beside']}>
 					{enters.map((enter) => (
 						<PressedKey key={enter.from} keys='Enter ↵' cue={enter} />
-					))}
-					{carries.map(({ name, cue }) => (
-						<span className={styles['carried']} key={cue.from} data-cue={cueOf(cue)}>
-							{name}
-						</span>
 					))}
 				</span>
 			</div>

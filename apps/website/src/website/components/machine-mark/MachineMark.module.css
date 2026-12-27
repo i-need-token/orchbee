@@ -1,14 +1,12 @@
-/* The mark takes the type of the line it stands in and never gives up its room. */
+/* The mark takes the type of the line it stands in and never gives up its room. It is trimmed to cap
+   height and raised by the shared shift, as the title it stands with, and padded so ascenders and
+   descenders stay inside its clip. */
 .mark {
 	flex: none;
-	white-space: nowrap;
-}
-/* Beside a glyph the mark is trimmed to cap height and raised by the shared shift, as the title it
-   stands with, and padded so ascenders and descenders stay inside its clip. */
-.mark[data-beside-glyph] {
 	padding-block: var(--ob-ref-space-1);
 	text-box: trim-both cap alphabetic;
 	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
 }
 .mark[data-color='blue'] {
 	color: var(--ob-sys-color-machine-blue);

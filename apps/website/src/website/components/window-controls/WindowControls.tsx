@@ -9,16 +9,9 @@ import styles from './WindowControls.module.css';
  * draws shows them, whatever system the visitor's is: 12 px across and 20 px apart, the first
  * centered 18 px in from the window's edge, as the demo's windows show them. They stand over the
  * top band of whatever positioned box holds them, as tall as the product's horizontal chrome, and
- * only draw. A window that is not in front (`front`) has them gray. `closePlace` names the first one for
- * a figure's pointer.
+ * only draw. A window that is not in front (`front`) has them gray.
  */
-export function WindowControls({
-	front = true,
-	closePlace,
-}: {
-	front?: Flag;
-	closePlace?: string | undefined;
-}): ReactElement {
+export function WindowControls({ front = true }: { front?: Flag }): ReactElement {
 	return (
 		<span
 			aria-hidden='true'
@@ -31,9 +24,6 @@ export function WindowControls({
 				<circle className={styles['minimize']} cx='38' cy='18' r='5.75' strokeWidth='0.5' />
 				<circle className={styles['zoom']} cx='58' cy='18' r='5.75' strokeWidth='0.5' />
 			</svg>
-			{closePlace === undefined ? null : (
-				<span className={styles['closePlace']} data-place={closePlace} />
-			)}
 		</span>
 	);
 }

@@ -1,27 +1,12 @@
-/* The window dims under the surface, which stands near its top as in a narrow window of the product. */
-.layer {
-	position: absolute;
-	inset: 0;
-	z-index: var(--ob-ref-layer-modal);
-	display: flex;
-	justify-content: center;
-	align-items: flex-start;
-	padding-top: var(--ob-ref-space-4);
-	background: var(--ob-sys-color-surface-scrim);
-}
-/* The card around the window cuts off its last pixels, which the surface keeps clear of. */
 .surface {
 	display: flex;
 	flex-direction: column;
-	box-sizing: border-box;
-	width: calc(100% - var(--ob-ref-space-8));
-	max-width: var(--ob-comp-workbench-search-inline-size);
-	max-height: calc(100% - var(--ob-ref-space-8) - var(--ob-ref-length-website-20));
 	overflow: hidden;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	border-radius: var(--ob-ref-radius-ui-2xl);
 	background: var(--ob-sys-color-surface-overlay);
-	box-shadow: var(--ob-sys-shadow-overlay);
+	box-shadow:
+		0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle),
+		var(--ob-sys-shadow-overlay);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
 	white-space: nowrap;
@@ -44,30 +29,24 @@
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-md);
 }
-.query {
-	flex: none;
-}
 .caret {
 	flex: none;
 	width: var(--ob-ref-border-width-default);
 	height: 1lh;
-	margin-right: calc(-1 * var(--ob-ref-border-width-default));
-	background: currentColor;
+	background: currentcolor;
 }
-.placeholder {
-	color: var(--ob-sys-color-text-placeholder);
-}
-.count,
-.matches {
+.count {
 	flex: none;
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
+/* A filter or a hint that the width does not hold whole wraps onto a line its row's height leaves out. */
 .filters {
 	display: flex;
 	flex: none;
-	align-items: center;
-	gap: var(--ob-ref-space-1);
+	flex-wrap: wrap;
+	column-gap: var(--ob-ref-space-1);
+	box-sizing: border-box;
 	height: var(--ob-comp-workbench-search-filter-height);
 	padding-inline: var(--ob-ref-space-3);
 	overflow: hidden;
@@ -79,6 +58,7 @@
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
 	height: var(--ob-ref-size-control-xs);
+	margin-block: var(--ob-ref-space-2);
 	padding-inline: var(--ob-ref-space-2-5);
 	border-radius: var(--ob-ref-radius-ui-md);
 	color: var(--ob-sys-color-text-secondary);
@@ -89,16 +69,11 @@
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-label-sm-strong);
 }
-/* The list keeps its height whatever it holds, so the row of keys under it stays in place. */
 .list {
 	display: flex;
-	flex: 0 1 auto;
+	flex: none;
 	flex-direction: column;
-	box-sizing: border-box;
-	height: var(--ob-comp-workbench-search-list-height);
-	min-height: 0;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5);
-	overflow: hidden;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1-5) var(--ob-ref-space-1-5);
 }
 .section {
 	display: flex;
@@ -113,9 +88,9 @@
 .row {
 	display: grid;
 	flex: none;
-	grid-template-columns: var(--ob-ref-size-icon-md) minmax(0, 1fr) auto;
+	grid-template-columns: var(--ob-ref-length-website-18) minmax(0, 1fr) auto;
 	align-items: center;
-	gap: var(--ob-ref-space-2-5);
+	gap: var(--ob-ref-space-2);
 	height: var(--ob-comp-workbench-search-row-height);
 	padding-inline: var(--ob-ref-space-2-5);
 	border-radius: var(--ob-ref-radius-ui-md);
@@ -154,7 +129,6 @@
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }
-/* A hint that the width does not hold whole wraps onto a line the footer's height leaves out. */
 .footer {
 	display: flex;
 	flex: none;
@@ -184,11 +158,11 @@
 	display: grid;
 	place-items: center;
 	box-sizing: border-box;
+	width: fit-content;
 	min-width: var(--ob-ref-space-5);
 	height: var(--ob-ref-space-5);
 	padding-inline: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
 	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-subtle);
-	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-sm);
 }

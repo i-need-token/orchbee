@@ -5,7 +5,7 @@
 		var(--ob-ref-length-website-field-inset);
 	overflow: hidden;
 	border-radius: var(--ob-ref-length-website-stage-radius);
-	background: var(--ob-sys-color-website-field-cobalt);
+	background: var(--ob-sys-color-website-field-petrol);
 }
 .head {
 	display: flex;
@@ -19,7 +19,7 @@
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--ob-ref-length-website-20);
 }
-/* A line under its track, which fills while its demo plays. */
+/* A line under its track, which fills while its demo plays and marks the one that shows at rest. */
 .line {
 	display: grid;
 	gap: var(--ob-ref-length-website-10);
@@ -56,6 +56,9 @@
 .line:not([aria-current]) .fill {
 	visibility: hidden;
 }
+.demo[data-rests] .line[aria-current] .track {
+	background: var(--ob-sys-color-website-fg);
+}
 /* Level with the lines, which stand a little below their middle under the tracks. */
 .toggle {
 	display: grid;
@@ -72,8 +75,8 @@
 	color: var(--ob-sys-color-website-fg);
 	background: var(--ob-sys-color-website-hover-soft);
 }
-.toggle:not([data-paused]) .play,
-.toggle[data-paused] .pause {
+.toggle[data-plays] .play,
+.toggle:not([data-plays]) .pause {
 	display: none;
 }
 .pause,

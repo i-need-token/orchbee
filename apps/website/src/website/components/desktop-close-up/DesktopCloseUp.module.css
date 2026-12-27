@@ -1,0 +1,43 @@
+/* The product's text, 13 px there, is as large here as the text of the page around it. Up to the width of
+   a small laptop, where the cards are about as narrow as the product's own columns, it keeps its size. */
+.closeUp {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	width: 100%;
+	height: 100%;
+	zoom: 1.15;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: left;
+	cursor: default;
+	-webkit-user-select: none;
+	user-select: none;
+}
+.closeUp * {
+	min-width: 0;
+}
+@media (max-width: 80rem) {
+	.closeUp {
+		zoom: 1;
+	}
+}
+/* Safari, the one browser that hangs punctuation, scales it instead: until version 27 its zoom leaves a
+   length in rem, as the product's tokens are, at its full size. */
+@supports (hanging-punctuation: first) {
+	.closeUp {
+		width: calc(100% / 1.15);
+		height: calc(100% / 1.15);
+		zoom: 1;
+		scale: 1.15;
+		transform-origin: 0 0;
+	}
+	@media (max-width: 80rem) {
+		.closeUp {
+			width: 100%;
+			height: 100%;
+			scale: none;
+		}
+	}
+}

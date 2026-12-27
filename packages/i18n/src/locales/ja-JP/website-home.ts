@@ -24,8 +24,6 @@ export const jaJPWebsiteHomeMessages = {
 		'Orchbeeアプリの画面。一覧に5つのエージェントが並び、返事を待っているものが黄色で示されている',
 	'website.home.demo.pointPicture':
 		'Orchbeeアプリの画面。Claude Codeの隣に作成中のWebページがあり、その一部がClaude Codeに送るために選択されている',
-	'website.home.motion.pause': 'すべてのアニメーションを一時停止',
-	'website.home.motion.play': 'すべてのアニメーションを再生',
 	'website.home.agents.title': 'いつものエージェントが、そのまま動く',
 	'website.home.agents.lead':
 		'インストールも、ログインも、設定もそのまま。全部で30種類以上のエージェントに対応しています。',
@@ -41,13 +39,10 @@ export const jaJPWebsiteHomeMessages = {
 	'website.home.crew.title': 'プロンプトひとつで、48個のサブエージェントが動く',
 	'website.home.crew.lead':
 		'大きな仕事は、エージェントが自分で分割し、サブエージェントを起動します。それぞれに専用のターミナルがあるので、いつでも様子を見たり、介入したりできます。',
-	'website.home.crew.picture':
-		'Orchbeeアプリに並ぶ3つのリード エージェント。それぞれの下に、起動したサブエージェントが状態とともに表示され、合計は48個',
 	'website.home.back.title': 'ウィンドウを閉じても、続きはどこからでも',
 	'website.home.back.lead':
 		'エージェントはウィンドウの中ではなく、コンピューターのバックグラウンドで動いています。アプリからでも、どのターミナルからでも、もう一度開けます。',
 	'website.home.back.app': 'アプリで',
-	'website.home.back.closed': 'ウィンドウは閉じました。エージェントは作業を続けています。',
 	'website.home.back.terminal': 'ターミナルで、SSH経由でも',
 	'website.home.back.picture': 'Orchbeeアプリとターミナルに表示された同じエージェント',
 	'website.home.more.title': 'ほかの作業も全部、同じウィンドウで',
@@ -56,13 +51,9 @@ export const jaJPWebsiteHomeMessages = {
 	'website.home.worktrees.title': '作業ごとに専用のブランチを',
 	'website.home.worktrees.lead':
 		'サイドバーからGitワークツリーを開けば、エージェントが互いのファイルに触れることはありません。マージが済んだら、ブランチと一緒に削除できます。',
-	'website.home.worktrees.picture':
-		'Orchbeeアプリの画面。サイドバーに新しいワークツリーが追加されてCodexがその中で起動し、続いてマージ済みのワークツリーが削除される',
 	'website.home.commands.title': 'エージェントがエージェントを動かす',
 	'website.home.commands.lead':
 		'コマンドひとつで、エージェントが別のエージェントを起動し、仕事を渡して、その答えを読み取ります。',
-	'website.home.commands.picture':
-		'Orchbeeアプリの2つのターミナル。CodexがコマンドでClaude Codeを起動し、その答えを読んで、さらに1行送っている',
 	'website.home.search.title': '何でも見つかる',
 	'website.home.search.lead':
 		'エージェント、ワークスペース、ファイル、設定をまとめて検索できます。あなたを待っているエージェントは先頭に表示されます。',
@@ -71,8 +62,6 @@ export const jaJPWebsiteHomeMessages = {
 	'website.home.tabs.title': '何でも並べて使える',
 	'website.home.tabs.lead':
 		'エージェントも、ファイルも、Webページも、ターミナルも、すべてタブです。端にドラッグすればウィンドウを分割でき、手前に浮かせておくこともできます。',
-	'website.home.tabs.picture':
-		'Orchbeeアプリの画面。Webページとファイルがタブ バーからドラッグされ、エージェントの横と下に並ぶ',
 	'website.home.review.title': 'リリース前に、すべての変更に目を通す',
 	'website.home.review.lead':
 		'エージェントが変更した内容をファイルごとに確認し、その場でコミットできます。',
@@ -91,8 +80,6 @@ export const jaJPWebsiteHomeMessages = {
 	'website.home.machines.title': 'ほかのコンピューターも一緒に使える',
 	'website.home.machines.lead':
 		'SSHで接続できるマシンなら、どれでも追加できます。そのマシンのエージェントも同じ一覧に表示されます。',
-	'website.home.machines.picture':
-		'Orchbeeアプリに表示された、このコンピューターとほかの2台のワークスペースとターミナル',
 	'website.home.install.title': '無料のオープンソース。アカウント不要、テレメトリなし。',
 	'website.home.install.lead':
 		'Orchbeeはベータ版です。現在はWindows（x86_64）で動作します。macOS版とLinux版は開発中です。',

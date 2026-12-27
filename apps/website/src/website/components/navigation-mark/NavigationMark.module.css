@@ -1,0 +1,37 @@
+.mark {
+	display: block;
+	flex: none;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	border-radius: var(--ob-ref-radius-sm);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+.mark[data-size='tile'] {
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
+	font: var(--ob-sys-typography-label-md);
+}
+.mark text {
+	fill: currentColor;
+}
+.mark[data-color='blue'] {
+	background: var(--ob-sys-color-website-icon-blue-tile);
+	color: var(--ob-sys-color-website-icon-blue);
+}
+.mark[data-color='indigo'] {
+	background: var(--ob-sys-color-website-icon-indigo-tile);
+	color: var(--ob-sys-color-website-icon-indigo);
+}
+.mark[data-color='purple'] {
+	background: var(--ob-sys-color-website-icon-purple-tile);
+	color: var(--ob-sys-color-website-icon-purple);
+}
+.mark[data-color='teal'] {
+	background: var(--ob-sys-color-website-icon-teal-tile);
+	color: var(--ob-sys-color-website-icon-teal);
+}
+.mark[data-color='violet'] {
+	background: var(--ob-sys-color-website-icon-violet-tile);
+	color: var(--ob-sys-color-website-icon-violet);
+}

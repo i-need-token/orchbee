@@ -5,9 +5,6 @@ const TRACKS = [
 	['currents', 'current'],
 	['selects', 'selected'],
 	['actives', 'active'],
-	['alones', 'alone'],
-	['opens', 'open'],
-	['steps', 'step'],
 	['clocks', 'clock'],
 	['pans', 'pan'],
 ] as const;

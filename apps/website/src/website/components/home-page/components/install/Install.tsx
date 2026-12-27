@@ -49,7 +49,7 @@ export function Install({ release }: { release: Release }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<section className={styles['section']} id='install'>
-			<div className={styles['install']} data-reveal=''>
+			<div className={styles['install']}>
 				<SectionHead
 					title={t(messages.installTitle)}
 					lead={

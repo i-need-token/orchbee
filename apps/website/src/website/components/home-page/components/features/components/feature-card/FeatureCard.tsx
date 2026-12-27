@@ -12,7 +12,7 @@ export function FeatureCard({
 }: {
 	title: string;
 	lead: string;
-	look?: 'quiet' | 'cobalt';
+	look?: 'quiet' | 'petrol';
 	children: ReactNode;
 }): ReactElement {
 	return (

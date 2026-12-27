@@ -1,0 +1,70 @@
+/* The list over the box, both in the Panel's width; the column keeps from its edges what the product's
+   does. */
+.conversation {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+}
+/* The newest entry stands at the list's end, and the older ones fade out under the Panel's title. */
+.list {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	justify-content: flex-end;
+	min-height: 0;
+	padding: 0 var(--ob-ref-space-4) var(--ob-ref-space-8);
+	overflow: hidden;
+	mask-image: linear-gradient(to bottom, transparent, black var(--ob-ref-space-6));
+}
+/* Each entry keeps the room before it that the product gives it. */
+.said,
+.line,
+.answer,
+.changes {
+	flex: none;
+}
+.said {
+	display: flex;
+	justify-content: flex-end;
+	padding-block: var(--ob-ref-space-10) var(--ob-ref-space-4);
+}
+.bubble {
+	max-width: 80%;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border-radius: var(--ob-ref-radius-ui-xl);
+	background: var(--ob-sys-color-surface-subtle);
+}
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	min-height: var(--ob-ref-size-control-xs);
+	padding-top: var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+.sign {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-icon-md);
+	margin-right: var(--ob-ref-space-0-5);
+}
+.subject {
+	color: var(--ob-sys-color-text-secondary);
+}
+.answer {
+	display: grid;
+	gap: var(--ob-ref-space-4);
+	padding-top: var(--ob-ref-space-4);
+}
+.changes {
+	padding-top: var(--ob-ref-space-6);
+}
+.dock {
+	flex: none;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) var(--ob-ref-space-3);
+}

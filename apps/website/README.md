@@ -41,7 +41,7 @@ routes an address through the same table.
 
 A page component only lists its sections in order.
 
-The home page's column is `homeColumn` of `PageShell.module.css`, a container as wide as the screen allows up to 1320 pixels, which every home section composes. Content that rises into view carries `data-reveal`.
+The home page's column is `homeColumn` of `PageShell.module.css`, a container as wide as the screen allows up to 1320 pixels, which every home section composes.
 
 ### Adding a section
 
@@ -53,7 +53,7 @@ The home page's column is `homeColumn` of `PageShell.module.css`, a container as
 
 ### Activation
 
-`src/composition/entry.tsx` runs in the document head before the body renders. It marks the document with `data-js`, and with `data-motion` unless the visitor asked for reduced motion, so styles can show script-only states and start entrances hidden from the first paint. After the document loads it runs the list in `src/website/activations.ts`: the chrome's activations, then the home page's own list from `components/home-page/activations.ts`.
+`src/composition/entry.tsx` runs in the document head before the body renders. It marks the document with `data-js`, and with `data-motion` unless the visitor asked for reduced motion, so styles can show script-only states and leave out motion from the first paint. After the document loads it runs the list in `src/website/activations.ts`: the chrome's activations, then the home page's own list from `components/home-page/activations.ts`.
 
 An activation module is an `activate<Name>.ts` file beside its component that exports one function taking an `ActivationContext` (`src/website/activation.ts`). It finds its component by a data attribute and does nothing on a page without one. A control that only works with script renders `hidden` and is shown by its activation; one that also carries content the page needs renders `disabled` and is enabled by it. Under reduced motion nothing glides, turns or fades. The package declares only its stylesheets as side effects, so the browser bundle keeps the activations and drops every component the entry does not run; no website module may do work when it is imported, and no module an activation imports may import a message catalog, which would bring every catalog into the production script.
 
@@ -61,15 +61,17 @@ Every list runs on every page, so the activation of a component that the 404 pag
 
 ### The first screen and the demos
 
-Most visitors have never heard of Orchbee and give the page a few seconds. Someone who already uses Claude Code or Codex has to be able to say from the first screen alone, without scrolling, what Orchbee is and why they would want it. The head says what it is, and the demos under it (`home-page/components/demo/`) say why: three lines that can all be read at once, each with a window of its own that shows it happen in ten to fifteen seconds. The demos follow one another; pressing a line plays its demo, which then repeats, and a button stills every moving part of the page.
+Most visitors have never heard of Orchbee and give the page a few seconds. Someone who already uses Claude Code or Codex has to be able to say from the first screen alone, without scrolling, what Orchbee is and why they would want it. The head says what it is, and the demos under it (`home-page/components/demo/`) say why: three lines that can all be read at once, each with a window of its own that shows it happen in ten to fifteen seconds. The demos follow one another once and come to rest; pressing a line plays its demo again, and a button stops and starts them.
 
-The page never holds a visitor who scrolls: every demo and every figure plays by time, not by scroll position, and only while it is on the screen.
+They are the only part of the page that moves by itself. Every picture below them stands still and shows one thing at a size one can read, because a page that moves everywhere tires the eye and hides which motion matters. Give another part motion only where a still picture cannot make its point.
+
+The page never holds a visitor who scrolls: the demos play by time, not by scroll position, and only while they are on the screen.
 
 After changing the first screen, show a picture of it, and nothing else, to a reader who does not know Orchbee, such as an Agent started outside this repository, and ask what the product is, who it is for and why they would want it.
 
 ### Stories
 
-A picture that moves is a `Figure` (`components/figure/`) that tells a story. `tellStory` lists the story's moments, each by the milliseconds after the one before, and the component that draws the picture says at which of them a part shows, a value changes, a text types itself or a counter runs. The build writes those times into the markup, so a new story adds no script: `createFigurePlayer` plays them all and wakes only when the picture changes.
+Each demo's window is a `Figure` (`components/figure/`), which tells a story. `tellStory` lists the story's moments, each by the milliseconds after the one before, and the component that draws the picture says at which of them a part shows, a value changes, a text types itself or a counter runs. The build writes those times into the markup, so a new story adds no script: `createFigurePlayer` plays them all and wakes only when the picture changes.
 
 - The markup holds the story at one telling moment, `still`, which is the whole picture for a visitor without script. Choose one that makes the section's point alone.
 - Under reduced motion a story plays as well, but its picture changes at once.
@@ -77,7 +79,7 @@ A picture that moves is a `Figure` (`components/figure/`) that tells a story. `t
 
 ### Drawn product windows
 
-The home page draws the product from its real interface as HTML, never as screenshots. A window is built from parts that each work alone, so a later figure composes the parts it needs:
+The home page draws the product from its real interface as HTML, never as screenshots; the photographs in one stand in a web page that a drawn browser Tab shows. A window is built from parts that each work alone, so a later picture composes the parts it needs, and one that shows a single part leaves the window out (`DesktopCloseUp`):
 
 - A window keeps its real pixel size and zooms to the width of its nearest container with
   `zoom: min(tan(atan2(var(--ob-comp-website-window-room), <width>)), 1.3)`, which needs no script; a
@@ -92,10 +94,14 @@ The home page draws the product from its real interface as HTML, never as screen
   zooms, because scaling blurs a window's hairlines. A rule that sizes or moves a window exists in
   both forms.
 - The desktop application's drawn parts copy the product's metrics and use the product's own tokens (`--ob-sys-color-*`,
-  `--ob-comp-workbench-*`, the product type roles) rather than website tokens. Every window shows the
-  product's light look: its root sets `data-theme='light'`, and a drawn terminal takes the
-  `--ob-sys-color-website-terminal-*` tokens, which hold the Orchbee Light terminal theme and the
-  terminal interface's own roles under it.
+  `--ob-comp-workbench-*`, the product type roles) rather than website tokens, and the product's own
+  icons, whose drawings `@orchbee/ui/product-icon-drawings` holds.
+- A window shows the product's light look, or the color theme its `theme` names: its root sets
+  `data-theme` and `data-color-theme` as the product's does. A token that refers to a theme's colors
+  is worked out where it is declared, so one declared on the page's root keeps the page's colors in
+  every window; the token file declares those the windows use again under `[data-drawn-window]`.
+- A drawn terminal takes the `--ob-sys-color-website-terminal-*` tokens, which hold the Orchbee Light
+  terminal theme and the terminal interface's own roles under it, so only a light window shows one.
 - Nothing keeps the drawings in step with the product. After adding or changing a drawn part, and
   after the product changes one, compare it with the product's own interface, which `pnpm web:demo`
   shows over a simulated Session: every difference is a fault of the drawing.
@@ -149,4 +155,4 @@ The site stores nothing in the browser. Production has no cookies, third-party f
 
 Run the applicable root gate in [Verification](../../docs/VERIFICATION.md), plus `pnpm website:build` when changing pages, static generation, fonts, or delivery. `pnpm --filter @orchbee/website test` checks the server-free rendering rules for every page in every language and both release states: one headline, no `style` attribute, same-origin resources only, each release state's calls to action, and the canonical and language links of each page.
 
-Review the generated site through `pnpm website:preview` in a real browser: full-page pictures at desktop and narrow widths in every language whose copy or layout changed, the published and unpublished states, and the 404 pages. Look at them in Chrome, Firefox and Safari's engine, and in that engine's older versions too, where drawn windows and Chinese line ends have gone wrong while every other browser was right; Playwright brings the engine to every system, and an older Playwright release brings an older one. Also check keyboard focus, the menu at narrow widths, copy buttons, the language menu, reduced motion, disabled JavaScript, and the absence of requests to other origins. On the home page, watch the three demos and every figure play a whole round, press the demos' lines and the pause button, and scroll past them while they play, at desktop and phone sizes. A computer whose animation effects are off, as in Windows' accessibility settings, asks every page for reduced motion, so check there that the browser does not before judging how the page moves. These browser checks are manual evidence, not covered by the unit suite.
+Review the generated site through `pnpm website:preview` in a real browser: full-page pictures at desktop and narrow widths in every language whose copy or layout changed, the published and unpublished states, and the 404 pages. Look at them in Chrome, Firefox and Safari's engine, and in that engine's older versions too, where drawn windows and Chinese line ends have gone wrong while every other browser was right; Playwright brings the engine to every system, and an older Playwright release brings an older one. Also check keyboard focus, the menu at narrow widths, copy buttons, the language menu, reduced motion, disabled JavaScript, and the absence of requests to other origins. On the home page, watch the three demos play one after the other and come to rest, press their lines and the pause button, scroll past them while they play, and dress the window in several themes with the pointer and from the keyboard, at desktop and phone sizes. A computer whose animation effects are off, as in Windows' accessibility settings, asks every page for reduced motion, so check there that the browser does not before judging how the page moves. These browser checks are manual evidence, not covered by the unit suite.

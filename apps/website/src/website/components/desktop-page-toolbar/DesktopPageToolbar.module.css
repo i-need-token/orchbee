@@ -4,18 +4,18 @@
 	align-items: center;
 	gap: var(--ob-ref-space-2);
 	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2);
-	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	white-space: nowrap;
 }
-/* A switch in one trough: what is chosen stands on it as a plate. */
+/* A switch on one quiet track: what is chosen is filled with the sheet's color. */
 .switch {
 	display: flex;
 	flex: none;
 	align-items: stretch;
+	box-sizing: border-box;
 	height: var(--ob-ref-size-control-xs);
 	padding: var(--ob-ref-space-0-5);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-sys-color-surface-hovered);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-subtle);
 }
 .choice {
 	display: flex;
@@ -27,8 +27,7 @@
 	font: var(--ob-sys-typography-control-sm);
 }
 .choice[data-selected] {
-	background: var(--ob-sys-color-surface-raised);
-	box-shadow: var(--ob-sys-shadow-raised);
+	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
 }
 .field {
@@ -36,6 +35,7 @@
 	flex: 0 1 calc(11 * var(--ob-ref-size-control-xs));
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
+	box-sizing: border-box;
 	height: var(--ob-ref-size-control-xs);
 	margin-left: auto;
 	padding-inline: var(--ob-ref-space-1-5);
@@ -54,13 +54,25 @@
 	display: flex;
 	flex: none;
 	gap: var(--ob-ref-space-0-5);
-	margin-left: auto;
 }
 .tool {
-	display: grid;
+	display: flex;
 	flex: none;
-	place-items: center;
-	width: var(--ob-ref-size-control-xs);
+	justify-content: center;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
 	height: var(--ob-ref-size-control-xs);
-	color: var(--ob-sys-color-icon-secondary);
+	padding-inline: calc((var(--ob-ref-size-control-xs) - var(--ob-ref-size-icon-sm)) / 2);
+	color: var(--ob-sys-color-icon-muted);
+}
+.count {
+	display: grid;
+	place-items: center;
+	width: fit-content;
+	min-width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
 }

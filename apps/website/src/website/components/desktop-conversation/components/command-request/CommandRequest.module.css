@@ -1,0 +1,68 @@
+/* The box is raised as the current tile of the shell is, with the same edge on every side. */
+.box {
+	display: flex;
+	flex-direction: column;
+	padding: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-ui-xl);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
+	color: var(--ob-sys-color-text-primary);
+}
+.title {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-1-5);
+	font: var(--ob-sys-typography-label-lg);
+}
+.sign {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-icon-md);
+}
+/* What there is to decide on starts under the title's words. */
+.details {
+	display: grid;
+	padding-inline: var(--ob-ref-space-8) var(--ob-ref-space-2);
+}
+.command {
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+}
+.answers {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-1-5);
+	padding-top: var(--ob-ref-space-1-5);
+}
+.yes {
+	display: flex;
+	gap: var(--ob-ref-space-0-5);
+}
+.button,
+.menu {
+	display: grid;
+	flex: none;
+	place-items: center;
+	height: var(--ob-ref-size-control-sm);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+.menu {
+	width: var(--ob-ref-size-control-sm);
+}
+.button {
+	padding-inline: var(--ob-ref-space-2-5);
+	font: var(--ob-sys-typography-control-sm);
+}
+.button:not([data-primary]) {
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+.button[data-primary],
+.menu {
+	background: var(--ob-sys-color-action-primary);
+	color: var(--ob-sys-color-action-primary-text);
+}

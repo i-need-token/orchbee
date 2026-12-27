@@ -76,18 +76,6 @@
 	position: relative;
 	min-height: var(--ob-ref-length-website-viewport-height);
 }
-/* Content revealed as it scrolls into view: activation marks it data-in. Without script, or under
-   reduced motion, it is simply there. */
-.root [data-reveal] {
-	transition:
-		opacity var(--ob-sys-motion-duration-website-800) var(--ob-sys-motion-easing-website-ease),
-		transform var(--ob-sys-motion-duration-website-800) var(--ob-sys-motion-easing-website-ease);
-}
-:global(html[data-motion]) .root [data-reveal]:not([data-in]) {
-	opacity: 0;
-	transform: translateY(var(--ob-ref-length-website-20));
-}
-
 /* The column of the chrome every page shares and of the 404 page. */
 .wrap {
 	max-width: var(--ob-ref-length-website-1320);

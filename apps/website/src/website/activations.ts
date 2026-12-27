@@ -6,7 +6,6 @@ import { homePageActivations } from './components/home-page/activations';
 import { activateLanguageMenu } from './components/language-menu/activateLanguageMenu';
 import { activateLattice } from './components/lattice/activateLattice';
 import { activateLanguageLinks } from './language-link/activateLanguageLinks';
-import { activateReveal } from './components/page-shell/activateReveal';
 import { activateSiteHeader } from './components/site-header/activateSiteHeader';
 
 // Everything the static pages need from script, in the order it runs. The page chrome comes first;
@@ -19,7 +18,6 @@ export const activations: readonly Activation[] = [
 	activateLanguageLinks,
 	activateLanguageMenu,
 	activateLattice,
-	activateReveal,
 	activateCopyButtons,
 	...homePageActivations,
 ];

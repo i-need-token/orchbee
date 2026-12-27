@@ -28,8 +28,8 @@ const FACTS = {
 	all: messages.factsAll,
 } as const satisfies Record<OfferedPlatforms, unknown>;
 
-// The Agents behind the number in the sentence under the slogan, whose marks take turns before it.
-const OTHERS = ['Grok', 'OpenCode', 'Cursor', 'GitHub Copilot', 'Pi', 'Amp'] as const;
+// The Agents whose marks stand before the number of the others in the sentence under the slogan.
+const OTHERS = ['Grok', 'OpenCode', 'Cursor'] as const;
 
 /** An Agent's name in a sentence, after its mark. */
 function named(agent: string): (chunks: readonly ReactNode[]) => ReactElement {
@@ -44,11 +44,11 @@ function named(agent: string): (chunks: readonly ReactNode[]) => ReactElement {
 	};
 }
 
-/** The number of the other Agents, after a mark that changes from one of them to the next. */
+/** The number of the other Agents, after the marks of a few of them. */
 function others(chunks: readonly ReactNode[]): ReactElement {
 	return (
 		<span className={styles['agent']}>
-			<span className={styles['turns']}>
+			<span className={styles['others']}>
 				{OTHERS.map((agent) => {
 					const mark = AGENT_MARK_DRAWINGS.get(agent);
 					return mark === undefined ? null : <AgentMark key={agent} drawing={mark} size='word' />;

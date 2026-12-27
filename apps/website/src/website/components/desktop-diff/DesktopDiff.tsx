@@ -2,8 +2,6 @@ import type { ReactElement } from 'react';
 
 import { colorCode } from '../desktop-code/colorCode';
 import { DesktopCode } from '../desktop-code/DesktopCode';
-import { cueOf } from '../figure/figure-attributes';
-import type { Cue } from '../figure/tellStory';
 import styles from './DesktopDiff.module.css';
 
 /** A line of a changed file: `-` before one the change took away, `+` before one it added, a space
@@ -47,17 +45,11 @@ function numbered(lines: readonly DiffLine[]): readonly NumberedLine[] {
  * its number before and after the change, the sign of a line taken away or added, and its code, whose
  * changed parts stand out from the line.
  */
-export function DesktopDiff({
-	lines,
-	cue,
-}: {
-	lines: readonly DiffLine[];
-	cue: Cue;
-}): ReactElement {
+export function DesktopDiff({ lines }: { lines: readonly DiffLine[] }): ReactElement {
 	const rows = numbered(lines);
 	const code = colorCode(rows.map(({ text }) => text));
 	return (
-		<div className={styles['diff']} data-cut='' data-cue={cueOf(cue)}>
+		<div className={styles['diff']} data-cut=''>
 			{rows.map(({ change, before, after }, row) => (
 				<div
 					className={styles['line']}

@@ -1,35 +1,40 @@
-/* The sidebar button, then the Session switcher 8 px after it, both a small control's height. */
+/* The traffic lights stand in the narrow bar's top band and reach past it: the name starts where they
+   end, 76 px from the window's start. */
 .controls {
 	display: flex;
 	flex: none;
-	gap: var(--ob-ref-space-2);
-	height: var(--ob-ref-size-control-sm);
+	align-items: center;
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	padding-inline: calc(
+			var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-comp-workbench-rail-inline-size)
+		)
+		var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	white-space: nowrap;
 }
-
-.button {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: var(--ob-ref-size-control-sm);
-	border-radius: var(--ob-ref-radius-ui-md);
-	color: var(--ob-sys-color-icon-secondary);
+.name {
+	flex: 1;
 }
-
-/* The switcher at rest, a ghost button with its transparent edge: the Session's label at the label
-   role, ahead of a muted ⌄. */
+/* The switcher at rest, a ghost button: the Session's label, ahead of a muted ⌄. */
 .switcher {
 	display: flex;
 	flex: none;
 	align-items: center;
 	gap: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-size-control-sm);
 	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1-5);
-	border: var(--ob-ref-border-width-default) solid transparent;
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-label-md);
-	white-space: nowrap;
 }
-
 .disclosure {
 	display: flex;
 	color: var(--ob-sys-color-icon-muted);
+}
+.button {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	margin-left: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-icon-secondary);
 }

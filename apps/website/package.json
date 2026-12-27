@@ -22,7 +22,7 @@
 		"@fontsource-variable/jetbrains-mono": "^5.3.0",
 		"@orchbee/design-tokens": "workspace:*",
 		"@orchbee/i18n": "workspace:*",
-		"@vscode/codicons": "catalog:",
+		"@orchbee/ui": "workspace:*",
 		"react": "catalog:",
 		"react-dom": "catalog:"
 	},

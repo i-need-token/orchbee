@@ -22,8 +22,8 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.demo.needsYouPicture': 'Orchbee 应用：列表里有五个 Agent，等你回答的那个标成黄色',
 	'website.home.demo.pointPicture':
 		'Orchbee 应用：Claude Code 旁边是它正在做的网页，选中网页的一部分就能发给它',
-	'website.home.motion.pause': '暂停所有动画',
-	'website.home.motion.play': '播放所有动画',
+	'website.home.demo.pause': '暂停演示',
+	'website.home.demo.play': '播放演示',
 	'website.home.agents.title': '你在用的 Agent，直接就能跑',
 	'website.home.agents.lead': '安装、登录和设置都照旧，一共支持 30 多种 Agent。',
 	'website.home.compare.label': '开很多终端，还是用 Orchbee',
@@ -34,15 +34,19 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.compare.orchbee.lead': '黄色的那个在等你。',
 	'website.home.compare.orchbee.picture':
 		'同样的十个 Agent 列在 Orchbee 的边栏里，等你回答的那个标成黄色',
+	'website.home.conversation.title': '把终端变成对话',
+	'website.home.conversation.lead':
+		'Antigravity CLI 怎么回答、改了哪些文件、想运行什么命令，都清清楚楚。想看终端，随时一键切回。',
+	'website.home.conversation.picture':
+		'Orchbee 应用：Antigravity CLI 以对话的形式显示，有它的回答、改过的文件和一条等你批准的命令，旁边是它正在做的网页',
 	'website.home.crew.title': '一句话，48 个子 Agent 开工',
 	'website.home.crew.lead':
 		'大活儿由你的 Agent 自己拆分，再启动子 Agent 去做。每个子 Agent 都有自己的终端，你随时可以进去看，也可以插手。',
 	'website.home.crew.picture':
-		'Orchbee 应用里的三个主 Agent，下面列出它们启动的 48 个子 Agent 和各自的状态',
+		'Orchbee 应用里，一个 Agent 把 48 个模块分了出去，列表中它的下面是每个子 Agent 的状态',
 	'website.home.back.title': '关掉窗口也不停，在哪儿都能接上',
 	'website.home.back.lead': 'Agent 在你电脑的后台运行，不依赖窗口。从应用或任意终端都能重新打开。',
 	'website.home.back.app': '在应用里',
-	'website.home.back.closed': '窗口关了，Agent 还在干活。',
 	'website.home.back.terminal': '在终端里，SSH 也行',
 	'website.home.back.picture': '同一批 Agent 在 Orchbee 应用和终端里',
 	'website.home.more.title': '其他的事，也都在这个窗口里',
@@ -51,19 +55,18 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.worktrees.lead':
 		'在边栏里新建一个 Git 工作树，几个 Agent 就不会改到同一份文件。合并以后，工作树和分支一起移除。',
 	'website.home.worktrees.picture':
-		'Orchbee 应用：边栏里新建了一个工作树，Codex 在里面开工，随后移除了一个已合并的工作树',
+		'Orchbee 应用：边栏里的工作区各在自己的分支上，旁边是新建工作树的小表单',
 	'website.home.commands.title': 'Agent 也能指挥 Agent',
 	'website.home.commands.lead': 'Agent 用一条命令就能启动另一个 Agent，把活交给它，再读它的回答。',
 	'website.home.commands.picture':
-		'Orchbee 应用的两个终端里，Codex 用一条命令启动 Claude Code，读到它的回答，又补了一句',
+		'Orchbee 应用的两个终端里，Codex 用一条命令启动了 Claude Code，Claude Code 正在做分到的那部分',
 	'website.home.search.title': '想找什么，搜一下就到',
 	'website.home.search.lead': 'Agent、工作区、文件和设置都能搜，等你处理的 Agent 排在最前面。',
 	'website.home.search.picture': 'Orchbee 应用里的搜索：输入一个词，列出匹配的 Agent、工作区和文件',
 	'website.home.tabs.title': '什么都能并排放',
 	'website.home.tabs.lead':
 		'Agent、文件、网页和终端都是标签页。拖到边上就能分屏，也可以让它浮在最上面。',
-	'website.home.tabs.picture':
-		'Orchbee 应用：从标签栏拖出一个网页和一个文件，分别放到 Agent 的旁边和下方',
+	'website.home.tabs.picture': 'Orchbee 应用：Agent、它改过的文件和它正在做的网页并排放在一起',
 	'website.home.review.title': '提交之前，先看清每处改动',
 	'website.home.review.lead': 'Agent 改了什么，一个文件一个文件看，看完当场提交。',
 	'website.home.review.picture': 'Orchbee 应用里一个改过的文件和全部改动的列表',
@@ -75,7 +78,10 @@ export const zhCNWebsiteHomeMessages = {
 	'website.home.graph.picture': 'Orchbee 应用里所有分支的提交连成的一张图',
 	'website.home.machines.title': '其他电脑也能一起用',
 	'website.home.machines.lead': 'SSH 能连上的机器都可以加进来，上面的 Agent 也出现在同一个列表里。',
-	'website.home.machines.picture': 'Orchbee 应用里这台电脑和另外两台电脑上的工作区和终端',
+	'website.home.machines.picture': 'Orchbee 应用的同一个列表里，有这台电脑和另外两台电脑上的 Agent',
+	'website.home.themes.title': '换成你喜欢的样子',
+	'website.home.themes.lead': '十款浅色、十款深色主题，主题色随你定。白天和晚上可以各用一款。',
+	'website.home.themes.picture': 'Orchbee 应用的几种浅色和深色主题',
 	'website.home.install.title': '免费开源，不用注册，没有遥测',
 	'website.home.install.lead':
 		'Orchbee 处于测试阶段，目前支持 Windows（x86_64）；macOS 和 Linux 版本正在开发中。',

@@ -653,10 +653,10 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - Source: <https://github.com/microsoft/vscode-codicons>
 - License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/)
 - Use in Orchbee: unmodified glyphs rendered with Orchbee theme colors and sizes, in the code
-  editor's own widgets, whose font the `monaco-editor` package carries, and in the website's drawings
-  of the desktop application; Orchbee's own controls draw Orchbee's own icons
+  editor's own widgets, whose font the `monaco-editor` package carries; Orchbee's own controls draw
+  Orchbee's own icons
 - License text: [`Codicons-LICENSE.txt`](apps/web/licenses/Codicons-LICENSE.txt)
-- Carried by: Desktop application, website
+- Carried by: Desktop application
 
 Codicons is licensed separately from Orchbee. The upstream copyright and license remain with their respective owners.
 
@@ -673,9 +673,10 @@ Codicons is licensed separately from Orchbee. The upstream copyright and license
   built-in languages
 - License: MIT
 - Use in Orchbee: the unmodified icon font and icon theme of the file icons in
-  [`packages/ui/src/file-icon/`](packages/ui/src/file-icon/), drawn in Orchbee theme colors
+  [`packages/ui/src/file-icon/`](packages/ui/src/file-icon/), drawn in Orchbee theme colors, and the
+  outlines of two of its glyphs in the website's drawings of the desktop application
 - License text and notice: [`NOTICE`](packages/ui/src/file-icon/upstream/NOTICE)
-- Carried by: Desktop application
+- Carried by: Desktop application, website
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 > associated documentation files (the "Software"), to deal in the Software without restriction,
@@ -698,7 +699,7 @@ Codicons is licensed separately from Orchbee. The upstream copyright and license
 - Source: <https://github.com/lobehub/lobe-icons>
 - Package and revision: `@lobehub/icons-static-svg@1.94.0`, `fbd2d56e3f734e889f1373e71c8368cc4e60e0d7`
 - License: MIT
-- Use in Orchbee: adapted SVG path data for the Amp, Antigravity, Claude Code, Cline, CodeBuddy, Codex, Cursor, Devin, Doubao CLI, Gemini CLI, GitHub Copilot, Grok, Hermes Agent, Kilo, Kimi, Kiro, MastraCode, MiMo Code, MiniMax Code, OpenClaw, OpenCode, Pi, Qoder CLI, and Qwen Code Agent identity icons, plus the Huawei and Meta marks for DevEco Code and Muse Code; the website's drawings of the desktop application use the Antigravity, Claude Code, Codex, and OpenCode icons
+- Use in Orchbee: adapted SVG path data for the Amp, Antigravity, Claude Code, Cline, CodeBuddy, Codex, Cursor, Devin, Doubao CLI, Gemini CLI, GitHub Copilot, Grok, Hermes Agent, Kilo, Kimi, Kiro, MastraCode, MiMo Code, MiniMax Code, OpenClaw, OpenCode, Pi, Qoder CLI, and Qwen Code Agent identity icons, plus the Huawei and Meta marks for DevEco Code and Muse Code; the website names Agents with the same icons
 - Carried by: Desktop application, website
 
 The product names and trademarks represented by these icons remain the property of their respective owners. Their descriptive use does not imply endorsement.
@@ -748,7 +749,7 @@ names belong to their owners.
 - Source snapshot: fetched 2026-08-29, SHA-256 `9419975a0c24961341221c4cec18703db26a989fa037768f92cda74e3769fe05`
 - License: MIT
 - Use in Orchbee: adapted SVG path and gradient data for the OMP Agent identity icon
-- Carried by: Desktop application
+- Carried by: Desktop application, website
 
 The OMP product name and trademark remain the property of their respective owners. Its descriptive use does not imply endorsement.
 
@@ -766,6 +767,20 @@ The OMP product name and trademark remain the property of their respective owner
 > NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 > DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 > OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Unsplash Photographs
+
+- Source: [a lamp and books on a table](https://unsplash.com/photos/a-lamp-and-books-on-a-table-ulh3-dLSXjI)
+  and [a wooden chair](https://unsplash.com/photos/a-wooden-chair-with-a-white-blanket-on-it-3eohcSTafAo)
+- License: [Unsplash License](https://unsplash.com/license)
+- Use in Orchbee: cropped, scaled and converted to WebP as the products of the made-up shop whose page
+  the website draws in a browser Tab of the desktop application
+- Carried by: website
+
+> Unsplash grants you an irrevocable, nonexclusive, worldwide copyright license to download, copy,
+> modify, distribute, perform, and use photos from Unsplash for free, including for commercial
+> purposes, without permission from or attributing the photographer or Unsplash. This license does not
+> include the right to compile photos from Unsplash to replicate a similar or competing service.
 
 ## Inno Setup
 

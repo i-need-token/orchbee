@@ -1,8 +1,10 @@
 import type { ReactElement, ReactNode } from 'react';
 
-import { trackOf } from '../figure/figure-attributes';
-import type { Track } from '../figure/tellStory';
+import { stillOf, trackOf } from '../figure/figure-attributes';
+import type { Changing } from '../figure/tellStory';
 import { WindowControls } from '../window-controls/WindowControls';
+import { DesktopRail, type DesktopRailProject } from '../desktop-rail/DesktopRail';
+import { SHOP_PROJECTS } from '../desktop-rail/shop-projects';
 import styles from './DesktopWindow.module.css';
 
 /**
@@ -14,40 +16,47 @@ import styles from './DesktopWindow.module.css';
  */
 type DesktopWindowSize = 'full' | 'wide' | 'band' | 'fit';
 
+/** A color theme of the product: whether it is light or dark, and its `name` unless it is the one the
+ * product starts with. */
+export interface DesktopWindowTheme {
+	readonly polarity: 'light' | 'dark';
+	readonly name?: string;
+}
+
 /** The column a `wide` window's holder starts with where it is too narrow for all of it: the Sidebar, the
  * main area or the main area's second half. */
 export type DesktopWindowColumn = 'sidebar' | 'main' | 'half';
 
 /**
- * The Orchbee desktop application in its window, as it shows on a Mac to every visitor: the
- * traffic lights over the start of its sidebar, or of its Tab strip while the sidebar is hidden, then
- * the main area (`children`: a Tab strip and the Panels), the File Bar where it is docked (`fileBar`),
- * what lies over all of it while it is open, such as a menu or a dialog (`over`), and on top the
- * `pointer` of the figure it belongs to. Its colors are the product's own
- * system colors in the light look its root scopes. Where a `wide` window does not fit its holder, it
- * moves over to the column its story has come to (`column`). `closePlace` names its close button for a
- * pointer.
- * It is a picture, labelled by `label`.
+ * The Orchbee desktop application in its window, as it shows on a Mac to every visitor: one ground,
+ * on which lie the narrow bar of Projects (`projects`) under the traffic lights, the Sidebar's list
+ * (`sidebar`) with every Project or the one `chosen`, the main area (`children`: an Area, or several side
+ * by side), the File Bar where it is docked (`fileBar`), and on top the `pointer` of the figure it belongs
+ * to. Its colors are the product's own system colors in the color theme its root scopes (`theme`). Where a
+ * `wide` window does not fit its holder, it moves over to one of its columns (`column`), such as the one
+ * its story has come to. It is a picture, labelled by `label`.
  */
 export function DesktopWindow({
 	label,
 	size,
+	theme = { polarity: 'light' },
 	column,
+	projects = SHOP_PROJECTS,
+	chosen,
 	sidebar,
 	fileBar,
-	over,
 	pointer,
-	closePlace,
 	children,
 }: {
 	label: string;
 	size: DesktopWindowSize;
-	column?: Track<DesktopWindowColumn>;
+	theme?: DesktopWindowTheme;
+	column?: Changing<DesktopWindowColumn>;
+	projects?: readonly DesktopRailProject[];
+	chosen?: string;
 	sidebar?: ReactNode;
 	fileBar?: ReactNode;
-	over?: ReactNode;
 	pointer?: ReactNode;
-	closePlace?: string;
 	children: ReactNode;
 }): ReactElement {
 	return (
@@ -55,19 +64,19 @@ export function DesktopWindow({
 			className={styles['window']}
 			data-drawn-window=''
 			data-size={size}
-			data-pan={column?.still}
+			data-pan={column === undefined ? undefined : stillOf(column)}
 			data-pans={trackOf(column)}
-			data-sidebar={sidebar === undefined ? undefined : ''}
 			data-file-bar={fileBar === undefined ? undefined : ''}
-			data-theme='light'
+			data-theme={theme.polarity}
+			data-color-theme={theme.name}
 			role='img'
 			aria-label={label}
 		>
+			<DesktopRail projects={projects} chosen={chosen} beside={sidebar !== undefined} />
 			{sidebar === undefined ? null : <div className={styles['sidebar']}>{sidebar}</div>}
 			<div className={styles['main']}>{children}</div>
 			{fileBar === undefined ? null : <div className={styles['fileBar']}>{fileBar}</div>}
-			<WindowControls closePlace={closePlace} />
-			{over}
+			<WindowControls />
 			{pointer}
 		</div>
 	);

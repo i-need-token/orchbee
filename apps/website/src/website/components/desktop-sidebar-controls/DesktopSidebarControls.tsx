@@ -1,27 +1,28 @@
 import { sessionSwitcherMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
-import { Codicon } from '../codicon/Codicon';
+import { ProductIcon } from '../product-icon/ProductIcon';
 import styles from './DesktopSidebarControls.module.css';
 
 /**
- * The sidebar button and the Session switcher after it, as the desktop application draws them at
- * the start of its Sidebar's top row, or at the start of its Tab strip while the Sidebar is hidden.
- * The switcher names the default Session; it is product chrome and follows the page language.
+ * The top row of the desktop application's Sidebar: the product's name after the traffic lights, the
+ * Session switcher, and at the row's end the button that hides the list. The switcher names the default
+ * Session; it is product chrome and follows the page language.
  */
 export function DesktopSidebarControls(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
-		<span className={styles['controls']}>
-			<span className={styles['button']}>
-				<Codicon name='layout-sidebar-left' />
-			</span>
+		<div className={styles['controls']}>
+			<span className={styles['name']}>Orchbee</span>
 			<span className={styles['switcher']}>
 				{t(sessionSwitcherMessages.defaultLabel)}
 				<span className={styles['disclosure']}>
-					<Codicon name='chevron-down' size='disclosure' />
+					<ProductIcon name='chevron-down' size='disclosure' />
 				</span>
 			</span>
-		</span>
+			<span className={styles['button']}>
+				<ProductIcon name='sidebar-left' />
+			</span>
+		</div>
 	);
 }

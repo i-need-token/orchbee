@@ -45,9 +45,6 @@ catalogs:
     '@types/react-dom':
       specifier: ^19.2.3
       version: 19.2.3
-    '@vscode/codicons':
-      specifier: 0.0.45
-      version: 0.0.45
     class-variance-authority:
       specifier: ^0.7.1
       version: 0.7.1
@@ -361,9 +358,9 @@ importers:
       '@orchbee/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
-      '@vscode/codicons':
-        specifier: 'catalog:'
-        version: 0.0.45
+      '@orchbee/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       react:
         specifier: 'catalog:'
         version: 19.2.7
@@ -3311,9 +3308,6 @@ packages:
 
   '@vitest/utils@4.1.10':
     resolution: {integrity: sha512-fy9am/HWxbaGt/Sawrp90vt6Y6jQwf1RX77cz3uwoJwJVMli/e1IEwRPnMNJ7vKfPTwo0diXifkpPvwH9v7nGA==}
-
-  '@vscode/codicons@0.0.45':
-    resolution: {integrity: sha512-1KAZ7XCMagp5Gdrlr4bbbcAqgcIL623iO1wW6rfcSVGAVUQvR0WP7bQx1SbJ11gmV3fdQTSEFIJQ/5C+HuVasw==}
 
   '@vscode/diff@0.0.2-145':
     resolution: {integrity: sha512-atPcmNrAU4B8OsbrmqYlHbZREt//m8z52o400YA8uuvq3Be5wnmIhLoLqhMum7Jv7kRC0FE+m3WAUbaZF681wg==}
@@ -7950,8 +7944,6 @@ snapshots:
       '@vitest/pretty-format': 4.1.10
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.0
-
-  '@vscode/codicons@0.0.45': {}
 
   '@vscode/diff@0.0.2-145': {}
 

@@ -1,13 +1,13 @@
 import type { ReactElement } from 'react';
 
-import { Codicon } from '../../../../../codicon/Codicon';
+import { ProductIcon } from '../../../../../product-icon/ProductIcon';
+import { DesktopArea } from '../../../../../desktop-area/DesktopArea';
 import { DesktopMenu } from '../../../../../desktop-menu/DesktopMenu';
 import { DesktopPagePanel } from '../../../../../desktop-page-panel/DesktopPagePanel';
 import { DesktopPanel } from '../../../../../desktop-panel/DesktopPanel';
-import {
-	DesktopSidebar,
-	type DesktopSidebarWorkspace,
-} from '../../../../../desktop-sidebar/DesktopSidebar';
+import type { ListedProject } from '../../../../../desktop-project-list/DesktopProjectList';
+import { DesktopSidebar } from '../../../../../desktop-sidebar/DesktopSidebar';
+import { DesktopSplit } from '../../../../../desktop-split/DesktopSplit';
 import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStrip';
 import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
 import { Figure } from '../../../../../figure/Figure';
@@ -37,7 +37,6 @@ import {
 	type TerminalRow,
 } from '../../../../../terminal-text/terminal-row';
 import { OrdersPage } from './components/orders-page/OrdersPage';
-import styles from './PageWindow.module.css';
 
 // Claude Code opens the page it works on; the person points at a part of it and says what to change.
 // Titles, the page and the terminal's contents are English in every page language.
@@ -125,31 +124,33 @@ const COMPOSER: readonly TerminalRow[] = claudeComposer(
 
 const STATE = track('working', ['opened', 'done'], ['enter', 'working'], ['done', 'done']);
 
-const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
+const PROJECTS: readonly ListedProject[] = [
 	{
-		name: 'orders',
-		branch: 'new-orders-page',
-		selected: true,
-		changes: [
-			{ added: 318, removed: 204, cue: cue('start', 'built') },
-			{ added: 336, removed: 228, cue: cue('built') },
+		name: 'shop',
+		workspaces: [
+			{
+				name: 'orders',
+				color: 'indigo',
+				branch: 'new-orders-page',
+				selected: true,
+				agents: [{ title: TITLE, state: STATE, current: true }],
+			},
+			{
+				name: 'passkeys',
+				color: 'violet',
+				branch: 'feat/passkeys',
+				agents: [
+					{ title: 'Add passkey login', state: 'working' },
+					{ title: 'Write the passkey API', state: 'working' },
+				],
+			},
+			{
+				name: 'search',
+				color: 'teal',
+				branch: 'faster-search',
+				agents: [{ title: 'Speed up search', state: 'done' }],
+			},
 		],
-		agents: [{ title: TITLE, provider: 'Claude Code', state: STATE, current: true }],
-	},
-	{
-		name: 'passkeys',
-		branch: 'feat/passkeys',
-		changes: [{ added: 276, removed: 18 }],
-		agents: [
-			{ title: 'Add passkey login', provider: 'Claude Code', state: 'working' },
-			{ title: 'Write the passkey API', provider: 'Codex', state: 'working' },
-		],
-	},
-	{
-		name: 'search',
-		branch: 'faster-search',
-		changes: [{ added: 130, removed: 47 }],
-		agents: [{ title: 'Speed up search', provider: 'Antigravity CLI', state: 'done' }],
 	},
 ];
 
@@ -160,12 +161,13 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
  */
 export function PageWindow({ label, hidden }: { label: string; hidden: boolean }): ReactElement {
 	return (
-		<Figure story={STORY} demo hidden={hidden}>
+		<Figure story={STORY} hidden={hidden}>
 			<DesktopWindow
 				label={label}
 				size='wide'
 				column={track('main', ['opened', 'half'], [['sent', 200], 'main'], ['edit', 'half'])}
-				sidebar={<DesktopSidebar project='shop' workspaces={WORKSPACES} />}
+				chosen='shop'
+				sidebar={<DesktopSidebar projects={PROJECTS} />}
 				pointer={
 					<Pointer
 						places={track(
@@ -180,46 +182,54 @@ export function PageWindow({ label, hidden }: { label: string; hidden: boolean }
 					/>
 				}
 			>
-				<DesktopTabStrip
-					tabs={[{ title: TITLE, state: STATE, active: true }, { title: 'pnpm dev' }]}
-				/>
-				<div className={styles['panels']}>
-					<DesktopPanel
-						title={TITLE}
-						state={STATE}
-						focus={track('on', ['pick', 'off'], ['sent', 'on'])}
-						alone={track('on', ['opened', 'off'])}
-						rows={ROWS}
-						pinned={COMPOSER}
-					/>
-					<DesktopPagePanel
-						address='localhost:5173/orders'
-						picking={track('off', ['pick', 'on'], ['chosen', 'off'])}
-						pickPlace='pick'
-						cue={cue('opened')}
-						menu={
-							<DesktopMenu
-								cue={cue('menu', 'sent')}
-								items={[
-									{
-										heading: 'Send to',
-										mark: <StateGlyph state='done' host='desktop' />,
-										label: `${TITLE} · Claude Code`,
-										active: track('off', ['onAgent', 'on']),
-										place: 'agent',
-									},
-									{ mark: <Codicon name='copy' />, label: 'Copy Reference Only', parted: true },
-								]}
-							/>
-						}
-					>
-						<OrdersPage
-							bars={cue('built')}
-							line={cue('start', 'built')}
-							picked={cue('over', 'sent')}
+				<DesktopArea
+					strip={
+						<DesktopTabStrip
+							tabs={[{ title: TITLE, state: STATE, active: true }, { title: 'pnpm dev' }]}
 						/>
-					</DesktopPagePanel>
-				</div>
+					}
+				>
+					<DesktopSplit>
+						<DesktopPanel
+							title={TITLE}
+							state={STATE}
+							focus={track('on', ['pick', 'off'], ['sent', 'on'])}
+							rows={ROWS}
+							pinned={COMPOSER}
+						/>
+						<DesktopPagePanel
+							address='localhost:5173/orders'
+							picking={track('off', ['pick', 'on'], ['chosen', 'off'])}
+							pickPlace='pick'
+							cue={cue('opened')}
+							menu={
+								<DesktopMenu
+									cue={cue('menu', 'sent')}
+									items={[
+										{
+											heading: 'Send to',
+											mark: <StateGlyph state='done' host='desktop' />,
+											label: `${TITLE} · Claude Code`,
+											active: track('off', ['onAgent', 'on']),
+											place: 'agent',
+										},
+										{
+											mark: <ProductIcon name='copy' />,
+											label: 'Copy Reference Only',
+											parted: true,
+										},
+									]}
+								/>
+							}
+						>
+							<OrdersPage
+								bars={cue('built')}
+								line={cue('start', 'built')}
+								picked={cue('over', 'sent')}
+							/>
+						</DesktopPagePanel>
+					</DesktopSplit>
+				</DesktopArea>
 			</DesktopWindow>
 		</Figure>
 	);

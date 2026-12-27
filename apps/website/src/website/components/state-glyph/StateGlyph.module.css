@@ -49,12 +49,15 @@
 .terminal[data-state='failed'] {
 	color: var(--ob-sys-color-website-state-failed-on-paper);
 }
-/* In the desktop application it takes the one size the product draws a state glyph at, and its status
-   colors. */
+/* In the desktop application it takes the product's two sizes and its status colors. */
 .desktop {
 	width: var(--ob-ref-size-icon-xs);
 	height: var(--ob-ref-size-icon-xs);
 	color: var(--ob-sys-color-status-agent-idle);
+}
+.desktop[data-sign] {
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
 }
 .desktop[data-state='working'] {
 	color: var(--ob-sys-color-status-working);
@@ -62,8 +65,13 @@
 .desktop[data-state='attention'] {
 	color: var(--ob-sys-color-status-attention);
 }
+/* Done asks nothing of the person, so the product mutes its green a little. */
 .desktop[data-state='done'] {
-	color: var(--ob-sys-color-status-agent-done);
+	color: color-mix(
+		in oklab,
+		var(--ob-sys-color-status-agent-done) 78%,
+		var(--ob-sys-color-status-agent-idle)
+	);
 }
 .desktop[data-state='failed'] {
 	color: var(--ob-sys-color-status-agent-error);

@@ -1,14 +1,14 @@
 import type { ReactElement, ReactNode } from 'react';
 
-import { Codicon, type CodiconName } from '../codicon/Codicon';
+import { ProductIcon, type ProductIconName } from '../product-icon/ProductIcon';
 import { cueOf, present, trackOf } from '../figure/figure-attributes';
 import type { Cue, Flag } from '../figure/tellStory';
 import styles from './DesktopPagePanel.module.css';
 
-function Command({ icon }: { icon: CodiconName }): ReactElement {
+function Command({ icon }: { icon: ProductIconName }): ReactElement {
 	return (
 		<span className={styles['command']}>
-			<Codicon name={icon} />
+			<ProductIcon name={icon} />
 		</span>
 	);
 }
@@ -51,7 +51,7 @@ export function DesktopPagePanel({
 					data-actives={trackOf(picking)}
 					data-place={pickPlace}
 				>
-					<Codicon name='inspect' />
+					<ProductIcon name='inspect' />
 				</span>
 				<Command icon='ellipsis' />
 				{alone ? null : <Command icon='close' />}

@@ -23,8 +23,6 @@ export const esESWebsiteHomeMessages = {
 		'La aplicación Orchbee: cinco agentes en una lista, con el que espera una respuesta marcado en amarillo',
 	'website.home.demo.pointPicture':
 		'La aplicación Orchbee: Claude Code junto a la página que está creando, con una parte de la página seleccionada para enviársela',
-	'website.home.motion.pause': 'Pausar todas las animaciones',
-	'website.home.motion.play': 'Reproducir todas las animaciones',
 	'website.home.agents.title': 'Funciona con los agentes que ya usas',
 	'website.home.agents.lead':
 		'La misma instalación, las mismas cuentas, la misma configuración. Más de 30 agentes en total.',
@@ -40,13 +38,10 @@ export const esESWebsiteHomeMessages = {
 	'website.home.crew.title': 'Un prompt, 48 subagentes trabajando',
 	'website.home.crew.lead':
 		'Tu agente divide los trabajos grandes e inicia él mismo los subagentes. Cada uno tiene su propio terminal, así que puedes echar un vistazo o intervenir cuando quieras.',
-	'website.home.crew.picture':
-		'Tres agentes principales en la aplicación Orchbee y, en una lista debajo de ellos, los 48 subagentes que han iniciado, con sus estados',
 	'website.home.back.title': 'Cierra la ventana. Continúa donde quieras.',
 	'website.home.back.lead':
 		'Los agentes se ejecutan en segundo plano en tu ordenador, no en la ventana. Vuelve a abrirlos en la aplicación o en cualquier terminal.',
 	'website.home.back.app': 'En la aplicación',
-	'website.home.back.closed': 'Ventana cerrada. Tus agentes siguen trabajando.',
 	'website.home.back.terminal': 'En un terminal, también por SSH',
 	'website.home.back.picture': 'Los mismos agentes en la aplicación Orchbee y en un terminal',
 	'website.home.more.title': 'Todo lo demás, en la misma ventana',
@@ -55,13 +50,9 @@ export const esESWebsiteHomeMessages = {
 	'website.home.worktrees.title': 'Dale a cada tarea su propia rama',
 	'website.home.worktrees.lead':
 		'Abre un árbol de trabajo de Git desde la barra lateral y ningún agente tocará los archivos de otro. Una vez combinado, quítalo junto con su rama.',
-	'website.home.worktrees.picture':
-		'La aplicación Orchbee: se añade un árbol de trabajo nuevo a la barra lateral y Codex se inicia en él; después se quita otro ya combinado',
 	'website.home.commands.title': 'Un agente puede dirigir a otros',
 	'website.home.commands.lead':
 		'Con un solo comando, un agente inicia otro, le pasa trabajo y lee su respuesta.',
-	'website.home.commands.picture':
-		'Codex inicia Claude Code con un comando, lee su respuesta y le envía una línea más, en dos terminales de la aplicación Orchbee',
 	'website.home.search.title': 'Encuentra lo que sea',
 	'website.home.search.lead':
 		'Agentes, espacios de trabajo, archivos y configuración. Los agentes que te esperan aparecen primero.',
@@ -70,8 +61,6 @@ export const esESWebsiteHomeMessages = {
 	'website.home.tabs.title': 'Pon lo que quieras lado a lado',
 	'website.home.tabs.lead':
 		'Agentes, archivos, páginas web y terminales: todo son pestañas. Arrastra una a un borde para dividir la ventana o déjala flotando por encima.',
-	'website.home.tabs.picture':
-		'La aplicación Orchbee: una página web y un archivo se arrastran fuera de la barra de pestañas y quedan al lado y debajo del agente',
 	'website.home.review.title': 'Revisa cada cambio antes de publicarlo',
 	'website.home.review.lead':
 		'Repasa archivo por archivo lo que ha cambiado un agente y confirma los cambios ahí mismo.',
@@ -90,8 +79,6 @@ export const esESWebsiteHomeMessages = {
 	'website.home.machines.title': 'Usa también tus otros ordenadores',
 	'website.home.machines.lead':
 		'Añade cualquier máquina a la que accedas por SSH. Sus agentes aparecen en la misma lista.',
-	'website.home.machines.picture':
-		'Espacios de trabajo y terminales de este ordenador y de otros dos en la aplicación Orchbee',
 	'website.home.install.title':
 		'Gratuito y de código abierto. Sin\u00A0cuentas ni\u00A0telemetría.',
 	'website.home.install.lead':

@@ -1,0 +1,12 @@
+/* The hairline and the shadow around it lift it off the ground. */
+.sheet {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	min-height: 0;
+	overflow: hidden;
+	border-radius: var(--ob-comp-workbench-sheet-radius);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: var(--ob-sys-shadow-sheet);
+}

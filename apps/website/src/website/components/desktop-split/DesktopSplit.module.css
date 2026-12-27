@@ -1,0 +1,16 @@
+.split {
+	display: flex;
+	gap: var(--ob-ref-border-width-default);
+	min-height: 0;
+	background-color: var(--ob-sys-color-surface-canvas);
+	background-image: linear-gradient(
+		var(--ob-sys-color-border-default),
+		var(--ob-sys-color-border-default)
+	);
+}
+.split[data-way='down'] {
+	flex-direction: column;
+}
+.split > * {
+	flex: 1 1 0;
+}

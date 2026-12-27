@@ -2,71 +2,38 @@
 .pile {
 	position: absolute;
 	inset: 0;
+	overflow: hidden;
 }
 .window {
 	position: absolute;
 }
-/* What the person has brought to the front lies over the rest, the last one on top. */
-.window[data-step='1'] {
-	z-index: var(--ob-ref-layer-website-frame);
-}
-.window[data-step='2'] {
-	z-index: calc(2 * var(--ob-ref-layer-website-frame));
-}
-.window[data-step='3'] {
-	z-index: calc(3 * var(--ob-ref-layer-website-frame));
-}
-.window[data-step='4'] {
-	z-index: calc(4 * var(--ob-ref-layer-website-frame));
-}
-.window[data-step='5'] {
-	z-index: calc(5 * var(--ob-ref-layer-website-frame));
-}
-/* Where the pointer presses a window: at a part of it that shows from under those raised before. */
-.place {
-	position: absolute;
-	top: 8%;
-	left: 26%;
-}
-.window:nth-child(9) .place {
-	top: 72%;
-	left: 12%;
-}
-.window:nth-child(8) .place {
-	top: 44%;
-	left: 27%;
-}
-.window:nth-child(6) .place {
-	top: 68%;
-	left: 52%;
-}
 .window:nth-child(1) {
-	inset: 10% auto auto 72%;
+	inset: 6% auto auto 60%;
 }
 .window:nth-child(2) {
-	inset: 66% auto auto 66%;
+	inset: 70% auto auto 62%;
 }
 .window:nth-child(3) {
-	inset: 70% auto auto -16%;
+	inset: 74% auto auto -10%;
 }
 .window:nth-child(4) {
-	inset: 0% auto auto 4%;
+	inset: 1% auto auto 5%;
 }
 .window:nth-child(5) {
-	inset: 4% auto auto 50%;
+	inset: 44% auto auto 70%;
 }
 .window:nth-child(6) {
-	inset: 24% auto auto 27%;
+	inset: 25% auto auto 26%;
 }
 .window:nth-child(7) {
-	inset: 48% auto auto 55%;
+	inset: 62% auto auto 45%;
 }
 .window:nth-child(8) {
-	inset: 34% auto auto -6%;
+	inset: 36% auto auto -12%;
 }
 .window:nth-child(9) {
-	inset: 26% auto auto 62%;
+	inset: 15% auto auto 57%;
 }
 .window:nth-child(10) {
-	inset: 62% auto auto 20%;
+	inset: 55% auto auto 13%;
 }

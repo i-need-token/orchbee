@@ -1,6 +1,5 @@
 /* The product's mark box: a 16 px cell with the mark drawn at 14 px inside it, in primary text where
-   a mark takes the text color. It is quieter than the title, as the product draws it on an Agent
-   that is neither current nor under the pointer, and at full strength on the current Agent. */
+   a mark takes the text color. */
 .mark {
 	display: inline-flex;
 	flex: none;
@@ -9,9 +8,6 @@
 	width: var(--ob-ref-size-icon-md);
 	height: var(--ob-ref-size-icon-md);
 	color: var(--ob-sys-color-text-primary);
-}
-.mark:not([data-current]) {
-	opacity: var(--ob-sys-opacity-muted);
 }
 .mark > svg {
 	width: var(--ob-ref-size-icon-sm);

@@ -23,8 +23,6 @@ export const deDEWebsiteHomeMessages = {
 		'Die Orchbee-App: fünf Agenten in einer Liste; der Agent, der auf eine Antwort wartet, ist gelb markiert',
 	'website.home.demo.pointPicture':
 		'Die Orchbee-App: Claude Code neben der Seite, die es baut; ein Teil der Seite ist ausgewählt und wird an Claude Code gesendet',
-	'website.home.motion.pause': 'Alle Animationen anhalten',
-	'website.home.motion.play': 'Alle Animationen abspielen',
 	'website.home.agents.title': 'Läuft mit den Agenten, die Sie schon nutzen',
 	'website.home.agents.lead':
 		'Gleiche Installation, gleiche Anmeldung, gleiche Einstellungen. Insgesamt mehr als 30 Agenten.',
@@ -40,13 +38,10 @@ export const deDEWebsiteHomeMessages = {
 	'website.home.crew.title': 'Ein Prompt, 48 Sub-\u2060Agenten bei der Arbeit',
 	'website.home.crew.lead':
 		'Ihr Agent teilt eine große Aufgabe auf und startet die Sub-\u2060Agenten selbst. Jeder hat sein eigenes Terminal, sodass Sie jederzeit hineinsehen oder eingreifen können.',
-	'website.home.crew.picture':
-		'Drei leitende Agenten in der Orchbee-App, darunter aufgelistet die 48 Sub-Agenten, die sie gestartet haben, mit ihrem Status',
 	'website.home.back.title': 'Fenster schließen. Überall weitermachen.',
 	'website.home.back.lead':
 		'Die Agenten laufen im Hintergrund auf Ihrem Computer, nicht im Fenster. Öffnen Sie sie wieder in der App oder in einem beliebigen Terminal.',
 	'website.home.back.app': 'In der App',
-	'website.home.back.closed': 'Fenster geschlossen. Ihre Agenten arbeiten weiter.',
 	'website.home.back.terminal': 'Im Terminal, auch über SSH',
 	'website.home.back.picture': 'Dieselben Agenten in der Orchbee-App und in einem Terminal',
 	'website.home.more.title': 'Alles andere im selben Fenster',
@@ -55,13 +50,9 @@ export const deDEWebsiteHomeMessages = {
 	'website.home.worktrees.title': 'Ein eigener Branch für jede Aufgabe',
 	'website.home.worktrees.lead':
 		'Öffnen Sie einen Git-Worktree aus der Seitenleiste, und Ihre Agenten kommen sich bei den Dateien nie in die Quere. Nach dem Merge entfernen Sie ihn samt Branch.',
-	'website.home.worktrees.picture':
-		'Die Orchbee-App: In der Seitenleiste kommt ein neuer Worktree hinzu, und Codex startet darin; danach wird ein bereits gemergter Worktree entfernt',
 	'website.home.commands.title': 'Agenten können Agenten steuern',
 	'website.home.commands.lead':
 		'Mit einem Befehl startet ein Agent einen anderen, übergibt ihm Arbeit und liest seine Antwort.',
-	'website.home.commands.picture':
-		'In zwei Terminals der Orchbee-App startet Codex mit einem Befehl Claude Code, liest die Antwort und schickt noch eine Zeile hinterher',
 	'website.home.search.title': 'Alles finden',
 	'website.home.search.lead':
 		'Agenten, Arbeitsbereiche, Dateien und Einstellungen. Agenten, die auf Sie warten, stehen ganz oben.',
@@ -70,8 +61,6 @@ export const deDEWebsiteHomeMessages = {
 	'website.home.tabs.title': 'Alles nebeneinander anordnen',
 	'website.home.tabs.lead':
 		'Agenten, Dateien, Webseiten und Terminals: alles Tabs. Ziehen Sie einen an den Rand, um das Fenster zu teilen, oder lassen Sie ihn frei darüber schweben.',
-	'website.home.tabs.picture':
-		'Die Orchbee-App: Eine Webseite und eine Datei werden aus der Tableiste gezogen und stehen dann neben und unter dem Agenten',
 	'website.home.review.title': 'Jede Änderung lesen, bevor sie rausgeht',
 	'website.home.review.lead':
 		'Gehen Sie Datei für Datei durch, was ein Agent geändert hat, und committen Sie es gleich dort.',
@@ -89,8 +78,6 @@ export const deDEWebsiteHomeMessages = {
 	'website.home.machines.title': 'Auch Ihre anderen Computer nutzen',
 	'website.home.machines.lead':
 		'Fügen Sie jede Maschine hinzu, die Sie über SSH erreichen. Die Agenten dort erscheinen in derselben Liste.',
-	'website.home.machines.picture':
-		'Arbeitsbereiche und Terminals auf diesem und zwei weiteren Computern in der Orchbee-App',
 	'website.home.install.title':
 		'Kostenlos und Open Source. Kein\u00A0Konto, keine\u00A0Telemetrie.',
 	'website.home.install.lead':

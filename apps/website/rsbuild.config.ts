@@ -10,7 +10,11 @@ export default defineConfig(({ command }) => ({
 		pluginReact(),
 		...(command === 'dev' ? [pluginSourceBuild({ sourceField: '@orchbee/source' })] : []),
 	],
-	output: { cssModules: { localIdentName: 'ob-[name]-[local]-[hash:base64:5]' } },
+	output: {
+		cssModules: { localIdentName: 'ob-[name]-[local]-[hash:base64:5]' },
+		// The Content Security Policy loads fonts and pictures only from the site, so none may be inlined.
+		dataUriLimit: { font: 0, image: 0 },
+	},
 	environments: {
 		web: {
 			source: { entry: { index: './src/composition/entry.tsx' } },
@@ -22,8 +26,6 @@ export default defineConfig(({ command }) => ({
 			},
 			output: {
 				distPath: { root: 'dist' },
-				// The Content Security Policy loads fonts only from the site, so none may be inlined.
-				dataUriLimit: { font: 0 },
 				// Brand files and the faces that stand in for a Mac's fonts are published as they are;
 				// public/ adds the Cloudflare headers file.
 				copy: [

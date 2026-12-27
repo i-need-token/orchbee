@@ -1,0 +1,174 @@
+/* Text beside an icon sits on the icon's center line as the product sets it: trimmed to cap height and
+   raised by the shared shift, padded so ascenders and descenders stay inside the truncation clip. */
+.beside {
+	padding-block: var(--ob-ref-space-1);
+	overflow: hidden;
+	text-box: trim-both cap alphabetic;
+	text-overflow: ellipsis;
+	translate: 0 var(--ob-ref-text-icon-center-shift);
+	white-space: nowrap;
+}
+.projectName,
+.name,
+.lineText,
+.title {
+	composes: beside;
+}
+.list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: start;
+	gap: var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+.project {
+	display: grid;
+	gap: var(--ob-ref-space-0-5);
+}
+.heading {
+	display: flex;
+	align-items: center;
+	height: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1) 0 var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+/* A Workspace's rows touch, and the room between rows lies between Workspaces, so each reads as one
+   block with its Agents. */
+.workspaces {
+	display: grid;
+	gap: var(--ob-ref-space-1-5);
+}
+.workspace {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+/* 38 px = 4 + 18 + 12 + 4: the name line holds the row's tools, and the branch line runs 4 px under
+   its type's line height. */
+.row {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	padding: var(--ob-ref-space-1);
+	padding-left: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+/* What is current is the list's one raised place. A Workspace leaves it to the current Agent it shows. */
+.row[data-selected],
+.agent[data-current] {
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current-inset);
+	color: var(--ob-sys-color-text-primary);
+}
+.workspace:has(.agent[data-current]:not([hidden], [data-cue$='off'])) > .row[data-selected] {
+	background: none;
+	box-shadow: none;
+}
+/* Where a figure's pointer presses the row: past the start of its lines, so they stay readable. */
+.place {
+	position: absolute;
+	top: 60%;
+	left: 72%;
+}
+.line1,
+.line2 {
+	display: flex;
+	align-items: center;
+}
+.line1 {
+	height: var(--ob-ref-size-control-2xs);
+}
+.line2 {
+	height: var(--ob-ref-space-3);
+	padding: 0 var(--ob-ref-space-2) 0 calc(var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5));
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+/* The icon is centered on the column its Agents hang from, so it reaches 2 px past it on each side. */
+.lead {
+	display: inline-flex;
+	flex: none;
+	justify-content: center;
+	width: var(--ob-ref-size-icon-sm);
+	margin-right: var(--ob-ref-space-1-5);
+}
+.name,
+.lineText {
+	flex: 0 1 auto;
+}
+/* One level in: a sign starts at its Workspace name's edge, the hexagon's 2 px inset taken back. The
+   title ends 12 px in, or gives way to what the row ends with. */
+.agent {
+	position: relative;
+	display: grid;
+	grid-template-columns: var(--ob-ref-size-control-2xs) minmax(0, 1fr) auto;
+	grid-template-rows: var(--ob-ref-size-control-sm);
+	align-items: center;
+	column-gap: var(--ob-ref-space-1-5);
+	padding: 0 var(--ob-ref-space-3) 0
+		calc(
+			var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) + var(--ob-ref-space-1-5) -
+				var(--ob-ref-space-0-5)
+		);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-secondary);
+}
+/* A hairline ties each row to what started it: down from the Workspace's icon to the middle of the
+   row's first line, then across with a 6 px curve, to 4 px short of the sign. */
+.agent::before {
+	position: absolute;
+	grid-row: 1 / 2;
+	inset-block: 0 50%;
+	inset-inline-start: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) / 2 - var(--ob-ref-border-width-default) / 2
+	);
+	box-sizing: border-box;
+	width: calc(
+		var(--ob-ref-size-icon-sm) / 2 + var(--ob-ref-border-width-default) / 2 +
+			var(--ob-ref-space-0-5)
+	);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-end-start-radius: var(--ob-ref-radius-ui-sm);
+	content: '';
+}
+.row + .agent::before {
+	inset-block-start: var(--ob-ref-space-1);
+}
+/* Past a row that another follows, the Workspace's line runs on. */
+.agent:has(~ .agent:not([hidden], [data-cue$='off']))::after {
+	position: absolute;
+	inset-block: calc(var(--ob-ref-size-control-sm) / 2 - var(--ob-ref-radius-ui-sm)) 0;
+	inset-inline-start: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-size-icon-sm) / 2 - var(--ob-ref-border-width-default) / 2
+	);
+	width: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-default);
+	content: '';
+}
+/* A row folded over its sub-Agents lists their states on a further 12 px line under its title,
+   wrapping as the width needs, 4 px clear of the row's end. */
+.agent[data-status-line] {
+	grid-template-rows: var(--ob-ref-size-control-sm) auto;
+	padding-bottom: var(--ob-ref-space-1);
+}
+.statusLine {
+	display: flex;
+	flex-wrap: wrap;
+	grid-row: 2;
+	grid-column: 2 / -1;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	margin-top: calc(var(--ob-ref-space-1) * -1);
+}
+.glyph,
+.status {
+	display: inline-flex;
+}
+/* The other computer the Agent runs on, which a person can have the rows end with. */
+.end {
+	display: flex;
+	align-items: center;
+	font: var(--ob-sys-typography-label-sm);
+}

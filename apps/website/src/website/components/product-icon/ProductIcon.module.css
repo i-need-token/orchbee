@@ -1,0 +1,15 @@
+.regular,
+.disclosure,
+.large {
+	flex: none;
+	width: var(--ob-ref-size-icon-sm);
+	height: var(--ob-ref-size-icon-sm);
+}
+.disclosure {
+	width: var(--ob-ref-size-icon-xs);
+	height: var(--ob-ref-size-icon-xs);
+}
+.large {
+	width: var(--ob-ref-size-icon-lg);
+	height: var(--ob-ref-size-icon-lg);
+}

@@ -1,0 +1,45 @@
+.changes {
+	display: flex;
+	flex-direction: column;
+	padding: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}
+.header,
+.file,
+.more {
+	display: flex;
+	align-items: center;
+	height: var(--ob-ref-size-control-sm);
+	padding-inline: var(--ob-ref-space-2);
+	white-space: nowrap;
+}
+.file {
+	gap: var(--ob-ref-space-1-5);
+}
+.name {
+	color: var(--ob-sys-color-text-primary);
+}
+.fact {
+	font: var(--ob-sys-typography-label-sm);
+}
+.more {
+	gap: var(--ob-ref-space-1);
+}
+/* The counts keep to the line's end, small beside what changed. */
+.counts {
+	display: flex;
+	flex: none;
+	gap: var(--ob-ref-space-1);
+	margin-left: auto;
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+.added {
+	color: var(--ob-sys-color-git-lines-added);
+}
+.removed {
+	color: var(--ob-sys-color-git-lines-removed);
+}

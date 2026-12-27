@@ -1,0 +1,76 @@
+/* On the window's ground, as the product lays it out: the mark below the band the traffic lights stand
+   in, a 36 px slot for each Project, and the doors at the foot. */
+.rail {
+	position: relative;
+	display: flex;
+	box-sizing: border-box;
+	flex: none;
+	flex-direction: column;
+	align-items: center;
+	width: var(--ob-comp-workbench-rail-inline-size);
+	padding-block: var(--ob-comp-workbench-horizontal-chrome-height) var(--ob-ref-space-1);
+}
+/* The line between it and the list is as long as the sheets are high. */
+.rail[data-beside]::after {
+	position: absolute;
+	inset-block: var(--ob-comp-workbench-horizontal-chrome-height)
+		calc(var(--ob-comp-workbench-region-inset) + var(--ob-comp-workbench-sheet-inset));
+	inset-inline-end: 0;
+	width: var(--ob-ref-border-width-default);
+	background: var(--ob-sys-color-border-subtle);
+	content: '';
+}
+.all,
+.project,
+.door {
+	position: relative;
+	display: grid;
+	flex: none;
+	place-items: center;
+}
+.all {
+	width: var(--ob-ref-size-control-md);
+	height: var(--ob-ref-size-control-md);
+	margin: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-comp-workbench-sheet-radius);
+}
+:is(.all, .project)[data-current] {
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
+}
+.mark {
+	display: block;
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+}
+.projects {
+	display: grid;
+	gap: var(--ob-ref-space-1);
+	padding-block: var(--ob-ref-space-0-5);
+}
+.project {
+	width: var(--ob-ref-size-control-lg);
+	height: var(--ob-ref-size-control-lg);
+	border-radius: var(--ob-comp-workbench-sheet-radius);
+}
+/* What asks for the person sits over the tile's lower end corner; every other state shows nothing. */
+.state {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline-end: 0;
+	display: flex;
+}
+.state:not([data-state='attention'], [data-state='failed']) {
+	display: none;
+}
+.foot {
+	display: grid;
+	gap: var(--ob-ref-space-1);
+	margin-block-start: auto;
+}
+.door {
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	margin: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-icon-secondary);
+}

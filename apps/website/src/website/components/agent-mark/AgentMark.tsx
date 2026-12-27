@@ -1,7 +1,5 @@
 import { useId, type ReactElement } from 'react';
 
-import { present, trackOf } from '../figure/figure-attributes';
-import type { Flag } from '../figure/tellStory';
 import type { AgentMarkDrawing } from './agent-mark-drawings';
 import styles from './AgentMark.module.css';
 
@@ -17,28 +15,20 @@ function fillOf(paint: AgentMarkDrawing['paint'], gradientId: string): string {
 }
 
 /**
- * An Agent's product mark at the end of its desktop sidebar row, in the box the product gives it, at
- * full strength on the current row (`current`); or, among the page's own words and always at full
- * strength, `large`, 44 px, or `word`, as tall as the words beside it.
+ * An Agent's product mark, in the box the desktop application gives it; or, among the page's own words,
+ * `large`, 44 px, or `word`, as tall as the words beside it.
  */
 export function AgentMark({
 	drawing,
-	current = false,
 	size,
 }: {
 	drawing: AgentMarkDrawing;
-	current?: Flag;
 	size?: 'large' | 'word';
 }): ReactElement {
 	const gradientId = useId();
 	const { paint } = drawing;
 	return (
-		<span
-			className={styles['mark']}
-			data-current={size === undefined ? present(current) : ''}
-			data-currents={trackOf(current)}
-			data-size={size}
-		>
+		<span className={styles['mark']} data-size={size}>
 			<svg viewBox={drawing.viewBox} overflow='visible' aria-hidden='true'>
 				{drawing.ground === undefined ? null : (
 					<path d={drawing.ground.path} fill={drawing.ground.color} />

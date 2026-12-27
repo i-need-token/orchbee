@@ -27,13 +27,18 @@ const DEMOS = [
 ] as const;
 
 // Three short lines that say why a person would want Orchbee, and under them the product's window, which
-// plays the one that is chosen. `activateDemo` plays them one after the other, and nothing depends on
-// scrolling. Without script the window shows the picture that tells the first one best, and the lines
-// are plain text.
+// plays the one that is chosen. `activateDemo` plays them once, one after the other, and nothing depends
+// on scrolling; it is the one thing on the page that moves by itself. Without script the window shows
+// the picture that tells the first one best, and the lines are plain text.
 export function Demo(): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
-		<section className={styles['demo']} aria-label={t(messages.demoLabel)} data-demo=''>
+		<section
+			className={styles['demo']}
+			aria-label={t(messages.demoLabel)}
+			data-demo=''
+			data-rests=''
+		>
 			<div className={styles['head']}>
 				<ol className={styles['lines']}>
 					{DEMOS.map(({ line }, index) => (
@@ -57,10 +62,10 @@ export function Demo(): ReactElement {
 					className={styles['toggle']}
 					type='button'
 					hidden
-					aria-label={t(messages.motionPause)}
-					data-motion-toggle=''
-					data-pause-label={t(messages.motionPause)}
-					data-play-label={t(messages.motionPlay)}
+					aria-label={t(messages.demoPlay)}
+					data-demo-toggle=''
+					data-pause-label={t(messages.demoPause)}
+					data-play-label={t(messages.demoPlay)}
 				>
 					<span className={styles['pause']}>
 						<Icon name='pause' />

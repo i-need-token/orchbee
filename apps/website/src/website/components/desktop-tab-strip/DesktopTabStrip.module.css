@@ -1,96 +1,61 @@
-/* The horizontal Tab strip on the product's track color, a line under it; the active Tab stands on
-   the surface of what it shows and covers the line, so the two read as one. */
+/* A row of Tabs on the window's ground. Its first Tab starts with the sheet below. */
 .strip {
 	position: relative;
 	display: flex;
-	align-items: stretch;
-	padding-left: var(--ob-ref-space-3);
-	background-color: var(--ob-sys-color-surface-canvas);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-subtle),
-		var(--ob-sys-color-surface-subtle)
-	);
+	align-items: center;
+	padding-left: var(--ob-comp-workbench-sheet-inset);
 	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
 	white-space: nowrap;
+}
+/* A floating window's first Tab stands as far from the window's side as from its top. */
+.strip[data-end='floating'] {
+	padding-left: var(--ob-comp-floating-frame-tab-inset);
+	background:
+		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
+		var(--ob-sys-color-surface-raised);
 }
 /* The File Bar button floats over the strip's end. */
 .strip[data-end='toggle'] {
-	padding-right: calc(var(--ob-ref-space-3) * 2 + var(--ob-ref-size-control-sm));
+	padding-right: calc(
+		var(--ob-ref-space-2) + var(--ob-ref-size-control-sm) + var(--ob-ref-space-3)
+	);
 }
-.strip::after {
-	position: absolute;
-	inset: auto 0 0;
-	height: var(--ob-ref-border-width-default);
-	background: var(--ob-sys-color-border-default);
-	content: '';
-}
-/* While the Sidebar is hidden, the strip starts past the traffic lights a Mac draws at the window's
-   start, which start at x 12: the sidebar button at x 76 and the Session switcher after it, at the
-   strip's middle, its first Tab 8 px after them. */
-.start {
-	display: flex;
+.newTab,
+.newTabMenu,
+.areaMenu,
+.fileBarToggle {
+	display: grid;
 	flex: none;
-	align-items: center;
-	margin-right: var(--ob-ref-space-2);
-	padding-left: calc(var(--ob-ref-space-16) + var(--ob-ref-space-3) - var(--ob-ref-space-2));
+	place-items: center;
+	width: var(--ob-ref-size-control-sm);
+	height: var(--ob-ref-size-control-sm);
+	color: var(--ob-sys-color-icon-secondary);
 }
-/* Every Tab stands on a surface of its own, 4 px from the strip's edges and from the next one's. */
+/* Tabs stand 4 px apart, and give up their room before the buttons do: the active one down to its icon
+   and its close button, the others down to their icon. */
 .tab {
-	position: relative;
-	z-index: var(--ob-ref-layer-raised);
 	display: flex;
-	flex: none;
+	flex: 0 1 auto;
 	align-items: center;
+	box-sizing: border-box;
 	width: var(--ob-ref-length-website-178);
-	margin: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) 0;
-	padding: 0 var(--ob-ref-space-1) 0 var(--ob-ref-length-website-7);
-	border-radius: var(--ob-ref-radius-ui-sm);
-	background: var(--ob-comp-tab-strip-tab-surface);
+	min-width: var(--ob-ref-size-control-md);
+	height: var(--ob-ref-size-control-sm);
+	margin-right: var(--ob-ref-space-1);
+	padding-left: var(--ob-comp-workbench-tab-icon-inset);
+	border-radius: var(--ob-ref-radius-ui-md);
 }
-/* The active Tab reaches down to what it shows and joins it, while its row stays level with the other
-   Tabs'. */
+.strip[data-end='cut'] .tab {
+	flex-shrink: 0;
+}
+/* The active Tab is the row's one raised place. */
 .tab[data-active] {
-	margin-bottom: 0;
-	padding-bottom: var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
-	background: var(--ob-sys-color-surface-canvas);
+	min-width: var(--ob-ref-length-website-72);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-label-md);
-}
-.tab[data-active]::after {
-	position: absolute;
-	inset: 0;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-bottom: none;
-	border-radius: inherit;
-	content: '';
-}
-/* The strip the keys act on, among several, caps its active Tab with a straight bar in the selection's
-   color, whose ends the Tab's round corners cut. */
-.strip[data-focus] .tab[data-active]::after {
-	border-top-color: transparent;
-	background: linear-gradient(
-			var(--ob-sys-color-border-selected),
-			var(--ob-sys-color-border-selected)
-		)
-		top / 100% var(--ob-ref-border-width-strong) no-repeat border-box;
-}
-/* What the person drags stays in its place, quieter, until they let it go. */
-.tab[data-selected] > * {
-	opacity: var(--ob-sys-opacity-disabled);
-}
-/* Tabs give up their room before the buttons do: the active one down to its icon and its close button,
-   the others down to their icon. */
-.strip:not([data-end='cut']) {
-	overflow: hidden;
-}
-.strip:not([data-end='cut']) .tab {
-	flex-shrink: 1;
-	min-width: var(--ob-ref-size-control-md);
-	overflow: hidden;
-}
-.strip:not([data-end='cut']) .tab[data-active] {
-	min-width: var(--ob-ref-length-website-72);
 }
 .icon {
 	display: grid;
@@ -101,7 +66,7 @@
 }
 .title {
 	flex: 1;
-	margin-left: var(--ob-ref-space-2);
+	margin-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
 	overflow: hidden;
 	mask-image: linear-gradient(
 		to right,
@@ -110,66 +75,39 @@
 		transparent 100%
 	);
 }
-.title[data-file] {
-	margin-left: var(--ob-ref-space-1-5);
-}
 /* A file the next one opened would take the place of. */
 .title[data-passing] {
 	font-style: italic;
 }
+/* A Tab at rest keeps the room of its close button, which shows on the active one. */
 .close {
 	display: grid;
 	flex: none;
 	place-items: center;
-	width: var(--ob-ref-length-website-20);
-	height: var(--ob-ref-length-website-20);
+	width: var(--ob-ref-size-control-xs);
+	height: var(--ob-ref-size-control-xs);
+	margin-right: var(--ob-ref-space-0-5);
 	color: var(--ob-sys-color-icon-secondary);
 }
-.newTab,
-.newTabMenu,
-.fileBarToggle {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: var(--ob-ref-size-control-sm);
-	height: var(--ob-ref-size-control-sm);
-	color: var(--ob-sys-color-icon-secondary);
+.tab:not([data-active]) .close {
+	visibility: hidden;
+}
+.newTabMenu {
+	width: var(--ob-ref-length-website-20);
+	margin-left: var(--ob-ref-space-0-5);
 }
 /* An Area's menu ends its strip, 4 px from its edge, or before the room of the File Bar button. */
 .areaMenu {
-	display: grid;
-	flex: none;
-	place-items: center;
-	align-self: center;
-	width: var(--ob-ref-size-control-sm);
-	height: var(--ob-ref-size-control-sm);
 	margin-inline: auto var(--ob-ref-space-1);
-	color: var(--ob-sys-color-icon-secondary);
 }
 .strip[data-end='last-area'] .areaMenu {
-	margin-right: calc(var(--ob-ref-space-3) + var(--ob-ref-size-control-sm) + var(--ob-ref-space-3));
+	margin-right: calc(var(--ob-ref-space-2) + var(--ob-ref-size-control-sm) + var(--ob-ref-space-3));
 }
-/* The new-Tab button and its list button make one split button a control gap after the Tab: the
-   wide part with +, then the narrow part with the arrow. */
-.newTab,
-.newTabMenu {
-	align-self: center;
-}
-.newTab {
-	width: var(--ob-ref-length-website-36);
-	margin-left: var(--ob-ref-length-website-11);
-}
-.newTabMenu {
-	width: var(--ob-ref-length-website-20);
-}
-/* The File Bar button floats over the strip's end, 12 px from the window's end as the traffic lights
-   stand 12 px from its start, centered on the strip's height. */
+/* The File Bar button stands 12 px from the window's end, as the traffic lights stand 12 px from its
+   start. */
 .fileBarToggle {
 	position: absolute;
-	top: calc(
-		(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm)) / 2
-	);
-	right: var(--ob-ref-space-3);
+	right: calc(var(--ob-ref-space-3) - var(--ob-comp-workbench-region-inset));
 }
 /* What a floating window's strip ends with: what its content offers, then past a divider the
    window's own buttons. */

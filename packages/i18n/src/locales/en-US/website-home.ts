@@ -21,8 +21,8 @@ export const enUSWebsiteHomeMessages = {
 		'The Orchbee app: five agents in a list, the one that waits for an answer marked in yellow',
 	'website.home.demo.pointPicture':
 		'The Orchbee app: Claude Code beside the page it builds, with one part of the page picked to send to it',
-	'website.home.motion.pause': 'Pause all motion',
-	'website.home.motion.play': 'Play all motion',
+	'website.home.demo.pause': 'Pause the demo',
+	'website.home.demo.play': 'Play the demo',
 	'website.home.agents.title': 'Runs the agents you already use',
 	'website.home.agents.lead':
 		'Same installs, same logins, same settings. More than 30 agents in all.',
@@ -35,16 +35,20 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.compare.orchbee.lead': 'The yellow one needs you.',
 	'website.home.compare.orchbee.picture':
 		'The same ten agents in Orchbee’s sidebar, the one that needs an answer marked in yellow',
+	'website.home.conversation.title': 'Turn the terminal into a chat',
+	'website.home.conversation.lead':
+		'Read Antigravity CLI’s answers, see the files it changed and approve its commands. The terminal is always one click away.',
+	'website.home.conversation.picture':
+		'The Orchbee app: Antigravity CLI as a conversation, with its answer, the files it changed and a command that waits for approval, beside the web page it works on',
 	'website.home.crew.title': 'One prompt, 48 sub-\u2060agents at work',
 	'website.home.crew.lead':
 		'Your agent splits a big job and starts the sub-\u2060agents itself. Each has a terminal of its own, so you can look in or step in at any time.',
 	'website.home.crew.picture':
-		'Three lead agents in the Orchbee app, and the 48 sub-agents they started listed under them with their states',
+		'An agent in the Orchbee app that handed out 48 modules, with the state of each sub-agent under it in the list',
 	'website.home.back.title': 'Close the window. Pick up anywhere.',
 	'website.home.back.lead':
 		'The agents run in the background on your computer, not in the window. Open them again in the app or in any terminal.',
 	'website.home.back.app': 'In the app',
-	'website.home.back.closed': 'Window closed. Your agents keep working.',
 	'website.home.back.terminal': 'In a terminal, over SSH too',
 	'website.home.back.picture': 'The same agents in the Orchbee app and in a terminal',
 	'website.home.more.title': 'Everything else, in the same window',
@@ -54,12 +58,12 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.worktrees.lead':
 		'Open a Git worktree from the sidebar, and agents never touch each other’s files. Once it’s merged, remove it together with its branch.',
 	'website.home.worktrees.picture':
-		'The Orchbee app: a new worktree is added to the sidebar and Codex starts in it, then a merged one is removed',
+		'The Orchbee app: workspaces in the sidebar, each on a branch of its own, and a small form that adds a new worktree',
 	'website.home.commands.title': 'Agents can run agents',
 	'website.home.commands.lead':
 		'With one command, an agent starts another, hands it work and reads its answer.',
 	'website.home.commands.picture':
-		'Codex starts Claude Code with a command, reads its answer and sends it one more line, in two terminals of the Orchbee app',
+		'Codex starts Claude Code with a command, and Claude Code works on its part, in two terminals of the Orchbee app',
 	'website.home.search.title': 'Find anything',
 	'website.home.search.lead':
 		'Agents, workspaces, files and settings. The agents waiting for you come first.',
@@ -69,7 +73,7 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.tabs.lead':
 		'Agents, files, web pages and terminals are all tabs. Drag one to an edge to split the window, or let it float on top.',
 	'website.home.tabs.picture':
-		'The Orchbee app: a web page and a file are dragged out of the tab row and stand beside and below the agent',
+		'The Orchbee app: an agent, the file it changed and the web page it builds, side by side',
 	'website.home.review.title': 'Read every change before it ships',
 	'website.home.review.lead':
 		'Go through what an agent changed, file by file, and commit it right there.',
@@ -86,7 +90,11 @@ export const enUSWebsiteHomeMessages = {
 	'website.home.machines.lead':
 		'Add any machine you reach over SSH. Its agents show up in the same list.',
 	'website.home.machines.picture':
-		'Workspaces and terminals on this computer and two others in the Orchbee app',
+		'Agents on this computer and on two others in one list of the Orchbee app',
+	'website.home.themes.title': 'Make it look like yours',
+	'website.home.themes.lead':
+		'Ten light themes, ten dark ones, and any accent color you like. Use one by day and another by night.',
+	'website.home.themes.picture': 'The Orchbee app in several light and dark color themes',
 	'website.home.install.title': 'Free and open source. No\u00A0account, no\u00A0telemetry.',
 	'website.home.install.lead':
 		'Orchbee is in beta. It runs on Windows (x86_64) today; macOS and Linux builds are in progress.',

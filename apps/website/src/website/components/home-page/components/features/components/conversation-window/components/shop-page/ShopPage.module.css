@@ -1,0 +1,101 @@
+/* The shop's own look: a dark green on warm white. */
+.page {
+	display: grid;
+	grid-template-columns: var(--ob-ref-length-website-200) minmax(0, 1fr);
+	height: 100%;
+	background: var(--ob-sys-color-website-shop-page);
+	color: var(--ob-sys-color-website-shop-ink);
+	font: var(--ob-sys-typography-label-md);
+	white-space: nowrap;
+}
+.photo {
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	object-fit: cover;
+	object-position: 0 100%;
+}
+.checkout {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--ob-ref-space-3);
+	padding: var(--ob-ref-length-website-24);
+}
+.head,
+.item,
+.total,
+.card {
+	display: flex;
+	align-items: center;
+}
+.head,
+.total {
+	justify-content: space-between;
+}
+.shop {
+	font: var(--ob-sys-typography-heading-sm);
+}
+.quiet {
+	color: var(--ob-sys-color-website-shop-soft);
+	font: var(--ob-sys-typography-body-sm);
+}
+.title {
+	margin-top: var(--ob-ref-space-4);
+	font: var(--ob-sys-typography-heading-md);
+}
+.item {
+	gap: var(--ob-ref-space-3);
+}
+.thumbnail {
+	flex: none;
+	width: var(--ob-ref-length-website-40);
+	height: var(--ob-ref-length-website-40);
+	border-radius: var(--ob-ref-radius-ui-sm);
+	object-fit: cover;
+	object-position: 0 78%;
+}
+.words {
+	display: grid;
+	flex: 1;
+}
+.total {
+	padding-top: var(--ob-ref-space-3);
+	border-top: var(--ob-ref-border-width-default) solid var(--ob-sys-color-website-shop-line);
+}
+.card,
+.pay {
+	border-radius: var(--ob-ref-radius-ui-lg);
+}
+/* The saved card, chosen: its edge is in the shop's color. */
+.card {
+	gap: var(--ob-ref-space-3);
+	margin-top: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-website-shop-action);
+}
+.chip {
+	flex: none;
+	width: var(--ob-ref-length-website-32);
+	height: var(--ob-ref-length-website-22);
+	border-radius: var(--ob-ref-radius-sm);
+	background: linear-gradient(
+		var(--ob-sys-color-website-shop-action) 30%,
+		var(--ob-sys-color-website-shop-ink) 30% 50%,
+		var(--ob-sys-color-website-shop-action) 50%
+	);
+}
+.chosen {
+	flex: none;
+	width: var(--ob-ref-length-website-16);
+	height: var(--ob-ref-length-website-16);
+	border: var(--ob-ref-length-website-5) solid var(--ob-sys-color-website-shop-action);
+	border-radius: var(--ob-ref-length-website-999);
+}
+.pay {
+	display: grid;
+	place-items: center;
+	height: var(--ob-ref-length-website-40);
+	background: var(--ob-sys-color-website-shop-action);
+	color: var(--ob-sys-color-website-shop-page);
+}

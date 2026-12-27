@@ -41,58 +41,9 @@
 	margin-right: calc(0.28 * var(--ob-ref-length-website-letter));
 	vertical-align: calc(-0.14 * var(--ob-ref-length-website-letter));
 }
-/* The marks of the other Agents lie on one place, and each takes its turn there: a sixth of the round,
-   the first already in place when the page opens. */
-.turns {
-	display: inline-grid;
-	width: var(--ob-ref-length-website-letter);
-	height: var(--ob-ref-length-website-letter);
-	overflow: hidden;
-}
-.turns > span {
-	grid-area: 1 / 1;
-}
-.turns > span:not(:first-child) {
-	opacity: 0;
-}
-:global(html[data-motion]) .turns > span {
-	animation: turn var(--ob-sys-motion-duration-website-turns)
-		var(--ob-sys-motion-easing-website-ease)
-		calc(-0.03 * var(--ob-sys-motion-duration-website-turns)) infinite both;
-}
-:global(html[data-motion]) .turns > span:nth-child(2) {
-	animation-delay: calc((1 / 6 - 0.03) * var(--ob-sys-motion-duration-website-turns));
-}
-:global(html[data-motion]) .turns > span:nth-child(3) {
-	animation-delay: calc((2 / 6 - 0.03) * var(--ob-sys-motion-duration-website-turns));
-}
-:global(html[data-motion]) .turns > span:nth-child(4) {
-	animation-delay: calc((3 / 6 - 0.03) * var(--ob-sys-motion-duration-website-turns));
-}
-:global(html[data-motion]) .turns > span:nth-child(5) {
-	animation-delay: calc((4 / 6 - 0.03) * var(--ob-sys-motion-duration-website-turns));
-}
-:global(html[data-motion]) .turns > span:nth-child(6) {
-	animation-delay: calc((5 / 6 - 0.03) * var(--ob-sys-motion-duration-website-turns));
-}
-:global(html[data-motion-paused]) .turns > span {
-	animation-play-state: paused;
-}
-@keyframes turn {
-	0% {
-		opacity: 0;
-		translate: 0 60%;
-	}
-	3%,
-	16.7% {
-		opacity: var(--ob-ref-opacity-website-100);
-		translate: 0;
-	}
-	19.7%,
-	100% {
-		opacity: 0;
-		translate: 0 -60%;
-	}
+.others {
+	display: inline-flex;
+	gap: calc(0.2 * var(--ob-ref-length-website-letter));
 }
 .actions {
 	display: flex;

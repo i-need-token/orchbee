@@ -16,14 +16,16 @@ type StateGlyphHost = 'terminal' | 'desktop';
  * at rest, hollow while idle and solid otherwise, wherever it stands and whatever is selected.
  * Working breathes slowly and attention pulses. It takes the colors of the interface it belongs to
  * (`host`): in the terminal interface it keeps one cell of the grid; in the desktop application it
- * takes the product's 12 px status-glyph size and status colors.
+ * takes the product's status colors, 12 px large, or 14 px where it leads an Agent's row (`sign`).
  */
 export function StateGlyph({
 	state,
 	host,
+	sign = false,
 }: {
 	state: Changing<AgentState>;
 	host: StateGlyphHost;
+	sign?: boolean;
 }): ReactElement {
 	return (
 		<svg
@@ -31,6 +33,7 @@ export function StateGlyph({
 			viewBox='0 0 14 14'
 			data-state={stillOf(state)}
 			data-states={trackOf(state)}
+			data-sign={sign ? '' : undefined}
 			data-turns=''
 			aria-hidden='true'
 		>

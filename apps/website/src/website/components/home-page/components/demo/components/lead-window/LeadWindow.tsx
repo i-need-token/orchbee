@@ -1,13 +1,13 @@
 import type { ReactElement } from 'react';
 
+import { DesktopArea } from '../../../../../desktop-area/DesktopArea';
 import { DesktopPanel } from '../../../../../desktop-panel/DesktopPanel';
-import {
-	DesktopSidebar,
-	type DesktopSidebarWorkspace,
-} from '../../../../../desktop-sidebar/DesktopSidebar';
+import type { DesktopRailProject } from '../../../../../desktop-rail/DesktopRail';
+import type { ListedProject } from '../../../../../desktop-project-list/DesktopProjectList';
+import { DesktopSidebar } from '../../../../../desktop-sidebar/DesktopSidebar';
+import { DesktopSplit } from '../../../../../desktop-split/DesktopSplit';
 import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStrip';
 import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
-import { cueOf } from '../../../../../figure/figure-attributes';
 import { Figure } from '../../../../../figure/Figure';
 import { tellStory } from '../../../../../figure/tellStory';
 import {
@@ -40,7 +40,6 @@ import {
 	typed,
 	type TerminalRow,
 } from '../../../../../terminal-text/terminal-row';
-import styles from './LeadWindow.module.css';
 
 // Claude Code gets a job in two parts and gives each to another Agent, then puts their work together.
 // Titles and terminal contents are the Agents' own words, English in every page language.
@@ -201,48 +200,68 @@ const LEAD_STATE = track('idle', ['sent', 'working'], ['done', 'done']);
 const PAGE_STATE = track('working', ['pageDone', 'done']);
 const API_STATE = track('working', ['apiDone', 'done']);
 
-const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
+const PROJECTS: readonly (ListedProject & DesktopRailProject)[] = [
 	{
-		name: 'passkeys',
-		branch: 'feat/passkeys',
-		selected: true,
-		changes: [
-			{ added: 96, cue: cue(['tests', 600], ['tests', 1500]) },
-			{ added: 244, removed: 12, cue: cue(['tests', 1500], 'pageDone') },
-			{ added: 318, removed: 31, cue: cue('pageDone') },
-		],
-		agents: [
+		name: 'shop',
+		color: 'indigo',
+		workspaces: [
 			{
-				title: 'Add passkey login',
-				provider: 'Claude Code',
-				state: LEAD_STATE,
-				current: true,
+				name: 'passkeys',
+				color: 'violet',
+				branch: 'feat/passkeys',
+				selected: true,
+				agents: [
+					{
+						title: 'Add passkey login',
+						state: LEAD_STATE,
+						current: true,
+					},
+					{
+						title: 'Build the sign-in page',
+						state: PAGE_STATE,
+						cue: cue('page'),
+					},
+					{
+						title: 'Write the passkey API',
+						state: API_STATE,
+						cue: cue('api'),
+					},
+				],
 			},
 			{
-				title: 'Build the sign-in page',
-				provider: 'Antigravity CLI',
-				state: PAGE_STATE,
-				cue: cue('page'),
-			},
-			{
-				title: 'Write the passkey API',
-				provider: 'Codex',
-				state: API_STATE,
-				cue: cue('api'),
+				name: 'checkout',
+				color: 'blue',
+				branch: 'fix/totals',
+				agents: [{ title: 'Fix rounding in totals', state: 'working' }],
 			},
 		],
 	},
 	{
-		name: 'checkout',
-		branch: 'fix/totals',
-		changes: [{ added: 41, removed: 9 }],
-		agents: [{ title: 'Fix rounding in totals', provider: 'Grok', state: 'working' }],
+		name: 'mobile app',
+		color: 'teal',
+		workspaces: [
+			{
+				name: 'offline',
+				color: 'teal',
+				branch: 'feat/offline',
+				agents: [
+					{ title: 'Sync notes offline', state: 'working' },
+					{ title: 'Measure the cold start', state: 'done' },
+				],
+			},
+		],
 	},
 	{
 		name: 'docs',
-		branch: 'quick-start',
-		changes: [{ added: 86, removed: 120 }],
-		agents: [{ title: 'Rewrite the quick start', provider: 'OpenCode', state: 'done' }],
+		color: 'purple',
+		workspaces: [
+			{
+				name: 'quick-start',
+				color: 'purple',
+				branch: 'shorter-start',
+				agents: [{ title: 'Rewrite the quick start', state: 'done' }],
+			},
+		],
 	},
 ];
 
@@ -253,7 +272,7 @@ const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
  */
 export function LeadWindow({ label, hidden }: { label: string; hidden: boolean }): ReactElement {
 	return (
-		<Figure story={STORY} demo hidden={hidden}>
+		<Figure story={STORY} hidden={hidden}>
 			<DesktopWindow
 				label={label}
 				size='wide'
@@ -263,33 +282,43 @@ export function LeadWindow({ label, hidden }: { label: string; hidden: boolean }
 					[['third', 300], 'sidebar'],
 					[['done', -200], 'main'],
 				)}
-				sidebar={<DesktopSidebar project='shop' workspaces={WORKSPACES} />}
+				projects={PROJECTS}
+				sidebar={<DesktopSidebar projects={PROJECTS} />}
 			>
-				<DesktopTabStrip
-					tabs={[
-						{ title: 'Add passkey login', state: LEAD_STATE, active: true },
-						{ title: 'pnpm dev' },
-					]}
-				/>
-				<div className={styles['panels']}>
-					<DesktopPanel
-						title='Add passkey login'
-						state={LEAD_STATE}
-						focus
-						alone={track('on', ['page', 'off'])}
-						rows={LEAD_ROWS}
-						pinned={LEAD_COMPOSER}
-					/>
-					<div className={styles['started']} data-cue={cueOf(cue('page'))}>
-						<DesktopPanel title='Build the sign-in page' state={PAGE_STATE} rows={PAGE_ROWS} />
-						<DesktopPanel
-							title='Write the passkey API'
-							state={API_STATE}
-							rows={API_ROWS}
-							cue={cue('api')}
+				<DesktopArea
+					strip={
+						<DesktopTabStrip
+							tabs={[
+								{ title: 'Add passkey login', state: LEAD_STATE, active: true },
+								{ title: 'pnpm dev', active: false },
+							]}
 						/>
-					</div>
-				</div>
+					}
+				>
+					<DesktopSplit>
+						<DesktopPanel
+							title='Add passkey login'
+							state={LEAD_STATE}
+							focus
+							rows={LEAD_ROWS}
+							pinned={LEAD_COMPOSER}
+						/>
+						<DesktopSplit way='down' cue={cue('page')}>
+							<DesktopPanel
+								title='Build the sign-in page'
+								state={PAGE_STATE}
+								view='terminal'
+								rows={PAGE_ROWS}
+							/>
+							<DesktopPanel
+								title='Write the passkey API'
+								state={API_STATE}
+								rows={API_ROWS}
+								cue={cue('api')}
+							/>
+						</DesktopSplit>
+					</DesktopSplit>
+				</DesktopArea>
 			</DesktopWindow>
 		</Figure>
 	);

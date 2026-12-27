@@ -1,0 +1,22 @@
+/* The list as wide as in the application, and the form beside it, a little lower. */
+.scene {
+	display: grid;
+	grid-template-columns:
+		minmax(var(--ob-ref-length-website-200), var(--ob-ref-length-website-250))
+		minmax(0, var(--ob-ref-length-website-372));
+	justify-content: space-between;
+	align-items: start;
+	gap: var(--ob-ref-length-website-24);
+}
+.scene > :last-child {
+	margin-top: var(--ob-ref-length-website-40);
+}
+@media (max-width: 48rem) {
+	.scene {
+		grid-template-columns: minmax(0, 1fr);
+		padding-bottom: var(--ob-ref-length-website-field-inset);
+	}
+	.scene > :last-child {
+		margin-top: 0;
+	}
+}

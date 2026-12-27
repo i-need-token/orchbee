@@ -1,156 +1,124 @@
-/* The File Bar on its raised surface: the toggles' row in line with the Tab strip, over its bottom
-   border, then the view. Sizes and colors are the product's tokens. */
+/* The File Bar on the window's ground: the row of its toggles, level with the rows of Tabs beside it,
+   over the sheet its view lies on. Sizes and colors are the product's tokens. */
 .fileBar {
-	display: flex;
-	flex-direction: column;
-	height: 100%;
-	background: var(--ob-sys-color-surface-raised);
+	display: grid;
+	grid-template-rows: var(--ob-comp-workbench-horizontal-chrome-height) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
+	min-height: 0;
 	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-body-sm);
 	white-space: nowrap;
 }
 .views {
-	position: relative;
-	display: flex;
-	flex: none;
-	height: var(--ob-comp-workbench-horizontal-chrome-height);
-	padding-left: var(--ob-ref-space-2);
-	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-}
-.view {
-	position: relative;
 	display: flex;
 	align-items: center;
-	padding-inline: var(--ob-ref-space-3);
+	gap: var(--ob-ref-space-0-5);
 	color: var(--ob-sys-color-icon-secondary);
 }
-/* The selected view takes the selection accent along its bottom edge, over the row's. */
+.view {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: var(--ob-ref-size-control-sm);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+/* The view that shows, raised while the keys are in it. */
 .view[data-selected] {
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-current);
 	color: var(--ob-sys-color-icon-primary);
 }
-.view[data-selected]::after {
-	position: absolute;
-	inset: 0 0 calc(-1 * var(--ob-ref-border-width-default));
-	border-bottom: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
-	content: '';
-}
-/* The number of changes, 4 px after the icon. */
 .pending {
 	margin-left: var(--ob-ref-space-1);
 	color: var(--ob-sys-color-text-muted);
 	font: var(--ob-sys-typography-label-xs);
 }
-/* The view's menu, then the button that hides the File Bar, 12 px from the window's end as the traffic
-   lights stand 12 px from its start. */
 .menu,
 .toggle {
 	display: grid;
+	flex: none;
 	place-items: center;
-	align-self: center;
 	width: var(--ob-ref-size-control-sm);
 	height: var(--ob-ref-size-control-sm);
-	margin-right: var(--ob-ref-space-3);
-	color: var(--ob-sys-color-icon-secondary);
 }
 .menu {
 	margin-left: auto;
 }
-/* VS Code's 22 px rows: a section's title, the repository, the group of changes and each change. */
-.section,
-.repository,
-.group,
-.change {
-	display: flex;
-	flex: none;
-	align-items: center;
-	height: calc(var(--ob-ref-size-control-2xs) + 2 * var(--ob-ref-space-0-5));
+.list {
+	overflow: hidden;
 }
-.section {
-	gap: var(--ob-ref-space-0-5);
-	padding-inline: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
+/* Rows stand 24 px apart, 8 px in from the sheet's sides, each level under a heading 8 px further. */
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-size-control-xs);
+	margin-inline: var(--ob-ref-space-2);
+	padding-inline: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-icon-secondary);
+}
+.row[data-level='section'] {
 	color: var(--ob-sys-color-text-label);
 	font: var(--ob-sys-typography-label-sm);
 }
-.sectionName,
-.groupName {
-	flex: 1;
+.row[data-level='group'] {
+	padding-left: var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-primary);
 }
-.tool {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: var(--ob-ref-size-control-2xs);
-	height: var(--ob-ref-size-control-2xs);
-	color: var(--ob-sys-color-icon-secondary);
+.row[data-level='file'] {
+	padding-left: var(--ob-ref-length-website-16);
 }
-.twistie {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: var(--ob-ref-length-website-22);
-	color: var(--ob-sys-color-icon-secondary);
+.row[data-selected] {
+	background: var(--ob-sys-color-surface-selected);
 }
-.repository {
-	gap: var(--ob-ref-space-0-5);
-	padding-inline: var(--ob-ref-space-2);
-	color: var(--ob-sys-color-icon-secondary);
-}
-.repository > .twistie {
-	margin-right: calc(-1 * var(--ob-ref-space-0-5));
-}
-.repositoryName {
-	flex: 1;
-	margin-left: var(--ob-ref-space-1);
+.name {
 	overflow: hidden;
 	color: var(--ob-sys-color-text-primary);
 	text-overflow: ellipsis;
 }
-.branch {
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-space-1);
-	padding-inline: var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
+.name[data-deleted] {
+	text-decoration: var(--ob-sys-text-decoration-deleted);
 }
-.ahead {
-	padding-right: var(--ob-ref-space-1);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
-}
-/* The message box and the button under it stand 12 px in from the repository's level. */
-.message {
-	position: relative;
-	display: flex;
-	flex: none;
-	align-items: center;
-	height: var(--ob-ref-length-website-26);
-	margin: var(--ob-ref-space-1) var(--ob-ref-space-3) 0 var(--ob-ref-length-website-28);
-	padding-inline: var(--ob-ref-space-1-5);
+/* The folder gives up its room before the name does. */
+.folder {
+	flex: 0 100000 auto;
 	overflow: hidden;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
-	border-radius: var(--ob-ref-radius-ui-sm);
-}
-.messageEnd {
-	position: absolute;
-	inset: 0 0 0 auto;
-	width: var(--ob-ref-length-website-40);
-}
-.message[data-focus] {
-	border-color: var(--ob-sys-color-border-focus);
-}
-.placeholder {
-	overflow: hidden;
-	color: var(--ob-sys-color-text-placeholder);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
 	text-overflow: ellipsis;
 }
-.commit {
+.tools {
 	display: flex;
 	flex: none;
+	gap: var(--ob-ref-space-0-5);
+	margin-left: auto;
+	color: var(--ob-sys-color-icon-secondary);
+}
+.tool {
+	display: grid;
+	place-items: center;
+	width: var(--ob-ref-size-control-2xs);
+	height: var(--ob-ref-size-control-2xs);
+}
+/* The message and the button under it are as wide as the rows. */
+.message,
+.commit {
+	display: flex;
+	align-items: center;
+	box-sizing: border-box;
 	height: var(--ob-ref-size-control-sm);
-	margin: var(--ob-ref-space-2) var(--ob-ref-space-3) var(--ob-ref-space-1)
-		var(--ob-ref-length-website-28);
-	border-radius: var(--ob-ref-radius-ui-sm);
+	margin: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+.message {
+	padding-inline: var(--ob-ref-space-2);
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+}
+.commit {
+	margin-top: var(--ob-ref-space-2);
 	background: var(--ob-sys-color-action-primary);
 	color: var(--ob-sys-color-action-primary-text);
 	font: var(--ob-sys-typography-control-sm);
@@ -160,57 +128,37 @@
 	flex: 1;
 	justify-content: center;
 	align-items: center;
-	gap: var(--ob-ref-space-1);
+	gap: var(--ob-ref-space-1-5);
 }
 .commitMenu {
 	position: relative;
 	display: grid;
-	flex: none;
 	place-items: center;
-	padding-inline: var(--ob-ref-space-1);
+	width: var(--ob-ref-length-website-26);
 }
 .commitMenu::before {
 	position: absolute;
-	inset: var(--ob-ref-space-1) auto var(--ob-ref-space-1) 0;
+	inset: 0 auto 0 0;
 	width: var(--ob-ref-border-width-default);
-	background: currentColor;
+	background: currentcolor;
 	content: '';
 	opacity: var(--ob-sys-opacity-disabled);
 }
-.group {
-	padding-inline: var(--ob-ref-space-4) var(--ob-ref-space-3);
+.count,
+.letter {
+	flex: none;
+	width: var(--ob-ref-size-control-2xs);
+	margin-left: auto;
+	font: var(--ob-sys-typography-label-sm);
+	text-align: center;
 }
 .count {
-	min-width: var(--ob-ref-size-control-2xs);
-	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-1);
 	border-radius: var(--ob-ref-radius-full);
 	background: var(--ob-sys-color-surface-selected);
 	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-xs);
-	text-align: center;
 }
-.change {
-	gap: var(--ob-ref-space-1-5);
-	padding-inline: var(--ob-ref-space-6) var(--ob-ref-space-4);
-}
-.change[data-selected] {
-	background: var(--ob-sys-color-surface-selected);
-}
-.name[data-deleted] {
-	text-decoration: var(--ob-sys-text-decoration-deleted);
-}
-/* The folder gives up its room before the name does. */
-.folder {
-	flex: 0 100000 auto;
-	overflow: hidden;
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
-	text-overflow: ellipsis;
-}
-.letter {
-	margin-left: auto;
-	padding-left: var(--ob-ref-space-1);
-	font: var(--ob-sys-typography-label-sm);
+.tools + .letter {
+	margin-left: 0;
 }
 .letter[data-status='added'] {
 	color: var(--ob-sys-color-git-added);

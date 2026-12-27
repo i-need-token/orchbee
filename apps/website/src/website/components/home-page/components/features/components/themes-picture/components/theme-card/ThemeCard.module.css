@@ -1,0 +1,109 @@
+.card {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--ob-ref-length-website-8);
+	width: 100%;
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-facts);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+	text-align: center;
+}
+.card:enabled {
+	cursor: pointer;
+}
+.card:enabled:hover,
+.card[aria-pressed='true'] {
+	color: var(--ob-sys-color-website-fg);
+}
+/* The focus goes around the whole card, clear of the edge that marks the theme the window wears. */
+.card:focus-visible {
+	outline-offset: var(--ob-ref-length-website-8);
+}
+/* The edge of the theme the window wears stands off its picture, as it does in the product. */
+.picture {
+	position: relative;
+	display: grid;
+	grid-template-columns: 38% minmax(0, 1fr);
+	aspect-ratio: 8 / 5;
+	overflow: hidden;
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: var(--ob-ref-border-width-strong) solid transparent;
+	outline-offset: var(--ob-ref-border-width-strong);
+	background: var(--ob-sys-color-surface-subtle);
+}
+.card:enabled:hover .picture {
+	outline-color: var(--ob-sys-color-website-line);
+}
+.card:enabled[aria-pressed='true'] .picture {
+	outline-color: var(--ob-sys-color-website-fg);
+}
+/* The edge lies over the picture's own colors, so it is as clear on a dark one as on a light one. */
+.picture::after {
+	position: absolute;
+	inset: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: inherit;
+	content: '';
+}
+.rows,
+.sheet {
+	display: flex;
+	flex-direction: column;
+	gap: 11%;
+	padding: 14%;
+}
+.sheet {
+	margin: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) 0;
+	padding: 9%;
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-canvas);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle);
+}
+.line {
+	flex: none;
+	height: var(--ob-ref-space-0-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-text-muted);
+}
+.line[data-ink='primary'] {
+	background: var(--ob-sys-color-text-primary);
+}
+.line[data-ink='secondary'] {
+	background: var(--ob-sys-color-text-secondary);
+}
+.line[data-length='short'] {
+	width: 28%;
+}
+.line[data-length='middle'] {
+	width: 44%;
+}
+.line[data-length='long'] {
+	width: 62%;
+}
+.line[data-length='full'] {
+	width: 84%;
+}
+/* The raised row reaches as far around its line as the rows' ground lets it. */
+.current {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	margin: calc(var(--ob-ref-space-0-5) * -1) calc(var(--ob-ref-space-1) * -1);
+	padding: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-default) var(--ob-sys-color-border-subtle);
+}
+.dot {
+	flex: none;
+	width: var(--ob-ref-space-1-5);
+	height: var(--ob-ref-space-1-5);
+	border-radius: var(--ob-ref-radius-full);
+	background: var(--ob-sys-color-action-primary);
+}
+.name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

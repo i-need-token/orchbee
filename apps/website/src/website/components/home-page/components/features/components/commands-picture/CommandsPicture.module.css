@@ -1,0 +1,13 @@
+/* The sheet runs on past the card's foot. */
+.page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	min-height: 0;
+	margin-bottom: calc(-1 * var(--ob-ref-length-website-20));
+}
+@media (max-width: 48rem) {
+	.page {
+		height: var(--ob-ref-length-website-420);
+	}
+}

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { fileURLToPath } from 'node:url';
@@ -133,6 +133,11 @@ if (existsSync(update)) {
 		}
 	}
 }
+// The pictures the pages name come out of the build that renders them, since the browser's script
+// imports none.
+await cp(new URL('.prerender/static/image/', output), new URL('static/image/', output), {
+	recursive: true,
+});
 // Build-time React code is not part of the published static artifact.
 await rm(new URL('.prerender/', output), { recursive: true });
 console.log(

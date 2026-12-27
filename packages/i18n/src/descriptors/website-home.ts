@@ -71,13 +71,13 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.demo.pointPicture',
 		'Accessible description of the picture of the third demo.',
 	),
-	motionPause: message(
-		'website.home.motion.pause',
-		'Name of the button that stops everything that moves by itself on the page.',
+	demoPause: message(
+		'website.home.demo.pause',
+		'Name of the button beside the lines of the demo while one of them plays: it stops the demo.',
 	),
-	motionPlay: message(
-		'website.home.motion.play',
-		'Name of the same button while the page is stopped: it lets everything move again.',
+	demoPlay: message(
+		'website.home.demo.play',
+		'Name of the same button while the demo is stopped or has ended: it goes on, or plays again.',
 	),
 	agentsTitle: message(
 		'website.home.agents.title',
@@ -115,6 +115,18 @@ export const websiteHomeMessages = defineMessages({
 		'website.home.compare.orchbee.picture',
 		'Accessible description of the picture of ten agents in the list of the Orchbee app.',
 	),
+	conversationTitle: message(
+		'website.home.conversation.title',
+		'Heading over a picture of an agent shown as a conversation, with messages and buttons, in place of its terminal. A switch in the app changes between the two. No full stop.',
+	),
+	conversationLead: message(
+		'website.home.conversation.lead',
+		'Sentences under the heading about the conversation: what it shows, for which agent, and that the terminal is still there. The conversation is offered for Antigravity CLI only.',
+	),
+	conversationPicture: message(
+		'website.home.conversation.picture',
+		'Accessible description of the picture of an agent shown as a conversation.',
+	),
 	crewTitle: message(
 		'website.home.crew.title',
 		'Heading over a picture of 48 sub-agents started by three agents after one request from the person. No full stop.',
@@ -135,10 +147,6 @@ export const websiteHomeMessages = defineMessages({
 	backApp: message(
 		'website.home.back.app',
 		'Name over the first of two pictures of the same agents: the desktop app.',
-	),
-	backClosed: message(
-		'website.home.back.closed',
-		'In the place of the app’s window after the person in the picture has closed it: the window is gone and the agents go on. One or two very short sentences.',
 	),
 	backTerminal: message(
 		'website.home.back.terminal',
@@ -245,6 +253,18 @@ export const websiteHomeMessages = defineMessages({
 	machinesPicture: message(
 		'website.home.machines.picture',
 		'Accessible description of the picture of several computers in one list.',
+	),
+	themesTitle: message(
+		'website.home.themes.title',
+		'Heading over a picture of the app in several color themes. No full stop.',
+	),
+	themesLead: message(
+		'website.home.themes.lead',
+		'Sentences under the heading about color themes: how many there are, that the accent color is free to choose, and that the app can use one theme by day and another by night.',
+	),
+	themesPicture: message(
+		'website.home.themes.picture',
+		'Accessible description of the picture of the app in several color themes.',
 	),
 	installTitle: message('website.home.install.title', 'Heading of the install section.'),
 	installLead: message('website.home.install.lead', 'Paragraph under the install heading.'),

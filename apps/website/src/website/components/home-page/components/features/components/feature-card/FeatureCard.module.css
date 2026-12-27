@@ -6,8 +6,8 @@
 	border-radius: var(--ob-ref-length-website-stage-radius);
 	background: var(--ob-sys-color-website-stage);
 }
-.card[data-look='cobalt'] {
-	background: var(--ob-sys-color-website-field-cobalt);
+.card[data-look='petrol'] {
+	background: var(--ob-sys-color-website-field-petrol);
 }
 .title,
 .lead {
@@ -29,13 +29,25 @@
 	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
 	text-wrap: pretty;
 }
+/* The picture keeps the card's own margin at its sides and ends with the card, which cuts off what
+   runs on below. */
 .picture {
 	position: relative;
+	box-sizing: border-box;
 	height: var(--ob-ref-length-website-460);
 	margin-top: auto;
+	padding-inline: var(--ob-ref-length-website-field-inset);
 }
+/* The two that compare are as high as a list of ten Agents at the product's own size. */
+.card[data-look] .picture {
+	height: var(--ob-ref-length-website-560);
+}
+/* On a phone a card is as high as its picture. */
 @media (max-width: 48rem) {
 	.lead {
 		margin-bottom: var(--ob-ref-length-website-20);
+	}
+	.card:not([data-look]) .picture {
+		height: auto;
 	}
 }

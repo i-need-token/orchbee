@@ -1,0 +1,81 @@
+/* The windows lie on one place, each cut to its slice. A slice reaches past the window's edges, where the
+   window's shadow falls, and inside them a little under the next one, so that nothing shows between the
+   two. */
+.window {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	container-type: inline-size;
+}
+.slice {
+	grid-area: 1 / 1;
+}
+.slice:nth-child(1) {
+	clip-path: polygon(
+		-10% -10%,
+		20% -10%,
+		19.5% 0,
+		20.5% 0,
+		15.5% 100%,
+		14.5% 100%,
+		14% 110%,
+		-10% 110%
+	);
+}
+.slice:nth-child(2) {
+	clip-path: polygon(20% -10%, 36.5% -10%, 36% 0, 37% 0, 32% 100%, 31% 100%, 30.5% 110%, 14% 110%);
+}
+.slice:nth-child(3) {
+	clip-path: polygon(
+		36.5% -10%,
+		53% -10%,
+		52.5% 0,
+		53.5% 0,
+		48.5% 100%,
+		47.5% 100%,
+		47% 110%,
+		30.5% 110%
+	);
+}
+.slice:nth-child(4) {
+	clip-path: polygon(53% -10%, 69.5% -10%, 69% 0, 70% 0, 65% 100%, 64% 100%, 63.5% 110%, 47% 110%);
+}
+.slice:nth-child(5) {
+	clip-path: polygon(
+		69.5% -10%,
+		86% -10%,
+		85.5% 0,
+		86.5% 0,
+		81.5% 100%,
+		80.5% 100%,
+		80% 110%,
+		63.5% 110%
+	);
+}
+.slice:nth-child(6) {
+	clip-path: polygon(86% -10%, 110% -10%, 110% 110%, 80% 110%);
+}
+/* The one that shows a chosen theme shows whole, and the others not at all. */
+.slice[data-whole] {
+	clip-path: none;
+}
+.window:has([data-whole]) .slice:not([data-whole]) {
+	display: none;
+}
+/* Ten light themes over ten dark ones; where there is no room for ten, the rows stay full. */
+.themes {
+	display: grid;
+	grid-template-columns: repeat(10, minmax(0, 1fr));
+	gap: var(--ob-ref-length-website-20) var(--ob-ref-length-website-12);
+	margin-top: var(--ob-ref-length-website-30);
+}
+@media (max-width: 64rem) {
+	.themes {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+	}
+}
+@media (max-width: 48rem) {
+	.themes {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: var(--ob-ref-length-website-14) var(--ob-ref-length-website-10);
+	}
+}

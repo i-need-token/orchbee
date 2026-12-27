@@ -9,8 +9,7 @@
 /* The desktop application sets its own terminal type; the terminal paints its theme background
    under the Panel header. */
 .desktop {
-	padding: var(--ob-ref-length-website-2) var(--ob-ref-length-website-4)
-		var(--ob-ref-length-website-3);
+	padding: var(--ob-ref-length-website-2);
 	background: var(--ob-sys-color-website-terminal-background);
 	color: var(--ob-sys-color-website-terminal-foreground);
 	font: var(--ob-sys-typography-website-terminal-desktop);
@@ -58,8 +57,8 @@
 }
 /* A band runs over the area's own edges, as the terminal carries its color on. */
 .row[data-band] {
-	margin: 0 calc(-1 * var(--ob-ref-length-website-4));
-	padding: 0 var(--ob-ref-length-website-4);
+	margin: 0 calc(-1 * var(--ob-ref-length-website-2));
+	padding: 0 var(--ob-ref-length-website-2);
 	background: var(--ob-sys-color-website-terminal-input);
 }
 .row[data-band='codex'] {
@@ -70,7 +69,7 @@
 	);
 }
 .area[data-agent] .row[data-band] {
-	padding-left: calc(var(--ob-ref-length-website-4) + 2 * var(--ob-ref-length-website-cell));
+	padding-left: calc(var(--ob-ref-length-website-2) + 2 * var(--ob-ref-length-website-cell));
 }
 /* A line of box-drawing characters: one pixel through the middle of the row. */
 .row[data-rule]::before {

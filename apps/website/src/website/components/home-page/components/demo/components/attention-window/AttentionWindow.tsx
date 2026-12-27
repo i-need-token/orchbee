@@ -1,15 +1,14 @@
-import type { ReactElement, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
+import { DesktopArea } from '../../../../../desktop-area/DesktopArea';
 import { DesktopPanel } from '../../../../../desktop-panel/DesktopPanel';
-import {
-	DesktopSidebar,
-	type DesktopSidebarWorkspace,
-} from '../../../../../desktop-sidebar/DesktopSidebar';
+import type { DesktopRailProject } from '../../../../../desktop-rail/DesktopRail';
+import type { ListedProject } from '../../../../../desktop-project-list/DesktopProjectList';
+import { DesktopSidebar } from '../../../../../desktop-sidebar/DesktopSidebar';
 import { DesktopTabStrip } from '../../../../../desktop-tab-strip/DesktopTabStrip';
 import { DesktopWindow } from '../../../../../desktop-window/DesktopWindow';
-import { cueOf } from '../../../../../figure/figure-attributes';
 import { Figure } from '../../../../../figure/Figure';
-import { type Cue, tellStory } from '../../../../../figure/tellStory';
+import { tellStory } from '../../../../../figure/tellStory';
 import { Pointer } from '../../../../../pointer/Pointer';
 import {
 	agyBanner,
@@ -39,7 +38,6 @@ import {
 	toned,
 	type TerminalRow,
 } from '../../../../../terminal-text/terminal-row';
-import styles from './AttentionWindow.module.css';
 
 // Five Agents at five jobs. One of them asks the person, who goes there, answers and is back at the
 // next one that has something. Titles and terminal contents are English in every page language.
@@ -116,73 +114,82 @@ const EMAIL_ROWS: readonly TerminalRow[] = [
 	...agyComposer('? for shortcuts'),
 ];
 
-const WORKSPACES: readonly DesktopSidebarWorkspace[] = [
+const CHECKOUT_STATE = track('working', ['asks', 'attention'], ['answered', 'working']);
+
+const PROJECTS: readonly (ListedProject & DesktopRailProject)[] = [
 	{
-		name: 'passkeys',
-		branch: 'feat/passkeys',
-		selected: track('on', ['opens', 'off']),
-		changes: [{ added: 276, removed: 18 }],
-		agents: [
+		name: 'shop',
+		color: 'indigo',
+		state: CHECKOUT_STATE,
+		workspaces: [
 			{
-				title: 'Add passkey login',
-				provider: 'Claude Code',
-				state: 'working',
-				current: track('on', ['opens', 'off']),
+				name: 'passkeys',
+				color: 'violet',
+				branch: 'feat/passkeys',
+				selected: track('on', ['opens', 'off']),
+				agents: [
+					{
+						title: 'Add passkey login',
+						state: 'working',
+						current: track('on', ['opens', 'off']),
+					},
+				],
+			},
+			{
+				name: 'checkout',
+				color: 'blue',
+				branch: 'fix/totals',
+				selected: track('off', ['opens', 'on'], ['seen', 'off']),
+				agents: [
+					{
+						title: 'Fix rounding in totals',
+						state: CHECKOUT_STATE,
+						current: track('off', ['opens', 'on'], ['seen', 'off']),
+						place: 'checkout',
+					},
+				],
+			},
+			{
+				name: 'emails',
+				color: 'purple',
+				branch: 'shorter-welcome',
+				selected: track('off', ['seen', 'on']),
+				agents: [
+					{
+						title: 'Shorten the welcome email',
+						state: track('working', ['finishes', 'done']),
+						current: track('off', ['seen', 'on']),
+						place: 'emails',
+					},
+				],
 			},
 		],
 	},
 	{
-		name: 'checkout',
-		branch: 'fix/totals',
-		selected: track('off', ['opens', 'on'], ['seen', 'off']),
-		changes: [{ added: 41, removed: 9 }],
-		agents: [
+		name: 'mobile app',
+		color: 'teal',
+		workspaces: [
 			{
-				title: 'Fix rounding in totals',
-				provider: 'Codex',
-				state: track('working', ['asks', 'attention'], ['answered', 'working']),
-				current: track('off', ['opens', 'on'], ['seen', 'off']),
-				place: 'checkout',
+				name: 'search',
+				color: 'teal',
+				branch: 'faster-search',
+				agents: [{ title: 'Speed up search', state: 'working' }],
 			},
 		],
-	},
-	{
-		name: 'emails',
-		branch: 'shorter-welcome',
-		selected: track('off', ['seen', 'on']),
-		changes: [{ added: 22, removed: 64 }],
-		agents: [
-			{
-				title: 'Shorten the welcome email',
-				provider: 'Antigravity CLI',
-				state: track('working', ['finishes', 'done']),
-				current: track('off', ['seen', 'on']),
-				place: 'emails',
-			},
-		],
-	},
-	{
-		name: 'search',
-		branch: 'faster-search',
-		changes: [{ added: 130, removed: 47 }],
-		agents: [{ title: 'Speed up search', provider: 'Grok', state: 'working' }],
 	},
 	{
 		name: 'docs',
-		branch: 'quick-start',
-		changes: [{ added: 86, removed: 120 }],
-		agents: [{ title: 'Rewrite the quick start', provider: 'OpenCode', state: 'working' }],
+		color: 'purple',
+		workspaces: [
+			{
+				name: 'quick-start',
+				color: 'indigo',
+				branch: 'shorter-start',
+				agents: [{ title: 'Rewrite the quick start', state: 'working' }],
+			},
+		],
 	},
 ];
-
-/** What a Workspace shows beside the Sidebar while it is the selected one. */
-function Shown({ during: shown, children }: { during: Cue; children: ReactNode }): ReactElement {
-	return (
-		<div className={styles['shown']} data-cut='' data-cue={cueOf(shown)}>
-			{children}
-		</div>
-	);
-}
 
 /**
  * The second demo: the desktop application with five Agents in its Sidebar. One turns yellow, the
@@ -197,7 +204,7 @@ export function AttentionWindow({
 	hidden: boolean;
 }): ReactElement {
 	return (
-		<Figure story={STORY} demo hidden={hidden}>
+		<Figure story={STORY} hidden={hidden}>
 			<DesktopWindow
 				label={label}
 				size='wide'
@@ -207,7 +214,8 @@ export function AttentionWindow({
 					[['answered', 500], 'sidebar'],
 					[['seen', 100], 'main'],
 				)}
-				sidebar={<DesktopSidebar project='shop' workspaces={WORKSPACES} />}
+				projects={PROJECTS}
+				sidebar={<DesktopSidebar projects={PROJECTS} />}
 				pointer={
 					<Pointer
 						places={track(
@@ -222,50 +230,60 @@ export function AttentionWindow({
 					/>
 				}
 			>
-				<Shown during={cue('start', 'opens')}>
-					<DesktopTabStrip
-						tabs={[{ title: 'Add passkey login', state: 'working', active: true }]}
-					/>
+				<DesktopArea
+					cue={cue('start', 'opens')}
+					strip={
+						<DesktopTabStrip
+							tabs={[{ title: 'Add passkey login', state: 'working', active: true }]}
+						/>
+					}
+				>
 					<DesktopPanel
 						title='Add passkey login'
 						state='working'
 						focus
-						alone
 						rows={PASSKEY_ROWS}
 						pinned={claudeComposer([CLAUDE_INPUT], [CLAUDE_WORKING])}
 					/>
-				</Shown>
-				<Shown during={cue('opens', 'seen')}>
-					<DesktopTabStrip
-						tabs={[
-							{
-								title: 'Fix rounding in totals',
-								state: track('attention', ['answered', 'working']),
-								active: true,
-							},
-							{ title: 'pnpm dev' },
-						]}
-					/>
+				</DesktopArea>
+				<DesktopArea
+					cue={cue('opens', 'seen')}
+					strip={
+						<DesktopTabStrip
+							tabs={[
+								{
+									title: 'Fix rounding in totals',
+									state: track('attention', ['answered', 'working']),
+									active: true,
+								},
+								{ title: 'pnpm dev' },
+							]}
+						/>
+					}
+				>
 					<DesktopPanel
 						title='Fix rounding in totals'
-						state='attention'
+						state={track('attention', ['answered', 'working'])}
 						focus
-						alone
 						rows={CHECKOUT_ROWS}
 					/>
-				</Shown>
-				<Shown during={cue('seen')}>
-					<DesktopTabStrip
-						tabs={[{ title: 'Shorten the welcome email', state: 'done', active: true }]}
-					/>
+				</DesktopArea>
+				<DesktopArea
+					cue={cue('seen')}
+					strip={
+						<DesktopTabStrip
+							tabs={[{ title: 'Shorten the welcome email', state: 'done', active: true }]}
+						/>
+					}
+				>
 					<DesktopPanel
 						title='Shorten the welcome email'
 						state='done'
 						focus
-						alone
+						view='terminal'
 						rows={EMAIL_ROWS}
 					/>
-				</Shown>
+				</DesktopArea>
 			</DesktopWindow>
 		</Figure>
 	);

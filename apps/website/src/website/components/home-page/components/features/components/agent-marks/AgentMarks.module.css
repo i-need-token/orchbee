@@ -1,0 +1,34 @@
+.marks {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	row-gap: var(--ob-ref-length-website-32);
+}
+.agent {
+	display: grid;
+	flex: none;
+	align-content: start;
+	justify-items: center;
+	gap: var(--ob-ref-length-website-14);
+	width: var(--ob-ref-length-website-150);
+	color: var(--ob-sys-color-website-fg2);
+	font: var(--ob-sys-typography-website-facts);
+	letter-spacing: var(--ob-sys-typography-website-facts-tracking);
+	text-align: center;
+}
+/* Fifteen marks fill three rows of five, and on a phone five rows of three. */
+@media (max-width: 80rem) {
+	.marks {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+	}
+	.agent {
+		width: auto;
+	}
+}
+@media (max-width: 48rem) {
+	.marks {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		row-gap: var(--ob-ref-length-website-28);
+	}
+}
