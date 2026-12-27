@@ -114,10 +114,12 @@
 	clip-path: inset(50%);
 }
 
+/* What does not fit beside the answers whole has a line of its own above them. */
 .lead {
 	display: flex;
-	flex: 1 1 0;
+	flex: 1 1 auto;
 	min-inline-size: 0;
+	max-inline-size: 100%;
 }
 
 .actions {

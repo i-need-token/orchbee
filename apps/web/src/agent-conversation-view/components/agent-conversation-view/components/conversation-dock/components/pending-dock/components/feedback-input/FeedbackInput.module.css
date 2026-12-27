@@ -1,7 +1,9 @@
-/* The text starts where the input box's does. */
+/* The text starts where the input box's does. The width is what it asks for beside the answers, enough
+   for a sentence; it takes what is left there, or the line it has to itself. */
 .input {
-	flex: 1;
+	flex: 1 1 auto;
 	box-sizing: border-box;
+	inline-size: var(--ob-ref-container-3xs);
 	min-inline-size: 0;
 	min-block-size: var(--ob-ref-size-control-sm);
 	padding: 0 var(--ob-ref-space-2);
