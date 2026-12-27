@@ -241,7 +241,8 @@
 			"sha256": "ae53f043efb489ed56914789ae78df933dba81734b7e472cfe70236e271d1f9a"
 		},
 		{
-			"path": "schemas/files/v1/agent-conversation-conformance-v1.json"
+			"path": "schemas/files/v1/agent-conversation-conformance-v1.json",
+			"sha256": "08a6d08e257209f04d65cf8696bcbe332f885cc5f121d25cb5c1aeed5cc4fcd1"
 		},
 		{
 			"path": "schemas/files/v1/files-conformance-v1.json",
@@ -428,7 +429,8 @@
 			"sha256": "a8d8ef64fda941a663ad7ec7905c0b5912c4159d640a48d321d6cc2e4c567cda"
 		},
 		{
-			"path": "schemas/terminal/v1/fixtures/region-gated-key-input.bin"
+			"path": "schemas/terminal/v1/fixtures/region-gated-key-input.bin",
+			"sha256": "ee2b5fe3141617fcdcd89e9f9108f563a67f49ccfe3a5bdf4a366ca912b1c197"
 		},
 		{
 			"path": "schemas/terminal/v1/fixtures/selection-export-chunk.bin",
@@ -483,7 +485,8 @@
 			"sha256": "e4df8b5a46a6e0891e213550c688d84733ce980e7a41e16f5ece05693f865085"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-agent-lookup-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-agent-lookup-conformance-v1.json",
+			"sha256": "83609bdff864ff80e3670c3329274d6fd3a8ca3fbb196566a8e400d2d6586e09"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-agent-manifests-conformance-v1.json",
@@ -534,7 +537,8 @@
 			"sha256": "b3cd6a2497e9c67aeb6057d151d76de08933fc66474d0321838a3220e39872a2"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-command-agent-start-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-command-agent-start-conformance-v1.json",
+			"sha256": "ad6f3e50fd3cf6a1f6ffc1dcbbfa578821f7ae6346947da3b694479ea48c1b18"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-areas-conformance-v1.json",
@@ -633,10 +637,12 @@
 			"sha256": "7604c230950ffd9a38e1fdf87028be0eba5f8bcf8cc74f50adb668d26fc5ee7c"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-navigation-icons-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-navigation-icons-conformance-v1.json",
+			"sha256": "35cc625ac00a4c43cbd4b57b58ca31935200789dc9979d79da76184761c97b13"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-new-conversation-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-new-conversation-conformance-v1.json",
+			"sha256": "3ab0224836b0478e43c139804c21d71be49e3ed95a8d948e72f771c2325b2b1c"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-notification-conformance-v1.json",
@@ -663,26 +669,32 @@
 			"sha256": "05922fe8c01ed8297e85a00ad7c3483855860fb3a0bf2561ec4d6e4b548443cf"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-conversation-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-conversation-conformance-v1.json",
+			"sha256": "9fa332d04a96b9da15f2e400483732d3775a5d9dba7cdf9d51859216138f0e32"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-interface-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-interface-conformance-v1.json",
+			"sha256": "cd51c97ff8f9e605026f4b4b0456bb7bca46d0d999d54732aca7042bce314d12"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-interface-surface-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-interface-surface-conformance-v1.json",
+			"sha256": "70fa53a1dc4cdd505f76230a9a1fdaef6185c76aa71bf24dbfd917a75fa89829"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-agent-orchestration-conformance-v1.json",
 			"sha256": "51bef2961b9deb547427b553b2c5ec39deb38b962b53be5f50d8260580556ef6"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-start-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-start-conformance-v1.json",
+			"sha256": "4add0abc3838fa1bfac3d9653bec900a6f19acf152b58eb7bcbe08634b7deb3b"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-state-since-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-state-since-conformance-v1.json",
+			"sha256": "e3da6817f20c2246a51e6dde119399de461786b6151783c61527a7b54df0d05f"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-panel-agent-typed-start-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-panel-agent-typed-start-conformance-v1.json",
+			"sha256": "f51e35f07841607b284d3f1e9c17e1e07aaad690089d3208650b800f05057931"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-panel-graphics-conformance-v1.json",
@@ -733,7 +745,8 @@
 			"sha256": "028a845b591166aef4b391ae1bda7e678d32634eb436bfad8111ac023ff35eca"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-update-available-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-update-available-conformance-v1.json",
+			"sha256": "5797e37c6329e153449c0786528a2328bacc381908cce95d5f67dee1c06aff4f"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-update-check-conformance-v1.json",
@@ -772,7 +785,8 @@
 			"sha256": "9adbb8d9d671d8ea477060c1099e0e2e7e6b51a9aaac6efb767ebe1625956e6c"
 		},
 		{
-			"path": "schemas/workbench/v1/workbench-worktree-agent-start-conformance-v1.json"
+			"path": "schemas/workbench/v1/workbench-worktree-agent-start-conformance-v1.json",
+			"sha256": "b9871480d1792849ddedcc0ec511a27f0b95ffd1aa4b09faeaf4fe76803ccb12"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-worktree-branch-removal-conformance-v1.json",
