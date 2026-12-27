@@ -50,6 +50,38 @@ impl Locale {
             Self::ZhCn => chinese,
         }
     }
+    /// A theme file names its theme in English. Orchbee's own themes are named by words, which
+    /// Chinese has its own for; a port keeps the name its source gave it.
+    fn color_theme_name(self, id: &'static str) -> &'static str {
+        let name = orchbee_color_themes::shipped()
+            .iter()
+            .find(|theme| theme.id() == id)
+            .map_or(id, |theme| theme.name());
+        let chinese = match id {
+            "blush" => "樱粉",
+            "espresso" => "咖啡",
+            "fjord" => "峡湾",
+            "graphite" => "石墨",
+            "lilac" => "丁香",
+            "linen" => "亚麻",
+            "midnight" => "午夜",
+            "mint" => "薄荷",
+            "mist" => "晨雾",
+            "onyx" => "玄黑",
+            "orchbee-dark" => "墨色",
+            "orchbee-light" => "宣纸",
+            "peach" => "蜜桃",
+            "pine" => "松林",
+            "plum" => "梅子",
+            "sage" => "鼠尾草",
+            "sky" => "晴空",
+            "slate" => "青石",
+            "snow" => "初雪",
+            "wine" => "酒红",
+            _ => name,
+        };
+        self.setting(name, chinese)
+    }
     pub(crate) fn settings_title(self) -> &'static str {
         self.setting("Settings", "设置")
     }
@@ -141,12 +173,7 @@ impl Locale {
             Choice::Locale(SettingsLocale::PtPt) => "Português (Portugal)",
             Choice::ApplicationTheme(ApplicationAppearance::Light) => self.setting("Light", "浅色"),
             Choice::ApplicationTheme(ApplicationAppearance::Dark) => self.setting("Dark", "深色"),
-            Choice::ColorTheme("orchbee-light") => self.setting("Orchbee Light", "Orchbee 浅色"),
-            Choice::ColorTheme("orchbee-dark") => self.setting("Orchbee Dark", "Orchbee 深色"),
-            Choice::ColorTheme(id) => orchbee_color_themes::shipped()
-                .iter()
-                .find(|theme| theme.id() == id)
-                .map_or(id, |theme| theme.name()),
+            Choice::ColorTheme(id) => self.color_theme_name(id),
             Choice::TerminalTheme(TerminalDisplayAppearance::Theme) => {
                 self.setting("Match theme", "跟随主题")
             }

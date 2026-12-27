@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A lifted neutral gray for a bright room, with a pale steel accent.
+id = "graphite"
+name = "Graphite"
+family = "graphite"
+polarity = "dark"
+
+[shell]
+ground = "#232526"
+raised = "#353638"
+accent = "#a8bdd4"
+
+[canvas]
+background = "#2c2d2e"
+foreground = "#e3e5e6"
+cursor = "#7fb6ee"
+cursor_text = "#2c2d2e"
+selection_background = "#3f576f"
+selection_foreground = "#e3e5e6"
+
+[ansi]
+black = "#313335"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#c8cbce"
+bright_black = "#7e8083"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#eceff2"

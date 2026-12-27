@@ -1,6 +1,6 @@
-//! Validated theme data: identity, declared polarity, provenance, canvas colors, and ANSI 0-15,
-//! where every correctable slot keeps the value its gated correction replaced. Parsing rejects a
-//! malformed file; whether a theme meets the legibility gates is the gate test's question.
+//! Validated theme data: identity, declared polarity, provenance, shell and canvas colors, and ANSI
+//! 0-15, where every correctable slot keeps the value its gated correction replaced. Parsing rejects
+//! a malformed file; whether a theme meets the legibility gates is the gate test's question.
 
 use std::fmt;
 
@@ -60,7 +60,19 @@ pub struct Canvas {
     pub selection_foreground: Option<PaletteColor>,
 }
 
-/// Where a theme's values come from, pinned for re-verification.
+/// The colors of what stands around the terminal, for a theme that names its own. A theme without
+/// them has its shell derived from the canvas and its accent from ANSI 4.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Shell {
+    /// The ground the panels lie on.
+    pub ground: Rgb,
+    /// The raised place: the current row of a list, menus, and dialogs.
+    pub raised: Rgb,
+    /// What acts or is chosen, until a person chooses a theme color of their own.
+    pub accent: Rgb,
+}
+
+/// Where a ported theme's values come from, pinned for re-verification.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Source {
     /// The `https` URL of the source repository.
@@ -82,9 +94,10 @@ pub struct Theme {
     name: String,
     family: String,
     polarity: Polarity,
+    shell: Option<Shell>,
     canvas: Canvas,
     ansi: [PaletteColor; 16],
-    source: Source,
+    source: Option<Source>,
 }
 
 impl Theme {
@@ -94,7 +107,7 @@ impl Theme {
         &self.id
     }
 
-    /// The source's own name for the theme. Clients show a localized name keyed by [`Self::id`].
+    /// The theme's own name. Clients show a localized name keyed by [`Self::id`].
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
@@ -112,6 +125,12 @@ impl Theme {
         self.polarity
     }
 
+    /// The theme's own shell colors; `None` when the resolver derives them.
+    #[must_use]
+    pub const fn shell(&self) -> Option<&Shell> {
+        self.shell.as_ref()
+    }
+
     /// The terminal canvas colors.
     #[must_use]
     pub const fn canvas(&self) -> &Canvas {
@@ -124,10 +143,10 @@ impl Theme {
         &self.ansi
     }
 
-    /// The provenance the notice entry and re-verification use.
+    /// The provenance the notice entry and re-verification use; `None` when every value is Orchbee's.
     #[must_use]
-    pub const fn source(&self) -> &Source {
-        &self.source
+    pub const fn source(&self) -> Option<&Source> {
+        self.source.as_ref()
     }
 
     /// Admits one theme file in the README's theme file schema. Admission checks structure only;
@@ -153,10 +172,21 @@ impl Theme {
                 Ok(value)
             }
         };
-        let source = file.source;
-        if !source.url.starts_with("https://") {
-            return Err(ThemeFileError::Invalid("source.url"));
-        }
+        let source = file
+            .source
+            .map(|source| {
+                if !source.url.starts_with("https://") {
+                    return Err(ThemeFileError::Invalid("source.url"));
+                }
+                Ok(Source {
+                    url: source.url,
+                    path: text("source.path", source.path)?,
+                    revision: text("source.revision", source.revision)?,
+                    license: text("source.license", source.license)?,
+                    copyright: text("source.copyright", source.copyright)?,
+                })
+            })
+            .transpose()?;
         let ansi = file.ansi;
         Ok(Self {
             id: identifier("id", file.id)?,
@@ -166,6 +196,7 @@ impl Theme {
                 PolarityFile::Light => Polarity::Light,
                 PolarityFile::Dark => Polarity::Dark,
             },
+            shell: file.shell.map(ShellFile::admit).transpose()?,
             canvas: Canvas {
                 background: color("canvas.background", &file.canvas.background)?,
                 foreground: color("canvas.foreground", &file.canvas.foreground)?,
@@ -200,13 +231,7 @@ impl Theme {
                 ansi.bright_cyan.admit("ansi.bright_cyan")?,
                 ansi.bright_white.admit("ansi.bright_white")?,
             ],
-            source: Source {
-                url: source.url,
-                path: text("source.path", source.path)?,
-                revision: text("source.revision", source.revision)?,
-                license: text("source.license", source.license)?,
-                copyright: text("source.copyright", source.copyright)?,
-            },
+            source,
         })
     }
 }
@@ -253,7 +278,8 @@ struct ThemeFile {
     name: String,
     family: String,
     polarity: PolarityFile,
-    source: SourceFile,
+    source: Option<SourceFile>,
+    shell: Option<ShellFile>,
     canvas: CanvasFile,
     ansi: AnsiFile,
 }
@@ -273,6 +299,24 @@ struct SourceFile {
     revision: String,
     license: String,
     copyright: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShellFile {
+    ground: String,
+    raised: String,
+    accent: String,
+}
+
+impl ShellFile {
+    fn admit(self) -> Result<Shell, ThemeFileError> {
+        Ok(Shell {
+            ground: color("shell.ground", &self.ground)?,
+            raised: color("shell.raised", &self.raised)?,
+            accent: color("shell.accent", &self.accent)?,
+        })
+    }
 }
 
 #[derive(Deserialize)]

@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A blue near black with a periwinkle accent.
+id = "midnight"
+name = "Midnight"
+family = "sky"
+polarity = "dark"
+
+[shell]
+ground = "#0e1320"
+raised = "#1d2437"
+accent = "#7087d5"
+
+[canvas]
+background = "#151b2b"
+foreground = "#dde1ec"
+cursor = "#98aef1"
+cursor_text = "#151b2b"
+selection_background = "#36405c"
+selection_foreground = "#dde1ec"
+
+[ansi]
+black = "#2d3340"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#c3cadc"
+bright_black = "#798090"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#e8eeff"

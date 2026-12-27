@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use orchbee_color_themes::{Polarity, Rgb, Roles, Theme, orchbee, shipped};
 
-use crate::colorimetry::contrast;
+use crate::colorimetry::{contrast, srgb_composite};
 
 const CSS_PATH: &str = "packages/design-tokens/src/color-themes.generated.css";
 const TERMINAL_PATH: &str = "packages/terminal/src/color-themes/color-themes.generated.ts";
@@ -37,14 +37,22 @@ import type { TerminalColorTheme, TerminalColorThemePair } from './terminal-colo
 pub(crate) const GUI_FG_HOVER_KEEP_PERCENT: u8 = 85;
 pub(crate) const GUI_FG_PRESSED_KEEP_PERCENT_DARK: u8 = 70;
 pub(crate) const GUI_FG_PRESSED_KEEP_PERCENT_LIGHT: u8 = 72;
-pub(crate) const GUI_ACTION_HOVER_KEEP_PERCENT: u8 = 88;
-pub(crate) const GUI_ACTION_PRESSED_KEEP_PERCENT: u8 = 76;
 
 pub(crate) const fn gui_fg_pressed_keep_percent(dark: bool) -> u8 {
     if dark {
         GUI_FG_PRESSED_KEEP_PERCENT_DARK
     } else {
         GUI_FG_PRESSED_KEEP_PERCENT_LIGHT
+    }
+}
+
+/// How much of a primary action's fill its hover and its press keep. A theme's own accent, and a
+/// color a person chooses, move as the Orchbee pair's does.
+pub(crate) fn gui_action_keep_percents(theme: &Theme) -> (u8, u8) {
+    if theme.shell().is_some() {
+        (91, 82)
+    } else {
+        (88, 76)
     }
 }
 
@@ -194,9 +202,11 @@ fn declaration(text: &mut String, name: &str, value: &str) {
 /// Every system color of a named theme, in the registry's order. Surfaces, text, frames, accents,
 /// and statuses come from the resolver; states mix those roles as the hand-authored mapping does,
 /// shifting text, link, and status foregrounds toward white on dark themes and black on light
-/// themes, and shifting primary-action fill states away from `text-inverse`. The brand honey, the
-/// scrims, the Panels' overlay scrollbar thumb, and every Agent status glyph color keep their
-/// polarity's hand-authored reference.
+/// themes, and shifting primary-action fill states away from their label. A theme with its own
+/// shell is laid out as the Orchbee pair is: its panels take the canvas color and lie on its
+/// ground, and its edges and quiet fills are washes of its ink. The brand honey, the scrims, the
+/// Panels' overlay scrollbar thumb, and every Agent status glyph color keep their polarity's
+/// hand-authored reference.
 fn system_colors(theme: &Theme) -> Vec<(String, String)> {
     let roles = Roles::resolve(theme);
     let dark = theme.polarity() == Polarity::Dark;
@@ -236,14 +246,32 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
     let primary = roles.text_primary.to_string();
     let secondary = roles.text_secondary.to_string();
     let muted = roles.text_muted.to_string();
-    let placeholder = toward(roles.text_muted, 70, &chrome);
+    let own = theme.shell().is_some();
+    let placeholder = toward(roles.text_muted, if own { 55 } else { 70 }, &chrome);
     let disabled = toward(roles.text_muted, 55, &chrome);
-    let guide = roles.frame_guide.to_string();
+    let [guide, divider, strong] = match (own, dark) {
+        (true, true) => [12, 17, 23].map(alpha),
+        (true, false) => [7, 10, 18].map(alpha),
+        (false, _) => [
+            roles.frame_guide,
+            roles.frame_divider,
+            roles.frame_unfocused,
+        ]
+        .map(|c| c.to_string()),
+    };
+    let (ground, panel) = if own {
+        (chrome.clone(), canvas.clone())
+    } else {
+        (alpha(5), chrome.clone())
+    };
+    let (hovered, selected) = if own && dark { (6, 10) } else { (8, 11) };
     let focus = roles.accent_focus.to_string();
     let link = roles.accent_link;
-    let action = roles.accent_action;
-    let light_action_text = contrast(roles.text_inverse, Rgb::new(255, 255, 255))
-        < contrast(roles.text_inverse, Rgb::new(0, 0, 0));
+    let action = roles.gui_action_primary;
+    let on_action = roles.gui_action_primary_text;
+    let light_action_text =
+        contrast(on_action, Rgb::new(255, 255, 255)) < contrast(on_action, Rgb::new(0, 0, 0));
+    let (action_hover, action_pressed) = gui_action_keep_percents(theme);
     let action_shift = |percent: u8| {
         if light_action_text {
             toward(action, percent, "black")
@@ -251,22 +279,21 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
             toward(action, percent, "white")
         }
     };
-    let on_action = roles.text_inverse.to_string();
     let (thumb, thumb_hover, thumb_pressed) = if dark { (28, 40, 52) } else { (40, 52, 64) };
     let (tint, tint_hover) = gui_status_surface_tints(dark);
     let mut colors: Vec<(String, String)> = [
         ("brand-accent", fixed("amber-400", "amber-300")),
         ("brand-accent-hover", fixed("amber-300", "amber-200")),
         ("brand-on-accent", fixed("neutral-950", "neutral-950")),
-        ("surface-canvas", canvas.clone()),
+        ("surface-canvas", canvas),
         ("surface-inactive", alpha(6)),
-        ("surface-subtle", alpha(5)),
-        ("surface-raised", chrome.clone()),
+        ("surface-subtle", ground),
+        ("surface-raised", panel),
         ("surface-overlay", roles.surface_overlay.to_string()),
         ("surface-inverse", primary.clone()),
-        ("surface-hovered", alpha(8)),
+        ("surface-hovered", alpha(hovered)),
         ("surface-pressed", alpha(14)),
-        ("surface-selected", alpha(11)),
+        ("surface-selected", alpha(selected)),
         ("surface-selected-hover", alpha(14)),
         ("surface-disabled", alpha(8)),
         ("surface-scrim", scrim(55, 70)),
@@ -290,8 +317,8 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
         ("icon-hover", primary.clone()),
         ("icon-disabled", disabled.clone()),
         ("border-subtle", guide.clone()),
-        ("border-default", roles.frame_divider.to_string()),
-        ("border-strong", roles.frame_unfocused.to_string()),
+        ("border-default", divider),
+        ("border-strong", strong),
         ("border-focus", focus.clone()),
         ("border-selected", focus),
         ("border-disabled", guide.clone()),
@@ -304,15 +331,9 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
             fixed("overlay-scrollbar-gray", "overlay-scrollbar-gray"),
         ),
         ("action-primary", action.to_string()),
-        (
-            "action-primary-hover",
-            action_shift(GUI_ACTION_HOVER_KEEP_PERCENT),
-        ),
-        (
-            "action-primary-pressed",
-            action_shift(GUI_ACTION_PRESSED_KEEP_PERCENT),
-        ),
-        ("action-primary-text", on_action),
+        ("action-primary-hover", action_shift(action_hover)),
+        ("action-primary-pressed", action_shift(action_pressed)),
+        ("action-primary-text", on_action.to_string()),
         ("action-secondary", alpha(8)),
         ("action-secondary-hover", alpha(11)),
         ("action-secondary-pressed", alpha(14)),
@@ -451,6 +472,31 @@ fn system_colors(theme: &Theme) -> Vec<(String, String)> {
     colors
 }
 
+/// What the GUI paints under a theme: its ground, its panels, its raised place and its body text.
+/// `tokens.css` writes the Orchbee pair's by hand, and the GUI's theme color test holds these to it.
+fn window_colors(theme: &Theme) -> [Rgb; 4] {
+    if is_default(theme) {
+        return match theme.polarity() {
+            Polarity::Light => [0xf3_f1_ed, 0xfc_fc_fc, 0xfc_fc_fc, 0x14_14_14],
+            Polarity::Dark => [0x17_17_17, 0x1e_1e_1e, 0x26_26_26, 0xfa_fa_fa],
+        }
+        .map(|packed: u32| {
+            let [_, red, green, blue] = packed.to_be_bytes();
+            Rgb::new(red, green, blue)
+        });
+    }
+    let roles = Roles::resolve(theme);
+    let (ground, panel) = if theme.shell().is_some() {
+        (roles.surface_chrome, roles.surface_canvas)
+    } else {
+        (
+            srgb_composite(roles.text_primary, roles.surface_canvas, 5),
+            roles.surface_chrome,
+        )
+    };
+    [ground, panel, roles.surface_overlay, roles.text_primary]
+}
+
 fn terminal_module(themes: &[&Theme]) -> String {
     let mut text = String::from(TERMINAL_HEADER);
     text.push_str("\n/** The Orchbee pair, the default theme of each polarity. */\n");
@@ -490,6 +536,10 @@ fn terminal_theme(text: &mut String, theme: &Theme, depth: usize) {
         ("id", format!("'{}'", theme.id())),
         ("family", format!("'{}'", theme.family())),
         ("polarity", format!("'{}'", polarity_name(theme.polarity()))),
+        (
+            "classic",
+            (!is_default(theme) && theme.shell().is_none()).to_string(),
+        ),
         ("background", hex_literal(canvas.background)),
         ("foreground", hex_literal(canvas.foreground)),
         ("cursor", hex_literal(canvas.cursor.value())),
@@ -499,6 +549,14 @@ fn terminal_theme(text: &mut String, theme: &Theme, depth: usize) {
     ] {
         text.push_str(&format!("{indent}{key}: {value},\n"));
     }
+    text.push_str(&format!("{indent}window: {{\n"));
+    for (key, color) in ["ground", "panel", "raised", "ink"]
+        .iter()
+        .zip(window_colors(theme))
+    {
+        text.push_str(&format!("{indent}\t{key}: {},\n", hex_literal(color)));
+    }
+    text.push_str(&format!("{indent}}},\n"));
     text.push_str(&format!("{indent}ansi: {{\n"));
     for (key, color) in ANSI_KEYS.iter().zip(theme.ansi()) {
         text.push_str(&format!(

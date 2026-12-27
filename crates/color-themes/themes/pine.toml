@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A green near black with a soft green accent.
+id = "pine"
+name = "Pine"
+family = "sage"
+polarity = "dark"
+
+[shell]
+ground = "#0e1812"
+raised = "#1c2a22"
+accent = "#56977c"
+
+[canvas]
+background = "#15201a"
+foreground = "#dbe5df"
+cursor = "#6fc5a1"
+cursor_text = "#15201a"
+selection_background = "#274b3c"
+selection_foreground = "#dbe5df"
+
+[ansi]
+black = "#2c3530"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#c2cec7"
+bright_black = "#78837d"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#e6f2eb"

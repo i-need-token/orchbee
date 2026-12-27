@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A cool green with a teal accent.
+id = "mint"
+name = "Mint"
+family = "mint"
+polarity = "light"
+
+[shell]
+ground = "#e1f0eb"
+raised = "#fdfffe"
+accent = "#147269"
+
+[canvas]
+background = "#f9fcfb"
+foreground = "#1a2524"
+cursor = "#147269"
+cursor_text = "#f9fcfb"
+selection_background = "#bee8e2"
+selection_foreground = "#1a2524"
+
+[ansi]
+black = "#1c2421"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#5d6662"
+bright_black = "#79837f"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#a4adaa"

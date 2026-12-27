@@ -286,8 +286,8 @@ files its `License text` item links, unless that item reads `none;` and the reas
 - Pinned revision: `c647c1cfa2c2a4b1bbf12cb4db413fe05a0d9044`
 - Original path: `src/vs/workbench/contrib/terminal/common/terminalColorRegistry.ts`
 - License: MIT
-- Use in Orchbee: the light and dark terminal ANSI 0–15 values, unmodified, of the Orchbee Light and
-  Orchbee Dark themes in [`crates/color-themes/themes/`](crates/color-themes/themes/)
+- Use in Orchbee: the light and dark terminal ANSI 0–15 values, unmodified, of the Paper
+  (`orchbee-light`) and Ink (`orchbee-dark`) themes in [`crates/color-themes/themes/`](crates/color-themes/themes/)
 - Carried by: native programs, Desktop application
 
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and

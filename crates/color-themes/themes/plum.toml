@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A violet near black with an orchid accent.
+id = "plum"
+name = "Plum"
+family = "lilac"
+polarity = "dark"
+
+[shell]
+ground = "#1b121d"
+raised = "#2e2231"
+accent = "#ab74b7"
+
+[canvas]
+background = "#241a27"
+foreground = "#e7dfe9"
+cursor = "#ce9cd9"
+cursor_text = "#241a27"
+selection_background = "#503b55"
+selection_foreground = "#e7dfe9"
+
+[ansi]
+black = "#382f3a"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#d1c6d4"
+bright_black = "#867c89"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#f5eaf8"

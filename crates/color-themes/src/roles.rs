@@ -1,6 +1,6 @@
 //! Resolves a theme's palette into every semantic color role: OKLab surface steps and interaction
-//! mixes, frame and text steps, ANSI accents lightness-corrected to their contrast floors on
-//! their painted surfaces, the Tab-group accents and the machine colors. Agent glyph colors are
+//! mixes, frame and text steps, its own or ANSI accents lightness-corrected to their contrast floors
+//! on their painted surfaces, the Tab-group accents and the machine colors. Agent glyph colors are
 //! fixed for each polarity. It does not quantize or choose modifiers; the README's resolver table
 //! is the authority for each rule.
 
@@ -44,8 +44,13 @@ pub const MACHINE_COLORS: [(&str, Rgb); 12] = [
     ("grey", Rgb::new(0x73, 0x73, 0x73)),
 ];
 
+const WHITE: Rgb = Rgb::new(255, 255, 255);
+const BLACK: Rgb = Rgb::new(0, 0, 0);
 const BODY_FLOOR: f64 = 4.5;
 const NON_TEXT_FLOOR: f64 = 3.0;
+/// The most OKLab lightness an accent gives up to carry a white label; an accent that would need
+/// more, such as a pale one, keeps its tone under dark text.
+const WHITE_LABEL_STEP: f64 = 0.1;
 /// The GUI's primary-action hover and press keep these shares of the accent, the rest mixed
 /// toward the label's contrast pole (`client_files.rs` writes the same proportions).
 const ACTION_HOVER_KEEP_PERCENT: u8 = 88;
@@ -84,6 +89,12 @@ pub struct Roles {
     pub surface_action_primary_hover: Rgb,
     /// The primary action's fill while pressed: the same mix, with a larger share of the pole.
     pub surface_action_primary_pressed: Rgb,
+    /// The GUI's primary action fill: `accent_action`, or for a theme with its own accent the tone
+    /// of it that carries `gui_action_primary_text`.
+    pub gui_action_primary: Rgb,
+    /// The label on `gui_action_primary`: `text_inverse`, or white where a theme's own accent
+    /// carries it.
+    pub gui_action_primary_text: Rgb,
     /// The ordinary action's fill; the same value as `surface_hover`, under `text_primary`.
     pub surface_action_secondary: Rgb,
     /// The ordinary action's fill under the pointer; the same value as `surface_current`.
@@ -237,6 +248,10 @@ impl Roles {
                 0.05,
             ),
         };
+        let shell = theme.shell();
+        let (chrome, overlay) =
+            shell.map_or((chrome, overlay), |shell| (shell.ground, shell.raised));
+        let accent = shell.map_or(blue, |shell| shell.accent);
         let toward_text = |amount: f64| oklab::mix(chrome, foreground, amount);
         let selection = canvas.selection_background.map_or_else(
             || oklab::mix(background, blue, 0.30),
@@ -314,7 +329,16 @@ impl Roles {
                     contrast::raise(color, surface, floor)
                 })
         };
-        let text_secondary = on_all_gui(oklab::mix(foreground, chrome, 0.28), BODY_FLOOR);
+        // A theme that names its ground keeps its quiet texts as far from it as the Orchbee pair's.
+        let quiet = shell.map(|_| match theme.polarity() {
+            Polarity::Light => (0.23, 0.385),
+            Polarity::Dark => (0.15, 0.36),
+        });
+        let toward_chrome = |amount: f64| oklab::mix(foreground, chrome, amount);
+        let text_secondary = on_all_gui(
+            toward_chrome(quiet.map_or(0.28, |(secondary, _)| secondary)),
+            BODY_FLOOR,
+        );
         let muted_surfaces = [
             background,
             chrome,
@@ -323,7 +347,16 @@ impl Roles {
             subtle_over(chrome),
             subtle_over(overlay),
         ];
-        let text_muted = quietest_toward(text_secondary, chrome, BODY_FLOOR, &muted_surfaces);
+        let text_muted = quiet.map_or_else(
+            || quietest_toward(text_secondary, chrome, BODY_FLOOR, &muted_surfaces),
+            |(_, muted)| {
+                muted_surfaces
+                    .into_iter()
+                    .fold(toward_chrome(muted), |color, surface| {
+                        contrast::raise(color, surface, BODY_FLOOR)
+                    })
+            },
+        );
         let text_primary = surfaces.iter().chain(status_fills.iter()).copied().fold(
             foreground,
             |color, surface| {
@@ -334,9 +367,9 @@ impl Roles {
                 )
             },
         );
-        let accent_action = on_all_gui(blue, NON_TEXT_FLOOR);
+        let accent_action = on_all_gui(accent, NON_TEXT_FLOOR);
         let accent_focus = accent_action;
-        let accent_link = on_all_gui(blue, BODY_FLOOR);
+        let accent_link = on_all_gui(accent, BODY_FLOOR);
         let accent_destructive = on_all_gui(red, BODY_FLOOR);
         let status_success = on_all_gui(status_success, BODY_FLOOR);
         let status_warning = on_all_gui(status_warning, BODY_FLOOR);
@@ -384,13 +417,12 @@ impl Roles {
         // The primary label is `text_inverse`, so the accent's hover and press move toward the
         // pole that gives that label more contrast, as the GUI's primary-action states do.
         let text_inverse = contrast::raise(background, accent_action, BODY_FLOOR);
-        let action_pole = if contrast::ratio(text_inverse, Rgb::new(255, 255, 255))
-            < contrast::ratio(text_inverse, Rgb::new(0, 0, 0))
-        {
-            Rgb::new(0, 0, 0)
-        } else {
-            Rgb::new(255, 255, 255)
-        };
+        let action_pole =
+            if contrast::ratio(text_inverse, WHITE) < contrast::ratio(text_inverse, BLACK) {
+                BLACK
+            } else {
+                WHITE
+            };
         let action_fill = |keep_percent: u8| {
             oklab::mix(
                 accent_action,
@@ -398,6 +430,14 @@ impl Roles {
                 f64::from(100 - keep_percent) / 100.0,
             )
         };
+        let (gui_action_primary, gui_action_primary_text) =
+            shell.map_or((accent_action, text_inverse), |shell| {
+                let dark_label = match theme.polarity() {
+                    Polarity::Light => foreground,
+                    Polarity::Dark => chrome,
+                };
+                labeled_fill(shell.accent, resting, dark_label)
+            });
         Self {
             surface_canvas: background,
             surface_chrome: chrome,
@@ -413,6 +453,8 @@ impl Roles {
             surface_action_primary: accent_action,
             surface_action_primary_hover: action_fill(ACTION_HOVER_KEEP_PERCENT),
             surface_action_primary_pressed: action_fill(ACTION_PRESSED_KEEP_PERCENT),
+            gui_action_primary,
+            gui_action_primary_text,
             surface_action_secondary: toward_text(0.08),
             surface_action_secondary_hover: toward_text(0.11),
             surface_action_secondary_pressed: toward_text(0.14),
@@ -467,6 +509,23 @@ fn srgb_composite(foreground: Rgb, background: Rgb, opacity_percent: u8) -> Rgb 
         channel(foreground.green, background.green),
         channel(foreground.blue, background.blue),
     )
+}
+
+/// An action's fill in `accent` and the label it carries: the accent, or its tone at most
+/// [`WHITE_LABEL_STEP`] deeper, under white, and otherwise the accent under `dark_label`. The GUI
+/// applies the same rule to a color a person chooses.
+fn labeled_fill(accent: Rgb, places: [Rgb; 3], dark_label: Rgb) -> (Rgb, Rgb) {
+    let line = places.into_iter().fold(accent, |color, place| {
+        contrast::raise(color, place, NON_TEXT_FLOOR)
+    });
+    let deeper = contrast::raise(line, WHITE, BODY_FLOOR);
+    let step = oklab::to_oklab(line).l - oklab::to_oklab(deeper).l;
+    let holds = |place| contrast::ratio(deeper, place) >= NON_TEXT_FLOOR;
+    if step <= WHITE_LABEL_STEP && places.into_iter().all(holds) {
+        (deeper, WHITE)
+    } else {
+        (contrast::raise(line, dark_label, BODY_FLOOR), dark_label)
+    }
 }
 
 /// The step from `color` toward `surface` closest to the surface that still holds `floor` on it.

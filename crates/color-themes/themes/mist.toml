@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A gray with a little blue in it, and a slate blue accent.
+id = "mist"
+name = "Mist"
+family = "mist"
+polarity = "light"
+
+[shell]
+ground = "#e3ebed"
+raised = "#fdfeff"
+accent = "#40657f"
+
+[canvas]
+background = "#f8fbfc"
+foreground = "#20262c"
+cursor = "#40657f"
+cursor_text = "#f8fbfc"
+selection_background = "#c4e3f9"
+selection_foreground = "#20262c"
+
+[ansi]
+black = "#1b2325"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#5c6567"
+bright_black = "#798285"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#a3adaf"

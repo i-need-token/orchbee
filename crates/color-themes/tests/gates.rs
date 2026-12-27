@@ -89,9 +89,14 @@ fn gate(theme: &Theme, reference: &Roles) -> Vec<String> {
     let ansi = theme.ansi().map(PaletteColor::value);
     let dark = theme.polarity() == Polarity::Dark;
 
-    let license = theme.source().license.as_str();
-    if !PERMISSIVE_LICENSES.contains(&license) {
-        findings.fail(format!("license {license} is not admitted"));
+    if let Some(source) = theme.source() {
+        let license = source.license.as_str();
+        if !PERMISSIVE_LICENSES.contains(&license) {
+            findings.fail(format!("license {license} is not admitted"));
+        }
+    } else if theme.shell().is_none() {
+        // Only a theme drawn for Orchbee names a shell, so this one is a port that hides its source.
+        findings.fail("names neither its source nor a shell of its own".to_owned());
     }
     let lightness = oklab_lightness(background);
     if (lightness < 0.6) != dark {
@@ -99,6 +104,31 @@ fn gate(theme: &Theme, reference: &Roles) -> Vec<String> {
             "declares {:?} but its canvas has OKLab lightness {lightness:.3}",
             theme.polarity()
         ));
+    }
+
+    if let Some(shell) = theme.shell() {
+        // What lies nearer is lighter in both polarities: the panels on the ground, the raised place
+        // on the panels.
+        for (near, nearer, far, farther) in [
+            ("panels", background, "ground", shell.ground),
+            ("raised place", shell.raised, "panels", background),
+        ] {
+            if oklab_lightness(nearer) < oklab_lightness(farther) {
+                findings.fail(format!("its {near} are darker than its {far}"));
+            }
+        }
+        // The accent is shown as the file writes it.
+        for (surface, fill) in [
+            ("ground", shell.ground),
+            ("panels", background),
+            ("raised place", shell.raised),
+        ] {
+            findings.at_least(
+                &format!("accent on {surface}"),
+                contrast(shell.accent, fill),
+                3.0,
+            );
+        }
     }
 
     findings.at_least("body text contrast", contrast(foreground, background), 4.5);
@@ -301,12 +331,12 @@ fn gate(theme: &Theme, reference: &Roles) -> Vec<String> {
         contrast(roles.text_inverse, roles.accent_focus),
         4.5,
     );
-    gate_gui_derived_states(&mut findings, &roles, dark);
+    gate_gui_derived_states(&mut findings, theme, &roles, dark);
     gate_selection_hues(&mut findings, &roles, &fixed);
     findings.failures
 }
 
-fn gate_gui_derived_states(findings: &mut Findings<'_>, roles: &Roles, dark: bool) {
+fn gate_gui_derived_states(findings: &mut Findings<'_>, theme: &Theme, roles: &Roles, dark: bool) {
     let alpha_over = |base: Rgb, percent: u8| srgb_composite(roles.text_primary, base, percent);
     let white = Rgb::new(255, 255, 255);
     let black = Rgb::new(0, 0, 0);
@@ -476,81 +506,75 @@ fn gate_gui_derived_states(findings: &mut Findings<'_>, roles: &Roles, dark: boo
         );
     }
 
-    // Action primary states vs surrounding surfaces and action-primary-text.
-    let on_action = roles.text_inverse;
-    let lighter_text = contrast(on_action, white) < contrast(on_action, black);
-    let action_shift = |color: Rgb, keep_percent: u8| {
-        if lighter_text {
-            oklab_mix(color, black, keep_percent)
-        } else {
-            oklab_mix(color, white, keep_percent)
-        }
+    // Action primary states vs surrounding surfaces and action-primary-text. Under a white label a
+    // dark theme's own accent deepens toward the surfaces while the pointer is on it, where the
+    // label carries the control.
+    let action = roles.gui_action_primary;
+    let action_text = roles.gui_action_primary_text;
+    let lighter_text = contrast(action_text, white) < contrast(action_text, black);
+    let action_shift = |keep_percent: u8| {
+        oklab_mix(
+            action,
+            if lighter_text { black } else { white },
+            keep_percent,
+        )
     };
-    for (variant, fill) in [
-        ("action-primary", roles.accent_action),
-        (
-            "action-primary-hover",
-            action_shift(
-                roles.accent_action,
-                super::client_files::GUI_ACTION_HOVER_KEEP_PERCENT,
-            ),
-        ),
-        (
-            "action-primary-pressed",
-            action_shift(
-                roles.accent_action,
-                super::client_files::GUI_ACTION_PRESSED_KEEP_PERCENT,
-            ),
-        ),
+    let (hover, pressed) = super::client_files::gui_action_keep_percents(theme);
+    let state_floor = if theme.shell().is_some() { 2.0 } else { 3.0 };
+    for (variant, fill, floor) in [
+        ("action-primary", action, 3.0),
+        ("action-primary-hover", action_shift(hover), state_floor),
+        ("action-primary-pressed", action_shift(pressed), state_floor),
     ] {
         findings.at_least(
             &format!("action-primary-text on {variant}"),
-            contrast(on_action, fill),
+            contrast(action_text, fill),
             4.5,
         );
         for (base_name, base) in bases {
             findings.at_least(
                 &format!("{variant} UI on {base_name}"),
                 contrast(fill, base),
-                3.0,
+                floor,
             );
         }
     }
 
     // Inverse surface pairs: tooltip body, 80% secondary roster text, kbd keycap, favicon, avatar, warning hint.
+    let on_inverse = roles.text_inverse;
     let inverse = roles.text_primary;
     findings.at_least(
         "text-inverse on surface-inverse",
-        contrast(on_action, inverse),
+        contrast(on_inverse, inverse),
         4.5,
     );
     findings.at_least(
         "text-inverse@80% on surface-inverse",
-        contrast(srgb_composite(on_action, inverse, 80), inverse),
+        contrast(srgb_composite(on_inverse, inverse, 80), inverse),
         4.5,
     );
     let kbd_pct = if dark { 10 } else { 15 };
     findings.at_least(
         "text-inverse on tooltip kbd",
         contrast(
-            on_action,
+            on_inverse,
             srgb_composite(roles.surface_canvas, inverse, kbd_pct),
         ),
         4.5,
     );
     findings.at_least(
         "text-inverse on text-muted (drag favicon)",
-        contrast(on_action, roles.text_muted),
+        contrast(on_inverse, roles.text_muted),
         4.5,
     );
     findings.at_least(
         "text-inverse on text-secondary (hover avatar)",
-        contrast(on_action, roles.text_secondary),
+        contrast(on_inverse, roles.text_secondary),
         4.5,
     );
     findings.at_least(
         "text-inverse on status-warning (terminal hint)",
-        contrast(on_action, roles.status_warning),
+        contrast(on_inverse, roles.status_warning),
         4.5,
     );
 }

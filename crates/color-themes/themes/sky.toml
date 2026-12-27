@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A clear pale blue with a deeper blue accent.
+id = "sky"
+name = "Sky"
+family = "sky"
+polarity = "light"
+
+[shell]
+ground = "#e1effb"
+raised = "#fefeff"
+accent = "#216f9a"
+
+[canvas]
+background = "#f9fcff"
+foreground = "#1d252f"
+cursor = "#216f9a"
+cursor_text = "#f9fcff"
+selection_background = "#c3e3f9"
+selection_foreground = "#1d252f"
+
+[ansi]
+black = "#1d2227"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#5d646a"
+bright_black = "#7a8187"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#a4acb2"

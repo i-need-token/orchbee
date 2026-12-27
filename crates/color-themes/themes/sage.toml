@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A gray green with a deep green accent.
+id = "sage"
+name = "Sage"
+family = "sage"
+polarity = "light"
+
+[shell]
+ground = "#e7ece1"
+raised = "#fefefd"
+accent = "#3e694d"
+
+[canvas]
+background = "#fafbf8"
+foreground = "#202620"
+cursor = "#3e694d"
+cursor_text = "#fafbf8"
+selection_background = "#c8e7d1"
+selection_foreground = "#202620"
+
+[ansi]
+black = "#20231d"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#61655e"
+bright_black = "#7e827a"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#a8aca5"

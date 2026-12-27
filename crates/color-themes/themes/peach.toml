@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A pale apricot with a coral accent.
+id = "peach"
+name = "Peach"
+family = "peach"
+polarity = "light"
+
+[shell]
+ground = "#f8e9e0"
+raised = "#fffefd"
+accent = "#b7573f"
+
+[canvas]
+background = "#fefbf8"
+foreground = "#2d231e"
+cursor = "#b7573f"
+cursor_text = "#fefbf8"
+selection_background = "#fad4ca"
+selection_foreground = "#2d231e"
+
+[ansi]
+black = "#26201c"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#69625d"
+bright_black = "#867e7a"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#b1a9a4"

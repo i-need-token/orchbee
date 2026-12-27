@@ -1,0 +1,36 @@
+# Drawn for Orchbee. Unbleached cloth under brown ink, with a terracotta accent.
+id = "linen"
+name = "Linen"
+family = "linen"
+polarity = "light"
+
+[shell]
+ground = "#f1e9dc"
+raised = "#fffefb"
+accent = "#a45631"
+
+[canvas]
+background = "#fcfaf6"
+foreground = "#2b241d"
+cursor = "#a45631"
+cursor_text = "#fcfaf6"
+selection_background = "#f9d5c6"
+selection_foreground = "#2b241d"
+
+[ansi]
+black = "#25211b"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#67635c"
+bright_black = "#848078"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#afaaa3"

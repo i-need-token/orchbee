@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A lifted blue gray with a steel blue accent.
+id = "slate"
+name = "Slate"
+family = "mist"
+polarity = "dark"
+
+[shell]
+ground = "#161d23"
+raised = "#232d34"
+accent = "#5e8fb2"
+
+[canvas]
+background = "#1c242b"
+foreground = "#dee5ea"
+cursor = "#73baea"
+cursor_text = "#1c242b"
+selection_background = "#2f4d62"
+selection_foreground = "#dee5ea"
+
+[ansi]
+black = "#2c343a"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#c2ccd4"
+bright_black = "#788289"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#e6f0f9"

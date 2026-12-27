@@ -5,9 +5,28 @@ use std::sync::LazyLock;
 
 use crate::{Polarity, Theme};
 
-const FILES: [&str; 16] = [
+// Orchbee's own first, then the ports, as people see them listed.
+const FILES: [&str; 34] = [
     include_str!("../themes/orchbee-light.toml"),
     include_str!("../themes/orchbee-dark.toml"),
+    include_str!("../themes/snow.toml"),
+    include_str!("../themes/linen.toml"),
+    include_str!("../themes/sage.toml"),
+    include_str!("../themes/mint.toml"),
+    include_str!("../themes/mist.toml"),
+    include_str!("../themes/sky.toml"),
+    include_str!("../themes/lilac.toml"),
+    include_str!("../themes/blush.toml"),
+    include_str!("../themes/peach.toml"),
+    include_str!("../themes/graphite.toml"),
+    include_str!("../themes/midnight.toml"),
+    include_str!("../themes/slate.toml"),
+    include_str!("../themes/pine.toml"),
+    include_str!("../themes/fjord.toml"),
+    include_str!("../themes/plum.toml"),
+    include_str!("../themes/wine.toml"),
+    include_str!("../themes/espresso.toml"),
+    include_str!("../themes/onyx.toml"),
     include_str!("../themes/gruvbox-dark.toml"),
     include_str!("../themes/rose-pine.toml"),
     include_str!("../themes/catppuccin-mocha.toml"),

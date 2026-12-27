@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A pale rose with a raspberry accent.
+id = "blush"
+name = "Blush"
+family = "blush"
+polarity = "light"
+
+[shell]
+ground = "#f5e8e9"
+raised = "#fffefe"
+accent = "#a54863"
+
+[canvas]
+background = "#fefafb"
+foreground = "#2c2224"
+cursor = "#a54863"
+cursor_text = "#fefafb"
+selection_background = "#f9d2da"
+selection_foreground = "#2c2224"
+
+[ansi]
+black = "#271f20"
+red = "#aa3239"
+green = "#378450"
+yellow = "#9e6f11"
+blue = "#2d63a9"
+magenta = "#8d4998"
+cyan = "#1b7d8e"
+white = "#6a6161"
+bright_black = "#877d7e"
+bright_red = "#cd4b4f"
+bright_green = "#4ba568"
+bright_yellow = "#c38d18"
+bright_blue = "#4581cf"
+bright_magenta = "#af64bb"
+bright_cyan = "#2e9db1"
+bright_white = "#b2a8a9"

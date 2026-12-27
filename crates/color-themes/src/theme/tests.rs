@@ -10,6 +10,12 @@ fn malformed_theme_files_are_rejected_instead_of_guessed() {
     for (from, to, invalid_field) in [
         // A misspelled optional key would otherwise leave the selection to be derived.
         ("selection_background =", "selection_backgroud =", None),
+        // So would a shell that names only some of its colors.
+        (
+            "[canvas]",
+            "[shell]\nground = \"#171717\"\n\n[canvas]",
+            None,
+        ),
         ("bright_white = \"#e5e5e5\"", "", None),
         (
             "cursor = \"#57bef8\"",

@@ -1,0 +1,36 @@
+# Drawn for Orchbee. Black ground for a screen whose black is unlit, with a white accent.
+id = "onyx"
+name = "Onyx"
+family = "snow"
+polarity = "dark"
+
+[shell]
+ground = "#000000"
+raised = "#19191a"
+accent = "#eeeef0"
+
+[canvas]
+background = "#0a0a0a"
+foreground = "#e4e4e6"
+cursor = "#e4e4e6"
+cursor_text = "#0a0a0a"
+selection_background = "#32363b"
+selection_foreground = "#e4e4e6"
+
+[ansi]
+black = "#323334"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#c9cacc"
+bright_black = "#7f8082"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#edeef0"

@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A brown near black with a copper accent.
+id = "espresso"
+name = "Espresso"
+family = "linen"
+polarity = "dark"
+
+[shell]
+ground = "#1d1613"
+raised = "#302721"
+accent = "#c07c56"
+
+[canvas]
+background = "#251e1a"
+foreground = "#e8e1d9"
+cursor = "#e59e77"
+cursor_text = "#251e1a"
+selection_background = "#5b3e2d"
+selection_foreground = "#e8e1d9"
+
+[ansi]
+black = "#3a312b"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#d3c8c1"
+bright_black = "#887e77"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#f8ece5"

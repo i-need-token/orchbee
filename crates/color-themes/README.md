@@ -21,7 +21,7 @@ styles or modifiers, localize theme names, or change the fixed Agent glyph color
 | `shipped()`              | Every shipped theme, in a stable order, each structurally valid                                                            |
 | `orchbee(Polarity)`      | The Orchbee theme of that polarity, the default pair                                                                       |
 | `select(Polarity, id)`   | The shipped theme `id` of that polarity; an unshipped or other-polarity id gives Orchbee                                   |
-| `Theme`                  | Identity, declared polarity, `Canvas`, ANSI 0-15, and `Source`; read-only                                                  |
+| `Theme`                  | Identity, declared polarity, `Canvas`, ANSI 0-15, the `Shell` of a theme that names one, and a port's `Source`; read-only  |
 | `Theme::parse(&str)`     | Admits one [theme file](#theme-files), or a `ThemeFileError`; gates are not checked here                                   |
 | `PaletteColor`           | A correctable color: the shipped `value()` and, when corrected, the replaced `original()`                                  |
 | `Roles::resolve(&Theme)` | Every role in the [resolver table](#resolver), with floors on the painted surfaces and derived states in the gate table    |
@@ -38,28 +38,49 @@ parse panics; the gate test admits every embedded file, so a verified build cann
 `themes/<id>.toml` holds one theme; `src/catalog.rs` lists every shipped file. Unknown keys are
 rejected, so a misspelled optional key fails instead of silently falling back to a derived color.
 
-| Key                                                                                | Contract                                                                                                                                                 |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `family`                                                                     | Kebab-case. `id` is unique among shipped themes; `family` pairs a light and a dark sibling                                                               |
-| `name`                                                                             | The source's own name. Clients show a localized name keyed by `id`, never this field                                                                     |
-| `polarity`                                                                         | `light` or `dark`; the gate test confirms it                                                                                                             |
-| `[source]` `url`, `path`, `revision`, `license`, `copyright`                       | The `https` repository, the file that publishes the values, an immutable revision, the license identifier, and the copyright notice the license requires |
-| `[canvas]` `background`, `foreground`, `cursor_text`                               | `#rrggbb`                                                                                                                                                |
-| `[canvas]` `cursor`, `selection_background`, `selection_foreground`; `[ansi]` 0-15 | Correctable: `#rrggbb`, or `{ value, original }` when a gated correction replaced `original`. The two values must differ                                 |
-| `[canvas]` `selection_background`, `selection_foreground`                          | Optional. Absent selection background is derived by the resolver; absent selection foreground is the foreground                                          |
-| `[ansi]`                                                                           | `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, then the same eight with a `bright_` prefix                                       |
+| Key                                                                                | Contract                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `family`                                                                     | Kebab-case. `id` is unique among shipped themes; `family` pairs a light and a dark sibling                                                                                                                                                           |
+| `name`                                                                             | The English name, a port's as its source writes it. Clients localize it by `id`                                                                                                                                                                      |
+| `polarity`                                                                         | `light` or `dark`; the gate test confirms it                                                                                                                                                                                                         |
+| `[source]` `url`, `path`, `revision`, `license`, `copyright`                       | Present when a source supplies values: the `https` repository, the file that publishes the values, an immutable revision, the license identifier, and the copyright notice the license requires                                                      |
+| `[shell]` `ground`, `raised`, `accent`                                             | Optional, `#rrggbb`, all three together: what the GUI's panels lie on, the raised place (a list's current row, menus and dialogs), and the theme color. Without them the resolver steps the first two from the canvas and takes ANSI 4 for the third |
+| `[canvas]` `background`, `foreground`, `cursor_text`                               | `#rrggbb`                                                                                                                                                                                                                                            |
+| `[canvas]` `cursor`, `selection_background`, `selection_foreground`; `[ansi]` 0-15 | Correctable: `#rrggbb`, or `{ value, original }` when a gated correction replaced `original`. The two values must differ                                                                                                                             |
+| `[canvas]` `selection_background`, `selection_foreground`                          | Optional. Absent selection background is derived by the resolver; absent selection foreground is the foreground                                                                                                                                      |
+| `[ansi]`                                                                           | `black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, then the same eight with a `bright_` prefix                                                                                                                                   |
 
 A correction moves OKLCH lightness only, away from the canvas, keeping hue and reducing chroma only
 to stay in the sRGB gamut, and stays within the correction budget below. A theme that needs more is
 rejected rather than rewritten. `original` is the source's value or, for a slot the source does
 not publish, such as the Orchbee cursor, the value Orchbee shipped before the correction.
 
-Every shipped family needs a [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) entry naming
-the copyright holder, source, pinned revision, license, use, and the distributions that carry it,
-with its license text, before its file ships. A license whose text must travel with the values,
-such as Apache-2.0, keeps that text in `licenses/`.
+Every family with a `[source]` needs a [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md)
+entry naming the copyright holder, source, pinned revision, license, use, and the distributions that
+carry it, with its license text, before its file ships. A license whose text must travel with the
+values, such as Apache-2.0, keeps that text in `licenses/`.
 
 ## Shipped themes
+
+Twenty themes are Orchbee's own, ten of each polarity: the default pair and eighteen with a shell of
+their own, whose ground, panels, inks and ANSI colors share one hue. The Clients list them first and
+the ports after them, which the GUI calls classics.
+
+| Hue            | Light                     | Dark                   |
+| -------------- | ------------------------- | ---------------------- |
+| The default    | `orchbee-light` ("Paper") | `orchbee-dark` ("Ink") |
+| Almost neutral | `snow`                    | `onyx`                 |
+| Brown          | `linen`                   | `espresso`             |
+| Green          | `sage`                    | `pine`                 |
+| Teal           | `mint`                    | `fjord`                |
+| Blue gray      | `mist`                    | `slate`                |
+| Blue           | `sky`                     | `midnight`             |
+| Violet         | `lilac`                   | `plum`                 |
+| Red            | `blush`                   | `wine`                 |
+| Apricot        | `peach`                   |                        |
+| Neutral gray   |                           | `graphite`             |
+
+Values that a source supplies:
 
 | Theme              | Values                                                                                   | Correction                                                                                                                        |
 | ------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,40 +103,42 @@ such as Apache-2.0, keeps that text in `licenses/`.
 
 ## Resolver
 
-`Roles::resolve` derives every role from the declared polarity, the canvas, and the shipped ANSI
-values. Mixes and lightness steps are in OKLab; a floor correction is the lightness-only correction
-above, measured with WCAG 2 contrast on the painted surfaces below. A proportion may change only after the
+`Roles::resolve` derives every role from the declared polarity, the shell where a theme names one,
+the canvas, and the shipped ANSI values. "The accent" below is the shell's, and ANSI 4 without one.
+Mixes and lightness steps are in OKLab; a floor correction is the lightness-only correction above,
+measured with WCAG 2 contrast on the painted surfaces below. A proportion may change only after the
 gate test passes again.
 
-| Role                                                | Rule                                                                                                                                                                           |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `surface-canvas`                                    | Theme background                                                                                                                                                               |
-| `surface-chrome`, `surface-strip`                   | Canvas lightness −0.025 on dark (+0.03 when canvas lightness is below 0.16, so near-black canvases lift), −0.02 on light                                                       |
-| `surface-overlay`                                   | Canvas lightness +0.045 on dark, +0.02 on light; the canvas itself when its lightness exceeds 0.98                                                                             |
-| `surface-related`, `-hover`, `-current`, `-pressed` | Chrome mixed toward the foreground at 5, 8, 11, and 14%                                                                                                                        |
-| `surface-action-primary`, `-hover`, `-pressed`      | `accent-action` itself, then mixed 12% and 24% toward the pole, white or black, that keeps `text-inverse` more contrast                                                        |
-| `surface-action-secondary`, `-hover`, `-pressed`    | Chrome mixed toward the foreground at 8, 11, and 14% for rest, hover, and pressed                                                                                              |
-| `frame-guide`, `frame-divider`, `frame-unfocused`   | Chrome mixed toward the foreground at 10, 18, and 24%                                                                                                                          |
-| `surface-field`                                     | Overlay mixed toward the foreground at 7% on dark, 5% on light                                                                                                                 |
-| `surface-selection`                                 | Theme selection background; canvas mixed 30% toward ANSI 4 when absent                                                                                                         |
-| `surface-inactive`                                  | `surface-canvas`                                                                                                                                                               |
-| `text-primary`                                      | Theme foreground, raised to 4.5:1 and at least secondary contrast on every shared surface                                                                                      |
-| `text-secondary`                                    | Foreground mixed 28% toward chrome, raised to at least 4.5:1 on every shared surface                                                                                           |
-| `text-muted`                                        | The step from secondary toward chrome closest to chrome that still holds 4.5:1 across canvas, chrome, overlay, and 5% subtle overlays                                          |
-| `text-disabled`                                     | `text-muted` mixed 45% toward chrome; unavailable content is exempt from the floors                                                                                            |
-| `text-inverse`                                      | Canvas, lightness-corrected to 4.5:1 on `accent-action`                                                                                                                        |
-| `text-selection`                                    | Theme selection foreground; the foreground when absent                                                                                                                         |
-| `accent-action`, `accent-focus`, `frame-focused`    | ANSI 4, raised to at least 3:1 on shared surfaces, GUI sRGB alpha states, stacked subtle overlays, and status tint fills                                                       |
-| `accent-link`                                       | ANSI 4, raised to at least 4.5:1 on shared surfaces, GUI sRGB alpha states, stacked subtle overlays, and status tint fills                                                     |
-| `status-success`, `-warning`, `-error`, `-info`     | ANSI 2, 3, 1, and 6, each raised to at least 4.5:1 on shared surfaces, GUI sRGB alpha states, stacked subtle overlays, and their status tint fills (10/15% light, 15/20% dark) |
-| `accent-destructive`                                | ANSI 1, raised to at least 4.5:1 on shared surfaces, GUI sRGB alpha states, stacked subtle overlays, and status tint fills; a separate role from `status-error`                |
-| `status-unread`                                     | `accent-action`                                                                                                                                                                |
-| `status-pending`, `status-working`, `status-idle`   | Secondary for pending/working; muted raised to 3:1 on shared surfaces for the idle glyph                                                                                       |
-| `agent-attention`, `agent-done`, `agent-error`      | Fixed per polarity: `#febc2e`, `#28c840`, and `#ff5f57` on dark themes; `#ad6f00`, `#009100`, and `#e1423e` on light themes                                                    |
-| `selection` (`SelectionAccents`)                    | OKLab/OKLCH lightness-corrected selection overrides on `surface-selection`: action/focus/unread at 3:1; destructive/link/statuses, `tab-groups`, and `machines` at 4.5:1       |
-| Tab groups blue, cyan, green, grey, red, yellow     | ANSI 4, 6, 2, 8, 1, and 3, each raised to at least 4.5:1 on every shared surface                                                                                               |
-| Tab groups orange, pink, purple                     | ANSI 1 mixed 50% toward ANSI 3, ANSI 5 mixed 30% toward ANSI 1, and ANSI 5 mixed 50% toward ANSI 4, each raised to 4.5:1 on every shared surface                               |
-| `machines` (`MACHINE_COLORS`)                       | Each preset's source color raised to at least 4.5:1 on every shared surface                                                                                                    |
+| Role                                                | Rule                                                                                                                                                                                                                                                   |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `surface-canvas`                                    | Theme background                                                                                                                                                                                                                                       |
+| `surface-chrome`, `surface-strip`                   | The shell's ground. Without a shell, canvas lightness −0.025 on dark (+0.03 when canvas lightness is below 0.16, so near-black canvases lift), −0.02 on light                                                                                          |
+| `surface-overlay`                                   | The shell's raised place. Without a shell, canvas lightness +0.045 on dark, +0.02 on light; the canvas itself when its lightness exceeds 0.98                                                                                                          |
+| `surface-related`, `-hover`, `-current`, `-pressed` | Chrome mixed toward the foreground at 5, 8, 11, and 14%                                                                                                                                                                                                |
+| `surface-action-primary`, `-hover`, `-pressed`      | `accent-action` itself, then mixed 12% and 24% toward the pole, white or black, that keeps `text-inverse` more contrast                                                                                                                                |
+| `gui-action-primary`, `-text`                       | `accent-action` under `text-inverse`. With a shell, the accent at 3:1 on canvas, chrome and overlay, deepened by at most 0.1 OKLab lightness to carry white at 4.5:1; an accent that needs more carries the foreground on light and the ground on dark |
+| `surface-action-secondary`, `-hover`, `-pressed`    | Chrome mixed toward the foreground at 8, 11, and 14% for rest, hover, and pressed                                                                                                                                                                      |
+| `frame-guide`, `frame-divider`, `frame-unfocused`   | Chrome mixed toward the foreground at 10, 18, and 24%                                                                                                                                                                                                  |
+| `surface-field`                                     | Overlay mixed toward the foreground at 7% on dark, 5% on light                                                                                                                                                                                         |
+| `surface-selection`                                 | Theme selection background; canvas mixed 30% toward ANSI 4 when absent                                                                                                                                                                                 |
+| `surface-inactive`                                  | `surface-canvas`                                                                                                                                                                                                                                       |
+| `text-primary`                                      | Theme foreground, raised to 4.5:1 and at least secondary contrast on every shared surface                                                                                                                                                              |
+| `text-secondary`                                    | Foreground mixed 28% toward chrome (with a shell, 23% on light and 15% on dark), raised to at least 4.5:1 on every shared surface                                                                                                                      |
+| `text-muted`                                        | The step from secondary toward chrome closest to chrome that still holds 4.5:1 across canvas, chrome, overlay, and 5% subtle overlays; with a shell, the foreground mixed 38.5% toward chrome on light and 36% on dark, raised to the same floor       |
+| `text-disabled`                                     | `text-muted` mixed 45% toward chrome; unavailable content is exempt from the floors                                                                                                                                                                    |
+| `text-inverse`                                      | Canvas, lightness-corrected to 4.5:1 on `accent-action`                                                                                                                                                                                                |
+| `text-selection`                                    | Theme selection foreground; the foreground when absent                                                                                                                                                                                                 |
+| `accent-action`, `accent-focus`, `frame-focused`    | The accent, raised to at least 3:1 on shared surfaces, GUI sRGB alpha states, stacked subtle overlays, and status tint fills                                                                                                                           |
+| `accent-link`                                       | The accent, raised to at least 4.5:1 on shared surfaces, GUI sRGB alpha states, stacked subtle overlays, and status tint fills                                                                                                                         |
+| `status-success`, `-warning`, `-error`, `-info`     | ANSI 2, 3, 1, and 6, each raised to at least 4.5:1 on shared surfaces, GUI sRGB alpha states, stacked subtle overlays, and their status tint fills (10/15% light, 15/20% dark)                                                                         |
+| `accent-destructive`                                | ANSI 1, raised to at least 4.5:1 on shared surfaces, GUI sRGB alpha states, stacked subtle overlays, and status tint fills; a separate role from `status-error`                                                                                        |
+| `status-unread`                                     | `accent-action`                                                                                                                                                                                                                                        |
+| `status-pending`, `status-working`, `status-idle`   | Secondary for pending/working; muted raised to 3:1 on shared surfaces for the idle glyph                                                                                                                                                               |
+| `agent-attention`, `agent-done`, `agent-error`      | Fixed per polarity: `#febc2e`, `#28c840`, and `#ff5f57` on dark themes; `#ad6f00`, `#009100`, and `#e1423e` on light themes                                                                                                                            |
+| `selection` (`SelectionAccents`)                    | OKLab/OKLCH lightness-corrected selection overrides on `surface-selection`: action/focus/unread at 3:1; destructive/link/statuses, `tab-groups`, and `machines` at 4.5:1                                                                               |
+| Tab groups blue, cyan, green, grey, red, yellow     | ANSI 4, 6, 2, 8, 1, and 3, each raised to at least 4.5:1 on every shared surface                                                                                                                                                                       |
+| Tab groups orange, pink, purple                     | ANSI 1 mixed 50% toward ANSI 3, ANSI 5 mixed 30% toward ANSI 1, and ANSI 5 mixed 50% toward ANSI 4, each raised to 4.5:1 on every shared surface                                                                                                       |
+| `machines` (`MACHINE_COLORS`)                       | Each preset's source color raised to at least 4.5:1 on every shared surface                                                                                                                                                                            |
 
 ## Gates
 
@@ -123,25 +146,26 @@ Every shipped theme passes every gate. A failure within 5% of its threshold is r
 borderline and still fails. Contrast is WCAG 2, `Lc` is APCA 0.0.98G-4g, ΔE is CIEDE2000, and
 color-vision deficiency is Machado 2009 at severity 1.0.
 
-| Gate                    | Threshold                                                                                                                                                                                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| License                 | `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, or `public-domain`                                                                                                                                                                               |
-| Polarity                | Canvas OKLab lightness below 0.6 exactly when the theme declares `dark`                                                                                                                                                                                      |
-| Body text               | Foreground on canvas at least 4.5:1 and \|Lc\| at least 60                                                                                                                                                                                                   |
-| Selection text          | Selection foreground on the resolved selection at least 4.5:1                                                                                                                                                                                                |
-| Selection visible       | Resolved selection at least ΔE 6 from canvas                                                                                                                                                                                                                 |
-| Cursor                  | At least 3:1 on canvas                                                                                                                                                                                                                                       |
-| ANSI legibility         | ANSI 1–6 at least 3:1 and 8–14 at least 2:1 on canvas; on dark, 7 at least 3:1 and 15 at least 2:1                                                                                                                                                           |
-| Correction budget       | Each correction at most ΔE 10 from its original; at most ΔE 20 in total                                                                                                                                                                                      |
-| Collisions              | Within each of ANSI 1–6 and 9–14, every pair at least ΔE 10                                                                                                                                                                                                  |
-| Red and green under CVD | ANSI 1 against 2, and 9 against 10, at least ΔE 5 under deuteranopia and protanopia                                                                                                                                                                          |
-| Agent glyphs            | Each glyph is its polarity's fixed value and, on canvas, chrome, and current, at least 0.9× its contrast in Orchbee Light                                                                                                                                    |
-| Resolved floors         | Text and semantic text accents 4.5:1; action/focus/frame/unread and idle glyphs 3:1 across canvas, chrome, overlay, field, related, hover, current, pressed, GUI sRGB alpha states (5/6/8/11/14%), stacked subtle+interaction fills, and status tint fills.  |
-| Quiet text              | Muted 4.5:1 on canvas, chrome, overlay, and their 5% subtle overlays; controls promote it to secondary on fills, so it is not independently gated on those fills. Disabled content remains exempt.                                                           |
-| Text hierarchy          | Primary contrast at least secondary on every shared surface and GUI derived state; keeps supporting text from overtaking body text.                                                                                                                          |
-| Selected text & hues    | Selection foreground 4.5:1 on selection; ordinary selected labels (and `status-pending`) pair with it, while `Roles::selection` holds action/focus/unread at 3:1 and destructive/link/statuses and Tab groups at 4.5:1 on `surface-selection`.               |
-| GUI derived states      | Every generated client theme clears all primary-action fill/text pairs, link/status hover/pressed foregrounds over base and alpha fills, subtle-over-base stacked states, inverse badge/tooltip surfaces, and `WorkspaceAgentStatusLine` identity opacities. |
-| Copy-mode cursor        | Inverse text 4.5:1 on focus; the glyph carries readable text rather than only a non-text focus mark.                                                                                                                                                         |
+| Gate                    | Threshold                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| License                 | A theme with a source: `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, or `public-domain`. A theme without one names a shell                                                                                                                                                                                                                                                           |
+| Polarity                | Canvas OKLab lightness below 0.6 exactly when the theme declares `dark`                                                                                                                                                                                                                                                                                                                            |
+| Shell                   | Canvas at least as light as the ground and the raised place at least as light as the canvas; the accent as written at least 3:1 on all three                                                                                                                                                                                                                                                       |
+| Body text               | Foreground on canvas at least 4.5:1 and \|Lc\| at least 60                                                                                                                                                                                                                                                                                                                                         |
+| Selection text          | Selection foreground on the resolved selection at least 4.5:1                                                                                                                                                                                                                                                                                                                                      |
+| Selection visible       | Resolved selection at least ΔE 6 from canvas                                                                                                                                                                                                                                                                                                                                                       |
+| Cursor                  | At least 3:1 on canvas                                                                                                                                                                                                                                                                                                                                                                             |
+| ANSI legibility         | ANSI 1–6 at least 3:1 and 8–14 at least 2:1 on canvas; on dark, 7 at least 3:1 and 15 at least 2:1                                                                                                                                                                                                                                                                                                 |
+| Correction budget       | Each correction at most ΔE 10 from its original; at most ΔE 20 in total                                                                                                                                                                                                                                                                                                                            |
+| Collisions              | Within each of ANSI 1–6 and 9–14, every pair at least ΔE 10                                                                                                                                                                                                                                                                                                                                        |
+| Red and green under CVD | ANSI 1 against 2, and 9 against 10, at least ΔE 5 under deuteranopia and protanopia                                                                                                                                                                                                                                                                                                                |
+| Agent glyphs            | Each glyph is its polarity's fixed value and, on canvas, chrome, and current, at least 0.9× its contrast in Orchbee Light                                                                                                                                                                                                                                                                          |
+| Resolved floors         | Text and semantic text accents 4.5:1; action/focus/frame/unread and idle glyphs 3:1 across canvas, chrome, overlay, field, related, hover, current, pressed, GUI sRGB alpha states (5/6/8/11/14%), stacked subtle+interaction fills, and status tint fills.                                                                                                                                        |
+| Quiet text              | Muted 4.5:1 on canvas, chrome, overlay, and their 5% subtle overlays; controls promote it to secondary on fills, so it is not independently gated on those fills. Disabled content remains exempt.                                                                                                                                                                                                 |
+| Text hierarchy          | Primary contrast at least secondary on every shared surface and GUI derived state; keeps supporting text from overtaking body text.                                                                                                                                                                                                                                                                |
+| Selected text & hues    | Selection foreground 4.5:1 on selection; ordinary selected labels (and `status-pending`) pair with it, while `Roles::selection` holds action/focus/unread at 3:1 and destructive/link/statuses and Tab groups at 4.5:1 on `surface-selection`.                                                                                                                                                     |
+| GUI derived states      | Every generated client theme clears all primary-action fill/text pairs, the fill at least 3:1 on the resting surfaces (2:1 for the hover and press of a theme with a shell, whose label carries the control), link/status hover/pressed foregrounds over base and alpha fills, subtle-over-base stacked states, inverse badge/tooltip surfaces, and `WorkspaceAgentStatusLine` identity opacities. |
+| Copy-mode cursor        | Inverse text 4.5:1 on focus; the glyph carries readable text rather than only a non-text focus mark.                                                                                                                                                                                                                                                                                               |
 
 ANSI 0 is exempt on dark canvases; ANSI 0, 7, and 15 are exempt on light canvases, because light
 palettes disagree on which end of the gray axis they invert. The glyph gate is relative because
@@ -153,10 +177,10 @@ accepts, and the glyph hues never change for contrast.
 The GUI cannot run Rust, so `tests/client_files.rs` generates two tracked files from the shipped
 themes and fails when either is stale:
 
-| File                                                                                                                                 | Content                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/design-tokens/src/color-themes.generated.css`](../../packages/design-tokens/src/color-themes.generated.css)               | One `[data-theme='<polarity>'][data-color-theme='<id>']` block per named theme, overriding every system color token. The Orchbee pair has no block |
-| [`packages/terminal/src/color-themes/color-themes.generated.ts`](../../packages/terminal/src/color-themes/color-themes.generated.ts) | Every shipped theme's id, family, polarity, canvas, cursor, resolved selection, and ANSI 0-15 for `@orchbee/terminal`                              |
+| File                                                                                                                                 | Content                                                                                                                                                                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`packages/design-tokens/src/color-themes.generated.css`](../../packages/design-tokens/src/color-themes.generated.css)               | One `[data-theme='<polarity>'][data-color-theme='<id>']` block per named theme, overriding every system color token. The Orchbee pair has no block                                                                            |
+| [`packages/terminal/src/color-themes/color-themes.generated.ts`](../../packages/terminal/src/color-themes/color-themes.generated.ts) | Every shipped theme's id, family, polarity, canvas, cursor, resolved selection, and ANSI 0-15 for `@orchbee/terminal`, whether it is a classic, and what the GUI paints under it: ground, panels, raised place, and body text |
 
 A block takes surfaces, text, frames, accents, and statuses from the resolver: canvas, chrome as
 `surface-raised`, overlay, the text steps, the frame steps as borders, `accent-action` and
@@ -170,6 +194,12 @@ shifting text, link, and status foregrounds toward white on dark themes and blac
 and shifting primary-action fill states away from `text-inverse`. The brand honey, the scrims, the overlay
 scrollbar thumb, and every Agent status glyph color keep their polarity's hand-authored reference; `pnpm lint:styles` checks
 that each block declares exactly its polarity's system colors and keeps those fixed values.
+
+A theme with a shell is laid out as the hand-authored pair is: the ground as `surface-subtle`, the
+canvas as `surface-raised`, borders and quiet fills as washes of the ink, `gui-action-primary` for
+the primary action, and that pair's proportions for its hover and press. A person's own theme color
+replaces the accent's tokens in the window at run time, by
+[the GUI's rule](../../docs/frontend/design-tokens.md#theme-color), and never reaches these files.
 
 Regenerate after changing a theme file or the generator, and review an unshipped theme file
 without adding it:
@@ -203,19 +233,18 @@ omitted; `packages/design-tokens` tests cover the hand-authored GUI derived stat
 
 ## Catalog maintenance
 
-The catalog ships 16 themes (ten dark, six light), with Orchbee Light and Dark as the default pair.
-Corrected palettes retain the upstream name and record original and shipped values. Each family
-needs a [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) entry naming copyright, pinned
+The catalog ships 34 themes: twenty of Orchbee's own and fourteen ports (nine dark, five light).
+Corrected palettes retain the upstream name and record original and shipped values. Each ported
+family needs a [`THIRD_PARTY_NOTICES.md`](../../THIRD_PARTY_NOTICES.md) entry naming copyright, pinned
 source, license, use/modification and the distributions that carry it, with its license text;
 ports identify the upstream family and compilation.
 Apache-2.0 license text stays under `licenses/`. A recognizable name is not license evidence.
 
 Imported/user-authored themes and a render-time minimum-contrast filter are outside the current
-contract. ANSI 16–255 stay the standard extended palette. Family-specific chrome is not in the
-current schema: introduce it only with a real consumer, upstream UI provenance and resolved gates.
-Historical rankings and scoring proxies are not admission rules; executable gates own verification.
+contract. ANSI 16–255 stay the standard extended palette. A port names no shell: its source publishes
+terminal colors, and a ground of ours under its name would not be its own. Historical rankings and
+scoring proxies are not admission rules; executable gates own verification.
 
-The GUI Orchbee pair keeps its hand-authored mapping without generated CSS blocks. Its dark GUI
-canvas is `oklch(14.5% 0 none)` (about `#0a0a0a`), distinct from the gated dark terminal canvas
-`#1e1e1e`. Named themes tint GUI chrome as well as terminal canvas, and `tests/gates.rs` gates
-both the shared role matrix and the GUI derived alpha, stacked subtle, and status-fill states.
+The GUI Orchbee pair keeps its hand-authored mapping without generated CSS blocks. Named themes tint
+GUI chrome as well as terminal canvas, and `tests/gates.rs` gates both the shared role matrix and the
+GUI derived alpha, stacked subtle, and status-fill states.

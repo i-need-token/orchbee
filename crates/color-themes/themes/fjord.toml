@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A deep teal with a teal accent.
+id = "fjord"
+name = "Fjord"
+family = "mint"
+polarity = "dark"
+
+[shell]
+ground = "#081b1d"
+raised = "#152d30"
+accent = "#3d979e"
+
+[canvas]
+background = "#0e2326"
+foreground = "#dae6e7"
+cursor = "#57c4cd"
+cursor_text = "#0e2326"
+selection_background = "#1f4d51"
+selection_foreground = "#dae6e7"
+
+[ansi]
+black = "#273638"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#bcced1"
+bright_black = "#738486"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#e0f3f5"

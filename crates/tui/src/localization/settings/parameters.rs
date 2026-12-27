@@ -9,7 +9,7 @@ use orchbee_workbench_protocol::{
 pub(crate) enum SettingsChoice {
     Locale(SettingsLocale),
     ApplicationTheme(ApplicationAppearance),
-    /// A shipped theme id; names stay untranslated except the Orchbee pair.
+    /// A shipped theme id; the names of ports stay untranslated.
     ColorTheme(&'static str),
     TerminalTheme(TerminalDisplayAppearance),
     AgentReminders(AgentReminderMode),

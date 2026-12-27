@@ -1,0 +1,36 @@
+# Drawn for Orchbee. A red near black with a rose accent.
+id = "wine"
+name = "Wine"
+family = "blush"
+polarity = "dark"
+
+[shell]
+ground = "#1f1114"
+raised = "#332124"
+accent = "#c96b7e"
+
+[canvas]
+background = "#28181b"
+foreground = "#eae0e2"
+cursor = "#e896a5"
+cursor_text = "#28181b"
+selection_background = "#5a373e"
+selection_foreground = "#eae0e2"
+
+[ansi]
+black = "#3c2f31"
+red = "#e67979"
+green = "#82c795"
+yellow = "#deb870"
+blue = "#78a7e6"
+magenta = "#cb90d4"
+cyan = "#72c1cd"
+white = "#d7c5c8"
+bright_black = "#8c7c7e"
+bright_red = "#f79797"
+bright_green = "#9be3b2"
+bright_yellow = "#eecf89"
+bright_blue = "#94c0f5"
+bright_magenta = "#e1aae9"
+bright_cyan = "#8ed9e3"
+bright_white = "#fbe9ec"
