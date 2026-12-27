@@ -62,13 +62,19 @@ export function graphParents(
 /** How many of a commit's tags are read in full. */
 const MOST_TAGS = 4;
 
-function tagsOn({ references }: ReadHistory, commit: string): readonly GraphTagObject[] {
+/** The tags on a commit to read: the first few, and before them the one asked for by name. */
+function tagsOn(
+	{ references }: ReadHistory,
+	commit: string,
+	asked: string | null,
+): readonly GraphTagObject[] {
 	const labels = references.labels.get(commit) ?? [];
-	return labels
-		.flatMap(({ reference: { kind, name, object } }) =>
-			kind === 'tag' && object !== null ? [{ name, object }] : [],
-		)
-		.slice(0, MOST_TAGS);
+	const tags = labels.flatMap(({ reference: { kind, name, object } }) =>
+		kind === 'tag' && object !== null ? [{ name, object }] : [],
+	);
+	const first = tags.slice(0, MOST_TAGS);
+	const wanted = tags.find(({ name }) => name === asked);
+	return wanted === undefined || first.includes(wanted) ? first : [wanted, ...first];
 }
 
 interface GraphReadRequestOf {
@@ -79,6 +85,8 @@ interface GraphReadRequestOf {
 	readonly parent: string | null;
 	readonly subject: GraphSubject | null;
 	readonly summary: GitRepositorySummary | null;
+	/** The tag whose details were asked for, by its full name, which is read whichever come first. */
+	readonly tag: string | null;
 }
 
 /** What to read for what the details tell of; null for nothing. */
@@ -88,6 +96,7 @@ export function graphReadRequest({
 	parents,
 	subject,
 	summary,
+	tag,
 }: GraphReadRequestOf): GraphReadRequest | null {
 	const { index } = history;
 	const revision = summary?.revision ?? 0;
@@ -112,7 +121,7 @@ export function graphReadRequest({
 			return {
 				...request,
 				commit,
-				tags: tagsOn(history, commit),
+				tags: tagsOn(history, commit, tag),
 				versions: from === undefined ? [] : [{ from, to: commit }],
 			};
 		}

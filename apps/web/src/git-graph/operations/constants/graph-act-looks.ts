@@ -57,6 +57,7 @@ export const GRAPH_ACT_LOOKS: Readonly<Record<GraphActKind, GraphActLook>> = {
 	reword: { icon: 'edit', title: messages.rewordSubmit },
 	'show-changes': { icon: 'source-control', title: messages.menuCommit },
 	'show-place': { icon: 'worktree', title: sourceControlMessages.openWorktree },
+	'show-tag': { icon: 'info', title: messages.menuTagDetails },
 	skip: { icon: 'arrow-right', title: messages.bannerSkip },
 	stash: { icon: 'git-stash', title: messages.stashSubmit, word: messages.wordStash },
 	switch: { icon: 'git-branch', title: messages.lookSubmit, word: messages.wordCheckout },

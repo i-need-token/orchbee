@@ -364,7 +364,11 @@ function availabilityIn(
 		case 'push':
 			return pushing(ground, head, target);
 		case 'push-tag':
-			return reference?.kind === 'tag' ? onRemote : HIDDEN;
+			if (reference?.kind !== 'tag') return HIDDEN;
+			// A remote that is named has to be one the repository still has.
+			return target.kind === 'send' && !graph.remotes.some(({ name }) => name === target.remote)
+				? HIDDEN
+				: onRemote;
 		case 'push-up-to':
 			return head === null ||
 				point === null ||
@@ -379,6 +383,9 @@ function availabilityIn(
 				: unlessBusy(ground.summary);
 		case 'show-place':
 			return opening(ground, target);
+		case 'show-tag':
+			// A tag without a message says nothing beyond its name.
+			return reference?.kind === 'tag' && reference.object !== null ? ENABLED : HIDDEN;
 		case 'switch':
 			return switching(ground, point);
 		case 'take-back': {

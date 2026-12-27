@@ -15,7 +15,7 @@ import { targetCommits, targetPoint } from './utils/graph-act-targets';
 const messages = gitGraphOperationsMessages;
 
 /** What a menu can open on that has acts of its own. */
-type GraphMenuPlace = Exclude<GraphActTarget, { kind: 'change' | 'move' | 'repository' }>;
+type GraphMenuPlace = Exclude<GraphActTarget, { kind: 'change' | 'move' | 'repository' | 'send' }>;
 
 interface GraphMenuOptions {
 	readonly availability: (act: GraphActKind, target: GraphActTarget) => GraphActAvailability;
@@ -198,17 +198,40 @@ export function graphMenu(
 					group(web(), copyName, more(group(branchFrom, compareBranch()))),
 					group(row('delete-remote-branch', say(messages.menuDeleteRemote, { remote }))),
 				];
-			case 'tag':
+			case 'tag': {
+				const remotes = history.graph.remotes.map(({ name }) => name);
+				/** A tag goes to the remote that is chosen, where the repository has several. */
+				const pushTo = (to: string): Row => {
+					const send: GraphActTarget = { kind: 'send', remote: to, tag: reference.name };
+					const able = availability('push-tag', send);
+					const item = graphMenuRow(
+						{ able, act: 'push-tag', label: to, run: () => run('push-tag', send) },
+						say,
+					);
+					return item === null ? null : { ...item, id: `push-tag:${to}` };
+				};
+				const pushIcon = GRAPH_ACT_LOOKS['push-tag'].icon;
+				const pushHere =
+					remotes.length === 0
+						? row('push-tag', say(messages.menuPush))
+						: row('push-tag', say(messages.menuPushTag, { remote }));
 				return [
 					...together(
 						group(
+							row('show-tag', say(messages.menuTagDetails)),
 							row('switch', say(messages.menuLookAt, { name: short }), 'eye'),
-							row('push-tag', say(messages.menuPushTag, { remote })),
+							remotes.length < 2
+								? pushHere
+								: submenu('push-tag-to', pushIcon, say(messages.menuPushTagTo), [
+										// The usual one first, as the row of a single remote names it.
+										group(pushTo(remote), ...remotes.filter((to) => to !== remote).map(pushTo)),
+									]),
 						),
 						group(web(), copyName, more(group(branchFrom, merge(), compareBranch()))),
 					),
 					group(row('delete-tag', say(messages.menuDelete))),
 				];
+			}
 		}
 	};
 

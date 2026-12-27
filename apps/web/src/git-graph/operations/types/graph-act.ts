@@ -12,7 +12,9 @@ export type GraphActTarget =
 	| { readonly branch: string; readonly kind: 'move'; readonly onto: GraphDropPlace }
 	/** A change made here that can still be undone, by its number. */
 	| { readonly change: number; readonly kind: 'change' }
-	| { readonly kind: 'repository' };
+	| { readonly kind: 'repository' }
+	/** A tag, by its full name, and the remote it is to go to. */
+	| { readonly kind: 'send'; readonly remote: string; readonly tag: string };
 
 /** Everything that can be done from the graph; each is the semantic Action `git-graph.<kind>`. */
 export type GraphActKind =
@@ -58,6 +60,8 @@ export type GraphActKind =
 	| 'reword'
 	| 'show-changes'
 	| 'show-place'
+	/** Goes to a tag's commit, where the details show what the tag says. */
+	| 'show-tag'
 	| 'skip'
 	| 'stash'
 	| 'switch'

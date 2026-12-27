@@ -18,6 +18,8 @@ export function targetPoint(history: ReadHistory, target: GraphActTarget): Graph
 			return targetPoint(history, target.onto);
 		case 'reference':
 			return referencePoint(history, target.name);
+		case 'send':
+			return referencePoint(history, target.tag);
 		default:
 			return null;
 	}

@@ -193,6 +193,7 @@ export const zhCNGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.pull': '拉取',
 	'gitGraphOperations.menu.push': '推送',
 	'gitGraphOperations.menu.pushTag': '推送到 {remote}',
+	'gitGraphOperations.menu.pushTagTo': '推送到',
 	'gitGraphOperations.menu.pushUpTo':
 		'{count, plural, =0 {推送到这里为止} other {推送到这里为止的 # 个提交}}',
 	'gitGraphOperations.menu.rebase': '把 {branch} 变基到这里…',
@@ -208,6 +209,7 @@ export const zhCNGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.stashBranch': '从贮藏创建分支…',
 	'gitGraphOperations.menu.stashPop': '应用并删除贮藏',
 	'gitGraphOperations.menu.switch': '切换到 {name}',
+	'gitGraphOperations.menu.tagDetails': '显示标签详细信息',
 	'gitGraphOperations.menu.tagHere': '在这里创建标签…',
 	'gitGraphOperations.menu.takeBack': '撤销上次提交…',
 	'gitGraphOperations.menu.update': '从 {upstream} 更新',

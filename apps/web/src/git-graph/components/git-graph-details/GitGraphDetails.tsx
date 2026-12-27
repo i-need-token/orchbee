@@ -202,6 +202,7 @@ export function GitGraphDetails({
 			case 'commit':
 				return (
 					<GitGraphCommitFacts
+						askedTag={state.tag}
 						commit={subject.commit}
 						details={details}
 						history={history}

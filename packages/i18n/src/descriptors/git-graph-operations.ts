@@ -629,6 +629,10 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuPull: message('gitGraphOperations.menu.pull', 'Menu item of the current branch.'),
 	menuPush: message('gitGraphOperations.menu.push', 'Menu item of a branch.'),
 	menuPushTag: message('gitGraphOperations.menu.pushTag', 'Menu item of a tag.'),
+	menuPushTagTo: message(
+		'gitGraphOperations.menu.pushTagTo',
+		'Menu item of a tag in a repository with several remotes; it opens one row for each remote, by its name.',
+	),
 	menuPushUpTo: message(
 		'gitGraphOperations.menu.pushUpTo',
 		'Menu item of an unpushed commit of the current branch: pushes it and those before it, but none after it.',
@@ -668,6 +672,10 @@ export const gitGraphOperationsMessages = defineMessages({
 	menuSwitch: message(
 		'gitGraphOperations.menu.switch',
 		'Menu item of a branch, and button that switches to an existing branch; it is checked out.',
+	),
+	menuTagDetails: message(
+		'gitGraphOperations.menu.tagDetails',
+		'Menu item of a tag with a message: goes to its commit, where the details show what the tag says and who made it.',
 	),
 	menuTagHere: message('gitGraphOperations.menu.tagHere', 'Menu item of a commit.'),
 	menuTakeBack: message(

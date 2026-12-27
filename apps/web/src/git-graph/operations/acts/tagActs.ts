@@ -115,7 +115,8 @@ export function tagActs(
 		},
 		'push-tag': async (context, target) => {
 			const { history } = git;
-			const remote = history === null ? null : usualRemote(history);
+			const usual = history === null ? null : usualRemote(history);
+			const remote = target.kind === 'send' ? target.remote : usual;
 			const tag = history === null ? null : (targetPoint(history, target)?.reference ?? null);
 			return remote === null || tag === null ? UNCHANGED : pushTag(context, remote, tag.short);
 		},

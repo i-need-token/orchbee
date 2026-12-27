@@ -56,6 +56,12 @@ export interface GraphFindState extends Pick<GraphFound, 'busy' | 'error' | 'mor
 	readonly typed: string;
 }
 
+/** A tag whose details were asked for by name: another one each time, also for the same tag. */
+export interface GraphAskedTag {
+	/** The tag's full name. */
+	readonly name: string;
+}
+
 export interface GitGraphState {
 	/** The machine that has the repository, while it is not connected; null while it is. */
 	readonly away: GraphAwayMachine | null;
@@ -77,6 +83,8 @@ export interface GitGraphState {
 	readonly selection: GraphSelection;
 	/** What the repository's status says; null before it was read. */
 	readonly summary: GitRepositorySummary | null;
+	/** The tag whose details were asked for, until something else is chosen; null for none. */
+	readonly tag: GraphAskedTag | null;
 	/** The repository's other working trees, as they were read last. */
 	readonly worktrees: readonly GitWorktree[];
 }
@@ -210,6 +218,7 @@ export class GitGraphModel {
 			rules: null,
 			selection: NO_SELECTION,
 			summary: null,
+			tag: null,
 			worktrees: [],
 		};
 		this.summaries = new CommitSummaries(null, ({ error }) => this.#fail(error));
@@ -350,11 +359,12 @@ export class GitGraphModel {
 					rowKeyAt(history, first + at),
 				).filter((found) => found !== null);
 			}),
+			tag: null,
 		});
 	}
 
 	public clearSelection(): void {
-		this.#change({ compared: null, selection: NO_SELECTION });
+		this.#change({ compared: null, selection: NO_SELECTION, tag: null });
 	}
 
 	/** Shows what differs between two versions; `to` is null for the files as they are now. */
@@ -381,6 +391,21 @@ export class GitGraphModel {
 	 */
 	public goToReference(name: string): void {
 		this.#goOnceRead({ go: () => this.#showReference(name), old: true });
+	}
+
+	/**
+	 * Goes to a tag's commit, where the details then show what the tag says and who made it, also
+	 * where that repeats the commit or the commit has many tags.
+	 */
+	public showTag(name: string): void {
+		this.#goOnceRead({
+			go: () => {
+				if (!this.#showReference(name)) return false;
+				this.#change({ tag: { name } });
+				return true;
+			},
+			old: true,
+		});
 	}
 
 	#showReference(name: string): boolean {

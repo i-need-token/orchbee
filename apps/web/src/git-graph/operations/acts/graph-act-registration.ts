@@ -51,6 +51,11 @@ const ACT_INPUT = z.object({
 		}),
 		AT_REFERENCE,
 		z.object({ kind: z.literal('repository') }),
+		z.object({
+			kind: z.literal('send'),
+			remote: z.string().min(1),
+			tag: z.string().startsWith('refs/tags/'),
+		}),
 		z.object({ commit: COMMIT, kind: z.literal('stash') }),
 		z.object({ kind: z.literal('uncommitted') }),
 		z.object({ kind: z.literal('worktree'), path: z.string().min(1) }),

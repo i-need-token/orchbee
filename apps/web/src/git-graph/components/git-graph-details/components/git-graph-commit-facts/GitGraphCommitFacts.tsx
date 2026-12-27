@@ -3,7 +3,7 @@ import { useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 
 import type { GitCommitDetails, GitCommitSummary } from '../../../../../file-session';
 import { useGraphMenu } from '../../../../hooks/useGraphMenu';
-import type { GitGraphModel } from '../../../../model/GitGraphModel';
+import type { GitGraphModel, GraphAskedTag } from '../../../../model/GitGraphModel';
 import type { GraphReadState } from '../../../../model/GraphChangeReads';
 import { withGraphFilter } from '../../../../model/graph-find';
 import type { ShownHistory } from '../../../../model/shown-history';
@@ -20,6 +20,8 @@ import { GitGraphTagFacts } from '../git-graph-tag-facts/GitGraphTagFacts';
 import styles from './GitGraphCommitFacts.module.css';
 
 interface GitGraphCommitFactsProps {
+	/** The tag whose details were asked for; null for none. */
+	readonly askedTag: GraphAskedTag | null;
 	readonly commit: string;
 	/** Everything the commit says; null while it is read. */
 	readonly details: GitCommitDetails | null;
@@ -39,6 +41,7 @@ const WEB_COMMITTER = 'noreply@github.com';
 
 /** What a commit says, who made it, and where it stands. */
 export function GitGraphCommitFacts({
+	askedTag,
 	commit,
 	details,
 	history,
@@ -65,7 +68,10 @@ export function GitGraphCommitFacts({
 		details.committerName !== details.authorName;
 	const subject = summary?.subject ?? details?.message.split('\n')[0];
 	const said = [subject, details?.message.trim()];
-	const saying = tags.filter(({ message }) => !said.includes(message?.trim()));
+	// A tag that only repeats the commit is left out, unless it is the one that was asked for.
+	const saying = tags.filter(
+		({ message, name }) => name === askedTag?.name || !said.includes(message?.trim()),
+	);
 	const links = (commits: readonly string[]): ReactNode =>
 		commits.map((name) => <GitGraphCommitLink commit={name} key={name} model={model} quiet />);
 	/** A branch or tag named here has the menu its label in the graph has; the rest has none. */
@@ -131,6 +137,7 @@ export function GitGraphCommitFacts({
 				</div>
 				{saying.map((tag) => (
 					<GitGraphTagFacts
+						asked={tag.name === askedTag?.name ? askedTag : null}
 						history={history}
 						key={tag.name}
 						model={model}

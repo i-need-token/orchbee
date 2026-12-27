@@ -39,7 +39,7 @@ const NO_TAGS: GraphReadState['tags'] = [];
 export function useGraphDetails(
 	{ changes: reads }: GitGraphModel,
 	history: ShownHistory,
-	{ summary }: GitGraphState,
+	{ summary, tag }: GitGraphState,
 	subject: GraphSubject,
 ): GraphDetails {
 	const read = useSyncExternalStore(reads.subscribe, reads.state);
@@ -52,9 +52,10 @@ export function useGraphDetails(
 	const parent = chosen !== null && chosen.commit === commit ? chosen.parent : null;
 	const details = read.details !== null && read.details.commit === commit ? read.details : null;
 	const readParents = details?.parents ?? null;
+	const asked = tag?.name ?? null;
 	const request = useMemo(
-		() => graphReadRequest({ history, parent, parents: readParents, subject, summary }),
-		[history, parent, readParents, subject, summary],
+		() => graphReadRequest({ history, parent, parents: readParents, subject, summary, tag: asked }),
+		[asked, history, parent, readParents, subject, summary],
 	);
 	useLayoutEffect(() => {
 		reads.want(request);

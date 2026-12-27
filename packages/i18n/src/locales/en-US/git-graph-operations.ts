@@ -211,6 +211,7 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.pull': 'Pull',
 	'gitGraphOperations.menu.push': 'Push',
 	'gitGraphOperations.menu.pushTag': 'Push to {remote}',
+	'gitGraphOperations.menu.pushTagTo': 'Push to',
 	'gitGraphOperations.menu.pushUpTo':
 		'{count, plural, =0 {Push up to Here} one {Push # Commit up to Here} other {Push # Commits up to Here}}',
 	'gitGraphOperations.menu.rebase': 'Rebase {branch} onto This…',
@@ -227,6 +228,7 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.menu.stashBranch': 'Create Branch from the Stash…',
 	'gitGraphOperations.menu.stashPop': 'Apply and Delete the Stash',
 	'gitGraphOperations.menu.switch': 'Switch to {name}',
+	'gitGraphOperations.menu.tagDetails': 'Show Tag Details',
 	'gitGraphOperations.menu.tagHere': 'Create Tag Here…',
 	'gitGraphOperations.menu.takeBack': 'Undo Last Commit…',
 	'gitGraphOperations.menu.update': 'Update from {upstream}',

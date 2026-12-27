@@ -29,7 +29,13 @@ export function openActs(
 	git: GraphGit,
 ): Pick<
 	GraphActRuns,
-	'compare' | 'compare-branch' | 'copy-link' | 'copy-message' | 'copy-name' | 'open-web'
+	| 'compare'
+	| 'compare-branch'
+	| 'copy-link'
+	| 'copy-message'
+	| 'copy-name'
+	| 'open-web'
+	| 'show-tag'
 > {
 	const { host, model, repository } = git;
 
@@ -85,6 +91,13 @@ export function openActs(
 			const page = pageOf(target);
 			if (page === null || host.openLink === null) return Promise.resolve(UNCHANGED);
 			host.openLink(page);
+			return Promise.resolve(COMPLETED);
+		},
+		'show-tag': (_context, target) => {
+			const { history } = git;
+			const tag = history === null ? null : (targetPoint(history, target)?.reference ?? null);
+			if (tag?.kind !== 'tag') return Promise.resolve(UNCHANGED);
+			model.showTag(tag.name);
 			return Promise.resolve(COMPLETED);
 		},
 	};
